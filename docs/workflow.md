@@ -64,6 +64,9 @@ Linki do plików zamiast wklejania treści. Analizy i porównania trafiają do `
   CLAUDE.md, workflow, ADR-y i definicje agentów edytuje sam; pozostałe redakcje dokumentów zleca `docs-writer`.
 - **Równolegle i w tle:** niezależne zadania to osobni agenci uruchomieni w jednym kroku.
 - **Jeden piszący agent na obszar plików.** Dwóch piszących agentów nigdy nie dotyka tych samych plików.
+- **Izolacja `worktree` startuje z `main`**, nie z bieżącej gałęzi. Gdy gałąź funkcji ma kod, którego agent potrzebuje,
+  równolegli agenci pracują w głównym checkoucie: każdy w osobnym katalogu builda (`cmake --preset debug -B build/<nazwa>`)
+  i commituje tylko jawnie wymienione pliki (bez `git add -A`).
 - **Wyniki:** pełne w plikach (research → `docs/research/`), do architekta tylko streszczenie.
 - **Recenzje bez kwot:** brief agenta recenzującego nie podaje liczby ustaleń, a „brak zmian” jest poprawnym wynikiem.
   Architekt ocenia każdą rekomendację osobno.
@@ -122,7 +125,8 @@ Definicje, modele i limity: `.claude/agents/*.md`.
 
 ## 7. Definicja ukończenia (DoD) dla zmian w kodzie
 
-1. Buduje się bez ostrzeżeń (ostrzeżenia są błędami).
+1. Buduje się bez ostrzeżeń (ostrzeżenia są błędami). Każdy zmieniony plik `.cpp`/`.hpp` przeszedł `clang-format -i`
+   (ścieżka w [CLAUDE.md](../CLAUDE.md), sekcja „Budowanie”); `third_party/` jest wyłączone.
 2. Testy przechodzą; nowa logika symulacji ma testy.
 3. Granice modułów zgodne z [overview.md](architecture/overview.md).
 4. Spełnione reguły determinizmu z [CLAUDE.md](../CLAUDE.md).

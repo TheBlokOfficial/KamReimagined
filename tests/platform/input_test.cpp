@@ -1,0 +1,94 @@
+#include <kr/platform/input.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+using kr::platform::Input;
+using kr::platform::Key;
+using kr::platform::MouseButton;
+
+TEST_CASE("Input starts with nothing held", "[platform][input]") {
+    const Input input;
+    CHECK_FALSE(input.isDown(Key::A));
+    CHECK_FALSE(input.wasPressed(Key::Escape));
+    CHECK_FALSE(input.isDown(MouseButton::Left));
+    CHECK(input.scroll().y == 0.0F);
+}
+
+TEST_CASE("Input reports press and release edges for one frame only", "[platform][input]") {
+    Input input;
+
+    input.beginFrame();
+    input.onKey(Key::Space, true);
+    CHECK(input.isDown(Key::Space));
+    CHECK(input.wasPressed(Key::Space));
+    CHECK_FALSE(input.wasReleased(Key::Space));
+
+    input.beginFrame();
+    CHECK(input.isDown(Key::Space));
+    CHECK_FALSE(input.wasPressed(Key::Space));
+
+    input.onKey(Key::Space, false);
+    CHECK_FALSE(input.isDown(Key::Space));
+    CHECK(input.wasReleased(Key::Space));
+
+    input.beginFrame();
+    CHECK_FALSE(input.wasReleased(Key::Space));
+}
+
+TEST_CASE("Input keeps a tap shorter than a frame visible", "[platform][input]") {
+    Input input;
+    input.beginFrame();
+    input.onMouseButton(MouseButton::Right, true);
+    input.onMouseButton(MouseButton::Right, false);
+    CHECK_FALSE(input.isDown(MouseButton::Right));
+    CHECK(input.wasPressed(MouseButton::Right));
+    CHECK(input.wasReleased(MouseButton::Right));
+}
+
+TEST_CASE("Input merges physical keys of one logical key", "[platform][input]") {
+    Input input;
+    input.beginFrame();
+    input.onKey(Key::Shift, true); // left shift
+    input.onKey(Key::Shift, true); // right shift
+    CHECK(input.wasPressed(Key::Shift));
+
+    input.beginFrame();
+    input.onKey(Key::Shift, false); // one of them released
+    CHECK(input.isDown(Key::Shift));
+    CHECK_FALSE(input.wasReleased(Key::Shift));
+
+    input.onKey(Key::Shift, false);
+    CHECK_FALSE(input.isDown(Key::Shift));
+    CHECK(input.wasReleased(Key::Shift));
+}
+
+TEST_CASE("Input ignores a release without a press", "[platform][input]") {
+    Input input;
+    input.beginFrame();
+    input.onKey(Key::Ctrl, false);
+    CHECK_FALSE(input.isDown(Key::Ctrl));
+    CHECK_FALSE(input.wasReleased(Key::Ctrl));
+}
+
+TEST_CASE("Input accumulates scroll per frame and keeps the pointer", "[platform][input]") {
+    Input input;
+    input.beginFrame();
+    input.onPointerMoved({120.0F, 45.5F});
+    input.onScroll({0.0F, 1.0F});
+    input.onScroll({0.5F, 2.0F});
+    CHECK(input.scroll().x == 0.5F);
+    CHECK(input.scroll().y == 3.0F);
+
+    input.beginFrame();
+    CHECK(input.scroll().x == 0.0F);
+    CHECK(input.scroll().y == 0.0F);
+    CHECK(input.pointer().x == 120.0F);
+    CHECK(input.pointer().y == 45.5F);
+}
+
+TEST_CASE("Input treats out-of-range enum values as never down", "[platform][input]") {
+    Input input;
+    input.onKey(Key::Count, true);
+    CHECK_FALSE(input.isDown(Key::Count));
+    CHECK_FALSE(input.wasPressed(MouseButton::Count));
+}

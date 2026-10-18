@@ -1,0 +1,91 @@
+#pragma once
+
+#include <kr/sim/terrain_kind.hpp>
+
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace kr::core {
+    class StateHasher;
+}
+
+namespace kr::sim {
+
+    // Read-only snapshot of the terrain for render and game code; valid until the owning Terrain is resized
+    // or destroyed (tick() never resizes). Vertex arrays are row-major, (width + 1) * (height + 1) entries.
+    struct TerrainView {
+        std::int32_t width = 0;                // in tiles
+        std::int32_t height = 0;               // in tiles
+        std::span<const std::uint8_t> heights; // 0..Terrain::kMaxHeight
+        std::span<const std::uint8_t> kinds;   // TerrainKind values
+
+        [[nodiscard]] constexpr std::int32_t vertexWidth() const noexcept { return width + 1; }
+        [[nodiscard]] constexpr std::int32_t vertexHeight() const noexcept { return height + 1; }
+
+        // Precondition: 0 <= x <= width, 0 <= y <= height.
+        [[nodiscard]] constexpr std::size_t vertexIndex(std::int32_t x, std::int32_t y) const noexcept {
+            assert(x >= 0 && x <= width && y >= 0 && y <= height);
+            return static_cast<std::size_t>(y) * static_cast<std::size_t>(vertexWidth()) +
+                   static_cast<std::size_t>(x);
+        }
+    };
+
+    // Vertex terrain state per ADR-0004: W x H tiles, (W + 1) x (H + 1) vertices, each with a kind and a
+    // height. Stored as structure-of-arrays, row-major, sized at runtime. Lighting is derived by render,
+    // never stored here.
+    class Terrain {
+    public:
+        static constexpr std::uint8_t kMaxHeight = 100; // KaM's vertex height range is 0..100
+        static constexpr std::int32_t kMaxEdge =
+            1024; // largest supported map edge in tiles (ADR-0004, point 12)
+
+        // Flat terrain: height 0, kind Grass. Precondition: 1 <= width, height <= kMaxEdge (asserts; release
+        // clamps).
+        Terrain(std::int32_t width, std::int32_t height);
+
+        [[nodiscard]] std::int32_t width() const noexcept { return m_width; }
+        [[nodiscard]] std::int32_t height() const noexcept { return m_height; }
+        [[nodiscard]] std::int32_t vertexWidth() const noexcept { return m_width + 1; }
+        [[nodiscard]] std::int32_t vertexHeight() const noexcept { return m_height + 1; }
+
+        [[nodiscard]] bool containsVertex(std::int32_t x, std::int32_t y) const noexcept {
+            return x >= 0 && x <= m_width && y >= 0 && y <= m_height;
+        }
+
+        // Precondition: containsVertex(x, y).
+        [[nodiscard]] std::size_t vertexIndex(std::int32_t x, std::int32_t y) const noexcept {
+            assert(containsVertex(x, y));
+            return static_cast<std::size_t>(y) * static_cast<std::size_t>(vertexWidth()) +
+                   static_cast<std::size_t>(x);
+        }
+
+        // Element accessors share the vertexIndex precondition.
+        [[nodiscard]] std::uint8_t heightAt(std::int32_t x, std::int32_t y) const noexcept {
+            return m_heights[vertexIndex(x, y)];
+        }
+        [[nodiscard]] TerrainKind kindAt(std::int32_t x, std::int32_t y) const noexcept {
+            return static_cast<TerrainKind>(m_kinds[vertexIndex(x, y)]);
+        }
+
+        // Precondition: height <= kMaxHeight (asserts; release clamps).
+        void setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
+        void setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
+
+        [[nodiscard]] std::span<const std::uint8_t> heights() const noexcept { return m_heights; }
+        [[nodiscard]] std::span<const std::uint8_t> kinds() const noexcept { return m_kinds; }
+
+        [[nodiscard]] TerrainView view() const noexcept { return {m_width, m_height, m_heights, m_kinds}; }
+
+        void hashState(core::StateHasher& hasher) const noexcept;
+
+    private:
+        std::int32_t m_width = 0;
+        std::int32_t m_height = 0;
+        std::vector<std::uint8_t> m_heights;
+        std::vector<std::uint8_t> m_kinds;
+    };
+
+}

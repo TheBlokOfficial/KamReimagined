@@ -9,7 +9,7 @@ BreakBeforeBraces: Attach
 AllowShortFunctionsOnASingleLine: InlineOnly
 AllowShortIfStatementsOnASingleLine: Never
 PointerAlignment: Left
-NamespaceIndentation: None
+NamespaceIndentation: All
 FixNamespaceComments: false
 IncludeBlocks: Regroup
 IncludeCategories:

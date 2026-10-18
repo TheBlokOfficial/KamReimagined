@@ -15,33 +15,35 @@ using kr::core::RngKey;
 
 namespace {
 
-constexpr RngKey kBaseKey{.seed = 0x0123456789ABCDEFULL, .domain = 3, .salt = 7, .subject = 42, .nonce = 1000};
+    constexpr RngKey kBaseKey{
+        .seed = 0x0123456789ABCDEFULL, .domain = 3, .salt = 7, .subject = 42, .nonce = 1000};
 
-std::vector<std::uint32_t> drawSequence(const RngKey& key, int count) {
-    RandomStream stream(key);
-    std::vector<std::uint32_t> values;
-    values.reserve(static_cast<std::size_t>(count));
-    for (int i = 0; i < count; ++i) {
-        values.push_back(stream.nextU32());
+    std::vector<std::uint32_t> drawSequence(const RngKey& key, int count) {
+        RandomStream stream(key);
+        std::vector<std::uint32_t> values;
+        values.reserve(static_cast<std::size_t>(count));
+        for (int i = 0; i < count; ++i) {
+            values.push_back(stream.nextU32());
+        }
+        return values;
     }
-    return values;
-}
 
-// Pearson chi-square statistic of the counts against a uniform expectation (test-only floating point).
-long double chiSquare(const std::vector<std::int64_t>& counts, std::int64_t samples) {
-    const long double expected = static_cast<long double>(samples) / static_cast<long double>(counts.size());
-    long double sum = 0.0L;
-    for (const std::int64_t observed : counts) {
-        const long double diff = static_cast<long double>(observed) - expected;
-        sum += diff * diff / expected;
+    // Pearson chi-square statistic of the counts against a uniform expectation (test-only floating point).
+    long double chiSquare(const std::vector<std::int64_t>& counts, std::int64_t samples) {
+        const long double expected =
+            static_cast<long double>(samples) / static_cast<long double>(counts.size());
+        long double sum = 0.0L;
+        for (const std::int64_t observed : counts) {
+            const long double diff = static_cast<long double>(observed) - expected;
+            sum += diff * diff / expected;
+        }
+        return sum;
     }
-    return sum;
+
+    // Critical value of chi-square with 100 degrees of freedom at p = 0.001.
+    constexpr long double kChiSquare100At001 = 149.449L;
+
 }
-
-// Critical value of chi-square with 100 degrees of freedom at p = 0.001.
-constexpr long double kChiSquare100At001 = 149.449L;
-
-} // namespace
 
 // Known-answer vectors from Random123 kat_vectors (philox4x32 10 rounds).
 TEST_CASE("philox4x32_10 matches the Random123 known-answer vectors", "[core][random]") {
@@ -56,8 +58,9 @@ TEST_CASE("philox4x32_10 matches the Random123 known-answer vectors", "[core][ra
             PhiloxCounter{0xd16cfe09U, 0x94fdccebU, 0x5001e420U, 0x24126ea1U});
 }
 
-// C++26 std::philox4x32 ([rand.eng.philox]) built on the same block function: key = {default_seed, 0}, the counter
-// is a 128-bit integer with word 0 least significant, starting at 0, and each block yields its words in order.
+// C++26 std::philox4x32 ([rand.eng.philox]) built on the same block function: key = {default_seed, 0}, the
+// counter is a 128-bit integer with word 0 least significant, starting at 0, and each block yields its words
+// in order.
 TEST_CASE("philox4x32_10 reproduces the std::philox4x32 engine check value", "[core][random]") {
     constexpr std::uint32_t kDefaultSeed = 20111115U;
     const PhiloxKey key{kDefaultSeed, 0};

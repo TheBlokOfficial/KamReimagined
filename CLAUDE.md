@@ -27,7 +27,8 @@ Odtwarzamy grę RTS **Knights and Merchants** (2000) na własnej, modułowej arc
 - [docs/decisions/](docs/decisions/): ADR-y. Status `Proposed` nie wiąże.
 
 ## Twarde reguły kodu
-- C++20, CMake ≥ 3.28, Ninja, MinGW-w64 (GCC) z CLion. Ostrzeżenia są błędami. Formatowanie: `.clang-format`.
+- C++20, CMake ≥ 3.28, Ninja, MinGW-w64 (GCC) z CLion. Ostrzeżenia są błędami. Formatowanie: `.clang-format`, bez komentarzy
+  `// namespace ...` przy zamykających klamrach.
 - Wszystkie biblioteki są budowane z projektem i dołączane do gry; użytkownik niczego nie instaluje osobno.
 - Namespace `kr::<module>`. Nagłówki publiczne: `src/<module>/include/kr/<module>/*.hpp`, implementacja: `src/<module>/src/`.
 - Nazewnictwo: typy `PascalCase`, funkcje i zmienne `camelCase`, pola prywatne `m_camelCase`, stałe `kPascalCase`,
@@ -50,6 +51,7 @@ $cl = "D:\Programy\JetBrains\CLion 2026.2.3.1\bin"
 $env:PATH = "$cl\cmake\win\x64\bin;$cl\ninja\win\x64;$cl\mingw\bin;$env:PATH"
 $env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397"   # testy na prawdziwych danych gry
 ```
+Formatowanie: `& "$cl\..\plugins\clion-radler\DotFiles\windows-x64\clang-format.exe" -i <pliki>` (clang-format dołączony do CLion).
 Jeśli katalog CLion nie istnieje (zmienia się po aktualizacji), znajdź `CLion*` w `D:\Programy\JetBrains`.
 ```
 cmake --preset debug

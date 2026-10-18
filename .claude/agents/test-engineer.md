@@ -16,6 +16,7 @@ Rules:
 - Test observable behaviour through public headers, not internals.
 - For simulation: include determinism checks (same seed + same commands → identical state hash) where relevant.
 - When the brief cites a research doc with original-game numbers, encode those numbers as expectations and cite the doc.
+- Run clang-format -i on every test file you changed (path: CLAUDE.md, Build section).
 - Run the tests and report real results.
 
 Return only: STATUS, files added/changed, test results (passed/failed counts, failing names), bugs found. Max 200 words.

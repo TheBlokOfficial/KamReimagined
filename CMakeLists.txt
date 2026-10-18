@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 project(KamReimagined
     VERSION 0.0.1
     DESCRIPTION "Knights and Merchants remake with a modular C++ architecture"
-    LANGUAGES CXX C) # C only for third-party sources (zlib, stb_image)
+    LANGUAGES CXX C) # C only for third-party sources (zlib, stb_image, glad, GLFW)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

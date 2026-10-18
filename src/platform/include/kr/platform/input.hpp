@@ -1,0 +1,126 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace kr::platform {
+
+    // Keys the game reacts to. Shift, Ctrl, Plus and Minus each stand for several physical keys (left/right,
+    // main block/keypad); they count as down while any of them is held.
+    enum class Key : std::uint8_t {
+        A,
+        B,
+        C,
+        D,
+        E,
+        F,
+        G,
+        H,
+        I,
+        J,
+        K,
+        L,
+        M,
+        N,
+        O,
+        P,
+        Q,
+        R,
+        S,
+        T,
+        U,
+        V,
+        W,
+        X,
+        Y,
+        Z,
+        Num0,
+        Num1,
+        Num2,
+        Num3,
+        Num4,
+        Num5,
+        Num6,
+        Num7,
+        Num8,
+        Num9,
+        Left,
+        Right,
+        Up,
+        Down,
+        Escape,
+        Space,
+        Shift,
+        Ctrl,
+        F1,
+        F2,
+        F3,
+        F4,
+        F5,
+        F6,
+        F7,
+        F8,
+        F9,
+        F10,
+        F11,
+        F12,
+        Plus,  // '=' / '+' key of the main block and keypad '+'
+        Minus, // '-' key of the main block and keypad '-'
+        Count
+    };
+
+    enum class MouseButton : std::uint8_t { Left, Right, Middle, Count };
+
+    struct PointerPosition {
+        float x = 0.0F; // framebuffer pixels, origin at the top-left corner
+        float y = 0.0F;
+    };
+
+    struct ScrollDelta {
+        float x = 0.0F; // positive = right
+        float y = 0.0F; // positive = away from the user (wheel up)
+    };
+
+    // Input state for one frame. The window feeds it events while polling; the game reads it afterwards.
+    // "Pressed" and "released" are edges seen since the last beginFrame(), so a tap shorter than a frame
+    // reports both while isDown() is already false again.
+    class Input {
+    public:
+        [[nodiscard]] bool isDown(Key key) const noexcept;
+        [[nodiscard]] bool wasPressed(Key key) const noexcept;
+        [[nodiscard]] bool wasReleased(Key key) const noexcept;
+
+        [[nodiscard]] bool isDown(MouseButton button) const noexcept;
+        [[nodiscard]] bool wasPressed(MouseButton button) const noexcept;
+        [[nodiscard]] bool wasReleased(MouseButton button) const noexcept;
+
+        [[nodiscard]] PointerPosition pointer() const noexcept { return m_pointer; }
+        [[nodiscard]] ScrollDelta scroll() const noexcept {
+            return m_scroll;
+        } // accumulated since beginFrame()
+
+        // Event feed (called by Window; public so the state machine is testable without a window).
+        void beginFrame() noexcept; // clears edges and scroll; held keys and the pointer stay
+        void onKey(Key key, bool down) noexcept;
+        void onMouseButton(MouseButton button, bool down) noexcept;
+        void onPointerMoved(PointerPosition position) noexcept;
+        void onScroll(ScrollDelta delta) noexcept;
+
+    private:
+        // Per logical button: how many physical keys hold it, plus this frame's edges.
+        struct ButtonState {
+            std::uint8_t heldCount = 0;
+            bool pressed = false;
+            bool released = false;
+        };
+
+        static void apply(ButtonState& state, bool down) noexcept;
+
+        std::array<ButtonState, static_cast<std::size_t>(Key::Count)> m_keys{};
+        std::array<ButtonState, static_cast<std::size_t>(MouseButton::Count)> m_buttons{};
+        PointerPosition m_pointer{};
+        ScrollDelta m_scroll{};
+    };
+
+}

@@ -1,0 +1,13 @@
+kr_add_module(platform
+        DEPS core
+        SOURCES
+        src/input.cpp
+        src/window.cpp)
+
+# glad is PUBLIC: kr/platform/gl.hpp exposes the GL API to the modules above (render).
+# GLFW stays PRIVATE: the public headers never mention it.
+target_link_libraries(kr_platform
+        PUBLIC thirdparty::glad
+        PRIVATE thirdparty::glfw)
+# glad provides the GL declarations; GLFW must not pull in the system <GL/gl.h>.
+target_compile_definitions(kr_platform PRIVATE GLFW_INCLUDE_NONE)

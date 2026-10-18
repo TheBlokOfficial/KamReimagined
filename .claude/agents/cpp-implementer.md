@@ -19,6 +19,8 @@ Rules:
   no pointer-value dependence, RNG only via the sim RNG.
 - No global singletons. No new third-party dependency unless the brief explicitly approves it (architect's D2 decision).
 - Match surrounding style; small focused functions; comment the "why", not the "what".
+- Before building for the report, run clang-format -i on every .cpp/.hpp you changed (path: CLAUDE.md, Build
+  section; never on third_party/). Hand formatting does not count.
 - Build and run the tests before reporting (`cmake --build --preset debug`, `ctest --preset debug`).
 - Do not commit unless the brief says so.
 
