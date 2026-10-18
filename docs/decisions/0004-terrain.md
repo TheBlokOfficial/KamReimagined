@@ -62,13 +62,13 @@ Pytania z [przeglądu §10](../design/reviews/terrain.md). Pełne brzmienie tam.
 
 | # | Pytanie (skrót) | Adresat | Blokuje |
 |---|---|---|---|
-| Q1 | Wyczerpywanie złóż kamienia i rud: sekwencje ID etapów, progi ilości, kafel po wyczerpaniu | `kam-researcher` | P7, model `deposit` |
-| Q2 | Pola zboża i winnice: zmiana ID kafla czy nakładka, ID i etapy, stan po usunięciu pola | `kam-researcher` | P7 |
+| Q1 | ~~Wyczerpywanie złóż~~ Rozstrzygnięte: [terrain-resources.md](../research/kam-remake/terrain-resources.md) §Q1. Remake koduje etap w ID kafla; u nas `deposit` w stanie, ID etapu z tabeli danych (pkt 4). Otwarte: `ResProductionX` z `houses.dat` (importer). | — | — |
+| Q2 | ~~Pola i winnice~~ Rozstrzygnięte: tamże §Q2 (kafel + obiekt + `FieldAge`); u nas `fieldStage` + tabela wyglądu. | — | — |
 | Q3 | Ile kafli kampanii i misji nie przechodzi round-tripu; czy blok 357..596 ma `CornersTerKinds` | narzędzie konwersji (prototyp) | P3, rozmiar override |
 | Q4 | Pivoty sprite'ów obiektów: na wierzchołku czy na środku kafla | importer zasobów | tylko render |
 | Q5 | Czy akceptujemy trasy długie różne od A* Remake'a | ADR pathfindingu | D-6 |
 | Q6 | Dokładne czasy odsłaniania i zanikania mgły | `kam-researcher` | ADR mgły wojny |
-| Q7 | Czy budowa domu zmienia wysokości wierzchołków, kiedy i o ile | `kam-researcher` | zdarzenia `Height` |
+| Q7 | ~~Spłaszczanie pod dom~~ Rozstrzygnięte: tamże §Q7 (tylko przy kopaniu placu, `h' = Round((avg+h)/2)`; Delphi `Round` zaokrągla bankiersko, u nas odpowiednik całkowity z testem); wynik zmiany wysokości idzie przez `TerrainDirty`. | — | — |
 
 Decyzje użytkownika (gust), nie blokują tego ADR-a:
 
