@@ -17,11 +17,13 @@ Zmiany w nim wprowadzamy świadomie (commit `docs(workflow): ...`).
 |---|---|---|
 | **D0 – rutyna** | Nazwy, drobne refaktory, kolejność zadań, wybór agenta, poprawki testów | Architekt, bez pytania. |
 | **D1 – techniczna, odwracalna** | Struktura modułu, wewnętrzne API, mała biblioteka header-only | Architekt decyduje, zapisuje krótko w raporcie lub ADR. |
-| **D2 – architektoniczna** | Nowa zależność zewnętrzna, granice modułów, formaty danych, model symulacji | Architekt proponuje ADR (`Proposed`), **użytkownik akceptuje**. |
-| **D3 – strategiczna / nieodwracalna** | Zakres gry, licencje, publikacja, usuwanie historii, force-push | Tylko użytkownik. |
+| **D2 – architektoniczna, pragmatyczna** | Nowa zależność zewnętrzna, granice modułów, formaty danych, model symulacji, algorytmy | Architekt decyduje po przeglądzie (`design-reviewer`, `tech-scout`) i od razu zapisuje ADR jako `Accepted`. Użytkownik dostaje informację w raporcie i może decyzję odwołać. |
+| **D3 – preferencja, kierunek, nieodwracalne** | Gust i odczucie (wygląd, feeling rozgrywki), odstępstwa widoczne dla gracza, ogólny kierunek i zakres gry, licencje, publikacja, usuwanie historii, force-push | Tylko użytkownik. |
 
-Gdy architekt jest zablokowany decyzją D2/D3 — pyta **jednym, konkretnym pytaniem** z rekomendacją, a w międzyczasie
-kontynuuje pracę, której decyzja nie blokuje.
+**Zasada podziału:** jeśli opcje da się obiektywnie ocenić jako lepszą i gorszą (jakość, wydajność, modułowość, koszt),
+decyduje architekt. Jeśli wybór zależy od gustu, preferencji lub kierunku projektu, decyduje użytkownik.
+Gdy architekt czeka na decyzję D3, pyta **jednym, konkretnym pytaniem** z rekomendacją, a w międzyczasie kontynuuje
+pracę, której decyzja nie blokuje.
 
 ## 3. Raportowanie (architekt → użytkownik)
 
@@ -82,6 +84,11 @@ Definicje: `.claude/agents/*.md`. Każdy ma tylko potrzebne narzędzia.
 | `docs-writer` | Dokumentacja, ADR-y z notatek architekta | Tak (tylko `docs/`, `*.md`) | haiku |
 | `design-reviewer` | Rozdziela zachowanie obserwowalne od wnętrza, wyłapuje kopiowanie rozwiązań Remake'a 1:1, proponuje lepsze | Nie (tylko raport w `docs/design/reviews/`) | opus |
 | `tech-scout` | Porównanie bibliotek i narzędzi ze źródeł w sieci przed decyzją D2 | Nie (tylko raport w `docs/research/tech-stack/`) | sonnet |
+
+| `session-doctor` | Zdrowie pracy agentowej: koszt tokenów, szybkość, jakość delegowania, zgodność z workflow, jakość dokumentów procesu | Nie (tylko raport w `docs/process/session-reviews/`) | sonnet |
+
+`session-doctor` wywołujemy sporadycznie: po sesji kosztownej lub problematycznej albo co kilka sesji. Pracuje na metrykach
+z `tools/session-metrics/session_metrics.ps1`, nigdy na surowych transkryptach. Poprawki z jego raportu wprowadza architekt.
 
 **Ścieżka mechaniki:** `kam-researcher` (co gracz widzi + liczby) → `design-reviewer` (jak to zrobić najlepiej) →
 ADR / brief → `cpp-implementer` + `test-engineer` (testy z liczbami z oryginału) → `code-reviewer`.
