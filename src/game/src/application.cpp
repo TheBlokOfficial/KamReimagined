@@ -1,14 +1,24 @@
 #include <kr/core/version.hpp>
+#include <kr/data/rxx_file.hpp>
+#include <kr/data/terrain_base_tiles.hpp>
 #include <kr/game/application.hpp>
+#include <kr/game/camera.hpp>
 #include <kr/game/fixed_step_loop.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
+#include <kr/render/terrain_appearance.hpp>
+#include <kr/render/terrain_renderer.hpp>
+#include <kr/sim/terrain_generator.hpp>
+#include <kr/sim/world.hpp>
 
+#include <algorithm>
 #include <charconv>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace kr::game {
 
@@ -17,11 +27,24 @@ namespace {
 constexpr int kInitialWidth = 1280;
 constexpr int kInitialHeight = 720;
 constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
+constexpr std::int32_t kMapEdge = 128;
+// Longest frame the camera integrates, so a stall (window drag, breakpoint) does not fling the view
+// away.
+constexpr float kMaxCameraStepSeconds = 0.1F;
 
 std::optional<std::int64_t> parsePositive(std::string_view text) noexcept {
     std::int64_t value = 0;
     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
     if (error != std::errc{} || end != text.data() + text.size() || value <= 0) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+std::optional<std::uint64_t> parseUnsigned(std::string_view text) noexcept {
+    std::uint64_t value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (text.empty() || error != std::errc{} || end != text.data() + text.size()) {
         return std::nullopt;
     }
     return value;
@@ -52,21 +75,69 @@ private:
     std::int64_t m_refreshStartNs = 0;
 };
 
+// Game files loaded before the window opens, so a bad installation fails fast with a clear message.
+struct StartupAssets {
+    std::vector<data::TerrainBaseTile> baseTiles;
+    std::vector<data::RxxSprite> tileset;
+};
+
+std::filesystem::path resolveKamDir(const ApplicationOptions& options) {
+    if (!options.kamDir.empty()) {
+        return options.kamDir;
+    }
+    const char* fromEnvironment = std::getenv("KR_KAM_REMAKE_DIR");
+    return fromEnvironment != nullptr ? std::filesystem::path(fromEnvironment)
+                                      : std::filesystem::path();
+}
+
+std::optional<StartupAssets> loadStartupAssets(const ApplicationOptions& options,
+                                               std::string& error) {
+    const std::filesystem::path kamDir = resolveKamDir(options);
+    if (kamDir.empty()) {
+        error = "no KaM Remake directory: pass --kam-dir <path> or set KR_KAM_REMAKE_DIR";
+        return std::nullopt;
+    }
+    auto baseTiles = data::readTerrainBaseTiles(options.dataDir / "terrain" / "base_tiles.txt");
+    if (!baseTiles.ok()) {
+        error = baseTiles.error;
+        return std::nullopt;
+    }
+    // Reading the .rxx directly is a temporary shortcut ADR-0003 allows until the asset importer
+    // exists.
+    const std::filesystem::path tilesetPath = kamDir / "data" / "Sprites" / "Tileset.rxx";
+    auto tileset = data::readRxx(tilesetPath, data::RxxLayout::Standard);
+    if (!tileset.ok()) {
+        error = "cannot load '" + tilesetPath.string() +
+                "': " + std::string(data::toString(tileset.error));
+        return std::nullopt;
+    }
+    return StartupAssets{std::move(baseTiles.kinds), std::move(tileset.file.sprites)};
+}
+
 class Application {
 public:
-    Application(platform::Window window, const ApplicationOptions& options)
-        : m_window(std::move(window)), m_options(options), m_title(baseTitle()) {}
+    Application(platform::Window window, render::TerrainRenderer terrainRenderer,
+                const ApplicationOptions& options)
+        : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
+          m_world(sim::generateTerrain({kMapEdge, kMapEdge, options.seed})),
+          m_terrainRenderer(std::move(terrainRenderer)) {
+        m_terrainRenderer.setTerrain(m_world.terrainView(), options.seed);
+        m_camera.centreX = static_cast<float>(kMapEdge) * 0.5F;
+        m_camera.centreY = static_cast<float>(kMapEdge) * 0.5F;
+    }
 
     int run() {
         std::int64_t previousNs = m_clock.nowNs();
         std::int64_t frames = 0;
         while (!m_window.shouldClose()) {
             m_window.pollEvents();
-            handleInput();
 
             const std::int64_t nowNs = m_clock.nowNs();
-            const FrameSteps steps = m_loop.advance(nowNs - previousNs);
+            const std::int64_t elapsedNs = nowNs - previousNs;
             previousNs = nowNs;
+            handleInput(static_cast<float>(elapsedNs) * 1.0e-9F);
+
+            const FrameSteps steps = m_loop.advance(elapsedNs);
             for (int i = 0; i < steps.ticks; ++i) {
                 simulateTick();
             }
@@ -75,7 +146,7 @@ public:
             m_window.swapBuffers();
 
             ++frames;
-            m_title.onFrame(m_window, nowNs, m_tickCount);
+            m_title.onFrame(m_window, nowNs, m_world.tickCount());
             if (m_options.maxFrames && frames >= *m_options.maxFrames) {
                 break;
             }
@@ -90,20 +161,30 @@ private:
                std::to_string(version.minor) + "." + std::to_string(version.patch);
     }
 
-    void handleInput() {
-        if (m_window.input().wasPressed(platform::Key::Escape)) {
+    void handleInput(float seconds) {
+        const platform::Input& input = m_window.input();
+        if (input.wasPressed(platform::Key::Escape)) {
             m_window.requestClose();
         }
+        const sim::TerrainView terrain = m_world.terrainView();
+        updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), terrain.width,
+                     terrain.height);
     }
 
-    // The simulation is not wired in yet; the tick only counts, so the title shows the 10 Hz cadence.
-    void simulateTick() { ++m_tickCount; }
+    void simulateTick() {
+        m_world.tick();
+        m_terrainRenderer.update(m_world.terrainView(), m_world.lastTerrainDirty());
+    }
 
+    // The terrain is static between ticks, so alpha has nothing to interpolate yet.
     void render(float /*alpha*/) {
         const platform::FramebufferSize size = m_window.framebufferSize();
         glViewport(0, 0, size.width, size.height);
-        glClearColor(0.12F, 0.16F, 0.10F, 1.0F);
+        glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
         glClear(GL_COLOR_BUFFER_BIT);
+        if (size.width > 0 && size.height > 0) {
+            m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height});
+        }
     }
 
     platform::Window m_window;
@@ -111,7 +192,9 @@ private:
     platform::Clock m_clock;
     FixedStepLoop m_loop;
     TitleStats m_title;
-    std::int64_t m_tickCount = 0;
+    sim::World m_world;
+    render::TerrainRenderer m_terrainRenderer;
+    Camera m_camera;
 };
 
 } // namespace
@@ -120,17 +203,37 @@ CommandLineResult parseCommandLine(std::span<const std::string_view> args) {
     CommandLineResult result;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::string_view arg = args[i];
+        const bool hasValue = i + 1 < args.size();
         if (arg == "--frames") {
-            if (i + 1 >= args.size()) {
-                result.error = "--frames needs a positive frame count";
-                return result;
-            }
-            const auto frames = parsePositive(args[++i]);
+            const auto frames = hasValue ? parsePositive(args[++i]) : std::nullopt;
             if (!frames) {
-                result.error = "--frames needs a positive frame count, got '" + std::string(args[i]) + "'";
+                result.error = "--frames needs a positive frame count";
+                if (hasValue) {
+                    result.error += ", got '" + std::string(args[i]) + "'";
+                }
                 return result;
             }
             result.options.maxFrames = frames;
+            continue;
+        }
+        if (arg == "--seed") {
+            const auto seed = hasValue ? parseUnsigned(args[++i]) : std::nullopt;
+            if (!seed) {
+                result.error = "--seed needs a non-negative integer";
+                if (hasValue) {
+                    result.error += ", got '" + std::string(args[i]) + "'";
+                }
+                return result;
+            }
+            result.options.seed = *seed;
+            continue;
+        }
+        if (arg == "--kam-dir") {
+            if (!hasValue || args[i + 1].empty()) {
+                result.error = "--kam-dir needs the KaM Remake directory";
+                return result;
+            }
+            result.options.kamDir = std::filesystem::path(args[++i]);
             continue;
         }
         result.error = "unknown argument '" + std::string(arg) + "'";
@@ -140,12 +243,32 @@ CommandLineResult parseCommandLine(std::span<const std::string_view> args) {
 }
 
 int runApplication(const ApplicationOptions& options) {
-    auto created = platform::Window::create(kInitialWidth, kInitialHeight, std::string(core::engineName()));
+    std::string error;
+    auto assets = loadStartupAssets(options, error);
+    if (!assets) {
+        std::fprintf(stderr, "error: %s\n", error.c_str());
+        return 1;
+    }
+    auto created =
+        platform::Window::create(kInitialWidth, kInitialHeight, std::string(core::engineName()));
     if (!created.ok()) {
         std::fprintf(stderr, "error: %s\n", created.error.c_str());
         return 1;
     }
-    Application application(std::move(*created.window), options);
+    auto terrainRenderer = render::TerrainRenderer::create(
+        assets->tileset, render::TerrainStyle(std::move(assets->baseTiles)));
+    if (!terrainRenderer.ok()) {
+        std::fprintf(stderr, "error: %s\n", terrainRenderer.error.c_str());
+        return 1;
+    }
+    if (const std::size_t layers = terrainRenderer.renderer->tileLayerCount();
+        layers < assets->tileset.size()) {
+        // Base tiles are all far below the limit; only later sprites (transition masks) are missing.
+        std::fprintf(stderr, "warning: GPU holds %zu of the %zu tileset sprites\n", layers,
+                     assets->tileset.size());
+    }
+    assets.reset(); // the tileset now lives on the GPU
+    Application application(std::move(*created.window), std::move(*terrainRenderer.renderer), options);
     return application.run();
 }
 

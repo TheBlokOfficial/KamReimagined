@@ -1,5 +1,6 @@
 kr_add_module(game
-        DEPS core platform
+        DEPS core platform data sim render
         SOURCES
         src/application.cpp
+        src/camera.cpp
         src/fixed_step_loop.cpp)

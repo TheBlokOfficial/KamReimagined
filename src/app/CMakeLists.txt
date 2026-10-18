@@ -2,6 +2,18 @@ add_executable(kam_reimagined src/main.cpp)
 target_link_libraries(kam_reimagined PRIVATE kr::game)
 kr_set_warnings(kam_reimagined)
 
+# The game's own data files ship in data/ next to the executable (see ApplicationOptions::dataDir).
+# A file-level rule rather than POST_BUILD, so editing a data file re-copies it without relinking the game.
+set(KR_BASE_TILES_SOURCE "${PROJECT_SOURCE_DIR}/assets_src/terrain/base_tiles.txt")
+set(KR_BASE_TILES_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/data/terrain/base_tiles.txt")
+add_custom_command(OUTPUT "${KR_BASE_TILES_OUTPUT}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/data/terrain"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${KR_BASE_TILES_SOURCE}" "${KR_BASE_TILES_OUTPUT}"
+        DEPENDS "${KR_BASE_TILES_SOURCE}"
+        COMMENT "Copying game data files")
+add_custom_target(kam_reimagined_data ALL DEPENDS "${KR_BASE_TILES_OUTPUT}")
+add_dependencies(kam_reimagined kam_reimagined_data)
+
 # Ship the MinGW thread runtime next to the executable so the game runs outside CLion.
 if (MINGW)
     get_filename_component(KR_MINGW_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
