@@ -58,7 +58,8 @@ public:
     // ours by less than 1/65536.
     Fixed nextFixed(Fixed max) noexcept;
 
-    // KaMRandomS2(range): KaMRandom(Round(range * 20000) + 1) / 10000 - range, in [-range, range].
+    // KaMRandomS2(range): KaMRandom(Round(range * 20000) + 1) / 10000 - range, roughly in [-range, range].
+    // The upper end can exceed range by a few raw units (1/10000 quantisation), exactly like Remake.
     // Precondition: range >= 0. Same rounding notes as nextFixed.
     Fixed nextFixedSigned(Fixed range) noexcept;
 

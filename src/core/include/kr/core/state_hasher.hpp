@@ -48,6 +48,10 @@ public:
         add(static_cast<std::underlying_type_t<E>>(value));
     }
 
+    // Any other type (long, char, floating point, ...) must not silently convert to bool or an integer.
+    template <class T>
+    void add(T value) = delete;
+
     // Raw bytes without a length prefix; add the length first if adjacent spans could be ambiguous.
     void addBytes(std::span<const std::byte> bytes) noexcept;
 

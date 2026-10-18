@@ -1,5 +1,6 @@
 #include <kr/core/rng.hpp>
 
+#include <algorithm>
 #include <cassert>
 
 namespace kr::core {
@@ -68,7 +69,10 @@ std::int32_t Rng::next(std::int32_t max) noexcept {
 }
 
 std::int32_t Rng::nextSigned(std::int32_t range) noexcept {
-    assert(range >= 0 && range < (std::int32_t{1} << 30) && "Rng::nextSigned: range out of bounds");
+    constexpr std::int32_t kMaxRange = (std::int32_t{1} << 30) - 1;
+    assert(range >= 0 && range <= kMaxRange && "Rng::nextSigned: range out of bounds");
+    // Clamp so release builds never overflow range * 2 + 1.
+    range = std::clamp(range, std::int32_t{0}, kMaxRange);
     return next(range * 2 + 1) - range;
 }
 

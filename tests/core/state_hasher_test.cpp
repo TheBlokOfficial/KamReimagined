@@ -17,6 +17,12 @@ constexpr std::uint64_t hashOfByte() {
 }
 static_assert(StateHasher{}.value() == 0xcbf29ce484222325ULL);
 static_assert(hashOfByte() == 0xaf63dc4c8601ec8cULL);
+
+// Types without a canonical width must not silently convert to bool or an integer.
+template <class T>
+concept Hashable = requires(StateHasher h, T v) { h.add(v); };
+static_assert(Hashable<std::int32_t> && Hashable<bool> && Hashable<Fixed> && Hashable<Color>);
+static_assert(!Hashable<long> && !Hashable<char> && !Hashable<double>);
 } // namespace
 
 TEST_CASE("StateHasher matches FNV-1a-64 test vectors", "[core][hash]") {
