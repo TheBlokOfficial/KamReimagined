@@ -32,7 +32,8 @@ kr_add_tests(platform
 kr_add_tests(render
     SOURCES
         render/terrain_appearance_test.cpp
-        render/terrain_view_math_test.cpp)
+        render/terrain_view_math_test.cpp
+        render/terrain_picking_test.cpp)
 
 # GPU tests open a window and need a GL 4.6 driver, so they live in their own executable with the CTest label
 # `gpu` (exclude with `ctest -LE gpu`). Without a usable context they report SKIP (Catch2 exit code 4).
