@@ -1,6 +1,6 @@
 # Teren, siatka świata i skala mapy
 
-> Status: szkic. Szczegółowy projekt powstanie jako ADR-0004 po researchu (lista na końcu).
+> **Status: zastąpiony przez [ADR-0004](../decisions/0004-terrain.md) (Accepted, 2026-10-18).** Obowiązują ADR-0004 i [przegląd](reviews/terrain.md). Ten dokument zostaje jako zapis obserwacji i historii szkicu. Fragmenty sprzeczne z ADR-0004 są poniżej poprawione lub oznaczone.
 
 ## Obserwacje z oryginału (screeny edytora i debugu KaM Remake r16397)
 - **Etykieta na środku kafla:** `ID-rotacja-[C]-8`, np. `37-0-C-8`.
@@ -10,7 +10,7 @@
   To prawdopodobnie ID kafla reprezentującego dany rodzaj.
   Wspólny wierzchołek sąsiednich kafli dostaje więc 4 osobne wpisy, które mogą się nie zgadzać. Stąd niejednoznaczność.
 - **Wysokość:** osobny tryb debugu pokazuje wartość w wierzchołkach.
-- **Obiekty** (drzewa, rośliny, kamienie, gałęzie) i **zwierzęta** (wilki itp.) stoją i poruszają się **na wierzchołkach** siatki, nie na środkach kafli.
+- **Obiekty** (drzewa, rośliny, kamienie, gałęzie) i **zwierzęta** (wilki itp.) stoją i poruszają się **na wierzchołkach** siatki, nie na środkach kafli. To obserwacja wizualna. Logika obiektów i jednostek jest na kaflach (ADR-0004 pkt 1). Pivot renderu sprite'ów to pytanie Q4 w przeglądzie.
 - **Pędzel terenu w edytorze:**
   - ~30 rodzajów w 6 grupach: trawy, piach/mieszane, bagno/woda, śnieg/lód, kamień/góry, złoża/lawa;
   - 6 rodzajów masek przejść: brak, Soft1–3, Straight, Gradient;
@@ -27,42 +27,42 @@
   - render: animacje, oświetlenie, cienie, warstwy 1–3, siatka;
   - gra: prędkość ×300, pauza i savepoint przed tickiem N, własny seed.
 
-## Kluczowy wniosek: logika żyje na wierzchołkach, grafika na kaflach („dual grid”)
-Jednostki, obiekty i zwierzęta zajmują wierzchołki, a tekstury rysuje się na kaflach pomiędzy nimi.
-Przyjmujemy to jako zasadę modelu:
+## Kluczowy wniosek: logika na kaflach, rodzaj i wysokość na wierzchołkach (ADR-0004)
+Korekta względem pierwotnego szkicu. Komórka logiczna to **kafel**, nie wierzchołek. Przeniesienie o pół kafla zmieniłoby współrzędne misji i pozycje obiektów (przegląd §0 pkt 1).
 
-- **Komórka logiczna = wierzchołek siatki.** Przechowuje rodzaj terenu, wysokość, obiekt, przechodniość, zajętość, właściciela, mgłę wojny.
-- **Kafel graficzny = kwadrat między 4 wierzchołkami.** Jego wygląd jest **w całości wyliczany** z rodzajów terenu jego 4 rogów (klasyczny *dual-grid autotiling*).
-- Każdy wierzchołek ma **jeden** rodzaj terenu. Niezgodność rogów sąsiednich kafli jest niemożliwa z definicji.
-- Przechodniość, możliwość budowy i zasoby (kamień, złoto…) wynikają z rodzaju terenu wierzchołka (właściwości rodzaju w danych), a nie z ID kafla.
+- **Komórka logiczna = kafel** (jednostki, domy, obiekty, drogi, pola, właściciel, mgła).
+- **Wierzchołek** = rodzaj terenu (`kind: u8`), wysokość (`height: u8`), zajętość przekątnej. Każdy wierzchołek ma **jeden** rodzaj, więc niezgodność rogów sąsiednich kafli jest niemożliwa.
+- **Kafel graficzny** = kwadrat między 4 wierzchołkami. Wygląd wynika z oryginalnego kafla (override, `Combo`, maski), a flagi z 4 rogów, trzymane w cache.
+- Przechodniość, budowa i zasoby: flagi kafla z reguły rogów Remake'a (`computeTileFlags`). Złoża i pola to stan per kafel (`deposit`, `fieldStage`), nie rodzaj terenu.
 
 ## Zasady renderowania terenu
 1. **Oryginalna grafika ma pierwszeństwo.** Z `tiles.json` budujemy tabelę: rodzaje w 4 rogach (z rotacjami) → lista oryginalnych kafli.
-   - Kafel jednolity losuje wariant deterministycznie (hash pozycji).
+   - Mapy oryginału zachowują zapisany wariant i rotację kafla.
+   - Nowe i zmienione kafle dostają wariant z hasha `(x, y, mapSeed)`, stałego i przypiętego testem (ADR-0004 pkt 8).
    - Kafel przejściowy używa oryginalnego kafla przejścia, jeśli taki istnieje.
-2. **Blend proceduralny tylko jako wyjątek** tam, gdzie oryginał nie ma kafla. Używa oryginalnych masek Soft/Straight/Gradient.
-3. **Graf dozwolonych przejść:** edytor i generator nie stawiają obok siebie rodzajów bez ręcznego przejścia i wstawiają teren pośredni. Kombinacje 3+ rodzajów są eliminowane u źródła.
-4. **Opcjonalne nadpisanie wariantu kafla** (odpowiednik „płytki dodanej ręcznie”). Dozwolone tylko warianty zgodne z rogami.
-5. **Wysokość i cieniowanie w vertex shaderze:** przesunięcie Y, rozjaśnianie wzniesień i przyciemnianie dolin według formuły z oryginału.
-6. **Konwersja oryginalnych map:** rodzaj wierzchołka wybieramy z 4 sąsiednich kafli (głosowanie, przy remisie priorytet rodzaju). Raport konwersji wskazuje miejsca niejednoznaczne.
+2. **Maski jako fallback** tam, gdzie oryginał nie ma kafla dla pary rodzajów. Używa masek Soft1–3/Straight/Gradient, kompozycja w shaderze, bez szumu (szum to odstępstwo D-4).
+3. **Graf przejść:** pierwotnie planowana blokada (3+ rodzajów eliminowane u źródła) jest **odrzucona** w przeglądzie (§1 pkt 2.5). Zamiast tego miękka preferencja generatora (P8), a edytor dopuszcza wszystko z fallbackiem masek. Poza ADR-0004, TODO: osobna decyzja.
+4. **Nadpisanie kafla `TileOverride`** (ID kafla + rotacja) dla kafli specjalnych, np. wodospady, mosty, `tkCustom`. Zmiana rodzaju wierzchołka czyści override 4 sąsiednich kafli (ADR-0004 pkt 8).
+5. **Wysokość i światło:** przesunięcie Y o `H/33.333` kafla i światło wg formuły Remake'a w jednym przebiegu, w przestrzeni gamma (ADR-0004 pkt 10).
+6. **Konwersja oryginalnych map:** `ADDN/TILE`, jeśli plik go ma. Inaczej algorytm dokładności (1..5 wg `CornersTerKinds`) z deterministycznym tie-breakiem, a nie głosowanie. Round-trip wyglądu i flag; różnice zapisujemy jako override (ADR-0004 pkt 11).
 
 ## Skala mapy: do 1024×1024
-Remake ma limit 256×256 i według dyskusji na jego GitHubie większe mapy miały problemy z wydajnością. Cel: **512×512, docelowo 1024×1024** (to 16× więcej komórek niż 256²).
+Remake ma limit 256×256 i według dyskusji na jego GitHubie większe mapy miały problemy z wydajnością. Cel: **do 1024×1024** (to 16× więcej komórek niż 256²), bez stałych `MAX_MAP_SIZE` (ADR-0004 pkt 12).
 
 | System | Wymaganie |
 |---|---|
-| Pamięć | 1024² ≈ 1 mln wierzchołków. Dane per wierzchołek w zwartych tablicach SoA (kilkanaście–kilkadziesiąt B, czyli dziesiątki MB). Mgła wojny ~1 MB na gracza. |
-| Pathfinding | **Hierarchiczny:** podział na chunki (np. 32×32), graf portali między chunkami (HPA*), A* tylko lokalnie. Spójność obszarów (flood fill) jako szybki test osiągalności. Inkrementalna aktualizacja tylko zmienionych chunków (budowa, drogi). Deterministyczne rozstrzyganie remisów. |
+| Pamięć | 1024² ≈ 1 mln kafli i wierzchołków. Teren ok. 22 MB w `sim`, SoA row-major (ADR-0004 pkt 12). Mgła wojny ~1 MB na gracza. |
+| Pathfinding | Kierunek do rozstrzygnięcia w osobnym ADR (poza ADR-0004, pkt 15; pytanie Q5). Kandydat: **hierarchiczny** (chunki, HPA*, A* lokalnie), spójność obszarów (flood fill) jako test osiągalności, inkrementalna aktualizacja zmienionych chunków, deterministyczne remisy. |
 | Grupy wojsk | Rozważyć flow fields dla wielu jednostek z tym samym celem. |
 | Logistyka | Koszt trasy tragarzy z grafu hierarchicznego (drogi), bez pełnego A* dla każdej oferty. |
-| Render | Teren w chunkach z osobnymi buforami i cullingiem. Przebudowa tylko zmienionych chunków. |
-| Symulacja | Aktualizacje „co N-ty kafel” (wzrost roślin itp.) przeliczone tak, by tempo było niezależne od rozmiaru mapy. |
+| Render | Tekstury danych + vertex pulling; `glTexSubImage2D` tylko dla brudnych prostokątów (`TerrainDirty`). Chunkowanie po stronie renderu (przegląd §1 pkt 4.2, P5). |
+| Symulacja | Wzrost: skan co 200. kafla (`TERRAIN_PACE=200`), faza `index mod 200`. Tempo niezależne od rozmiaru mapy (ADR-0004 pkt 14). |
 | Współrzędne | `u16` na oś; fixed-point pozycji z zapasem na 1024. |
 
-## Research potrzebny przed ADR-0004
-- Potwierdzić, czy w Remake'u komórka logiczna (jednostki, przechodniość) to wierzchołek, czy kafel, oraz jak liczona jest przechodniość z kafli.
-- Znaczenie `C` i ostatniej liczby w etykiecie, rodzaje wyświetlane jako liczby (0/34/35/215).
-- Pokrycie tabeli przejść: które pary i kombinacje rogów mają oryginalne kafle.
-- Formuła oświetlenia i cieni wzgórz w `KM_RenderTerrain`.
-- Woda, lawa i animacje przy przejściach.
-- Co dokładnie było wąskim gardłem przy dużych mapach w Remake'u (wątki na GitHubie).
+## Research: stan (po ADR-0004)
+- Komórka logiczna i przechodniość: **zamknięte.** Logika na kaflach N×N, przechodniość z 4 rogów (ADR-0004 pkt 1, 3; research §1).
+- Znaczenie `C` i ostatniej liczby w etykiecie, rodzaje jako liczby (0/34/35/215): **zamknięte** (research §2).
+- Pokrycie tabeli przejść: częściowo. Ok. 60 z 406 par ma kafle, liczba przybliżona (research §3). Pełne pokrycie: TODO.
+- Formuła oświetlenia i cieni wzgórz: **zamknięte** (ADR-0004 pkt 10).
+- Woda, lawa i animacje przy przejściach: **zamknięte** (research §5; ADR-0004 pkt 9).
+- Wąskie gardło dużych map: **zamknięte** w przeglądzie §0 pkt 4 (mgła, flood fill, płaski A*). Mgła i pathfinding mają osobne ADR-y.

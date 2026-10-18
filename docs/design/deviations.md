@@ -5,9 +5,12 @@ Każda świadoma zmiana zachowania gry względem KaM / KaM Remake trafia tutaj.
 
 | # | Obszar | Oryginał | Reimagined | Powód | Status |
 |---|---|---|---|---|---|
-| 1 | Teren | Gotowe kafle przejść (np. piach+ziemia: róg / krawędź / ćwiartka) | Rodzaj terenu w wierzchołkach + blendowanie w shaderze z tekstur bazowych i masek | Dowolne połączenia, generowanie świata, gładsze przejścia | Proponowane (ADR-0003) |
+| 1 | Teren | Gotowe kafle przejść (np. piach+ziemia: róg / krawędź / ćwiartka) | Oryginalne kafle przejść i maski Remake'a tam, gdzie kafla brak. Rodzaj terenu w wierzchołkach, kompozycja w shaderze. Mapy oryginału wyglądają identycznie | Dowolne połączenia rodzajów w nowych mapach i generatorze, gładsze przejścia | Przyjęte (ADR-0004) |
 | 3 | Skala mapy | Maks. 256×256 | Do 1024×1024 (pathfinding hierarchiczny, render w chunkach) | Większe mapy | Proponowane |
-| 4 | Model siatki | ID kafla + rogi per kafel + warstwy (niejednoznaczne) | Dual grid: dane na wierzchołkach, wygląd kafla wyliczany | Jedno źródło prawdy | Proponowane |
+| 4 | Model siatki | ID kafla + rogi per kafel + warstwy (niejednoznaczne) | Logika (jednostki, domy, obiekty, przechodniość) na kaflach. Dual grid tylko dla rodzaju terenu i wysokości; flagi kafla z 4 rogów, w cache | Jedno źródło prawdy rodzaju, brak niezgodnych rogów. Widoczne w edytorze: malowanie rogów zamiast wybierania kafli | Przyjęte (ADR-0004) |
 | 2 | Symulacja | Floaty + kontrola tylko stanu RNG | Fixed-point + hash pełnego stanu | Pewny determinizm, wykrywanie desynców | Proponowane (ADR-0002) |
+| 5 | Teren: układy przekątne rogów | Przekątne układy rogów (A=D lub B=C) spłaszczane do wariantu „3 rogi”, przez co jeden róg jest tracony | Przekątne układy rysowane maską, bez spłaszczania | Dokładność wyglądu (D-2 z przeglądu terenu) | Przyjęte (ADR-0004) |
+| 6 | Teren: szum na krawędziach | Maski przejść bez szumu | Opcjonalny szum na krawędziach masek dla par bez oryginalnego kafla | Propozycja dla nowych i generowanych map (D-4) | **Propozycja, czeka na decyzję użytkownika** (domyślnie: bez szumu) |
+| 7 | Teren: filtrowanie tekstur | Filtrowanie kafli jak w Remake (TODO: tryb do potwierdzenia w researchu) | Wybór nearest lub wygładzania przy natywnych rozdzielczościach | Wygląd przy skalowaniu (D-5) | **Propozycja, czeka na decyzję użytkownika** (domyślnie: jak w Remake) |
 
 Kandydaci do omówienia: multiplayer (reconnect, obserwatorzy), generator map, natywne rozdzielczości i skalowanie UI, paleta kolorów graczy.

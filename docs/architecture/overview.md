@@ -3,7 +3,7 @@
 > Status: **szkic (faza 0).** Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
 
 ## Cele architektoniczne
-1. **Wierność 1:1** z oryginałem w rozgrywce i UI, przy kodzie zaprojektowanym od zera.
+1. **Wierność obserwowalna:** rozgrywka i UI mają być tą samą grą w odczuciu (zasady, liczby, czasy, wygląd), a wnętrze zaprojektowane od zera, nowocześnie. Odstępstwa widoczne dla gracza: [deviations.md](../design/deviations.md).
 2. **Deterministyczna symulacja** (lockstep multiplayer, replaye, testy regresji przez hash stanu).
 3. **Modułowość:** jasne warstwy, zależności tylko w dół, wymuszane przez CMake.
 4. **Data-driven:** definicje jednostek, budynków, towarów i receptur w danych, nie w kodzie.

@@ -3,6 +3,7 @@
 - **Status:** Accepted (2026-10-18, rewizja 3)
 - **Data:** 2026-10-18
 - **Poziom decyzji:** D2
+- **Zmieniony przez:** ADR-0004 (§4 teren)
 
 ## Kontekst
 - **Eksport z KaM Remake** daje grafikę jako `.rxx`, `.rxa` albo tysiące plików PNG, a dane domów i jednostek także jako CSV. Formaty: [data-formats.md](../research/kam-remake/data-formats.md). Inwentarz plików i źródeł: [asset-inventory.md](../research/kam-remake/asset-inventory.md).
@@ -21,7 +22,7 @@ Trzy warstwy, każda z jasną rolą:
 1. **Importer** (`tools/asset_import`): surowe pliki instalacji KaM Remake → PNG sprite'ów, maski i JSON z pivotami. Katalog instalacji podaje się jako argument; ścieżki użytkownika nie zapisujemy w repo. Eksport PNG/TXT/CSV **nie** jest wejściem importera: służy jako zestaw testowy (porównanie sprite'ów i pivotów) oraz do szybkich prototypów. Sprite'y dostają nazwy semantyczne, np. `units/serf/walk/n/03.png` zamiast `Units #1234`. Animacje i statystyki z `unit.dat`, `houses.dat`, `mapelem.dat` trafiają do naszych JSON-ów definicji, razem z wartościami zahardkodowanymi w Remake'u.
 2. **Układ źródeł:** `assets_src/{units,houses,trees,terrain,gui,fonts,sfx,music,text,maps}/`. Każda encja ma swój katalog z grafikami i jednym plikiem definicji.
 3. **Cooker** (`tools/asset_cook`, krok builda): `assets_src/` → atlasy (pakowanie, padding, osobny atlas masek drużyn) + indeks → `*.pak`. Gra nigdy nie czyta PNG ani formatów Remake'a.
-4. **Teren:** nie kopiujemy gotowych kafli przejść. Importer wydziela **tekstury bazowe** każdego rodzaju terenu (piach, ziemia, trawa…) i **maski przejść**. Mapa przechowuje **rodzaj terenu w wierzchołkach** (rogach kafli), a blendowanie robi shader (tablica tekstur + maski + szum). Dowolne połączenia rodzajów działają bez ręcznie robionych kafli, co upraszcza generowanie świata. Oryginalne mapy konwertujemy przez `CornersTerKinds` z `tiles.json`. Źródłem kafli jest `Tileset.rxx` (surowy plik jest kanoniczny; eksport PNG wystarcza jako skrót, importer może czytać oba). Szczegóły w osobnym ADR-ze terenu.
+4. **Teren:** importer zachowuje oryginalne kafle (w tym przejścia i klatki animacji) oraz maski. Tekstury bazowe to kafle `BASE_TERRAIN`. Szczegóły w [ADR-0004](0004-terrain.md).
 5. **`.rxa` pomijamy.** Klatki interpolowane można odtworzyć później we własnym pipeline, jeśli będą potrzebne. Wersja HD z instalacji Steam (`hd\data\gfx\res\*.rx`) to możliwe przyszłe źródło; poza zakresem tego ADR-a, format wymaga sprawdzenia.
 
 ## Rozważone alternatywy
