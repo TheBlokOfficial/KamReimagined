@@ -3,6 +3,9 @@
 Wiedza o referencyjnym [KaM Remake](https://github.com/reyandme/kam_remake) (Delphi/Free Pascal, ~190k LOC w `src/`
 bez bibliotek zewnętrznych). Pierwsza analiza objęła commit `c24539f` (2026-10-17).
 
+**Lokalna kopia referencyjna:** `D:\Projekty\kam_remake_ref` (checkout `c24539f`, poza repo, tylko do odczytu).
+Agentom podajemy tę ścieżkę w briefie. Nie budujemy jej, nie uruchamiamy i nie modyfikujemy.
+
 Raporty pisze agent `kam-researcher` (lub agenci badawczy). Odwołania `path:line` dotyczą repo KaM Remake.
 
 | Raport | Temat |
