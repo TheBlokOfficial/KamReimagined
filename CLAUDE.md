@@ -21,6 +21,7 @@ Odtwarzamy od nowa grę RTS **Knights and Merchants** (2000) na własnej, moduł
 - Zasoby gry (grafika, dźwięki, definicje) eksportujemy z KaM Remake. Formę i miejsce przechowywania ustala
   [ADR-0003](docs/decisions/0003-asset-pipeline.md).
 - Gra jest samowystarczalna: wszystkie biblioteki są budowane z projektem i dołączane do gry, a użytkownik niczego nie instaluje osobno.
+- **Plan pracy: [docs/roadmap.md](docs/roadmap.md).** Sesja zaczyna od sekcji „Następna sesja” i aktualizuje ją na koniec.
 - Workflow, role, decyzyjność, raportowanie: [docs/workflow.md](docs/workflow.md). Obowiązuje każdą sesję i każdego agenta.
 - Architektura i granice modułów: [docs/architecture/overview.md](docs/architecture/overview.md).
 - Decyzje: [docs/decisions/](docs/decisions/) (ADR). Status `Proposed` jeszcze nie wiąże.
