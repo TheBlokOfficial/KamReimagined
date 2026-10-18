@@ -1,0 +1,34 @@
+# Base tile per terrain kind, from KaM Remake KM_ResTilesetTypes.pas (BASE_TERRAIN, TER_KIND_ORDER).
+# Format: <kind number> <base tile id> <order>  # name
+# Kind numbers match sim::TerrainKind. Tile ids are 0-based (Tileset.rxx sprite index - 1).
+# Order: lower = closer to the base layer (water kinds sit below everything because of their animation).
+0   0    0   # Custom
+1   0    1   # Grass
+2   8    2   # Moss
+3   17   3   # PaleGrass
+4   32   4   # CoastSand
+5   26   5   # GrassSand1
+6   27   6   # GrassSand2
+7   28   7   # GrassSand3
+8   29   8   # Sand
+9   34   9   # GrassDirt
+10  35   10  # Dirt
+11  215  11  # CobbleStone
+12  48   -1  # GrassyWater
+13  40   13  # Swamp
+14  44   -2  # Ice
+15  315  15  # SnowOnGrass
+16  47   16  # SnowOnDirt
+17  46   17  # Snow
+18  45   18  # DeepSnow
+19  132  19  # Stone
+20  159  20  # GoldMount
+21  164  21  # IronMount
+22  245  22  # Abyss
+23  20   23  # Gravel
+24  155  24  # Coal
+25  147  25  # Gold
+26  151  26  # Iron
+27  192  -4  # Water
+28  209  -3  # FastWater
+29  7    29  # Lava
