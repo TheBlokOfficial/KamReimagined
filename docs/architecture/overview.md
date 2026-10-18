@@ -54,11 +54,19 @@ Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza 
 - **Komendy w dół:** gracz/AI/sieć/replay → `sim::Command` → kolejka na konkretny tick. Jedyna droga zmiany stanu symulacji.
 - **Stan w górę:** render/audio/ui czytają stan przez interfejsy tylko do odczytu (widoki), a symulacja publikuje
   zdarzenia (np. „budynek ukończony"), z których korzystają audio i UI. Symulacja nie wie, kto słucha.
-- **Stały krok symulacji**, render w zmiennym tempie z interpolacją między tickami.
-- **Encje identyfikowane stabilnymi ID** (nie wskaźnikami), co upraszcza zapis, replaye i sieć.
+- **Stały tick 10 Hz**, render w zmiennym tempie z interpolacją między tickami.
+- **Encje:** stabilne UID (komendy, zapisy, skrypty) + uchwyty generacyjne do pul per typ (bez wskaźników i ref-countingu).
+- Szczegóły rdzenia symulacji: [ADR-0002](../decisions/0002-simulation-core.md).
 
-## Otwarte kwestie (do ADR-ów po rozpoznaniu)
-- Model encji w `sim`: ECS (np. EnTT) vs. klasyczne komponenty/systemy na własnych pulach. Kryterium: determinizm iteracji.
+## Antywzorce z KaM Remake, których unikamy
+Źródło: [research/kam-remake/architecture.md](../research/kam-remake/architecture.md).
+- Globalne singletony (~35, np. `gHands` z 2244 odwołaniami): u nas jawne zależności.
+- Symulacja wołająca render, dźwięk, kursor i GUI: u nas zdarzenia i widoki tylko do odczytu.
+- Zawartość gry w enumach i ~10 równoległych tabelach na typ: u nas definicje w danych.
+- Pętla gry spięta z idle loopem GUI i sesja „od wszystkiego” (`TKMGame`): u nas osobne `game::Session` i `sim::World`.
+- Zapisy bez wersjonowania: u nas wersjonowany schemat.
+
+## Otwarte kwestie (do kolejnych ADR-ów)
 - Format definicji gry: własne pliki tekstowe (JSON/TOML) generowane z oryginalnych `.dat` vs. czytanie oryginałów wprost.
 - Skrypty misji: zgodność z PascalScript z KaM Remake vs. własny język (Lua).
 - Zakres sieci w MVP.
