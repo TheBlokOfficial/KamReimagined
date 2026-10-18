@@ -19,8 +19,8 @@ struct ZlibInflater::Stream {
     bool initialised = false;
 };
 
-ZlibInflater::ZlibInflater(std::span<const std::byte> compressed)
-    : m_stream(std::make_unique<Stream>()), m_input(compressed) {
+ZlibInflater::ZlibInflater(std::span<const std::byte> compressed, std::size_t maxOutput)
+    : m_stream(std::make_unique<Stream>()), m_input(compressed), m_outputBudget(maxOutput) {
     if (inflateInit(&m_stream->z) == Z_OK) {
         m_stream->initialised = true;
     } else {
@@ -41,7 +41,17 @@ void ZlibInflater::feedInput() noexcept {
     m_inputFed += count;
 }
 
+// The adler32 checksum is verified by zlib only when the stream end is reached. Readers stop after the last
+// sprite, as KaM Remake does, so damage confined to the tail of a stream may go unnoticed; damage elsewhere
+// almost always breaks the deflate structure first and is reported as Corrupt.
 bool ZlibInflater::read(std::span<std::byte> destination) noexcept {
+    if (m_error == InflateError::None && destination.size() > m_outputBudget) {
+        m_error = InflateError::OutputLimit;
+    }
+    if (m_error == InflateError::None) {
+        m_outputBudget -= destination.size();
+    }
+
     z_stream& z = m_stream->z;
     std::size_t filled = 0;
     while (m_error == InflateError::None && filled < destination.size()) {

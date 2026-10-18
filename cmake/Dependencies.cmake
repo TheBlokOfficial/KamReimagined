@@ -13,12 +13,12 @@ set(FETCHCONTENT_QUIET OFF)
 # Only the sources are fetched (SOURCE_SUBDIR points at a directory without CMakeLists.txt) and built
 # as our own static target: zlib's CMakeLists always adds a shared library, examples and install rules,
 # and moves zconf.h around in the source tree. The gz* file API is left out because nothing needs it.
-enable_language(C)
+# Pinned by the release tarball's hash (identical to the zlib.net copy), so a moved tag cannot change the code.
 FetchContent_Declare(zlib
-    GIT_REPOSITORY https://github.com/madler/zlib.git
-    GIT_TAG        v1.3.2
-    GIT_SHALLOW    TRUE
-    SOURCE_SUBDIR  kr-sources-only)
+    URL      https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    URL_HASH SHA256=BB329A0A2CD0274D05519D61C667C062E06990D72E125EE2DFA8DE64F0119D16
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR kr-sources-only)
 FetchContent_MakeAvailable(zlib)
 
 add_library(kr_zlib STATIC

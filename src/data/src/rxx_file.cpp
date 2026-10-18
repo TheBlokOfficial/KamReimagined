@@ -75,7 +75,16 @@ RxxError parseHeader(std::span<const std::byte> bytes, Header& header) {
 }
 
 RxxError toRxxError(InflateError error) noexcept {
-    return error == InflateError::Corrupt ? RxxError::CorruptStream : RxxError::TruncatedData;
+    switch (error) {
+    case InflateError::Corrupt:
+        return RxxError::CorruptStream;
+    case InflateError::OutputLimit:
+        return RxxError::LimitExceeded;
+    case InflateError::None:
+    case InflateError::Truncated:
+        break;
+    }
+    return RxxError::TruncatedData;
 }
 
 // Inflates exactly `count` bytes into `out` (replacing its contents).
@@ -95,8 +104,8 @@ bool readBlock(ZlibInflater& inflater, std::vector<std::uint8_t>& out, std::size
 // exactly as large as what is read from it, so those readers cannot fail.
 class PayloadParser {
 public:
-    PayloadParser(std::span<const std::byte> compressed, RxxLayout layout)
-        : m_inflater(compressed), m_layout(layout) {}
+    PayloadParser(std::span<const std::byte> compressed, RxxLayout layout, const RxxLimits& limits)
+        : m_inflater(compressed, limits.maxDecompressedBytes), m_layout(layout), m_limits(limits) {}
 
     RxxError parse(std::vector<RxxSprite>& sprites) {
         std::array<std::byte, 4> countRecord{};
@@ -106,6 +115,9 @@ public:
         const std::int32_t count = core::BinaryReader(countRecord).readI32();
         if (count < 0) {
             return RxxError::InvalidValue;
+        }
+        if (static_cast<std::uint32_t>(count) > m_limits.maxSpriteCount) {
+            return RxxError::LimitExceeded;
         }
 
         std::vector<std::uint8_t> flags;
@@ -160,9 +172,13 @@ private:
             sprite.bodyBounds = bounds;
         }
 
+        if (sprite.width > m_limits.maxSpriteSide || sprite.height > m_limits.maxSpriteSide) {
+            return RxxError::LimitExceeded;
+        }
+        // Both sides are u16, so the byte count fits in 34 bits; the check keeps 32-bit size_t builds safe.
         const std::size_t pixelCount = std::size_t{sprite.width} * std::size_t{sprite.height};
         if (pixelCount > std::numeric_limits<std::size_t>::max() / 4) {
-            return RxxError::InvalidValue;
+            return RxxError::LimitExceeded;
         }
         if (!readBlock(m_inflater, sprite.rgba, pixelCount * 4)) {
             return inflateError();
@@ -185,6 +201,7 @@ private:
 
     ZlibInflater m_inflater;
     RxxLayout m_layout;
+    RxxLimits m_limits;
 };
 
 } // namespace
@@ -205,11 +222,13 @@ std::string_view toString(RxxError error) noexcept {
         return "truncated sprite data";
     case RxxError::InvalidValue:
         return "invalid value in sprite data";
+    case RxxError::LimitExceeded:
+        return "sprite data exceeds the reader's size limits";
     }
     return "unknown error";
 }
 
-RxxReadResult parseRxx(std::span<const std::byte> fileBytes, RxxLayout layout) {
+RxxReadResult parseRxx(std::span<const std::byte> fileBytes, RxxLayout layout, const RxxLimits& limits) {
     RxxReadResult result;
     Header header;
     result.error = parseHeader(fileBytes, header);
@@ -217,7 +236,7 @@ RxxReadResult parseRxx(std::span<const std::byte> fileBytes, RxxLayout layout) {
         return result;
     }
 
-    PayloadParser parser(fileBytes.subspan(header.payloadOffset), layout);
+    PayloadParser parser(fileBytes.subspan(header.payloadOffset), layout, limits);
     result.error = parser.parse(result.file.sprites);
     if (!result.ok()) {
         result.file = {};
@@ -228,7 +247,7 @@ RxxReadResult parseRxx(std::span<const std::byte> fileBytes, RxxLayout layout) {
     return result;
 }
 
-RxxReadResult readRxx(const std::filesystem::path& path, RxxLayout layout) {
+RxxReadResult readRxx(const std::filesystem::path& path, RxxLayout layout, const RxxLimits& limits) {
     RxxReadResult failure;
     failure.error = RxxError::CannotReadFile;
 
@@ -246,7 +265,7 @@ RxxReadResult readRxx(const std::filesystem::path& path, RxxLayout layout) {
     if (static_cast<std::size_t>(stream.gcount()) != bytes.size()) {
         return failure;
     }
-    return parseRxx(bytes, layout);
+    return parseRxx(bytes, layout, limits);
 }
 
 } // namespace kr::data

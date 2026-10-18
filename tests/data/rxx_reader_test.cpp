@@ -270,6 +270,51 @@ TEST_CASE("Damaged RXX files are rejected with a specific error", "[data][rxx]")
     }
 }
 
+TEST_CASE("Tiny files declaring huge content are stopped by the limits", "[data][rxx]") {
+    SECTION("sprite count bomb fails before allocating the flags") {
+        BinaryWriter w;
+        w.writeI32(INT32_MAX);
+        const auto result = parseRxx(rxx2File("", compress(w.buffer())), RxxLayout::Standard);
+        CHECK(result.error == RxxError::LimitExceeded);
+    }
+    SECTION("sprite dimension bomb fails before allocating the pixels") {
+        BinaryWriter w;
+        w.writeI32(1);
+        w.writeU8(1);
+        w.writeU16(0xFFFF);
+        w.writeU16(0xFFFF);
+        w.writeI16(0);
+        w.writeI16(0);
+        const auto result = parseRxx(rxx2File("", compress(w.buffer())), RxxLayout::Standard);
+        CHECK(result.error == RxxError::LimitExceeded);
+    }
+}
+
+TEST_CASE("Custom limits are enforced at their exact boundary", "[data][rxx]") {
+    const auto payload = buildPayload(sampleSprites());
+    const auto file = rxx2File("", compress(payload));
+    kr::data::RxxLimits limits;
+
+    SECTION("sprite count") {
+        limits.maxSpriteCount = 3;
+        CHECK(parseRxx(file, RxxLayout::Standard, limits).ok());
+        limits.maxSpriteCount = 2;
+        CHECK(parseRxx(file, RxxLayout::Standard, limits).error == RxxError::LimitExceeded);
+    }
+    SECTION("sprite side") {
+        limits.maxSpriteSide = 2;
+        CHECK(parseRxx(file, RxxLayout::Standard, limits).ok());
+        limits.maxSpriteSide = 1;
+        CHECK(parseRxx(file, RxxLayout::Standard, limits).error == RxxError::LimitExceeded);
+    }
+    SECTION("total decompressed bytes") {
+        limits.maxDecompressedBytes = payload.size();
+        CHECK(parseRxx(file, RxxLayout::Standard, limits).ok());
+        limits.maxDecompressedBytes = payload.size() - 1;
+        CHECK(parseRxx(file, RxxLayout::Standard, limits).error == RxxError::LimitExceeded);
+    }
+}
+
 TEST_CASE("Missing file reports CannotReadFile", "[data][rxx]") {
     CHECK(readRxx("this/file/does/not/exist.rxx", RxxLayout::Standard).error == RxxError::CannotReadFile);
 }

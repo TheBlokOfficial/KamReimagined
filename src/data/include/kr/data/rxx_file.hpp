@@ -75,7 +75,17 @@ enum class RxxError : std::uint8_t {
     TruncatedHeader, // header declares more metadata than the file holds
     CorruptStream,   // zlib rejected the compressed data
     TruncatedData,   // the (compressed or decompressed) data ends before the content it declares
-    InvalidValue,    // negative sprite count, flag or hasMask other than 0/1, sprite too large to address
+    InvalidValue,    // negative sprite count, flag or hasMask other than 0/1
+    LimitExceeded,   // sprite count, sprite size or total decompressed size above RxxLimits
+};
+
+// Upper bounds on what a file may make the reader allocate, so a small hostile or damaged file cannot ask for
+// gigabytes. The defaults leave a wide margin over every archive of the KaM Remake release (checked by the
+// opt-in real-data test, which reads them all with default limits).
+struct RxxLimits {
+    std::uint32_t maxSpriteCount = std::uint32_t{1} << 20;
+    std::uint16_t maxSpriteSide = 4096;
+    std::size_t maxDecompressedBytes = std::size_t{1} << 30;
 };
 
 [[nodiscard]] std::string_view toString(RxxError error) noexcept;
@@ -90,9 +100,11 @@ struct RxxReadResult {
 };
 
 // Parses a whole .rxx file held in memory.
-[[nodiscard]] RxxReadResult parseRxx(std::span<const std::byte> fileBytes, RxxLayout layout);
+[[nodiscard]] RxxReadResult parseRxx(std::span<const std::byte> fileBytes, RxxLayout layout,
+                                     const RxxLimits& limits = {});
 
 // Reads `path` from disk and parses it.
-[[nodiscard]] RxxReadResult readRxx(const std::filesystem::path& path, RxxLayout layout);
+[[nodiscard]] RxxReadResult readRxx(const std::filesystem::path& path, RxxLayout layout,
+                                    const RxxLimits& limits = {});
 
 } // namespace kr::data

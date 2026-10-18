@@ -10,7 +10,8 @@ namespace kr::data {
 enum class InflateError : std::uint8_t {
     None,
     Corrupt,   // zlib rejected the data (or could not initialise)
-    Truncated, // the compressed stream ended, or the input ran out, before the requested bytes
+    Truncated,   // the compressed stream ended, or the input ran out, before the requested bytes
+    OutputLimit, // the reads would exceed the output budget given to the constructor
 };
 
 // Pull-style zlib decompressor over an in-memory compressed buffer: callers ask for exactly the bytes they
@@ -19,7 +20,8 @@ enum class InflateError : std::uint8_t {
 // inflater.
 class ZlibInflater {
 public:
-    explicit ZlibInflater(std::span<const std::byte> compressed);
+    // `maxOutput` caps the total bytes all read() calls together may produce (a guard against zip bombs).
+    ZlibInflater(std::span<const std::byte> compressed, std::size_t maxOutput);
     ~ZlibInflater();
 
     ZlibInflater(const ZlibInflater&) = delete;
@@ -39,6 +41,7 @@ private:
     std::unique_ptr<Stream> m_stream;
     std::span<const std::byte> m_input;
     std::size_t m_inputFed = 0;
+    std::size_t m_outputBudget = 0; // bytes read() may still produce
     bool m_streamEnded = false;
     InflateError m_error = InflateError::None;
 };
