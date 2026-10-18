@@ -16,3 +16,14 @@ kr_add_tests(data
         data/rxx_kam_remake_test.cpp)
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)
+
+# Window-free parts only: tests must not need a display or a GL driver.
+kr_add_tests(platform
+    SOURCES
+        platform/input_test.cpp
+        platform/clock_test.cpp)
+
+kr_add_tests(game
+    SOURCES
+        game/fixed_step_loop_test.cpp
+        game/command_line_test.cpp)
