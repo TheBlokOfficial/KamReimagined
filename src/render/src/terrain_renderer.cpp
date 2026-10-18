@@ -1,0 +1,329 @@
+#include "gl_handles.hpp"
+#include "terrain_shaders.hpp"
+
+#include <kr/platform/gl.hpp>
+#include <kr/render/terrain_renderer.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace kr::render {
+
+namespace {
+
+constexpr std::size_t kTileBytes = std::size_t{kTileTexels} * kTileTexels * 4;
+
+// Rows below the screen that the highest vertex can lift into view.
+const std::int32_t kMaxLiftTiles = static_cast<std::int32_t>(
+    std::ceil(static_cast<float>(sim::Terrain::kMaxHeight) / kHeightPerTile));
+
+enum TextureUnit : GLuint { kHeightsUnit = 0, kAppearanceUnit = 1, kTilesUnit = 2 };
+
+std::string shaderLog(GLuint shader) {
+    GLint length = 0;
+    glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
+    std::string log(static_cast<std::size_t>(std::max(length, 1)), '\0');
+    glGetShaderInfoLog(shader, length, nullptr, log.data());
+    return log;
+}
+
+std::string programLog(GLuint program) {
+    GLint length = 0;
+    glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
+    std::string log(static_cast<std::size_t>(std::max(length, 1)), '\0');
+    glGetProgramInfoLog(program, length, nullptr, log.data());
+    return log;
+}
+
+GlShader compileShader(GLenum type, const char* source, std::string& error) {
+    GlShader shader(glCreateShader(type));
+    glShaderSource(shader.get(), 1, &source, nullptr);
+    glCompileShader(shader.get());
+    GLint status = GL_FALSE;
+    glGetShaderiv(shader.get(), GL_COMPILE_STATUS, &status);
+    if (status != GL_TRUE) {
+        error = std::string(type == GL_VERTEX_SHADER ? "vertex" : "fragment") +
+                " shader failed to compile: " + shaderLog(shader.get());
+        return {};
+    }
+    return shader;
+}
+
+GlProgram linkTerrainProgram(std::string& error) {
+    const GlShader vertex = compileShader(GL_VERTEX_SHADER, shaders::kTerrainVertex, error);
+    if (vertex.get() == 0) {
+        return {};
+    }
+    const GlShader fragment = compileShader(GL_FRAGMENT_SHADER, shaders::kTerrainFragment, error);
+    if (fragment.get() == 0) {
+        return {};
+    }
+    GlProgram program(glCreateProgram());
+    glAttachShader(program.get(), vertex.get());
+    glAttachShader(program.get(), fragment.get());
+    glLinkProgram(program.get());
+    GLint status = GL_FALSE;
+    glGetProgramiv(program.get(), GL_LINK_STATUS, &status);
+    if (status != GL_TRUE) {
+        error = "terrain program failed to link: " + programLog(program.get());
+        return {};
+    }
+    return program;
+}
+
+GlTexture createDataTexture(GLenum internalFormat, GLsizei width, GLsizei height) {
+    GLuint name = 0;
+    glCreateTextures(GL_TEXTURE_2D, 1, &name);
+    GlTexture texture(name);
+    glTextureStorage2D(name, 1, internalFormat, width, height);
+    // Integer textures are incomplete with linear filtering, even when only read with texelFetch.
+    glTextureParameteri(name, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTextureParameteri(name, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTextureParameteri(name, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTextureParameteri(name, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return texture;
+}
+
+// Uploads the sub-rectangle [x0, x1) x [y0, y1) of a row-major array `rowLength` elements wide.
+template <typename T>
+void uploadRect(GLuint texture, GLenum format, GLenum type, const T* data, std::int32_t rowLength,
+                std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1) {
+    const std::size_t offset = static_cast<std::size_t>(y0) * static_cast<std::size_t>(rowLength) +
+                               static_cast<std::size_t>(x0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, rowLength);
+    glTextureSubImage2D(texture, 0, x0, y0, x1 - x0, y1 - y0, format, type, data + offset);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+}
+
+bool isIntegral(float value) noexcept {
+    return value == std::floor(value);
+}
+
+std::int32_t floorToInt(float value) noexcept {
+    return static_cast<std::int32_t>(std::floor(value));
+}
+
+std::int32_t ceilToInt(float value) noexcept {
+    return static_cast<std::int32_t>(std::ceil(value));
+}
+
+} // namespace
+
+ScreenPoint terrainOrigin(const TerrainCamera& camera, Viewport viewport) noexcept {
+    const float pixelsPerTile = static_cast<float>(kTileTexels) * camera.zoom;
+    ScreenPoint origin{static_cast<float>(viewport.width) * 0.5F - camera.centreX * pixelsPerTile,
+                       static_cast<float>(viewport.height) * 0.5F - camera.centreY * pixelsPerTile};
+    if (isIntegral(camera.zoom)) {
+        origin.x = std::round(origin.x);
+        origin.y = std::round(origin.y);
+    }
+    return origin;
+}
+
+TileRect visibleTiles(const TerrainCamera& camera, Viewport viewport, std::int32_t mapWidth,
+                      std::int32_t mapHeight) noexcept {
+    if (camera.zoom <= 0.0F || viewport.width <= 0 || viewport.height <= 0) {
+        return {};
+    }
+    const ScreenPoint origin = terrainOrigin(camera, viewport);
+    const float pixelsPerTile = static_cast<float>(kTileTexels) * camera.zoom;
+    const float left = -origin.x / pixelsPerTile;
+    const float top = -origin.y / pixelsPerTile;
+    const float right = left + static_cast<float>(viewport.width) / pixelsPerTile;
+    const float bottom = top + static_cast<float>(viewport.height) / pixelsPerTile;
+    return TileRect{
+        std::clamp(floorToInt(left), 0, mapWidth),
+        std::clamp(floorToInt(top), 0, mapHeight),
+        std::clamp(ceilToInt(right), 0, mapWidth),
+        std::clamp(ceilToInt(bottom) + kMaxLiftTiles, 0, mapHeight),
+    };
+}
+
+struct TerrainRenderer::Impl {
+    TerrainStyle style;
+    GlProgram program;
+    GlVertexArray emptyVao;
+    GlTexture tiles;
+    GlTexture heights;
+    GlTexture appearance;
+
+    GLint mapSizeLocation = -1;
+    GLint firstTileLocation = -1;
+    GLint rangeWidthLocation = -1;
+    GLint originLocation = -1;
+    GLint zoomLocation = -1;
+    GLint viewportLocation = -1;
+
+    std::size_t layerCount = 0;
+    std::int32_t width = 0; // map size of the uploaded terrain, 0 before setTerrain()
+    std::int32_t height = 0;
+    std::uint64_t mapSeed = 0;
+    std::vector<std::uint16_t> appearances; // CPU copy, so dirty rectangles can be re-uploaded from it
+
+    explicit Impl(TerrainStyle terrainStyle) : style(std::move(terrainStyle)) {}
+
+    void uploadHeights(const sim::TerrainView& view, const sim::VertexRect& rect) const {
+        const std::int32_t x0 = std::max(rect.x0, 0);
+        const std::int32_t y0 = std::max(rect.y0, 0);
+        const std::int32_t x1 = std::min(rect.x1, view.vertexWidth());
+        const std::int32_t y1 = std::min(rect.y1, view.vertexHeight());
+        if (x0 < x1 && y0 < y1) {
+            uploadRect(heights.get(), GL_RED_INTEGER, GL_UNSIGNED_BYTE, view.heights.data(),
+                       view.vertexWidth(), x0, y0, x1, y1);
+        }
+    }
+
+    void refreshAppearance(const sim::TerrainView& view, const TileRect& rect) {
+        const TileRect clipped{std::max(rect.x0, 0), std::max(rect.y0, 0), std::min(rect.x1, view.width),
+                               std::min(rect.y1, view.height)};
+        if (clipped.empty()) {
+            return;
+        }
+        computeAppearances(view, style, mapSeed, clipped, appearances);
+        uploadRect(appearance.get(), GL_RED_INTEGER, GL_UNSIGNED_SHORT, appearances.data(), view.width,
+                   clipped.x0, clipped.y0, clipped.x1, clipped.y1);
+    }
+};
+
+TerrainRendererCreateResult TerrainRenderer::create(std::span<const data::RxxSprite> tileset,
+                                                    TerrainStyle style) {
+    TerrainRendererCreateResult result;
+    if (tileset.empty()) {
+        result.error = "the tileset has no sprites";
+        return result;
+    }
+    GLint maxLayers = 0;
+    glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &maxLayers);
+    const std::size_t layerCount =
+        std::min({tileset.size(), static_cast<std::size_t>(std::max(maxLayers, 1)),
+                  std::size_t{kAppearanceTileIdMask} + 1U});
+    tileset = tileset.first(layerCount);
+
+    auto impl = std::make_unique<Impl>(std::move(style));
+    impl->layerCount = layerCount;
+    impl->program = linkTerrainProgram(result.error);
+    if (impl->program.get() == 0) {
+        return result;
+    }
+    const GLuint program = impl->program.get();
+    impl->mapSizeLocation = glGetUniformLocation(program, "uMapSize");
+    impl->firstTileLocation = glGetUniformLocation(program, "uFirstTile");
+    impl->rangeWidthLocation = glGetUniformLocation(program, "uRangeWidth");
+    impl->originLocation = glGetUniformLocation(program, "uOrigin");
+    impl->zoomLocation = glGetUniformLocation(program, "uZoom");
+    impl->viewportLocation = glGetUniformLocation(program, "uViewportSize");
+
+    GLuint vao = 0;
+    glCreateVertexArrays(1, &vao);
+    impl->emptyVao.reset(vao);
+
+    GLuint tiles = 0;
+    glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &tiles);
+    impl->tiles.reset(tiles);
+    glTextureStorage3D(tiles, 1, GL_RGBA8, kTileTexels, kTileTexels,
+                       static_cast<GLsizei>(tileset.size()));
+    glTextureParameteri(tiles, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTextureParameteri(tiles, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTextureParameteri(tiles, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTextureParameteri(tiles, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    // Storage starts undefined; layers without a usable sprite must still read as something defined.
+    glClearTexImage(tiles, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    for (std::size_t layer = 0; layer < tileset.size(); ++layer) {
+        const data::RxxSprite& sprite = tileset[layer];
+        if (!sprite.present || sprite.width != kTileTexels || sprite.height != kTileTexels ||
+            sprite.rgba.size() != kTileBytes) {
+            continue;
+        }
+        glTextureSubImage3D(tiles, 0, 0, 0, static_cast<GLint>(layer), kTileTexels, kTileTexels, 1,
+                            GL_RGBA, GL_UNSIGNED_BYTE, sprite.rgba.data());
+    }
+
+    result.renderer.emplace(TerrainRenderer(std::move(impl)));
+    return result;
+}
+
+TerrainRenderer::TerrainRenderer(std::unique_ptr<Impl> impl) noexcept : m_impl(std::move(impl)) {
+}
+TerrainRenderer::TerrainRenderer(TerrainRenderer&& other) noexcept = default;
+TerrainRenderer& TerrainRenderer::operator=(TerrainRenderer&& other) noexcept = default;
+TerrainRenderer::~TerrainRenderer() = default;
+
+std::size_t TerrainRenderer::tileLayerCount() const noexcept {
+    return m_impl->layerCount;
+}
+
+void TerrainRenderer::setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed) {
+    Impl& impl = *m_impl;
+    impl.width = view.width;
+    impl.height = view.height;
+    impl.mapSeed = mapSeed;
+    impl.heights = createDataTexture(GL_R8UI, view.vertexWidth(), view.vertexHeight());
+    impl.appearance = createDataTexture(GL_R16UI, view.width, view.height);
+    impl.appearances.assign(static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height),
+                            0);
+    impl.uploadHeights(view, {0, 0, view.vertexWidth(), view.vertexHeight()});
+    impl.refreshAppearance(view, {0, 0, view.width, view.height});
+}
+
+void TerrainRenderer::update(const sim::TerrainView& view, const sim::TerrainDirty& dirty) {
+    Impl& impl = *m_impl;
+    if (view.width != impl.width || view.height != impl.height) {
+        setTerrain(view, impl.mapSeed);
+        return;
+    }
+    if (dirty.empty()) {
+        return;
+    }
+    // Light is derived in the shader from the height texture, so only the changed heights are uploaded;
+    // the neighbours' light follows automatically.
+    if (hasAny(dirty.mask, sim::TerrainDirtyMask::Height)) {
+        impl.uploadHeights(view, dirty.rect);
+    }
+    // A vertex is a corner of the 4 tiles around it: tiles [x0 - 1, x1) x [y0 - 1, y1).
+    if (hasAny(dirty.mask, sim::TerrainDirtyMask::Kind)) {
+        impl.refreshAppearance(view,
+                               {dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
+    }
+}
+
+void TerrainRenderer::draw(const TerrainCamera& camera, Viewport viewport) const {
+    const Impl& impl = *m_impl;
+    if (impl.width == 0 || impl.height == 0) {
+        return;
+    }
+    const TileRect range = visibleTiles(camera, viewport, impl.width, impl.height);
+    if (range.empty()) {
+        return;
+    }
+    const ScreenPoint origin = terrainOrigin(camera, viewport);
+    const GLuint program = impl.program.get();
+    glProgramUniform2i(program, impl.mapSizeLocation, impl.width, impl.height);
+    glProgramUniform2i(program, impl.firstTileLocation, range.x0, range.y0);
+    glProgramUniform1i(program, impl.rangeWidthLocation, range.x1 - range.x0);
+    glProgramUniform2f(program, impl.originLocation, origin.x, origin.y);
+    glProgramUniform1f(program, impl.zoomLocation, camera.zoom);
+    glProgramUniform2f(program, impl.viewportLocation, static_cast<float>(viewport.width),
+                       static_cast<float>(viewport.height));
+
+    glDisable(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glUseProgram(program);
+    glBindVertexArray(impl.emptyVao.get());
+    glBindTextureUnit(kHeightsUnit, impl.heights.get());
+    glBindTextureUnit(kAppearanceUnit, impl.appearance.get());
+    glBindTextureUnit(kTilesUnit, impl.tiles.get());
+    const GLsizei tileCount = (range.x1 - range.x0) * (range.y1 - range.y0);
+    glDrawArrays(GL_TRIANGLES, 0, 6 * tileCount);
+    glBindVertexArray(0);
+    glUseProgram(0);
+}
+
+} // namespace kr::render

@@ -49,7 +49,8 @@ struct Entry {
     std::int64_t order = 0;
 };
 
-// Parses one comment-stripped, non-empty line; returns an error message (without the line prefix) on failure.
+// Parses one comment-stripped, non-empty line; returns an error message (without the line prefix) on
+// failure.
 std::string parseEntry(std::string_view line, Entry& entry) {
     static constexpr const char* kNames[] = {"kind number", "base tile id", "order"};
     std::int64_t* const fields[] = {&entry.kind, &entry.tileId, &entry.order};
@@ -68,7 +69,8 @@ std::string parseEntry(std::string_view line, Entry& entry) {
         return "unexpected text '" + std::string(extra) + "' after the order";
     }
     if (entry.kind < 0 || entry.kind > kMaxKind) {
-        return "kind number " + std::to_string(entry.kind) + " is outside 0.." + std::to_string(kMaxKind);
+        return "kind number " + std::to_string(entry.kind) + " is outside 0.." +
+               std::to_string(kMaxKind);
     }
     if (entry.tileId < 0 || entry.tileId > std::numeric_limits<std::uint16_t>::max()) {
         return "base tile id " + std::to_string(entry.tileId) + " is outside 0..65535";
@@ -119,7 +121,8 @@ TerrainBaseTilesResult parseTerrainBaseTiles(std::string_view text) {
             return failure(lineNumber, "kind " + std::to_string(kind) + " is already defined on line " +
                                            std::to_string(definedOnLine[kind]));
         }
-        byKind[kind] = TerrainBaseTile{static_cast<std::uint16_t>(entry.tileId), static_cast<std::int16_t>(entry.order)};
+        byKind[kind] = TerrainBaseTile{static_cast<std::uint16_t>(entry.tileId),
+                                       static_cast<std::int16_t>(entry.order)};
         definedOnLine[kind] = lineNumber;
     }
 

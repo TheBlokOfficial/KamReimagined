@@ -26,8 +26,10 @@ TEST_CASE("parseTerrainBaseTiles reads kinds, comments and blank lines", "[data]
 }
 
 TEST_CASE("parseTerrainBaseTiles reports the line of the first error", "[data][terrain]") {
-    CHECK_THAT(parseTerrainBaseTiles("0 0 0\n1 0\n").error, ContainsSubstring("line 2") && ContainsSubstring("order"));
-    CHECK_THAT(parseTerrainBaseTiles("0 x 0\n").error, ContainsSubstring("line 1") && ContainsSubstring("'x'"));
+    CHECK_THAT(parseTerrainBaseTiles("0 0 0\n1 0\n").error,
+               ContainsSubstring("line 2") && ContainsSubstring("order"));
+    CHECK_THAT(parseTerrainBaseTiles("0 x 0\n").error,
+               ContainsSubstring("line 1") && ContainsSubstring("'x'"));
     CHECK_THAT(parseTerrainBaseTiles("0 0 0 7\n").error, ContainsSubstring("unexpected text '7'"));
     CHECK_THAT(parseTerrainBaseTiles("0 0 0\n0 1 1\n").error,
                ContainsSubstring("line 2") && ContainsSubstring("already defined on line 1"));
