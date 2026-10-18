@@ -1,0 +1,61 @@
+#pragma once
+
+#include <kr/platform/input.hpp>
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace kr::platform {
+
+struct FramebufferSize {
+    int width = 0; // pixels
+    int height = 0;
+};
+
+struct WindowCreateResult;
+
+// A resizable OS window with a current OpenGL 4.6 core context (vsync on; debug context with a GL_KHR_debug
+// callback printing to stderr in Debug builds) and the GL functions loaded.
+//
+// The window owns the GLFW library lifetime, which is process-wide: create at most one Window at a time,
+// and use it only from the thread that created it.
+class Window {
+public:
+    [[nodiscard]] static WindowCreateResult create(int width, int height, std::string_view title);
+
+    Window(Window&& other) noexcept;
+    Window& operator=(Window&& other) noexcept;
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
+    ~Window();
+
+    // Starts a new input frame and processes pending OS events into input().
+    void pollEvents();
+    [[nodiscard]] const Input& input() const noexcept;
+
+    [[nodiscard]] bool shouldClose() const noexcept;
+    void requestClose() noexcept;
+
+    [[nodiscard]] FramebufferSize framebufferSize() const noexcept;
+    void setTitle(std::string_view title);
+    void swapBuffers() noexcept;
+
+private:
+    struct Impl;
+    explicit Window(std::unique_ptr<Impl> impl) noexcept;
+
+    std::unique_ptr<Impl> m_impl;
+};
+
+// No exceptions for platform failures (no GL 4.6 driver, no display): the result carries either a window or
+// a readable error. (Allocation failure still throws std::bad_alloc, as everywhere else.)
+struct WindowCreateResult {
+    std::optional<Window> window;
+    std::string error;
+
+    [[nodiscard]] bool ok() const noexcept { return window.has_value(); }
+};
+
+} // namespace kr::platform

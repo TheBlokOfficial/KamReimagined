@@ -1,5 +1,5 @@
 add_executable(kam_reimagined src/main.cpp)
-target_link_libraries(kam_reimagined PRIVATE kr::core)
+target_link_libraries(kam_reimagined PRIVATE kr::game)
 kr_set_warnings(kam_reimagined)
 
 # Ship the MinGW thread runtime next to the executable so the game runs outside CLion.
