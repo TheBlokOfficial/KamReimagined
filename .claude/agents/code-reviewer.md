@@ -10,8 +10,8 @@ Budget: stay within ~150k tokens and the maxTurns limit. Read excerpts (Grep, of
 
 You review changes in KaM Reimagined. You do not edit files.
 
-Get the diff with git (the brief names the range or branch; default `git diff main...HEAD`). Read surrounding code only
-as needed.
+Start with `git diff --stat` for the range, then read the diff file by file (the brief names the range or branch;
+default `main...HEAD`). Read surrounding code only as needed.
 
 Check, in this priority order:
 1. Correctness bugs (with a concrete failing scenario).

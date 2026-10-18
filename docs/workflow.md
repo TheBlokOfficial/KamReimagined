@@ -44,8 +44,12 @@ pracę, której decyzja nie blokuje.
   Brak pasującego agenta → najpierw definicja, potem zlecenie. Ad-hoc `general-purpose` tylko wyjątkowo,
   z jawnie podanym tańszym modelem.
 - **Wąski zakres briefu.** Jeden temat, konkretne katalogi i pliki, limit słów raportu. Agent nie przeczesuje całego repo „na wszelki wypadek".
-- **Budżet agenta: ~150k tokenów.** Twardy limit kroków to `maxTurns` w definicji agenta. Wycinek, który się nie mieści,
-  dzielimy na kilka briefów. Agent, który nie zdąży, kończy ze `STATUS: partial` i listą pozostałych kroków.
+- **Budżet agenta: ~150k tokenów.** Twardy limit kroków to `maxTurns` w definicji agenta, ale to tylko przybliżenie:
+  koszt rośnie z rozmiarem kontekstu, nie z liczbą kroków. Wycinek, który się nie mieści, dzielimy na kilka briefów.
+  Research dzielimy tak, by jeden brief dotyczył jednego modułu źródłowego lub jednego pliku danych.
+  Agent, który nie zdąży, kończy ze `STATUS: partial` i listą pozostałych kroków.
+- **Kontekst architekta.** Architekt nie czyta długich plików. Po przekroczeniu ok. 120k kontekstu zapisuje stan
+  w roadmapie, żeby sesję dało się wznowić. Większe redakcje dokumentów zleca `docs-writer`; drobne poprawki robi sam.
 - **Domyślnie równolegle i asynchronicznie.** Niezależne zadania = osobni agenci w jednym kroku, w tle.
 - **Jedno zadanie = jeden agent = jeden obszar plików.** Dwóch piszących agentów nigdy nie dotyka tych samych plików.
 - **Minimalny kontekst.** Agent dostaje brief, nie historię rozmowy. Brief jest samowystarczalny.
@@ -58,6 +62,7 @@ CEL: <jedno zdanie – co ma być prawdą po zadaniu>
 KONTEKST: <tylko niezbędne fakty + ścieżki do docs/ADR>
 ZAKRES: <pliki/katalogi, które wolno zmieniać>  POZA ZAKRESEM: <czego nie ruszać>
 DEFINICJA UKOŃCZENIA: <testy, build, plik raportu>
+BUDŻET: <opcjonalnie: limit odczytów, czego nie czytać, co pominąć>
 RAPORT: <format i limit słów>
 ```
 
@@ -84,8 +89,7 @@ Definicje: `.claude/agents/*.md`. Każdy ma tylko potrzebne narzędzia.
 | `docs-writer` | Dokumentacja, ADR-y z notatek architekta | Tak (tylko `docs/`, `*.md`) | haiku |
 | `design-reviewer` | Rozdziela zachowanie obserwowalne od wnętrza, wyłapuje kopiowanie rozwiązań Remake'a 1:1, proponuje lepsze | Nie (tylko raport w `docs/design/reviews/`) | opus |
 | `tech-scout` | Porównanie bibliotek i narzędzi ze źródeł w sieci przed decyzją D2 | Nie (tylko raport w `docs/research/tech-stack/`) | sonnet |
-
-| `session-doctor` | Zdrowie pracy agentowej: koszt tokenów, szybkość, jakość delegowania, zgodność z workflow, jakość dokumentów procesu | Nie (tylko raport w `docs/process/session-reviews/`) | sonnet |
+| `session-doctor` | Zdrowie pracy agentowej: koszt tokenów, szybkość, jakość delegowania, zgodność z workflow, jakość dokumentów procesu | Nie (tylko raport w `docs/process/session-reviews/`) | opus |
 
 `session-doctor` wywołujemy sporadycznie: po sesji kosztownej lub problematycznej albo co kilka sesji. Pracuje na metrykach
 z `tools/session-metrics/session_metrics.ps1`, nigdy na surowych transkryptach. Poprawki z jego raportu wprowadza architekt.
@@ -101,7 +105,7 @@ Nowego agenta tworzymy, gdy ten sam typ zadania powtarza się ≥ 3 razy i nie p
 - **Gałęzie:** `feat/<obszar>-<krótko>`, `fix/...`, `docs/...`, `chore/...`. Drobne zmiany docs/chore mogą iść prosto na `main`.
 - **Commity:** [Conventional Commits](https://www.conventionalcommits.org/) po angielsku, zakres = moduł:
   `feat(sim): add deterministic RNG`, `fix(assets): handle empty rxx entries`.
-- Merge funkcji po review (`code-reviewer`), użytkownik akceptuje D2+.
+- Merge funkcji po review (`code-reviewer`). Decyzje D2 architekt podejmuje sam i informuje o nich w raporcie (§2); D3 akceptuje użytkownik.
 - **Commit i push nie wymagają potwierdzenia** (gałęzie funkcji i `main` po zielonym review). Force-push, przepisywanie
   historii i usuwanie zdalnych gałęzi to D3.
 - Nigdy: force-push na `main`, commit zasobów gry, commit sekretów.

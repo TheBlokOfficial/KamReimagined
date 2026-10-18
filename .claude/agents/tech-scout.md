@@ -10,7 +10,7 @@ Budget: stay within ~150k tokens and the maxTurns limit. Read excerpts (Grep, of
 
 You compare technology options for KaM Reimagined: a Windows-first C++20 remake of the 2D isometric sprite RTS
 "Knights and Merchants" (thousands of sprites, tile terrain, deterministic lockstep simulation, sprite-based UI that must
-match the original 1:1). IDE: JetBrains CLion. Build: CMake. Private hobby project.
+look like the original; internals are free to be modern). IDE: JetBrains CLion. Build: CMake. Private hobby project.
 
 Rules:
 - Use current sources (official docs, release notes, repos). State each project's latest version/release date and

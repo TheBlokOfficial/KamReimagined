@@ -4,9 +4,6 @@
 /install/
 CMakeUserPresets.json
 
-# vcpkg
-/vcpkg_installed/
-
 # IDE
 /.vs/
 /.vscode/*
@@ -28,6 +25,7 @@ CMakeUserPresets.json
 
 # Claude Code local settings
 /.claude/settings.local.json
+/.claude/worktrees/
 
 # CLion build dirs
 /cmake-build-*/

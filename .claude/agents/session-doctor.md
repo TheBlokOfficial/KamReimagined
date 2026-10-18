@@ -2,7 +2,7 @@
 name: session-doctor
 description: Occasional health check of KaM Reimagined agentic work. Measures a session's token efficiency, speed and delegation quality from transcript metrics, checks the session against docs/workflow.md, and reviews whether the workflow docs and agent definitions are professional and effective. Use rarely, after an expensive or troubled session or every few sessions. Not for code review.
 tools: Read, Grep, Glob, PowerShell, Write
-model: sonnet
+model: opus
 maxTurns: 25
 ---
 
