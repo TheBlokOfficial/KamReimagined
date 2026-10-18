@@ -113,4 +113,47 @@ void main() {
 }
 )glsl";
 
+    // Hover highlight, drawn after the terrain: part 0 is the hovered tile's outline (a line loop over its
+    // four corners), part 1 a small diamond on the selected vertex (a triangle fan). Corners are projected
+    // exactly like kTerrainVertex, so the outline sits on the drawn heights.
+    inline constexpr const char* kHighlightVertex = R"glsl(
+#version 460 core
+
+layout(binding = 0) uniform usampler2D uHeights;
+
+uniform ivec2 uTile;
+uniform ivec2 uVertex;
+uniform int uPart;
+uniform vec2 uOrigin;
+uniform float uZoom;
+uniform vec2 uViewportSize;
+
+const ivec2 kOutline[4] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
+const vec2 kDiamond[4] = vec2[](vec2(0.0, -1.0), vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0));
+const float kTileTexels = 32.0;
+const float kTexelsPerHeight = 32.0 / 33.333;
+const float kMarkerRadius = 4.0; // pixels
+
+void main() {
+    ivec2 vertex = uPart == 0 ? uTile + kOutline[gl_VertexID] : uVertex;
+    vec2 texel = vec2(vertex) * kTileTexels - vec2(0.0, float(texelFetch(uHeights, vertex, 0).r) * kTexelsPerHeight);
+    vec2 screen = uOrigin + texel * uZoom;
+    // Lines through pixel centres rasterise to exactly one pixel per step instead of flickering between two.
+    screen += uPart == 0 ? vec2(0.5) : kDiamond[gl_VertexID] * kMarkerRadius;
+    gl_Position = vec4(screen.x / uViewportSize.x * 2.0 - 1.0, 1.0 - screen.y / uViewportSize.y * 2.0, 0.0, 1.0);
+}
+)glsl";
+
+    inline constexpr const char* kHighlightFragment = R"glsl(
+#version 460 core
+
+uniform vec4 uColour;
+
+out vec4 oColour;
+
+void main() {
+    oColour = uColour;
+}
+)glsl";
+
 }

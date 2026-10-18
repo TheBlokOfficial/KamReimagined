@@ -2,6 +2,7 @@
 #include "terrain_shaders.hpp"
 
 #include <kr/platform/gl.hpp>
+#include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
 
 #include <algorithm>
@@ -53,12 +54,13 @@ namespace kr::render {
             return shader;
         }
 
-        GlProgram linkTerrainProgram(std::string& error) {
-            const GlShader vertex = compileShader(GL_VERTEX_SHADER, shaders::kTerrainVertex, error);
+        GlProgram linkProgram(const char* name, const char* vertexSource, const char* fragmentSource,
+                              std::string& error) {
+            const GlShader vertex = compileShader(GL_VERTEX_SHADER, vertexSource, error);
             if (vertex.get() == 0) {
                 return {};
             }
-            const GlShader fragment = compileShader(GL_FRAGMENT_SHADER, shaders::kTerrainFragment, error);
+            const GlShader fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource, error);
             if (fragment.get() == 0) {
                 return {};
             }
@@ -69,7 +71,7 @@ namespace kr::render {
             GLint status = GL_FALSE;
             glGetProgramiv(program.get(), GL_LINK_STATUS, &status);
             if (status != GL_TRUE) {
-                error = "terrain program failed to link: " + programLog(program.get());
+                error = std::string(name) + " program failed to link: " + programLog(program.get());
                 return {};
             }
             return program;
@@ -160,6 +162,18 @@ namespace kr::render {
         GLint zoomLocation = -1;
         GLint viewportLocation = -1;
 
+        struct HighlightLocations {
+            GLint tile = -1;
+            GLint vertex = -1;
+            GLint part = -1;
+            GLint origin = -1;
+            GLint zoom = -1;
+            GLint viewport = -1;
+            GLint colour = -1;
+        };
+        GlProgram highlightProgram;
+        HighlightLocations highlight;
+
         std::size_t layerCount = 0;
         std::int32_t width = 0; // map size of the uploaded terrain, 0 before setTerrain()
         std::int32_t height = 0;
@@ -207,10 +221,24 @@ namespace kr::render {
 
         auto impl = std::make_unique<Impl>(std::move(style));
         impl->layerCount = layerCount;
-        impl->program = linkTerrainProgram(result.error);
+        impl->program =
+            linkProgram("terrain", shaders::kTerrainVertex, shaders::kTerrainFragment, result.error);
         if (impl->program.get() == 0) {
             return result;
         }
+        impl->highlightProgram =
+            linkProgram("highlight", shaders::kHighlightVertex, shaders::kHighlightFragment, result.error);
+        if (impl->highlightProgram.get() == 0) {
+            return result;
+        }
+        const GLuint highlightProgram = impl->highlightProgram.get();
+        impl->highlight = {glGetUniformLocation(highlightProgram, "uTile"),
+                           glGetUniformLocation(highlightProgram, "uVertex"),
+                           glGetUniformLocation(highlightProgram, "uPart"),
+                           glGetUniformLocation(highlightProgram, "uOrigin"),
+                           glGetUniformLocation(highlightProgram, "uZoom"),
+                           glGetUniformLocation(highlightProgram, "uViewportSize"),
+                           glGetUniformLocation(highlightProgram, "uColour")};
         const GLuint program = impl->program.get();
         impl->mapSizeLocation = glGetUniformLocation(program, "uMapSize");
         impl->firstTileLocation = glGetUniformLocation(program, "uFirstTile");
@@ -322,6 +350,39 @@ namespace kr::render {
         glBindTextureUnit(kTilesUnit, impl.tiles.get());
         const GLsizei tileCount = (range.x1 - range.x0) * (range.y1 - range.y0);
         glDrawArrays(GL_TRIANGLES, 0, 6 * tileCount);
+        glBindVertexArray(0);
+        glUseProgram(0);
+    }
+
+    void TerrainRenderer::drawHighlight(const TerrainCamera& camera, Viewport viewport,
+                                        const TerrainPick& pick) const {
+        const Impl& impl = *m_impl;
+        const bool tileOnMap =
+            pick.tileX >= 0 && pick.tileX < impl.width && pick.tileY >= 0 && pick.tileY < impl.height;
+        const bool vertexOnMap = pick.vertexX >= 0 && pick.vertexX <= impl.width && pick.vertexY >= 0 &&
+                                 pick.vertexY <= impl.height;
+        if (!tileOnMap || !vertexOnMap || viewport.width <= 0 || viewport.height <= 0) {
+            return;
+        }
+        const ScreenPoint origin = terrainOrigin(camera, viewport);
+        const GLuint program = impl.highlightProgram.get();
+        const Impl::HighlightLocations& at = impl.highlight;
+        glProgramUniform2i(program, at.tile, pick.tileX, pick.tileY);
+        glProgramUniform2i(program, at.vertex, pick.vertexX, pick.vertexY);
+        glProgramUniform2f(program, at.origin, origin.x, origin.y);
+        glProgramUniform1f(program, at.zoom, camera.zoom);
+        glProgramUniform2f(program, at.viewport, static_cast<float>(viewport.width),
+                           static_cast<float>(viewport.height));
+
+        glUseProgram(program);
+        glBindVertexArray(impl.emptyVao.get());
+        glBindTextureUnit(kHeightsUnit, impl.heights.get());
+        glProgramUniform1i(program, at.part, 0);
+        glProgramUniform4f(program, at.colour, 1.0F, 0.95F, 0.6F, 1.0F);
+        glDrawArrays(GL_LINE_LOOP, 0, 4);
+        glProgramUniform1i(program, at.part, 1);
+        glProgramUniform4f(program, at.colour, 1.0F, 0.25F, 0.1F, 1.0F);
+        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
         glBindVertexArray(0);
         glUseProgram(0);
     }

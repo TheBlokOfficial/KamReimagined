@@ -49,6 +49,7 @@ namespace kr::render {
     class TerrainRenderer;
 
     struct TerrainRendererCreateResult;
+    struct TerrainPick; // terrain_picking.hpp
 
     // Draws the vertex terrain with GL 4.6 (ADR-0004, points 5, 6, 10): tileset as a texture array, heights
     // and appearance as data textures, vertices pulled from gl_VertexID, light computed per vertex in the
@@ -80,6 +81,10 @@ namespace kr::render {
         // Draws into the current framebuffer; the caller sets glViewport to `viewport`. Nothing is drawn
         // before setTerrain().
         void draw(const TerrainCamera& camera, Viewport viewport) const;
+
+        // Draws over the terrain: an outline of the picked tile that follows its heights and a marker on the
+        // picked vertex. Same viewport contract as draw(); a pick off the uploaded map draws nothing.
+        void drawHighlight(const TerrainCamera& camera, Viewport viewport, const TerrainPick& pick) const;
 
     private:
         struct Impl;
