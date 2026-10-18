@@ -92,7 +92,7 @@ Nowego agenta tworzymy, gdy ten sam typ zadania powtarza się ≥ 3 razy i nie p
 
 ## 7. Definicja ukończenia (DoD) dla zmian w kodzie
 
-1. Buduje się bez ostrzeżeń (`/W4 /WX`).
+1. Buduje się bez ostrzeżeń (ostrzeżenia traktowane jako błędy).
 2. Testy przechodzą; nowa logika symulacji ma testy.
 3. Zachowane granice modułów (`docs/architecture/overview.md`).
 4. Kod symulacji deterministyczny (brak `float` w stanie symulacji, brak zależności od czasu ściennego / adresów / kolejności haszowania).

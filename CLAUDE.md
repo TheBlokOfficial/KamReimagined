@@ -1,17 +1,19 @@
 # KaM Reimagined — instrukcje dla Claude
 
-Nowa gra RTS odwzorowująca **Knights and Merchants** (2000) — mechaniki i interfejs praktycznie 1:1 —
-na własnej, modułowej architekturze w C++20 + OpenGL.
+Odtwarzamy od nowa grę RTS **Knights and Merchants** (2000): te same mechaniki, ten sam interfejs i to samo odczucie z gry,
+ale na własnej, modułowej architekturze w C++20 + OpenGL 4.6.
 
 ## Fundamenty (czytaj zawsze)
-- **KaM Remake** ([reyandme/kam_remake](https://github.com/reyandme/kam_remake), Delphi/Pascal) to **luźna referencja**:
-  źródło zachowania gry, liczb, formuł, układu UI i formatów zasobów. **Nie** przenosimy jego struktury kodu.
+- **KaM Remake** ([reyandme/kam_remake](https://github.com/reyandme/kam_remake), Delphi/Pascal) to **referencja**
+  zachowania gry, liczb, formuł, układu UI i formatów zasobów. **Nie** przenosimy jego struktury kodu.
   Wierność oceniamy po rozgrywce i UI, nie po podobieństwie kodu.
-- Zasoby gry (sprite'y, dźwięki, mapy) pochodzą z lokalnej instalacji KaM Remake i **nigdy nie trafiają do repo**.
-- Workflow, role, decyzyjność, raportowanie: [docs/workflow.md](docs/workflow.md) — obowiązuje każdą sesję i agenta.
+- Zasoby gry (grafika, dźwięki, definicje) eksportujemy z KaM Remake. Formę i miejsce przechowywania ustala
+  [ADR-0003](docs/decisions/0003-asset-pipeline.md).
+- Gra jest samowystarczalna: wszystkie biblioteki są budowane z projektem i dołączane do gry, a użytkownik niczego nie instaluje osobno.
+- Workflow, role, decyzyjność, raportowanie: [docs/workflow.md](docs/workflow.md). Obowiązuje każdą sesję i każdego agenta.
 - Architektura i granice modułów: [docs/architecture/overview.md](docs/architecture/overview.md).
-- Decyzje: [docs/decisions/](docs/decisions/) (ADR). Status `Proposed` = jeszcze nie wiąże.
-- Wiedza o KaM Remake: [docs/research/kam-remake/](docs/research/kam-remake/) — najpierw tu, potem (przez agenta) do kodu.
+- Decyzje: [docs/decisions/](docs/decisions/) (ADR). Status `Proposed` jeszcze nie wiąże.
+- Wiedza o KaM Remake: [docs/research/kam-remake/](docs/research/kam-remake/). Najpierw sprawdzamy tutaj, dopiero potem (przez agenta) w kodzie.
 
 ## Rola głównej sesji
 Główna sesja to **orkiestrator-architekt**: projektuje, deleguje, weryfikuje, raportuje.
@@ -19,24 +21,28 @@ Długie czytanie, śledztwa i implementację deleguje do agentów z `.claude/age
 Raport do użytkownika: po polsku, krótko, tylko istotne rzeczy (szablon w workflow.md §3).
 
 ## Twarde reguły kodu
-- C++20, CMake ≥ 3.28, MSVC (`/W4 /WX /permissive-`). Formatowanie: `.clang-format`.
+- C++20, CMake ≥ 3.28, Ninja, toolchain MinGW-w64 (GCC) dołączony do CLion. Ostrzeżenia jako błędy.
+  Formatowanie: `.clang-format`.
 - Namespace `kr::<module>`. Nagłówki publiczne: `src/<module>/include/kr/<module>/*.hpp`, implementacja: `src/<module>/src/`.
 - Nazewnictwo: typy `PascalCase`, funkcje i zmienne `camelCase`, pola prywatne `m_camelCase`, stałe `kPascalCase`,
   pliki `snake_case.hpp/.cpp`.
 - Moduł linkuje tylko dozwolone zależności (`kr_add_module(... DEPS ...)`), zgodnie z grafem w overview.md.
-- **Symulacja jest deterministyczna**: brak `float/double` w stanie symulacji (fixed-point/int), własny RNG,
-  brak czasu ściennego, brak iteracji po kontenerach haszujących wpływającej na wynik, brak zależności od adresów.
-- Symulacja nie zna renderera, UI, audio ani platformy. Komunikacja w górę: zdarzenia/odczyt stanu; w dół: komendy.
-- Dane gry (statystyki jednostek, budynków, towarów) — data-driven, nie hardkodowane enumy z tabelami w kodzie.
+- **Symulacja jest deterministyczna**:
+  - brak `float`/`double` w stanie symulacji (fixed-point/int)
+  - własny RNG
+  - brak czasu ściennego
+  - wynik nie może zależeć od kolejności iteracji kontenerów haszujących ani od adresów w pamięci
+- Symulacja nie zna renderera, UI, audio ani platformy. Komunikacja w górę idzie przez zdarzenia i odczyt stanu, w dół przez komendy.
+- Dane gry (statystyki jednostek, budynków, towarów) są w plikach danych, nie w hardkodowanych enumach z tabelami w kodzie.
 - Bez globalnych singletonów; zależności przekazywane jawnie.
 
 ## Komendy
+CLion wykrywa presety automatycznie. Z terminala (z narzędziami CLion w `PATH`):
 ```
-cmake --preset win-debug
-cmake --build --preset win-debug
-ctest --preset win-debug
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
 ```
-(wymaga środowiska MSVC: „Developer PowerShell for VS")
 
 ## Git
 Conventional Commits po angielsku, zakres = moduł (`feat(sim): ...`). Szczegóły w workflow.md §6.

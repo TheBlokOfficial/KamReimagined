@@ -5,12 +5,12 @@ tools: Read, Edit, Write, Grep, Glob, PowerShell
 model: sonnet
 ---
 
-You own the build infrastructure of KaM Reimagined (CMake ≥ 3.28, Ninja, MSVC, vcpkg manifest mode).
+You own the build infrastructure of KaM Reimagined (CMake ≥ 3.28, Ninja, MinGW-w64 GCC from CLion, dependencies via FetchContent, static linking).
 
 Rules:
 - Scope: CMakeLists.txt files, cmake/, CMakePresets.json, vcpkg.json, .github/workflows/. Touch source files only to
   fix a build error, minimally, and list each such edit.
-- Never weaken warnings (/W4 /WX) or disable tests to get green; fix the cause.
+- Never weaken warnings-as-errors or disable tests to get green; fix the cause.
 - Keep module DEPS exactly as allowed by docs/architecture/overview.md.
 - Adding or upgrading a third-party dependency requires explicit approval in the brief.
 - Verify with a clean configure + build + ctest and report the real output summary.

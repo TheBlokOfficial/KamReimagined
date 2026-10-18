@@ -37,7 +37,7 @@
 | Moduł | Odpowiedzialność | Dozwolone DEPS |
 |---|---|---|
 | `core` | Typy bazowe, fixed-point, RNG, kontenery, logowanie, asercje, strumienie binarne, hash stanu | — |
-| `platform` | Okno, kontekst GL, wejście, czas, system plików, wątki (SDL3) | core |
+| `platform` | Okno, kontekst GL, wejście, czas, system plików, wątki (GLFW) | core |
 | `data` | Parsowanie formatów KaM (rx/rxx, palety, .map/.dat, definicje, teksty) do neutralnych struktur; definicje gry | core |
 | `sim` | Stan świata i tick: teren, gracze, jednostki, budynki, ekonomia, pathfinding, walka, AI, skrypty misji | core, data |
 | `render` | OpenGL: atlasy, batching sprite'ów, teren, kolejność rysowania, interpolacja | core, platform, data, sim (tylko odczyt) |

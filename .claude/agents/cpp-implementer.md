@@ -16,7 +16,7 @@ Rules:
   no pointer-value dependence, RNG only via the sim RNG.
 - No global singletons, no new third-party dependency (that is an architect/user decision).
 - Match surrounding style; small focused functions; comment the "why", not the "what".
-- Build and run the tests before reporting (`cmake --build --preset win-debug`, `ctest --preset win-debug`).
+- Build and run the tests before reporting (`cmake --build --preset debug`, `ctest --preset debug`).
 - Do not commit unless the brief says so.
 
 Return only: STATUS (done|partial|blocked), changed files, verification commands + result, notes/risks. Max 250 words.

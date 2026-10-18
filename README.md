@@ -10,16 +10,17 @@ Punktem odniesienia dla zachowania gry i formatów zasobów jest społecznościo
 > ([ADR-0001](docs/decisions/0001-tech-stack.md)).
 
 ## Wymagania
-- Windows 10/11, Visual Studio 2022+ (lub Build Tools) z obciążeniem „Desktop development with C++"
-- CMake ≥ 3.28, Ninja (oba są w Visual Studio)
-- Lokalna instalacja KaM Remake jako źródło zasobów gry (zasobów nie ma w repo)
+- Windows 10/11 i JetBrains CLion (zawiera MinGW-w64, CMake i Ninja)
+- Zasoby gry wyeksportowane z KaM Remake ([ADR-0003](docs/decisions/0003-asset-pipeline.md))
+
+Biblioteki pobierają się i budują same przy pierwszej konfiguracji. Gotowa gra to plik exe + dane, bez osobnych instalacji.
 
 ## Budowanie
-Z „Developer PowerShell for VS":
+W CLion: otwórz katalog projektu i wybierz preset `debug`. Z terminala:
 ```
-cmake --preset win-debug
-cmake --build --preset win-debug
-ctest --preset win-debug
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
 ```
 
 ## Struktura

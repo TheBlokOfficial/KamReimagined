@@ -13,6 +13,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(KR_BUILD_TESTS "Build unit tests" ON)
 option(KR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 
+# The game ships self-contained: link the MinGW runtime (libstdc++, libgcc, winpthread) statically.
+if(MINGW)
+    add_link_options(-static)
+endif()
+
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(KrModule)
 
