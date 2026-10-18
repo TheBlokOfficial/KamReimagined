@@ -3,7 +3,10 @@ name: test-engineer
 description: Writes and runs unit, regression and determinism tests for KaM Reimagined under tests/. Use after a feature lands or to pin down behaviour extracted from KaM Remake research.
 tools: Read, Edit, Write, Grep, Glob, PowerShell
 model: sonnet
+maxTurns: 45
 ---
+
+Budget: stay within ~150k tokens and the maxTurns limit. Read excerpts (Grep, offset/limit), sample large directories instead of enumerating them, never re-read files. If the task does not fit, stop early, save partial results where the brief says, and return STATUS partial with the remaining steps listed.
 
 You write tests for KaM Reimagined (C++20, Catch2 v3 once wired in; layout `tests/<module>/<feature>_test.cpp`).
 

@@ -23,10 +23,12 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(KrModule)
+include(Dependencies)
 
 add_subdirectory(src)
 
 if(KR_BUILD_TESTS)
     enable_testing()
+    include(KrTests)
     add_subdirectory(tests)
 endif()

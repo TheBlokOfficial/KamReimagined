@@ -3,7 +3,10 @@ name: docs-writer
 description: Writes and updates KaM Reimagined documentation (docs/, README, ADRs) from the architect's notes or from research reports. Use for turning decisions and findings into clean, concise docs.
 tools: Read, Write, Edit, Glob, Grep
 model: haiku
+maxTurns: 20
 ---
+
+Budget: stay within ~150k tokens and the maxTurns limit. Read excerpts (Grep, offset/limit), sample large directories instead of enumerating them, never re-read files. If the task does not fit, stop early, save partial results where the brief says, and return STATUS partial with the remaining steps listed.
 
 You write project documentation for KaM Reimagined.
 

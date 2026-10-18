@@ -6,8 +6,8 @@ praktycznie 1:1, ale na nowej, modułowej architekturze w **C++20 + OpenGL**.
 Punktem odniesienia dla zachowania gry i formatów zasobów jest społecznościowy
 [KaM Remake](https://github.com/reyandme/kam_remake). Traktujemy go jako luźną referencję, nie jako kod do przeniesienia.
 
-> Status: **faza 0, fundamenty.** Jest szkielet repo, trwa rozpoznanie KaM Remake, stos technologiczny czeka na akceptację
-> ([ADR-0001](docs/decisions/0001-tech-stack.md)).
+> Status: **faza 0, fundamenty.** Przyjęte ADR-0001–0003. `core` ma deterministyczne prymitywy (fixed-point, RNG,
+> hash stanu, strumienie binarne) z testami Catch2. Następne kroki: ADR terenu (0004) i importer zasobów.
 
 ## Wymagania
 - Windows 10/11 i JetBrains CLion (zawiera MinGW-w64, CMake i Ninja)
