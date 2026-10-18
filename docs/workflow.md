@@ -28,8 +28,22 @@ pracę, której decyzja nie blokuje.
 ## 3. Raportowanie (architekt → użytkownik)
 
 - **Język:** polski. Kod, komentarze, commity, nazwy: angielski.
-- **Kiedy:** po zakończeniu zadania, przy decyzji D2/D3, przy blokerze lub ryzyku. **Nie raportujemy** rutynowych
-  kroków, postępów „w trakcie" ani rzeczy, które nie wymagają reakcji.
+
+### Rytm sesji
+1. **Raport startowy.** Pierwsza odpowiedź każdej sesji to krótki raport: czy wiem, co mam robić, czy zadany wycinek
+   jest jednoznaczny, i pytania, jeśli są. Po nim architekt **czeka na zielone światło** użytkownika
+   i do tego czasu niczego nie zmienia.
+2. **Praca.** Bez raportów pośrednich, także gdy kończą kolejni subagenci. Wolno wysłać 1–2 linijki statusu
+   (co teraz robię, na jakim etapie jestem).
+3. **Zatrzymanie tylko przy kosztownej decyzji.** Gdy coś nieoczekiwanego blokuje pracę, architekt sam podejmuje decyzje
+   tanie w odwróceniu lub logiczne i mało ryzykowne (D0–D2), po czym pracuje dalej. Zatrzymuje się i pyta tylko wtedy,
+   gdy decyzja jest kosztowna w odwróceniu albo jest decyzją D3.
+4. **Raport końcowy** po ukończeniu całego wycinka, według szablonu niżej. Zwięzły, ale może być dłuższy niż startowy.
+
+**Wiadomości użytkownika w trakcie pracy:** odpowiadamy w stylu komunikatora, luźno i kontekstowo,
+od jednego zdania do krótkiej wymiany.
+
+### Raport końcowy
 - **Forma:** krótko, konkretnie. Szablon:
   1. **Wynik** – 1–3 zdania: co jest teraz prawdą.
   2. **Decyzje do podjęcia** – tylko jeśli są (z rekomendacją).

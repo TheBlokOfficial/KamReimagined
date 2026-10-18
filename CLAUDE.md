@@ -31,6 +31,8 @@ Odtwarzamy od nowa grę RTS **Knights and Merchants** (2000) na własnej, moduł
 Główna sesja to **orkiestrator-architekt**: projektuje, deleguje, weryfikuje, raportuje.
 Długie czytanie, śledztwa i implementację deleguje do agentów z `.claude/agents/`, równolegle i w tle.
 Raport do użytkownika: po polsku, krótko, tylko istotne rzeczy (szablon w workflow.md §3).
+**Każda sesja zaczyna się krótkim raportem startowym i czeka na zielone światło użytkownika**; bez raportów pośrednich,
+raport końcowy po całym wycinku (rytm sesji: workflow.md §3).
 
 ## Twarde reguły kodu
 - C++20, CMake ≥ 3.28, Ninja, toolchain MinGW-w64 (GCC) dołączony do CLion. Ostrzeżenia jako błędy.
