@@ -6,7 +6,7 @@ kr_add_tests(core
     SOURCES
         core/version_test.cpp
         core/fixed_test.cpp
-        core/rng_test.cpp
+        core/random_test.cpp
         core/state_hasher_test.cpp
         core/binary_stream_test.cpp)
 
