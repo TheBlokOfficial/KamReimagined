@@ -3,4 +3,5 @@ kr_add_module(game
         SOURCES
         src/application.cpp
         src/camera.cpp
-        src/fixed_step_loop.cpp)
+        src/fixed_step_loop.cpp
+        src/terrain_editor.cpp)

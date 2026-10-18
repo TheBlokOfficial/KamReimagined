@@ -50,4 +50,5 @@ kr_add_tests(game
     SOURCES
         game/fixed_step_loop_test.cpp
         game/command_line_test.cpp
-        game/camera_test.cpp)
+        game/camera_test.cpp
+        game/terrain_editor_test.cpp)
