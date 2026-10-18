@@ -381,7 +381,7 @@ namespace kr::render {
         glProgramUniform4f(program, at.colour, 1.0F, 0.95F, 0.6F, 1.0F);
         glDrawArrays(GL_LINE_LOOP, 0, 4);
         glProgramUniform1i(program, at.part, 1);
-        glProgramUniform4f(program, at.colour, 1.0F, 0.25F, 0.1F, 1.0F);
+        glProgramUniform4f(program, at.colour, 1.0F, 0.25F, 0.0F, 1.0F);
         glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
         glBindVertexArray(0);
         glUseProgram(0);

@@ -8,6 +8,7 @@
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/render/terrain_appearance.hpp>
+#include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_generator.hpp>
@@ -31,6 +32,7 @@
 namespace fs = std::filesystem;
 
 using kr::render::TerrainCamera;
+using kr::render::TerrainPick;
 using kr::render::TerrainRenderer;
 using kr::render::TerrainStyle;
 using kr::render::Viewport;
@@ -71,12 +73,16 @@ namespace {
         }
 
         // Returns RGBA rows top-down (screen order).
-        std::vector<std::uint8_t> render(const TerrainRenderer& renderer, const TerrainCamera& camera) {
+        std::vector<std::uint8_t> render(const TerrainRenderer& renderer, const TerrainCamera& camera,
+                                         const std::optional<TerrainPick>& highlight = std::nullopt) {
             glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
             glViewport(0, 0, m_size.width, m_size.height);
             glClearColor(1.0F, 0.0F, 1.0F, 1.0F);
             glClear(GL_COLOR_BUFFER_BIT);
             renderer.draw(camera, m_size);
+            if (highlight) {
+                renderer.drawHighlight(camera, m_size, *highlight);
+            }
             const auto rowBytes = static_cast<std::size_t>(m_size.width) * 4;
             std::vector<std::uint8_t> bottomUp(rowBytes * static_cast<std::size_t>(m_size.height));
             glPixelStorei(GL_PACK_ALIGNMENT, 1);
@@ -305,6 +311,33 @@ TEST_CASE("update() with dirty rectangles gives the same picture as a full uploa
         const TerrainCamera camera{6.0F, 5.0F, zoom};
         CHECK(target.render(incremental, camera) == target.render(full, camera));
     }
+}
+
+TEST_CASE("drawHighlight outlines the picked tile and marks the picked vertex on the heights",
+          "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+    const auto tileset = syntheticTileset();
+    Terrain terrain(12, 10);
+    terrain.setVertexHeight(4, 3, 50); // 48 px up at zoom 1
+    TerrainRenderer renderer = createRenderer(tileset, syntheticStyle());
+    renderer.setTerrain(terrain.view(), 9);
+
+    // Centre (6, 5) at zoom 1 in 400 x 300: origin (8, -10); vertex (4, 3) drawn at (136, 86 - 48).
+    const TerrainCamera camera{6.0F, 5.0F, 1.0F};
+    const auto pick = kr::render::pickTerrain(terrain.view(), camera, kViewport, {136.5F, 39.5F});
+    REQUIRE(pick.has_value());
+    CHECK(pick->vertexX == 4);
+    CHECK(pick->vertexY == 3);
+
+    const auto pixels = target.render(renderer, camera, TerrainPick{3, 2, 4, 3});
+    const auto colourAt = [&](int x, int y) {
+        const auto offset = (static_cast<std::size_t>(y) * kViewport.width + static_cast<std::size_t>(x)) * 4;
+        return std::array<int, 3>{pixels[offset], pixels[offset + 1], pixels[offset + 2]};
+    };
+    CHECK(colourAt(136, 38) == std::array<int, 3>{255, 64, 0});    // vertex marker
+    CHECK(colourAt(110, 54) == std::array<int, 3>{255, 242, 153}); // flat top edge of tile (3, 2)
 }
 
 TEST_CASE("generated world with the real KaM tileset has no cracks", "[render][gpu][kam]") {

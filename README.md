@@ -24,6 +24,30 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
+## Sterowanie
+Prototyp terenu: kamera i edytor wysokości oraz rodzaju terenu.
+
+| Klawisz / przycisk | Działanie |
+|---|---|
+| Strzałki, WASD | Przesuwanie kamery |
+| Środkowy przycisk myszy + ruch | Przeciąganie mapy |
+| Kółko myszy | Płynny zoom 1–4 wokół kursora |
+| 1, 2, 3 | Zoom 1, 2, 3 |
+| H | Tryb wysokości |
+| K | Tryb rodzaju terenu |
+| Q, E | Poprzedni / następny rodzaj: Grass, Dirt, Sand, Stone, Snow, Water, Coal |
+| LPM | Tryb wysokości: podnosi wierzchołek pod kursorem; tryb rodzaju: maluje wybrany rodzaj |
+| PPM | Tryb wysokości: obniża wierzchołek |
+| Esc | Wyjście |
+
+Przytrzymanie przycisku powtarza edycję co tick (o 4 jednostki wysokości). Pasek tytułu pokazuje tryb, rodzaj
+oraz kafel, wierzchołek i wysokość pod kursorem.
+
+Opcje wiersza poleceń `kam_reimagined.exe`:
+- `--kam-dir <ścieżka>`: katalog KaM Remake (domyślnie zmienna `KR_KAM_REMAKE_DIR`)
+- `--seed <liczba>`: ziarno generatora mapy
+- `--frames <liczba>`: zamyka grę po podanej liczbie klatek (testy)
+
 ## Struktura
 | Ścieżka | Zawartość |
 |---|---|
