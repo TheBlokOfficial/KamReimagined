@@ -13,9 +13,12 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(KR_BUILD_TESTS "Build unit tests" ON)
 option(KR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 
-# The game ships self-contained: link the MinGW runtime (libstdc++, libgcc, winpthread) statically.
+# The game ships self-contained: link the MinGW C++ runtime statically. A blanket `-static`
+# breaks the link with CLion's bundled MinGW (unresolved __ms_vsnprintf / __intrinsic_setjmpex).
 if(MINGW)
-    add_link_options(-static)
+    add_link_options(-static-libgcc -static-libstdc++)
+    # Static winpthread does not link with this toolchain either, so libwinpthread-1.dll is
+    # copied next to the executable instead (see src/app/CMakeLists.txt) and ships with the game.
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
