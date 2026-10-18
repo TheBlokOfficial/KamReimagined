@@ -21,32 +21,32 @@ using kr::sim::TerrainKind;
 
 namespace {
 
-// Kind k has base tile 100 + k; order is the kind number except kind 3, which sorts below everything
-// (like KaM's water kinds).
-TerrainStyle testStyle() {
-    std::vector<kr::data::TerrainBaseTile> kinds;
-    for (std::int16_t kind = 0; kind < 5; ++kind) {
-        kinds.push_back({static_cast<std::uint16_t>(100 + kind), kind == 3 ? std::int16_t{-4} : kind});
+    // Kind k has base tile 100 + k; order is the kind number except kind 3, which sorts below everything
+    // (like KaM's water kinds).
+    TerrainStyle testStyle() {
+        std::vector<kr::data::TerrainBaseTile> kinds;
+        for (std::int16_t kind = 0; kind < 5; ++kind) {
+            kinds.push_back({static_cast<std::uint16_t>(100 + kind), kind == 3 ? std::int16_t{-4} : kind});
+        }
+        return TerrainStyle(std::move(kinds));
     }
-    return TerrainStyle(std::move(kinds));
-}
 
-// 1 x 1 tile map with the given corner kinds: top-left, top-right, bottom-left, bottom-right.
-Terrain cornerTerrain(std::array<std::uint8_t, 4> corners) {
-    Terrain terrain(1, 1);
-    terrain.setVertexKind(0, 0, static_cast<TerrainKind>(corners[0]));
-    terrain.setVertexKind(1, 0, static_cast<TerrainKind>(corners[1]));
-    terrain.setVertexKind(0, 1, static_cast<TerrainKind>(corners[2]));
-    terrain.setVertexKind(1, 1, static_cast<TerrainKind>(corners[3]));
-    return terrain;
-}
+    // 1 x 1 tile map with the given corner kinds: top-left, top-right, bottom-left, bottom-right.
+    Terrain cornerTerrain(std::array<std::uint8_t, 4> corners) {
+        Terrain terrain(1, 1);
+        terrain.setVertexKind(0, 0, static_cast<TerrainKind>(corners[0]));
+        terrain.setVertexKind(1, 0, static_cast<TerrainKind>(corners[1]));
+        terrain.setVertexKind(0, 1, static_cast<TerrainKind>(corners[2]));
+        terrain.setVertexKind(1, 1, static_cast<TerrainKind>(corners[3]));
+        return terrain;
+    }
 
-std::uint8_t dominant(std::array<std::uint8_t, 4> corners) {
-    const Terrain terrain = cornerTerrain(corners);
-    return dominantTileKind(terrain.view(), testStyle(), 0, 0);
-}
+    std::uint8_t dominant(std::array<std::uint8_t, 4> corners) {
+        const Terrain terrain = cornerTerrain(corners);
+        return dominantTileKind(terrain.view(), testStyle(), 0, 0);
+    }
 
-} // namespace
+}
 
 TEST_CASE("packAppearance keeps tile id and rotation apart", "[render][terrain]") {
     for (std::uint8_t rotation = 0; rotation < 4; ++rotation) {

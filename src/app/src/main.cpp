@@ -8,15 +8,15 @@
 
 namespace {
 
-// The game's data files are copied next to the executable at build time, so they are found from any
-// working directory.
-std::filesystem::path dataDirNextTo(const char* executable) {
-    std::error_code error;
-    const std::filesystem::path absolute = std::filesystem::absolute(executable, error);
-    return error ? std::filesystem::path("data") : absolute.parent_path() / "data";
-}
+    // The game's data files are copied next to the executable at build time, so they are found from any
+    // working directory.
+    std::filesystem::path dataDirNextTo(const char* executable) {
+        std::error_code error;
+        const std::filesystem::path absolute = std::filesystem::absolute(executable, error);
+        return error ? std::filesystem::path("data") : absolute.parent_path() / "data";
+    }
 
-} // namespace
+}
 
 int main(int argc, char** argv) {
     const std::vector<std::string_view> args(argv + (argc > 0 ? 1 : 0), argv + argc);

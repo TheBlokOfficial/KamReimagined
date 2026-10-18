@@ -27,61 +27,62 @@ using kr::data::RxxSprite;
 
 namespace {
 
-fs::path kamRemakeDir() {
-    const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
-    return dir != nullptr ? fs::path(dir) : fs::path();
-}
+    fs::path kamRemakeDir() {
+        const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
+        return dir != nullptr ? fs::path(dir) : fs::path();
+    }
 
-std::vector<unsigned char> readFileBytes(const fs::path& path) {
-    std::ifstream stream(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
-}
+    std::vector<unsigned char> readFileBytes(const fs::path& path) {
+        std::ifstream stream(path, std::ios::binary);
+        return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+    }
 
-struct Image {
-    int width = 0;
-    int height = 0;
-    std::vector<std::uint8_t> rgba;
-};
+    struct Image {
+        int width = 0;
+        int height = 0;
+        std::vector<std::uint8_t> rgba;
+    };
 
-Image loadPng(const fs::path& path) {
-    const auto bytes = readFileBytes(path);
-    REQUIRE_FALSE(bytes.empty());
-    Image image;
-    int channels = 0;
-    stbi_uc* decoded = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &image.width,
-                                             &image.height, &channels, 4);
-    const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(decoded, &stbi_image_free);
-    REQUIRE(pixels != nullptr);
-    const auto size = static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height) * 4;
-    image.rgba.assign(pixels.get(), pixels.get() + size);
-    return image;
-}
+    Image loadPng(const fs::path& path) {
+        const auto bytes = readFileBytes(path);
+        REQUIRE_FALSE(bytes.empty());
+        Image image;
+        int channels = 0;
+        stbi_uc* decoded = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &image.width,
+                                                 &image.height, &channels, 4);
+        const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(decoded, &stbi_image_free);
+        REQUIRE(pixels != nullptr);
+        const auto size = static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height) * 4;
+        image.rgba.assign(pixels.get(), pixels.get() + size);
+        return image;
+    }
 
-std::string exportName(int rxNumber, std::int32_t index) {
-    char name[32];
-    std::snprintf(name, sizeof(name), "%d_%04d", rxNumber, static_cast<int>(index));
-    return name;
-}
+    std::string exportName(int rxNumber, std::int32_t index) {
+        char name[32];
+        std::snprintf(name, sizeof(name), "%d_%04d", rxNumber, static_cast<int>(index));
+        return name;
+    }
 
-// Every present sprite would be slow in a debug build; an even spread plus both ends covers the archive.
-std::vector<const RxxSprite*> sampleSprites(const std::vector<RxxSprite>& sprites, std::size_t sampleCount) {
-    std::vector<const RxxSprite*> present;
-    for (const auto& sprite : sprites) {
-        if (sprite.present) {
-            present.push_back(&sprite);
+    // Every present sprite would be slow in a debug build; an even spread plus both ends covers the archive.
+    std::vector<const RxxSprite*> sampleSprites(const std::vector<RxxSprite>& sprites,
+                                                std::size_t sampleCount) {
+        std::vector<const RxxSprite*> present;
+        for (const auto& sprite : sprites) {
+            if (sprite.present) {
+                present.push_back(&sprite);
+            }
         }
+        std::vector<const RxxSprite*> samples;
+        if (present.empty() || sampleCount < 2) {
+            return present.empty() ? samples : std::vector<const RxxSprite*>{present.front()};
+        }
+        for (std::size_t i = 0; i < sampleCount; ++i) {
+            samples.push_back(present[i * (present.size() - 1) / (sampleCount - 1)]);
+        }
+        return samples;
     }
-    std::vector<const RxxSprite*> samples;
-    if (present.empty() || sampleCount < 2) {
-        return present.empty() ? samples : std::vector<const RxxSprite*>{present.front()};
-    }
-    for (std::size_t i = 0; i < sampleCount; ++i) {
-        samples.push_back(present[i * (present.size() - 1) / (sampleCount - 1)]);
-    }
-    return samples;
-}
 
-} // namespace
+}
 
 TEST_CASE("Tileset.rxx matches the KaM Remake PNG export pixel for pixel", "[data][rxx][kam-remake]") {
     const fs::path root = kamRemakeDir();

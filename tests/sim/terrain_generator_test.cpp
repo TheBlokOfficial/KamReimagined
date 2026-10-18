@@ -1,6 +1,5 @@
-#include <kr/sim/terrain_generator.hpp>
-
 #include <kr/core/state_hasher.hpp>
+#include <kr/sim/terrain_generator.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,18 +15,18 @@ using kr::sim::TerrainKind;
 
 namespace {
 
-std::uint64_t terrainHash(const Terrain& terrain) {
-    StateHasher hasher;
-    terrain.hashState(hasher);
-    return hasher.value();
-}
+    std::uint64_t terrainHash(const Terrain& terrain) {
+        StateHasher hasher;
+        terrain.hashState(hasher);
+        return hasher.value();
+    }
 
-std::size_t countKind(const Terrain& terrain, TerrainKind kind) {
-    const auto raw = static_cast<std::uint8_t>(kind);
-    return static_cast<std::size_t>(std::count(terrain.kinds().begin(), terrain.kinds().end(), raw));
-}
+    std::size_t countKind(const Terrain& terrain, TerrainKind kind) {
+        const auto raw = static_cast<std::uint8_t>(kind);
+        return static_cast<std::size_t>(std::count(terrain.kinds().begin(), terrain.kinds().end(), raw));
+    }
 
-} // namespace
+}
 
 TEST_CASE("generateTerrain sizes the vertex grid from the tile size", "[sim][terrain]") {
     const Terrain terrain = generateTerrain({.width = 20, .height = 12, .seed = 1});
@@ -48,7 +47,8 @@ TEST_CASE("generateTerrain is deterministic for the same seed", "[sim][terrain]"
 }
 
 TEST_CASE("generateTerrain output is pinned for a small seed", "[sim][terrain]") {
-    // Golden value: any change to the generator, the RNG or the hash layout changes it. Update it only on purpose.
+    // Golden value: any change to the generator, the RNG or the hash layout changes it. Update it only on
+    // purpose.
     const Terrain terrain = generateTerrain({.width = 16, .height = 16, .seed = 42});
     CHECK(terrainHash(terrain) == 0x3CA6087D21DE9CBBULL);
 }
@@ -88,7 +88,8 @@ TEST_CASE("generateTerrain extends the same landscape on a larger map", "[sim][t
     bool same = true;
     for (std::int32_t y = 0; y <= small.height(); ++y) {
         for (std::int32_t x = 0; x <= small.width(); ++x) {
-            same = same && small.heightAt(x, y) == large.heightAt(x, y) && small.kindAt(x, y) == large.kindAt(x, y);
+            same = same && small.heightAt(x, y) == large.heightAt(x, y) &&
+                   small.kindAt(x, y) == large.kindAt(x, y);
         }
     }
     CHECK(same);

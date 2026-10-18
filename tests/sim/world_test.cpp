@@ -1,7 +1,6 @@
-#include <kr/sim/world.hpp>
-
 #include <kr/core/state_hasher.hpp>
 #include <kr/sim/terrain_generator.hpp>
+#include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,18 +20,18 @@ using kr::sim::World;
 
 namespace {
 
-std::uint64_t worldHash(const World& world) {
-    StateHasher hasher;
-    world.hashState(hasher);
-    return hasher.value();
-}
+    std::uint64_t worldHash(const World& world) {
+        StateHasher hasher;
+        world.hashState(hasher);
+        return hasher.value();
+    }
 
-// 8x6 tiles = 9x7 vertices, flat (height 0) Grass.
-World flatWorld() {
-    return World(Terrain(8, 6));
-}
+    // 8x6 tiles = 9x7 vertices, flat (height 0) Grass.
+    World flatWorld() {
+        return World(Terrain(8, 6));
+    }
 
-} // namespace
+}
 
 TEST_CASE("World starts at tick 0 with no dirty terrain", "[sim][world]") {
     const World world = flatWorld();

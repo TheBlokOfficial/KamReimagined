@@ -4,13 +4,13 @@
 
 namespace kr::core {
 
-struct Version {
-    int major;
-    int minor;
-    int patch;
-};
+    struct Version {
+        int major;
+        int minor;
+        int patch;
+    };
 
-[[nodiscard]] Version engineVersion() noexcept;
-[[nodiscard]] std::string_view engineName() noexcept;
+    [[nodiscard]] Version engineVersion() noexcept;
+    [[nodiscard]] std::string_view engineName() noexcept;
 
-} // namespace kr::core
+}

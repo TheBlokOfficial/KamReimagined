@@ -5,10 +5,10 @@
 
 namespace kr::render::shaders {
 
-// One tile = 6 vertices (two triangles), pulled from gl_VertexID over the visible tile rectangle. Each
-// vertex's screen position comes only from its integer grid coordinate and its height texel, so the
-// corners shared by neighbouring tiles land on bit-identical positions and the mesh has no cracks.
-inline constexpr const char* kTerrainVertex = R"glsl(
+    // One tile = 6 vertices (two triangles), pulled from gl_VertexID over the visible tile rectangle. Each
+    // vertex's screen position comes only from its integer grid coordinate and its height texel, so the
+    // corners shared by neighbouring tiles land on bit-identical positions and the mesh has no cracks.
+    inline constexpr const char* kTerrainVertex = R"glsl(
 #version 460 core
 
 layout(binding = 0) uniform usampler2D uHeights;    // R8UI, (W + 1) x (H + 1) vertices
@@ -63,7 +63,7 @@ void main() {
 }
 )glsl";
 
-inline constexpr const char* kTerrainFragment = R"glsl(
+    inline constexpr const char* kTerrainFragment = R"glsl(
 #version 460 core
 
 layout(binding = 2) uniform sampler2DArray uTiles; // one 32 x 32 layer per tile id
@@ -113,4 +113,4 @@ void main() {
 }
 )glsl";
 
-} // namespace kr::render::shaders
+}

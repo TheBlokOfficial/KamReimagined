@@ -11,18 +11,18 @@ using kr::game::FrameSteps;
 
 namespace {
 
-constexpr std::int64_t kMs = 1'000'000;
-constexpr std::int64_t kTick = FixedStepLoop::kDefaultTickNs;
+    constexpr std::int64_t kMs = 1'000'000;
+    constexpr std::int64_t kTick = FixedStepLoop::kDefaultTickNs;
 
-std::vector<int> ticksFor(FixedStepLoop& loop, const std::vector<std::int64_t>& frameTimes) {
-    std::vector<int> ticks;
-    for (const std::int64_t dt : frameTimes) {
-        ticks.push_back(loop.advance(dt).ticks);
+    std::vector<int> ticksFor(FixedStepLoop& loop, const std::vector<std::int64_t>& frameTimes) {
+        std::vector<int> ticks;
+        for (const std::int64_t dt : frameTimes) {
+            ticks.push_back(loop.advance(dt).ticks);
+        }
+        return ticks;
     }
-    return ticks;
-}
 
-} // namespace
+}
 
 TEST_CASE("FixedStepLoop defaults to 10 Hz ticks and a cap of 5", "[game][loop]") {
     const FixedStepLoop loop;

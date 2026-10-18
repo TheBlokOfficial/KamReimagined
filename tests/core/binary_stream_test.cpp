@@ -12,8 +12,8 @@ using kr::core::Fixed;
 using kr::core::ReadError;
 
 namespace {
-constexpr std::uint32_t kMagic = 0x4B52534DU;
-} // namespace
+    constexpr std::uint32_t kMagic = 0x4B52534DU;
+}
 
 TEST_CASE("BinaryStream round-trips every type", "[core][stream]") {
     BinaryWriter w;

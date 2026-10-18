@@ -9,21 +9,21 @@ using kr::core::Fixed;
 using kr::core::StateHasher;
 
 namespace {
-enum class Color : std::uint8_t { Red = 3 };
-constexpr std::uint64_t hashOfByte() {
-    StateHasher h;
-    h.add(std::uint8_t{0x61});
-    return h.value();
-}
-static_assert(StateHasher{}.value() == 0xcbf29ce484222325ULL);
-static_assert(hashOfByte() == 0xaf63dc4c8601ec8cULL);
+    enum class Color : std::uint8_t { Red = 3 };
+    constexpr std::uint64_t hashOfByte() {
+        StateHasher h;
+        h.add(std::uint8_t{0x61});
+        return h.value();
+    }
+    static_assert(StateHasher{}.value() == 0xcbf29ce484222325ULL);
+    static_assert(hashOfByte() == 0xaf63dc4c8601ec8cULL);
 
-// Types without a canonical width must not silently convert to bool or an integer.
-template <class T>
-concept Hashable = requires(StateHasher h, T v) { h.add(v); };
-static_assert(Hashable<std::int32_t> && Hashable<bool> && Hashable<Fixed> && Hashable<Color>);
-static_assert(!Hashable<long> && !Hashable<char> && !Hashable<double>);
-} // namespace
+    // Types without a canonical width must not silently convert to bool or an integer.
+    template <class T>
+    concept Hashable = requires(StateHasher h, T v) { h.add(v); };
+    static_assert(Hashable<std::int32_t> && Hashable<bool> && Hashable<Fixed> && Hashable<Color>);
+    static_assert(!Hashable<long> && !Hashable<char> && !Hashable<double>);
+}
 
 TEST_CASE("StateHasher matches FNV-1a-64 test vectors", "[core][hash]") {
     REQUIRE(StateHasher{}.value() == 0xcbf29ce484222325ULL); // empty input

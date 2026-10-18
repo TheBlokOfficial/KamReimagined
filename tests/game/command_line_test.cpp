@@ -10,11 +10,11 @@ using kr::game::parseCommandLine;
 
 namespace {
 
-kr::game::CommandLineResult parse(std::vector<std::string_view> args) {
-    return parseCommandLine(args);
-}
+    kr::game::CommandLineResult parse(std::vector<std::string_view> args) {
+        return parseCommandLine(args);
+    }
 
-} // namespace
+}
 
 TEST_CASE("parseCommandLine accepts no arguments", "[game][cli]") {
     const auto result = parse({});

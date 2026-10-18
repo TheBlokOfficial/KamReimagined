@@ -5,13 +5,13 @@
 using kr::core::Fixed;
 
 namespace {
-constexpr Fixed kTwoAndHalf = Fixed::fromRatio(5, 2);
-static_assert(kTwoAndHalf.raw() == 163840);
-static_assert(Fixed::fromInt(3) * Fixed::fromInt(4) == Fixed::fromInt(12));
-static_assert(Fixed::fromInt(-7).toInt() == -7);
-static_assert(Fixed{}.raw() == 0);
-static_assert(Fixed::kOneRaw == 65536);
-} // namespace
+    constexpr Fixed kTwoAndHalf = Fixed::fromRatio(5, 2);
+    static_assert(kTwoAndHalf.raw() == 163840);
+    static_assert(Fixed::fromInt(3) * Fixed::fromInt(4) == Fixed::fromInt(12));
+    static_assert(Fixed::fromInt(-7).toInt() == -7);
+    static_assert(Fixed{}.raw() == 0);
+    static_assert(Fixed::kOneRaw == 65536);
+}
 
 TEST_CASE("Fixed construction round-trips", "[core][fixed]") {
     REQUIRE(Fixed::fromInt(5).raw() == 5 * 65536);
@@ -88,8 +88,8 @@ TEST_CASE("Fixed roundToInt uses banker's rounding", "[core][fixed]") {
     REQUIRE(Fixed::fromRatio(-1, 2).roundToInt() == 0);
     REQUIRE(Fixed::fromRatio(-3, 2).roundToInt() == -2);
     REQUIRE(Fixed::fromRatio(-5, 2).roundToInt() == -2);
-    REQUIRE(Fixed::fromRaw(32769).roundToInt() == 1);  // just above .5
-    REQUIRE(Fixed::fromRaw(32767).roundToInt() == 0);  // just below .5
+    REQUIRE(Fixed::fromRaw(32769).roundToInt() == 1); // just above .5
+    REQUIRE(Fixed::fromRaw(32767).roundToInt() == 0); // just below .5
     REQUIRE(Fixed::fromRaw(-32769).roundToInt() == -1);
 }
 

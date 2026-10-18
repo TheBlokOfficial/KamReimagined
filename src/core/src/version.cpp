@@ -2,12 +2,12 @@
 
 namespace kr::core {
 
-Version engineVersion() noexcept {
-    return {0, 0, 1};
-}
+    Version engineVersion() noexcept {
+        return {0, 0, 1};
+    }
 
-std::string_view engineName() noexcept {
-    return "KaM Reimagined";
-}
+    std::string_view engineName() noexcept {
+        return "KaM Reimagined";
+    }
 
-} // namespace kr::core
+}
