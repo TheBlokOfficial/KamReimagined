@@ -2,11 +2,9 @@
 
 #include <string_view>
 
-namespace kr::core
-{
+namespace kr::core {
 
-struct Version
-{
+struct Version {
     int major;
     int minor;
     int patch;

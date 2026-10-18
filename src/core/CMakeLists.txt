@@ -1,3 +1,3 @@
 kr_add_module(core
-    SOURCES
+        SOURCES
         src/version.cpp)
