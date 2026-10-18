@@ -1,0 +1,14 @@
+#pragma once
+
+#include <cstdint>
+
+namespace kr::sim {
+
+// RngKey::domain values (ADR-0002, point 5). Saves and replays store streams only implicitly through these
+// numbers, so values are APPEND-ONLY: never reorder, renumber or reuse one. New domains go at the end.
+enum class RngDomain : std::uint16_t {
+    MapInit = 0, // nonce = 0, fixed map seed
+    MapGen = 1,  // random map generator; nonce = 0
+};
+
+} // namespace kr::sim

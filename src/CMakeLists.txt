@@ -2,4 +2,5 @@
 # Modules are added here as they gain real code (see docs/architecture/overview.md).
 add_subdirectory(core)
 add_subdirectory(data)
+add_subdirectory(sim)
 add_subdirectory(app)

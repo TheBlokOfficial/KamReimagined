@@ -16,3 +16,8 @@ kr_add_tests(data
         data/rxx_kam_remake_test.cpp)
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)
+
+kr_add_tests(sim
+    SOURCES
+        sim/terrain_generator_test.cpp
+        sim/world_test.cpp)
