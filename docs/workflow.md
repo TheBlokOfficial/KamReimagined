@@ -42,6 +42,8 @@ kontynuuje pracę, której decyzja nie blokuje.
   Brak pasującego agenta → najpierw definicja, potem zlecenie. Ad-hoc `general-purpose` tylko wyjątkowo,
   z jawnie podanym tańszym modelem.
 - **Wąski zakres briefu.** Jeden temat, konkretne katalogi i pliki, limit słów raportu. Agent nie przeczesuje całego repo „na wszelki wypadek".
+- **Budżet agenta: ~150k tokenów.** Twardy limit kroków to `maxTurns` w definicji agenta. Wycinek, który się nie mieści,
+  dzielimy na kilka briefów. Agent, który nie zdąży, kończy ze `STATUS: partial` i listą pozostałych kroków.
 - **Domyślnie równolegle i asynchronicznie.** Niezależne zadania = osobni agenci w jednym kroku, w tle.
 - **Jedno zadanie = jeden agent = jeden obszar plików.** Dwóch piszących agentów nigdy nie dotyka tych samych plików.
 - **Minimalny kontekst.** Agent dostaje brief, nie historię rozmowy. Brief jest samowystarczalny.
