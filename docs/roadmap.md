@@ -22,6 +22,7 @@ Wyjście z fazy: pierwszy obraz z gry, czyli teren z oryginalnej mapy wyrenderow
 - Sprite'y jednostek bez referencji w `unit.dat` (~1 022, prawdopodobnie machiny oblężnicze) importer zapisuje jako `units/unreferenced/<id>.png`.
 - Sprite'y obiektów mapy współdzielone między gatunkami: aliasy w JSON-ie definicji, bez duplikowania PNG.
 - `kam-researcher` nie czyta binariów (brak powłoki). Wartości tabel `.dat` weryfikuje kod: czytniki `.dat` ze zrzutem i asercjami pokrycia.
+- Propozycja `session-doctor` (sesja 3): agent `ref-extractor` do mechanicznego wyciągania tabel. Odłożona: binaria pokrywają czytniki `.dat` z punktu 1. Wracamy do niej, jeśli research w sesji 4 znów przekroczy budżet na tabelach z Pascala.
 
 ## Następna sesja (4)
 

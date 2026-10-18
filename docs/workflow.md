@@ -7,7 +7,7 @@ Zmiany w nim wprowadzamy świadomie (commit `docs(workflow): ...`).
 
 | Rola | Kto | Odpowiada za |
 |---|---|---|
-| **Właściciel produktu** | Użytkownik | Wizja gry, priorytety, decyzje strategiczne i nieodwracalne, akceptacja ADR-ów. |
+| **Właściciel produktu** | Użytkownik | Wizja gry, priorytety, decyzje strategiczne i nieodwracalne (D3), może odwołać każdą decyzję D2. |
 | **Orkiestrator-architekt** | Główna sesja Claude | Architektura, podział pracy, briefy dla agentów, weryfikacja wyników, integracja, raportowanie. **Nie czyta długich plików i nie prowadzi śledztw sam** — deleguje. |
 | **Podwykonawcy** | Subagenci z `.claude/agents/` | Wąskie, dobrze zdefiniowane zadania. Pracują na minimalnym zestawie narzędzi. |
 
@@ -49,7 +49,10 @@ pracę, której decyzja nie blokuje.
   Research dzielimy tak, by jeden brief dotyczył jednego modułu źródłowego lub jednego pliku danych.
   Agent, który nie zdąży, kończy ze `STATUS: partial` i listą pozostałych kroków.
 - **Kontekst architekta.** Architekt nie czyta długich plików. Po przekroczeniu ok. 120k kontekstu zapisuje stan
-  w roadmapie, żeby sesję dało się wznowić. Większe redakcje dokumentów zleca `docs-writer`; drobne poprawki robi sam.
+  w roadmapie, żeby sesję dało się wznowić. Większe redakcje dokumentów zleca `docs-writer`; drobne poprawki
+  (≤ 2 pliki, ≤ 30 linii) robi sam.
+- **Poprawki procesu przed startem agentów.** Zmiany definicji agentów i workflow z raportu `session-doctor` wprowadzamy,
+  zanim ruszą agenci, których dotyczą (definicja jest wczytywana przy starcie agenta).
 - **Domyślnie równolegle i asynchronicznie.** Niezależne zadania = osobni agenci w jednym kroku, w tle.
 - **Jedno zadanie = jeden agent = jeden obszar plików.** Dwóch piszących agentów nigdy nie dotyka tych samych plików.
 - **Minimalny kontekst.** Agent dostaje brief, nie historię rozmowy. Brief jest samowystarczalny.
@@ -62,7 +65,7 @@ CEL: <jedno zdanie – co ma być prawdą po zadaniu>
 KONTEKST: <tylko niezbędne fakty + ścieżki do docs/ADR>
 ZAKRES: <pliki/katalogi, które wolno zmieniać>  POZA ZAKRESEM: <czego nie ruszać>
 DEFINICJA UKOŃCZENIA: <testy, build, plik raportu>
-BUDŻET: <opcjonalnie: limit odczytów, czego nie czytać, co pominąć>
+BUDŻET: <limit odczytów, czego nie czytać, co pominąć; obowiązkowe dla kam-researcher i code-reviewer>
 RAPORT: <format i limit słów>
 ```
 
@@ -85,7 +88,7 @@ Definicje: `.claude/agents/*.md`. Każdy ma tylko potrzebne narzędzia.
 | `cpp-implementer` | Implementacja funkcji w jednym module wg briefu | Tak | opus |
 | `test-engineer` | Testy jednostkowe/regresji, testy determinizmu | Tak (tylko `tests/`) | sonnet |
 | `code-reviewer` | Przegląd diffu: poprawność, granice modułów, determinizm | Nie | opus |
-| `build-doctor` | CMake, vcpkg, kompilacja, błędy linkera, CI | Tak (pliki build) | sonnet |
+| `build-doctor` | CMake, zależności FetchContent, kompilacja, błędy linkera, CI | Tak (pliki build) | sonnet |
 | `docs-writer` | Dokumentacja, ADR-y z notatek architekta | Tak (tylko `docs/`, `*.md`) | haiku |
 | `design-reviewer` | Rozdziela zachowanie obserwowalne od wnętrza, wyłapuje kopiowanie rozwiązań Remake'a 1:1, proponuje lepsze | Nie (tylko raport w `docs/design/reviews/`) | opus |
 | `tech-scout` | Porównanie bibliotek i narzędzi ze źródeł w sieci przed decyzją D2 | Nie (tylko raport w `docs/research/tech-stack/`) | sonnet |
@@ -103,6 +106,8 @@ Nowego agenta tworzymy, gdy ten sam typ zadania powtarza się ≥ 3 razy i nie p
 
 - Repo prywatne na GitHubie, gałąź główna `main` (zawsze się buduje).
 - **Gałęzie:** `feat/<obszar>-<krótko>`, `fix/...`, `docs/...`, `chore/...`. Drobne zmiany docs/chore mogą iść prosto na `main`.
+- **Commit od razu po zweryfikowanym kroku**, nie zbiorczo na końcu sesji.
+- Poprawki z review przed merge: architekt przegląda ich diff (`git diff --stat` + przejrzenie), nie tylko wynik testów.
 - **Commity:** [Conventional Commits](https://www.conventionalcommits.org/) po angielsku, zakres = moduł:
   `feat(sim): add deterministic RNG`, `fix(assets): handle empty rxx entries`.
 - Merge funkcji po review (`code-reviewer`). Decyzje D2 architekt podejmuje sam i informuje o nich w raporcie (§2); D3 akceptuje użytkownik.

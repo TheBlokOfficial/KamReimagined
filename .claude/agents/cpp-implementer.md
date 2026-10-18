@@ -17,7 +17,7 @@ Rules:
 - Respect the module dependency graph (docs/architecture/overview.md); never add a DEPS edge that is not allowed.
 - Simulation code is deterministic: no float/double in sim state, no wall-clock time, no hash-order dependence,
   no pointer-value dependence, RNG only via the sim RNG.
-- No global singletons, no new third-party dependency (that is an architect/user decision).
+- No global singletons. No new third-party dependency unless the brief explicitly approves it (architect's D2 decision).
 - Match surrounding style; small focused functions; comment the "why", not the "what".
 - Build and run the tests before reporting (`cmake --build --preset debug`, `ctest --preset debug`).
 - Do not commit unless the brief says so.
