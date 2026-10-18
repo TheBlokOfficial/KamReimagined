@@ -1,7 +1,7 @@
 # Rejestr zmian względem oryginału
 
-Zasada: **ta sama gra w odczuciu.** Zmieniamy mechaniki i technologię, ale nie dodajemy treści wymagających nowej grafiki.
-Każda świadoma zmiana zachowania gry względem KaM / KaM Remake trafia tutaj.
+Rejestr zmian widocznych dla gracza względem KaM / KaM Remake. Zasady: [CLAUDE.md](../../CLAUDE.md) (Zakres gry)
+i [workflow.md §2](../workflow.md).
 
 | # | Obszar | Oryginał | Reimagined | Powód | Status |
 |---|---|---|---|---|---|

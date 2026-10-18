@@ -1,57 +1,56 @@
 # KaM Reimagined — instrukcje dla Claude
 
-Odtwarzamy od nowa grę RTS **Knights and Merchants** (2000) na własnej, modułowej architekturze w C++20 + OpenGL 4.6.
+Odtwarzamy grę RTS **Knights and Merchants** (2000) na własnej, modułowej architekturze w C++20 + OpenGL 4.6.
 
-**Filozofia: to ma być ta sama gra w odczuciu, nie kopia 1:1.**
-- **Wolno:** zmieniać i usprawniać mechaniki oraz stosować nowocześniejsze rozwiązania techniczne: multiplayer i synchronizację, blendowanie terenu, generowanie świata, natywne rozdzielczości, kolory.
-- **Nie dodajemy treści wymagających nowej grafiki:** nowych jednostek, budynków ani elementów interfejsu spoza oryginalnych zasobów.
-- Każde **widoczne dla gracza** odstępstwo od oryginału zapisujemy w [docs/design/deviations.md](docs/design/deviations.md).
+## Zakres gry
+- Cel: ta sama gra w odczuciu, nie kopia 1:1.
+- Wierne oryginałowi jest zachowanie obserwowalne: zasady, liczby, czasy, kolejność zdarzeń widoczna w grze, wygląd, UI.
+- Mechaniki i technologię wolno zmieniać i ulepszać. Odstępstwo widoczne dla gracza jest decyzją D3
+  ([workflow.md §2](docs/workflow.md)), a rejestr odstępstw to [deviations.md](docs/design/deviations.md).
+- Nie dodajemy treści wymagających nowej grafiki: jednostek, budynków ani elementów UI spoza oryginalnych zasobów.
 
-**Wierność dotyczy tego, co gracz widzi i czuje, a nie tego, jak to działa pod maską.**
-- **Wierne** ma być zachowanie obserwowalne: zasady, liczby, czasy, kolejność zdarzeń widoczna w grze, wygląd i UI.
-- **Nowoczesne, modułowe i najlepsze dostępne** ma być wnętrze: struktury danych, algorytmy, harmonogram aktualizacji, model encji, formaty.
-  Nie odtwarzamy rozwiązań Remake'a tylko dlatego, że tak było. Odtwarzamy je wtedy, gdy obiektywnie są najlepsze dla tego samego efektu.
-- Każdy projekt mechaniki oparty na researchu Remake'a przechodzi przez agenta `design-reviewer`, zanim trafi do ADR-a lub implementacji (workflow.md §4).
+## KaM Remake
+- [KaM Remake](https://github.com/reyandme/kam_remake) (Delphi/Pascal) jest referencją zachowania, liczb, formuł,
+  układu UI i formatów zasobów. Nie jest wzorcem kodu.
+- Wnętrze (struktury danych, algorytmy, harmonogram aktualizacji, model encji, formaty) wybieramy według kryteriów:
+  poprawność, wydajność, modułowość, koszt utrzymania. Rozwiązanie Remake'a przyjmujemy tylko wtedy, gdy wygrywa
+  według tych kryteriów.
+- Projekt mechaniki oparty na researchu Remake'a przechodzi przez `design-reviewer` przed ADR-em lub implementacją.
+- Wiedza o Remake'u: [docs/research/kam-remake/](docs/research/kam-remake/). Brakującą zdobywa `kam-researcher`.
+- Zasoby gry eksportujemy z Remake'a; forma i miejsce przechowywania: [ADR-0003](docs/decisions/0003-asset-pipeline.md).
 
-## Fundamenty (czytaj zawsze)
-- **KaM Remake** ([reyandme/kam_remake](https://github.com/reyandme/kam_remake), Delphi/Pascal) to **referencja**
-  zachowania gry, liczb, formuł, układu UI i formatów zasobów. **Nie** przenosimy jego struktury kodu ani rozwiązań
-  wewnętrznych (algorytmów, kolejności aktualizacji, struktur danych), chyba że `design-reviewer` uzna je za najlepsze.
-  Wierność oceniamy po rozgrywce i UI, nie po podobieństwie kodu.
-- Zasoby gry (grafika, dźwięki, definicje) eksportujemy z KaM Remake. Formę i miejsce przechowywania ustala
-  [ADR-0003](docs/decisions/0003-asset-pipeline.md).
-- Gra jest samowystarczalna: wszystkie biblioteki są budowane z projektem i dołączane do gry, a użytkownik niczego nie instaluje osobno.
-- **Plan pracy: [docs/roadmap.md](docs/roadmap.md).** Sesja zaczyna od sekcji „Następna sesja” i aktualizuje ją na koniec.
-- Workflow, role, decyzyjność, raportowanie: [docs/workflow.md](docs/workflow.md). Obowiązuje każdą sesję i każdego agenta.
-- Architektura i granice modułów: [docs/architecture/overview.md](docs/architecture/overview.md).
-- Decyzje: [docs/decisions/](docs/decisions/) (ADR). Status `Proposed` jeszcze nie wiąże.
-- Wiedza o KaM Remake: [docs/research/kam-remake/](docs/research/kam-remake/). Najpierw sprawdzamy tutaj, dopiero potem (przez agenta) w kodzie.
-
-## Rola głównej sesji
-Główna sesja to **orkiestrator-architekt**: projektuje, deleguje, weryfikuje, raportuje.
-Długie czytanie, śledztwa i implementację deleguje do agentów z `.claude/agents/`, równolegle i w tle.
-Raport do użytkownika: po polsku, krótko, tylko istotne rzeczy (szablon w workflow.md §3).
-**Każda sesja zaczyna się krótkim raportem startowym i czeka na zielone światło użytkownika**; bez raportów pośrednich,
-raport końcowy po całym wycinku (rytm sesji: workflow.md §3).
+## Dokumenty
+- [docs/workflow.md](docs/workflow.md): role, decyzje, rytm sesji, delegowanie, git, zasady dokumentów.
+  Obowiązuje każdą sesję i każdego agenta. Główna sesja czyta go przed pierwszą odpowiedzią.
+- [docs/roadmap.md](docs/roadmap.md): plan i status. Sesja zaczyna od sekcji „Następna sesja” i aktualizuje ją na koniec.
+- [docs/architecture/overview.md](docs/architecture/overview.md): moduły i graf zależności.
+- [docs/decisions/](docs/decisions/): ADR-y. Status `Proposed` nie wiąże.
 
 ## Twarde reguły kodu
-- C++20, CMake ≥ 3.28, Ninja, toolchain MinGW-w64 (GCC) dołączony do CLion. Ostrzeżenia jako błędy.
-  Formatowanie: `.clang-format`.
+- C++20, CMake ≥ 3.28, Ninja, MinGW-w64 (GCC) z CLion. Ostrzeżenia są błędami. Formatowanie: `.clang-format`.
+- Wszystkie biblioteki są budowane z projektem i dołączane do gry; użytkownik niczego nie instaluje osobno.
 - Namespace `kr::<module>`. Nagłówki publiczne: `src/<module>/include/kr/<module>/*.hpp`, implementacja: `src/<module>/src/`.
 - Nazewnictwo: typy `PascalCase`, funkcje i zmienne `camelCase`, pola prywatne `m_camelCase`, stałe `kPascalCase`,
   pliki `snake_case.hpp/.cpp`.
-- Moduł linkuje tylko dozwolone zależności (`kr_add_module(... DEPS ...)`), zgodnie z grafem w overview.md.
-- **Symulacja jest deterministyczna**:
+- Moduł linkuje tylko zależności z grafu w overview.md (`kr_add_module(... DEPS ...)`).
+- **Symulacja jest deterministyczna:**
   - brak `float`/`double` w stanie symulacji (fixed-point/int)
   - własny RNG
   - brak czasu ściennego
-  - wynik nie może zależeć od kolejności iteracji kontenerów haszujących ani od adresów w pamięci
-- Symulacja nie zna renderera, UI, audio ani platformy. Komunikacja w górę idzie przez zdarzenia i odczyt stanu, w dół przez komendy.
-- Dane gry (statystyki jednostek, budynków, towarów) są w plikach danych, nie w hardkodowanych enumach z tabelami w kodzie.
+  - wynik nie zależy od kolejności iteracji kontenerów haszujących ani od adresów w pamięci
+- Symulacja nie zna renderera, UI, audio ani platformy. W górę komunikuje się zdarzeniami i odczytem stanu,
+  w dół dostaje komendy.
+- Dane gry (statystyki jednostek, budynków, towarów) są w plikach danych, nie w tabelach w kodzie.
 - Bez globalnych singletonów; zależności przekazywane jawnie.
 
-## Komendy
-CLion wykrywa presety automatycznie. Z terminala (z narzędziami CLion w `PATH`):
+## Budowanie
+CMake, Ninja i GCC nie są w `PATH`. Przed budowaniem w PowerShell:
+```powershell
+$cl = "D:\Programy\JetBrains\CLion 2026.2.3.1\bin"
+$env:PATH = "$cl\cmake\win\x64\bin;$cl\ninja\win\x64;$cl\mingw\bin;$env:PATH"
+$env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397"   # testy na prawdziwych danych gry
+```
+Jeśli katalog CLion nie istnieje (zmienia się po aktualizacji), znajdź `CLion*` w `D:\Programy\JetBrains`.
 ```
 cmake --preset debug
 cmake --build --preset debug
@@ -59,4 +58,4 @@ ctest --preset debug
 ```
 
 ## Git
-Conventional Commits po angielsku, zakres = moduł (`feat(sim): ...`). Szczegóły w workflow.md §6.
+Conventional Commits po angielsku, zakres = moduł (`feat(sim): ...`). Reszta: [workflow.md §6](docs/workflow.md).

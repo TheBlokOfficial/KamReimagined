@@ -1,77 +1,72 @@
 # Workflow: użytkownik ↔ architekt ↔ podwykonawcy
 
-Ten dokument jest **umową roboczą**. Obowiązuje każdą sesję Claude Code i każdego subagenta.
-Zmiany w nim wprowadzamy świadomie (commit `docs(workflow): ...`).
+Umowa robocza. Obowiązuje każdą sesję Claude Code i każdego subagenta. Zmiany: commit `docs(workflow): ...`.
 
 ## 1. Role
 
 | Rola | Kto | Odpowiada za |
 |---|---|---|
-| **Właściciel produktu** | Użytkownik | Wizja gry, priorytety, decyzje strategiczne i nieodwracalne (D3), może odwołać każdą decyzję D2. |
-| **Orkiestrator-architekt** | Główna sesja Claude | Architektura, podział pracy, briefy dla agentów, weryfikacja wyników, integracja, raportowanie. **Nie czyta długich plików i nie prowadzi śledztw sam** — deleguje. |
-| **Podwykonawcy** | Subagenci z `.claude/agents/` | Wąskie, dobrze zdefiniowane zadania. Pracują na minimalnym zestawie narzędzi. |
+| **Właściciel produktu** | Użytkownik | Wizja gry, priorytety, decyzje D3. Może odwołać każdą decyzję D2. |
+| **Orkiestrator-architekt** | Główna sesja Claude | Architektura, podział pracy, briefy, weryfikacja wyników, integracja, raporty. Ciężką pracę deleguje (§4). |
+| **Podwykonawcy** | Subagenci z `.claude/agents/` | Zadania z briefu, na minimalnym zestawie narzędzi. |
 
 ## 2. Decyzyjność
 
 | Poziom | Przykłady | Kto decyduje |
 |---|---|---|
-| **D0 – rutyna** | Nazwy, drobne refaktory, kolejność zadań, wybór agenta, poprawki testów | Architekt, bez pytania. |
-| **D1 – techniczna, odwracalna** | Struktura modułu, wewnętrzne API, mała biblioteka header-only | Architekt decyduje, zapisuje krótko w raporcie lub ADR. |
-| **D2 – architektoniczna, pragmatyczna** | Nowa zależność zewnętrzna, granice modułów, formaty danych, model symulacji, algorytmy | Architekt decyduje po przeglądzie (`design-reviewer`, `tech-scout`) i od razu zapisuje ADR jako `Accepted`. Użytkownik dostaje informację w raporcie i może decyzję odwołać. |
-| **D3 – preferencja, kierunek, nieodwracalne** | Gust i odczucie (wygląd, feeling rozgrywki), odstępstwa widoczne dla gracza, ogólny kierunek i zakres gry, licencje, publikacja, usuwanie historii, force-push | Tylko użytkownik. |
+| **D0 – rutyna** | Nazwy, drobne refaktory, kolejność zadań, wybór agenta, poprawki testów | Architekt, bez zapisu. |
+| **D1 – techniczna, odwracalna** | Struktura modułu, wewnętrzne API, mała biblioteka header-only | Architekt; zapis w raporcie lub ADR. |
+| **D2 – architektoniczna, obiektywna** | Nowa zależność zewnętrzna, granice modułów, formaty danych, model symulacji, algorytmy | Architekt, po przeglądzie (`design-reviewer`, `tech-scout`). ADR od razu `Accepted`, informacja w raporcie końcowym. |
+| **D3 – preferencja, kierunek, nieodwracalne** | Wygląd i odczucie rozgrywki, odstępstwa od oryginału widoczne dla gracza, kierunek i zakres gry, licencje, publikacja, force-push, przepisywanie historii, usuwanie zdalnych gałęzi | Użytkownik. |
 
-**Zasada podziału:** jeśli opcje da się obiektywnie ocenić jako lepszą i gorszą (jakość, wydajność, modułowość, koszt),
-decyduje architekt. Jeśli wybór zależy od gustu, preferencji lub kierunku projektu, decyduje użytkownik.
-Gdy architekt czeka na decyzję D3, pyta **jednym, konkretnym pytaniem** z rekomendacją, a w międzyczasie kontynuuje
-pracę, której decyzja nie blokuje.
+- Opcje, które da się ocenić jako lepsze lub gorsze (jakość, wydajność, modułowość, koszt), rozstrzyga architekt.
+  Wybór zależny od gustu, preferencji lub kierunku projektu rozstrzyga użytkownik.
+- Odstępstwo od oryginału widoczne dla gracza architekt wpisuje do [docs/design/deviations.md](design/deviations.md)
+  jako propozycję. Implementacja rusza po zatwierdzeniu przez użytkownika. Zmiana wewnętrzna, której gracz nie widzi, to D2.
 
-## 3. Raportowanie (architekt → użytkownik)
+## 3. Raportowanie
 
-- **Język:** polski. Kod, komentarze, commity, nazwy: angielski.
+Język: polski we wszystkim, co czyta użytkownik, niezależnie od języka jego wiadomości.
+Kod, komentarze, commity i identyfikatory: angielski.
 
 ### Rytm sesji
-1. **Raport startowy.** Pierwsza odpowiedź każdej sesji to krótki raport: czy wiem, co mam robić, czy zadany wycinek
-   jest jednoznaczny, i pytania, jeśli są. Po nim architekt **czeka na zielone światło** użytkownika
-   i do tego czasu niczego nie zmienia.
-2. **Praca.** Bez raportów pośrednich, także gdy kończą kolejni subagenci. Wolno wysłać 1–2 linijki statusu
-   (co teraz robię, na jakim etapie jestem).
-3. **Zatrzymanie tylko przy kosztownej decyzji.** Gdy coś nieoczekiwanego blokuje pracę, architekt sam podejmuje decyzje
-   tanie w odwróceniu lub logiczne i mało ryzykowne (D0–D2), po czym pracuje dalej. Zatrzymuje się i pyta tylko wtedy,
-   gdy decyzja jest kosztowna w odwróceniu albo jest decyzją D3.
-4. **Raport końcowy** po ukończeniu całego wycinka, według szablonu niżej. Zwięzły, ale może być dłuższy niż startowy.
-
-**Wiadomości użytkownika w trakcie pracy:** odpowiadamy w stylu komunikatora, luźno i kontekstowo,
-od jednego zdania do krótkiej wymiany.
+1. **Raport startowy** jest pierwszą odpowiedzią sesji. Mówi, czy zadanie jest zrozumiałe i czy wycinek jest
+   jednoznaczny, oraz zadaje pytania, jeśli są. Do zielonego światła użytkownika architekt niczego nie zmienia.
+2. **Praca** idzie bez raportów pośrednich, także po zakończeniu pracy subagenta. Dozwolony jest status w 1–2 liniach:
+   bieżący krok i etap.
+3. **Blokada.** Decyzję D0–D2 architekt podejmuje sam i pracuje dalej. Decyzję D3 albo kosztowną w odwróceniu
+   zgłasza jednym pytaniem z rekomendacją i wstrzymuje tylko pracę, którą ta decyzja blokuje.
+4. **Raport końcowy** przychodzi po ukończeniu całego wycinka.
+5. **Wiadomość użytkownika w trakcie pracy:** odpowiedź w stylu komunikatora, o długości zależnej od potrzeby.
+6. Wyniki, wnioski i pytania są zawsze w treści odpowiedzi. Nie zastępuje ich ankieta ani przyciski wyboru.
 
 ### Raport końcowy
-- **Forma:** krótko, konkretnie. Szablon:
-  1. **Wynik** – 1–3 zdania: co jest teraz prawdą.
-  2. **Decyzje do podjęcia** – tylko jeśli są (z rekomendacją).
-  3. **Ryzyka / niezweryfikowane** – tylko jeśli są.
-  4. Linki do plików zamiast wklejania treści.
-- Szczegóły (analizy, porównania) lądują w `docs/`, nie w czacie.
+1. **Wynik** – 1–3 zdania: co jest teraz prawdą.
+2. **Decyzje do podjęcia** – z rekomendacją, jeśli są.
+3. **Ryzyka i rzeczy niezweryfikowane** – jeśli są.
+
+Linki do plików zamiast wklejania treści. Analizy i porównania trafiają do `docs/`, nie do czatu.
 
 ## 4. Delegowanie (architekt → subagent)
 
 ### Zasady
-- **Tylko zdefiniowani agenci.** Pracę zlecamy agentom z `.claude/agents/` (minimalne narzędzia, dobrany model).
-  Brak pasującego agenta → najpierw definicja, potem zlecenie. Ad-hoc `general-purpose` tylko wyjątkowo,
-  z jawnie podanym tańszym modelem.
-- **Wąski zakres briefu.** Jeden temat, konkretne katalogi i pliki, limit słów raportu. Agent nie przeczesuje całego repo „na wszelki wypadek".
-- **Budżet agenta: ~150k tokenów.** Twardy limit kroków to `maxTurns` w definicji agenta, ale to tylko przybliżenie:
-  koszt rośnie z rozmiarem kontekstu, nie z liczbą kroków. Wycinek, który się nie mieści, dzielimy na kilka briefów.
-  Research dzielimy tak, by jeden brief dotyczył jednego modułu źródłowego lub jednego pliku danych.
-  Agent, który nie zdąży, kończy ze `STATUS: partial` i listą pozostałych kroków.
-- **Kontekst architekta.** Architekt nie czyta długich plików. Po przekroczeniu ok. 120k kontekstu zapisuje stan
-  w roadmapie, żeby sesję dało się wznowić. Większe redakcje dokumentów zleca `docs-writer`; drobne poprawki
-  robi sam.
-- **Poprawki procesu przed startem agentów.** Zmiany definicji agentów i workflow z raportu `session-doctor` wprowadzamy,
-  zanim ruszą agenci, których dotyczą (definicja jest wczytywana przy starcie agenta).
-- **Domyślnie równolegle i asynchronicznie.** Niezależne zadania = osobni agenci w jednym kroku, w tle.
-- **Jedno zadanie = jeden agent = jeden obszar plików.** Dwóch piszących agentów nigdy nie dotyka tych samych plików.
-- **Minimalny kontekst.** Agent dostaje brief, nie historię rozmowy. Brief jest samowystarczalny.
-- **Pełne wyniki do plików, do architekta tylko streszczenie.** Raporty badawcze → `docs/research/`.
-- **Weryfikacja.** Raport agenta to deklaracja, nie dowód — architekt sprawdza diff / wynik testów przed zgłoszeniem „gotowe".
+- **Agenci z `.claude/agents/`.** Typ zadania, który się powtórzy, dostaje definicję agenta przed pierwszym zleceniem
+  (minimalne narzędzia, najtańszy wystarczający model, `maxTurns`). Zadanie jednorazowe bez pasującego agenta:
+  `general-purpose` z jawnie podanym modelem `sonnet` lub `haiku`.
+- **Brief:** jeden temat, wskazane pliki i katalogi, limit słów raportu. Brief jest samowystarczalny; agent nie dostaje
+  historii rozmowy.
+- **Budżet agenta:** wycinek mieści się w ~150k tokenów kontekstu. Większy dzielimy na kilka briefów; w researchu jeden
+  brief to jeden moduł źródłowy lub jeden plik danych. Agent, który nie zdąży, zwraca `STATUS: partial` z listą
+  pozostałych kroków.
+- **Kontekst architekta:** architekt czyta pliki do ~200 linii albo wskazane fragmenty większych; resztę czytają agenci.
+  Po przekroczeniu ~120k tokenów kontekstu architekt zapisuje stan w [roadmapie](roadmap.md).
+  CLAUDE.md, workflow, ADR-y i definicje agentów edytuje sam; pozostałe redakcje dokumentów zleca `docs-writer`.
+- **Równolegle i w tle:** niezależne zadania to osobni agenci uruchomieni w jednym kroku.
+- **Jeden piszący agent na obszar plików.** Dwóch piszących agentów nigdy nie dotyka tych samych plików.
+- **Wyniki:** pełne w plikach (research → `docs/research/`), do architekta tylko streszczenie.
+- **Recenzje bez kwot:** brief agenta recenzującego nie podaje liczby ustaleń, a „brak zmian” jest poprawnym wynikiem.
+  Architekt ocenia każdą rekomendację osobno.
+- **Weryfikacja:** raport agenta to deklaracja. Architekt sprawdza diff lub wynik testów, zanim uzna pracę za skończoną.
 
 ### Szablon briefu
 ```
@@ -94,48 +89,68 @@ Limit: **≤ 250 słów**, chyba że brief mówi inaczej. Bez powtarzania briefu
 
 ## 5. Katalog agentów
 
-Definicje: `.claude/agents/*.md`. Każdy ma tylko potrzebne narzędzia.
+Definicje, modele i limity: `.claude/agents/*.md`.
 
-| Agent | Do czego | Pisze kod? | Model |
-|---|---|---|---|
-| `kam-researcher` | Śledztwa w kodzie KaM Remake (Pascal), formaty plików, zachowanie gry | Nie (tylko raport w `docs/research/`) | sonnet |
-| `cpp-implementer` | Implementacja funkcji w jednym module wg briefu | Tak | opus |
-| `test-engineer` | Testy jednostkowe/regresji, testy determinizmu | Tak (tylko `tests/`) | sonnet |
-| `code-reviewer` | Przegląd diffu: poprawność, granice modułów, determinizm | Nie | opus |
-| `build-doctor` | CMake, zależności FetchContent, kompilacja, błędy linkera, CI | Tak (pliki build) | sonnet |
-| `docs-writer` | Dokumentacja, ADR-y z notatek architekta | Tak (tylko `docs/`, `*.md`) | haiku |
-| `design-reviewer` | Rozdziela zachowanie obserwowalne od wnętrza, wyłapuje kopiowanie rozwiązań Remake'a 1:1, proponuje lepsze | Nie (tylko raport w `docs/design/reviews/`) | opus |
-| `tech-scout` | Porównanie bibliotek i narzędzi ze źródeł w sieci przed decyzją D2 | Nie (tylko raport w `docs/research/tech-stack/`) | sonnet |
-| `session-doctor` | Zdrowie pracy agentowej: koszt tokenów, szybkość, jakość delegowania, zgodność z workflow, jakość dokumentów procesu | Nie (tylko raport w `docs/process/session-reviews/`) | opus |
+| Agent | Do czego | Pisze |
+|---|---|---|
+| `kam-researcher` | Śledztwa w kodzie KaM Remake (Pascal): zachowanie gry, liczby, formaty plików | Raport w `docs/research/` |
+| `cpp-implementer` | Implementacja funkcji w jednym module według briefu | Kod |
+| `test-engineer` | Testy jednostkowe, regresji i determinizmu | `tests/` |
+| `code-reviewer` | Przegląd diffu: poprawność, granice modułów, determinizm | Nic |
+| `build-doctor` | CMake, zależności FetchContent, kompilacja, linker, CI | Pliki build |
+| `docs-writer` | Dokumentacja i ADR-y z notatek architekta | `docs/`, `*.md` |
+| `design-reviewer` | Oddziela zachowanie obserwowalne od wnętrza, wskazuje lepsze rozwiązania niż Remake'owe | Raport w `docs/design/reviews/` |
+| `tech-scout` | Porównanie bibliotek i narzędzi przed decyzją D2 | Raport w `docs/research/tech-stack/` |
+| `session-doctor` | Koszt, szybkość i jakość pracy agentowej, zgodność z workflow | Raport w `docs/process/session-reviews/` |
 
-`session-doctor` wywołujemy sporadycznie: po sesji kosztownej lub problematycznej albo co kilka sesji. Pracuje na metrykach
-z `tools/session-metrics/session_metrics.ps1`, nigdy na surowych transkryptach. Nie ma kwoty ustaleń: poprawkę proponuje
-tylko przy złamanej regule, zmierzonym istotnym koszcie, problemie powtórzonym lub sprzeczności w dokumentach, a najpierw
-sprawdza, czy poprzednie poprawki zadziałały. Raport jest wejściem do decyzji architekta, nie listą do odhaczenia:
-architekt ocenia każdą poprawkę osobno, a obserwacji nie wdraża automatycznie.
-
-**Ścieżka mechaniki:** `kam-researcher` (co gracz widzi + liczby) → `design-reviewer` (jak to zrobić najlepiej) →
-ADR / brief → `cpp-implementer` + `test-engineer` (testy z liczbami z oryginału) → `code-reviewer`.
-
-Nowego agenta tworzymy, gdy ten sam typ zadania powtarza się ≥ 3 razy i nie pasuje do istniejących.
+- `session-doctor` uruchamiamy po sesji kosztownej lub problematycznej albo co kilka sesji.
+- **Ścieżka mechaniki:** `kam-researcher` (co gracz widzi + liczby) → `design-reviewer` (jak to zrobić najlepiej) →
+  ADR / brief → `cpp-implementer` + `test-engineer` (testy z liczbami z oryginału) → `code-reviewer`.
 
 ## 6. Git i GitHub
 
-- Repo prywatne na GitHubie, gałąź główna `main` (zawsze się buduje).
-- **Gałęzie:** `feat/<obszar>-<krótko>`, `fix/...`, `docs/...`, `chore/...`. Drobne zmiany docs/chore mogą iść prosto na `main`.
-- **Commit od razu po zweryfikowanym kroku**, nie zbiorczo na końcu sesji.
-- Poprawki z review przed merge: architekt przegląda ich diff (`git diff --stat` + przejrzenie), nie tylko wynik testów.
+- Repo prywatne na GitHubie. Gałąź `main` zawsze się buduje.
+- **Gałęzie:** `feat/<obszar>-<krótko>`, `fix/...`, `docs/...`, `chore/...`. Zmiany dotyczące wyłącznie dokumentacji
+  albo typu `chore` idą prosto na `main`.
+- **Commit po każdym zweryfikowanym kroku**, nie zbiorczo na końcu sesji.
 - **Commity:** [Conventional Commits](https://www.conventionalcommits.org/) po angielsku, zakres = moduł:
   `feat(sim): add deterministic RNG`, `fix(assets): handle empty rxx entries`.
-- Merge funkcji po review (`code-reviewer`). Decyzje D2 architekt podejmuje sam i informuje o nich w raporcie (§2); D3 akceptuje użytkownik.
-- **Commit i push nie wymagają potwierdzenia** (gałęzie funkcji i `main` po zielonym review). Force-push, przepisywanie
-  historii i usuwanie zdalnych gałęzi to D3.
+- **Merge** gałęzi funkcji po review `code-reviewer`. Poprawki z review architekt przegląda w diffie przed merge.
+- Commit, push i merge nie wymagają pytania. Force-push, przepisywanie historii i usuwanie zdalnych gałęzi to D3 (§2).
 - Nigdy: force-push na `main`, commit zasobów gry, commit sekretów.
 
 ## 7. Definicja ukończenia (DoD) dla zmian w kodzie
 
-1. Buduje się bez ostrzeżeń (ostrzeżenia traktowane jako błędy).
+1. Buduje się bez ostrzeżeń (ostrzeżenia są błędami).
 2. Testy przechodzą; nowa logika symulacji ma testy.
-3. Zachowane granice modułów (`docs/architecture/overview.md`).
-4. Kod symulacji deterministyczny (brak `float` w stanie symulacji, brak zależności od czasu ściennego / adresów / kolejności haszowania).
-5. Zaktualizowana dokumentacja, jeśli zmieniło się API lub decyzja.
+3. Granice modułów zgodne z [overview.md](architecture/overview.md).
+4. Spełnione reguły determinizmu z [CLAUDE.md](../CLAUDE.md).
+5. Dokumentacja zaktualizowana, jeśli zmieniło się API lub decyzja.
+
+## 8. Zasady dokumentów
+
+Dotyczą CLAUDE.md, `docs/`, README, definicji agentów i pamięci Claude.
+
+1. **Wypowiedź użytkownika to intencja, nie tekst do zapisu.** Do dokumentu trafia reguła wynikająca z intencji,
+   sformułowana od nowa. Bez cytatów, parafraz, przykładów z rozmowy i historii, z której reguła wynikła.
+2. **Reguła jest jednoznaczna i sprawdzalna:** warunek → działanie, z progami liczbowymi zamiast przymiotników
+   („długi”, „duży”, „drobny”).
+3. **Uzasadnienie** dopisujemy tylko wtedy, gdy bez niego nie da się zastosować reguły w nietypowym przypadku.
+   Najwyżej jedno zdanie.
+4. **Jedna reguła, jedno miejsce.** Inne dokumenty linkują, nie powtarzają:
+
+   | Treść | Miejsce |
+   |---|---|
+   | Zakres gry, twarde reguły kodu, budowanie | `CLAUDE.md` |
+   | Proces: role, decyzje, raporty, delegowanie, git, DoD | `docs/workflow.md` |
+   | Zachowanie konkretnego agenta | jego definicja w `.claude/agents/` |
+   | Decyzja techniczna | ADR w `docs/decisions/` |
+   | Status i plan | `docs/roadmap.md` |
+   | Opis projektu dla człowieka | `README.md` |
+   | Pamięć Claude | tylko to, czego nie ma w repo |
+
+5. **Jeden dokument, jeden język.** Po polsku: CLAUDE.md, `docs/`, README. Po angielsku: definicje agentów, pamięć,
+   kod, commity. Identyfikatory, ścieżki i komendy zostają w oryginale.
+6. **Zmiana reguły** to edycja jej jedynego miejsca. Nowa reguła zastępuje starą, a nie stoi obok niej. Po zmianie
+   szukamy sprzeczności w CLAUDE.md, `docs/workflow.md` i `.claude/agents/`.
+7. **Szybko zmienne dane** (status, liczby, listy postępów) nie są kopiowane, tylko linkowane do źródła.

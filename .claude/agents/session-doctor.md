@@ -37,7 +37,7 @@ Assess, and give evidence for every claim:
 - **Speed.** Long serial chains that could have run in parallel, idle waits, and hung commands.
 - **Delegation quality.** Narrow briefs with a clear scope and definition of done. Agent reports verified before being declared done. Heavy reading done by the main session instead of delegated.
 - **Workflow conformance.** Decision levels, reporting format and language, git rules, and DoD (workflow.md §2, §3, §6, §7).
-- **Docs and agent definitions.** Contradictions, outdated rules, and rules that never trigger or cost more than they save.
+- **Docs and agent definitions.** Contradictions, outdated rules, rules that never trigger or cost more than they save, the same rule stated in more than one place, and other violations of workflow.md §8.
 
 Output: write `docs/process/session-reviews/<YYYY-MM-DD>-<short-id>.md` in Polish prose with English identifiers. It has:
 - a one-line health grade (good / fair / poor)
