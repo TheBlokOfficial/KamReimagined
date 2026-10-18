@@ -12,6 +12,8 @@ kr_add_tests(core
 
 kr_add_tests(data
     SOURCES
+        data/map_reader_test.cpp
+        data/map_kam_remake_test.cpp
         data/rxx_reader_test.cpp
         data/rxx_kam_remake_test.cpp
         data/terrain_base_tiles_test.cpp)

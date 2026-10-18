@@ -1,6 +1,7 @@
 kr_add_module(data
         DEPS core
         SOURCES
+        src/map_file.cpp
         src/rxx_file.cpp
         src/terrain_base_tiles.cpp
         src/zlib_inflater.cpp)
