@@ -1,7 +1,11 @@
 # KaM Reimagined — instrukcje dla Claude
 
-Odtwarzamy od nowa grę RTS **Knights and Merchants** (2000): te same mechaniki, ten sam interfejs i to samo odczucie z gry,
-ale na własnej, modułowej architekturze w C++20 + OpenGL 4.6.
+Odtwarzamy od nowa grę RTS **Knights and Merchants** (2000) na własnej, modułowej architekturze w C++20 + OpenGL 4.6.
+
+**Filozofia: to ma być ta sama gra w odczuciu, nie kopia 1:1.**
+- **Wolno:** zmieniać i usprawniać mechaniki oraz stosować nowocześniejsze rozwiązania techniczne: multiplayer i synchronizację, blendowanie terenu, generowanie świata, natywne rozdzielczości, kolory.
+- **Nie dodajemy treści wymagających nowej grafiki:** nowych jednostek, budynków ani elementów interfejsu spoza oryginalnych zasobów.
+- Każde odstępstwo od oryginału zapisujemy w [docs/design/deviations.md](docs/design/deviations.md).
 
 ## Fundamenty (czytaj zawsze)
 - **KaM Remake** ([reyandme/kam_remake](https://github.com/reyandme/kam_remake), Delphi/Pascal) to **referencja**
