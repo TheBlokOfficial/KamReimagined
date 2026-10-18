@@ -36,6 +36,29 @@ add_library(kr_zlib STATIC
 add_library(thirdparty::zlib ALIAS kr_zlib)
 target_include_directories(kr_zlib SYSTEM PUBLIC ${zlib_SOURCE_DIR})
 
+# GLFW: window, OpenGL context and input (module platform). Static, without docs/tests/examples/install.
+# Pinned by the release archive's hash. BUILD_SHARED_LIBS is GLFW's own switch; it is only set in the
+# cache when nobody chose it, so it does not override a user decision for the whole tree.
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries")
+FetchContent_Declare(glfw
+    URL      https://github.com/glfw/glfw/releases/download/3.4/glfw-3.4.zip
+    URL_HASH SHA256=B5EC004B2712FD08E8861DC271428F048775200A2DF719CCF575143BA749A3E9
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SYSTEM)
+FetchContent_MakeAvailable(glfw)
+add_library(thirdparty::glfw ALIAS glfw)
+
+# glad2: OpenGL 4.6 core loader (+ GL_KHR_debug). Generated once and vendored, because the generator
+# needs Python + Jinja2 at build time; see third_party/glad/README.md.
+set(kr_glad_dir ${PROJECT_SOURCE_DIR}/third_party/glad)
+add_library(kr_glad STATIC ${kr_glad_dir}/src/gl.c)
+add_library(thirdparty::glad ALIAS kr_glad)
+target_include_directories(kr_glad SYSTEM PUBLIC ${kr_glad_dir}/include)
+
 if(KR_BUILD_TESTS)
     set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)
     set(CATCH_INSTALL_EXTRAS OFF CACHE BOOL "" FORCE)
