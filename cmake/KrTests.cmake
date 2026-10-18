@@ -1,0 +1,20 @@
+# kr_add_tests(<module> SOURCES <file>... [DEPS <module>...])
+#
+# Creates the Catch2 test executable `kr_<module>_tests` that links kr::<module> (plus any
+# extra DEPS, which must stay within the allowed graph in docs/architecture/overview.md)
+# and registers every TEST_CASE with CTest individually.
+# Convention: tests/<module>/<feature>_test.cpp.
+
+function(kr_add_tests module)
+    cmake_parse_arguments(ARG "" "" "SOURCES;DEPS" ${ARGN})
+    set(target kr_${module}_tests)
+
+    add_executable(${target} ${ARG_SOURCES})
+    target_link_libraries(${target} PRIVATE kr::${module} Catch2::Catch2WithMain)
+    foreach(dep IN LISTS ARG_DEPS)
+        target_link_libraries(${target} PRIVATE kr::${dep})
+    endforeach()
+
+    kr_set_warnings(${target})
+    catch_discover_tests(${target} TEST_PREFIX "${module}.")
+endfunction()
