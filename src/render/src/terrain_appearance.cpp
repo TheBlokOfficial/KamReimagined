@@ -16,6 +16,13 @@ namespace kr::render {
 
     TerrainStyle::TerrainStyle(std::vector<data::TerrainBaseTile> kinds) : m_kinds(std::move(kinds)) {
         assert(!m_kinds.empty());
+        // The appearance texture packs tile ids into 14 bits; a larger id would silently alias another tile.
+        for (data::TerrainBaseTile& kind : m_kinds) {
+            assert(kind.tileId <= kAppearanceTileIdMask);
+            if (kind.tileId > kAppearanceTileIdMask) {
+                kind.tileId = 0;
+            }
+        }
     }
 
     const data::TerrainBaseTile& TerrainStyle::entry(std::uint8_t kind) const noexcept {

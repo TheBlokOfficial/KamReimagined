@@ -46,8 +46,12 @@ namespace kr::game {
         }
 
         if (m_mode == EditMode::Kind) {
-            if (raise && m_hover) {
+            // Dragging paints under the cursor; a click shorter than a tick paints the vertex it hit.
+            if (m_raiseDown && m_hover) {
                 return sim::SetVertexKind{m_hover->vertexX, m_hover->vertexY, paintKind()};
+            }
+            if (raise && held) {
+                return sim::SetVertexKind{held->x, held->y, paintKind()};
             }
             return std::nullopt;
         }

@@ -19,8 +19,7 @@ namespace kr::core {
     // - string / byte span: u32 byte length, then the bytes (strings are not NUL-terminated)
     // - header: u32 magic, u32 version
     // - marker: a string holding the section name. Markers are written and verified in EVERY build type so
-    // that
-    //   a stream produced by a debug build loads in a release build and vice versa (saves, replays, MP
+    //   that a stream produced by a debug build loads in a release build and vice versa (saves, replays, MP
     //   joins).
 
     class BinaryWriter {

@@ -11,8 +11,7 @@ namespace kr::core {
     //
     // Arithmetic rules (identical on every platform and build type):
     // - Overflow WRAPS modulo 2^32 (two's complement). Intermediates are computed in int64 and narrowed, so
-    // there
-    //   is never signed-overflow UB; keeping values in range is the caller's responsibility.
+    //   there is never signed-overflow UB; keeping values in range is the caller's responsibility.
     // - Every inexact operation (Fixed * Fixed, Fixed / Fixed, Fixed / int, fromRatio) rounds toward NEGATIVE
     //   INFINITY (floor). Note that this makes (-a) * b differ from -(a * b) by up to one raw unit.
     // - Division by zero is a precondition violation: it asserts in debug builds and saturates to highest() /

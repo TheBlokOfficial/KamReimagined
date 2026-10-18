@@ -6,8 +6,7 @@
 
 namespace kr::core {
 
-    // --- BinaryWriter
-    // ---------------------------------------------------------------------------------------
+    // --- BinaryWriter --------------------------------------------------------------------------------------
 
     void BinaryWriter::writeLittleEndian(std::uint64_t value, std::size_t byteCount) {
         for (std::size_t i = 0; i < byteCount; ++i) {
@@ -84,8 +83,7 @@ namespace kr::core {
         writeString(sectionName);
     }
 
-    // --- BinaryReader
-    // ---------------------------------------------------------------------------------------
+    // --- BinaryReader --------------------------------------------------------------------------------------
 
     std::span<const std::byte> BinaryReader::take(std::size_t count) noexcept {
         if (!ok()) {
