@@ -38,7 +38,10 @@ namespace kr::sim {
     // never stored here.
     class Terrain {
     public:
-        static constexpr std::uint8_t kMaxHeight = 100; // KaM's vertex height range is 0..100
+        // Vertex heights use the whole byte (ADR-0004, point 10): height H lifts a vertex H * 3 / 170 tiles,
+        // so 255 is 4.5 tiles, KaM's full relief at a finer step. KaM Remake heights (0..100) scale by 17
+        // / 10.
+        static constexpr std::uint8_t kMaxHeight = 255;
         static constexpr std::int32_t kMaxEdge =
             1024; // largest supported map edge in tiles (ADR-0004, point 12)
 
@@ -70,7 +73,7 @@ namespace kr::sim {
             return static_cast<TerrainKind>(m_kinds[vertexIndex(x, y)]);
         }
 
-        // Precondition: height <= kMaxHeight (asserts; release clamps).
+        // Every byte value is a valid height (0..kMaxHeight).
         void setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
         void setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
 

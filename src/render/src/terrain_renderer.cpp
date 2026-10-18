@@ -6,6 +6,7 @@
 #include <kr/render/terrain_renderer.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -18,9 +19,18 @@ namespace kr::render {
 
         constexpr std::size_t kTileBytes = std::size_t{kTileTexels} * kTileTexels * 4;
 
-        // Rows below the screen that the highest vertex can lift into view.
-        const std::int32_t kMaxLiftTiles = static_cast<std::int32_t>(
-            std::ceil(static_cast<float>(sim::Terrain::kMaxHeight) / kHeightPerTile));
+        // Rows below the screen that the highest vertex can lift into view, rounded up.
+        constexpr std::int32_t kLiftDenPerTile = kLiftTexelsPerHeightDen * kTileTexels;
+        constexpr std::int32_t kMaxLiftTiles =
+            (std::int32_t{sim::Terrain::kMaxHeight} * kLiftTexelsPerHeightNum + kLiftDenPerTile - 1) /
+            kLiftDenPerTile;
+
+        // Prepended to every shader source (terrain_shaders.hpp): the constants shared with C++.
+        std::string shaderPreamble() {
+            return "#version 460 core\nconst float kTileTexels = " + std::to_string(kTileTexels) +
+                   ".0;\nconst float kTexelsPerHeight = " + std::to_string(kLiftTexelsPerHeightNum) +
+                   ".0 / " + std::to_string(kLiftTexelsPerHeightDen) + ".0;\n";
+        }
 
         enum TextureUnit : GLuint { kHeightsUnit = 0, kAppearanceUnit = 1, kTilesUnit = 2 };
 
@@ -42,7 +52,9 @@ namespace kr::render {
 
         GlShader compileShader(GLenum type, const char* source, std::string& error) {
             GlShader shader(glCreateShader(type));
-            glShaderSource(shader.get(), 1, &source, nullptr);
+            const std::string preamble = shaderPreamble();
+            const std::array<const char*, 2> sources{preamble.c_str(), source};
+            glShaderSource(shader.get(), static_cast<GLsizei>(sources.size()), sources.data(), nullptr);
             glCompileShader(shader.get());
             GLint status = GL_FALSE;
             glGetShaderiv(shader.get(), GL_COMPILE_STATUS, &status);
@@ -103,10 +115,6 @@ namespace kr::render {
             glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         }
 
-        bool isIntegral(float value) noexcept {
-            return value == std::floor(value);
-        }
-
         std::int32_t floorToInt(float value) noexcept {
             return static_cast<std::int32_t>(std::floor(value));
         }
@@ -118,23 +126,19 @@ namespace kr::render {
     }
 
     ScreenPoint terrainOrigin(const TerrainCamera& camera, Viewport viewport) noexcept {
-        const float pixelsPerTile = static_cast<float>(kTileTexels) * camera.zoom;
-        ScreenPoint origin{static_cast<float>(viewport.width) * 0.5F - camera.centreX * pixelsPerTile,
-                           static_cast<float>(viewport.height) * 0.5F - camera.centreY * pixelsPerTile};
-        if (isIntegral(camera.zoom)) {
-            origin.x = std::round(origin.x);
-            origin.y = std::round(origin.y);
-        }
-        return origin;
+        const auto pixelsPerTile = static_cast<float>(kTileTexels * camera.zoom);
+        // The zoom is whole, so a whole-pixel origin puts every texel edge on a pixel edge.
+        return {std::round(static_cast<float>(viewport.width) * 0.5F - camera.centreX * pixelsPerTile),
+                std::round(static_cast<float>(viewport.height) * 0.5F - camera.centreY * pixelsPerTile)};
     }
 
     TileRect visibleTiles(const TerrainCamera& camera, Viewport viewport, std::int32_t mapWidth,
                           std::int32_t mapHeight) noexcept {
-        if (camera.zoom <= 0.0F || viewport.width <= 0 || viewport.height <= 0) {
+        if (camera.zoom <= 0 || viewport.width <= 0 || viewport.height <= 0) {
             return {};
         }
         const ScreenPoint origin = terrainOrigin(camera, viewport);
-        const float pixelsPerTile = static_cast<float>(kTileTexels) * camera.zoom;
+        const auto pixelsPerTile = static_cast<float>(kTileTexels * camera.zoom);
         const float left = -origin.x / pixelsPerTile;
         const float top = -origin.y / pixelsPerTile;
         const float right = left + static_cast<float>(viewport.width) / pixelsPerTile;
@@ -256,8 +260,9 @@ namespace kr::render {
         impl->tiles.reset(tiles);
         glTextureStorage3D(tiles, 1, GL_RGBA8, kTileTexels, kTileTexels,
                            static_cast<GLsizei>(tileset.size()));
-        glTextureParameteri(tiles, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTextureParameteri(tiles, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        // Read with texelFetch; nearest also keeps any filtered access from blending tile pixels.
+        glTextureParameteri(tiles, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTextureParameteri(tiles, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTextureParameteri(tiles, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTextureParameteri(tiles, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         // Storage starts undefined; layers without a usable sprite must still read as something defined.
@@ -336,7 +341,7 @@ namespace kr::render {
         glProgramUniform2i(program, impl.firstTileLocation, range.x0, range.y0);
         glProgramUniform1i(program, impl.rangeWidthLocation, range.x1 - range.x0);
         glProgramUniform2f(program, impl.originLocation, origin.x, origin.y);
-        glProgramUniform1f(program, impl.zoomLocation, camera.zoom);
+        glProgramUniform1f(program, impl.zoomLocation, static_cast<float>(camera.zoom));
         glProgramUniform2f(program, impl.viewportLocation, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
 
@@ -370,7 +375,7 @@ namespace kr::render {
         glProgramUniform2i(program, at.tile, pick.tileX, pick.tileY);
         glProgramUniform2i(program, at.vertex, pick.vertexX, pick.vertexY);
         glProgramUniform2f(program, at.origin, origin.x, origin.y);
-        glProgramUniform1f(program, at.zoom, camera.zoom);
+        glProgramUniform1f(program, at.zoom, static_cast<float>(camera.zoom));
         glProgramUniform2f(program, at.viewport, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
 

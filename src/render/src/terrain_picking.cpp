@@ -72,7 +72,7 @@ namespace kr::render {
     }
 
     PickPoint screenToPickPoint(const TerrainCamera& camera, Viewport viewport, ScreenPoint screen) noexcept {
-        if (camera.zoom <= 0.0F) {
+        if (camera.zoom <= 0) {
             return {};
         }
         const ScreenPoint origin = terrainOrigin(camera, viewport);
@@ -110,7 +110,7 @@ namespace kr::render {
 
     std::optional<TerrainPick> pickTerrain(const sim::TerrainView& terrain, const TerrainCamera& camera,
                                            Viewport viewport, ScreenPoint screen) noexcept {
-        if (camera.zoom <= 0.0F) {
+        if (camera.zoom <= 0) {
             return std::nullopt;
         }
         return pickTerrain(terrain, screenToPickPoint(camera, viewport, screen));

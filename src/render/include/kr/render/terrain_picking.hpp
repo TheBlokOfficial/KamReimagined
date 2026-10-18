@@ -9,12 +9,12 @@
 namespace kr::render {
 
     // Picking works in map texel space scaled by kPickUnitsPerTexel, in integers: a vertex (x, y) of height
-    // h sits at (x * 3200, y * 3200 - h * 96). The terrain shader lifts a vertex by h * 32 / 33.333 texels;
-    // h * 0.96 differs from that by less than 0.001 texel over the whole height range, far below a pixel, and
-    // keeps every vertex position exact.
-    inline constexpr std::int64_t kPickUnitsPerTexel = 100;
+    // h sits at (x * 2720, y * 2720 - h * 48). That is exactly the terrain shader's lift of h * 48 / 85
+    // texels (terrain_renderer.hpp), so every vertex position is exact and no rounding separates pick and
+    // picture.
+    inline constexpr std::int64_t kPickUnitsPerTexel = kLiftTexelsPerHeightDen; // 85
     inline constexpr std::int64_t kPickUnitsPerTile = kPickUnitsPerTexel * kTileTexels;
-    inline constexpr std::int64_t kPickUnitsPerHeight = 96;
+    inline constexpr std::int64_t kPickUnitsPerHeight = kLiftTexelsPerHeightNum; // 48
 
     struct PickPoint {
         std::int64_t x = 0; // map texels * kPickUnitsPerTexel, y down, heights not applied
@@ -32,7 +32,7 @@ namespace kr::render {
         friend constexpr bool operator==(const TerrainPick&, const TerrainPick&) = default;
     };
 
-    // Where vertex (x, y) of height `height` is drawn, in pick units. Precondition: height <= kMaxHeight.
+    // Where vertex (x, y) of height `height` is drawn, in pick units.
     [[nodiscard]] constexpr PickPoint projectVertex(std::int32_t x, std::int32_t y,
                                                     std::uint8_t height) noexcept {
         return {x * kPickUnitsPerTile, y * kPickUnitsPerTile - height * kPickUnitsPerHeight};

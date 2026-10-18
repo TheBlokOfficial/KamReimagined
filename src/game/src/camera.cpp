@@ -1,7 +1,9 @@
 #include <kr/game/camera.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 
 namespace kr::game {
 
@@ -9,10 +11,6 @@ namespace kr::game {
 
         using platform::Key;
         using platform::MouseButton;
-
-        // Below this distance the smooth zoom lands on its target, so integer targets end exactly integral
-        // and the renderer's pixel snapping takes over.
-        constexpr float kZoomSnapDistance = 0.002F;
 
         float axis(const platform::Input& input, Key negative, Key negativeAlt, Key positive,
                    Key positiveAlt) noexcept {
@@ -26,12 +24,13 @@ namespace kr::game {
             return value;
         }
 
-        float pixelsPerTile(float zoom) noexcept {
-            return static_cast<float>(render::kTileTexels) * zoom;
+        float pixelsPerTile(std::int32_t zoom) noexcept {
+            return static_cast<float>(render::kTileTexels * zoom);
         }
 
-        // Changes the zoom while the map point under `anchor` stays under it.
-        void zoomAround(Camera& camera, float zoom, platform::PointerPosition anchor,
+        // Changes the zoom while the map point under `anchor` stays under it (up to the renderer's snapping
+        // of the origin to whole pixels).
+        void zoomAround(Camera& camera, std::int32_t zoom, platform::PointerPosition anchor,
                         render::Viewport viewport) noexcept {
             const float offsetX = anchor.x - static_cast<float>(viewport.width) * 0.5F;
             const float offsetY = anchor.y - static_cast<float>(viewport.height) * 0.5F;
@@ -43,33 +42,27 @@ namespace kr::game {
         }
 
         void applyZoomKeys(Camera& camera, const platform::Input& input) noexcept {
-            float zoom = 0.0F;
-            if (input.wasPressed(Key::Num1)) {
-                zoom = 1.0F;
-            } else if (input.wasPressed(Key::Num2)) {
-                zoom = 2.0F;
-            } else if (input.wasPressed(Key::Num3)) {
-                zoom = 3.0F;
-            }
-            if (zoom > 0.0F) {
-                camera.zoom = zoom;
-                camera.targetZoom = zoom;
+            constexpr std::array<Key, 4> kZoomKeys{Key::Num1, Key::Num2, Key::Num3, Key::Num4};
+            for (std::size_t i = 0; i < kZoomKeys.size(); ++i) {
+                if (input.wasPressed(kZoomKeys[i])) {
+                    camera.zoom = static_cast<std::int32_t>(i) + 1;
+                    return;
+                }
             }
         }
 
-        void applyWheelZoom(Camera& camera, const platform::Input& input, float seconds,
+        void applyWheelZoom(Camera& camera, const platform::Input& input,
                             render::Viewport viewport) noexcept {
-            camera.targetZoom =
-                std::clamp(camera.targetZoom + input.scroll().y * kZoomPerNotch, kMinZoom, kMaxZoom);
-            if (camera.zoom == camera.targetZoom) {
+            camera.wheelCarry += input.scroll().y;
+            const auto notches = static_cast<std::int32_t>(std::trunc(camera.wheelCarry));
+            if (notches == 0) {
                 return;
             }
-            float zoom = camera.targetZoom +
-                         (camera.zoom - camera.targetZoom) * std::exp(-kZoomApproachPerSecond * seconds);
-            if (std::abs(zoom - camera.targetZoom) < kZoomSnapDistance) {
-                zoom = camera.targetZoom;
+            camera.wheelCarry -= static_cast<float>(notches);
+            const std::int32_t zoom = std::clamp(camera.zoom + notches, kMinZoom, kMaxZoom);
+            if (zoom != camera.zoom) {
+                zoomAround(camera, zoom, input.pointer(), viewport);
             }
-            zoomAround(camera, zoom, input.pointer(), viewport);
         }
 
         void applyDrag(Camera& camera, const platform::Input& input) noexcept {
@@ -92,9 +85,9 @@ namespace kr::game {
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, std::int32_t mapWidth,
                       std::int32_t mapHeight, render::Viewport viewport) noexcept {
         applyZoomKeys(camera, input);
-        applyWheelZoom(camera, input, seconds, viewport);
+        applyWheelZoom(camera, input, viewport);
         applyDrag(camera, input);
-        const float step = kPanTilesPerSecond * seconds / camera.zoom;
+        const float step = kPanTilesPerSecond * seconds / static_cast<float>(camera.zoom);
         camera.centreX += axis(input, Key::Left, Key::A, Key::Right, Key::D) * step;
         camera.centreY += axis(input, Key::Up, Key::W, Key::Down, Key::S) * step;
         camera.centreX = std::clamp(camera.centreX, 0.0F, static_cast<float>(mapWidth));

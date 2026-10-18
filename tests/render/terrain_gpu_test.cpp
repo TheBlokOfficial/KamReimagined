@@ -42,7 +42,7 @@ using kr::sim::TerrainKind;
 namespace {
 
     constexpr Viewport kViewport{400, 300};
-    constexpr std::array<float, 5> kZooms{1.0F, 1.37F, 2.0F, 2.5F, 3.0F};
+    constexpr std::array<std::int32_t, 4> kZooms{1, 2, 3, 4};
 
     std::optional<kr::platform::Window> createWindowOrSkip() {
         auto created = kr::platform::Window::create(160, 120, "kr_render_gpu_tests");
@@ -175,8 +175,10 @@ namespace {
 
     PixelRect coveredPixels(const TerrainCamera& camera, std::int32_t mapWidth, std::int32_t mapHeight) {
         const auto origin = kr::render::terrainOrigin(camera, kViewport);
-        const float tile = 32.0F * camera.zoom;
-        const float maxLift = static_cast<float>(Terrain::kMaxHeight) / kr::render::kHeightPerTile * tile;
+        const float tile = 32.0F * static_cast<float>(camera.zoom);
+        const float maxLift = static_cast<float>(Terrain::kMaxHeight * kr::render::kLiftTexelsPerHeightNum) /
+                              static_cast<float>(kr::render::kLiftTexelsPerHeightDen) *
+                              static_cast<float>(camera.zoom);
         const float margin = tile + 2.0F;
         const auto clampX = [](float v) {
             return std::clamp(static_cast<int>(std::floor(v)), 0, kViewport.width);
@@ -209,7 +211,7 @@ namespace {
 
     void sweepCameras(OffscreenTarget& target, const TerrainRenderer& renderer, std::int32_t mapWidth,
                       std::int32_t mapHeight) {
-        for (const float zoom : kZooms) {
+        for (const std::int32_t zoom : kZooms) {
             // Sub-pixel steps at every zoom: 1 / 32 tile is one texel.
             for (int step = 0; step < 12; ++step) {
                 const TerrainCamera camera{
@@ -307,7 +309,7 @@ TEST_CASE("update() with dirty rectangles gives the same picture as a full uploa
     TerrainRenderer full = createRenderer(tileset, syntheticStyle());
     full.setTerrain(world.terrainView(), 9);
 
-    for (const float zoom : {1.0F, 1.37F}) {
+    for (const std::int32_t zoom : {1, 2}) {
         const TerrainCamera camera{6.0F, 5.0F, zoom};
         CHECK(target.render(incremental, camera) == target.render(full, camera));
     }
@@ -320,12 +322,12 @@ TEST_CASE("drawHighlight outlines the picked tile and marks the picked vertex on
     REQUIRE(target.complete());
     const auto tileset = syntheticTileset();
     Terrain terrain(12, 10);
-    terrain.setVertexHeight(4, 3, 50); // 48 px up at zoom 1
+    terrain.setVertexHeight(4, 3, 85); // 85 * 48 / 85 = 48 px up at zoom 1
     TerrainRenderer renderer = createRenderer(tileset, syntheticStyle());
     renderer.setTerrain(terrain.view(), 9);
 
     // Centre (6, 5) at zoom 1 in 400 x 300: origin (8, -10); vertex (4, 3) drawn at (136, 86 - 48).
-    const TerrainCamera camera{6.0F, 5.0F, 1.0F};
+    const TerrainCamera camera{6.0F, 5.0F, 1};
     const auto pick = kr::render::pickTerrain(terrain.view(), camera, kViewport, {136.5F, 39.5F});
     REQUIRE(pick.has_value());
     CHECK(pick->vertexX == 4);
@@ -363,8 +365,8 @@ TEST_CASE("generated world with the real KaM tileset has no cracks", "[render][g
 
     if (const char* dumpDir = std::getenv("KR_RENDER_DUMP_DIR"); dumpDir != nullptr) {
         const std::array<TerrainCamera, 4> shots{
-            TerrainCamera{64.0F, 64.0F, 1.0F}, TerrainCamera{64.0F, 64.0F, 2.0F},
-            TerrainCamera{64.3F, 64.2F, 1.37F}, TerrainCamera{4.0F, 3.0F, 1.0F}};
+            TerrainCamera{64.0F, 64.0F, 1}, TerrainCamera{64.0F, 64.0F, 2}, TerrainCamera{64.3F, 64.2F, 3},
+            TerrainCamera{4.0F, 3.0F, 1}};
         for (std::size_t i = 0; i < shots.size(); ++i) {
             writeBmp(fs::path(dumpDir) / ("terrain_" + std::to_string(i) + ".bmp"),
                      target.render(renderer, shots[i]), kViewport);
