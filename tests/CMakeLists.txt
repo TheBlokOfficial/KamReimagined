@@ -9,3 +9,10 @@ kr_add_tests(core
         core/rng_test.cpp
         core/state_hasher_test.cpp
         core/binary_stream_test.cpp)
+
+kr_add_tests(data
+    SOURCES
+        data/rxx_reader_test.cpp
+        data/rxx_kam_remake_test.cpp)
+# zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
+target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)

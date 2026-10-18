@@ -45,4 +45,5 @@
 
 ## Konsekwencje
 - Pierwsze zależności (Catch2) dodaje `build-doctor` przez FetchContent w `cmake/Dependencies.cmake`.
+- zlib v1.3.2 (statycznie, własny target ze źródeł, linkowany przez `data`) i stb_image (przypięty commit, tylko testy) dodane w `cmake/Dependencies.cmake` (decyzja D2).
 - Pierwsza konfiguracja pobiera i buduje źródła bibliotek, więc trwa dłużej.
