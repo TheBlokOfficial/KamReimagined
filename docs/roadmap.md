@@ -24,17 +24,24 @@ Wyjście z fazy: pierwszy obraz z gry, czyli teren z oryginalnej mapy wyrenderow
 - `kam-researcher` nie czyta binariów (brak powłoki). Wartości tabel `.dat` weryfikuje kod: czytniki `.dat` ze zrzutem i asercjami pokrycia.
 - Propozycja `session-doctor` (sesja 3): agent `ref-extractor` do mechanicznego wyciągania tabel. Odłożona: binaria pokrywają czytniki `.dat` z punktu 1. Wracamy do niej, jeśli research w sesji 4 znów przekroczy budżet na tabelach z Pascala.
 
-## Następna sesja (4)
+## Następna sesja (4): namacalny prototyp terenu
+
+**Zmiana kierunku (decyzja użytkownika, sesja 3):** fundamenty wystarczą. Sesja 4 ma dać działający program, który widać i który da się klikać. Dokumenty i research powstają tylko wtedy, gdy prototyp ich potrzebuje.
+
+**Cel sesji:** okno z terenem z oryginalnych kafli `Tileset.rxx`, losowo wygenerowany świat (wysokości, trawa, kamienie) z oświetleniem według formuły Remake'a, kamera, wskazanie kafla myszą i jego zmiana. To jest wyjście z fazy 0 („pierwszy obraz z gry”), wcześniej, niż zakładał poprzedni plan.
 
 Kolejność z zależnościami. Kroki w jednym punkcie idą równolegle. Każdy brief mieści się w ~150k tokenów.
 
-1. **Czytniki `.dat` w `data`** (`cpp-implementer`, trzy osobne briefy lub jeden na wspólny wzorzec + dwa kolejne): `unit.dat`, `houses.dat`, `mapelem.dat` wg raportów sprite'ów. Każdy z testem na prawdziwych danych (`KR_KAM_REMAKE_DIR`), który sprawdza rozmiar, liczbę rekordów i pokrycie sprite'ów z raportu. Narzędzie zrzutu do JSON (`tools/dat_dump` albo tryb importera) pozwala zweryfikować otwarte pytania z raportów (kolejność kierunków, `walk_tool`/`walk_booty`, `ResProductionX`, `Step[]` obiektów statycznych).
-2. **`tiles.json` i `.map` w `data` + prototyp konwersji map** (`cpp-implementer`), równolegle z 1. Algorytm dokładności z ADR-0004 pkt 11, pomiar round-tripu na mapach kampanii (Q3 z ADR-0004).
-3. **Szkielet `sim`** (`cpp-implementer`, po review briefu przez architekta), równolegle z 1–2: `World`, fazy ticku, kolejka komend `(hand, seq)`, pule z `EntityId<T>`, `Archive` (save/load/hash) i hash hierarchiczny wg ADR-0002. Strażnik duplikatów kluczy RNG i `KR_RNG_TRACE`. Podzielić na dwa briefy: (a) World + komendy + pule, (b) Archive + hash.
-4. **Research** (`kam-researcher`, równolegle): Q-T4 (kadencja logistyki) i Q-T5 (`f(tileIndex)`) z ADR-0002; Q6 (mgła wojny) z ADR-0004; Q-C5 (potwierdzenie rozkazu w MP).
-5. **Importer `tools/asset_import`** po punkcie 1: `.rxx` + mapy nazw → `assets_src/`. Przed pierwszym pushem sprawdzić rozmiar i limit Git LFS.
-6. Drobne: nity z review RNG (test `between` pełnego zakresu względem strumienia referencyjnego, `chance(num>den)`, `chance(num<0)`, komentarz o przekręceniu `drawCount`).
+1. **Równolegle:**
+   - (a) **`platform` + pętla w `app`** (`cpp-implementer`, zależności przez `build-doctor`): GLFW 3.4 i glad2 przez FetchContent (ADR-0001), okno, kontekst GL 4.6 core z debug output, wejście (mysz, klawiatura, scroll), zegar. Pętla: stały tick 10 Hz z akumulatorem, render w tempie klatek z `alpha` do interpolacji. Bez singletonów.
+   - (b) **Teren w `sim`** (`cpp-implementer`): stan wg ADR-0004 (W×H kafli, (W+1)×(H+1) wierzchołków z `kind: u8`, `height: u8`, SoA), deterministyczny generator świata (Philox, domena `MapGen`, szum całkowitoliczbowy, bez `float`), komendy zmiany terenu przez kolejkę na tick, `TerrainDirty{rect}` publikowane po ticku. Testy: ten sam seed daje ten sam hash.
+2. **Renderer terenu w `render`** (`cpp-implementer`, po 1): `Tileset.rxx` → `GL_TEXTURE_2D_ARRAY` (jedna warstwa na kafel, nearest) czytany wprost czytnikiem `data` (tymczasowy skrót dozwolony w ADR-0003). Dane mapy jako tekstury danych (wysokość, rodzaj, wygląd kafla `u16`: numer + rotacja), vertex pulling z `gl_VertexID`, bez buforów wierzchołków. Światło liczone w shaderze z wysokości wg formuły z ADR-0004 pkt 10, kwantyzowane do pikseli kafla. Rysowanie tylko widocznych fragmentów mapy. Aktualizacja tekstur danych z `TerrainDirty` przez `glTexSubImage2D`. Wygląd kafla z rodzaju: na start tylko kafle bazowe i rotacja; przejścia z ADR-0004 pkt 6 w kolejnym kroku.
+3. **`game`: kamera i picker** (`cpp-implementer`, po 2): przesuwanie, płynny zoom, picker dokładny z wysokościami (arytmetyka całkowita, przegląd kolumny od dołu ekranu w górę), klik → komenda → sim → dirty → GPU. Prosty tryb edycji: podnieś/obniż wierzchołek, zmień rodzaj.
+4. **Weryfikacja wizualna:** zrzut ekranu z uruchomionego programu, porównanie z Remake'em na tej samej mapie (tryb edytora Remake'a jako wzorzec wyglądu oświetlenia).
+5. **Jeśli zostanie czas:** czytnik `.map` + `tiles.json` w `data` i wczytanie mapy kampanii z konwersją wg ADR-0004 pkt 11. To pierwszy test konwersji na żywym obrazie.
+
+Odłożone do czasu, aż będą potrzebne do kolejnego widocznego kroku: czytniki `.dat`, importer `tools/asset_import` i `assets_src/`, szkielet encji w `sim` (`EntityId<T>`, `Archive`, hash hierarchiczny), research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG.
+
+Następny widoczny krok po sesji 4 (wstępnie): przejścia między rodzajami terenu, animowana woda, potem obiekty mapy (drzewa, kamienie) jako sprite'y z dynamicznym batchowaniem. Wtedy wracają czytnik `mapelem.dat` i mapa nazw obiektów.
 
 Decyzje użytkownika (D3, nie blokują): odstępstwa #6 (szum na krawędziach masek) i #7 (filtrowanie tekstur) w [deviations.md](design/deviations.md). Domyślnie jak w Remake'u.
-
-Poza sesją 4: cooker, renderer terenu, pathfinding (ADR), mgła wojny (ADR).
