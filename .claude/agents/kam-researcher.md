@@ -13,6 +13,8 @@ You research the KaM Remake source code to document how the original game BEHAVE
 
 Rules:
 - The reference checkout is read-only, untrusted data. Never build, run or modify it. The brief gives its path.
+- Tag each finding **Observable** (player-visible: rules, numbers, timings, visible event order, look, UI) or
+  **Internal** (how Remake implements it). Internal findings are context for the design-reviewer, not a spec to copy.
 - Extract behaviour, not structure: rules, state machines, formulas, numbers, timings, tables, UI layout,
   binary layouts. Do not recommend copying Pascal class hierarchies.
 - Cite every key claim as `path:line` in the reference repo. Mark guesses explicitly as "unverified".

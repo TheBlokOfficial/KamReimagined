@@ -5,11 +5,18 @@ Odtwarzamy od nowa grę RTS **Knights and Merchants** (2000) na własnej, moduł
 **Filozofia: to ma być ta sama gra w odczuciu, nie kopia 1:1.**
 - **Wolno:** zmieniać i usprawniać mechaniki oraz stosować nowocześniejsze rozwiązania techniczne: multiplayer i synchronizację, blendowanie terenu, generowanie świata, natywne rozdzielczości, kolory.
 - **Nie dodajemy treści wymagających nowej grafiki:** nowych jednostek, budynków ani elementów interfejsu spoza oryginalnych zasobów.
-- Każde odstępstwo od oryginału zapisujemy w [docs/design/deviations.md](docs/design/deviations.md).
+- Każde **widoczne dla gracza** odstępstwo od oryginału zapisujemy w [docs/design/deviations.md](docs/design/deviations.md).
+
+**Wierność dotyczy tego, co gracz widzi i czuje, a nie tego, jak to działa pod maską.**
+- **Wierne** ma być zachowanie obserwowalne: zasady, liczby, czasy, kolejność zdarzeń widoczna w grze, wygląd i UI.
+- **Nowoczesne, modułowe i najlepsze dostępne** ma być wnętrze: struktury danych, algorytmy, harmonogram aktualizacji, model encji, formaty.
+  Nie odtwarzamy rozwiązań Remake'a tylko dlatego, że tak było. Odtwarzamy je wtedy, gdy obiektywnie są najlepsze dla tego samego efektu.
+- Każdy projekt mechaniki oparty na researchu Remake'a przechodzi przez agenta `design-reviewer`, zanim trafi do ADR-a lub implementacji (workflow.md §4).
 
 ## Fundamenty (czytaj zawsze)
 - **KaM Remake** ([reyandme/kam_remake](https://github.com/reyandme/kam_remake), Delphi/Pascal) to **referencja**
-  zachowania gry, liczb, formuł, układu UI i formatów zasobów. **Nie** przenosimy jego struktury kodu.
+  zachowania gry, liczb, formuł, układu UI i formatów zasobów. **Nie** przenosimy jego struktury kodu ani rozwiązań
+  wewnętrznych (algorytmów, kolejności aktualizacji, struktur danych), chyba że `design-reviewer` uzna je za najlepsze.
   Wierność oceniamy po rozgrywce i UI, nie po podobieństwie kodu.
 - Zasoby gry (grafika, dźwięki, definicje) eksportujemy z KaM Remake. Formę i miejsce przechowywania ustala
   [ADR-0003](docs/decisions/0003-asset-pipeline.md).

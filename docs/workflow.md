@@ -80,6 +80,11 @@ Definicje: `.claude/agents/*.md`. Każdy ma tylko potrzebne narzędzia.
 | `code-reviewer` | Przegląd diffu: poprawność, granice modułów, determinizm | Nie | opus |
 | `build-doctor` | CMake, vcpkg, kompilacja, błędy linkera, CI | Tak (pliki build) | sonnet |
 | `docs-writer` | Dokumentacja, ADR-y z notatek architekta | Tak (tylko `docs/`, `*.md`) | haiku |
+| `design-reviewer` | Rozdziela zachowanie obserwowalne od wnętrza, wyłapuje kopiowanie rozwiązań Remake'a 1:1, proponuje lepsze | Nie (tylko raport w `docs/design/reviews/`) | opus |
+| `tech-scout` | Porównanie bibliotek i narzędzi ze źródeł w sieci przed decyzją D2 | Nie (tylko raport w `docs/research/tech-stack/`) | sonnet |
+
+**Ścieżka mechaniki:** `kam-researcher` (co gracz widzi + liczby) → `design-reviewer` (jak to zrobić najlepiej) →
+ADR / brief → `cpp-implementer` + `test-engineer` (testy z liczbami z oryginału) → `code-reviewer`.
 
 Nowego agenta tworzymy, gdy ten sam typ zadania powtarza się ≥ 3 razy i nie pasuje do istniejących.
 
@@ -89,7 +94,9 @@ Nowego agenta tworzymy, gdy ten sam typ zadania powtarza się ≥ 3 razy i nie p
 - **Gałęzie:** `feat/<obszar>-<krótko>`, `fix/...`, `docs/...`, `chore/...`. Drobne zmiany docs/chore mogą iść prosto na `main`.
 - **Commity:** [Conventional Commits](https://www.conventionalcommits.org/) po angielsku, zakres = moduł:
   `feat(sim): add deterministic RNG`, `fix(assets): handle empty rxx entries`.
-- Merge przez PR dla funkcji; architekt robi review (lub `code-reviewer`), użytkownik akceptuje D2+.
+- Merge funkcji po review (`code-reviewer`), użytkownik akceptuje D2+.
+- **Commit i push nie wymagają potwierdzenia** (gałęzie funkcji i `main` po zielonym review). Force-push, przepisywanie
+  historii i usuwanie zdalnych gałęzi to D3.
 - Nigdy: force-push na `main`, commit zasobów gry, commit sekretów.
 
 ## 7. Definicja ukończenia (DoD) dla zmian w kodzie
