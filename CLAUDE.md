@@ -50,6 +50,7 @@ $cl = "D:\Programy\JetBrains\CLion 2026.2.3.1\bin"
 $env:PATH = "$cl\cmake\win\x64\bin;$cl\ninja\win\x64;$cl\mingw\bin;$env:PATH"
 $env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397"   # testy na prawdziwych danych gry
 ```
+Formatowanie: `& "$cl\..\plugins\clion-radler\DotFiles\windows-x64\clang-format.exe" -i <pliki>` (clang-format dołączony do CLion).
 Jeśli katalog CLion nie istnieje (zmienia się po aktualizacji), znajdź `CLion*` w `D:\Programy\JetBrains`.
 ```
 cmake --preset debug

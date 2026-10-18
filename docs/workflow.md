@@ -122,7 +122,8 @@ Definicje, modele i limity: `.claude/agents/*.md`.
 
 ## 7. Definicja ukończenia (DoD) dla zmian w kodzie
 
-1. Buduje się bez ostrzeżeń (ostrzeżenia są błędami).
+1. Buduje się bez ostrzeżeń (ostrzeżenia są błędami). Każdy zmieniony plik `.cpp`/`.hpp` przeszedł `clang-format -i`
+   (ścieżka w [CLAUDE.md](../CLAUDE.md), sekcja „Budowanie”); `third_party/` jest wyłączone.
 2. Testy przechodzą; nowa logika symulacji ma testy.
 3. Granice modułów zgodne z [overview.md](architecture/overview.md).
 4. Spełnione reguły determinizmu z [CLAUDE.md](../CLAUDE.md).
