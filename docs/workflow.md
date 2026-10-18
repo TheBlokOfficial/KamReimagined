@@ -38,6 +38,10 @@ kontynuuje pracę, której decyzja nie blokuje.
 ## 4. Delegowanie (architekt → subagent)
 
 ### Zasady
+- **Tylko zdefiniowani agenci.** Pracę zlecamy agentom z `.claude/agents/` (minimalne narzędzia, dobrany model).
+  Brak pasującego agenta → najpierw definicja, potem zlecenie. Ad-hoc `general-purpose` tylko wyjątkowo,
+  z jawnie podanym tańszym modelem.
+- **Wąski zakres briefu.** Jeden temat, konkretne katalogi i pliki, limit słów raportu. Agent nie przeczesuje całego repo „na wszelki wypadek".
 - **Domyślnie równolegle i asynchronicznie.** Niezależne zadania = osobni agenci w jednym kroku, w tle.
 - **Jedno zadanie = jeden agent = jeden obszar plików.** Dwóch piszących agentów nigdy nie dotyka tych samych plików.
 - **Minimalny kontekst.** Agent dostaje brief, nie historię rozmowy. Brief jest samowystarczalny.
