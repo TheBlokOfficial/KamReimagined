@@ -32,8 +32,9 @@ Kod, komentarze, commity i identyfikatory: angielski.
 ### Rytm sesji
 1. **Raport startowy** jest pierwszą odpowiedzią sesji. Mówi, czy zadanie jest zrozumiałe i czy wycinek jest
    jednoznaczny, oraz zadaje pytania, jeśli są. Do zielonego światła użytkownika architekt niczego nie zmienia.
-2. **Praca** idzie bez raportów pośrednich, także po zakończeniu pracy subagenta. Dozwolony jest status w 1–2 liniach:
-   bieżący krok i etap.
+2. **Praca** idzie bez raportów pośrednich, także po zakończeniu pracy subagenta. Bieżących kroków nie opisujemy,
+   bo użytkownik widzi przebieg pracy. Wiadomość w trakcie, najwyżej 1–2 linie, wysyłamy tylko z informacją nową
+   dla użytkownika (nieoczekiwany wynik, przyjęte założenie, zmiana planu), która nie wymaga odpowiedzi.
 3. **Blokada.** Decyzję D0–D2 architekt podejmuje sam i pracuje dalej. Decyzję D3 albo kosztowną w odwróceniu
    zgłasza jednym pytaniem z rekomendacją i wstrzymuje tylko pracę, którą ta decyzja blokuje.
 4. **Raport końcowy** przychodzi po ukończeniu całego wycinka.
