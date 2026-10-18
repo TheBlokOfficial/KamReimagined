@@ -1,0 +1,29 @@
+# Build output
+/build/
+/out/
+/install/
+CMakeUserPresets.json
+
+# vcpkg
+/vcpkg_installed/
+
+# IDE
+/.vs/
+/.vscode/*
+!/.vscode/extensions.json
+/.idea/
+*.user
+*.suo
+
+# Game assets (copied/linked from a local KaM Remake install, never committed)
+/assets/
+/game_data/
+
+# Runtime output
+*.log
+/saves/
+/replays/
+/screenshots/
+
+# Claude Code local settings
+/.claude/settings.local.json

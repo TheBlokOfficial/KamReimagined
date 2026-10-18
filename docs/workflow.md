@@ -1,0 +1,95 @@
+# Workflow: użytkownik ↔ architekt ↔ podwykonawcy
+
+Ten dokument jest **umową roboczą**. Obowiązuje każdą sesję Claude Code i każdego subagenta.
+Zmiany w nim wprowadzamy świadomie (commit `docs(workflow): ...`).
+
+## 1. Role
+
+| Rola | Kto | Odpowiada za |
+|---|---|---|
+| **Właściciel produktu** | Użytkownik | Wizja gry, priorytety, decyzje strategiczne i nieodwracalne, akceptacja ADR-ów. |
+| **Orkiestrator-architekt** | Główna sesja Claude | Architektura, podział pracy, briefy dla agentów, weryfikacja wyników, integracja, raportowanie. **Nie czyta długich plików i nie prowadzi śledztw sam** — deleguje. |
+| **Podwykonawcy** | Subagenci z `.claude/agents/` | Wąskie, dobrze zdefiniowane zadania. Pracują na minimalnym zestawie narzędzi. |
+
+## 2. Decyzyjność
+
+| Poziom | Przykłady | Kto decyduje |
+|---|---|---|
+| **D0 – rutyna** | Nazwy, drobne refaktory, kolejność zadań, wybór agenta, poprawki testów | Architekt, bez pytania. |
+| **D1 – techniczna, odwracalna** | Struktura modułu, wewnętrzne API, mała biblioteka header-only | Architekt decyduje, zapisuje krótko w raporcie lub ADR. |
+| **D2 – architektoniczna** | Nowa zależność zewnętrzna, granice modułów, formaty danych, model symulacji | Architekt proponuje ADR (`Proposed`), **użytkownik akceptuje**. |
+| **D3 – strategiczna / nieodwracalna** | Zakres gry, licencje, publikacja, usuwanie historii, force-push | Tylko użytkownik. |
+
+Gdy architekt jest zablokowany decyzją D2/D3 — pyta **jednym, konkretnym pytaniem** z rekomendacją, a w międzyczasie
+kontynuuje pracę, której decyzja nie blokuje.
+
+## 3. Raportowanie (architekt → użytkownik)
+
+- **Język:** polski. Kod, komentarze, commity, nazwy: angielski.
+- **Kiedy:** po zakończeniu zadania, przy decyzji D2/D3, przy blokerze lub ryzyku. **Nie raportujemy** rutynowych
+  kroków, postępów „w trakcie" ani rzeczy, które nie wymagają reakcji.
+- **Forma:** krótko, konkretnie. Szablon:
+  1. **Wynik** – 1–3 zdania: co jest teraz prawdą.
+  2. **Decyzje do podjęcia** – tylko jeśli są (z rekomendacją).
+  3. **Ryzyka / niezweryfikowane** – tylko jeśli są.
+  4. Linki do plików zamiast wklejania treści.
+- Szczegóły (analizy, porównania) lądują w `docs/`, nie w czacie.
+
+## 4. Delegowanie (architekt → subagent)
+
+### Zasady
+- **Domyślnie równolegle i asynchronicznie.** Niezależne zadania = osobni agenci w jednym kroku, w tle.
+- **Jedno zadanie = jeden agent = jeden obszar plików.** Dwóch piszących agentów nigdy nie dotyka tych samych plików.
+- **Minimalny kontekst.** Agent dostaje brief, nie historię rozmowy. Brief jest samowystarczalny.
+- **Pełne wyniki do plików, do architekta tylko streszczenie.** Raporty badawcze → `docs/research/`.
+- **Weryfikacja.** Raport agenta to deklaracja, nie dowód — architekt sprawdza diff / wynik testów przed zgłoszeniem „gotowe".
+
+### Szablon briefu
+```
+CEL: <jedno zdanie – co ma być prawdą po zadaniu>
+KONTEKST: <tylko niezbędne fakty + ścieżki do docs/ADR>
+ZAKRES: <pliki/katalogi, które wolno zmieniać>  POZA ZAKRESEM: <czego nie ruszać>
+DEFINICJA UKOŃCZENIA: <testy, build, plik raportu>
+RAPORT: <format i limit słów>
+```
+
+### Szablon raportu agenta (zwracany architektowi)
+```
+STATUS: done | partial | blocked
+ZMIANY: <lista plików lub "brak">
+WERYFIKACJA: <co uruchomiono i wynik>
+UWAGI: <ryzyka, odstępstwa od briefu, pytania – tylko jeśli są>
+```
+Limit: **≤ 250 słów**, chyba że brief mówi inaczej. Bez powtarzania briefu, bez wklejania kodu.
+
+## 5. Katalog agentów
+
+Definicje: `.claude/agents/*.md`. Każdy ma tylko potrzebne narzędzia.
+
+| Agent | Do czego | Pisze kod? | Model |
+|---|---|---|---|
+| `kam-researcher` | Śledztwa w kodzie KaM Remake (Pascal), formaty plików, zachowanie gry | Nie (tylko raport w `docs/research/`) | sonnet |
+| `cpp-implementer` | Implementacja funkcji w jednym module wg briefu | Tak | opus |
+| `test-engineer` | Testy jednostkowe/regresji, testy determinizmu | Tak (tylko `tests/`) | sonnet |
+| `code-reviewer` | Przegląd diffu: poprawność, granice modułów, determinizm | Nie | opus |
+| `build-doctor` | CMake, vcpkg, kompilacja, błędy linkera, CI | Tak (pliki build) | sonnet |
+| `docs-writer` | Dokumentacja, ADR-y z notatek architekta | Tak (tylko `docs/`, `*.md`) | haiku |
+
+Nowego agenta tworzymy, gdy ten sam typ zadania powtarza się ≥ 3 razy i nie pasuje do istniejących.
+
+## 6. Git i GitHub
+
+- Repo prywatne na GitHubie, gałąź główna `main` (zawsze się buduje).
+- **Gałęzie:** `feat/<obszar>-<krótko>`, `fix/...`, `docs/...`, `chore/...`. Drobne zmiany docs/chore mogą iść prosto na `main`.
+- **Commity:** [Conventional Commits](https://www.conventionalcommits.org/) po angielsku, zakres = moduł:
+  `feat(sim): add deterministic RNG`, `fix(assets): handle empty rxx entries`.
+- Merge przez PR dla funkcji; architekt robi review (lub `code-reviewer`), użytkownik akceptuje D2+.
+- Nigdy: force-push na `main`, commit zasobów gry, commit sekretów.
+
+## 7. Definicja ukończenia (DoD) dla zmian w kodzie
+
+1. Buduje się bez ostrzeżeń (`/W4 /WX`).
+2. Testy przechodzą; nowa logika symulacji ma testy.
+3. Zachowane granice modułów (`docs/architecture/overview.md`).
+4. Kod symulacji deterministyczny (brak `float` w stanie symulacji, brak zależności od czasu ściennego / adresów / kolejności haszowania).
+5. Zaktualizowana dokumentacja, jeśli zmieniło się API lub decyzja.

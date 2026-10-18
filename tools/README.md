@@ -1,0 +1,7 @@
+# tools
+
+Narzędzia pomocnicze, każde w swoim podkatalogu (`tools/<name>/`), budowane jako osobne pliki wykonywalne.
+
+Planowane:
+- `asset_inspector`: podgląd archiwów sprite'ów, palet i map KaM (weryfikacja loaderów z `data`).
+- `sim_runner`: headless uruchamianie symulacji (replaye, testy determinizmu, benchmarki).
