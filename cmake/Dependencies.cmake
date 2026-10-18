@@ -9,6 +9,33 @@ include(FetchContent)
 
 set(FETCHCONTENT_QUIET OFF)
 
+# zlib: inflates KaM Remake .rxx/.rxa archives (module data, asset importer).
+# Only the sources are fetched (SOURCE_SUBDIR points at a directory without CMakeLists.txt) and built
+# as our own static target: zlib's CMakeLists always adds a shared library, examples and install rules,
+# and moves zconf.h around in the source tree. The gz* file API is left out because nothing needs it.
+enable_language(C)
+FetchContent_Declare(zlib
+    GIT_REPOSITORY https://github.com/madler/zlib.git
+    GIT_TAG        v1.3.2
+    GIT_SHALLOW    TRUE
+    SOURCE_SUBDIR  kr-sources-only)
+FetchContent_MakeAvailable(zlib)
+
+add_library(kr_zlib STATIC
+    ${zlib_SOURCE_DIR}/adler32.c
+    ${zlib_SOURCE_DIR}/compress.c
+    ${zlib_SOURCE_DIR}/crc32.c
+    ${zlib_SOURCE_DIR}/deflate.c
+    ${zlib_SOURCE_DIR}/infback.c
+    ${zlib_SOURCE_DIR}/inffast.c
+    ${zlib_SOURCE_DIR}/inflate.c
+    ${zlib_SOURCE_DIR}/inftrees.c
+    ${zlib_SOURCE_DIR}/trees.c
+    ${zlib_SOURCE_DIR}/uncompr.c
+    ${zlib_SOURCE_DIR}/zutil.c)
+add_library(thirdparty::zlib ALIAS kr_zlib)
+target_include_directories(kr_zlib SYSTEM PUBLIC ${zlib_SOURCE_DIR})
+
 if(KR_BUILD_TESTS)
     set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)
     set(CATCH_INSTALL_EXTRAS OFF CACHE BOOL "" FORCE)
@@ -25,4 +52,21 @@ if(KR_BUILD_TESTS)
     # Provides catch_discover_tests().
     list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
     include(Catch)
+
+    # stb_image (tests only): decodes reference PNGs exported by KaM Remake. stb has no release tags,
+    # so the archive is pinned to a commit and verified by hash. The implementation is compiled once,
+    # in its own target without our warning flags.
+    FetchContent_Declare(stb
+        URL      https://github.com/nothings/stb/archive/2c980bb59875b0d32144a71867fbdebb2f77cd20.tar.gz
+        URL_HASH SHA256=9A955B1B49A4410088A2E0EE2A9C057C3C907D0C1D75454144CB980ACA0BA515
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR kr-sources-only)
+    FetchContent_MakeAvailable(stb)
+
+    set(kr_stb_image_impl ${CMAKE_CURRENT_BINARY_DIR}/kr_stb_image/stb_image_impl.c)
+    file(CONFIGURE OUTPUT ${kr_stb_image_impl}
+        CONTENT "#define STB_IMAGE_IMPLEMENTATION\n#include <stb_image.h>\n")
+    add_library(kr_stb_image STATIC ${kr_stb_image_impl})
+    add_library(thirdparty::stb_image ALIAS kr_stb_image)
+    target_include_directories(kr_stb_image SYSTEM PUBLIC ${stb_SOURCE_DIR})
 endif()
