@@ -1,6 +1,6 @@
 # ADR-0002: Fundamenty symulacji
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-10-18)
 - **Data:** 2026-10-18
 - **Poziom decyzji:** D2
 

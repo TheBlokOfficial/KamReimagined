@@ -1,6 +1,6 @@
 # ADR-0001: Stos technologiczny
 
-- **Status:** Proposed (rewizja 2 po uwagach użytkownika)
+- **Status:** Accepted (2026-10-18, rewizja 2 po uwagach użytkownika)
 - **Data:** 2026-10-18
 - **Poziom decyzji:** D2
 
@@ -20,7 +20,7 @@
 | Toolchain | **MinGW-w64 (GCC) + CMake + Ninja z CLion** | Dołączone do CLion, zero instalacji, debugowanie przez GDB. |
 | Build | **CMake ≥ 3.28 + presets** | Natywnie w CLion. |
 | Zależności | **CMake FetchContent** (wersje przypięte do tagów) | Biblioteki budowane ze źródeł razem z grą, bez zewnętrznego menedżera i tripletów MinGW. |
-| Dystrybucja | **Linkowanie statyczne** (także runtime MinGW, `-static`) | Gra = plik exe + dane. Jedyna zależność systemowa to sterownik GPU (OpenGL). |
+| Dystrybucja | **Statyczne `libgcc`/`libstdc++`**, `libwinpthread-1.dll` dołączany obok exe (bez ogólnego `-static`) | Gra = exe + DLL runtime + dane. Jedyna zależność systemowa to sterownik GPU (OpenGL). |
 | Okno/wejście | **GLFW 3.4** | Preferencja użytkownika. Lekkie, stabilne. Audio i reszta osobno. |
 | Grafika | **OpenGL 4.6 core** + loader **glad2** | 4.6 obsługują wszystkie aktualne sterowniki na Windows. Renderer schowany za własnym API. |
 | Matematyka (render) | **glm** | Tylko render i UI. Symulacja używa fixed-point z `core`. |
