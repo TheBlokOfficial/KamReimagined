@@ -161,6 +161,11 @@ namespace kr::game {
                        std::to_string(version.minor) + "." + std::to_string(version.patch);
             }
 
+            [[nodiscard]] render::Viewport viewport() const {
+                const platform::FramebufferSize size = m_window.framebufferSize();
+                return {size.width, size.height};
+            }
+
             void handleInput(float seconds) {
                 const platform::Input& input = m_window.input();
                 if (input.wasPressed(platform::Key::Escape)) {
@@ -168,7 +173,7 @@ namespace kr::game {
                 }
                 const sim::TerrainView terrain = m_world.terrainView();
                 updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), terrain.width,
-                             terrain.height);
+                             terrain.height, viewport());
             }
 
             void simulateTick() {
