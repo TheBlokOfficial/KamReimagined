@@ -50,7 +50,7 @@ pracę, której decyzja nie blokuje.
   Agent, który nie zdąży, kończy ze `STATUS: partial` i listą pozostałych kroków.
 - **Kontekst architekta.** Architekt nie czyta długich plików. Po przekroczeniu ok. 120k kontekstu zapisuje stan
   w roadmapie, żeby sesję dało się wznowić. Większe redakcje dokumentów zleca `docs-writer`; drobne poprawki
-  (≤ 2 pliki, ≤ 30 linii) robi sam.
+  robi sam.
 - **Poprawki procesu przed startem agentów.** Zmiany definicji agentów i workflow z raportu `session-doctor` wprowadzamy,
   zanim ruszą agenci, których dotyczą (definicja jest wczytywana przy starcie agenta).
 - **Domyślnie równolegle i asynchronicznie.** Niezależne zadania = osobni agenci w jednym kroku, w tle.
@@ -95,7 +95,10 @@ Definicje: `.claude/agents/*.md`. Każdy ma tylko potrzebne narzędzia.
 | `session-doctor` | Zdrowie pracy agentowej: koszt tokenów, szybkość, jakość delegowania, zgodność z workflow, jakość dokumentów procesu | Nie (tylko raport w `docs/process/session-reviews/`) | opus |
 
 `session-doctor` wywołujemy sporadycznie: po sesji kosztownej lub problematycznej albo co kilka sesji. Pracuje na metrykach
-z `tools/session-metrics/session_metrics.ps1`, nigdy na surowych transkryptach. Poprawki z jego raportu wprowadza architekt.
+z `tools/session-metrics/session_metrics.ps1`, nigdy na surowych transkryptach. Nie ma kwoty ustaleń: poprawkę proponuje
+tylko przy złamanej regule, zmierzonym istotnym koszcie, problemie powtórzonym lub sprzeczności w dokumentach, a najpierw
+sprawdza, czy poprzednie poprawki zadziałały. Raport jest wejściem do decyzji architekta, nie listą do odhaczenia:
+architekt ocenia każdą poprawkę osobno, a obserwacji nie wdraża automatycznie.
 
 **Ścieżka mechaniki:** `kam-researcher` (co gracz widzi + liczby) → `design-reviewer` (jak to zrobić najlepiej) →
 ADR / brief → `cpp-implementer` + `test-engineer` (testy z liczbami z oryginału) → `code-reviewer`.
