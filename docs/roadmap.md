@@ -27,7 +27,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 | Odczyt `Tileset.rxx`: 5449 sprite'ów, tablica tekstur 1066 warstw | Gotowe (sesja 6) |
 | Przekątna kafla NW–SE (render, picking); stabilny test `platform.Clock` | Gotowe, scalone do `main` (sesja 7) |
 | Kamera jak w Remake'u (`zbFull`): [research](research/kam-remake/camera.md), zoom ciągły 0,01–8, 40 px/kafel przy zoomie 1, granice z `TopPad`, kółko, PageUp/PageDown/Backspace, przewijanie krawędzią | Gotowe, scalone do `main` (sesja 7); czeka na ocenę wizualną |
-| Woda (sesja 8): jeden próg uśredniania dla ekranu, dither wody w kaflach i warstwach przejść uśredniany ([deviations.md #9](design/deviations.md)); F7 przełącza wariant „sharp bilinear” | Gotowe, scalone do `main`; czeka na ocenę wizualną i wybór wariantu |
+| Woda (sesja 8): dither wody uśredniany przy każdym zoomie, także w kaflach i warstwach przejść ([deviations.md #9](design/deviations.md), decyzja tymczasowa); sharp bilinear odrzucony | Gotowe, scalone do `main` |
 | Obiekty mapy (sesja 8): czytnik `mapelem.dat`, obiekt na kaflu w `sim`, `render`: atlas sprite'ów, renderer batchowy, warstwa obiektów (animacja, cienie z `Trees_a.rxx`, zboże i winorośl), [research](research/kam-remake/map-objects-render.md) | Gotowe, scalone do `main`; czeka na ocenę wizualną |
 | Skrypt misji i nakładki (sesja 8): czytnik `.dat` misji, nakładka na kaflu w `sim`, drogi (`SET_STREET`, `SET_STOCK`), pola, KillByRoad, spłaszczanie pod drogami; render dróg i etapów kopania, [research](research/kam-remake/tile-overlays.md) | Gotowe, scalone do `main`; czeka na ocenę wizualną |
 | Czytniki `.dat` domów i jednostek, importer zasobów | Do zrobienia (odłożone) |
@@ -54,7 +54,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 
 1. **Ocena wizualna użytkownika** (`kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`):
    - kafel 40 px przy zoomie 1 razem ze sprite'ami obiektów;
-   - woda (#9) i wybór wariantu: nearest czy „sharp bilinear” (F7), [water-dither-notes.md](design/water-dither-notes.md);
+   - woda uśredniana przy każdym zoomie (#9, tymczasowe): czy przy dużym przybliżeniu nie widać na niej siatki komórek przesuniętych o pół teksela względem światła, [water-dither-notes.md](design/water-dither-notes.md);
    - drzewa, cienie, zboże i winorośl; kształty i obroty zakrętów oraz skrzyżowań dróg względem oryginału;
    - zaległe z sesji 7: przekątna NW–SE na wzgórzach, zaciemnienie brzegu (#8).
 2. **Domy z misji:** szkielet encji w `sim` (`EntityId<T>`, `Archive`), czytnik `houses.dat`, `SET_HOUSE`, sprite'y z `Houses_a.rxx` w tym samym rendererze i sortowaniu co obiekty. Z domami wchodzą reguły odłożone w sesji 8:
