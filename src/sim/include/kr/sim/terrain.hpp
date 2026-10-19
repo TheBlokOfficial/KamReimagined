@@ -15,12 +15,14 @@ namespace kr::core {
 namespace kr::sim {
 
     // Read-only snapshot of the terrain for render and game code; valid until the owning Terrain is resized
-    // or destroyed (tick() never resizes). Vertex arrays are row-major, (width + 1) * (height + 1) entries.
+    // or destroyed (tick() never resizes). Vertex arrays are row-major, (width + 1) * (height + 1) entries;
+    // tile arrays are row-major, width * height entries.
     struct TerrainView {
         std::int32_t width = 0;                // in tiles
         std::int32_t height = 0;               // in tiles
         std::span<const std::uint8_t> heights; // 0..Terrain::kMaxHeight
         std::span<const std::uint8_t> kinds;   // TerrainKind values
+        std::span<const std::uint8_t> objects; // per tile: map object id or Terrain::kNoObject
 
         [[nodiscard]] constexpr std::int32_t vertexWidth() const noexcept { return width + 1; }
         [[nodiscard]] constexpr std::int32_t vertexHeight() const noexcept { return height + 1; }
@@ -31,13 +33,23 @@ namespace kr::sim {
             return static_cast<std::size_t>(y) * static_cast<std::size_t>(vertexWidth()) +
                    static_cast<std::size_t>(x);
         }
+
+        // Precondition: 0 <= x < width, 0 <= y < height.
+        [[nodiscard]] constexpr std::size_t tileIndex(std::int32_t x, std::int32_t y) const noexcept {
+            assert(x >= 0 && x < width && y >= 0 && y < height);
+            return static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
+                   static_cast<std::size_t>(x);
+        }
     };
 
     // Vertex terrain state per ADR-0004: W x H tiles, (W + 1) x (H + 1) vertices, each with a kind and a
-    // height. Stored as structure-of-arrays, row-major, sized at runtime. Lighting is derived by render,
-    // never stored here.
+    // height, plus one map object per tile. Stored as structure-of-arrays, row-major, sized at runtime.
+    // Lighting is derived by render, never stored here.
     class Terrain {
     public:
+        // Map objects are KaM Remake object ids (mapelem.dat records); the simulation does not interpret them
+        // yet. 255 is KaM Remake's "no object".
+        static constexpr std::uint8_t kNoObject = 255;
         // Vertex heights use the whole byte (ADR-0004, point 10): height H lifts a vertex H * 3 / 170 tiles,
         // so 255 is 4.5 tiles, KaM's full relief at a finer step. KaM Remake heights (0..100) scale by 17
         // / 10.
@@ -45,8 +57,8 @@ namespace kr::sim {
         static constexpr std::int32_t kMaxEdge =
             1024; // largest supported map edge in tiles (ADR-0004, point 12)
 
-        // Flat terrain: height 0, kind Grass. Precondition: 1 <= width, height <= kMaxEdge (asserts; release
-        // clamps).
+        // Flat terrain: height 0, kind Grass, no objects. Precondition: 1 <= width, height <= kMaxEdge
+        // (asserts; release clamps).
         Terrain(std::int32_t width, std::int32_t height);
 
         [[nodiscard]] std::int32_t width() const noexcept { return m_width; }
@@ -65,22 +77,41 @@ namespace kr::sim {
                    static_cast<std::size_t>(x);
         }
 
-        // Element accessors share the vertexIndex precondition.
+        [[nodiscard]] bool containsTile(std::int32_t x, std::int32_t y) const noexcept {
+            return x >= 0 && x < m_width && y >= 0 && y < m_height;
+        }
+
+        // Precondition: containsTile(x, y).
+        [[nodiscard]] std::size_t tileIndex(std::int32_t x, std::int32_t y) const noexcept {
+            assert(containsTile(x, y));
+            return static_cast<std::size_t>(y) * static_cast<std::size_t>(m_width) +
+                   static_cast<std::size_t>(x);
+        }
+
+        // Vertex accessors share the vertexIndex precondition, tile accessors the tileIndex one.
         [[nodiscard]] std::uint8_t heightAt(std::int32_t x, std::int32_t y) const noexcept {
             return m_heights[vertexIndex(x, y)];
         }
         [[nodiscard]] TerrainKind kindAt(std::int32_t x, std::int32_t y) const noexcept {
             return static_cast<TerrainKind>(m_kinds[vertexIndex(x, y)]);
         }
+        [[nodiscard]] std::uint8_t objectAt(std::int32_t x, std::int32_t y) const noexcept {
+            return m_objects[tileIndex(x, y)];
+        }
 
         // Every byte value is a valid height (0..kMaxHeight).
         void setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
         void setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
+        // Every byte value is accepted; kNoObject clears the tile.
+        void setTileObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept;
 
         [[nodiscard]] std::span<const std::uint8_t> heights() const noexcept { return m_heights; }
         [[nodiscard]] std::span<const std::uint8_t> kinds() const noexcept { return m_kinds; }
+        [[nodiscard]] std::span<const std::uint8_t> objects() const noexcept { return m_objects; }
 
-        [[nodiscard]] TerrainView view() const noexcept { return {m_width, m_height, m_heights, m_kinds}; }
+        [[nodiscard]] TerrainView view() const noexcept {
+            return {m_width, m_height, m_heights, m_kinds, m_objects};
+        }
 
         void hashState(core::StateHasher& hasher) const noexcept;
 
@@ -89,6 +120,7 @@ namespace kr::sim {
         std::int32_t m_height = 0;
         std::vector<std::uint8_t> m_heights;
         std::vector<std::uint8_t> m_kinds;
+        std::vector<std::uint8_t> m_objects; // per tile
     };
 
 }

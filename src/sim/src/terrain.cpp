@@ -17,7 +17,8 @@ namespace kr::sim {
     Terrain::Terrain(std::int32_t width, std::int32_t height)
         : m_width(clampEdge(width)), m_height(clampEdge(height)),
           m_heights(static_cast<std::size_t>(vertexWidth()) * static_cast<std::size_t>(vertexHeight()), 0),
-          m_kinds(m_heights.size(), static_cast<std::uint8_t>(TerrainKind::Grass)) {
+          m_kinds(m_heights.size(), static_cast<std::uint8_t>(TerrainKind::Grass)),
+          m_objects(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), kNoObject) {
     }
 
     void Terrain::setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept {
@@ -29,6 +30,10 @@ namespace kr::sim {
         m_kinds[vertexIndex(x, y)] = static_cast<std::uint8_t>(kind);
     }
 
+    void Terrain::setTileObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept {
+        m_objects[tileIndex(x, y)] = object;
+    }
+
     void Terrain::hashState(core::StateHasher& hasher) const noexcept {
         // Dimensions first, so two maps with the same byte count but a different shape never collide
         // trivially.
@@ -36,6 +41,7 @@ namespace kr::sim {
         hasher.add(m_height);
         hasher.addBytes(std::as_bytes(std::span{m_heights}));
         hasher.addBytes(std::as_bytes(std::span{m_kinds}));
+        hasher.addBytes(std::as_bytes(std::span{m_objects}));
     }
 
 }
