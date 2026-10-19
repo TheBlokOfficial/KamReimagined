@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/kam_tiles.hpp>
+#include <kr/data/rxx_file.hpp>
 #include <kr/data/tile_look.hpp>
 #include <kr/render/terrain_appearance.hpp>
 
@@ -42,6 +43,22 @@ namespace kr::render {
     animationSource(const data::TileLook& look, const TerrainStyle& style,
                     std::span<const data::TileDefinition> tiles) noexcept;
 
+    // Water dither texels of one unrotated 32 x 32 tile: bit x of word y is set when texel (x, y) is part of
+    // a water dither (docs/design/water-dither-notes.md, direction 1).
+    inline constexpr std::size_t kDitherMaskRows = 32;
+    using WaterDitherMask = std::array<std::uint32_t, kDitherMaskRows>;
+
+    // Water dither masks of the land tiles that show water (shores), indexed by tile id, derived from the
+    // tile data instead of a list of tile ids: the dither colour pairs are the 4-adjacent colour pairs of
+    // every water kind's base tile (a kind whose BASE_TERRAIN tile is water in tiles.json) whose colours each
+    // sit on one checkerboard parity only, and a texel of a tile that is not water itself but has water
+    // (HasWater or a water corner kind) is dither when it makes such a pair with a horizontal and with a
+    // vertical neighbour. That keeps sand or grass texels of a matching colour out. Water tiles get an empty
+    // mask: they are averaged whole. Empty without tile definitions.
+    [[nodiscard]] std::vector<WaterDitherMask> waterDitherMasks(std::span<const data::RxxSprite> tileset,
+                                                                const TerrainStyle& style,
+                                                                std::span<const data::TileDefinition> tiles);
+
     // Which Tileset.rxx sprite goes into which texture array layer, plus the per-tile table the shader reads.
     // Layers [0, baseTileCount) hold tile ids 0 .. baseTileCount - 1, so a base tile id is its own layer;
     // mask images and animation frames with larger ids follow, each id once, so ids above
@@ -52,8 +69,9 @@ namespace kr::render {
         bool masksPresent = false;             // false = transition layers are skipped
         std::array<std::uint32_t, data::kMaskImageCount> maskLayers{}; // layer of each mask image
         // R32UI words. Word t < baseTileCount describes tile id t: bit 0 water, bits 1..3 animation layer
-        // count, bits 4.. offset of its first animation layer. An animation layer is a header word
-        // (Frames | frame count << 8) followed by the texture layer of every frame.
+        // count, bit 4 water dither mask, bits 5.. offset of the tile's extra words. There, a tile with the
+        // mask bit starts with its WaterDitherMask (kDitherMaskRows words), then come its animation layers:
+        // a header word (Frames | frame count << 8) followed by the texture layer of every frame.
         std::vector<std::uint32_t> tileInfo;
     };
 
@@ -65,12 +83,15 @@ namespace kr::render {
     inline constexpr std::uint32_t kTileInfoWaterBit = 1;
     inline constexpr unsigned kTileInfoAnimCountShift = 1;
     inline constexpr std::uint32_t kTileInfoMaxAnimLayers = 7;
-    inline constexpr unsigned kTileInfoOffsetShift = 4;
+    inline constexpr std::uint32_t kTileInfoDitherBit = 16;
+    inline constexpr unsigned kTileInfoOffsetShift = 5;
 
     // `tilesetSize`: sprites in Tileset.rxx (tile ids 0 .. size - 1 exist). Base tiles cover every tile
     // definition and every kind's base tile, or the whole tileset without definitions, capped at the 10-bit
-    // id range. Ids past the tileset still get a layer (it stays transparent black).
+    // id range. Ids past the tileset still get a layer (it stays transparent black). `ditherMasks`
+    // (waterDitherMasks(), indexed by tile id) go into tileInfo for the base tiles whose mask has a bit.
     [[nodiscard]] TileAtlas buildTileAtlas(std::size_t tilesetSize, const TerrainStyle& style,
-                                           const TerrainTileInputs& inputs);
+                                           const TerrainTileInputs& inputs,
+                                           std::span<const WaterDitherMask> ditherMasks = {});
 
 }

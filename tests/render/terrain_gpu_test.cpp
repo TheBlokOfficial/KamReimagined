@@ -181,8 +181,10 @@ namespace {
     // at 2.
     constexpr std::int32_t kDitherMap = 6;
 
+    // Tile 0 grey, tile 1 the checkerboard, tile 2 a shore: the checkerboard on its left half, grey on the
+    // right.
     std::vector<kr::data::RxxSprite> ditherTileset() {
-        std::vector<kr::data::RxxSprite> sprites(2);
+        std::vector<kr::data::RxxSprite> sprites(3);
         for (std::size_t tile = 0; tile < sprites.size(); ++tile) {
             auto& sprite = sprites[tile];
             sprite.index = static_cast<std::int32_t>(tile + 1);
@@ -191,8 +193,9 @@ namespace {
             sprite.height = 32;
             sprite.rgba.resize(32 * 32 * 4);
             for (std::size_t texel = 0; texel < 32 * 32; ++texel) {
-                const Rgb colour = tile == 0 ? Rgb{100, 100, 100}
-                                             : (((texel % 32) + (texel / 32)) % 2 == 0 ? kDitherA : kDitherB);
+                const bool grey = tile == 0 || (tile == 2 && texel % 32 >= 16);
+                const Rgb colour = grey ? Rgb{100, 100, 100}
+                                        : (((texel % 32) + (texel / 32)) % 2 == 0 ? kDitherA : kDitherB);
                 for (std::size_t channel = 0; channel < 3; ++channel) {
                     sprite.rgba[texel * 4 + channel] = static_cast<std::uint8_t>(colour[channel]);
                 }
@@ -202,25 +205,29 @@ namespace {
         return sprites;
     }
 
-    // Every kind shows the dither tile 1; the tile definitions decide whether it is water.
+    // Every kind has the dither tile 1 as its base; the tile definitions decide whether it is water. Every
+    // map tile shows `lookTile`.
     std::vector<std::uint8_t> renderDither(OffscreenTarget& target, const Terrain& terrain, bool water,
-                                           const TerrainCamera& camera) {
+                                           const TerrainCamera& camera, std::uint16_t lookTile = 1,
+                                           bool sharpBilinear = false) {
         std::vector<kr::data::TerrainBaseTile> kinds;
         for (std::int16_t kind = 0; kind < kr::sim::kTerrainKindCount; ++kind) {
             kinds.push_back({1, kind});
         }
-        std::vector<kr::data::TileDefinition> definitions(2);
+        std::vector<kr::data::TileDefinition> definitions(3);
         definitions[0].id = 0;
         definitions[1].id = 1;
+        definitions[2].id = 2;
         definitions[1].water = water;
         const auto tileset = ditherTileset();
         TerrainRenderer renderer = createRenderer(tileset, TerrainStyle(std::move(kinds)), {{}, definitions});
+        renderer.setSharpBilinear(sharpBilinear);
 
         // Saved looks keep every tile on the dither tile whatever the corner kinds are.
         kr::render::SavedTerrainLook saved;
         saved.kindSnapshot.assign(terrain.view().kinds.begin(), terrain.view().kinds.end());
         kr::data::TileLook look;
-        look.baseTile = 1;
+        look.baseTile = lookTile;
         saved.looks.assign(static_cast<std::size_t>(terrain.width() * terrain.height()), look);
         renderer.setTerrain(terrain.view(), 1, saved);
         return target.render(renderer, camera);
@@ -487,6 +494,93 @@ TEST_CASE("dithered water averages where it is sampled below one texel a pixel a
         }
         CHECK(seenA > 0);
         CHECK(seenB > 0);
+    }
+}
+
+namespace {
+
+    struct PixelMix {
+        int pure = 0;     // one texel colour, R and B far apart
+        int balanced = 0; // both checkerboard colours equally, R close to B
+    };
+
+    // Pixels of the rectangle [x0, x1) x [y0, y1) by how they mix kDitherA and kDitherB.
+    PixelMix countMix(const std::vector<std::uint8_t>& pixels, int x0, int y0, int x1, int y1) {
+        PixelMix mix;
+        for (int y = y0; y < y1; ++y) {
+            for (int x = x0; x < x1; ++x) {
+                const Rgb pixel = pixelAt(pixels, x, y);
+                const int difference = std::abs(pixel[0] - pixel[2]);
+                mix.pure += difference > 100 ? 1 : 0;
+                mix.balanced += difference <= 8 ? 1 : 0;
+            }
+        }
+        return mix;
+    }
+
+}
+
+TEST_CASE("the water average follows the screen's texel scale and covers shore dithers", "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+
+    // A gentle slope squeezes the footprint past 0.75 texels a pixel at texel scale 1.5, but the scale is
+    // above 1 / 0.75, so the slope stays nearest like flat water.
+    SECTION("water on a gentle slope at texel scale 1.5 stays nearest") {
+        const auto pixels = renderDither(target, slopedTerrain(11), true, cameraAt(3.0F, 3.0F, 1.5F));
+        const PixelMix mix = countMix(pixels, 100, 40, 300, 200);
+        CHECK(mix.pure > 10000);
+        CHECK(mix.balanced < mix.pure / 10);
+    }
+
+    // Tile 2's checkerboard half (pixels 168..183 at texel scale 1) is found by waterDitherMasks() and
+    // averaged like the water tile; its grey half (184..199) keeps the exact texel colour.
+    SECTION("a shore's dither half is averaged at texel scale 1, its land half stays nearest") {
+        const Terrain terrain(kDitherMap, kDitherMap);
+        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 1.0F), 2);
+        for (int y = 118; y < 150; ++y) {
+            for (int x = 168; x < 184; ++x) {
+                INFO("pixel (" << x << ", " << y << ")");
+                CHECK(std::abs(pixelAt(pixels, x, y)[0] - pixelAt(pixels, x, y)[2]) <= 8);
+            }
+            for (int x = 184; x < 200; ++x) {
+                INFO("pixel (" << x << ", " << y << ")");
+                CHECK(pixelAt(pixels, x, y) == Rgb{100, 100, 100});
+            }
+        }
+    }
+
+    SECTION("a shore keeps its checkerboard at texel scale 2") {
+        const Terrain terrain(kDitherMap, kDitherMap);
+        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 2.0F), 2);
+        // Origin (8, -42): the checkerboard half of tile (2, 2) is pixels 136..167 x 86..149.
+        CHECK(countMix(pixels, 136, 86, 168, 150).pure == 32 * 64);
+    }
+}
+
+TEST_CASE("sharp bilinear blends only the pixels straddling a texel edge", "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+    const Terrain terrain(kDitherMap, kDitherMap);
+
+    SECTION("at a whole texel scale it is plain nearest") {
+        const TerrainCamera camera = cameraAt(3.0F, 3.0F, 2.0F);
+        CHECK(renderDither(target, terrain, false, camera, 1, true) ==
+              renderDither(target, terrain, false, camera));
+    }
+
+    // At 1.5 pixels a texel, tile (2, 2) covers pixels 152..199 x 102..149; every third pixel column and row
+    // straddles a texel edge.
+    SECTION("at texel scale 1.5 texel interiors stay pure and edge pixels blend") {
+        const TerrainCamera camera = cameraAt(3.0F, 3.0F, 1.5F);
+        const PixelMix nearest = countMix(renderDither(target, terrain, false, camera), 152, 102, 200, 150);
+        CHECK(nearest.balanced == 0);
+        const PixelMix sharp =
+            countMix(renderDither(target, terrain, false, camera, 1, true), 152, 102, 200, 150);
+        CHECK(sharp.pure > 48 * 48 / 4);
+        CHECK(sharp.balanced > 48 * 48 / 4);
     }
 }
 
