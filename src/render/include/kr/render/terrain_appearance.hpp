@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/terrain_kinds.hpp>
+#include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look.hpp>
 #include <kr/sim/terrain.hpp>
 
@@ -28,16 +29,20 @@ namespace kr::render {
     // fall back to kind 0 (Custom), so a newer map never makes rendering index out of range.
     class TerrainStyle {
     public:
-        // Precondition: !kinds.empty() (asserts; release falls back to tile 0 for everything).
-        explicit TerrainStyle(std::vector<data::TerrainBaseTile> kinds);
+        // Precondition: !kinds.empty() (asserts; release falls back to tile 0 for everything). `transitions`
+        // (terrain_transitions.json) drives the look computed from corners; empty = no transition tiles.
+        explicit TerrainStyle(std::vector<data::TerrainBaseTile> kinds,
+                              data::TerrainTransitions transitions = {});
 
         [[nodiscard]] std::uint16_t baseTile(std::uint8_t kind) const noexcept { return entry(kind).tileId; }
         [[nodiscard]] std::int16_t order(std::uint8_t kind) const noexcept { return entry(kind).order; }
+        [[nodiscard]] const data::TerrainTransitions& transitions() const noexcept { return m_transitions; }
 
     private:
         [[nodiscard]] const data::TerrainBaseTile& entry(std::uint8_t kind) const noexcept;
 
         std::vector<data::TerrainBaseTile> m_kinds;
+        data::TerrainTransitions m_transitions;
     };
 
     // Look of a map as saved in its file (ADR-0006, point 2), owned by the presentation side: game loads it

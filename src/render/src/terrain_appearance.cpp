@@ -70,7 +70,8 @@ namespace kr::render {
         return look;
     }
 
-    TerrainStyle::TerrainStyle(std::vector<data::TerrainBaseTile> kinds) : m_kinds(std::move(kinds)) {
+    TerrainStyle::TerrainStyle(std::vector<data::TerrainBaseTile> kinds, data::TerrainTransitions transitions)
+        : m_kinds(std::move(kinds)), m_transitions(std::move(transitions)) {
         assert(!m_kinds.empty());
         // The appearance texture packs base tile ids into 10 bits; a larger id would silently alias another
         // tile.
