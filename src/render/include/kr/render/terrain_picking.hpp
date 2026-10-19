@@ -44,7 +44,7 @@ namespace kr::render {
                                               ScreenPoint screen) noexcept;
 
     // The tile drawn on top at `point`, or nothing over empty screen. Tiles are drawn row by row from the top
-    // of the map and left to right, each as the triangles (0,0)-(1,0)-(0,1) and (1,0)-(1,1)-(0,1), so the
+    // of the map and left to right, each as the triangles (0,0)-(1,0)-(1,1) and (0,0)-(1,1)-(0,1), so the
     // answer is the last tile in that order whose triangles contain the point: a hill hides the tiles behind
     // it. Points on a shared edge belong to the tile drawn later.
     [[nodiscard]] std::optional<TerrainPick> pickTerrain(const sim::TerrainView& terrain,
