@@ -23,7 +23,8 @@ kr_add_tests(data
         data/kam_tiles_test.cpp
         data/terrain_transitions_test.cpp
         data/tile_look_conversion_test.cpp
-        data/tile_look_kam_remake_test.cpp)
+        data/tile_look_kam_remake_test.cpp
+        data/tile_overlays_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects")

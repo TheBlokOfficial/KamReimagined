@@ -1,0 +1,26 @@
+{
+  "digStages": [
+    {"tile": 249, "rotation": 0},
+    {"tile": 251, "rotation": 0},
+    {"tile": 253, "rotation": 0},
+    {"tile": 255, "rotation": 0}
+  ],
+  "roads": [
+    {"mask": 0, "tile": 248, "rotation": 0},
+    {"mask": 1, "tile": 248, "rotation": 0},
+    {"mask": 2, "tile": 248, "rotation": 1},
+    {"mask": 3, "tile": 250, "rotation": 3},
+    {"mask": 4, "tile": 248, "rotation": 0},
+    {"mask": 5, "tile": 248, "rotation": 0},
+    {"mask": 6, "tile": 250, "rotation": 0},
+    {"mask": 7, "tile": 252, "rotation": 0},
+    {"mask": 8, "tile": 248, "rotation": 1},
+    {"mask": 9, "tile": 250, "rotation": 2},
+    {"mask": 10, "tile": 248, "rotation": 1},
+    {"mask": 11, "tile": 252, "rotation": 3},
+    {"mask": 12, "tile": 250, "rotation": 1},
+    {"mask": 13, "tile": 252, "rotation": 2},
+    {"mask": 14, "tile": 252, "rotation": 1},
+    {"mask": 15, "tile": 254, "rotation": 0}
+  ]
+}
