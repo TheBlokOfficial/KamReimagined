@@ -12,6 +12,7 @@
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_generator.hpp>
+#include <kr/sim/terrain_kind.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -70,6 +71,63 @@ namespace {
         return std::move(*created.renderer);
     }
 
+    // Topmost (or bottommost) row in `column` that is not the magenta clear colour, -1 when none.
+    int edgeRow(const std::vector<std::uint8_t>& pixels, Viewport size, int column, bool fromTop) {
+        for (int i = 0; i < size.height; ++i) {
+            const int y = fromTop ? i : size.height - 1 - i;
+            if (!isMagenta(pixelAt(pixels, size, column, y))) {
+                return y;
+            }
+        }
+        return -1;
+    }
+
+}
+
+TEST_CASE("a map object's foot meets its lifted terrain vertex on screen", "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+
+    // One plain green tile for every kind.
+    kr::data::RxxSprite tile = solidSprite(32, 32, 40, 255);
+    for (std::size_t texel = 0; texel < 32 * 32; ++texel) {
+        tile.rgba[texel * 4 + 1] = 120;
+    }
+    const std::vector<kr::data::RxxSprite> tileset{tile};
+    std::vector<kr::data::TerrainBaseTile> kinds;
+    for (std::int16_t kind = 0; kind < kr::sim::kTerrainKindCount; ++kind) {
+        kinds.push_back({0, kind});
+    }
+    kr::render::TerrainRenderer ground =
+        gpu_test::createRenderer(tileset, kr::render::TerrainStyle(std::move(kinds)));
+
+    // The top vertex row at height 100 lifts 70.6 px at zoom 1: a straight top edge above the void, so
+    // the terrain's topmost pixel there is the lifted vertex. The object's foot is vertex (3, 0).
+    kr::sim::Terrain terrain(8, 8);
+    for (std::int32_t x = 0; x <= 8; ++x) {
+        terrain.setVertexHeight(x, 0, 100);
+    }
+    terrain.setTileObject(3, 0, 1);
+    ground.setTerrain(terrain.view(), 1);
+
+    std::vector<kr::data::RxxSprite> trees{solidSprite(6, 10, 255, 255)};
+    trees[0].pivotX = -3; // anchor at the middle of the bottom edge
+    trees[0].pivotY = -10;
+    kr::render::MapElementTable elements{};
+    elements[1].frameCount = 1; // steps[0] = 0: sprite 1
+    kr::render::MapObjectLayer objects(createSprites(trees), kr::render::spriteGeometry(trees), elements);
+
+    // Origin (40, 150): vertex (3, 0) is at screen x 160.
+    const TerrainCamera camera{4.0F, 0.0F, 40.0F};
+    const auto terrainOnly = target.renderWith([&] { ground.draw(camera, kViewport, 0); });
+    const auto objectsOnly = target.renderWith([&] { objects.draw(terrain.view(), camera, kViewport, 0); });
+    for (const int column : {157, 160, 162}) {
+        INFO("column " << column);
+        const int terrainTop = edgeRow(terrainOnly, kViewport, column, true);
+        REQUIRE(terrainTop == 79); // 150 - 70.6, the first pixel centre below the edge
+        CHECK(edgeRow(objectsOnly, kViewport, column, false) + 1 == terrainTop);
+    }
 }
 
 TEST_CASE("sprites cover exactly their pixels at zoom 1 and 2 and blend with straight alpha",

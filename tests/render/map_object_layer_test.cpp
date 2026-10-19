@@ -139,7 +139,7 @@ TEST_CASE("corn draws four sprites and grapes two, with KaM Remake's anchors and
     CHECK(collect(grapes, elements, 0) == expectedGrapes);
 }
 
-TEST_CASE("objects without a picture and the last column and row are not drawn", "[render]") {
+TEST_CASE("objects without a picture are not drawn, the last column and row are", "[render]") {
     Terrain terrain = flatTerrain(0);
     MapElementTable elements{};
     elements[1] = element({kTree});
@@ -154,12 +154,15 @@ TEST_CASE("objects without a picture and the last column and row are not drawn",
     terrain.setTileObject(2, 0, 4);
     terrain.setTileObject(3, 0, kr::data::kMapElementBlock);
     terrain.setTileObject(4, 0, 5);
-    terrain.setTileObject(5, 1, 1); // last column
-    terrain.setTileObject(1, 5, 1); // last row
     REQUIRE(collect(terrain, elements).empty());
 
-    terrain.setTileObject(4, 4, 1);
-    REQUIRE(collect(terrain, elements).size() == 1);
+    terrain.setTileObject(5, 1, 1); // last column
+    terrain.setTileObject(1, 5, 1); // last row
+    terrain.setTileObject(5, 5, 1); // last tile
+    const auto out = collect(terrain, elements);
+    REQUIRE(out.size() == 3);
+    CHECK(out[0] == SpriteInstance{190, 15, kTree, 45});
+    CHECK(out[2] == SpriteInstance{190, 175, kTree, 205});
 }
 
 TEST_CASE("objects are sorted by foot y, ties in row-major order", "[render]") {
@@ -180,14 +183,25 @@ TEST_CASE("objects are sorted by foot y, ties in row-major order", "[render]") {
     CHECK(out[3].sprite == static_cast<std::uint32_t>(kLow));
 }
 
-TEST_CASE("the object clip covers the view, one row above and five below, without the last column/row",
+TEST_CASE("the object clip covers the view, one row above and the highest lift plus sprite below",
           "[render]") {
     using kr::render::mapObjectClip;
     const kr::render::Viewport viewport{400, 300};
-    // Origin (-1080, -1130): tiles 27..37 across, 28.25..35.75 down.
-    CHECK(mapObjectClip({32.0F, 32.0F, 40.0F}, viewport, 64, 64) == TileRect{27, 27, 37, 41});
-    CHECK(mapObjectClip({0.0F, 0.0F, 40.0F}, viewport, 64, 64) == TileRect{0, 0, 5, 9});
-    CHECK(mapObjectClip({64.0F, 64.0F, 40.0F}, viewport, 64, 64) == TileRect{59, 59, 63, 63});
+    // Origin (-1080, -1130): tiles 27..37 across, 28.25..35.75 down. Lift at height 255 is 180 sprite pixels,
+    // plus a 60 px sprite: 6 rows below, a 61 px sprite: 7.
+    CHECK(mapObjectClip({32.0F, 32.0F, 40.0F}, viewport, 64, 64, 60) == TileRect{27, 27, 37, 42});
+    CHECK(mapObjectClip({32.0F, 32.0F, 40.0F}, viewport, 64, 64, 61) == TileRect{27, 27, 37, 43});
+    CHECK(mapObjectClip({0.0F, 0.0F, 40.0F}, viewport, 64, 64, 60) == TileRect{0, 0, 5, 10});
+    CHECK(mapObjectClip({64.0F, 64.0F, 40.0F}, viewport, 64, 64, 60) == TileRect{59, 59, 64, 64});
+}
+
+TEST_CASE("the sprite extent is the tallest reach above the anchor of any object frame", "[render]") {
+    MapElementTable elements{};
+    elements[1] = element({kLow});
+    CHECK(kr::render::mapObjectSpriteExtent(elements, geometry()) == 30);
+    elements[9] = element({kTree, kTreeWide, -1, kEmpty});
+    CHECK(kr::render::mapObjectSpriteExtent(elements, geometry()) == 40);
+    CHECK(kr::render::mapObjectSpriteExtent(MapElementTable{}, geometry()) == 0);
 }
 
 TEST_CASE("sprites are shelf-packed tallest first into as many pages as needed", "[render]") {

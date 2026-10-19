@@ -106,8 +106,21 @@ namespace kr::render {
         return static_cast<std::int32_t>((2 * mixed * kLiftNum + den) / (2 * den));
     }
 
+    std::int32_t mapObjectSpriteExtent(const MapElementTable& elements,
+                                       std::span<const SpriteGeometry> sprites) {
+        std::int32_t extent = 0;
+        for (const data::MapElement& element : elements) {
+            for (std::size_t frame = 0; frame < element.frameCount; ++frame) {
+                if (const SpriteGeometry* sprite = geometryOf(sprites, element.steps[frame])) {
+                    extent = std::max({extent, std::int32_t{sprite->height}, -std::int32_t{sprite->pivotY}});
+                }
+            }
+        }
+        return extent;
+    }
+
     TileRect mapObjectClip(const TerrainCamera& camera, Viewport viewport, std::int32_t mapWidth,
-                           std::int32_t mapHeight) {
+                           std::int32_t mapHeight, std::int32_t spriteExtent) {
         if (!(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 || viewport.height <= 0) {
             return {};
         }
@@ -116,10 +129,13 @@ namespace kr::render {
         const float top = -origin.y / camera.pixelsPerTile;
         const float right = left + static_cast<float>(viewport.width) / camera.pixelsPerTile;
         const float bottom = top + static_cast<float>(viewport.height) / camera.pixelsPerTile;
-        const std::int32_t lastX = std::max(mapWidth - 1, 0);
-        const std::int32_t lastY = std::max(mapHeight - 1, 0);
-        return {std::clamp(floorToInt(left), 0, lastX), std::clamp(floorToInt(top) - 1, 0, lastY),
-                std::clamp(ceilToInt(right), 0, lastX), std::clamp(ceilToInt(bottom) + 5, 0, lastY)};
+        // A tile below the view shows when its lift plus its sprite reach up into it.
+        const std::int32_t maxLift =
+            (std::int32_t{sim::Terrain::kMaxHeight} * kLiftNum + kLiftDen / 2) / kLiftDen;
+        const std::int32_t rowsBelow = (maxLift + std::max(spriteExtent, 0) + kTile - 1) / kTile;
+        return {std::clamp(floorToInt(left), 0, mapWidth), std::clamp(floorToInt(top) - 1, 0, mapHeight),
+                std::clamp(ceilToInt(right), 0, mapWidth),
+                std::clamp(ceilToInt(bottom) + rowsBelow, 0, mapHeight)};
     }
 
     void collectMapObjects(const sim::TerrainView& view, const MapElementTable& elements,
@@ -127,8 +143,8 @@ namespace kr::render {
                            std::vector<SpriteInstance>& out) {
         const std::size_t first = out.size();
         const ObjectContext context{view, sprites, out};
-        const std::int32_t x1 = std::min(clip.x1, view.width - 1);
-        const std::int32_t y1 = std::min(clip.y1, view.height - 1);
+        const std::int32_t x1 = std::min(clip.x1, view.width);
+        const std::int32_t y1 = std::min(clip.y1, view.height);
         for (std::int32_t y = std::max(clip.y0, 0); y < y1; ++y) {
             for (std::int32_t x = std::max(clip.x0, 0); x < x1; ++x) {
                 const std::uint8_t id = view.objects[view.tileIndex(x, y)];
@@ -147,14 +163,16 @@ namespace kr::render {
 
     MapObjectLayer::MapObjectLayer(SpriteRenderer renderer, std::vector<SpriteGeometry> sprites,
                                    const MapElementTable& elements)
-        : m_renderer(std::move(renderer)), m_sprites(std::move(sprites)), m_elements(elements) {
+        : m_renderer(std::move(renderer)), m_sprites(std::move(sprites)), m_elements(elements),
+          m_spriteExtent(mapObjectSpriteExtent(m_elements, m_sprites)) {
     }
 
     void MapObjectLayer::draw(const sim::TerrainView& view, const TerrainCamera& camera, Viewport viewport,
                               std::uint32_t tick) {
         m_instances.clear();
         collectMapObjects(view, m_elements, m_sprites,
-                          mapObjectClip(camera, viewport, view.width, view.height), tick, m_instances);
+                          mapObjectClip(camera, viewport, view.width, view.height, m_spriteExtent), tick,
+                          m_instances);
         m_renderer.draw(m_instances, camera, viewport);
     }
 
