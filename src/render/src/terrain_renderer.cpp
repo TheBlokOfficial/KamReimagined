@@ -1,4 +1,5 @@
 #include "gl_handles.hpp"
+#include "gl_program.hpp"
 #include "terrain_shaders.hpp"
 
 #include <kr/platform/gl.hpp>
@@ -48,63 +49,6 @@ namespace kr::render {
             kTilesUnit = 2,
             kTileInfoUnit = 3
         };
-
-        std::string shaderLog(GLuint shader) {
-            GLint length = 0;
-            glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
-            std::string log(static_cast<std::size_t>(std::max(length, 1)), '\0');
-            glGetShaderInfoLog(shader, length, nullptr, log.data());
-            return log;
-        }
-
-        std::string programLog(GLuint program) {
-            GLint length = 0;
-            glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
-            std::string log(static_cast<std::size_t>(std::max(length, 1)), '\0');
-            glGetProgramInfoLog(program, length, nullptr, log.data());
-            return log;
-        }
-
-        // `parts` are concatenated after the preamble.
-        GlShader compileShader(GLenum type, std::initializer_list<const char*> parts, std::string& error) {
-            GlShader shader(glCreateShader(type));
-            const std::string preamble = shaderPreamble();
-            std::vector<const char*> sources{preamble.c_str()};
-            sources.insert(sources.end(), parts.begin(), parts.end());
-            glShaderSource(shader.get(), static_cast<GLsizei>(sources.size()), sources.data(), nullptr);
-            glCompileShader(shader.get());
-            GLint status = GL_FALSE;
-            glGetShaderiv(shader.get(), GL_COMPILE_STATUS, &status);
-            if (status != GL_TRUE) {
-                error = std::string(type == GL_VERTEX_SHADER ? "vertex" : "fragment") +
-                        " shader failed to compile: " + shaderLog(shader.get());
-                return {};
-            }
-            return shader;
-        }
-
-        GlProgram linkProgram(const char* name, std::initializer_list<const char*> vertexParts,
-                              std::initializer_list<const char*> fragmentParts, std::string& error) {
-            const GlShader vertex = compileShader(GL_VERTEX_SHADER, vertexParts, error);
-            if (vertex.get() == 0) {
-                return {};
-            }
-            const GlShader fragment = compileShader(GL_FRAGMENT_SHADER, fragmentParts, error);
-            if (fragment.get() == 0) {
-                return {};
-            }
-            GlProgram program(glCreateProgram());
-            glAttachShader(program.get(), vertex.get());
-            glAttachShader(program.get(), fragment.get());
-            glLinkProgram(program.get());
-            GLint status = GL_FALSE;
-            glGetProgramiv(program.get(), GL_LINK_STATUS, &status);
-            if (status != GL_TRUE) {
-                error = std::string(name) + " program failed to link: " + programLog(program.get());
-                return {};
-            }
-            return program;
-        }
 
         GlTexture createDataTexture(GLenum internalFormat, GLsizei width, GLsizei height) {
             GLuint name = 0;
@@ -317,13 +261,15 @@ namespace kr::render {
 
         auto impl = std::make_unique<Impl>(std::move(style));
         impl->layerCount = atlas.layerTiles.size();
-        impl->program = linkProgram("terrain", {shaders::kTileInfo, shaders::kTerrainVertex},
-                                    {shaders::kTileInfo, shaders::kTerrainFragment}, result.error);
+        const std::string preamble = shaderPreamble();
+        impl->program =
+            linkProgram("terrain", {preamble.c_str(), shaders::kTileInfo, shaders::kTerrainVertex},
+                        {preamble.c_str(), shaders::kTileInfo, shaders::kTerrainFragment}, result.error);
         if (impl->program.get() == 0) {
             return result;
         }
-        impl->highlightProgram = linkProgram("highlight", {shaders::kHighlightVertex},
-                                             {shaders::kHighlightFragment}, result.error);
+        impl->highlightProgram = linkProgram("highlight", {preamble.c_str(), shaders::kHighlightVertex},
+                                             {preamble.c_str(), shaders::kHighlightFragment}, result.error);
         if (impl->highlightProgram.get() == 0) {
             return result;
         }
