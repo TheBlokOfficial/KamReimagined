@@ -99,7 +99,7 @@ Definicje, modele i limity: `.claude/agents/*.md`.
 | Agent | Do czego | Pisze |
 |---|---|---|
 | `kam-researcher` | Śledztwa w kodzie KaM Remake (Pascal): zachowanie gry, liczby, formaty plików | Raport w `docs/research/` |
-| `cpp-implementer` | Implementacja funkcji w jednym module według briefu | Kod |
+| `cpp-implementer` | Implementacja funkcji według briefu (rozmiar wycinka: §4) | Kod |
 | `test-engineer` | Testy jednostkowe, regresji i determinizmu | `tests/` |
 | `code-reviewer` | Przegląd diffu: poprawność, granice modułów, determinizm | Nic |
 | `build-doctor` | CMake, zależności FetchContent, kompilacja, linker, CI | Pliki build |
