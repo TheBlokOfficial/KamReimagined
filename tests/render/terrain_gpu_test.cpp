@@ -205,20 +205,22 @@ namespace {
         return sprites;
     }
 
-    // Every kind has the dither tile 1 as its base; the tile definitions decide whether it is water. Every
-    // map tile shows `lookTile`.
+    // Every kind but 0 has the dither tile 1 as its base, kind 0 the grey land tile 0; the tile definitions
+    // decide whether tile 1 is water. Tile 2 (the shore) is marked HasWater, and its default corner kinds
+    // (all 0) are land, so the shore is found through HasWater alone. Every map tile shows `lookTile`.
     std::vector<std::uint8_t> renderDither(OffscreenTarget& target, const Terrain& terrain, bool water,
                                            const TerrainCamera& camera, std::uint16_t lookTile = 1,
                                            bool sharpBilinear = false) {
         std::vector<kr::data::TerrainBaseTile> kinds;
         for (std::int16_t kind = 0; kind < kr::sim::kTerrainKindCount; ++kind) {
-            kinds.push_back({1, kind});
+            kinds.push_back({static_cast<std::uint16_t>(kind == 0 ? 0 : 1), kind});
         }
         std::vector<kr::data::TileDefinition> definitions(3);
         definitions[0].id = 0;
         definitions[1].id = 1;
         definitions[2].id = 2;
         definitions[1].water = water;
+        definitions[2].hasWater = true;
         const auto tileset = ditherTileset();
         TerrainRenderer renderer = createRenderer(tileset, TerrainStyle(std::move(kinds)), {{}, definitions});
         renderer.setSharpBilinear(sharpBilinear);
@@ -556,6 +558,263 @@ TEST_CASE("the water average follows the screen's texel scale and covers shore d
         const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 2.0F), 2);
         // Origin (8, -42): the checkerboard half of tile (2, 2) is pixels 136..167 x 86..149.
         CHECK(countMix(pixels, 136, 86, 168, 150).pure == 32 * 64);
+    }
+}
+
+namespace {
+
+    // ---- Shore scene: shores with animations, rotation and layers ----
+
+    using Texel = std::array<std::uint8_t, 4>;
+    constexpr Rgb kGrey{100, 100, 100};
+    constexpr Rgb kDitherMean{140, 60, 140}; // mean of kDitherA and kDitherB
+    constexpr Texel kGreen{0, 200, 0, 255};
+    constexpr Texel kLandA{200, 200, 0, 255};
+    constexpr Texel kLandB{0, 200, 200, 255};
+
+    // Tile ids of shoreScene(). Tiles 2 and 3 are shores: the dither checkerboard on their left half, grey
+    // land on the right.
+    constexpr std::uint16_t kShoreTile = 2;
+    constexpr std::uint16_t kAnimatedShoreTile = 3;
+    constexpr std::uint16_t kLandCheckerTile = 5;
+    constexpr std::uint8_t kWaterKind = 1;
+    constexpr std::uint8_t kShoreKind = 2;
+    constexpr std::uint8_t kHalfMaskImage = 0;
+    constexpr std::uint8_t kFullMaskImage = 1;
+
+    template <class Fill> kr::data::RxxSprite makeSprite(std::size_t tile, Fill fill) {
+        kr::data::RxxSprite sprite;
+        sprite.index = static_cast<std::int32_t>(tile + 1);
+        sprite.present = true;
+        sprite.width = 32;
+        sprite.height = 32;
+        sprite.rgba.resize(32 * 32 * 4);
+        for (std::size_t texel = 0; texel < 32 * 32; ++texel) {
+            const Texel colour = fill(texel % 32, texel / 32);
+            std::copy(colour.begin(), colour.end(),
+                      sprite.rgba.begin() + static_cast<std::ptrdiff_t>(texel * 4));
+        }
+        return sprite;
+    }
+
+    Texel ditherTexelAt(std::size_t x, std::size_t y) {
+        const Rgb colour = (x + y) % 2 == 0 ? kDitherA : kDitherB;
+        return {static_cast<std::uint8_t>(colour[0]), static_cast<std::uint8_t>(colour[1]),
+                static_cast<std::uint8_t>(colour[2]), 255};
+    }
+
+    struct ShoreScene {
+        std::vector<kr::data::RxxSprite> tileset;
+        std::vector<kr::data::TileDefinition> definitions;
+        std::vector<kr::data::TerrainBaseTile> kinds;
+        std::vector<std::uint16_t> maskTiles;
+        kr::data::TileLook look;
+    };
+
+    // Tiles: 0 grey land, 1 water (the dither checkerboard), 2 and 3 shores, 4 an animation frame (green on
+    // its right half, see-through on the left), 5 a land checkerboard, 6 a mask (opaque on the left half), 7
+    // a mask (opaque everywhere). Kind 1 is water, kind 2 the shore tile 2 (a land kind showing water), kind
+    // 3 the land checkerboard, every other kind grey land. Tile 3 plays tile 4 as an animation layer.
+    ShoreScene shoreScene() {
+        ShoreScene scene;
+        const auto shore = [](std::size_t x, std::size_t y) {
+            return x < 16 ? ditherTexelAt(x, y) : Texel{kGrey[0], kGrey[1], kGrey[2], 255};
+        };
+        scene.tileset.push_back(
+            makeSprite(0, [](std::size_t, std::size_t) { return Texel{100, 100, 100, 255}; }));
+        scene.tileset.push_back(makeSprite(1, ditherTexelAt));
+        scene.tileset.push_back(makeSprite(2, shore));
+        scene.tileset.push_back(makeSprite(3, shore));
+        scene.tileset.push_back(
+            makeSprite(4, [](std::size_t x, std::size_t) { return x < 16 ? Texel{0, 0, 0, 0} : kGreen; }));
+        scene.tileset.push_back(
+            makeSprite(5, [](std::size_t x, std::size_t y) { return (x + y) % 2 == 0 ? kLandA : kLandB; }));
+        scene.tileset.push_back(makeSprite(6, [](std::size_t x, std::size_t) {
+            return Texel{static_cast<std::uint8_t>(x < 16 ? 255 : 0), 0, 0, 255};
+        }));
+        scene.tileset.push_back(
+            makeSprite(7, [](std::size_t, std::size_t) { return Texel{255, 0, 0, 255}; }));
+
+        scene.definitions.resize(scene.tileset.size());
+        for (std::size_t id = 0; id < scene.definitions.size(); ++id) {
+            scene.definitions[id].id = static_cast<std::uint16_t>(id);
+        }
+        scene.definitions[1].water = true;
+        scene.definitions[kShoreTile].hasWater = true;
+        scene.definitions[kAnimatedShoreTile].hasWater = true;
+        scene.definitions[kAnimatedShoreTile].animLayers.push_back({1, {5}}); // anim id 5 = tile 4
+
+        for (std::int16_t kind = 0; kind < kr::sim::kTerrainKindCount; ++kind) {
+            std::uint16_t tile = 0;
+            tile = kind == kWaterKind ? 1 : tile;
+            tile = kind == kShoreKind ? kShoreTile : tile;
+            tile = kind == 3 ? kLandCheckerTile : tile;
+            scene.kinds.push_back({tile, kind});
+        }
+        scene.maskTiles.assign(kr::data::kMaskImageCount, 6);
+        scene.maskTiles[kFullMaskImage] = 7;
+        return scene;
+    }
+
+    // Every tile of a flat 6 x 6 map shows scene.look; camera and geometry as in renderDither().
+    std::vector<std::uint8_t> renderShoreScene(OffscreenTarget& target, const ShoreScene& scene,
+                                               const TerrainCamera& camera) {
+        const Terrain terrain(kDitherMap, kDitherMap);
+        TerrainRenderer renderer =
+            createRenderer(scene.tileset, TerrainStyle(scene.kinds), {scene.maskTiles, scene.definitions});
+        kr::render::SavedTerrainLook saved;
+        saved.kindSnapshot.assign(terrain.view().kinds.begin(), terrain.view().kinds.end());
+        saved.looks.assign(static_cast<std::size_t>(terrain.width() * terrain.height()), scene.look);
+        renderer.setTerrain(terrain.view(), 1, saved);
+        return target.render(renderer, camera);
+    }
+
+    bool nearRgb(const Rgb& got, const Rgb& want, int tolerance = 2) {
+        return std::abs(got[0] - want[0]) <= tolerance && std::abs(got[1] - want[1]) <= tolerance &&
+               std::abs(got[2] - want[2]) <= tolerance;
+    }
+
+    // Pixels of [x0, x1) x [y0, y1) that `matches` rejects.
+    template <class Matches>
+    int countMismatches(const std::vector<std::uint8_t>& pixels, int x0, int y0, int x1, int y1,
+                        Matches matches) {
+        int bad = 0;
+        for (int y = y0; y < y1; ++y) {
+            for (int x = x0; x < x1; ++x) {
+                bad += matches(x, y, pixelAt(pixels, x, y)) ? 0 : 1;
+            }
+        }
+        return bad;
+    }
+
+    // Tile (2, 2) at texel scale 1 in a 6 x 6 map centred on (3, 3) covers pixels 168..199 x 118..149.
+    constexpr int kTileX = 168;
+    constexpr int kTileY = 118;
+
+    int notDitherMean(const std::vector<std::uint8_t>& pixels, int x0, int y0, int x1, int y1) {
+        return countMismatches(pixels, x0, y0, x1, y1,
+                               [](int, int, const Rgb& got) { return nearRgb(got, kDitherMean); });
+    }
+
+    int notColour(const std::vector<std::uint8_t>& pixels, int x0, int y0, int x1, int y1, const Rgb& want) {
+        return countMismatches(pixels, x0, y0, x1, y1,
+                               [&](int, int, const Rgb& got) { return nearRgb(got, want, 0); });
+    }
+
+}
+
+TEST_CASE("a shore is a dither only through HasWater or a water corner kind", "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+    ShoreScene scene = shoreScene();
+    scene.look.baseTile = kShoreTile;
+    const TerrainCamera camera = cameraAt(3.0F, 3.0F, 1.0F);
+
+    // The shore's default corner kinds are all 0, a grey land kind here.
+    SECTION("neither: the checkerboard half stays nearest") {
+        scene.definitions[kShoreTile].hasWater = false;
+        const auto pixels = renderShoreScene(target, scene, camera);
+        CHECK(countMix(pixels, kTileX, kTileY, kTileX + 16, kTileY + 32).pure == 16 * 32);
+    }
+
+    SECTION("HasWater: the checkerboard half is averaged") {
+        const auto pixels = renderShoreScene(target, scene, camera);
+        CHECK(notDitherMean(pixels, kTileX, kTileY, kTileX + 16, kTileY + 32) == 0);
+    }
+
+    SECTION("a water corner kind: the checkerboard half is averaged") {
+        scene.definitions[kShoreTile].hasWater = false;
+        scene.definitions[kShoreTile].cornerKinds = {kWaterKind, kWaterKind, 0, 0};
+        const auto pixels = renderShoreScene(target, scene, camera);
+        CHECK(notDitherMean(pixels, kTileX, kTileY, kTileX + 16, kTileY + 32) == 0);
+    }
+}
+
+TEST_CASE("a shore with a dither mask and animation frames reads its frames after the mask",
+          "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+    ShoreScene scene = shoreScene();
+    scene.look.baseTile = kAnimatedShoreTile;
+
+    // The animation frame (tile 4) is green on the shore's land half and see-through over its dither half.
+    // Frames are found 32 words after the offset the dither mask starts at; read from the mask instead, they
+    // would not show.
+    const auto pixels = renderShoreScene(target, scene, cameraAt(3.0F, 3.0F, 1.0F));
+    CHECK(notDitherMean(pixels, kTileX, kTileY, kTileX + 16, kTileY + 32) == 0);
+    CHECK(notColour(pixels, kTileX + 16, kTileY, kTileX + 32, kTileY + 32,
+                    {kGreen[0], kGreen[1], kGreen[2]}) == 0);
+}
+
+TEST_CASE("a rotated shore averages the half its mask marks after the turn", "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+    ShoreScene scene = shoreScene();
+    scene.look.baseTile = kShoreTile;
+    const TerrainCamera camera = cameraAt(3.0F, 3.0F, 1.0F);
+
+    // Rotation 1 turns the image a quarter clockwise: its left half becomes the top half.
+    SECTION("rotation 1: the top half is averaged, the bottom half is land") {
+        scene.look.rotation = 1;
+        const auto pixels = renderShoreScene(target, scene, camera);
+        CHECK(notDitherMean(pixels, kTileX, kTileY, kTileX + 32, kTileY + 16) == 0);
+        CHECK(notColour(pixels, kTileX, kTileY + 16, kTileX + 32, kTileY + 32, kGrey) == 0);
+    }
+
+    SECTION("rotation 3: the bottom half is averaged, the top half is land") {
+        scene.look.rotation = 3;
+        const auto pixels = renderShoreScene(target, scene, camera);
+        CHECK(notDitherMean(pixels, kTileX, kTileY + 16, kTileX + 32, kTileY + 32) == 0);
+        CHECK(notColour(pixels, kTileX, kTileY, kTileX + 32, kTileY + 16, kGrey) == 0);
+    }
+
+    SECTION("rotation 2: the right half is averaged, the left half is land") {
+        scene.look.rotation = 2;
+        const auto pixels = renderShoreScene(target, scene, camera);
+        CHECK(notDitherMean(pixels, kTileX + 16, kTileY, kTileX + 32, kTileY + 32) == 0);
+        CHECK(notColour(pixels, kTileX, kTileY, kTileX + 16, kTileY + 32, kGrey) == 0);
+    }
+}
+
+TEST_CASE("a water dither used as a transition layer over land is averaged, the land stays nearest",
+          "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+    ShoreScene scene = shoreScene();
+    scene.look.baseTile = kLandCheckerTile; // a land checkerboard: averaging it would be visible
+    const TerrainCamera camera = cameraAt(3.0F, 3.0F, 1.0F);
+
+    const auto landChecker = [](int x, int y, const Rgb& got) {
+        const Texel want = (x + y) % 2 == 0 ? kLandA : kLandB;
+        return got == Rgb{want[0], want[1], want[2]};
+    };
+
+    // The water layer shows through the mask's left half; the right half is the land base.
+    SECTION("a water kind's layer") {
+        scene.look.layers[0] = {kWaterKind, kHalfMaskImage, 0, 0};
+        const auto pixels = renderShoreScene(target, scene, camera);
+        CHECK(notDitherMean(pixels, kTileX, kTileY, kTileX + 16, kTileY + 32) == 0);
+        CHECK(countMismatches(pixels, kTileX + 16, kTileY, kTileX + 32, kTileY + 32, landChecker) == 0);
+    }
+
+    // The whole mask is opaque: the layer's tile is the shore, its dither half is averaged and its land half
+    // is exactly its texels.
+    SECTION("a shore tile's layer") {
+        scene.look.layers[0] = {kShoreKind, kFullMaskImage, 0, 0};
+        const auto pixels = renderShoreScene(target, scene, camera);
+        CHECK(notDitherMean(pixels, kTileX, kTileY, kTileX + 16, kTileY + 32) == 0);
+        CHECK(notColour(pixels, kTileX + 16, kTileY, kTileX + 32, kTileY + 32, kGrey) == 0);
+    }
+
+    SECTION("at texel scale 2 the layer's dither stays nearest") {
+        scene.look.layers[0] = {kWaterKind, kFullMaskImage, 0, 0};
+        const auto pixels = renderShoreScene(target, scene, cameraAt(3.0F, 3.0F, 2.0F));
+        // Origin (8, -42): tile (2, 2) is pixels 136..199 x 86..149.
+        CHECK(countMix(pixels, 136, 86, 200, 150).pure == 64 * 64);
     }
 }
 
