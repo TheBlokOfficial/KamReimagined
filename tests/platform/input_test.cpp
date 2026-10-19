@@ -86,6 +86,29 @@ TEST_CASE("Input accumulates scroll per frame and keeps the pointer", "[platform
     CHECK(input.pointer().y == 45.5F);
 }
 
+TEST_CASE("Input tracks whether the pointer is over the window", "[platform][input]") {
+    Input input;
+    CHECK_FALSE(input.pointerInside()); // nothing known before the first move
+    input.onPointerMoved({10.0F, 20.0F});
+    CHECK(input.pointerInside());
+    input.beginFrame();
+    CHECK(input.pointerInside());
+    input.onPointerLeft();
+    CHECK_FALSE(input.pointerInside());
+    CHECK(input.pointer().x == 10.0F); // the last position stays
+    input.onPointerMoved({11.0F, 20.0F});
+    CHECK(input.pointerInside());
+}
+
+TEST_CASE("Input knows the camera keys", "[platform][input]") {
+    Input input;
+    for (const Key key : {Key::PageUp, Key::PageDown, Key::Backspace}) {
+        input.onKey(key, true);
+        CHECK(input.isDown(key));
+        CHECK(input.wasPressed(key));
+    }
+}
+
 TEST_CASE("Input treats out-of-range enum values as never down", "[platform][input]") {
     Input input;
     input.onKey(Key::Count, true);

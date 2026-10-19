@@ -67,6 +67,9 @@ namespace kr::platform {
         F12,
         Plus,  // '=' / '+' key of the main block and keypad '+'
         Minus, // '-' key of the main block and keypad '-'
+        PageUp,
+        PageDown,
+        Backspace,
         Count
     };
 
@@ -96,6 +99,9 @@ namespace kr::platform {
         [[nodiscard]] bool wasReleased(MouseButton button) const noexcept;
 
         [[nodiscard]] PointerPosition pointer() const noexcept { return m_pointer; }
+        // Whether pointer() is live: after the pointer leaves the window it keeps its last position, which
+        // must not count as resting at a window edge.
+        [[nodiscard]] bool pointerInside() const noexcept { return m_pointerInside; }
         [[nodiscard]] ScrollDelta scroll() const noexcept {
             return m_scroll;
         } // accumulated since beginFrame()
@@ -104,7 +110,8 @@ namespace kr::platform {
         void beginFrame() noexcept; // clears edges and scroll; held keys and the pointer stay
         void onKey(Key key, bool down) noexcept;
         void onMouseButton(MouseButton button, bool down) noexcept;
-        void onPointerMoved(PointerPosition position) noexcept;
+        void onPointerMoved(PointerPosition position) noexcept; // also marks the pointer inside
+        void onPointerLeft() noexcept;
         void onScroll(ScrollDelta delta) noexcept;
 
     private:
@@ -120,6 +127,7 @@ namespace kr::platform {
         std::array<ButtonState, static_cast<std::size_t>(Key::Count)> m_keys{};
         std::array<ButtonState, static_cast<std::size_t>(MouseButton::Count)> m_buttons{};
         PointerPosition m_pointer{};
+        bool m_pointerInside = false;
         ScrollDelta m_scroll{};
     };
 
