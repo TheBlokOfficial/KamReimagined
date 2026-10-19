@@ -62,6 +62,7 @@ Linki do plików zamiast wklejania treści. Analizy i porównania trafiają do `
 - **Kontekst architekta:** architekt czyta pliki do ~200 linii albo wskazane fragmenty większych; resztę czytają agenci.
   Po każdym merge do `main` architekt zapisuje stan w [roadmapie](roadmap.md).
   `docs-writer` nie ma powłoki, więc jego zmiany commituje architekt. CLAUDE.md, workflow, ADR-y i definicje agentów edytuje sam; pozostałe redakcje dokumentów zleca `docs-writer`.
+  Zmiany workflow, definicji agentów i `tools/session-metrics/` przygotowuje też `process-optimizer` (§5).
 - **Równolegle i w tle:** niezależne zadania to osobni agenci uruchomieni w jednym kroku.
 - **Jeden piszący agent na obszar plików.** Dwóch piszących agentów nigdy nie dotyka tych samych plików.
 - **Izolacja `worktree` startuje z `main`**, nie z bieżącej gałęzi. Gdy gałąź funkcji ma kod, którego agent potrzebuje,
@@ -105,9 +106,11 @@ Definicje, modele i limity: `.claude/agents/*.md`.
 | `docs-writer` | Dokumentacja i ADR-y z notatek architekta | `docs/`, `*.md` |
 | `design-reviewer` | Oddziela zachowanie obserwowalne od wnętrza, wskazuje lepsze rozwiązania niż Remake'owe | Raport w `docs/design/reviews/` |
 | `tech-scout` | Porównanie bibliotek i narzędzi przed decyzją D2 | Raport w `docs/research/tech-stack/` |
-| `session-doctor` | Koszt, szybkość i jakość pracy agentowej, zgodność z workflow | Raport w `docs/process/session-reviews/` |
+| `process-optimizer` | Optymalizacja procesu na podstawie metryk sesji: workflow, definicje agentów, narzędzie metryk | Commity na gałęzi `docs/process-<data>`, katalog [docs/process/optimizer/](process/optimizer/) |
 
-- `session-doctor` uruchamiamy po sesji kosztownej lub problematycznej albo co kilka sesji.
+- `process-optimizer` uruchamia architekt na polecenie użytkownika, z izolacją `worktree`. Architekt przegląda diff
+  każdego commita z gałęzi i scala przyjęte na `main`. Każde odrzucenie zapisuje jednym wierszem z powodem
+  w [rejected.md](process/optimizer/rejected.md).
 - **Ścieżka mechaniki:** `kam-researcher` (co gracz widzi + liczby) → `design-reviewer` (jak to zrobić najlepiej) →
   ADR / brief → `cpp-implementer` + `test-engineer` (testy z liczbami z oryginału) → `code-reviewer`.
 

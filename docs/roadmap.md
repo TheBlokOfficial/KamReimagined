@@ -49,6 +49,5 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 5. **Obiekty mapy** (drzewa, kamienie) jako sprite'y: czytnik `mapelem.dat`, mapa nazw obiektów, warstwa obiektów w `render`. Research: [sprites-mapelem.md](research/kam-remake/sprites-mapelem.md).
 6. **Nakładki kafla** (drogi, pola) z overlay w pliku `.map`.
 7. **Chore:** test `platform.Clock` raz nie przeszedł przy równoległym uruchomieniu (przechodzi 20 razy osobno). Ustalić przyczynę (zależność od czasu lub obciążenia) i naprawić.
-8. **Chore:** `tools/session-metrics/session_metrics.ps1` ma dla każdego subagenta pokazywać typ, maxTurns, flagę przy przekroczeniu limitu tur lub zatrzymaniu oraz sumę wejścia dla całej sesji. Żądanie z przeglądów sesji 3 i 6: [docs/process/session-reviews/](process/session-reviews/).
 
 Odłożone do czasu, aż będą potrzebne do kolejnego widocznego kroku: czytniki `.dat`, importer `tools/asset_import` i `assets_src/` w pełnym zakresie, szkielet encji w `sim` (`EntityId<T>`, `Archive`, hash hierarchiczny z chunkami `terrainRoot`), research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG, `GenerateAddnData` (edytor i mapy bez ADDN).
