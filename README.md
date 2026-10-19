@@ -31,8 +31,8 @@ Prototyp terenu: kamera i edytor wysokości oraz rodzaju terenu.
 |---|---|
 | Strzałki, WASD | Przesuwanie kamery |
 | Środkowy przycisk myszy + ruch | Przeciąganie mapy |
-| Kółko myszy | Płynny zoom 1–4 wokół kursora |
-| 1, 2, 3 | Zoom 1, 2, 3 |
+| Kółko myszy | Zoom o 1 poziom wokół kursora |
+| 1, 2, 3, 4 | Zoom 1×, 2×, 3×, 4× (piksele ekranu na teksel) |
 | H | Tryb wysokości |
 | K | Tryb rodzaju terenu |
 | Q, E | Poprzedni / następny rodzaj: Grass, Dirt, Sand, Stone, Snow, Water, Coal |
@@ -40,7 +40,8 @@ Prototyp terenu: kamera i edytor wysokości oraz rodzaju terenu.
 | PPM | Tryb wysokości: obniża wierzchołek |
 | Esc | Wyjście |
 
-Przytrzymanie przycisku powtarza edycję co tick (o 4 jednostki wysokości). Pasek tytułu pokazuje tryb, rodzaj
+Przytrzymanie przycisku powtarza edycję co tick (o 7 jednostek wysokości). Zakres wysokości wierzchołka to 0–255;
+255 to uniesienie o 4,5 kafla. Pasek tytułu pokazuje tryb, rodzaj
 oraz kafel, wierzchołek i wysokość pod kursorem.
 
 Opcje wiersza poleceń `kam_reimagined.exe`:

@@ -45,13 +45,15 @@ namespace kr::sim {
         constexpr std::int32_t kElevationStretchDen = 5;
 
         // Height mix in percent of the range: the elevation sets the region, hills grow taller on high
-        // ground and ridges only appear there. kBaseHillPercent keeps the valleys gently rolling. The
-        // negative shift lowers the mix so lowland (buildable land) outnumbers highland.
+        // ground and ridges only appear there. kBaseHillPercent gives the valleys rolling hills. The
+        // negative shift lowers the mix so lowland (buildable land) outnumbers highland. Tuned on the
+        // default 128x128 map (seed 1) for several separate hills, about a quarter of the vertices above
+        // half height, half below 80, and nearly all grass tiles under Remake's walkable corner spread.
         constexpr std::int32_t kElevationPercent = 50;
-        constexpr std::int32_t kBaseHillPercent = 20;
-        constexpr std::int32_t kHighHillPercent = 45;
-        constexpr std::int32_t kRidgePercent = 20;
-        constexpr std::int32_t kMixShiftPercent = -8;
+        constexpr std::int32_t kBaseHillPercent = 36;
+        constexpr std::int32_t kHighHillPercent = 50;
+        constexpr std::int32_t kRidgePercent = 25;
+        constexpr std::int32_t kMixShiftPercent = -17;
 
         // The mix is stretched around its midpoint and passed through smoothstep: valley floors and
         // plateaus flatten out and the slopes between them steepen, which is what makes the vertex
@@ -61,12 +63,12 @@ namespace kr::sim {
 
         // Stone comes from two rules. Mountains: height + rock bias reaches kStoneLevel, so the high ground
         // is Stone where the rock channel agrees. Outcrops: strong rock noise anywhere above the valley
-        // floor, which also gives low-relief maps some stone. Tuned on 128x128 maps for about 7-20% of the
-        // vertices in Stone (the share follows how much high ground a seed has).
-        constexpr std::int32_t kStoneLevel = 94;
-        constexpr std::int32_t kRockBiasNum = 2; // rock bias = (rock - 128) * num / den height units
-        constexpr std::int32_t kRockBiasDen = 3;
-        constexpr std::int32_t kOutcropMinHeight = 20;
+        // floor, which also gives low-relief maps some stone. Tuned on 128x128 maps for about 10-25% of the
+        // vertices in Stone (the share follows how much high ground a seed has). Heights are 0..255.
+        constexpr std::int32_t kStoneLevel = 230;
+        constexpr std::int32_t kRockBiasNum = 17; // rock bias = (rock - 128) * num / den height units
+        constexpr std::int32_t kRockBiasDen = 10;
+        constexpr std::int32_t kOutcropMinHeight = 51;
         constexpr std::int32_t kOutcropRock = 172;
 
         Fixed smoothstep(Fixed t) noexcept {

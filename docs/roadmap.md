@@ -17,7 +17,11 @@ Wyjście z fazy: pierwszy obraz z gry, czyli teren z oryginalnej mapy wyrenderow
 | Research mapy sprite'ów: [jednostki](research/kam-remake/sprites-units.md), [domy](research/kam-remake/sprites-houses.md), [obiekty](research/kam-remake/sprites-mapelem.md) | Gotowe; układy `.dat` zgodne z rozmiarami plików, wartości tabel niezweryfikowane |
 | Research [zasobów terenu](research/kam-remake/terrain-resources.md) (złoża, pola, spłaszczanie) | Gotowe (sesja 3) |
 | Prototyp terenu (sesja 4): `platform` (GLFW, GL 4.6), `sim` (teren, generator, komendy, `TerrainDirty`), `render` (tablica kafli, vertex pulling, światło Remake'a, picker, podświetlenie), `game` (pętla 10 Hz, kamera, edycja) | Gotowe, czeka na ocenę wizualną użytkownika |
-| Czytniki `.dat`, importer zasobów, konwersja map, przejścia terenu | Do zrobienia |
+| Poprawki po ocenie (sesja 5): nearest, zoom całkowity 1–4, wysokość 0..255 = 4,5 kafla, bardziej górzysty generator | Gotowe na gałęzi `fix/terrain-visuals`, czeka na review i merge |
+| ADR-0005 JSON (yyjson), ADR-0006 wygląd terenu (warstwy, animacje, mapy oryginału) | Accepted (sesja 5) |
+| Research: [maski](research/kam-remake/terrain-mask-selection.md), [sprite'y masek](research/kam-remake/terrain-mask-sprites.md), [render warstw](research/kam-remake/terrain-render-layers.md), [ADDN](research/kam-remake/terrain-addn-conversion.md), [.map](research/kam-remake/map-file.md) | Gotowe (sesja 5) |
+| `data`: czytnik `.map` (oba formaty), test na 148 mapach kampanii | Gotowe na `fix/terrain-visuals` |
+| Czytniki `.dat`, importer zasobów, render warstw przejść, wczytanie mapy do gry | Do zrobienia |
 
 
 ## Ustalenia architekta (D1, aktualne)
@@ -28,17 +32,17 @@ Wyjście z fazy: pierwszy obraz z gry, czyli teren z oryginalnej mapy wyrenderow
 - Kafel bazowy rodzaju i `TER_KIND_ORDER` są w pliku danych `assets_src/terrain/base_tiles.txt` (tymczasowo, do czasu `terrain_kinds.json` z `tiles.json`).
 - Wygląd kafla o mieszanych rogach (do czasu przejść): rodzaj z największą liczbą rogów, remis według `TER_KIND_ORDER`.
 
-## Następna sesja (5): przejścia terenu i mapy oryginału
+## Następna sesja (6): warstwy przejść i mapa kampanii na ekranie
 
-**Stan po sesji 4:** działający prototyp na `main`. `kam_reimagined.exe` pokazuje losowy świat 128×128 z kafli `Tileset.rxx` ze światłem Remake'a, kamerą (przesuwanie, płynny zoom), pickerem z wysokościami i edycją wierzchołków. Sterowanie i opcje: [README](../README.md). 118 testów, w tym test szwów na GPU.
+**Stan po sesji 5:** cała praca jest na gałęzi `fix/terrain-visuals` (niescalona z `main`): poprawki po ocenie wizualnej, czytnik `.map`, ADR-0005 i ADR-0006 z przeglądem. Praca nad yyjson, czytnikiem `tiles.json` i `assets_src/terrain/*.json` została przerwana przed testami: niezacommitowane zmiany leżą w worktree `.claude/worktrees/agent-ac85ee9106831e6c9` (gałąź `feat/data-terrain-json`, bez commitów). Na początku sesji: przejrzeć diff w worktree, dokończyć testy wg [ADR-0005](decisions/0005-json.md) i dołączyć do `fix/terrain-visuals` albo zlecić od nowa.
 
-1. **Ocena wizualna użytkownika** (D3): użytkownik uruchamia program i zgłasza uwagi. Poprawki przed resztą sesji.
-2. **Czytnik `tiles.json`** w `data` (`<KaM Remake>/data/defines/tiles.json`): `Combo`, `CornersTerKinds`, `AnimLayers`, flagi. Wymaga biblioteki JSON: decyzja D2 przez `tech-scout`.
-3. **Przejścia między rodzajami** wg ADR-0004 pkt 6: oryginalny kafel z `Combo`, potem maski Soft1–3/Straight/Gradient według `TER_KIND_ORDER`. Research: [terrain.md](research/kam-remake/terrain.md) §3. `base_tiles.txt` zastąpić danymi z `tiles.json`.
-4. **Animowana woda** (ADR-0004 pkt 9) i mnożnik światła wody (`×1.3+0.1`, pominięty w sesji 4 z braku flagi wody).
-5. **Czytnik `.map`** i wczytanie mapy kampanii z konwersją wg ADR-0004 pkt 11 (przeniesione z sesji 4).
+1. **Review i merge:** `code-reviewer` na `fix/terrain-visuals` (z dołączoną `feat/data-terrain-json`), poprawki, merge do `main`. Użytkownik ocenia poprawki wizualnie (ostrość, zoom, wysokie góry).
+2. **`data::TileLook`** i tłumaczenie `genInfo` z `MapFile` (ADR-0006 pkt 1). Wszystkie 148 map kampanii ma chunk ADDN (rewizje 11222..16020, max 2 warstwy), więc `GenerateAddnData` odkładamy do edytora i map bez ADDN.
+3. **Render warstw i animacji** wg ADR-0006 pkt 5–8: tekstura `RGBA16UI`, tablica tekstur z maskami i klatkami animacji, alfa rogów, animacje z ticku przekazywanego przez `game`, światło wody.
+4. **Wygląd wyliczony z rogów** (ADR-0006 pkt 3): `Combo`, potem maski z `GetMaskType`. Zastępuje „rodzaj z największą liczbą rogów”.
+5. **Wczytanie mapy kampanii w grze** (ADR-0006 pkt 9): opcja wiersza poleceń, teren `sim` z wysokościami ×17/10, wygląd zapisany i migawka rodzajów dla `render`.
 
-Do sprawdzenia przy mapie oryginału: zaciemnienie brzegu (u nas wierzchołki 0 i W/H; Remake 1-based `X=1`, `X=MapX`, możliwe przesunięcie o jeden wiersz/kolumnę) i interpolacja światła (u nas dwuliniowa per teksel, w Remake'u po trójkątach).
+Do sprawdzenia przy mapie oryginału: zaciemnienie brzegu (siatka pliku X×Y to wierzchołki, więc Remake `X=1..MapX` to u nas `0..W`; potwierdzić wizualnie) i interpolacja światła (u nas dwuliniowa per teksel, w Remake'u po trójkątach). Do rejestru odstępstw: rozszerzyć #8 o alfę rogów per teksel (ADR-0006 pkt 6).
 
 Odłożone do czasu, aż będą potrzebne do kolejnego widocznego kroku: czytniki `.dat`, importer `tools/asset_import` i `assets_src/` w pełnym zakresie, szkielet encji w `sim` (`EntityId<T>`, `Archive`, hash hierarchiczny z chunkami `terrainRoot`), research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG. Potem: obiekty mapy (drzewa, kamienie) jako sprite'y; wtedy wracają czytnik `mapelem.dat` i mapa nazw obiektów.
 

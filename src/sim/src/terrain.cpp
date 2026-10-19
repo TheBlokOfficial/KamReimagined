@@ -21,8 +21,8 @@ namespace kr::sim {
     }
 
     void Terrain::setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept {
-        assert(height <= kMaxHeight && "Terrain: height out of range");
-        m_heights[vertexIndex(x, y)] = std::min(height, kMaxHeight);
+        static_assert(kMaxHeight == 255, "every uint8 height must be in range");
+        m_heights[vertexIndex(x, y)] = height;
     }
 
     void Terrain::setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept {

@@ -26,7 +26,8 @@ namespace kr::sim {
     }
 
     void World::apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept {
-        if (!m_terrain.containsVertex(command.x, command.y) || command.height > Terrain::kMaxHeight) {
+        // Any uint8 height is in range (Terrain::kMaxHeight = 255), so only the position is checked.
+        if (!m_terrain.containsVertex(command.x, command.y)) {
             return;
         }
         writeHeight(command.x, command.y, command.height, dirty);

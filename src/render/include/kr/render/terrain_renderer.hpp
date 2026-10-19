@@ -16,15 +16,21 @@ namespace kr::render {
 
     inline constexpr int kTileTexels = 32; // tile edge in tileset texels; at zoom 1 also in screen pixels
 
-    // KaM's vertical offset: a vertex of height H is drawn H / 33.333 tiles higher (terrain research, section
-    // 4).
-    inline constexpr float kHeightPerTile = 33.333F;
+    // Vertical offset (ADR-0004, point 10): a vertex of height H is drawn H * 48 / 85 texels higher, i.e.
+    // H * 3 / 170 tiles, so the top height 255 lifts it 4.5 tiles. The single source for the terrain shaders
+    // (injected into their preamble) and for picking.
+    inline constexpr int kLiftTexelsPerHeightNum = 48;
+    inline constexpr int kLiftTexelsPerHeightDen = 85;
+    static_assert(kTileTexels * 3 * kLiftTexelsPerHeightDen == 170 * kLiftTexelsPerHeightNum,
+                  "lift must be H * 3 / 170 tiles");
 
     // What the terrain is looked at from. Owned by game; render only reads it.
     struct TerrainCamera {
         float centreX = 0.0F; // map point in tile units shown at the viewport centre
         float centreY = 0.0F;
-        float zoom = 1.0F; // screen pixels per tileset texel
+        // Screen pixels per tileset texel. Whole numbers only, so every texel covers a whole square of pixels
+        // and the nearest-sampled tiles stay crisp.
+        std::int32_t zoom = 1;
     };
 
     struct Viewport {
@@ -37,8 +43,8 @@ namespace kr::render {
         float y = 0.0F;
     };
 
-    // Screen position of map texel (0, 0) at height 0. At integer zoom it is snapped to whole pixels, so
-    // texels map onto whole pixels and stay crisp.
+    // Screen position of map texel (0, 0) at height 0, snapped to whole pixels, so texels map onto whole
+    // pixels and stay crisp.
     [[nodiscard]] ScreenPoint terrainOrigin(const TerrainCamera& camera, Viewport viewport) noexcept;
 
     // Tiles that can cover a pixel of the viewport, clipped to the map. Rows below the screen are included as
@@ -53,7 +59,7 @@ namespace kr::render {
 
     // Draws the vertex terrain with GL 4.6 (ADR-0004, points 5, 6, 10): tileset as a texture array, heights
     // and appearance as data textures, vertices pulled from gl_VertexID, light computed per vertex in the
-    // shader and quantised per tile texel, sharp bilinear sampling. Needs a current GL context for its whole
+    // shader and quantised per tile texel, nearest texel sampling. Needs a current GL context for its whole
     // lifetime.
     class TerrainRenderer {
     public:

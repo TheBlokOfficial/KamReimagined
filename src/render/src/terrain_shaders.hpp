@@ -5,12 +5,14 @@
 
 namespace kr::render::shaders {
 
+    // Every shader below starts with a preamble that the renderer builds from the C++ constants: the
+    // `#version` line and `kTileTexels`, `kTexelsPerHeight` (terrain_renderer.hpp), so the drawn lift and the
+    // picker's lift share one definition.
+
     // One tile = 6 vertices (two triangles), pulled from gl_VertexID over the visible tile rectangle. Each
     // vertex's screen position comes only from its integer grid coordinate and its height texel, so the
     // corners shared by neighbouring tiles land on bit-identical positions and the mesh has no cracks.
     inline constexpr const char* kTerrainVertex = R"glsl(
-#version 460 core
-
 layout(binding = 0) uniform usampler2D uHeights;    // R8UI, (W + 1) x (H + 1) vertices
 layout(binding = 1) uniform usampler2D uAppearance; // R16UI, W x H tiles: tile id | rotation << 14
 
@@ -18,7 +20,7 @@ uniform ivec2 uMapSize;     // in tiles
 uniform ivec2 uFirstTile;   // top-left tile of the drawn range
 uniform int uRangeWidth;    // tiles per drawn row
 uniform vec2 uOrigin;       // screen pixel of map texel (0, 0), y down
-uniform float uZoom;        // screen pixels per texel
+uniform float uZoom;        // screen pixels per texel, a whole number
 uniform vec2 uViewportSize; // pixels
 
 out vec2 vLocal;      // tile-local texel coordinate, 0..32, map orientation
@@ -27,21 +29,20 @@ flat out int vLayer;
 flat out int vRotation;
 
 const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
-const float kTileTexels = 32.0;
-const float kTexelsPerHeight = 32.0 / 33.333;
 
 float heightAt(ivec2 vertex) {
     return float(texelFetch(uHeights, vertex, 0).r);
 }
 
 // KaM Remake UpdateLighting: light comes from the lower left, so a vertex above the mean of its south and west
-// neighbours is lit and one below it is shaded; the map border fades to black.
+// neighbours is lit and one below it is shaded; the map border fades to black. Remake divides by 22 in its
+// height units; ours are scaled by 17 / 10 (ADR-0004, point 10), so the divisor is 22 * 17 / 10 = 37.4.
 float lightAt(ivec2 vertex) {
     if (vertex.x == 0 || vertex.y == 0 || vertex.x == uMapSize.x || vertex.y == uMapSize.y) {
         return -1.0;
     }
     float slope = heightAt(vertex) - (heightAt(vertex + ivec2(0, 1)) + heightAt(vertex - ivec2(1, 0))) * 0.5;
-    return clamp(slope / 22.0, -1.0, 1.0);
+    return clamp(slope / 37.4, -1.0, 1.0);
 }
 
 void main() {
@@ -64,8 +65,6 @@ void main() {
 )glsl";
 
     inline constexpr const char* kTerrainFragment = R"glsl(
-#version 460 core
-
 layout(binding = 2) uniform sampler2DArray uTiles; // one 32 x 32 layer per tile id
 
 in vec2 vLocal;
@@ -96,12 +95,11 @@ vec2 rotateLocal(vec2 p, int r) {
 }
 
 void main() {
-    // Sharp bilinear (deviations #7): nearest inside a texel, a one-pixel-wide linear blend at texel edges.
+    // Nearest texel, no edge blend: lifted vertices sit at fractional texels, and any filtering there would
+    // smear the tile pixels. The clamp keeps the far edge (local 32) on the last texel.
     vec2 uv = rotateLocal(vLocal, vRotation);
-    vec2 width = max(fwidth(uv), vec2(1.0e-5));
-    vec2 sharp = floor(uv) + 0.5 + clamp((fract(uv) - 0.5) / width, -0.5, 0.5);
-    sharp = clamp(sharp, 0.5, 31.5);
-    vec3 colour = texture(uTiles, vec3(sharp / 32.0, float(vLayer))).rgb;
+    ivec2 texel = clamp(ivec2(floor(uv)), ivec2(0), ivec2(31));
+    vec3 colour = texelFetch(uTiles, ivec3(texel, vLayer), 0).rgb;
 
     // Light quantised per tile texel (deviations #8): the bilinear corner light at the texel centre.
     vec2 centre = clamp(floor(vLocal) + 0.5, 0.5, 31.5) / 32.0;
@@ -117,8 +115,6 @@ void main() {
     // four corners), part 1 a small diamond on the selected vertex (a triangle fan). Corners are projected
     // exactly like kTerrainVertex, so the outline sits on the drawn heights.
     inline constexpr const char* kHighlightVertex = R"glsl(
-#version 460 core
-
 layout(binding = 0) uniform usampler2D uHeights;
 
 uniform ivec2 uTile;
@@ -130,8 +126,6 @@ uniform vec2 uViewportSize;
 
 const ivec2 kOutline[4] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
 const vec2 kDiamond[4] = vec2[](vec2(0.0, -1.0), vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0));
-const float kTileTexels = 32.0;
-const float kTexelsPerHeight = 32.0 / 33.333;
 const float kMarkerRadius = 4.0; // pixels
 
 void main() {
@@ -145,8 +139,6 @@ void main() {
 )glsl";
 
     inline constexpr const char* kHighlightFragment = R"glsl(
-#version 460 core
-
 uniform vec4 uColour;
 
 out vec4 oColour;

@@ -68,7 +68,7 @@ TEST_CASE("SetVertexKind changes the kind and marks Kind", "[sim][world]") {
     CHECK(world.lastTerrainDirty() == TerrainDirty{.rect = {8, 6, 9, 7}, .mask = TerrainDirtyMask::Kind});
 }
 
-TEST_CASE("AdjustVertexHeight adds the delta and clamps to 0..100", "[sim][world]") {
+TEST_CASE("AdjustVertexHeight adds the delta and clamps to 0..255", "[sim][world]") {
     World world = flatWorld();
     world.enqueue(AdjustVertexHeight{.x = 1, .y = 1, .delta = 30});
     world.enqueue(AdjustVertexHeight{.x = 1, .y = 1, .delta = 25});
@@ -77,9 +77,9 @@ TEST_CASE("AdjustVertexHeight adds the delta and clamps to 0..100", "[sim][world
     world.enqueue(AdjustVertexHeight{.x = 4, .y = 1, .delta = INT32_MAX});
     world.tick();
     CHECK(world.terrain().heightAt(1, 1) == 55);
-    CHECK(world.terrain().heightAt(2, 1) == 100);
+    CHECK(world.terrain().heightAt(2, 1) == 255);
     CHECK(world.terrain().heightAt(3, 1) == 0); // clamped at 0: unchanged, so not dirty
-    CHECK(world.terrain().heightAt(4, 1) == 100);
+    CHECK(world.terrain().heightAt(4, 1) == 255);
     CHECK(world.lastTerrainDirty() == TerrainDirty{.rect = {1, 1, 5, 2}, .mask = TerrainDirtyMask::Height});
 
     world.enqueue(AdjustVertexHeight{.x = 2, .y = 1, .delta = INT32_MIN});
@@ -113,7 +113,6 @@ TEST_CASE("Out-of-range commands are ignored", "[sim][world]") {
     world.enqueue(SetVertexHeight{.x = -1, .y = 0, .height = 10});
     world.enqueue(SetVertexHeight{.x = 9, .y = 0, .height = 10}); // vertices are 0..8
     world.enqueue(SetVertexHeight{.x = 0, .y = 7, .height = 10}); // vertices are 0..6
-    world.enqueue(SetVertexHeight{.x = 0, .y = 0, .height = 101});
     world.enqueue(AdjustVertexHeight{.x = 0, .y = -1, .delta = 5});
     world.enqueue(AdjustVertexHeight{.x = INT32_MAX, .y = INT32_MIN, .delta = 5});
     world.enqueue(SetVertexKind{.x = 100, .y = 0, .kind = TerrainKind::Stone});
@@ -148,7 +147,7 @@ TEST_CASE("World hash covers tick and terrain", "[sim][world]") {
     b.tick();
     CHECK(worldHash(a) == worldHash(b));
 
-    a.enqueue(AdjustVertexHeight{.x = 8, .y = 8, .delta = a.terrain().heightAt(8, 8) == 100 ? -1 : 1});
+    a.enqueue(AdjustVertexHeight{.x = 8, .y = 8, .delta = a.terrain().heightAt(8, 8) == 255 ? -1 : 1});
     a.tick();
     b.tick();
     CHECK(worldHash(a) != worldHash(b));

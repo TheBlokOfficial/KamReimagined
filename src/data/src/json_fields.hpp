@@ -1,0 +1,132 @@
+#pragma once
+
+// Field checks shared by the readers of JSON data files. Each returns false and fills `error` (located at
+// the offending value) on failure, so a reader is a chain of `if (!read...) return failure;`.
+
+#include <kr/data/json.hpp>
+
+#include <concepts>
+#include <cstdint>
+#include <initializer_list>
+#include <limits>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+namespace kr::data::json_fields {
+
+    inline std::string inQuotes(std::string_view name) {
+        return "'" + std::string(name) + "'";
+    }
+
+    inline bool expectObject(const JsonValue& value, std::string_view what, JsonError& error) {
+        if (value.isObject()) {
+            return true;
+        }
+        error = value.error(std::string(what) + " must be an object");
+        return false;
+    }
+
+    // Our own data files reject unknown and repeated keys, so a misspelt or duplicated key is an error
+    // instead of a silently ignored value.
+    inline bool checkKeys(const JsonValue& object, std::initializer_list<std::string_view> allowed,
+                          JsonError& error) {
+        const std::vector<JsonMember> members = object.members();
+        for (std::size_t i = 0; i < members.size(); ++i) {
+            const JsonMember& member = members[i];
+            bool known = false;
+            for (const std::string_view key : allowed) {
+                known = known || member.key == key;
+            }
+            if (!known) {
+                error = member.value.error("unknown key " + inQuotes(member.key));
+                return false;
+            }
+            for (std::size_t j = 0; j < i; ++j) {
+                if (members[j].key == member.key) {
+                    error = member.value.error("duplicate key " + inQuotes(member.key));
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    inline bool requireMember(const JsonValue& object, std::string_view key, JsonValue& out,
+                              JsonError& error) {
+        out = object.find(key);
+        if (out.valid()) {
+            return true;
+        }
+        error = object.error("missing key " + inQuotes(key));
+        return false;
+    }
+
+    inline bool readArray(const JsonValue& value, std::string_view what, std::vector<JsonValue>& out,
+                          JsonError& error) {
+        if (!value.isArray()) {
+            error = value.error(std::string(what) + " must be an array");
+            return false;
+        }
+        out = value.elements();
+        return true;
+    }
+
+    inline bool readBool(const JsonValue& value, std::string_view what, bool& out, JsonError& error) {
+        if (const auto flag = value.asBool()) {
+            out = *flag;
+            return true;
+        }
+        error = value.error(std::string(what) + " must be true or false");
+        return false;
+    }
+
+    inline bool readString(const JsonValue& value, std::string_view what, std::string_view& out,
+                           JsonError& error) {
+        if (const auto text = value.asString(); text && !text->empty()) {
+            out = *text;
+            return true;
+        }
+        error = value.error(std::string(what) + " must be a non-empty string");
+        return false;
+    }
+
+    // Integer that fits T and lies in [minimum, maximum].
+    template <std::integral T>
+        requires(!std::same_as<T, bool>)
+    bool readInteger(const JsonValue& value, std::string_view what, T& out, JsonError& error,
+                     T minimum = std::numeric_limits<T>::min(), T maximum = std::numeric_limits<T>::max()) {
+        if constexpr (std::is_signed_v<T>) {
+            if (const auto number = value.asInt64(); number && *number >= minimum && *number <= maximum) {
+                out = static_cast<T>(*number);
+                return true;
+            }
+        } else {
+            if (const auto number = value.asUint64(); number && *number >= minimum && *number <= maximum) {
+                out = static_cast<T>(*number);
+                return true;
+            }
+        }
+        error = value.error(std::string(what) + " must be an integer in " + std::to_string(minimum) + ".." +
+                            std::to_string(maximum));
+        return false;
+    }
+
+    template <std::integral T>
+        requires(!std::same_as<T, bool>)
+    bool readIntegerMember(const JsonValue& object, std::string_view key, T& out, JsonError& error,
+                           T minimum = std::numeric_limits<T>::min(),
+                           T maximum = std::numeric_limits<T>::max()) {
+        JsonValue value;
+        return requireMember(object, key, value, error) &&
+               readInteger(value, inQuotes(key), out, error, minimum, maximum);
+    }
+
+    inline bool readStringMember(const JsonValue& object, std::string_view key, std::string_view& out,
+                                 JsonError& error) {
+        JsonValue value;
+        return requireMember(object, key, value, error) && readString(value, inQuotes(key), out, error);
+    }
+
+}

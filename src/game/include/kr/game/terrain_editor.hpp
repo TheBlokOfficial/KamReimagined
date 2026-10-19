@@ -15,13 +15,14 @@ namespace kr::game {
 
     enum class EditMode : std::uint8_t { Height, Kind };
 
-    // Kinds the editor paints, in Q/E cycling order; each has a base tile in base_tiles.txt.
+    // Kinds the editor paints, in Q/E cycling order; each has a base tile in terrain_kinds.json.
     inline constexpr std::array kPaintKinds{
         sim::TerrainKind::Grass, sim::TerrainKind::Dirt,  sim::TerrainKind::Sand, sim::TerrainKind::Stone,
         sim::TerrainKind::Snow,  sim::TerrainKind::Water, sim::TerrainKind::Coal};
 
-    // Height change of one tick with a mouse button held.
-    inline constexpr std::int32_t kHeightStep = 4;
+    // Height change of one tick with a mouse button held: about the old 4 of 0..100, scaled by 17 / 10 to the
+    // 0..255 range (ADR-0004, point 10).
+    inline constexpr std::int32_t kHeightStep = 7;
 
     // Turns mouse and keys into terrain-edit commands. H / K select height or kind mode, Q / E cycle the
     // paint kind. In height mode the left button raises and the right button lowers the vertex picked when

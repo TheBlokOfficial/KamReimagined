@@ -36,6 +36,20 @@ add_library(kr_zlib STATIC
 add_library(thirdparty::zlib ALIAS kr_zlib)
 target_include_directories(kr_zlib SYSTEM PUBLIC ${zlib_SOURCE_DIR})
 
+# yyjson: JSON reader (module data only, behind kr/data/json.hpp; ADR-0005). Plain C, one source file,
+# built as our own static target like zlib, so its CMake options and install rules stay out of the tree.
+# The release has no asset, so the tag archive is pinned by its hash.
+FetchContent_Declare(yyjson
+    URL      https://github.com/ibireme/yyjson/archive/refs/tags/0.13.0.tar.gz
+    URL_HASH SHA256=34E0F62A2BC11AB20D601E8CA1CC2B2079503AA45119A19133D89D19B94A0FAE
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR kr-sources-only)
+FetchContent_MakeAvailable(yyjson)
+
+add_library(kr_yyjson STATIC ${yyjson_SOURCE_DIR}/src/yyjson.c)
+add_library(thirdparty::yyjson ALIAS kr_yyjson)
+target_include_directories(kr_yyjson SYSTEM PUBLIC ${yyjson_SOURCE_DIR}/src)
+
 # GLFW: window, OpenGL context and input (module platform). Static, without docs/tests/examples/install.
 # Pinned by the release archive's hash. BUILD_SHARED_LIBS is GLFW's own switch; it is only set in the
 # cache when nobody chose it, so it does not override a user decision for the whole tree.
