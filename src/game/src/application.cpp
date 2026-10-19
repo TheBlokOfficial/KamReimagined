@@ -13,6 +13,8 @@
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
+#include <kr/render/map_object_layer.hpp>
+#include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -114,7 +116,34 @@ namespace kr::game {
             std::vector<std::uint16_t> maskTiles;
             std::vector<data::TileDefinition> tileDefinitions;
             std::vector<data::RxxSprite> tileset;
+            // Map object sprites and definitions; empty trees = objects are not drawn.
+            std::vector<data::RxxSprite> trees;
+            render::MapElementTable mapElements{};
         };
+
+        // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
+        // without their files the game still runs, only without them.
+        void loadMapObjectAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
+            const std::filesystem::path treesPath = kamDir / "data" / "Sprites" / "Trees_a.rxx";
+            const std::filesystem::path elementsPath = kamDir / "data" / "defines" / "mapelem.dat";
+            auto trees = data::readRxx(treesPath, data::RxxLayout::Standard);
+            if (!trees.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; map objects are not drawn\n",
+                             treesPath.string().c_str(), std::string(data::toString(trees.error)).c_str());
+                return;
+            }
+            const auto elements = data::readMapElements(elementsPath);
+            if (!elements.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; map objects are not drawn\n",
+                             elementsPath.string().c_str(),
+                             (elements.message.empty() ? std::string(data::toString(elements.error))
+                                                       : elements.message)
+                                 .c_str());
+                return;
+            }
+            assets.trees = std::move(trees.file.sprites);
+            assets.mapElements = elements.elements;
+        }
 
         std::filesystem::path resolveKamDir(const ApplicationOptions& options) {
             if (!options.kamDir.empty()) {
@@ -165,11 +194,29 @@ namespace kr::game {
                         "': " + std::string(data::toString(tileset.error));
                 return std::nullopt;
             }
-            return StartupAssets{.baseTiles = terrainKinds.table.baseTiles(),
+            StartupAssets assets{.baseTiles = terrainKinds.table.baseTiles(),
                                  .transitions = std::move(transitions.transitions),
                                  .maskTiles = std::move(maskTiles.tileIds),
                                  .tileDefinitions = std::move(tileDefinitions.tiles),
-                                 .tileset = std::move(tileset.file.sprites)};
+                                 .tileset = std::move(tileset.file.sprites),
+                                 .trees = {},
+                                 .mapElements = {}};
+            loadMapObjectAssets(kamDir, assets);
+            return assets;
+        }
+
+        // Needs the GL context; a failure only leaves the objects out, like missing files.
+        std::optional<render::MapObjectLayer> createMapObjectLayer(const StartupAssets& assets) {
+            if (assets.trees.empty()) {
+                return std::nullopt;
+            }
+            auto sprites = render::SpriteRenderer::create(assets.trees);
+            if (!sprites.ok()) {
+                std::fprintf(stderr, "warning: %s; map objects are not drawn\n", sprites.error.c_str());
+                return std::nullopt;
+            }
+            return render::MapObjectLayer(std::move(*sprites.renderer), render::spriteGeometry(assets.trees),
+                                          assets.mapElements);
         }
 
         // The world the game starts on: the --map file with its saved look, or a generated one without.
@@ -197,9 +244,11 @@ namespace kr::game {
         class Application {
         public:
             Application(platform::Window window, render::TerrainRenderer terrainRenderer,
-                        const ApplicationOptions& options, OriginalMap start)
+                        std::optional<render::MapObjectLayer> mapObjects, const ApplicationOptions& options,
+                        OriginalMap start)
                 : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
-                  m_world(std::move(start.terrain)), m_terrainRenderer(std::move(terrainRenderer)) {
+                  m_world(std::move(start.terrain)), m_terrainRenderer(std::move(terrainRenderer)),
+                  m_mapObjects(std::move(mapObjects)) {
                 const sim::TerrainView terrain = m_world.terrainView();
                 m_terrainRenderer.setTerrain(terrain, options.seed, std::move(start.look));
                 m_cameraMap = cameraMap(terrain);
@@ -298,8 +347,13 @@ namespace kr::game {
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
-                    m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height},
-                                           m_world.tickCount());
+                    // Objects animate with the same tick as the terrain (map-objects-render.md §2).
+                    const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
+                    m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height}, tick);
+                    if (m_mapObjects) {
+                        m_mapObjects->draw(m_world.terrainView(), m_camera.terrainCamera(),
+                                           {size.width, size.height}, tick);
+                    }
                     if (m_hover) {
                         m_terrainRenderer.drawHighlight(m_camera.terrainCamera(), {size.width, size.height},
                                                         *m_hover);
@@ -314,6 +368,7 @@ namespace kr::game {
             TitleStats m_title;
             sim::World m_world;
             render::TerrainRenderer m_terrainRenderer;
+            std::optional<render::MapObjectLayer> m_mapObjects; // empty: object files missing
             Camera m_camera;
             CameraMap m_cameraMap;
             TerrainEditor m_editor;
@@ -404,9 +459,10 @@ namespace kr::game {
             std::fprintf(stderr, "error: %s\n", terrainRenderer.error.c_str());
             return 1;
         }
-        assets.reset(); // the tileset now lives on the GPU
-        Application application(std::move(*created.window), std::move(*terrainRenderer.renderer), options,
-                                std::move(*start));
+        auto mapObjects = createMapObjectLayer(*assets);
+        assets.reset(); // the tileset and the trees now live on the GPU
+        Application application(std::move(*created.window), std::move(*terrainRenderer.renderer),
+                                std::move(mapObjects), options, std::move(*start));
         return application.run();
     }
 
