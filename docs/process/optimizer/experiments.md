@@ -27,6 +27,16 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Oczekiwany kierunek:** 0 agentów na limicie tur.
 - **Status:** `open`.
 
+## E4. Brief `cpp-implementer` najwyżej ~600 nowych linii
+- **Commit:** zob. `git log --grep "(E4)"` (`docs/workflow.md` §4, „Budżet agenta”).
+- **Hipoteza:** peak i koszt implementera rosną z rozmiarem wycinka szybciej niż liniowo, więc wycinki ≤ ~600 linii
+  trzymają implementera poniżej 150k i obniżają wejście na linię kodu.
+- **Metryka:** `agentsPeakOver150k`; InputK implementerów / linie ich commitów.
+- **Baza:** sesja `dc419968`: 4 z 5 implementerów powyżej 150k; wycinki ≥ ~950 linii kosztowały ~8,3k wejścia na linię
+  (`a5960c2`, `a2af9c6`, `a87b5e5`), wycinki ≤ ~670 linii z sesji 6–8 ~3,4k na linię.
+- **Oczekiwany kierunek:** 0–1 implementer powyżej 150k; wejście implementerów na linię w dół o ≥ 30%.
+- **Status:** `open`.
+
 ## Kolejka (zgłoszone, niewdrożone)
 - `session_metrics.ps1`: kolumny `Type` (z `subagent_type` wywołania `Agent`) i `MaxTurns` (z frontmattera definicji), flagi `Peak>150k` i `Calls>=MaxTurns`, suma InputK z udziałem agentów. Kryterium P: przeglądy sesji 3 i 6.
 - `metrics.csv`: uzupełnić puste komórki sesji `bbf4ab31` i `b12843ee` oraz wiersze starszych sesji z [reviews/](reviews/).
