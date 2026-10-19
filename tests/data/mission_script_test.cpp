@@ -1,0 +1,133 @@
+#include <kr/data/map_object_rules.hpp>
+#include <kr/data/mission_script.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+using kr::data::KillByRoad;
+using kr::data::MissionCommand;
+
+namespace {
+
+    std::vector<std::byte> bytesOf(std::string_view text, bool xorEncode = false) {
+        std::vector<std::byte> bytes;
+        for (const char c : text) {
+            const auto byte = static_cast<unsigned char>(c);
+            bytes.push_back(static_cast<std::byte>(xorEncode ? byte ^ 0xEF : byte));
+        }
+        return bytes;
+    }
+
+}
+
+TEST_CASE("decodeMissionText XOR-decodes files with few digits and whitespace", "[data][mission]") {
+    const std::string plain = "!SET_STREET 12 34\r\n!SET_STREET 56 78\r\n";
+    bool encoded = true;
+    CHECK(kr::data::decodeMissionText(bytesOf(plain), encoded) == "!SET_STREET 12 34 !SET_STREET 56 78 ");
+    CHECK_FALSE(encoded);
+    CHECK(kr::data::decodeMissionText(bytesOf(plain, true), encoded) ==
+          "!SET_STREET 12 34 !SET_STREET 56 78 ");
+    CHECK(encoded);
+    // Below 20% of such bytes the file counts as encoded, even when it was plain text.
+    CHECK(kr::data::decodeMissionText(bytesOf("!SET_MAP data\\mission\\mission1.map"), encoded) !=
+          "!SET_MAP data\\mission\\mission1.map");
+    CHECK(encoded);
+}
+
+TEST_CASE("decodeMissionText turns tabs and line ends into spaces and collapses runs of spaces and '!'",
+          "[data][mission]") {
+    bool encoded = false;
+    CHECK(kr::data::decodeMissionText(bytesOf("!!A\t\t1  \r\n\n2 !!!B 3"), encoded) == "!A 1 2 !B 3");
+}
+
+TEST_CASE("tokenizeMission splits commands with up to 6 parameters, text only as the first",
+          "[data][mission]") {
+    const std::vector<MissionCommand> commands =
+        kr::data::tokenizeMission("junk 7 !SET_MAP a.map !SET_STREET 12 -3 !SET_FIELD_STAGED 1 x 4 "
+                                  "!BIG 1 2 3 4 5 6 7 8 !LAST 9");
+    REQUIRE(commands.size() == 5);
+    CHECK(commands[0].name == "SET_MAP");
+    CHECK(commands[0].text == "a.map");
+    CHECK(commands[0].params.size() == 1);
+    CHECK_FALSE(commands[0].param(0));
+    CHECK(commands[1].name == "SET_STREET");
+    CHECK(commands[1].param(0) == 12);
+    CHECK(commands[1].param(1) == -3);
+    CHECK_FALSE(commands[1].param(2));
+    CHECK(commands[2].param(0) == 1);
+    CHECK_FALSE(commands[2].param(1)); // text after the first parameter is no value
+    CHECK(commands[2].text.empty());
+    CHECK(commands[2].param(2) == 4);
+    CHECK(commands[3].params.size() == 6);
+    CHECK(commands[3].param(5) == 6);
+    CHECK(commands[4].name == "LAST");
+    CHECK(commands[4].param(0) == 9); // the last token of the file is read
+}
+
+TEST_CASE("parseMission rejects an empty file; readMission a missing one", "[data][mission]") {
+    CHECK(kr::data::parseMission({}).error == kr::data::MissionError::EmptyFile);
+    CHECK(kr::data::readMission("no/such/mission.dat").error == kr::data::MissionError::CannotReadFile);
+}
+
+TEST_CASE("map_objects.json holds the KaM Remake KillByRoad table", "[data][objects]") {
+    const auto read = kr::data::readMapObjectRules(KR_OBJECTS_ASSETS_DIR "/map_objects.json");
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    const auto& table = read.table;
+    CHECK(table.at(0).killByRoad == KillByRoad::NwCorner);
+    CHECK(table.at(1).killByRoad == KillByRoad::West);
+    CHECK(table.at(8).killByRoad == KillByRoad::Never);
+    CHECK(table.at(45).killByRoad == KillByRoad::NwCorner);
+    CHECK(table.at(46).killByRoad == KillByRoad::Never);
+    CHECK(table.at(54).killByRoad == KillByRoad::West);
+    CHECK(table.at(58).killByRoad == KillByRoad::NwCorner);
+    CHECK(table.at(59).killByRoad == KillByRoad::Never);
+    CHECK(table.at(143).killByRoad == KillByRoad::West);
+    CHECK(table.at(255).killByRoad == KillByRoad::Never);
+    std::size_t corner = 0;
+    std::size_t west = 0;
+    for (const auto& rules : table.objects) {
+        corner += rules.killByRoad == KillByRoad::NwCorner ? 1 : 0;
+        west += rules.killByRoad == KillByRoad::West ? 1 : 0;
+    }
+    CHECK(corner == 39);
+    CHECK(west == 21);
+}
+
+TEST_CASE("parseMapObjectRules rejects unknown values, keys and repeated ids", "[data][objects]") {
+    CHECK(kr::data::parseMapObjectRules(R"({"objects": [{"id": 3}]})").ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [{"id": 3, "killByRoad": "east"}]})").ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [{"id": 3, "kill": "west"}]})").ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [{"id": 256}]})").ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [{"id": 3}, {"id": 3}]})").ok());
+}
+
+TEST_CASE("every KaM Remake campaign mission parses", "[data][mission][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    std::size_t missions = 0;
+    std::size_t encoded = 0;
+    for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
+        if (!entry.is_regular_file() || entry.path().extension() != ".dat") {
+            continue;
+        }
+        INFO(entry.path().string());
+        const auto read = kr::data::readMission(entry.path());
+        REQUIRE(read.ok());
+        CHECK_FALSE(read.script.commands.empty());
+        ++missions;
+        encoded += read.script.encoded ? 1 : 0;
+    }
+    CHECK(missions > 0);
+    WARN(std::to_string(missions) + " campaign missions, " + std::to_string(encoded) + " XOR-encoded");
+}

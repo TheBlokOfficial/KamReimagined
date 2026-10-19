@@ -5,6 +5,8 @@ kr_add_module(data
         src/kam_tiles.cpp
         src/map_elements.cpp
         src/map_file.cpp
+        src/map_object_rules.cpp
+        src/mission_script.cpp
         src/rxx_file.cpp
         src/terrain_kinds.cpp
         src/terrain_transitions.cpp
