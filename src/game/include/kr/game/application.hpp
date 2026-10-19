@@ -15,12 +15,18 @@ namespace kr::game {
     struct ApplicationOptions {
         // --frames N: quit with exit code 0 after N rendered frames (smoke tests, CI).
         std::optional<std::int64_t> maxFrames;
-        // --seed N: seed of the randomly generated world.
+        // --seed N: seed of the randomly generated world. With --map it keeps the default and only picks the
+        // variants of looks computed after editing.
         std::uint64_t seed = kDefaultMapSeed;
-        // --kam-dir <path>: KaM Remake installation to read Tileset.rxx from; empty = use KR_KAM_REMAKE_DIR.
+        // --map <path>: KaM / KaM Remake .map file to start on instead of a generated world; empty =
+        // generate. Excludes --seed, because the seed only shapes the generated world.
+        std::filesystem::path mapPath;
+        // --kam-dir <path>: KaM Remake installation to read Tileset.rxx and data/defines/tiles.json from;
+        // empty = use KR_KAM_REMAKE_DIR.
         std::filesystem::path kamDir;
-        // Directory with the game's own data files (data/terrain/terrain_kinds.json). Not a CLI option: app
-        // sets it to the "data" directory next to the executable.
+        // Directory with the game's own data files (data/terrain/terrain_kinds.json and
+        // terrain_transitions.json). Not a CLI option: app sets it to the "data" directory next to the
+        // executable.
         std::filesystem::path dataDir = "data";
     };
 
@@ -30,6 +36,10 @@ namespace kr::game {
 
         [[nodiscard]] bool ok() const noexcept { return error.empty(); }
     };
+
+    // One-line usage text for error messages.
+    inline constexpr std::string_view kCommandLineUsage =
+        "usage: kam_reimagined [--frames N] [--seed N | --map <file.map>] [--kam-dir <KaM Remake dir>]";
 
     // Parses the arguments after the program name. Unknown arguments are an error, so typos are not ignored.
     [[nodiscard]] CommandLineResult parseCommandLine(std::span<const std::string_view> args);

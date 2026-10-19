@@ -39,4 +39,5 @@ Fakt z danych: 139 ze 148 map kampanii, w tym TSK i TPR, jest w formacie Remake'
 ## Konsekwencje
 - `render` dostaje `TileLook`, kompozycję warstw, animacje i flagi `Water` z `tiles.json`; `game` wczytuje mapę i podaje `sim` teren, a `render` wygląd zapisany.
 - Przy przekątnych i brakujących parach generator i edytor rysują maski; mapy oryginału wyglądają jak zapisano.
-- Otwarte: kolor RGB maski Gradient (Remake robi bitowe AND, więc zakładamy biel) i alfa sprite'ów animacji sprawdza test na danych; domyślny rodzaj maski do oceny wizualnej; światło interpolowane dwuliniowo, a alfa rogów w trójkątach (porównanie z Remake'iem przy mapie oryginału).
+- Sprawdzone testem na danych: maski Gradient są białe, więc AND z kaflem nie zmienia koloru; alfa klatek animacji ma tylko wartości 0 i 255.
+- Otwarte: domyślny rodzaj maski do oceny wizualnej; światło interpolowane dwuliniowo, a alfa rogów w trójkątach (porównanie z Remake'iem przy mapie oryginału).

@@ -19,7 +19,9 @@ kr_add_tests(data
         data/json_test.cpp
         data/terrain_kinds_test.cpp
         data/kam_tiles_test.cpp
-        data/terrain_transitions_test.cpp)
+        data/terrain_transitions_test.cpp
+        data/tile_look_conversion_test.cpp
+        data/tile_look_kam_remake_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
@@ -39,15 +41,19 @@ kr_add_tests(platform
 kr_add_tests(render
     SOURCES
         render/terrain_appearance_test.cpp
+        render/terrain_atlas_test.cpp
         render/terrain_view_math_test.cpp
         render/terrain_picking_test.cpp)
+target_compile_definitions(kr_render_tests PRIVATE
+    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
 
 # GPU tests open a window and need a GL 4.6 driver, so they live in their own executable with the CTest label
 # `gpu` (exclude with `ctest -LE gpu`). Without a usable context they report SKIP (Catch2 exit code 4).
-add_executable(kr_render_gpu_tests render/terrain_gpu_test.cpp)
+add_executable(kr_render_gpu_tests render/terrain_gpu_test.cpp render/terrain_layers_gpu_test.cpp)
 target_link_libraries(kr_render_gpu_tests PRIVATE kr::render Catch2::Catch2WithMain)
 target_compile_definitions(kr_render_gpu_tests PRIVATE
-    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json")
+    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
 kr_set_warnings(kr_render_gpu_tests)
 catch_discover_tests(kr_render_gpu_tests
     TEST_PREFIX "render.gpu."
@@ -58,4 +64,19 @@ kr_add_tests(game
         game/fixed_step_loop_test.cpp
         game/command_line_test.cpp
         game/camera_test.cpp
-        game/terrain_editor_test.cpp)
+        game/terrain_editor_test.cpp
+        game/original_map_test.cpp)
+target_compile_definitions(kr_game_tests PRIVATE
+    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
+
+# A real campaign map through game and render; same GPU rules as kr_render_gpu_tests.
+add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp)
+target_link_libraries(kr_game_gpu_tests PRIVATE kr::game Catch2::Catch2WithMain)
+target_compile_definitions(kr_game_gpu_tests PRIVATE
+    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
+kr_set_warnings(kr_game_gpu_tests)
+catch_discover_tests(kr_game_gpu_tests
+    TEST_PREFIX "game.gpu."
+    PROPERTIES LABELS gpu SKIP_RETURN_CODE 4)

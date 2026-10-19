@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <initializer_list>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,14 +26,25 @@ namespace kr::render {
             (std::int32_t{sim::Terrain::kMaxHeight} * kLiftTexelsPerHeightNum + kLiftDenPerTile - 1) /
             kLiftDenPerTile;
 
+        // TileAtlas::tileInfo is stored in rows of this many words; any width works, this keeps the texture
+        // within every GL_MAX_TEXTURE_SIZE.
+        constexpr std::uint32_t kTileInfoRowWords = 1024;
+
         // Prepended to every shader source (terrain_shaders.hpp): the constants shared with C++.
         std::string shaderPreamble() {
             return "#version 460 core\nconst float kTileTexels = " + std::to_string(kTileTexels) +
                    ".0;\nconst float kTexelsPerHeight = " + std::to_string(kLiftTexelsPerHeightNum) +
-                   ".0 / " + std::to_string(kLiftTexelsPerHeightDen) + ".0;\n";
+                   ".0 / " + std::to_string(kLiftTexelsPerHeightDen) +
+                   ".0;\nconst uint kTileInfoRowWords = " + std::to_string(kTileInfoRowWords) +
+                   "u;\nconst uint kFirstGradientImage = " + std::to_string(kFirstGradientMaskImage) + "u;\n";
         }
 
-        enum TextureUnit : GLuint { kHeightsUnit = 0, kAppearanceUnit = 1, kTilesUnit = 2 };
+        enum TextureUnit : GLuint {
+            kHeightsUnit = 0,
+            kAppearanceUnit = 1,
+            kTilesUnit = 2,
+            kTileInfoUnit = 3
+        };
 
         std::string shaderLog(GLuint shader) {
             GLint length = 0;
@@ -50,10 +62,12 @@ namespace kr::render {
             return log;
         }
 
-        GlShader compileShader(GLenum type, const char* source, std::string& error) {
+        // `parts` are concatenated after the preamble.
+        GlShader compileShader(GLenum type, std::initializer_list<const char*> parts, std::string& error) {
             GlShader shader(glCreateShader(type));
             const std::string preamble = shaderPreamble();
-            const std::array<const char*, 2> sources{preamble.c_str(), source};
+            std::vector<const char*> sources{preamble.c_str()};
+            sources.insert(sources.end(), parts.begin(), parts.end());
             glShaderSource(shader.get(), static_cast<GLsizei>(sources.size()), sources.data(), nullptr);
             glCompileShader(shader.get());
             GLint status = GL_FALSE;
@@ -66,13 +80,13 @@ namespace kr::render {
             return shader;
         }
 
-        GlProgram linkProgram(const char* name, const char* vertexSource, const char* fragmentSource,
-                              std::string& error) {
-            const GlShader vertex = compileShader(GL_VERTEX_SHADER, vertexSource, error);
+        GlProgram linkProgram(const char* name, std::initializer_list<const char*> vertexParts,
+                              std::initializer_list<const char*> fragmentParts, std::string& error) {
+            const GlShader vertex = compileShader(GL_VERTEX_SHADER, vertexParts, error);
             if (vertex.get() == 0) {
                 return {};
             }
-            const GlShader fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource, error);
+            const GlShader fragment = compileShader(GL_FRAGMENT_SHADER, fragmentParts, error);
             if (fragment.get() == 0) {
                 return {};
             }
@@ -158,6 +172,7 @@ namespace kr::render {
         GlTexture tiles;
         GlTexture heights;
         GlTexture appearance;
+        GlTexture tileInfo;
 
         GLint mapSizeLocation = -1;
         GLint firstTileLocation = -1;
@@ -165,6 +180,7 @@ namespace kr::render {
         GLint originLocation = -1;
         GLint zoomLocation = -1;
         GLint viewportLocation = -1;
+        GLint tickLocation = -1;
 
         struct HighlightLocations {
             GLint tile = -1;
@@ -182,9 +198,65 @@ namespace kr::render {
         std::int32_t width = 0; // map size of the uploaded terrain, 0 before setTerrain()
         std::int32_t height = 0;
         std::uint64_t mapSeed = 0;
-        std::vector<std::uint16_t> appearances; // CPU copy, so dirty rectangles can be re-uploaded from it
+        SavedTerrainLook saved;
+        std::vector<data::TileLook> looks;  // effective look of every tile
+        std::vector<PackedTileLook> packed; // looks as uploaded, so dirty rectangles can be re-uploaded
 
         explicit Impl(TerrainStyle terrainStyle) : style(std::move(terrainStyle)) {}
+
+        void setUniforms(const TileAtlas& atlas) const {
+            const GLuint name = program.get();
+            glProgramUniform1ui(name, glGetUniformLocation(name, "uBaseTileCount"), atlas.baseTileCount);
+            glProgramUniform1i(name, glGetUniformLocation(name, "uMasksPresent"), atlas.masksPresent ? 1 : 0);
+            std::array<GLuint, kLookKindMask + 1> kindTiles{};
+            for (std::size_t kind = 0; kind < kindTiles.size(); ++kind) {
+                kindTiles[kind] = style.baseTile(static_cast<std::uint8_t>(kind));
+            }
+            glProgramUniform1uiv(name, glGetUniformLocation(name, "uKindTile"),
+                                 static_cast<GLsizei>(kindTiles.size()), kindTiles.data());
+            glProgramUniform1uiv(name, glGetUniformLocation(name, "uMaskLayer"),
+                                 static_cast<GLsizei>(atlas.maskLayers.size()), atlas.maskLayers.data());
+        }
+
+        void uploadTiles(std::span<const data::RxxSprite> tileset, const TileAtlas& atlas) {
+            GLuint name = 0;
+            glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &name);
+            tiles.reset(name);
+            glTextureStorage3D(name, 1, GL_RGBA8, kTileTexels, kTileTexels,
+                               static_cast<GLsizei>(atlas.layerTiles.size()));
+            // Read with texelFetch; nearest also keeps any filtered access from blending tile pixels.
+            glTextureParameteri(name, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTextureParameteri(name, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTextureParameteri(name, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTextureParameteri(name, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            // Storage starts undefined; layers without a usable sprite must still read as something defined.
+            glClearTexImage(name, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            for (std::size_t layer = 0; layer < atlas.layerTiles.size(); ++layer) {
+                const std::size_t tileId = atlas.layerTiles[layer];
+                if (tileId >= tileset.size()) {
+                    continue;
+                }
+                const data::RxxSprite& sprite = tileset[tileId];
+                if (!sprite.present || sprite.width != kTileTexels || sprite.height != kTileTexels ||
+                    sprite.rgba.size() != kTileBytes) {
+                    continue;
+                }
+                glTextureSubImage3D(name, 0, 0, 0, static_cast<GLint>(layer), kTileTexels, kTileTexels, 1,
+                                    GL_RGBA, GL_UNSIGNED_BYTE, sprite.rgba.data());
+            }
+        }
+
+        void uploadTileInfo(const TileAtlas& atlas) {
+            const auto rows = static_cast<std::uint32_t>((atlas.tileInfo.size() + kTileInfoRowWords - 1) /
+                                                         kTileInfoRowWords);
+            std::vector<std::uint32_t> words(atlas.tileInfo);
+            words.resize(std::size_t{rows} * kTileInfoRowWords, 0);
+            tileInfo = createDataTexture(GL_R32UI, kTileInfoRowWords, static_cast<GLsizei>(rows));
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            glTextureSubImage2D(tileInfo.get(), 0, 0, 0, kTileInfoRowWords, static_cast<GLsizei>(rows),
+                                GL_RED_INTEGER, GL_UNSIGNED_INT, words.data());
+        }
 
         void uploadHeights(const sim::TerrainView& view, const sim::VertexRect& rect) const {
             const std::int32_t x0 = std::max(rect.x0, 0);
@@ -203,35 +275,50 @@ namespace kr::render {
             if (clipped.empty()) {
                 return;
             }
-            computeAppearances(view, style, mapSeed, clipped, appearances);
-            uploadRect(appearance.get(), GL_RED_INTEGER, GL_UNSIGNED_SHORT, appearances.data(), view.width,
+            computeTileLooks(view, style, saved, mapSeed, clipped, looks);
+            for (std::int32_t y = clipped.y0; y < clipped.y1; ++y) {
+                for (std::int32_t x = clipped.x0; x < clipped.x1; ++x) {
+                    const std::size_t index =
+                        static_cast<std::size_t>(y) * static_cast<std::size_t>(view.width) +
+                        static_cast<std::size_t>(x);
+                    packed[index] = packTileLook(looks[index]);
+                }
+            }
+            uploadRect(appearance.get(), GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, packed.data(), view.width,
                        clipped.x0, clipped.y0, clipped.x1, clipped.y1);
         }
     };
 
     TerrainRendererCreateResult TerrainRenderer::create(std::span<const data::RxxSprite> tileset,
-                                                        TerrainStyle style) {
+                                                        TerrainStyle style, const TerrainTileInputs& inputs) {
         TerrainRendererCreateResult result;
         if (tileset.empty()) {
             result.error = "the tileset has no sprites";
             return result;
         }
+        if (!inputs.maskTiles.empty() && inputs.maskTiles.size() != data::kMaskImageCount) {
+            result.error = "expected " + std::to_string(data::kMaskImageCount) + " mask image tiles, got " +
+                           std::to_string(inputs.maskTiles.size());
+            return result;
+        }
+        const TileAtlas atlas = buildTileAtlas(tileset.size(), style, inputs);
         GLint maxLayers = 0;
         glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &maxLayers);
-        const std::size_t layerCount =
-            std::min({tileset.size(), static_cast<std::size_t>(std::max(maxLayers, 1)),
-                      std::size_t{kAppearanceTileIdMask} + 1U});
-        tileset = tileset.first(layerCount);
+        if (atlas.layerTiles.size() > static_cast<std::size_t>(std::max(maxLayers, 0))) {
+            result.error = "the terrain needs " + std::to_string(atlas.layerTiles.size()) +
+                           " tileset sprites, the GPU holds at most " + std::to_string(maxLayers);
+            return result;
+        }
 
         auto impl = std::make_unique<Impl>(std::move(style));
-        impl->layerCount = layerCount;
-        impl->program =
-            linkProgram("terrain", shaders::kTerrainVertex, shaders::kTerrainFragment, result.error);
+        impl->layerCount = atlas.layerTiles.size();
+        impl->program = linkProgram("terrain", {shaders::kTileInfo, shaders::kTerrainVertex},
+                                    {shaders::kTileInfo, shaders::kTerrainFragment}, result.error);
         if (impl->program.get() == 0) {
             return result;
         }
-        impl->highlightProgram =
-            linkProgram("highlight", shaders::kHighlightVertex, shaders::kHighlightFragment, result.error);
+        impl->highlightProgram = linkProgram("highlight", {shaders::kHighlightVertex},
+                                             {shaders::kHighlightFragment}, result.error);
         if (impl->highlightProgram.get() == 0) {
             return result;
         }
@@ -250,33 +337,14 @@ namespace kr::render {
         impl->originLocation = glGetUniformLocation(program, "uOrigin");
         impl->zoomLocation = glGetUniformLocation(program, "uZoom");
         impl->viewportLocation = glGetUniformLocation(program, "uViewportSize");
+        impl->tickLocation = glGetUniformLocation(program, "uTick");
+        impl->setUniforms(atlas);
 
         GLuint vao = 0;
         glCreateVertexArrays(1, &vao);
         impl->emptyVao.reset(vao);
-
-        GLuint tiles = 0;
-        glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &tiles);
-        impl->tiles.reset(tiles);
-        glTextureStorage3D(tiles, 1, GL_RGBA8, kTileTexels, kTileTexels,
-                           static_cast<GLsizei>(tileset.size()));
-        // Read with texelFetch; nearest also keeps any filtered access from blending tile pixels.
-        glTextureParameteri(tiles, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTextureParameteri(tiles, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTextureParameteri(tiles, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(tiles, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        // Storage starts undefined; layers without a usable sprite must still read as something defined.
-        glClearTexImage(tiles, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        for (std::size_t layer = 0; layer < tileset.size(); ++layer) {
-            const data::RxxSprite& sprite = tileset[layer];
-            if (!sprite.present || sprite.width != kTileTexels || sprite.height != kTileTexels ||
-                sprite.rgba.size() != kTileBytes) {
-                continue;
-            }
-            glTextureSubImage3D(tiles, 0, 0, 0, static_cast<GLint>(layer), kTileTexels, kTileTexels, 1,
-                                GL_RGBA, GL_UNSIGNED_BYTE, sprite.rgba.data());
-        }
+        impl->uploadTiles(tileset, atlas);
+        impl->uploadTileInfo(atlas);
 
         result.renderer.emplace(TerrainRenderer(std::move(impl)));
         return result;
@@ -292,15 +360,19 @@ namespace kr::render {
         return m_impl->layerCount;
     }
 
-    void TerrainRenderer::setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed) {
+    void TerrainRenderer::setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed,
+                                     SavedTerrainLook saved) {
         Impl& impl = *m_impl;
         impl.width = view.width;
         impl.height = view.height;
         impl.mapSeed = mapSeed;
+        impl.saved = saved.fits(view) ? std::move(saved) : SavedTerrainLook{};
         impl.heights = createDataTexture(GL_R8UI, view.vertexWidth(), view.vertexHeight());
-        impl.appearance = createDataTexture(GL_R16UI, view.width, view.height);
-        impl.appearances.assign(static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height),
-                                0);
+        impl.appearance = createDataTexture(GL_RGBA16UI, view.width, view.height);
+        const std::size_t tileCount =
+            static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height);
+        impl.looks.assign(tileCount, data::TileLook{});
+        impl.packed.assign(tileCount, PackedTileLook{});
         impl.uploadHeights(view, {0, 0, view.vertexWidth(), view.vertexHeight()});
         impl.refreshAppearance(view, {0, 0, view.width, view.height});
     }
@@ -308,7 +380,7 @@ namespace kr::render {
     void TerrainRenderer::update(const sim::TerrainView& view, const sim::TerrainDirty& dirty) {
         Impl& impl = *m_impl;
         if (view.width != impl.width || view.height != impl.height) {
-            setTerrain(view, impl.mapSeed);
+            setTerrain(view, impl.mapSeed); // a saved look of the old size no longer fits
             return;
         }
         if (dirty.empty()) {
@@ -326,7 +398,7 @@ namespace kr::render {
         }
     }
 
-    void TerrainRenderer::draw(const TerrainCamera& camera, Viewport viewport) const {
+    void TerrainRenderer::draw(const TerrainCamera& camera, Viewport viewport, std::uint32_t tick) const {
         const Impl& impl = *m_impl;
         if (impl.width == 0 || impl.height == 0) {
             return;
@@ -344,6 +416,7 @@ namespace kr::render {
         glProgramUniform1f(program, impl.zoomLocation, static_cast<float>(camera.zoom));
         glProgramUniform2f(program, impl.viewportLocation, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
+        glProgramUniform1ui(program, impl.tickLocation, tick);
 
         glDisable(GL_BLEND);
         glDisable(GL_DEPTH_TEST);
@@ -353,6 +426,7 @@ namespace kr::render {
         glBindTextureUnit(kHeightsUnit, impl.heights.get());
         glBindTextureUnit(kAppearanceUnit, impl.appearance.get());
         glBindTextureUnit(kTilesUnit, impl.tiles.get());
+        glBindTextureUnit(kTileInfoUnit, impl.tileInfo.get());
         const GLsizei tileCount = (range.x1 - range.x0) * (range.y1 - range.y0);
         glDrawArrays(GL_TRIANGLES, 0, 6 * tileCount);
         glBindVertexArray(0);

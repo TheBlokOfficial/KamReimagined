@@ -1,9 +1,14 @@
 #include <kr/core/version.hpp>
+#include <kr/data/kam_tiles.hpp>
+#include <kr/data/map_file.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
+#include <kr/data/terrain_transitions.hpp>
+#include <kr/data/tile_look_conversion.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/camera.hpp>
 #include <kr/game/fixed_step_loop.hpp>
+#include <kr/game/original_map.hpp>
 #include <kr/game/terrain_editor.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
@@ -19,6 +24,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -103,6 +109,10 @@ namespace kr::game {
         // Game files loaded before the window opens, so a bad installation fails fast with a clear message.
         struct StartupAssets {
             std::vector<data::TerrainBaseTile> baseTiles;
+            data::TerrainTransitions transitions;
+            // Backing storage of render::TerrainTileInputs, alive until TerrainRenderer::create() returns.
+            std::vector<std::uint16_t> maskTiles;
+            std::vector<data::TileDefinition> tileDefinitions;
             std::vector<data::RxxSprite> tileset;
         };
 
@@ -128,6 +138,24 @@ namespace kr::game {
                 error = terrainKinds.error.toString();
                 return std::nullopt;
             }
+            auto transitions = data::readTerrainTransitions(
+                options.dataDir / "terrain" / "terrain_transitions.json", terrainKinds.table);
+            if (!transitions.ok()) {
+                error = transitions.error.toString();
+                return std::nullopt;
+            }
+            auto maskTiles = data::maskImageTiles(transitions.transitions);
+            if (!maskTiles.ok()) {
+                error = "terrain_transitions.json: " + std::string(data::toString(maskTiles.error)) + ": " +
+                        maskTiles.message;
+                return std::nullopt;
+            }
+            auto tileDefinitions =
+                data::readKamTiles(kamDir / "data" / "defines" / "tiles.json", terrainKinds.table);
+            if (!tileDefinitions.ok()) {
+                error = tileDefinitions.error.toString();
+                return std::nullopt;
+            }
             // Reading the .rxx directly is a temporary shortcut ADR-0003 allows until the asset importer
             // exists.
             const std::filesystem::path tilesetPath = kamDir / "data" / "Sprites" / "Tileset.rxx";
@@ -137,19 +165,45 @@ namespace kr::game {
                         "': " + std::string(data::toString(tileset.error));
                 return std::nullopt;
             }
-            return StartupAssets{terrainKinds.table.baseTiles(), std::move(tileset.file.sprites)};
+            return StartupAssets{.baseTiles = terrainKinds.table.baseTiles(),
+                                 .transitions = std::move(transitions.transitions),
+                                 .maskTiles = std::move(maskTiles.tileIds),
+                                 .tileDefinitions = std::move(tileDefinitions.tiles),
+                                 .tileset = std::move(tileset.file.sprites)};
+        }
+
+        // The world the game starts on: the --map file with its saved look, or a generated one without.
+        std::optional<OriginalMap> loadStartingMap(const ApplicationOptions& options,
+                                                   const data::TerrainTransitions& transitions,
+                                                   std::string& error) {
+            if (options.mapPath.empty()) {
+                return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.seed}), {}};
+            }
+            const std::string where = "cannot load map '" + options.mapPath.string() + "': ";
+            const data::MapReadResult file = data::readMap(options.mapPath);
+            if (!file.ok()) {
+                error =
+                    where + (file.message.empty() ? std::string(data::toString(file.error)) : file.message);
+                return std::nullopt;
+            }
+            OriginalMapResult loaded = loadOriginalMap(file.file, transitions);
+            if (!loaded.ok()) {
+                error = where + loaded.error;
+                return std::nullopt;
+            }
+            return std::move(loaded.map);
         }
 
         class Application {
         public:
             Application(platform::Window window, render::TerrainRenderer terrainRenderer,
-                        const ApplicationOptions& options)
+                        const ApplicationOptions& options, OriginalMap start)
                 : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
-                  m_world(sim::generateTerrain({kMapEdge, kMapEdge, options.seed})),
-                  m_terrainRenderer(std::move(terrainRenderer)) {
-                m_terrainRenderer.setTerrain(m_world.terrainView(), options.seed);
-                m_camera.centreX = static_cast<float>(kMapEdge) * 0.5F;
-                m_camera.centreY = static_cast<float>(kMapEdge) * 0.5F;
+                  m_world(std::move(start.terrain)), m_terrainRenderer(std::move(terrainRenderer)) {
+                const sim::TerrainView terrain = m_world.terrainView();
+                m_terrainRenderer.setTerrain(terrain, options.seed, std::move(start.look));
+                m_camera.centreX = static_cast<float>(terrain.width) * 0.5F;
+                m_camera.centreY = static_cast<float>(terrain.height) * 0.5F;
             }
 
             int run() {
@@ -232,7 +286,8 @@ namespace kr::game {
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
-                    m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height});
+                    m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height},
+                                           m_world.tickCount());
                     if (m_hover) {
                         m_terrainRenderer.drawHighlight(m_camera.terrainCamera(), {size.width, size.height},
                                                         *m_hover);
@@ -256,6 +311,7 @@ namespace kr::game {
 
     CommandLineResult parseCommandLine(std::span<const std::string_view> args) {
         CommandLineResult result;
+        bool seedGiven = false;
         for (std::size_t i = 0; i < args.size(); ++i) {
             const std::string_view arg = args[i];
             const bool hasValue = i + 1 < args.size();
@@ -281,6 +337,15 @@ namespace kr::game {
                     return result;
                 }
                 result.options.seed = *seed;
+                seedGiven = true;
+                continue;
+            }
+            if (arg == "--map") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--map needs the path of a .map file";
+                    return result;
+                }
+                result.options.mapPath = std::filesystem::path(args[++i]);
                 continue;
             }
             if (arg == "--kam-dir") {
@@ -294,6 +359,9 @@ namespace kr::game {
             result.error = "unknown argument '" + std::string(arg) + "'";
             return result;
         }
+        if (seedGiven && !result.options.mapPath.empty()) {
+            result.error = "--seed and --map exclude each other: the seed only shapes a generated map";
+        }
         return result;
     }
 
@@ -304,6 +372,11 @@ namespace kr::game {
             std::fprintf(stderr, "error: %s\n", error.c_str());
             return 1;
         }
+        auto start = loadStartingMap(options, assets->transitions, error);
+        if (!start) {
+            std::fprintf(stderr, "error: %s\n", error.c_str());
+            return 1;
+        }
         auto created =
             platform::Window::create(kInitialWidth, kInitialHeight, std::string(core::engineName()));
         if (!created.ok()) {
@@ -311,19 +384,16 @@ namespace kr::game {
             return 1;
         }
         auto terrainRenderer = render::TerrainRenderer::create(
-            assets->tileset, render::TerrainStyle(std::move(assets->baseTiles)));
+            assets->tileset,
+            render::TerrainStyle(std::move(assets->baseTiles), std::move(assets->transitions)),
+            render::TerrainTileInputs{.maskTiles = assets->maskTiles, .tiles = assets->tileDefinitions});
         if (!terrainRenderer.ok()) {
             std::fprintf(stderr, "error: %s\n", terrainRenderer.error.c_str());
             return 1;
         }
-        if (const std::size_t layers = terrainRenderer.renderer->tileLayerCount();
-            layers < assets->tileset.size()) {
-            // Base tiles are all far below the limit; only later sprites (transition masks) are missing.
-            std::fprintf(stderr, "warning: GPU holds %zu of the %zu tileset sprites\n", layers,
-                         assets->tileset.size());
-        }
         assets.reset(); // the tileset now lives on the GPU
-        Application application(std::move(*created.window), std::move(*terrainRenderer.renderer), options);
+        Application application(std::move(*created.window), std::move(*terrainRenderer.renderer), options,
+                                std::move(*start));
         return application.run();
     }
 

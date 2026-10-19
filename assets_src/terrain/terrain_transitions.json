@@ -196,5 +196,6 @@
     {"kind": "mkGradient", "type": "tmt3Straight", "main": 4991, "extra": 4989},
     {"kind": "mkGradient", "type": "tmt3Opposite", "main": 4991, "extra": 4992},
     {"kind": "mkGradient", "type": "tmt4Square", "main": 4991}
-  ]
+  ],
+  "computedLayers": {"maskKind": "mkSoft2", "blendingLvl": 8}
 }

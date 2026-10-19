@@ -1,0 +1,90 @@
+#include <kr/data/tile_look_conversion.hpp>
+#include <kr/game/original_map.hpp>
+#include <kr/sim/terrain_kind.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <utility>
+#include <vector>
+
+namespace kr::game {
+
+    namespace {
+
+        OriginalMapResult fail(std::string error) {
+            return {.map = std::nullopt, .error = std::move(error)};
+        }
+
+        std::string sizeText(std::int32_t x, std::int32_t y) {
+            return std::to_string(x) + " x " + std::to_string(y);
+        }
+
+        // Empty when the map can become a sim::Terrain, else why not.
+        std::string checkSize(const data::MapFile& map) {
+            const std::int32_t tilesX = map.verticesX - 1;
+            const std::int32_t tilesY = map.verticesY - 1;
+            if (tilesX < 1 || tilesY < 1) {
+                return "map of " + sizeText(map.verticesX, map.verticesY) + " vertices has no tiles";
+            }
+            if (tilesX > sim::Terrain::kMaxEdge || tilesY > sim::Terrain::kMaxEdge) {
+                return "map of " + sizeText(tilesX, tilesY) + " tiles is larger than the supported " +
+                       sizeText(sim::Terrain::kMaxEdge, sim::Terrain::kMaxEdge);
+            }
+            const std::size_t vertices =
+                static_cast<std::size_t>(map.verticesX) * static_cast<std::size_t>(map.verticesY);
+            if (map.tiles.size() != vertices) {
+                return "map has " + std::to_string(map.tiles.size()) + " vertex records, expected " +
+                       std::to_string(vertices);
+            }
+            if (map.vertexKinds.empty()) {
+                return "map has no vertex kinds (ADDN); generating them is not implemented yet";
+            }
+            if (map.vertexKinds.size() != vertices) {
+                return "map has " + std::to_string(map.vertexKinds.size()) + " vertex kinds, expected " +
+                       std::to_string(vertices);
+            }
+            return {};
+        }
+
+        sim::Terrain buildTerrain(const data::MapFile& map) {
+            sim::Terrain terrain(map.verticesX - 1, map.verticesY - 1);
+            for (std::int32_t y = 0; y < map.verticesY; ++y) {
+                for (std::int32_t x = 0; x < map.verticesX; ++x) {
+                    const std::size_t index =
+                        static_cast<std::size_t>(y) * static_cast<std::size_t>(map.verticesX) +
+                        static_cast<std::size_t>(x);
+                    terrain.setVertexHeight(x, y, scaleMapHeight(map.tiles[index].height));
+                    // The reader already maps unknown kinds to Custom; this keeps sim safe if it ever does
+                    // not.
+                    const std::uint8_t raw = map.vertexKinds[index];
+                    terrain.setVertexKind(x, y,
+                                          sim::isValidTerrainKind(raw) ? static_cast<sim::TerrainKind>(raw)
+                                                                       : sim::TerrainKind::Custom);
+                }
+            }
+            return terrain;
+        }
+
+    }
+
+    std::uint8_t scaleMapHeight(std::uint8_t remakeHeight) noexcept {
+        const int scaled = (static_cast<int>(remakeHeight) * 17 + 5) / 10;
+        return static_cast<std::uint8_t>(std::min(scaled, static_cast<int>(sim::Terrain::kMaxHeight)));
+    }
+
+    OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions) {
+        if (std::string sizeError = checkSize(map); !sizeError.empty()) {
+            return fail(std::move(sizeError));
+        }
+        data::TileLooksResult looks = data::tileLooksFromMap(map, transitions);
+        if (!looks.ok()) {
+            return fail("map tile looks: " + std::string(data::toString(looks.error)) + ": " + looks.message);
+        }
+        sim::Terrain terrain = buildTerrain(map);
+        const auto kinds = terrain.kinds();
+        render::SavedTerrainLook look{std::move(looks.looks),
+                                      std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
+        return {.map = OriginalMap{std::move(terrain), std::move(look)}, .error = {}};
+    }
+
+}

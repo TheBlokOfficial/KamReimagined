@@ -1,6 +1,7 @@
 #include "json_fields.hpp"
 
 #include <kr/data/terrain_transitions.hpp>
+#include <kr/data/tile_look.hpp>
 
 #include <cstddef>
 #include <utility>
@@ -34,20 +35,24 @@ namespace kr::data {
                 JsonValue maskKinds;
                 JsonValue maskTypes;
                 JsonValue masks;
+                JsonValue computedLayers;
                 return expectObject(root, "the file", m_error) &&
                        checkKeys(root,
-                                 {"combo", "randomTiling", "specialTiles", "maskKinds", "maskTypes", "masks"},
+                                 {"combo", "randomTiling", "specialTiles", "maskKinds", "maskTypes", "masks",
+                                  "computedLayers"},
                                  m_error) &&
                        requireMember(root, "combo", combos, m_error) &&
                        requireMember(root, "randomTiling", randomTiling, m_error) &&
                        requireMember(root, "specialTiles", specialTiles, m_error) &&
                        requireMember(root, "maskKinds", maskKinds, m_error) &&
                        requireMember(root, "maskTypes", maskTypes, m_error) &&
-                       requireMember(root, "masks", masks, m_error) && readCombos(combos, out.combos) &&
-                       readRandomTiling(randomTiling, out.randomTiling) &&
+                       requireMember(root, "masks", masks, m_error) &&
+                       requireMember(root, "computedLayers", computedLayers, m_error) &&
+                       readCombos(combos, out.combos) && readRandomTiling(randomTiling, out.randomTiling) &&
                        readSpecialTiles(specialTiles, out.specialTiles) &&
                        readMaskKinds(maskKinds, out.maskKinds) && readMaskTypes(maskTypes, out.maskTypes) &&
-                       readMasks(masks, out);
+                       readMasks(masks, out) &&
+                       readComputedLayers(computedLayers, out.maskKinds, out.computedLayers);
             }
 
             [[nodiscard]] JsonError takeError() { return std::move(m_error); }
@@ -358,6 +363,15 @@ namespace kr::data {
                     }
                 }
                 return true;
+            }
+
+            bool readComputedLayers(const JsonValue& value, const std::vector<MaskKindInfo>& maskKinds,
+                                    ComputedLayers& out) {
+                return expectObject(value, "'computedLayers'", m_error) &&
+                       checkKeys(value, {"maskKind", "blendingLvl"}, m_error) &&
+                       readEnumMember(value, "maskKind", maskKinds, out.maskKind) &&
+                       readIntegerMember(value, "blendingLvl", out.blendingLvl, m_error, std::uint8_t{0},
+                                         kTileLookMaxBlending);
             }
 
             const TerrainKindTable& m_kinds;

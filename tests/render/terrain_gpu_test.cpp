@@ -3,10 +3,13 @@
 // show it). They need a GL 4.6 driver; when no window or context can be created the tests are skipped, not
 // failed. Set KR_RENDER_DUMP_DIR to a directory to also get BMP screenshots of the real-tileset test.
 
+#include "gpu_test_support.hpp"
+
+#include <kr/data/kam_tiles.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
-#include <kr/platform/gl.hpp>
-#include <kr/platform/window.hpp>
+#include <kr/data/terrain_transitions.hpp>
+#include <kr/data/tile_look_conversion.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -15,6 +18,7 @@
 #include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -25,12 +29,17 @@
 #include <fstream>
 #include <initializer_list>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace fs = std::filesystem;
 
+using gpu_test::createRenderer;
+using gpu_test::createWindowOrSkip;
+using gpu_test::OffscreenTarget;
 using kr::render::TerrainCamera;
 using kr::render::TerrainPick;
 using kr::render::TerrainRenderer;
@@ -43,65 +52,6 @@ namespace {
 
     constexpr Viewport kViewport{400, 300};
     constexpr std::array<std::int32_t, 4> kZooms{1, 2, 3, 4};
-
-    std::optional<kr::platform::Window> createWindowOrSkip() {
-        auto created = kr::platform::Window::create(160, 120, "kr_render_gpu_tests");
-        if (!created.ok()) {
-            SKIP("no GL 4.6 context: " + created.error);
-        }
-        return std::move(created.window);
-    }
-
-    // Offscreen RGBA8 colour target, so the result does not depend on the window's size, DPI or visibility.
-    class OffscreenTarget {
-    public:
-        explicit OffscreenTarget(Viewport size) : m_size(size) {
-            glCreateFramebuffers(1, &m_framebuffer);
-            glCreateRenderbuffers(1, &m_colour);
-            glNamedRenderbufferStorage(m_colour, GL_RGBA8, size.width, size.height);
-            glNamedFramebufferRenderbuffer(m_framebuffer, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, m_colour);
-        }
-        OffscreenTarget(const OffscreenTarget&) = delete;
-        OffscreenTarget& operator=(const OffscreenTarget&) = delete;
-        ~OffscreenTarget() {
-            glDeleteFramebuffers(1, &m_framebuffer);
-            glDeleteRenderbuffers(1, &m_colour);
-        }
-
-        [[nodiscard]] bool complete() const {
-            return glCheckNamedFramebufferStatus(m_framebuffer, GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-        }
-
-        // Returns RGBA rows top-down (screen order).
-        std::vector<std::uint8_t> render(const TerrainRenderer& renderer, const TerrainCamera& camera,
-                                         const std::optional<TerrainPick>& highlight = std::nullopt) {
-            glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
-            glViewport(0, 0, m_size.width, m_size.height);
-            glClearColor(1.0F, 0.0F, 1.0F, 1.0F);
-            glClear(GL_COLOR_BUFFER_BIT);
-            renderer.draw(camera, m_size);
-            if (highlight) {
-                renderer.drawHighlight(camera, m_size, *highlight);
-            }
-            const auto rowBytes = static_cast<std::size_t>(m_size.width) * 4;
-            std::vector<std::uint8_t> bottomUp(rowBytes * static_cast<std::size_t>(m_size.height));
-            glPixelStorei(GL_PACK_ALIGNMENT, 1);
-            glReadPixels(0, 0, m_size.width, m_size.height, GL_RGBA, GL_UNSIGNED_BYTE, bottomUp.data());
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            std::vector<std::uint8_t> topDown(bottomUp.size());
-            for (std::size_t row = 0; row < static_cast<std::size_t>(m_size.height); ++row) {
-                const std::size_t source = static_cast<std::size_t>(m_size.height) - 1 - row;
-                std::copy_n(bottomUp.begin() + static_cast<std::ptrdiff_t>(source * rowBytes), rowBytes,
-                            topDown.begin() + static_cast<std::ptrdiff_t>(row * rowBytes));
-            }
-            return topDown;
-        }
-
-    private:
-        Viewport m_size;
-        GLuint m_framebuffer = 0;
-        GLuint m_colour = 0;
-    };
 
     // Four opaque 32 x 32 tiles with texel detail; green never reaches 0, so no lighting can turn them
     // magenta.
@@ -131,13 +81,6 @@ namespace {
             kinds.push_back({static_cast<std::uint16_t>(kind % 4), kind});
         }
         return TerrainStyle(std::move(kinds));
-    }
-
-    TerrainRenderer createRenderer(std::span<const kr::data::RxxSprite> tileset, TerrainStyle style) {
-        auto created = TerrainRenderer::create(tileset, std::move(style));
-        INFO(created.error);
-        REQUIRE(created.ok());
-        return std::move(*created.renderer);
     }
 
     std::uint8_t spikyHeight(std::int32_t x, std::int32_t y) {
@@ -223,36 +166,95 @@ namespace {
         }
     }
 
-    void writeBmp(const fs::path& path, const std::vector<std::uint8_t>& rgbaTopDown, Viewport size) {
-        const auto width = static_cast<std::uint32_t>(size.width);
-        const auto height = static_cast<std::uint32_t>(size.height);
-        const std::uint32_t imageBytes = width * height * 4;
-        std::vector<std::uint8_t> header(54, 0);
-        const auto put32 = [&header](std::size_t at, std::uint32_t value) {
-            for (std::size_t i = 0; i < 4; ++i) {
-                header[at + i] = static_cast<std::uint8_t>(value >> (8 * i));
+    // ---- Dither tile: KaM's water tile 192 is a 1-texel checkerboard of two colours ----
+
+    using Rgb = std::array<int, 3>;
+    constexpr Rgb kDitherA{220, 60, 60};
+    constexpr Rgb kDitherB{60, 60, 220};
+    // Centre (3, 3) of a 6 x 6 map puts map texel (0, 0) at pixel (104, 54) at zoom 1 and (8, -42) at zoom 2.
+    constexpr std::int32_t kDitherMap = 6;
+
+    std::vector<kr::data::RxxSprite> ditherTileset() {
+        std::vector<kr::data::RxxSprite> sprites(2);
+        for (std::size_t tile = 0; tile < sprites.size(); ++tile) {
+            auto& sprite = sprites[tile];
+            sprite.index = static_cast<std::int32_t>(tile + 1);
+            sprite.present = true;
+            sprite.width = 32;
+            sprite.height = 32;
+            sprite.rgba.resize(32 * 32 * 4);
+            for (std::size_t texel = 0; texel < 32 * 32; ++texel) {
+                const Rgb colour = tile == 0 ? Rgb{100, 100, 100}
+                                             : (((texel % 32) + (texel / 32)) % 2 == 0 ? kDitherA : kDitherB);
+                for (std::size_t channel = 0; channel < 3; ++channel) {
+                    sprite.rgba[texel * 4 + channel] = static_cast<std::uint8_t>(colour[channel]);
+                }
+                sprite.rgba[texel * 4 + 3] = 255;
             }
-        };
-        header[0] = 'B';
-        header[1] = 'M';
-        put32(2, 54 + imageBytes);
-        put32(10, 54);
-        put32(14, 40);
-        put32(18, width);
-        put32(22, static_cast<std::uint32_t>(-static_cast<std::int32_t>(height))); // negative: rows top-down
-        header[26] = 1;
-        header[28] = 32;
-        put32(34, imageBytes);
-        std::vector<std::uint8_t> bgra(rgbaTopDown.size());
-        for (std::size_t i = 0; i < rgbaTopDown.size(); i += 4) {
-            bgra[i] = rgbaTopDown[i + 2];
-            bgra[i + 1] = rgbaTopDown[i + 1];
-            bgra[i + 2] = rgbaTopDown[i];
-            bgra[i + 3] = rgbaTopDown[i + 3];
         }
-        std::ofstream file(path, std::ios::binary);
-        file.write(reinterpret_cast<const char*>(header.data()), static_cast<std::streamsize>(header.size()));
-        file.write(reinterpret_cast<const char*>(bgra.data()), static_cast<std::streamsize>(bgra.size()));
+        return sprites;
+    }
+
+    // Every kind shows the dither tile 1; the tile definitions decide whether it is water.
+    std::vector<std::uint8_t> renderDither(OffscreenTarget& target, const Terrain& terrain, bool water,
+                                           const TerrainCamera& camera) {
+        std::vector<kr::data::TerrainBaseTile> kinds;
+        for (std::int16_t kind = 0; kind < kr::sim::kTerrainKindCount; ++kind) {
+            kinds.push_back({1, kind});
+        }
+        std::vector<kr::data::TileDefinition> definitions(2);
+        definitions[0].id = 0;
+        definitions[1].id = 1;
+        definitions[1].water = water;
+        const auto tileset = ditherTileset();
+        TerrainRenderer renderer = createRenderer(tileset, TerrainStyle(std::move(kinds)), {{}, definitions});
+
+        // Saved looks keep every tile on the dither tile whatever the corner kinds are.
+        kr::render::SavedTerrainLook saved;
+        saved.kindSnapshot.assign(terrain.view().kinds.begin(), terrain.view().kinds.end());
+        kr::data::TileLook look;
+        look.baseTile = 1;
+        saved.looks.assign(static_cast<std::size_t>(terrain.width() * terrain.height()), look);
+        renderer.setTerrain(terrain.view(), 1, saved);
+        return target.render(renderer, camera);
+    }
+
+    Rgb pixelAt(const std::vector<std::uint8_t>& pixels, int x, int y) {
+        const std::size_t i = (static_cast<std::size_t>(y) * static_cast<std::size_t>(kViewport.width) +
+                               static_cast<std::size_t>(x)) *
+                              4;
+        return {pixels[i], pixels[i + 1], pixels[i + 2]};
+    }
+
+    // The slope is the only thing that changes between the water-average test's sections; heights rise by
+    // `perRow` per tile row and 2 per column.
+    Terrain slopedTerrain(int perRow) {
+        Terrain terrain(kDitherMap, kDitherMap);
+        for (std::int32_t y = 0; y <= kDitherMap; ++y) {
+            for (std::int32_t x = 0; x <= kDitherMap; ++x) {
+                terrain.setVertexHeight(x, y, static_cast<std::uint8_t>(2 * x + perRow * y));
+            }
+        }
+        return terrain;
+    }
+
+    // Mixed kinds around the centre of a generated map, in jagged 3-vertex cells, so that tiles with two,
+    // three and four kinds (and diagonals) all occur.
+    Terrain mixedKindTerrain() {
+        Terrain terrain = kr::sim::generateTerrain({128, 128, 1});
+        constexpr std::array kPalette{TerrainKind::Grass, TerrainKind::Sand,  TerrainKind::Water,
+                                      TerrainKind::Moss,  TerrainKind::Stone, TerrainKind::Dirt,
+                                      TerrainKind::Swamp, TerrainKind::Snow,  TerrainKind::Gravel};
+        for (std::int32_t y = 54; y <= 78; ++y) {
+            for (std::int32_t x = 52; x <= 76; ++x) {
+                const std::int32_t cellX = (x + (y / 2) % 2) / 3;
+                const std::int32_t cellY = y / 3;
+                const std::size_t pick =
+                    static_cast<std::size_t>(cellX * 5 + cellY * 3 + cellX * cellY) % kPalette.size();
+                terrain.setVertexKind(x, y, kPalette[pick]);
+            }
+        }
+        return terrain;
     }
 
 }
@@ -369,8 +371,147 @@ TEST_CASE("generated world with the real KaM tileset has no cracks", "[render][g
             TerrainCamera{64.0F, 64.0F, 1}, TerrainCamera{64.0F, 64.0F, 2}, TerrainCamera{64.3F, 64.2F, 3},
             TerrainCamera{4.0F, 3.0F, 1}};
         for (std::size_t i = 0; i < shots.size(); ++i) {
-            writeBmp(fs::path(dumpDir) / ("terrain_" + std::to_string(i) + ".bmp"),
-                     target.render(renderer, shots[i]), kViewport);
+            gpu_test::writeBmp(fs::path(dumpDir) / ("terrain_" + std::to_string(i) + ".bmp"),
+                               target.render(renderer, shots[i]), kViewport);
+        }
+    }
+}
+
+TEST_CASE("dithered water averages where it is sampled below one texel a pixel and stays nearest otherwise",
+          "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+
+    // Flat, non-water, zoom 1: every pixel is exactly its texel's colour.
+    SECTION("flat land at zoom 1 stays nearest") {
+        const Terrain terrain(kDitherMap, kDitherMap);
+        const auto pixels = renderDither(target, terrain, false, {3.0F, 3.0F, 1});
+        for (int y = 118; y < 182; ++y) {
+            for (int x = 168; x < 232; ++x) {
+                const bool a = ((x - 104) + (y - 54)) % 2 == 0;
+                if (pixelAt(pixels, x, y) != (a ? kDitherA : kDitherB)) {
+                    const Rgb got = pixelAt(pixels, x, y);
+                    FAIL("pixel (" << x << ", " << y << ") is " << got[0] << "," << got[1] << "," << got[2]
+                                   << ", not the texel colour");
+                }
+            }
+        }
+    }
+
+    // Water on a slope at zoom 1: the dither is averaged, so both colours stay out and R equals B (lighting
+    // scales channels together; the 2 x 2 block holds both colours twice).
+    SECTION("water on slopes at zoom 1 averages the checkerboard") {
+        const auto [perRow, top, bottom] = GENERATE(std::tuple{11, 100, 190}, std::tuple{25, 90, 150});
+        INFO("height step per tile row " << perRow);
+        const Terrain terrain = slopedTerrain(perRow);
+        const auto pixels = renderDither(target, terrain, true, {3.0F, 3.0F, 1});
+        int longestRun = 0;
+        for (int y = top; y < bottom; ++y) {
+            int run = 0;
+            for (int x = 168; x < 232; ++x) {
+                const Rgb pixel = pixelAt(pixels, x, y);
+                REQUIRE(!(pixel[0] == 255 && pixel[1] == 0 && pixel[2] == 255));
+                CHECK(std::abs(pixel[0] - pixel[2]) <= 8);
+                const bool pure = std::abs(pixel[0] - pixel[2]) > 100;
+                run = pure ? run + 1 : 0;
+                longestRun = std::max(longestRun, run);
+            }
+        }
+        CHECK(longestRun == 0);
+    }
+
+    SECTION("flat water at zoom 1 is averaged too") {
+        const Terrain terrain(kDitherMap, kDitherMap);
+        const auto pixels = renderDither(target, terrain, true, {3.0F, 3.0F, 1});
+        for (int y = 118; y < 182; ++y) {
+            for (int x = 168; x < 232; ++x) {
+                CHECK(std::abs(pixelAt(pixels, x, y)[0] - pixelAt(pixels, x, y)[2]) <= 8);
+            }
+        }
+    }
+
+    // Flat water at zoom 2: nearest, so each texel is a 2 x 2 block of its pure colour (lit a little).
+    SECTION("flat water at zoom 2 keeps the checkerboard") {
+        const Terrain terrain(kDitherMap, kDitherMap);
+        const auto pixels = renderDither(target, terrain, true, {3.0F, 3.0F, 2});
+        int seenA = 0;
+        int seenB = 0;
+        for (int y = 90; y < 210; ++y) {
+            for (int x = 140; x < 260; ++x) {
+                const bool a = ((x - 8) / 2 + (y + 42) / 2) % 2 == 0;
+                const Rgb pixel = pixelAt(pixels, x, y);
+                const int difference = pixel[0] - pixel[2];
+                if (a ? difference < 100 : difference > -100) {
+                    FAIL("pixel (" << x << ", " << y << ") is not the texel's pure colour");
+                }
+                (a ? seenA : seenB) += 1;
+            }
+        }
+        CHECK(seenA > 0);
+        CHECK(seenB > 0);
+    }
+}
+
+TEST_CASE("generated world with the full KaM style: no cracks and mixed kinds", "[render][gpu][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const auto kinds = kr::data::readTerrainKinds(KR_TERRAIN_KINDS_PATH);
+    INFO(kinds.error.toString());
+    REQUIRE(kinds.ok());
+    const auto transitions = kr::data::readTerrainTransitions(KR_TERRAIN_TRANSITIONS_PATH, kinds.table);
+    INFO(transitions.error.toString());
+    REQUIRE(transitions.ok());
+    const auto maskTiles = kr::data::maskImageTiles(transitions.transitions);
+    INFO(maskTiles.message);
+    REQUIRE(maskTiles.ok());
+    const auto definitions =
+        kr::data::readKamTiles(fs::path(kamDir) / "data" / "defines" / "tiles.json", kinds.table);
+    INFO(definitions.error.toString());
+    REQUIRE(definitions.ok());
+    const auto tileset = kr::data::readRxx(fs::path(kamDir) / "data" / "Sprites" / "Tileset.rxx",
+                                           kr::data::RxxLayout::Standard);
+    REQUIRE(tileset.ok());
+
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+
+    const Terrain terrain = mixedKindTerrain();
+    const TerrainStyle style(kinds.table.baseTiles(), transitions.transitions);
+
+    // The scene must contain what the test is about: tiles with mask layers, including three and four kinds.
+    int layered = 0;
+    int threeOrMoreKinds = 0;
+    const auto view = terrain.view();
+    for (std::int32_t y = 54; y < 78; ++y) {
+        for (std::int32_t x = 52; x < 76; ++x) {
+            layered += kr::render::computedTileLook(view, style, x, y, 1).layers[0].kind != 0 ? 1 : 0;
+            std::set<std::uint8_t> distinct;
+            for (const auto [dx, dy] : {std::pair{0, 0}, std::pair{1, 0}, std::pair{1, 1}, std::pair{0, 1}}) {
+                distinct.insert(view.kinds[static_cast<std::size_t>((y + dy) * view.vertexWidth() + x + dx)]);
+            }
+            threeOrMoreKinds += distinct.size() >= 3 ? 1 : 0;
+        }
+    }
+    CHECK(layered > 50);
+    CHECK(threeOrMoreKinds > 10);
+
+    TerrainRenderer renderer =
+        createRenderer(tileset.file.sprites, style, {maskTiles.tileIds, definitions.tiles});
+    renderer.setTerrain(view, 1);
+    sweepCameras(target, renderer, terrain.width(), terrain.height());
+
+    if (const char* dumpDir = std::getenv("KR_RENDER_DUMP_DIR"); dumpDir != nullptr) {
+        fs::create_directories(dumpDir);
+        const std::array<TerrainCamera, 5> shots{
+            TerrainCamera{64.0F, 66.0F, 1}, TerrainCamera{64.0F, 66.0F, 2}, TerrainCamera{62.5F, 64.5F, 3},
+            TerrainCamera{70.0F, 70.0F, 2}, TerrainCamera{58.0F, 60.0F, 1}};
+        for (std::size_t i = 0; i < shots.size(); ++i) {
+            gpu_test::writeBmp(fs::path(dumpDir) / ("terrain_layers_" + std::to_string(i) + ".bmp"),
+                               target.render(renderer, shots[i]), kViewport);
         }
     }
 }

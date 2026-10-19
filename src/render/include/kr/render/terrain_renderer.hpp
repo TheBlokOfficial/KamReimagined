@@ -2,6 +2,7 @@
 
 #include <kr/data/rxx_file.hpp>
 #include <kr/render/terrain_appearance.hpp>
+#include <kr/render/terrain_atlas.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
 
@@ -57,17 +58,20 @@ namespace kr::render {
     struct TerrainRendererCreateResult;
     struct TerrainPick; // terrain_picking.hpp
 
-    // Draws the vertex terrain with GL 4.6 (ADR-0004, points 5, 6, 10): tileset as a texture array, heights
-    // and appearance as data textures, vertices pulled from gl_VertexID, light computed per vertex in the
-    // shader and quantised per tile texel, nearest texel sampling. Needs a current GL context for its whole
-    // lifetime.
+    // Draws the vertex terrain with GL 4.6 (ADR-0004, points 5, 6, 10; ADR-0006, points 5-8): the needed
+    // tileset sprites as a texture array, heights and tile looks as data textures, vertices pulled from
+    // gl_VertexID, each tile composed in one pass (base, animations, masked layers, light), light computed
+    // per vertex in the shader and quantised per tile texel, nearest texel sampling. Needs a current GL
+    // context for its whole lifetime.
     class TerrainRenderer {
     public:
-        // `tileset`: Tileset.rxx sprites in file order (sprite index i shows tile id i - 1). Slots that are
-        // empty or not 32 x 32 become transparent black layers. Sprites beyond GL_MAX_ARRAY_TEXTURE_LAYERS
-        // (at least 2048) are not uploaded; tile ids past the last layer show the last layer.
+        // `tileset`: Tileset.rxx sprites in file order (sprite index i shows tile id i - 1). Only the sprites
+        // buildTileAtlas() picks are uploaded; slots that are empty or not 32 x 32 become transparent black
+        // layers. Base tile ids past the uploaded base tiles show the last one. Fails when the needed
+        // sprites exceed GL_MAX_ARRAY_TEXTURE_LAYERS or `inputs.maskTiles` has a wrong size.
         [[nodiscard]] static TerrainRendererCreateResult create(std::span<const data::RxxSprite> tileset,
-                                                                TerrainStyle style);
+                                                                TerrainStyle style,
+                                                                const TerrainTileInputs& inputs = {});
 
         TerrainRenderer(TerrainRenderer&& other) noexcept;
         TerrainRenderer& operator=(TerrainRenderer&& other) noexcept;
@@ -75,18 +79,20 @@ namespace kr::render {
         TerrainRenderer& operator=(const TerrainRenderer&) = delete;
         ~TerrainRenderer();
 
-        // Tileset sprites uploaded as texture layers (tile ids 0 .. count - 1).
+        // Tileset sprites uploaded as texture layers (TileAtlas::layerTiles).
         [[nodiscard]] std::size_t tileLayerCount() const noexcept;
 
-        // Uploads the whole terrain; mapSeed picks the tile rotations.
-        void setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed);
+        // Uploads the whole terrain; mapSeed picks the rotations of computed looks. `saved` is the map
+        // file's look (tileLook()); one that does not fit the view is ignored.
+        void setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed, SavedTerrainLook saved = {});
 
-        // Uploads only what `dirty` covers (a size change falls back to setTerrain with the current seed).
+        // Uploads only what `dirty` covers (a size change falls back to setTerrain with the current seed and
+        // drops the saved look).
         void update(const sim::TerrainView& view, const sim::TerrainDirty& dirty);
 
-        // Draws into the current framebuffer; the caller sets glViewport to `viewport`. Nothing is drawn
-        // before setTerrain().
-        void draw(const TerrainCamera& camera, Viewport viewport) const;
+        // Draws into the current framebuffer; the caller sets glViewport to `viewport`. `tick` is the
+        // simulation tick, the phase of the tile animations. Nothing is drawn before setTerrain().
+        void draw(const TerrainCamera& camera, Viewport viewport, std::uint32_t tick) const;
 
         // Draws over the terrain: an outline of the picked tile that follows its heights and a marker on the
         // picked vertex. Same viewport contract as draw(); a pick off the uploaded map draws nothing.
