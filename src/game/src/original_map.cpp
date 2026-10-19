@@ -46,6 +46,21 @@ namespace kr::game {
             return {};
         }
 
+        // Record (x, y) holds the object of tile (x, y); the last column and row have no tile, so their
+        // objects are dropped. KaM Remake stores ids as u16 but only defines 0..255; a larger id has no
+        // definition and becomes "no object".
+        void copyObjects(const data::MapFile& map, sim::Terrain& terrain) {
+            for (std::int32_t y = 0; y < terrain.height(); ++y) {
+                for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                    const std::uint16_t object = map.tileAt(x, y).object;
+                    terrain.setTileObject(x, y,
+                                          object <= sim::Terrain::kNoObject
+                                              ? static_cast<std::uint8_t>(object)
+                                              : sim::Terrain::kNoObject);
+                }
+            }
+        }
+
         sim::Terrain buildTerrain(const data::MapFile& map) {
             sim::Terrain terrain(map.verticesX - 1, map.verticesY - 1);
             for (std::int32_t y = 0; y < map.verticesY; ++y) {
@@ -62,6 +77,7 @@ namespace kr::game {
                                                                        : sim::TerrainKind::Custom);
                 }
             }
+            copyObjects(map, terrain);
             return terrain;
         }
 
