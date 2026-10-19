@@ -70,6 +70,14 @@ TEST_CASE("pickTerrain follows a raised vertex", "[render][picking]") {
     CHECK(pickTerrain(terrain.view(), {10880, 6715}) == TerrainPick{4, 2, 4, 2});
 }
 
+TEST_CASE("pickTerrain splits a tile along the NW-SE diagonal", "[render][picking]") {
+    Terrain terrain(8, 8);
+    terrain.setVertexHeight(4, 4, 85); // SE of tile (3, 3), drawn at (10880, 6800)
+    // Triangle NW-SE-SW of tile (3, 3) reaches above its flat top edge; split NE-SW, the tile would not
+    // cover this point and the flat tile (3, 2) would show.
+    CHECK(pickTerrain(terrain.view(), {9500, 7800}) == TerrainPick{3, 3, 3, 3});
+}
+
 TEST_CASE("pickTerrain hits a vertex at the top height 255", "[render][picking]") {
     Terrain terrain(8, 8);
     terrain.setVertexHeight(4, 6, Terrain::kMaxHeight); // 4.5 tiles up: drawn at flat (10880, 4080)

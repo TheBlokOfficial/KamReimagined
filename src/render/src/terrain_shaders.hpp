@@ -46,7 +46,8 @@ out vec2 vLocal;      // tile-local texel coordinate, 0..32, map orientation
 flat out vec4 vLight; // corner lights: top-left, top-right, bottom-left, bottom-right
 flat out uvec4 vLook; // packed TileLook
 
-const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
+// Two triangles split along the NW-SE diagonal, as in KaM Remake.
+const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 0), ivec2(1, 1), ivec2(0, 1));
 
 float heightAt(ivec2 vertex) {
     return float(texelFetch(uHeights, vertex, 0).r);

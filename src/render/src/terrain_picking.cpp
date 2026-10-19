@@ -55,8 +55,9 @@ namespace kr::render {
                 corner(terrain, tileX, tileY + 1),
                 corner(terrain, tileX + 1, tileY + 1),
             };
-            if (!triangleContains(corners[0], corners[1], corners[2], point) &&
-                !triangleContains(corners[1], corners[3], corners[2], point)) {
+            // Split along the NW-SE diagonal, like the shader's kCorners.
+            if (!triangleContains(corners[0], corners[1], corners[3], point) &&
+                !triangleContains(corners[0], corners[3], corners[2], point)) {
                 return std::nullopt;
             }
             std::size_t nearest = 0;
