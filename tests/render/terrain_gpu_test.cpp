@@ -3,10 +3,10 @@
 // show it). They need a GL 4.6 driver; when no window or context can be created the tests are skipped, not
 // failed. Set KR_RENDER_DUMP_DIR to a directory to also get BMP screenshots of the real-tileset test.
 
+#include "gpu_test_support.hpp"
+
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
-#include <kr/platform/gl.hpp>
-#include <kr/platform/window.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -31,6 +31,9 @@
 
 namespace fs = std::filesystem;
 
+using gpu_test::createRenderer;
+using gpu_test::createWindowOrSkip;
+using gpu_test::OffscreenTarget;
 using kr::render::TerrainCamera;
 using kr::render::TerrainPick;
 using kr::render::TerrainRenderer;
@@ -43,65 +46,6 @@ namespace {
 
     constexpr Viewport kViewport{400, 300};
     constexpr std::array<std::int32_t, 4> kZooms{1, 2, 3, 4};
-
-    std::optional<kr::platform::Window> createWindowOrSkip() {
-        auto created = kr::platform::Window::create(160, 120, "kr_render_gpu_tests");
-        if (!created.ok()) {
-            SKIP("no GL 4.6 context: " + created.error);
-        }
-        return std::move(created.window);
-    }
-
-    // Offscreen RGBA8 colour target, so the result does not depend on the window's size, DPI or visibility.
-    class OffscreenTarget {
-    public:
-        explicit OffscreenTarget(Viewport size) : m_size(size) {
-            glCreateFramebuffers(1, &m_framebuffer);
-            glCreateRenderbuffers(1, &m_colour);
-            glNamedRenderbufferStorage(m_colour, GL_RGBA8, size.width, size.height);
-            glNamedFramebufferRenderbuffer(m_framebuffer, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, m_colour);
-        }
-        OffscreenTarget(const OffscreenTarget&) = delete;
-        OffscreenTarget& operator=(const OffscreenTarget&) = delete;
-        ~OffscreenTarget() {
-            glDeleteFramebuffers(1, &m_framebuffer);
-            glDeleteRenderbuffers(1, &m_colour);
-        }
-
-        [[nodiscard]] bool complete() const {
-            return glCheckNamedFramebufferStatus(m_framebuffer, GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-        }
-
-        // Returns RGBA rows top-down (screen order).
-        std::vector<std::uint8_t> render(const TerrainRenderer& renderer, const TerrainCamera& camera,
-                                         const std::optional<TerrainPick>& highlight = std::nullopt) {
-            glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
-            glViewport(0, 0, m_size.width, m_size.height);
-            glClearColor(1.0F, 0.0F, 1.0F, 1.0F);
-            glClear(GL_COLOR_BUFFER_BIT);
-            renderer.draw(camera, m_size);
-            if (highlight) {
-                renderer.drawHighlight(camera, m_size, *highlight);
-            }
-            const auto rowBytes = static_cast<std::size_t>(m_size.width) * 4;
-            std::vector<std::uint8_t> bottomUp(rowBytes * static_cast<std::size_t>(m_size.height));
-            glPixelStorei(GL_PACK_ALIGNMENT, 1);
-            glReadPixels(0, 0, m_size.width, m_size.height, GL_RGBA, GL_UNSIGNED_BYTE, bottomUp.data());
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            std::vector<std::uint8_t> topDown(bottomUp.size());
-            for (std::size_t row = 0; row < static_cast<std::size_t>(m_size.height); ++row) {
-                const std::size_t source = static_cast<std::size_t>(m_size.height) - 1 - row;
-                std::copy_n(bottomUp.begin() + static_cast<std::ptrdiff_t>(source * rowBytes), rowBytes,
-                            topDown.begin() + static_cast<std::ptrdiff_t>(row * rowBytes));
-            }
-            return topDown;
-        }
-
-    private:
-        Viewport m_size;
-        GLuint m_framebuffer = 0;
-        GLuint m_colour = 0;
-    };
 
     // Four opaque 32 x 32 tiles with texel detail; green never reaches 0, so no lighting can turn them
     // magenta.
@@ -131,13 +75,6 @@ namespace {
             kinds.push_back({static_cast<std::uint16_t>(kind % 4), kind});
         }
         return TerrainStyle(std::move(kinds));
-    }
-
-    TerrainRenderer createRenderer(std::span<const kr::data::RxxSprite> tileset, TerrainStyle style) {
-        auto created = TerrainRenderer::create(tileset, std::move(style));
-        INFO(created.error);
-        REQUIRE(created.ok());
-        return std::move(*created.renderer);
     }
 
     std::uint8_t spikyHeight(std::int32_t x, std::int32_t y) {

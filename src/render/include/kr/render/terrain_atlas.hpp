@@ -1,0 +1,76 @@
+#pragma once
+
+#include <kr/data/kam_tiles.hpp>
+#include <kr/data/tile_look.hpp>
+#include <kr/render/terrain_appearance.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace kr::render {
+
+    // Tileset data beyond the kind table that the terrain pass needs (ADR-0006, points 5-8). Every part may
+    // be empty: no mask images = transition layers are not drawn, no tile definitions = no animations and no
+    // water light. Read only during TerrainRenderer::create().
+    struct TerrainTileInputs {
+        // Tile id of each mask image, indexed by mask image number (data::TileLook); empty or
+        // data::kMaskImageCount entries.
+        std::span<const std::uint16_t> maskTiles;
+        // tiles.json definitions indexed by tile id (water flag, animation layers).
+        std::span<const data::TileDefinition> tiles;
+    };
+
+    // Tile id of the frame `layer` shows at simulation tick `tick`: Anims[(tick div Frames) mod n] - 1, the
+    // phase global to the map (ADR-0006, point 7). Frames 0 counts as 1; an empty layer or an id of 0 gives
+    // tile 0. The shader computes the same.
+    [[nodiscard]] std::uint16_t animFrameTile(const data::TileAnimLayer& layer, std::uint32_t tick) noexcept;
+
+    struct AnimationSource {
+        std::uint16_t tileId = 0; // tile whose AnimLayers are drawn
+        std::uint8_t rotation = 0;
+
+        friend bool operator==(const AnimationSource&, const AnimationSource&) = default;
+    };
+
+    // Whose animations a tile draws (ADR-0006, point 7, KaM Remake's VBO path): the base tile's, else those
+    // of the first layer whose kind's base tile has any, each with its own rotation. The shader mirrors it.
+    [[nodiscard]] std::optional<AnimationSource>
+    animationSource(const data::TileLook& look, const TerrainStyle& style,
+                    std::span<const data::TileDefinition> tiles) noexcept;
+
+    // Which Tileset.rxx sprite goes into which texture array layer, plus the per-tile table the shader reads.
+    // Layers [0, baseTileCount) hold tile ids 0 .. baseTileCount - 1, so a base tile id is its own layer;
+    // mask images and animation frames with larger ids follow, each id once, so ids above
+    // GL_MAX_ARRAY_TEXTURE_LAYERS work.
+    struct TileAtlas {
+        std::vector<std::uint16_t> layerTiles; // tile id uploaded into each layer
+        std::uint16_t baseTileCount = 0;       // <= kLookTileIdMask + 1
+        bool masksPresent = false;             // false = transition layers are skipped
+        std::array<std::uint32_t, data::kMaskImageCount> maskLayers{}; // layer of each mask image
+        // R32UI words. Word t < baseTileCount describes tile id t: bit 0 water, bits 1..3 animation layer
+        // count, bits 4.. offset of its first animation layer. An animation layer is a header word
+        // (Frames | frame count << 8) followed by the texture layer of every frame.
+        std::vector<std::uint32_t> tileInfo;
+    };
+
+    // Mask images of kind Gradient (the last of the 5 mask kinds, data::TileLook numbering) take their alpha
+    // from the mask's alpha channel instead of red.
+    inline constexpr std::uint8_t kFirstGradientMaskImage = 16;
+    static_assert(kFirstGradientMaskImage + 4 == data::kMaskImageCount);
+
+    inline constexpr std::uint32_t kTileInfoWaterBit = 1;
+    inline constexpr unsigned kTileInfoAnimCountShift = 1;
+    inline constexpr std::uint32_t kTileInfoMaxAnimLayers = 7;
+    inline constexpr unsigned kTileInfoOffsetShift = 4;
+
+    // `tilesetSize`: sprites in Tileset.rxx (tile ids 0 .. size - 1 exist). Base tiles cover every tile
+    // definition and every kind's base tile, or the whole tileset without definitions, capped at the 10-bit
+    // id range. Ids past the tileset still get a layer (it stays transparent black).
+    [[nodiscard]] TileAtlas buildTileAtlas(std::size_t tilesetSize, const TerrainStyle& style,
+                                           const TerrainTileInputs& inputs);
+
+}

@@ -1,31 +1,28 @@
 #pragma once
 
 #include <kr/data/terrain_kinds.hpp>
+#include <kr/data/tile_look.hpp>
 #include <kr/sim/terrain.hpp>
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
 
 namespace kr::render {
 
-    // What a tile looks like (ADR-0004, point 5): owned by render, derived from the sim's vertex kinds.
-    // Packed into 16 bits for the R16UI appearance texture: tile id in the low 14 bits, quarter turns
-    // clockwise (0..3) in the top 2 bits.
-    inline constexpr std::uint16_t kAppearanceTileIdMask = 0x3FFF;
-    inline constexpr unsigned kAppearanceRotationShift = 14;
+    // Packed data::TileLook as one RGBA16UI texel of the appearance texture (ADR-0006, point 5):
+    //   [0] base tile id (10 bits) | rotation << 10 | blendingLvl << 12
+    //   [1..3] layer: kind (5 bits) | mask image << 5 | rotation << 10 | corners << 12; kind 0 = no layer
+    // The shaders decode exactly this layout; the unit test pins it.
+    using PackedTileLook = std::array<std::uint16_t, 4>;
 
-    [[nodiscard]] constexpr std::uint16_t packAppearance(std::uint16_t tileId,
-                                                         std::uint8_t rotation) noexcept {
-        return static_cast<std::uint16_t>((tileId & kAppearanceTileIdMask) |
-                                          ((rotation & 3U) << kAppearanceRotationShift));
-    }
-    [[nodiscard]] constexpr std::uint16_t appearanceTileId(std::uint16_t appearance) noexcept {
-        return static_cast<std::uint16_t>(appearance & kAppearanceTileIdMask);
-    }
-    [[nodiscard]] constexpr std::uint8_t appearanceRotation(std::uint16_t appearance) noexcept {
-        return static_cast<std::uint8_t>(appearance >> kAppearanceRotationShift);
-    }
+    inline constexpr std::uint16_t kLookTileIdMask = 0x3FF;
+    inline constexpr std::uint8_t kLookKindMask = 0x1F;
+    inline constexpr std::uint8_t kLookMaskImageMask = 0x1F;
+
+    [[nodiscard]] PackedTileLook packTileLook(const data::TileLook& look) noexcept;
+    [[nodiscard]] data::TileLook unpackTileLook(const PackedTileLook& packed) noexcept;
 
     // Per-kind look loaded from data (assets_src/terrain/terrain_kinds.json). Kinds the table does not know
     // fall back to kind 0 (Custom), so a newer map never makes rendering index out of range.
@@ -43,6 +40,17 @@ namespace kr::render {
         std::vector<data::TerrainBaseTile> m_kinds;
     };
 
+    // Look of a map as saved in its file (ADR-0006, point 2), owned by the presentation side: game loads it
+    // with the map and hands it to render. Empty = the map has none.
+    struct SavedTerrainLook {
+        std::vector<data::TileLook> looks;      // W * H, row-major by tile
+        std::vector<std::uint8_t> kindSnapshot; // (W + 1) * (H + 1) vertex kinds when the map was loaded
+
+        [[nodiscard]] bool empty() const noexcept { return looks.empty(); }
+        // True when both arrays have the sizes of `view`; a saved look of another size is ignored.
+        [[nodiscard]] bool fits(const sim::TerrainView& view) const noexcept;
+    };
+
     // Fixed integer hash of a tile position and the map seed (ADR-0004, point 8). Part of the visible output:
     // changing it reshuffles every map's tile rotations, which the pinned test catches.
     [[nodiscard]] std::uint32_t tileVariantHash(std::int32_t x, std::int32_t y,
@@ -54,11 +62,20 @@ namespace kr::render {
     [[nodiscard]] std::uint8_t dominantTileKind(const sim::TerrainView& view, const TerrainStyle& style,
                                                 std::int32_t x, std::int32_t y) noexcept;
 
-    // Appearance of tile (x, y): the dominant kind's base tile, rotated by tileVariantHash. Transitions
-    // between kinds are not drawn yet. Same precondition as dominantTileKind.
-    [[nodiscard]] std::uint16_t tileAppearance(const sim::TerrainView& view, const TerrainStyle& style,
-                                               std::int32_t x, std::int32_t y,
-                                               std::uint64_t mapSeed) noexcept;
+    // Look computed from the corners alone: the dominant kind's base tile, rotated by tileVariantHash, no
+    // layers. A stand-in until ADR-0006 point 3 (Combo tiles and mask layers) replaces it. Same precondition
+    // as dominantTileKind.
+    [[nodiscard]] data::TileLook computedTileLook(const sim::TerrainView& view, const TerrainStyle& style,
+                                                  std::int32_t x, std::int32_t y,
+                                                  std::uint64_t mapSeed) noexcept;
+
+    // Effective look of tile (x, y) (ADR-0006, point 2): the saved look while the 4 corner kinds equal the
+    // snapshot, otherwise the computed one. A tile with a Custom corner (waterfalls, bridges) is never
+    // computed: it keeps its saved look whatever the corners, and without one shows tile 0. A saved look that
+    // does not fit the view counts as none. Same precondition as dominantTileKind.
+    [[nodiscard]] data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
+                                          const SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
+                                          std::uint64_t mapSeed) noexcept;
 
     // Half-open rectangle in tile coordinates: [x0, x1) x [y0, y1).
     struct TileRect {
@@ -72,9 +89,10 @@ namespace kr::render {
         friend constexpr bool operator==(const TileRect&, const TileRect&) = default;
     };
 
-    // Fills out[y * width + x] for every tile in `rect` (clipped to the map). Precondition: out.size() equals
-    // width * height of the view.
-    void computeAppearances(const sim::TerrainView& view, const TerrainStyle& style, std::uint64_t mapSeed,
-                            TileRect rect, std::span<std::uint16_t> out) noexcept;
+    // Fills out[y * width + x] with tileLook() for every tile in `rect` (clipped to the map). Precondition:
+    // out.size() equals width * height of the view.
+    void computeTileLooks(const sim::TerrainView& view, const TerrainStyle& style,
+                          const SavedTerrainLook& saved, std::uint64_t mapSeed, TileRect rect,
+                          std::span<data::TileLook> out) noexcept;
 
 }

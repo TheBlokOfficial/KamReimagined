@@ -232,7 +232,8 @@ namespace kr::game {
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
-                    m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height});
+                    m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height},
+                                           m_world.tickCount());
                     if (m_hover) {
                         m_terrainRenderer.drawHighlight(m_camera.terrainCamera(), {size.width, size.height},
                                                         *m_hover);
@@ -315,12 +316,6 @@ namespace kr::game {
         if (!terrainRenderer.ok()) {
             std::fprintf(stderr, "error: %s\n", terrainRenderer.error.c_str());
             return 1;
-        }
-        if (const std::size_t layers = terrainRenderer.renderer->tileLayerCount();
-            layers < assets->tileset.size()) {
-            // Base tiles are all far below the limit; only later sprites (transition masks) are missing.
-            std::fprintf(stderr, "warning: GPU holds %zu of the %zu tileset sprites\n", layers,
-                         assets->tileset.size());
         }
         assets.reset(); // the tileset now lives on the GPU
         Application application(std::move(*created.window), std::move(*terrainRenderer.renderer), options);
