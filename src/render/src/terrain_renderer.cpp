@@ -382,6 +382,8 @@ namespace kr::render {
         impl.heights = createDataTexture(GL_R8UI, view.vertexWidth(), view.vertexHeight());
         impl.appearance = createDataTexture(GL_RGBA16UI, view.width, view.height);
         impl.overlays = createDataTexture(GL_R16UI, view.width, view.height);
+        // Storage starts undefined, and refreshOverlays() may upload nothing: every tile must read as none.
+        glClearTexImage(impl.overlays.get(), 0, GL_RED_INTEGER, GL_UNSIGNED_SHORT, nullptr);
         const std::size_t tileCount =
             static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height);
         impl.looks.assign(tileCount, data::TileLook{});

@@ -9,8 +9,7 @@ namespace kr::render::shaders {
     // `#version` line and `kTileTexels`, `kTexelsPerHeight` (terrain_renderer.hpp), so the drawn lift and the
     // picker's lift share one definition; `kTileInfoRowWords`, `kFirstGradientImage`, `kTileInfoDitherBit`,
     // `kTileInfoOffsetShift` (terrain_atlas.hpp); `kOverlayLayerMask`, `kOverlayRotationShift` (the overlay
-    // texel
-    // layout, terrain_renderer.cpp).
+    // texel layout, terrain_renderer.cpp).
 
     // Shared by both terrain stages, placed after the preamble: the per-tile-id table of TileAtlas::tileInfo
     // (water bit, water dither mask, animation layers), stored kTileInfoRowWords words per texture row.
