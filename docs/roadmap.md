@@ -41,10 +41,14 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 
 1. **D3 (użytkownik):** #6 szum na krawędziach masek, domyślnie bez szumu. Do pokazania w grze: przejścia masek na mapie generowanej lub w edytorze.
 2. **Przekątna siatki NW–SE (render, picking, testy)** (część a notatki).
-3. **Ocena wizualna TSK01** przez użytkownika: `kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`. Przy okazji sprawdzić zaciemnienie brzegu (#8) i światło wody (#9, do ponownej oceny).
-4. **Obiekty mapy** (drzewa, kamienie) jako sprite'y: czytnik `mapelem.dat`, mapa nazw obiektów, warstwa obiektów w `render`. Research: [sprites-mapelem.md](research/kam-remake/sprites-mapelem.md).
-5. **Nakładki kafla** (drogi, pola) z overlay w pliku `.map`.
-6. **Chore:** test `platform.Clock` raz nie przeszedł przy równoległym uruchomieniu (przechodzi 20 razy osobno). Ustalić przyczynę (zależność od czasu lub obciążenia) i naprawić.
-7. **Chore:** `tools/session-metrics/session_metrics.ps1` ma dla każdego subagenta pokazywać typ, maxTurns, flagę przy przekroczeniu limitu tur lub zatrzymaniu oraz sumę wejścia dla całej sesji. Żądanie z przeglądów sesji 3 i 6: [docs/process/session-reviews/](process/session-reviews/).
+3. **Kamera jak w Remake'u** (decyzja D3 z 2026-10-19; reguły w [deviations.md #7](design/deviations.md)):
+   - (a) Research `kam-researcher`: `src/gui/KM_Viewport.pas` w `D:\Projekty\kam_remake_ref`. `SetZoom` (l. 114–142) ma trzy warianty minimalnego zoomu, `SetPosition` (l. 201–242) trzy warianty granic, oraz `TopPad`. Krok zoomu kółkiem i klawiszami: l. 469 i `gui/KM_InterfaceGame.pas:583`. Ustalić: który wariant dotyczy zwykłej gry, krok mnożnikowy, limity zoomu i zachowanie klawiszy.
+   - (b) Implementacja w `game` (kamera) i `render` (zoom niecałkowity, `visibleTiles`, picking); testy granic i kroków.
+   - (c) Ocena wizualna użytkownika: migotanie tekseli przy niecałkowitym zoomie.
+4. **Ocena wizualna TSK01** przez użytkownika: `kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`. Przy okazji sprawdzić zaciemnienie brzegu (#8) i światło wody (#9, do ponownej oceny).
+5. **Obiekty mapy** (drzewa, kamienie) jako sprite'y: czytnik `mapelem.dat`, mapa nazw obiektów, warstwa obiektów w `render`. Research: [sprites-mapelem.md](research/kam-remake/sprites-mapelem.md).
+6. **Nakładki kafla** (drogi, pola) z overlay w pliku `.map`.
+7. **Chore:** test `platform.Clock` raz nie przeszedł przy równoległym uruchomieniu (przechodzi 20 razy osobno). Ustalić przyczynę (zależność od czasu lub obciążenia) i naprawić.
+8. **Chore:** `tools/session-metrics/session_metrics.ps1` ma dla każdego subagenta pokazywać typ, maxTurns, flagę przy przekroczeniu limitu tur lub zatrzymaniu oraz sumę wejścia dla całej sesji. Żądanie z przeglądów sesji 3 i 6: [docs/process/session-reviews/](process/session-reviews/).
 
 Odłożone do czasu, aż będą potrzebne do kolejnego widocznego kroku: czytniki `.dat`, importer `tools/asset_import` i `assets_src/` w pełnym zakresie, szkielet encji w `sim` (`EntityId<T>`, `Archive`, hash hierarchiczny z chunkami `terrainRoot`), research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG, `GenerateAddnData` (edytor i mapy bez ADDN).
