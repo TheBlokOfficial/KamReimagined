@@ -23,7 +23,8 @@ kr_add_tests(data
         data/kam_tiles_test.cpp
         data/terrain_transitions_test.cpp
         data/tile_look_conversion_test.cpp
-        data/tile_look_kam_remake_test.cpp)
+        data/tile_look_kam_remake_test.cpp
+        data/tile_overlays_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects")
@@ -48,7 +49,8 @@ kr_add_tests(render
         render/terrain_atlas_test.cpp
         render/terrain_view_math_test.cpp
         render/terrain_picking_test.cpp
-        render/map_object_layer_test.cpp)
+        render/map_object_layer_test.cpp
+        render/tile_overlays_test.cpp)
 target_compile_definitions(kr_render_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
 
@@ -82,7 +84,9 @@ add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp)
 target_link_libraries(kr_game_gpu_tests PRIVATE kr::game Catch2::Catch2WithMain)
 target_compile_definitions(kr_game_gpu_tests PRIVATE
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
-    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
+    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
+    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
+    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects")
 kr_set_warnings(kr_game_gpu_tests)
 catch_discover_tests(kr_game_gpu_tests
     TEST_PREFIX "game.gpu."

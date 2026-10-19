@@ -31,7 +31,7 @@ namespace kr::render {
             return static_cast<std::uint16_t>(std::min<std::size_t>(count, std::size_t{kLookTileIdMask} + 1));
         }
 
-        // Tile ids that need a layer of their own: masks and animation frames past the base tiles.
+        // Tile ids that need a layer of their own: masks, animation frames and overlays past the base tiles.
         std::set<std::uint16_t> extraTiles(std::uint16_t baseTileCount, const TerrainTileInputs& inputs,
                                            bool masksPresent) {
             std::set<std::uint16_t> extra;
@@ -42,6 +42,11 @@ namespace kr::render {
             };
             if (masksPresent) {
                 std::for_each(inputs.maskTiles.begin(), inputs.maskTiles.end(), add);
+            }
+            if (inputs.overlays != nullptr) {
+                for (const data::OverlayTile& entry : overlayEntries(*inputs.overlays)) {
+                    add(entry.tile);
+                }
             }
             for (std::size_t id = 0; id < std::min<std::size_t>(inputs.tiles.size(), baseTileCount); ++id) {
                 for (const data::TileAnimLayer& layer : inputs.tiles[id].animLayers) {
@@ -263,10 +268,19 @@ namespace kr::render {
             extraLayers.emplace(tileId, static_cast<std::uint32_t>(atlas.layerTiles.size()));
             atlas.layerTiles.push_back(tileId);
         }
+        const auto layerOf = [&](std::uint16_t tileId) -> std::uint32_t {
+            return tileId < atlas.baseTileCount ? std::uint32_t{tileId} : extraLayers.at(tileId);
+        };
         if (atlas.masksPresent) {
             for (std::size_t image = 0; image < atlas.maskLayers.size(); ++image) {
-                const std::uint16_t tileId = inputs.maskTiles[image];
-                atlas.maskLayers[image] = tileId < atlas.baseTileCount ? tileId : extraLayers.at(tileId);
+                atlas.maskLayers[image] = layerOf(inputs.maskTiles[image]);
+            }
+        }
+        atlas.overlaysPresent = inputs.overlays != nullptr;
+        if (atlas.overlaysPresent) {
+            const auto entries = overlayEntries(*inputs.overlays);
+            for (std::size_t entry = 0; entry < entries.size(); ++entry) {
+                atlas.overlayLayers[entry] = layerOf(entries[entry].tile);
             }
         }
 

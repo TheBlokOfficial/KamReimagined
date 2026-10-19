@@ -1,10 +1,13 @@
 #include <kr/core/version.hpp>
 #include <kr/data/kam_tiles.hpp>
+#include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
+#include <kr/data/map_object_rules.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look_conversion.hpp>
+#include <kr/data/tile_overlays.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/camera.hpp>
 #include <kr/game/fixed_step_loop.hpp>
@@ -116,22 +119,23 @@ namespace kr::game {
             std::vector<std::uint16_t> maskTiles;
             std::vector<data::TileDefinition> tileDefinitions;
             std::vector<data::RxxSprite> tileset;
+            // Road and dig stage pictures; none = overlays are not drawn.
+            std::optional<data::TileOverlayRules> overlays;
             // Map object sprites and definitions; empty trees = objects are not drawn.
             std::vector<data::RxxSprite> trees;
             render::MapElementTable mapElements{};
+            bool mapElementsLoaded = false;
+            // Rules a --map's mission needs besides the above; without object rules or map elements the
+            // mission is left out.
+            data::TerrainKindTable terrainKinds;
+            std::optional<data::MapObjectRuleTable> objectRules;
         };
 
         // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
-        // without their files the game still runs, only without them.
+        // without their files the game still runs, only without them. mapelem.dat also serves missions.
         void loadMapObjectAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
             const std::filesystem::path treesPath = kamDir / "data" / "Sprites" / "Trees_a.rxx";
             const std::filesystem::path elementsPath = kamDir / "data" / "defines" / "mapelem.dat";
-            auto trees = data::readRxx(treesPath, data::RxxLayout::Standard);
-            if (!trees.ok()) {
-                std::fprintf(stderr, "warning: cannot load '%s': %s; map objects are not drawn\n",
-                             treesPath.string().c_str(), std::string(data::toString(trees.error)).c_str());
-                return;
-            }
             const auto elements = data::readMapElements(elementsPath);
             if (!elements.ok()) {
                 std::fprintf(stderr, "warning: cannot load '%s': %s; map objects are not drawn\n",
@@ -141,8 +145,33 @@ namespace kr::game {
                                  .c_str());
                 return;
             }
-            assets.trees = std::move(trees.file.sprites);
             assets.mapElements = elements.elements;
+            assets.mapElementsLoaded = true;
+            auto trees = data::readRxx(treesPath, data::RxxLayout::Standard);
+            if (!trees.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; map objects are not drawn\n",
+                             treesPath.string().c_str(), std::string(data::toString(trees.error)).c_str());
+                return;
+            }
+            assets.trees = std::move(trees.file.sprites);
+        }
+
+        // Our own data files the game can run without: their absence only leaves roads or missions out.
+        void loadOptionalGameData(const ApplicationOptions& options, StartupAssets& assets) {
+            auto overlays = data::readTileOverlayRules(options.dataDir / "terrain" / "overlays.json");
+            if (overlays.ok()) {
+                assets.overlays = overlays.rules;
+            } else {
+                std::fprintf(stderr, "warning: %s; roads and dig stages are not drawn\n",
+                             overlays.error.toString().c_str());
+            }
+            auto objectRules = data::readMapObjectRules(options.dataDir / "objects" / "map_objects.json");
+            if (objectRules.ok()) {
+                assets.objectRules = std::move(objectRules.table);
+            } else {
+                std::fprintf(stderr, "warning: %s; map missions are not loaded\n",
+                             objectRules.error.toString().c_str());
+            }
         }
 
         std::filesystem::path resolveKamDir(const ApplicationOptions& options) {
@@ -199,9 +228,14 @@ namespace kr::game {
                                  .maskTiles = std::move(maskTiles.tileIds),
                                  .tileDefinitions = std::move(tileDefinitions.tiles),
                                  .tileset = std::move(tileset.file.sprites),
+                                 .overlays = std::nullopt,
                                  .trees = {},
-                                 .mapElements = {}};
+                                 .mapElements = {},
+                                 .mapElementsLoaded = false,
+                                 .terrainKinds = terrainKinds.table,
+                                 .objectRules = std::nullopt};
             loadMapObjectAssets(kamDir, assets);
+            loadOptionalGameData(options, assets);
             return assets;
         }
 
@@ -219,24 +253,35 @@ namespace kr::game {
                                           assets.mapElements);
         }
 
-        // The world the game starts on: the --map file with its saved look, or a generated one without.
+        OriginalMapResult loadMapWithMission(const std::filesystem::path& mapPath,
+                                             const StartupAssets& assets, std::string& missionNote) {
+            if (!assets.objectRules || !assets.mapElementsLoaded) {
+                return loadMapFile(mapPath, assets.transitions, nullptr, missionNote);
+            }
+            const MissionTerrainRules rules{*assets.objectRules, assets.terrainKinds, assets.tileDefinitions,
+                                            assets.mapElements};
+            return loadMapFile(mapPath, assets.transitions, &rules, missionNote);
+        }
+
+        // The world the game starts on: the --map file with its saved look and its mission, or a generated
+        // one without.
         std::optional<OriginalMap> loadStartingMap(const ApplicationOptions& options,
-                                                   const data::TerrainTransitions& transitions,
-                                                   std::string& error) {
+                                                   const StartupAssets& assets, std::string& error) {
             if (options.mapPath.empty()) {
                 return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.seed}), {}};
             }
-            const std::string where = "cannot load map '" + options.mapPath.string() + "': ";
-            const data::MapReadResult file = data::readMap(options.mapPath);
-            if (!file.ok()) {
-                error =
-                    where + (file.message.empty() ? std::string(data::toString(file.error)) : file.message);
+            std::string missionNote;
+            OriginalMapResult loaded = loadMapWithMission(options.mapPath, assets, missionNote);
+            if (!loaded.ok()) {
+                error = "cannot load map '" + options.mapPath.string() + "': " + loaded.error;
                 return std::nullopt;
             }
-            OriginalMapResult loaded = loadOriginalMap(file.file, transitions);
-            if (!loaded.ok()) {
-                error = where + loaded.error;
-                return std::nullopt;
+            if (!missionNote.empty()) {
+                std::fprintf(stderr, "warning: %s; the map starts without its mission\n",
+                             missionNote.c_str());
+            } else {
+                std::fprintf(stderr, "mission: %zu road tiles, %zu fields\n", loaded.mission.roads,
+                             loaded.mission.fields);
             }
             return std::move(loaded.map);
         }
@@ -440,7 +485,7 @@ namespace kr::game {
             std::fprintf(stderr, "error: %s\n", error.c_str());
             return 1;
         }
-        auto start = loadStartingMap(options, assets->transitions, error);
+        auto start = loadStartingMap(options, *assets, error);
         if (!start) {
             std::fprintf(stderr, "error: %s\n", error.c_str());
             return 1;
@@ -454,7 +499,9 @@ namespace kr::game {
         auto terrainRenderer = render::TerrainRenderer::create(
             assets->tileset,
             render::TerrainStyle(std::move(assets->baseTiles), std::move(assets->transitions)),
-            render::TerrainTileInputs{.maskTiles = assets->maskTiles, .tiles = assets->tileDefinitions});
+            render::TerrainTileInputs{.maskTiles = assets->maskTiles,
+                                      .tiles = assets->tileDefinitions,
+                                      .overlays = assets->overlays ? &*assets->overlays : nullptr});
         if (!terrainRenderer.ok()) {
             std::fprintf(stderr, "error: %s\n", terrainRenderer.error.c_str());
             return 1;

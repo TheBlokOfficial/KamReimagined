@@ -506,3 +506,44 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
     WARN(std::to_string(loaded) + " missions loaded: " + std::to_string(roads) + " road tiles, " +
          std::to_string(fields) + " fields. " + tsk01);
 }
+
+TEST_CASE("loadMapFile starts TSK01 with the mission next to it", "[game][mission][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path defines = fs::path(kamDir) / "data" / "defines";
+    const auto elements = kr::data::readMapElements(defines / "mapelem.dat");
+    REQUIRE(elements.ok());
+    const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
+    REQUIRE(tiles.ok());
+    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements};
+    const fs::path mapPath = fs::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK01" / "TSK01.map";
+    const auto roadTiles = [](const kr::game::OriginalMapResult& result) {
+        return std::ranges::count(result.map->terrain.overlays(),
+                                  static_cast<std::uint8_t>(kr::sim::TileOverlay::Road));
+    };
+
+    std::string note;
+    const auto withMission = kr::game::loadMapFile(mapPath, transitions(), &rules, note);
+    INFO(withMission.error);
+    REQUIRE(withMission.ok());
+    CHECK(note.empty());
+    CHECK(withMission.mission.roads > 0);
+    CHECK(roadTiles(withMission) > 0);
+
+    const auto withoutRules = kr::game::loadMapFile(mapPath, transitions(), nullptr, note);
+    REQUIRE(withoutRules.ok());
+    CHECK_FALSE(note.empty());
+    CHECK(roadTiles(withoutRules) < roadTiles(withMission));
+
+    // The same map alone, without its .dat.
+    const fs::path alone = fs::temp_directory_path() / "kr_original_map_test" / "TSK01.map";
+    fs::create_directories(alone.parent_path());
+    fs::copy_file(mapPath, alone, fs::copy_options::overwrite_existing);
+    const auto withoutMission = kr::game::loadMapFile(alone, transitions(), &rules, note);
+    fs::remove_all(alone.parent_path());
+    REQUIRE(withoutMission.ok());
+    CHECK(note.find("no mission script") != std::string::npos);
+    CHECK(roadTiles(withoutMission) < roadTiles(withMission));
+}

@@ -5,12 +5,14 @@
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
+#include <kr/render/tile_overlays.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,6 +34,12 @@ namespace kr::render {
         // within every GL_MAX_TEXTURE_SIZE.
         constexpr std::uint32_t kTileInfoRowWords = 1024;
 
+        // A tile's overlay as one R16UI texel: 0 = none, else the drawn bit, the rotation and the texture
+        // layer of its picture. The terrain shaders decode it.
+        constexpr std::uint16_t kOverlayDrawnBit = 0x8000;
+        constexpr unsigned kOverlayRotationShift = 13;
+        constexpr std::uint32_t kOverlayLayerMask = (1U << kOverlayRotationShift) - 1;
+
         // Prepended to every shader source (terrain_shaders.hpp): the constants shared with C++.
         std::string shaderPreamble() {
             return "#version 460 core\nconst float kTileTexels = " + std::to_string(kTileTexels) +
@@ -40,14 +48,36 @@ namespace kr::render {
                    ".0;\nconst uint kTileInfoRowWords = " + std::to_string(kTileInfoRowWords) +
                    "u;\nconst uint kFirstGradientImage = " + std::to_string(kFirstGradientMaskImage) +
                    "u;\nconst uint kTileInfoDitherBit = " + std::to_string(kTileInfoDitherBit) +
-                   "u;\nconst uint kTileInfoOffsetShift = " + std::to_string(kTileInfoOffsetShift) + "u;\n";
+                   "u;\nconst uint kTileInfoOffsetShift = " + std::to_string(kTileInfoOffsetShift) +
+                   "u;\nconst uint kOverlayLayerMask = " + std::to_string(kOverlayLayerMask) +
+                   "u;\nconst uint kOverlayRotationShift = " + std::to_string(kOverlayRotationShift) + "u;\n";
+        }
+
+        // The texel of every overlayEntries() picture; all 0 (nothing drawn) without overlay rules or for a
+        // layer the texel cannot hold.
+        std::array<std::uint16_t, kOverlayEntryCount> overlayTexels(const TileAtlas& atlas,
+                                                                    const data::TileOverlayRules* rules) {
+            std::array<std::uint16_t, kOverlayEntryCount> texels{};
+            if (!atlas.overlaysPresent || rules == nullptr) {
+                return texels;
+            }
+            const auto entries = overlayEntries(*rules);
+            for (std::size_t entry = 0; entry < entries.size(); ++entry) {
+                const std::uint32_t layer = atlas.overlayLayers[entry];
+                if (layer <= kOverlayLayerMask) {
+                    texels[entry] = static_cast<std::uint16_t>(
+                        kOverlayDrawnBit | ((entries[entry].rotation & 3U) << kOverlayRotationShift) | layer);
+                }
+            }
+            return texels;
         }
 
         enum TextureUnit : GLuint {
             kHeightsUnit = 0,
             kAppearanceUnit = 1,
             kTilesUnit = 2,
-            kTileInfoUnit = 3
+            kTileInfoUnit = 3,
+            kOverlaysUnit = 4
         };
 
         GlTexture createDataTexture(GLenum internalFormat, GLsizei width, GLsizei height) {
@@ -119,6 +149,7 @@ namespace kr::render {
         GlTexture heights;
         GlTexture appearance;
         GlTexture tileInfo;
+        GlTexture overlays;
 
         GLint mapSizeLocation = -1;
         GLint firstTileLocation = -1;
@@ -149,6 +180,8 @@ namespace kr::render {
         SavedTerrainLook saved;
         std::vector<data::TileLook> looks;  // effective look of every tile
         std::vector<PackedTileLook> packed; // looks as uploaded, so dirty rectangles can be re-uploaded
+        std::array<std::uint16_t, kOverlayEntryCount> overlayTexels{}; // overlayTexels()
+        std::vector<std::uint16_t> overlayPacked;                      // per tile, as uploaded
 
         explicit Impl(TerrainStyle terrainStyle) : style(std::move(terrainStyle)) {}
 
@@ -234,6 +267,24 @@ namespace kr::render {
             }
             uploadRect(appearance.get(), GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, packed.data(), view.width,
                        clipped.x0, clipped.y0, clipped.x1, clipped.y1);
+            // A road's picture depends on its 4 neighbours, so the ring around the rectangle changes with it.
+            refreshOverlays(view, {clipped.x0 - 1, clipped.y0 - 1, clipped.x1 + 1, clipped.y1 + 1});
+        }
+
+        void refreshOverlays(const sim::TerrainView& view, const TileRect& rect) {
+            const TileRect clipped{std::max(rect.x0, 0), std::max(rect.y0, 0), std::min(rect.x1, view.width),
+                                   std::min(rect.y1, view.height)};
+            if (clipped.empty() || view.overlays.size() != overlayPacked.size()) {
+                return;
+            }
+            for (std::int32_t y = clipped.y0; y < clipped.y1; ++y) {
+                for (std::int32_t x = clipped.x0; x < clipped.x1; ++x) {
+                    const std::optional<std::size_t> entry = overlayEntryAt(view, x, y);
+                    overlayPacked[view.tileIndex(x, y)] = entry ? overlayTexels[*entry] : std::uint16_t{0};
+                }
+            }
+            uploadRect(overlays.get(), GL_RED_INTEGER, GL_UNSIGNED_SHORT, overlayPacked.data(), view.width,
+                       clipped.x0, clipped.y0, clipped.x1, clipped.y1);
         }
     };
 
@@ -261,6 +312,7 @@ namespace kr::render {
 
         auto impl = std::make_unique<Impl>(std::move(style));
         impl->layerCount = atlas.layerTiles.size();
+        impl->overlayTexels = overlayTexels(atlas, inputs.overlays);
         const std::string preamble = shaderPreamble();
         impl->program =
             linkProgram("terrain", {preamble.c_str(), shaders::kTileInfo, shaders::kTerrainVertex},
@@ -329,10 +381,14 @@ namespace kr::render {
         impl.saved = saved.fits(view) ? std::move(saved) : SavedTerrainLook{};
         impl.heights = createDataTexture(GL_R8UI, view.vertexWidth(), view.vertexHeight());
         impl.appearance = createDataTexture(GL_RGBA16UI, view.width, view.height);
+        impl.overlays = createDataTexture(GL_R16UI, view.width, view.height);
+        // Storage starts undefined, and refreshOverlays() may upload nothing: every tile must read as none.
+        glClearTexImage(impl.overlays.get(), 0, GL_RED_INTEGER, GL_UNSIGNED_SHORT, nullptr);
         const std::size_t tileCount =
             static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height);
         impl.looks.assign(tileCount, data::TileLook{});
         impl.packed.assign(tileCount, PackedTileLook{});
+        impl.overlayPacked.assign(tileCount, 0);
         impl.uploadHeights(view, {0, 0, view.vertexWidth(), view.vertexHeight()});
         impl.refreshAppearance(view, {0, 0, view.width, view.height});
     }
@@ -388,6 +444,7 @@ namespace kr::render {
         glBindTextureUnit(kAppearanceUnit, impl.appearance.get());
         glBindTextureUnit(kTilesUnit, impl.tiles.get());
         glBindTextureUnit(kTileInfoUnit, impl.tileInfo.get());
+        glBindTextureUnit(kOverlaysUnit, impl.overlays.get());
         const GLsizei tileCount = (range.x1 - range.x0) * (range.y1 - range.y0);
         glDrawArrays(GL_TRIANGLES, 0, 6 * tileCount);
         glBindVertexArray(0);
