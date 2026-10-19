@@ -19,11 +19,24 @@ TEST_CASE("Clock starts near zero and never goes backwards", "[platform][clock]"
     }
 }
 
+// Bracketed by steady_clock readings rather than a sleep, whose length the OS does not guarantee.
 TEST_CASE("Clock measures elapsed time in nanoseconds", "[platform][clock]") {
+    using std::chrono::steady_clock;
+    const auto toNs = [](steady_clock::duration duration) {
+        return static_cast<std::int64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(duration).count());
+    };
     const Clock clock;
+    const auto outerStart = steady_clock::now();
     const std::int64_t start = clock.nowNs();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    const auto innerStart = steady_clock::now();
+    while (steady_clock::now() - innerStart < std::chrono::milliseconds(20)) {
+        std::this_thread::yield();
+    }
+    const auto innerEnd = steady_clock::now();
     const std::int64_t elapsed = clock.nowNs() - start;
-    CHECK(elapsed >= 15'000'000); // sleep may wake a little early on coarse timers
-    CHECK(elapsed < 5'000'000'000);
+    const auto outerEnd = steady_clock::now();
+    CHECK(elapsed >= toNs(innerEnd - innerStart));
+    CHECK(elapsed >= 20'000'000);
+    CHECK(elapsed <= toNs(outerEnd - outerStart));
 }
