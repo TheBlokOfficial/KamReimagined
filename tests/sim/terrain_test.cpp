@@ -55,3 +55,26 @@ TEST_CASE("Tile objects are part of the terrain state hash", "[sim][terrain][obj
     withObject.setTileObject(2, 3, Terrain::kNoObject);
     CHECK(terrainHash(plain) == terrainHash(withObject));
 }
+
+TEST_CASE("Tile overlays start as None, are stored per tile and shown in the view",
+          "[sim][terrain][overlay]") {
+    Terrain terrain(5, 3);
+    REQUIRE(terrain.overlays().size() == std::size_t{15});
+    CHECK(terrain.overlayAt(4, 2) == kr::sim::TileOverlay::None);
+    terrain.setTileOverlay(4, 1, kr::sim::TileOverlay::Road);
+    terrain.setTileOverlay(0, 2, kr::sim::TileOverlay::Dig3);
+    CHECK(terrain.overlayAt(4, 1) == kr::sim::TileOverlay::Road);
+    CHECK(terrain.overlayAt(0, 2) == kr::sim::TileOverlay::Dig3);
+    const kr::sim::TerrainView view = terrain.view();
+    CHECK(view.overlays[view.tileIndex(4, 1)] == 5); // the .map overlay byte value
+    CHECK(view.overlays[view.tileIndex(0, 2)] == 3);
+}
+
+TEST_CASE("Tile overlays are part of the terrain state hash", "[sim][terrain][overlay]") {
+    const Terrain plain(4, 4);
+    Terrain withRoad(4, 4);
+    withRoad.setTileOverlay(1, 2, kr::sim::TileOverlay::Road);
+    CHECK(terrainHash(plain) != terrainHash(withRoad));
+    withRoad.setTileOverlay(1, 2, kr::sim::TileOverlay::None);
+    CHECK(terrainHash(plain) == terrainHash(withRoad));
+}
