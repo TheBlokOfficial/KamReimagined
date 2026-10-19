@@ -55,6 +55,42 @@ namespace {
         return map;
     }
 
+    struct ObjectCounts {
+        std::size_t onTiles = 0;      // tiles of converted maps holding an object
+        std::size_t onEdge = 0;       // last column / row records (no tile) with an object, all maps
+        std::size_t mapsWithEdge = 0; // maps with at least one such record
+        std::size_t aboveByte = 0;    // records with an id above 255, all maps
+    };
+
+    void countEdgeObjects(const kr::data::MapFile& map, ObjectCounts& counts) {
+        std::size_t onEdge = 0;
+        for (std::int32_t y = 0; y < map.verticesY; ++y) {
+            for (std::int32_t x = 0; x < map.verticesX; ++x) {
+                const std::uint16_t object = map.tileAt(x, y).object;
+                counts.aboveByte += object > kr::data::kMapObjectNone ? 1 : 0;
+                const bool edge = x == map.verticesX - 1 || y == map.verticesY - 1;
+                onEdge += edge && object != kr::data::kMapObjectNone ? 1 : 0;
+            }
+        }
+        counts.onEdge += onEdge;
+        counts.mapsWithEdge += onEdge > 0 ? 1 : 0;
+    }
+
+    // Every tile holds the object of its record; returns how many tiles hold one.
+    std::size_t checkObjects(const kr::data::MapFile& map, const kr::sim::Terrain& terrain) {
+        std::size_t withObject = 0;
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                const std::uint8_t object = terrain.objectAt(x, y);
+                if (object != map.tileAt(x, y).object) {
+                    FAIL_CHECK("tile " << x << "," << y << " object " << int{object});
+                }
+                withObject += object != kr::sim::Terrain::kNoObject ? 1 : 0;
+            }
+        }
+        return withObject;
+    }
+
 }
 
 TEST_CASE("scaleMapHeight rounds h * 17 / 10 half up and clamps to 255", "[game][map]") {
@@ -97,10 +133,33 @@ TEST_CASE("loadOriginalMap turns X x Y vertices into (X - 1) x (Y - 1) tiles", "
     CHECK(look.looks[2 * 2 + 1].baseTile == 7);
     CHECK(look.looks[2 * 2 + 1].rotation == 3);
 
+    // No object on any record of the synthetic map.
+    CHECK(std::ranges::all_of(terrain.objects(),
+                              [](std::uint8_t id) { return id == kr::sim::Terrain::kNoObject; }));
+
     // The simulation runs on it.
     kr::sim::World world(std::move(result.map->terrain));
     world.tick();
     CHECK(world.terrainView().width == 2);
+}
+
+TEST_CASE("loadOriginalMap copies the object of record (x, y) to tile (x, y)", "[game][map]") {
+    kr::data::MapFile map = syntheticMap(); // 3 x 4 vertices, 2 x 3 tiles
+    map.tiles[0].object = 0;                // tile (0, 0)
+    map.tiles[4].object = 88;               // tile (1, 1)
+    map.tiles[7].object = 254;              // tile (1, 2)
+    map.tiles[6].object = 300;              // tile (0, 2): undefined id
+    map.tiles[2].object = 61;               // last column: no tile
+    map.tiles[10].object = 61;              // last row: no tile
+    const auto result = loadOriginalMap(map, transitions());
+    REQUIRE(result.ok());
+    const kr::sim::Terrain& terrain = result.map->terrain;
+    CHECK(terrain.objectAt(0, 0) == 0);
+    CHECK(terrain.objectAt(1, 1) == 88);
+    CHECK(terrain.objectAt(1, 2) == 254);
+    CHECK(terrain.objectAt(0, 2) == kr::sim::Terrain::kNoObject);
+    CHECK(terrain.objectAt(1, 0) == kr::sim::Terrain::kNoObject);
+    CHECK(std::ranges::count(terrain.objects(), std::uint8_t{61}) == 0);
 }
 
 TEST_CASE("loadOriginalMap rejects a map without ADDN vertex kinds", "[game][map]") {
@@ -152,6 +211,7 @@ TEST_CASE("every KaM Remake campaign map converts or lacks ADDN", "[game][map][k
     REQUIRE_FALSE(maps.empty());
 
     std::size_t converted = 0;
+    ObjectCounts objects;
     std::string withoutAddn;
     std::int32_t smallest = kr::sim::Terrain::kMaxEdge;
     std::int32_t largest = 0;
@@ -160,6 +220,7 @@ TEST_CASE("every KaM Remake campaign map converts or lacks ADDN", "[game][map][k
         const auto file = kr::data::readMap(path);
         INFO(file.message);
         REQUIRE(file.ok());
+        countEdgeObjects(file.file, objects);
         const auto result = loadOriginalMap(file.file, transitions());
         if (file.file.vertexKinds.empty()) {
             CHECK_FALSE(result.ok());
@@ -172,6 +233,7 @@ TEST_CASE("every KaM Remake campaign map converts or lacks ADDN", "[game][map][k
         CHECK(terrain.width() == file.file.verticesX - 1);
         CHECK(terrain.height() == file.file.verticesY - 1);
         CHECK(result.map->look.fits(terrain.view()));
+        objects.onTiles += checkObjects(file.file, terrain);
         smallest = std::min({smallest, terrain.width(), terrain.height()});
         largest = std::max({largest, terrain.width(), terrain.height()});
         ++converted;
@@ -179,4 +241,10 @@ TEST_CASE("every KaM Remake campaign map converts or lacks ADDN", "[game][map][k
     WARN(std::to_string(maps.size()) + " campaign maps: " + std::to_string(converted) +
          " converted (tile edges " + std::to_string(smallest) + ".." + std::to_string(largest) +
          "), without ADDN:" + (withoutAddn.empty() ? std::string(" none") : withoutAddn));
+    // Objects reach the terrain; the edge records (no tile) are reported for the research notes.
+    CHECK(objects.onTiles > 0);
+    CHECK(objects.aboveByte == 0);
+    WARN("tiles with objects: " + std::to_string(objects.onTiles) + ", objects in the last column / row " +
+         "(dropped): " + std::to_string(objects.onEdge) + " in " + std::to_string(objects.mapsWithEdge) +
+         " maps");
 }

@@ -3,6 +3,7 @@ kr_add_module(data
         SOURCES
         src/json.cpp
         src/kam_tiles.cpp
+        src/map_elements.cpp
         src/map_file.cpp
         src/rxx_file.cpp
         src/terrain_kinds.cpp

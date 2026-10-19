@@ -32,6 +32,7 @@ namespace kr::game {
     // The file's X x Y vertices become (X - 1) x (Y - 1) tiles. Vertex kinds come from the ADDN chunk; a map
     // without it is an error until the tile -> kind generation exists. The saved look's kind snapshot is the
     // vertex kinds the terrain starts with, so a tile keeps its file look until one of its corners changes.
+    // Tile (x, y) gets the map object of record (x, y); ids above 255 (undefined in KaM Remake) become none.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions);
 

@@ -14,6 +14,7 @@ kr_add_tests(data
     SOURCES
         data/map_reader_test.cpp
         data/map_kam_remake_test.cpp
+        data/map_elements_test.cpp
         data/rxx_reader_test.cpp
         data/rxx_kam_remake_test.cpp
         data/json_test.cpp
@@ -30,6 +31,7 @@ target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_ima
 kr_add_tests(sim
     SOURCES
         sim/terrain_generator_test.cpp
+        sim/terrain_test.cpp
         sim/world_test.cpp)
 
 # Window-free parts only: tests must not need a display or a GL driver.
