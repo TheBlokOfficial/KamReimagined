@@ -1,6 +1,6 @@
 #include <kr/core/version.hpp>
 #include <kr/data/rxx_file.hpp>
-#include <kr/data/terrain_base_tiles.hpp>
+#include <kr/data/terrain_kinds.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/camera.hpp>
 #include <kr/game/fixed_step_loop.hpp>
@@ -122,9 +122,10 @@ namespace kr::game {
                 error = "no KaM Remake directory: pass --kam-dir <path> or set KR_KAM_REMAKE_DIR";
                 return std::nullopt;
             }
-            auto baseTiles = data::readTerrainBaseTiles(options.dataDir / "terrain" / "base_tiles.txt");
-            if (!baseTiles.ok()) {
-                error = baseTiles.error;
+            const auto terrainKinds =
+                data::readTerrainKinds(options.dataDir / "terrain" / "terrain_kinds.json");
+            if (!terrainKinds.ok()) {
+                error = terrainKinds.error.toString();
                 return std::nullopt;
             }
             // Reading the .rxx directly is a temporary shortcut ADR-0003 allows until the asset importer
@@ -136,7 +137,7 @@ namespace kr::game {
                         "': " + std::string(data::toString(tileset.error));
                 return std::nullopt;
             }
-            return StartupAssets{std::move(baseTiles.kinds), std::move(tileset.file.sprites)};
+            return StartupAssets{terrainKinds.table.baseTiles(), std::move(tileset.file.sprites)};
         }
 
         class Application {

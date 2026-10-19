@@ -1,6 +1,6 @@
 #pragma once
 
-#include <kr/data/terrain_base_tiles.hpp>
+#include <kr/data/terrain_kinds.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <cstdint>
@@ -27,8 +27,8 @@ namespace kr::render {
         return static_cast<std::uint8_t>(appearance >> kAppearanceRotationShift);
     }
 
-    // Per-kind look loaded from data (assets_src/terrain/base_tiles.txt). Kinds the table does not know fall
-    // back to kind 0 (Custom), so a newer map never makes rendering index out of range.
+    // Per-kind look loaded from data (assets_src/terrain/terrain_kinds.json). Kinds the table does not know
+    // fall back to kind 0 (Custom), so a newer map never makes rendering index out of range.
     class TerrainStyle {
     public:
         // Precondition: !kinds.empty() (asserts; release falls back to tile 0 for everything).

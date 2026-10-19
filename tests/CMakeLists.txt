@@ -14,7 +14,12 @@ kr_add_tests(data
     SOURCES
         data/rxx_reader_test.cpp
         data/rxx_kam_remake_test.cpp
-        data/terrain_base_tiles_test.cpp)
+        data/json_test.cpp
+        data/terrain_kinds_test.cpp
+        data/kam_tiles_test.cpp
+        data/terrain_transitions_test.cpp)
+target_compile_definitions(kr_data_tests PRIVATE
+    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)
 
@@ -40,7 +45,7 @@ kr_add_tests(render
 add_executable(kr_render_gpu_tests render/terrain_gpu_test.cpp)
 target_link_libraries(kr_render_gpu_tests PRIVATE kr::render Catch2::Catch2WithMain)
 target_compile_definitions(kr_render_gpu_tests PRIVATE
-    KR_BASE_TILES_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/base_tiles.txt")
+    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json")
 kr_set_warnings(kr_render_gpu_tests)
 catch_discover_tests(kr_render_gpu_tests
     TEST_PREFIX "render.gpu."

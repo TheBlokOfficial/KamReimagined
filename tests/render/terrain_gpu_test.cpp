@@ -4,7 +4,7 @@
 // failed. Set KR_RENDER_DUMP_DIR to a directory to also get BMP screenshots of the real-tileset test.
 
 #include <kr/data/rxx_file.hpp>
-#include <kr/data/terrain_base_tiles.hpp>
+#include <kr/data/terrain_kinds.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/render/terrain_appearance.hpp>
@@ -349,15 +349,16 @@ TEST_CASE("generated world with the real KaM tileset has no cracks", "[render][g
     OffscreenTarget target(kViewport);
     REQUIRE(target.complete());
 
-    const auto baseTiles = kr::data::readTerrainBaseTiles(KR_BASE_TILES_PATH);
-    INFO(baseTiles.error);
-    REQUIRE(baseTiles.ok());
+    const auto terrainKinds = kr::data::readTerrainKinds(KR_TERRAIN_KINDS_PATH);
+    INFO(terrainKinds.error.toString());
+    REQUIRE(terrainKinds.ok());
     const auto tileset = kr::data::readRxx(fs::path(kamDir) / "data" / "Sprites" / "Tileset.rxx",
                                            kr::data::RxxLayout::Standard);
     REQUIRE(tileset.ok());
 
     const Terrain terrain = kr::sim::generateTerrain({128, 128, 1});
-    TerrainRenderer renderer = createRenderer(tileset.file.sprites, TerrainStyle(baseTiles.kinds));
+    TerrainRenderer renderer =
+        createRenderer(tileset.file.sprites, TerrainStyle(terrainKinds.table.baseTiles()));
     renderer.setTerrain(terrain.view(), 1);
     sweepCameras(target, renderer, terrain.width(), terrain.height());
 
