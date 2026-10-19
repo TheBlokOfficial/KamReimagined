@@ -57,7 +57,7 @@ Linki do plików zamiast wklejania treści. Analizy i porównania trafiają do `
 - **Brief:** jeden temat, wskazane pliki i katalogi, limit słów raportu. Brief jest samowystarczalny; agent nie dostaje
   historii rozmowy.
 - **Budżet agenta:** wycinek mieści się w ~150k tokenów kontekstu. Większy dzielimy na kilka briefów; w researchu jeden
-  brief to jeden moduł źródłowy lub jeden plik danych, a brief `cpp-implementer` obejmuje najwyżej ~1200 nowych linii
+  brief to jeden moduł źródłowy lub jeden plik danych, a brief `cpp-implementer` obejmuje najwyżej ~600 nowych linii
   (szacunek architekta przed zleceniem). Agent, który nie zdąży, zwraca `STATUS: partial` z listą pozostałych kroków.
 - **Kontekst architekta:** architekt czyta pliki do ~200 linii albo wskazane fragmenty większych; resztę czytają agenci.
   Po każdym merge do `main` architekt zapisuje stan w [roadmapie](roadmap.md).
@@ -99,7 +99,7 @@ Definicje, modele i limity: `.claude/agents/*.md`.
 | Agent | Do czego | Pisze |
 |---|---|---|
 | `kam-researcher` | Śledztwa w kodzie KaM Remake (Pascal): zachowanie gry, liczby, formaty plików | Raport w `docs/research/` |
-| `cpp-implementer` | Implementacja funkcji w jednym module według briefu | Kod |
+| `cpp-implementer` | Implementacja funkcji według briefu (rozmiar wycinka: §4) | Kod |
 | `test-engineer` | Testy jednostkowe, regresji i determinizmu | `tests/` |
 | `code-reviewer` | Przegląd diffu: poprawność, granice modułów, determinizm | Nic |
 | `build-doctor` | CMake, zależności FetchContent, kompilacja, linker, CI | Pliki build |

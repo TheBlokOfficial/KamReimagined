@@ -1,3 +1,5 @@
 date,session,kind,itemsDone,linesChanged,totalInputK,wallMin,mainPeakK,mainCalls,mainInputK,agents,agentsPeakOver150k,agentsAtMaxTurns,reworkCommits,reverts
 2026-10-18,bbf4ab31,,,,28400,,169,65,7900,,2,4,,
-2026-10-19,b12843ee,code,,,39200,56,262,87,15494,11,1,1,,
+2026-10-19,b12843ee,code,,4635,39200,56,262,87,15494,11,1,1,,
+2026-10-19,6cb5011d,code,3,1169,12624,35,173,55,6700,4,0,0,0,0
+2026-10-19,dc419968,code,3,6044,58113,49,237,76,12923,14,4,3,0,0

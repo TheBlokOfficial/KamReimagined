@@ -9,7 +9,11 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Metryka:** `mainPeakK`, `mainInputK / itemsDone`; ślad: commity `docs/roadmap.md` po każdym merge.
 - **Baza:** sesja `b12843ee`: peak 262k, 15 494k wejścia, roadmapa zmieniona raz, po ostatnim merge.
 - **Oczekiwany kierunek:** peak i wejście architekta w dół, ≥1 zmiana roadmapy na merge.
-- **Status:** `open`.
+- **Status:** `open` (przegląd 2026-10-19 `dc419968`: bez decyzji, hipoteza nieprzetestowana).
+- **Wynik (sesje `6cb5011d`, `dc419968`):** reguła zastosowana tylko trywialnie. Sesja 7: 1 merge (`8c3dccc`),
+  1 zmiana roadmapy (`4bead65`). Sesja 8: 6 merge'ów (`13066d3`…`f2bfa97`), 1 zmiana roadmapy na końcu (`bd92ef2`).
+  Peak architekta 173k i 237k wobec 262k, ale kontekst na wywołanie bez zmian (3,1k; baza 3,0k), więc spadek wynika
+  z mniejszej liczby wywołań (55, 76 wobec 87), nie z reguły. Decyzja po sesji, w której merge'e są rozłożone w czasie.
 
 ## E2. Brief `cpp-implementer` najwyżej ~1200 nowych linii
 - **Commit:** `40e439d` (`docs/workflow.md` §4, „Budżet agenta”).
@@ -17,7 +21,10 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Metryka:** `agentsPeakOver150k`; peak implementerów.
 - **Baza:** sesja `b12843ee`: 1 implementer powyżej 150k (174k przy ~1600 liniach).
 - **Oczekiwany kierunek:** 0 implementerów powyżej 150k.
-- **Status:** `open`.
+- **Status:** `reverted` (`51c1173`, próg zastąpiony przez E4).
+- **Wynik:** sesja `6cb5011d`: 0 powyżej 150k (jeden implementer, ~810 linii, 139k). Sesja `dc419968`: 4 z 5
+  implementerów powyżej 150k (158k, 169k, 182k, 218k) przy wycinkach 700–1250 linii, czyli w progu. Metryka gorsza
+  o > 25% względem bazy (1 → 4), hipoteza obalona: próg 1200 jest za wysoki.
 
 ## E3. `cpp-implementer` od tury 50 z 60 niczego nowego nie zaczyna
 - **Commit:** `40e439d` (`.claude/agents/cpp-implementer.md`, „Budget”).
@@ -25,8 +32,39 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Metryka:** `agentsAtMaxTurns`.
 - **Baza:** sesja `b12843ee`: 1 implementer na limicie (64/60, wznowiony).
 - **Oczekiwany kierunek:** 0 agentów na limicie tur.
+- **Status:** `open`, do cofnięcia. Commit cofający nie powstał: edycję `.claude/agents/cpp-implementer.md`
+  zablokowało uprawnienie środowiska optymalizatora. Propozycja w przeglądzie
+  [2026-10-19-dc419968](reviews/2026-10-19-dc419968.md).
+- **Wynik:** sesja `6cb5011d`: 0 na limicie. Sesja `dc419968`: 2 implementerów na limicie 60 tur (`a5960c2`
+  „Mission script roads and fields”, bez żadnego commita; `a2af9c6` „Render roads, wire mission”), obaj wznowieni.
+  Metryka gorsza o > 25% (1 → 2). Przyczyna: agent nie widzi numeru swojej tury, więc warunek „from turn 50” jest
+  niesprawdzalny (§8.2).
+
+## E4. Brief `cpp-implementer` najwyżej ~600 nowych linii
+- **Commit:** `1002a67` (`docs/workflow.md` §4, „Budżet agenta”).
+- **Hipoteza:** peak i koszt implementera rosną z rozmiarem wycinka szybciej niż liniowo, więc wycinki ≤ ~600 linii
+  trzymają implementera poniżej 150k i obniżają wejście na linię kodu.
+- **Metryka:** `agentsPeakOver150k`; InputK implementerów / linie ich commitów.
+- **Baza:** sesja `dc419968`: 4 z 5 implementerów powyżej 150k; wycinki ≥ ~950 linii kosztowały ~8,3k wejścia na linię
+  (`a5960c2`, `a2af9c6`, `a87b5e5`), wycinki ≤ ~670 linii z sesji 6–8 ~3,4k na linię.
+- **Oczekiwany kierunek:** 0–1 implementer powyżej 150k; wejście implementerów na linię w dół o ≥ 30%.
+- **Status:** `open`.
+
+## E5. Rozmiar wycinka implementera określa tylko §4, nie liczba modułów
+- **Commit:** `034b843` (`docs/workflow.md` §5, wiersz `cpp-implementer`).
+- **Hipoteza:** usunięcie „w jednym module” znosi sprzeczność z `cpp-implementer.md:3` („one or two engine modules”)
+  i z praktyką (wycinki data+sim+game), bez wpływu na koszt: o koszcie decyduje liczba linii (E4).
+- **Metryka:** brak sprzeczności w dokumentach; `agentsPeakOver150k` jak w E4 (wycinek `a1fcfed` w 3 modułach, 585 linii,
+  peak 89k).
+- **Baza:** sesja `dc419968`: 3 z 5 wycinków implementera w 3 modułach.
+- **Oczekiwany kierunek:** bez zmian kosztu; brak sprzeczności.
 - **Status:** `open`.
 
 ## Kolejka (zgłoszone, niewdrożone)
 - `session_metrics.ps1`: kolumny `Type` (z `subagent_type` wywołania `Agent`) i `MaxTurns` (z frontmattera definicji), flagi `Peak>150k` i `Calls>=MaxTurns`, suma InputK z udziałem agentów. Kryterium P: przeglądy sesji 3 i 6.
+- `kam-researcher.md:12`: zastąpić „Write partial findings to the report file every ~10 tool calls...” regułą
+  „First tool call: Write the report file with one heading per question from the brief. Fill a section with Edit as
+  soon as its question is answered, before starting the next one.” Kryteria R i P: `a27f458` (sesja `dc419968`)
+  doszedł do limitu 35 tur bez zapisu; `af20afe` (sesja `bbf4ab31`) zapisał 2 razy w 42 wywołaniach. Edycja
+  definicji agenta zablokowana dla optymalizatora; propozycja dla architekta.
 - `metrics.csv`: uzupełnić puste komórki sesji `bbf4ab31` i `b12843ee` oraz wiersze starszych sesji z [reviews/](reviews/).
