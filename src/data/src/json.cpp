@@ -32,7 +32,9 @@ namespace kr::data {
             [[nodiscard]] JsonPosition position(std::size_t offset) const noexcept {
                 JsonPosition result{1, 1};
                 const std::size_t end = offset < text.size() ? offset : text.size();
-                for (std::size_t i = 0; i < end; ++i) {
+                // A byte order mark is not a column.
+                const std::size_t begin = text.starts_with("\xEF\xBB\xBF") ? 3 : 0;
+                for (std::size_t i = begin; i < end; ++i) {
                     const auto byte = static_cast<unsigned char>(text[i]);
                     if (byte == '\n') {
                         ++result.line;

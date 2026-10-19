@@ -38,7 +38,9 @@ namespace kr::data {
     // "maskKinds" / "maskTypes": the Remake's enums, every number from 0 exactly once. A mask kind's
     //   "usage" is "pixel" or "alpha"; a mask type's "layers" counts the base layer.
     // "masks": {"kind": "mkSoft1", "type": "tmt3Straight", "main": 4951, "extra": 4949}: mask image tile
-    //   ids for every mask kind and type other than number 0; "extra" only where a layer uses two masks.
+    //   ids for every mask kind and type other than number 0; "extra" where the Remake has a second mask
+    //   (tmt3Straight, tmt3Opposite). The reader does not check which types have it; the test against the
+    //   Remake's tables does.
 
     struct ComboTile {
         std::uint16_t tileId = 0;

@@ -53,6 +53,10 @@ TEST_CASE("parseTerrainKinds reports the line and column of the first error", "[
             .error.message,
         ContainsSubstring("unknown key 'x'"));
     CHECK_THAT(
+        parseTerrainKinds(R"({"kinds": [{"number": 0, "name": "a", "baseTile": 0, "order": 0, "order": 1}]})")
+            .error.message,
+        ContainsSubstring("duplicate key 'order'"));
+    CHECK_THAT(
         parseTerrainKinds("{\"kinds\": [\n{\"number\": 0, \"name\": \"a\", \"baseTile\": 0, \"order\": 0},\n"
                           "{\"number\": 0, \"name\": \"b\", \"baseTile\": 0, \"order\": 0}]}")
             .error.toString(),

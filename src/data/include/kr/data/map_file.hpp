@@ -19,9 +19,8 @@ namespace kr::data {
     // the last row are present in the file but no such tile exists, so a map of X x Y vertices has
     // (X - 1) x (Y - 1) tiles.
     //
-    // - KaM format: i32 X (non-zero), i32 Y, X*Y records of 23 bytes, a resource footer (22 bytes + 17 bytes
-    // per
-    //   allocated entry, meaning unknown, skipped).
+    // - KaM format: i32 X (non-zero), i32 Y, X*Y records of 23 bytes, a resource footer (22 bytes + 17
+    //   bytes per allocated entry, meaning unknown, skipped).
     // - KaM Remake format: i32 0, u16 n + n UTF-16LE chars "r<revision>", u32 mapDataSize, i32 X, i32 Y,
     //   X*Y variable-length records (fields depend on the revision), no footer.
     // - Both: an optional map editor chunk "ADDN" "TILE" i32 size i32 0 + X*Y vertex terrain kinds.
@@ -67,7 +66,9 @@ namespace kr::data {
     struct MapTile {
         std::uint16_t terrain = 0; // base tile id (KaM format: 0..255)
         std::uint8_t rotation = 0; // 0..3
-        std::uint8_t height = 0;   // raw vertex height in KaM Remake units, not clamped
+        // Raw vertex height in KaM Remake units (editor range 0..150), not clamped; scaling by 17 / 10 needs
+        // a clamp to 255.
+        std::uint8_t height = 0;
         std::uint16_t object = kMapObjectNone;
         bool isCustom = false;
         std::uint8_t overlay = 0; // 0..kMapOverlayMax; 0 when the file has no overlay byte

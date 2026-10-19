@@ -28,11 +28,13 @@ namespace kr::data::json_fields {
         return false;
     }
 
-    // Our own data files reject unknown keys, so a misspelt key is an error instead of a silently ignored
-    // value.
+    // Our own data files reject unknown and repeated keys, so a misspelt or duplicated key is an error
+    // instead of a silently ignored value.
     inline bool checkKeys(const JsonValue& object, std::initializer_list<std::string_view> allowed,
                           JsonError& error) {
-        for (const JsonMember& member : object.members()) {
+        const std::vector<JsonMember> members = object.members();
+        for (std::size_t i = 0; i < members.size(); ++i) {
+            const JsonMember& member = members[i];
             bool known = false;
             for (const std::string_view key : allowed) {
                 known = known || member.key == key;
@@ -40,6 +42,12 @@ namespace kr::data::json_fields {
             if (!known) {
                 error = member.value.error("unknown key " + inQuotes(member.key));
                 return false;
+            }
+            for (std::size_t j = 0; j < i; ++j) {
+                if (members[j].key == member.key) {
+                    error = member.value.error("duplicate key " + inQuotes(member.key));
+                    return false;
+                }
             }
         }
         return true;

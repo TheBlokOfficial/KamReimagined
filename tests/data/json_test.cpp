@@ -42,6 +42,10 @@ TEST_CASE("parseJson is strict unless extensions are asked for", "[data][json]")
     CHECK(parseJson(withComment, {.allowComments = true}).ok());
     CHECK(parseJson(trailingComma, {.allowTrailingCommas = true}).ok());
     CHECK(parseJson("\xEF\xBB\xBF{}").ok()); // UTF-8 byte order mark
+    // The byte order mark does not count as a column.
+    const auto afterMark = parseJson("\xEF\xBB\xBF[1, x]");
+    CHECK(afterMark.error.line == 1);
+    CHECK(afterMark.error.column == 5);
 }
 
 TEST_CASE("Json numbers are exact integers or raw text, never double", "[data][json]") {
