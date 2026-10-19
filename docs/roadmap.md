@@ -39,11 +39,12 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 
 **Stan po sesji 6:** praca sesji 6 jest na `main`. Odstępstwa #6, #8 i #9 w [deviations.md](design/deviations.md). Siatka, rogi i układ współrzędnych: [terrain-grid-notes.md](design/terrain-grid-notes.md).
 
-1. **Decyzje D3 (użytkownik):** #6 szum na krawędziach masek (domyślnie bez szumu), #9 uśrednianie wody przy zoomie 1, wyświetlanie współrzędnych (część c notatki).
-2. **Przekątna siatki NW–SE** (render, picking, testy), chyba że użytkownik się sprzeciwi (część a notatki).
-3. **Ocena wizualna TSK01** przez użytkownika: `kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`. Przy okazji sprawdzić zaciemnienie brzegu i światło wody (#8, #9).
+1. **D3 (użytkownik):** #6 szum na krawędziach masek, domyślnie bez szumu. Do pokazania w grze: przejścia masek na mapie generowanej lub w edytorze.
+2. **Przekątna siatki NW–SE (render, picking, testy)** (część a notatki).
+3. **Ocena wizualna TSK01** przez użytkownika: `kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`. Przy okazji sprawdzić zaciemnienie brzegu (#8) i światło wody (#9, do ponownej oceny).
 4. **Obiekty mapy** (drzewa, kamienie) jako sprite'y: czytnik `mapelem.dat`, mapa nazw obiektów, warstwa obiektów w `render`. Research: [sprites-mapelem.md](research/kam-remake/sprites-mapelem.md).
 5. **Nakładki kafla** (drogi, pola) z overlay w pliku `.map`.
 6. **Chore:** test `platform.Clock` raz nie przeszedł przy równoległym uruchomieniu (przechodzi 20 razy osobno). Ustalić przyczynę (zależność od czasu lub obciążenia) i naprawić.
+7. **Chore:** `tools/session-metrics/session_metrics.ps1` ma dla każdego subagenta pokazywać typ, maxTurns, flagę przy przekroczeniu limitu tur lub zatrzymaniu oraz sumę wejścia dla całej sesji. Żądanie z przeglądów sesji 3 i 6: [docs/process/session-reviews/](process/session-reviews/).
 
 Odłożone do czasu, aż będą potrzebne do kolejnego widocznego kroku: czytniki `.dat`, importer `tools/asset_import` i `assets_src/` w pełnym zakresie, szkielet encji w `sim` (`EntityId<T>`, `Archive`, hash hierarchiczny z chunkami `terrainRoot`), research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG, `GenerateAddnData` (edytor i mapy bez ADDN).

@@ -23,7 +23,7 @@ Skutki:
 - Alfa rogów warstw: liczona w trójkątach NW–SE niezależnie od siatki ([ADR-0006](../decisions/0006-terrain-appearance.md) pkt 6).
 - Picking: musi używać tego samego podziału quada co shader.
 
-**Rekomendacja:** zmienić siatkę na NW–SE jak w oryginale. To naprawa niezamierzonej niezgodności; koszt niski (kolejność wierzchołków w shaderze, picking, testy). Bez wpływu na rogi mapy (część b).
+**Decyzja:** przekątna kafla zostanie zmieniona na NW–SE jak w oryginale w sesji 7 (decyzja przyjęta). Naprawa niezamierzonej niezgodności; koszt niski (kolejność wierzchołków w shaderze, picking, testy). Bez wpływu na rogi mapy (część b).
 
 ## b) Zaciemnienie rogów mapy
 
@@ -32,7 +32,7 @@ Skutki:
 - Efekt: u nas cztery rogi są jednakowo zaciemnione. Remake w kaflach prawym górnym i lewym dolnym maluje cały trójkąt na czarno, bo wszystkie jego wierzchołki leżą na brzegu.
 - Opis odstępstwa: [deviations.md #8](deviations.md).
 
-**Rekomendacja:** zostać przy naszym zaciemnieniu, objętym przyjętym #8. Zmiana przekątnej tego nie zmienia.
+**Decyzja:** zostaje nasze zaciemnienie, per teksel, jednakowe we wszystkich czterech rogach, objęte [#8](deviations.md) (decyzja użytkownika, sesja 6). Zmiana przekątnej tego nie zmienia.
 
 ## c) Początek układu współrzędnych
 
@@ -49,7 +49,4 @@ Opcje:
 1. **Odwrócenie wewnętrzne** (Y od dołu): koszt w każdym imporcie map i skryptów oraz w każdym wzorze z researchu, ryzyko błędów, zero wartości dla gracza.
 2. **Tylko wyświetlanie** (edytor, debug): tanie, ale to odstępstwo widoczne dla gracza (D3, [workflow.md §2](../workflow.md)) i niezgodność ze skryptami i narzędziami Remake'a.
 
-**Rekomendacja:**
-- Wewnątrz zostaje lewy górny (decyzja techniczna).
-- Wyświetlanie współrzędnych jak w oryginale (od lewego górnego).
-- Opcja wyświetlania od lewego dolnego to D3 do rozważenia, gdy powstanie UI edytora.
+**Decyzja:** zostaje lewy górny róg, także w wyświetlaniu. Temat zamknięty (decyzja użytkownika, sesja 6).
