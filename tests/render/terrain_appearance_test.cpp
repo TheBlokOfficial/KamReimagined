@@ -39,12 +39,9 @@ namespace {
         return TerrainStyle(std::move(kinds));
     }
 
-    // The style built from assets_src/terrain. tests/CMakeLists.txt gives this target no asset path, so the
-    // files are found from this source file (tests/render/ -> repository root).
+    // The style built from assets_src/terrain (KR_TERRAIN_ASSETS_DIR, set in tests/CMakeLists.txt).
     TerrainStyle realStyle() {
-        const std::filesystem::path dir =
-            std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "assets_src" /
-            "terrain";
+        const std::filesystem::path dir = KR_TERRAIN_ASSETS_DIR;
         const auto kinds = kr::data::readTerrainKinds(dir / "terrain_kinds.json");
         INFO(kinds.error.toString());
         REQUIRE(kinds.ok());

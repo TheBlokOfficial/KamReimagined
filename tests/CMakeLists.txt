@@ -44,6 +44,8 @@ kr_add_tests(render
         render/terrain_atlas_test.cpp
         render/terrain_view_math_test.cpp
         render/terrain_picking_test.cpp)
+target_compile_definitions(kr_render_tests PRIVATE
+    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
 
 # GPU tests open a window and need a GL 4.6 driver, so they live in their own executable with the CTest label
 # `gpu` (exclude with `ctest -LE gpu`). Without a usable context they report SKIP (Catch2 exit code 4).

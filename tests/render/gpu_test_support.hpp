@@ -14,6 +14,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <optional>
 #include <span>
 #include <utility>
@@ -90,5 +92,39 @@ namespace gpu_test {
         GLuint m_framebuffer = 0;
         GLuint m_colour = 0;
     };
+
+    // Writes top-down RGBA rows as a 32-bit BMP (screenshots of the GPU tests).
+    inline void writeBmp(const std::filesystem::path& path, const std::vector<std::uint8_t>& rgbaTopDown,
+                         kr::render::Viewport size) {
+        const auto width = static_cast<std::uint32_t>(size.width);
+        const auto height = static_cast<std::uint32_t>(size.height);
+        const std::uint32_t imageBytes = width * height * 4;
+        std::vector<std::uint8_t> header(54, 0);
+        const auto put32 = [&header](std::size_t at, std::uint32_t value) {
+            for (std::size_t i = 0; i < 4; ++i) {
+                header[at + i] = static_cast<std::uint8_t>(value >> (8 * i));
+            }
+        };
+        header[0] = 'B';
+        header[1] = 'M';
+        put32(2, 54 + imageBytes);
+        put32(10, 54);
+        put32(14, 40);
+        put32(18, width);
+        put32(22, static_cast<std::uint32_t>(-static_cast<std::int32_t>(height))); // negative: rows top-down
+        header[26] = 1;
+        header[28] = 32;
+        put32(34, imageBytes);
+        std::vector<std::uint8_t> bgra(rgbaTopDown.size());
+        for (std::size_t i = 0; i < rgbaTopDown.size(); i += 4) {
+            bgra[i] = rgbaTopDown[i + 2];
+            bgra[i + 1] = rgbaTopDown[i + 1];
+            bgra[i + 2] = rgbaTopDown[i];
+            bgra[i + 3] = rgbaTopDown[i + 3];
+        }
+        std::ofstream file(path, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(header.data()), static_cast<std::streamsize>(header.size()));
+        file.write(reinterpret_cast<const char*>(bgra.data()), static_cast<std::streamsize>(bgra.size()));
+    }
 
 }
