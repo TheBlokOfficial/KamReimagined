@@ -1,9 +1,12 @@
+#include <kr/data/tile_look_conversion.hpp>
 #include <kr/render/terrain_appearance.hpp>
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cassert>
 #include <cstddef>
+#include <string_view>
 #include <utility>
 
 namespace kr::render {
@@ -36,6 +39,84 @@ namespace kr::render {
         std::size_t tileIndex(const sim::TerrainView& view, std::int32_t x, std::int32_t y) {
             return static_cast<std::size_t>(y) * static_cast<std::size_t>(view.width) +
                    static_cast<std::size_t>(x);
+        }
+
+        constexpr std::uint8_t kCustom = 0;
+
+        // The Remake's TKMTileMaskType without tmtNone, in its order. Names, not numbers, tie it to
+        // terrain_transitions.json's maskTypes.
+        enum class MaskLayout : std::uint8_t {
+            Straight2,
+            Diagonal2,
+            Corner2,
+            Opposite2,
+            Straight3,
+            Opposite3,
+            Square4,
+        };
+        constexpr std::array<std::string_view, 7> kMaskLayoutNames = {
+            "tmt2Straight", "tmt2Diagonal", "tmt2Corner", "tmt2Opposite",
+            "tmt3Straight", "tmt3Opposite", "tmt4Square"};
+
+        // Corner sets below are bit masks in data::TileLayerLook order: bit 0 NW, 1 NE, 2 SE, 3 SW, which is
+        // clockwise, so a quarter turn moves every corner to the next bit.
+
+        bool isOppositePair(unsigned bits) {
+            return bits == 0b0101U || bits == 0b1010U;
+        }
+
+        // First corner, clockwise, of two adjacent corners: {0,1} -> 0, {1,2} -> 1, {2,3} -> 2, {3,0} -> 3.
+        unsigned adjacentPairStart(unsigned bits) {
+            return bits == 0b1001U ? 3U : static_cast<unsigned>(std::countr_zero(bits));
+        }
+
+        unsigned missingCorner(unsigned bits) {
+            return static_cast<unsigned>(std::countr_zero(~bits & 0xFU));
+        }
+
+        // Rotation of a Combo tile for the corners its upper kind covers, before the tile's own rotation
+        // (research section 2, RebuildTile after the swap): one corner at c -> c - 1 (rot 0 = NE), half
+        // starting at r -> r (rot 0 = upper on top), three corners missing m -> m + 1 (rot 0 = SW missing).
+        unsigned comboRotation(unsigned upperBits) {
+            switch (std::popcount(upperBits)) {
+            case 1:
+                return (static_cast<unsigned>(std::countr_zero(upperBits)) + 3U) & 3U;
+            case 2:
+                return adjacentPairStart(upperBits);
+            default:
+                return (missingCorner(upperBits) + 1U) & 3U;
+            }
+        }
+
+        // Rotation of a mask layer owning `bits` (research section 3.3): one corner c -> c, three corners
+        // missing m -> m + 2, adjacent pair -> its first corner clockwise, opposite pair -> its lower corner.
+        std::uint8_t maskRotation(unsigned bits) {
+            unsigned rotation = 0;
+            switch (std::popcount(bits)) {
+            case 1:
+                rotation = static_cast<unsigned>(std::countr_zero(bits));
+                break;
+            case 2:
+                rotation = isOppositePair(bits) ? static_cast<unsigned>(std::countr_zero(bits))
+                                                : adjacentPairStart(bits);
+                break;
+            default:
+                rotation = (missingCorner(bits) + 2U) & 3U;
+                break;
+            }
+            return static_cast<std::uint8_t>(rotation);
+        }
+
+        // Mask type of a 2-kind tile from the corners of its upper (overlay) kind.
+        MaskLayout twoKindLayout(unsigned overlayBits) {
+            switch (std::popcount(overlayBits)) {
+            case 1:
+                return MaskLayout::Corner2;
+            case 2:
+                return isOppositePair(overlayBits) ? MaskLayout::Opposite2 : MaskLayout::Straight2;
+            default:
+                return MaskLayout::Diagonal2;
+            }
         }
 
     }
@@ -81,6 +162,80 @@ namespace kr::render {
                 kind.tileId = 0;
             }
         }
+        indexTransitions();
+        m_hasMasks = resolveMaskImages();
+        // A file with masks that cannot be resolved would silently lose every layer.
+        assert(m_transitions.masks.empty() || m_hasMasks);
+        m_blendingLvl = std::min(m_transitions.computedLayers.blendingLvl, data::kTileLookMaxBlending);
+    }
+
+    void TerrainStyle::indexTransitions() {
+        const std::size_t kindCount = m_kinds.size();
+        m_comboIndex.assign(kindCount * kindCount, -1);
+        for (std::size_t i = 0; i < m_transitions.combos.size(); ++i) {
+            data::ComboTransition& combo = m_transitions.combos[i];
+            for (std::optional<data::ComboTile>& tile : combo.byUpperCorners) {
+                assert(!tile || tile->tileId <= kLookTileIdMask);
+                if (tile && tile->tileId > kLookTileIdMask) {
+                    tile.reset();
+                }
+            }
+            if (combo.upper < kindCount && combo.lower < kindCount) {
+                m_comboIndex[static_cast<std::size_t>(combo.upper) * kindCount + combo.lower] =
+                    static_cast<std::int16_t>(i);
+            }
+        }
+        m_randomTilingIndex.assign(kindCount, -1);
+        m_randomTilingWeight.assign(m_transitions.randomTiling.size(), 0);
+        for (std::size_t i = 0; i < m_transitions.randomTiling.size(); ++i) {
+            data::RandomTiling& tiling = m_transitions.randomTiling[i];
+            std::erase_if(tiling.variants, [](const data::RandomTileVariant& variant) {
+                assert(variant.tileId <= kLookTileIdMask && variant.weight > 0);
+                return variant.tileId > kLookTileIdMask || variant.weight == 0;
+            });
+            for (const data::RandomTileVariant& variant : tiling.variants) {
+                m_randomTilingWeight[i] += variant.weight;
+            }
+            if (tiling.kind < kindCount && tiling.oneIn > 0 && m_randomTilingWeight[i] > 0) {
+                m_randomTilingIndex[tiling.kind] = static_cast<std::int16_t>(i);
+            }
+        }
+    }
+
+    bool TerrainStyle::resolveMaskImages() {
+        static_assert(kMaskLayoutNames.size() == kMaskLayoutCount);
+        const data::MaskImageTilesResult images = data::maskImageTiles(m_transitions);
+        if (!images.ok() || m_transitions.masks.empty()) {
+            return false;
+        }
+        const auto imageOf = [&images](std::uint16_t tileId) {
+            const auto found = std::find(images.tileIds.begin(), images.tileIds.end(), tileId);
+            return found == images.tileIds.end() ? kNoMaskImage
+                                                 : static_cast<std::uint8_t>(found - images.tileIds.begin());
+        };
+        const std::uint8_t maskKind = m_transitions.computedLayers.maskKind;
+        for (std::size_t layout = 0; layout < kMaskLayoutCount; ++layout) {
+            const auto type = std::find_if(
+                m_transitions.maskTypes.begin(), m_transitions.maskTypes.end(),
+                [&](const data::MaskTypeInfo& info) { return info.name == kMaskLayoutNames[layout]; });
+            if (type == m_transitions.maskTypes.end()) {
+                return false;
+            }
+            const data::MaskImages* mask = m_transitions.findMask(
+                maskKind, static_cast<std::uint8_t>(type - m_transitions.maskTypes.begin()));
+            if (mask == nullptr) {
+                return false;
+            }
+            m_maskImages[layout] = {imageOf(mask->mainTileId),
+                                    mask->extraTileId ? imageOf(*mask->extraTileId) : kNoMaskImage};
+            const bool needsExtra = layout == static_cast<std::size_t>(MaskLayout::Straight3) ||
+                                    layout == static_cast<std::size_t>(MaskLayout::Opposite3);
+            if (m_maskImages[layout][0] == kNoMaskImage ||
+                (needsExtra && m_maskImages[layout][1] == kNoMaskImage)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     const data::TerrainBaseTile& TerrainStyle::entry(std::uint8_t kind) const noexcept {
@@ -111,31 +266,142 @@ namespace kr::render {
         return static_cast<std::uint32_t>(h >> 32U);
     }
 
-    std::uint8_t dominantTileKind(const sim::TerrainView& view, const TerrainStyle& style, std::int32_t x,
-                                  std::int32_t y) noexcept {
-        const std::array<std::uint8_t, 4> corners = cornerKinds(view, x, y);
-        std::uint8_t best = corners[0];
-        int bestCount = 0;
-        for (const std::uint8_t kind : corners) {
-            const auto count = static_cast<int>(std::count(corners.begin(), corners.end(), kind));
-            const bool better =
-                count > bestCount ||
-                (count == bestCount && (style.order(kind) < style.order(best) ||
-                                        (style.order(kind) == style.order(best) && kind < best)));
-            if (better) {
-                best = kind;
-                bestCount = count;
+    data::TileLook TerrainStyle::lookFromCorners(std::array<std::uint8_t, 4> corners,
+                                                 std::uint32_t variantHash) const noexcept {
+        for (std::uint8_t& kind : corners) {
+            if (kind >= m_kinds.size()) {
+                kind = kCustom;
             }
         }
-        return best;
+        if (std::find(corners.begin(), corners.end(), kCustom) != corners.end()) {
+            return {};
+        }
+        if (std::all_of(corners.begin(), corners.end(),
+                        [&](std::uint8_t kind) { return kind == corners[0]; })) {
+            return solidLook(corners[0], variantHash);
+        }
+        if (const std::optional<data::TileLook> combo = comboLook(corners)) {
+            return *combo;
+        }
+        return layeredLook(corners);
+    }
+
+    data::TileLook TerrainStyle::solidLook(std::uint8_t kind, std::uint32_t variantHash) const noexcept {
+        data::TileLook look;
+        look.baseTile = baseTile(kind);
+        look.rotation = static_cast<std::uint8_t>(variantHash & 3U);
+        const std::int16_t tilingIndex = m_randomTilingIndex[kind];
+        if (tilingIndex < 0) {
+            return look;
+        }
+        const auto index = static_cast<std::size_t>(tilingIndex);
+        const data::RandomTiling& tiling = m_transitions.randomTiling[index];
+        // Bits 0-1 are the rotation; the chance and the pick use disjoint higher bits so they stay
+        // independent of it and of each other.
+        const std::uint32_t chance = (variantHash >> 2U) & 0x3FFFU;
+        if (chance % tiling.oneIn != 0) {
+            return look;
+        }
+        std::uint32_t pick = (variantHash >> 16U) % m_randomTilingWeight[index];
+        for (const data::RandomTileVariant& variant : tiling.variants) {
+            if (pick < variant.weight) {
+                look.baseTile = variant.tileId;
+                break;
+            }
+            pick -= variant.weight;
+        }
+        return look;
+    }
+
+    std::optional<data::TileLook>
+    TerrainStyle::comboLook(const std::array<std::uint8_t, 4>& corners) const noexcept {
+        const std::uint8_t upper = *std::max_element(corners.begin(), corners.end());
+        const std::uint8_t lower = *std::min_element(corners.begin(), corners.end());
+        unsigned upperBits = 0;
+        for (std::size_t corner = 0; corner < corners.size(); ++corner) {
+            if (corners[corner] == upper) {
+                upperBits |= 1U << corner;
+            } else if (corners[corner] != lower) {
+                return std::nullopt; // 3 or 4 kinds
+            }
+        }
+        // The Remake flattens diagonals into its three-corner tile, losing a corner; we draw them with
+        // masks instead (deviations.md #5).
+        if (isOppositePair(upperBits)) {
+            return std::nullopt;
+        }
+        const std::int16_t comboIndex =
+            m_comboIndex[static_cast<std::size_t>(upper) * m_kinds.size() + lower];
+        if (comboIndex < 0) {
+            return std::nullopt;
+        }
+        const auto upperCorners = static_cast<std::size_t>(std::popcount(upperBits));
+        const std::optional<data::ComboTile>& tile =
+            m_transitions.combos[static_cast<std::size_t>(comboIndex)].byUpperCorners[upperCorners - 1];
+        if (!tile) {
+            return std::nullopt;
+        }
+        data::TileLook look;
+        look.baseTile = tile->tileId;
+        look.rotation = static_cast<std::uint8_t>((comboRotation(upperBits) + tile->rotation) & 3U);
+        return look;
+    }
+
+    data::TileLook TerrainStyle::layeredLook(const std::array<std::uint8_t, 4>& corners) const noexcept {
+        struct KindCorners {
+            std::uint8_t kind = 0;
+            unsigned bits = 0;
+        };
+        std::array<KindCorners, 4> groups{};
+        std::size_t groupCount = 0;
+        for (std::size_t corner = 0; corner < corners.size(); ++corner) {
+            std::size_t group = 0;
+            while (group < groupCount && groups[group].kind != corners[corner]) {
+                ++group;
+            }
+            if (group == groupCount) {
+                groups[groupCount++].kind = corners[corner];
+            }
+            groups[group].bits |= 1U << corner;
+        }
+        // TER_KIND_ORDER puts the base first (water and ice always at the bottom); the kind number only
+        // makes a table with duplicate orders deterministic.
+        std::sort(groups.begin(), groups.begin() + static_cast<std::ptrdiff_t>(groupCount),
+                  [this](const KindCorners& a, const KindCorners& b) {
+                      return order(a.kind) != order(b.kind) ? order(a.kind) < order(b.kind) : a.kind < b.kind;
+                  });
+
+        data::TileLook look;
+        look.baseTile = baseTile(groups[0].kind);
+        if (!m_hasMasks) {
+            return look;
+        }
+        look.blendingLvl = m_blendingLvl;
+        MaskLayout layout = MaskLayout::Square4;
+        if (groupCount == 2) {
+            layout = twoKindLayout(groups[1].bits);
+        } else if (groupCount == 3) {
+            // Exactly one kind holds two corners; whether they are adjacent picks the second mask's shape.
+            const auto pair = std::find_if(groups.begin(), groups.begin() + 3, [](const KindCorners& group) {
+                return std::popcount(group.bits) == 2;
+            });
+            layout = isOppositePair(pair->bits) ? MaskLayout::Opposite3 : MaskLayout::Straight3;
+        }
+        for (std::size_t i = 1; i < groupCount; ++i) {
+            const unsigned bits = groups[i].bits;
+            // Only the paired kind of a 3-kind tile uses the second mask; 2-kind layers use the main one.
+            const std::size_t subType = groupCount > 2 && std::popcount(bits) == 2 ? 1 : 0;
+            look.layers[i - 1] = {.kind = groups[i].kind,
+                                  .maskImage = m_maskImages[static_cast<std::size_t>(layout)][subType],
+                                  .rotation = maskRotation(bits),
+                                  .corners = static_cast<std::uint8_t>(bits)};
+        }
+        return look;
     }
 
     data::TileLook computedTileLook(const sim::TerrainView& view, const TerrainStyle& style, std::int32_t x,
                                     std::int32_t y, std::uint64_t mapSeed) noexcept {
-        data::TileLook look;
-        look.baseTile = style.baseTile(dominantTileKind(view, style, x, y));
-        look.rotation = static_cast<std::uint8_t>(tileVariantHash(x, y, mapSeed) & 3U);
-        return look;
+        return style.lookFromCorners(cornerKinds(view, x, y), tileVariantHash(x, y, mapSeed));
     }
 
     data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
@@ -143,7 +409,6 @@ namespace kr::render {
                             std::uint64_t mapSeed) noexcept {
         const bool hasSaved = saved.fits(view);
         const std::array<std::uint8_t, 4> corners = cornerKinds(view, x, y);
-        constexpr std::uint8_t kCustom = 0;
         if (std::find(corners.begin(), corners.end(), kCustom) != corners.end()) {
             return hasSaved ? saved.looks[tileIndex(view, x, y)] : data::TileLook{};
         }

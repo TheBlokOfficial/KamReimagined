@@ -6,7 +6,9 @@
 #include <kr/sim/terrain.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -30,7 +32,8 @@ namespace kr::render {
     class TerrainStyle {
     public:
         // Precondition: !kinds.empty() (asserts; release falls back to tile 0 for everything). `transitions`
-        // (terrain_transitions.json) drives the look computed from corners; empty = no transition tiles.
+        // (terrain_transitions.json) drives the look computed from corners; empty = no Combo tiles, no
+        // variants and no mask layers.
         explicit TerrainStyle(std::vector<data::TerrainBaseTile> kinds,
                               data::TerrainTransitions transitions = {});
 
@@ -38,11 +41,41 @@ namespace kr::render {
         [[nodiscard]] std::int16_t order(std::uint8_t kind) const noexcept { return entry(kind).order; }
         [[nodiscard]] const data::TerrainTransitions& transitions() const noexcept { return m_transitions; }
 
+        // Look computed from a tile's corner kinds, in data::TileLayerLook corner order (NW, NE, SE, SW), as
+        // KaM Remake's editor paints it (ADR-0006, point 3;
+        // docs/research/kam-remake/terrain-mask-selection.md sections 2, 3.3, 3.4, 5):
+        //  - one kind: its base tile or a RandomTiling variant, rotated by `variantHash` (ADR-0004, point 8);
+        //  - two kinds as one corner, a half or three corners, with a Combo tile for that layout: the tile;
+        //  - anything else (diagonals, pairs without a Combo tile, 3 or 4 kinds): the lowest TER_KIND_ORDER
+        //    kind's base tile plus a mask layer per other kind, laid out like the Remake's GetMaskType, with
+        //    computedLayers' mask kind and blending level. Without a valid mask table only the base is left.
+        // A Custom or unknown corner gives tile 0 (ADR-0006, point 2).
+        [[nodiscard]] data::TileLook lookFromCorners(std::array<std::uint8_t, 4> corners,
+                                                     std::uint32_t variantHash) const noexcept;
+
     private:
+        // The Remake's mask types other than tmtNone, in its enum order; index into m_maskImages.
+        static constexpr std::size_t kMaskLayoutCount = 7;
+        static constexpr std::uint8_t kNoMaskImage = 0xFF;
+
         [[nodiscard]] const data::TerrainBaseTile& entry(std::uint8_t kind) const noexcept;
+        void indexTransitions();
+        [[nodiscard]] bool resolveMaskImages();
+        [[nodiscard]] data::TileLook solidLook(std::uint8_t kind, std::uint32_t variantHash) const noexcept;
+        [[nodiscard]] std::optional<data::TileLook>
+        comboLook(const std::array<std::uint8_t, 4>& corners) const noexcept;
+        [[nodiscard]] data::TileLook layeredLook(const std::array<std::uint8_t, 4>& corners) const noexcept;
 
         std::vector<data::TerrainBaseTile> m_kinds;
         data::TerrainTransitions m_transitions;
+        // Precomputed so that a full map recompute does no searching per tile.
+        std::vector<std::int16_t> m_comboIndex; // [upper * kind count + lower] -> combos index, -1 none
+        std::vector<std::int16_t> m_randomTilingIndex;   // [kind] -> randomTiling index, -1 none
+        std::vector<std::uint32_t> m_randomTilingWeight; // [randomTiling index] -> sum of variant weights
+        // [mask layout][0 Main, 1 Extra] -> data::TileLook mask image of computedLayers' mask kind.
+        std::array<std::array<std::uint8_t, 2>, kMaskLayoutCount> m_maskImages{};
+        bool m_hasMasks = false;
+        std::uint8_t m_blendingLvl = 0;
     };
 
     // Look of a map as saved in its file (ADR-0006, point 2), owned by the presentation side: game loads it
@@ -61,15 +94,8 @@ namespace kr::render {
     [[nodiscard]] std::uint32_t tileVariantHash(std::int32_t x, std::int32_t y,
                                                 std::uint64_t mapSeed) noexcept;
 
-    // Kind that decides the look of tile (x, y): the most common of its 4 corner kinds; ties go to the lower
-    // order (the kind nearer the base layer), then to the lower kind number. Precondition: 0 <= x < width,
-    // ditto y.
-    [[nodiscard]] std::uint8_t dominantTileKind(const sim::TerrainView& view, const TerrainStyle& style,
-                                                std::int32_t x, std::int32_t y) noexcept;
-
-    // Look computed from the corners alone: the dominant kind's base tile, rotated by tileVariantHash, no
-    // layers. A stand-in until ADR-0006 point 3 (Combo tiles and mask layers) replaces it. Same precondition
-    // as dominantTileKind.
+    // Look computed from the corners alone: style.lookFromCorners with the tile's corner kinds and
+    // tileVariantHash(x, y, mapSeed). Precondition: 0 <= x < width, ditto y.
     [[nodiscard]] data::TileLook computedTileLook(const sim::TerrainView& view, const TerrainStyle& style,
                                                   std::int32_t x, std::int32_t y,
                                                   std::uint64_t mapSeed) noexcept;
@@ -77,7 +103,7 @@ namespace kr::render {
     // Effective look of tile (x, y) (ADR-0006, point 2): the saved look while the 4 corner kinds equal the
     // snapshot, otherwise the computed one. A tile with a Custom corner (waterfalls, bridges) is never
     // computed: it keeps its saved look whatever the corners, and without one shows tile 0. A saved look that
-    // does not fit the view counts as none. Same precondition as dominantTileKind.
+    // does not fit the view counts as none. Same precondition as computedTileLook.
     [[nodiscard]] data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
                                           const SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
                                           std::uint64_t mapSeed) noexcept;
