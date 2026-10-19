@@ -41,11 +41,9 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 
 **Stan po sesji 7:** praca sesji 7 jest na `main`. Kamera: [deviations.md #7](design/deviations.md), [camera.md](research/kam-remake/camera.md). Siatka: [terrain-grid-notes.md](design/terrain-grid-notes.md).
 
-1. **D3 (użytkownik), otwarte:**
-   - #6 szum na krawędziach masek: propozycja architekta to odłożyć do edytora map i zostawić domyślnie bez szumu.
-   - `TopPad` w #7: zapas 0,75 kafla czerni nad płaską mapą jak w Remake'u (wdrożone) albo bez zapasu ponad wzgórza.
-   - Kafel 40 px przy zoomie 1 (teren 1,25×, sprite'y 1:1, jak w Remake'u): ocenić razem z obiektami mapy (pkt 3).
-2. **Ocena wizualna użytkownika** w grze (`kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`): migotanie tekseli przy niecałkowitym zoomie, dither wody przy zoomie ok. 1,5 (pasy 2/1 px, uwaga z review), przekątna NW–SE na wzgórzach, zaciemnienie brzegu (#8), światło wody (#9).
+1. **Kafel 40 px przy zoomie 1** (teren 1,25×, sprite'y 1:1, jak w Remake'u): ocenić razem z obiektami mapy (pkt 3).
+2. **Woda przy niecałkowitym zoomie:** diagnoza i kierunki w [water-dither-notes.md](design/water-dither-notes.md). Wdrożyć 1 + 3, wariant 4 pokazać użytkownikowi.
+   Ocena wizualna użytkownika (`kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`): przekątna NW–SE na wzgórzach, zaciemnienie brzegu (#8), światło wody (#9).
 3. **Obiekty mapy** (drzewa, kamienie) jako sprite'y: czytnik `mapelem.dat`, mapa nazw obiektów, warstwa obiektów w `render`. Research: [sprites-mapelem.md](research/kam-remake/sprites-mapelem.md).
 4. **Nakładki kafla** (drogi, pola) z overlay w pliku `.map`.
 5. Kamera, do zrobienia, gdy pojawi się UI: szerokość paska bocznego (224 px) w widoku kamery; blokada przewijania w pauzie.
