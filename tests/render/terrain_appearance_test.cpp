@@ -132,6 +132,11 @@ TEST_CASE("packTileLook layout is pinned (ADR-0006, point 5)", "[render][terrain
     CHECK(packed[2] == (5U | (4U << 5U) | (1U << 10U) | (0b0001U << 12U)));
     CHECK(packed[3] == 0);
     CHECK(packTileLook(TileLook{}) == PackedTileLook{});
+
+    // An id past the 10-bit field clamps to the last id instead of aliasing a low one.
+    TileLook wide;
+    wide.baseTile = 1100;
+    CHECK(packTileLook(wide)[0] == 1023U);
 }
 
 TEST_CASE("unpackTileLook inverts packTileLook", "[render][terrain]") {
