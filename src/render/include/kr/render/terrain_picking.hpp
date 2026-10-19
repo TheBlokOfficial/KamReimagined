@@ -39,7 +39,7 @@ namespace kr::render {
     }
 
     // The one floating-point step: a continuous screen position (pixel centres are at +0.5) to pick units,
-    // the inverse of the terrain shader's `origin + texel * zoom`.
+    // the inverse of the terrain shader's `origin + texel * texelScale`.
     [[nodiscard]] PickPoint screenToPickPoint(const TerrainCamera& camera, Viewport viewport,
                                               ScreenPoint screen) noexcept;
 

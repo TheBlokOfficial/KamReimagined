@@ -140,19 +140,18 @@ namespace kr::render {
     }
 
     ScreenPoint terrainOrigin(const TerrainCamera& camera, Viewport viewport) noexcept {
-        const auto pixelsPerTile = static_cast<float>(kTileTexels * camera.zoom);
-        // The zoom is whole, so a whole-pixel origin puts every texel edge on a pixel edge.
+        const float pixelsPerTile = camera.pixelsPerTile;
         return {std::round(static_cast<float>(viewport.width) * 0.5F - camera.centreX * pixelsPerTile),
                 std::round(static_cast<float>(viewport.height) * 0.5F - camera.centreY * pixelsPerTile)};
     }
 
     TileRect visibleTiles(const TerrainCamera& camera, Viewport viewport, std::int32_t mapWidth,
                           std::int32_t mapHeight) noexcept {
-        if (camera.zoom <= 0 || viewport.width <= 0 || viewport.height <= 0) {
+        if (!(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 || viewport.height <= 0) {
             return {};
         }
         const ScreenPoint origin = terrainOrigin(camera, viewport);
-        const auto pixelsPerTile = static_cast<float>(kTileTexels * camera.zoom);
+        const float pixelsPerTile = camera.pixelsPerTile;
         const float left = -origin.x / pixelsPerTile;
         const float top = -origin.y / pixelsPerTile;
         const float right = left + static_cast<float>(viewport.width) / pixelsPerTile;
@@ -178,7 +177,7 @@ namespace kr::render {
         GLint firstTileLocation = -1;
         GLint rangeWidthLocation = -1;
         GLint originLocation = -1;
-        GLint zoomLocation = -1;
+        GLint texelScaleLocation = -1;
         GLint viewportLocation = -1;
         GLint tickLocation = -1;
 
@@ -187,7 +186,7 @@ namespace kr::render {
             GLint vertex = -1;
             GLint part = -1;
             GLint origin = -1;
-            GLint zoom = -1;
+            GLint texelScale = -1;
             GLint viewport = -1;
             GLint colour = -1;
         };
@@ -327,7 +326,7 @@ namespace kr::render {
                            glGetUniformLocation(highlightProgram, "uVertex"),
                            glGetUniformLocation(highlightProgram, "uPart"),
                            glGetUniformLocation(highlightProgram, "uOrigin"),
-                           glGetUniformLocation(highlightProgram, "uZoom"),
+                           glGetUniformLocation(highlightProgram, "uTexelScale"),
                            glGetUniformLocation(highlightProgram, "uViewportSize"),
                            glGetUniformLocation(highlightProgram, "uColour")};
         const GLuint program = impl->program.get();
@@ -335,7 +334,7 @@ namespace kr::render {
         impl->firstTileLocation = glGetUniformLocation(program, "uFirstTile");
         impl->rangeWidthLocation = glGetUniformLocation(program, "uRangeWidth");
         impl->originLocation = glGetUniformLocation(program, "uOrigin");
-        impl->zoomLocation = glGetUniformLocation(program, "uZoom");
+        impl->texelScaleLocation = glGetUniformLocation(program, "uTexelScale");
         impl->viewportLocation = glGetUniformLocation(program, "uViewportSize");
         impl->tickLocation = glGetUniformLocation(program, "uTick");
         impl->setUniforms(atlas);
@@ -413,7 +412,7 @@ namespace kr::render {
         glProgramUniform2i(program, impl.firstTileLocation, range.x0, range.y0);
         glProgramUniform1i(program, impl.rangeWidthLocation, range.x1 - range.x0);
         glProgramUniform2f(program, impl.originLocation, origin.x, origin.y);
-        glProgramUniform1f(program, impl.zoomLocation, static_cast<float>(camera.zoom));
+        glProgramUniform1f(program, impl.texelScaleLocation, camera.texelScale());
         glProgramUniform2f(program, impl.viewportLocation, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
         glProgramUniform1ui(program, impl.tickLocation, tick);
@@ -440,7 +439,8 @@ namespace kr::render {
             pick.tileX >= 0 && pick.tileX < impl.width && pick.tileY >= 0 && pick.tileY < impl.height;
         const bool vertexOnMap = pick.vertexX >= 0 && pick.vertexX <= impl.width && pick.vertexY >= 0 &&
                                  pick.vertexY <= impl.height;
-        if (!tileOnMap || !vertexOnMap || viewport.width <= 0 || viewport.height <= 0) {
+        if (!tileOnMap || !vertexOnMap || !(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 ||
+            viewport.height <= 0) {
             return;
         }
         const ScreenPoint origin = terrainOrigin(camera, viewport);
@@ -449,7 +449,7 @@ namespace kr::render {
         glProgramUniform2i(program, at.tile, pick.tileX, pick.tileY);
         glProgramUniform2i(program, at.vertex, pick.vertexX, pick.vertexY);
         glProgramUniform2f(program, at.origin, origin.x, origin.y);
-        glProgramUniform1f(program, at.zoom, static_cast<float>(camera.zoom));
+        glProgramUniform1f(program, at.texelScale, camera.texelScale());
         glProgramUniform2f(program, at.viewport, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
 

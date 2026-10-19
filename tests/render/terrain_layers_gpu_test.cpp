@@ -46,8 +46,9 @@ namespace {
 
     constexpr Viewport kViewport{400, 300};
     constexpr std::int32_t kMapSize = 6;
-    // Centre (3, 3) at zoom 1 puts map texel (0, 0) at pixel (104, 54), so tile (2, 2) starts at (168, 118).
-    constexpr TerrainCamera kCamera{3.0F, 3.0F, 1};
+    // Centre (3, 3) at 32 px per tile (one pixel per texel) puts map texel (0, 0) at pixel (104, 54), so
+    // tile (2, 2) starts at (168, 118).
+    constexpr TerrainCamera kCamera{3.0F, 3.0F, 32.0F};
     constexpr int kTileLeft = 168;
     constexpr int kTileTop = 118;
 
@@ -173,7 +174,7 @@ namespace {
             REQUIRE(m_target.complete());
         }
 
-        // Pixels of tile (2, 2) are read at tile texel (x, y); zoom 1 maps texels onto pixels.
+        // Pixels of tile (2, 2) are read at tile texel (x, y); texel scale 1 maps texels onto pixels.
         std::vector<std::uint8_t> render(const LayerScene& scene, std::uint32_t tick = 0) {
             m_renderer.setTerrain(scene.terrain.view(), 1, scene.saved);
             return m_target.render(m_renderer, kCamera, std::nullopt, tick);
@@ -326,7 +327,8 @@ TEST_CASE("flat water is lit brighter than flat land", "[render][gpu]") {
     CHECK(near(texelAt(waterPixels, 16, 16), {42, 42, 209}));
 }
 
-TEST_CASE("at zoom 1 a water base is averaged but its transition layers stay nearest", "[render][gpu]") {
+TEST_CASE("at texel scale 1 a water base is averaged but its transition layers stay nearest",
+          "[render][gpu]") {
     LayerFixture fixture;
     TileLook water;
     water.baseTile = 6;

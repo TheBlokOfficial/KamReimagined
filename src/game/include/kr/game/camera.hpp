@@ -2,39 +2,77 @@
 
 #include <kr/platform/input.hpp>
 #include <kr/render/terrain_renderer.hpp>
+#include <kr/sim/terrain.hpp>
 
 #include <cstdint>
 
 namespace kr::game {
 
-    // Zoom levels are whole screen pixels per tileset texel: only those keep the nearest-sampled tiles crisp.
-    inline constexpr std::int32_t kMinZoom = 1;
-    inline constexpr std::int32_t kMaxZoom = 4;
+    // KaM Remake's camera in its default zbFull mode (docs/research/kam-remake/camera.md): the zoom is a
+    // continuous factor in Remake units, kCellPixels * zoom screen pixels per tile.
+    inline constexpr float kCellPixels = 40.0F;
+    inline constexpr float kDefaultZoom = 1.0F; // start and Backspace reset
+    inline constexpr float kMinZoomFloor = 0.01F;
+    inline constexpr float kMaxZoom = 8.0F;
+    // KaM Remake adds 0.75 tiles above the highest hill, so the top rows can be scrolled clear of the edge.
+    inline constexpr float kTopPadExtra = 0.75F;
+    // KaM Remake's ScrollSpeed setting at its default; scales panning, wheel and key zoom. A player setting
+    // once there are options.
+    inline constexpr float kScrollSpeed = 5.0F;
+    inline constexpr float kEdgeScrollBand = 4.0F; // pixels at the window edge that pan the view
 
     // Where the player looks. Presentation state only, so floats are fine here; nothing of it reaches the
     // simulation except through picked integer coordinates.
     struct Camera {
-        float centreX = 0.0F; // map point in tile units at the screen centre
+        float centreX = 0.0F; // map point in tile units at the view centre
         float centreY = 0.0F;
-        std::int32_t zoom = 1; // screen pixels per tileset texel, kMinZoom..kMaxZoom
+        float zoom = kDefaultZoom;
         // Wheel movement not yet worth a whole notch: high-resolution wheels and touchpads report fractions,
-        // and they must add up to steps instead of being lost or each zooming a full level.
+        // and they must add up to notches instead of being lost or each zooming a full notch.
         float wheelCarry = 0.0F;
         bool dragging = false;                   // middle-mouse drag in progress
         platform::PointerPosition dragPointer{}; // pointer position of the last drag step
 
+        [[nodiscard]] float pixelsPerTile() const noexcept { return kCellPixels * zoom; }
+
         [[nodiscard]] render::TerrainCamera terrainCamera() const noexcept {
-            return {centreX, centreY, zoom};
+            return {centreX, centreY, pixelsPerTile()};
         }
     };
 
-    // Screen speed of keyboard panning; divided by the zoom so the picture moves equally fast at every zoom.
-    inline constexpr float kPanTilesPerSecond = 24.0F;
+    // What the camera may show: the map's tiles plus the pad above them for hills lifted over the top edge.
+    struct CameraMap {
+        std::int32_t width = 0; // tiles
+        std::int32_t height = 0;
+        float topPad = kTopPadExtra; // tiles above row 0 that may be shown (cameraTopPad)
+    };
 
-    // Arrows / WASD pan, middle-mouse drag pans. Each wheel notch steps the zoom one level at once, keeping
-    // the map point under the pointer in place; keys 1..4 jump to zoom 1..4 around the screen centre. The
-    // centre stays within the map, so the map never leaves the screen entirely.
-    void updateCamera(Camera& camera, const platform::Input& input, float seconds, std::int32_t mapWidth,
-                      std::int32_t mapHeight, render::Viewport viewport) noexcept;
+    // How far the highest vertex is lifted above the map's top edge, in tiles (0 when nothing is), plus
+    // kTopPadExtra. Only rows within the top height's lift can reach above the edge.
+    [[nodiscard]] float cameraTopPad(const sim::TerrainView& terrain) noexcept;
+
+    [[nodiscard]] CameraMap cameraMap(const sim::TerrainView& terrain) noexcept;
+
+    // zbFull: the zoom at which the map (with its top pad) just fits the view in one axis, within
+    // kMinZoomFloor..kMaxZoom. `view` is the map view, i.e. the window without side bars.
+    [[nodiscard]] float minZoom(const CameraMap& map, render::Viewport view) noexcept;
+
+    // Clamps the zoom to minZoom..kMaxZoom, then the centre so the view stays on the map: each axis shows
+    // no space past the map's edges unless the whole map fits, and then the map is centred.
+    void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
+
+    // Zoom factor of one wheel notch towards the user (negative notches zoom out): 1 + notches * step,
+    // so zooming out is not the inverse of zooming in, as in KaM Remake.
+    [[nodiscard]] float wheelZoomFactor(float notches) noexcept;
+
+    // Panning speed in tiles per second at `zoom`, before the edge band's falloff.
+    [[nodiscard]] float scrollTilesPerSecond(float zoom) noexcept;
+
+    // One frame of input, then clampCamera. Wheel notches zoom around the map point under the pointer
+    // (flat projection); PageDown / PageUp zoom in / out continuously around the view centre; Backspace
+    // resets the zoom; arrows and the window edge pan; the middle mouse button drags (and stops edge
+    // panning).
+    void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
+                      render::Viewport view) noexcept;
 
 }

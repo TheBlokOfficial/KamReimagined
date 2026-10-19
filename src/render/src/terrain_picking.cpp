@@ -73,11 +73,13 @@ namespace kr::render {
     }
 
     PickPoint screenToPickPoint(const TerrainCamera& camera, Viewport viewport, ScreenPoint screen) noexcept {
-        if (camera.zoom <= 0) {
+        if (!(camera.pixelsPerTile > 0.0F)) {
             return {};
         }
         const ScreenPoint origin = terrainOrigin(camera, viewport);
-        const double scale = static_cast<double>(kPickUnitsPerTexel) / static_cast<double>(camera.zoom);
+        // The same float texel scale the shaders get, so pick and picture share one transform.
+        const double scale =
+            static_cast<double>(kPickUnitsPerTexel) / static_cast<double>(camera.texelScale());
         return {std::llround((static_cast<double>(screen.x) - static_cast<double>(origin.x)) * scale),
                 std::llround((static_cast<double>(screen.y) - static_cast<double>(origin.y)) * scale)};
     }
@@ -111,7 +113,7 @@ namespace kr::render {
 
     std::optional<TerrainPick> pickTerrain(const sim::TerrainView& terrain, const TerrainCamera& camera,
                                            Viewport viewport, ScreenPoint screen) noexcept {
-        if (camera.zoom <= 0) {
+        if (!(camera.pixelsPerTile > 0.0F)) {
             return std::nullopt;
         }
         return pickTerrain(terrain, screenToPickPoint(camera, viewport, screen));

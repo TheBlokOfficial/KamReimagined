@@ -34,10 +34,24 @@ TEST_CASE("projectVertex lifts a vertex by 48 / 85 texels per height step", "[re
     CHECK(projectVertex(2, 3, 255) == PickPoint{5440, 8160 - 12240}); // height 255 = 4.5 tiles up
 }
 
-TEST_CASE("screenToPickPoint inverts the shader's origin + texel * zoom", "[render][picking]") {
-    // Centre (10, 5) at zoom 2 in 640 x 480: origin (-320, -80); (0.5, 0.5) is texel (160.25, 40.25).
-    const PickPoint point = screenToPickPoint({10.0F, 5.0F, 2}, {640, 480}, {0.5F, 0.5F});
+TEST_CASE("screenToPickPoint inverts the shader's origin + texel * texelScale", "[render][picking]") {
+    // Centre (10, 5) at 64 px per tile in 640 x 480: origin (-320, -80); (0.5, 0.5) is texel (160.25, 40.25).
+    const PickPoint point = screenToPickPoint({10.0F, 5.0F, 64.0F}, {640, 480}, {0.5F, 0.5F});
     CHECK(point == PickPoint{13621, 3421});
+    // 50 px per tile is 1.5625 px per texel: origin (-180, -10); (0.5, 0.5) is texel (115.52, 6.72).
+    const PickPoint fractional = screenToPickPoint({10.0F, 5.0F, 50.0F}, {640, 480}, {0.5F, 0.5F});
+    CHECK(fractional == PickPoint{9819, 571});
+}
+
+TEST_CASE("pickTerrain through the screen at a fractional scale", "[render][picking]") {
+    // Centre (4, 4) at 50 px per tile in 640 x 480: origin (120, 40), so tile (2, 3) covers pixels
+    // x 220..269 and y 190..239.
+    const Terrain terrain(8, 8);
+    const kr::render::TerrainCamera camera{4.0F, 4.0F, 50.0F};
+    CHECK(pickTerrain(terrain.view(), camera, {640, 480}, {244.5F, 214.5F}) == TerrainPick{2, 3, 2, 3});
+    CHECK(pickTerrain(terrain.view(), camera, {640, 480}, {269.5F, 191.5F}) == TerrainPick{2, 3, 3, 3});
+    CHECK(pickTerrain(terrain.view(), camera, {640, 480}, {270.5F, 191.5F}) == TerrainPick{3, 3, 3, 3});
+    CHECK(pickTerrain(terrain.view(), camera, {640, 480}, {220.5F, 239.5F}) == TerrainPick{2, 3, 2, 4});
 }
 
 TEST_CASE("pickTerrain on flat ground finds the tile and the nearest corner", "[render][picking]") {
@@ -83,9 +97,9 @@ TEST_CASE("pickTerrain hits a vertex at the top height 255", "[render][picking]"
     terrain.setVertexHeight(4, 6, Terrain::kMaxHeight); // 4.5 tiles up: drawn at flat (10880, 4080)
     CHECK(pickTerrain(terrain.view(), {10880, 4080 + 85}) == TerrainPick{4, 6, 4, 6});
 
-    // Through the screen: centre (4, 3) at zoom 2 in 640 x 480 has its origin at (64, 48), so the shader
-    // draws the vertex at (64 + 128 * 2, 48 + (192 - 144) * 2) = (320, 144).
-    const kr::render::TerrainCamera camera{4.0F, 3.0F, 2};
+    // Through the screen: centre (4, 3) at 64 px per tile in 640 x 480 has its origin at (64, 48), so the
+    // shader draws the vertex at (64 + 128 * 2, 48 + (192 - 144) * 2) = (320, 144).
+    const kr::render::TerrainCamera camera{4.0F, 3.0F, 64.0F};
     CHECK(pickTerrain(terrain.view(), camera, {640, 480}, {320.5F, 150.5F}) == TerrainPick{4, 6, 4, 6});
     // Just above the peak the flat ground far behind it shows.
     CHECK(pickTerrain(terrain.view(), camera, {640, 480}, {320.5F, 140.5F}) == TerrainPick{4, 1, 4, 1});
