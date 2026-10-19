@@ -102,6 +102,7 @@ namespace kr::platform {
         // Whether pointer() is live: after the pointer leaves the window it keeps its last position, which
         // must not count as resting at a window edge.
         [[nodiscard]] bool pointerInside() const noexcept { return m_pointerInside; }
+        [[nodiscard]] bool focused() const noexcept { return m_focused; } // the window has keyboard focus
         [[nodiscard]] ScrollDelta scroll() const noexcept {
             return m_scroll;
         } // accumulated since beginFrame()
@@ -112,6 +113,7 @@ namespace kr::platform {
         void onMouseButton(MouseButton button, bool down) noexcept;
         void onPointerMoved(PointerPosition position) noexcept; // also marks the pointer inside
         void onPointerLeft() noexcept;
+        void onFocusChanged(bool focused) noexcept { m_focused = focused; }
         void onScroll(ScrollDelta delta) noexcept;
 
     private:
@@ -128,6 +130,7 @@ namespace kr::platform {
         std::array<ButtonState, static_cast<std::size_t>(MouseButton::Count)> m_buttons{};
         PointerPosition m_pointer{};
         bool m_pointerInside = false;
+        bool m_focused = true;
         ScrollDelta m_scroll{};
     };
 

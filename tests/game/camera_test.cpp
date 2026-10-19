@@ -129,6 +129,7 @@ TEST_CASE("each wheel notch multiplies the zoom, zooming out is not the inverse"
 
     Camera camera{64.0F, 64.0F, 1.0F};
     Input input;
+    input.onPointerMoved({100.0F, 100.0F});
     scroll(camera, input, 1.0F);
     CHECK(camera.zoom == Approx(1.0615457)); // at once, no animation
     scroll(camera, input, -1.0F);
@@ -168,11 +169,26 @@ TEST_CASE("the wheel zoom stays within the minimum and 8", "[game][camera]") {
 TEST_CASE("fractional wheel movement adds up into whole notches", "[game][camera]") {
     Camera camera{64.0F, 64.0F, 1.0F};
     Input input;
+    input.onPointerMoved({100.0F, 100.0F});
     scroll(camera, input, 0.5F);
     CHECK(camera.zoom == 1.0F);
     scroll(camera, input, 0.5F);
     CHECK(camera.zoom == Approx(1.0615457));
     scroll(camera, input, -0.75F);
+    CHECK(camera.zoom == Approx(1.0615457));
+}
+
+TEST_CASE("the wheel zooms only with the pointer over a focused view", "[game][camera]") {
+    Camera camera{64.0F, 64.0F, 1.0F};
+    Input input;
+    scroll(camera, input, 1.0F); // the pointer has not entered the window yet
+    CHECK(camera.zoom == 1.0F);
+    input.onPointerMoved({100.0F, 100.0F});
+    input.onFocusChanged(false);
+    scroll(camera, input, 1.0F);
+    CHECK(camera.zoom == 1.0F);
+    input.onFocusChanged(true);
+    scroll(camera, input, 1.0F);
     CHECK(camera.zoom == Approx(1.0615457));
 }
 

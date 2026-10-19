@@ -21,6 +21,12 @@ namespace kr::game {
         constexpr float kScrollTilesPerSecondAtZoom1 = (0.5F + kScrollSpeed / 5.0F) * 10.0F;
         constexpr float kScrollZoomExponent = 0.8F;
 
+        bool pointerOverView(const platform::Input& input, render::Viewport view) noexcept {
+            const platform::PointerPosition pointer = input.pointer();
+            return input.focused() && input.pointerInside() && pointer.x >= 0.0F && pointer.y >= 0.0F &&
+                   pointer.x < static_cast<float>(view.width) && pointer.y < static_cast<float>(view.height);
+        }
+
         float clampZoom(float zoom, const CameraMap& map, render::Viewport view) noexcept {
             return std::clamp(zoom, minZoom(map, view), kMaxZoom);
         }
@@ -67,6 +73,9 @@ namespace kr::game {
                 return;
             }
             camera.wheelCarry -= notches;
+            if (!pointerOverView(input, view)) {
+                return; // KaM Remake zooms only with the pointer over the map
+            }
             const float zoom = clampZoom(camera.zoom * wheelZoomFactor(notches), map, view);
             zoomAround(camera, zoom, input.pointer(), view);
         }
@@ -111,12 +120,6 @@ namespace kr::game {
                 value += std::clamp(1.0F - (last - pointer) / kEdgeScrollBand, 0.0F, 1.0F);
             }
             return value;
-        }
-
-        bool pointerOverView(const platform::Input& input, render::Viewport view) noexcept {
-            const platform::PointerPosition pointer = input.pointer();
-            return input.pointerInside() && pointer.x >= 0.0F && pointer.y >= 0.0F &&
-                   pointer.x < static_cast<float>(view.width) && pointer.y < static_cast<float>(view.height);
         }
 
         // Keys and edge add up, and diagonals are not normalised, as in KaM Remake.

@@ -183,6 +183,9 @@ namespace kr::platform {
                     of(window).input.onPointerLeft();
                 }
             });
+            glfwSetWindowFocusCallback(handle, [](GLFWwindow* window, int focused) {
+                of(window).input.onFocusChanged(focused != GLFW_FALSE);
+            });
             glfwSetScrollCallback(handle, [](GLFWwindow* window, double dx, double dy) {
                 of(window).input.onScroll({static_cast<float>(dx), static_cast<float>(dy)});
             });
