@@ -158,8 +158,6 @@ namespace kr::render {
         GLint texelScaleLocation = -1;
         GLint viewportLocation = -1;
         GLint tickLocation = -1;
-        GLint sharpBilinearLocation = -1;
-        bool sharpBilinear = false;
 
         struct HighlightLocations {
             GLint tile = -1;
@@ -341,7 +339,6 @@ namespace kr::render {
         impl->texelScaleLocation = glGetUniformLocation(program, "uTexelScale");
         impl->viewportLocation = glGetUniformLocation(program, "uViewportSize");
         impl->tickLocation = glGetUniformLocation(program, "uTick");
-        impl->sharpBilinearLocation = glGetUniformLocation(program, "uSharpBilinear");
         impl->setUniforms(atlas);
 
         GLuint vao = 0;
@@ -362,14 +359,6 @@ namespace kr::render {
 
     std::size_t TerrainRenderer::tileLayerCount() const noexcept {
         return m_impl->layerCount;
-    }
-
-    void TerrainRenderer::setSharpBilinear(bool enabled) noexcept {
-        m_impl->sharpBilinear = enabled;
-    }
-
-    bool TerrainRenderer::sharpBilinear() const noexcept {
-        return m_impl->sharpBilinear;
     }
 
     void TerrainRenderer::setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed,
@@ -433,7 +422,6 @@ namespace kr::render {
         glProgramUniform2f(program, impl.viewportLocation, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
         glProgramUniform1ui(program, impl.tickLocation, tick);
-        glProgramUniform1i(program, impl.sharpBilinearLocation, impl.sharpBilinear ? 1 : 0);
 
         glDisable(GL_BLEND);
         glDisable(GL_DEPTH_TEST);

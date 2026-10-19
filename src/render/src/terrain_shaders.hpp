@@ -106,8 +106,6 @@ uniform uint uKindTile[32];   // base tile id of every packed terrain kind (BASE
 uniform uint uMaskLayer[20];  // texture layer of every mask image
 uniform bool uMasksPresent;   // false: transition layers are skipped
 uniform uint uTick;           // simulation tick, the global animation phase
-uniform float uTexelScale;    // screen pixels per texel, shared with the vertex stage
-uniform bool uSharpBilinear;  // TerrainRenderer::setSharpBilinear
 
 in vec2 vLocal;
 flat in vec4 vLight;
@@ -283,9 +281,9 @@ vec3 ditherMean(int source, vec2 local, uvec2 animation) {
     return count == 0 ? own : (own + sum / float(count)) * 0.5;
 }
 
-// A source's colour at `local`: averaged on a water dither texel when `average` is on, else nearest.
-vec3 sampleSource(int source, vec2 local, uvec2 animation, bool average) {
-    if (average && ditherTexel(tileInfo(sourceTile(source)), sourceRotation(source), local)) {
+// A source's colour at `local`: averaged on a water dither texel, else nearest.
+vec3 sampleSource(int source, vec2 local, uvec2 animation) {
+    if (ditherTexel(tileInfo(sourceTile(source)), sourceRotation(source), local)) {
         return ditherMean(source, local, animation);
     }
     return sourceColour(source, local, animation);
@@ -296,7 +294,7 @@ vec3 sampleSource(int source, vec2 local, uvec2 animation, bool average) {
 // when it bakes the transition sprite, but those masks are pure white (pinned by the real-data GPU test), so
 // the tile colour is used as is. Kind 0 (Custom) is no layer. Only the tile colour may be dither-averaged;
 // the mask and the corner alpha stay per texel.
-vec3 drawLayers(vec3 colour, uint blending, vec2 local, uvec2 animation, bool average) {
+vec3 drawLayers(vec3 colour, uint blending, vec2 local, uvec2 animation) {
     vec2 centre = texelCentre(local);
     for (int i = 1; i < 4; ++i) {
         uint layer = vLook[i];
@@ -306,7 +304,7 @@ vec3 drawLayers(vec3 colour, uint blending, vec2 local, uvec2 animation, bool av
         }
         uint image = min((layer >> 5u) & 31u, 19u);
         uint rotation = (layer >> 10u) & 3u;
-        vec3 tile = sampleSource(i, local, animation, average);
+        vec3 tile = sampleSource(i, local, animation);
         vec4 mask = tileTexel(uMaskLayer[image], rotation, local);
         float maskAlpha = image >= kFirstGradientImage ? mask.a : mask.r;
         colour = mix(colour, tile, maskAlpha * cornerAlpha(layer >> 12u, blending, centre));
@@ -324,14 +322,20 @@ vec3 drawOverlay(vec3 colour, vec2 local) {
     return mix(colour, texel.rgb, texel.a);
 }
 
-// The unlit tile colour at tile-local point `local`: base tile, its animations, the transition layers, then
-// the overlay.
-vec3 composeAt(vec2 local, uvec2 animation, bool average) {
-    vec3 colour = sampleSource(0, local, animation, average);
+// The unlit tile colour at tile-local point `local` over the base tile colour `base`: the transition layers,
+// then the overlay.
+vec3 coverAt(vec3 base, vec2 local, uvec2 animation) {
+    vec3 colour = base;
     if (uMasksPresent) {
-        colour = drawLayers(colour, vLook.x >> 12u, local, animation, average);
+        colour = drawLayers(colour, vLook.x >> 12u, local, animation);
     }
     return drawOverlay(colour, local);
+}
+
+// The unlit tile colour at tile-local point `local`: base tile, its animations, the transition layers, then
+// the overlay.
+vec3 composeAt(vec2 local, uvec2 animation) {
+    return coverAt(sampleSource(0, local, animation), local, animation);
 }
 
 // Samples per screen axis for a pixel whose footprint in the tile is the parallelogram spanned by `stepX`
@@ -350,20 +354,21 @@ int footprintSamples(vec2 stepX, vec2 stepY) {
 // KaM's water tiles are 1-texel checkerboard dithers (tile 192: teal and brown texels; its animation frames
 // recolour the teal ones). Only a flat tile at one pixel per texel maps them texel for texel; any other scale
 // or slope resamples the checkerboard, and nearest sampling beats it into broad cyan and brown bands (along
-// the height contours, or every few pixels where a fractional scale widens a texel column). So from about
-// one texel a pixel up (texel scale up to 1 / 0.75 = 1.33, e.g. 1.25 at 40 pixels per tile), water pixels,
-// flat or squeezed, average the 2 x 2 texel block around them, which always holds both colours twice: the
-// colour the dither stands for, whatever the footprint. Magnified further (e.g. 2.5) the dither shows as
-// texel blocks and stays nearest, like every other tile. The threshold reads the screen's texel scale, not
-// the pixel's footprint, so a whole screen switches at once: slopes, whose squeezed footprint would cross a
-// footprint threshold at another zoom than flat tiles, switch with them. The block is kept inside the tile.
-// The base tile and its animations are averaged whole; the water dither texels of shore tiles and of
-// transition layers' tiles (a water layer over sand) are averaged too, texel by texel, so shores match open
-// water. Their other texels, the transition masks and the corner alpha stay nearest, per texel.
-const float kMinDitherStep = 0.75; // texels per pixel; scale 2 gives 0.5
-
-bool averagesDither() {
-    return 1.0 / uTexelScale >= kMinDitherStep;
+// the height contours, or every few pixels where a fractional scale widens a texel column), and magnified
+// it shows as texel blocks. So water is always shown as the colour the dither stands for, at every scale,
+// and zooming never switches its look: a water pixel, flat or squeezed, takes the mean of the 2 x 2 texel
+// block around it, which always holds both colours twice. Magnified, a pixel lies inside one texel, yet its
+// block still holds 2 x 2 texels, so the colour stays uniform. The block is kept inside the tile. The base
+// tile and its animations are averaged whole; the water dither texels of shore tiles and of transition
+// layers' tiles (a water layer over sand) are averaged too, texel by texel, so shores match open water.
+// Their other texels, the transition masks, the corner alpha, the overlay and light stay nearest, per texel.
+vec3 waterBaseAt(vec2 local, uvec2 animation) {
+    vec2 block = clamp(local, 1.0, 31.0);
+    vec3 colour = vec3(0.0);
+    for (int i = 0; i < 4; ++i) {
+        colour += baseAt(block + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5), animation);
+    }
+    return colour / 4.0;
 }
 
 // Light quantised per tile texel (deviations #8): the bilinear corner light at the centre of the texel at
@@ -375,54 +380,19 @@ float brightnessAt(vec2 local) {
     return light >= 0.0 ? 1.0 + lightCurve(light) : 1.0 - lightCurve(-light);
 }
 
-// The lit colour of the pixel sampled at tile-local point `local`, footprint `stepX`, `stepY`.
-vec3 shadeAt(vec2 local, vec2 stepX, vec2 stepY, uvec2 animation, bool water, bool average) {
+// The unlit colour of a land pixel sampled at tile-local point `local`, footprint `stepX`, `stepY`: the
+// footprint's samples, each nearest except on water dither texels.
+vec3 footprintAt(vec2 local, vec2 stepX, vec2 stepY, uvec2 animation) {
     vec3 colour = vec3(0.0);
-    if (water && average) {
-        vec2 block = clamp(local, 1.0, 31.0);
-        for (int i = 0; i < 4; ++i) {
-            colour += baseAt(block + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5), animation);
-        }
-        colour /= 4.0;
-        if (uMasksPresent) {
-            colour = drawLayers(colour, vLook.x >> 12u, local, animation, true);
-        }
-        colour = drawOverlay(colour, local);
-    } else {
-        int samples = footprintSamples(stepX, stepY);
-        for (int j = 0; j < samples; ++j) {
-            for (int i = 0; i < samples; ++i) {
-                vec2 offset = stepX * ((float(i) + 0.5) / float(samples) - 0.5) +
-                              stepY * ((float(j) + 0.5) / float(samples) - 0.5);
-                colour += composeAt(local + offset, animation, average);
-            }
-        }
-        colour /= float(samples * samples);
-    }
-    return clamp(colour * brightnessAt(local), 0.0, 1.0);
-}
-
-// "Sharp bilinear" (water-dither-notes.md, direction 4, toggled at run time for comparison). Nearest at a
-// fractional scale gives texel columns of alternating width; here the pixel blends the up to 4 texels whose
-// centres surround it, weighted by how much of the pixel lies on each side of a texel edge, so a texel's
-// interior stays nearest and only pixels straddling an edge mix. At a whole scale with aligned texels no
-// pixel straddles an edge, so the image is plain nearest. Every texel is shaded whole on its own, so light
-// and layer alpha stay per texel. The neighbouring tile's texels are out of reach: tile edges stay nearest.
-vec3 sharpBilinear(vec2 stepX, vec2 stepY, uvec2 animation, bool water, bool average) {
-    vec2 pixelSpan = abs(stepX) + abs(stepY); // texels one pixel covers along each tile axis
-    vec2 p = clamp(vLocal, 0.5, 31.5) - 0.5;  // texel centres at whole numbers
-    vec2 cell = floor(p);
-    vec2 w = clamp((p - cell - 0.5) / pixelSpan + 0.5, 0.0, 1.0); // weight of the next texel per axis
-    vec3 colour = vec3(0.0);
-    for (int i = 0; i < 4; ++i) {
-        vec2 corner = vec2(float(i & 1), float(i >> 1));
-        vec2 axis = mix(1.0 - w, w, corner);
-        float weight = axis.x * axis.y;
-        if (weight > 0.0) {
-            colour += weight * shadeAt(cell + corner + 0.5, stepX, stepY, animation, water, average);
+    int samples = footprintSamples(stepX, stepY);
+    for (int j = 0; j < samples; ++j) {
+        for (int i = 0; i < samples; ++i) {
+            vec2 offset = stepX * ((float(i) + 0.5) / float(samples) - 0.5) +
+                          stepY * ((float(j) + 0.5) / float(samples) - 0.5);
+            colour += composeAt(local + offset, animation);
         }
     }
-    return colour;
+    return colour / float(samples * samples);
 }
 
 void main() {
@@ -431,13 +401,10 @@ void main() {
     vec2 stepY = dFdy(vLocal);
     uvec2 animation = animationSource(vLook.x & 0x3FFu, (vLook.x >> 10u) & 3u);
     bool water = ((tileInfo(vLook.x & 0x3FFu) | animation.x) & 1u) != 0u;
-    bool average = averagesDither();
 
-    // A minified pixel already averages its footprint, so sharp bilinear only changes magnified ones.
-    vec3 colour = uSharpBilinear && footprintSamples(stepX, stepY) == 1
-                      ? sharpBilinear(stepX, stepY, animation, water, average)
-                      : shadeAt(vLocal, stepX, stepY, animation, water, average);
-    oColour = vec4(colour, 1.0);
+    vec3 colour = water ? coverAt(waterBaseAt(vLocal, animation), vLocal, animation)
+                        : footprintAt(vLocal, stepX, stepY, animation);
+    oColour = vec4(clamp(colour * brightnessAt(vLocal), 0.0, 1.0), 1.0);
 }
 )glsl";
 
