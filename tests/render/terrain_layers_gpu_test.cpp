@@ -9,6 +9,7 @@
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look.hpp>
+#include <kr/data/tile_overlays.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/render/terrain_atlas.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -25,6 +26,7 @@
 #include <numeric>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -61,6 +63,7 @@ namespace {
     constexpr Rgb kCyan{0, 250, 250};   // tile 41, animation frame
     constexpr std::uint16_t kFirstMaskTile = 10;
     constexpr std::size_t kTilesetSize = 50;
+    constexpr std::uint16_t kOverlayTile = 45; // past the base tiles, so it gets an extra layer
 
     kr::data::RxxSprite solidSprite(Rgb colour) {
         kr::data::RxxSprite sprite;
@@ -101,6 +104,16 @@ namespace {
         return sprite;
     }
 
+    // Road picture: grey and opaque on the top half, grey at alpha 128 on the bottom right quarter,
+    // transparent on the bottom left one.
+    kr::data::RxxSprite overlaySprite() {
+        kr::data::RxxSprite sprite = solidSprite(kGrey);
+        for (std::size_t texel = 32 * 16; texel < 32 * 32; ++texel) {
+            sprite.rgba[texel * 4 + 3] = texel % 32 < 16 ? 0 : 128;
+        }
+        return sprite;
+    }
+
     // Mask images: 0 = red on the left half, 16 (Gradient) = alpha on the left half with white colour and
     // full red (so reading red instead of alpha would show), every other image full.
     std::vector<kr::data::RxxSprite> layerTileset() {
@@ -116,6 +129,7 @@ namespace {
         }
         sprites[kFirstMaskTile + 0] = leftHalfMask(0);
         sprites[kFirstMaskTile + kr::render::kFirstGradientMaskImage] = leftHalfMask(3);
+        sprites[kOverlayTile] = overlaySprite();
         sprites[40] = solidSprite(kYellow);
         sprites[41] = solidSprite(kCyan);
         for (std::size_t i = 0; i < sprites.size(); ++i) {
@@ -167,10 +181,10 @@ namespace {
 
     class LayerFixture {
     public:
-        LayerFixture()
+        explicit LayerFixture(const kr::data::TileOverlayRules* overlays = nullptr)
             : m_window(createWindowOrSkip()), m_target(kViewport), m_tileset(layerTileset()),
               m_definitions(layerDefinitions()), m_masks(maskTiles()),
-              m_renderer(createRenderer(m_tileset, layerStyle(), {m_masks, m_definitions})) {
+              m_renderer(createRenderer(m_tileset, layerStyle(), {m_masks, m_definitions, overlays})) {
             REQUIRE(m_target.complete());
         }
 
@@ -191,12 +205,15 @@ namespace {
         TerrainRenderer m_renderer;
     };
 
-    Rgb texelAt(const std::vector<std::uint8_t>& pixels, int texelX, int texelY) {
-        const auto offset =
-            (static_cast<std::size_t>(kTileTop + texelY) * static_cast<std::size_t>(kViewport.width) +
-             static_cast<std::size_t>(kTileLeft + texelX)) *
-            4;
+    Rgb pixelAt(const std::vector<std::uint8_t>& pixels, int x, int y) {
+        const auto offset = (static_cast<std::size_t>(y) * static_cast<std::size_t>(kViewport.width) +
+                             static_cast<std::size_t>(x)) *
+                            4;
         return {pixels[offset], pixels[offset + 1], pixels[offset + 2]};
+    }
+
+    Rgb texelAt(const std::vector<std::uint8_t>& pixels, int texelX, int texelY) {
+        return pixelAt(pixels, kTileLeft + texelX, kTileTop + texelY);
     }
 
     bool near(Rgb actual, Rgb expected, int tolerance = 1) {
@@ -346,6 +363,67 @@ TEST_CASE("at texel scale 1 a water base is averaged but its transition layers s
         CHECK(near(texelAt(pixels, 17, y), litDither));
         CHECK(near(texelAt(pixels, 31, y), litDither));
     }
+}
+
+namespace {
+
+    // Every overlay picture is the road sprite unturned, except a road whose only road neighbour is east.
+    kr::data::TileOverlayRules overlayRules() {
+        kr::data::TileOverlayRules rules;
+        rules.digStages.fill({kOverlayTile, 0});
+        rules.roads.fill({kOverlayTile, 0});
+        rules.roads[kr::data::kRoadEast] = {kOverlayTile, 1};
+        return rules;
+    }
+
+    // Pixel of texel (x, y) of tile (0, 0); map texel (0, 0) is at pixel (104, 54).
+    Rgb cornerTileTexel(const std::vector<std::uint8_t>& pixels, int texelX, int texelY) {
+        return pixelAt(pixels, 104 + texelX, 54 + texelY);
+    }
+
+}
+
+TEST_CASE("a road lies over the transition layers with the tileset's alpha", "[render][gpu]") {
+    const auto rules = overlayRules();
+    LayerFixture fixture(&rules);
+    CHECK(fixture.layerCount() == 8 + 20 + 2 + 1);
+    LayerScene scene(layered(1, {3, 0, 0, 0})); // green layer on the left half, red base on the right
+    scene.terrain.setTileOverlay(2, 2, kr::sim::TileOverlay::Road);
+    const auto pixels = fixture.render(scene);
+    CHECK(texelAt(pixels, 4, 4) == kGrey);
+    CHECK(texelAt(pixels, 28, 4) == kGrey);
+    CHECK(texelAt(pixels, 4, 20) == kGreen);
+    CHECK(near(texelAt(pixels, 28, 20), blend(kRed, kGrey, 128.0 / 255.0)));
+}
+
+TEST_CASE("a road's picture follows its road neighbours", "[render][gpu]") {
+    const auto rules = overlayRules();
+    LayerFixture fixture(&rules);
+    LayerScene scene(layered(1, {}));
+    scene.terrain.setTileOverlay(2, 2, kr::sim::TileOverlay::Road);
+    scene.terrain.setTileOverlay(3, 2, kr::sim::TileOverlay::Road);
+    scene.terrain.setTileOverlay(2, 4, kr::sim::TileOverlay::Dig2); // a dig stage does not connect
+    const auto pixels = fixture.render(scene);
+    // Only the east neighbour is a road: a quarter turn clockwise moves the opaque top half to the right.
+    CHECK(texelAt(pixels, 28, 4) == kGrey);
+    CHECK(texelAt(pixels, 4, 4) == kRed);
+    CHECK(near(texelAt(pixels, 4, 28), blend(kRed, kGrey, 128.0 / 255.0)));
+}
+
+TEST_CASE("an overlay is lit like the terrain under it", "[render][gpu]") {
+    const auto rules = overlayRules();
+    LayerFixture fixture(&rules);
+    // Tile (0, 0) touches the map border, whose black light darkens its north-west texels. A road over red
+    // must look exactly like a grey base tile without one.
+    LayerScene road(layered(1, {}), layered(1, {}));
+    road.terrain.setTileOverlay(0, 0, kr::sim::TileOverlay::Road);
+    const auto withRoad = fixture.render(road);
+    const auto plain = fixture.render(LayerScene(TileLook{}));
+    for (const auto& [x, y] : {std::pair{1, 1}, std::pair{8, 8}, std::pair{20, 4}, std::pair{30, 14}}) {
+        INFO("texel " << x << ", " << y);
+        CHECK(near(cornerTileTexel(withRoad, x, y), cornerTileTexel(plain, x, y)));
+    }
+    CHECK(cornerTileTexel(withRoad, 1, 1)[0] < kGrey[0] - 20);
 }
 
 TEST_CASE("real KaM tileset: mask and animation sprites", "[render][gpu][kam]") {

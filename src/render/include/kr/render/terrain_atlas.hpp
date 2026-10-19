@@ -3,7 +3,9 @@
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/tile_look.hpp>
+#include <kr/data/tile_overlays.hpp>
 #include <kr/render/terrain_appearance.hpp>
+#include <kr/render/tile_overlays.hpp>
 
 #include <array>
 #include <cstddef>
@@ -23,6 +25,9 @@ namespace kr::render {
         std::span<const std::uint16_t> maskTiles;
         // tiles.json definitions indexed by tile id (water flag, animation layers).
         std::span<const data::TileDefinition> tiles;
+        // overlays.json: the pictures of roads and dig stages; null = overlays are not drawn. The renderer
+        // keeps a copy.
+        const data::TileOverlayRules* overlays = nullptr;
     };
 
     // Tile id of the frame `layer` shows at simulation tick `tick`: Anims[(tick div Frames) mod n] - 1, the
@@ -68,6 +73,8 @@ namespace kr::render {
         std::uint16_t baseTileCount = 0;       // <= kLookTileIdMask + 1
         bool masksPresent = false;             // false = transition layers are skipped
         std::array<std::uint32_t, data::kMaskImageCount> maskLayers{}; // layer of each mask image
+        bool overlaysPresent = false;                                  // false = overlays are not drawn
+        std::array<std::uint32_t, kOverlayEntryCount> overlayLayers{}; // layer of each overlayEntries() tile
         // R32UI words. Word t < baseTileCount describes tile id t: bit 0 water, bits 1..3 animation layer
         // count, bit 4 water dither mask, bits 5.. offset of the tile's extra words. There, a tile with the
         // mask bit starts with its WaterDitherMask (kDitherMaskRows words), then come its animation layers:

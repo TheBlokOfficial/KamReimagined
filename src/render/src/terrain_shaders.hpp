@@ -8,7 +8,9 @@ namespace kr::render::shaders {
     // Every shader below starts with a preamble that the renderer builds from the C++ constants: the
     // `#version` line and `kTileTexels`, `kTexelsPerHeight` (terrain_renderer.hpp), so the drawn lift and the
     // picker's lift share one definition; `kTileInfoRowWords`, `kFirstGradientImage`, `kTileInfoDitherBit`,
-    // `kTileInfoOffsetShift` (terrain_atlas.hpp).
+    // `kTileInfoOffsetShift` (terrain_atlas.hpp); `kOverlayLayerMask`, `kOverlayRotationShift` (the overlay
+    // texel
+    // layout, terrain_renderer.cpp).
 
     // Shared by both terrain stages, placed after the preamble: the per-tile-id table of TileAtlas::tileInfo
     // (water bit, water dither mask, animation layers), stored kTileInfoRowWords words per texture row.
@@ -35,6 +37,7 @@ uint animLayerCount(uint info) {
     inline constexpr const char* kTerrainVertex = R"glsl(
 layout(binding = 0) uniform usampler2D uHeights;    // R8UI, (W + 1) x (H + 1) vertices
 layout(binding = 1) uniform usampler2D uAppearance; // RGBA16UI, W x H tiles: packTileLook()
+layout(binding = 4) uniform usampler2D uOverlays;   // R16UI, W x H tiles: overlay picture, 0 = none
 
 uniform ivec2 uMapSize;     // in tiles
 uniform ivec2 uFirstTile;   // top-left tile of the drawn range
@@ -46,6 +49,7 @@ uniform vec2 uViewportSize; // pixels
 out vec2 vLocal;      // tile-local texel coordinate, 0..32, map orientation
 flat out vec4 vLight; // corner lights: top-left, top-right, bottom-left, bottom-right
 flat out uvec4 vLook; // packed TileLook
+flat out uint vOverlay;
 
 // Two triangles split along the NW-SE diagonal, as in KaM Remake.
 const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 0), ivec2(1, 1), ivec2(0, 1));
@@ -89,11 +93,13 @@ void main() {
     vLight = vec4(lightAt(tile), lightAt(tile + ivec2(1, 0)), lightAt(tile + ivec2(0, 1)),
                   lightAt(tile + ivec2(1, 1)));
     vLook = texelFetch(uAppearance, tile, 0);
+    vOverlay = texelFetch(uOverlays, tile, 0).r;
 }
 )glsl";
 
     // Composes the tile in one pass (ADR-0006, points 5-7): base tile, its animations, up to 3 masked
-    // transition layers (all averaged over the pixel's footprint where heights squeeze the tile), then light.
+    // transition layers, the overlay (all averaged over the pixel's footprint where heights squeeze the
+    // tile), then light.
     inline constexpr const char* kTerrainFragment = R"glsl(
 layout(binding = 2) uniform sampler2DArray uTiles; // TileAtlas::layerTiles
 
@@ -107,6 +113,7 @@ uniform bool uSharpBilinear;  // TerrainRenderer::setSharpBilinear
 in vec2 vLocal;
 flat in vec4 vLight;
 flat in uvec4 vLook;
+flat in uint vOverlay;
 
 out vec4 oColour;
 
@@ -308,13 +315,24 @@ vec3 drawLayers(vec3 colour, uint blending, vec2 local, uvec2 animation, bool av
     return colour;
 }
 
-// The unlit tile colour at tile-local point `local`: base tile, its animations, then the transition layers.
+// The road or dig stage over the composed tile, nearest per texel, straight alpha from the tileset, before
+// light (tile-overlays.md, sections 1.3, 1.4).
+vec3 drawOverlay(vec3 colour, vec2 local) {
+    if (vOverlay == 0u) {
+        return colour;
+    }
+    vec4 texel = tileTexel(vOverlay & kOverlayLayerMask, (vOverlay >> kOverlayRotationShift) & 3u, local);
+    return mix(colour, texel.rgb, texel.a);
+}
+
+// The unlit tile colour at tile-local point `local`: base tile, its animations, the transition layers, then
+// the overlay.
 vec3 composeAt(vec2 local, uvec2 animation, bool average) {
     vec3 colour = sampleSource(0, local, animation, average);
     if (uMasksPresent) {
         colour = drawLayers(colour, vLook.x >> 12u, local, animation, average);
     }
-    return colour;
+    return drawOverlay(colour, local);
 }
 
 // Samples per screen axis for a pixel whose footprint in the tile is the parallelogram spanned by `stepX`
@@ -370,6 +388,7 @@ vec3 shadeAt(vec2 local, vec2 stepX, vec2 stepY, uvec2 animation, bool water, bo
         if (uMasksPresent) {
             colour = drawLayers(colour, vLook.x >> 12u, local, animation, true);
         }
+        colour = drawOverlay(colour, local);
     } else {
         int samples = footprintSamples(stepX, stepY);
         for (int j = 0; j < samples; ++j) {

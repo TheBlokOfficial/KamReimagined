@@ -67,7 +67,8 @@ namespace kr::render {
 
     // Draws the vertex terrain with GL 4.6 (ADR-0004, points 5, 6, 10; ADR-0006, points 5-8): the needed
     // tileset sprites as a texture array, heights and tile looks as data textures, vertices pulled from
-    // gl_VertexID, each tile composed in one pass (base, animations, masked layers, light), light computed
+    // gl_VertexID, each tile composed in one pass (base, animations, masked layers, road or dig stage
+    // overlay, light), the overlay picture chosen on the CPU whenever tile looks are uploaded, light computed
     // per vertex in the shader and quantised per tile texel, nearest texel sampling. Needs a current GL
     // context for its whole lifetime.
     class TerrainRenderer {

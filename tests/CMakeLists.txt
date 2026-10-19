@@ -49,7 +49,8 @@ kr_add_tests(render
         render/terrain_atlas_test.cpp
         render/terrain_view_math_test.cpp
         render/terrain_picking_test.cpp
-        render/map_object_layer_test.cpp)
+        render/map_object_layer_test.cpp
+        render/tile_overlays_test.cpp)
 target_compile_definitions(kr_render_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
 
