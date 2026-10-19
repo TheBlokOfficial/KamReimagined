@@ -7,6 +7,7 @@ kr_add_module(data
         src/rxx_file.cpp
         src/terrain_kinds.cpp
         src/terrain_transitions.cpp
+        src/tile_look_conversion.cpp
         src/zlib_inflater.cpp)
 
 # zlib and yyjson are implementation details of the readers; they do not leak into the public headers.
