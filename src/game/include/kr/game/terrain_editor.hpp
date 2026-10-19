@@ -15,7 +15,7 @@ namespace kr::game {
 
     enum class EditMode : std::uint8_t { Height, Kind };
 
-    // Kinds the editor paints, in Q/E cycling order; each has a base tile in base_tiles.txt.
+    // Kinds the editor paints, in Q/E cycling order; each has a base tile in terrain_kinds.json.
     inline constexpr std::array kPaintKinds{
         sim::TerrainKind::Grass, sim::TerrainKind::Dirt,  sim::TerrainKind::Sand, sim::TerrainKind::Stone,
         sim::TerrainKind::Snow,  sim::TerrainKind::Water, sim::TerrainKind::Coal};

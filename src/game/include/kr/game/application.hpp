@@ -19,8 +19,8 @@ namespace kr::game {
         std::uint64_t seed = kDefaultMapSeed;
         // --kam-dir <path>: KaM Remake installation to read Tileset.rxx from; empty = use KR_KAM_REMAKE_DIR.
         std::filesystem::path kamDir;
-        // Directory with the game's own data files (data/terrain/base_tiles.txt). Not a CLI option: app sets
-        // it to the "data" directory next to the executable.
+        // Directory with the game's own data files (data/terrain/terrain_kinds.json). Not a CLI option: app
+        // sets it to the "data" directory next to the executable.
         std::filesystem::path dataDir = "data";
     };
 

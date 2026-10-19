@@ -1,10 +1,13 @@
 kr_add_module(data
         DEPS core
         SOURCES
+        src/json.cpp
+        src/kam_tiles.cpp
         src/map_file.cpp
         src/rxx_file.cpp
-        src/terrain_base_tiles.cpp
+        src/terrain_kinds.cpp
+        src/terrain_transitions.cpp
         src/zlib_inflater.cpp)
 
-# zlib is an implementation detail of the readers; it does not leak into the public headers.
-target_link_libraries(kr_data PRIVATE thirdparty::zlib)
+# zlib and yyjson are implementation details of the readers; they do not leak into the public headers.
+target_link_libraries(kr_data PRIVATE thirdparty::zlib thirdparty::yyjson)
