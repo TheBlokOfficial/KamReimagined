@@ -91,7 +91,7 @@ void main() {
 )glsl";
 
     // Composes the tile in one pass (ADR-0006, points 5-7): base tile, its animations, up to 3 masked
-    // transition layers, then light.
+    // transition layers (all averaged over the pixel's footprint where heights squeeze the tile), then light.
     inline constexpr const char* kTerrainFragment = R"glsl(
 layout(binding = 2) uniform sampler2DArray uTiles; // TileAtlas::layerTiles
 
@@ -126,12 +126,17 @@ vec2 rotateLocal(vec2 p, int r) {
     return p;
 }
 
-// Nearest texel, no edge blend: lifted vertices sit at fractional texels, and any filtering there would smear
-// the tile pixels. The clamp keeps the far edge (local 32) on the last texel.
-vec4 tileTexel(uint layer, uint rotation) {
-    vec2 uv = rotateLocal(vLocal, int(rotation));
+// Nearest texel at tile-local point `local`, no edge blend: lifted vertices sit at fractional texels, and any
+// filtering there would smear the tile pixels. The clamp keeps the far edge (local 32) on the last texel.
+vec4 tileTexel(uint layer, uint rotation, vec2 local) {
+    vec2 uv = rotateLocal(local, int(rotation));
     ivec2 texel = clamp(ivec2(floor(uv)), ivec2(0), ivec2(31));
     return texelFetch(uTiles, ivec3(texel, int(layer)), 0);
+}
+
+// Tile texel centre of `local` in 0..1, map orientation: where corner alpha and light are evaluated.
+vec2 texelCentre(vec2 local) {
+    return clamp(floor(local) + 0.5, 0.5, 31.5) / 32.0;
 }
 
 // Base tile ids past the uploaded ones show the last uploaded tile.
@@ -158,14 +163,14 @@ float cornerAlpha(uint corners, uint blending, vec2 c) {
 }
 
 // Every animation layer of the tile described by `info`, in order, alpha-over; no corner alpha.
-vec3 drawAnimations(vec3 colour, uint info, uint rotation) {
+vec3 drawAnimations(vec3 colour, uint info, uint rotation, vec2 local) {
     uint at = info >> 4u;
     for (uint j = 0u; j < animLayerCount(info); ++j) {
         uint header = tileInfoWord(at);
         uint frames = max(header & 0xFFu, 1u);
         uint frameCount = header >> 8u;
         if (frameCount > 0u) {
-            vec4 frame = tileTexel(tileInfoWord(at + 1u + (uTick / frames) % frameCount), rotation);
+            vec4 frame = tileTexel(tileInfoWord(at + 1u + (uTick / frames) % frameCount), rotation, local);
             colour = mix(colour, frame.rgb, frame.a);
         }
         at += 1u + frameCount;
@@ -173,30 +178,29 @@ vec3 drawAnimations(vec3 colour, uint info, uint rotation) {
     return colour;
 }
 
-// The base tile's animations, else those of the first layer whose kind's base tile has some (KaM Remake's
-// VBO path), mirrored by animationSource() in C++.
-vec3 drawAnimationSource(vec3 colour, uint baseTile, uint baseRotation) {
+// Whose animations the tile draws, as (tileInfo word, rotation): the base tile's, else those of the first
+// layer whose kind's base tile has some (KaM Remake's VBO path), mirrored by animationSource() in C++.
+uvec2 animationSource(uint baseTile, uint baseRotation) {
     uint info = tileInfo(baseTile);
-    uint rotation = baseRotation;
-    if (animLayerCount(info) == 0u) {
-        for (int i = 1; i < 4; ++i) {
-            uint kind = vLook[i] & 31u;
-            uint candidate = kind == 0u ? 0u : tileInfo(uKindTile[kind]);
-            if (animLayerCount(candidate) != 0u) {
-                info = candidate;
-                rotation = (vLook[i] >> 10u) & 3u;
-                break;
-            }
+    if (animLayerCount(info) != 0u) {
+        return uvec2(info, baseRotation);
+    }
+    for (int i = 1; i < 4; ++i) {
+        uint kind = vLook[i] & 31u;
+        uint candidate = kind == 0u ? 0u : tileInfo(uKindTile[kind]);
+        if (animLayerCount(candidate) != 0u) {
+            return uvec2(candidate, (vLook[i] >> 10u) & 3u);
         }
     }
-    return drawAnimations(colour, info, rotation);
+    return uvec2(0u, 0u);
 }
 
 // Layer colour is its kind's base tile through the mask image, both turned by the layer's rotation. Pixel
 // masks carry alpha in red, Gradient masks in alpha. KaM Remake ANDs a Gradient mask's colour into the tile
 // when it bakes the transition sprite, but those masks are pure white (pinned by the real-data GPU test), so
 // the tile colour is used as is. Kind 0 (Custom) is no layer.
-vec3 drawLayers(vec3 colour, uint blending, vec2 centre) {
+vec3 drawLayers(vec3 colour, uint blending, vec2 local) {
+    vec2 centre = texelCentre(local);
     for (int i = 1; i < 4; ++i) {
         uint layer = vLook[i];
         uint kind = layer & 31u;
@@ -205,27 +209,78 @@ vec3 drawLayers(vec3 colour, uint blending, vec2 centre) {
         }
         uint image = min((layer >> 5u) & 31u, 19u);
         uint rotation = (layer >> 10u) & 3u;
-        vec4 tile = tileTexel(baseLayer(uKindTile[kind]), rotation);
-        vec4 mask = tileTexel(uMaskLayer[image], rotation);
+        vec4 tile = tileTexel(baseLayer(uKindTile[kind]), rotation, local);
+        vec4 mask = tileTexel(uMaskLayer[image], rotation, local);
         float maskAlpha = image >= kFirstGradientImage ? mask.a : mask.r;
         colour = mix(colour, tile.rgb, maskAlpha * cornerAlpha(layer >> 12u, blending, centre));
     }
     return colour;
 }
 
-void main() {
-    uint baseTile = vLook.x & 0x3FFu;
-    uint baseRotation = (vLook.x >> 10u) & 3u;
-    uint blending = vLook.x >> 12u;
-    vec2 centre = clamp(floor(vLocal) + 0.5, 0.5, 31.5) / 32.0;
-
-    vec3 colour = tileTexel(baseLayer(baseTile), baseRotation).rgb;
-    colour = drawAnimationSource(colour, baseTile, baseRotation);
+// The unlit tile colour at tile-local point `local`: base tile, its animations, then the transition layers.
+vec3 composeAt(vec2 local, uvec2 animation) {
+    vec3 colour = tileTexel(baseLayer(vLook.x & 0x3FFu), (vLook.x >> 10u) & 3u, local).rgb;
+    colour = drawAnimations(colour, animation.x, animation.y, local);
     if (uMasksPresent) {
-        colour = drawLayers(colour, blending, centre);
+        colour = drawLayers(colour, vLook.x >> 12u, local);
+    }
+    return colour;
+}
+
+// Samples per screen axis for a pixel whose footprint in the tile is the parallelogram spanned by `stepX`
+// and `stepY` (texels per pixel). A footprint of at most one texel each way is nearest-sampled once, which
+// keeps KaM's grainy texel-per-pixel look; a tile squeezed by its heights would skip texels, so its pixels
+// average a grid of samples over the footprint.
+const float kNearestFootprint = 1.0 + 1.0 / 32.0;
+const int kMaxFootprintSamples = 3;
+
+int footprintSamples(vec2 stepX, vec2 stepY) {
+    vec2 extent = abs(stepX) + abs(stepY);
+    float texels = max(extent.x, extent.y);
+    return texels <= kNearestFootprint ? 1 : min(int(ceil(texels * 2.0)), kMaxFootprintSamples);
+}
+
+// KaM's water tiles are 1-texel checkerboard dithers (tile 192: teal and brown texels; its animation frames
+// recolour the teal ones). Only a flat tile at zoom 1 maps them texel for texel; every slope resamples the
+// checkerboard, and nearest sampling beats it into broad cyan and brown bands along the height contours.
+// So from about one texel a pixel up (zoom 1, or a squeezed tile), water pixels average the 2 x 2 texel
+// block around them, which always holds both colours twice: the colour the dither stands for, whatever the
+// footprint. Magnified (zoom >= 2) the dither shows as texel blocks and stays nearest, like every other tile.
+// The block is kept inside the tile.
+const float kMinDitherStep = 0.75; // texels per pixel along the longer footprint axis; zoom 2 gives 0.5
+
+bool averagesDither(vec2 stepX, vec2 stepY) {
+    return max(length(stepX), length(stepY)) >= kMinDitherStep;
+}
+
+void main() {
+    // vLocal is affine within a triangle, so its screen derivatives are the triangle's exact texel steps.
+    vec2 stepX = dFdx(vLocal);
+    vec2 stepY = dFdy(vLocal);
+    uvec2 animation = animationSource(vLook.x & 0x3FFu, (vLook.x >> 10u) & 3u);
+    bool water = ((tileInfo(vLook.x & 0x3FFu) | animation.x) & 1u) != 0u;
+
+    vec3 colour = vec3(0.0);
+    if (water && averagesDither(stepX, stepY)) {
+        vec2 block = clamp(vLocal, 1.0, 31.0);
+        for (int i = 0; i < 4; ++i) {
+            colour += composeAt(block + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5), animation);
+        }
+        colour /= 4.0;
+    } else {
+        int samples = footprintSamples(stepX, stepY);
+        for (int j = 0; j < samples; ++j) {
+            for (int i = 0; i < samples; ++i) {
+                vec2 offset = stepX * ((float(i) + 0.5) / float(samples) - 0.5) +
+                              stepY * ((float(j) + 0.5) / float(samples) - 0.5);
+                colour += composeAt(vLocal + offset, animation);
+            }
+        }
+        colour /= float(samples * samples);
     }
 
     // Light quantised per tile texel (deviations #8): the bilinear corner light at the texel centre.
+    vec2 centre = texelCentre(vLocal);
     float light = mix(mix(vLight.x, vLight.y, centre.x), mix(vLight.z, vLight.w, centre.x), centre.y);
     // Remake draws light with blend (DST_COLOR, ONE) and shadow with (ZERO, ONE_MINUS_SRC_COLOR); one pass in
     // gamma space gives the same result.
