@@ -65,14 +65,21 @@ namespace gpu_test {
         render(const kr::render::TerrainRenderer& renderer, const kr::render::TerrainCamera& camera,
                const std::optional<kr::render::TerrainPick>& highlight = std::nullopt,
                std::uint32_t tick = 0) {
+            return renderWith([&] {
+                renderer.draw(camera, m_size, tick);
+                if (highlight) {
+                    renderer.drawHighlight(camera, m_size, *highlight);
+                }
+            });
+        }
+
+        // Clears to magenta, runs `draw` and returns RGBA rows top-down (screen order).
+        template <typename Draw> std::vector<std::uint8_t> renderWith(Draw&& draw) {
             glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
             glViewport(0, 0, m_size.width, m_size.height);
             glClearColor(1.0F, 0.0F, 1.0F, 1.0F);
             glClear(GL_COLOR_BUFFER_BIT);
-            renderer.draw(camera, m_size, tick);
-            if (highlight) {
-                renderer.drawHighlight(camera, m_size, *highlight);
-            }
+            draw();
             const auto rowBytes = static_cast<std::size_t>(m_size.width) * 4;
             std::vector<std::uint8_t> bottomUp(rowBytes * static_cast<std::size_t>(m_size.height));
             glPixelStorei(GL_PACK_ALIGNMENT, 1);
