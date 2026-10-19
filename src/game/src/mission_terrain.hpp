@@ -1,7 +1,5 @@
 #pragma once
 
-#include <kr/data/map_object_rules.hpp>
-#include <kr/data/mission_script.hpp>
 #include <kr/data/tile_look.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/sim/terrain.hpp>
@@ -20,7 +18,7 @@ namespace kr::game::detail {
     // raw .map vertex heights ((W + 1) * (H + 1)); flattening runs on them so it rounds exactly like KaM
     // Remake, and the caller scales the result. Terrain heights are not touched here.
     [[nodiscard]] MissionTerrainStats applyMissionTerrain(const data::MissionScript& script,
-                                                          const data::MapObjectRuleTable& objectRules,
+                                                          const MissionTerrainRules& rules,
                                                           sim::Terrain& terrain,
                                                           std::span<data::TileLook> looks,
                                                           std::span<std::uint8_t> remakeHeights);

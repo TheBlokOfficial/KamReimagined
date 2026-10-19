@@ -112,8 +112,7 @@ namespace kr::game {
     }
 
     OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions,
-                                      const data::MissionScript& mission,
-                                      const data::MapObjectRuleTable& objectRules) {
+                                      const data::MissionScript& mission, const MissionTerrainRules& rules) {
         OriginalMapResult result = loadOriginalMap(map, transitions);
         if (!result.ok()) {
             return result;
@@ -128,7 +127,7 @@ namespace kr::game {
         }
         // Fields live in the saved look for now; they move to sim state when fields grow.
         result.mission =
-            detail::applyMissionTerrain(mission, objectRules, terrain, result.map->look.looks, remakeHeights);
+            detail::applyMissionTerrain(mission, rules, terrain, result.map->look.looks, remakeHeights);
         for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
             for (std::int32_t x = 0; x < terrain.vertexWidth(); ++x) {
                 terrain.setVertexHeight(x, y, scaleMapHeight(remakeHeights[terrain.vertexIndex(x, y)]));
