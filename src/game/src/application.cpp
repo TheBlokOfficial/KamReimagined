@@ -350,10 +350,6 @@ namespace kr::game {
                 if (input.wasPressed(platform::Key::Escape)) {
                     m_window.requestClose();
                 }
-                // Look comparison while the texel sampling is undecided (water-dither-notes.md, direction 4).
-                if (input.wasPressed(platform::Key::F7)) {
-                    m_terrainRenderer.setSharpBilinear(!m_terrainRenderer.sharpBilinear());
-                }
                 updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap,
                              viewport());
                 m_hover = pickUnderPointer(input.pointer());

@@ -209,8 +209,7 @@ namespace {
     // decide whether tile 1 is water. Tile 2 (the shore) is marked HasWater, and its default corner kinds
     // (all 0) are land, so the shore is found through HasWater alone. Every map tile shows `lookTile`.
     std::vector<std::uint8_t> renderDither(OffscreenTarget& target, const Terrain& terrain, bool water,
-                                           const TerrainCamera& camera, std::uint16_t lookTile = 1,
-                                           bool sharpBilinear = false) {
+                                           const TerrainCamera& camera, std::uint16_t lookTile = 1) {
         std::vector<kr::data::TerrainBaseTile> kinds;
         for (std::int16_t kind = 0; kind < kr::sim::kTerrainKindCount; ++kind) {
             kinds.push_back({static_cast<std::uint16_t>(kind == 0 ? 0 : 1), kind});
@@ -223,7 +222,6 @@ namespace {
         definitions[2].hasWater = true;
         const auto tileset = ditherTileset();
         TerrainRenderer renderer = createRenderer(tileset, TerrainStyle(std::move(kinds)), {{}, definitions});
-        renderer.setSharpBilinear(sharpBilinear);
 
         // Saved looks keep every tile on the dither tile whatever the corner kinds are.
         kr::render::SavedTerrainLook saved;
@@ -240,6 +238,18 @@ namespace {
                                static_cast<std::size_t>(x)) *
                               4;
         return {pixels[i], pixels[i + 1], pixels[i + 2]};
+    }
+
+    bool nearRgb(const Rgb& got, const Rgb& want, int tolerance = 2) {
+        return std::abs(got[0] - want[0]) <= tolerance && std::abs(got[1] - want[1]) <= tolerance &&
+               std::abs(got[2] - want[2]) <= tolerance;
+    }
+
+    // Tile (2, 2) of the flat dither map: the camera centre (3, 3) is viewport pixel (200, 150), the tile's
+    // bottom-right corner.
+    PixelRect ditherTileRect(float texelScale) {
+        const int size = static_cast<int>(32.0F * texelScale);
+        return {200 - size, 150 - size, 200, 150};
     }
 
     // The slope is the only thing that changes between the water-average test's sections; heights rise by
@@ -392,23 +402,56 @@ TEST_CASE("generated world with the real KaM tileset has no cracks", "[render][g
     }
 }
 
-TEST_CASE("dithered water averages where it is sampled below one texel a pixel and stays nearest otherwise",
-          "[render][gpu]") {
+TEST_CASE("dithered water is averaged at every texel scale and land stays nearest", "[render][gpu]") {
     auto window = createWindowOrSkip();
     OffscreenTarget target(kViewport);
     REQUIRE(target.complete());
+    const Terrain flat(kDitherMap, kDitherMap);
 
-    // Flat, non-water, texel scale 1: every pixel is exactly its texel's colour.
-    SECTION("flat land at texel scale 1 stays nearest") {
-        const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, false, cameraAt(3.0F, 3.0F, 1.0F));
-        for (int y = 118; y < 182; ++y) {
-            for (int x = 168; x < 232; ++x) {
-                const bool a = ((x - 104) + (y - 54)) % 2 == 0;
-                if (pixelAt(pixels, x, y) != (a ? kDitherA : kDitherB)) {
-                    const Rgb got = pixelAt(pixels, x, y);
+    // Flat, non-water: every pixel is one texel's exact colour, never a mix. At whole scales the texels are
+    // aligned to pixels, so each pixel is exactly the texel under it (map texel (0, 0) at pixel 200 - 96 s).
+    SECTION("land stays nearest") {
+        const float scale = GENERATE(1.0F, 1.5F, 2.0F, 4.0F);
+        INFO("texel scale " << scale);
+        const auto pixels = renderDither(target, flat, false, cameraAt(3.0F, 3.0F, scale));
+        const PixelRect tile = ditherTileRect(scale);
+        const int whole = static_cast<int>(scale);
+        const bool aligned = static_cast<float>(whole) == scale;
+        const int originX = 200 - 96 * whole;
+        const int originY = 150 - 96 * whole;
+        int seenA = 0;
+        for (int y = tile.y0; y < tile.y1; ++y) {
+            for (int x = tile.x0; x < tile.x1; ++x) {
+                const Rgb got = pixelAt(pixels, x, y);
+                const bool a = got == kDitherA;
+                if (!a && got != kDitherB) {
                     FAIL("pixel (" << x << ", " << y << ") is " << got[0] << "," << got[1] << "," << got[2]
-                                   << ", not the texel colour");
+                                   << ", not a texel colour");
+                }
+                const bool underA = ((x - originX) / whole + (y - originY) / whole) % 2 == 0;
+                if (aligned && a != underA) {
+                    FAIL("pixel (" << x << ", " << y << ") is not the colour of the texel under it");
+                }
+                seenA += a ? 1 : 0;
+            }
+        }
+        CHECK(seenA > 0);
+        CHECK(seenA < (tile.x1 - tile.x0) * (tile.y1 - tile.y0));
+    }
+
+    // Flat water is one colour at every scale, the same one, so zooming never changes its look: the dither's
+    // mean (140, 60, 140) lit by the flat water light, colour * (1 + 11 / 255).
+    SECTION("flat water is one uniform colour") {
+        const float scale = GENERATE(1.0F, 1.5F, 2.0F, 4.0F);
+        INFO("texel scale " << scale);
+        const auto pixels = renderDither(target, flat, true, cameraAt(3.0F, 3.0F, scale));
+        const PixelRect tile = ditherTileRect(scale);
+        for (int y = tile.y0; y < tile.y1; ++y) {
+            for (int x = tile.x0; x < tile.x1; ++x) {
+                const Rgb got = pixelAt(pixels, x, y);
+                if (!nearRgb(got, {146, 63, 146})) {
+                    FAIL("pixel (" << x << ", " << y << ") is " << got[0] << "," << got[1] << "," << got[2]
+                                   << ", not the lit dither mean");
                 }
             }
         }
@@ -435,68 +478,6 @@ TEST_CASE("dithered water averages where it is sampled below one texel a pixel a
         }
         CHECK(longestRun == 0);
     }
-
-    SECTION("flat water at texel scale 1 is averaged too") {
-        const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 1.0F));
-        for (int y = 118; y < 182; ++y) {
-            for (int x = 168; x < 232; ++x) {
-                CHECK(std::abs(pixelAt(pixels, x, y)[0] - pixelAt(pixels, x, y)[2]) <= 8);
-            }
-        }
-    }
-
-    // Flat water at texel scale 2: nearest, so each texel is a 2 x 2 block of its pure colour (lit a little).
-    SECTION("flat water at texel scale 2 keeps the checkerboard") {
-        const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 2.0F));
-        int seenA = 0;
-        int seenB = 0;
-        for (int y = 90; y < 210; ++y) {
-            for (int x = 140; x < 260; ++x) {
-                const bool a = ((x - 8) / 2 + (y + 42) / 2) % 2 == 0;
-                const Rgb pixel = pixelAt(pixels, x, y);
-                const int difference = pixel[0] - pixel[2];
-                if (a ? difference < 100 : difference > -100) {
-                    FAIL("pixel (" << x << ", " << y << ") is not the texel's pure colour");
-                }
-                (a ? seenA : seenB) += 1;
-            }
-        }
-        CHECK(seenA > 0);
-        CHECK(seenB > 0);
-    }
-
-    // KaM Remake's zoom 1 (40 px per tile, texel scale 1.25) still averages: some texels cover two pixel
-    // columns, and nearest sampling would show them as stripes. Origin (80, 30): tile (2, 2) is 160..199.
-    SECTION("flat water at texel scale 1.25 is averaged") {
-        const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 1.25F));
-        for (int y = 112; y < 148; ++y) {
-            for (int x = 162; x < 198; ++x) {
-                CHECK(std::abs(pixelAt(pixels, x, y)[0] - pixelAt(pixels, x, y)[2]) <= 8);
-            }
-        }
-    }
-
-    // KaM Remake's zoom 2 (80 px per tile, texel scale 2.5) keeps every pixel a pure texel colour.
-    SECTION("flat water at texel scale 2.5 keeps the checkerboard") {
-        const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 2.5F));
-        int seenA = 0;
-        int seenB = 0;
-        for (int y = 90; y < 210; ++y) {
-            for (int x = 140; x < 260; ++x) {
-                const int difference = pixelAt(pixels, x, y)[0] - pixelAt(pixels, x, y)[2];
-                if (std::abs(difference) < 100) {
-                    FAIL("pixel (" << x << ", " << y << ") is not a pure texel colour");
-                }
-                (difference > 0 ? seenA : seenB) += 1;
-            }
-        }
-        CHECK(seenA > 0);
-        CHECK(seenB > 0);
-    }
 }
 
 namespace {
@@ -522,42 +503,43 @@ namespace {
 
 }
 
-TEST_CASE("the water average follows the screen's texel scale and covers shore dithers", "[render][gpu]") {
+TEST_CASE("the water average holds on zoomed-in slopes and covers shore dithers", "[render][gpu]") {
     auto window = createWindowOrSkip();
     OffscreenTarget target(kViewport);
     REQUIRE(target.complete());
 
-    // A gentle slope squeezes the footprint past 0.75 texels a pixel at texel scale 1.5, but the scale is
-    // above 1 / 0.75, so the slope stays nearest like flat water.
-    SECTION("water on a gentle slope at texel scale 1.5 stays nearest") {
-        const auto pixels = renderDither(target, slopedTerrain(11), true, cameraAt(3.0F, 3.0F, 1.5F));
-        const PixelMix mix = countMix(pixels, 100, 40, 300, 200);
-        CHECK(mix.pure > 10000);
-        CHECK(mix.balanced < mix.pure / 10);
-    }
-
-    // Tile 2's checkerboard half (pixels 168..183 at texel scale 1) is found by waterDitherMasks() and
-    // averaged like the water tile; its grey half (184..199) keeps the exact texel colour.
-    SECTION("a shore's dither half is averaged at texel scale 1, its land half stays nearest") {
-        const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 1.0F), 2);
-        for (int y = 118; y < 150; ++y) {
-            for (int x = 168; x < 184; ++x) {
-                INFO("pixel (" << x << ", " << y << ")");
-                CHECK(std::abs(pixelAt(pixels, x, y)[0] - pixelAt(pixels, x, y)[2]) <= 8);
-            }
-            for (int x = 184; x < 200; ++x) {
-                INFO("pixel (" << x << ", " << y << ")");
-                CHECK(pixelAt(pixels, x, y) == Rgb{100, 100, 100});
+    // Slopes light the water texel by texel, but no pixel shows one dither colour alone.
+    SECTION("water on a gentle slope has no pure dither pixel when zoomed in") {
+        const float scale = GENERATE(1.5F, 2.0F, 4.0F);
+        INFO("texel scale " << scale);
+        const auto pixels = renderDither(target, slopedTerrain(11), true, cameraAt(3.0F, 3.0F, scale));
+        CHECK(countMix(pixels, 0, 0, kViewport.width, kViewport.height).pure == 0);
+        int drawn = 0; // not the magenta clear colour
+        for (int y = 0; y < kViewport.height; ++y) {
+            for (int x = 0; x < kViewport.width; ++x) {
+                drawn += pixelAt(pixels, x, y) != Rgb{255, 0, 255} ? 1 : 0;
             }
         }
+        CHECK(drawn > 10000);
     }
 
-    SECTION("a shore keeps its checkerboard at texel scale 2") {
+    // Tile 2's checkerboard half (the left one) is found by waterDitherMasks() and averaged like the water
+    // tile, to the unlit dither mean (140, 60, 140); its grey half keeps the exact texel colour.
+    SECTION("a shore's dither half is averaged, its land half stays nearest") {
+        const float scale = GENERATE(1.0F, 1.5F, 2.0F, 4.0F);
+        INFO("texel scale " << scale);
         const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 2.0F), 2);
-        // Origin (8, -42): the checkerboard half of tile (2, 2) is pixels 136..167 x 86..149.
-        CHECK(countMix(pixels, 136, 86, 168, 150).pure == 32 * 64);
+        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, scale), 2);
+        const PixelRect tile = ditherTileRect(scale);
+        const int middle = (tile.x0 + tile.x1) / 2;
+        for (int y = tile.y0; y < tile.y1; ++y) {
+            for (int x = tile.x0; x < tile.x1; ++x) {
+                const Rgb got = pixelAt(pixels, x, y);
+                if (!(x < middle ? nearRgb(got, {140, 60, 140}) : got == Rgb{100, 100, 100})) {
+                    FAIL("pixel (" << x << ", " << y << ") is " << got[0] << "," << got[1] << "," << got[2]);
+                }
+            }
+        }
     }
 }
 
@@ -667,11 +649,6 @@ namespace {
         saved.looks.assign(static_cast<std::size_t>(terrain.width() * terrain.height()), scene.look);
         renderer.setTerrain(terrain.view(), 1, saved);
         return target.render(renderer, camera);
-    }
-
-    bool nearRgb(const Rgb& got, const Rgb& want, int tolerance = 2) {
-        return std::abs(got[0] - want[0]) <= tolerance && std::abs(got[1] - want[1]) <= tolerance &&
-               std::abs(got[2] - want[2]) <= tolerance;
     }
 
     // Pixels of [x0, x1) x [y0, y1) that `matches` rejects.
@@ -810,36 +787,14 @@ TEST_CASE("a water dither used as a transition layer over land is averaged, the 
         CHECK(notColour(pixels, kTileX + 16, kTileY, kTileX + 32, kTileY + 32, kGrey) == 0);
     }
 
-    SECTION("at texel scale 2 the layer's dither stays nearest") {
+    // Zoomed in, the layer's dither is still its mean and the mask still covers the land base whole.
+    SECTION("zoomed in, the layer's dither is averaged too") {
+        const float scale = GENERATE(1.5F, 2.0F, 4.0F);
+        INFO("texel scale " << scale);
         scene.look.layers[0] = {kWaterKind, kFullMaskImage, 0, 0};
-        const auto pixels = renderShoreScene(target, scene, cameraAt(3.0F, 3.0F, 2.0F));
-        // Origin (8, -42): tile (2, 2) is pixels 136..199 x 86..149.
-        CHECK(countMix(pixels, 136, 86, 200, 150).pure == 64 * 64);
-    }
-}
-
-TEST_CASE("sharp bilinear blends only the pixels straddling a texel edge", "[render][gpu]") {
-    auto window = createWindowOrSkip();
-    OffscreenTarget target(kViewport);
-    REQUIRE(target.complete());
-    const Terrain terrain(kDitherMap, kDitherMap);
-
-    SECTION("at a whole texel scale it is plain nearest") {
-        const TerrainCamera camera = cameraAt(3.0F, 3.0F, 2.0F);
-        CHECK(renderDither(target, terrain, false, camera, 1, true) ==
-              renderDither(target, terrain, false, camera));
-    }
-
-    // At 1.5 pixels a texel, tile (2, 2) covers pixels 152..199 x 102..149; every third pixel column and row
-    // straddles a texel edge.
-    SECTION("at texel scale 1.5 texel interiors stay pure and edge pixels blend") {
-        const TerrainCamera camera = cameraAt(3.0F, 3.0F, 1.5F);
-        const PixelMix nearest = countMix(renderDither(target, terrain, false, camera), 152, 102, 200, 150);
-        CHECK(nearest.balanced == 0);
-        const PixelMix sharp =
-            countMix(renderDither(target, terrain, false, camera, 1, true), 152, 102, 200, 150);
-        CHECK(sharp.pure > 48 * 48 / 4);
-        CHECK(sharp.balanced > 48 * 48 / 4);
+        const auto pixels = renderShoreScene(target, scene, cameraAt(3.0F, 3.0F, scale));
+        const PixelRect tile = ditherTileRect(scale);
+        CHECK(notDitherMean(pixels, tile.x0, tile.y0, tile.x1, tile.y1) == 0);
     }
 }
 

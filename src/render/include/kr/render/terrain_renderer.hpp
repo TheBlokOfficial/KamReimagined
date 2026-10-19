@@ -106,13 +106,6 @@ namespace kr::render {
         // picked vertex. Same viewport contract as draw(); a pick off the uploaded map draws nothing.
         void drawHighlight(const TerrainCamera& camera, Viewport viewport, const TerrainPick& pick) const;
 
-        // "Sharp bilinear" texel sampling, off by default (docs/design/water-dither-notes.md, direction 4, a
-        // look under comparison): at a fractional texel scale a texel's interior stays nearest and only the
-        // pixels straddling a texel edge blend the two texels, so every texel column is equally wide. Light
-        // and layer alpha stay per texel.
-        void setSharpBilinear(bool enabled) noexcept;
-        [[nodiscard]] bool sharpBilinear() const noexcept;
-
     private:
         struct Impl;
         explicit TerrainRenderer(std::unique_ptr<Impl> impl) noexcept;
