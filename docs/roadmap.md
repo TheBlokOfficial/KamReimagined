@@ -46,6 +46,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 ## Kierunki produktu (decyzje użytkownika)
 - **AI przeciwnika:** przebudowa, [deviations.md #10](design/deviations.md). Własny ADR przed implementacją.
 - **Edytor map:** proceduralne warstwy-generatory, ręczne narzędzia Remake'a jako wykończenie, [deviations.md #11](design/deviations.md). Wymaga własnego formatu mapy.
+- **Mgła wojny:** dynamiczna, [deviations.md #12](design/deviations.md); szczegóły do ustalenia, bez implementacji. Do tego czasu każdy kod dotykający widoczności zostawia na nią miejsce: widoczność per gracz i kafel jako dwa stany (odkryty na zawsze, widoczny teraz), a `render` i UI pytają o nią przez widok tylko do odczytu, bez flagi „odkryty” wbitej w dane encji.
 - **Do decyzji przed importerem (D3):** skąd gracz bierze zasoby i kampanie. Rekomendacja: import przy pierwszym uruchomieniu z instalacji KaM/Remake wskazanej przez gracza.
 
 ## Następna sesja (9): ocena wizualna i domy z misji
