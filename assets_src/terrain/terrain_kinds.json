@@ -1,6 +1,6 @@
 {
   "kinds": [
-    {"number": 0, "name": "tkCustom", "baseTile": 0, "order": 0},
+    {"number": 0, "name": "tkCustom", "baseTile": 0, "order": 0, "factorable": false},
     {"number": 1, "name": "tkGrass", "baseTile": 0, "order": 1},
     {"number": 2, "name": "tkMoss", "baseTile": 8, "order": 2},
     {"number": 3, "name": "tkPaleGrass", "baseTile": 17, "order": 3},
@@ -20,15 +20,15 @@
     {"number": 17, "name": "tkSnow", "baseTile": 46, "order": 17},
     {"number": 18, "name": "tkDeepSnow", "baseTile": 45, "order": 18},
     {"number": 19, "name": "tkStone", "baseTile": 132, "order": 19},
-    {"number": 20, "name": "tkGoldMount", "baseTile": 159, "order": 20},
-    {"number": 21, "name": "tkIronMount", "baseTile": 164, "order": 21},
-    {"number": 22, "name": "tkAbyss", "baseTile": 245, "order": 22},
+    {"number": 20, "name": "tkGoldMount", "baseTile": 159, "order": 20, "factorable": false},
+    {"number": 21, "name": "tkIronMount", "baseTile": 164, "order": 21, "factorable": false},
+    {"number": 22, "name": "tkAbyss", "baseTile": 245, "order": 22, "factorable": false},
     {"number": 23, "name": "tkGravel", "baseTile": 20, "order": 23},
     {"number": 24, "name": "tkCoal", "baseTile": 155, "order": 24},
-    {"number": 25, "name": "tkGold", "baseTile": 147, "order": 25},
-    {"number": 26, "name": "tkIron", "baseTile": 151, "order": 26},
+    {"number": 25, "name": "tkGold", "baseTile": 147, "order": 25, "factorable": false},
+    {"number": 26, "name": "tkIron", "baseTile": 151, "order": 26, "factorable": false},
     {"number": 27, "name": "tkWater", "baseTile": 192, "order": -4},
     {"number": 28, "name": "tkFastWater", "baseTile": 209, "order": -3},
-    {"number": 29, "name": "tkLava", "baseTile": 7, "order": 29}
+    {"number": 29, "name": "tkLava", "baseTile": 7, "order": 29, "factorable": false}
   ]
 }

@@ -34,6 +34,51 @@ namespace kr::data {
             return true;
         }
 
+        bool readStage(const JsonValue& entry, FieldStage& stage, JsonError& error) {
+            if (!expectObject(entry, "a field stage", error) ||
+                !checkKeys(entry, {"tile", "object"}, error) ||
+                !readIntegerMember(entry, "tile", stage.tile, error)) {
+                return false;
+            }
+            const JsonValue object = entry.find("object");
+            if (!object.valid()) {
+                return true; // no object
+            }
+            if (const auto text = object.asString(); text && *text == "keep") {
+                stage.keepObject = true;
+                return true;
+            }
+            return readInteger(object, "'object' (an id or \"keep\")", stage.object, error, std::uint8_t{0},
+                               std::uint8_t{254});
+        }
+
+        bool readStages(const JsonValue& fields, std::string_view key, std::vector<FieldStage>& out,
+                        JsonError& error) {
+            const JsonValue list = fields.find(key);
+            std::vector<JsonValue> entries;
+            if (!list.valid()) {
+                return true;
+            }
+            if (!readArray(list, inQuotes(key), entries, error)) {
+                return false;
+            }
+            for (const JsonValue& entry : entries) {
+                if (!readStage(entry, out.emplace_back(), error)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool readFields(const JsonValue& root, FieldStages& out, JsonError& error) {
+            const JsonValue fields = root.find("fields");
+            if (!fields.valid()) {
+                return true;
+            }
+            return expectObject(fields, "'fields'", error) && checkKeys(fields, {"corn", "wine"}, error) &&
+                   readStages(fields, "corn", out.corn, error) && readStages(fields, "wine", out.wine, error);
+        }
+
         MapObjectRulesResult failure(JsonError error) {
             MapObjectRulesResult result;
             result.error = std::move(error);
@@ -51,13 +96,14 @@ namespace kr::data {
         JsonError error;
         JsonValue objectsValue;
         std::vector<JsonValue> entries;
-        if (!expectObject(root, "the file", error) || !checkKeys(root, {"objects"}, error) ||
+        MapObjectRulesResult result;
+        if (!expectObject(root, "the file", error) || !checkKeys(root, {"objects", "fields"}, error) ||
             !requireMember(root, "objects", objectsValue, error) ||
-            !readArray(objectsValue, "'objects'", entries, error)) {
+            !readArray(objectsValue, "'objects'", entries, error) ||
+            !readFields(root, result.table.fields, error)) {
             return failure(std::move(error));
         }
 
-        MapObjectRulesResult result;
         std::array<std::optional<std::size_t>, 256> definedOnLine{};
         for (const JsonValue& entry : entries) {
             std::uint8_t id = 0;

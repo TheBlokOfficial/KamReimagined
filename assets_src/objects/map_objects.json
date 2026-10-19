@@ -60,5 +60,22 @@
     {"id": 141, "killByRoad": "west"},
     {"id": 142, "killByRoad": "west"},
     {"id": 143, "killByRoad": "west"}
-  ]
+  ],
+  "fields": {
+    "corn": [
+      {"tile": 62, "object": "keep"},
+      {"tile": 61, "object": "keep"},
+      {"tile": 59},
+      {"tile": 60},
+      {"tile": 60, "object": 58},
+      {"tile": 60, "object": 59},
+      {"tile": 63}
+    ],
+    "wine": [
+      {"tile": 55, "object": 54},
+      {"tile": 55, "object": 55},
+      {"tile": 55, "object": 56},
+      {"tile": 55, "object": 57}
+    ]
+  }
 }

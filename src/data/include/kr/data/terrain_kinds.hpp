@@ -17,7 +17,7 @@ namespace kr::data {
     // other data files can refer to kinds by name.
     //
     // File format (assets_src/terrain/terrain_kinds.json), one kind per line:
-    //   {"kinds": [{"number": 0, "name": "tkCustom", "baseTile": 0, "order": 0}, ...]}
+    //   {"kinds": [{"number": 0, "name": "tkCustom", "baseTile": 0, "order": 0, "factorable": false}, ...]}
     // Every kind from 0 to the largest number must appear exactly once, so the table can be indexed by kind
     // without gaps; names must be unique.
     struct TerrainBaseTile {
@@ -28,6 +28,9 @@ namespace kr::data {
     struct TerrainKindInfo {
         std::string name; // e.g. "tkGrass"
         TerrainBaseTile base;
+        // Optional key, default true. False for kinds whose vertices never pull the average when the terrain
+        // under a road is flattened (KaM Remake VerticeIsFactorable: mines, lava, abyss, custom).
+        bool factorable = true;
     };
 
     struct TerrainKindTable {

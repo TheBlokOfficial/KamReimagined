@@ -131,3 +131,34 @@ TEST_CASE("every KaM Remake campaign mission parses", "[data][mission][kam]") {
     CHECK(missions > 0);
     WARN(std::to_string(missions) + " campaign missions, " + std::to_string(encoded) + " XOR-encoded");
 }
+
+TEST_CASE("map_objects.json holds the KaM Remake field stages", "[data][objects]") {
+    const auto read = kr::data::readMapObjectRules(KR_OBJECTS_ASSETS_DIR "/map_objects.json");
+    REQUIRE(read.ok());
+    using kr::data::FieldStage;
+    const auto& fields = read.table.fields;
+    CHECK(fields.corn == std::vector<FieldStage>{{62, true, 255},
+                                                 {61, true, 255},
+                                                 {59, false, 255},
+                                                 {60, false, 255},
+                                                 {60, false, 58},
+                                                 {60, false, 59},
+                                                 {63, false, 255}});
+    CHECK(fields.wine ==
+          std::vector<FieldStage>{{55, false, 54}, {55, false, 55}, {55, false, 56}, {55, false, 57}});
+}
+
+TEST_CASE("parseMapObjectRules reads field stages and rejects bad ones", "[data][objects]") {
+    const auto read = kr::data::parseMapObjectRules(
+        R"({"objects": [], "fields": {"corn": [{"tile": 7, "object": "keep"}]}})");
+    REQUIRE(read.ok());
+    REQUIRE(read.table.fields.corn.size() == 1);
+    CHECK(read.table.fields.corn[0].keepObject);
+    CHECK(read.table.fields.wine.empty());
+    CHECK_FALSE(
+        kr::data::parseMapObjectRules(R"({"objects": [], "fields": {"corn": [{"tile": 7, "object": "x"}]}})")
+            .ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [], "fields": {"rye": []}})").ok());
+    CHECK_FALSE(
+        kr::data::parseMapObjectRules(R"({"objects": [], "fields": {"wine": [{"object": 54}]}})").ok());
+}
