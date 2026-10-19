@@ -39,14 +39,15 @@ uniform ivec2 uMapSize;     // in tiles
 uniform ivec2 uFirstTile;   // top-left tile of the drawn range
 uniform int uRangeWidth;    // tiles per drawn row
 uniform vec2 uOrigin;       // screen pixel of map texel (0, 0), y down
-uniform float uZoom;        // screen pixels per texel, a whole number
+uniform float uTexelScale;  // screen pixels per texel, any positive value (TerrainCamera::texelScale)
 uniform vec2 uViewportSize; // pixels
 
 out vec2 vLocal;      // tile-local texel coordinate, 0..32, map orientation
 flat out vec4 vLight; // corner lights: top-left, top-right, bottom-left, bottom-right
 flat out uvec4 vLook; // packed TileLook
 
-const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
+// Two triangles split along the NW-SE diagonal, as in KaM Remake.
+const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 0), ivec2(1, 1), ivec2(0, 1));
 
 float heightAt(ivec2 vertex) {
     return float(texelFetch(uHeights, vertex, 0).r);
@@ -80,7 +81,7 @@ void main() {
     ivec2 vertex = tile + corner;
 
     vec2 texel = vec2(vertex) * kTileTexels - vec2(0.0, heightAt(vertex) * kTexelsPerHeight);
-    vec2 screen = uOrigin + texel * uZoom;
+    vec2 screen = uOrigin + texel * uTexelScale;
     gl_Position = vec4(screen.x / uViewportSize.x * 2.0 - 1.0, 1.0 - screen.y / uViewportSize.y * 2.0, 0.0, 1.0);
 
     vLocal = vec2(corner) * kTileTexels;
@@ -246,14 +247,17 @@ int footprintSamples(vec2 stepX, vec2 stepY) {
 }
 
 // KaM's water tiles are 1-texel checkerboard dithers (tile 192: teal and brown texels; its animation frames
-// recolour the teal ones). Only a flat tile at zoom 1 maps them texel for texel; every slope resamples the
-// checkerboard, and nearest sampling beats it into broad cyan and brown bands along the height contours.
-// So from about one texel a pixel up (zoom 1, or a squeezed tile), water pixels average the 2 x 2 texel
-// block around them, which always holds both colours twice: the colour the dither stands for, whatever the
-// footprint. Magnified (zoom >= 2) the dither shows as texel blocks and stays nearest, like every other tile.
-// The block is kept inside the tile. Only the base tile and its animations are dithered: transition layers
-// (sand or grass over a water base) are ordinary tiles, drawn once, nearest, at the pixel's own texel.
-const float kMinDitherStep = 0.75; // texels per pixel along the longer footprint axis; zoom 2 gives 0.5
+// recolour the teal ones). Only a flat tile at one pixel per texel maps them texel for texel; any other scale
+// or slope resamples the checkerboard, and nearest sampling beats it into broad cyan and brown bands (along
+// the height contours, or every few pixels where a fractional scale widens a texel column). So from about
+// one texel a pixel up (texel scale up to 1 / 0.75 = 1.33, e.g. 1.25 at 40 pixels per tile, or a squeezed
+// tile), water pixels average the 2 x 2 texel block around them, which always holds both colours twice: the
+// colour the dither stands for, whatever the footprint. Magnified further (e.g. 2.5) the dither shows as
+// texel blocks and stays nearest, like every other tile. The threshold reads the pixel's footprint, not the
+// scale, so it holds for any scale, whole or not. The block is kept inside the tile. Only the base tile and
+// its animations are dithered: transition layers (sand or grass over a water base) are ordinary tiles, drawn
+// once, nearest, at the pixel's own texel.
+const float kMinDitherStep = 0.75; // texels per pixel along the longer footprint axis; scale 2 gives 0.5
 
 bool averagesDither(vec2 stepX, vec2 stepY) {
     return max(length(stepX), length(stepY)) >= kMinDitherStep;
@@ -308,7 +312,7 @@ uniform ivec2 uTile;
 uniform ivec2 uVertex;
 uniform int uPart;
 uniform vec2 uOrigin;
-uniform float uZoom;
+uniform float uTexelScale;
 uniform vec2 uViewportSize;
 
 const ivec2 kOutline[4] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
@@ -318,7 +322,7 @@ const float kMarkerRadius = 4.0; // pixels
 void main() {
     ivec2 vertex = uPart == 0 ? uTile + kOutline[gl_VertexID] : uVertex;
     vec2 texel = vec2(vertex) * kTileTexels - vec2(0.0, float(texelFetch(uHeights, vertex, 0).r) * kTexelsPerHeight);
-    vec2 screen = uOrigin + texel * uZoom;
+    vec2 screen = uOrigin + texel * uTexelScale;
     // Lines through pixel centres rasterise to exactly one pixel per step instead of flickering between two.
     screen += uPart == 0 ? vec2(0.5) : kDiamond[gl_VertexID] * kMarkerRadius;
     gl_Position = vec4(screen.x / uViewportSize.x * 2.0 - 1.0, 1.0 - screen.y / uViewportSize.y * 2.0, 0.0, 1.0);

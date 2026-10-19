@@ -202,8 +202,10 @@ namespace kr::game {
                   m_world(std::move(start.terrain)), m_terrainRenderer(std::move(terrainRenderer)) {
                 const sim::TerrainView terrain = m_world.terrainView();
                 m_terrainRenderer.setTerrain(terrain, options.seed, std::move(start.look));
+                m_cameraMap = cameraMap(terrain);
                 m_camera.centreX = static_cast<float>(terrain.width) * 0.5F;
                 m_camera.centreY = static_cast<float>(terrain.height) * 0.5F;
+                clampCamera(m_camera, m_cameraMap, viewport());
             }
 
             int run() {
@@ -242,6 +244,8 @@ namespace kr::game {
                        std::to_string(version.minor) + "." + std::to_string(version.patch);
             }
 
+            // The map view. It is the whole window while there is no side bar; once there is one, its width
+            // comes off here (and drawing, picking and the pointer shift by it).
             [[nodiscard]] render::Viewport viewport() const {
                 const platform::FramebufferSize size = m_window.framebufferSize();
                 return {size.width, size.height};
@@ -252,9 +256,8 @@ namespace kr::game {
                 if (input.wasPressed(platform::Key::Escape)) {
                     m_window.requestClose();
                 }
-                const sim::TerrainView terrain = m_world.terrainView();
-                updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), terrain.width,
-                             terrain.height, viewport());
+                updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap,
+                             viewport());
                 m_hover = pickUnderPointer(input.pointer());
                 m_editor.onFrame(input, m_hover);
             }
@@ -276,7 +279,12 @@ namespace kr::game {
                     m_world.enqueue(*command);
                 }
                 m_world.tick();
-                m_terrainRenderer.update(m_world.terrainView(), m_world.lastTerrainDirty());
+                const sim::TerrainDirty& dirty = m_world.lastTerrainDirty();
+                m_terrainRenderer.update(m_world.terrainView(), dirty);
+                // A raised or lowered vertex near the top edge changes how far the view may go above it.
+                if (sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height)) {
+                    m_cameraMap = cameraMap(m_world.terrainView());
+                }
             }
 
             // The terrain is static between ticks, so alpha has nothing to interpolate yet.
@@ -303,6 +311,7 @@ namespace kr::game {
             sim::World m_world;
             render::TerrainRenderer m_terrainRenderer;
             Camera m_camera;
+            CameraMap m_cameraMap;
             TerrainEditor m_editor;
             std::optional<render::TerrainPick> m_hover;
         };

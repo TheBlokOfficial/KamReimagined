@@ -51,7 +51,13 @@ using kr::sim::TerrainKind;
 namespace {
 
     constexpr Viewport kViewport{400, 300};
-    constexpr std::array<std::int32_t, 4> kZooms{1, 2, 3, 4};
+    // Screen pixels per texel; the fractional ones are KaM Remake's zoom 1 and 2 (40 and 80 px per tile) and
+    // a zoomed-out view.
+    constexpr std::array<float, 7> kTexelScales{0.5F, 1.0F, 1.25F, 2.0F, 2.5F, 3.0F, 4.0F};
+
+    constexpr TerrainCamera cameraAt(float centreX, float centreY, float texelScale) {
+        return {centreX, centreY, 32.0F * texelScale};
+    }
 
     // Four opaque 32 x 32 tiles with texel detail; green never reaches 0, so no lighting can turn them
     // magenta.
@@ -118,10 +124,9 @@ namespace {
 
     PixelRect coveredPixels(const TerrainCamera& camera, std::int32_t mapWidth, std::int32_t mapHeight) {
         const auto origin = kr::render::terrainOrigin(camera, kViewport);
-        const float tile = 32.0F * static_cast<float>(camera.zoom);
+        const float tile = camera.pixelsPerTile;
         const float maxLift = static_cast<float>(Terrain::kMaxHeight * kr::render::kLiftTexelsPerHeightNum) /
-                              static_cast<float>(kr::render::kLiftTexelsPerHeightDen) *
-                              static_cast<float>(camera.zoom);
+                              static_cast<float>(kr::render::kLiftTexelsPerHeightDen) * camera.texelScale();
         const float margin = tile + 2.0F;
         const auto clampX = [](float v) {
             return std::clamp(static_cast<int>(std::floor(v)), 0, kViewport.width);
@@ -143,7 +148,8 @@ namespace {
             for (int x = rect.x0; x < rect.x1; ++x) {
                 if (isMagenta(pixels, x, y)) {
                     FAIL_CHECK("magenta at (" << x << ", " << y << "), camera (" << camera.centreX << ", "
-                                              << camera.centreY << ") zoom " << camera.zoom);
+                                              << camera.centreY << "), " << camera.pixelsPerTile
+                                              << " px per tile");
                     return checked;
                 }
                 ++checked;
@@ -154,12 +160,12 @@ namespace {
 
     void sweepCameras(OffscreenTarget& target, const TerrainRenderer& renderer, std::int32_t mapWidth,
                       std::int32_t mapHeight) {
-        for (const std::int32_t zoom : kZooms) {
-            // Sub-pixel steps at every zoom: 1 / 32 tile is one texel.
+        for (const float texelScale : kTexelScales) {
+            // Sub-pixel steps at every scale: 1 / 32 tile is one texel.
             for (int step = 0; step < 12; ++step) {
-                const TerrainCamera camera{
+                const TerrainCamera camera = cameraAt(
                     static_cast<float>(mapWidth) * 0.5F + static_cast<float>(step) * 0.0173F,
-                    static_cast<float>(mapHeight) * 0.5F + static_cast<float>(step) * 0.0119F, zoom};
+                    static_cast<float>(mapHeight) * 0.5F + static_cast<float>(step) * 0.0119F, texelScale);
                 const auto pixels = target.render(renderer, camera);
                 CHECK(checkNoMagenta(pixels, camera, mapWidth, mapHeight) > 0);
             }
@@ -171,7 +177,8 @@ namespace {
     using Rgb = std::array<int, 3>;
     constexpr Rgb kDitherA{220, 60, 60};
     constexpr Rgb kDitherB{60, 60, 220};
-    // Centre (3, 3) of a 6 x 6 map puts map texel (0, 0) at pixel (104, 54) at zoom 1 and (8, -42) at zoom 2.
+    // Centre (3, 3) of a 6 x 6 map puts map texel (0, 0) at pixel (104, 54) at texel scale 1 and (8, -42)
+    // at 2.
     constexpr std::int32_t kDitherMap = 6;
 
     std::vector<kr::data::RxxSprite> ditherTileset() {
@@ -311,8 +318,8 @@ TEST_CASE("update() with dirty rectangles gives the same picture as a full uploa
     TerrainRenderer full = createRenderer(tileset, syntheticStyle());
     full.setTerrain(world.terrainView(), 9);
 
-    for (const std::int32_t zoom : {1, 2}) {
-        const TerrainCamera camera{6.0F, 5.0F, zoom};
+    for (const float texelScale : {1.0F, 1.25F, 2.0F}) {
+        const TerrainCamera camera = cameraAt(6.0F, 5.0F, texelScale);
         CHECK(target.render(incremental, camera) == target.render(full, camera));
     }
 }
@@ -324,12 +331,12 @@ TEST_CASE("drawHighlight outlines the picked tile and marks the picked vertex on
     REQUIRE(target.complete());
     const auto tileset = syntheticTileset();
     Terrain terrain(12, 10);
-    terrain.setVertexHeight(4, 3, 85); // 85 * 48 / 85 = 48 px up at zoom 1
+    terrain.setVertexHeight(4, 3, 85); // 85 * 48 / 85 = 48 px up at texel scale 1
     TerrainRenderer renderer = createRenderer(tileset, syntheticStyle());
     renderer.setTerrain(terrain.view(), 9);
 
-    // Centre (6, 5) at zoom 1 in 400 x 300: origin (8, -10); vertex (4, 3) drawn at (136, 86 - 48).
-    const TerrainCamera camera{6.0F, 5.0F, 1};
+    // Centre (6, 5) at texel scale 1 in 400 x 300: origin (8, -10); vertex (4, 3) drawn at (136, 86 - 48).
+    const TerrainCamera camera = cameraAt(6.0F, 5.0F, 1.0F);
     const auto pick = kr::render::pickTerrain(terrain.view(), camera, kViewport, {136.5F, 39.5F});
     REQUIRE(pick.has_value());
     CHECK(pick->vertexX == 4);
@@ -367,9 +374,8 @@ TEST_CASE("generated world with the real KaM tileset has no cracks", "[render][g
     sweepCameras(target, renderer, terrain.width(), terrain.height());
 
     if (const char* dumpDir = std::getenv("KR_RENDER_DUMP_DIR"); dumpDir != nullptr) {
-        const std::array<TerrainCamera, 4> shots{
-            TerrainCamera{64.0F, 64.0F, 1}, TerrainCamera{64.0F, 64.0F, 2}, TerrainCamera{64.3F, 64.2F, 3},
-            TerrainCamera{4.0F, 3.0F, 1}};
+        const std::array<TerrainCamera, 4> shots{cameraAt(64.0F, 64.0F, 1.0F), cameraAt(64.0F, 64.0F, 2.0F),
+                                                 cameraAt(64.3F, 64.2F, 3.0F), cameraAt(4.0F, 3.0F, 1.25F)};
         for (std::size_t i = 0; i < shots.size(); ++i) {
             gpu_test::writeBmp(fs::path(dumpDir) / ("terrain_" + std::to_string(i) + ".bmp"),
                                target.render(renderer, shots[i]), kViewport);
@@ -383,10 +389,10 @@ TEST_CASE("dithered water averages where it is sampled below one texel a pixel a
     OffscreenTarget target(kViewport);
     REQUIRE(target.complete());
 
-    // Flat, non-water, zoom 1: every pixel is exactly its texel's colour.
-    SECTION("flat land at zoom 1 stays nearest") {
+    // Flat, non-water, texel scale 1: every pixel is exactly its texel's colour.
+    SECTION("flat land at texel scale 1 stays nearest") {
         const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, false, {3.0F, 3.0F, 1});
+        const auto pixels = renderDither(target, terrain, false, cameraAt(3.0F, 3.0F, 1.0F));
         for (int y = 118; y < 182; ++y) {
             for (int x = 168; x < 232; ++x) {
                 const bool a = ((x - 104) + (y - 54)) % 2 == 0;
@@ -399,13 +405,13 @@ TEST_CASE("dithered water averages where it is sampled below one texel a pixel a
         }
     }
 
-    // Water on a slope at zoom 1: the dither is averaged, so both colours stay out and R equals B (lighting
-    // scales channels together; the 2 x 2 block holds both colours twice).
-    SECTION("water on slopes at zoom 1 averages the checkerboard") {
+    // Water on a slope at texel scale 1: the dither is averaged, so both colours stay out and R equals B
+    // (lighting scales channels together; the 2 x 2 block holds both colours twice).
+    SECTION("water on slopes at texel scale 1 averages the checkerboard") {
         const auto [perRow, top, bottom] = GENERATE(std::tuple{11, 100, 190}, std::tuple{25, 90, 150});
         INFO("height step per tile row " << perRow);
         const Terrain terrain = slopedTerrain(perRow);
-        const auto pixels = renderDither(target, terrain, true, {3.0F, 3.0F, 1});
+        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 1.0F));
         int longestRun = 0;
         for (int y = top; y < bottom; ++y) {
             int run = 0;
@@ -421,9 +427,9 @@ TEST_CASE("dithered water averages where it is sampled below one texel a pixel a
         CHECK(longestRun == 0);
     }
 
-    SECTION("flat water at zoom 1 is averaged too") {
+    SECTION("flat water at texel scale 1 is averaged too") {
         const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, true, {3.0F, 3.0F, 1});
+        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 1.0F));
         for (int y = 118; y < 182; ++y) {
             for (int x = 168; x < 232; ++x) {
                 CHECK(std::abs(pixelAt(pixels, x, y)[0] - pixelAt(pixels, x, y)[2]) <= 8);
@@ -431,10 +437,10 @@ TEST_CASE("dithered water averages where it is sampled below one texel a pixel a
         }
     }
 
-    // Flat water at zoom 2: nearest, so each texel is a 2 x 2 block of its pure colour (lit a little).
-    SECTION("flat water at zoom 2 keeps the checkerboard") {
+    // Flat water at texel scale 2: nearest, so each texel is a 2 x 2 block of its pure colour (lit a little).
+    SECTION("flat water at texel scale 2 keeps the checkerboard") {
         const Terrain terrain(kDitherMap, kDitherMap);
-        const auto pixels = renderDither(target, terrain, true, {3.0F, 3.0F, 2});
+        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 2.0F));
         int seenA = 0;
         int seenB = 0;
         for (int y = 90; y < 210; ++y) {
@@ -446,6 +452,37 @@ TEST_CASE("dithered water averages where it is sampled below one texel a pixel a
                     FAIL("pixel (" << x << ", " << y << ") is not the texel's pure colour");
                 }
                 (a ? seenA : seenB) += 1;
+            }
+        }
+        CHECK(seenA > 0);
+        CHECK(seenB > 0);
+    }
+
+    // KaM Remake's zoom 1 (40 px per tile, texel scale 1.25) still averages: some texels cover two pixel
+    // columns, and nearest sampling would show them as stripes. Origin (80, 30): tile (2, 2) is 160..199.
+    SECTION("flat water at texel scale 1.25 is averaged") {
+        const Terrain terrain(kDitherMap, kDitherMap);
+        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 1.25F));
+        for (int y = 112; y < 148; ++y) {
+            for (int x = 162; x < 198; ++x) {
+                CHECK(std::abs(pixelAt(pixels, x, y)[0] - pixelAt(pixels, x, y)[2]) <= 8);
+            }
+        }
+    }
+
+    // KaM Remake's zoom 2 (80 px per tile, texel scale 2.5) keeps every pixel a pure texel colour.
+    SECTION("flat water at texel scale 2.5 keeps the checkerboard") {
+        const Terrain terrain(kDitherMap, kDitherMap);
+        const auto pixels = renderDither(target, terrain, true, cameraAt(3.0F, 3.0F, 2.5F));
+        int seenA = 0;
+        int seenB = 0;
+        for (int y = 90; y < 210; ++y) {
+            for (int x = 140; x < 260; ++x) {
+                const int difference = pixelAt(pixels, x, y)[0] - pixelAt(pixels, x, y)[2];
+                if (std::abs(difference) < 100) {
+                    FAIL("pixel (" << x << ", " << y << ") is not a pure texel colour");
+                }
+                (difference > 0 ? seenA : seenB) += 1;
             }
         }
         CHECK(seenA > 0);
@@ -506,9 +543,9 @@ TEST_CASE("generated world with the full KaM style: no cracks and mixed kinds", 
 
     if (const char* dumpDir = std::getenv("KR_RENDER_DUMP_DIR"); dumpDir != nullptr) {
         fs::create_directories(dumpDir);
-        const std::array<TerrainCamera, 5> shots{
-            TerrainCamera{64.0F, 66.0F, 1}, TerrainCamera{64.0F, 66.0F, 2}, TerrainCamera{62.5F, 64.5F, 3},
-            TerrainCamera{70.0F, 70.0F, 2}, TerrainCamera{58.0F, 60.0F, 1}};
+        const std::array<TerrainCamera, 5> shots{cameraAt(64.0F, 66.0F, 1.0F), cameraAt(64.0F, 66.0F, 2.0F),
+                                                 cameraAt(62.5F, 64.5F, 2.5F), cameraAt(70.0F, 70.0F, 2.0F),
+                                                 cameraAt(58.0F, 60.0F, 1.25F)};
         for (std::size_t i = 0; i < shots.size(); ++i) {
             gpu_test::writeBmp(fs::path(dumpDir) / ("terrain_layers_" + std::to_string(i) + ".bmp"),
                                target.render(renderer, shots[i]), kViewport);

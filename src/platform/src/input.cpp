@@ -66,6 +66,11 @@ namespace kr::platform {
 
     void Input::onPointerMoved(PointerPosition position) noexcept {
         m_pointer = position;
+        m_pointerInside = true;
+    }
+
+    void Input::onPointerLeft() noexcept {
+        m_pointerInside = false;
     }
 
     void Input::onScroll(ScrollDelta delta) noexcept {

@@ -60,6 +60,12 @@ namespace kr::platform {
             case GLFW_KEY_MINUS:
             case GLFW_KEY_KP_SUBTRACT:
                 return Key::Minus;
+            case GLFW_KEY_PAGE_UP:
+                return Key::PageUp;
+            case GLFW_KEY_PAGE_DOWN:
+                return Key::PageDown;
+            case GLFW_KEY_BACKSPACE:
+                return Key::Backspace;
             default:
                 return std::nullopt;
             }
@@ -170,6 +176,15 @@ namespace kr::platform {
             });
             glfwSetCursorPosCallback(handle, [](GLFWwindow* window, double x, double y) {
                 of(window).input.onPointerMoved(toFramebufferPixels(window, x, y));
+            });
+            // Entering needs no event of its own: the position callback follows and marks the pointer inside.
+            glfwSetCursorEnterCallback(handle, [](GLFWwindow* window, int entered) {
+                if (entered == GLFW_FALSE) {
+                    of(window).input.onPointerLeft();
+                }
+            });
+            glfwSetWindowFocusCallback(handle, [](GLFWwindow* window, int focused) {
+                of(window).input.onFocusChanged(focused != GLFW_FALSE);
             });
             glfwSetScrollCallback(handle, [](GLFWwindow* window, double dx, double dy) {
                 of(window).input.onScroll({static_cast<float>(dx), static_cast<float>(dy)});

@@ -1,9 +1,7 @@
 #include <kr/game/camera.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstddef>
 
 namespace kr::game {
 
@@ -12,56 +10,83 @@ namespace kr::game {
         using platform::Key;
         using platform::MouseButton;
 
-        float axis(const platform::Input& input, Key negative, Key negativeAlt, Key positive,
-                   Key positiveAlt) noexcept {
-            float value = 0.0F;
-            if (input.isDown(negative) || input.isDown(negativeAlt)) {
-                value -= 1.0F;
-            }
-            if (input.isDown(positive) || input.isDown(positiveAlt)) {
-                value += 1.0F;
-            }
-            return value;
+        // Vertex lift in units of 1 / (kLiftTexelsPerHeightDen * kTileTexels) tile, exact in integers.
+        constexpr std::int64_t kLiftUnitsPerHeight = render::kLiftTexelsPerHeightNum;
+        constexpr std::int64_t kLiftUnitsPerTile =
+            std::int64_t{render::kLiftTexelsPerHeightDen} * render::kTileTexels;
+
+        // KaM Remake: zoom per frame changes by (0.2 + S / 20) per second; panning is (0.5 + S / 5) * 10
+        // tiles per second at zoom 1, divided by zoom^0.8 (Remake's empirical feel).
+        constexpr float kKeyZoomPerSecond = 0.2F + kScrollSpeed / 20.0F;
+        constexpr float kScrollTilesPerSecondAtZoom1 = (0.5F + kScrollSpeed / 5.0F) * 10.0F;
+        constexpr float kScrollZoomExponent = 0.8F;
+
+        bool pointerOverView(const platform::Input& input, render::Viewport view) noexcept {
+            const platform::PointerPosition pointer = input.pointer();
+            return input.focused() && input.pointerInside() && pointer.x >= 0.0F && pointer.y >= 0.0F &&
+                   pointer.x < static_cast<float>(view.width) && pointer.y < static_cast<float>(view.height);
         }
 
-        float pixelsPerTile(std::int32_t zoom) noexcept {
-            return static_cast<float>(render::kTileTexels * zoom);
+        float clampZoom(float zoom, const CameraMap& map, render::Viewport view) noexcept {
+            return std::clamp(zoom, minZoom(map, view), kMaxZoom);
         }
 
-        // Changes the zoom while the map point under `anchor` stays under it (up to the renderer's snapping
-        // of the origin to whole pixels).
-        void zoomAround(Camera& camera, std::int32_t zoom, platform::PointerPosition anchor,
-                        render::Viewport viewport) noexcept {
-            const float offsetX = anchor.x - static_cast<float>(viewport.width) * 0.5F;
-            const float offsetY = anchor.y - static_cast<float>(viewport.height) * 0.5F;
-            const float mapX = camera.centreX + offsetX / pixelsPerTile(camera.zoom);
-            const float mapY = camera.centreY + offsetY / pixelsPerTile(camera.zoom);
+        // Half the shown extent along one axis, in tiles: half the view, or half the map when it fits.
+        float halfExtent(int viewPixels, float pixelsPerTile, float mapTiles) noexcept {
+            return std::min(static_cast<float>(viewPixels) * 0.5F / pixelsPerTile, mapTiles * 0.5F);
+        }
+
+        // When the map fits the view the bounds meet in one point, and rounding may swap them by an ulp,
+        // which std::clamp does not allow.
+        float clampAxis(float value, float low, float high) noexcept {
+            return std::max(low, std::min(value, high));
+        }
+
+        void clampCentre(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
+            const float pixelsPerTile = camera.pixelsPerTile();
+            const auto width = static_cast<float>(map.width);
+            const auto height = static_cast<float>(map.height);
+            const float halfX = halfExtent(view.width, pixelsPerTile, width);
+            const float halfY = halfExtent(view.height, pixelsPerTile, height + map.topPad);
+            camera.centreX = clampAxis(camera.centreX, halfX, width - halfX);
+            camera.centreY = clampAxis(camera.centreY, halfY - map.topPad, height - halfY);
+        }
+
+        // Changes the zoom while the map point under `anchor` stays under it (on flat ground and up to the
+        // renderer's snapping of the origin to whole pixels).
+        void zoomAround(Camera& camera, float zoom, platform::PointerPosition anchor,
+                        render::Viewport view) noexcept {
+            const float offsetX = anchor.x - static_cast<float>(view.width) * 0.5F;
+            const float offsetY = anchor.y - static_cast<float>(view.height) * 0.5F;
+            const float mapX = camera.centreX + offsetX / camera.pixelsPerTile();
+            const float mapY = camera.centreY + offsetY / camera.pixelsPerTile();
             camera.zoom = zoom;
-            camera.centreX = mapX - offsetX / pixelsPerTile(zoom);
-            camera.centreY = mapY - offsetY / pixelsPerTile(zoom);
+            camera.centreX = mapX - offsetX / camera.pixelsPerTile();
+            camera.centreY = mapY - offsetY / camera.pixelsPerTile();
         }
 
-        void applyZoomKeys(Camera& camera, const platform::Input& input) noexcept {
-            constexpr std::array<Key, 4> kZoomKeys{Key::Num1, Key::Num2, Key::Num3, Key::Num4};
-            for (std::size_t i = 0; i < kZoomKeys.size(); ++i) {
-                if (input.wasPressed(kZoomKeys[i])) {
-                    camera.zoom = static_cast<std::int32_t>(i) + 1;
-                    return;
-                }
-            }
-        }
-
-        void applyWheelZoom(Camera& camera, const platform::Input& input,
-                            render::Viewport viewport) noexcept {
+        void applyWheelZoom(Camera& camera, const platform::Input& input, const CameraMap& map,
+                            render::Viewport view) noexcept {
             camera.wheelCarry += input.scroll().y;
-            const auto notches = static_cast<std::int32_t>(std::trunc(camera.wheelCarry));
-            if (notches == 0) {
+            const float notches = std::trunc(camera.wheelCarry);
+            if (notches == 0.0F) {
                 return;
             }
-            camera.wheelCarry -= static_cast<float>(notches);
-            const std::int32_t zoom = std::clamp(camera.zoom + notches, kMinZoom, kMaxZoom);
-            if (zoom != camera.zoom) {
-                zoomAround(camera, zoom, input.pointer(), viewport);
+            camera.wheelCarry -= notches;
+            if (!pointerOverView(input, view)) {
+                return; // KaM Remake zooms only with the pointer over the map
+            }
+            const float zoom = clampZoom(camera.zoom * wheelZoomFactor(notches), map, view);
+            zoomAround(camera, zoom, input.pointer(), view);
+        }
+
+        void applyKeyZoom(Camera& camera, const platform::Input& input, float seconds) noexcept {
+            const float step = kKeyZoomPerSecond * seconds;
+            if (input.isDown(Key::PageDown)) {
+                camera.zoom *= 1.0F + step;
+            }
+            if (input.isDown(Key::PageUp)) {
+                camera.zoom *= 1.0F - step;
             }
         }
 
@@ -73,25 +98,102 @@ namespace kr::game {
             const platform::PointerPosition pointer = input.pointer();
             if (camera.dragging) {
                 // The grabbed map point follows the pointer.
-                camera.centreX -= (pointer.x - camera.dragPointer.x) / pixelsPerTile(camera.zoom);
-                camera.centreY -= (pointer.y - camera.dragPointer.y) / pixelsPerTile(camera.zoom);
+                camera.centreX -= (pointer.x - camera.dragPointer.x) / camera.pixelsPerTile();
+                camera.centreY -= (pointer.y - camera.dragPointer.y) / camera.pixelsPerTile();
             }
             camera.dragging = true;
             camera.dragPointer = pointer;
         }
 
+        float keyAxis(const platform::Input& input, Key negative, Key positive) noexcept {
+            return (input.isDown(positive) ? 1.0F : 0.0F) - (input.isDown(negative) ? 1.0F : 0.0F);
+        }
+
+        // KaM Remake's edge falloff: full speed on the outermost pixel, none kEdgeScrollBand pixels in.
+        float edgeAxis(float pointer, int viewPixels) noexcept {
+            const float last = static_cast<float>(viewPixels) - 1.0F;
+            float value = 0.0F;
+            if (pointer <= kEdgeScrollBand) {
+                value -= std::clamp(1.0F - pointer / kEdgeScrollBand, 0.0F, 1.0F);
+            }
+            if (pointer >= last - kEdgeScrollBand) {
+                value += std::clamp(1.0F - (last - pointer) / kEdgeScrollBand, 0.0F, 1.0F);
+            }
+            return value;
+        }
+
+        // Keys and edge add up, and diagonals are not normalised, as in KaM Remake.
+        void applyScroll(Camera& camera, const platform::Input& input, float seconds,
+                         render::Viewport view) noexcept {
+            float x = keyAxis(input, Key::Left, Key::Right);
+            float y = keyAxis(input, Key::Up, Key::Down);
+            if (!camera.dragging && pointerOverView(input, view)) {
+                x += edgeAxis(input.pointer().x, view.width);
+                y += edgeAxis(input.pointer().y, view.height);
+            }
+            const float step = scrollTilesPerSecond(camera.zoom) * seconds;
+            camera.centreX += x * step;
+            camera.centreY += y * step;
+        }
+
     }
 
-    void updateCamera(Camera& camera, const platform::Input& input, float seconds, std::int32_t mapWidth,
-                      std::int32_t mapHeight, render::Viewport viewport) noexcept {
-        applyZoomKeys(camera, input);
-        applyWheelZoom(camera, input, viewport);
+    float cameraTopPad(const sim::TerrainView& terrain) noexcept {
+        constexpr std::int64_t kMaxLift = std::int64_t{sim::Terrain::kMaxHeight} * kLiftUnitsPerHeight;
+        if (terrain.heights.empty()) {
+            return kTopPadExtra;
+        }
+        const std::int32_t lastRow =
+            std::min<std::int32_t>(terrain.height, static_cast<std::int32_t>(kMaxLift / kLiftUnitsPerTile));
+        std::int64_t topHill = 0;
+        for (std::int32_t y = 0; y <= lastRow; ++y) {
+            for (std::int32_t x = 0; x <= terrain.width; ++x) {
+                const std::int64_t lift = terrain.heights[terrain.vertexIndex(x, y)] * kLiftUnitsPerHeight;
+                topHill = std::max(topHill, lift - y * kLiftUnitsPerTile);
+            }
+        }
+        return static_cast<float>(topHill) / static_cast<float>(kLiftUnitsPerTile) + kTopPadExtra;
+    }
+
+    CameraMap cameraMap(const sim::TerrainView& terrain) noexcept {
+        return {terrain.width, terrain.height, cameraTopPad(terrain)};
+    }
+
+    float minZoom(const CameraMap& map, render::Viewport view) noexcept {
+        if (map.width <= 0 || map.height <= 0 || view.width <= 0 || view.height <= 0) {
+            return kMinZoomFloor;
+        }
+        const float fitX = static_cast<float>(view.width) / (kCellPixels * static_cast<float>(map.width));
+        const float fitY =
+            static_cast<float>(view.height) / (kCellPixels * (static_cast<float>(map.height) + map.topPad));
+        return std::clamp(std::min(fitX, fitY), kMinZoomFloor, kMaxZoom);
+    }
+
+    void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
+        camera.zoom = clampZoom(camera.zoom, map, view);
+        clampCentre(camera, map, view);
+    }
+
+    float wheelZoomFactor(float notches) noexcept {
+        // KaM Remake: sqrt((S + 1) / 11) / 12 per notch, about 6 % at the default speed.
+        const float step = std::sqrt((kScrollSpeed + 1.0F) / 11.0F) / 12.0F;
+        return 1.0F + notches * step;
+    }
+
+    float scrollTilesPerSecond(float zoom) noexcept {
+        return kScrollTilesPerSecondAtZoom1 / std::pow(zoom, kScrollZoomExponent);
+    }
+
+    void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
+                      render::Viewport view) noexcept {
+        if (input.wasPressed(Key::Backspace)) {
+            camera.zoom = kDefaultZoom;
+        }
+        applyWheelZoom(camera, input, map, view);
+        applyKeyZoom(camera, input, seconds);
         applyDrag(camera, input);
-        const float step = kPanTilesPerSecond * seconds / static_cast<float>(camera.zoom);
-        camera.centreX += axis(input, Key::Left, Key::A, Key::Right, Key::D) * step;
-        camera.centreY += axis(input, Key::Up, Key::W, Key::Down, Key::S) * step;
-        camera.centreX = std::clamp(camera.centreX, 0.0F, static_cast<float>(mapWidth));
-        camera.centreY = std::clamp(camera.centreY, 0.0F, static_cast<float>(mapHeight));
+        applyScroll(camera, input, seconds, view);
+        clampCamera(camera, map, view);
     }
 
 }

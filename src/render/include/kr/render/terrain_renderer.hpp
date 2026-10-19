@@ -15,7 +15,7 @@
 
 namespace kr::render {
 
-    inline constexpr int kTileTexels = 32; // tile edge in tileset texels; at zoom 1 also in screen pixels
+    inline constexpr int kTileTexels = 32; // tile edge in tileset texels
 
     // Vertical offset (ADR-0004, point 10): a vertex of height H is drawn H * 48 / 85 texels higher, i.e.
     // H * 3 / 170 tiles, so the top height 255 lifts it 4.5 tiles. The single source for the terrain shaders
@@ -29,9 +29,15 @@ namespace kr::render {
     struct TerrainCamera {
         float centreX = 0.0F; // map point in tile units shown at the viewport centre
         float centreY = 0.0F;
-        // Screen pixels per tileset texel. Whole numbers only, so every texel covers a whole square of pixels
-        // and the nearest-sampled tiles stay crisp.
-        std::int32_t zoom = 1;
+        // Screen pixels per tile edge, any positive value: the renderer draws tile texels at
+        // pixelsPerTile / kTileTexels pixels each, nearest-sampled, so a fractional scale only makes some
+        // texel columns one pixel wider than others.
+        float pixelsPerTile = static_cast<float>(kTileTexels);
+
+        // Screen pixels per tileset texel: what the shaders and picking scale texels by.
+        [[nodiscard]] constexpr float texelScale() const noexcept {
+            return pixelsPerTile / static_cast<float>(kTileTexels);
+        }
     };
 
     struct Viewport {
@@ -44,8 +50,9 @@ namespace kr::render {
         float y = 0.0F;
     };
 
-    // Screen position of map texel (0, 0) at height 0, snapped to whole pixels, so texels map onto whole
-    // pixels and stay crisp.
+    // Screen position of map texel (0, 0) at height 0, snapped to whole pixels, so a scroll by less than a
+    // pixel does not shift the texel-to-pixel pattern (at a whole texel scale every texel edge stays on a
+    // pixel edge).
     [[nodiscard]] ScreenPoint terrainOrigin(const TerrainCamera& camera, Viewport viewport) noexcept;
 
     // Tiles that can cover a pixel of the viewport, clipped to the map. Rows below the screen are included as
