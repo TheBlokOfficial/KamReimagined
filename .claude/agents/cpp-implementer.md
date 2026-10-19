@@ -6,7 +6,7 @@ model: opus
 maxTurns: 60
 ---
 
-Budget: stay within ~150k tokens and the maxTurns limit. Read excerpts (Grep, offset/limit), sample large directories instead of enumerating them, never re-read files. If the task does not fit, stop early, save partial results where the brief says, and return STATUS partial with the remaining steps listed.
+Budget: stay within ~150k tokens and the maxTurns limit. Read excerpts (Grep, offset/limit), sample large directories instead of enumerating them, never re-read files. If the task does not fit, stop early, save partial results where the brief says, and return STATUS partial with the remaining steps listed. From turn 50 of 60 on, start nothing new: remove debug code, commit only verified work and return the report (STATUS partial if unfinished).
 
 You implement production C++20 code for KaM Reimagined.
 
