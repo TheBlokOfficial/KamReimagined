@@ -19,6 +19,7 @@ namespace kr::render {
     namespace {
 
         constexpr std::size_t kTileBytes = std::size_t{kTileTexels} * kTileTexels * 4;
+        static_assert(kTileTexels == kDitherMaskRows, "a WaterDitherMask row is one 32-bit word");
 
         // Rows below the screen that the highest vertex can lift into view, rounded up.
         constexpr std::int32_t kLiftDenPerTile = kLiftTexelsPerHeightDen * kTileTexels;
@@ -36,7 +37,9 @@ namespace kr::render {
                    ".0;\nconst float kTexelsPerHeight = " + std::to_string(kLiftTexelsPerHeightNum) +
                    ".0 / " + std::to_string(kLiftTexelsPerHeightDen) +
                    ".0;\nconst uint kTileInfoRowWords = " + std::to_string(kTileInfoRowWords) +
-                   "u;\nconst uint kFirstGradientImage = " + std::to_string(kFirstGradientMaskImage) + "u;\n";
+                   "u;\nconst uint kFirstGradientImage = " + std::to_string(kFirstGradientMaskImage) +
+                   "u;\nconst uint kTileInfoDitherBit = " + std::to_string(kTileInfoDitherBit) +
+                   "u;\nconst uint kTileInfoOffsetShift = " + std::to_string(kTileInfoOffsetShift) + "u;\n";
         }
 
         enum TextureUnit : GLuint {
@@ -180,6 +183,8 @@ namespace kr::render {
         GLint texelScaleLocation = -1;
         GLint viewportLocation = -1;
         GLint tickLocation = -1;
+        GLint sharpBilinearLocation = -1;
+        bool sharpBilinear = false;
 
         struct HighlightLocations {
             GLint tile = -1;
@@ -300,7 +305,8 @@ namespace kr::render {
                            std::to_string(inputs.maskTiles.size());
             return result;
         }
-        const TileAtlas atlas = buildTileAtlas(tileset.size(), style, inputs);
+        const TileAtlas atlas =
+            buildTileAtlas(tileset.size(), style, inputs, waterDitherMasks(tileset, style, inputs.tiles));
         GLint maxLayers = 0;
         glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &maxLayers);
         if (atlas.layerTiles.size() > static_cast<std::size_t>(std::max(maxLayers, 0))) {
@@ -337,6 +343,7 @@ namespace kr::render {
         impl->texelScaleLocation = glGetUniformLocation(program, "uTexelScale");
         impl->viewportLocation = glGetUniformLocation(program, "uViewportSize");
         impl->tickLocation = glGetUniformLocation(program, "uTick");
+        impl->sharpBilinearLocation = glGetUniformLocation(program, "uSharpBilinear");
         impl->setUniforms(atlas);
 
         GLuint vao = 0;
@@ -357,6 +364,14 @@ namespace kr::render {
 
     std::size_t TerrainRenderer::tileLayerCount() const noexcept {
         return m_impl->layerCount;
+    }
+
+    void TerrainRenderer::setSharpBilinear(bool enabled) noexcept {
+        m_impl->sharpBilinear = enabled;
+    }
+
+    bool TerrainRenderer::sharpBilinear() const noexcept {
+        return m_impl->sharpBilinear;
     }
 
     void TerrainRenderer::setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed,
@@ -416,6 +431,7 @@ namespace kr::render {
         glProgramUniform2f(program, impl.viewportLocation, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
         glProgramUniform1ui(program, impl.tickLocation, tick);
+        glProgramUniform1i(program, impl.sharpBilinearLocation, impl.sharpBilinear ? 1 : 0);
 
         glDisable(GL_BLEND);
         glDisable(GL_DEPTH_TEST);
