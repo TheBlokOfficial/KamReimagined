@@ -53,6 +53,21 @@ TEST_CASE("parseCommandLine rejects bad --seed and --kam-dir", "[game][cli]") {
     CHECK_FALSE(parse({"--kam-dir", ""}).ok());
 }
 
+TEST_CASE("parseCommandLine reads --map path", "[game][cli]") {
+    CHECK(parse({}).options.mapPath.empty());
+    const auto result = parse({"--map", "Campaigns\\TSK01\\TSK01.map", "--frames", "2"});
+    REQUIRE(result.ok());
+    CHECK(result.options.mapPath == std::filesystem::path("Campaigns\\TSK01\\TSK01.map"));
+    CHECK(result.options.seed == kr::game::kDefaultMapSeed);
+}
+
+TEST_CASE("parseCommandLine rejects a missing --map path and --map with --seed", "[game][cli]") {
+    CHECK_FALSE(parse({"--map"}).ok());
+    CHECK_FALSE(parse({"--map", ""}).ok());
+    CHECK_FALSE(parse({"--map", "a.map", "--seed", "3"}).ok());
+    CHECK_FALSE(parse({"--seed", "1", "--map", "a.map"}).ok());
+}
+
 TEST_CASE("parseCommandLine rejects bad input", "[game][cli]") {
     CHECK_FALSE(parse({"--frames"}).ok());
     CHECK_FALSE(parse({"--frames", "0"}).ok());

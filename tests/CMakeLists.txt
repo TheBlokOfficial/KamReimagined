@@ -62,4 +62,19 @@ kr_add_tests(game
         game/fixed_step_loop_test.cpp
         game/command_line_test.cpp
         game/camera_test.cpp
-        game/terrain_editor_test.cpp)
+        game/terrain_editor_test.cpp
+        game/original_map_test.cpp)
+target_compile_definitions(kr_game_tests PRIVATE
+    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
+
+# A real campaign map through game and render; same GPU rules as kr_render_gpu_tests.
+add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp)
+target_link_libraries(kr_game_gpu_tests PRIVATE kr::game Catch2::Catch2WithMain)
+target_compile_definitions(kr_game_gpu_tests PRIVATE
+    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
+kr_set_warnings(kr_game_gpu_tests)
+catch_discover_tests(kr_game_gpu_tests
+    TEST_PREFIX "game.gpu."
+    PROPERTIES LABELS gpu SKIP_RETURN_CODE 4)

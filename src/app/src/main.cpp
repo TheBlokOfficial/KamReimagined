@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <vector>
@@ -22,9 +23,8 @@ int main(int argc, char** argv) {
     const std::vector<std::string_view> args(argv + (argc > 0 ? 1 : 0), argv + argc);
     auto commandLine = kr::game::parseCommandLine(args);
     if (!commandLine.ok()) {
-        std::fprintf(
-            stderr, "error: %s\nusage: kam_reimagined [--frames N] [--seed N] [--kam-dir <KaM Remake dir>]\n",
-            commandLine.error.c_str());
+        const std::string usage(kr::game::kCommandLineUsage);
+        std::fprintf(stderr, "error: %s\n%s\n", commandLine.error.c_str(), usage.c_str());
         return 2;
     }
     if (argc > 0) {
