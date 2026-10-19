@@ -41,6 +41,10 @@ namespace kr::data {
     //   ids for every mask kind and type other than number 0; "extra" where the Remake has a second mask
     //   (tmt3Straight, tmt3Opposite). The reader does not check which types have it; the test against the
     //   Remake's tables does.
+    // "computedLayers": {"maskKind": "mkSoft2", "blendingLvl": 8}: how tiles whose look is computed from
+    //   corner kinds draw their mask layers (ADR-0006, point 3). In the Remake both are editor brush
+    //   settings chosen by the map author; this file picks them for generated and edited terrain. The mask
+    //   kind is any but number 0; blendingLvl is 0..kTileLookMaxBlending.
 
     struct ComboTile {
         std::uint16_t tileId = 0;
@@ -89,6 +93,11 @@ namespace kr::data {
         std::optional<std::uint16_t> extraTileId;
     };
 
+    struct ComputedLayers {
+        std::uint8_t maskKind = 0;    // mask kind number, >= 1 in a parsed file
+        std::uint8_t blendingLvl = 0; // 0..kTileLookMaxBlending
+    };
+
     struct TerrainTransitions {
         std::vector<ComboTransition> combos; // file order
         std::vector<RandomTiling> randomTiling;
@@ -96,6 +105,7 @@ namespace kr::data {
         std::vector<MaskKindInfo> maskKinds; // indexed by mask kind number
         std::vector<MaskTypeInfo> maskTypes; // indexed by mask type number
         std::vector<MaskImages> masks;       // file order
+        ComputedLayers computedLayers;
 
         // Combo entry for a pair of kinds in either order; nullptr when the Remake has none.
         [[nodiscard]] const ComboTransition* findCombo(std::uint8_t kindA, std::uint8_t kindB) const noexcept;

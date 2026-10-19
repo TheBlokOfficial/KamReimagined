@@ -22,11 +22,15 @@ namespace {
         return table;
     }
 
-    // Smallest valid file; `combo` replaces the combo list.
-    std::string transitionsJson(const std::string& combo = "[]", const std::string& masks = R"([
+    // Smallest valid file; `combo`, `masks` and `computedLayers` replace their sections.
+    constexpr const char* kMinimalMasks = R"([
         {"kind": "mkSoft1", "type": "tmt2Straight", "main": 4949},
-        {"kind": "mkSoft1", "type": "tmt3Straight", "main": 4951, "extra": 4949}])") {
-        return R"({"combo": )" + combo + R"(,
+        {"kind": "mkSoft1", "type": "tmt3Straight", "main": 4951, "extra": 4949}])";
+
+    std::string
+    transitionsJson(const std::string& combo = "[]", const std::string& masks = kMinimalMasks,
+                    const std::string& computedLayers = R"({"maskKind": "mkSoft1", "blendingLvl": 9})") {
+        return R"({"computedLayers": )" + computedLayers + R"(, "combo": )" + combo + R"(,
             "randomTiling": [{"kind": "tkGrass", "oneIn": 6, "variants": [{"tile": 1, "weight": 3}]}],
             "specialTiles": [{"kind": "tkCustom", "tiles": [24, 25]}],
             "maskKinds": [{"number": 0, "name": "mkNone", "usage": "pixel"},
@@ -101,6 +105,33 @@ TEST_CASE("parseTerrainTransitions reads every section", "[data][terrain]") {
     CHECK(mask->mainTileId == 4951);
     CHECK(mask->extraTileId == std::uint16_t{4949});
     CHECK_FALSE(transitions.findMask(1, 1)->extraTileId);
+
+    CHECK(transitions.computedLayers.maskKind == 1);
+    CHECK(transitions.computedLayers.blendingLvl == 9);
+}
+
+TEST_CASE("parseTerrainTransitions validates computedLayers", "[data][terrain]") {
+    const auto kinds = testKinds();
+    const auto error = [&kinds](const std::string& computedLayers) {
+        return parseTerrainTransitions(transitionsJson("[]", kMinimalMasks, computedLayers), kinds)
+            .error.message;
+    };
+    CHECK(error(R"({"maskKind": "mkSoft1", "blendingLvl": 0})").empty());
+    CHECK(error(R"({"maskKind": "mkSoft1", "blendingLvl": 15})").empty());
+    CHECK_THAT(error(R"({"maskKind": "mkSoft1", "blendingLvl": 16})"), ContainsSubstring("0..15"));
+    CHECK_THAT(error(R"({"maskKind": "mkNone", "blendingLvl": 8})"),
+               ContainsSubstring("'mkNone' has no mask images"));
+    CHECK_THAT(error(R"({"maskKind": "mkSoft9", "blendingLvl": 8})"),
+               ContainsSubstring("unknown 'maskKind' 'mkSoft9'"));
+    CHECK_THAT(error(R"({"blendingLvl": 8})"), ContainsSubstring("maskKind"));
+    CHECK_THAT(error(R"({"maskKind": "mkSoft1", "blendingLvl": 8, "noise": 1})"),
+               ContainsSubstring("unknown key 'noise'"));
+    CHECK_THAT(error("[]"), ContainsSubstring("must be an object"));
+    CHECK_FALSE(parseTerrainTransitions(R"({"combo": [], "randomTiling": [], "specialTiles": [],
+        "maskKinds": [{"number": 0, "name": "mkNone", "usage": "pixel"}],
+        "maskTypes": [{"number": 0, "name": "tmtNone", "layers": 1}], "masks": []})",
+                                        kinds)
+                    .ok());
 }
 
 TEST_CASE("parseTerrainTransitions rejects inconsistent data with a position", "[data][terrain]") {
@@ -216,4 +247,8 @@ TEST_CASE("terrain_transitions.json matches KaM Remake's tables", "[data][terrai
     REQUIRE(diagonal != nullptr);
     CHECK(diagonal->mainTileId == 4990);
     CHECK_FALSE(diagonal->extraTileId);
+
+    // ADR-0006 point 3: computed tiles draw Soft2 masks with blending level 8 (the Remake's brush default).
+    CHECK(transitions.maskKinds[transitions.computedLayers.maskKind].name == "mkSoft2");
+    CHECK(transitions.computedLayers.blendingLvl == 8);
 }
