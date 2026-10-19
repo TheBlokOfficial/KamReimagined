@@ -1,3 +1,4 @@
+#include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
@@ -8,11 +9,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -247,4 +250,183 @@ TEST_CASE("every KaM Remake campaign map converts or lacks ADDN", "[game][map][k
     WARN("tiles with objects: " + std::to_string(objects.onTiles) + ", objects in the last column / row " +
          "(dropped): " + std::to_string(objects.onEdge) + " in " + std::to_string(objects.mapsWithEdge) +
          " maps");
+}
+
+namespace {
+
+    // 6 x 6 vertices = 5 x 5 grass tiles, all heights 0, base tile 0 with a layer-free look, no objects.
+    kr::data::MapFile flatMap() {
+        kr::data::MapFile map;
+        map.format = kr::data::MapFormat::Remake;
+        map.revision = 16000;
+        map.verticesX = 6;
+        map.verticesY = 6;
+        map.tiles.resize(36);
+        map.vertexKinds.assign(36, static_cast<std::uint8_t>(kr::sim::TerrainKind::Grass));
+        return map;
+    }
+
+    kr::data::MissionScript script(std::string_view text) {
+        return {.encoded = false, .commands = kr::data::tokenizeMission(text)};
+    }
+
+    kr::game::OriginalMapResult loadMission(const kr::data::MapFile& map, std::string_view text,
+                                            const kr::data::MapObjectRuleTable& rules = {}) {
+        auto result = loadOriginalMap(map, transitions(), script(text), rules);
+        INFO(result.error);
+        REQUIRE(result.ok());
+        return result;
+    }
+
+    const kr::data::TileLook& lookAt(const kr::game::OriginalMapResult& result, std::int32_t x,
+                                     std::int32_t y) {
+        return result.map->look.looks[static_cast<std::size_t>(y * result.map->terrain.width() + x)];
+    }
+
+}
+
+TEST_CASE("Mission roads become Road overlays for the current player only, inside the map",
+          "[game][mission]") {
+    kr::data::MapFile map = flatMap();
+    map.tiles[4 * 6 + 0].overlay = 5; // a neutral road from the .map at tile (0, 4)
+    map.tiles[0].overlay = 2;         // a dig stage at tile (0, 0)
+    const auto result = loadMission(map, "!SET_STREET 3 3 !SET_CURR_PLAYER 1 !SET_STREET 1 1 !SET_STREET 2 1 "
+                                         "!SET_STREET 5 0 !SET_STREET -1 0 !SET_STOCK 3 2");
+    const kr::sim::Terrain& terrain = result.map->terrain;
+    using kr::sim::TileOverlay;
+    CHECK(terrain.overlayAt(0, 4) == TileOverlay::Road);
+    CHECK(terrain.overlayAt(0, 0) == TileOverlay::Dig2);
+    CHECK(terrain.overlayAt(3, 3) == TileOverlay::Road); // SET_STOCK 3 2: row 3, x 3, 2, 1
+    CHECK(terrain.overlayAt(2, 3) == TileOverlay::Road);
+    CHECK(terrain.overlayAt(1, 3) == TileOverlay::Road);
+    CHECK(terrain.overlayAt(1, 1) == TileOverlay::Road);
+    CHECK(terrain.overlayAt(2, 1) == TileOverlay::Road);
+    CHECK(std::ranges::count(terrain.overlays(), std::uint8_t{5}) == 6);
+    CHECK(result.mission.roads == 5); // before SET_CURR_PLAYER and outside the tiles: ignored
+}
+
+TEST_CASE("Mission roads remove field objects and the objects KillByRoad marks", "[game][mission]") {
+    kr::data::MapFile map = flatMap();
+    const auto setObject = [&map](std::int32_t x, std::int32_t y, std::uint16_t id) {
+        map.tiles[static_cast<std::size_t>(y * 6 + x)].object = id;
+    };
+    setObject(1, 1, 58); // field object on a road: removed
+    setObject(2, 1, 8);  // Never: stays under the road
+    setObject(3, 2, 10); // West, on a road with a road on the west: removed
+    setObject(3, 1, 10); // West, road on the west but none on its own tile: stays
+    setObject(2, 2, 0);  // NwCorner with roads on all 4 tiles around its NW vertex: removed
+    setObject(3, 3, 0);  // NwCorner with 3 of 4: stays
+    kr::data::MapObjectRuleTable rules;
+    rules.objects[0].killByRoad = kr::data::KillByRoad::NwCorner;
+    rules.objects[10].killByRoad = kr::data::KillByRoad::West;
+    const auto result = loadMission(map,
+                                    "!SET_CURR_PLAYER 0 !SET_STREET 1 1 !SET_STREET 2 1 !SET_STREET 1 2 "
+                                    "!SET_STREET 2 2 !SET_STREET 2 3 !SET_STREET 3 2 !SET_STREET 2 3",
+                                    rules);
+    const kr::sim::Terrain& terrain = result.map->terrain;
+    constexpr std::uint8_t kNone = kr::sim::Terrain::kNoObject;
+    CHECK(terrain.objectAt(1, 1) == kNone);
+    CHECK(terrain.objectAt(2, 1) == 8);
+    CHECK(terrain.objectAt(3, 2) == kNone);
+    CHECK(terrain.objectAt(3, 1) == 10);
+    CHECK(terrain.objectAt(2, 2) == kNone);
+    CHECK(terrain.objectAt(3, 3) == 0);
+}
+
+TEST_CASE("Mission roads flatten the terrain like KaM Remake, in its height units", "[game][mission]") {
+    kr::data::MapFile map = flatMap();
+    map.tiles[2 * 6 + 2].height = 101; // vertex (2, 2), a corner of tile (1, 1)
+    const auto result = loadMission(map, "!SET_CURR_PLAYER 0 !SET_STREET 1 1");
+    const kr::sim::Terrain& terrain = result.map->terrain;
+    // 4 corners + 4 factorable neighbours (edge vertices are not): avg = round(101 / 8) = 13; each corner
+    // moves halfway: (13 + 101) / 2 = 57, (13 + 0) / 2 = 6.5 -> 6 (KaM Remake rounds halves to even).
+    CHECK(terrain.heightAt(2, 2) == scaleMapHeight(57));
+    CHECK(terrain.heightAt(1, 1) == scaleMapHeight(6));
+    CHECK(terrain.heightAt(2, 1) == scaleMapHeight(6));
+    CHECK(terrain.heightAt(1, 2) == scaleMapHeight(6));
+    CHECK(terrain.heightAt(3, 2) == 0);
+}
+
+TEST_CASE("Mission fields set the base tile, the crop object and drop layers and rotation",
+          "[game][mission]") {
+    kr::data::MapFile map = flatMap();
+    map.tiles[0].object = 59;  // tile (0, 0): ripe corn object -> stage 5 whatever the script says
+    map.tiles[0].rotation = 2; // dropped by the field
+    map.tiles[1].object = 5;   // tile (1, 0): kept by SET_FIELD (stage 0)
+    map.tiles[2].object = 58;  // tile (2, 0): STAGED on a corn object still takes the object's stage (4)
+    map.tiles[3].object = 56;  // tile (3, 0): wine object -> wine stage 2
+    const auto result = loadMission(map, "!SET_CURR_PLAYER 0 !SET_FIELD 0 0 !SET_FIELD 1 0 "
+                                         "!SET_FIELD_STAGED 2 0 1 !SET_WINEFIELD_STAGED 3 0 0 "
+                                         "!SET_FIELD_STAGED 0 1 2 !SET_WINEFIELD_STAGED 1 1 3 "
+                                         "!SET_FIELD_STAGED 2 1 9 !SET_FIELD 5 5");
+    const kr::sim::Terrain& terrain = result.map->terrain;
+    CHECK(lookAt(result, 0, 0).baseTile == 60);
+    CHECK(lookAt(result, 0, 0).rotation == 0);
+    CHECK(terrain.objectAt(0, 0) == 59);
+    CHECK(lookAt(result, 1, 0).baseTile == 62);
+    CHECK(terrain.objectAt(1, 0) == 5);
+    CHECK(lookAt(result, 2, 0).baseTile == 60);
+    CHECK(terrain.objectAt(2, 0) == 58);
+    CHECK(lookAt(result, 3, 0).baseTile == 55);
+    CHECK(terrain.objectAt(3, 0) == 56);
+    CHECK(lookAt(result, 0, 1).baseTile == 59);
+    CHECK(terrain.objectAt(0, 1) == kr::sim::Terrain::kNoObject);
+    CHECK(lookAt(result, 1, 1).baseTile == 55);
+    CHECK(terrain.objectAt(1, 1) == 57);
+    CHECK(lookAt(result, 2, 1).baseTile == 0); // stage 9 does not exist: nothing visible changes
+    CHECK(lookAt(result, 0, 0).layers == std::array<kr::data::TileLayerLook, 3>{});
+    CHECK(result.mission.fields == 7); // (5, 5) is a vertex record without a tile
+}
+
+TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][mission][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    // The objects the loader removes under roads (54..60) are what mapelem.dat marks WineOrCorn.
+    const auto elements = kr::data::readMapElements(fs::path(kamDir) / "data" / "defines" / "mapelem.dat");
+    REQUIRE(elements.ok());
+    for (std::size_t id = 0; id < elements.elements.size(); ++id) {
+        INFO("object " << id);
+        CHECK(elements.elements[id].wineOrCorn == (id >= 54 && id <= 60));
+    }
+    const auto rules = kr::data::readMapObjectRules(KR_OBJECTS_ASSETS_DIR "/map_objects.json");
+    REQUIRE(rules.ok());
+
+    std::size_t loaded = 0;
+    std::size_t roads = 0;
+    std::size_t fields = 0;
+    std::string tsk01;
+    for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
+        if (!entry.is_regular_file() || entry.path().extension() != ".dat") {
+            continue;
+        }
+        INFO(entry.path().string());
+        const auto mission = kr::data::readMission(entry.path());
+        REQUIRE(mission.ok());
+        fs::path mapPath = entry.path();
+        const auto map = kr::data::readMap(mapPath.replace_extension(".map"));
+        REQUIRE(map.ok());
+        if (map.file.vertexKinds.empty()) {
+            continue; // no ADDN: the map itself does not load yet
+        }
+        const auto result = loadOriginalMap(map.file, transitions(), mission.script, rules.table);
+        INFO(result.error);
+        REQUIRE(result.ok());
+        CHECK(result.map->look.fits(result.map->terrain.view()));
+        ++loaded;
+        roads += result.mission.roads;
+        fields += result.mission.fields;
+        if (entry.path().stem() == "TSK01") {
+            const auto& overlays = result.map->terrain.overlays();
+            tsk01 = "TSK01: " + std::to_string(result.mission.roads) + " road commands, " +
+                    std::to_string(std::ranges::count(overlays, std::uint8_t{5})) + " road tiles, " +
+                    std::to_string(result.mission.fields) + " fields";
+        }
+    }
+    CHECK(loaded > 0);
+    CHECK(roads > 0);
+    CHECK(fields > 0);
+    WARN(std::to_string(loaded) + " missions loaded: " + std::to_string(roads) + " road tiles, " +
+         std::to_string(fields) + " fields. " + tsk01);
 }
