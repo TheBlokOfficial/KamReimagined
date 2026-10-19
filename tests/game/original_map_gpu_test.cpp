@@ -6,16 +6,20 @@
 #include "../render/gpu_test_support.hpp"
 
 #include <kr/data/kam_tiles.hpp>
+#include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
+#include <kr/data/map_object_rules.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look_conversion.hpp>
+#include <kr/data/tile_overlays.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/render/terrain_renderer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -77,6 +81,36 @@ namespace {
         return colours.size();
     }
 
+    // The game's own data and the KaM Remake files the terrain pass needs, read like the game does.
+    struct RealAssets {
+        kr::data::TerrainKindsResult kinds;
+        kr::data::TerrainTransitionsResult transitions;
+        kr::data::MaskImageTilesResult masks;
+        kr::data::TileDefinitionsResult definitions;
+        kr::data::RxxReadResult tileset;
+        fs::path mapPath;
+
+        explicit RealAssets(const fs::path& kam)
+            : kinds(kr::data::readTerrainKinds(KR_TERRAIN_KINDS_PATH)),
+              transitions(kr::data::readTerrainTransitions(KR_TERRAIN_TRANSITIONS_PATH, kinds.table)),
+              masks(kr::data::maskImageTiles(transitions.transitions)),
+              definitions(kr::data::readKamTiles(kam / "data" / "defines" / "tiles.json", kinds.table)),
+              tileset(
+                  kr::data::readRxx(kam / "data" / "Sprites" / "Tileset.rxx", kr::data::RxxLayout::Standard)),
+              mapPath(kam / "Campaigns" / "The Shattered Kingdom" / "TSK01" / "TSK01.map") {
+            INFO(kinds.error.toString()
+                 << transitions.error.toString() << masks.message << definitions.error.toString());
+            REQUIRE((kinds.ok() && transitions.ok() && masks.ok() && definitions.ok() && tileset.ok()));
+        }
+
+        kr::render::TerrainRenderer renderer(const kr::data::TileOverlayRules* overlays = nullptr) const {
+            return gpu_test::createRenderer(
+                tileset.file.sprites,
+                kr::render::TerrainStyle(kinds.table.baseTiles(), transitions.transitions),
+                {masks.tileIds, definitions.tiles, overlays});
+        }
+    };
+
 }
 
 TEST_CASE("the first TSK campaign map renders with its saved look", "[game][gpu][kam]") {
@@ -84,27 +118,11 @@ TEST_CASE("the first TSK campaign map renders with its saved look", "[game][gpu]
     if (kamDir == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const fs::path kam(kamDir);
-    const auto kinds = kr::data::readTerrainKinds(KR_TERRAIN_KINDS_PATH);
-    INFO(kinds.error.toString());
-    REQUIRE(kinds.ok());
-    auto transitions = kr::data::readTerrainTransitions(KR_TERRAIN_TRANSITIONS_PATH, kinds.table);
-    INFO(transitions.error.toString());
-    REQUIRE(transitions.ok());
-    const auto masks = kr::data::maskImageTiles(transitions.transitions);
-    INFO(masks.message);
-    REQUIRE(masks.ok());
-    const auto definitions = kr::data::readKamTiles(kam / "data" / "defines" / "tiles.json", kinds.table);
-    INFO(definitions.error.toString());
-    REQUIRE(definitions.ok());
-    const auto tileset =
-        kr::data::readRxx(kam / "data" / "Sprites" / "Tileset.rxx", kr::data::RxxLayout::Standard);
-    REQUIRE(tileset.ok());
-    const fs::path mapPath = kam / "Campaigns" / "The Shattered Kingdom" / "TSK01" / "TSK01.map";
-    const auto file = kr::data::readMap(mapPath);
+    const RealAssets assets{fs::path(kamDir)};
+    const auto file = kr::data::readMap(assets.mapPath);
     INFO(file.message);
     REQUIRE(file.ok());
-    auto loaded = kr::game::loadOriginalMap(file.file, transitions.transitions);
+    auto loaded = kr::game::loadOriginalMap(file.file, assets.transitions.transitions);
     INFO(loaded.error);
     REQUIRE(loaded.ok());
     const kr::sim::Terrain& terrain = loaded.map->terrain;
@@ -112,9 +130,7 @@ TEST_CASE("the first TSK campaign map renders with its saved look", "[game][gpu]
     auto window = gpu_test::createWindowOrSkip();
     gpu_test::OffscreenTarget target(kViewport);
     REQUIRE(target.complete());
-    kr::render::TerrainRenderer renderer = gpu_test::createRenderer(
-        tileset.file.sprites, kr::render::TerrainStyle(kinds.table.baseTiles(), transitions.transitions),
-        {masks.tileIds, definitions.tiles});
+    kr::render::TerrainRenderer renderer = assets.renderer();
     renderer.setTerrain(terrain.view(), 1, std::move(loaded.map->look));
 
     const auto width = static_cast<float>(terrain.width());
@@ -140,5 +156,60 @@ TEST_CASE("the first TSK campaign map renders with its saved look", "[game][gpu]
             writeBmp(fs::path(dumpDir) / ("tsk01_" + std::string(name) + ".bmp"),
                      target.render(renderer, camera), kViewport);
         }
+    }
+}
+
+TEST_CASE("the first TSK campaign map shows its mission roads", "[game][gpu][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path kam(kamDir);
+    const RealAssets assets(kam);
+    const auto elements = kr::data::readMapElements(kam / "data" / "defines" / "mapelem.dat");
+    const auto objectRules = kr::data::readMapObjectRules(KR_OBJECTS_ASSETS_DIR "/map_objects.json");
+    const auto overlays = kr::data::readTileOverlayRules(KR_TERRAIN_ASSETS_DIR "/overlays.json");
+    REQUIRE((elements.ok() && objectRules.ok() && overlays.ok()));
+    const kr::game::MissionTerrainRules rules{objectRules.table, assets.kinds.table, assets.definitions.tiles,
+                                              elements.elements};
+    std::string note;
+    auto loaded = kr::game::loadMapFile(assets.mapPath, assets.transitions.transitions, &rules, note);
+    INFO(loaded.error << note);
+    REQUIRE((loaded.ok() && note.empty()));
+    const kr::sim::TerrainView view = loaded.map->terrain.view();
+    const auto road = std::ranges::find(view.overlays, static_cast<std::uint8_t>(kr::sim::TileOverlay::Road));
+    REQUIRE(road != view.overlays.end());
+    const auto roadIndex = static_cast<std::int32_t>(road - view.overlays.begin());
+    const std::int32_t roadX = roadIndex % view.width;
+    const std::int32_t roadY = roadIndex / view.width;
+
+    auto window = gpu_test::createWindowOrSkip();
+    gpu_test::OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+    // The same view with and without overlays, one texel per pixel, centred on the first road tile's centre.
+    const TerrainCamera camera{static_cast<float>(roadX) + 0.5F, static_cast<float>(roadY) + 0.5F, 32.0F};
+    kr::render::TerrainRenderer withRoads = assets.renderer(&overlays.rules);
+    withRoads.setTerrain(view, 1, loaded.map->look);
+    const auto roads = target.render(withRoads, camera);
+    kr::render::TerrainRenderer plain = assets.renderer();
+    plain.setTerrain(view, 1, loaded.map->look);
+    const auto bare = target.render(plain, camera);
+    // The road tile's quad is lifted by its heights; a 16 x 16 block at the view centre stays on it.
+    std::size_t changed = 0;
+    for (int y = kViewport.height / 2 - 8; y < kViewport.height / 2 + 8; ++y) {
+        for (int x = kViewport.width / 2 - 8; x < kViewport.width / 2 + 8; ++x) {
+            const auto at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(kViewport.width) +
+                             static_cast<std::size_t>(x)) *
+                            4;
+            changed +=
+                roads[at] != bare[at] || roads[at + 1] != bare[at + 1] || roads[at + 2] != bare[at + 2];
+        }
+    }
+    INFO("road tile " << roadX << ", " << roadY);
+    CHECK(changed > 64);
+    if (const char* dumpDir = std::getenv("KR_RENDER_DUMP_DIR"); dumpDir != nullptr) {
+        fs::create_directories(dumpDir);
+        writeBmp(fs::path(dumpDir) / "tsk01_roads.bmp", roads, kViewport);
+        writeBmp(fs::path(dumpDir) / "tsk01_no_roads.bmp", bare, kViewport);
     }
 }

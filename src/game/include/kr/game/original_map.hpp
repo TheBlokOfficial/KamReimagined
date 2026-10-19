@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -69,5 +70,13 @@ namespace kr::game {
                                                     const data::TerrainTransitions& transitions,
                                                     const data::MissionScript& mission,
                                                     const MissionTerrainRules& rules);
+
+    // The map file at `mapPath` with its mission, as the game starts it (--map): the mission script is the
+    // .dat of the same name next to the map, laid on with `rules`. Without that file, with one that cannot be
+    // read or without rules (null) the map loads without its mission and `missionNote` says why; otherwise
+    // the note is empty. A map file that cannot be read or converted is an error.
+    [[nodiscard]] OriginalMapResult loadMapFile(const std::filesystem::path& mapPath,
+                                                const data::TerrainTransitions& transitions,
+                                                const MissionTerrainRules* rules, std::string& missionNote);
 
 }

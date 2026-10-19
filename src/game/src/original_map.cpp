@@ -6,6 +6,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <filesystem>
+#include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -134,6 +137,35 @@ namespace kr::game {
             }
         }
         return result;
+    }
+
+    OriginalMapResult loadMapFile(const std::filesystem::path& mapPath,
+                                  const data::TerrainTransitions& transitions,
+                                  const MissionTerrainRules* rules, std::string& missionNote) {
+        missionNote.clear();
+        const data::MapReadResult file = data::readMap(mapPath);
+        if (!file.ok()) {
+            return fail(file.message.empty() ? std::string(data::toString(file.error)) : file.message);
+        }
+        std::filesystem::path missionPath = mapPath;
+        missionPath.replace_extension(".dat");
+        std::error_code ignored;
+        if (!std::filesystem::is_regular_file(missionPath, ignored)) {
+            missionNote = "no mission script '" + missionPath.string() + "'";
+            return loadOriginalMap(file.file, transitions);
+        }
+        if (rules == nullptr) {
+            missionNote = "the mission rules are missing, '" + missionPath.string() + "' is not applied";
+            return loadOriginalMap(file.file, transitions);
+        }
+        const data::MissionReadResult mission = data::readMission(missionPath);
+        if (!mission.ok()) {
+            missionNote =
+                "cannot read '" + missionPath.string() + "': " +
+                (mission.message.empty() ? std::string(data::toString(mission.error)) : mission.message);
+            return loadOriginalMap(file.file, transitions);
+        }
+        return loadOriginalMap(file.file, transitions, mission.script, *rules);
     }
 
 }
