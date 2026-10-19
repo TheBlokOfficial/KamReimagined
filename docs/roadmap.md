@@ -27,7 +27,10 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 | Odczyt `Tileset.rxx`: 5449 sprite'ów, tablica tekstur 1066 warstw | Gotowe (sesja 6) |
 | Przekątna kafla NW–SE (render, picking); stabilny test `platform.Clock` | Gotowe, scalone do `main` (sesja 7) |
 | Kamera jak w Remake'u (`zbFull`): [research](research/kam-remake/camera.md), zoom ciągły 0,01–8, 40 px/kafel przy zoomie 1, granice z `TopPad`, kółko, PageUp/PageDown/Backspace, przewijanie krawędzią | Gotowe, scalone do `main` (sesja 7); czeka na ocenę wizualną |
-| Czytniki `.dat`, importer zasobów | Do zrobienia (odłożone) |
+| Woda (sesja 8): jeden próg uśredniania dla ekranu, dither wody w kaflach i warstwach przejść uśredniany ([deviations.md #9](design/deviations.md)); F7 przełącza wariant „sharp bilinear” | Gotowe, scalone do `main`; czeka na ocenę wizualną i wybór wariantu |
+| Obiekty mapy (sesja 8): czytnik `mapelem.dat`, obiekt na kaflu w `sim`, `render`: atlas sprite'ów, renderer batchowy, warstwa obiektów (animacja, cienie z `Trees_a.rxx`, zboże i winorośl), [research](research/kam-remake/map-objects-render.md) | Gotowe, scalone do `main`; czeka na ocenę wizualną |
+| Skrypt misji i nakładki (sesja 8): czytnik `.dat` misji, nakładka na kaflu w `sim`, drogi (`SET_STREET`, `SET_STOCK`), pola, KillByRoad, spłaszczanie pod drogami; render dróg i etapów kopania, [research](research/kam-remake/tile-overlays.md) | Gotowe, scalone do `main`; czeka na ocenę wizualną |
+| Czytniki `.dat` domów i jednostek, importer zasobów | Do zrobienia (odłożone) |
 
 ## Ustalenia architekta (D1, aktualne)
 - Sprite'y jednostek bez referencji w `unit.dat` (~1 022, prawdopodobnie machiny oblężnicze) importer zapisuje jako `units/unreferenced/<id>.png`.
@@ -36,16 +39,31 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 - glad2 jest wygenerowany raz i dołączony w `third_party/glad/` (generator wymaga Pythona przy configure). Polecenie generatora: `third_party/glad/README.md`.
 - Kafel bazowy rodzaju, `TER_KIND_ORDER` i reguły przejść: `assets_src/terrain/terrain_kinds.json` i `terrain_transitions.json` (`computedLayers`).
 - Wygląd kafla z rogów: [ADR-0006](decisions/0006-terrain-appearance.md) pkt 3.
+- Gra czyta w runtime formaty Remake'a (`.map`, `.dat` misji, `.rxx`, `mapelem.dat`, `tiles.json`) jako skrót prototypu. Docelowo: własny wersjonowany format mapy i misji (ta sama serializacja co zapisy gry), a `.map` + `.dat` stają się wejściem importera; tłumaczenie z `game/original_map*` i `game/mission_terrain*` przechodzi do importera bez zmiany reguł. ADR formatu mapy razem z encjami w `sim`.
+- Reguły gry z danych: `assets_src/objects/map_objects.json` (KillByRoad, etapy pól), `assets_src/terrain/overlays.json` (kafle dróg i kopania), flaga `factorable` w `terrain_kinds.json`.
+- Sprite'y są wyrównane do siatki 1/40 kafla (pełny piksel przy zoomie 1); przy zoomie ≠ 1 stopa obiektu może odstawać od terenu o 1 px.
 
-## Następna sesja (8): ocena kamery i obiekty mapy
+## Kierunki produktu (decyzje użytkownika)
+- **AI przeciwnika:** przebudowa, [deviations.md #10](design/deviations.md). Własny ADR przed implementacją.
+- **Edytor map:** proceduralne warstwy-generatory, ręczne narzędzia Remake'a jako wykończenie, [deviations.md #11](design/deviations.md). Wymaga własnego formatu mapy.
+- **Do decyzji przed importerem (D3):** skąd gracz bierze zasoby i kampanie. Rekomendacja: import przy pierwszym uruchomieniu z instalacji KaM/Remake wskazanej przez gracza.
 
-**Stan po sesji 7:** praca sesji 7 jest na `main`. Kamera: [deviations.md #7](design/deviations.md), [camera.md](research/kam-remake/camera.md). Siatka: [terrain-grid-notes.md](design/terrain-grid-notes.md).
+## Następna sesja (9): ocena wizualna i domy z misji
 
-1. **Kafel 40 px przy zoomie 1** (teren 1,25×, sprite'y 1:1, jak w Remake'u): ocenić razem z obiektami mapy (pkt 3).
-2. **Woda przy niecałkowitym zoomie:** diagnoza i kierunki w [water-dither-notes.md](design/water-dither-notes.md). Wdrożyć 1 + 3, wariant 4 pokazać użytkownikowi.
-   Ocena wizualna użytkownika (`kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`): przekątna NW–SE na wzgórzach, zaciemnienie brzegu (#8), światło wody (#9).
-3. **Obiekty mapy** (drzewa, kamienie) jako sprite'y: czytnik `mapelem.dat`, mapa nazw obiektów, warstwa obiektów w `render`. Research: [sprites-mapelem.md](research/kam-remake/sprites-mapelem.md).
-4. **Nakładki kafla** (drogi, pola) z overlay w pliku `.map`.
-5. Kamera, do zrobienia, gdy pojawi się UI: szerokość paska bocznego (224 px) w widoku kamery; blokada przewijania w pauzie.
+**Stan po sesji 8:** praca sesji 8 jest na `main`. Mapa kampanii ładuje się z misją: obiekty, drogi, pola, spłaszczanie pod drogami.
 
-Odłożone do czasu, aż będą potrzebne do kolejnego widocznego kroku: czytniki `.dat`, importer `tools/asset_import` i `assets_src/` w pełnym zakresie, szkielet encji w `sim` (`EntityId<T>`, `Archive`, hash hierarchiczny z chunkami `terrainRoot`), research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG, `GenerateAddnData` (edytor i mapy bez ADDN).
+1. **Ocena wizualna użytkownika** (`kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`):
+   - kafel 40 px przy zoomie 1 razem ze sprite'ami obiektów;
+   - woda (#9) i wybór wariantu: nearest czy „sharp bilinear” (F7), [water-dither-notes.md](design/water-dither-notes.md);
+   - drzewa, cienie, zboże i winorośl; kształty i obroty zakrętów oraz skrzyżowań dróg względem oryginału;
+   - zaległe z sesji 7: przekątna NW–SE na wzgórzach, zaciemnienie brzegu (#8).
+2. **Domy z misji:** szkielet encji w `sim` (`EntityId<T>`, `Archive`), czytnik `houses.dat`, `SET_HOUSE`, sprite'y z `Houses_a.rxx` w tym samym rendererze i sortowaniu co obiekty. Z domami wchodzą reguły odłożone w sesji 8:
+   - blokada zmiany wysokości wierzchołków przy domach przy spłaszczaniu dróg (`CanElevateAt`, `tlHouse`);
+   - drogi z `BuildArea` gotowych domów.
+3. Odłożone z sesji 8 do czasu, aż będą potrzebne:
+   - ponowne spłaszczanie dla przechodniości (`EnsureWalkable`);
+   - bit nakładki w `TerrainDirtyMask`, gdy `sim` zacznie zmieniać nakładki;
+   - padające drzewa razem ze ścinaniem.
+4. Kamera, do zrobienia, gdy pojawi się UI: szerokość paska bocznego (224 px) w widoku kamery; blokada przewijania w pauzie.
+
+Odłożone do czasu, aż będą potrzebne do kolejnego widocznego kroku: importer `tools/asset_import` i `assets_src/` w pełnym zakresie, własny format mapy, hash hierarchiczny z chunkami `terrainRoot`, research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG, `GenerateAddnData` (edytor i mapy bez ADDN).
