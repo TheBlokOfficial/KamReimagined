@@ -76,6 +76,19 @@ namespace {
         return sprite;
     }
 
+    // 1-texel checkerboard like KaM's water dithers: `even` where x + y is even, `odd` elsewhere.
+    kr::data::RxxSprite checkerSprite(Rgb even, Rgb odd) {
+        kr::data::RxxSprite sprite = solidSprite(even);
+        for (std::size_t texel = 0; texel < 32 * 32; ++texel) {
+            if ((texel % 32 + texel / 32) % 2 != 0) {
+                for (std::size_t channel = 0; channel < 3; ++channel) {
+                    sprite.rgba[texel * 4 + channel] = static_cast<std::uint8_t>(odd[channel]);
+                }
+            }
+        }
+        return sprite;
+    }
+
     // Mask with `channel` 255 on the left half (x < 16) and 0 on the right, other channels 255.
     kr::data::RxxSprite leftHalfMask(std::size_t channel) {
         kr::data::RxxSprite sprite = solidSprite({255, 255, 255});
@@ -96,6 +109,7 @@ namespace {
         sprites[3] = solidSprite(kGreen);
         sprites[4] = solidSprite(kBlue);
         sprites[5] = solidSprite(kDark);
+        sprites[6] = checkerSprite(kRed, kBlue);
         for (std::uint16_t image = 0; image < kr::data::kMaskImageCount; ++image) {
             sprites[kFirstMaskTile + image] = solidSprite({255, 255, 255});
         }
@@ -118,13 +132,15 @@ namespace {
         return TerrainStyle(std::move(kinds));
     }
 
-    // Tile 2 is water; tile 5 animates through tiles 40 and 41, two ticks each.
+    // Tiles 2 and 6 (a red and blue checkerboard) are water; tile 5 animates through tiles 40 and 41, two
+    // ticks each.
     std::vector<kr::data::TileDefinition> layerDefinitions() {
         std::vector<kr::data::TileDefinition> tiles(8);
         for (std::size_t id = 0; id < tiles.size(); ++id) {
             tiles[id].id = static_cast<std::uint16_t>(id);
         }
         tiles[2].water = true;
+        tiles[6].water = true;
         tiles[5].animLayers.push_back({2, {41, 42}});
         return tiles;
     }
@@ -308,6 +324,26 @@ TEST_CASE("flat water is lit brighter than flat land", "[render][gpu]") {
     CHECK(texelAt(landPixels, 16, 16) == kBlue);
     // Light 0.1 is gradient index 25, G = round(25 * 1.0625 - 16) = 11, so colour * (1 + 11 / 255).
     CHECK(near(texelAt(waterPixels, 16, 16), {42, 42, 209}));
+}
+
+TEST_CASE("at zoom 1 a water base is averaged but its transition layers stay nearest", "[render][gpu]") {
+    LayerFixture fixture;
+    TileLook water;
+    water.baseTile = 6;
+    // Green layer through mask 0 (left half), no corner alpha, over the red and blue water checkerboard.
+    const auto pixels = fixture.render(LayerScene(layered(6, {3, 0, 0, 0}), water));
+    // Every pixel gets the water light of the flat water vertices, colour * (1 + 11 / 255).
+    const Rgb litGreen{42, 209, 42};
+    const Rgb litDither{125, 42, 125}; // (red + blue) / 2, lit
+    for (const int y : {0, 1, 16, 30, 31}) {
+        INFO("texel row " << y);
+        CHECK(near(texelAt(pixels, 0, y), litGreen));
+        CHECK(near(texelAt(pixels, 14, y), litGreen));
+        CHECK(near(texelAt(pixels, 15, y), litGreen)); // the 2 x 2 block here would reach the base
+        CHECK(near(texelAt(pixels, 16, y), litDither));
+        CHECK(near(texelAt(pixels, 17, y), litDither));
+        CHECK(near(texelAt(pixels, 31, y), litDither));
+    }
 }
 
 TEST_CASE("real KaM tileset: mask and animation sprites", "[render][gpu][kam]") {

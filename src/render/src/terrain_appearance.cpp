@@ -123,7 +123,8 @@ namespace kr::render {
 
     PackedTileLook packTileLook(const data::TileLook& look) noexcept {
         PackedTileLook packed{};
-        packed[0] = static_cast<std::uint16_t>((look.baseTile & kLookTileIdMask) |
+        // Clamped, not masked: an id past the 10-bit field shows the last tile instead of aliasing another.
+        packed[0] = static_cast<std::uint16_t>(std::min(look.baseTile, kLookTileIdMask) |
                                                ((look.rotation & 3U) << kBaseRotationShift) |
                                                ((look.blendingLvl & 15U) << kBlendingShift));
         for (std::size_t i = 0; i < look.layers.size(); ++i) {
@@ -208,12 +209,22 @@ namespace kr::render {
         if (!images.ok() || m_transitions.masks.empty()) {
             return false;
         }
-        const auto imageOf = [&images](std::uint16_t tileId) {
-            const auto found = std::find(images.tileIds.begin(), images.tileIds.end(), tileId);
-            return found == images.tileIds.end() ? kNoMaskImage
-                                                 : static_cast<std::uint8_t>(found - images.tileIds.begin());
-        };
         const std::uint8_t maskKind = m_transitions.computedLayers.maskKind;
+        if (maskKind == 0) {
+            return false;
+        }
+        // Only the mask kind's own images count, as data::imageOfTile searches them: a tile shared with
+        // another kind would otherwise resolve to that kind's image.
+        const std::size_t first = static_cast<std::size_t>(maskKind - 1) * data::kMaskImagesPerKind;
+        const auto imageOf = [&images, first](std::uint16_t tileId) {
+            for (std::size_t i = first; i < first + data::kMaskImagesPerKind && i < images.tileIds.size();
+                 ++i) {
+                if (images.tileIds[i] == tileId) {
+                    return static_cast<std::uint8_t>(i);
+                }
+            }
+            return kNoMaskImage;
+        };
         for (std::size_t layout = 0; layout < kMaskLayoutCount; ++layout) {
             const auto type = std::find_if(
                 m_transitions.maskTypes.begin(), m_transitions.maskTypes.end(),

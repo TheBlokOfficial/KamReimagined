@@ -217,10 +217,15 @@ vec3 drawLayers(vec3 colour, uint blending, vec2 local) {
     return colour;
 }
 
+// The unlit base tile colour at tile-local point `local`: base tile and its animations.
+vec3 baseAt(vec2 local, uvec2 animation) {
+    vec3 colour = tileTexel(baseLayer(vLook.x & 0x3FFu), (vLook.x >> 10u) & 3u, local).rgb;
+    return drawAnimations(colour, animation.x, animation.y, local);
+}
+
 // The unlit tile colour at tile-local point `local`: base tile, its animations, then the transition layers.
 vec3 composeAt(vec2 local, uvec2 animation) {
-    vec3 colour = tileTexel(baseLayer(vLook.x & 0x3FFu), (vLook.x >> 10u) & 3u, local).rgb;
-    colour = drawAnimations(colour, animation.x, animation.y, local);
+    vec3 colour = baseAt(local, animation);
     if (uMasksPresent) {
         colour = drawLayers(colour, vLook.x >> 12u, local);
     }
@@ -246,7 +251,8 @@ int footprintSamples(vec2 stepX, vec2 stepY) {
 // So from about one texel a pixel up (zoom 1, or a squeezed tile), water pixels average the 2 x 2 texel
 // block around them, which always holds both colours twice: the colour the dither stands for, whatever the
 // footprint. Magnified (zoom >= 2) the dither shows as texel blocks and stays nearest, like every other tile.
-// The block is kept inside the tile.
+// The block is kept inside the tile. Only the base tile and its animations are dithered: transition layers
+// (sand or grass over a water base) are ordinary tiles, drawn once, nearest, at the pixel's own texel.
 const float kMinDitherStep = 0.75; // texels per pixel along the longer footprint axis; zoom 2 gives 0.5
 
 bool averagesDither(vec2 stepX, vec2 stepY) {
@@ -264,9 +270,12 @@ void main() {
     if (water && averagesDither(stepX, stepY)) {
         vec2 block = clamp(vLocal, 1.0, 31.0);
         for (int i = 0; i < 4; ++i) {
-            colour += composeAt(block + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5), animation);
+            colour += baseAt(block + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5), animation);
         }
         colour /= 4.0;
+        if (uMasksPresent) {
+            colour = drawLayers(colour, vLook.x >> 12u, vLocal);
+        }
     } else {
         int samples = footprintSamples(stepX, stepY);
         for (int j = 0; j < samples; ++j) {
