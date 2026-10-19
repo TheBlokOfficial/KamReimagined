@@ -15,6 +15,7 @@ kr_add_tests(data
         data/map_reader_test.cpp
         data/map_kam_remake_test.cpp
         data/map_elements_test.cpp
+        data/mission_script_test.cpp
         data/rxx_reader_test.cpp
         data/rxx_kam_remake_test.cpp
         data/json_test.cpp
@@ -24,7 +25,8 @@ kr_add_tests(data
         data/tile_look_conversion_test.cpp
         data/tile_look_kam_remake_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
-    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
+    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
+    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects")
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)
 
@@ -70,7 +72,8 @@ kr_add_tests(game
         game/original_map_test.cpp)
 target_compile_definitions(kr_game_tests PRIVATE
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
-    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
+    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
+    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects")
 
 # A real campaign map through game and render; same GPU rules as kr_render_gpu_tests.
 add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp)

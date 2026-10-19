@@ -18,7 +18,8 @@ namespace kr::sim {
         : m_width(clampEdge(width)), m_height(clampEdge(height)),
           m_heights(static_cast<std::size_t>(vertexWidth()) * static_cast<std::size_t>(vertexHeight()), 0),
           m_kinds(m_heights.size(), static_cast<std::uint8_t>(TerrainKind::Grass)),
-          m_objects(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), kNoObject) {
+          m_objects(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), kNoObject),
+          m_overlays(m_objects.size(), static_cast<std::uint8_t>(TileOverlay::None)) {
     }
 
     void Terrain::setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept {
@@ -34,6 +35,13 @@ namespace kr::sim {
         m_objects[tileIndex(x, y)] = object;
     }
 
+    void Terrain::setTileOverlay(std::int32_t x, std::int32_t y, TileOverlay overlay) noexcept {
+        const auto value = static_cast<std::uint8_t>(overlay);
+        assert(value <= kTileOverlayMax && "Terrain: unknown tile overlay");
+        m_overlays[tileIndex(x, y)] =
+            value <= kTileOverlayMax ? value : static_cast<std::uint8_t>(TileOverlay::None);
+    }
+
     void Terrain::hashState(core::StateHasher& hasher) const noexcept {
         // Dimensions first, so two maps with the same byte count but a different shape never collide
         // trivially.
@@ -42,6 +50,7 @@ namespace kr::sim {
         hasher.addBytes(std::as_bytes(std::span{m_heights}));
         hasher.addBytes(std::as_bytes(std::span{m_kinds}));
         hasher.addBytes(std::as_bytes(std::span{m_objects}));
+        hasher.addBytes(std::as_bytes(std::span{m_overlays}));
     }
 
 }

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 using Catch::Matchers::ContainsSubstring;
 using kr::data::parseTerrainKinds;
@@ -118,4 +119,20 @@ TEST_CASE("terrain_kinds.json keeps the kind numbers, base tiles and orders of s
         CHECK(kinds[kind].base.tileId == kExpected[kind].tileId);
         CHECK(kinds[kind].base.order == kExpected[kind].order);
     }
+}
+
+TEST_CASE("terrain_kinds.json marks mines, lava, abyss and custom as not factorable", "[data][terrain]") {
+    const auto read = kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+    REQUIRE(read.ok());
+    std::vector<std::string> notFactorable;
+    for (const auto& kind : read.table.kinds) {
+        if (!kind.factorable) {
+            notFactorable.push_back(kind.name);
+        }
+    }
+    CHECK(notFactorable == std::vector<std::string>{"tkCustom", "tkGoldMount", "tkIronMount", "tkAbyss",
+                                                    "tkGold", "tkIron", "tkLava"});
+    CHECK_FALSE(kr::data::parseTerrainKinds(
+                    R"({"kinds": [{"number": 0, "name": "a", "baseTile": 0, "order": 0, "factorable": 1}]})")
+                    .ok());
 }

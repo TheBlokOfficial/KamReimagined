@@ -14,15 +14,29 @@ namespace kr::core {
 
 namespace kr::sim {
 
+    // What lies on a tile's ground (KaM Remake TKMTileOverlay, tile-overlays.md): dig stages of a
+    // construction site or a road. Values are the overlay byte of KaM Remake .map files.
+    enum class TileOverlay : std::uint8_t {
+        None = 0,
+        Dig1 = 1,
+        Dig2 = 2,
+        Dig3 = 3,
+        Dig4 = 4,
+        Road = 5,
+    };
+
+    inline constexpr std::uint8_t kTileOverlayMax = static_cast<std::uint8_t>(TileOverlay::Road);
+
     // Read-only snapshot of the terrain for render and game code; valid until the owning Terrain is resized
     // or destroyed (tick() never resizes). Vertex arrays are row-major, (width + 1) * (height + 1) entries;
     // tile arrays are row-major, width * height entries.
     struct TerrainView {
-        std::int32_t width = 0;                // in tiles
-        std::int32_t height = 0;               // in tiles
-        std::span<const std::uint8_t> heights; // 0..Terrain::kMaxHeight
-        std::span<const std::uint8_t> kinds;   // TerrainKind values
-        std::span<const std::uint8_t> objects; // per tile: map object id or Terrain::kNoObject
+        std::int32_t width = 0;                 // in tiles
+        std::int32_t height = 0;                // in tiles
+        std::span<const std::uint8_t> heights;  // 0..Terrain::kMaxHeight
+        std::span<const std::uint8_t> kinds;    // TerrainKind values
+        std::span<const std::uint8_t> objects;  // per tile: map object id or Terrain::kNoObject
+        std::span<const std::uint8_t> overlays; // per tile: TileOverlay values
 
         [[nodiscard]] constexpr std::int32_t vertexWidth() const noexcept { return width + 1; }
         [[nodiscard]] constexpr std::int32_t vertexHeight() const noexcept { return height + 1; }
@@ -43,8 +57,8 @@ namespace kr::sim {
     };
 
     // Vertex terrain state per ADR-0004: W x H tiles, (W + 1) x (H + 1) vertices, each with a kind and a
-    // height, plus one map object per tile. Stored as structure-of-arrays, row-major, sized at runtime.
-    // Lighting is derived by render, never stored here.
+    // height, plus one map object and one overlay per tile. Stored as structure-of-arrays, row-major, sized
+    // at runtime. Lighting is derived by render, never stored here.
     class Terrain {
     public:
         // Map objects are KaM Remake object ids (mapelem.dat records); the simulation does not interpret them
@@ -57,8 +71,8 @@ namespace kr::sim {
         static constexpr std::int32_t kMaxEdge =
             1024; // largest supported map edge in tiles (ADR-0004, point 12)
 
-        // Flat terrain: height 0, kind Grass, no objects. Precondition: 1 <= width, height <= kMaxEdge
-        // (asserts; release clamps).
+        // Flat terrain: height 0, kind Grass, no objects, no overlays. Precondition: 1 <= width, height <=
+        // kMaxEdge (asserts; release clamps).
         Terrain(std::int32_t width, std::int32_t height);
 
         [[nodiscard]] std::int32_t width() const noexcept { return m_width; }
@@ -98,19 +112,25 @@ namespace kr::sim {
         [[nodiscard]] std::uint8_t objectAt(std::int32_t x, std::int32_t y) const noexcept {
             return m_objects[tileIndex(x, y)];
         }
+        [[nodiscard]] TileOverlay overlayAt(std::int32_t x, std::int32_t y) const noexcept {
+            return static_cast<TileOverlay>(m_overlays[tileIndex(x, y)]);
+        }
 
         // Every byte value is a valid height (0..kMaxHeight).
         void setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
         void setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
         // Every byte value is accepted; kNoObject clears the tile.
         void setTileObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept;
+        // Precondition: a TileOverlay enumerator (asserts; release stores None).
+        void setTileOverlay(std::int32_t x, std::int32_t y, TileOverlay overlay) noexcept;
 
         [[nodiscard]] std::span<const std::uint8_t> heights() const noexcept { return m_heights; }
         [[nodiscard]] std::span<const std::uint8_t> kinds() const noexcept { return m_kinds; }
         [[nodiscard]] std::span<const std::uint8_t> objects() const noexcept { return m_objects; }
+        [[nodiscard]] std::span<const std::uint8_t> overlays() const noexcept { return m_overlays; }
 
         [[nodiscard]] TerrainView view() const noexcept {
-            return {m_width, m_height, m_heights, m_kinds, m_objects};
+            return {m_width, m_height, m_heights, m_kinds, m_objects, m_overlays};
         }
 
         void hashState(core::StateHasher& hasher) const noexcept;
@@ -120,7 +140,8 @@ namespace kr::sim {
         std::int32_t m_height = 0;
         std::vector<std::uint8_t> m_heights;
         std::vector<std::uint8_t> m_kinds;
-        std::vector<std::uint8_t> m_objects; // per tile
+        std::vector<std::uint8_t> m_objects;  // per tile
+        std::vector<std::uint8_t> m_overlays; // per tile
     };
 
 }

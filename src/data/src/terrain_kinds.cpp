@@ -22,11 +22,15 @@ namespace kr::data {
         bool readKind(const JsonValue& entry, std::uint8_t& number, TerrainKindInfo& info, JsonError& error) {
             std::string_view name;
             if (!expectObject(entry, "a kind", error) ||
-                !checkKeys(entry, {"number", "name", "baseTile", "order"}, error) ||
+                !checkKeys(entry, {"number", "name", "baseTile", "order", "factorable"}, error) ||
                 !readIntegerMember(entry, "number", number, error, std::uint8_t{0}, kMaxKind) ||
                 !readStringMember(entry, "name", name, error) ||
                 !readIntegerMember(entry, "baseTile", info.base.tileId, error) ||
                 !readIntegerMember(entry, "order", info.base.order, error)) {
+                return false;
+            }
+            if (const JsonValue factorable = entry.find("factorable");
+                factorable.valid() && !readBool(factorable, "'factorable'", info.factorable, error)) {
                 return false;
             }
             info.name = std::string(name);

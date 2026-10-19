@@ -1,3 +1,5 @@
+#include "mission_terrain.hpp"
+
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/sim/terrain_kind.hpp>
@@ -12,7 +14,7 @@ namespace kr::game {
     namespace {
 
         OriginalMapResult fail(std::string error) {
-            return {.map = std::nullopt, .error = std::move(error)};
+            return {.map = std::nullopt, .error = std::move(error), .mission = {}};
         }
 
         std::string sizeText(std::int32_t x, std::int32_t y) {
@@ -57,6 +59,12 @@ namespace kr::game {
                                           object <= sim::Terrain::kNoObject
                                               ? static_cast<std::uint8_t>(object)
                                               : sim::Terrain::kNoObject);
+                    // The reader rejects other values; this keeps sim safe if it ever does not.
+                    const std::uint8_t overlay = map.tileAt(x, y).overlay;
+                    terrain.setTileOverlay(x, y,
+                                           overlay <= sim::kTileOverlayMax
+                                               ? static_cast<sim::TileOverlay>(overlay)
+                                               : sim::TileOverlay::None);
                 }
             }
         }
@@ -100,7 +108,32 @@ namespace kr::game {
         const auto kinds = terrain.kinds();
         render::SavedTerrainLook look{std::move(looks.looks),
                                       std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
-        return {.map = OriginalMap{std::move(terrain), std::move(look)}, .error = {}};
+        return {.map = OriginalMap{std::move(terrain), std::move(look)}, .error = {}, .mission = {}};
+    }
+
+    OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions,
+                                      const data::MissionScript& mission, const MissionTerrainRules& rules) {
+        OriginalMapResult result = loadOriginalMap(map, transitions);
+        if (!result.ok()) {
+            return result;
+        }
+        sim::Terrain& terrain = result.map->terrain;
+        // Flattening works in KaM Remake height units so it rounds like KaM Remake; the result is scaled
+        // after.
+        std::vector<std::uint8_t> remakeHeights;
+        remakeHeights.reserve(map.tiles.size());
+        for (const data::MapTile& tile : map.tiles) {
+            remakeHeights.push_back(tile.height);
+        }
+        // Fields live in the saved look for now; they move to sim state when fields grow.
+        result.mission =
+            detail::applyMissionTerrain(mission, rules, terrain, result.map->look.looks, remakeHeights);
+        for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
+            for (std::int32_t x = 0; x < terrain.vertexWidth(); ++x) {
+                terrain.setVertexHeight(x, y, scaleMapHeight(remakeHeights[terrain.vertexIndex(x, y)]));
+            }
+        }
+        return result;
     }
 
 }

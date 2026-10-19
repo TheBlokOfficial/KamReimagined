@@ -1,0 +1,139 @@
+#include "json_fields.hpp"
+
+#include <kr/data/map_object_rules.hpp>
+
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace kr::data {
+
+    namespace {
+
+        using namespace json_fields;
+
+        bool readKillByRoad(const JsonValue& entry, KillByRoad& out, JsonError& error) {
+            const JsonValue value = entry.find("killByRoad");
+            if (!value.valid()) {
+                return true; // optional, default Never
+            }
+            std::string_view name;
+            if (!readString(value, "'killByRoad'", name, error)) {
+                return false;
+            }
+            if (name == "never") {
+                out = KillByRoad::Never;
+            } else if (name == "nwCorner") {
+                out = KillByRoad::NwCorner;
+            } else if (name == "west") {
+                out = KillByRoad::West;
+            } else {
+                error = value.error("'killByRoad' must be \"never\", \"nwCorner\" or \"west\"");
+                return false;
+            }
+            return true;
+        }
+
+        bool readStage(const JsonValue& entry, FieldStage& stage, JsonError& error) {
+            if (!expectObject(entry, "a field stage", error) ||
+                !checkKeys(entry, {"tile", "object"}, error) ||
+                !readIntegerMember(entry, "tile", stage.tile, error)) {
+                return false;
+            }
+            const JsonValue object = entry.find("object");
+            if (!object.valid()) {
+                return true; // no object
+            }
+            if (const auto text = object.asString(); text && *text == "keep") {
+                stage.keepObject = true;
+                return true;
+            }
+            return readInteger(object, "'object' (an id or \"keep\")", stage.object, error, std::uint8_t{0},
+                               std::uint8_t{254});
+        }
+
+        bool readStages(const JsonValue& fields, std::string_view key, std::vector<FieldStage>& out,
+                        JsonError& error) {
+            const JsonValue list = fields.find(key);
+            std::vector<JsonValue> entries;
+            if (!list.valid()) {
+                return true;
+            }
+            if (!readArray(list, inQuotes(key), entries, error)) {
+                return false;
+            }
+            for (const JsonValue& entry : entries) {
+                if (!readStage(entry, out.emplace_back(), error)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool readFields(const JsonValue& root, FieldStages& out, JsonError& error) {
+            const JsonValue fields = root.find("fields");
+            if (!fields.valid()) {
+                return true;
+            }
+            return expectObject(fields, "'fields'", error) && checkKeys(fields, {"corn", "wine"}, error) &&
+                   readStages(fields, "corn", out.corn, error) && readStages(fields, "wine", out.wine, error);
+        }
+
+        MapObjectRulesResult failure(JsonError error) {
+            MapObjectRulesResult result;
+            result.error = std::move(error);
+            return result;
+        }
+
+    }
+
+    MapObjectRulesResult parseMapObjectRules(std::string_view json) {
+        const JsonParseResult parsed = parseJson(json);
+        if (!parsed.ok()) {
+            return failure(parsed.error);
+        }
+        const JsonValue root = parsed.document.root();
+        JsonError error;
+        JsonValue objectsValue;
+        std::vector<JsonValue> entries;
+        MapObjectRulesResult result;
+        if (!expectObject(root, "the file", error) || !checkKeys(root, {"objects", "fields"}, error) ||
+            !requireMember(root, "objects", objectsValue, error) ||
+            !readArray(objectsValue, "'objects'", entries, error) ||
+            !readFields(root, result.table.fields, error)) {
+            return failure(std::move(error));
+        }
+
+        std::array<std::optional<std::size_t>, 256> definedOnLine{};
+        for (const JsonValue& entry : entries) {
+            std::uint8_t id = 0;
+            MapObjectRules rules;
+            if (!expectObject(entry, "an object", error) || !checkKeys(entry, {"id", "killByRoad"}, error) ||
+                !readIntegerMember(entry, "id", id, error) ||
+                !readKillByRoad(entry, rules.killByRoad, error)) {
+                return failure(std::move(error));
+            }
+            if (definedOnLine[id]) {
+                return failure(entry.error("object " + std::to_string(id) + " is already defined on line " +
+                                           std::to_string(*definedOnLine[id])));
+            }
+            definedOnLine[id] = entry.position().line;
+            result.table.objects[id] = rules;
+        }
+        return result;
+    }
+
+    MapObjectRulesResult readMapObjectRules(const std::filesystem::path& path) {
+        MapObjectRulesResult result;
+        if (const auto text = readTextFile(path)) {
+            result = parseMapObjectRules(*text);
+        } else {
+            result.error.message = "cannot read the file";
+        }
+        if (!result.ok()) {
+            result.error.file = path.string();
+        }
+        return result;
+    }
+
+}

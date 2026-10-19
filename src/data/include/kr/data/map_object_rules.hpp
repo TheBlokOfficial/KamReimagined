@@ -1,0 +1,72 @@
+#pragma once
+
+#include <kr/data/json.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <string_view>
+#include <vector>
+
+namespace kr::data {
+
+    // Game rules of map objects (trees, stones, field crops...) that are not in mapelem.dat, kept in our own
+    // data file (assets_src/objects/map_objects.json, ADR-0005). Objects are KaM Remake object ids 0..255.
+    //
+    // File format, one object per line; objects that are not listed keep every default:
+    //   {"objects": [{"id": 0, "killByRoad": "nwCorner"}, ...],
+    //    "fields": {"corn": [{"tile": 62, "object": "keep"}, {"tile": 59}, {"tile": 60, "object": 58}, ...],
+    //               "wine": [...]}}
+    // Each id appears at most once. New per-object rules become new optional keys of an entry. "fields" is
+    // optional; a field type without stages makes field commands change nothing.
+
+    // When a road laid on the map removes the object (KaM Remake TKMKillByRoad, sprites-mapelem.md §6).
+    enum class KillByRoad : std::uint8_t {
+        Never,    // "never"
+        NwCorner, // "nwCorner": the 4 tiles around the object's north-west vertex all have a road
+        West,     // "west": the tile west of the object has a road
+    };
+
+    struct MapObjectRules {
+        KillByRoad killByRoad = KillByRoad::Never;
+    };
+
+    // One growth stage of a corn field or a vineyard (KaM Remake TKMTerrain.SetField): the field's base tile
+    // and its crop object. A tile holding a stage's object that is not yet a field starts at that stage.
+    struct FieldStage {
+        std::uint16_t tile = 0; // 0-based tile id; the stage also drops the tile's rotation and layers
+        // "keep": the tile keeps its object, except that a command setting an exact stage (SET_FIELD_STAGED)
+        // clears an object of another stage of the same field type. Otherwise `object` is set, 255 = none
+        // (the key is missing).
+        bool keepObject = false;
+        std::uint8_t object = 255;
+
+        friend bool operator==(const FieldStage&, const FieldStage&) = default;
+    };
+
+    struct FieldStages {
+        std::vector<FieldStage> corn; // indexed by stage
+        std::vector<FieldStage> wine;
+    };
+
+    struct MapObjectRuleTable {
+        std::array<MapObjectRules, 256> objects{}; // indexed by object id
+        FieldStages fields;
+
+        [[nodiscard]] const MapObjectRules& at(std::uint8_t id) const noexcept { return objects[id]; }
+    };
+
+    struct MapObjectRulesResult {
+        MapObjectRuleTable table; // meaningful only when ok()
+        JsonError error;
+
+        [[nodiscard]] bool ok() const noexcept { return error.empty(); }
+    };
+
+    [[nodiscard]] MapObjectRulesResult parseMapObjectRules(std::string_view json);
+
+    // Reads `path` from disk and parses it; the error's `file` is set to the path.
+    [[nodiscard]] MapObjectRulesResult readMapObjectRules(const std::filesystem::path& path);
+
+}
