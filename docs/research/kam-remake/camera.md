@@ -32,7 +32,7 @@ Najpierw `zoom := clamp(zoom, 0.01, 8)`, potem `zoom := max(zoom, mapZoom)` (`KM
 | Tryb | `mapZoom` (minimalny zoom) | Skutek wizualny |
 |---|---|---|
 | `zbRestricted` (l. 126-130) | `max( W'/(C·(MapX−1)), H/(C·(sizeY−1)) )` | Mapa zawsze zakrywa cały obszar widoku, nigdy nie widać pustki. Wymaga większego zoomu (mapa „wypełnia" okno w obu osiach). |
-| **`zbFull`** (l. 132-136) | `min( W'/(C·(MapX−1)), H/(C·(sizeY−1)) )` | Oddalasz, aż mapa zmieści się w **jednej** osi; w drugiej osi widać pustkę, mapa jest wycentrowana (p. 2). Nigdy nie zmniejszysz mapy tak, by było ją widać w całości z pustką po obu osiach. |
+| **`zbFull`** (l. 132-136) | `min( W'/(C·(MapX−1)), H/(C·(sizeY−1)) )` | Oddalasz, aż cała mapa zmieści się w **obu** osiach; oś, w której zmieściła się ostatnia, wypełnia widok, w drugiej widać pustkę, a mapa jest wycentrowana (p. 2). Nigdy nie widać pustki po obu osiach naraz. |
 | `zbLoose` (l. 138-143) | `min( min(W'/(C·(MapX−1)), H/(C·(sizeY−1))) / 1.1, 1 )` | Jak `zbFull`, jeszcze o 10% dalej (`BORDER_MARGIN = 1.1`), a minimum nigdy nie przekracza 1 (dla małej mapy w dużym oknie dozwolony zoom ≤ 1 nawet, gdy `min(...)/1.1 > 1`). |
 
 Komentarz w kodzie: „−1, żeby nie pokazywać ostatniej kolumny/wiersza pod mgłą (poza mapą)" (l. 128). Kafle to `1..MapX−1`, więc szerokość mapy w kaflach to `MapX−1` (nie `MapX`).
@@ -133,7 +133,7 @@ Prędkość w px/s ekranu = `40·z · tiles/s / z^0,8 = 40·z^0,2 · tiles/s` (r
 `S` wpływa też na kółko myszy i zoom klawiszami (p. 3).
 
 ## 6. Wnioski dla odtworzenia (Obs)
-1. Zoom mnożnikowy, ciągły, 0,01…8 (praktycznie od minimum zależnego od mapy i okna do 8). Domyślny tryb `zbFull`: minimum = zoom, przy którym mapa mieści się w jednej osi, mapa wycentrowana w osi z pustką.
+1. Zoom mnożnikowy, ciągły, 0,01…8 (praktycznie od minimum zależnego od mapy i okna do 8). Domyślny tryb `zbFull`: minimum = zoom, przy którym cała mapa mieści się w obu osiach, mapa wycentrowana w osi z pustką.
 2. Granice: widok od `x=0` do `x=MapX−1` bez marginesu; u góry zapas `TopPad = TopHill/40 + 0,75` kafla; dół i boki bez zapasu.
 3. Kółko: ×(1 ± √((S+1)/11)/12) na ząbek, pivot pod kursorem, który przestaje działać przy przycięciu pozycji.
 4. Klawisze zoomu i przewijania ciągłe, zależne od czasu klatki; Backspace resetuje zoom do `DefaultZoom` (1).
