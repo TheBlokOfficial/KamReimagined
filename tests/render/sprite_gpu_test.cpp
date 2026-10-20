@@ -4,22 +4,29 @@
 
 #include "gpu_test_support.hpp"
 
+#include <kr/data/color.hpp>
+#include <kr/data/house_dat.hpp>
+#include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/render/map_object_layer.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_renderer.hpp>
+#include <kr/render/world_sprite_layer.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_generator.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -168,6 +175,103 @@ TEST_CASE("sprites cover exactly their pixels at zoom 1 and 2 and blend with str
     CHECK(isMagenta(pixelAt(zoomed, kViewport, 228, 275)));
     CHECK(isMagenta(pixelAt(zoomed, kViewport, 227, 276)));
     CHECK(isMagenta(pixelAt(zoomed, kViewport, 219, 270)));
+}
+
+TEST_CASE("sprites of several archives paint their team mask premultiplied in one pass", "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+
+    const std::vector<kr::data::RxxSprite> first{solidSprite(1, 1, 255, 255)};
+    kr::data::RxxSprite flag = solidSprite(3, 1, 200, 255);
+    flag.rgba = {200, 0, 0, 255, 0, 0, 0, 0, 100, 0, 0, 128};
+    flag.hasTeamMask = true;
+    flag.teamMask = {255, 128, 64};
+    const std::vector<kr::data::RxxSprite> second{kr::data::RxxSprite{}, flag};
+    const std::array<std::span<const kr::data::RxxSprite>, 2> archives{first, second};
+    auto created = SpriteRenderer::create(archives);
+    INFO(created.error);
+    REQUIRE(created.ok());
+    SpriteRenderer& renderer = *created.renderer;
+    CHECK(renderer.archiveBase(0) == 0);
+    REQUIRE(renderer.archiveBase(1) == 1);
+    const std::vector<kr::data::Rgb8> colors{{0, 255, 0}};
+    renderer.setTeamColors(colors);
+
+    const std::uint32_t slot = renderer.archiveBase(1) + 1;
+    const std::vector<SpriteInstance> instances{{10, 70, kr::render::spriteWithTeam(slot, 1), 0},
+                                                {10, 80, slot, 0},
+                                                {10, 90, kr::render::spriteWithTeam(slot, 2), 0},
+                                                {20, 70, 0, 0}};
+    const TerrainCamera zoom1{5.0F, 5.0F, 40.0F}; // origin (0, -50)
+    const auto pixels = target.renderWith([&] { renderer.draw(instances, zoom1, kViewport); });
+    const auto near = [](const Rgb& colour, int r, int g, int b) {
+        return std::abs(colour.r - r) <= 2 && std::abs(colour.g - g) <= 2 && std::abs(colour.b - b) <= 2;
+    };
+    // Base over magenta, then the green team colour through the mask.
+    CHECK(near(pixelAt(pixels, kViewport, 10, 20), 0, 255, 0));
+    CHECK(near(pixelAt(pixels, kViewport, 11, 20), 127, 128, 127));
+    CHECK(near(pixelAt(pixels, kViewport, 12, 20), 133, 64, 95));
+    // Without a team (and with a team past the set colours) the mask does nothing: straight alpha as before.
+    for (const int y : {30, 40}) {
+        INFO("row " << y);
+        CHECK(near(pixelAt(pixels, kViewport, 10, y), 200, 0, 0));
+        CHECK(isMagenta(pixelAt(pixels, kViewport, 11, y)));
+        CHECK(near(pixelAt(pixels, kViewport, 12, y), 177, 0, 127));
+    }
+    CHECK(near(pixelAt(pixels, kViewport, 20, 20), 255, 0, 0));
+}
+
+TEST_CASE("a real Bakery draws with its flags in the team colour", "[render][gpu][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+
+    const fs::path sprites = fs::path(kamDir) / "data" / "Sprites";
+    const auto trees = kr::data::readRxx(sprites / "Trees_a.rxx", kr::data::RxxLayout::Standard);
+    const auto houses = kr::data::readRxx(sprites / "Houses_a.rxx", kr::data::RxxLayout::Standard);
+    REQUIRE((trees.ok() && houses.ok()));
+    auto dat = kr::data::readHouseDat(fs::path(kamDir) / "data" / "defines" / "houses.dat");
+    REQUIRE(dat.ok());
+    const std::array<std::span<const kr::data::RxxSprite>, 2> archives{trees.file.sprites,
+                                                                       houses.file.sprites};
+    auto created = SpriteRenderer::create(archives);
+    INFO(created.error);
+    REQUIRE(created.ok());
+    CHECK(created.renderer->archiveBase(1) == trees.file.sprites.size());
+    CHECK(created.renderer->archiveBase(1) + houses.file.sprites.size() <= kr::render::kMaxSprites);
+
+    kr::data::HouseTypeTable types;
+    types.types.resize(1);
+    types.types[0].scriptId = 7; // bakery
+    kr::render::WorldSpriteLayer layer(
+        std::move(*created.renderer), kr::render::spriteGeometry(trees.file.sprites),
+        kr::render::spriteGeometry(houses.file.sprites), {}, std::move(dat.file), std::move(types));
+    const std::vector<kr::data::Rgb8> colors{{0, 0, 0}, {0, 0, 255}};
+    layer.setTeamColors(colors);
+    const kr::sim::Terrain terrain(24, 24);
+    const std::vector<kr::render::HouseDrawItem> bakery{{0, 1, 10, 10}};
+    const auto pixels = target.renderWith(
+        [&] { layer.draw(terrain.view(), bakery, TerrainCamera{9.0F, 8.0F, 40.0F}, kViewport, 3); });
+    std::size_t drawn = 0;
+    std::size_t blue = 0;
+    for (int y = 0; y < kViewport.height; ++y) {
+        for (int x = 0; x < kViewport.width; ++x) {
+            const Rgb colour = pixelAt(pixels, kViewport, x, y);
+            drawn += isMagenta(colour) ? 0 : 1;
+            blue += colour.r < 40 && colour.g < 40 && colour.b > 200 ? 1 : 0;
+        }
+    }
+    CHECK(drawn > 5000);
+    CHECK(blue > 10);
+    if (const char* dumpDir = std::getenv("KR_RENDER_DUMP_DIR"); dumpDir != nullptr) {
+        fs::create_directories(dumpDir);
+        gpu_test::writeBmp(fs::path(dumpDir) / "bakery.bmp", pixels, kViewport);
+    }
 }
 
 TEST_CASE("map objects of the real trees archive draw over the real terrain", "[render][gpu][kam]") {
