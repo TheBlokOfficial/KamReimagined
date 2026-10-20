@@ -22,7 +22,6 @@ namespace kr::render {
     namespace {
 
         constexpr std::size_t kTileBytes = std::size_t{kTileTexels} * kTileTexels * 4;
-        static_assert(kTileTexels == kDitherMaskRows, "a WaterDitherMask row is one 32-bit word");
 
         // Rows below the screen that the highest vertex can lift into view, rounded up.
         constexpr std::int32_t kLiftDenPerTile = kLiftTexelsPerHeightDen * kTileTexels;
@@ -47,7 +46,6 @@ namespace kr::render {
                    ".0 / " + std::to_string(kLiftTexelsPerHeightDen) +
                    ".0;\nconst uint kTileInfoRowWords = " + std::to_string(kTileInfoRowWords) +
                    "u;\nconst uint kFirstGradientImage = " + std::to_string(kFirstGradientMaskImage) +
-                   "u;\nconst uint kTileInfoDitherBit = " + std::to_string(kTileInfoDitherBit) +
                    "u;\nconst uint kTileInfoOffsetShift = " + std::to_string(kTileInfoOffsetShift) +
                    "u;\nconst uint kOverlayLayerMask = " + std::to_string(kOverlayLayerMask) +
                    "u;\nconst uint kOverlayRotationShift = " + std::to_string(kOverlayRotationShift) + "u;\n";
@@ -298,8 +296,7 @@ namespace kr::render {
                            std::to_string(inputs.maskTiles.size());
             return result;
         }
-        const TileAtlas atlas =
-            buildTileAtlas(tileset.size(), style, inputs, waterDitherMasks(tileset, style, inputs.tiles));
+        const TileAtlas atlas = buildTileAtlas(tileset.size(), style, inputs);
         GLint maxLayers = 0;
         glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &maxLayers);
         if (atlas.layerTiles.size() > static_cast<std::size_t>(std::max(maxLayers, 0))) {
