@@ -44,8 +44,8 @@ Użycie: klatka = `Step[(animStep mod Count) + 1] + 1`; pozycja = `loc + (pivot 
 |---|---|---|---|
 | 0 | i16 | StonePic | id = +1; sprite 100% ukończonego domu |
 | 2 | i16 | WoodPic | warstwa „drewniana" budowy |
-| 4 | i16 | WoodPal | sprite kroków (pliku RXX **brak**) dla WoodPic |
-| 6 | i16 | StonePal | j.w. dla StonePic |
+| 4 | i16 | WoodPal | sprite kroków (pliku RXX **brak**) dla WoodPic. Sawmill: `WoodPal` = 3 (zweryfikowane czytnikiem; para Pal ma odwrotną kolejność niż wzorzec „4 kolejnych id” z §1.3 niżej) |
+| 6 | i16 | StonePal | j.w. dla StonePic. Sawmill: `StonePal` = 2 (j.w.) |
 | 8 | i16[4][5] | SupplyIn | `[slot][ilość]` row-major, offset `8 + (slot*5 + ilość-1)*2`, slot 0..3, ilość 1..5 |
 | 48 | i16[4][5] | SupplyOut | j.w. |
 | 88 | AnimLoop[19] | Anim | kolejność enuma §3, 1330 B (do 1417) |
