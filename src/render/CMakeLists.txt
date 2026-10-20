@@ -8,4 +8,5 @@ kr_add_module(render
         src/terrain_atlas.cpp
         src/terrain_picking.cpp
         src/terrain_renderer.cpp
-        src/tile_overlays.cpp)
+        src/tile_overlays.cpp
+        src/world_sprite_layer.cpp)
