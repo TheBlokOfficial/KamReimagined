@@ -153,7 +153,7 @@ namespace kr::game {
             std::optional<sim::UnitDefinitions> unitDefinitions;
         };
 
-        // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md Â§4). Objects are optional:
+        // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
         // without their files the game still runs, only without them. mapelem.dat also serves missions.
         void loadMapObjectAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
             const std::filesystem::path treesPath = kamDir / "data" / "Sprites" / "Trees_a.rxx";
@@ -365,8 +365,8 @@ namespace kr::game {
         }
 
         // Map objects, houses and units in one layer (ADR-0007 point 4, ADR-0008 point 5); an archive whose
-        // files are missing is empty. Needs the GL context; a failure only leaves both out, like missing
-        // files.
+        // files are missing is empty. Needs the GL context; a failure only leaves all three out, like
+        // missing files.
         std::optional<render::WorldSpriteLayer> createWorldSpriteLayer(const StartupAssets& assets) {
             if (assets.trees.empty() && assets.houses.empty() && assets.units.empty()) {
                 return std::nullopt;
@@ -570,7 +570,7 @@ namespace kr::game {
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
-                    // Objects animate with the same tick as the terrain (map-objects-render.md Â§2).
+                    // Objects animate with the same tick as the terrain (map-objects-render.md §2).
                     const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
                     m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height}, tick);
                     if (m_sprites) {
