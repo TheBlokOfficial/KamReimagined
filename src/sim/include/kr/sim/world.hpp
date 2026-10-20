@@ -2,13 +2,21 @@
 
 #include <kr/data/house_types.hpp>
 #include <kr/sim/command.hpp>
+#include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/group.hpp>
 #include <kr/sim/house.hpp>
+#include <kr/sim/occupancy.hpp>
+#include <kr/sim/passability.hpp>
 #include <kr/sim/pool.hpp>
+#include <kr/sim/snapshot.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
+#include <kr/sim/unit.hpp>
+#include <kr/sim/walk_connect.hpp>
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace kr::core {
@@ -24,10 +32,22 @@ namespace kr::sim {
     public:
         // Far above any KaM map: a house covers at least 2 tiles plus a free ring.
         static constexpr std::uint32_t kMaxHouses = 65535;
+        // Above one unit per tile of the largest map.
+        static constexpr std::uint32_t kMaxUnits = 1U << 18U;
+        static constexpr std::uint32_t kMaxGroups = 65535;
 
-        // `houseTypes` defines every house type this world can hold (plans, entrances); without it the
-        // world holds no houses.
-        explicit World(Terrain terrain, data::HouseTypeTable houseTypes = {});
+        // One unit of a group for insertGroup(); members face the group's direction.
+        struct MemberPlacement {
+            UnitType type{};
+            TilePos tile;
+            std::int32_t condition = 0;
+        };
+
+        // Definitions, not state (neither saved nor hashed): `houseTypes` defines every house type this world
+        // can hold, `units` every unit type, `passabilityRules` the terrain kinds and objects behind the
+        // passability cache. Without them the world holds no houses or units and no tile is passable.
+        explicit World(Terrain terrain, data::HouseTypeTable houseTypes = {}, UnitDefinitions units = {},
+                       PassabilityRules passabilityRules = {});
 
         // Collected for the next tick().
         void enqueue(const Command& command);
@@ -51,15 +71,46 @@ namespace kr::sim {
         EntityId<House> insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
                                          std::int32_t y);
 
+        [[nodiscard]] const UnitDefinitions& unitDefinitions() const noexcept { return m_unitDefinitions; }
+        // Iterated by slot, like houses().
+        [[nodiscard]] const Pool<Unit>& units() const noexcept { return m_units; }
+        [[nodiscard]] const Pool<Group>& groups() const noexcept { return m_groups; }
+        [[nodiscard]] const UnitOccupancy& occupancy() const noexcept { return m_occupancy; }
+        // The unit standing on `tile`; empty for a free tile or one outside the map.
+        [[nodiscard]] EntityId<Unit> unitAt(TilePos tile) const noexcept;
+
+        // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
+        [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
+
+        // The only ways units enter the world (ADR-0008 point 2). They keep "occupancy <=> unit pool" and
+        // "unit.group <=> group.members" and do not judge the place: a known type, an owner below kMaxPlayers
+        // (or kNatureOwner for a single unit), a tile inside the map and free of units, else the empty id
+        // and no change. A unit starts with the Stay action, no task, the still frame of its direction and
+        // the type's hit points; it is flagged kNoInterpolate in the current snapshot. The tile must be
+        // passable for the type (asserted in debug, ADR-0008 point 4).
+        EntityId<Unit> insertUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
+                                  std::int32_t condition);
+        // All or nothing: also refuses an empty member list, unitsPerRow 0, two members on one tile and a
+        // full pool. members[0] carries the flag; bornTick = tickCount(), so a group placed before the first
+        // tick shows flag frame 1 after it.
+        EntityId<Group> insertGroup(std::uint8_t owner, Direction direction, std::uint8_t unitsPerRow,
+                                    std::span<const MemberPlacement> members);
+
+        // Units before (previous) and after (current) the last tick(), for interpolation (ADR-0002 point 8).
+        [[nodiscard]] UnitSnapshotView unitSnapshot() const noexcept {
+            return {m_previousSnapshot, m_currentSnapshot};
+        }
+
         // Terrain changes of the last tick(); empty before the first tick and after a tick that changed
         // nothing.
         [[nodiscard]] const TerrainDirty& lastTerrainDirty() const noexcept { return m_lastTerrainDirty; }
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive and
-        // HashArchive: the tick count, the terrain and the houses. Queued commands and the last dirty report
-        // are not state: a successful load drops the queue and reports the whole map dirty (every vertex,
-        // every mask bit), so consumers rebuild through the usual dirty path. A failed load leaves `self`
-        // unchanged.
+        // HashArchive: the tick count, the terrain, the houses, the units and the groups. Queued commands,
+        // the last dirty report and the caches are not state: a successful load drops the queue, rebuilds the
+        // caches, starts a snapshot of kNoInterpolate units and reports the whole map dirty (every vertex,
+        // every mask bit), so consumers rebuild through the usual dirty path. A load whose units or groups
+        // break the insert invariants is rejected. A failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -74,12 +125,31 @@ namespace kr::sim {
 
         void writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height, TerrainDirty& dirty) noexcept;
 
+        [[nodiscard]] bool canPlaceUnit(UnitType type, TilePos tile) const noexcept;
+        // Precondition: canPlaceUnit(type, tile) and room in the pool.
+        EntityId<Unit> createUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
+                                  std::int32_t condition, EntityId<Group> group);
+        void rebuildCaches();
+        [[nodiscard]] bool occupancyMatchesUnits() const;
+
         Terrain m_terrain;
-        data::HouseTypeTable m_houseTypes; // definitions, not state: neither saved nor hashed
+        // Definitions, not state: neither saved nor hashed.
+        data::HouseTypeTable m_houseTypes;
+        UnitDefinitions m_unitDefinitions;
+        PassabilityRules m_passabilityRules;
+
         Pool<House> m_houses{kMaxHouses};
+        Pool<Unit> m_units{kMaxUnits};
+        Pool<Group> m_groups{kMaxGroups};
         std::uint32_t m_tick = 0;
         std::vector<Command> m_pending;
         TerrainDirty m_lastTerrainDirty;
+
+        // Derived from the state above, never saved or hashed.
+        PassabilityCache m_passability;
+        UnitOccupancy m_occupancy;
+        UnitSnapshot m_previousSnapshot;
+        UnitSnapshot m_currentSnapshot;
     };
 
 }

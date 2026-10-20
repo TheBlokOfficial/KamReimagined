@@ -110,6 +110,18 @@ namespace kr::sim {
             return static_cast<std::uint32_t>(m_slots.size());
         }
         [[nodiscard]] std::uint32_t maxSlots() const noexcept { return m_maxSlots; }
+        // How many create() calls succeed from now on (Dying slots are not free until sweep()).
+        [[nodiscard]] std::uint32_t capacityLeft() const noexcept {
+            return static_cast<std::uint32_t>(m_freeSlots.size()) + (m_maxSlots - slotCount());
+        }
+
+        // Id of the entity in `slot` (Alive or Dying); the empty id for a free or unallocated slot.
+        [[nodiscard]] Id idAt(std::uint32_t slot) const noexcept {
+            if (slot >= m_slots.size() || m_slots[slot].state == SlotState::Free) {
+                return {};
+            }
+            return {slot, m_slots[slot].generation};
+        }
 
         // Archive description (core/archive.hpp). Slot numbers, holes, generations and the free-list order
         // are all preserved. A failed load leaves `self` unchanged.
