@@ -80,7 +80,7 @@ namespace {
         return sprite;
     }
 
-    // 1-texel checkerboard like KaM's water dithers: `even` where x + y is even, `odd` elsewhere.
+    // 1-texel checkerboard like KaM's water tiles: `even` where x + y is even, `odd` elsewhere.
     kr::data::RxxSprite checkerSprite(Rgb even, Rgb odd) {
         kr::data::RxxSprite sprite = solidSprite(even);
         for (std::size_t texel = 0; texel < 32 * 32; ++texel) {
@@ -344,8 +344,7 @@ TEST_CASE("flat water is lit brighter than flat land", "[render][gpu]") {
     CHECK(near(texelAt(waterPixels, 16, 16), {42, 42, 209}));
 }
 
-TEST_CASE("at texel scale 1 a water base is averaged but its transition layers stay nearest",
-          "[render][gpu]") {
+TEST_CASE("a water base is sampled nearest like its transition layers", "[render][gpu]") {
     LayerFixture fixture;
     TileLook water;
     water.baseTile = 6;
@@ -353,15 +352,16 @@ TEST_CASE("at texel scale 1 a water base is averaged but its transition layers s
     const auto pixels = fixture.render(LayerScene(layered(6, {3, 0, 0, 0}), water));
     // Every pixel gets the water light of the flat water vertices, colour * (1 + 11 / 255).
     const Rgb litGreen{42, 209, 42};
-    const Rgb litDither{125, 42, 125}; // (red + blue) / 2, lit
+    const Rgb litRed{209, 42, 42};
+    const Rgb litBlue{42, 42, 209};
     for (const int y : {0, 1, 16, 30, 31}) {
         INFO("texel row " << y);
         CHECK(near(texelAt(pixels, 0, y), litGreen));
-        CHECK(near(texelAt(pixels, 14, y), litGreen));
-        CHECK(near(texelAt(pixels, 15, y), litGreen)); // the 2 x 2 block here would reach the base
-        CHECK(near(texelAt(pixels, 16, y), litDither));
-        CHECK(near(texelAt(pixels, 17, y), litDither));
-        CHECK(near(texelAt(pixels, 31, y), litDither));
+        CHECK(near(texelAt(pixels, 15, y), litGreen));
+        for (const int x : {16, 17, 30, 31}) {
+            INFO("texel column " << x);
+            CHECK(near(texelAt(pixels, x, y), (x + y) % 2 == 0 ? litRed : litBlue));
+        }
     }
 }
 

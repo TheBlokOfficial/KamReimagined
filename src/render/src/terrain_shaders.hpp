@@ -7,12 +7,12 @@ namespace kr::render::shaders {
 
     // Every shader below starts with a preamble that the renderer builds from the C++ constants: the
     // `#version` line and `kTileTexels`, `kTexelsPerHeight` (terrain_renderer.hpp), so the drawn lift and the
-    // picker's lift share one definition; `kTileInfoRowWords`, `kFirstGradientImage`, `kTileInfoDitherBit`,
-    // `kTileInfoOffsetShift` (terrain_atlas.hpp); `kOverlayLayerMask`, `kOverlayRotationShift` (the overlay
-    // texel layout, terrain_renderer.cpp).
+    // picker's lift share one definition; `kTileInfoRowWords`, `kFirstGradientImage`, `kTileInfoOffsetShift`
+    // (terrain_atlas.hpp); `kOverlayLayerMask`, `kOverlayRotationShift` (the overlay texel layout,
+    // terrain_renderer.cpp).
 
     // Shared by both terrain stages, placed after the preamble: the per-tile-id table of TileAtlas::tileInfo
-    // (water bit, water dither mask, animation layers), stored kTileInfoRowWords words per texture row.
+    // (water bit, animation layers), stored kTileInfoRowWords words per texture row.
     inline constexpr const char* kTileInfo = R"glsl(
 layout(binding = 3) uniform usampler2D uTileInfo; // R32UI
 uniform uint uBaseTileCount; // tile ids below it are their own texture layer and have a tileInfo word
@@ -170,14 +170,10 @@ float cornerAlpha(uint corners, uint blending, vec2 c) {
     return nw * (1.0 - c.x) + ne * (c.x - c.y) + se * c.y;
 }
 
-// A tile's extra words (TileAtlas::tileInfo) hold its water dither mask, if any, then its animation layers.
-uint animationOffset(uint info) {
-    return (info >> kTileInfoOffsetShift) + ((info & kTileInfoDitherBit) != 0u ? 32u : 0u);
-}
-
-// Every animation layer of the tile described by `info`, in order, alpha-over; no corner alpha.
+// Every animation layer of the tile described by `info`, in order, alpha-over; no corner alpha. The layers
+// are the tile's extra words in TileAtlas::tileInfo.
 vec3 drawAnimations(vec3 colour, uint info, uint rotation, vec2 local) {
-    uint at = animationOffset(info);
+    uint at = info >> kTileInfoOffsetShift;
     for (uint j = 0u; j < animLayerCount(info); ++j) {
         uint header = tileInfoWord(at);
         uint frames = max(header & 0xFFu, 1u);
@@ -214,87 +210,11 @@ vec3 baseAt(vec2 local, uvec2 animation) {
     return drawAnimations(colour, animation.x, animation.y, local);
 }
 
-// Whether the texel at tile-local point `local` of the tile `info` describes, drawn turned by `rotation`, is
-// water dither: every texel of a water tile, and the texels a shore tile's mask marks (waterDitherMasks(),
-// computed from the tile images when the atlas is built, one 32-bit word per texel row).
-bool ditherTexel(uint info, uint rotation, vec2 local) {
-    if ((info & 1u) != 0u) {
-        return true;
-    }
-    if ((info & kTileInfoDitherBit) == 0u) {
-        return false;
-    }
-    ivec2 texel = clamp(ivec2(floor(rotateLocal(local, int(rotation)))), ivec2(0), ivec2(31));
-    return ((tileInfoWord((info >> kTileInfoOffsetShift) + uint(texel.y)) >> uint(texel.x)) & 1u) != 0u;
-}
-
-// A colour source of the tile: 0 is the base tile with its animations, 1..3 the kind tile of that
-// transition layer, before its mask.
-uint sourceTile(int source) {
-    return source == 0 ? vLook.x & 0x3FFu : uKindTile[vLook[source] & 31u];
-}
-
-uint sourceRotation(int source) {
-    return (vLook[source] >> 10u) & 3u;
-}
-
-vec3 sourceColour(int source, vec2 local, uvec2 animation) {
-    if (source == 0) {
-        return baseAt(local, animation);
-    }
-    return tileTexel(baseLayer(sourceTile(source)), sourceRotation(source), local).rgb;
-}
-
-// The colour a water dither texel stands for: the mean of the 2 x 2 texel block around `local` (kept inside
-// the tile), which holds both dither colours twice. Where a shore's block takes in land texels, the texel
-// is averaged with its dither neighbours across its edges instead, all of the other colour in a
-// checkerboard, so shore water gets the same colour as open water.
-const vec2 kEdgeSteps[4] = vec2[](vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0));
-
-vec3 ditherMean(int source, vec2 local, uvec2 animation) {
-    uint info = tileInfo(sourceTile(source));
-    uint rotation = sourceRotation(source);
-    vec2 block = clamp(local, 1.0, 31.0);
-    vec3 sum = vec3(0.0);
-    int count = 0;
-    for (int i = 0; i < 4; ++i) {
-        vec2 at = block + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5);
-        if (ditherTexel(info, rotation, at)) {
-            sum += sourceColour(source, at, animation);
-            ++count;
-        }
-    }
-    if (count == 4) {
-        return sum / 4.0;
-    }
-    vec3 own = sourceColour(source, local, animation);
-    sum = vec3(0.0);
-    count = 0;
-    for (int i = 0; i < 4; ++i) {
-        vec2 at = local + kEdgeSteps[i];
-        if (all(greaterThanEqual(at, vec2(0.0))) && all(lessThan(at, vec2(32.0))) &&
-            ditherTexel(info, rotation, at)) {
-            sum += sourceColour(source, at, animation);
-            ++count;
-        }
-    }
-    return count == 0 ? own : (own + sum / float(count)) * 0.5;
-}
-
-// A source's colour at `local`: averaged on a water dither texel, else nearest.
-vec3 sampleSource(int source, vec2 local, uvec2 animation) {
-    if (ditherTexel(tileInfo(sourceTile(source)), sourceRotation(source), local)) {
-        return ditherMean(source, local, animation);
-    }
-    return sourceColour(source, local, animation);
-}
-
 // Layer colour is its kind's base tile through the mask image, both turned by the layer's rotation. Pixel
 // masks carry alpha in red, Gradient masks in alpha. KaM Remake ANDs a Gradient mask's colour into the tile
 // when it bakes the transition sprite, but those masks are pure white (pinned by the real-data GPU test), so
-// the tile colour is used as is. Kind 0 (Custom) is no layer. Only the tile colour may be dither-averaged;
-// the mask and the corner alpha stay per texel.
-vec3 drawLayers(vec3 colour, uint blending, vec2 local, uvec2 animation) {
+// the tile colour is used as is. Kind 0 (Custom) is no layer.
+vec3 drawLayers(vec3 colour, uint blending, vec2 local) {
     vec2 centre = texelCentre(local);
     for (int i = 1; i < 4; ++i) {
         uint layer = vLook[i];
@@ -304,7 +224,7 @@ vec3 drawLayers(vec3 colour, uint blending, vec2 local, uvec2 animation) {
         }
         uint image = min((layer >> 5u) & 31u, 19u);
         uint rotation = (layer >> 10u) & 3u;
-        vec3 tile = sampleSource(i, local, animation);
+        vec3 tile = tileTexel(baseLayer(uKindTile[kind]), rotation, local).rgb;
         vec4 mask = tileTexel(uMaskLayer[image], rotation, local);
         float maskAlpha = image >= kFirstGradientImage ? mask.a : mask.r;
         colour = mix(colour, tile, maskAlpha * cornerAlpha(layer >> 12u, blending, centre));
@@ -322,20 +242,14 @@ vec3 drawOverlay(vec3 colour, vec2 local) {
     return mix(colour, texel.rgb, texel.a);
 }
 
-// The unlit tile colour at tile-local point `local` over the base tile colour `base`: the transition layers,
-// then the overlay.
-vec3 coverAt(vec3 base, vec2 local, uvec2 animation) {
-    vec3 colour = base;
+// The unlit tile colour at tile-local point `local`: base tile, its animations, the transition layers, then
+// the overlay. Water is sampled nearest like any other tile, as KaM Remake draws it.
+vec3 composeAt(vec2 local, uvec2 animation) {
+    vec3 colour = baseAt(local, animation);
     if (uMasksPresent) {
-        colour = drawLayers(colour, vLook.x >> 12u, local, animation);
+        colour = drawLayers(colour, vLook.x >> 12u, local);
     }
     return drawOverlay(colour, local);
-}
-
-// The unlit tile colour at tile-local point `local`: base tile, its animations, the transition layers, then
-// the overlay.
-vec3 composeAt(vec2 local, uvec2 animation) {
-    return coverAt(sampleSource(0, local, animation), local, animation);
 }
 
 // Samples per screen axis for a pixel whose footprint in the tile is the parallelogram spanned by `stepX`
@@ -351,26 +265,6 @@ int footprintSamples(vec2 stepX, vec2 stepY) {
     return texels <= kNearestFootprint ? 1 : min(int(ceil(texels * 2.0)), kMaxFootprintSamples);
 }
 
-// KaM's water tiles are 1-texel checkerboard dithers (tile 192: teal and brown texels; its animation frames
-// recolour the teal ones). Only a flat tile at one pixel per texel maps them texel for texel; any other scale
-// or slope resamples the checkerboard, and nearest sampling beats it into broad cyan and brown bands (along
-// the height contours, or every few pixels where a fractional scale widens a texel column), and magnified
-// it shows as texel blocks. So water is always shown as the colour the dither stands for, at every scale,
-// and zooming never switches its look: a water pixel, flat or squeezed, takes the mean of the 2 x 2 texel
-// block around it, which always holds both colours twice. Magnified, a pixel lies inside one texel, yet its
-// block still holds 2 x 2 texels, so the colour stays uniform. The block is kept inside the tile. The base
-// tile and its animations are averaged whole; the water dither texels of shore tiles and of transition
-// layers' tiles (a water layer over sand) are averaged too, texel by texel, so shores match open water.
-// Their other texels, the transition masks, the corner alpha, the overlay and light stay nearest, per texel.
-vec3 waterBaseAt(vec2 local, uvec2 animation) {
-    vec2 block = clamp(local, 1.0, 31.0);
-    vec3 colour = vec3(0.0);
-    for (int i = 0; i < 4; ++i) {
-        colour += baseAt(block + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5), animation);
-    }
-    return colour / 4.0;
-}
-
 // Light quantised per tile texel (deviations #8): the bilinear corner light at the centre of the texel at
 // `local`. Remake draws light with blend (DST_COLOR, ONE) and shadow with (ZERO, ONE_MINUS_SRC_COLOR); one
 // pass in gamma space gives the same result.
@@ -380,8 +274,8 @@ float brightnessAt(vec2 local) {
     return light >= 0.0 ? 1.0 + lightCurve(light) : 1.0 - lightCurve(-light);
 }
 
-// The unlit colour of a land pixel sampled at tile-local point `local`, footprint `stepX`, `stepY`: the
-// footprint's samples, each nearest except on water dither texels.
+// The unlit colour of a pixel sampled at tile-local point `local`, footprint `stepX`, `stepY`: the
+// footprint's samples, each nearest.
 vec3 footprintAt(vec2 local, vec2 stepX, vec2 stepY, uvec2 animation) {
     vec3 colour = vec3(0.0);
     int samples = footprintSamples(stepX, stepY);
@@ -400,10 +294,7 @@ void main() {
     vec2 stepX = dFdx(vLocal);
     vec2 stepY = dFdy(vLocal);
     uvec2 animation = animationSource(vLook.x & 0x3FFu, (vLook.x >> 10u) & 3u);
-    bool water = ((tileInfo(vLook.x & 0x3FFu) | animation.x) & 1u) != 0u;
-
-    vec3 colour = water ? coverAt(waterBaseAt(vLocal, animation), vLocal, animation)
-                        : footprintAt(vLocal, stepX, stepY, animation);
+    vec3 colour = footprintAt(vLocal, stepX, stepY, animation);
     oColour = vec4(clamp(colour * brightnessAt(vLocal), 0.0, 1.0), 1.0);
 }
 )glsl";
