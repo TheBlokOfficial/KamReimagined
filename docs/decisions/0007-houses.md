@@ -16,8 +16,8 @@ Encje: [ADR-0002](0002-simulation-core.md) pkt 6 i 9. Przegląd: [reviews/houses
    - `assets_src/houses/houses.json`: typy z jawnym, stałym `id` (to `sim::HouseType`, zapisywany w stanie), kluczem
      (`sawmill`...), id skryptu KaM (0-based), planem 4×4 (`0` brak, `1` dom, `2` dom i wejście) i rodzajem kopalni
      (`iron`, `gold` albo brak). Plan pochodzi z `PlanYX` Remake'a, którego nie ma w `houses.dat`.
-   - `houses.dat` czyta `data::readHouseDat` do neutralnej struktury (29 rekordów). Rynek nie ma rekordu: na razie
-     nieobsługiwany (`SET_HOUSE 29` odrzucany z ostrzeżeniem).
+   - `houses.dat` czyta `data::readHouseDat` do neutralnej struktury (29 rekordów). Rynek nie ma rekordu: import i `sim`
+     wstawiają go jak każdy dom (plan jest w `houses.json`), render go na razie nie rysuje.
    - Test na prawdziwych danych: kolumna `2` w planie = `EntranceOffsetX` z `houses.dat` dla 28 typów.
 2. **Stan w `sim`** (`sim` linkuje `data`):
    - `World` dostaje jawnie definicje typów domów (plan, wejście). `sim::House { HouseType type; std::uint8_t owner;
