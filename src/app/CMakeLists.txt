@@ -6,7 +6,7 @@ kr_set_warnings(kam_reimagined)
 # A file-level rule rather than POST_BUILD, so editing a data file re-copies it without relinking the game.
 set(KR_GAME_DATA_OUTPUTS "")
 foreach (data_file IN ITEMS terrain/terrain_kinds.json terrain/terrain_transitions.json
-        terrain/overlays.json objects/map_objects.json)
+        terrain/overlays.json objects/map_objects.json houses/houses.json players/player_colors.json)
     set(data_source "${PROJECT_SOURCE_DIR}/assets_src/${data_file}")
     set(data_output "${CMAKE_CURRENT_BINARY_DIR}/data/${data_file}")
     get_filename_component(data_output_dir "${data_output}" DIRECTORY)
