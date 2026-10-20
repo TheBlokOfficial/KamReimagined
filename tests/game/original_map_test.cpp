@@ -1,3 +1,4 @@
+#include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
@@ -289,6 +290,15 @@ namespace {
         return table;
     }
 
+    const kr::data::HouseTypeTable& houseTypes() {
+        static const kr::data::HouseTypeTable table = [] {
+            auto read = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
     constexpr std::uint16_t kIronTile = 100; // synthetic tile with Iron on all corners
 
     // Synthetic tiles.json: every tile grass, 59..63 corn, 55 wine, kIronTile iron.
@@ -320,8 +330,8 @@ namespace {
     }
 
     kr::game::OriginalMapResult loadMission(const kr::data::MapFile& map, std::string_view text) {
-        const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tileDefinitions(),
-                                                  mapElements()};
+        const kr::game::MissionTerrainRules rules{
+            objectRules(), kindTable(), tileDefinitions(), mapElements(), houseTypes(), {}, nullptr};
         auto result = loadOriginalMap(map, transitions(), script(text), rules);
         INFO(result.error);
         REQUIRE(result.ok());
@@ -347,11 +357,12 @@ TEST_CASE("Mission roads become Road overlays for the current player only, insid
     CHECK(terrain.overlayAt(0, 4) == TileOverlay::Road);
     CHECK(terrain.overlayAt(0, 0) == TileOverlay::Dig2);
     CHECK(terrain.overlayAt(3, 3) == TileOverlay::Road); // SET_STOCK 3 2: row 3, x 3, 2, 1
+    CHECK(terrain.overlayAt(2, 2) == TileOverlay::Road); // and the storehouse entrance
     CHECK(terrain.overlayAt(2, 3) == TileOverlay::Road);
     CHECK(terrain.overlayAt(1, 3) == TileOverlay::Road);
     CHECK(terrain.overlayAt(1, 1) == TileOverlay::Road);
     CHECK(terrain.overlayAt(2, 1) == TileOverlay::Road);
-    CHECK(std::ranges::count(terrain.overlays(), std::uint8_t{5}) == 6);
+    CHECK(std::ranges::count(terrain.overlays(), std::uint8_t{5}) == 7);
     CHECK(result.mission.roads == 5); // before SET_CURR_PLAYER and outside the tiles: ignored
 }
 
@@ -467,7 +478,8 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
         CHECK(tiles.tiles.at(stage.tile).wine);
         CHECK(elements.elements[stage.object].wineOrCorn);
     }
-    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements};
+    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                              houseTypes(),  {},          nullptr};
 
     std::size_t loaded = 0;
     std::size_t roads = 0;
@@ -517,7 +529,8 @@ TEST_CASE("loadMapFile starts TSK01 with the mission next to it", "[game][missio
     REQUIRE(elements.ok());
     const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
     REQUIRE(tiles.ok());
-    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements};
+    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                              houseTypes(),  {},          nullptr};
     const fs::path mapPath = fs::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK01" / "TSK01.map";
     const auto roadTiles = [](const kr::game::OriginalMapResult& result) {
         return std::ranges::count(result.map->terrain.overlays(),

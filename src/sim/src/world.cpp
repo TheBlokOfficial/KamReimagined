@@ -6,7 +6,32 @@
 
 namespace kr::sim {
 
-    World::World(Terrain terrain) : m_terrain(std::move(terrain)) {
+    World::World(Terrain terrain, data::HouseTypeTable houseTypes)
+        : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)) {
+    }
+
+    EntityId<House> World::insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
+                                            std::int32_t y) {
+        if (type >= m_houseTypes.types.size()) {
+            return {};
+        }
+        const EntityId<House> id = m_houses.create(House{.type = type, .owner = owner, .x = x, .y = y});
+        if (id.empty()) {
+            return id;
+        }
+        const data::HousePlan& plan = m_houseTypes.types[type].plan;
+        for (std::size_t row = 0; row < data::kHousePlanSize; ++row) {
+            for (std::size_t column = 0; column < data::kHousePlanSize; ++column) {
+                const std::int32_t tileX = x + static_cast<std::int32_t>(column) -
+                                           static_cast<std::int32_t>(data::kHousePlanPositionColumn);
+                const std::int32_t tileY = y + static_cast<std::int32_t>(row) -
+                                           static_cast<std::int32_t>(data::kHousePlanPositionRow);
+                if (plan[row][column] != data::HousePlanTile::None && m_terrain.containsTile(tileX, tileY)) {
+                    m_terrain.setTileLock(tileX, tileY, TileLock::House);
+                }
+            }
+        }
+        return id;
     }
 
     void World::enqueue(const Command& command) {
@@ -70,11 +95,23 @@ namespace kr::sim {
         ar.marker("world");
         ar.value(self.m_tick);
         Terrain::visit(ar, self.m_terrain);
+        if (!ar.ok()) {
+            return;
+        }
+        Pool<House>::visit(ar, self.m_houses);
+        if constexpr (Ar::kLoading) {
+            bool typesKnown = true;
+            const std::size_t typeCount = self.m_houseTypes.types.size();
+            self.m_houses.forEach([&typesKnown, typeCount](EntityId<House>, const House& house) {
+                typesKnown &= house.type < typeCount;
+            });
+            ar.check(typesKnown);
+        }
     }
 
     template <class Ar, class Self> void World::visit(Ar& ar, Self& self) {
         if constexpr (Ar::kLoading) {
-            World loaded(Terrain(1, 1));
+            World loaded(Terrain(1, 1), self.m_houseTypes);
             visitFields(ar, loaded);
             if (ar.ok()) {
                 // Every vertex may differ from what consumers built before the load.

@@ -1,17 +1,23 @@
 #include "mission_terrain.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace kr::game::detail {
 
     namespace {
 
-        constexpr std::int32_t kMaxHands = 27; // KaM Remake MAX_HANDS: valid SET_CURR_PLAYER numbers
+        constexpr auto kMaxHands = static_cast<std::int32_t>(kMaxPlayers);
         constexpr std::uint8_t kCustomKind = 0;
+        constexpr std::uint8_t kStoreScriptId = 11;
+        constexpr std::int32_t kNoHouseScriptId = 26; // a hole in KaM Remake HOUSE_ID_TO_TYPE (htNone)
+        constexpr std::int32_t kMarketScriptId = 29;  // no houses.dat record yet (ADR-0007 point 1)
         constexpr std::uint8_t kAllCorners = 0b1111;
 
         enum class FieldType : std::uint8_t { Corn, Wine };
@@ -23,6 +29,34 @@ namespace kr::game::detail {
             std::int32_t x = 0;
             std::int32_t y = 0;
         };
+
+        struct PlanTile {
+            TilePos tile;
+            data::HousePlanTile kind = data::HousePlanTile::None;
+        };
+
+        constexpr std::uint8_t kindNumber(sim::TerrainKind kind) noexcept {
+            return static_cast<std::uint8_t>(kind);
+        }
+
+        // The tiles of a house plan at house position `position`, rows from the top, each row from the left
+        // (KaM Remake SetHouse order); tiles outside the map included.
+        std::vector<PlanTile> planTiles(const data::HousePlan& plan, TilePos position) {
+            std::vector<PlanTile> tiles;
+            for (std::size_t row = 0; row < data::kHousePlanSize; ++row) {
+                for (std::size_t column = 0; column < data::kHousePlanSize; ++column) {
+                    if (plan[row][column] == data::HousePlanTile::None) {
+                        continue;
+                    }
+                    const TilePos tile{position.x + static_cast<std::int32_t>(column) -
+                                           static_cast<std::int32_t>(data::kHousePlanPositionColumn),
+                                       position.y + static_cast<std::int32_t>(row) -
+                                           static_cast<std::int32_t>(data::kHousePlanPositionRow)};
+                    tiles.push_back({tile, plan[row][column]});
+                }
+            }
+            return tiles;
+        }
 
         // KaM Remake Round(): halves go to the even neighbour. Precondition: numerator >= 0, denominator > 0.
         std::int32_t roundHalfEven(std::int32_t numerator, std::int32_t denominator) noexcept {
@@ -38,9 +72,12 @@ namespace kr::game::detail {
         public:
             MissionTerrain(const MissionTerrainRules& rules, sim::Terrain& terrain,
                            std::span<data::TileLook> looks, std::span<std::uint8_t> heights)
-                : m_rules(rules), m_terrain(terrain), m_looks(looks), m_heights(heights) {
+                : m_rules(rules), m_terrain(terrain), m_looks(looks), m_heights(heights),
+                  m_houseTiles(looks.size(), 0), m_canElevate(heights.size(), 1) {
                 assert(looks.size() == static_cast<std::size_t>(terrain.width()) * terrain.height());
                 assert(heights.size() == terrain.heights().size());
+                std::copy_n(rules.playerColors.begin(), std::min(rules.playerColors.size(), kMaxPlayers),
+                            m_result.playerColors.begin());
                 // KaM Remake keeps the base layer's corners when a field drops the layers, so the corners the
                 // layers owned have no kind afterwards (TileCornerTerKind gives tkCustom).
                 m_baseCorners.reserve(looks.size());
@@ -65,7 +102,7 @@ namespace kr::game::detail {
                 }
             }
 
-            [[nodiscard]] MissionTerrainStats stats() const noexcept { return m_stats; }
+            [[nodiscard]] MissionTerrainResult takeResult() { return std::move(m_result); }
 
         private:
             const MissionTerrainRules& m_rules;
@@ -75,7 +112,12 @@ namespace kr::game::detail {
             std::vector<std::uint8_t> m_baseCorners; // per tile: corners the base tile owns
             std::optional<std::int32_t> m_hand;      // SET_CURR_PLAYER; commands before it are ignored
             std::array<std::vector<TilePos>, kMaxHands> m_roadsByHand;
-            MissionTerrainStats m_stats;
+            // Per tile: 1 = under a house (KaM Remake TileLock House). Stays here; World gets the houses.
+            std::vector<std::uint8_t> m_houseTiles;
+            // Per vertex: KaM Remake tpElevate as last refreshed, which during a house's flattening lags
+            // behind its locks on purpose (house-placement.md §6.1).
+            std::vector<std::uint8_t> m_canElevate;
+            MissionTerrainResult m_result;
 
             data::TileLook& look(TilePos t) { return m_looks[m_terrain.tileIndex(t.x, t.y)]; }
             [[nodiscard]] const data::TileLook& look(TilePos t) const {
@@ -96,20 +138,30 @@ namespace kr::game::detail {
                     }
                     return;
                 }
+                if (!m_hand) {
+                    return;
+                }
+                if (name == "SET_HOUSE") {
+                    addScriptHouse(command);
+                    return;
+                }
+                if (name == "SET_MAP_COLOR") {
+                    setMapColor(command);
+                    return;
+                }
+                if (name == "SET_RGB_COLOR") {
+                    setRgbColor(command);
+                    return;
+                }
                 const auto x = command.param(0);
                 const auto y = command.param(1);
-                // KaM Remake PointInMap: its map is our vertex grid, one column and row larger than the
-                // tiles.
-                if (!m_hand || !x || !y || !m_terrain.containsVertex(*x, *y)) {
+                if (!x || !y || !isPointInMap(*x, *y)) {
                     return;
                 }
                 if (name == "SET_STREET") {
                     addRoad({*x, *y});
                 } else if (name == "SET_STOCK") {
-                    // The storehouse entrance is at (x, y); KaM Remake lays the road row below it.
-                    for (const std::int32_t dx : {0, -1, -2}) {
-                        addRoad({*x + dx, *y + 1});
-                    }
+                    addStore({*x, *y});
                 } else if (name == "SET_FIELD") {
                     addField({*x, *y}, FieldType::Corn, 0, true);
                 } else if (name == "SET_FIELD_STAGED") {
@@ -121,6 +173,146 @@ namespace kr::game::detail {
                 }
             }
 
+            // KaM Remake PointInMap on the script's 0-based (x, y) + 1: its map is our vertex grid, one
+            // column and row larger than the tiles.
+            [[nodiscard]] bool isPointInMap(std::int32_t x, std::int32_t y) const noexcept {
+                return m_terrain.containsVertex(x, y);
+            }
+
+            void warn(const data::MissionCommand& command, std::string_view problem) {
+                std::string text = command.name;
+                for (const std::optional<std::int32_t>& parameter : command.params) {
+                    text += ' ';
+                    text += parameter ? std::to_string(*parameter) : std::string("?");
+                }
+                m_result.stats.warnings.push_back(text + " (player " + std::to_string(*m_hand) +
+                                                  "): " + std::string(problem));
+            }
+
+            // KaM Remake HOUSE_ID_TO_TYPE: nullopt for ids without a type we can place.
+            [[nodiscard]] std::optional<std::size_t> houseTypeOf(std::int32_t scriptId) const noexcept {
+                if (scriptId < 0 || scriptId >= data::kHouseScriptIdCount || scriptId == kNoHouseScriptId ||
+                    scriptId == kMarketScriptId) {
+                    return std::nullopt;
+                }
+                return m_rules.houses.typeOfScriptId(static_cast<std::uint8_t>(scriptId));
+            }
+
+            // SET_HOUSE: a finished house at its KaM Remake position, if CanPlaceHouseFromScript agrees;
+            // otherwise only a warning, as KaM Remake's minor mission errors (house-placement.md §1).
+            void addScriptHouse(const data::MissionCommand& command) {
+                const auto scriptId = command.param(0);
+                const auto x = command.param(1);
+                const auto y = command.param(2);
+                if (!scriptId || !x || !y || !isPointInMap(*x, *y)) {
+                    return; // KaM Remake skips these without a word
+                }
+                std::string_view problem;
+                const std::optional<std::size_t> type = houseTypeOf(*scriptId);
+                if (*scriptId == kMarketScriptId) {
+                    problem = "the marketplace is not supported yet";
+                } else if (!type) {
+                    problem = "no such house type";
+                } else {
+                    problem = placeProblem(m_rules.houses.types[*type], {*x, *y});
+                }
+                if (!problem.empty()) {
+                    ++m_result.stats.housesRejected;
+                    warn(command, std::string(problem) + "; the house is left out");
+                    return;
+                }
+                placeHouse(*type, {*x, *y});
+            }
+
+            // SET_STOCK: a storehouse without any check (house-placement.md §6.6). (x, y) is the house
+            // position, so the entrance is (x - 1, y); its roads are the row below, centred on the entrance.
+            void addStore(TilePos position) {
+                if (const auto store = m_rules.houses.typeOfScriptId(kStoreScriptId)) {
+                    placeHouse(*store, position);
+                }
+                for (const std::int32_t dx : {0, -1, -2}) {
+                    addRoad({position.x + dx, position.y + 1});
+                }
+            }
+
+            // KaM Remake CanPlaceHouseFromScript for every plan tile; empty when the house fits. There are no
+            // units yet, so the "no unit on the tile" condition always holds.
+            [[nodiscard]] std::string_view placeProblem(const data::HouseTypeDefinition& type,
+                                                        TilePos position) const {
+                for (const PlanTile& planTile : planTiles(type.plan, position)) {
+                    const TilePos t = planTile.tile;
+                    // TileInMapCoords(x, y, 1) in KaM Remake's 1-based tiles: 2..MapX - 2 = our 1..W - 2.
+                    if (t.x < 1 || t.y < 1 || t.x > m_terrain.width() - 2 || t.y > m_terrain.height() - 2) {
+                        return "too close to the map edge";
+                    }
+                    if (!isWalkable(t)) {
+                        return "a plan tile is not walkable";
+                    }
+                    if (isField(t, FieldType::Corn) || isField(t, FieldType::Wine)) {
+                        return "a plan tile is a field";
+                    }
+                    if (type.mine != data::MineKind::None && !isGoodForMine(t, type.mine)) {
+                        return "a plan tile has no deposit for this mine";
+                    }
+                    if (touchesHouse(t)) {
+                        return "a plan tile is on or next to another house";
+                    }
+                }
+                return {};
+            }
+
+            // TKMTerrain.SetHouse in game (not editor) mode, house-placement.md §3.
+            void placeHouse(std::size_t type, TilePos position) {
+                std::vector<PlanTile> tiles = planTiles(m_rules.houses.types[type].plan, position);
+                std::erase_if(
+                    tiles, [this](const PlanTile& p) { return !m_terrain.containsTile(p.tile.x, p.tile.y); });
+                // Every lock is in place before the first flattening, as in KaM Remake.
+                for (const PlanTile& p : tiles) {
+                    m_houseTiles[m_terrain.tileIndex(p.tile.x, p.tile.y)] = 1;
+                }
+                for (const PlanTile& p : tiles) {
+                    if (p.kind == data::HousePlanTile::Entrance) {
+                        m_terrain.setTileOverlay(p.tile.x, p.tile.y, sim::TileOverlay::Road);
+                    }
+                    removeObject(p.tile.x, p.tile.y); // every object, trees too
+                }
+                for (const PlanTile& p : tiles) {
+                    flatten(p.tile);
+                }
+                m_result.houses.push_back({.type = static_cast<std::uint8_t>(type),
+                                           .owner = static_cast<std::uint8_t>(*m_hand),
+                                           .x = position.x,
+                                           .y = position.y});
+                ++m_result.stats.houses;
+            }
+
+            // SET_MAP_COLOR: colour `index` of pal0.bbm. KaM Remake passes the integer as a Byte.
+            void setMapColor(const data::MissionCommand& command) {
+                const auto index = command.param(0);
+                if (!index) {
+                    return;
+                }
+                if (m_rules.palette == nullptr) {
+                    warn(command, "no palette (pal0.bbm) to take the colour from; ignored");
+                    return;
+                }
+                m_result.playerColors[static_cast<std::size_t>(*m_hand)] =
+                    (*m_rules.palette)[static_cast<std::size_t>(*index & 0xFF)];
+            }
+
+            // SET_RGB_COLOR: the integer is $BBGGRR, as KaM Remake's FlagColor without alpha.
+            void setRgbColor(const data::MissionCommand& command) {
+                const auto value = command.param(0);
+                if (!value) {
+                    return;
+                }
+                const auto bgr = static_cast<std::uint32_t>(*value);
+                m_result.playerColors[static_cast<std::size_t>(*m_hand)] = {
+                    .r = static_cast<std::uint8_t>(bgr & 0xFFU),
+                    .g = static_cast<std::uint8_t>((bgr >> 8U) & 0xFFU),
+                    .b = static_cast<std::uint8_t>((bgr >> 16U) & 0xFFU)};
+            }
+
             // KaM Remake passes the integer to a Byte parameter: it keeps the low 8 bits, and a missing
             // parameter (-1) becomes 255, which is no stage.
             static std::uint8_t stageParam(const data::MissionCommand& command) noexcept {
@@ -130,7 +322,7 @@ namespace kr::game::detail {
             void addRoad(TilePos tile) {
                 if (m_terrain.containsTile(tile.x, tile.y)) {
                     m_roadsByHand[static_cast<std::size_t>(*m_hand)].push_back(tile);
-                    ++m_stats.roads;
+                    ++m_result.stats.roads;
                 }
             }
 
@@ -172,7 +364,7 @@ namespace kr::game::detail {
                 if (!m_terrain.containsTile(tile.x, tile.y)) {
                     return;
                 }
-                ++m_stats.fields;
+                ++m_result.stats.fields;
                 if (!isField(tile, type)) {
                     stage = stageOfObject(type, m_terrain.objectAt(tile.x, tile.y)).value_or(stage);
                 }
@@ -286,12 +478,108 @@ namespace kr::game::detail {
                 return true;
             }
 
+            // Kind of the base tile of terrain kind `kind` (KaM Remake BASE_TERRAIN); nullptr when unknown.
+            [[nodiscard]] const data::TileDefinition* kindBaseTile(std::uint8_t kind) const noexcept {
+                return kind < m_rules.kinds.kinds.size()
+                           ? tileDefinition(m_rules.kinds.kinds[kind].base.tileId)
+                           : nullptr;
+            }
+
+            // KaM Remake TileIsWalkable (TileHasParameter with 2 corners allowed, not strict),
+            // house-placement.md §6.2. Precondition: the tile is in the map.
+            [[nodiscard]] bool isWalkable(TilePos t) const {
+                const data::TileLook& tileLook = look(t);
+                const data::TileDefinition* base = tileDefinition(tileLook.baseTile);
+                const bool baseWalkable = base != nullptr && base->walkable;
+                if (tileLook.layers[0].kind == kCustomKind) {
+                    return baseWalkable;
+                }
+                int walkableCorners = 0;
+                for (std::uint8_t corner = 0; corner < 4; ++corner) {
+                    const std::uint8_t kind = cornerKind(t.x, t.y, corner);
+                    if (kind == kindNumber(sim::TerrainKind::Lava) ||
+                        kind == kindNumber(sim::TerrainKind::Abyss)) {
+                        return false;
+                    }
+                    const data::TileDefinition* kindBase = kindBaseTile(kind);
+                    walkableCorners += kindBase != nullptr && kindBase->walkable ? 1 : 0;
+                }
+                return walkableCorners >= 3 || (walkableCorners == 2 && baseWalkable);
+            }
+
+            // KaM Remake TileGoodForIronMine / TileGoodForGoldMine: a minable unrotated base tile, or ore
+            // on both top corners with roadable kinds on both bottom ones.
+            [[nodiscard]] bool isGoodForMine(TilePos t, data::MineKind mine) const {
+                const data::TileLook& tileLook = look(t);
+                const data::TileDefinition* base = tileDefinition(tileLook.baseTile);
+                const bool iron = mine == data::MineKind::Iron;
+                if (base != nullptr && (iron ? base->ironMinable : base->goldMinable) &&
+                    tileLook.rotation % 4 == 0) {
+                    return true;
+                }
+                const auto isOre = [iron](std::uint8_t kind) {
+                    return iron ? kind == kindNumber(sim::TerrainKind::Iron) ||
+                                      kind == kindNumber(sim::TerrainKind::IronMount)
+                                : kind == kindNumber(sim::TerrainKind::Gold) ||
+                                      kind == kindNumber(sim::TerrainKind::GoldMount);
+                };
+                const auto isRoadable = [this](std::uint8_t kind) {
+                    const data::TileDefinition* kindBase = kindBaseTile(kind);
+                    return kindBase != nullptr && kindBase->roadable;
+                };
+                return isOre(cornerKind(t.x, t.y, 0)) && isOre(cornerKind(t.x, t.y, 1)) &&
+                       isRoadable(cornerKind(t.x, t.y, 2)) && isRoadable(cornerKind(t.x, t.y, 3));
+            }
+
+            // A house on the tile or one of its 8 neighbours (KaM Remake: no TileLock House in the 3 x 3).
+            [[nodiscard]] bool touchesHouse(TilePos t) const noexcept {
+                for (std::int32_t y = t.y - 1; y <= t.y + 1; ++y) {
+                    for (std::int32_t x = t.x - 1; x <= t.x + 1; ++x) {
+                        if (m_terrain.containsTile(x, y) && m_houseTiles[m_terrain.tileIndex(x, y)] != 0) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            // KaM Remake tpElevate as UpdatePassability sets it: none of the vertex's 4 tiles is a house.
+            // Vertices on the last column / row never get the bit, but CanElevateAt allows them anyway.
+            [[nodiscard]] bool computeCanElevate(std::int32_t x, std::int32_t y) const noexcept {
+                if (x == m_terrain.width() || y == m_terrain.height()) {
+                    return true;
+                }
+                for (const auto [dx, dy] : kTileCorners) {
+                    const std::int32_t tileX = x + dx - 1;
+                    const std::int32_t tileY = y + dy - 1;
+                    if (m_terrain.containsTile(tileX, tileY) &&
+                        m_houseTiles[m_terrain.tileIndex(tileX, tileY)] != 0) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            // UpdatePassability(KMRectGrow(tile, 1)) after DoFlattenTerrain: the vertices x - 1..x + 1,
+            // y - 1..y + 1, which include the tile's own 4 corners.
+            void refreshCanElevate(TilePos t) {
+                for (std::int32_t y = t.y - 1; y <= t.y + 1; ++y) {
+                    for (std::int32_t x = t.x - 1; x <= t.x + 1; ++x) {
+                        if (m_terrain.containsVertex(x, y)) {
+                            m_canElevate[m_terrain.vertexIndex(x, y)] = computeCanElevate(x, y) ? 1 : 0;
+                        }
+                    }
+                }
+            }
+
             std::uint8_t& heightRef(std::int32_t x, std::int32_t y) {
                 return m_heights[m_terrain.vertexIndex(x, y)];
             }
 
             // TKMTerrain.DoFlattenTerrain at depth 1: the tile's 4 corners move halfway to the average of
-            // themselves and their 8 factorable neighbours. Without houses every vertex may be elevated.
+            // themselves and their 8 factorable neighbours, each only while its tpElevate memory allows.
+            // EnsureWalkable (recursive flattening of tiles that became too steep) is left out until measured
+            // (ADR-0007 point 3).
             void flatten(TilePos t) {
                 static constexpr std::array<std::array<std::int32_t, 2>, 8> kNeighbours{
                     {{0, -1}, {1, -1}, {-1, 0}, {2, 0}, {-1, 1}, {2, 1}, {0, 2}, {1, 2}}};
@@ -311,21 +599,25 @@ namespace kr::game::detail {
                 }
                 const std::int32_t average = roundHalfEven(sum, count);
                 for (const auto [dx, dy] : kTileCorners) {
+                    if (m_canElevate[m_terrain.vertexIndex(t.x + dx, t.y + dy)] == 0) {
+                        continue;
+                    }
                     std::uint8_t& height = heightRef(t.x + dx, t.y + dy);
                     height = static_cast<std::uint8_t>(roundHalfEven(average + height, 2));
                 }
+                refreshCanElevate(t);
             }
         };
 
     }
 
-    MissionTerrainStats applyMissionTerrain(const data::MissionScript& script,
-                                            const MissionTerrainRules& rules, sim::Terrain& terrain,
-                                            std::span<data::TileLook> looks,
-                                            std::span<std::uint8_t> remakeHeights) {
+    MissionTerrainResult applyMissionTerrain(const data::MissionScript& script,
+                                             const MissionTerrainRules& rules, sim::Terrain& terrain,
+                                             std::span<data::TileLook> looks,
+                                             std::span<std::uint8_t> remakeHeights) {
         MissionTerrain mission(rules, terrain, looks, remakeHeights);
         mission.run(script);
-        return mission.stats();
+        return mission.takeResult();
     }
 
 }

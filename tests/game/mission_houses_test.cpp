@@ -1,0 +1,422 @@
+#include <kr/data/house_types.hpp>
+#include <kr/data/kam_tiles.hpp>
+#include <kr/data/map_elements.hpp>
+#include <kr/data/map_file.hpp>
+#include <kr/data/palette.hpp>
+#include <kr/data/player_colors.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/data/terrain_transitions.hpp>
+#include <kr/game/original_map.hpp>
+#include <kr/sim/terrain_kind.hpp>
+#include <kr/sim/world.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+using kr::game::loadOriginalMap;
+using kr::game::MissionHouse;
+using kr::game::scaleMapHeight;
+using kr::sim::TileOverlay;
+
+namespace {
+
+    constexpr std::int32_t kEdge = 10;              // test maps: 10 x 10 tiles
+    constexpr std::int32_t kVertexEdge = kEdge + 1; // 11 x 11 vertex records
+    constexpr std::uint16_t kWaterTile = 192;       // not walkable
+    constexpr std::uint16_t kCornTile = 60;         // corn field
+    constexpr std::uint16_t kIronMinableTile = 101; // IronMinable base tile
+    constexpr std::uint8_t kTree = 30;              // any map object
+
+    const kr::data::TerrainKindTable& kindTable() {
+        static const kr::data::TerrainKindTable table = [] {
+            auto read = kr::data::readTerrainKinds(KR_TERRAIN_KINDS_PATH);
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
+    const kr::data::TerrainTransitions& transitions() {
+        static const kr::data::TerrainTransitions loaded = [] {
+            auto read = kr::data::readTerrainTransitions(KR_TERRAIN_TRANSITIONS_PATH, kindTable());
+            REQUIRE(read.ok());
+            return std::move(read.transitions);
+        }();
+        return loaded;
+    }
+
+    const kr::data::MapObjectRuleTable& objectRules() {
+        static const kr::data::MapObjectRuleTable table = [] {
+            auto read = kr::data::readMapObjectRules(KR_OBJECTS_ASSETS_DIR "/map_objects.json");
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
+    const kr::data::HouseTypeTable& houseTypes() {
+        static const kr::data::HouseTypeTable table = [] {
+            auto read = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
+    const std::vector<kr::data::Rgb8>& defaultColors() {
+        static const std::vector<kr::data::Rgb8> colors = [] {
+            auto read = kr::data::readPlayerColors(KR_PLAYERS_ASSETS_DIR "/player_colors.json");
+            REQUIRE(read.ok());
+            return std::move(read.colors);
+        }();
+        return colors;
+    }
+
+    std::uint8_t typeOf(std::uint8_t scriptId) {
+        const auto type = houseTypes().typeOfScriptId(scriptId);
+        REQUIRE(type.has_value());
+        return static_cast<std::uint8_t>(*type);
+    }
+
+    // Synthetic tiles.json: every tile walkable, roadable grass; then the special tiles above.
+    const std::vector<kr::data::TileDefinition>& tileDefinitions() {
+        static const std::vector<kr::data::TileDefinition> tiles = [] {
+            std::vector<kr::data::TileDefinition> list(256);
+            for (std::size_t id = 0; id < list.size(); ++id) {
+                list[id].id = static_cast<std::uint16_t>(id);
+                list[id].walkable = true;
+                list[id].roadable = true;
+                list[id].cornerKinds.fill(static_cast<std::uint8_t>(kr::sim::TerrainKind::Grass));
+            }
+            list[kWaterTile].walkable = false;
+            list[kCornTile].corn = true;
+            list[kIronMinableTile].ironMinable = true;
+            return list;
+        }();
+        return tiles;
+    }
+
+    const std::array<kr::data::MapElement, kr::data::kMapElementCount>& mapElements() {
+        static const std::array<kr::data::MapElement, kr::data::kMapElementCount> elements{};
+        return elements;
+    }
+
+    // kEdge x kEdge flat grass tiles, base tile 0 without layers, no objects.
+    kr::data::MapFile flatMap() {
+        kr::data::MapFile map;
+        map.format = kr::data::MapFormat::Remake;
+        map.revision = 16000;
+        map.verticesX = kVertexEdge;
+        map.verticesY = kVertexEdge;
+        map.tiles.resize(static_cast<std::size_t>(kVertexEdge * kVertexEdge));
+        map.vertexKinds.assign(map.tiles.size(), static_cast<std::uint8_t>(kr::sim::TerrainKind::Grass));
+        return map;
+    }
+
+    kr::data::MapTile& record(kr::data::MapFile& map, std::int32_t x, std::int32_t y) {
+        return map.tiles[static_cast<std::size_t>(y * kVertexEdge + x)];
+    }
+
+    kr::game::OriginalMapResult load(const kr::data::MapFile& map, std::string_view text,
+                                     const kr::data::Palette* palette = nullptr) {
+        const kr::game::MissionTerrainRules rules{objectRules(), kindTable(),  tileDefinitions(),
+                                                  mapElements(), houseTypes(), defaultColors(),
+                                                  palette};
+        auto result = loadOriginalMap(map, transitions(),
+                                      {.encoded = false, .commands = kr::data::tokenizeMission(text)}, rules);
+        INFO(result.error);
+        REQUIRE(result.ok());
+        return result;
+    }
+
+    // One SET_HOUSE on `map`; true when the house was placed.
+    bool placed(const kr::data::MapFile& map, std::string_view house) {
+        const auto result = load(map, "!SET_CURR_PLAYER 0 " + std::string(house));
+        CHECK(result.mission.houses + result.mission.housesRejected == 1);
+        CHECK(result.mission.warnings.size() == result.mission.housesRejected);
+        return result.mission.houses == 1;
+    }
+
+}
+
+TEST_CASE("SET_HOUSE places a house: entrance road, objects cleared", "[game][mission][house]") {
+    kr::data::MapFile map = flatMap();
+    record(map, 2, 3).object = kTree; // under the storehouse plan (x 2..4, y 3..5)
+    record(map, 4, 5).object = 0;
+    record(map, 5, 5).object = kTree; // next to it
+    const auto result = load(map, "!SET_CURR_PLAYER 2 !SET_HOUSE 11 4 5");
+    REQUIRE(result.map->houses ==
+            std::vector<MissionHouse>{{.type = typeOf(11), .owner = 2, .x = 4, .y = 5}});
+    CHECK(result.mission.houses == 1);
+    CHECK(result.mission.housesRejected == 0);
+    const kr::sim::Terrain& terrain = result.map->terrain;
+    CHECK(terrain.overlayAt(3, 5) == TileOverlay::Road); // the entrance, plan column 1
+    CHECK(std::ranges::count(terrain.overlays(), std::uint8_t{5}) == 1);
+    CHECK(terrain.objectAt(2, 3) == kr::sim::Terrain::kNoObject);
+    CHECK(terrain.objectAt(4, 5) == kr::sim::Terrain::kNoObject);
+    CHECK(terrain.objectAt(5, 5) == kTree);
+    // Locks are World's: the import leaves the terrain unlocked.
+    CHECK(std::ranges::count(terrain.locks(), std::uint8_t{0}) == kEdge * kEdge);
+
+    kr::sim::World world(result.map->terrain, houseTypes());
+    REQUIRE_FALSE(world.insertBuiltHouse(typeOf(11), 2, 4, 5).empty());
+    CHECK(world.terrain().lockAt(2, 3) == kr::sim::TileLock::House);
+    CHECK(world.terrain().lockAt(2, 2) == kr::sim::TileLock::None); // plan row 0 is empty
+}
+
+TEST_CASE("SET_HOUSE is rejected where KaM Remake refuses it", "[game][mission][house]") {
+    const kr::data::MapFile flat = flatMap();
+    CHECK(placed(flat, "!SET_HOUSE 11 3 3"));       // storehouse x 1..3, y 1..3 (plan row 0 is empty)
+    CHECK_FALSE(placed(flat, "!SET_HOUSE 11 3 2")); // y 0..2: row 0 is too close to the edge
+    CHECK_FALSE(placed(flat, "!SET_HOUSE 11 2 5")); // x 0..2: column 0 is too close to the edge
+    CHECK(placed(flat, "!SET_HOUSE 11 3 8"));       // y 6..8: row 8 = H - 2 is allowed
+    CHECK_FALSE(placed(flat, "!SET_HOUSE 11 3 9")); // row 9 is not
+    CHECK_FALSE(placed(flat, "!SET_HOUSE 9 9 5"));  // woodcutter x 7..9
+
+    CHECK_FALSE(placed(flat, "!SET_HOUSE 26 4 5")); // no type
+    CHECK_FALSE(placed(flat, "!SET_HOUSE 30 4 5"));
+    CHECK_FALSE(placed(flat, "!SET_HOUSE -1 4 5"));
+    CHECK_FALSE(placed(flat, "!SET_HOUSE 29 4 5")); // marketplace: no houses.dat record yet
+
+    kr::data::MapFile water = flatMap();
+    record(water, 4, 4).terrain = kWaterTile;
+    CHECK_FALSE(placed(water, "!SET_HOUSE 11 4 5"));
+    CHECK(placed(water, "!SET_HOUSE 11 3 5")); // x 1..3 misses the water tile
+
+    kr::data::MapFile corn = flatMap();
+    record(corn, 3, 3).terrain = kCornTile;
+    CHECK_FALSE(placed(corn, "!SET_HOUSE 11 4 5"));
+    record(corn, 3, 3).overlay = 5; // a road over it is no field any more
+    CHECK(placed(corn, "!SET_HOUSE 11 4 5"));
+
+    // Iron mine: plan "0121", tiles x 4..6 on row 5.
+    kr::data::MapFile iron = flatMap();
+    CHECK_FALSE(placed(iron, "!SET_HOUSE 4 5 5"));
+    record(iron, 4, 5).terrain = kIronMinableTile;
+    record(iron, 5, 5).terrain = kIronMinableTile;
+    CHECK_FALSE(placed(iron, "!SET_HOUSE 4 5 5"));
+    record(iron, 6, 5).terrain = kIronMinableTile;
+    CHECK(placed(iron, "!SET_HOUSE 4 5 5"));
+    record(iron, 6, 5).rotation = 1; // a rotated minable tile does not count
+    CHECK_FALSE(placed(iron, "!SET_HOUSE 4 5 5"));
+
+    // A second house must leave a free tile between the plans.
+    const auto twoHouses = [](std::string_view second) {
+        return load(flatMap(),
+                    "!SET_CURR_PLAYER 0 !SET_HOUSE 11 4 5 !SET_CURR_PLAYER 1 " + std::string(second));
+    };
+    const auto touching = twoHouses("!SET_HOUSE 11 7 5"); // x 5..7, next to x 4
+    CHECK(touching.mission.houses == 1);
+    CHECK(touching.mission.housesRejected == 1);
+    REQUIRE(touching.mission.warnings.size() == 1);
+    CHECK(touching.mission.warnings[0].find("SET_HOUSE 11 7 5 (player 1)") == 0);
+    CHECK(touching.map->terrain.overlayAt(6, 5) == TileOverlay::None);
+    CHECK(twoHouses("!SET_HOUSE 11 7 8").mission.housesRejected == 1); // x 5..7, y 6..8: diagonal neighbour
+    CHECK(twoHouses("!SET_HOUSE 11 8 5").mission.houses == 2);         // x 6..8, gap at x 5
+
+    // Without SET_CURR_PLAYER or with the position outside the map, nothing happens and nothing is said.
+    const auto silent = load(flatMap(), "!SET_HOUSE 11 4 5 !SET_CURR_PLAYER 0 !SET_HOUSE 11 11 5");
+    CHECK(silent.mission.houses + silent.mission.housesRejected == 0);
+    CHECK(silent.mission.warnings.empty());
+}
+
+TEST_CASE("A house flattens its plan tile by tile with KaM Remake's vertex locks", "[game][mission][house]") {
+    // house-placement.md §6.1: tiles in row order, each moves only the corners no earlier tile refreshed.
+    kr::data::MapFile map = flatMap();
+    record(map, 3, 4).height = 100; // plan vertex (1, 1) of the storehouse at (4, 5): plan x 2..4, y 3..5
+    const auto result = load(map, "!SET_CURR_PLAYER 0 !SET_HOUSE 11 4 5");
+    // Worked by hand in KaM Remake units (averages of 12 vertices, halves to even):
+    // tile (2,3): avg 8, moves (2,3) (3,3) (2,4) -> 4 and (3,4) -> 54; tile (3,3): avg 6, (4,3) (4,4) -> 3;
+    // tile (4,3): avg 5, (5,3) (5,4) -> 2; tile (2,4): avg 6, (2,5) (3,5) -> 3; tile (3,4): avg 6, (4,5) ->
+    // 3; tile (4,4): avg 6, (5,5) -> 3; tile (2,5): avg 6, (2,6) (3,6) -> 3; tile (3,5): avg 6, (4,6) -> 3;
+    // tile (4,5): avg 2, (5,6) -> 1.
+    const std::array<std::array<std::uint8_t, 4>, 4> expected{{{4, 4, 3, 2}, // y 3, x 2..5
+                                                               {4, 54, 3, 2},
+                                                               {3, 3, 3, 3},
+                                                               {3, 3, 3, 1}}};
+    const kr::sim::Terrain& terrain = result.map->terrain;
+    for (std::int32_t y = 0; y < kVertexEdge; ++y) {
+        for (std::int32_t x = 0; x < kVertexEdge; ++x) {
+            const bool inPlan = x >= 2 && x <= 5 && y >= 3 && y <= 6;
+            const std::uint8_t remake =
+                inPlan ? expected[static_cast<std::size_t>(y - 3)][static_cast<std::size_t>(x - 2)] : 0;
+            INFO("vertex " << x << "," << y);
+            CHECK(terrain.heightAt(x, y) == scaleMapHeight(remake));
+        }
+    }
+}
+
+TEST_CASE("Mission roads do not move vertices touching a house", "[game][mission][house]") {
+    kr::data::MapFile map = flatMap();
+    record(map, 6, 7).height = 100;
+    // The road comes first in the script but is laid after every house; tile (5, 6) touches the storehouse
+    // corner (5, 6) only.
+    const auto result = load(map, "!SET_CURR_PLAYER 0 !SET_STREET 5 6 !SET_HOUSE 11 4 5");
+    REQUIRE(result.mission.houses == 1);
+    const kr::sim::Terrain& terrain = result.map->terrain;
+    // 4 corners + 8 neighbours, all factorable: avg = round(100 / 12) = 8.
+    CHECK(terrain.heightAt(5, 6) == 0); // a house corner
+    CHECK(terrain.heightAt(6, 6) == scaleMapHeight(4));
+    CHECK(terrain.heightAt(5, 7) == scaleMapHeight(4));
+    CHECK(terrain.heightAt(6, 7) == scaleMapHeight(54));
+    CHECK(terrain.overlayAt(5, 6) == TileOverlay::Road);
+}
+
+TEST_CASE("SET_STOCK places a storehouse at (x, y) without checks, roads below the entrance",
+          "[game][mission][house]") {
+    kr::data::MapFile map = flatMap();
+    record(map, 3, 4).object = kTree;
+    record(map, 2, 3).terrain = kWaterTile; // SET_HOUSE would refuse this place
+    const auto result = load(map, "!SET_CURR_PLAYER 1 !SET_STOCK 4 5 !SET_CURR_PLAYER 3 !SET_STOCK 1 1");
+    const std::uint8_t store = typeOf(11);
+    CHECK(result.map->houses == std::vector<MissionHouse>{{.type = store, .owner = 1, .x = 4, .y = 5},
+                                                          {.type = store, .owner = 3, .x = 1, .y = 1}});
+    CHECK(result.mission.houses == 2);
+    const kr::sim::Terrain& terrain = result.map->terrain;
+    CHECK(terrain.objectAt(3, 4) == kr::sim::Terrain::kNoObject);
+    CHECK(terrain.overlayAt(3, 5) == TileOverlay::Road); // entrance (x - 1, y)
+    for (const std::int32_t x : {2, 3, 4}) {
+        CHECK(terrain.overlayAt(x, 6) == TileOverlay::Road);
+    }
+    CHECK(terrain.overlayAt(0, 1) == TileOverlay::Road); // the second storehouse's entrance
+    CHECK(std::ranges::count(terrain.overlays(), std::uint8_t{5}) == 2 + 3 + 2); // (-1, 2) is outside
+}
+
+TEST_CASE("Player colours: defaults, SET_MAP_COLOR from pal0, SET_RGB_COLOR as BBGGRR, last wins",
+          "[game][mission][house]") {
+    kr::data::Palette palette{};
+    palette[7] = {.r = 1, .g = 2, .b = 3};
+    palette[8] = {.r = 4, .g = 5, .b = 6};
+    const auto result = load(flatMap(),
+                             "!SET_MAP_COLOR 7 !SET_CURR_PLAYER 0 !SET_MAP_COLOR 7 !SET_CURR_PLAYER 1 "
+                             "!SET_RGB_COLOR 1193046 !SET_CURR_PLAYER 2 !SET_RGB_COLOR 255 !SET_MAP_COLOR 8 "
+                             "!SET_CURR_PLAYER 3 !SET_MAP_COLOR 7 !SET_RGB_COLOR 16711680",
+                             &palette);
+    const auto& colors = result.map->playerColors;
+    CHECK(colors[0] == kr::data::Rgb8{1, 2, 3});
+    CHECK(colors[1] == kr::data::Rgb8{0x56, 0x34, 0x12}); // 1193046 = $123456
+    CHECK(colors[2] == kr::data::Rgb8{4, 5, 6});
+    CHECK(colors[3] == kr::data::Rgb8{0, 0, 0xFF});
+    REQUIRE(defaultColors().size() > 4);
+    CHECK(colors[4] == defaultColors()[4]);
+    CHECK(result.mission.warnings.empty());
+
+    const auto noPalette = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_MAP_COLOR 7");
+    CHECK(noPalette.map->playerColors[0] == defaultColors()[0]);
+    CHECK(noPalette.mission.warnings.size() == 1);
+}
+
+namespace {
+
+    // KaM Remake CheckHeightPass(hpWalking) on the 4 corners of tile (x, y), in its height units
+    // (house-placement.md §6.3); `heights` is (w + 1) x (h + 1), row-major.
+    bool walkingHeightPass(const std::vector<std::uint8_t>& heights, std::int32_t vertexWidth, std::int32_t x,
+                           std::int32_t y) {
+        const auto at = [&](std::int32_t vx, std::int32_t vy) {
+            return static_cast<int>(heights[static_cast<std::size_t>(vy * vertexWidth + vx)]);
+        };
+        const int h1 = at(x, y);
+        const int h2 = at(x + 1, y);
+        const int h3 = at(x, y + 1);
+        const int h4 = at(x + 1, y + 1);
+        return std::abs(h1 - h2) < 25 && std::abs(h3 - h4) < 25 && std::abs(h1 - h3) < 25 &&
+               std::abs(h2 - h4) < 50 && std::abs(h1 - h4) < 25 && std::abs(h2 - h3) < 50;
+    }
+
+    // Our heights back to KaM Remake units: exact for 0..150, since scaleMapHeight steps by 1.7.
+    std::uint8_t remakeHeight(std::uint8_t height) {
+        return static_cast<std::uint8_t>((height * 20 + 17) / 34);
+    }
+
+}
+
+TEST_CASE("Campaign houses: placed, rejected and tiles made too steep without EnsureWalkable",
+          "[game][mission][house][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path defines = fs::path(kamDir) / "data" / "defines";
+    const auto elements = kr::data::readMapElements(defines / "mapelem.dat");
+    REQUIRE(elements.ok());
+    const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
+    REQUIRE(tiles.ok());
+    const auto palette = kr::data::readPalette(fs::path(kamDir) / "data" / "gfx" / "pal0.bbm");
+    REQUIRE(palette.ok());
+    const kr::game::MissionTerrainRules rules{objectRules(),     kindTable(),  tiles.tiles,
+                                              elements.elements, houseTypes(), defaultColors(),
+                                              &palette.colors};
+
+    std::size_t missions = 0;
+    std::size_t houses = 0;
+    std::size_t rejected = 0;
+    std::size_t steeper = 0;
+    std::map<std::string, std::size_t> reasons; // rejection reason -> count
+    for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
+        if (!entry.is_regular_file() || entry.path().extension() != ".dat") {
+            continue;
+        }
+        INFO(entry.path().string());
+        const auto mission = kr::data::readMission(entry.path());
+        REQUIRE(mission.ok());
+        fs::path mapPath = entry.path();
+        const auto map = kr::data::readMap(mapPath.replace_extension(".map"));
+        REQUIRE(map.ok());
+        if (map.file.vertexKinds.empty()) {
+            continue;
+        }
+        const auto result = loadOriginalMap(map.file, transitions(), mission.script, rules);
+        REQUIRE(result.ok());
+        ++missions;
+        houses += result.mission.houses;
+        rejected += result.mission.housesRejected;
+        CHECK(result.map->houses.size() == result.mission.houses);
+        for (const std::string& warning : result.mission.warnings) {
+            const std::size_t start = warning.find("): ");
+            ++reasons[start == std::string::npos ? warning : warning.substr(start + 3)];
+        }
+
+        const kr::sim::Terrain& terrain = result.map->terrain;
+        std::vector<std::uint8_t> before;
+        std::vector<std::uint8_t> after;
+        for (const kr::data::MapTile& tile : map.file.tiles) {
+            before.push_back(tile.height);
+        }
+        for (const std::uint8_t height : terrain.heights()) {
+            after.push_back(remakeHeight(height));
+        }
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                const bool lost = walkingHeightPass(before, terrain.vertexWidth(), x, y) &&
+                                  !walkingHeightPass(after, terrain.vertexWidth(), x, y);
+                steeper += lost ? 1U : 0U;
+            }
+        }
+
+        // Every placed house goes into the world.
+        kr::sim::World world(terrain, houseTypes());
+        for (const MissionHouse& house : result.map->houses) {
+            CHECK_FALSE(world.insertBuiltHouse(house.type, house.owner, house.x, house.y).empty());
+        }
+    }
+    CHECK(houses > 0);
+    WARN(std::to_string(missions) + " missions: " + std::to_string(houses) + " houses placed, " +
+         std::to_string(rejected) + " rejected; " + std::to_string(steeper) +
+         " tiles lost hpWalking (EnsureWalkable is not modelled)");
+    for (const auto& [reason, count] : reasons) {
+        WARN(std::to_string(count) + " x " + reason);
+    }
+}

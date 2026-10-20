@@ -111,7 +111,7 @@ namespace kr::game {
         const auto kinds = terrain.kinds();
         render::SavedTerrainLook look{std::move(looks.looks),
                                       std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
-        return {.map = OriginalMap{std::move(terrain), std::move(look)}, .error = {}, .mission = {}};
+        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}}, .error = {}, .mission = {}};
     }
 
     OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions,
@@ -129,8 +129,11 @@ namespace kr::game {
             remakeHeights.push_back(tile.height);
         }
         // Fields live in the saved look for now; they move to sim state when fields grow.
-        result.mission =
+        detail::MissionTerrainResult applied =
             detail::applyMissionTerrain(mission, rules, terrain, result.map->look.looks, remakeHeights);
+        result.mission = std::move(applied.stats);
+        result.map->houses = std::move(applied.houses);
+        result.map->playerColors = applied.playerColors;
         for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
             for (std::int32_t x = 0; x < terrain.vertexWidth(); ++x) {
                 terrain.setVertexHeight(x, y, scaleMapHeight(remakeHeights[terrain.vertexIndex(x, y)]));

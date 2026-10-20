@@ -1,0 +1,129 @@
+#include "archive_helpers.hpp"
+
+#include <kr/data/house_types.hpp>
+#include <kr/sim/world.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+using kr::core::ReadError;
+using kr::sim::EntityId;
+using kr::sim::House;
+using kr::sim::Terrain;
+using kr::sim::TileLock;
+using kr::sim::World;
+using kr::sim::test::hashOfState;
+using kr::sim::test::loadState;
+using kr::sim::test::saveState;
+
+namespace {
+
+    kr::data::HousePlan plan(const std::array<std::string_view, 4>& rows) {
+        kr::data::HousePlan result{};
+        for (std::size_t row = 0; row < 4; ++row) {
+            for (std::size_t column = 0; column < 4; ++column) {
+                result[row][column] = static_cast<kr::data::HousePlanTile>(rows[row][column] - '0');
+            }
+        }
+        return result;
+    }
+
+    // Type 0: the storehouse plan, type 1: the iron mine plan.
+    kr::data::HouseTypeTable houseTypes() {
+        kr::data::HouseTypeTable table;
+        table.types.push_back({.id = 0,
+                               .key = "store",
+                               .scriptId = 11,
+                               .plan = plan({"0000", "1110", "1110", "1210"}),
+                               .mine = kr::data::MineKind::None});
+        table.types.push_back({.id = 1,
+                               .key = "iron_mine",
+                               .scriptId = 4,
+                               .plan = plan({"0000", "0000", "0000", "0121"}),
+                               .mine = kr::data::MineKind::Iron});
+        return table;
+    }
+
+    std::size_t houseTiles(const World& world) {
+        return static_cast<std::size_t>(
+            std::ranges::count(world.terrain().locks(), static_cast<std::uint8_t>(TileLock::House)));
+    }
+
+}
+
+TEST_CASE("insertBuiltHouse locks the plan tiles and adds the house", "[sim][world][house]") {
+    World world(Terrain(8, 8), houseTypes());
+    const EntityId<House> id = world.insertBuiltHouse(0, 3, 4, 5);
+    REQUIRE_FALSE(id.empty());
+    REQUIRE(world.houses().get(id) != nullptr);
+    CHECK(*world.houses().get(id) == House{.type = 0, .owner = 3, .x = 4, .y = 5});
+    CHECK(world.houses().size() == 1);
+    // Position (4, 5) is plan row 3, column 2: the plan covers x 2..4, y 3..5 (row 0 is empty).
+    for (std::int32_t y = 0; y < 8; ++y) {
+        for (std::int32_t x = 0; x < 8; ++x) {
+            const bool inPlan = x >= 2 && x <= 4 && y >= 3 && y <= 5;
+            CHECK(world.terrain().lockAt(x, y) == (inPlan ? TileLock::House : TileLock::None));
+        }
+    }
+    CHECK(world.terrainView().locks[world.terrainView().tileIndex(3, 4)] ==
+          static_cast<std::uint8_t>(TileLock::House));
+}
+
+TEST_CASE("insertBuiltHouse skips plan tiles outside the map", "[sim][world][house]") {
+    World world(Terrain(8, 8), houseTypes());
+    REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 1, 1).empty()); // plan x -1..1, y -1..1
+    CHECK(houseTiles(world) == 4);
+    CHECK(world.terrain().lockAt(0, 0) == TileLock::House);
+    CHECK(world.terrain().lockAt(1, 1) == TileLock::House);
+
+    REQUIRE_FALSE(world.insertBuiltHouse(1, 0, 7, 7).empty()); // iron mine: x 6..8, y 7
+    CHECK(houseTiles(world) == 6);
+    CHECK(world.terrain().lockAt(6, 7) == TileLock::House);
+    CHECK(world.terrain().lockAt(7, 7) == TileLock::House);
+    CHECK(world.houses().size() == 2);
+}
+
+TEST_CASE("insertBuiltHouse with an unknown type changes nothing", "[sim][world][house]") {
+    World world(Terrain(8, 8), houseTypes());
+    const auto before = hashOfState(world);
+    CHECK(world.insertBuiltHouse(2, 0, 4, 4).empty());
+    CHECK(World(Terrain(8, 8)).insertBuiltHouse(0, 0, 4, 4).empty()); // a world without house types
+    CHECK(world.houses().size() == 0);
+    CHECK(houseTiles(world) == 0);
+    CHECK(hashOfState(world) == before);
+}
+
+TEST_CASE("World save and load keep houses and locks; the hash covers them", "[sim][world][house][archive]") {
+    World original(Terrain(10, 10), houseTypes());
+    const auto empty = hashOfState(original);
+    original.insertBuiltHouse(0, 1, 4, 4);
+    original.insertBuiltHouse(1, 2, 8, 8);
+    CHECK(hashOfState(original) != empty);
+    const auto bytes = saveState(original);
+
+    World loaded(Terrain(1, 1), houseTypes());
+    REQUIRE(loadState(bytes, loaded) == ReadError::None);
+    CHECK(saveState(loaded) == bytes);
+    CHECK(hashOfState(loaded) == hashOfState(original));
+    CHECK(loaded.houses().size() == 2);
+    CHECK(houseTiles(loaded) == houseTiles(original));
+    CHECK(loaded.terrain().lockAt(3, 3) == TileLock::House);
+    std::vector<House> houses;
+    loaded.houses().forEach([&houses](EntityId<House>, const House& house) { houses.push_back(house); });
+    CHECK(houses == std::vector<House>{{.type = 0, .owner = 1, .x = 4, .y = 4},
+                                       {.type = 1, .owner = 2, .x = 8, .y = 8}});
+
+    // A house of a type the loading world does not define is rejected, and the world stays as it was.
+    kr::data::HouseTypeTable storeOnly = houseTypes();
+    storeOnly.types.pop_back();
+    World narrow(Terrain(2, 2), std::move(storeOnly));
+    const auto narrowBefore = saveState(narrow);
+    CHECK(loadState(bytes, narrow) == ReadError::InvalidValue);
+    CHECK(saveState(narrow) == narrowBefore);
+}

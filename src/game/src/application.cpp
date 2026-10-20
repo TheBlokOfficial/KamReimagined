@@ -1,8 +1,11 @@
 #include <kr/core/version.hpp>
+#include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/map_object_rules.hpp>
+#include <kr/data/palette.hpp>
+#include <kr/data/player_colors.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
@@ -129,6 +132,10 @@ namespace kr::game {
             // mission is left out.
             data::TerrainKindTable terrainKinds;
             std::optional<data::MapObjectRuleTable> objectRules;
+            // Empty = missions place no houses; no colours = all black until the mission sets them.
+            data::HouseTypeTable houseTypes;
+            std::vector<data::Rgb8> playerColors;
+            std::optional<data::Palette> palette; // pal0.bbm for SET_MAP_COLOR
         };
 
         // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
@@ -171,6 +178,34 @@ namespace kr::game {
             } else {
                 std::fprintf(stderr, "warning: %s; map missions are not loaded\n",
                              objectRules.error.toString().c_str());
+            }
+            auto houseTypes = data::readHouseTypes(options.dataDir / "houses" / "houses.json");
+            if (houseTypes.ok()) {
+                assets.houseTypes = std::move(houseTypes.table);
+            } else {
+                std::fprintf(stderr, "warning: %s; missions place no houses\n",
+                             houseTypes.error.toString().c_str());
+            }
+            auto playerColors = data::readPlayerColors(options.dataDir / "players" / "player_colors.json");
+            if (playerColors.ok()) {
+                assets.playerColors = std::move(playerColors.colors);
+            } else {
+                std::fprintf(stderr, "warning: %s; players have no default colours\n",
+                             playerColors.error.toString().c_str());
+            }
+        }
+
+        void loadPalette(const std::filesystem::path& kamDir, StartupAssets& assets) {
+            const std::filesystem::path path = kamDir / "data" / "gfx" / "pal0.bbm";
+            auto palette = data::readPalette(path);
+            if (palette.ok()) {
+                assets.palette = palette.colors;
+            } else {
+                std::fprintf(
+                    stderr, "warning: cannot load '%s': %s; SET_MAP_COLOR is ignored\n",
+                    path.string().c_str(),
+                    (palette.message.empty() ? std::string(data::toString(palette.error)) : palette.message)
+                        .c_str());
             }
         }
 
@@ -233,9 +268,13 @@ namespace kr::game {
                                  .mapElements = {},
                                  .mapElementsLoaded = false,
                                  .terrainKinds = terrainKinds.table,
-                                 .objectRules = std::nullopt};
+                                 .objectRules = std::nullopt,
+                                 .houseTypes = {},
+                                 .playerColors = {},
+                                 .palette = std::nullopt};
             loadMapObjectAssets(kamDir, assets);
             loadOptionalGameData(options, assets);
+            loadPalette(kamDir, assets);
             return assets;
         }
 
@@ -258,8 +297,13 @@ namespace kr::game {
             if (!assets.objectRules || !assets.mapElementsLoaded) {
                 return loadMapFile(mapPath, assets.transitions, nullptr, missionNote);
             }
-            const MissionTerrainRules rules{*assets.objectRules, assets.terrainKinds, assets.tileDefinitions,
-                                            assets.mapElements};
+            const MissionTerrainRules rules{*assets.objectRules,
+                                            assets.terrainKinds,
+                                            assets.tileDefinitions,
+                                            assets.mapElements,
+                                            assets.houseTypes,
+                                            assets.playerColors,
+                                            assets.palette ? &*assets.palette : nullptr};
             return loadMapFile(mapPath, assets.transitions, &rules, missionNote);
         }
 
@@ -268,7 +312,7 @@ namespace kr::game {
         std::optional<OriginalMap> loadStartingMap(const ApplicationOptions& options,
                                                    const StartupAssets& assets, std::string& error) {
             if (options.mapPath.empty()) {
-                return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.seed}), {}};
+                return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.seed}), {}, {}, {}};
             }
             std::string missionNote;
             OriginalMapResult loaded = loadMapWithMission(options.mapPath, assets, missionNote);
@@ -280,22 +324,39 @@ namespace kr::game {
                 std::fprintf(stderr, "warning: %s; the map starts without its mission\n",
                              missionNote.c_str());
             } else {
-                std::fprintf(stderr, "mission: %zu road tiles, %zu fields\n", loaded.mission.roads,
-                             loaded.mission.fields);
+                for (const std::string& warning : loaded.mission.warnings) {
+                    std::fprintf(stderr, "mission warning: %s\n", warning.c_str());
+                }
+                std::fprintf(stderr, "mission: %zu road tiles, %zu fields, %zu houses (%zu rejected)\n",
+                             loaded.mission.roads, loaded.mission.fields, loaded.mission.houses,
+                             loaded.mission.housesRejected);
             }
             return std::move(loaded.map);
+        }
+
+        // The mission import already checked every place, so a house that does not go in is a bug.
+        sim::World buildWorld(sim::Terrain terrain, data::HouseTypeTable houseTypes,
+                              const std::vector<MissionHouse>& houses) {
+            sim::World world(std::move(terrain), std::move(houseTypes));
+            for (const MissionHouse& house : houses) {
+                if (world.insertBuiltHouse(house.type, house.owner, house.x, house.y).empty()) {
+                    std::fprintf(stderr, "warning: house type %u at %d,%d was not inserted\n",
+                                 static_cast<unsigned>(house.type), house.x, house.y);
+                }
+            }
+            return world;
         }
 
         class Application {
         public:
             Application(platform::Window window, render::TerrainRenderer terrainRenderer,
                         std::optional<render::MapObjectLayer> mapObjects, const ApplicationOptions& options,
-                        OriginalMap start)
+                        sim::World world, render::SavedTerrainLook look)
                 : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
-                  m_world(std::move(start.terrain)), m_terrainRenderer(std::move(terrainRenderer)),
+                  m_world(std::move(world)), m_terrainRenderer(std::move(terrainRenderer)),
                   m_mapObjects(std::move(mapObjects)) {
                 const sim::TerrainView terrain = m_world.terrainView();
-                m_terrainRenderer.setTerrain(terrain, options.seed, std::move(start.look));
+                m_terrainRenderer.setTerrain(terrain, options.seed, std::move(look));
                 m_cameraMap = cameraMap(terrain);
                 m_camera.centreX = static_cast<float>(terrain.width) * 0.5F;
                 m_camera.centreY = static_cast<float>(terrain.height) * 0.5F;
@@ -503,9 +564,11 @@ namespace kr::game {
             return 1;
         }
         auto mapObjects = createMapObjectLayer(*assets);
+        sim::World world =
+            buildWorld(std::move(start->terrain), std::move(assets->houseTypes), start->houses);
         assets.reset(); // the tileset and the trees now live on the GPU
         Application application(std::move(*created.window), std::move(*terrainRenderer.renderer),
-                                std::move(mapObjects), options, std::move(*start));
+                                std::move(mapObjects), options, std::move(world), std::move(start->look));
         return application.run();
     }
 
