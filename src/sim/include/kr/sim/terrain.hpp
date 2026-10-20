@@ -133,9 +133,17 @@ namespace kr::sim {
             return {m_width, m_height, m_heights, m_kinds, m_objects, m_overlays};
         }
 
+        // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive
+        // and HashArchive. A load is rejected unless the edges are in 1..kMaxEdge, the arrays match them and
+        // every kind and overlay is known; a failed load leaves `self` unchanged.
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self);
+
+        // Same as visit() with a HashArchive.
         void hashState(core::StateHasher& hasher) const noexcept;
 
     private:
+        template <class Ar, class Self> static void visitFields(Ar& ar, Self& self);
+
         std::int32_t m_width = 0;
         std::int32_t m_height = 0;
         std::vector<std::uint8_t> m_heights;

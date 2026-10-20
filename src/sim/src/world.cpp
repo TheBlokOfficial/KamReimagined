@@ -1,4 +1,4 @@
-#include <kr/core/state_hasher.hpp>
+#include <kr/core/archive.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -66,9 +66,36 @@ namespace kr::sim {
         dirty.include(x, y, TerrainDirtyMask::Height);
     }
 
+    template <class Ar, class Self> void World::visitFields(Ar& ar, Self& self) {
+        ar.marker("world");
+        ar.value(self.m_tick);
+        Terrain::visit(ar, self.m_terrain);
+    }
+
+    template <class Ar, class Self> void World::visit(Ar& ar, Self& self) {
+        if constexpr (Ar::kLoading) {
+            World loaded(Terrain(1, 1));
+            visitFields(ar, loaded);
+            if (ar.ok()) {
+                // Every vertex may differ from what consumers built before the load.
+                const Terrain& terrain = loaded.m_terrain;
+                loaded.m_lastTerrainDirty =
+                    TerrainDirty{.rect = {0, 0, terrain.vertexWidth(), terrain.vertexHeight()},
+                                 .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind};
+                self = std::move(loaded);
+            }
+        } else {
+            visitFields(ar, self);
+        }
+    }
+
+    template void World::visit<core::SaveArchive, const World>(core::SaveArchive&, const World&);
+    template void World::visit<core::LoadArchive, World>(core::LoadArchive&, World&);
+    template void World::visit<core::HashArchive, const World>(core::HashArchive&, const World&);
+
     void World::hashState(core::StateHasher& hasher) const noexcept {
-        hasher.add(m_tick);
-        m_terrain.hashState(hasher);
+        core::HashArchive archive(hasher);
+        visit(archive, *this);
     }
 
 }

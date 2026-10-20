@@ -8,7 +8,8 @@ kr_add_tests(core
         core/fixed_test.cpp
         core/random_test.cpp
         core/state_hasher_test.cpp
-        core/binary_stream_test.cpp)
+        core/binary_stream_test.cpp
+        core/archive_test.cpp)
 
 kr_add_tests(data
     SOURCES
@@ -35,7 +36,9 @@ kr_add_tests(sim
     SOURCES
         sim/terrain_generator_test.cpp
         sim/terrain_test.cpp
-        sim/world_test.cpp)
+        sim/world_test.cpp
+        sim/pool_test.cpp
+        sim/state_archive_test.cpp)
 
 # Window-free parts only: tests must not need a display or a GL driver.
 kr_add_tests(platform
