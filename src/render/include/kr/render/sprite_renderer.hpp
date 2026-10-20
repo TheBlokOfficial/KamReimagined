@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/color.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/render/terrain_renderer.hpp>
 
@@ -31,13 +32,26 @@ namespace kr::render {
     // Geometry of every slot of an archive, indexed like `sprites` (sprite number - 1).
     [[nodiscard]] std::vector<SpriteGeometry> spriteGeometry(std::span<const data::RxxSprite> sprites);
 
+    // SpriteInstance::sprite packs the global slot (low 24 bits) with a team colour index (high 8 bits), so a
+    // renderer holds at most kMaxSprites slots over all its archives.
+    inline constexpr std::uint32_t kSpriteSlotBits = 24;
+    inline constexpr std::uint32_t kMaxSprites = std::uint32_t{1} << kSpriteSlotBits;
+    inline constexpr std::uint32_t kSpriteSlotMask = kMaxSprites - 1;
+
+    // `slot` with team colour `team`: 0 draws the sprite as it is, k >= 1 paints its team mask with colour
+    // k - 1 of SpriteRenderer::setTeamColors.
+    [[nodiscard]] constexpr std::uint32_t spriteWithTeam(std::uint32_t slot, std::uint8_t team) noexcept {
+        return (slot & kSpriteSlotMask) | (std::uint32_t{team} << kSpriteSlotBits);
+    }
+
     // One sprite to draw. The layout is the GPU buffer's (std430 ivec4).
     struct SpriteInstance {
         // Top-left corner in sprite pixels from map vertex (0, 0) at height 0, y down; the terrain lift is
         // already subtracted from y.
         std::int32_t x = 0;
         std::int32_t y = 0;
-        std::uint32_t sprite = 0; // archive slot, sprite number - 1
+        // Global slot (archive base + sprite number - 1) and team colour, see spriteWithTeam.
+        std::uint32_t sprite = 0;
         std::int32_t sortKey = 0; // draw order (smaller first); map objects use the foot y in sprite pixels
 
         friend bool operator==(const SpriteInstance&, const SpriteInstance&) = default;
@@ -65,17 +79,28 @@ namespace kr::render {
     // so no sprite edge touches another sprite.
     [[nodiscard]] SpriteAtlasLayout packSprites(std::span<const data::RxxSprite> sprites,
                                                 std::int32_t pageSize);
+    // The archives back to back in one layout; entries are indexed by global slot (ties by global slot).
+    [[nodiscard]] SpriteAtlasLayout packSprites(std::span<const std::span<const data::RxxSprite>> archives,
+                                                std::int32_t pageSize);
 
     struct SpriteRendererCreateResult;
 
-    // Draws sprites of one archive over the terrain: the archive packed into RGBA8 pages of one texture
-    // array, nearest texels, straight alpha blended SRC_ALPHA / ONE_MINUS_SRC_ALPHA, no depth test, no tint
-    // and no terrain light. One draw call per batch in the given order, so callers sort instances first.
+    // Draws sprites of one or more archives over the terrain: all archives packed together into RGBA8 pages
+    // of one texture array (team masks in an R8 array of the same layout), nearest texels, no depth test, no
+    // tint and no terrain light. One draw call per batch in the given order, so callers sort instances first.
+    //
+    // Blending is premultiplied (ONE / ONE_MINUS_SRC_ALPHA). The fragment is the base sprite blended with
+    // straight alpha a, then the team colour over it with the mask m (0 without a team), folded into one:
+    // rgb = base * a * (1 - m) + team * m, alpha = 1 - (1 - a)(1 - m); KaM Remake's two quads in one pass.
     // Needs a current GL context for its whole lifetime.
     class SpriteRenderer {
     public:
-        // Fails when the pages exceed GL_MAX_ARRAY_TEXTURE_LAYERS or a shader does not build. `pageSize` is
-        // capped at GL_MAX_TEXTURE_SIZE.
+        // Archive i's sprite number n is global slot archiveBase(i) + n - 1. Fails when the archives hold
+        // more than kMaxSprites slots, the pages exceed GL_MAX_ARRAY_TEXTURE_LAYERS or a shader does not
+        // build. `pageSize` is capped at GL_MAX_TEXTURE_SIZE.
+        [[nodiscard]] static SpriteRendererCreateResult
+        create(std::span<const std::span<const data::RxxSprite>> archives, std::int32_t pageSize = 2048);
+        // A single archive: global slot = sprite number - 1.
         [[nodiscard]] static SpriteRendererCreateResult create(std::span<const data::RxxSprite> sprites,
                                                                std::int32_t pageSize = 2048);
 
@@ -86,6 +111,11 @@ namespace kr::render {
         ~SpriteRenderer();
 
         [[nodiscard]] std::uint32_t pageCount() const noexcept;
+        // Global slot of archive `archive`'s first sprite; precondition: archive < number of archives.
+        [[nodiscard]] std::uint32_t archiveBase(std::size_t archive) const noexcept;
+
+        // Colours of team indices 1..colors.size(); an instance with a higher index draws without colour.
+        void setTeamColors(std::span<const data::Rgb8> colors);
 
         // Draws `instances` in order into the current framebuffer with the terrain's camera transform; the
         // caller sets glViewport to `viewport`. Instances of slots not in the atlas draw nothing.
