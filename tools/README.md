@@ -4,7 +4,8 @@ Narzędzia pomocnicze, każde w swoim podkatalogu (`tools/<name>/`), budowane ja
 
 Istniejące:
 - `session-metrics/session_metrics.ps1`: metryki sesji Claude Code (tokeny, wywołania, narzędzia, czas) z transkryptów
-  oraz ograniczone wycinki (`-Brief`, `-Find`). Wejście dla agenta `process-optimizer`. Skrypt PowerShell, nie jest
+  z typem agenta, `maxTurns` i flagami limitów, wejście ważone cache'em, oraz ograniczone wycinki (`-Brief`, `-Find`,
+  `-Timeline`). Wejście dla agenta `process-optimizer`. Skrypt PowerShell, nie jest
   częścią builda.
 
 Planowane:
