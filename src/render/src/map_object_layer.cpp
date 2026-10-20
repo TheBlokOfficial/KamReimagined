@@ -161,19 +161,4 @@ namespace kr::render {
             [](const SpriteInstance& a, const SpriteInstance& b) { return a.sortKey < b.sortKey; });
     }
 
-    MapObjectLayer::MapObjectLayer(SpriteRenderer renderer, std::vector<SpriteGeometry> sprites,
-                                   const MapElementTable& elements)
-        : m_renderer(std::move(renderer)), m_sprites(std::move(sprites)), m_elements(elements),
-          m_spriteExtent(mapObjectSpriteExtent(m_elements, m_sprites)) {
-    }
-
-    void MapObjectLayer::draw(const sim::TerrainView& view, const TerrainCamera& camera, Viewport viewport,
-                              std::uint32_t tick) {
-        m_instances.clear();
-        collectMapObjects(view, m_elements, m_sprites,
-                          mapObjectClip(camera, viewport, view.width, view.height, m_spriteExtent), tick,
-                          m_instances);
-        m_renderer.draw(m_instances, camera, viewport);
-    }
-
 }

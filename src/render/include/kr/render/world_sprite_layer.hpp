@@ -43,7 +43,8 @@ namespace kr::render {
     // the body's sort key: 40 * y - 20 + the lower bottom edge of StonePic and WoodPic, without the lift.
     // Sprites are global slots: `archiveBase` + houses.dat sprite index, `sprites` being the houses archive.
     // Skipped: unknown types, types without a houses.dat record (marketplace), houses without a body sprite,
-    // and animation frames whose slot is negative or empty.
+    // animations the type hides (HouseTypeDefinition::hiddenActions) and frames whose slot is negative or
+    // empty.
     void collectHouses(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
                        const data::HouseDatFile& houseDat, const data::HouseTypeTable& houseTypes,
                        std::span<const SpriteGeometry> sprites, std::uint32_t archiveBase,
@@ -53,8 +54,8 @@ namespace kr::render {
     // come first, as in KaM Remake.
     class WorldSpriteLayer {
     public:
-        // `renderer` was created from the archives {Trees_a.rxx, Houses_a.rxx} in this order; `trees` and
-        // `houses` are their geometry.
+        // `renderer` was created from exactly two archives, {Trees_a.rxx, Houses_a.rxx} in this order (either
+        // may be empty when its files are missing); `trees` and `houses` are their geometry.
         WorldSpriteLayer(SpriteRenderer renderer, std::vector<SpriteGeometry> trees,
                          std::vector<SpriteGeometry> houses, const MapElementTable& elements,
                          data::HouseDatFile houseDat, data::HouseTypeTable houseTypes);
