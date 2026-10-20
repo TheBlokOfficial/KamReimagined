@@ -1,0 +1,129 @@
+#pragma once
+
+#include <kr/data/unit_dat.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/sim/direction.hpp>
+#include <kr/sim/entity_id.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace kr::sim {
+
+    struct Group;
+
+    // Id of a data::UnitTypeDefinition (units.json); saved in game state, so ids never change.
+    enum class UnitType : std::uint8_t {};
+
+    // Owner of animals (KaM Remake HAND_ANIMAL); players own 0..kMaxPlayers-1 (house.hpp).
+    inline constexpr std::uint8_t kNatureOwner = 255;
+
+    // Unit type data World needs, by UnitType. Definitions, not state: neither saved nor hashed.
+    struct UnitDefinitions {
+        data::UnitTypeTable types;
+        std::vector<data::UnitStats> stats; // unit.dat stats of each type's record, patches applied
+
+        [[nodiscard]] bool knows(UnitType type) const noexcept {
+            const auto index = static_cast<std::size_t>(type);
+            return index < types.types.size() && index < stats.size();
+        }
+    };
+
+    // Pairs every type with its unit.dat record; a record missing from `dat` gives zero stats.
+    [[nodiscard]] UnitDefinitions makeUnitDefinitions(data::UnitTypeTable types,
+                                                      const data::UnitDatFile& dat);
+
+    // Actions and tasks are POD variants (ADR-0002 point 7); the movement ADR adds alternatives. The variant
+    // index is part of the save format, so alternatives are only ever appended.
+    struct StayAction {
+        friend bool operator==(const StayAction&, const StayAction&) = default;
+        template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
+    };
+    using UnitAction = std::variant<StayAction>;
+
+    struct NoTask {
+        friend bool operator==(const NoTask&, const NoTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
+    };
+    using UnitTask = std::variant<NoTask>;
+
+    // Animation loop (data::UnitAction) an action draws from.
+    [[nodiscard]] constexpr data::UnitAction animationOf(const StayAction& /*action*/) noexcept {
+        return data::UnitAction::Walk;
+    }
+    [[nodiscard]] inline data::UnitAction animationOf(const UnitAction& action) noexcept {
+        return std::visit([](const auto& a) { return animationOf(a); }, action);
+    }
+
+    namespace detail {
+
+        template <class Variant, std::size_t... I>
+        void emplaceAlternative(Variant& variant, std::size_t index, std::index_sequence<I...> /*all*/) {
+            static_cast<void>(((index == I ? (variant.template emplace<I>(), true) : false) || ...));
+        }
+
+        // Saves the alternative index as a u8, then the alternative.
+        template <class Ar, class Variant> void visitVariant(Ar& ar, Variant& variant) {
+            using Plain = std::remove_const_t<Variant>;
+            constexpr std::size_t kSize = std::variant_size_v<Plain>;
+            static_assert(kSize <= 256);
+            auto index = static_cast<std::uint8_t>(variant.index());
+            ar.value(index);
+            if constexpr (Ar::kLoading) {
+                ar.check(index < kSize);
+                if (!ar.ok()) {
+                    return;
+                }
+                emplaceAlternative(variant, index, std::make_index_sequence<kSize>{});
+            }
+            std::visit(
+                [&ar](auto& alternative) {
+                    std::remove_cvref_t<decltype(alternative)>::visit(ar, alternative);
+                },
+                variant);
+        }
+
+    }
+
+    // A person or an animal (ADR-0008 point 2). Enters the world only through World::insertUnit or
+    // World::insertGroup. Movement progress between tiles joins with the movement ADR.
+    struct Unit {
+        UnitType type{};
+        std::uint8_t owner = 0; // player index below kMaxPlayers, or kNatureOwner
+        TilePos tile;
+        Direction direction = Direction::N;
+        // Step of the current action's animation loop; state, because it follows the action history. Starts
+        // at the type's still frame for `direction`, so units placed together do not animate in lockstep.
+        std::uint32_t animStep = 0;
+        std::int32_t condition = 0; // ticks until hunger
+        std::int16_t hitPoints = 0;
+        std::uint8_t fishCount = 0;
+        EntityId<Group> group; // empty, or the group whose members list this unit
+        UnitAction action;
+        UnitTask task;
+
+        friend bool operator==(const Unit&, const Unit&) = default;
+
+        // Archive description (core/archive.hpp). Type, owner, tile and group are checked by World.
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.type);
+            ar.value(self.owner);
+            ar.value(self.tile.x);
+            ar.value(self.tile.y);
+            ar.value(self.direction);
+            ar.check(static_cast<std::int32_t>(self.direction) < kDirectionCount);
+            ar.value(self.animStep);
+            ar.value(self.condition);
+            ar.value(self.hitPoints);
+            ar.value(self.fishCount);
+            EntityId<Group>::visit(ar, self.group);
+            detail::visitVariant(ar, self.action);
+            detail::visitVariant(ar, self.task);
+        }
+    };
+
+}

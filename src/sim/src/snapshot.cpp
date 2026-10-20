@@ -1,0 +1,40 @@
+#include <kr/core/fixed.hpp>
+#include <kr/sim/snapshot.hpp>
+
+#include <algorithm>
+
+namespace kr::sim {
+
+    void UnitSnapshot::resize(std::size_t slots) {
+        generation.resize(slots, 0);
+        posX.resize(slots, 0);
+        posY.resize(slots, 0);
+        direction.resize(slots, Direction::N);
+        animId.resize(slots, data::UnitAction::Walk);
+        animStep.resize(slots, 0);
+        owner.resize(slots, 0);
+        flags.resize(slots, kNoInterpolate);
+    }
+
+    void UnitSnapshot::write(EntityId<Unit> id, const Unit& unit, std::uint8_t entryFlags) {
+        if (id.slot >= size()) {
+            resize(std::size_t{id.slot} + 1);
+        }
+        generation[id.slot] = id.generation;
+        posX[id.slot] = core::Fixed::fromInt(unit.tile.x).raw();
+        posY[id.slot] = core::Fixed::fromInt(unit.tile.y).raw();
+        direction[id.slot] = unit.direction;
+        animId[id.slot] = animationOf(unit.action);
+        animStep[id.slot] = unit.animStep;
+        owner[id.slot] = unit.owner;
+        flags[id.slot] = entryFlags;
+    }
+
+    void UnitSnapshot::capture(const Pool<Unit>& units, std::uint8_t entryFlags) {
+        resize(units.slotCount());
+        // Freed slots must not keep the generation of their last unit.
+        std::fill(generation.begin(), generation.end(), 0U);
+        units.forEach([&](EntityId<Unit> id, const Unit& unit) { write(id, unit, entryFlags); });
+    }
+
+}

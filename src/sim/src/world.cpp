@@ -2,6 +2,7 @@
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -52,10 +53,165 @@ namespace kr::sim {
             return valid;
         }
 
+        [[maybe_unused]] Passability passabilityOf(data::UnitPassability passability) noexcept {
+            switch (passability) {
+            case data::UnitPassability::Walk:
+                return Passability::Walk;
+            case data::UnitPassability::Wolf:
+                return Passability::Wolf;
+            case data::UnitPassability::Fish:
+                return Passability::Fish;
+            case data::UnitPassability::Crab:
+                return Passability::Crab;
+            }
+            return Passability::Walk;
+        }
+
+        [[nodiscard]] bool isUnitOwner(std::uint8_t owner) noexcept {
+            return owner < kMaxPlayers || owner == kNatureOwner;
+        }
+
+        // The invariants insertUnit and insertGroup keep, for a loaded world: known types, valid owners, at
+        // most one unit per tile inside the map, every group non-empty and listing exactly the units whose
+        // `group` names it, owned by the group's owner.
+        bool unitsMatchGroups(const Terrain& terrain, const Pool<Unit>& units, const Pool<Group>& groups,
+                              const UnitDefinitions& definitions) {
+            UnitOccupancy occupancy(terrain.width(), terrain.height());
+            if (!occupancy.rebuild(units)) {
+                return false;
+            }
+            bool valid = true;
+            std::vector<std::uint8_t> listed(units.slotCount(), 0);
+            groups.forEach([&](EntityId<Group> id, const Group& group) {
+                valid = valid && group.owner < kMaxPlayers && !group.members.empty();
+                for (const EntityId<Unit> member : group.members) {
+                    const Unit* unit = units.get(member);
+                    if (!valid || unit == nullptr || unit->group != id || unit->owner != group.owner ||
+                        listed[member.slot] != 0) {
+                        valid = false;
+                        return;
+                    }
+                    listed[member.slot] = 1;
+                }
+            });
+            units.forEach([&](EntityId<Unit> id, const Unit& unit) {
+                valid = valid && definitions.knows(unit.type) && isUnitOwner(unit.owner) &&
+                        unit.group.empty() == (listed[id.slot] == 0);
+            });
+            return valid;
+        }
+
+        // Tiles a house plan at (x, y) can cover.
+        TileRect planRect(std::int32_t x, std::int32_t y) noexcept {
+            const std::int32_t x0 = x - static_cast<std::int32_t>(data::kHousePlanPositionColumn);
+            const std::int32_t y0 = y - static_cast<std::int32_t>(data::kHousePlanPositionRow);
+            const auto size = static_cast<std::int32_t>(data::kHousePlanSize);
+            return {x0, y0, x0 + size, y0 + size};
+        }
+
     }
 
-    World::World(Terrain terrain, data::HouseTypeTable houseTypes)
-        : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)) {
+    World::World(Terrain terrain, data::HouseTypeTable houseTypes, UnitDefinitions units,
+                 PassabilityRules passabilityRules)
+        : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
+          m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)) {
+        rebuildCaches();
+    }
+
+    void World::rebuildCaches() {
+        m_passability.rebuild(m_terrain, m_passabilityRules);
+        m_occupancy = UnitOccupancy(m_terrain.width(), m_terrain.height());
+        [[maybe_unused]] const bool valid = m_occupancy.rebuild(m_units);
+        assert(valid && "World: units overlap");
+        m_previousSnapshot = {};
+        m_currentSnapshot.capture(m_units, kNoInterpolate);
+        matchSnapshotSizes();
+    }
+
+    bool World::occupancyMatchesUnits() const {
+        UnitOccupancy rebuilt(m_terrain.width(), m_terrain.height());
+        return rebuilt.rebuild(m_units) && rebuilt == m_occupancy;
+    }
+
+    EntityId<Unit> World::unitAt(TilePos tile) const noexcept {
+        if (!m_occupancy.contains(tile) || m_occupancy.isFree(tile)) {
+            return {};
+        }
+        return m_units.idAt(m_occupancy.occupantAt(tile) - 1);
+    }
+
+    bool World::canPlaceUnit(UnitType type, TilePos tile) const noexcept {
+        return m_unitDefinitions.knows(type) && m_occupancy.contains(tile) && m_occupancy.isFree(tile);
+    }
+
+    EntityId<Unit> World::createUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
+                                     std::int32_t condition, EntityId<Group> group) {
+        const auto typeIndex = static_cast<std::size_t>(type);
+        assert(m_passability.passable(tile.x, tile.y,
+                                      passabilityOf(m_unitDefinitions.types.types[typeIndex].passability)) &&
+               "World: unit placed on a tile its type cannot stand on");
+        const Unit unit{
+            .type = type,
+            .owner = owner,
+            .tile = tile,
+            .direction = direction,
+            .animStep = m_unitDefinitions.types.render.stillFrames[static_cast<std::size_t>(direction)],
+            .condition = condition,
+            .hitPoints = m_unitDefinitions.stats[typeIndex].hitPoints,
+            .fishCount = 0,
+            .group = group,
+            .action = StayAction{},
+            .task = NoTask{},
+        };
+        const EntityId<Unit> id = m_units.create(unit);
+        assert(!id.empty());
+        m_occupancy.place(tile, id.slot);
+        m_currentSnapshot.write(id, unit, kNoInterpolate);
+        matchSnapshotSizes();
+        return id;
+    }
+
+    EntityId<Unit> World::insertUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
+                                     std::int32_t condition) {
+        if (!canPlaceUnit(type, tile) || !isUnitOwner(owner) ||
+            static_cast<std::int32_t>(direction) >= kDirectionCount || m_units.capacityLeft() == 0) {
+            return {};
+        }
+        return createUnit(type, owner, tile, direction, condition, {});
+    }
+
+    EntityId<Group> World::insertGroup(std::uint8_t owner, Direction direction, std::uint8_t unitsPerRow,
+                                       std::span<const MemberPlacement> members) {
+        if (owner >= kMaxPlayers || static_cast<std::int32_t>(direction) >= kDirectionCount ||
+            unitsPerRow == 0 || members.empty() || members.size() > Group::kMaxMembers ||
+            members.size() > m_units.capacityLeft() || m_groups.capacityLeft() == 0) {
+            return {};
+        }
+        std::vector<std::size_t> tiles;
+        tiles.reserve(members.size());
+        for (const MemberPlacement& member : members) {
+            if (!canPlaceUnit(member.type, member.tile)) {
+                return {};
+            }
+            tiles.push_back(m_terrain.tileIndex(member.tile.x, member.tile.y));
+        }
+        std::ranges::sort(tiles);
+        if (std::ranges::adjacent_find(tiles) != tiles.end()) {
+            return {};
+        }
+
+        const EntityId<Group> id = m_groups.create(Group{.owner = owner,
+                                                         .direction = direction,
+                                                         .unitsPerRow = unitsPerRow,
+                                                         .bornTick = m_tick,
+                                                         .members = {}});
+        std::vector<EntityId<Unit>> created;
+        created.reserve(members.size());
+        for (const MemberPlacement& member : members) {
+            created.push_back(createUnit(member.type, owner, member.tile, direction, member.condition, id));
+        }
+        m_groups.get(id)->members = std::move(created);
+        return id;
     }
 
     EntityId<House> World::insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
@@ -71,6 +227,7 @@ namespace kr::sim {
                         [this](std::int32_t tileX, std::int32_t tileY) {
                             m_terrain.setTileLock(tileX, tileY, TileLock::House);
                         });
+        m_passability.update(m_terrain, m_passabilityRules, planRect(x, y));
         return id;
     }
 
@@ -88,6 +245,24 @@ namespace kr::sim {
         }
         m_pending.clear();
         m_lastTerrainDirty = dirty;
+        if (!dirty.empty()) {
+            // A vertex is a corner of the four tiles around it.
+            m_passability.update(
+                m_terrain, m_passabilityRules,
+                TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
+        }
+
+        // O(map) per tick, debug only: the grid is a cache of the pool (ADR-0008 point 2).
+        assert(occupancyMatchesUnits() && "World: occupancy grid diverged from the units");
+        std::swap(m_previousSnapshot, m_currentSnapshot);
+        m_currentSnapshot.capture(m_units, 0);
+        matchSnapshotSizes();
+    }
+
+    // The current snapshot only grows (the unit pool never shrinks), so growing the previous one with free
+    // slots keeps the view's equal-size guarantee.
+    void World::matchSnapshotSizes() {
+        m_previousSnapshot.resize(m_currentSnapshot.size());
     }
 
     void World::apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept {
@@ -144,13 +319,25 @@ namespace kr::sim {
                 ar.check(housesMatchTerrain(self.m_terrain, self.m_houses, self.m_houseTypes));
             }
         }
+        if (!ar.ok()) {
+            return;
+        }
+        Pool<Unit>::visit(ar, self.m_units);
+        Pool<Group>::visit(ar, self.m_groups);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                ar.check(
+                    unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_unitDefinitions));
+            }
+        }
     }
 
     template <class Ar, class Self> void World::visit(Ar& ar, Self& self) {
         if constexpr (Ar::kLoading) {
-            World loaded(Terrain(1, 1), self.m_houseTypes);
+            World loaded(Terrain(1, 1), self.m_houseTypes, self.m_unitDefinitions, self.m_passabilityRules);
             visitFields(ar, loaded);
             if (ar.ok()) {
+                loaded.rebuildCaches();
                 // Every vertex may differ from what consumers built before the load.
                 const Terrain& terrain = loaded.m_terrain;
                 loaded.m_lastTerrainDirty =
