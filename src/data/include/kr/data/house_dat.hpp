@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kr/data/anim_loop.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -23,8 +25,8 @@ namespace kr::data {
     // applied, and the fields KaM Remake never reads (a1, a5, SizeArea, SizeX/Y, sx2, sy2, Foot1, Foot2) are
     // skipped.
 
-    inline constexpr std::size_t kHouseAnimMaxSteps = 30;
-    inline constexpr std::size_t kHouseAnimLoopBytes = 70;
+    inline constexpr std::size_t kHouseAnimMaxSteps = kAnimLoopMaxSteps;
+    inline constexpr std::size_t kHouseAnimLoopBytes = kAnimLoopBytes;
     inline constexpr std::size_t kHouseDatBeastLoops = 30; // [house 2][beast 5][age 3]
     inline constexpr std::size_t kHouseDatRecordCount = 29;
     inline constexpr std::size_t kHouseDatRecordBytes = 1688;
@@ -59,14 +61,8 @@ namespace kr::data {
         Fire8,
     };
 
-    struct HouseAnimLoop {
-        std::array<std::int16_t, kHouseAnimMaxSteps> steps{}; // as stored, including entries past `count`
-        std::uint16_t count = 0;                              // 0..kHouseAnimMaxSteps; 0 = no animation
-        std::int32_t moveX = 0;                               // pixels relative to the house anchor
-        std::int32_t moveY = 0;
-
-        friend bool operator==(const HouseAnimLoop&, const HouseAnimLoop&) = default;
-    };
+    // moveX/moveY are pixels relative to the house anchor.
+    using HouseAnimLoop = AnimLoop;
 
     struct HouseBuildSupplyOffset {
         std::int32_t moveX = 0;
