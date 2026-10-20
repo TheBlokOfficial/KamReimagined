@@ -155,7 +155,7 @@ namespace kr::game::detail {
         return m_passability.walkConnectAt(tile.x, tile.y, sim::Passability::Walk);
     }
 
-    // KaM Remake FindPlaceForUnit. Its map size MapX x MapY is our vertex grid, so every tile is placeable.
+    // KaM Remake FindPlaceForUnit; every tile of ours is placeable (sim::isPlaceableTile).
     std::optional<sim::TilePos> MissionUnits::findTile(sim::TilePos desired, std::size_t type,
                                                        sim::AreaId area) const {
         const sim::Passability passability = passabilityOf(m_rules.units->types.types[type].passability);
@@ -168,8 +168,7 @@ namespace kr::game::detail {
                     m_passability.walkConnectAt(tile.x, tile.y, sim::Passability::Walk) == area) &&
                    !(avoidsFields && m_state.cropField(tile));
         };
-        return sim::findPlace(desired, m_state.terrain.vertexWidth(), m_state.terrain.vertexHeight(),
-                              canStand);
+        return sim::findPlace(desired, m_state.terrain.width(), m_state.terrain.height(), canStand);
     }
 
     void MissionUnits::warn(const data::MissionCommand& command, std::optional<std::int32_t> hand,
@@ -337,9 +336,8 @@ namespace kr::game::detail {
         const std::int32_t condition = drawCondition(stream);
         const sim::AreaId area = walkAreaOf(origin);
         for (std::int32_t i = 0; i < count; ++i) {
-            const sim::GroupPosition position =
-                sim::positionInGroup(origin, group.direction, i, unitsPerRow, m_state.terrain.vertexWidth(),
-                                     m_state.terrain.vertexHeight());
+            const sim::GroupPosition position = sim::positionInGroup(
+                origin, group.direction, i, unitsPerRow, m_state.terrain.width(), m_state.terrain.height());
             if (!position.fits) {
                 continue;
             }

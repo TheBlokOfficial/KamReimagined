@@ -49,7 +49,6 @@ namespace kr::game {
         sim::Direction direction = sim::Direction::S;
         std::int32_t condition = 0;
         // Fish only: fish in the shoal (SET_UNIT's fourth parameter 1..255, else 10); 0 for other types.
-        // World::insertUnit has no parameter for it yet, so it stays here until it gets one.
         std::uint8_t fishCount = 0;
 
         friend bool operator==(const MissionUnit&, const MissionUnit&) = default;
@@ -152,7 +151,7 @@ namespace kr::game {
     };
 
     // Inserts the map's houses into `world`, then its units and groups interleaved in mission order, so unit
-    // slots follow the order KaM Remake creates them in. Fish counts are not carried over yet (MissionUnit).
+    // slots follow the order KaM Remake creates them in.
     PopulateFailures populateWorld(sim::World& world, const OriginalMap& map);
 
     // The map file at `mapPath` with its mission, as the game starts it (--map): the mission script is the

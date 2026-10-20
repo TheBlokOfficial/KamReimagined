@@ -208,7 +208,9 @@ namespace kr::game {
         auto group = map.groups.begin();
         while (unit != map.units.end() || group != map.groups.end()) {
             if (group == map.groups.end() || (unit != map.units.end() && unit->command < group->command)) {
-                if (world.insertUnit(unit->type, unit->owner, unit->tile, unit->direction, unit->condition)
+                if (world
+                        .insertUnit(unit->type, unit->owner, unit->tile, unit->direction, unit->condition,
+                                    unit->fishCount)
                         .empty()) {
                     ++failures.units;
                 }

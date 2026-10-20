@@ -247,7 +247,10 @@ TEST_CASE("Fish need water of the asked tile's area", "[game][mission][units]") 
         CHECK(unit.owner == kr::sim::kNatureOwner);
     }
     CHECK(result.mission.animals == 3);
-    populate(result);
+    // The shoal size goes into World.
+    const kr::sim::World world = populate(result);
+    CHECK(world.units().get(world.unitAt({7, 7}))->fishCount == 10);
+    CHECK(world.units().get(world.unitAt({8, 8}))->fishCount == 40);
 }
 
 TEST_CASE("51 taken tiles leave the next unit out and the mission goes on", "[game][mission][units]") {
@@ -475,48 +478,30 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World", "[g
         total.unitsRejected += result.mission.unitsRejected;
         total.housesRejectedByUnits += result.mission.housesRejectedByUnits;
 
-        // World judges the final terrain (roads laid, Terrain heights): every unit must stand where it may,
-        // else its debug assertion would stop the insertion below.
-        kr::sim::World houses(result.map->terrain, houseTypes(), definitions, passabilityRules);
-        for (const kr::game::MissionHouse& house : result.map->houses) {
-            static_cast<void>(houses.insertBuiltHouse(house.type, house.owner, house.x, house.y));
-        }
-        std::size_t missionNotPassable = 0;
-        const auto check = [&](UnitType type, TilePos tile) {
-            if (!houses.passability().passable(tile.x, tile.y, passabilityOf(type))) {
-                ++missionNotPassable;
-                if (examples.size() < 600) {
-                    examples += entry.path().stem().string() + " type " +
-                                std::to_string(static_cast<int>(type)) + " at " + std::to_string(tile.x) +
-                                "," + std::to_string(tile.y) + "; ";
-                }
+        kr::sim::World world(result.map->terrain, houseTypes(), definitions, passabilityRules);
+        CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+        CHECK(world.units().size() == result.mission.units);
+        CHECK(world.groups().size() == result.mission.groups);
+        // World judges the final terrain (roads laid, Terrain heights), which the import never saw.
+        world.units().forEach([&](auto, const kr::sim::Unit& unit) {
+            if (!world.passability().passable(unit.tile.x, unit.tile.y, passabilityOf(unit.type))) {
+                ++notPassable;
+                examples += entry.path().stem().string() + " type " +
+                            std::to_string(static_cast<int>(unit.type)) + " at " +
+                            std::to_string(unit.tile.x) + "," + std::to_string(unit.tile.y) + "; ";
             }
-        };
-        for (const MissionUnit& unit : result.map->units) {
-            check(unit.type, unit.tile);
-        }
-        for (const kr::game::MissionGroup& group : result.map->groups) {
-            for (const auto& member : group.members) {
-                check(member.type, member.tile);
-            }
-        }
-        notPassable += missionNotPassable;
-        if (missionNotPassable == 0) {
-            kr::sim::World world(result.map->terrain, houseTypes(), definitions, passabilityRules);
-            CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
-            CHECK(world.units().size() == result.mission.units);
-            CHECK(world.groups().size() == result.mission.groups);
-        }
+        });
     }
     INFO(examples);
     CHECK(missions > 0);
     CHECK(total.units > 0);
     CHECK(total.groups > 0);
     CHECK(total.animals > 0);
-    // Known divergence, open for decision: KaM Remake lays the script's roads after every unit, so 6 crabs
-    // (OFL06, TBK06, HFV08) and 3 people (SUS04, THA02) stand where the final terrain no longer lets them.
-    // Those missions skip the World insertion above; World's debug assertion would stop them.
-    CHECK(notPassable <= 9);
+    // KaM Remake lays the script's roads after every unit and keeps the units where they stand, so these
+    // 9 end on tiles the final terrain no longer lets them on (ADR-0008 point 4): crabs (type 32) on roads
+    // in OFL06 (90,16), TBK06 (29,17), (29,13), HFV08 (73,76), (68,64), (104,35); people on slopes next to
+    // flattened roads in SUS04 (type 13 at 150,30; type 3 at 144,40) and THA02 (type 17 at 97,107).
+    CHECK(notPassable == 9);
     WARN(std::to_string(missions) + " missions: " + std::to_string(total.units) + " units (" +
          std::to_string(total.animals) + " animals) in " + std::to_string(total.groups) +
          " groups and alone, " + std::to_string(total.unitsRejected) + " left out, " +

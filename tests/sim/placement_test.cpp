@@ -141,16 +141,16 @@ TEST_CASE("Group positions report off-map members and clamp to placeable tiles",
     CHECK_FALSE(left.fits);
     CHECK(left.tile == TilePos{0, 0});
 
-    // The last column and row (index width - 1, height - 1) are not placeable, as in KaM Remake.
-    const auto lastFitting = positionInGroup({7, 6}, Direction::N, 3, 5, kWidth, kHeight);
+    // Every tile is placeable, the last column and row (width - 1, height - 1) included, as in KaM Remake.
+    const auto lastFitting = positionInGroup({8, 7}, Direction::N, 3, 5, kWidth, kHeight);
     CHECK(lastFitting.fits);
-    CHECK(lastFitting.tile == TilePos{8, 6});
-    const auto pastEdge = positionInGroup({7, 6}, Direction::N, 4, 5, kWidth, kHeight);
+    CHECK(lastFitting.tile == TilePos{9, 7});
+    const auto pastEdge = positionInGroup({8, 7}, Direction::N, 4, 5, kWidth, kHeight);
     CHECK_FALSE(pastEdge.fits);
-    CHECK(pastEdge.tile == TilePos{8, 6});
-    const auto lastRow = positionInGroup({7, 6}, Direction::N, 5, 5, kWidth, kHeight);
-    CHECK_FALSE(lastRow.fits);
-    CHECK(lastRow.tile == TilePos{5, 6});
+    CHECK(pastEdge.tile == TilePos{9, 7});
+    const auto pastLastRow = positionInGroup({8, 7}, Direction::N, 5, 5, kWidth, kHeight);
+    CHECK_FALSE(pastLastRow.fits);
+    CHECK(pastLastRow.tile == TilePos{6, 7});
 }
 
 TEST_CASE("findPlace returns the first free spiral tile or none", "[sim][placement]") {
@@ -190,9 +190,9 @@ TEST_CASE("findPlace returns the first free spiral tile or none", "[sim][placeme
         asked.clear();
         CHECK_FALSE(findPlace({kWidth - 1, 5}, kWidth, kHeight, [&](TilePos tile) {
                         asked.push_back(tile);
-                        return tile.x == kWidth - 1;
+                        return false;
                     }).has_value());
-        CHECK_FALSE(asked.empty());
-        CHECK(std::ranges::none_of(asked, [](TilePos tile) { return tile.x > kWidth - 2; }));
+        CHECK(asked.front() == TilePos{kWidth - 1, 5}); // the last column is a tile like any other
+        CHECK(std::ranges::none_of(asked, [](TilePos tile) { return tile.x > kWidth - 1; }));
     }
 }
