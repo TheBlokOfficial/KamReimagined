@@ -1,35 +1,56 @@
 # ADR-0003: Pipeline zasobów i własny format
 
-- **Status:** Accepted (2026-10-18, rewizja 3)
+- **Status:** Accepted (2026-10-18, rewizja 4: 2026-10-20)
 - **Data:** 2026-10-18
-- **Poziom decyzji:** D2
+- **Poziom decyzji:** D2; źródło zasobów i brak publikacji to decyzja użytkownika (D3, sesja 9)
 - **Zmieniony przez:** ADR-0004 (§4 teren)
 
 ## Kontekst
-- **Eksport z KaM Remake** daje grafikę jako `.rxx`, `.rxa` albo tysiące plików PNG, a dane domów i jednostek także jako CSV. Formaty: [data-formats.md](../research/kam-remake/data-formats.md). Inwentarz plików i źródeł: [asset-inventory.md](../research/kam-remake/asset-inventory.md).
-- **Formaty Remake'a są niewygodne:** sprite'y mają numery zamiast nazw, animacje są opisane w osobnych binarnych `.dat`, część danych jest zahardkodowana w kodzie, a teren to gotowe kafle przejść (np. piach+ziemia w wariantach róg / krawędź / ćwiartka).
-- **Plany:** chcemy zmieniać mechaniki i teren (blendowanie, generowanie świata, natywne rozdzielczości), ale bez nowej grafiki.
+- **Źródło:** instalacja KaM Remake zawiera całą grafikę oryginału (przetworzoną) i dodatki narysowane przez autorów
+  Remake'a (śnieg na domach, ikony edytora, maski przejść, kafle). Oryginalna instalacja KaM nie jest potrzebna.
+  Porównanie: [original-assets.md](../research/kam-remake/original-assets.md). Formaty:
+  [data-formats.md](../research/kam-remake/data-formats.md), inwentarz: [asset-inventory.md](../research/kam-remake/asset-inventory.md).
+- **Licencje:** grafika należy do TopWare i autorów Remake'a. Projekt jest prywatny i nie jest publikowany, więc
+  zasoby mogą być dołączane do builda, ale nie trafiają do repozytorium.
+- **Formaty Remake'a są niewygodne:** sprite'y mają numery zamiast nazw, animacje są w binarnych `.dat`, część danych
+  jest zahardkodowana w kodzie Remake'a.
+- **Zamrożenie:** gra nie może zmieniać wyglądu, gdy Remake wyda nową wersję.
 
-## Decyzja (proponowana)
-Trzy warstwy, każda z jasną rolą:
+## Decyzja
 
 | Warstwa | Gdzie | Format | Rola |
 |---|---|---|---|
-| **Import** | poza repo (instalacja KaM Remake, ścieżka jako argument) | surowe `data\sprites\*.rxx` (+ `*_a.rxx`), `data\defines\*.dat`, `tiles.json`, `.fntx`, `.libx`, `sounds.dat`, mapy | Jednorazowe źródło. Tylko narzędzie importu czyta formaty Remake'a. |
-| **Źródła** | `assets_src/` w repo (Git LFS dla binariów) | PNG + JSON, uporządkowane semantycznie | Prawda o zasobach: czytelne, edytowalne, porównywalne w diffach. |
-| **Runtime** | `build/…/data/*.pak` (generowane, nie w repo) | Własny pakiet: atlasy + binarny indeks | To, co ładuje i dostarcza gra. Szybkie ładowanie, kilka plików. |
+| **Wejście** | instalacja KaM Remake poza repo (ścieżka w konfiguracji builda) | `data\Sprites\*.rxx` (+ `*_a.rxx`), `data\defines\*.dat`, `data\gfx\pal0.bbm`, `tiles.json`, `.fntx`, `.libx`, dźwięki, mapy i misje | Tylko importer czyta formaty Remake'a. |
+| **Dane własne** | `assets_src/` w repo | JSON | Nasze pliki danych: definicje, reguły, wartości zahardkodowane w Remake'u. Bez grafiki i bez plików skopiowanych z Remake'a. |
+| **Runtime** | `build/<preset>/…/data/` (generowane, nie w repo) | Własne paczki: atlasy, maski drużyn, indeks z nazwami semantycznymi | To, co ładuje gra i co trafia do instalacji. |
 
-1. **Importer** (`tools/asset_import`): surowe pliki instalacji KaM Remake → PNG sprite'ów, maski i JSON z pivotami. Katalog instalacji podaje się jako argument; ścieżki użytkownika nie zapisujemy w repo. Eksport PNG/TXT/CSV **nie** jest wejściem importera: służy jako zestaw testowy (porównanie sprite'ów i pivotów) oraz do szybkich prototypów. Sprite'y dostają nazwy semantyczne, np. `units/serf/walk/n/03.png` zamiast `Units #1234`. Animacje i statystyki z `unit.dat`, `houses.dat`, `mapelem.dat` trafiają do naszych JSON-ów definicji, razem z wartościami zahardkodowanymi w Remake'u.
-2. **Układ źródeł:** `assets_src/{units,houses,trees,terrain,gui,fonts,sfx,music,text,maps}/`. Każda encja ma swój katalog z grafikami i jednym plikiem definicji.
-3. **Cooker** (`tools/asset_cook`, krok builda): `assets_src/` → atlasy (pakowanie, padding, osobny atlas masek drużyn) + indeks → `*.pak`. Gra nigdy nie czyta PNG ani formatów Remake'a.
-4. **Teren:** importer zachowuje oryginalne kafle (w tym przejścia i klatki animacji) oraz maski. Tekstury bazowe to kafle `BASE_TERRAIN`. Szczegóły w [ADR-0004](0004-terrain.md).
-5. **`.rxa` pomijamy.** Klatki interpolowane można odtworzyć później we własnym pipeline, jeśli będą potrzebne. Wersja HD z instalacji Steam (`hd\data\gfx\res\*.rx`) to możliwe przyszłe źródło; poza zakresem tego ADR-a, format wymaga sprawdzenia.
+1. **Importer** (`tools/asset_import`) jest częścią projektu i krokiem builda: z instalacji Remake'a i `assets_src/`
+   buduje paczki runtime. Uruchamia się, gdy paczek brak albo zmienił się importer, `assets_src/` lub ścieżka wejścia;
+   da się go też uruchomić ręcznie. Opcja zrzutu PNG służy tylko do podglądu i testów.
+2. **Ścieżka do Remake'a:** zmienna cache CMake `KR_KAM_REMAKE_DIR` (domyślnie ze zmiennej środowiskowej o tej samej
+   nazwie). Ścieżki użytkownika nie zapisujemy w repo.
+3. **Zamrożenie wersji:** importer sprawdza, że instalacja to wersja przyjęta za wzorzec (dziś r16397: rozmiary i sumy
+   kontrolne czytanych plików, lista w `assets_src/`). Inna wersja przerywa import z komunikatem; zmiana wzorca to
+   świadoma decyzja z aktualizacją listy.
+4. **Nazwy semantyczne:** sprite'y dostają nazwy, np. `units/serf/walk/n/03`, zamiast numerów. Mapa „numer → nazwa”
+   pochodzi z tabel animacji `unit.dat`, `houses.dat`, `mapelem.dat` ([sprites-houses.md](../research/kam-remake/sprites-houses.md) i pokrewne).
+5. **Teren:** importer zachowuje oryginalne kafle (w tym przejścia i klatki animacji) oraz maski; szczegóły w
+   [ADR-0004](0004-terrain.md).
+6. **`.rxa` pomijamy.** Klatki interpolowane można odtworzyć później we własnym pipeline.
+7. **Do czasu importera** gra czyta pliki Remake'a w runtime (skrót prototypu, roadmapa „Ustalenia architekta”).
 
 ## Rozważone alternatywy
-- **Używać `.rxx` w runtime na stałe:** najszybciej daje efekt, ale wiąże nas z numeracją i układem Remake'a, utrudnia zmiany i nie rozwiązuje problemu terenu. Odrzucone jako docelowe; może posłużyć jako tymczasowy skrót w prototypie loadera.
-- **PNG bezpośrednio w runtime:** tysiące plików i wolne ładowanie. Odrzucone; PNG zostają wyłącznie źródłem.
+- **Import z oryginalnej instalacji KaM:** wymaga odtworzenia algorytmów packera Remake'a i nie daje dodatków
+  Remake'a; Remake zawiera wszystko, czego potrzebujemy. Może wrócić, gdyby projekt miał być publikowany.
+- **Zasoby po imporcie w repo (Git LFS):** limity LFS, cudza grafika na serwerach GitHuba; zbędne, skoro import jest
+  krokiem builda.
+- **Zasoby po imporcie w stałym katalogu obok repo:** dodatkowy stan do pilnowania i kopii zapasowych; build odtworzy
+  je z instalacji Remake'a, a zamrożenie zapewnia sprawdzenie wersji.
+- **`.rxx` w runtime na stałe:** wiąże nas z numeracją Remake'a. Zostaje tylko jako skrót prototypu.
 
 ## Konsekwencje
-- Pierwsze narzędzie do napisania to importer surowych `.rxx` → `assets_src/`. Potrzebna jest mapa „numer sprite'a → nazwa semantyczna”. Eksport daje tylko część nazw (bez kierunku i numeru klatki, GUI jako literały), więc pełną mapę wyciąga agent `kam-researcher` z tabel animacji w `unit.dat`, `houses.dat`, `mapelem.dat`. To zadanie badawcze przed importerem.
-- `assets_src/` w Git LFS. Przed pierwszym pushem sprawdzamy rozmiar i limit LFS.
-- Cooker jest częścią builda, więc gra zawsze dostaje spójne paczki.
+- Build gry wymaga instalacji Remake'a we wzorcowej wersji. Testy na prawdziwych danych używają tej samej ścieżki.
+- Pierwszy importer obejmie to, co gra już czyta w runtime (teren, obiekty, domy), a potem jednostki, GUI, czcionki,
+  dźwięki.
+- Pliki danych w `assets_src/` opisują fakty (np. właściwości kafli) własnymi słowami i strukturą, a nie jako kopie
+  plików Remake'a.

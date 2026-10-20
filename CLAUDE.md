@@ -17,7 +17,9 @@ Odtwarzamy grę RTS **Knights and Merchants** (2000) na własnej, modułowej arc
   według tych kryteriów.
 - Projekt mechaniki oparty na researchu Remake'a przechodzi przez `design-reviewer` przed ADR-em lub implementacją.
 - Wiedza o Remake'u: [docs/research/kam-remake/](docs/research/kam-remake/). Brakującą zdobywa `kam-researcher`.
-- Zasoby gry eksportujemy z Remake'a; forma i miejsce przechowywania: [ADR-0003](docs/decisions/0003-asset-pipeline.md).
+- Zasoby gry importujemy przy buildzie z instalacji Remake'a (zamrożona wersja); w repo nie ma grafiki ani plików
+  skopiowanych z Remake'a. Projekt jest prywatny. Szczegóły: [ADR-0003](docs/decisions/0003-asset-pipeline.md).
+- Kodu Remake'a (AGPLv3) nie kopiujemy, nawet fragmentów: czytamy go tylko jako referencję zachowania.
 
 ## Dokumenty
 - [docs/workflow.md](docs/workflow.md): role, decyzje, rytm sesji, delegowanie, git, zasady dokumentów.
