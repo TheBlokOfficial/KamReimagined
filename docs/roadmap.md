@@ -17,7 +17,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 | `data`: czytnik `.rxx` (zlib, limity alokacji), test na prawdziwych danych | Gotowe (sesja 3) |
 | Research mapy sprite'ów: [jednostki](research/kam-remake/sprites-units.md), [domy](research/kam-remake/sprites-houses.md), [obiekty](research/kam-remake/sprites-mapelem.md) | Gotowe; układy `.dat` zgodne z rozmiarami plików, wartości tabel niezweryfikowane |
 | Research [zasobów terenu](research/kam-remake/terrain-resources.md) (złoża, pola, spłaszczanie) | Gotowe (sesja 3) |
-| Prototyp terenu (sesja 4): `platform` (GLFW, GL 4.6), `sim` (teren, generator, komendy, `TerrainDirty`), `render` (tablica kafli, vertex pulling, światło Remake'a, picker, podświetlenie), `game` (pętla 10 Hz, kamera, edycja) | Gotowe, czeka na ocenę wizualną użytkownika |
+| Prototyp terenu (sesja 4): `platform` (GLFW, GL 4.6), `sim` (teren, generator, komendy, `TerrainDirty`), `render` (tablica kafli, vertex pulling, światło Remake'a, picker, podświetlenie), `game` (pętla 10 Hz, kamera, edycja) | Gotowe; ocena wizualna zatwierdzona (sesja 10) |
 | Poprawki po ocenie (sesja 5): nearest, zoom całkowity 1–4, wysokość 0..255 = 4,5 kafla, bardziej górzysty generator | Gotowe, scalone do `main` (sesja 6) |
 | ADR-0005 JSON (yyjson), ADR-0006 wygląd terenu (warstwy, animacje, mapy oryginału) | Accepted (sesja 5) |
 | Research: [maski](research/kam-remake/terrain-mask-selection.md), [sprite'y masek](research/kam-remake/terrain-mask-sprites.md), [render warstw](research/kam-remake/terrain-render-layers.md), [ADDN](research/kam-remake/terrain-addn-conversion.md), [.map](research/kam-remake/map-file.md) | Gotowe (sesja 5) |
@@ -26,16 +26,17 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 | Render i wygląd terenu (ADR-0006): `data::TileLook`, tłumaczenie warstw `.map`, render warstw, animacji i światła wody, wygląd z rogów (`Combo`, `RandomTiling`, maski Soft2/8 z pliku danych), opcja `--map` w grze | Gotowe, `feat/terrain-layers` scalone do `main` (sesja 6) |
 | Odczyt `Tileset.rxx`: 5449 sprite'ów, tablica tekstur 1066 warstw | Gotowe (sesja 6) |
 | Przekątna kafla NW–SE (render, picking); stabilny test `platform.Clock` | Gotowe, scalone do `main` (sesja 7) |
-| Kamera jak w Remake'u (`zbFull`): [research](research/kam-remake/camera.md), zoom ciągły 0,01–8, 40 px/kafel przy zoomie 1, granice z `TopPad`, kółko, PageUp/PageDown/Backspace, przewijanie krawędzią | Gotowe, scalone do `main` (sesja 7); czeka na ocenę wizualną |
-| Woda (sesja 8): dither wody uśredniany przy każdym zoomie, także w kaflach i warstwach przejść ([deviations.md #9](design/deviations.md), decyzja tymczasowa; reguła wycofana w sesji 9); sharp bilinear odrzucony | Gotowe, scalone do `main` |
-| Obiekty mapy (sesja 8): czytnik `mapelem.dat`, obiekt na kaflu w `sim`, `render`: atlas sprite'ów, renderer batchowy, warstwa obiektów (animacja, cienie z `Trees_a.rxx`, zboże i winorośl), [research](research/kam-remake/map-objects-render.md) | Gotowe, scalone do `main`; czeka na ocenę wizualną |
-| Skrypt misji i nakładki (sesja 8): czytnik `.dat` misji, nakładka na kaflu w `sim`, drogi (`SET_STREET`, `SET_STOCK`), pola, KillByRoad, spłaszczanie pod drogami; render dróg i etapów kopania, [research](research/kam-remake/tile-overlays.md) | Gotowe, scalone do `main`; czeka na ocenę wizualną |
+| Kamera jak w Remake'u (`zbFull`): [research](research/kam-remake/camera.md), zoom ciągły 0,01–8, 40 px/kafel przy zoomie 1, granice z `TopPad`, kółko, PageUp/PageDown/Backspace, przewijanie krawędzią | Gotowe, scalone do `main` (sesja 7); ocena wizualna zatwierdzona (sesja 10) |
+| Woda: nearest jak reszta terenu i jak w Remake'u, bez uśredniania dithera ([deviations.md #9](design/deviations.md) wycofane) | Gotowe, scalone do `main` (sesja 10) |
+| Obiekty mapy (sesja 8): czytnik `mapelem.dat`, obiekt na kaflu w `sim`, `render`: atlas sprite'ów, renderer batchowy, warstwa obiektów (animacja, cienie z `Trees_a.rxx`, zboże i winorośl), [research](research/kam-remake/map-objects-render.md) | Gotowe, scalone do `main`; ocena wizualna zatwierdzona (sesja 10) |
+| Skrypt misji i nakładki (sesja 8): czytnik `.dat` misji, nakładka na kaflu w `sim`, drogi (`SET_STREET`, `SET_STOCK`), pola, KillByRoad, spłaszczanie pod drogami; render dróg i etapów kopania, [research](research/kam-remake/tile-overlays.md) | Gotowe, scalone do `main`; ocena wizualna zatwierdzona (sesja 10) |
 | Szkielet encji: `core` `SaveArchive`/`LoadArchive`/`HashArchive` nad jednym `visit`; `sim` `EntityId<T>`, `Pool<T>`, `visit` terenu i świata | Gotowe, scalone do `main` (sesja 9) |
-| Domy z misji ([ADR-0007](decisions/0007-houses.md), research [umieszczenie](research/kam-remake/house-placement.md), [render](research/kam-remake/house-render.md), [przegląd](design/reviews/houses.md)) | Gotowe, scalone do `main` (sesja 9); czeka na ocenę wizualną. `data`: czytnik `houses.dat`, `houses.json` (plany, kopalnie, ukryte akcje), kolory graczy, paleta `pal0.bbm`; `sim`: `TileLock`, `House`, `insertBuiltHouse`; import `SET_HOUSE`/`SET_STOCK` (walidacja, blokady, droga pod wejściem, usunięcie obiektów, spłaszczanie), kolory z misji; `render`: wspólna lista i przebieg dla obiektów i domów (`WorldSpriteLayer`), kolor gracza na flagach. Na 148 misjach kampanii: 12749 domów wstawionych, 2 odrzucone |
-| Czytniki `.dat` domów i jednostek, importer zasobów | Domy gotowe (sesja 9); zostają jednostki i importer (odłożone) |
+| Domy z misji ([ADR-0007](decisions/0007-houses.md), research [umieszczenie](research/kam-remake/house-placement.md), [render](research/kam-remake/house-render.md), [przegląd](design/reviews/houses.md)) | Gotowe, scalone do `main` (sesja 9); ocena wizualna zatwierdzona (sesja 10). `data`: czytnik `houses.dat`, `houses.json` (plany, kopalnie, ukryte akcje), kolory graczy, paleta `pal0.bbm`; `sim`: `TileLock`, `House`, `insertBuiltHouse`; import `SET_HOUSE`/`SET_STOCK` (walidacja, blokady, droga pod wejściem, usunięcie obiektów, spłaszczanie), kolory z misji; `render`: wspólna lista i przebieg dla obiektów i domów (`WorldSpriteLayer`), kolor gracza na flagach. Na 148 misjach kampanii: 12749 domów wstawionych, 2 odrzucone |
+| Czytniki `.dat` domów i jednostek, importer zasobów | Domy (sesja 9) i `unit.dat` (sesja 10, wspólny `data::AnimLoop`) gotowe; importer odłożony |
+| Jednostki z misji ([ADR-0008](decisions/0008-units.md), research [rozstawienie](research/kam-remake/unit-placement.md), [render](research/kam-remake/unit-render.md), [przegląd](design/reviews/units.md)) | ADR Accepted (sesja 10); implementacja w sesji 11 |
 
 ## Ustalenia architekta (D1, aktualne)
-- Sprite'y jednostek bez referencji w `unit.dat` (~1 022, prawdopodobnie machiny oblężnicze) importer nazywa `units/unreferenced/<id>`.
+- Sprite'y jednostek bez referencji w tabelach używanych przez grę, w tym machiny oblężnicze (sloty 28–29 `unit.dat`, id 8001..9270), importer nazywa `units/unreferenced/<id>`; gra ich nie używa.
 - Sprite'y obiektów mapy współdzielone między gatunkami: aliasy w JSON-ie definicji, bez duplikowania PNG.
 - `kam-researcher` nie czyta binariów (brak powłoki). Wartości tabel `.dat` weryfikuje kod: czytniki `.dat` ze zrzutem i asercjami pokrycia.
 - glad2 jest wygenerowany raz i dołączony w `third_party/glad/` (generator wymaga Pythona przy configure). Polecenie generatora: `third_party/glad/README.md`.
@@ -54,16 +55,26 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 - **Mgła wojny:** dynamiczna, [deviations.md #12](design/deviations.md); szczegóły do ustalenia, bez implementacji. Do tego czasu każdy kod dotykający widoczności zostawia na nią miejsce: widoczność per gracz i kafel jako dwa stany (odkryty na zawsze, widoczny teraz), a `render` i UI pytają o nią przez widok tylko do odczytu, bez flagi „odkryty” wbitej w dane encji.
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (10): ocena wizualna i jednostki z misji
+## Następna sesja (11): implementacja jednostek z misji
 
-**Stan po sesji 9:** praca sesji 9 jest na `main`; mapa kampanii ładuje się z domami.
+**Stan po sesji 10:** na `main` są woda nearest, czytnik `unit.dat` i [ADR-0008](decisions/0008-units.md); testy 317/317.
+Implementerzy czytają ADR-0008, [przegląd](design/reviews/units.md) (testy T1–T14 w §8) i research według briefu.
 
-1. **Ocena wizualna użytkownika** (`kam_reimagined --map "<KaM>\Campaigns\The Shattered Kingdom\TSK01\TSK01.map"`):
-   - domy: pozycja na terenie, kolejność z drzewami, flagi i kolory graczy, spłaszczony teren i droga pod wejściem;
-   - zaległe z sesji 8: kafel 40 px razem ze sprite'ami, drzewa, cienie, zboże, winorośl, drogi (kształty i obroty zakrętów oraz skrzyżowań względem oryginału);
-   - zaległe z sesji 7: przekątna NW–SE na wzgórzach, zaciemnienie brzegu (#8).
-2. **Woda bez uśredniania (#9 wycofane):** usunąć uśrednianie dithera wody z shadera terenu (`src/render/src/terrain_shaders.hpp`, `waterBaseAt`, `ditherMean` i wykrywanie tekseli dithera przy ładowaniu, jeśli nic innego go nie używa) i testy GPU dithera; woda nearest jak reszta terenu ([deviations.md #9](design/deviations.md)).
-3. **Jednostki z misji:** kandydat na wycinek: czytnik `unit.dat`, `SET_UNIT`/`SET_GROUP`, pula jednostek, snapshot do interpolacji ([ADR-0002](decisions/0002-simulation-core.md) pkt 8), render jednostek w tej samej liście co obiekty i domy.
+1. **Wycinki implementacji** (fala 1 równolegle: A, B, C, D; potem E; potem F, G):
+
+   | # | Cel | Pliki | Szacunek |
+   |---|---|---|---|
+   | A | `assets_src/units/units.json` i czytnik typów: id, klucz, rodzaj, rekord `unit.dat`, id skryptu `SET_UNIT`/`SET_GROUP`, przechodniość, typ grupy, poprawki statystyk; sekcja `render` (klatki stojące, offsety flagi, stadia ryby). Testy T1–T3 (z O3: klatka stojąca na `-1`) | `assets_src/units/`, `src/data/`, `tests/data/` | ~400 |
+   | B | Przechodniość `walk`/`wolf`/`fish`/`crab` jako czysta funkcja kafla (flagi rodzajów w `terrain_kinds.json`, reguła rogów, obiekt, wysokość, `TileLock`) i `WalkConnect` (flood fill, 8 sąsiadów, blokada przekątnej); cache pochodne. Wejście wysokości w dwóch skalach (import 0..100, `sim` 0..255) | `src/sim/`, `assets_src/terrain/`, `tests/sim/` | ~450 |
+   | C | Reguły rozstawienia: spirala 51 offsetów, szyk całkowity (`GetPositionInGroup2`), wyszukanie miejsca nad interfejsem siatki. Testy T4, T5 | `src/sim/` (nowe pliki), `tests/sim/` | ~300 |
+   | D | `render`: lista archiwów w `WorldSpriteLayer` (Trees, Houses, Units), atlas `Units`/`Units_a` z maską bez progu id i budżetem warstw, klucz sortowania w 1/5 px, jeden sort końcowy z kolejnością dodania | `src/render/`, `tests/render/` | ~450 |
+   | E | `sim`: `Unit`, `Group`, pule, siatka zajętości, `insertUnit`/`insertGroup`, cache przechodniości w `World`, `visit` (zapis, hash), snapshot | `src/sim/`, `tests/sim/` | ~550 |
+   | F | Import w `game`: jeden przebieg w kolejności pliku (`SET_UNIT`, `SET_GROUP`, `SET_UNIT_BY_STOCK`, `*_FOOD`), jednostka odrzuca późniejszy dom, kondycja z `RandomStream`, wstawienie do `World`. Testy T6–T10 i statystyka na 148 misjach kampanii | `src/game/`, `tests/game/` | ~550 |
+   | G | Render jednostek i flag: lista z `World` i snapshotu w `game`, pozycja i wysokość dwuliniowa, klatka, flaga ∓0,01, kolejność graczy i zwierząt. Testy T11–T14 | `src/game/`, `src/render/`, `tests/` | ~550 |
+
+2. **Ocena wizualna użytkownika** po scaleniu G: jednostki, oddziały z flagami i zwierzęta na TSK01 i jednej mapie TPR.
+3. **Odłożone z jednostek** ([ADR-0008](decisions/0008-units.md), Konsekwencje): `SEND_GROUP` i rozkazy, ruch zwierząt,
+   głód, przypisanie obywateli do domów, myśli, zaznaczenie, pasek HP.
 4. **Odłożone z domów** ([ADR-0007](decisions/0007-houses.md), Konsekwencje):
    - `EnsureWalkable`: bez niego 267 kafli kampanii traci próg wysokości `hpWalking`; dotyczy także dróg;
    - śnieg na domach, rysowanie rynku;
