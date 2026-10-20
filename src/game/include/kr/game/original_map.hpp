@@ -13,6 +13,8 @@
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/terrain.hpp>
+#include <kr/sim/unit.hpp>
+#include <kr/sim/world.hpp>
 
 #include <array>
 #include <cstddef>
@@ -38,15 +40,41 @@ namespace kr::game {
         friend bool operator==(const MissionHouse&, const MissionHouse&) = default;
     };
 
+    // A unit a mission placed outside any group, for sim::World::insertUnit (ADR-0008 point 4).
+    struct MissionUnit {
+        std::uint32_t command = 0; // index of the creating command in the script: the file order
+        sim::UnitType type{};
+        std::uint8_t owner = 0; // player, or sim::kNatureOwner for animals
+        sim::TilePos tile;
+        sim::Direction direction = sim::Direction::S;
+        std::int32_t condition = 0;
+        // Fish only: fish in the shoal (SET_UNIT's fourth parameter 1..255, else 10); 0 for other types.
+        // World::insertUnit has no parameter for it yet, so it stays here until it gets one.
+        std::uint8_t fishCount = 0;
+
+        friend bool operator==(const MissionUnit&, const MissionUnit&) = default;
+    };
+
+    // A warrior group a mission placed, for sim::World::insertGroup; members[0] carries the flag.
+    struct MissionGroup {
+        std::uint32_t command = 0; // as MissionUnit::command
+        std::uint8_t owner = 0;
+        sim::Direction direction = sim::Direction::S;
+        std::uint8_t unitsPerRow = 1; // the script's value clamped to 1..members
+        std::vector<sim::World::MemberPlacement> members;
+    };
+
     // A KaM / KaM Remake map turned into game state (ADR-0006, point 9): the simulation terrain plus the look
     // saved in the file, which belongs to the presentation side and goes to render. With a mission, also its
-    // houses (their tiles are not locked yet: World::insertBuiltHouse does that) and the player colours;
-    // without one, no houses and all colours black (the caller has the defaults).
+    // houses (their tiles are not locked yet: World::insertBuiltHouse does that), units, groups and the
+    // player colours; without one, none of them and all colours black (the caller has the defaults).
     struct OriginalMap {
         sim::Terrain terrain;
         render::SavedTerrainLook look;
         std::vector<MissionHouse> houses;                 // in mission order
         std::array<data::Rgb8, kMaxPlayers> playerColors; // flag colour of each player
+        std::vector<MissionUnit> units;                   // in mission order
+        std::vector<MissionGroup> groups;                 // in mission order
     };
 
     // What a mission script laid on the map, for diagnostics.
@@ -55,7 +83,12 @@ namespace kr::game {
         std::size_t fields = 0;         // SET_FIELD* / SET_WINEFIELD* commands on tiles of the map
         std::size_t houses = 0;         // SET_HOUSE / SET_STOCK houses placed
         std::size_t housesRejected = 0; // SET_HOUSE commands KaM Remake refuses (also in `warnings`)
-        std::vector<std::string> warnings; // KaM Remake's minor mission errors; the mission still loads
+        std::size_t housesRejectedByUnits = 0; // of those, refused only because a unit stands on the plan
+        std::size_t units = 0;                 // units placed, group members and animals included
+        std::size_t animals = 0;               // of those, animals
+        std::size_t groups = 0;                // warrior groups with at least one member
+        std::size_t unitsRejected = 0;         // units that found no free tile and were left out
+        std::vector<std::string> warnings;     // KaM Remake's minor mission errors; the mission still loads
     };
 
     struct OriginalMapResult {
@@ -87,6 +120,8 @@ namespace kr::game {
         const data::HouseTypeTable& houses;          // houses.json: plans, mines
         std::span<const data::Rgb8> playerColors;    // player_colors.json: colours before the mission's
         const data::Palette* palette;                // pal0.bbm for SET_MAP_COLOR; null = not available
+        // units.json with unit.dat (sim::makeUnitDefinitions); null = unit and group commands are ignored.
+        const sim::UnitDefinitions* units;
     };
 
     // The same, then what `mission` (the map's .dat) lays on the terrain at mission start, as KaM Remake does
@@ -99,10 +134,26 @@ namespace kr::game {
     // and so are coordinates outside the map. Tiles the tile definitions do not cover count as neither field
     // nor any terrain kind. Every other tile gets the passability base override of its final base tile
     // (sim::Terrain::tileBaseAt); the overload without a mission has no tile definitions and sets none.
+    // Units, groups and animals (SET_UNIT, SET_GROUP, SET_UNIT_BY_STOCK, SET_UNIT_FOOD, SET_GROUP_FOOD) are
+    // placed in the same pass, in file order, as KaM Remake does (ADR-0008 point 4): a unit placed earlier
+    // makes a later SET_HOUSE on its tile fail, a later unit steps aside from an earlier house.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions,
                                                     const data::MissionScript& mission,
                                                     const MissionTerrainRules& rules);
+
+    // What populateWorld() could not insert; all zero for a map loaded by loadOriginalMap.
+    struct PopulateFailures {
+        std::size_t houses = 0;
+        std::size_t units = 0;
+        std::size_t groups = 0;
+
+        friend bool operator==(const PopulateFailures&, const PopulateFailures&) = default;
+    };
+
+    // Inserts the map's houses into `world`, then its units and groups interleaved in mission order, so unit
+    // slots follow the order KaM Remake creates them in. Fish counts are not carried over yet (MissionUnit).
+    PopulateFailures populateWorld(sim::World& world, const OriginalMap& map);
 
     // The map file at `mapPath` with its mission, as the game starts it (--map): the mission script is the
     // .dat of the same name next to the map, laid on with `rules`. Without that file, with one that cannot be

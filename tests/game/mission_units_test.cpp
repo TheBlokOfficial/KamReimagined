@@ -1,0 +1,525 @@
+#include <kr/data/house_types.hpp>
+#include <kr/data/kam_tiles.hpp>
+#include <kr/data/map_elements.hpp>
+#include <kr/data/map_file.hpp>
+#include <kr/data/map_object_rules.hpp>
+#include <kr/data/mission_script.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/data/terrain_transitions.hpp>
+#include <kr/data/unit_dat.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/game/original_map.hpp>
+#include <kr/sim/passability.hpp>
+#include <kr/sim/terrain_kind.hpp>
+#include <kr/sim/unit.hpp>
+#include <kr/sim/world.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+using kr::game::MissionUnit;
+using kr::game::OriginalMapResult;
+using kr::sim::Direction;
+using kr::sim::TilePos;
+using kr::sim::UnitType;
+
+namespace {
+
+    constexpr std::uint16_t kWaterTile = 192; // water, not walkable
+    constexpr std::uint16_t kCornTile = 60;   // corn field
+
+    // SET_UNIT ids and the type ids units.json gives them.
+    constexpr UnitType kSerf{0};
+    constexpr UnitType kMilitia{14};
+    constexpr UnitType kWolf{28};
+    constexpr UnitType kFish{29};
+
+    const kr::data::TerrainKindTable& kindTable() {
+        static const kr::data::TerrainKindTable table = [] {
+            auto read = kr::data::readTerrainKinds(KR_TERRAIN_KINDS_PATH);
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
+    const kr::data::TerrainTransitions& transitions() {
+        static const kr::data::TerrainTransitions loaded = [] {
+            auto read = kr::data::readTerrainTransitions(KR_TERRAIN_TRANSITIONS_PATH, kindTable());
+            REQUIRE(read.ok());
+            return std::move(read.transitions);
+        }();
+        return loaded;
+    }
+
+    const kr::data::MapObjectRuleTable& objectRules() {
+        static const kr::data::MapObjectRuleTable table = [] {
+            auto read = kr::data::readMapObjectRules(KR_OBJECTS_ASSETS_DIR "/map_objects.json");
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
+    const kr::data::HouseTypeTable& houseTypes() {
+        static const kr::data::HouseTypeTable table = [] {
+            auto read = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
+    const kr::data::UnitTypeTable& unitTypes() {
+        static const kr::data::UnitTypeTable table = [] {
+            auto read = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
+    // Without unit.dat: every type has zero stats, enough for placement.
+    const kr::sim::UnitDefinitions& unitDefinitions() {
+        static const kr::sim::UnitDefinitions definitions =
+            kr::sim::makeUnitDefinitions(unitTypes(), kr::data::UnitDatFile{});
+        return definitions;
+    }
+
+    // Synthetic tiles.json: every tile walkable soil grass, kWaterTile water only, kCornTile corn.
+    const std::vector<kr::data::TileDefinition>& tileDefinitions() {
+        static const std::vector<kr::data::TileDefinition> tiles = [] {
+            std::vector<kr::data::TileDefinition> list(256);
+            for (std::size_t id = 0; id < list.size(); ++id) {
+                list[id].id = static_cast<std::uint16_t>(id);
+                list[id].walkable = true;
+                list[id].roadable = true;
+                list[id].soil = true;
+                list[id].cornerKinds.fill(static_cast<std::uint8_t>(kr::sim::TerrainKind::Grass));
+            }
+            list[kWaterTile].walkable = false;
+            list[kWaterTile].soil = false;
+            list[kWaterTile].water = true;
+            list[kCornTile].corn = true;
+            return list;
+        }();
+        return tiles;
+    }
+
+    const std::array<kr::data::MapElement, kr::data::kMapElementCount>& mapElements() {
+        static const std::array<kr::data::MapElement, kr::data::kMapElementCount> elements{};
+        return elements;
+    }
+
+    // edge x edge flat grass tiles, base tile 0 without layers, no objects.
+    kr::data::MapFile flatMap(std::int32_t edge = 10) {
+        kr::data::MapFile map;
+        map.format = kr::data::MapFormat::Remake;
+        map.revision = 16000;
+        map.verticesX = edge + 1;
+        map.verticesY = edge + 1;
+        map.tiles.resize(static_cast<std::size_t>((edge + 1) * (edge + 1)));
+        map.vertexKinds.assign(map.tiles.size(), static_cast<std::uint8_t>(kr::sim::TerrainKind::Grass));
+        return map;
+    }
+
+    void setTile(kr::data::MapFile& map, std::int32_t x, std::int32_t y, std::uint16_t tile) {
+        map.tiles[static_cast<std::size_t>(y * map.verticesX + x)].terrain = tile;
+    }
+
+    OriginalMapResult load(const kr::data::MapFile& map, std::string_view text) {
+        const kr::game::MissionTerrainRules rules{objectRules(), kindTable(),       tileDefinitions(),
+                                                  mapElements(), houseTypes(),      {},
+                                                  nullptr,       &unitDefinitions()};
+        auto result = kr::game::loadOriginalMap(
+            map, transitions(), {.encoded = false, .commands = kr::data::tokenizeMission(text)}, rules);
+        INFO(result.error);
+        REQUIRE(result.ok());
+        return result;
+    }
+
+    // The loaded map in a World, as the game builds it; every house, unit and group must go in.
+    kr::sim::World populate(const OriginalMapResult& result) {
+        kr::sim::World world(result.map->terrain, houseTypes(), unitDefinitions(),
+                             kr::sim::PassabilityRules(kindTable(), mapElements()));
+        CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+        return world;
+    }
+
+    std::vector<TilePos> tilesOf(const std::vector<MissionUnit>& units) {
+        std::vector<TilePos> tiles;
+        for (const MissionUnit& unit : units) {
+            tiles.push_back(unit.tile);
+        }
+        return tiles;
+    }
+
+    std::vector<TilePos> memberTiles(const kr::game::MissionGroup& group) {
+        std::vector<TilePos> tiles;
+        for (const auto& member : group.members) {
+            tiles.push_back(member.tile);
+        }
+        return tiles;
+    }
+
+    std::string repeat(std::string_view command, std::size_t times) {
+        std::string text;
+        for (std::size_t i = 0; i < times; ++i) {
+            text += command;
+        }
+        return text;
+    }
+
+}
+
+TEST_CASE("SET_UNIT takes the next free tile of the spiral", "[game][mission][units]") {
+    const auto result = load(flatMap(), "!SET_CURR_PLAYER 3" + repeat(" !SET_UNIT 0 5 5", 3));
+    REQUIRE(result.map->units.size() == 3);
+    CHECK(tilesOf(result.map->units) == std::vector<TilePos>{{5, 5}, {5, 4}, {6, 4}});
+    for (const MissionUnit& unit : result.map->units) {
+        CHECK(unit.type == kSerf);
+        CHECK(unit.owner == 3);
+        CHECK(unit.direction == Direction::S);
+    }
+    CHECK(result.mission.units == 3);
+    CHECK(result.mission.warnings.empty());
+    const kr::sim::World world = populate(result);
+    CHECK(world.units().size() == 3);
+}
+
+TEST_CASE("A second group at the same origin steps around the first", "[game][mission][units]") {
+    const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 14 5 5 0 3 3 !SET_GROUP 14 5 5 0 3 3");
+    REQUIRE(result.map->groups.size() == 2);
+    CHECK(memberTiles(result.map->groups[0]) == std::vector<TilePos>{{5, 5}, {4, 5}, {6, 5}});
+    CHECK(memberTiles(result.map->groups[1]) == std::vector<TilePos>{{5, 4}, {4, 4}, {6, 4}});
+    CHECK(result.mission.groups == 2);
+    CHECK(result.mission.units == 6);
+    const kr::sim::World world = populate(result);
+    CHECK(world.groups().size() == 2);
+    CHECK(world.units().size() == 6);
+}
+
+TEST_CASE("A unit stays in the WalkConnect area of the tile it asked for", "[game][mission][units]") {
+    // Water columns 3 and 5 leave column 4 a strip of its own; the spiral reaches 8 of its tiles.
+    kr::data::MapFile map = flatMap();
+    for (std::int32_t y = 0; y <= 10; ++y) {
+        setTile(map, 3, y, kWaterTile);
+        setTile(map, 5, y, kWaterTile);
+    }
+    const auto result = load(map, "!SET_CURR_PLAYER 0" + repeat(" !SET_UNIT 0 4 5", 9));
+    CHECK(result.map->units.size() == 8);
+    CHECK(std::ranges::all_of(result.map->units, [](const MissionUnit& u) { return u.tile.x == 4; }));
+    CHECK(result.mission.unitsRejected == 1);
+    CHECK(result.mission.warnings.size() == 1);
+    populate(result);
+}
+
+TEST_CASE("Fish need water of the asked tile's area", "[game][mission][units]") {
+    kr::data::MapFile map = flatMap();
+    for (std::int32_t y = 6; y <= 9; ++y) {
+        for (std::int32_t x = 6; x <= 9; ++x) {
+            setTile(map, x, y, kWaterTile);
+        }
+    }
+    // No player needed for animals. On land the asked tile has a walk area no water tile shares.
+    const auto result =
+        load(map, "!SET_UNIT 25 2 2 !SET_UNIT 25 7 7 !SET_UNIT 25 8 8 40 !SET_UNIT 25 6 9 300");
+    REQUIRE(result.map->units.size() == 3);
+    CHECK(result.mission.unitsRejected == 1);
+    CHECK(tilesOf(result.map->units) == std::vector<TilePos>{{7, 7}, {8, 8}, {6, 9}});
+    CHECK(result.map->units[0].fishCount == 10);
+    CHECK(result.map->units[1].fishCount == 40);
+    CHECK(result.map->units[2].fishCount == 10);
+    for (const MissionUnit& unit : result.map->units) {
+        CHECK(unit.type == kFish);
+        CHECK(unit.owner == kr::sim::kNatureOwner);
+    }
+    CHECK(result.mission.animals == 3);
+    populate(result);
+}
+
+TEST_CASE("51 taken tiles leave the next unit out and the mission goes on", "[game][mission][units]") {
+    const auto result =
+        load(flatMap(), "!SET_CURR_PLAYER 0" + repeat(" !SET_UNIT 0 5 5", 52) + " !SET_UNIT 0 0 9");
+    CHECK(result.map->units.size() == 52);
+    CHECK(result.mission.unitsRejected == 1);
+    CHECK(result.map->units.back().tile == TilePos{0, 9});
+    populate(result);
+}
+
+TEST_CASE("A unit placed before a house rejects it, one placed after steps aside", "[game][mission][units]") {
+    // Storehouse at 4 5: plan x 2..4, y 3..5.
+    const auto before = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_UNIT 0 3 4 !SET_HOUSE 11 4 5");
+    CHECK(before.map->houses.empty());
+    CHECK(before.mission.housesRejected == 1);
+    CHECK(before.mission.housesRejectedByUnits == 1);
+    CHECK(before.mission.warnings.size() == 1);
+
+    const auto animal = load(flatMap(), "!SET_UNIT 24 3 4 !SET_CURR_PLAYER 0 !SET_HOUSE 11 4 5");
+    REQUIRE(animal.map->units.size() == 1);
+    CHECK(animal.map->units[0].type == kWolf);
+    CHECK(animal.mission.housesRejectedByUnits == 1);
+
+    const auto after = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_HOUSE 11 4 5 !SET_UNIT 0 3 4");
+    REQUIRE(after.map->houses.size() == 1);
+    REQUIRE(after.map->units.size() == 1);
+    CHECK(after.map->units[0].tile == TilePos{3, 2}); // the first spiral tile off the plan
+    const kr::sim::World world = populate(after);
+    CHECK_FALSE(world.unitAt({3, 2}).empty());
+}
+
+TEST_CASE("SET_UNIT_BY_STOCK places a person below the first storehouse's entrance",
+          "[game][mission][units]") {
+    const auto result =
+        load(flatMap(), "!SET_CURR_PLAYER 1 !SET_UNIT_BY_STOCK 0 !SET_STOCK 4 5 !SET_UNIT_BY_STOCK 1");
+    REQUIRE(result.map->units.size() == 1);
+    CHECK(result.map->units[0].tile == TilePos{3, 6}); // entrance 3 5
+    CHECK(result.map->units[0].owner == 1);
+    populate(result);
+}
+
+TEST_CASE("The flag bearer is the first member placed; units per row are clamped", "[game][mission][units]") {
+    // Origin on the last vertex column: members 0, 1, 3, 4 do not fit, 2 and 5 do.
+    const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 14 10 5 4 3 6 !SET_GROUP_FOOD");
+    REQUIRE(result.map->groups.size() == 1);
+    const kr::game::MissionGroup& group = result.map->groups[0];
+    CHECK(memberTiles(group) == std::vector<TilePos>{{9, 5}, {9, 4}});
+    CHECK(group.unitsPerRow == 2);
+    CHECK(group.direction == Direction::S);
+    CHECK(result.mission.unitsRejected == 4);
+    for (const auto& member : group.members) {
+        CHECK(member.type == kMilitia);
+        CHECK(member.condition == 2700);
+    }
+    const kr::sim::World world = populate(result);
+    world.groups().forEach([&](auto, const kr::sim::Group& g) {
+        REQUIRE_FALSE(g.members.empty());
+        CHECK(world.units().get(g.members[0])->tile == TilePos{9, 5});
+    });
+}
+
+TEST_CASE("Members share the group's direction and condition; citizens come single",
+          "[game][mission][units]") {
+    const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 15 5 5 2 2 4 !SET_GROUP 0 2 2 2 0 3"
+                                        " !SET_GROUP_FOOD !SET_GROUP 14 7 7 0 3 0 !SET_GROUP_FOOD 5");
+    REQUIRE(result.map->groups.size() == 1);
+    const kr::game::MissionGroup& group = result.map->groups[0];
+    REQUIRE(group.members.size() == 4);
+    for (const auto& member : group.members) {
+        CHECK(member.condition == group.members[0].condition);
+        CHECK(member.condition >= 1350);
+        CHECK(member.condition <= 1890);
+    }
+    CHECK(group.direction == Direction::E);
+    // Three citizens facing south, each with its own condition; no group, so both foods only warn.
+    REQUIRE(result.map->units.size() == 3);
+    for (const MissionUnit& unit : result.map->units) {
+        CHECK(unit.type == kSerf);
+        CHECK(unit.direction == Direction::S);
+    }
+    CHECK(result.mission.warnings.size() == 2);
+    populate(result);
+}
+
+TEST_CASE("Broken unit commands warn and are skipped", "[game][mission][units]") {
+    for (const std::string_view command :
+         {"!SET_GROUP 14 5 5", "!SET_GROUP 14 5 5 8 3 3", "!SET_GROUP 14 5 5 0 0 3",
+          "!SET_GROUP 28 5 5 0 3 3", "!SET_GROUP 30 5 5 0 3 3", "!SET_UNIT 99 5 5", "!SET_UNIT -1 5 5",
+          "!SET_UNIT_FOOD 100", "!SET_GROUP_FOOD 100", "!SET_UNIT_BY_STOCK 24"}) {
+        INFO(command);
+        const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_STOCK 4 5 " + std::string(command));
+        CHECK(result.map->units.empty());
+        CHECK(result.map->groups.empty());
+        CHECK(result.mission.warnings.size() == 1);
+    }
+    // Outside the map, before any player (people) and an empty group: skipped without a word.
+    for (const std::string_view quiet :
+         {"!SET_CURR_PLAYER 0 !SET_UNIT 0 11 5", "!SET_UNIT 0 5 5",
+          "!SET_CURR_PLAYER 0 !SET_GROUP 14 5 5 0 3 0", "!SET_CURR_PLAYER 0 !SET_GROUP 14 5 -1 0 3 3"}) {
+        INFO(quiet);
+        const auto result = load(flatMap(), quiet);
+        CHECK(result.map->units.empty());
+        CHECK(result.mission.warnings.empty());
+    }
+}
+
+TEST_CASE("Start conditions follow KaM Remake's distribution and replay", "[game][mission][units]") {
+    std::string text = "!SET_CURR_PLAYER 0";
+    for (std::int32_t y = 0; y < 40; ++y) {
+        for (std::int32_t x = 0; x < 50; ++x) {
+            text += " !SET_UNIT 0 " + std::to_string(x) + " " + std::to_string(y);
+        }
+    }
+    const auto result = load(flatMap(50), text);
+    REQUIRE(result.map->units.size() == 2000);
+    std::int64_t sum = 0;
+    std::int32_t low = 2700;
+    std::int32_t high = 0;
+    for (const MissionUnit& unit : result.map->units) {
+        sum += unit.condition;
+        low = std::min(low, unit.condition);
+        high = std::max(high, unit.condition);
+    }
+    CHECK(low >= 1350);
+    CHECK(low <= 1360);
+    CHECK(high <= 1890);
+    CHECK(high >= 1880);
+    const std::int64_t mean = sum / 2000;
+    CHECK(mean >= 1610);
+    CHECK(mean <= 1630);
+    CHECK(load(flatMap(50), text).map->units == result.map->units);
+}
+
+TEST_CASE("SET_UNIT_FOOD and SET_GROUP_FOOD clamp; -1 keeps the drawn condition", "[game][mission][units]") {
+    const std::string unit = "!SET_CURR_PLAYER 0 !SET_UNIT 0 2 2";
+    const std::int32_t drawn = load(flatMap(), unit).map->units.at(0).condition;
+    CHECK(load(flatMap(), unit + " !SET_UNIT_FOOD -1").map->units.at(0).condition == drawn);
+    CHECK(load(flatMap(), unit + " !SET_UNIT_FOOD 5000").map->units.at(0).condition == 2700);
+    CHECK(load(flatMap(), unit + " !SET_UNIT_FOOD -5").map->units.at(0).condition == 0);
+    CHECK(load(flatMap(), unit + " !SET_UNIT_FOOD 100").map->units.at(0).condition == 100);
+    // A new current player forgets the last unit.
+    const auto forgotten = load(flatMap(), unit + " !SET_CURR_PLAYER 1 !SET_UNIT_FOOD 100");
+    CHECK(forgotten.map->units.at(0).condition == drawn);
+    CHECK(forgotten.mission.warnings.size() == 1);
+
+    const auto group = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 14 5 5 0 3 3 !SET_GROUP_FOOD 9999");
+    for (const auto& member : group.map->groups.at(0).members) {
+        CHECK(member.condition == 2700);
+    }
+}
+
+TEST_CASE("Units start with the still frame of their direction", "[game][mission][units]") {
+    kr::data::MapFile map = flatMap();
+    setTile(map, 1, 1, kCornTile);
+    const auto result = load(map, "!SET_CURR_PLAYER 0 !SET_UNIT 0 2 2 !SET_UNIT 24 8 8 !SET_UNIT 24 1 1"
+                                  " !SET_GROUP 14 5 5 0 1 1 !SET_GROUP 14 7 3 2 1 1");
+    // The wolf asked for the corn field keeps off it.
+    REQUIRE(result.map->units.size() == 3);
+    CHECK(result.map->units[2].tile != TilePos{1, 1});
+    const kr::sim::World world = populate(result);
+    const auto& still = unitTypes().render.stillFrames;
+    const auto unitOn = [&](TilePos tile) { return *world.units().get(world.unitAt(tile)); };
+    CHECK(unitOn({2, 2}).direction == Direction::S);
+    CHECK(unitOn({2, 2}).animStep == still[static_cast<std::size_t>(Direction::S)]);
+    CHECK(unitOn({2, 2}).animStep == 6);
+    CHECK(unitOn({8, 8}).owner == kr::sim::kNatureOwner);
+    CHECK(unitOn({8, 8}).animStep == 6);
+    CHECK(unitOn({5, 5}).direction == Direction::N);
+    CHECK(unitOn({5, 5}).animStep == 3);
+    CHECK(unitOn({7, 3}).direction == Direction::E);
+    CHECK(unitOn({7, 3}).animStep == 2);
+    // Slots follow the file order.
+    std::vector<TilePos> bySlot;
+    world.units().forEach([&](auto, const kr::sim::Unit& u) { bySlot.push_back(u.tile); });
+    CHECK(bySlot == std::vector<TilePos>{{2, 2}, {8, 8}, result.map->units[2].tile, {5, 5}, {7, 3}});
+}
+
+TEST_CASE("every KaM Remake campaign mission places its units in the World", "[game][mission][units][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path defines = fs::path(kamDir) / "data" / "defines";
+    const auto elements = kr::data::readMapElements(defines / "mapelem.dat");
+    REQUIRE(elements.ok());
+    const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
+    REQUIRE(tiles.ok());
+    auto dat = kr::data::readUnitDat(defines / "unit.dat");
+    REQUIRE(dat.ok());
+    CHECK(kr::data::applyStatPatches(unitTypes(), dat.file).empty());
+    const kr::sim::UnitDefinitions definitions = kr::sim::makeUnitDefinitions(unitTypes(), dat.file);
+    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                              houseTypes(),  {},          nullptr,     &definitions};
+    const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
+    const auto passabilityOf = [&](UnitType type) {
+        return static_cast<kr::sim::Passability>(
+            definitions.types.types[static_cast<std::size_t>(type)].passability);
+    };
+
+    std::size_t missions = 0;
+    kr::game::MissionTerrainStats total;
+    std::size_t notPassable = 0;
+    std::string examples;
+    for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
+        if (!entry.is_regular_file() || entry.path().extension() != ".dat") {
+            continue;
+        }
+        INFO(entry.path().string());
+        const auto mission = kr::data::readMission(entry.path());
+        REQUIRE(mission.ok());
+        fs::path mapPath = entry.path();
+        const auto map = kr::data::readMap(mapPath.replace_extension(".map"));
+        REQUIRE(map.ok());
+        if (map.file.vertexKinds.empty()) {
+            continue; // no ADDN: the map itself does not load yet
+        }
+        const auto result = kr::game::loadOriginalMap(map.file, transitions(), mission.script, rules);
+        INFO(result.error);
+        REQUIRE(result.ok());
+        ++missions;
+        total.units += result.mission.units;
+        total.animals += result.mission.animals;
+        total.groups += result.mission.groups;
+        total.unitsRejected += result.mission.unitsRejected;
+        total.housesRejectedByUnits += result.mission.housesRejectedByUnits;
+
+        // World judges the final terrain (roads laid, Terrain heights): every unit must stand where it may,
+        // else its debug assertion would stop the insertion below.
+        kr::sim::World houses(result.map->terrain, houseTypes(), definitions, passabilityRules);
+        for (const kr::game::MissionHouse& house : result.map->houses) {
+            static_cast<void>(houses.insertBuiltHouse(house.type, house.owner, house.x, house.y));
+        }
+        std::size_t missionNotPassable = 0;
+        const auto check = [&](UnitType type, TilePos tile) {
+            if (!houses.passability().passable(tile.x, tile.y, passabilityOf(type))) {
+                ++missionNotPassable;
+                if (examples.size() < 600) {
+                    examples += entry.path().stem().string() + " type " +
+                                std::to_string(static_cast<int>(type)) + " at " + std::to_string(tile.x) +
+                                "," + std::to_string(tile.y) + "; ";
+                }
+            }
+        };
+        for (const MissionUnit& unit : result.map->units) {
+            check(unit.type, unit.tile);
+        }
+        for (const kr::game::MissionGroup& group : result.map->groups) {
+            for (const auto& member : group.members) {
+                check(member.type, member.tile);
+            }
+        }
+        notPassable += missionNotPassable;
+        if (missionNotPassable == 0) {
+            kr::sim::World world(result.map->terrain, houseTypes(), definitions, passabilityRules);
+            CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+            CHECK(world.units().size() == result.mission.units);
+            CHECK(world.groups().size() == result.mission.groups);
+        }
+    }
+    INFO(examples);
+    CHECK(missions > 0);
+    CHECK(total.units > 0);
+    CHECK(total.groups > 0);
+    CHECK(total.animals > 0);
+    // Known divergence, open for decision: KaM Remake lays the script's roads after every unit, so 6 crabs
+    // (OFL06, TBK06, HFV08) and 3 people (SUS04, THA02) stand where the final terrain no longer lets them.
+    // Those missions skip the World insertion above; World's debug assertion would stop them.
+    CHECK(notPassable <= 9);
+    WARN(std::to_string(missions) + " missions: " + std::to_string(total.units) + " units (" +
+         std::to_string(total.animals) + " animals) in " + std::to_string(total.groups) +
+         " groups and alone, " + std::to_string(total.unitsRejected) + " left out, " +
+         std::to_string(total.housesRejectedByUnits) + " houses rejected by units, " +
+         std::to_string(notPassable) + " on tiles World finds impassable");
+}

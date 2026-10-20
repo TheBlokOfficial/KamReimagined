@@ -15,12 +15,14 @@ namespace kr::game::detail {
         MissionTerrainStats stats;
         std::vector<MissionHouse> houses;                   // in command order
         std::array<data::Rgb8, kMaxPlayers> playerColors{}; // defaults, then the mission's colour commands
+        std::vector<MissionUnit> units;                     // in command order
+        std::vector<MissionGroup> groups;                   // in command order
     };
 
     // Applies what a mission script lays on the terrain at mission start, in KaM Remake order
-    // (tile-overlays.md, house-placement.md §3): field and house commands immediately, in script order; then
-    // per player in player order, the roads of SET_STREET / SET_STOCK, which remove field and KillByRoad
-    // objects, followed by flattening the terrain under those roads.
+    // (tile-overlays.md, house-placement.md §3, unit-placement.md §1): field, house and unit commands
+    // immediately, in script order; then per player in player order, the roads of SET_STREET / SET_STOCK,
+    // which remove field and KillByRoad objects, followed by flattening the terrain under those roads.
     //
     // `looks` are the saved tile looks (W * H): fields replace a tile's base tile. `remakeHeights` are the
     // raw .map vertex heights ((W + 1) * (H + 1)); flattening runs on them so it rounds exactly like KaM
