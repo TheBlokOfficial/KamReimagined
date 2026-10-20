@@ -93,6 +93,18 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Oczekiwany kierunek:** 0–1 implementer > 150k; wejście na linię w dół o ≥ 30%; `reworkCommits` bez wzrostu.
 - **Status:** `open`.
 
+## E9. Nowy krok lub poprawki po > ~100k idą do nowego agenta, nie przez `SendMessage`
+- **Commit:** zob. `git log --grep=E9` (`docs/workflow.md` §4, „Kontynuacja pracy agenta”).
+- **Hipoteza:** wznowiony agent wysyła przy każdym wywołaniu cały dotychczasowy kontekst (150–245k); nowy agent z briefem
+  startuje od ~15k i czyta tylko potrzebne pliki, więc ta sama praca kosztuje ~2× mniej wejścia i nie przebija 150k.
+- **Metryka:** wejście agentów w fazach po `SendMessage` z nowym krokiem lub poprawkami; `agentsPeakOver150k`;
+  strażnik: `reworkCommits`.
+- **Baza:** sesja `179deeb3`: 3 takie fazy. `af04319` (krok „merge main + rysowanie”, wywołania 52–114, kontekst
+  154–244k, ~12,9 mln, ponowny limit tur), `a86217a` (poprawki z przeglądu, wywołania 50–93, 122–187k, ~6,6 mln),
+  `a1dd0ab` (trzy decyzje po przeglądzie, wywołania 69–87, 215–241k, ~4,3 mln). Razem ~23,8 mln (32% sesji).
+- **Oczekiwany kierunek:** 0 faz po `SendMessage` z nowym krokiem przy kontekście > 100k; wejście takich prac w dół o ≥ 40%.
+- **Status:** `open`.
+
 ## Kolejka (zgłoszone, niewdrożone)
 - `session_metrics.ps1`: kolumny `Type` (z `subagent_type` wywołania `Agent`) i `MaxTurns` (z frontmattera definicji), flagi `Peak>150k` i `Calls>=MaxTurns`, suma InputK z udziałem agentów. Kryterium P: przeglądy sesji 3 i 6.
 - `metrics.csv`: uzupełnić puste komórki sesji `bbf4ab31` i `b12843ee` oraz wiersze starszych sesji z [reviews/](reviews/).

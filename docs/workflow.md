@@ -60,6 +60,9 @@ Linki do plików zamiast wklejania treści. Analizy i porównania trafiają do `
   brief to jeden moduł źródłowy lub jeden plik danych, a brief `cpp-implementer` obejmuje najwyżej ~600 nowych linii
   razem z testami (szacunek architekta przed zleceniem; testy dodają zwykle tyle linii co kod produkcyjny). Agent,
   który nie zdąży, zwraca `STATUS: partial` z listą pozostałych kroków.
+- **Kontynuacja pracy agenta:** kolejny krok albo poprawki z przeglądu dla agenta, który zakończył
+  z `subagent_tokens` > ~100k, architekt zleca nowemu agentowi briefem (gałąź, ścieżka worktree, ustalenia przeglądu),
+  a nie przez `SendMessage`. `SendMessage` służy do dokończenia przerwanego briefu (limit tur, przerwa API).
 - **Kontekst architekta:** architekt czyta pliki do ~200 linii albo wskazane fragmenty większych; resztę czytają agenci.
   Wycinek z nowym ADR-em zajmuje dwie sesje. Sesja projektu kończy się commitem ADR-u po przeglądzie `design-reviewer`
   i listą wycinków implementacji (cel, zakres plików, szacunek linii) w sekcji „Następna sesja” [roadmapy](roadmap.md);
