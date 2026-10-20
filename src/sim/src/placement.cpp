@@ -43,7 +43,7 @@ namespace kr::sim {
         // Remake rotates diagonal formations by 45 degrees and stretches them by 1.41, so a unit step becomes
         // 1.41 * cos 45 = 0.99702056 tiles before Round. kDiagLoss = round((1 - 0.99702056) * 2^32); the loss
         // reaches half a tile at |m| = 168, where the Remake result drops by one. Remake's Round is banker's,
-        // but m * 0.99702056 never lands on .5 for the magnitudes groups can reach.
+        // but m * 0.99702056 never lands on .5 for |m| <= 5000 (tested); larger m lies far outside any map.
         constexpr std::int64_t kDiagLoss = 12796591;
         constexpr std::int64_t kHalfQ32 = std::int64_t{1} << 31;
 

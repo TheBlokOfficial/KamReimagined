@@ -4,8 +4,8 @@
 
 namespace kr::sim {
 
-    // Facing of a unit or group. Order and values match the mission script (SET_GROUP direction 0..7) and KaM
-    // Remake's dirN..dirNW, so a script value converts by a range check alone.
+    // Facing of a unit or group. Values match the mission script (SET_GROUP direction 0..7), so a script value
+    // converts by a range check alone. KaM Remake's dirN..dirNW have the same order but are 1..8 (dirNA = 0).
     enum class Direction : std::uint8_t {
         N,
         NE,
