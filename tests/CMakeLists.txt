@@ -83,7 +83,8 @@ kr_add_tests(game
         game/command_line_test.cpp
         game/camera_test.cpp
         game/terrain_editor_test.cpp
-        game/original_map_test.cpp)
+        game/original_map_test.cpp
+        game/mission_houses_test.cpp)
 target_compile_definitions(kr_game_tests PRIVATE
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
     KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
