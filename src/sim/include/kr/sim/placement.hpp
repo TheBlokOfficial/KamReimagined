@@ -23,10 +23,11 @@ namespace kr::sim {
     // Precondition: 0 <= index < kSpiralSize.
     [[nodiscard]] TilePos positionFromIndex(TilePos origin, std::int32_t index) noexcept;
 
-    // KaM Remake's TileInMapCoords: units never stand in the last tile column or row of the map.
+    // KaM Remake's TileInMapCoords. Its tiles 1..MapX - 1 are all of ours, 0..width - 1, since our tile
+    // width is MapX - 1 (the Remake's MapX counts vertices). `mapWidth` and `mapHeight` are in tiles.
     [[nodiscard]] constexpr bool isPlaceableTile(TilePos tile, std::int32_t mapWidth,
                                                  std::int32_t mapHeight) noexcept {
-        return tile.x >= 0 && tile.x <= mapWidth - 2 && tile.y >= 0 && tile.y <= mapHeight - 2;
+        return tile.x >= 0 && tile.x < mapWidth && tile.y >= 0 && tile.y < mapHeight;
     }
 
     // Offset of member `index` from the group origin. The leader (index 0) stands on the origin, the rest

@@ -5,5 +5,6 @@ kr_add_module(game
         src/camera.cpp
         src/fixed_step_loop.cpp
         src/mission_terrain.cpp
+        src/mission_units.cpp
         src/original_map.cpp
         src/terrain_editor.cpp)

@@ -134,7 +134,7 @@ namespace {
                                      const kr::data::Palette* palette = nullptr) {
         const kr::game::MissionTerrainRules rules{objectRules(), kindTable(),  tileDefinitions(),
                                                   mapElements(), houseTypes(), defaultColors(),
-                                                  palette};
+                                                  palette,       nullptr};
         auto result = loadOriginalMap(map, transitions(),
                                       {.encoded = false, .commands = kr::data::tokenizeMission(text)}, rules);
         INFO(result.error);
@@ -362,7 +362,7 @@ TEST_CASE("Campaign houses: placed, rejected and tiles made too steep without En
     REQUIRE(palette.ok());
     const kr::game::MissionTerrainRules rules{objectRules(),     kindTable(),  tiles.tiles,
                                               elements.elements, houseTypes(), defaultColors(),
-                                              &palette.colors};
+                                              &palette.colors,   nullptr};
 
     std::size_t missions = 0;
     std::size_t houses = 0;

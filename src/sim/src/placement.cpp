@@ -105,8 +105,8 @@ namespace kr::sim {
                                   std::int32_t mapWidth, std::int32_t mapHeight) noexcept {
         const TilePos offset = groupOffset(dir, index, unitsPerRow);
         const TilePos tile{origin.x + offset.x, origin.y + offset.y};
-        const TilePos clamped{std::clamp(tile.x, 0, std::max(mapWidth - 2, 0)),
-                              std::clamp(tile.y, 0, std::max(mapHeight - 2, 0))};
+        const TilePos clamped{std::clamp(tile.x, 0, std::max(mapWidth - 1, 0)),
+                              std::clamp(tile.y, 0, std::max(mapHeight - 1, 0))};
         return {clamped, isPlaceableTile(tile, mapWidth, mapHeight)};
     }
 

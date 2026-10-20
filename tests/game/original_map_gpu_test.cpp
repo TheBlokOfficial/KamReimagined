@@ -177,6 +177,7 @@ TEST_CASE("the first TSK campaign map shows its mission roads", "[game][gpu][kam
                                               elements.elements,
                                               noHouses,
                                               {},
+                                              nullptr,
                                               nullptr};
     std::string note;
     auto loaded = kr::game::loadMapFile(assets.mapPath, assets.transitions.transitions, &rules, note);
