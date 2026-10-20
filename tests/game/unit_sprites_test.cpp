@@ -6,11 +6,13 @@
 #include <kr/data/unit_types.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/game/unit_sprites.hpp>
+#include <kr/render/map_object_layer.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -114,10 +116,10 @@ namespace {
 
     WorldDrawList build(const World& world, const kr::data::UnitDatFile& dat,
                         std::span<const SpriteGeometry> sprites,
-                        const kr::game::TileVisibility& visible = {}) {
+                        const kr::game::WorldDrawFilter& filter = {}) {
         WorldDrawList list;
-        kr::game::buildWorldDrawList(world, dat, {sprites, kArchiveBase}, kr::core::Fixed::fromInt(1),
-                                     visible, list);
+        kr::game::buildWorldDrawList(world, dat, {sprites, kArchiveBase}, kr::core::Fixed::fromInt(1), filter,
+                                     list);
         return list;
     }
 
@@ -307,8 +309,7 @@ TEST_CASE("A step of -1 draws nothing: the body and the flag are skipped separat
     CHECK(list.sprites[1].sortKey == 5 * (2 * 40 + 24) - 2);
 }
 
-TEST_CASE("The fog of war predicate leaves out units, flags and houses on hidden tiles",
-          "[game][unit_sprites]") {
+TEST_CASE("Visible tiles leave out units, flags and houses on hidden tiles", "[game][unit_sprites]") {
     const kr::data::UnitDatFile dat = syntheticDat();
     const std::vector<SpriteGeometry> sprites = syntheticSprites();
     World world = makeWorld(dat);
@@ -317,10 +318,97 @@ TEST_CASE("The fog of war predicate leaves out units, flags and houses on hidden
     REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 9, 9).empty());
 
     CHECK(build(world, dat, sprites).sprites.size() == 3);
-    const WorldDrawList list = build(world, dat, sprites, [](TilePos tile) { return tile.y == 8; });
+    CHECK(build(world, dat, sprites).houses.size() == 1);
+    const kr::sim::TerrainView view = world.terrainView();
+    std::vector<std::uint8_t> visible(static_cast<std::size_t>(view.width * view.height), 0);
+    for (std::int32_t x = 0; x < view.width; ++x) {
+        visible[view.tileIndex(x, 8)] = 1;
+    }
+    const WorldDrawList list = build(world, dat, sprites, {.visibleTiles = visible});
     REQUIRE(list.sprites.size() == 1);
     CHECK(list.sprites[0].y < 8 * 40 + 24);
     CHECK(list.houses.empty());
+}
+
+TEST_CASE("Only units and flags whose tile lies in the unit clip are drawn", "[game][unit_sprites]") {
+    const kr::data::UnitDatFile dat = syntheticDat();
+    const std::vector<SpriteGeometry> sprites = syntheticSprites();
+    World world = makeWorld(dat);
+    place(world, kMilitia, Direction::S, {2, 2});
+    REQUIRE_FALSE(world.insertUnit(kSerf, 0, {6, 6}, Direction::S, 0).empty());
+    REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 9, 9).empty());
+
+    // [3, 12) x [3, 12): the militia and his flag are out, the serf in; houses are the layer's to clip.
+    const WorldDrawList list = build(world, dat, sprites, {.unitClip = {3, 3, 12, 12}, .visibleTiles = {}});
+    REQUIRE(list.sprites.size() == 1);
+    CHECK(list.sprites[0].x == 6 * 40 + 20 - 4);
+    CHECK(list.houses.size() == 1);
+    CHECK(build(world, dat, sprites, {.unitClip = {2, 2, 3, 3}, .visibleTiles = {}}).sprites.size() == 2);
+}
+
+TEST_CASE("The unit clip is the view widened by KaM Remake's 2 tile margin", "[game][unit_sprites]") {
+    kr::render::TerrainCamera camera;
+    camera.centreX = 20.0F;
+    camera.centreY = 20.0F;
+    camera.pixelsPerTile = 40.0F;
+    const kr::render::Viewport viewport{400, 400};
+    const kr::render::TileRect view = kr::render::mapObjectClip(camera, viewport, 64, 64, 0);
+    REQUIRE_FALSE(view.empty());
+    const kr::render::TileRect clip = kr::game::unitClip(camera, viewport, 64, 64);
+    CHECK(clip.x0 == std::max(view.x0 - 2, 0));
+    CHECK(clip.y0 == std::max(view.y0 - 2, 0));
+    CHECK(clip.x1 == std::min(view.x1 + 2, 64));
+    CHECK(clip.y1 == std::min(view.y1 + 2, 64));
+    CHECK(kr::game::unitClip(camera, {0, 0}, 64, 64).empty());
+}
+
+TEST_CASE("Units move alpha of the way from the previous to the current snapshot", "[game][unit_sprites]") {
+    using kr::core::Fixed;
+    const kr::sim::EntityId<kr::sim::Unit> id{0, 3};
+    kr::sim::Unit unit;
+    unit.tile = {9, 9};
+    unit.direction = Direction::W;
+    unit.animStep = 77;
+    kr::sim::UnitSnapshot previous;
+    kr::sim::UnitSnapshot current;
+    previous.resize(1);
+    current.resize(1);
+    previous.generation[0] = 3;
+    previous.posX[0] = Fixed::fromInt(2).raw();
+    previous.posY[0] = Fixed::fromInt(5).raw();
+    current.generation[0] = 3;
+    current.posX[0] = Fixed::fromInt(3).raw();
+    current.posY[0] = Fixed::fromInt(4).raw();
+    current.direction[0] = Direction::NE;
+    current.animId[0] = UnitAction::Work;
+    current.animStep[0] = 5;
+    current.flags[0] = 0;
+    const kr::sim::UnitSnapshotView snapshot{previous, current};
+
+    // Feet at x + 0.5, y + 0.6 tiles, in 1/5 px (200 per tile); direction, action and step from current.
+    const kr::game::UnitPose quarter = kr::game::unitPose(snapshot, id, unit, Fixed::fromRatio(1, 4));
+    CHECK(quarter.footX5 == 450 + 100);
+    CHECK(quarter.footY5 == 950 + 120);
+    CHECK(quarter.direction == UnitDirection::NE);
+    CHECK(quarter.action == UnitAction::Work);
+    CHECK(quarter.animStep == 5);
+    CHECK(kr::game::unitPose(snapshot, id, unit, Fixed{}).footX5 == 400 + 100);
+    CHECK(kr::game::unitPose(snapshot, id, unit, Fixed::fromInt(1)).footY5 == 800 + 120);
+    // A third of a tile floors to whole fifths of a pixel: 200 / 3 = 66.67.
+    CHECK(kr::game::unitPose(snapshot, id, unit, Fixed::fromRatio(1, 3)).footX5 == 400 + 66 + 100);
+
+    // kNoInterpolate (spawn, teleport) and a reused slot draw current as it is.
+    current.flags[0] = kr::sim::kNoInterpolate;
+    CHECK(kr::game::unitPose(snapshot, id, unit, Fixed::fromRatio(1, 4)).footX5 == 600 + 100);
+    current.flags[0] = 0;
+    previous.generation[0] = 2;
+    CHECK(kr::game::unitPose(snapshot, id, unit, Fixed::fromRatio(1, 4)).footX5 == 600 + 100);
+
+    // Not in current yet: the unit's own tile, direction and step.
+    current.generation[0] = 1;
+    const kr::game::UnitPose own = kr::game::unitPose(snapshot, id, unit, Fixed::fromRatio(1, 4));
+    CHECK(own == kr::game::UnitPose{9 * 200 + 100, 9 * 200 + 120, UnitDirection::W, UnitAction::Walk, 77});
+    CHECK(kr::game::unitPose(snapshot, {5, 3}, unit, Fixed{}).footX5 == 9 * 200 + 100);
 }
 
 TEST_CASE("Fish draw the action of their fish count stage", "[game][unit_sprites]") {
@@ -331,6 +419,10 @@ TEST_CASE("Fish draw the action of their fish count stage", "[game][unit_sprites
     CHECK(kr::game::drawnAction(types, kFish, UnitAction::Walk, 3) == UnitAction::Work);
     CHECK(kr::game::drawnAction(types, kFish, UnitAction::Walk, 1) == UnitAction::Walk);
     CHECK(kr::game::drawnAction(types, kSerf, UnitAction::Work, 10) == UnitAction::Work);
+    // Without a fish type in the rules nothing draws by stage.
+    kr::data::UnitTypeTable noFish = types;
+    noFish.rules.fishType.reset();
+    CHECK(kr::game::drawnAction(noFish, kFish, UnitAction::Walk, 10) == UnitAction::Walk);
 }
 
 TEST_CASE("T13: units stand at the bilinear terrain height of their feet", "[game][unit_sprites]") {

@@ -1,4 +1,5 @@
 #include <kr/game/unit_sprites.hpp>
+#include <kr/render/map_object_layer.hpp>
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/sim/group.hpp>
 #include <kr/sim/house.hpp>
@@ -7,7 +8,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
-#include <string_view>
 
 namespace kr::game {
 
@@ -42,14 +42,7 @@ namespace kr::game {
             return static_cast<std::int32_t>((std::int64_t{raw} * kTileFifths) >> core::Fixed::kFractionBits);
         }
 
-        // Where and how a unit is drawn this frame.
-        struct Pose {
-            std::int32_t footX5 = 0;
-            std::int32_t footY5 = 0;
-            data::UnitDirection direction = data::UnitDirection::N;
-            data::UnitAction action = data::UnitAction::Walk;
-            std::uint32_t animStep = 0;
-        };
+        using Pose = UnitPose;
 
         Pose poseOf(const sim::UnitSnapshotView& snapshot, sim::EntityId<sim::Unit> id, const sim::Unit& unit,
                     core::Fixed alpha) {
@@ -89,8 +82,20 @@ namespace kr::game {
             return loop.count == 0 ? std::int16_t{-1} : loop.steps[step % loop.count];
         }
 
-        bool isVisible(const TileVisibility& visible, sim::TilePos tile) {
-            return !visible || visible(tile);
+        // A tile outside the map (or the visibility list) counts as hidden only when there is a list.
+        bool isVisible(const WorldDrawFilter& filter, const sim::TerrainView& view, sim::TilePos tile) {
+            if (filter.visibleTiles.empty()) {
+                return true;
+            }
+            if (tile.x < 0 || tile.y < 0 || tile.x >= view.width || tile.y >= view.height) {
+                return false;
+            }
+            const std::size_t index = view.tileIndex(tile.x, tile.y);
+            return index < filter.visibleTiles.size() && filter.visibleTiles[index] != 0;
+        }
+
+        bool inClip(const render::TileRect& clip, sim::TilePos tile) {
+            return tile.x >= clip.x0 && tile.x < clip.x1 && tile.y >= clip.y0 && tile.y < clip.y1;
         }
 
         struct Context {
@@ -238,7 +243,11 @@ namespace kr::game {
             std::span<const std::uint64_t> order;
             std::size_t next = 0;
 
+            // Skips owners below `owner` (none in a valid world: players, then nature).
             template <class F> void take(std::uint32_t owner, F&& f) {
+                while (next < order.size() && (order[next] >> 32U) < owner) {
+                    ++next;
+                }
                 for (; next < order.size() && (order[next] >> 32U) == owner; ++next) {
                     f(static_cast<std::uint32_t>(order[next] & 0xFFFF'FFFFU));
                 }
@@ -249,7 +258,7 @@ namespace kr::game {
 
     void buildWorldDrawList(const sim::World& world, const data::UnitDatFile& unitDat,
                             const UnitSpriteArchive& archive, core::Fixed alpha,
-                            const TileVisibility& visible, WorldDrawList& out) {
+                            const WorldDrawFilter& filter, WorldDrawList& out) {
         out.sprites.clear();
         out.houses.clear();
         out.batches.clear();
@@ -272,7 +281,7 @@ namespace kr::game {
             units.take(owner, [&](std::uint32_t slot) {
                 const sim::EntityId<sim::Unit> id = world.units().idAt(slot);
                 const sim::Unit& unit = *world.units().get(id);
-                if (isVisible(visible, unit.tile)) {
+                if (inClip(filter.unitClip, unit.tile) && isVisible(filter, context.view, unit.tile)) {
                     addUnit(context, id, unit);
                 }
             });
@@ -284,7 +293,8 @@ namespace kr::game {
                 const sim::Group& group = *world.groups().get(world.groups().idAt(slot));
                 const sim::Unit* bearer =
                     group.members.empty() ? nullptr : world.units().get(group.members[0]);
-                if (bearer != nullptr && isVisible(visible, bearer->tile)) {
+                if (bearer != nullptr && inClip(filter.unitClip, bearer->tile) &&
+                    isVisible(filter, context.view, bearer->tile)) {
                     addFlag(context, group);
                 }
             });
@@ -294,7 +304,7 @@ namespace kr::game {
             const auto begin = static_cast<std::uint32_t>(out.houses.size());
             houses.take(owner, [&](std::uint32_t slot) {
                 const sim::House& house = *world.houses().get(world.houses().idAt(slot));
-                if (isVisible(visible, {house.x, house.y})) {
+                if (isVisible(filter, context.view, {house.x, house.y})) {
                     out.houses.push_back({house.type, house.owner, house.x, house.y});
                 }
             });
@@ -302,24 +312,36 @@ namespace kr::game {
         };
 
         // KaM Remake paints hand by hand (units, groups, houses), then the animals (unit-render.md §1).
-        for (std::uint32_t owner = 0; owner < sim::kNatureOwner; ++owner) {
+        for (std::uint32_t owner = 0; owner < sim::kMaxPlayers; ++owner) {
             addUnits(owner);
             addFlags(owner);
             addHouses(owner);
         }
-        addHouses(sim::kNatureOwner);
-        addFlags(sim::kNatureOwner);
         addUnits(sim::kNatureOwner);
     }
 
     data::UnitAction drawnAction(const data::UnitTypeTable& types, sim::UnitType type,
                                  data::UnitAction action, std::uint8_t fishCount) {
-        constexpr std::string_view kFishKey = "fish";
-        const auto index = static_cast<std::size_t>(type);
-        if (index < types.types.size() && types.types[index].key == kFishKey) {
+        if (types.rules.fishType == static_cast<std::uint8_t>(type)) {
             return types.render.fishAction(fishCount);
         }
         return action;
+    }
+
+    UnitPose unitPose(const sim::UnitSnapshotView& snapshot, sim::EntityId<sim::Unit> id,
+                      const sim::Unit& unit, core::Fixed alpha) {
+        return poseOf(snapshot, id, unit, alpha);
+    }
+
+    render::TileRect unitClip(const render::TerrainCamera& camera, render::Viewport viewport,
+                              std::int32_t mapWidth, std::int32_t mapHeight) {
+        const render::TileRect view = render::mapObjectClip(camera, viewport, mapWidth, mapHeight, 0);
+        if (view.empty()) {
+            return view;
+        }
+        return {std::max(view.x0 - kUnitClipMargin, 0), std::max(view.y0 - kUnitClipMargin, 0),
+                std::min(view.x1 + kUnitClipMargin, mapWidth),
+                std::min(view.y1 + kUnitClipMargin, mapHeight)};
     }
 
     std::int32_t liftedPixelY(const sim::TerrainView& view, std::int32_t x5, std::int32_t y5) {

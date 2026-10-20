@@ -11,7 +11,7 @@
 #include <kr/sim/world.hpp>
 
 #include <cstdint>
-#include <functional>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -20,9 +20,24 @@ namespace kr::game {
     // The world's units, group flags, animals and houses as KaM Remake adds them to its render list
     // (ADR-0008 pkt 5, docs/research/kam-remake/unit-render.md §1-§6), ready for render::WorldSpriteLayer.
 
-    // Whether the viewing player sees a tile. The fog of war filter plugs in here (roadmap, "Kierunki
-    // produktu"); entities carry no visibility flags. Empty: everything is visible.
-    using TileVisibility = std::function<bool(sim::TilePos)>;
+    // KaM Remake draws a unit (a flag: its bearer) whose position lies in the view widened by 2 tiles.
+    inline constexpr std::int32_t kUnitClipMargin = 2;
+
+    // Which units, flags and houses a frame draws.
+    struct WorldDrawFilter {
+        // Tiles whose units and flags (by their bearer) are drawn; houses are clipped by the layer itself.
+        render::TileRect unitClip{0, 0, std::numeric_limits<std::int32_t>::max(),
+                                  std::numeric_limits<std::int32_t>::max()};
+        // Per tile (TerrainView::tileIndex), non-zero where the viewing player sees it; empty: everything is
+        // visible. The fog of war plugs in here (roadmap, "Kierunki produktu"), so entities carry no
+        // visibility flags. Applies to units, flags and houses alike.
+        std::span<const std::uint8_t> visibleTiles;
+    };
+
+    // The tiles whose units can show in the view: mapObjectClip (which already reaches down for the
+    // highest terrain) widened by kUnitClipMargin on every side, clipped to the map.
+    [[nodiscard]] render::TileRect unitClip(const render::TerrainCamera& camera, render::Viewport viewport,
+                                            std::int32_t mapWidth, std::int32_t mapHeight);
 
     // The Units archive of the world sprite layer.
     struct UnitSpriteArchive {
@@ -62,11 +77,10 @@ namespace kr::game {
     // for animals (sim::kNatureOwner). Group flag: WalkArm of the bearer (members[0]) at frame
     // Group::flagFrame(tick), placed with the flag offsets of the bearer's group type; its key is the
     // bearer's minus 0.01 tile for SE, S, SW, W (behind the bearer) and plus 0.01 otherwise. Steps of -1,
-    // empty loops and empty sprites draw nothing. Units, flags (by their bearer) and houses on tiles
-    // `visible` rejects are left out.
+    // empty loops and empty sprites draw nothing, and so does what `filter` leaves out.
     void buildWorldDrawList(const sim::World& world, const data::UnitDatFile& unitDat,
                             const UnitSpriteArchive& archive, core::Fixed alpha,
-                            const TileVisibility& visible, WorldDrawList& out);
+                            const WorldDrawFilter& filter, WorldDrawList& out);
 
     // Adds `list` to `layer` (render::WorldSpriteLayer or a test double) between its beginFrame and
     // finishFrame, batch by batch.
@@ -83,8 +97,25 @@ namespace kr::game {
         }
     }
 
+    // Where and how a unit is drawn this frame; the feet in 1/kSortKeyScale sprite pixels from vertex (0, 0).
+    struct UnitPose {
+        std::int32_t footX5 = 0;
+        std::int32_t footY5 = 0;
+        data::UnitDirection direction = data::UnitDirection::N;
+        data::UnitAction action = data::UnitAction::Walk;
+        std::uint32_t animStep = 0;
+
+        friend bool operator==(const UnitPose&, const UnitPose&) = default;
+    };
+
+    // The pose of unit `id` from the snapshot: its position `alpha` of the way from previous to current
+    // (floored to 1/5 px) when both hold this generation and current lacks kNoInterpolate, else current as
+    // is; the unit's own state when current does not hold it yet.
+    [[nodiscard]] UnitPose unitPose(const sim::UnitSnapshotView& snapshot, sim::EntityId<sim::Unit> id,
+                                    const sim::Unit& unit, core::Fixed alpha);
+
     // The animation a unit of `type` shows for `action`: the stage of its fishCount for the fish type
-    // (key "fish"), `action` for every other type.
+    // (UnitRules::fishType), `action` for every other type.
     [[nodiscard]] data::UnitAction drawnAction(const data::UnitTypeTable& types, sim::UnitType type,
                                                data::UnitAction action, std::uint8_t fishCount);
 

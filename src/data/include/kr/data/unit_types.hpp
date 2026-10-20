@@ -23,13 +23,15 @@ namespace kr::data {
     //               "scriptGroupId": 21, "passability": "walk", "groupType": "mounted",
     //               "statPatches": [{"field": "sight", "from": 9, "to": 13}]}, ...],
     //    "render": {"stillFrames": [8 x frame], "flagOffsets": {"melee": {"x": [8], "y": [8]}, ...},
-    //               "fishStages": [{"minFishCount": 9, "action": "work1"}, ...]}}
+    //               "fishStages": [{"minFishCount": 9, "action": "work1"}, ...]},
+    //    "rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish"}}
     // `id` is the unit type saved in game state (sim::UnitType), so it never changes once given: ids are
     // unique and cover 0..N-1, in any file order. `datRecord` is the unit.dat slot; slots 28, 29 (siege
     // engines) and 38..40 (placeholders) are not unit types. `scriptUnitId` (SET_UNIT, 0..31) and
     // `scriptGroupId` (SET_GROUP, 0..37) are two separate numberings, both optional. `groupType` is required
     // for warriors and not allowed for others. `statPatches` (optional) apply only when unit.dat holds
-    // `from`. Arrays per direction are in UnitDirection order N..NW.
+    // `from`. Arrays per direction are in UnitDirection order N..NW. `rules.fishType` (optional) is the key
+    // of an animal type.
 
     inline constexpr std::uint8_t kUnitScriptUnitIdCount = 32;  // SET_UNIT ids 0..31
     inline constexpr std::uint8_t kUnitScriptGroupIdCount = 38; // SET_GROUP ids 0..37
@@ -90,9 +92,18 @@ namespace kr::data {
         [[nodiscard]] UnitAction fishAction(int fishCount) const noexcept;
     };
 
+    // KaM Remake's unit constants that are game rules rather than per-type data.
+    struct UnitRules {
+        std::int32_t maxCondition = 0;     // UNIT_MAX_CONDITION: SET_*_FOOD clamp to 0..this, -1 fills it
+        std::uint8_t defaultFishCount = 0; // a shoal's fish count when SET_UNIT gives no valid one
+        // The type that carries a fish count and draws the fishStages action of it; none: no such type.
+        std::optional<std::uint8_t> fishType;
+    };
+
     struct UnitTypeTable {
         std::vector<UnitTypeDefinition> types; // indexed by id
         UnitRenderData render;
+        UnitRules rules;
 
         // Id of the type with this SET_UNIT / SET_GROUP id; nullopt when no type has it.
         [[nodiscard]] std::optional<std::size_t> typeOfScriptUnitId(std::uint8_t scriptId) const noexcept;

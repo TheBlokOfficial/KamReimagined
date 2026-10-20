@@ -26,8 +26,11 @@ namespace {
         R"("mounted": {"x": [0, 0, 0, 0, 0, 0, 0, 0], "y": [0, 0, 0, 0, 0, 0, 0, 0]}},)"
         R"("fishStages": [{"minFishCount": 5, "action": "work1"}, {"minFishCount": 1, "action": "walk"}]})";
 
-    std::string unitsJson(const std::string& entries, std::string_view render = kRender) {
-        return R"({"units": [)" + entries + "], " + std::string(render) + "}";
+    constexpr std::string_view kRules = R"("rules": {"maxCondition": 2700, "defaultFishCount": 10})";
+
+    std::string unitsJson(const std::string& entries, std::string_view render = kRender,
+                          std::string_view rules = kRules) {
+        return R"({"units": [)" + entries + "], " + std::string(render) + ", " + std::string(rules) + "}";
     }
 
     // A valid citizen with `extra` fields appended (or replacing nothing: keys must not repeat).
@@ -49,6 +52,11 @@ TEST_CASE("units.json maps both script id tables to unit types (T1)", "[data][un
     REQUIRE(read.ok());
     const auto& table = read.table;
     REQUIRE(table.types.size() == 36);
+    // KaM Remake UNIT_MAX_CONDITION and UNIT_FISH_COUNT_DEFAULT; utFish has its own class.
+    CHECK(table.rules.maxCondition == 2700);
+    CHECK(table.rules.defaultFishCount == 10);
+    REQUIRE(table.rules.fishType);
+    CHECK(table.types[*table.rules.fishType].key == "fish");
     const auto keyOf = [&](std::optional<std::size_t> id) {
         return id ? table.types[*id].key : std::string("-");
     };
@@ -169,6 +177,37 @@ TEST_CASE("parseUnitTypes rejects repeated and gapped ids", "[data][units]") {
     CHECK(group.error.message == "'scriptGroupId' of 'b' is already used by 'a'");
     CHECK(parses(unitsJson(citizen(R"(, "scriptUnitId": 3)", 0, "a") + ", " +
                            citizen(R"(, "scriptGroupId": 3)", 1, "b")))); // separate numberings
+}
+
+TEST_CASE("parseUnitTypes reads the unit rules and resolves the fish type", "[data][units]") {
+    const std::string animal =
+        R"({"id": 1, "key": "fish", "kind": "animal", "datRecord": 31, "passability": "fish"})";
+    const auto read = parseUnitTypes(
+        unitsJson(citizen() + ", " + animal, kRender,
+                  R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish"})"));
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    CHECK(read.table.rules.maxCondition == 2700);
+    CHECK(read.table.rules.defaultFishCount == 10);
+    CHECK(read.table.rules.fishType == std::uint8_t{1});
+
+    const auto withoutFish = parseUnitTypes(unitsJson(citizen()));
+    REQUIRE(withoutFish.ok());
+    CHECK_FALSE(withoutFish.table.rules.fishType);
+
+    const auto withRules = [&](const std::string& rules) {
+        return parses(unitsJson(citizen() + ", " + animal, kRender, rules));
+    };
+    CHECK_FALSE(withRules(R"("other": 1)"));                                           // no rules
+    CHECK_FALSE(withRules(R"("rules": {"defaultFishCount": 10})"));                    // no maxCondition
+    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700})"));                      // no defaultFishCount
+    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 0, "defaultFishCount": 10})")); // below 1
+    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 0})"));
+    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 256})"));
+    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "shark"})"));
+    CHECK_FALSE(
+        withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "a"})")); // citizen
+    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "speed": 1})"));
 }
 
 TEST_CASE("parseUnitTypes rejects a bad render section", "[data][units]") {

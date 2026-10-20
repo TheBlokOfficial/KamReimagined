@@ -12,8 +12,6 @@ namespace kr::game::detail {
     namespace {
 
         constexpr std::uint8_t kCustomKind = 0;
-        // KaM Remake UNIT_MAX_CONDITION: 45 minutes of ticks; SET_*_FOOD clamp to 0..this.
-        constexpr std::int32_t kMaxCondition = 2700;
         // KaM Remake's start condition Round(2700 * (0.6 + KaMRandomS2(0.1))) with KaMRandomS2(0.1) =
         // n / 10000 - 0.1, n in 0..2000, is 1350 + 0.27 n: 1350..1890 (unit-placement.md §5).
         constexpr std::int32_t kConditionBase = 1350;
@@ -21,10 +19,7 @@ namespace kr::game::detail {
         // The mission start is the same in every match, so its streams use one fixed seed (ADR-0002 point 5,
         // MapInit); only the command number tells them apart.
         constexpr std::uint64_t kMapInitSeed = 0;
-        // A fish's shoal without a valid SET_UNIT count (ResUnits: 10).
-        constexpr std::int32_t kDefaultFishCount = 10;
         constexpr std::int32_t kMaxFishCount = 255;
-        constexpr std::string_view kFishKey = "fish";
         constexpr std::int32_t kMaxUnitsPerRow = 255; // sim::Group stores it in a byte
 
         core::RandomStream conditionStream(std::uint32_t commandNumber) noexcept {
@@ -221,10 +216,11 @@ namespace kr::game::detail {
         refreshPassability();
         core::RandomStream stream = conditionStream(number);
         std::uint8_t fishCount = 0;
-        if (definition.key == kFishKey) {
+        const data::UnitRules& rules = m_rules.units->types.rules;
+        if (rules.fishType == *type) {
             const std::int32_t count = command.param(3).value_or(-1);
-            fishCount =
-                static_cast<std::uint8_t>(count >= 1 && count <= kMaxFishCount ? count : kDefaultFishCount);
+            fishCount = static_cast<std::uint8_t>(
+                count >= 1 && count <= kMaxFishCount ? count : rules.defaultFishCount);
         }
         m_lastUnit = placeUnit(command, hand,
                                {.command = number,
@@ -376,7 +372,7 @@ namespace kr::game::detail {
         }
         const std::int32_t value = command.param(0).value_or(-1);
         if (value != -1) {
-            m_units[*m_lastUnit].condition = std::clamp(value, 0, kMaxCondition);
+            m_units[*m_lastUnit].condition = std::clamp(value, 0, m_rules.units->types.rules.maxCondition);
         }
     }
 
@@ -390,7 +386,9 @@ namespace kr::game::detail {
             return;
         }
         const std::int32_t value = command.param(0).value_or(-1);
-        const std::int32_t condition = value == -1 ? kMaxCondition : std::clamp(value, 0, kMaxCondition);
+        const std::int32_t condition = value == -1
+                                           ? m_rules.units->types.rules.maxCondition
+                                           : std::clamp(value, 0, m_rules.units->types.rules.maxCondition);
         for (sim::World::MemberPlacement& member : m_groups[*m_lastGroup].members) {
             member.condition = condition;
         }
