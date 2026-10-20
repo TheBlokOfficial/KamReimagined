@@ -211,6 +211,23 @@ TEST_CASE("A second group at the same origin steps around the first", "[game][mi
     CHECK(world.units().size() == 6);
 }
 
+TEST_CASE("populateWorld gives units their slots in file order across SET_GROUP and SET_UNIT",
+          "[game][mission][units]") {
+    // Slot order is the draw order of equal sort keys, so a later SET_UNIT must not overtake a group.
+    const auto result =
+        load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 14 5 5 0 2 2 !SET_UNIT 0 2 2 !SET_GROUP 14 8 8 0 1 1");
+    REQUIRE(result.map->groups.size() == 2);
+    REQUIRE(result.map->units.size() == 1);
+    const kr::sim::World world = populate(result);
+    const auto slotAt = [&world](TilePos tile) { return world.unitAt(tile).slot; };
+    const auto& first = world.groups().get(world.groups().idAt(0))->members;
+    REQUIRE(first.size() == 2);
+    CHECK(first[0].slot == 0);
+    CHECK(first[1].slot == 1);
+    CHECK(slotAt({2, 2}) == 2);
+    CHECK(slotAt({8, 8}) == 3);
+}
+
 TEST_CASE("A unit stays in the WalkConnect area of the tile it asked for", "[game][mission][units]") {
     // Water columns 3 and 5 leave column 4 a strip of its own; the spiral reaches 8 of its tiles.
     kr::data::MapFile map = flatMap();

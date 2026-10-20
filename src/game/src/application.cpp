@@ -1,3 +1,4 @@
+#include <kr/core/fixed.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
@@ -19,6 +20,7 @@
 #include <kr/game/fixed_step_loop.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/game/terrain_editor.hpp>
+#include <kr/game/unit_sprites.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
@@ -135,6 +137,8 @@ namespace kr::game {
             // House sprites and animations; empty houses = houses are not drawn.
             std::vector<data::RxxSprite> houses;
             data::HouseDatFile houseDat;
+            // Unit and group flag sprites; empty = units are not drawn.
+            std::vector<data::RxxSprite> units;
             // Rules a --map's mission needs besides the above; without object rules or map elements the
             // mission is left out.
             data::TerrainKindTable terrainKinds;
@@ -194,6 +198,19 @@ namespace kr::game {
             }
             assets.houseDat = std::move(dat.file);
             assets.houses = std::move(houses.file.sprites);
+        }
+
+        // Units_a.rxx is Units.rxx with soft shadows, like the trees and houses; its sprites carry the body
+        // bounds. Optional: without it the units stay in the world but are not drawn.
+        void loadUnitSprites(const std::filesystem::path& kamDir, StartupAssets& assets) {
+            const std::filesystem::path path = kamDir / "data" / "Sprites" / "Units_a.rxx";
+            auto units = data::readRxx(path, data::RxxLayout::WithBodyBounds);
+            if (!units.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; units are not drawn\n",
+                             path.string().c_str(), std::string(data::toString(units.error)).c_str());
+                return;
+            }
+            assets.units = std::move(units.file.sprites);
         }
 
         // Our own data files the game can run without: their absence only leaves roads or missions out.
@@ -329,6 +346,7 @@ namespace kr::game {
                                  .mapElementsLoaded = false,
                                  .houses = {},
                                  .houseDat = {},
+                                 .units = {},
                                  .terrainKinds = terrainKinds.table,
                                  .objectRules = std::nullopt,
                                  .houseTypes = {},
@@ -339,31 +357,33 @@ namespace kr::game {
                                  .unitDefinitions = std::nullopt};
             loadMapObjectAssets(kamDir, assets);
             loadHouseAssets(kamDir, assets);
+            loadUnitSprites(kamDir, assets);
             loadOptionalGameData(options, assets);
             loadUnitData(options, kamDir, assets);
             loadPalette(kamDir, assets);
             return assets;
         }
 
-        // Map objects and houses in one layer (ADR-0007 point 4); an archive whose files are missing is
-        // empty. Needs the GL context; a failure only leaves both out, like missing files.
+        // Map objects, houses and units in one layer (ADR-0007 point 4, ADR-0008 point 5); an archive whose
+        // files are missing is empty. Needs the GL context; a failure only leaves all three out, like
+        // missing files.
         std::optional<render::WorldSpriteLayer> createWorldSpriteLayer(const StartupAssets& assets) {
-            if (assets.trees.empty() && assets.houses.empty()) {
+            if (assets.trees.empty() && assets.houses.empty() && assets.units.empty()) {
                 return std::nullopt;
             }
-            // No unit sprites yet: the units archive stays empty until units are drawn.
             const std::array<std::span<const data::RxxSprite>, render::kWorldArchiveCount> archives{
-                assets.trees, assets.houses, {}};
+                assets.trees, assets.houses, assets.units};
             auto sprites = render::SpriteRenderer::create(archives);
             if (!sprites.ok()) {
-                std::fprintf(stderr, "warning: %s; map objects and houses are not drawn\n",
+                std::fprintf(stderr, "warning: %s; map objects, houses and units are not drawn\n",
                              sprites.error.c_str());
                 return std::nullopt;
             }
-            return render::WorldSpriteLayer(
-                std::move(*sprites.renderer),
-                {render::spriteGeometry(assets.trees), render::spriteGeometry(assets.houses), {}},
-                assets.mapElements, assets.houseDat, assets.houseTypes);
+            return render::WorldSpriteLayer(std::move(*sprites.renderer),
+                                            {render::spriteGeometry(assets.trees),
+                                             render::spriteGeometry(assets.houses),
+                                             render::spriteGeometry(assets.units)},
+                                            assets.mapElements, assets.houseDat, assets.houseTypes);
         }
 
         // player_colors.json's colours, for a world without a mission to set them; black past its list.
@@ -542,8 +562,9 @@ namespace kr::game {
                 }
             }
 
-            // The terrain is static between ticks, so alpha has nothing to interpolate yet.
-            void render(float /*alpha*/) {
+            // `alpha` (0..1) of the way from the last tick to the next moves units; the terrain is static
+            // between ticks.
+            void render(float alpha) {
                 const platform::FramebufferSize size = m_window.framebufferSize();
                 glViewport(0, 0, size.width, size.height);
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
@@ -553,9 +574,7 @@ namespace kr::game {
                     const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
                     m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height}, tick);
                     if (m_sprites) {
-                        collectHouseItems();
-                        m_sprites->draw(m_world.terrainView(), m_houseItems, m_camera.terrainCamera(),
-                                        {size.width, size.height}, tick);
+                        drawWorldSprites({size.width, size.height}, tick, alpha);
                     }
                     if (m_hover) {
                         m_terrainRenderer.drawHighlight(m_camera.terrainCamera(), {size.width, size.height},
@@ -564,13 +583,22 @@ namespace kr::game {
                 }
             }
 
-            // The houses the player sees, in pool slot order; the fog of war filter goes here
-            // (ADR-0007 point 4).
-            void collectHouseItems() {
-                m_houseItems.clear();
-                m_world.houses().forEach([this](sim::EntityId<sim::House>, const sim::House& house) {
-                    m_houseItems.push_back({house.type, house.owner, house.x, house.y});
-                });
+            // Map objects, then units, flags and houses in KaM Remake's order of addition, sorted once
+            // (ADR-0008 point 5). The fog of war goes into the filter's visible tiles.
+            void drawWorldSprites(render::Viewport view, std::uint32_t tick, float alpha) {
+                const sim::TerrainView terrain = m_world.terrainView();
+                const render::TerrainCamera camera = m_camera.terrainCamera();
+                const auto alphaRaw = static_cast<std::int32_t>(
+                    std::lround(std::clamp(alpha, 0.0F, 1.0F) * static_cast<float>(core::Fixed::kOneRaw)));
+                const WorldDrawFilter filter{
+                    .unitClip = unitClip(camera, view, terrain.width, terrain.height), .visibleTiles = {}};
+                buildWorldDrawList(m_world, m_unitDat,
+                                   {m_sprites->geometry(render::WorldArchive::Units),
+                                    m_sprites->archiveBase(render::WorldArchive::Units)},
+                                   core::Fixed::fromRaw(alphaRaw), filter, m_drawList);
+                m_sprites->beginFrame(terrain, camera, view, tick);
+                addWorldDrawList(m_drawList, *m_sprites);
+                m_sprites->finishFrame();
             }
 
             platform::Window m_window;
@@ -584,8 +612,8 @@ namespace kr::game {
             data::UnitTypeTable m_unitTypes;
             data::UnitDatFile m_unitDat;
             render::TerrainRenderer m_terrainRenderer;
-            std::optional<render::WorldSpriteLayer> m_sprites; // empty: object and house files missing
-            std::vector<render::HouseDrawItem> m_houseItems;   // reused every frame
+            std::optional<render::WorldSpriteLayer> m_sprites; // empty: object, house and unit files missing
+            WorldDrawList m_drawList;                          // reused every frame
             Camera m_camera;
             CameraMap m_cameraMap;
             TerrainEditor m_editor;

@@ -52,5 +52,6 @@
       {"minFishCount": 3, "action": "work"},
       {"minFishCount": 1, "action": "walk"}
     ]
-  }
+  },
+  "rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish"}
 }

@@ -266,6 +266,33 @@ namespace kr::data {
                    readFlagOffsets(render, data, error) && readFishStages(render, data.fishStages, error);
         }
 
+        bool readRules(const JsonValue& root, const std::vector<UnitTypeDefinition>& types, UnitRules& rules,
+                       JsonError& error) {
+            JsonValue value;
+            if (!requireMember(root, "rules", value, error) || !expectObject(value, "'rules'", error) ||
+                !checkKeys(value, {"maxCondition", "defaultFishCount", "fishType"}, error) ||
+                !readIntegerMember(value, "maxCondition", rules.maxCondition, error, std::int32_t{1}) ||
+                !readIntegerMember(value, "defaultFishCount", rules.defaultFishCount, error,
+                                   std::uint8_t{1})) {
+                return false;
+            }
+            const JsonValue fish = value.find("fishType");
+            if (!fish.valid()) {
+                return true;
+            }
+            std::string_view key;
+            if (!readString(fish, "'fishType'", key, error)) {
+                return false;
+            }
+            const auto found = std::ranges::find(types, key, &UnitTypeDefinition::key);
+            if (found == types.end() || found->kind != UnitKind::Animal) {
+                error = fish.error("'fishType': no animal type '" + std::string(key) + "'");
+                return false;
+            }
+            rules.fishType = found->id;
+            return true;
+        }
+
         UnitTypesResult failure(JsonError error) {
             UnitTypesResult result;
             result.error = std::move(error);
@@ -329,7 +356,7 @@ namespace kr::data {
         JsonError error;
         JsonValue unitsValue;
         std::vector<JsonValue> entries;
-        if (!expectObject(root, "the file", error) || !checkKeys(root, {"units", "render"}, error) ||
+        if (!expectObject(root, "the file", error) || !checkKeys(root, {"units", "render", "rules"}, error) ||
             !requireMember(root, "units", unitsValue, error) ||
             !readArray(unitsValue, "'units'", entries, error)) {
             return failure(std::move(error));
@@ -342,7 +369,8 @@ namespace kr::data {
             }
         }
         if (!checkUnique(entries, result.table.types, error) ||
-            !orderById(entries, result.table.types, error) || !readRender(root, result.table.render, error)) {
+            !orderById(entries, result.table.types, error) || !readRender(root, result.table.render, error) ||
+            !readRules(root, result.table.types, result.table.rules, error)) {
             return failure(std::move(error));
         }
         return result;

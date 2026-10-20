@@ -97,7 +97,8 @@ kr_add_tests(game
         game/terrain_editor_test.cpp
         game/original_map_test.cpp
         game/mission_houses_test.cpp
-        game/mission_units_test.cpp)
+        game/mission_units_test.cpp
+        game/unit_sprites_test.cpp)
 target_compile_definitions(kr_game_tests PRIVATE
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
