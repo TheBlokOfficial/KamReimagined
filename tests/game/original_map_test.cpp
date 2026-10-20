@@ -6,6 +6,7 @@
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/sim/terrain_kind.hpp>
+#include <kr/sim/walk_connect.hpp>
 #include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -456,6 +457,79 @@ TEST_CASE("Mission fields set the base tile, the crop object and drop layers and
     CHECK(lookAt(result, 2, 1).baseTile == 0); // stage 9 does not exist: nothing visible changes
     CHECK(lookAt(result, 0, 0).layers == std::array<kr::data::TileLayerLook, 3>{});
     CHECK(result.mission.fields == 7); // (5, 5) is a vertex record without a tile
+    // The synthetic tiles have no passability flags, so every tile gets an empty, layer-free override.
+    CHECK(
+        std::ranges::all_of(terrain.tileBases(), [](std::uint8_t b) { return b == kr::sim::kTileBaseSet; }));
+    CHECK(loadOriginalMap(map, transitions()).map->terrain.tileBaseAt(0, 0) == kr::sim::kTileBaseNone);
+}
+
+namespace {
+
+    kr::sim::KindFlags tileFlags(const kr::data::TileDefinition& tile) {
+        return static_cast<kr::sim::KindFlags>(
+            (tile.walkable ? kr::sim::kKindWalkable : 0U) | (tile.water ? kr::sim::kKindWater : 0U) |
+            (tile.sand ? kr::sim::kKindSand : 0U) | (tile.soil ? kr::sim::kKindSoil : 0U));
+    }
+
+    // Whether a step CheckHeightPass compares lies within one unit of its threshold (Remake units; corners
+    // NW, NE, SE, SW are the Remake's 1, 2, 4, 3).
+    bool stepNearThreshold(const std::array<std::int32_t, 4>& h) {
+        const auto near = [](std::int32_t a, std::int32_t b, std::int32_t threshold) {
+            return std::abs(std::abs(a - b) - threshold) <= 1;
+        };
+        return near(h[0], h[1], 25) || near(h[3], h[2], 25) || near(h[3], h[0], 25) || near(h[0], h[2], 25) ||
+               near(h[2], h[1], 50) || near(h[3], h[1], 50);
+    }
+
+    struct ScaleComparison {
+        std::array<std::size_t, kr::sim::kPassabilityCount> differences{}; // tiles per passability
+        std::size_t violations = 0; // differences that are not "Terrain passes more, a step near a threshold"
+    };
+
+    // Passability of `terrain` in Terrain units against the same tiles in the Remake units its heights came
+    // from (scaleMapHeight is one-to-one on 0..150).
+    void compareScales(const kr::sim::Terrain& terrain, const kr::sim::PassabilityRules& rules,
+                       ScaleComparison& comparison) {
+        std::array<std::int32_t, 256> remakeOf{};
+        remakeOf.fill(-1);
+        for (std::int32_t h = 0; h <= 150; ++h) {
+            remakeOf[scaleMapHeight(static_cast<std::uint8_t>(h))] = h;
+        }
+        kr::sim::Terrain remake = terrain;
+        for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
+            for (std::int32_t x = 0; x < terrain.vertexWidth(); ++x) {
+                const std::int32_t h = remakeOf[terrain.heightAt(x, y)];
+                if (h < 0) {
+                    ++comparison.violations;
+                }
+                remake.setVertexHeight(x, y, static_cast<std::uint8_t>(std::max(h, 0)));
+            }
+        }
+        kr::sim::PassabilityCache inTerrain;
+        inTerrain.rebuild(terrain, rules, kr::sim::HeightScale::Terrain);
+        kr::sim::PassabilityCache inRemake;
+        inRemake.rebuild(remake, rules, kr::sim::HeightScale::Remake);
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                const kr::sim::PassabilityMask a = inTerrain.flagsAt(x, y);
+                const kr::sim::PassabilityMask b = inRemake.flagsAt(x, y);
+                if (a == b) {
+                    continue;
+                }
+                for (std::size_t p = 0; p < kr::sim::kPassabilityCount; ++p) {
+                    if (((a ^ b) & kr::sim::passabilityBit(static_cast<kr::sim::Passability>(p))) != 0) {
+                        ++comparison.differences[p];
+                    }
+                }
+                const auto heights = kr::sim::tileSurroundings(remake, x, y, kr::sim::HeightScale::Remake);
+                const bool superset = (b & ~a) == 0;
+                if (!superset || !stepNearThreshold(heights.cornerHeights)) {
+                    ++comparison.violations;
+                }
+            }
+        }
+    }
+
 }
 
 TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][mission][kam]") {
@@ -481,6 +555,9 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
     const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
                                               houseTypes(),  {},          nullptr};
 
+    const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
+    std::size_t baseMismatches = 0;
+    ScaleComparison scales;
     std::size_t loaded = 0;
     std::size_t roads = 0;
     std::size_t fields = 0;
@@ -502,6 +579,18 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
         INFO(result.error);
         REQUIRE(result.ok());
         CHECK(result.map->look.fits(result.map->terrain.view()));
+        const kr::sim::Terrain& terrain = result.map->terrain;
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                const auto& look = result.map->look.looks[terrain.tileIndex(x, y)];
+                const kr::sim::TileBase expected{look.layers[0].kind != 0,
+                                                 tileFlags(tiles.tiles.at(look.baseTile))};
+                if (kr::sim::decodeTileBase(terrain.tileBaseAt(x, y)) != expected) {
+                    ++baseMismatches;
+                }
+            }
+        }
+        compareScales(terrain, passabilityRules, scales);
         ++loaded;
         roads += result.mission.roads;
         fields += result.mission.fields;
@@ -517,6 +606,12 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
     CHECK(fields > 0);
     WARN(std::to_string(loaded) + " missions loaded: " + std::to_string(roads) + " road tiles, " +
          std::to_string(fields) + " fields. " + tsk01);
+    // Every tile's base override is its tile id's; Terrain heights only add passable tiles at steps of 25.
+    CHECK(baseMismatches == 0);
+    CHECK(scales.violations == 0);
+    WARN("Terrain vs Remake height scale, tiles that differ: walk " + std::to_string(scales.differences[0]) +
+         ", wolf " + std::to_string(scales.differences[1]) + ", fish " +
+         std::to_string(scales.differences[2]) + ", crab " + std::to_string(scales.differences[3]));
 }
 
 TEST_CASE("loadMapFile starts TSK01 with the mission next to it", "[game][mission][kam]") {
