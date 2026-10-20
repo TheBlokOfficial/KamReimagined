@@ -51,7 +51,6 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 - Progi wysokości przechodniości porównujemy w jednostkach Remake'a, po dokładnym odwróceniu przeliczenia wysokości ([ADR-0004](decisions/0004-terrain.md) pkt 10). Test kampanii pilnuje identycznych flag i `WalkConnect` w obu skalach.
 - W regułach rozstawienia wymiary mapy są w naszej liczbie kafli: W = MapX − 1 wartości Remake'a. Dopuszczalne są wszystkie kafle 0..W−1.
 - Jednostki rysujemy z `Units_a.rxx`; geometria jest identyczna z `Units.rxx`, co pilnuje test.
-- Świeży worktree konfiguruje build bez pobierania zależności: podaj `-DFETCHCONTENT_SOURCE_DIR_<NAZWA>=<główny checkout>/build/debug/_deps/<nazwa>-src` dla ZLIB, GLFW, STB, YYJSON, CATCH2. Bez tego FetchContent może zawisnąć bez limitu czasu.
 
 ## Kierunki produktu (decyzje użytkownika)
 - **AI przeciwnika:** przebudowa, [deviations.md #10](design/deviations.md). Własny ADR przed implementacją.

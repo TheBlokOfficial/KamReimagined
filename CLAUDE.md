@@ -60,6 +60,10 @@ cmake --preset debug
 cmake --build --preset debug
 ctest --preset debug
 ```
+Build w worktree lub nowym katalogu builda bierze źródła zależności z głównego checkoutu, bez pobierania (FetchContent
+potrafi zawisnąć bez limitu czasu): do `cmake --preset debug` dodaj
+`-DFETCHCONTENT_SOURCE_DIR_<NAZWA>=D:/Projekty/KamReimagined/build/debug/_deps/<nazwa>-src` dla ZLIB, GLFW, STB,
+YYJSON i CATCH2.
 
 ## Git
 Conventional Commits po angielsku, zakres = moduł (`feat(sim): ...`). Reszta: [workflow.md §6](docs/workflow.md).
