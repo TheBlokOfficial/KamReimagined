@@ -71,11 +71,18 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Oczekiwany kierunek:** `mainInputK / itemsDone` w dół o ≥ 25%; `wallMin` obu sesji razem najwyżej +15%.
 - **Status:** `open`.
 
+## E7. `kam-researcher` z narzędziem Edit, raport zakładany pierwszym wywołaniem
+- **Commit:** `<E7>` (`.claude/agents/kam-researcher.md`: `tools`, punkt o zapisie częściowym).
+- **Hipoteza:** badacz, który może edytować istniejący raport i wypełnia go sekcjami, nie zostawia pracy architektowi
+  i nie traci wyników na limicie tur.
+- **Metryka:** wywołania architekta poprawiające pliki badaczy (Edit/Remove-Item na `docs/research/`); badacze na limicie
+  tur bez pliku raportu.
+- **Baza:** sesja `4dab608f`: 2 wywołania architekta (usunięcie `house-placement.md.tmp` po obejściu badacza
+  `a3773fd`, wywołanie 25; Edit `house-placement.md` za badacza `ae3aca0`, wywołanie 52) przy kontekście 153k i 223k.
+  Sesja `dc419968`: `a27f458` na limicie 35 tur bez pliku; sesja `bbf4ab31`: `af20afe` 2 zapisy w 42 wywołaniach.
+- **Oczekiwany kierunek:** 0 poprawek architekta w plikach badaczy; 0 badaczy na limicie bez pliku.
+- **Status:** `open`.
+
 ## Kolejka (zgłoszone, niewdrożone)
 - `session_metrics.ps1`: kolumny `Type` (z `subagent_type` wywołania `Agent`) i `MaxTurns` (z frontmattera definicji), flagi `Peak>150k` i `Calls>=MaxTurns`, suma InputK z udziałem agentów. Kryterium P: przeglądy sesji 3 i 6.
-- `kam-researcher.md:12`: zastąpić „Write partial findings to the report file every ~10 tool calls...” regułą
-  „First tool call: Write the report file with one heading per question from the brief. Fill a section with Edit as
-  soon as its question is answered, before starting the next one.” Kryteria R i P: `a27f458` (sesja `dc419968`)
-  doszedł do limitu 35 tur bez zapisu; `af20afe` (sesja `bbf4ab31`) zapisał 2 razy w 42 wywołaniach. Edycja
-  definicji agenta zablokowana dla optymalizatora; propozycja dla architekta.
 - `metrics.csv`: uzupełnić puste komórki sesji `bbf4ab31` i `b12843ee` oraz wiersze starszych sesji z [reviews/](reviews/).
