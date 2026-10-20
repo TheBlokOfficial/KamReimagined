@@ -8,7 +8,8 @@ kr_add_tests(core
         core/fixed_test.cpp
         core/random_test.cpp
         core/state_hasher_test.cpp
-        core/binary_stream_test.cpp)
+        core/binary_stream_test.cpp
+        core/archive_test.cpp)
 
 kr_add_tests(data
     SOURCES
