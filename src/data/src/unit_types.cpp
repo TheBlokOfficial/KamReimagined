@@ -1,0 +1,398 @@
+#include "json_fields.hpp"
+
+#include <kr/data/unit_types.hpp>
+
+#include <algorithm>
+#include <array>
+#include <limits>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace kr::data {
+
+    namespace {
+
+        using namespace json_fields;
+
+        // Name tables indexed by the enum value.
+        constexpr std::array<std::string_view, 3> kKindNames{"citizen", "warrior", "animal"};
+        constexpr std::array<std::string_view, 4> kPassabilityNames{"walk", "wolf", "fish", "crab"};
+        constexpr std::array<std::string_view, kUnitGroupTypeCount> kGroupNames{"melee", "antiHorse",
+                                                                                "ranged", "mounted"};
+        constexpr std::array<std::string_view, 6> kStatNames{"hitPoints", "attack", "attackHorse",
+                                                             "defence",   "speed",  "sight"};
+        constexpr std::array<std::string_view, kUnitActionCount> kActionNames{
+            "walk", "work",     "special",   "die",        "work1",      "work2",       "work_end",
+            "eat",  "walk_arm", "walk_tool", "walk_booty", "walk_tool2", "walk_booty2", "unknown"};
+
+        template <typename Enum, std::size_t N>
+        bool readName(const JsonValue& value, std::string_view what,
+                      const std::array<std::string_view, N>& names, Enum& out, JsonError& error) {
+            std::string_view name;
+            if (!readString(value, what, name, error)) {
+                return false;
+            }
+            const auto found = std::ranges::find(names, name);
+            if (found == names.end()) {
+                error = value.error(std::string(what) + ": unknown name '" + std::string(name) + "'");
+                return false;
+            }
+            out = static_cast<Enum>(found - names.begin());
+            return true;
+        }
+
+        template <typename Enum, std::size_t N>
+        bool readNameMember(const JsonValue& object, std::string_view key,
+                            const std::array<std::string_view, N>& names, Enum& out, JsonError& error) {
+            JsonValue value;
+            return requireMember(object, key, value, error) &&
+                   readName(value, inQuotes(key), names, out, error);
+        }
+
+        bool readOptionalId(const JsonValue& entry, std::string_view key, std::uint8_t count,
+                            std::optional<std::uint8_t>& out, JsonError& error) {
+            const JsonValue value = entry.find(key);
+            if (!value.valid()) {
+                return true;
+            }
+            std::uint8_t id = 0;
+            if (!readInteger(value, inQuotes(key), id, error, std::uint8_t{0},
+                             static_cast<std::uint8_t>(count - 1))) {
+                return false;
+            }
+            out = id;
+            return true;
+        }
+
+        // Slots 28-29 (siege engines) and 38-40 (placeholders) hold no unit type KaM Remake loads.
+        bool isUnitTypeRecord(std::size_t slot) {
+            return slot < 28 || (slot >= 30 && slot <= 37);
+        }
+
+        bool readStatPatches(const JsonValue& entry, std::vector<UnitStatPatch>& patches, JsonError& error) {
+            const JsonValue value = entry.find("statPatches");
+            std::vector<JsonValue> items;
+            if (!value.valid()) {
+                return true;
+            }
+            if (!readArray(value, "'statPatches'", items, error)) {
+                return false;
+            }
+            for (const JsonValue& item : items) {
+                UnitStatPatch& patch = patches.emplace_back();
+                if (!expectObject(item, "a stat patch", error) ||
+                    !checkKeys(item, {"field", "from", "to"}, error) ||
+                    !readNameMember(item, "field", kStatNames, patch.field, error) ||
+                    !readIntegerMember(item, "from", patch.from, error) ||
+                    !readIntegerMember(item, "to", patch.to, error)) {
+                    return false;
+                }
+                for (std::size_t i = 0; i + 1 < patches.size(); ++i) {
+                    if (patches[i].field == patch.field) {
+                        error = item.error("stat field is patched twice");
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        bool readType(const JsonValue& entry, UnitTypeDefinition& type, JsonError& error) {
+            std::string_view key;
+            if (!expectObject(entry, "a unit type", error) ||
+                !checkKeys(entry,
+                           {"id", "key", "kind", "datRecord", "scriptUnitId", "scriptGroupId", "passability",
+                            "groupType", "statPatches"},
+                           error) ||
+                !readIntegerMember(entry, "id", type.id, error) ||
+                !readStringMember(entry, "key", key, error) ||
+                !readNameMember(entry, "kind", kKindNames, type.kind, error) ||
+                !readIntegerMember(entry, "datRecord", type.datRecord, error, std::uint8_t{0},
+                                   static_cast<std::uint8_t>(kUnitDatRecordCount - 1)) ||
+                !readOptionalId(entry, "scriptUnitId", kUnitScriptUnitIdCount, type.scriptUnitId, error) ||
+                !readOptionalId(entry, "scriptGroupId", kUnitScriptGroupIdCount, type.scriptGroupId, error) ||
+                !readNameMember(entry, "passability", kPassabilityNames, type.passability, error) ||
+                !readStatPatches(entry, type.statPatches, error)) {
+                return false;
+            }
+            if (!isUnitTypeRecord(type.datRecord)) {
+                error = entry.find("datRecord")
+                            .error("unit.dat slot " + std::to_string(type.datRecord) + " is not a unit type");
+                return false;
+            }
+            const JsonValue group = entry.find("groupType");
+            if (group.valid() != (type.kind == UnitKind::Warrior)) {
+                error = entry.error("'groupType' is required for warriors and allowed only for them");
+                return false;
+            }
+            if (group.valid()) {
+                UnitGroupType groupType{};
+                if (!readName(group, "'groupType'", kGroupNames, groupType, error)) {
+                    return false;
+                }
+                type.groupType = groupType;
+            }
+            type.key = key;
+            return true;
+        }
+
+        // Returns the error for the first entry whose key, unit.dat slot or a script id repeats an earlier
+        // one.
+        bool checkUnique(const std::vector<JsonValue>& entries, const std::vector<UnitTypeDefinition>& types,
+                         JsonError& error) {
+            for (std::size_t i = 0; i < types.size(); ++i) {
+                const UnitTypeDefinition& a = types[i];
+                for (std::size_t j = 0; j < i; ++j) {
+                    const UnitTypeDefinition& b = types[j];
+                    const char* clash = a.key == b.key                                       ? "key"
+                                        : a.datRecord == b.datRecord                         ? "datRecord"
+                                        : a.scriptUnitId && a.scriptUnitId == b.scriptUnitId ? "scriptUnitId"
+                                        : a.scriptGroupId && a.scriptGroupId == b.scriptGroupId
+                                            ? "scriptGroupId"
+                                            : nullptr;
+                    if (clash != nullptr) {
+                        error = entries[i].error(std::string("'") + clash + "' of '" + a.key +
+                                                 "' is already used by '" + b.key + "'");
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        // Ids are saved in game state, so they are explicit and must cover 0..N-1 exactly once; the file
+        // order does not matter. Returns the types ordered by id.
+        bool orderById(const std::vector<JsonValue>& entries, std::vector<UnitTypeDefinition>& types,
+                       JsonError& error) {
+            std::vector<std::optional<UnitTypeDefinition>> slots(types.size());
+            for (std::size_t i = 0; i < types.size(); ++i) {
+                const std::size_t id = types[i].id;
+                if (id >= slots.size() || slots[id]) {
+                    error = entries[i].error("unit id " + std::to_string(id) + " is repeated or outside 0.." +
+                                             std::to_string(slots.size() - 1));
+                    return false;
+                }
+                slots[id] = std::move(types[i]);
+            }
+            for (std::size_t id = 0; id < slots.size(); ++id) {
+                types[id] = std::move(*slots[id]);
+            }
+            return true;
+        }
+
+        template <typename T>
+        bool readDirections(const JsonValue& object, std::string_view key,
+                            std::array<T, kUnitDirectionCount>& out, T minimum, T maximum, JsonError& error) {
+            JsonValue value;
+            std::vector<JsonValue> items;
+            if (!requireMember(object, key, value, error) || !readArray(value, inQuotes(key), items, error)) {
+                return false;
+            }
+            if (items.size() != kUnitDirectionCount) {
+                error = value.error(inQuotes(key) + " must have 8 entries, N..NW");
+                return false;
+            }
+            for (std::size_t d = 0; d < kUnitDirectionCount; ++d) {
+                if (!readInteger(items[d], inQuotes(key), out[d], error, minimum, maximum)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool readFlagOffsets(const JsonValue& render, UnitRenderData& data, JsonError& error) {
+            JsonValue offsets;
+            if (!requireMember(render, "flagOffsets", offsets, error) ||
+                !expectObject(offsets, "'flagOffsets'", error) ||
+                !checkKeys(offsets, {"melee", "antiHorse", "ranged", "mounted"}, error)) {
+                return false;
+            }
+            constexpr std::int16_t kMin = std::numeric_limits<std::int16_t>::min();
+            constexpr std::int16_t kMax = std::numeric_limits<std::int16_t>::max();
+            for (std::size_t g = 0; g < kUnitGroupTypeCount; ++g) {
+                JsonValue group;
+                std::array<std::int16_t, kUnitDirectionCount> x{};
+                std::array<std::int16_t, kUnitDirectionCount> y{};
+                if (!requireMember(offsets, kGroupNames[g], group, error) ||
+                    !expectObject(group, inQuotes(kGroupNames[g]), error) ||
+                    !checkKeys(group, {"x", "y"}, error) ||
+                    !readDirections(group, "x", x, kMin, kMax, error) ||
+                    !readDirections(group, "y", y, kMin, kMax, error)) {
+                    return false;
+                }
+                for (std::size_t d = 0; d < kUnitDirectionCount; ++d) {
+                    data.flagOffsets[g][d] = {x[d], y[d]};
+                }
+            }
+            return true;
+        }
+
+        bool readFishStages(const JsonValue& render, std::vector<FishStage>& stages, JsonError& error) {
+            JsonValue value;
+            std::vector<JsonValue> items;
+            if (!requireMember(render, "fishStages", value, error) ||
+                !readArray(value, "'fishStages'", items, error)) {
+                return false;
+            }
+            for (const JsonValue& item : items) {
+                FishStage& stage = stages.emplace_back();
+                if (!expectObject(item, "a fish stage", error) ||
+                    !checkKeys(item, {"minFishCount", "action"}, error) ||
+                    !readIntegerMember(item, "minFishCount", stage.minFishCount, error, std::uint8_t{1}) ||
+                    !readNameMember(item, "action", kActionNames, stage.action, error)) {
+                    return false;
+                }
+                if (stages.size() > 1 && stage.minFishCount >= stages[stages.size() - 2].minFishCount) {
+                    error = item.error("'minFishCount' must be strictly descending");
+                    return false;
+                }
+            }
+            if (stages.empty() || stages.back().minFishCount != 1) {
+                error = value.error("'fishStages' must end with 'minFishCount' 1");
+                return false;
+            }
+            return true;
+        }
+
+        bool readRender(const JsonValue& root, UnitRenderData& data, JsonError& error) {
+            JsonValue render;
+            return requireMember(root, "render", render, error) && expectObject(render, "'render'", error) &&
+                   checkKeys(render, {"stillFrames", "flagOffsets", "fishStages"}, error) &&
+                   readDirections(render, "stillFrames", data.stillFrames, std::uint8_t{0},
+                                  static_cast<std::uint8_t>(kAnimLoopMaxSteps - 1), error) &&
+                   readFlagOffsets(render, data, error) && readFishStages(render, data.fishStages, error);
+        }
+
+        UnitTypesResult failure(JsonError error) {
+            UnitTypesResult result;
+            result.error = std::move(error);
+            return result;
+        }
+
+        std::int16_t& statOf(UnitStats& stats, UnitStatField field) {
+            switch (field) {
+            case UnitStatField::HitPoints:
+                return stats.hitPoints;
+            case UnitStatField::Attack:
+                return stats.attack;
+            case UnitStatField::AttackHorse:
+                return stats.attackHorse;
+            case UnitStatField::Defence:
+                return stats.defence;
+            case UnitStatField::Speed:
+                return stats.speed;
+            case UnitStatField::Sight:
+                break;
+            }
+            return stats.sight;
+        }
+
+        template <typename Field>
+        std::optional<std::size_t> findType(const std::vector<UnitTypeDefinition>& types, Field field,
+                                            std::uint8_t scriptId) {
+            for (std::size_t i = 0; i < types.size(); ++i) {
+                if (types[i].*field == scriptId) {
+                    return i;
+                }
+            }
+            return std::nullopt;
+        }
+
+    }
+
+    UnitAction UnitRenderData::fishAction(int fishCount) const noexcept {
+        for (const FishStage& stage : fishStages) {
+            if (fishCount >= stage.minFishCount) {
+                return stage.action;
+            }
+        }
+        return fishStages.empty() ? UnitAction::Walk : fishStages.back().action;
+    }
+
+    std::optional<std::size_t> UnitTypeTable::typeOfScriptUnitId(std::uint8_t scriptId) const noexcept {
+        return findType(types, &UnitTypeDefinition::scriptUnitId, scriptId);
+    }
+
+    std::optional<std::size_t> UnitTypeTable::typeOfScriptGroupId(std::uint8_t scriptId) const noexcept {
+        return findType(types, &UnitTypeDefinition::scriptGroupId, scriptId);
+    }
+
+    UnitTypesResult parseUnitTypes(std::string_view json) {
+        const JsonParseResult parsed = parseJson(json);
+        if (!parsed.ok()) {
+            return failure(parsed.error);
+        }
+        const JsonValue root = parsed.document.root();
+        JsonError error;
+        JsonValue unitsValue;
+        std::vector<JsonValue> entries;
+        if (!expectObject(root, "the file", error) || !checkKeys(root, {"units", "render"}, error) ||
+            !requireMember(root, "units", unitsValue, error) ||
+            !readArray(unitsValue, "'units'", entries, error)) {
+            return failure(std::move(error));
+        }
+
+        UnitTypesResult result;
+        for (const JsonValue& entry : entries) {
+            if (!readType(entry, result.table.types.emplace_back(), error)) {
+                return failure(std::move(error));
+            }
+        }
+        if (!checkUnique(entries, result.table.types, error) ||
+            !orderById(entries, result.table.types, error) || !readRender(root, result.table.render, error)) {
+            return failure(std::move(error));
+        }
+        return result;
+    }
+
+    UnitTypesResult readUnitTypes(const std::filesystem::path& path) {
+        UnitTypesResult result;
+        if (const auto text = readTextFile(path)) {
+            result = parseUnitTypes(*text);
+        } else {
+            result.error.message = "cannot read the file";
+        }
+        if (!result.ok()) {
+            result.error.file = path.string();
+        }
+        return result;
+    }
+
+    std::vector<std::string> applyStatPatches(const UnitTypeTable& table, UnitDatFile& file) {
+        std::vector<std::string> warnings;
+        for (const UnitTypeDefinition& type : table.types) {
+            if (type.statPatches.empty()) {
+                continue;
+            }
+            if (type.datRecord >= file.records.size()) {
+                warnings.push_back("unit '" + type.key + "': unit.dat has no record " +
+                                   std::to_string(type.datRecord) + ", stat patches not applied");
+                continue;
+            }
+            UnitStats& stats = file.records[type.datRecord].stats;
+            for (const UnitStatPatch& patch : type.statPatches) {
+                std::int16_t& value = statOf(stats, patch.field);
+                if (value == patch.from) {
+                    value = patch.to;
+                    continue;
+                }
+                warnings.push_back("unit '" + type.key + "': " +
+                                   std::string(kStatNames[static_cast<std::size_t>(patch.field)]) + " is " +
+                                   std::to_string(value) + " in unit.dat, not " + std::to_string(patch.from) +
+                                   "; kept instead of " + std::to_string(patch.to));
+            }
+        }
+        return warnings;
+    }
+
+    std::int16_t stillStep(const AnimLoop& loop, std::uint8_t stillFrame) noexcept {
+        if (loop.count == 0) {
+            return -1;
+        }
+        return loop.steps[stillFrame % std::min<std::size_t>(loop.count, kAnimLoopMaxSteps)];
+    }
+
+}

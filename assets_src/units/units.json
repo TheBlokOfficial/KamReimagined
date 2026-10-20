@@ -1,0 +1,56 @@
+{
+  "units": [
+    {"id": 0, "key": "serf", "kind": "citizen", "datRecord": 0, "scriptUnitId": 0, "scriptGroupId": 0, "passability": "walk"},
+    {"id": 1, "key": "woodcutter", "kind": "citizen", "datRecord": 1, "scriptUnitId": 1, "scriptGroupId": 1, "passability": "walk"},
+    {"id": 2, "key": "miner", "kind": "citizen", "datRecord": 2, "scriptUnitId": 2, "scriptGroupId": 2, "passability": "walk"},
+    {"id": 3, "key": "animal_breeder", "kind": "citizen", "datRecord": 3, "scriptUnitId": 3, "scriptGroupId": 3, "passability": "walk"},
+    {"id": 4, "key": "farmer", "kind": "citizen", "datRecord": 4, "scriptUnitId": 4, "scriptGroupId": 4, "passability": "walk"},
+    {"id": 5, "key": "carpenter", "kind": "citizen", "datRecord": 5, "scriptUnitId": 5, "scriptGroupId": 5, "passability": "walk"},
+    {"id": 6, "key": "baker", "kind": "citizen", "datRecord": 6, "scriptUnitId": 6, "scriptGroupId": 6, "passability": "walk"},
+    {"id": 7, "key": "butcher", "kind": "citizen", "datRecord": 7, "scriptUnitId": 7, "scriptGroupId": 7, "passability": "walk"},
+    {"id": 8, "key": "fisher", "kind": "citizen", "datRecord": 8, "scriptUnitId": 8, "scriptGroupId": 8, "passability": "walk"},
+    {"id": 9, "key": "builder", "kind": "citizen", "datRecord": 9, "scriptUnitId": 9, "scriptGroupId": 9, "passability": "walk"},
+    {"id": 10, "key": "stonemason", "kind": "citizen", "datRecord": 10, "scriptUnitId": 10, "scriptGroupId": 10, "passability": "walk"},
+    {"id": 11, "key": "smith", "kind": "citizen", "datRecord": 11, "scriptUnitId": 11, "scriptGroupId": 11, "passability": "walk"},
+    {"id": 12, "key": "metallurgist", "kind": "citizen", "datRecord": 12, "scriptUnitId": 12, "scriptGroupId": 12, "passability": "walk"},
+    {"id": 13, "key": "recruit", "kind": "citizen", "datRecord": 13, "scriptUnitId": 13, "scriptGroupId": 13, "passability": "walk"},
+    {"id": 14, "key": "militia", "kind": "warrior", "datRecord": 14, "scriptUnitId": 14, "scriptGroupId": 14, "passability": "walk", "groupType": "melee"},
+    {"id": 15, "key": "axe_fighter", "kind": "warrior", "datRecord": 15, "scriptUnitId": 15, "scriptGroupId": 15, "passability": "walk", "groupType": "melee"},
+    {"id": 16, "key": "sword_fighter", "kind": "warrior", "datRecord": 16, "scriptUnitId": 16, "scriptGroupId": 16, "passability": "walk", "groupType": "melee"},
+    {"id": 17, "key": "bowman", "kind": "warrior", "datRecord": 17, "scriptUnitId": 17, "scriptGroupId": 17, "passability": "walk", "groupType": "ranged"},
+    {"id": 18, "key": "crossbowman", "kind": "warrior", "datRecord": 18, "scriptUnitId": 18, "scriptGroupId": 18, "passability": "walk", "groupType": "ranged"},
+    {"id": 19, "key": "lance_carrier", "kind": "warrior", "datRecord": 19, "scriptUnitId": 19, "scriptGroupId": 19, "passability": "walk", "groupType": "antiHorse", "statPatches": [{"field": "attackHorse", "from": 55, "to": 60}]},
+    {"id": 20, "key": "pikeman", "kind": "warrior", "datRecord": 20, "scriptUnitId": 20, "scriptGroupId": 20, "passability": "walk", "groupType": "antiHorse"},
+    {"id": 21, "key": "scout", "kind": "warrior", "datRecord": 21, "scriptUnitId": 21, "scriptGroupId": 21, "passability": "walk", "groupType": "mounted", "statPatches": [{"field": "sight", "from": 9, "to": 13}, {"field": "speed", "from": 39, "to": 40}]},
+    {"id": 22, "key": "knight", "kind": "warrior", "datRecord": 22, "scriptUnitId": 22, "scriptGroupId": 22, "passability": "walk", "groupType": "mounted", "statPatches": [{"field": "speed", "from": 39, "to": 40}]},
+    {"id": 23, "key": "barbarian", "kind": "warrior", "datRecord": 23, "scriptUnitId": 23, "scriptGroupId": 23, "passability": "walk", "groupType": "melee"},
+    {"id": 24, "key": "rebel", "kind": "warrior", "datRecord": 24, "scriptGroupId": 24, "passability": "walk", "groupType": "antiHorse", "statPatches": [{"field": "attackHorse", "from": 60, "to": 50}]},
+    {"id": 25, "key": "rogue", "kind": "warrior", "datRecord": 25, "scriptGroupId": 25, "passability": "walk", "groupType": "ranged"},
+    {"id": 26, "key": "warrior", "kind": "warrior", "datRecord": 26, "scriptGroupId": 26, "passability": "walk", "groupType": "melee"},
+    {"id": 27, "key": "vagabond", "kind": "warrior", "datRecord": 27, "scriptGroupId": 27, "passability": "walk", "groupType": "mounted", "statPatches": [{"field": "attack", "from": 40, "to": 35}, {"field": "speed", "from": 39, "to": 40}]},
+    {"id": 28, "key": "wolf", "kind": "animal", "datRecord": 30, "scriptUnitId": 24, "scriptGroupId": 30, "passability": "wolf"},
+    {"id": 29, "key": "fish", "kind": "animal", "datRecord": 31, "scriptUnitId": 25, "scriptGroupId": 31, "passability": "fish"},
+    {"id": 30, "key": "watersnake", "kind": "animal", "datRecord": 32, "scriptUnitId": 26, "scriptGroupId": 32, "passability": "fish"},
+    {"id": 31, "key": "seastar", "kind": "animal", "datRecord": 33, "scriptUnitId": 27, "scriptGroupId": 33, "passability": "fish"},
+    {"id": 32, "key": "crab", "kind": "animal", "datRecord": 34, "scriptUnitId": 28, "scriptGroupId": 34, "passability": "crab"},
+    {"id": 33, "key": "waterflower", "kind": "animal", "datRecord": 35, "scriptUnitId": 29, "scriptGroupId": 35, "passability": "fish"},
+    {"id": 34, "key": "waterleaf", "kind": "animal", "datRecord": 36, "scriptUnitId": 30, "scriptGroupId": 36, "passability": "fish"},
+    {"id": 35, "key": "duck", "kind": "animal", "datRecord": 37, "scriptUnitId": 31, "scriptGroupId": 37, "passability": "fish"}
+  ],
+  "render": {
+    "stillFrames": [3, 2, 2, 1, 6, 7, 6, 6],
+    "flagOffsets": {
+      "melee": {"x": [10, -1, 2, 1, -6, -10, 4, 13], "y": [28, 30, 30, 26, 25, 24, 25, 27]},
+      "antiHorse": {"x": [6, 5, 7, -3, -10, -4, 10, 9], "y": [23, 25, 25, 21, 20, 19, 20, 22]},
+      "ranged": {"x": [8, 6, 6, -6, -8, -3, 8, 6], "y": [28, 30, 30, 26, 25, 24, 25, 27]},
+      "mounted": {"x": [6, 2, 3, -5, -10, -8, 5, 6], "y": [4, 16, 16, 4, 5, 2, 3, 4]}
+    },
+    "fishStages": [
+      {"minFishCount": 9, "action": "work1"},
+      {"minFishCount": 7, "action": "die"},
+      {"minFishCount": 5, "action": "special"},
+      {"minFishCount": 3, "action": "work"},
+      {"minFishCount": 1, "action": "walk"}
+    ]
+  }
+}

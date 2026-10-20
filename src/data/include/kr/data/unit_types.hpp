@@ -1,0 +1,122 @@
+#pragma once
+
+#include <kr/data/anim_loop.hpp>
+#include <kr/data/json.hpp>
+#include <kr/data/unit_dat.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace kr::data {
+
+    // Unit types (assets_src/units/units.json, ADR-0008 pkt 1): the data KaM Remake hard-codes next to
+    // unit.dat.
+    //
+    // File format, one type per line:
+    //   {"units": [{"id": 21, "key": "scout", "kind": "warrior", "datRecord": 21, "scriptUnitId": 21,
+    //               "scriptGroupId": 21, "passability": "walk", "groupType": "mounted",
+    //               "statPatches": [{"field": "sight", "from": 9, "to": 13}]}, ...],
+    //    "render": {"stillFrames": [8 x frame], "flagOffsets": {"melee": {"x": [8], "y": [8]}, ...},
+    //               "fishStages": [{"minFishCount": 9, "action": "work1"}, ...]}}
+    // `id` is the unit type saved in game state (sim::UnitType), so it never changes once given: ids are
+    // unique and cover 0..N-1, in any file order. `datRecord` is the unit.dat slot; slots 28, 29 (siege
+    // engines) and 38..40 (placeholders) are not unit types. `scriptUnitId` (SET_UNIT, 0..31) and
+    // `scriptGroupId` (SET_GROUP, 0..37) are two separate numberings, both optional. `groupType` is required
+    // for warriors and not allowed for others. `statPatches` (optional) apply only when unit.dat holds
+    // `from`. Arrays per direction are in UnitDirection order N..NW.
+
+    inline constexpr std::uint8_t kUnitScriptUnitIdCount = 32;  // SET_UNIT ids 0..31
+    inline constexpr std::uint8_t kUnitScriptGroupIdCount = 38; // SET_GROUP ids 0..37
+
+    enum class UnitKind : std::uint8_t { Citizen, Warrior, Animal };
+
+    // Which tile flag the type needs to stand on (KaM Remake AllowedPassability).
+    enum class UnitPassability : std::uint8_t { Walk, Wolf, Fish, Crab };
+
+    // Selects the group flag offsets (KaM Remake UNIT_TO_GROUP_TYPE).
+    enum class UnitGroupType : std::uint8_t { Melee, AntiHorse, Ranged, Mounted };
+    inline constexpr std::size_t kUnitGroupTypeCount = 4;
+
+    enum class UnitStatField : std::uint8_t { HitPoints, Attack, AttackHorse, Defence, Speed, Sight };
+
+    // KaM Remake's PatchUnitSpec: `field` becomes `to` only when unit.dat holds `from`, so a modded unit.dat
+    // keeps its own value.
+    struct UnitStatPatch {
+        UnitStatField field = UnitStatField::HitPoints;
+        std::int16_t from = 0;
+        std::int16_t to = 0;
+    };
+
+    struct UnitTypeDefinition {
+        std::uint8_t id = 0; // index into UnitTypeTable::types
+        std::string key;     // snake_case, e.g. "lance_carrier"
+        UnitKind kind = UnitKind::Citizen;
+        std::uint8_t datRecord = 0; // unit.dat slot
+        std::optional<std::uint8_t> scriptUnitId;
+        std::optional<std::uint8_t> scriptGroupId;
+        UnitPassability passability = UnitPassability::Walk;
+        std::optional<UnitGroupType> groupType; // warriors only
+        std::vector<UnitStatPatch> statPatches;
+    };
+
+    struct UnitFlagOffset {
+        std::int16_t x = 0; // pixels
+        std::int16_t y = 0;
+    };
+
+    // The fish is drawn with `action` while its fish count is at least `minFishCount`.
+    struct FishStage {
+        std::uint8_t minFishCount = 0;
+        UnitAction action = UnitAction::Walk;
+    };
+
+    struct UnitRenderData {
+        std::array<std::uint8_t, kUnitDirectionCount> stillFrames{}; // walk loop step of a standing unit
+        std::array<std::array<UnitFlagOffset, kUnitDirectionCount>, kUnitGroupTypeCount> flagOffsets{};
+        std::vector<FishStage> fishStages; // minFishCount strictly descending, the last one is 1
+
+        [[nodiscard]] const UnitFlagOffset& flagOffset(UnitGroupType group,
+                                                       UnitDirection direction) const noexcept {
+            return flagOffsets[static_cast<std::size_t>(group)][static_cast<std::size_t>(direction)];
+        }
+
+        // Action drawn for a fish with `fishCount` fish; counts below 1 use the last stage.
+        [[nodiscard]] UnitAction fishAction(int fishCount) const noexcept;
+    };
+
+    struct UnitTypeTable {
+        std::vector<UnitTypeDefinition> types; // indexed by id
+        UnitRenderData render;
+
+        // Id of the type with this SET_UNIT / SET_GROUP id; nullopt when no type has it.
+        [[nodiscard]] std::optional<std::size_t> typeOfScriptUnitId(std::uint8_t scriptId) const noexcept;
+        [[nodiscard]] std::optional<std::size_t> typeOfScriptGroupId(std::uint8_t scriptId) const noexcept;
+    };
+
+    struct UnitTypesResult {
+        UnitTypeTable table; // meaningful only when ok()
+        JsonError error;
+
+        [[nodiscard]] bool ok() const noexcept { return error.empty(); }
+    };
+
+    [[nodiscard]] UnitTypesResult parseUnitTypes(std::string_view json);
+
+    // Reads `path` from disk and parses it; the error's `file` is set to the path.
+    [[nodiscard]] UnitTypesResult readUnitTypes(const std::filesystem::path& path);
+
+    // Applies every type's statPatches to its record in `file` (as read by readUnitDat). Returns one warning
+    // per patch left unapplied (unit.dat does not hold `from`, or the record is missing); never logs.
+    [[nodiscard]] std::vector<std::string> applyStatPatches(const UnitTypeTable& table, UnitDatFile& file);
+
+    // Sprite step a unit standing with `stillFrame` shows from `loop`: Step[stillFrame mod Count]. -1 (also
+    // for an empty loop) means nothing is drawn (unit-render.md O3).
+    [[nodiscard]] std::int16_t stillStep(const AnimLoop& loop, std::uint8_t stillFrame) noexcept;
+
+}

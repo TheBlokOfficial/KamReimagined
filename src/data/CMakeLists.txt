@@ -17,6 +17,7 @@ kr_add_module(data
         src/tile_overlays.cpp
         src/tile_look_conversion.cpp
         src/unit_dat.cpp
+        src/unit_types.cpp
         src/zlib_inflater.cpp)
 
 # zlib and yyjson are implementation details of the readers; they do not leak into the public headers.
