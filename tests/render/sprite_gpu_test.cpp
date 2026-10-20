@@ -80,11 +80,12 @@ namespace {
     // A sprite layer with map objects only: the houses archive is empty, as when its files are missing.
     kr::render::WorldSpriteLayer objectLayer(std::span<const kr::data::RxxSprite> trees,
                                              const kr::render::MapElementTable& elements) {
-        const std::array<std::span<const kr::data::RxxSprite>, 2> archives{trees, {}};
+        const std::array<std::span<const kr::data::RxxSprite>, kr::render::kWorldArchiveCount> archives{
+            trees, {}, {}};
         auto created = SpriteRenderer::create(archives);
         INFO(created.error);
         REQUIRE(created.ok());
-        return {std::move(*created.renderer), kr::render::spriteGeometry(trees), {}, elements, {}, {}};
+        return {std::move(*created.renderer), {kr::render::spriteGeometry(trees), {}, {}}, elements, {}, {}};
     }
 
     // Topmost (or bottommost) row in `column` that is not the magenta clear colour, -1 when none.
@@ -247,8 +248,8 @@ TEST_CASE("a real Bakery draws with its flags in the team colour", "[render][gpu
     REQUIRE((trees.ok() && houses.ok()));
     auto dat = kr::data::readHouseDat(fs::path(kamDir) / "data" / "defines" / "houses.dat");
     REQUIRE(dat.ok());
-    const std::array<std::span<const kr::data::RxxSprite>, 2> archives{trees.file.sprites,
-                                                                       houses.file.sprites};
+    const std::array<std::span<const kr::data::RxxSprite>, kr::render::kWorldArchiveCount> archives{
+        trees.file.sprites, houses.file.sprites, {}};
     auto created = SpriteRenderer::create(archives);
     INFO(created.error);
     REQUIRE(created.ok());
@@ -259,8 +260,9 @@ TEST_CASE("a real Bakery draws with its flags in the team colour", "[render][gpu
     types.types.resize(1);
     types.types[0].scriptId = 7; // bakery
     kr::render::WorldSpriteLayer layer(
-        std::move(*created.renderer), kr::render::spriteGeometry(trees.file.sprites),
-        kr::render::spriteGeometry(houses.file.sprites), {}, std::move(dat.file), std::move(types));
+        std::move(*created.renderer),
+        {kr::render::spriteGeometry(trees.file.sprites), kr::render::spriteGeometry(houses.file.sprites), {}},
+        {}, std::move(dat.file), std::move(types));
     const std::vector<kr::data::Rgb8> colors{{0, 0, 0}, {0, 0, 255}};
     layer.setTeamColors(colors);
     const kr::sim::Terrain terrain(24, 24);
@@ -346,4 +348,69 @@ TEST_CASE("map objects of the real trees archive draw over the real terrain", "[
                                kShot);
         }
     }
+}
+
+// The atlas budget of ADR-0008 pkt 5: Trees_a, Houses_a and Units_a in one renderer, and a unit sprite
+// added with a ready key draws in its team colour through the frame API.
+TEST_CASE("the units archive fits the atlas next to trees and houses", "[render][gpu][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+
+    const fs::path sprites = fs::path(kamDir) / "data" / "Sprites";
+    const auto trees = kr::data::readRxx(sprites / "Trees_a.rxx", kr::data::RxxLayout::Standard);
+    const auto houses = kr::data::readRxx(sprites / "Houses_a.rxx", kr::data::RxxLayout::Standard);
+    const auto units = kr::data::readRxx(sprites / "Units_a.rxx", kr::data::RxxLayout::WithBodyBounds);
+    REQUIRE((trees.ok() && houses.ok() && units.ok()));
+    const std::array<std::span<const kr::data::RxxSprite>, kr::render::kWorldArchiveCount> archives{
+        trees.file.sprites, houses.file.sprites, units.file.sprites};
+    auto created = SpriteRenderer::create(archives);
+    INFO(created.error);
+    REQUIRE(created.ok());
+    GLint maxLayers = 0;
+    glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &maxLayers);
+    INFO("atlas pages " << created.renderer->pageCount() << " of at most " << maxLayers);
+    CHECK(created.renderer->pageCount() <= static_cast<std::uint32_t>(maxLayers));
+    CHECK(created.renderer->pageCount() <= 256U); // GL 4.6's guaranteed minimum of array layers
+
+    kr::render::WorldSpriteLayer layer(std::move(*created.renderer),
+                                       {kr::render::spriteGeometry(trees.file.sprites),
+                                        kr::render::spriteGeometry(houses.file.sprites),
+                                        kr::render::spriteGeometry(units.file.sprites)},
+                                       {}, {}, {});
+    using kr::render::WorldArchive;
+    CHECK(layer.archiveBase(WorldArchive::Units) == trees.file.sprites.size() + houses.file.sprites.size());
+    CHECK(layer.geometry(WorldArchive::Units).size() == units.file.sprites.size());
+
+    // The first unit sprite that has team mask pixels, drawn in blue.
+    std::size_t index = 0;
+    while (index < units.file.sprites.size() && !units.file.sprites[index].hasTeamMask) {
+        ++index;
+    }
+    REQUIRE(index < units.file.sprites.size());
+    const std::vector<kr::data::Rgb8> colors{{0, 0, 255}};
+    layer.setTeamColors(colors);
+    const kr::sim::Terrain terrain(24, 24);
+    const std::array<SpriteInstance, 1> unit{
+        SpriteInstance{400, 400,
+                       kr::render::spriteWithTeam(
+                           layer.archiveBase(WorldArchive::Units) + static_cast<std::uint32_t>(index), 1),
+                       0}};
+    const auto pixels = target.renderWith([&] {
+        layer.beginFrame(terrain.view(), TerrainCamera{10.0F, 10.0F, 40.0F}, kViewport, 0);
+        layer.addSprites(unit);
+        layer.finishFrame();
+    });
+    std::size_t blue = 0;
+    for (int y = 0; y < kViewport.height; ++y) {
+        for (int x = 0; x < kViewport.width; ++x) {
+            const Rgb colour = pixelAt(pixels, kViewport, x, y);
+            blue += colour.r < 60 && colour.g < 60 && colour.b > 100 ? 1 : 0;
+        }
+    }
+    CHECK(blue > 0);
 }

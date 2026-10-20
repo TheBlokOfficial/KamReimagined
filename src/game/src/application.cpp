@@ -314,17 +314,19 @@ namespace kr::game {
             if (assets.trees.empty() && assets.houses.empty()) {
                 return std::nullopt;
             }
-            const std::array<std::span<const data::RxxSprite>, 2> archives{assets.trees, assets.houses};
+            // No unit sprites yet: the units archive stays empty until units are drawn.
+            const std::array<std::span<const data::RxxSprite>, render::kWorldArchiveCount> archives{
+                assets.trees, assets.houses, {}};
             auto sprites = render::SpriteRenderer::create(archives);
             if (!sprites.ok()) {
                 std::fprintf(stderr, "warning: %s; map objects and houses are not drawn\n",
                              sprites.error.c_str());
                 return std::nullopt;
             }
-            return render::WorldSpriteLayer(std::move(*sprites.renderer),
-                                            render::spriteGeometry(assets.trees),
-                                            render::spriteGeometry(assets.houses), assets.mapElements,
-                                            assets.houseDat, assets.houseTypes);
+            return render::WorldSpriteLayer(
+                std::move(*sprites.renderer),
+                {render::spriteGeometry(assets.trees), render::spriteGeometry(assets.houses), {}},
+                assets.mapElements, assets.houseDat, assets.houseTypes);
         }
 
         // player_colors.json's colours, for a world without a mission to set them; black past its list.

@@ -44,6 +44,10 @@ namespace kr::render {
         return (slot & kSpriteSlotMask) | (std::uint32_t{team} << kSpriteSlotBits);
     }
 
+    // Sort keys count 1/5 of a sprite pixel: a group flag sits 0.01 tile (0.4 px) behind or in front of its
+    // bearer, which whole pixels would turn into a tie (ADR-0008 pkt 5).
+    inline constexpr std::int32_t kSortKeyScale = 5;
+
     // One sprite to draw. The layout is the GPU buffer's (std430 ivec4).
     struct SpriteInstance {
         // Top-left corner in sprite pixels from map vertex (0, 0) at height 0, y down; the terrain lift is
@@ -52,7 +56,8 @@ namespace kr::render {
         std::int32_t y = 0;
         // Global slot (archive base + sprite number - 1) and team colour, see spriteWithTeam.
         std::uint32_t sprite = 0;
-        std::int32_t sortKey = 0; // draw order (smaller first); map objects use the foot y in sprite pixels
+        // Draw order (smaller first) in kSortKeyScale units per sprite pixel; map objects use their foot y.
+        std::int32_t sortKey = 0;
 
         friend bool operator==(const SpriteInstance&, const SpriteInstance&) = default;
     };
@@ -82,6 +87,10 @@ namespace kr::render {
     // The archives back to back in one layout; entries are indexed by global slot (ties by global slot).
     [[nodiscard]] SpriteAtlasLayout packSprites(std::span<const std::span<const data::RxxSprite>> archives,
                                                 std::int32_t pageSize);
+    // Global slot of each archive's first sprite when the archives lie back to back: 0, then the running
+    // total of the earlier archives' slots (empty archives take none).
+    [[nodiscard]] std::vector<std::uint32_t>
+    spriteArchiveBases(std::span<const std::span<const data::RxxSprite>> archives);
 
     struct SpriteRendererCreateResult;
 

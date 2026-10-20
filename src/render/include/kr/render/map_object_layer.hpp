@@ -36,10 +36,11 @@ namespace kr::render {
                                          std::int32_t mapWidth, std::int32_t mapHeight,
                                          std::int32_t spriteExtent);
 
-    // Appends the sprites of the objects on the tiles of `clip` to `out` (row by row, a tile's sub-sprites in
-    // KaM Remake's order) and stable-sorts the appended ones by sortKey, the foot y of the object's first
-    // animation frame. Skipped: no object, the invisible wall (61), objects without frames, frames whose
-    // sprite slot is negative or empty in `sprites`. `tick` is the animation step, shared by all objects.
+    // Appends the sprites of the objects on the tiles of `clip` to `out`, unsorted, in KaM Remake's order of
+    // addition (row by row, a tile's sub-sprites in its order); sortKey is the foot y of the object's first
+    // animation frame in kSortKeyScale units, for the one stable sort of the whole list. Skipped: no object,
+    // the invisible wall (61), objects without frames, frames whose sprite slot is negative or empty in
+    // `sprites`. `tick` is the animation step, shared by all objects.
     void collectMapObjects(const sim::TerrainView& view, const MapElementTable& elements,
                            std::span<const SpriteGeometry> sprites, const TileRect& clip, std::uint32_t tick,
                            std::vector<SpriteInstance>& out);

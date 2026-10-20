@@ -5,7 +5,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdlib>
-#include <iterator>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -55,7 +55,7 @@ namespace kr::render {
             if (const SpriteGeometry* wood = geometryOf(sprites, record.woodPic)) {
                 bottom = std::max(bottom, wood->pivotY + wood->height);
             }
-            return y * kTile - kTile / 2 + bottom;
+            return (y * kTile - kTile / 2 + bottom) * kSortKeyScale;
         }
 
         struct HousePlacement {
@@ -111,7 +111,6 @@ namespace kr::render {
                        const data::HouseDatFile& houseDat, const data::HouseTypeTable& houseTypes,
                        std::span<const SpriteGeometry> sprites, std::uint32_t archiveBase,
                        const TileRect& clip, std::uint32_t tick, std::vector<SpriteInstance>& out) {
-        const std::size_t first = out.size();
         for (const HouseDrawItem& house : houses) {
             if (house.x < clip.x0 || house.x >= clip.x1 || house.y < clip.y0 || house.y >= clip.y1) {
                 continue;
@@ -140,40 +139,80 @@ namespace kr::render {
                 }
             }
         }
-        std::stable_sort(
-            out.begin() + static_cast<std::ptrdiff_t>(first), out.end(),
-            [](const SpriteInstance& a, const SpriteInstance& b) { return a.sortKey < b.sortKey; });
     }
 
-    WorldSpriteLayer::WorldSpriteLayer(SpriteRenderer renderer, std::vector<SpriteGeometry> trees,
-                                       std::vector<SpriteGeometry> houses, const MapElementTable& elements,
-                                       data::HouseDatFile houseDat, data::HouseTypeTable houseTypes)
-        : m_renderer(std::move(renderer)), m_trees(std::move(trees)), m_houses(std::move(houses)),
-          m_elements(elements), m_houseDat(std::move(houseDat)), m_houseTypes(std::move(houseTypes)),
-          m_objectExtent(mapObjectSpriteExtent(m_elements, m_trees)),
-          m_houseReach(houseSpriteReach(m_houseDat, m_houses)) {
-        assert(m_renderer.archiveCount() == 2);
+    void SpriteSorter::sort(std::vector<SpriteInstance>& instances) {
+        assert(instances.size() <= std::numeric_limits<std::uint32_t>::max());
+        // Keys are unique once the index of addition is their low half, so the unstable, non-allocating
+        // std::sort gives the stable order without std::stable_sort's per-call buffer.
+        m_order.clear();
+        for (std::size_t i = 0; i < instances.size(); ++i) {
+            const std::uint32_t biasedKey = static_cast<std::uint32_t>(instances[i].sortKey) ^ 0x8000'0000U;
+            m_order.push_back((std::uint64_t{biasedKey} << 32U) | i);
+        }
+        std::sort(m_order.begin(), m_order.end());
+        m_sorted.clear();
+        for (const std::uint64_t entry : m_order) {
+            m_sorted.push_back(instances[static_cast<std::size_t>(entry & 0xFFFF'FFFFU)]);
+        }
+        instances.swap(m_sorted); // both buffers keep their capacity for the next call
+    }
+
+    WorldSpriteLayer::WorldSpriteLayer(SpriteRenderer renderer, WorldArchiveGeometry archives,
+                                       const MapElementTable& elements, data::HouseDatFile houseDat,
+                                       data::HouseTypeTable houseTypes)
+        : m_renderer(std::move(renderer)), m_archives(std::move(archives)), m_elements(elements),
+          m_houseDat(std::move(houseDat)), m_houseTypes(std::move(houseTypes)),
+          m_objectExtent(mapObjectSpriteExtent(m_elements, geometry(WorldArchive::Trees))),
+          m_houseReach(houseSpriteReach(m_houseDat, geometry(WorldArchive::Houses))) {
+        assert(m_renderer.archiveCount() == kWorldArchiveCount);
+        // collectMapObjects emits archive slots, which are global slots only for the first archive.
+        assert(m_renderer.archiveBase(static_cast<std::size_t>(WorldArchive::Trees)) == 0);
     }
 
     void WorldSpriteLayer::setTeamColors(std::span<const data::Rgb8> colors) {
         m_renderer.setTeamColors(colors);
     }
 
-    void WorldSpriteLayer::draw(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
-                                const TerrainCamera& camera, Viewport viewport, std::uint32_t tick) {
+    std::uint32_t WorldSpriteLayer::archiveBase(WorldArchive archive) const noexcept {
+        return m_renderer.archiveBase(static_cast<std::size_t>(archive));
+    }
+
+    std::span<const SpriteGeometry> WorldSpriteLayer::geometry(WorldArchive archive) const noexcept {
+        return m_archives[static_cast<std::size_t>(archive)];
+    }
+
+    void WorldSpriteLayer::beginFrame(const sim::TerrainView& view, const TerrainCamera& camera,
+                                      Viewport viewport, std::uint32_t tick) {
+        m_frame = {view, camera, viewport, tick};
         m_instances.clear();
-        // The trees archive is the first, so its slots are global slots already.
-        collectMapObjects(view, m_elements, m_trees,
+        collectMapObjects(view, m_elements, geometry(WorldArchive::Trees),
                           mapObjectClip(camera, viewport, view.width, view.height, m_objectExtent), tick,
                           m_instances);
-        const auto objectsEnd = static_cast<std::ptrdiff_t>(m_instances.size());
-        collectHouses(view, houses, m_houseDat, m_houseTypes, m_houses, m_renderer.archiveBase(1),
-                      houseClip(camera, viewport, view.width, view.height, m_houseReach), tick, m_instances);
-        // Both runs are sorted; the merge is stable, so objects stay before houses on equal keys.
-        std::inplace_merge(
-            m_instances.begin(), m_instances.begin() + objectsEnd, m_instances.end(),
-            [](const SpriteInstance& a, const SpriteInstance& b) { return a.sortKey < b.sortKey; });
-        m_renderer.draw(m_instances, camera, viewport);
+    }
+
+    void WorldSpriteLayer::addHouses(std::span<const HouseDrawItem> houses) {
+        const sim::TerrainView& view = m_frame.view;
+        collectHouses(view, houses, m_houseDat, m_houseTypes, geometry(WorldArchive::Houses),
+                      archiveBase(WorldArchive::Houses),
+                      houseClip(m_frame.camera, m_frame.viewport, view.width, view.height, m_houseReach),
+                      m_frame.tick, m_instances);
+    }
+
+    void WorldSpriteLayer::addSprites(std::span<const SpriteInstance> sprites) {
+        m_instances.insert(m_instances.end(), sprites.begin(), sprites.end());
+    }
+
+    void WorldSpriteLayer::finishFrame() {
+        m_sorter.sort(m_instances);
+        m_renderer.draw(m_instances, m_frame.camera, m_frame.viewport);
+    }
+
+    void WorldSpriteLayer::draw(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
+                                const TerrainCamera& camera, Viewport viewport, std::uint32_t tick) {
+        beginFrame(view, camera, viewport, tick);
+        addHouses(houses);
+        finishFrame();
     }
 
 }

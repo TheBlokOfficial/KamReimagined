@@ -1,6 +1,7 @@
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/rxx_file.hpp>
+#include <kr/data/unit_dat.hpp>
 #include <kr/render/map_object_layer.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/world_sprite_layer.hpp>
@@ -9,9 +10,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <span>
 #include <vector>
 
 using kr::data::HouseAction;
@@ -22,6 +26,7 @@ using kr::render::collectHouses;
 using kr::render::HouseDrawItem;
 using kr::render::SpriteGeometry;
 using kr::render::SpriteInstance;
+using kr::render::SpriteSorter;
 using kr::render::spriteWithTeam;
 using kr::render::TileRect;
 using kr::sim::Terrain;
@@ -38,6 +43,7 @@ namespace {
     constexpr std::uint32_t kBase = 100; // archiveBase of the houses archive
     constexpr std::uint8_t kBakery = 0;  // type ids
     constexpr std::uint8_t kMarket = 1;
+    constexpr std::int32_t kKey = kr::render::kSortKeyScale; // sort key units per sprite pixel
 
     std::vector<SpriteGeometry> houseGeometry() {
         std::vector<SpriteGeometry> sprites(10);
@@ -109,10 +115,10 @@ TEST_CASE("a house draws its body, flagpole and flags at its position, lifted an
     const auto out = collect(terrain, {{kBakery, 2, 3, 4}});
     // Anchor (120, 160); sort key 160 - 20 + 15 (the wood frame's bottom is lower than the body's).
     const std::vector<SpriteInstance> expected{
-        {20, 10, kBase + kBody, 155},
-        {123, 63, spriteWithTeam(kBase + kPole, 3), 155},
-        {130, 50, spriteWithTeam(kBase + kFlagA, 3), 155},
-        {121, 102, spriteWithTeam(kBase + kFlagB, 3), 155},
+        {20, 10, kBase + kBody, 155 * kKey},
+        {123, 63, spriteWithTeam(kBase + kPole, 3), 155 * kKey},
+        {130, 50, spriteWithTeam(kBase + kFlagA, 3), 155 * kKey},
+        {121, 102, spriteWithTeam(kBase + kFlagB, 3), 155 * kKey},
     };
     CHECK(out == expected);
 }
@@ -123,7 +129,7 @@ TEST_CASE("a house is lifted by the one vertex below the left of its position ti
     const auto lifted = collect(terrain, {{kBakery, 0, 3, 4}});
     REQUIRE(!lifted.empty());
     CHECK(lifted[0].y == 160 - 120 - 90);
-    CHECK(lifted[0].sortKey == 155); // no lift in the key
+    CHECK(lifted[0].sortKey == 155 * kKey); // no lift in the key
 
     // Other corners of the position tile and the plan do not move it.
     Terrain others = flatTerrain(0);
@@ -138,7 +144,7 @@ TEST_CASE("house flags step with the tick and every layer keeps the body's sort 
     for (const std::uint32_t tick : {1U, 4U}) {
         const auto out = collect(terrain, {{kBakery, 0, 3, 4}}, tick);
         REQUIRE(out.size() == 4);
-        CHECK(out[2] == SpriteInstance{131, 112, spriteWithTeam(kBase + kFlagB, 1), 155});
+        CHECK(out[2] == SpriteInstance{131, 112, spriteWithTeam(kBase + kFlagB, 1), 155 * kKey});
     }
     CHECK(collect(terrain, {{kBakery, 0, 3, 4}}, 2)[2].sprite == spriteWithTeam(kBase + kFlagA, 1));
     CHECK(collect(terrain, {{kBakery, 255, 3, 4}})[1].sprite == kBase + kPole); // no colour past 254
@@ -146,7 +152,7 @@ TEST_CASE("house flags step with the tick and every layer keeps the body's sort 
 
 TEST_CASE("houses sort among map objects by the body's key, objects first on a tie", "[render]") {
     Terrain terrain = flatTerrain(0);
-    // A tree whose foot is 35 px below its tile corner: rows 2, 3 and 4 give keys 115, 155 and 195.
+    // A tree whose foot is 35 px below its tile corner: rows 2, 3 and 4 give keys 115, 155 and 195 px.
     std::vector<SpriteGeometry> trees(1);
     trees[0] = {20, 30, -10, 5};
     kr::render::MapElementTable elements{};
@@ -157,22 +163,82 @@ TEST_CASE("houses sort among map objects by the body's key, objects first on a t
 
     std::vector<SpriteInstance> out;
     kr::render::collectMapObjects(terrain.view(), elements, trees, {0, 0, 8, 8}, 0, out);
-    const auto objects = static_cast<std::ptrdiff_t>(out.size());
     const std::vector<HouseDrawItem> houses{{kBakery, 0, 6, 4}, {kBakery, 1, 3, 4}};
     collectHouses(terrain.view(), houses, houseDat(), houseTypes(), houseGeometry(), kBase, {0, 0, 8, 8}, 0,
                   out);
-    std::inplace_merge(
-        out.begin(), out.begin() + objects, out.end(),
-        [](const SpriteInstance& a, const SpriteInstance& b) { return a.sortKey < b.sortKey; });
+    // A unit sprite added last with the same key as the houses (in 1/5 px) stays after them on the tie.
+    out.push_back({0, 0, 999, 155 * kKey});
+    SpriteSorter().sort(out);
 
-    REQUIRE(out.size() == 3 + 2 * 4);
-    CHECK(out[0].sortKey == 115);
-    CHECK(out[1] == SpriteInstance{-10, 125, 0, 155}); // the tie: the object first
+    // The order of the whole-pixel keys of before: the keys are only scaled by 5.
+    REQUIRE(out.size() == 3 + 2 * 4 + 1);
+    CHECK(out[0].sortKey == 115 * kKey);
+    CHECK(out[1] == SpriteInstance{-10, 125, 0, 155 * kKey}); // the tie: the object first
     CHECK(out[2].sprite == kBase + kBody);
     CHECK(out[2].x == 6 * 40 - 100); // houses keep their list order
     CHECK(out[6].sprite == kBase + kBody);
     CHECK(out[6].x == 3 * 40 - 100);
-    CHECK(out[10].sortKey == 195);
+    CHECK(out[10].sprite == 999);
+    CHECK(out[11].sortKey == 195 * kKey);
+}
+
+TEST_CASE("the sprite sorter is stable and reuses its buffers", "[render]") {
+    // A flag 0.01 tile (2 key units) in front of or behind its bearer no longer ties with it.
+    std::vector<SpriteInstance> list{{0, 0, 1, 500}, {0, 0, 2, -7}, {0, 0, 3, 498}, {0, 0, 4, 500},
+                                     {0, 0, 5, 502}, {0, 0, 6, -7}, {0, 0, 7, 500}};
+    SpriteSorter sorter;
+    sorter.sort(list);
+    std::vector<std::uint32_t> order;
+    for (const SpriteInstance& sprite : list) {
+        order.push_back(sprite.sprite);
+    }
+    CHECK(order == std::vector<std::uint32_t>{2, 6, 3, 1, 4, 7, 5});
+
+    // Two buffers swap places; once both are as large as the list, sorting it again allocates nothing.
+    sorter.sort(list);
+    const SpriteInstance* first = list.data();
+    sorter.sort(list);
+    const SpriteInstance* second = list.data();
+    sorter.sort(list);
+    CHECK(list.data() == first);
+    sorter.sort(list);
+    CHECK(list.data() == second);
+    CHECK(list[0].sprite == 2);
+    CHECK(list[6].sprite == 5);
+
+    std::vector<SpriteInstance> empty;
+    sorter.sort(empty);
+    CHECK(empty.empty());
+}
+
+TEST_CASE("global sprite slots run through the trees, houses and units archives", "[render]") {
+    const auto sprite = [](std::uint16_t width, std::uint16_t height) {
+        kr::data::RxxSprite result;
+        result.present = true;
+        result.width = width;
+        result.height = height;
+        result.rgba.resize(std::size_t{width} * height * 4);
+        return result;
+    };
+    const std::vector<kr::data::RxxSprite> trees{sprite(4, 4), kr::data::RxxSprite{}};
+    const std::vector<kr::data::RxxSprite> houses{sprite(5, 6), sprite(7, 8), sprite(9, 3)};
+    const std::vector<kr::data::RxxSprite> units{kr::data::RxxSprite{}, sprite(2, 11)};
+    const std::array<std::span<const kr::data::RxxSprite>, kr::render::kWorldArchiveCount> archives{
+        trees, houses, units};
+    CHECK(kr::render::spriteArchiveBases(archives) == std::vector<std::uint32_t>{0, 2, 5});
+
+    // The atlas is indexed by global slot: base + 0-based index in the archive.
+    const auto layout = kr::render::packSprites(archives, 64);
+    REQUIRE(layout.entries.size() == 7);
+    CHECK(layout.entries[0].width == 4);
+    CHECK(layout.entries[1].width == 0);
+    CHECK((layout.entries[2 + 1].width == 7 && layout.entries[2 + 1].height == 8));
+    CHECK(layout.entries[5 + 0].width == 0);
+    CHECK((layout.entries[5 + 1].width == 2 && layout.entries[5 + 1].height == 11));
+
+    const std::array<std::span<const kr::data::RxxSprite>, kr::render::kWorldArchiveCount> noHouses{
+        trees, {}, units};
+    CHECK(kr::render::spriteArchiveBases(noHouses) == std::vector<std::uint32_t>{0, 2, 2});
 }
 
 TEST_CASE("houses without a record, of unknown types or outside the clip are skipped", "[render]") {
@@ -244,4 +310,43 @@ TEST_CASE("Bakery flag pixels under the team mask are the KaM grey or white", "[
     INFO(masked << " masked pixels grey or white, " << other << " other");
     CHECK(masked > 0);
     CHECK(other == 0);
+}
+
+// T14 of docs/design/reviews/units.md: unit masks have no id limit (only KaM Remake's houses have one), so
+// animal sprites carry team mask pixels too (palette 24..30 in the original) and the caller draws animals
+// with team 0. Checked in both archives, Units_a.rxx being the one the world draws.
+TEST_CASE("animal sprites of the real units archives have team mask pixels", "[render][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const std::filesystem::path kam(kamDir);
+    const auto dat = kr::data::readUnitDat(kam / "data" / "defines" / "unit.dat");
+    INFO(dat.message);
+    REQUIRE(dat.ok());
+    for (const char* name : {"Units.rxx", "Units_a.rxx"}) {
+        INFO(name);
+        const auto units =
+            kr::data::readRxx(kam / "data" / "Sprites" / name, kr::data::RxxLayout::WithBodyBounds);
+        REQUIRE(units.ok());
+        std::size_t masked = 0;
+        for (std::size_t slot = 30; slot <= 37; ++slot) { // wolf .. duck
+            for (const kr::data::UnitDirectionLoops& loops : dat.file.records.at(slot).anims) {
+                for (const kr::data::AnimLoop& loop : loops) {
+                    for (std::size_t frame = 0; frame < loop.count; ++frame) {
+                        const auto index = static_cast<std::size_t>(loop.steps[frame]);
+                        if (index >= units.file.sprites.size()) {
+                            continue;
+                        }
+                        const kr::data::RxxSprite& sprite = units.file.sprites[index];
+                        masked += static_cast<std::size_t>(
+                            std::count_if(sprite.teamMask.begin(), sprite.teamMask.end(),
+                                          [](std::uint8_t value) { return value != 0; }));
+                    }
+                }
+            }
+        }
+        INFO(masked << " team mask pixels in animal sprites");
+        CHECK(masked > 0);
+    }
 }
