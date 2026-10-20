@@ -58,7 +58,7 @@ namespace kr::render {
             const std::int32_t footY = anchorY + first->pivotY + first->height;
             const std::int32_t lift = spriteLiftAt(context.view, footHalfX, footY);
             context.out.push_back({anchorX + current->pivotX, anchorY - lift + current->pivotY,
-                                   static_cast<std::uint32_t>(step), footY});
+                                   static_cast<std::uint32_t>(step), footY * kSortKeyScale});
         }
 
         void addObject(const ObjectContext& context, std::uint8_t id, const data::MapElement& element,
@@ -141,7 +141,6 @@ namespace kr::render {
     void collectMapObjects(const sim::TerrainView& view, const MapElementTable& elements,
                            std::span<const SpriteGeometry> sprites, const TileRect& clip, std::uint32_t tick,
                            std::vector<SpriteInstance>& out) {
-        const std::size_t first = out.size();
         const ObjectContext context{view, sprites, out};
         const std::int32_t x1 = std::min(clip.x1, view.width);
         const std::int32_t y1 = std::min(clip.y1, view.height);
@@ -156,9 +155,6 @@ namespace kr::render {
                 addObject(context, id, element, x, y, tick);
             }
         }
-        std::stable_sort(
-            out.begin() + static_cast<std::ptrdiff_t>(first), out.end(),
-            [](const SpriteInstance& a, const SpriteInstance& b) { return a.sortKey < b.sortKey; });
     }
 
 }

@@ -176,6 +176,18 @@ void main() {
         return packFlat(flatten(archives), pageSize);
     }
 
+    std::vector<std::uint32_t>
+    spriteArchiveBases(std::span<const std::span<const data::RxxSprite>> archives) {
+        std::vector<std::uint32_t> bases;
+        bases.reserve(archives.size());
+        std::uint32_t base = 0;
+        for (const std::span<const data::RxxSprite> archive : archives) {
+            bases.push_back(base);
+            base += static_cast<std::uint32_t>(archive.size());
+        }
+        return bases;
+    }
+
     struct SpriteRenderer::Impl {
         GlProgram program;
         GlVertexArray emptyVao;
@@ -276,11 +288,7 @@ void main() {
         glNamedBufferData(name, sizeof(noColour), &noColour,
                           GL_DYNAMIC_DRAW); // bindable before setTeamColors
         glProgramUniform1i(program, impl->teamCountLocation, 0);
-        std::uint32_t base = 0;
-        for (const std::span<const data::RxxSprite> archive : archives) {
-            impl->archiveBases.push_back(base);
-            base += static_cast<std::uint32_t>(archive.size());
-        }
+        impl->archiveBases = spriteArchiveBases(archives);
         impl->uploadAtlas(sprites, layout);
         result.renderer.emplace(SpriteRenderer(std::move(impl)));
         return result;

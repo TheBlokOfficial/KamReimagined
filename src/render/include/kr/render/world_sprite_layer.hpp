@@ -9,6 +9,8 @@
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/sim/terrain.hpp>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -36,11 +38,11 @@ namespace kr::render {
     [[nodiscard]] TileRect houseClip(const TerrainCamera& camera, Viewport viewport, std::int32_t mapWidth,
                                      std::int32_t mapHeight, std::int32_t reach);
 
-    // Appends the sprites of the houses whose position lies in `clip` to `out` and stable-sorts the appended
-    // ones by sortKey. Per house, in this order: the body (StonePic, no team colour), then the Flagpole,
-    // Flag1, Flag2 and Flag3 animations that have frames (frame steps[tick mod count], with MoveX / MoveY,
-    // team colour owner + 1). Every layer is lifted by the height of the one vertex (x, y + 1) and carries
-    // the body's sort key: 40 * y - 20 + the lower bottom edge of StonePic and WoodPic, without the lift.
+    // Appends the sprites of the houses whose position lies in `clip` to `out`, unsorted, in list order. Per
+    // house, in this order: the body (StonePic, no team colour), then the Flagpole, Flag1, Flag2 and Flag3
+    // animations that have frames (frame steps[tick mod count], with MoveX / MoveY, team colour owner + 1).
+    // Every layer is lifted by the height of the one vertex (x, y + 1) and carries the body's sort key:
+    // 40 * y - 20 + the lower bottom edge of StonePic and WoodPic, without the lift, in kSortKeyScale units.
     // Sprites are global slots: `archiveBase` + houses.dat sprite index, `sprites` being the houses archive.
     // Skipped: unknown types, types without a houses.dat record (marketplace), houses without a body sprite,
     // animations the type hides (HouseTypeDefinition::hiddenActions) and frames whose slot is negative or
@@ -50,34 +52,78 @@ namespace kr::render {
                        std::span<const SpriteGeometry> sprites, std::uint32_t archiveBase,
                        const TileRect& clip, std::uint32_t tick, std::vector<SpriteInstance>& out);
 
-    // Map objects and houses of a frame in one sorted list and one draw: on ties of the sort key map objects
-    // come first, as in KaM Remake.
+    // Stable sort by sortKey: ties keep the order of addition, which is KaM Remake's tie rule. The buffers
+    // are kept between calls, so sorting a list no longer than an earlier one allocates nothing.
+    class SpriteSorter {
+    public:
+        // Precondition: instances.size() < 2^32.
+        void sort(std::vector<SpriteInstance>& instances);
+
+    private:
+        std::vector<std::uint64_t> m_order; // biased key << 32 | index of addition
+        std::vector<SpriteInstance> m_sorted;
+    };
+
+    // The archives of the world sprite list, in their order in the renderer (ADR-0008 pkt 5).
+    enum class WorldArchive : std::uint8_t { Trees, Houses, Units };
+    inline constexpr std::size_t kWorldArchiveCount = 3;
+    // Sprite geometry per archive, indexed by WorldArchive.
+    using WorldArchiveGeometry = std::array<std::vector<SpriteGeometry>, kWorldArchiveCount>;
+
+    // Map objects, houses and units of a frame in one list, sorted once and drawn in one go. A frame is
+    // beginFrame (map objects), then houses and ready sprites added in KaM Remake's tie order (per player:
+    // units, flags, houses; animals last), then finishFrame; draw does it for objects and houses alone.
     class WorldSpriteLayer {
     public:
-        // `renderer` was created from exactly two archives, {Trees_a.rxx, Houses_a.rxx} in this order (either
-        // may be empty when its files are missing); `trees` and `houses` are their geometry.
-        WorldSpriteLayer(SpriteRenderer renderer, std::vector<SpriteGeometry> trees,
-                         std::vector<SpriteGeometry> houses, const MapElementTable& elements,
-                         data::HouseDatFile houseDat, data::HouseTypeTable houseTypes);
+        // `renderer` was created from kWorldArchiveCount archives in WorldArchive order: Trees_a.rxx,
+        // Houses_a.rxx, Units_a.rxx (any may be empty when its files are missing); `archives` is their
+        // geometry.
+        WorldSpriteLayer(SpriteRenderer renderer, WorldArchiveGeometry archives,
+                         const MapElementTable& elements, data::HouseDatFile houseDat,
+                         data::HouseTypeTable houseTypes);
 
         // Player colours, index = owner.
         void setTeamColors(std::span<const data::Rgb8> colors);
 
-        // Draws the objects and `houses` visible in the view over what is already drawn; same viewport
-        // contract as TerrainRenderer::draw, `tick` is the same simulation tick.
+        // Global slot of the archive's first sprite: a sprite with 0-based index i in that archive (unit.dat
+        // and houses.dat steps) is slot archiveBase(archive) + i, see spriteWithTeam.
+        [[nodiscard]] std::uint32_t archiveBase(WorldArchive archive) const noexcept;
+        [[nodiscard]] std::span<const SpriteGeometry> geometry(WorldArchive archive) const noexcept;
+
+        // Starts a frame with the map objects visible in the view; same viewport contract as
+        // TerrainRenderer::draw, `tick` is the same simulation tick. `view` must outlive the frame.
+        void beginFrame(const sim::TerrainView& view, const TerrainCamera& camera, Viewport viewport,
+                        std::uint32_t tick);
+        // Adds the visible `houses` (collectHouses).
+        void addHouses(std::span<const HouseDrawItem> houses);
+        // Adds sprites placed by the caller (units, flags): global slots with team colour, sortKey in
+        // kSortKeyScale units on the same scale as objects and houses. Not clipped.
+        void addSprites(std::span<const SpriteInstance> sprites);
+        // Sorts the frame's list (SpriteSorter) and draws it over what is already drawn.
+        void finishFrame();
+
+        // beginFrame, addHouses(houses), finishFrame.
         void draw(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
                   const TerrainCamera& camera, Viewport viewport, std::uint32_t tick);
 
     private:
+        struct Frame {
+            sim::TerrainView view;
+            TerrainCamera camera;
+            Viewport viewport;
+            std::uint32_t tick = 0;
+        };
+
         SpriteRenderer m_renderer;
-        std::vector<SpriteGeometry> m_trees;
-        std::vector<SpriteGeometry> m_houses;
+        WorldArchiveGeometry m_archives;
         MapElementTable m_elements;
         data::HouseDatFile m_houseDat;
         data::HouseTypeTable m_houseTypes;
         std::int32_t m_objectExtent = 0;
         std::int32_t m_houseReach = 0;
+        Frame m_frame;
         std::vector<SpriteInstance> m_instances; // reused every frame
+        SpriteSorter m_sorter;
     };
 
 }
