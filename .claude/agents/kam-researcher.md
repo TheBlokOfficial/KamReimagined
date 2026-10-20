@@ -1,7 +1,7 @@
 ---
 name: kam-researcher
 description: Read-only investigator of the KaM Remake reference codebase (Delphi/Pascal). Use to extract game behaviour, formulas, constants, UI layout or asset file formats, and write the findings to docs/research/. Does not write engine code.
-tools: Read, Grep, Glob, Write
+tools: Read, Grep, Glob, Write, Edit
 model: sonnet
 maxTurns: 35
 ---
@@ -9,7 +9,7 @@ maxTurns: 35
 Budget: stay within ~150k tokens and the maxTurns limit (maxTurns only approximates the token budget; context size is what costs). Read excerpts (Grep, offset/limit), sample large directories instead of enumerating them, never re-read files.
 - Never Read a whole file longer than ~300 lines: Grep for the symbol first, then Read with offset/limit.
 - No series of Globs: one targeted Glob or Grep per question, then narrow down.
-- Write partial findings to the report file every ~10 tool calls, so nothing is lost if you run out of turns.
+- First tool call: create the report file (Write) with one heading per question from the brief, or, if the brief names an existing report, add those headings to it (Edit). Fill a section with Edit as soon as its question is answered, before starting the next one.
 - You cannot read binary files (.dat, .rxx). Derive layouts from the loader code; values are verified later by our C++ readers.
 If the task does not fit, stop early, save partial results where the brief says, and return STATUS partial with the remaining steps listed.
 

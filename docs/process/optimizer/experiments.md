@@ -1,4 +1,4 @@
-# Eksperymenty procesu
+﻿# Eksperymenty procesu
 
 Dziennik zmian procesu i ich zmierzonych efektów. Zasady prowadzenia: [process-optimizer.md](../../../.claude/agents/process-optimizer.md).
 Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
@@ -9,7 +9,7 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Metryka:** `mainPeakK`, `mainInputK / itemsDone`; ślad: commity `docs/roadmap.md` po każdym merge.
 - **Baza:** sesja `b12843ee`: peak 262k, 15 494k wejścia, roadmapa zmieniona raz, po ostatnim merge.
 - **Oczekiwany kierunek:** peak i wejście architekta w dół, ≥1 zmiana roadmapy na merge.
-- **Status:** `open` (przegląd 2026-10-19 `dc419968`: bez decyzji, hipoteza nieprzetestowana).
+- **Status:** `reverted` (`537f16e`; miejsce zajmuje E6). Sesja `4dab608f`: 6 merge'ów rozłożonych 15:44–16:17, roadmapa raz na końcu (`db0758c`); peak 290k (+11% wobec bazy), 99 wywołań. Reguła nie zastosowana w 3 sesjach.
 - **Wynik (sesje `6cb5011d`, `dc419968`):** reguła zastosowana tylko trywialnie. Sesja 7: 1 merge (`8c3dccc`),
   1 zmiana roadmapy (`4bead65`). Sesja 8: 6 merge'ów (`13066d3`…`f2bfa97`), 1 zmiana roadmapy na końcu (`bd92ef2`).
   Peak architekta 173k i 237k wobec 262k, ale kontekst na wywołanie bez zmian (3,1k; baza 3,0k), więc spadek wynika
@@ -32,9 +32,7 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Metryka:** `agentsAtMaxTurns`.
 - **Baza:** sesja `b12843ee`: 1 implementer na limicie (64/60, wznowiony).
 - **Oczekiwany kierunek:** 0 agentów na limicie tur.
-- **Status:** `open`, do cofnięcia. Commit cofający nie powstał: edycję `.claude/agents/cpp-implementer.md`
-  zablokowało uprawnienie środowiska optymalizatora. Propozycja w przeglądzie
-  [2026-10-19-dc419968](reviews/2026-10-19-dc419968.md).
+- **Status:** `reverted` (`7d684bb`). Sesja `4dab608f`: `a4ab311` zatrzymany na limicie 60 tur bez raportu (69 wywołań po wznowieniu).
 - **Wynik:** sesja `6cb5011d`: 0 na limicie. Sesja `dc419968`: 2 implementerów na limicie 60 tur (`a5960c2`
   „Mission script roads and fields”, bez żadnego commita; `a2af9c6` „Render roads, wire mission”), obaj wznowieni.
   Metryka gorsza o > 25% (1 → 2). Przyczyna: agent nie widzi numeru swojej tury, więc warunek „from turn 50” jest
@@ -44,6 +42,7 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Commit:** `1002a67` (`docs/workflow.md` §4, „Budżet agenta”).
 - **Hipoteza:** peak i koszt implementera rosną z rozmiarem wycinka szybciej niż liniowo, więc wycinki ≤ ~600 linii
   trzymają implementera poniżej 150k i obniżają wejście na linię kodu.
+- **Wynik pośredni (sesja `4dab608f`, 1 z 2):** 2 z 5 implementerów > 150k (191k, 159k); 25,3 mln / 5277 linii = 4,8k na linię (−32% wobec 7,05k w sesji 8). Najdroższy na linię był najmniejszy wycinek (`a4ab311`: 444 linie, 6 zadań w 4 modułach, 17k na linię).
 - **Metryka:** `agentsPeakOver150k`; InputK implementerów / linie ich commitów.
 - **Baza:** sesja `dc419968`: 4 z 5 implementerów powyżej 150k; wycinki ≥ ~950 linii kosztowały ~8,3k wejścia na linię
   (`a5960c2`, `a2af9c6`, `a87b5e5`), wycinki ≤ ~670 linii z sesji 6–8 ~3,4k na linię.
@@ -60,11 +59,29 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Oczekiwany kierunek:** bez zmian kosztu; brak sprzeczności.
 - **Status:** `open`.
 
+## E6. Wycinek z nowym ADR-em w dwóch sesjach: projekt, potem implementacja
+- **Commit:** `3d31057` (`docs/workflow.md` §4, „Kontekst architekta”; zastępuje próg ~120k przywrócony przez cofnięcie E1).
+- **Hipoteza:** sesja implementacji startująca od ADR-u i roadmapy ma kontekst architekta ~100k mniejszy niż ta sama
+  praca na końcu sesji projektu, więc wejście architekta na pozycję spada o ~1/3.
+- **Metryka:** `mainInputK / itemsDone` i `mainPeakK` (suma obu sesji wycinka); strażnicy: `wallMin` obu sesji,
+  `reworkCommits`.
+- **Baza:** sesja `4dab608f`: architekt 99 wywołań, peak 290k, 20 149k wejścia (38% sesji). Wywołania 54–99 (po commicie
+  ADR-0007 `5b0816f`) kosztowały 11 963k przy kontekście 225–290k; w świeżej sesji (~66k na starcie) ~4,8 mln.
+- **Oczekiwany kierunek:** `mainInputK / itemsDone` w dół o ≥ 25%; `wallMin` obu sesji razem najwyżej +15%.
+- **Status:** `open`.
+
+## E7. `kam-researcher` z narzędziem Edit, raport zakładany pierwszym wywołaniem
+- **Commit:** `d270e4b` (`.claude/agents/kam-researcher.md`: `tools`, punkt o zapisie częściowym).
+- **Hipoteza:** badacz, który może edytować istniejący raport i wypełnia go sekcjami, nie zostawia pracy architektowi
+  i nie traci wyników na limicie tur.
+- **Metryka:** wywołania architekta poprawiające pliki badaczy (Edit/Remove-Item na `docs/research/`); badacze na limicie
+  tur bez pliku raportu.
+- **Baza:** sesja `4dab608f`: 2 wywołania architekta (usunięcie `house-placement.md.tmp` po obejściu badacza
+  `a3773fd`, wywołanie 25; Edit `house-placement.md` za badacza `ae3aca0`, wywołanie 52) przy kontekście 153k i 223k.
+  Sesja `dc419968`: `a27f458` na limicie 35 tur bez pliku; sesja `bbf4ab31`: `af20afe` 2 zapisy w 42 wywołaniach.
+- **Oczekiwany kierunek:** 0 poprawek architekta w plikach badaczy; 0 badaczy na limicie bez pliku.
+- **Status:** `open`.
+
 ## Kolejka (zgłoszone, niewdrożone)
 - `session_metrics.ps1`: kolumny `Type` (z `subagent_type` wywołania `Agent`) i `MaxTurns` (z frontmattera definicji), flagi `Peak>150k` i `Calls>=MaxTurns`, suma InputK z udziałem agentów. Kryterium P: przeglądy sesji 3 i 6.
-- `kam-researcher.md:12`: zastąpić „Write partial findings to the report file every ~10 tool calls...” regułą
-  „First tool call: Write the report file with one heading per question from the brief. Fill a section with Edit as
-  soon as its question is answered, before starting the next one.” Kryteria R i P: `a27f458` (sesja `dc419968`)
-  doszedł do limitu 35 tur bez zapisu; `af20afe` (sesja `bbf4ab31`) zapisał 2 razy w 42 wywołaniach. Edycja
-  definicji agenta zablokowana dla optymalizatora; propozycja dla architekta.
 - `metrics.csv`: uzupełnić puste komórki sesji `bbf4ab31` i `b12843ee` oraz wiersze starszych sesji z [reviews/](reviews/).

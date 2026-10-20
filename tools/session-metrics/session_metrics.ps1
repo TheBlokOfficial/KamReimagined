@@ -8,11 +8,13 @@
 # Excerpt mode (bounded by -MaxChars):
 #   -Brief <agent>              full first prompt of one agent ('main' or a prefix of the id from the metrics table)
 #   -Find <regex> [-Agent <a>]  matches with surrounding text in prompts, messages, tool inputs and results
+#   -Timeline <agent>           one line per model call: context size, cache write, tools called, chars added
 param(
     [string]$SessionId,
     [int]$Top = 8,
     [string]$Brief,
     [string]$Find,
+    [string]$Timeline,
     [string]$Agent,
     [int]$MaxChars = 4000,
     [string]$ProjectDir = "$env:USERPROFILE\.claude\projects\D--Projekty-KamReimagined"
@@ -43,6 +45,52 @@ function Get-Text($content) {
 function Get-AgentName($file) {
     if ($file -eq $mainFile) { return 'main' }
     return [IO.Path]::GetFileNameWithoutExtension($file) -replace '^agent-', ''
+}
+
+# Agent type from the subagent's .meta.json and maxTurns from its definition in .claude/agents/.
+$agentsDir = Join-Path $PSScriptRoot '..\..\.claude\agents'
+function Get-AgentType($file) {
+    if ($file -eq $mainFile) { return 'main' }
+    $meta = [IO.Path]::ChangeExtension($file, '.meta.json')
+    if (Test-Path $meta) { return (Get-Content $meta -Raw | ConvertFrom-Json).agentType }
+    return ''
+}
+function Get-MaxTurns($type) {
+    $def = Join-Path $agentsDir "$type.md"
+    if (-not $type -or -not (Test-Path $def)) { return '' }
+    $m = Select-String -Path $def -Pattern '^maxTurns:\s*(\d+)' | Select-Object -First 1
+    if ($m) { return [int]$m.Matches[0].Groups[1].Value }
+    return ''
+}
+
+if ($Timeline) {
+    $file = $files | Where-Object { (Get-AgentName $_) -like "$Timeline*" } | Select-Object -First 1
+    $out = New-Object System.Text.StringBuilder
+    [void]$out.Append("## Timeline: $(Get-AgentName $file)`n`nN time ctxK cacheWriteK | tools | chars added after the call (tool results + messages)`n")
+    $seen = @{}; $n = 0; $line = $null; $added = 0
+    $flush = { if ($line) { [void]$out.Append("$line| +$([math]::Round($added / 1000, 1))k`n") } }
+    foreach ($l in [IO.File]::ReadLines($file)) {
+        $e = $l | ConvertFrom-Json
+        if ($e.type -eq 'assistant') {
+            $id = $e.message.id
+            if ($id -and -not $seen.ContainsKey($id) -and $e.message.usage) {
+                $seen[$id] = $true; & $flush; $added = 0; $n++
+                $u = $e.message.usage
+                $ctx = [long]$u.input_tokens + [long]$u.cache_creation_input_tokens + [long]$u.cache_read_input_tokens
+                $line = "$n $(([datetime]$e.timestamp).ToString('HH:mm')) $([math]::Round($ctx / 1000)) $([math]::Round([long]$u.cache_creation_input_tokens / 1000, 1)) | "
+            }
+            foreach ($c in $e.message.content) { if ($c.type -eq 'tool_use') { $line += "$($c.name) " } }
+        }
+        if ($e.type -eq 'user') {
+            if ($e.message.content -is [string]) { $added += $e.message.content.Length }
+            else { foreach ($c in $e.message.content) { if ($c.type -eq 'tool_result') { $added += Get-TextLength $c.content } elseif ($c.text) { $added += $c.text.Length } } }
+        }
+    }
+    & $flush
+    $s = $out.ToString()
+    if ($s.Length -gt $MaxChars) { $s = $s.Substring(0, $MaxChars) + "`n[truncated at $MaxChars chars]" }
+    $s
+    return
 }
 
 # Searchable texts of one transcript entry: user prompts, assistant text, tool inputs and tool results.
@@ -140,8 +188,14 @@ foreach ($file in $files) {
     }
     $minutes = if ($first) { [math]::Round(($last - $first).TotalMinutes, 1) } else { 0 }
     $tools = ($toolCounts.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { "$($_.Key) x$($_.Value)" }) -join ' '
+    $type = Get-AgentType $file; $maxTurns = Get-MaxTurns $type
+    $flags = @()
+    if ($peak -gt 150000) { $flags += 'peak>150k' }
+    if ($maxTurns -and $calls -ge $maxTurns) { $flags += 'calls>=maxTurns' }
     $rows += [pscustomobject]@{
-        Agent = $name; Model = $model; Calls = $calls; PeakCtxK = [math]::Round($peak / 1000)
+        Agent = $name; Type = $type; MaxTurns = $maxTurns; Flags = ($flags -join ' ')
+        RawIn = $inTok; CacheWrite = $cacheWrite; CacheRead = $cacheRead
+        Model = $model; Calls = $calls; PeakCtxK = [math]::Round($peak / 1000)
         InputK = [math]::Round(($inTok + $cacheWrite + $cacheRead) / 1000); CacheReadPct = if (($inTok + $cacheWrite + $cacheRead) -gt 0) { [math]::Round(100 * $cacheRead / ($inTok + $cacheWrite + $cacheRead)) } else { 0 }
         OutputK = [math]::Round($outTok / 1000, 1); Minutes = $minutes; Tools = $tools; Task = $task
     }
@@ -151,11 +205,18 @@ foreach ($file in $files) {
 ""
 "PeakCtxK = largest single-call context (what the harness reports as agent tokens). InputK = all input tokens over all calls (incl. cache reads)."
 ""
-"| Agent | Model | Calls | PeakCtxK | InputK | Cache read % | OutputK | Min | Tools | Task (first prompt) |"
-"|---|---|---|---|---|---|---|---|---|---|"
+"| Agent | Type | Model | Calls / maxTurns | PeakCtxK | InputK | Cache read % | OutputK | Min | Flags | Tools | Task (first prompt) |"
+"|---|---|---|---|---|---|---|---|---|---|---|---|"
 foreach ($r in $rows) {
-    "| $($r.Agent) | $($r.Model) | $($r.Calls) | $($r.PeakCtxK) | $($r.InputK) | $($r.CacheReadPct) | $($r.OutputK) | $($r.Minutes) | $($r.Tools) | $($r.Task -replace '\|', '/') |"
+    "| $($r.Agent) | $($r.Type) | $($r.Model) | $($r.Calls) / $($r.MaxTurns) | $($r.PeakCtxK) | $($r.InputK) | $($r.CacheReadPct) | $($r.OutputK) | $($r.Minutes) | $($r.Flags) | $($r.Tools) | $($r.Task -replace '\|', '/') |"
 }
+""
+# Cache-weighted input: cache reads are billed at ~0.1x and cache writes at ~1.25x of plain input (same model).
+$total = ($rows | Measure-Object InputK -Sum).Sum
+$mainRow = $rows | Where-Object { $_.Agent -eq 'main' }
+$weighted = { param($r) ($r.RawIn + 1.25 * $r.CacheWrite + 0.1 * $r.CacheRead) / 1000 }
+$wTotal = ($rows | ForEach-Object { & $weighted $_ } | Measure-Object -Sum).Sum
+"Session: InputK $total, main $($mainRow.InputK) ($([math]::Round(100 * $mainRow.InputK / [math]::Max(1, $total)))%). Cache-weighted InputK $([math]::Round($wTotal)), main $([math]::Round((& $weighted $mainRow))) ($([math]::Round(100 * (& $weighted $mainRow) / [math]::Max(1, $wTotal)))%). Agents: $($rows.Count - 1), peak>150k: $(@($rows | Where-Object { $_.Agent -ne 'main' -and $_.Flags -match 'peak' }).Count), calls>=maxTurns: $(@($rows | Where-Object { $_.Flags -match 'maxTurns' }).Count)."
 ""
 "## Largest tool results (top $Top)"
 ""
