@@ -200,3 +200,71 @@ Cel: jednostki z misji stoją tam, gdzie w Remake, z tym samym kierunkiem; bez A
 3. Zachowanie `SET_UNIT` z id spoza 0..31 oraz `SET_GROUP` z brakującym kierunkiem/licznikiem (asercja/range-check w release): unverified.
 4. Dokładna zgodność `Round` na `Single` dla kondycji (remisy .5) i `Round` pozycji członków na przekątnych: wymaga testów C++ vs ręcznie policzone tabele.
 5. Wartości HP/Speed/Sight dla poszczególnych typów to dane z `unit.dat` (nieczytane tu; layout rekordu `TKMUnitSpecLegacy` w ResUnits.pas:~10-29, pełny layout pliku do potwierdzenia przez loader).
+
+## Uzupełnienia (O1–O6)
+
+Skróty ścieżek: `T` = `Ref\terrain\KM_Terrain.pas`, `WC` = `Ref\terrain\KM_TerrainWalkConnect.pas`, `UG` = `Ref\units\KM_UnitGroup.pas`, `MS` = `Ref\mission\KM_MissionScript_Standard.pas`, `H` = `Ref\hands\KM_Hand.pas`, `TS` = `Ref\res\KM_ResTileset.pas`. Uzupełnia pytania O1, O2, O5, O6 z `docs/design/reviews/units.md` §12. O3 jest w `unit-render.md` (Uzupełnienia).
+
+### O1. Warunki flag przechodniości `tpWalk/tpWolf/tpFish/tpCrab` (`T:3752-3863`)
+
+**Wspólna bramka [O]:** wszystkie cztery flagi wchodzą do bloku `if TileLock in [tlNone, tlFenced, tlFieldWork, tlRoadWork]` (`T:3773-3838`); kafel z `tlDigged` lub `tlHouse` nie dostaje żadnej z nich. (Poza blokiem są tylko `tpOwn`, `tpWorker`, `tpFactor`, `tpElevate`.) Reguła rogów, flagi kafla i wysokość działają jak niżej.
+
+| Flaga | Warunki (wszystkie muszą zachodzić), poza bramką `TileLock` | Plik:linia |
+|---|---|---|
+| `tpWalk` | `TileIsWalkable` (flaga `Walkable`, reguła rogów z `aAllow2CornerTiles=True`) **i** obiekt kafla nie ma `AllBlocked` **i** `CheckHeightPass(hpWalking)` | `T:3775-3778` |
+| `tpFish` | **tylko** `TileIsWater` (flaga `Water`, reguła rogów 3 z 4). Brak sprawdzenia obiektu, wysokości, nakładki, pól | `T:3818-3819` |
+| `tpCrab` | `TileIsSand` (flaga `Sand`, rogi 3 z 4) **i** brak `AllBlocked` **i** nakładka nie jest `toDig4`/`toRoad` (`ROAD_LIKE_OVERLAYS`, `KM_TerrainTypes.pas:175`) **i** nie pole zboża **i** nie pole winorośli **i** `CheckHeightPass(hpWalking)` | `T:3821-3828` |
+| `tpWolf` | `TileIsSoil` (flaga `Soil`, rogi 3 z 4) **i** brak `AllBlocked` **i** nie pole zboża **i** nie pole winorośli **i** `CheckHeightPass(hpWalking)`. Drogi NIE blokują wilka (komentarz „Wolf are big enough to run over roads”). Nie wymaga flagi `Walkable` | `T:3830-3837` |
+
+**Reguła rogów kafla [O]** (`TileHasParameter`, `T:1547-1585`): kafel bez warstw przejść (`HasNoLayers`) sprawdza flagę tylko na terenie bazowym. Kafel z warstwami (przejścia terenu): liczone są 4 rogi (`GetTileCornersTerKinds`); jeśli którykolwiek róg to `tkLava` lub `tkAbyss`, wynik = Fałsz (dla każdej flagi); flaga ma być prawdziwa dla `BASE_TERRAIN[róg]` na co najmniej 3 rogach. Wyjątek: `Walkable` wywołuje się z `aAllow2CornerTiles=True` (`T:1595`), co przyjmuje też 2 rogi, jeśli teren bazowy kafla ma flagę. `Water/Sand/Soil` używają 3 z 4 (brak wyjątku: `T:1365-1375, 1523-1526`). `aStrictCheck` (odrzuca `tkGrassyWater/Swamp/Ice/Water/FastWater`) jest dla „roadable”, nie dla tych czterech.
+
+**`AllBlocked` [O]:** flaga obiektu z `gMapElements[Obj]` (dane map-elements, nie tilesetu); sprawdzana dla `tpWalk/tpCrab/tpWolf`, nie dla `tpFish`. Obiekt „blokujący” (np. drzewo, kamień) zeruje więc te flagi na kaflu; ryba pływa pod obiektem.
+
+**`CheckHeightPass(hpWalking)` [O]** (`T:4866-4919`): `TestHeight(25)` na 4 wierzchołkach kafla `[1 2 / 3 4]`: `|h1-h2|<25`, `|h3-h4|<25`, `|h3-h1|<25`, `|h4-h2|<50`, `|h1-h4|<25`, `|h3-h2|<50` (dwie przekątne/krawędzie mają podwójną tolerancję). Poza mapą = Prawda. `hpBuilding` używa 18.
+
+**Skąd flagi kafla [O/Internal]:** `Water/Sand/Soil/Walkable/HasWater` to pola `TKMTileParams`, wczytywane z `data\defines\tiles.json` (`TS:113`, `LoadFromJson` `TS:756-796`, odczyt `TS:459-541`); stary kod, który wyliczał je z list ID, jest w komentarzach (`TS:152-163`). Indeks to numer kafla terenu (`Land.BaseLayer.Terrain`, a dla rogów `BASE_TERRAIN[tkKind]`). Plik `tiles.json` w repo Remake'a jest tekstowy (468 trafień flag `true` dla `Water/Sand/Soil/Walkable`); dokładne zbiory ID wyciąga reader z niego, nie z kodu (unverified: nie czytano listy).
+
+**Wniosek dla rekonstrukcji [O]:** poprawne umieszczenie zwierząt z `SET_UNIT` wymaga w danych terenu flag `Water/Sand/Soil/Walkable` per kafel terenu, `AllBlocked` per obiekt, wysokości i `TileLock`. Ryba: tylko woda. Krab: piasek, bez dróg. Wilk: ziemia, drogi OK.
+
+### O2. `UpdateWalkConnect` / `KM_TerrainWalkConnect.pas`
+
+| Aspekt | Fakt [O] | Plik:linia |
+|---|---|---|
+| Typy | `wcWalk`->`tpWalk`, `wcRoad`->`tpWalkRoad`, `wcFish`->`tpFish`, `wcWork`->`tpWorker` (`wcWork` = „CanWorker”) | `WC:42-43`, `Ref\common\KM_Defaults.pas:598-603` |
+| Id | `Byte` na kafel i typ (`Land.WalkConnect[wc]`); 0 = kafel nieprzechodni (brak flagi) albo (FloodFill) kafel w 1-kaflowej wyspie | `KM_TerrainTypes.pas:121`, `WC:298, 309-314` |
+| Sąsiedztwo | 8-sąsiedztwo dla `wcWalk/wcFish/wcWork`; 4-sąsiedztwo dla `wcRoad` (`AllowDiag := aWC <> wcRoad`) | `WC:54, 268-287` |
+| Przekątna | Krok po przekątnej jest dozwolony tylko, gdy odpowiedni obiekt NIE ma `DiagonalBlocked`: do (X-1,Y-1) obiekt na (X,Y); do (X-1,Y+1) obiekt na (X,Y+1); do (X+1,Y-1) obiekt na (X+1,Y); do (X+1,Y+1) obiekt na (X+1,Y+1) (obiekt „na rogu” wspólnym obu kafli, czyli `CanWalkDiagonally`) | `WC:270-286`; definicja `T:2150-2169` |
+| `CanWalkDiagonally` | Zwraca Prawda, jeśli kafle nie są przekątnymi sąsiadami; inaczej `not DiagonalBlocked` obiektu z tablicy `gMapElements` na kaflu zależnym od kierunku (4 przypadki jak wyżej, `Land[aY,aX]` / `Land[aY+1,aX]` / `Land[from]` / `Land[from.Y+1,from.X]`). Nie sprawdza przechodniości kafli bocznych, tylko ten jeden obiekt | `T:2150-2169` |
+| Algorytm | Domyślnie flood fill (rekurencyjny): `FEAT_CCL_WALKCONNECT=False`; CCL jest alternatywą, która numeruje też wyspy 1-kaflowe. Id rosną od 1 po skanie wierszami (Y, potem X); `Assert(areaId<255)` | `Ref\common\KM_Defaults.pas:100`, `WC:412-418, 291-319` |
+| Wyspa 1-kaflowa | Flood fill odrzuca ją: `Count<=1` -> id cofnięte, kafel = 0 (więc „nieprzechodni” dla porównań id). CCL tego nie robi | `WC:309-314` |
+| Granice | Kafle 1..MapX-1 / 1..MapY-1 (`KMClipRect`); w wypełnianiu `X-1>=1`, `Y+1<=MapY` | `T:4602`, `WC:268-287` |
+| Wyliczanie przyrostowe | `DoUpdate`: pomija, jeśli przechodniość się nie zmieniła; lokalnie, gdy rect+1 (pole <64) zawiera dokładnie 1 id przed i po; inaczej globalny przelicz całej mapy | `WC:57-117, 126-162` |
+
+**Czy wczytywanie misji przelicza WalkConnect na bieżąco [O]:** tak, dla domów i pól; dla dróg dopiero na końcu.
+- Wczytanie mapy (teren) liczy `UpdateWalkConnect([wcWalk, wcFish, wcWork], MapRect, True)` raz (`T:473, 550`). `wcRoad` nie jest tu liczony.
+- `SET_HOUSE`: `CanPlaceHouseFromScript` -> `AddHouse` (`MS:360-366`, `H:1286-1290`) -> `gTerrain.SetHouse`, które zawsze, bez flagi trybu, wywołuje `UpdatePassability` i `UpdateWalkConnect([wcWalk,wcRoad,wcWork], rect(X-3..X+2, Y-4..Y+1), objectsEffected)` (`T:4674-4675`). Obiekty w obrysie domu są zerowane (`T:4656`). Wniosek: `SET_UNIT`/`SET_GROUP` występujące w skrypcie PO `SET_HOUSE` widzą już nowy układ wysp i nieprzechodni kafel domu. (Wysokości domu są spłaszczane `FlattenTerrain`, `T:4667-4670`.)
+- `SET_FIELD`/`SET_WINEFIELD`: od razu `AddField` -> `SetField` -> `UpdateWalkConnect` (`MS:459-460`; `T:2406`).
+- `SET_STREET`/`SET_ROAD`: tylko dopisanie do listy `fRoadsList` (`MS:456-457`, `H:632-640`); układanie dróg, `UpdateWalkConnect` i ewentualne spłaszczenie dopiero w `AfterMissionInit` po wczytaniu całego skryptu (`H:679-688`). `SET_UNIT` więc NIE widzi dróg ani ich spłaszczenia (drogi nie zmieniają `tpWalk`; zmieniają tylko `tpWalkRoad`, ale spłaszczenie zmienia wysokości i przez to `CheckHeightPass`: unverified, czy `aFlattenRoads` jest włączone dla map ze skryptu).
+- `wcFish` jest przeliczany tylko przy wczytaniu terenu i edycji terenu („water doesn't change”; komentarz `Ref\common\KM_Defaults.pas:601`), nie przy `SET_HOUSE`.
+- Konsekwencja dla `SET_GROUP` [O]: `desiredArea := GetWalkConnectID(punkt)` jest brany w chwili wykonania komendy (`UG:319`), więc zależy od kolejności komend w skrypcie.
+
+### O5. `SET_GROUP` z „jednostek w rzędzie” = 0 lub liczebnością ≤ 0
+
+Łańcuch: `MS:597-612` przekazuje `P[4]`, `P[5]` (liczby całkowite ze skryptu) jako `aUnitPerRow, aCount: Word` (`H:608`, `UG:2395-2396`, `UG:279-280`). Brak walidacji tych dwóch parametrów w parserze (sprawdzane są tylko pozycja, typ jednostki, `fLastHand`) (`MS:597-598`).
+
+| Przypadek | Zachowanie w kodzie | Plik:linia |
+|---|---|---|
+| `aCount = 0` (Word) | pętla `for I := 0 to aCount-1` nie wykonuje się (Delphi liczy `aCount-1` jako Integer = -1: unverified, zależy od kompilatora). Grupa ma 0 członków -> `IsDead` (`Count=0`) -> `AddGroup` zwalnia ją i zwraca `nil`; **brak błędu**, brak grupy i brak jednostek | `UG:320`, `UG:735-738`, `UG:2405-2408`, `H:622-624` |
+| `aCount < 0` w skrypcie | `Integer -> Word` (obcięcie do 16 bitów, np. -1 -> 65535) albo błąd zakresu, jeśli projekt kompilowany z range-check (nie znaleziono dyrektyw `$R/$C` w `KaM_Remake.inc`: unverified). Przy 65535 pętla robiłaby tysiące prób; `doesFit` odcina te poza mapą, reszta ląduje obok (autoplace) | `H:608`, `UG:322-325` |
+| `aUnitPerRow = 0` | `GetPositionInGroup2` ma `Assert(aUnitPerRow > 0)`. Przy włączonych asercjach wyjątek `EAssertionFailed` na PIERWSZYM członku (nawet indeks 0 wywołuje Assert przed rozgałęzieniem); `MS` łapie tylko `ELocError`, więc wyjątek ucieka z parsera. Przy wyłączonych asercjach indeks 0 działa (pozycja = punkt), a indeks ≥1 daje `mod 0`/`div 0` = `EDivByZero`. Czyli 0 jest błędem krytycznym, nie przycięciem (status asercji w buildzie: unverified) | `Ref\utils\KM_CommonUtils.pas:618-640`, `MS:607-612` |
+| `aUnitPerRow > aCount` | bezpieczne: po utworzeniu `UnitsPerRow := EnsureRange(aUnitPerRow, 1, Count)` przycina do 1..liczba członków. Ale POZYCJE członków liczone są w konstruktorze z surowego `aUnitPerRow`, a przycięcie dotyczy dopiero późniejszego rozstawu | `UG:335`, `UG:661-667` |
+| Typ cywilny w `SET_GROUP` | zamiast grupy tworzy `aCount` pojedynczych jednostek na tej samej pozycji (autoplace), zwraca `nil` (`UnitsPerRow` nieużywane) | `H:615-617` |
+
+**Wniosek [O]:** dla rekonstrukcji bezpiecznie: `count <= 0` -> brak grupy bez błędu; `perRow <= 0` w Remake jest awarią (nie zachowanie do kopiowania), więc wystarczy walidacja z komunikatem w logu (odstępstwo nieobserwowalne w poprawnych misjach, unverified: do sprawdzenia, czy któraś oryginalna misja ma 0).
+
+### O6. Początkowa wartość `fTicker` grupy i faza flagi
+
+- Pole `fTicker: Cardinal` (`UG:19`) nie jest przypisywane w żadnym konstruktorze; modyfikują je tylko `Inc` w `UpdateState` (`UG:2262`) i wczytanie z save (`UG:375`, zapis `UG:459`). Pola klas Delphi są zerowane przy tworzeniu obiektu, więc start = 0 [Internal; rozstrzyga unverified z `unit-render.md` §5].
+- `UpdateState` wykonuje `Inc(fTicker)` jako PIERWSZĄ instrukcję, jeszcze przed sprawdzeniem `IsDead` (`UG:2262-2263`), wołane raz na tick z `TKMHand.UpdateState` przed jednostkami (`H:2107-2108`; ręka musi być `Enabled`, `H:2101`).
+- Flaga: `flagStep := fTicker` (gra) lub `gTerrain.AnimStep` (edytor) (`UG:2322-2323`), idzie jako `FlagAnim` do `UnitAction(..., uaWalkArm, dir, FlagAnim, ...)` -> `step = FlagAnim mod Count + 1` (`Ref\res\KM_ResInterpolation.pas:88`).
+- **Wynik [O]:** w pierwszej wyrenderowanej klatce przed pierwszym tickiem `FlagAnim=0` -> klatka 1 pętli `uaWalkArm`; po pierwszym ticku `FlagAnim=1` -> klatka 2 itd. (cykl co `Count`). Wszystkie grupy z misji startują w tej samej fazie (wszystkie utworzone przy `fTicker=0`); różnice faz pojawiają się dopiero dla grup tworzonych w trakcie gry (np. z koszar) i po wczytaniu save. Dla wiernego startu wystarczy `flagTicker=0` przy tworzeniu i `+1` na tick.

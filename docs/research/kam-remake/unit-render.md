@@ -199,3 +199,19 @@ Cel: stojące jednostki, grupy z flagą, zwierzęta (w tym ryby) jak w Remake, w
 4. Dokładny `aTickLag` i przebieg `GetLerp` poza ruchem (§7).
 5. Czy animacja stojąca `uaWalk` ma `Count` > ... i czy `UnitAnim[uaWalkArm]` wojska istnieje dla wszystkich 14 typów wojska (`sprites-units.md` §5).
 6. Przestępowanie wojska w oryginale KaM (poza Remake): nie badane; w Remake brak (`KM_UnitActionStay.pas:111-115`).
+
+## Uzupełnienia (O1–O6)
+
+Skróty: `RP` = `Ref\render\KM_RenderPool.pas`, `RI` = `Ref\res\KM_ResInterpolation.pas`. Odpowiedzi na pytania O3 i O6 z `docs/design/reviews/units.md` §12 (O1, O2, O5, pełne O6: `unit-placement.md`, Uzupełnienia).
+
+### O3. Co rysuje renderer, gdy id klatki = 0 (`Step = -1`)
+
+**Nic [O].** `TKMRenderPool.AddUnit` liczy `id := Interpolation.UnitAction(...)` i natychmiast `if id <= 0 then Exit;` (`RP:1047-1049`); sprite 0 nie jest rysowany ani zastępowany innym. To samo dla: `AddHouseEater` (`RP:1079-1080`), `AddUnitCarry` (`RP:1100-1102`) i flagi grupy `AddUnitFlag` (`RP:1171-1172`, flaga pominięta, jednostka nie).
+- Skąd 0: `UnitAction` zwraca `A.Step[step] + 1` (`RI:97`), gdy interpolowany sprite jest niedostępny; `Step = -1` daje więc `0`. Ten fallback włącza się także przy wyłączonej interpolacji lub gdy sprite ma szerokość 0 (`RI:94-97`). `step = aStep mod Count + 1` (`RI:88`), więc indeks jest zawsze w 1..Count.
+- `AddUnitThought` nie ma tego zabezpieczenia (`RP:1111-1136`, brak `Exit` przy `id <= 0`); dotyczy tylko myśli, nie jednostek ani flag.
+- Dla rekonstrukcji: klatka o wartości -1 w `unit.dat` oznacza „brak sprite'a w tej klatce” i ma być pomijana (jednostka niewidoczna w tej klatce, bez błędu); cień i inne warstwy tej jednostki liczone są osobno (unverified, czy cień ma własne pomijanie).
+- Uwaga: `id0` (stojąca klatka do wyliczenia `ground`) liczone jest przed wyjściem (`RP:1048`) i też może być 0; po `Exit` nie jest używane. Gdyby `id>0`, a `id0=0`, `Pivot[0]/Size[0]` dałyby `ground` z indeksu 0 (unverified, czy ten przypadek występuje w danych).
+
+### O6 (odwołanie). Faza flagi w pierwszej klatce
+
+`fTicker` grupy startuje od 0 i rośnie o 1 na tick (`UG:19, 2262`), więc `FlagAnim=0` -> klatka 1 pętli `uaWalkArm` w pierwszej klatce gry; szczegóły i źródła w `unit-placement.md`, sekcja „Uzupełnienia (O1–O6)”, punkt O6. Zamyka lukę nr 3 powyżej (stan: zweryfikowane z kodu, bez testu w grze).
