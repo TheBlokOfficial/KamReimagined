@@ -47,7 +47,11 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Baza:** sesja `dc419968`: 4 z 5 implementerów powyżej 150k; wycinki ≥ ~950 linii kosztowały ~8,3k wejścia na linię
   (`a5960c2`, `a2af9c6`, `a87b5e5`), wycinki ≤ ~670 linii z sesji 6–8 ~3,4k na linię.
 - **Oczekiwany kierunek:** 0–1 implementer powyżej 150k; wejście implementerów na linię w dół o ≥ 30%.
-- **Status:** `open`.
+- **Status:** `kept` (próg zostaje; jednostkę doprecyzowuje E8).
+- **Wynik (sesje `4dab608f`, `179deeb3`):** cel nie osiągnięty: 2 i 3 implementerów > 150k; 4,8k i 7,3k na linię
+  (−32%, +4% wobec 7,05k). Reguła nie zadziałała tak, jak zakładała baza: baza liczyła linie commitów z testami, a briefy
+  sesji 11 szacowały ~550 linii produkcyjnych, więc commity miały 951–1510 linii. W obrębie sesji 11 hipoteza się
+  potwierdza: wycinki ≤ 1077 linii peak 56–138k (3,7k na linię), ≥ 1252 linii 187–244k (10,7k na linię).
 
 ## E5. Rozmiar wycinka implementera określa tylko §4, nie liczba modułów
 - **Commit:** `034b843` (`docs/workflow.md` §5, wiersz `cpp-implementer`).
@@ -57,7 +61,9 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
   peak 89k).
 - **Baza:** sesja `dc419968`: 3 z 5 wycinków implementera w 3 modułach.
 - **Oczekiwany kierunek:** bez zmian kosztu; brak sprzeczności.
-- **Status:** `open`.
+- **Status:** `kept`.
+- **Wynik (sesje `4dab608f`, `179deeb3`):** wycinki w 2–3 modułach (`a86217a`: data, sim, game) bez blokad z powodu
+  liczby modułów; strażnicy bez związku z regułą. Zostaje `cpp-implementer.md:3` „one or two engine modules” (kolejka).
 
 ## E6. Wycinek z nowym ADR-em w dwóch sesjach: projekt, potem implementacja
 - **Commit:** `3d31057` (`docs/workflow.md` §4, „Kontekst architekta”; zastępuje próg ~120k przywrócony przez cofnięcie E1).
@@ -69,6 +75,10 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
   ADR-0007 `5b0816f`) kosztowały 11 963k przy kontekście 225–290k; w świeżej sesji (~66k na starcie) ~4,8 mln.
 - **Oczekiwany kierunek:** `mainInputK / itemsDone` w dół o ≥ 25%; `wallMin` obu sesji razem najwyżej +15%.
 - **Status:** `open`.
+- **Wynik pośredni (1 z 2: sesje `ac1d5c5a` projekt + `179deeb3` implementacja):** peak architekta 196k i 249k (baza 290k);
+  wejście 7,7 + 17,7 = 25,4 mln na 2 pozycje = 12,7 mln na pozycję (+26%), ale 2,6k na linię wobec 3,5k (−27%) i 165k
+  na wywołanie wobec 204k (−19%). Pozycja „jednostki” ma 1,7× linii obu pozycji bazy, więc miara na pozycję myli;
+  bez cofnięcia. Wall 25 + 105 min: wzrost głównie z przyczyn zewnętrznych (limit API ~9 min, FetchContent 26 min).
 
 ## E7. `kam-researcher` z narzędziem Edit, raport zakładany pierwszym wywołaniem
 - **Commit:** `d270e4b` (`.claude/agents/kam-researcher.md`: `tools`, punkt o zapisie częściowym).
@@ -81,7 +91,34 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
   Sesja `dc419968`: `a27f458` na limicie 35 tur bez pliku; sesja `bbf4ab31`: `af20afe` 2 zapisy w 42 wywołaniach.
 - **Oczekiwany kierunek:** 0 poprawek architekta w plikach badaczy; 0 badaczy na limicie bez pliku.
 - **Status:** `open`.
+- **Wynik pośredni (1 z 2, sesja `ac1d5c5a`; w `179deeb3` brak badaczy):** 0 poprawek za badacza (Edit architekta
+  w `sprites-units.md` dopisuje pomiar czytnika, `fbf899a`); `afe12cd` zatrzymany na limicie 35 tur bez raportu,
+  `aeed449` 38 wywołań; obecność pliku w chwili limitu niesprawdzona.
+
+## E8. Budżet ~600 linii briefu `cpp-implementer` liczy testy
+- **Commit:** `2df97a9` (`docs/workflow.md` §4, „Budżet agenta”).
+- **Hipoteza:** briefy szacowały ~550 linii produkcyjnych, a commity miały 1,4–2,9× tyle, bo testy dodają ~0,85× kodu.
+  Szacunek z testami daje wycinki o rozmiarze, przy którym E4 mierzyła peak 64–138k.
+- **Metryka:** `agentsPeakOver150k`; wejście implementerów na linię commitów (insertions + deletions).
+- **Baza:** sesja `179deeb3`: 3 z 7 implementerów > 150k; wycinki ≥ 1252 dodanych linii (`a86217a`, `a1dd0ab`, `af04319`)
+  peak 187–244k i 10,7k wejścia na linię, wycinki ≤ 1077 linii peak 56–138k i 3,7k na linię; łącznie 52,6 mln / 7197 linii
+  = 7,3k na linię.
+- **Oczekiwany kierunek:** 0–1 implementer > 150k; wejście na linię w dół o ≥ 30%; `reworkCommits` bez wzrostu.
+- **Status:** `open`.
+
+## E9. Nowy krok lub poprawki po > ~100k idą do nowego agenta, nie przez `SendMessage`
+- **Commit:** `07e2d89` (`docs/workflow.md` §4, „Kontynuacja pracy agenta”).
+- **Hipoteza:** wznowiony agent wysyła przy każdym wywołaniu cały dotychczasowy kontekst (150–245k); nowy agent z briefem
+  startuje od ~15k i czyta tylko potrzebne pliki, więc ta sama praca kosztuje ~2× mniej wejścia i nie przebija 150k.
+- **Metryka:** wejście agentów w fazach po `SendMessage` z nowym krokiem lub poprawkami; `agentsPeakOver150k`;
+  strażnik: `reworkCommits`.
+- **Baza:** sesja `179deeb3`: 3 takie fazy. `af04319` (krok „merge main + rysowanie”, wywołania 52–114, kontekst
+  154–244k, ~12,9 mln, ponowny limit tur), `a86217a` (poprawki z przeglądu, wywołania 50–93, 122–187k, ~6,6 mln),
+  `a1dd0ab` (trzy decyzje po przeglądzie, wywołania 69–87, 215–241k, ~4,3 mln). Razem ~23,8 mln (32% sesji).
+- **Oczekiwany kierunek:** 0 faz po `SendMessage` z nowym krokiem przy kontekście > 100k; wejście takich prac w dół o ≥ 40%.
+- **Status:** `open`.
 
 ## Kolejka (zgłoszone, niewdrożone)
 - `session_metrics.ps1`: kolumny `Type` (z `subagent_type` wywołania `Agent`) i `MaxTurns` (z frontmattera definicji), flagi `Peak>150k` i `Calls>=MaxTurns`, suma InputK z udziałem agentów. Kryterium P: przeglądy sesji 3 i 6.
+- `cpp-implementer.md:3`: usunąć „in one or two engine modules” (X/P: przeglądy sesji 8, 9, 11; wycinek `a86217a` w 3 modułach).
 - `metrics.csv`: uzupełnić puste komórki sesji `bbf4ab31` i `b12843ee` oraz wiersze starszych sesji z [reviews/](reviews/).
