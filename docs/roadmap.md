@@ -27,7 +27,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 | Odczyt `Tileset.rxx`: 5449 sprite'ów, tablica tekstur 1066 warstw | Gotowe (sesja 6) |
 | Przekątna kafla NW–SE (render, picking); stabilny test `platform.Clock` | Gotowe, scalone do `main` (sesja 7) |
 | Kamera jak w Remake'u (`zbFull`): [research](research/kam-remake/camera.md), zoom ciągły 0,01–8, 40 px/kafel przy zoomie 1, granice z `TopPad`, kółko, PageUp/PageDown/Backspace, przewijanie krawędzią | Gotowe, scalone do `main` (sesja 7); czeka na ocenę wizualną |
-| Woda (sesja 8): dither wody uśredniany przy każdym zoomie, także w kaflach i warstwach przejść ([deviations.md #9](design/deviations.md), decyzja tymczasowa); sharp bilinear odrzucony | Gotowe, scalone do `main` |
+| Woda (sesja 8): dither wody uśredniany przy każdym zoomie, także w kaflach i warstwach przejść ([deviations.md #9](design/deviations.md), decyzja tymczasowa; reguła wycofana w sesji 9); sharp bilinear odrzucony | Gotowe, scalone do `main` |
 | Obiekty mapy (sesja 8): czytnik `mapelem.dat`, obiekt na kaflu w `sim`, `render`: atlas sprite'ów, renderer batchowy, warstwa obiektów (animacja, cienie z `Trees_a.rxx`, zboże i winorośl), [research](research/kam-remake/map-objects-render.md) | Gotowe, scalone do `main`; czeka na ocenę wizualną |
 | Skrypt misji i nakładki (sesja 8): czytnik `.dat` misji, nakładka na kaflu w `sim`, drogi (`SET_STREET`, `SET_STOCK`), pola, KillByRoad, spłaszczanie pod drogami; render dróg i etapów kopania, [research](research/kam-remake/tile-overlays.md) | Gotowe, scalone do `main`; czeka na ocenę wizualną |
 | Szkielet encji: `core` `SaveArchive`/`LoadArchive`/`HashArchive` nad jednym `visit`; `sim` `EntityId<T>`, `Pool<T>`, `visit` terenu i świata | Gotowe, scalone do `main` (sesja 9) |
@@ -62,7 +62,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
    - domy: pozycja na terenie, kolejność z drzewami, flagi i kolory graczy, spłaszczony teren i droga pod wejściem;
    - zaległe z sesji 8: kafel 40 px razem ze sprite'ami, drzewa, cienie, zboże, winorośl, drogi (kształty i obroty zakrętów oraz skrzyżowań względem oryginału);
    - zaległe z sesji 7: przekątna NW–SE na wzgórzach, zaciemnienie brzegu (#8).
-2. **Woda (#9):** decyzja użytkownika o wyglądzie wody: uśrednianie przy każdym zoomie albo dither jak w Remake'u tam, gdzie nie aliasuje ([water-dither-notes.md](design/water-dither-notes.md)).
+2. **Woda bez uśredniania (#9 wycofane):** usunąć uśrednianie dithera wody z shadera terenu (`src/render/src/terrain_shaders.hpp`, `waterBaseAt`, `ditherMean` i wykrywanie tekseli dithera przy ładowaniu, jeśli nic innego go nie używa) i testy GPU dithera; woda nearest jak reszta terenu ([deviations.md #9](design/deviations.md)).
 3. **Jednostki z misji:** kandydat na wycinek: czytnik `unit.dat`, `SET_UNIT`/`SET_GROUP`, pula jednostek, snapshot do interpolacji ([ADR-0002](decisions/0002-simulation-core.md) pkt 8), render jednostek w tej samej liście co obiekty i domy.
 4. **Odłożone z domów** ([ADR-0007](decisions/0007-houses.md), Konsekwencje):
    - `EnsureWalkable`: bez niego 267 kafli kampanii traci próg wysokości `hpWalking`; dotyczy także dróg;
