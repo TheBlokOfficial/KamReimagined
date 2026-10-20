@@ -1,4 +1,5 @@
 #include "mission_terrain.hpp"
+#include "mission_units.hpp"
 
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/game/original_map.hpp>
@@ -100,19 +101,12 @@ namespace kr::game {
         // deterministic.
         void setTileBases(sim::Terrain& terrain, std::span<const data::TileLook> looks,
                           std::span<const data::TileDefinition> tiles) {
-            constexpr std::uint8_t kCustomKind = 0;
             for (std::int32_t y = 0; y < terrain.height(); ++y) {
                 for (std::int32_t x = 0; x < terrain.width(); ++x) {
-                    const data::TileLook& look = looks[terrain.tileIndex(x, y)];
-                    if (look.baseTile >= tiles.size()) {
-                        continue;
+                    const std::uint8_t base = detail::tileBaseOf(looks[terrain.tileIndex(x, y)], tiles);
+                    if (base != sim::kTileBaseNone) {
+                        terrain.setTileBase(x, y, base);
                     }
-                    const data::TileDefinition& tile = tiles[look.baseTile];
-                    const auto flags = static_cast<sim::KindFlags>(
-                        (tile.walkable ? sim::kKindWalkable : 0U) | (tile.water ? sim::kKindWater : 0U) |
-                        (tile.sand ? sim::kKindSand : 0U) | (tile.soil ? sim::kKindSoil : 0U));
-                    const sim::TileBase base{look.layers[0].kind != kCustomKind, flags};
-                    terrain.setTileBase(x, y, sim::encodeTileBase(base));
                 }
             }
         }
@@ -136,7 +130,9 @@ namespace kr::game {
         const auto kinds = terrain.kinds();
         render::SavedTerrainLook look{std::move(looks.looks),
                                       std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
-        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}}, .error = {}, .mission = {}};
+        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}},
+                .error = {},
+                .mission = {}};
     }
 
     OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions,
@@ -159,6 +155,8 @@ namespace kr::game {
         result.mission = std::move(applied.stats);
         result.map->houses = std::move(applied.houses);
         result.map->playerColors = applied.playerColors;
+        result.map->units = std::move(applied.units);
+        result.map->groups = std::move(applied.groups);
         // After the mission: its fields replace base tiles.
         setTileBases(terrain, result.map->look.looks, rules.tiles);
         for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
@@ -196,6 +194,36 @@ namespace kr::game {
             return loadOriginalMap(file.file, transitions);
         }
         return loadOriginalMap(file.file, transitions, mission.script, *rules);
+    }
+
+    PopulateFailures populateWorld(sim::World& world, const OriginalMap& map) {
+        PopulateFailures failures;
+        for (const MissionHouse& house : map.houses) {
+            if (world.insertBuiltHouse(house.type, house.owner, house.x, house.y).empty()) {
+                ++failures.houses;
+            }
+        }
+        // Units and groups never share a command, so merging by command restores the file order.
+        auto unit = map.units.begin();
+        auto group = map.groups.begin();
+        while (unit != map.units.end() || group != map.groups.end()) {
+            if (group == map.groups.end() || (unit != map.units.end() && unit->command < group->command)) {
+                if (world
+                        .insertUnit(unit->type, unit->owner, unit->tile, unit->direction, unit->condition,
+                                    unit->fishCount)
+                        .empty()) {
+                    ++failures.units;
+                }
+                ++unit;
+            } else {
+                if (world.insertGroup(group->owner, group->direction, group->unitsPerRow, group->members)
+                        .empty()) {
+                    ++failures.groups;
+                }
+                ++group;
+            }
+        }
+        return failures;
     }
 
 }

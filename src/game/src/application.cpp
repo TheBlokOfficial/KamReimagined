@@ -12,6 +12,8 @@
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/data/tile_overlays.hpp>
+#include <kr/data/unit_dat.hpp>
+#include <kr/data/unit_types.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/camera.hpp>
 #include <kr/game/fixed_step_loop.hpp>
@@ -141,6 +143,10 @@ namespace kr::game {
             data::HouseTypeTable houseTypes;
             std::vector<data::Rgb8> playerColors;
             std::optional<data::Palette> palette; // pal0.bbm for SET_MAP_COLOR
+            // units.json and unit.dat with its stat patches; without either, missions place no units.
+            data::UnitTypeTable unitTypes;
+            data::UnitDatFile unitDat;
+            std::optional<sim::UnitDefinitions> unitDefinitions;
         };
 
         // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
@@ -222,6 +228,33 @@ namespace kr::game {
             }
         }
 
+        // Unit types (our units.json) and their stats and animations (KaM Remake unit.dat, patched as the
+        // Remake patches it). Optional: without them missions place no units.
+        void loadUnitData(const ApplicationOptions& options, const std::filesystem::path& kamDir,
+                          StartupAssets& assets) {
+            auto types = data::readUnitTypes(options.dataDir / "units" / "units.json");
+            if (!types.ok()) {
+                std::fprintf(stderr, "warning: %s; missions place no units\n",
+                             types.error.toString().c_str());
+                return;
+            }
+            const std::filesystem::path datPath = kamDir / "data" / "defines" / "unit.dat";
+            auto dat = data::readUnitDat(datPath);
+            if (!dat.ok()) {
+                std::fprintf(
+                    stderr, "warning: cannot load '%s': %s; missions place no units\n",
+                    datPath.string().c_str(),
+                    (dat.message.empty() ? std::string(data::toString(dat.error)) : dat.message).c_str());
+                return;
+            }
+            for (const std::string& warning : data::applyStatPatches(types.table, dat.file)) {
+                std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
+            }
+            assets.unitTypes = std::move(types.table);
+            assets.unitDat = std::move(dat.file);
+            assets.unitDefinitions = sim::makeUnitDefinitions(assets.unitTypes, assets.unitDat);
+        }
+
         void loadPalette(const std::filesystem::path& kamDir, StartupAssets& assets) {
             const std::filesystem::path path = kamDir / "data" / "gfx" / "pal0.bbm";
             auto palette = data::readPalette(path);
@@ -300,10 +333,14 @@ namespace kr::game {
                                  .objectRules = std::nullopt,
                                  .houseTypes = {},
                                  .playerColors = {},
-                                 .palette = std::nullopt};
+                                 .palette = std::nullopt,
+                                 .unitTypes = {},
+                                 .unitDat = {},
+                                 .unitDefinitions = std::nullopt};
             loadMapObjectAssets(kamDir, assets);
             loadHouseAssets(kamDir, assets);
             loadOptionalGameData(options, assets);
+            loadUnitData(options, kamDir, assets);
             loadPalette(kamDir, assets);
             return assets;
         }
@@ -348,7 +385,8 @@ namespace kr::game {
                                             assets.mapElements,
                                             assets.houseTypes,
                                             assets.playerColors,
-                                            assets.palette ? &*assets.palette : nullptr};
+                                            assets.palette ? &*assets.palette : nullptr,
+                                            assets.unitDefinitions ? &*assets.unitDefinitions : nullptr};
             return loadMapFile(mapPath, assets.transitions, &rules, missionNote);
         }
 
@@ -360,7 +398,9 @@ namespace kr::game {
                 return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.seed}),
                                    {},
                                    {},
-                                   defaultPlayerColors(assets)};
+                                   defaultPlayerColors(assets),
+                                   {},
+                                   {}};
             }
             std::string missionNote;
             OriginalMapResult loaded = loadMapWithMission(options.mapPath, assets, missionNote);
@@ -376,22 +416,32 @@ namespace kr::game {
                 for (const std::string& warning : loaded.mission.warnings) {
                     std::fprintf(stderr, "mission warning: %s\n", warning.c_str());
                 }
-                std::fprintf(stderr, "mission: %zu road tiles, %zu fields, %zu houses (%zu rejected)\n",
-                             loaded.mission.roads, loaded.mission.fields, loaded.mission.houses,
-                             loaded.mission.housesRejected);
+                const MissionTerrainStats& stats = loaded.mission;
+                std::fprintf(stderr,
+                             "mission: %zu road tiles, %zu fields, %zu houses (%zu rejected, %zu of them by "
+                             "units), %zu units (%zu animals, %zu left out), %zu groups\n",
+                             stats.roads, stats.fields, stats.houses, stats.housesRejected,
+                             stats.housesRejectedByUnits, stats.units, stats.animals, stats.unitsRejected,
+                             stats.groups);
             }
             return std::move(loaded.map);
         }
 
-        // The mission import already checked every place, so a house that does not go in is a bug.
-        sim::World buildWorld(sim::Terrain terrain, data::HouseTypeTable houseTypes,
-                              const std::vector<MissionHouse>& houses) {
-            sim::World world(std::move(terrain), std::move(houseTypes));
-            for (const MissionHouse& house : houses) {
-                if (world.insertBuiltHouse(house.type, house.owner, house.x, house.y).empty()) {
-                    std::fprintf(stderr, "warning: house type %u at %d,%d was not inserted\n",
-                                 static_cast<unsigned>(house.type), house.x, house.y);
-                }
+        // Houses first, then units and groups in mission order (ADR-0008 point 4). The mission import
+        // already checked every place, so anything that does not go in is a bug.
+        // Takes the map's terrain.
+        sim::World buildWorld(OriginalMap& map, const StartupAssets& assets) {
+            sim::PassabilityRules passabilityRules;
+            if (assets.mapElementsLoaded) {
+                passabilityRules = sim::PassabilityRules(assets.terrainKinds, assets.mapElements);
+            }
+            sim::World world(std::move(map.terrain), assets.houseTypes,
+                             assets.unitDefinitions.value_or(sim::UnitDefinitions{}),
+                             std::move(passabilityRules));
+            const PopulateFailures failures = populateWorld(world, map);
+            if (failures != PopulateFailures{}) {
+                std::fprintf(stderr, "warning: %zu houses, %zu units and %zu groups were not inserted\n",
+                             failures.houses, failures.units, failures.groups);
             }
             return world;
         }
@@ -400,10 +450,11 @@ namespace kr::game {
         public:
             Application(platform::Window window, render::TerrainRenderer terrainRenderer,
                         std::optional<render::WorldSpriteLayer> sprites, const ApplicationOptions& options,
-                        sim::World world, render::SavedTerrainLook look)
+                        sim::World world, render::SavedTerrainLook look, data::UnitTypeTable unitTypes,
+                        data::UnitDatFile unitDat)
                 : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
-                  m_world(std::move(world)), m_terrainRenderer(std::move(terrainRenderer)),
-                  m_sprites(std::move(sprites)) {
+                  m_world(std::move(world)), m_unitTypes(std::move(unitTypes)), m_unitDat(std::move(unitDat)),
+                  m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
                 const sim::TerrainView terrain = m_world.terrainView();
                 m_terrainRenderer.setTerrain(terrain, options.seed, std::move(look));
                 m_cameraMap = cameraMap(terrain);
@@ -528,6 +579,10 @@ namespace kr::game {
             FixedStepLoop m_loop;
             TitleStats m_title;
             sim::World m_world;
+            // Unit types (units.json, with the render section) and unit.dat (stat patches applied), for
+            // drawing units; empty when either file is missing.
+            data::UnitTypeTable m_unitTypes;
+            data::UnitDatFile m_unitDat;
             render::TerrainRenderer m_terrainRenderer;
             std::optional<render::WorldSpriteLayer> m_sprites; // empty: object and house files missing
             std::vector<render::HouseDrawItem> m_houseItems;   // reused every frame
@@ -627,11 +682,13 @@ namespace kr::game {
         if (sprites) {
             sprites->setTeamColors(start->playerColors);
         }
-        sim::World world =
-            buildWorld(std::move(start->terrain), std::move(assets->houseTypes), start->houses);
+        sim::World world = buildWorld(*start, *assets);
+        data::UnitTypeTable unitTypes = std::move(assets->unitTypes);
+        data::UnitDatFile unitDat = std::move(assets->unitDat);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU
         Application application(std::move(*created.window), std::move(*terrainRenderer.renderer),
-                                std::move(sprites), options, std::move(world), std::move(start->look));
+                                std::move(sprites), options, std::move(world), std::move(start->look),
+                                std::move(unitTypes), std::move(unitDat));
         return application.run();
     }
 

@@ -1,5 +1,7 @@
 #include "mission_terrain.hpp"
 
+#include "mission_units.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -72,7 +74,19 @@ namespace kr::game::detail {
             MissionTerrain(const MissionTerrainRules& rules, sim::Terrain& terrain,
                            std::span<data::TileLook> looks, std::span<std::uint8_t> heights)
                 : m_rules(rules), m_terrain(terrain), m_looks(looks), m_heights(heights),
-                  m_houseTiles(looks.size(), 0), m_canElevate(heights.size(), 1) {
+                  m_houseTiles(looks.size(), 0), m_canElevate(heights.size(), 1),
+                  m_units(rules,
+                          {.terrain = terrain,
+                           .remakeHeights = heights,
+                           .houseTiles = m_houseTiles,
+                           .looks = looks,
+                           .tiles = rules.tiles,
+                           .cropField =
+                               [this](sim::TilePos t) {
+                                   return isField({t.x, t.y}, FieldType::Corn) ||
+                                          isField({t.x, t.y}, FieldType::Wine);
+                               }},
+                          m_result.stats) {
                 assert(looks.size() == static_cast<std::size_t>(terrain.width()) * terrain.height());
                 assert(heights.size() == terrain.heights().size());
                 std::copy_n(rules.playerColors.begin(), std::min(rules.playerColors.size(), kMaxPlayers),
@@ -90,8 +104,8 @@ namespace kr::game::detail {
             }
 
             void run(const data::MissionScript& script) {
-                for (const data::MissionCommand& command : script.commands) {
-                    apply(command);
+                for (std::size_t number = 0; number < script.commands.size(); ++number) {
+                    apply(script.commands[number], static_cast<std::uint32_t>(number));
                 }
                 for (const std::vector<TilePos>& roads : m_roadsByHand) {
                     layRoads(roads);
@@ -101,7 +115,11 @@ namespace kr::game::detail {
                 }
             }
 
-            [[nodiscard]] MissionTerrainResult takeResult() { return std::move(m_result); }
+            [[nodiscard]] MissionTerrainResult takeResult() {
+                m_result.units = m_units.takeUnits();
+                m_result.groups = m_units.takeGroups();
+                return std::move(m_result);
+            }
 
         private:
             const MissionTerrainRules& m_rules;
@@ -117,6 +135,7 @@ namespace kr::game::detail {
             // behind its locks on purpose (house-placement.md §6.1).
             std::vector<std::uint8_t> m_canElevate;
             MissionTerrainResult m_result;
+            MissionUnits m_units; // after m_result: writes its stats
 
             data::TileLook& look(TilePos t) { return m_looks[m_terrain.tileIndex(t.x, t.y)]; }
             [[nodiscard]] const data::TileLook& look(TilePos t) const {
@@ -128,16 +147,24 @@ namespace kr::game::detail {
                 return id < m_rules.tiles.size() ? &m_rules.tiles[id] : nullptr;
             }
 
-            void apply(const data::MissionCommand& command) {
+            void apply(const data::MissionCommand& command, std::uint32_t number) {
                 const std::string_view name = command.name;
                 if (name == "SET_CURR_PLAYER") {
                     // KaM Remake ignores a number out of range: the previous player stays current.
                     if (const auto hand = command.param(0); hand && *hand >= 0 && *hand < kMaxHands) {
                         m_hand = *hand;
+                        m_units.playerChanged();
                     }
                     return;
                 }
+                if (name == "SET_UNIT") { // animals need no player
+                    m_units.addUnit(command, number, m_hand);
+                    return;
+                }
                 if (!m_hand) {
+                    return;
+                }
+                if (applyUnitCommand(command, number)) {
                     return;
                 }
                 if (name == "SET_HOUSE") {
@@ -178,14 +205,45 @@ namespace kr::game::detail {
                 return m_terrain.containsVertex(x, y);
             }
 
-            void warn(const data::MissionCommand& command, std::string_view problem) {
-                std::string text = command.name;
-                for (const std::optional<std::int32_t>& parameter : command.params) {
-                    text += ' ';
-                    text += parameter ? std::to_string(*parameter) : std::string("?");
+            // The unit commands that need a current player; false for any other command.
+            bool applyUnitCommand(const data::MissionCommand& command, std::uint32_t number) {
+                const std::string_view name = command.name;
+                if (name == "SET_GROUP") {
+                    m_units.addGroup(command, number, *m_hand);
+                } else if (name == "SET_UNIT_BY_STOCK") {
+                    m_units.addUnitByStock(command, number, *m_hand, firstStoreEntrance());
+                } else if (name == "SET_UNIT_FOOD") {
+                    m_units.setUnitFood(command, *m_hand);
+                } else if (name == "SET_GROUP_FOOD") {
+                    m_units.setGroupFood(command, *m_hand);
+                } else {
+                    return false;
                 }
-                m_result.stats.warnings.push_back(text + " (player " + std::to_string(*m_hand) +
-                                                  "): " + std::string(problem));
+                return true;
+            }
+
+            // Entrance of the current player's first storehouse (KaM Remake FindHouse(htStore, 1)).
+            [[nodiscard]] std::optional<sim::TilePos> firstStoreEntrance() const {
+                const auto store = m_rules.houses.typeOfScriptId(kStoreScriptId);
+                if (!store) {
+                    return std::nullopt;
+                }
+                for (const MissionHouse& house : m_result.houses) {
+                    if (house.type != *store || house.owner != *m_hand) {
+                        continue;
+                    }
+                    for (const PlanTile& p :
+                         planTiles(m_rules.houses.types[*store].plan, {house.x, house.y})) {
+                        if (p.kind == data::HousePlanTile::Entrance) {
+                            return sim::TilePos{p.tile.x, p.tile.y};
+                        }
+                    }
+                }
+                return std::nullopt;
+            }
+
+            void warn(const data::MissionCommand& command, std::string_view problem) {
+                m_result.stats.warnings.push_back(missionWarning(command, m_hand, problem));
             }
 
             // KaM Remake HOUSE_ID_TO_TYPE: nullopt for ids without a type we can place. Precondition:
@@ -214,6 +272,10 @@ namespace kr::game::detail {
                     problem = "no such house type";
                 } else {
                     problem = placeProblem(m_rules.houses.types[*type], {*x, *y});
+                    if (problem.empty() && unitOnPlan(m_rules.houses.types[*type], {*x, *y})) {
+                        problem = "a unit stands on a plan tile";
+                        ++m_result.stats.housesRejectedByUnits;
+                    }
                 }
                 if (!problem.empty()) {
                     ++m_result.stats.housesRejected;
@@ -234,8 +296,15 @@ namespace kr::game::detail {
                 }
             }
 
-            // KaM Remake CanPlaceHouseFromScript for every plan tile; empty when the house fits. There are no
-            // units yet, so the "no unit on the tile" condition always holds.
+            // The "no unit on the tile" part of CanPlaceHouseFromScript: a unit placed earlier in the file.
+            [[nodiscard]] bool unitOnPlan(const data::HouseTypeDefinition& type, TilePos position) const {
+                return std::ranges::any_of(planTiles(type.plan, position), [this](const PlanTile& p) {
+                    return m_units.hasUnit({p.tile.x, p.tile.y});
+                });
+            }
+
+            // KaM Remake CanPlaceHouseFromScript for every plan tile, units aside (unitOnPlan); empty when
+            // the house fits.
             [[nodiscard]] std::string_view placeProblem(const data::HouseTypeDefinition& type,
                                                         TilePos position) const {
                 for (const PlanTile& planTile : planTiles(type.plan, position)) {
@@ -278,6 +347,12 @@ namespace kr::game::detail {
                 for (const PlanTile& p : tiles) {
                     flatten(p.tile);
                 }
+                // Flattening moves the plan tiles' corners, which the tiles around the plan share.
+                const std::int32_t x0 =
+                    position.x - static_cast<std::int32_t>(data::kHousePlanPositionColumn);
+                const std::int32_t y0 = position.y - static_cast<std::int32_t>(data::kHousePlanPositionRow);
+                constexpr auto kPlanSize = static_cast<std::int32_t>(data::kHousePlanSize);
+                m_units.terrainChanged({x0 - 1, y0 - 1, x0 + kPlanSize + 1, y0 + kPlanSize + 1});
                 m_result.houses.push_back({.type = static_cast<std::uint8_t>(type),
                                            .owner = static_cast<std::uint8_t>(*m_hand),
                                            .x = position.x,
@@ -389,6 +464,7 @@ namespace kr::game::detail {
                 } else if (!keepOldObject && stageOfObject(type, m_terrain.objectAt(tile.x, tile.y))) {
                     m_terrain.setTileObject(tile.x, tile.y, sim::Terrain::kNoObject);
                 }
+                m_units.terrainChanged({tile.x, tile.y, tile.x + 1, tile.y + 1});
             }
 
             [[nodiscard]] bool hasRoad(std::int32_t x, std::int32_t y) const noexcept {

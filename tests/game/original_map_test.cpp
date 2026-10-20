@@ -332,7 +332,7 @@ namespace {
 
     kr::game::OriginalMapResult loadMission(const kr::data::MapFile& map, std::string_view text) {
         const kr::game::MissionTerrainRules rules{
-            objectRules(), kindTable(), tileDefinitions(), mapElements(), houseTypes(), {}, nullptr};
+            objectRules(), kindTable(), tileDefinitions(), mapElements(), houseTypes(), {}, nullptr, nullptr};
         auto result = loadOriginalMap(map, transitions(), script(text), rules);
         INFO(result.error);
         REQUIRE(result.ok());
@@ -539,7 +539,7 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
         CHECK(elements.elements[stage.object].wineOrCorn);
     }
     const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
-                                              houseTypes(),  {},          nullptr};
+                                              houseTypes(),  {},          nullptr,     nullptr};
 
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
     std::size_t baseMismatches = 0;
@@ -610,7 +610,7 @@ TEST_CASE("loadMapFile starts TSK01 with the mission next to it", "[game][missio
     const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
     REQUIRE(tiles.ok());
     const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
-                                              houseTypes(),  {},          nullptr};
+                                              houseTypes(),  {},          nullptr,     nullptr};
     const fs::path mapPath = fs::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK01" / "TSK01.map";
     const auto roadTiles = [](const kr::game::OriginalMapResult& result) {
         return std::ranges::count(result.map->terrain.overlays(),

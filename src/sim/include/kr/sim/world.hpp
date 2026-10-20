@@ -86,10 +86,11 @@ namespace kr::sim {
         // "unit.group <=> group.members" and do not judge the place: a known type, an owner below kMaxPlayers
         // (or kNatureOwner for a single unit), a tile inside the map and free of units, else the empty id
         // and no change. A unit starts with the Stay action, no task, the still frame of its direction and
-        // the type's hit points; it is flagged kNoInterpolate in the current snapshot. The tile must be
-        // passable for the type (asserted in debug, ADR-0008 point 4).
+        // the type's hit points; it is flagged kNoInterpolate in the current snapshot. Passability is not
+        // checked: KaM Remake keeps mission units whose tile a later road made impassable (ADR-0008 point 4).
+        // `fishCount` is the shoal size of a fish, 0 for other types; group members always have 0.
         EntityId<Unit> insertUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
-                                  std::int32_t condition);
+                                  std::int32_t condition, std::uint8_t fishCount = 0);
         // All or nothing: also refuses an empty member list, unitsPerRow 0, two members on one tile and a
         // full pool. members[0] carries the flag; bornTick = tickCount(), so a group placed before the first
         // tick shows flag frame 1 after it.
@@ -128,7 +129,7 @@ namespace kr::sim {
         [[nodiscard]] bool canPlaceUnit(UnitType type, TilePos tile) const noexcept;
         // Precondition: canPlaceUnit(type, tile) and room in the pool.
         EntityId<Unit> createUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
-                                  std::int32_t condition, EntityId<Group> group);
+                                  std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group);
         void rebuildCaches();
         void matchSnapshotSizes();
         [[nodiscard]] bool occupancyMatchesUnits() const;

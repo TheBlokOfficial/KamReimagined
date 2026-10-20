@@ -53,20 +53,6 @@ namespace kr::sim {
             return valid;
         }
 
-        [[maybe_unused]] Passability passabilityOf(data::UnitPassability passability) noexcept {
-            switch (passability) {
-            case data::UnitPassability::Walk:
-                return Passability::Walk;
-            case data::UnitPassability::Wolf:
-                return Passability::Wolf;
-            case data::UnitPassability::Fish:
-                return Passability::Fish;
-            case data::UnitPassability::Crab:
-                return Passability::Crab;
-            }
-            return Passability::Walk;
-        }
-
         [[nodiscard]] bool isUnitOwner(std::uint8_t owner) noexcept {
             return owner < kMaxPlayers || owner == kNatureOwner;
         }
@@ -145,11 +131,8 @@ namespace kr::sim {
     }
 
     EntityId<Unit> World::createUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
-                                     std::int32_t condition, EntityId<Group> group) {
+                                     std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group) {
         const auto typeIndex = static_cast<std::size_t>(type);
-        assert(m_passability.passable(tile.x, tile.y,
-                                      passabilityOf(m_unitDefinitions.types.types[typeIndex].passability)) &&
-               "World: unit placed on a tile its type cannot stand on");
         const Unit unit{
             .type = type,
             .owner = owner,
@@ -158,7 +141,7 @@ namespace kr::sim {
             .animStep = m_unitDefinitions.types.render.stillFrames[static_cast<std::size_t>(direction)],
             .condition = condition,
             .hitPoints = m_unitDefinitions.stats[typeIndex].hitPoints,
-            .fishCount = 0,
+            .fishCount = fishCount,
             .group = group,
             .action = StayAction{},
             .task = NoTask{},
@@ -172,12 +155,12 @@ namespace kr::sim {
     }
 
     EntityId<Unit> World::insertUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
-                                     std::int32_t condition) {
+                                     std::int32_t condition, std::uint8_t fishCount) {
         if (!canPlaceUnit(type, tile) || !isUnitOwner(owner) ||
             static_cast<std::int32_t>(direction) >= kDirectionCount || m_units.capacityLeft() == 0) {
             return {};
         }
-        return createUnit(type, owner, tile, direction, condition, {});
+        return createUnit(type, owner, tile, direction, condition, fishCount, {});
     }
 
     EntityId<Group> World::insertGroup(std::uint8_t owner, Direction direction, std::uint8_t unitsPerRow,
@@ -208,7 +191,8 @@ namespace kr::sim {
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {
-            created.push_back(createUnit(member.type, owner, member.tile, direction, member.condition, id));
+            created.push_back(
+                createUnit(member.type, owner, member.tile, direction, member.condition, 0, id));
         }
         m_groups.get(id)->members = std::move(created);
         return id;

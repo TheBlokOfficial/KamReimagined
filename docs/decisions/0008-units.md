@@ -49,8 +49,9 @@ Encje: [ADR-0002](0002-simulation-core.md) pkt 4–9. Wzorzec: [ADR-0007](0007-h
      ostrzeżenie i pominięcie komendy.
    - Kondycja początkowa z `RandomStream` (domena `MapInit`, podmiot = numer komendy) z rozkładem Remake'a:
      `1350 + (27·n + 50) / 100`, `n ∈ 0..2000`. Inna sekwencja niż Park-Miller Remake'a jest wewnętrzna.
-   - Przechodniość importu liczy wysokości 0..100 jak Remake; `World` w debug sprawdza przechodniość kafla każdej
-     wstawionej jednostki na swoich wysokościach.
+   - Przechodniość importu liczy wysokości 0..100 jak Remake. Zgodność z przechodniością `World` pilnuje test
+     kampanii (te same flagi i `WalkConnect` w obu skalach), nie asercja w `World`: drogi misji powstają po
+     jednostkach, więc jednostka może stać na kaflu, który droga lub spłaszczenie potem zablokowały, jak w Remake'u.
    - Wynik: listy jednostek i grup w kolejności pliku; `game` wstawia domy, potem jednostki i grupy.
 5. **Render:**
    - Listę jednostek i flag buduje `game` z widoku `World` i snapshotu (tu wejdzie filtr mgły wojny).
