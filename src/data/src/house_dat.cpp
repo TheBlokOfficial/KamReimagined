@@ -1,6 +1,7 @@
 #include <kr/core/binary_stream.hpp>
 #include <kr/data/house_dat.hpp>
 
+#include <cassert>
 #include <fstream>
 #include <string>
 #include <system_error>
@@ -123,6 +124,7 @@ namespace kr::data {
                 return badCount("beast loop " + std::to_string(i), result.file.beasts[i]);
             }
         }
+        assert(beastReader.ok()); // the size check guarantees all beast loops fit
 
         std::size_t offset = kHouseDatBeastLoops * kHouseAnimLoopBytes;
         for (std::size_t id = 0; id < kHouseDatRecordCount; ++id, offset += kHouseDatRecordBytes) {
@@ -132,6 +134,7 @@ namespace kr::data {
             core::BinaryReader reader(fileBytes.subspan(offset, kHouseDatRecordBytes));
             HouseDatRecord& record = result.file.records[id].emplace();
             readRecord(reader, record);
+            assert(reader.ok()); // the record span always holds a whole record
             for (std::size_t action = 0; action < kHouseActionCount; ++action) {
                 if (!countInRange(record.anims[action])) {
                     return badCount("house " + std::to_string(id) + " action " + std::to_string(action),
