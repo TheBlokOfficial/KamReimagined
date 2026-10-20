@@ -1,0 +1,129 @@
+#include "archive_helpers.hpp"
+
+#include <kr/sim/terrain_generator.hpp>
+#include <kr/sim/world.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <vector>
+
+using kr::core::BinaryWriter;
+using kr::core::ReadError;
+using kr::sim::generateTerrain;
+using kr::sim::SetVertexHeight;
+using kr::sim::Terrain;
+using kr::sim::TileOverlay;
+using kr::sim::World;
+using kr::sim::test::hashOfState;
+using kr::sim::test::loadState;
+using kr::sim::test::saveState;
+
+namespace {
+
+    Terrain sampleTerrain() {
+        Terrain terrain = generateTerrain({.width = 12, .height = 9, .seed = 3});
+        terrain.setTileObject(4, 5, 17);
+        terrain.setTileOverlay(2, 2, TileOverlay::Road);
+        return terrain;
+    }
+
+    World sampleWorld() {
+        World world(sampleTerrain());
+        world.enqueue(SetVertexHeight{.x = 1, .y = 1, .height = 200});
+        world.tick();
+        world.tick();
+        return world;
+    }
+
+    // A hand-written 1x1 terrain stream (2x2 vertices).
+    std::vector<std::byte> rawTerrain(std::int32_t width, std::uint8_t kind, std::uint8_t overlay) {
+        BinaryWriter writer;
+        writer.writeMarker("terrain");
+        writer.writeI32(width);
+        writer.writeI32(1);
+        const std::vector<std::byte> vertexBytes(4, std::byte{0});
+        const std::vector<std::byte> kinds{std::byte{1}, std::byte{kind}, std::byte{1}, std::byte{1}};
+        writer.writeBytes(vertexBytes);
+        writer.writeBytes(kinds);
+        writer.writeBytes(std::vector<std::byte>{std::byte{255}});
+        writer.writeBytes(std::vector<std::byte>{std::byte{overlay}});
+        return writer.takeBuffer();
+    }
+
+}
+
+TEST_CASE("Terrain save, load and save give the same bytes and hash", "[sim][terrain][archive]") {
+    const Terrain original = sampleTerrain();
+    const auto bytes = saveState(original);
+
+    Terrain loaded(1, 1);
+    REQUIRE(loadState(bytes, loaded) == ReadError::None);
+    CHECK(saveState(loaded) == bytes);
+    CHECK(hashOfState(loaded) == hashOfState(original));
+    CHECK(loaded.width() == 12);
+    CHECK(loaded.height() == 9);
+    CHECK(loaded.objectAt(4, 5) == 17);
+    CHECK(loaded.overlayAt(2, 2) == TileOverlay::Road);
+}
+
+TEST_CASE("Terrain hashState is the HashArchive visit", "[sim][terrain][archive]") {
+    const Terrain terrain = sampleTerrain();
+    kr::core::StateHasher hasher;
+    terrain.hashState(hasher);
+    CHECK(hasher.value() == hashOfState(terrain));
+}
+
+TEST_CASE("Terrain load rejects invalid content and keeps the terrain unchanged", "[sim][terrain][archive]") {
+    Terrain terrain(3, 2);
+    terrain.setVertexHeight(1, 1, 50);
+    const auto before = saveState(terrain);
+
+    CHECK(loadState(rawTerrain(1, 1, 0), terrain) == ReadError::None); // baseline: the raw format is valid
+    REQUIRE(loadState(before, terrain) == ReadError::None);
+
+    CHECK(loadState(rawTerrain(0, 1, 0), terrain) == ReadError::InvalidValue);
+    CHECK(loadState(rawTerrain(Terrain::kMaxEdge + 1, 1, 0), terrain) == ReadError::InvalidValue);
+    CHECK(loadState(rawTerrain(1, 30, 0), terrain) == ReadError::InvalidValue); // unknown kind
+    CHECK(loadState(rawTerrain(1, 1, 6), terrain) == ReadError::InvalidValue);  // unknown overlay
+    CHECK(loadState(rawTerrain(2, 1, 0), terrain) == ReadError::InvalidValue);  // arrays too short for 2x1
+
+    auto truncated = saveState(terrain);
+    truncated.pop_back();
+    CHECK(loadState(truncated, terrain) == ReadError::Underflow);
+
+    CHECK(saveState(terrain) == before);
+}
+
+TEST_CASE("World save, load and save give the same bytes and hash", "[sim][world][archive]") {
+    const World original = sampleWorld();
+    const auto bytes = saveState(original);
+
+    World loaded(Terrain(1, 1));
+    REQUIRE(loadState(bytes, loaded) == ReadError::None);
+    CHECK(saveState(loaded) == bytes);
+    CHECK(hashOfState(loaded) == hashOfState(original));
+    CHECK(loaded.tickCount() == 2);
+    CHECK(loaded.terrain().heightAt(1, 1) == 200);
+
+    kr::core::StateHasher hasher;
+    original.hashState(hasher);
+    CHECK(hasher.value() == hashOfState(original));
+}
+
+TEST_CASE("World load rejects a wrong marker or a truncated stream", "[sim][world][archive]") {
+    World world(Terrain(2, 2));
+    world.tick();
+    const auto before = saveState(world);
+
+    auto badMarker = saveState(sampleWorld());
+    badMarker[4] = std::byte{'W'}; // first letter of "world", after the u32 length
+    CHECK(loadState(badMarker, world) == ReadError::MarkerMismatch);
+
+    auto truncated = saveState(sampleWorld());
+    truncated.resize(truncated.size() / 2);
+    CHECK(loadState(truncated, world) == ReadError::Underflow);
+
+    CHECK(saveState(world) == before);
+    CHECK(world.tickCount() == 1);
+}

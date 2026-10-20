@@ -35,9 +35,18 @@ namespace kr::sim {
         // nothing.
         [[nodiscard]] const TerrainDirty& lastTerrainDirty() const noexcept { return m_lastTerrainDirty; }
 
+        // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive and
+        // HashArchive: the tick count and the terrain. Queued commands and the last dirty report are not
+        // state; a successful load drops them, so the caller must redraw everything. A failed load leaves
+        // `self` unchanged.
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self);
+
+        // Same as visit() with a HashArchive.
         void hashState(core::StateHasher& hasher) const noexcept;
 
     private:
+        template <class Ar, class Self> static void visitFields(Ar& ar, Self& self);
+
         void apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept;
         void apply(const AdjustVertexHeight& command, TerrainDirty& dirty) noexcept;
         void apply(const SetVertexKind& command, TerrainDirty& dirty) noexcept;

@@ -36,7 +36,9 @@ kr_add_tests(sim
     SOURCES
         sim/terrain_generator_test.cpp
         sim/terrain_test.cpp
-        sim/world_test.cpp)
+        sim/world_test.cpp
+        sim/pool_test.cpp
+        sim/state_archive_test.cpp)
 
 # Window-free parts only: tests must not need a display or a GL driver.
 kr_add_tests(platform

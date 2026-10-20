@@ -1,7 +1,8 @@
-#include <kr/core/state_hasher.hpp>
+#include <kr/core/archive.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <algorithm>
+#include <utility>
 
 namespace kr::sim {
 
@@ -42,15 +43,54 @@ namespace kr::sim {
             value <= kTileOverlayMax ? value : static_cast<std::uint8_t>(TileOverlay::None);
     }
 
+    // Dimensions first: they size the arrays on load, and two maps with the same byte count but a different
+    // shape never collide trivially in the hash.
+    template <class Ar, class Self> void Terrain::visitFields(Ar& ar, Self& self) {
+        ar.marker("terrain");
+        ar.value(self.m_width);
+        ar.value(self.m_height);
+        ar.check(self.m_width >= 1 && self.m_width <= kMaxEdge && self.m_height >= 1 &&
+                 self.m_height <= kMaxEdge);
+        if (!ar.ok()) {
+            return;
+        }
+        const std::size_t vertexCount =
+            static_cast<std::size_t>(self.vertexWidth()) * static_cast<std::size_t>(self.vertexHeight());
+        const std::size_t tileCount =
+            static_cast<std::size_t>(self.m_width) * static_cast<std::size_t>(self.m_height);
+        ar.bytes(self.m_heights, vertexCount);
+        ar.bytes(self.m_kinds, vertexCount);
+        ar.bytes(self.m_objects, tileCount);
+        ar.bytes(self.m_overlays, tileCount);
+        ar.check(self.m_heights.size() == vertexCount && self.m_kinds.size() == vertexCount &&
+                 self.m_objects.size() == tileCount && self.m_overlays.size() == tileCount);
+        // Heights and objects accept every byte value; kinds and overlays do not.
+        if constexpr (Ar::kLoading) {
+            ar.check(std::ranges::all_of(self.m_kinds, isValidTerrainKind));
+            ar.check(
+                std::ranges::all_of(self.m_overlays, [](std::uint8_t v) { return v <= kTileOverlayMax; }));
+        }
+    }
+
+    template <class Ar, class Self> void Terrain::visit(Ar& ar, Self& self) {
+        if constexpr (Ar::kLoading) {
+            Terrain loaded(1, 1);
+            visitFields(ar, loaded);
+            if (ar.ok()) {
+                self = std::move(loaded);
+            }
+        } else {
+            visitFields(ar, self);
+        }
+    }
+
+    template void Terrain::visit<core::SaveArchive, const Terrain>(core::SaveArchive&, const Terrain&);
+    template void Terrain::visit<core::LoadArchive, Terrain>(core::LoadArchive&, Terrain&);
+    template void Terrain::visit<core::HashArchive, const Terrain>(core::HashArchive&, const Terrain&);
+
     void Terrain::hashState(core::StateHasher& hasher) const noexcept {
-        // Dimensions first, so two maps with the same byte count but a different shape never collide
-        // trivially.
-        hasher.add(m_width);
-        hasher.add(m_height);
-        hasher.addBytes(std::as_bytes(std::span{m_heights}));
-        hasher.addBytes(std::as_bytes(std::span{m_kinds}));
-        hasher.addBytes(std::as_bytes(std::span{m_objects}));
-        hasher.addBytes(std::as_bytes(std::span{m_overlays}));
+        core::HashArchive archive(hasher);
+        visit(archive, *this);
     }
 
 }
