@@ -1,0 +1,349 @@
+#include <kr/game/unit_sprites.hpp>
+#include <kr/render/terrain_renderer.hpp>
+#include <kr/sim/group.hpp>
+#include <kr/sim/house.hpp>
+#include <kr/sim/snapshot.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string_view>
+
+namespace kr::game {
+
+    namespace {
+
+        constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
+        constexpr std::int32_t kScale = render::kSortKeyScale;
+        constexpr std::int32_t kTileFifths = kTile * kScale;
+        // KaM Remake's UNIT_OFF_X / UNIT_OFF_Y: the feet stand at tile x + 0.5, y + 0.6 (unit-render.md §2).
+        constexpr std::int32_t kFootX5 = kTileFifths / 2;
+        constexpr std::int32_t kFootY5 = kTileFifths * 3 / 5;
+        // FLAG_X_OFFSET, 0.01 tile, and the flag's fixed shift of 0.5 and 2.25 tiles (unit-render.md §5).
+        constexpr std::int32_t kFlagShift5 = kTileFifths / 100;
+        constexpr std::int32_t kFlagLeft = kTile / 2;
+        constexpr std::int32_t kFlagUp = kTile * 9 / 4;
+        // Terrain lift of one height step in sprite pixels, kLiftNum / kLiftDen (as map_object_layer.cpp).
+        constexpr std::int64_t kLiftNum = std::int64_t{render::kLiftTexelsPerHeightNum} * kTile;
+        constexpr std::int64_t kLiftDen = std::int64_t{render::kLiftTexelsPerHeightDen} * render::kTileTexels;
+        constexpr std::uint8_t kNoTeam = 0;
+
+        std::int64_t floorDiv(std::int64_t num, std::int64_t den) noexcept {
+            const std::int64_t quotient = num / den;
+            return quotient * den > num ? quotient - 1 : quotient;
+        }
+
+        std::int32_t roundFifths(std::int32_t value5) noexcept {
+            return static_cast<std::int32_t>(floorDiv(2 * std::int64_t{value5} + kScale, 2 * kScale));
+        }
+
+        // Fixed tiles to 1/5 sprite pixels, floored like the review's sort key of a moving unit.
+        std::int32_t fifthsOf(std::int32_t raw) noexcept {
+            return static_cast<std::int32_t>((std::int64_t{raw} * kTileFifths) >> core::Fixed::kFractionBits);
+        }
+
+        // Where and how a unit is drawn this frame.
+        struct Pose {
+            std::int32_t footX5 = 0;
+            std::int32_t footY5 = 0;
+            data::UnitDirection direction = data::UnitDirection::N;
+            data::UnitAction action = data::UnitAction::Walk;
+            std::uint32_t animStep = 0;
+        };
+
+        Pose poseOf(const sim::UnitSnapshotView& snapshot, sim::EntityId<sim::Unit> id, const sim::Unit& unit,
+                    core::Fixed alpha) {
+            const sim::UnitSnapshot& current = snapshot.current;
+            const std::size_t slot = id.slot;
+            if (slot >= current.size() || current.generation[slot] != id.generation) {
+                // Not captured yet: the unit's own state, standing on its tile.
+                return {unit.tile.x * kTileFifths + kFootX5, unit.tile.y * kTileFifths + kFootY5,
+                        static_cast<data::UnitDirection>(unit.direction), sim::animationOf(unit.action),
+                        unit.animStep};
+            }
+            core::Fixed x = core::Fixed::fromRaw(current.posX[slot]);
+            core::Fixed y = core::Fixed::fromRaw(current.posY[slot]);
+            const sim::UnitSnapshot& previous = snapshot.previous;
+            if ((current.flags[slot] & sim::kNoInterpolate) == 0 &&
+                previous.generation[slot] == id.generation) {
+                const core::Fixed fromX = core::Fixed::fromRaw(previous.posX[slot]);
+                const core::Fixed fromY = core::Fixed::fromRaw(previous.posY[slot]);
+                x = fromX + (x - fromX) * alpha;
+                y = fromY + (y - fromY) * alpha;
+            }
+            return {fifthsOf(x.raw()) + kFootX5, fifthsOf(y.raw()) + kFootY5,
+                    static_cast<data::UnitDirection>(current.direction[slot]), current.animId[slot],
+                    current.animStep[slot]};
+        }
+
+        const render::SpriteGeometry* geometryOf(std::span<const render::SpriteGeometry> sprites,
+                                                 std::int16_t step) {
+            if (step < 0 || static_cast<std::size_t>(step) >= sprites.size() ||
+                !sprites[static_cast<std::size_t>(step)].present()) {
+                return nullptr;
+            }
+            return &sprites[static_cast<std::size_t>(step)];
+        }
+
+        std::int16_t loopStep(const data::AnimLoop& loop, std::uint32_t step) noexcept {
+            return loop.count == 0 ? std::int16_t{-1} : loop.steps[step % loop.count];
+        }
+
+        bool isVisible(const TileVisibility& visible, sim::TilePos tile) {
+            return !visible || visible(tile);
+        }
+
+        struct Context {
+            const sim::World& world;
+            const data::UnitDatFile& unitDat;
+            const UnitSpriteArchive& archive;
+            core::Fixed alpha;
+            sim::TerrainView view;
+            WorldDrawList& out;
+        };
+
+        const data::UnitDatRecord* recordOf(const Context& context, sim::UnitType type) {
+            const data::UnitTypeTable& types = context.world.unitDefinitions().types;
+            const auto index = static_cast<std::size_t>(type);
+            if (index >= types.types.size() ||
+                types.types[index].datRecord >= context.unitDat.records.size()) {
+                return nullptr;
+            }
+            return &context.unitDat.records[types.types[index].datRecord];
+        }
+
+        // A unit's sort key and anchor; the key comes from the still frame of its action, so it does not
+        // change while the action animates (unit-render.md §3).
+        struct Placement {
+            Pose pose;
+            std::int32_t sortKey = 0;
+        };
+
+        std::optional<Placement> placementOf(const Context& context, sim::EntityId<sim::Unit> id,
+                                             const sim::Unit& unit) {
+            const data::UnitDatRecord* record = recordOf(context, unit.type);
+            if (record == nullptr) {
+                return std::nullopt;
+            }
+            Pose pose = poseOf(context.world.unitSnapshot(), id, unit, context.alpha);
+            const data::UnitTypeTable& types = context.world.unitDefinitions().types;
+            pose.action = drawnAction(types, unit.type, pose.action, unit.fishCount);
+            const data::AnimLoop& loop = record->anim(pose.action, pose.direction);
+            const std::uint8_t stillFrame =
+                types.render.stillFrames[static_cast<std::size_t>(pose.direction)];
+            const render::SpriteGeometry* still =
+                geometryOf(context.archive.sprites, data::stillStep(loop, stillFrame));
+            const std::int32_t bottom = still != nullptr ? still->pivotY + still->height : 0;
+            return Placement{pose, pose.footY5 + bottom * kScale};
+        }
+
+        void push(const Context& context, std::int32_t x, std::int32_t y, std::int16_t step,
+                  std::uint8_t team, std::int32_t sortKey) {
+            context.out.sprites.push_back(
+                {x, y,
+                 render::spriteWithTeam(context.archive.archiveBase + static_cast<std::uint32_t>(step), team),
+                 sortKey});
+        }
+
+        void addUnit(const Context& context, sim::EntityId<sim::Unit> id, const sim::Unit& unit) {
+            const std::optional<Placement> place = placementOf(context, id, unit);
+            if (!place) {
+                return;
+            }
+            const Pose& pose = place->pose;
+            const data::AnimLoop& loop = recordOf(context, unit.type)->anim(pose.action, pose.direction);
+            const std::int16_t step = loopStep(loop, pose.animStep);
+            const render::SpriteGeometry* sprite = geometryOf(context.archive.sprites, step);
+            if (sprite == nullptr) {
+                return;
+            }
+            const auto team =
+                static_cast<std::uint8_t>(unit.owner == sim::kNatureOwner ? kNoTeam : unit.owner + 1);
+            push(context, roundFifths(pose.footX5) + sprite->pivotX,
+                 liftedPixelY(context.view, pose.footX5, pose.footY5) + sprite->pivotY, step, team,
+                 place->sortKey);
+        }
+
+        // IsFlagRenderBeforeUnit: the flag hides behind its bearer when he faces down or left.
+        bool flagBehind(data::UnitDirection direction) noexcept {
+            using enum data::UnitDirection;
+            return direction == SE || direction == S || direction == SW || direction == W;
+        }
+
+        void addFlag(const Context& context, const sim::Group& group) {
+            if (group.members.empty()) {
+                return;
+            }
+            const sim::Unit* bearer = context.world.units().get(group.members[0]);
+            const data::UnitTypeTable& types = context.world.unitDefinitions().types;
+            if (bearer == nullptr || static_cast<std::size_t>(bearer->type) >= types.types.size()) {
+                return;
+            }
+            const std::optional<data::UnitGroupType> groupType =
+                types.types[static_cast<std::size_t>(bearer->type)].groupType;
+            const std::optional<Placement> place = placementOf(context, group.members[0], *bearer);
+            if (!groupType || !place) {
+                return;
+            }
+            const Pose& pose = place->pose;
+            const data::AnimLoop& loop =
+                recordOf(context, bearer->type)->anim(data::UnitAction::WalkArm, pose.direction);
+            const std::int16_t step = loopStep(loop, group.flagFrame(context.world.tickCount()));
+            const render::SpriteGeometry* sprite = geometryOf(context.archive.sprites, step);
+            if (sprite == nullptr) {
+                return;
+            }
+            const std::int32_t shift5 = flagBehind(pose.direction) ? -kFlagShift5 : kFlagShift5;
+            const data::UnitFlagOffset& offset = types.render.flagOffset(*groupType, pose.direction);
+            push(context, roundFifths(pose.footX5) + sprite->pivotX + offset.x - kFlagLeft,
+                 liftedPixelY(context.view, pose.footX5, pose.footY5 + shift5) + sprite->pivotY + offset.y -
+                     kFlagUp,
+                 step, static_cast<std::uint8_t>(group.owner + 1), place->sortKey + shift5);
+        }
+
+        // Appends the slots of `pool` grouped by owner, slot order kept within an owner (owner << 32 | slot),
+        // and returns where they start in `order`.
+        template <class T>
+        std::size_t orderByOwner(const sim::Pool<T>& pool, bool includeDying,
+                                 std::vector<std::uint64_t>& order) {
+            const std::size_t begin = order.size();
+            const auto collect = [&order](sim::EntityId<T> id, const T& value) {
+                order.push_back((std::uint64_t{value.owner} << 32U) | id.slot);
+            };
+            if (includeDying) {
+                pool.forEach(collect);
+            } else {
+                pool.forEachAlive(collect);
+            }
+            std::sort(order.begin() + static_cast<std::ptrdiff_t>(begin), order.end());
+            return begin;
+        }
+
+        // Ends the run of `kind` that started at `begin`, joining it to the previous batch when adjacent.
+        void closeRun(WorldDrawList& out, WorldDrawBatch::Kind kind, std::uint32_t begin) {
+            const auto end = static_cast<std::uint32_t>(
+                kind == WorldDrawBatch::Kind::Sprites ? out.sprites.size() : out.houses.size());
+            if (end == begin) {
+                return;
+            }
+            if (!out.batches.empty() && out.batches.back().kind == kind && out.batches.back().end == begin) {
+                out.batches.back().end = end;
+            } else {
+                out.batches.push_back({kind, begin, end});
+            }
+        }
+
+        // Cursor over one owner-ordered slot list.
+        struct OwnerRun {
+            std::span<const std::uint64_t> order;
+            std::size_t next = 0;
+
+            template <class F> void take(std::uint32_t owner, F&& f) {
+                for (; next < order.size() && (order[next] >> 32U) == owner; ++next) {
+                    f(static_cast<std::uint32_t>(order[next] & 0xFFFF'FFFFU));
+                }
+            }
+        };
+
+    }
+
+    void buildWorldDrawList(const sim::World& world, const data::UnitDatFile& unitDat,
+                            const UnitSpriteArchive& archive, core::Fixed alpha,
+                            const TileVisibility& visible, WorldDrawList& out) {
+        out.sprites.clear();
+        out.houses.clear();
+        out.batches.clear();
+        const Context context{world, unitDat, archive, alpha, world.terrainView(), out};
+
+        // Each pool ordered by owner once, into one scratch list; the three runs then merge owner by owner.
+        // Houses include dying ones, as the house list always has.
+        std::vector<std::uint64_t>& order = out.scratch;
+        order.clear();
+        const std::size_t unitsBegin = orderByOwner(world.units(), false, order);
+        const std::size_t groupsBegin = orderByOwner(world.groups(), false, order);
+        const std::size_t housesBegin = orderByOwner(world.houses(), true, order);
+        const std::span<const std::uint64_t> all(order);
+        OwnerRun units{all.subspan(unitsBegin, groupsBegin - unitsBegin)};
+        OwnerRun groups{all.subspan(groupsBegin, housesBegin - groupsBegin)};
+        OwnerRun houses{all.subspan(housesBegin)};
+
+        const auto addUnits = [&](std::uint32_t owner) {
+            const auto begin = static_cast<std::uint32_t>(out.sprites.size());
+            units.take(owner, [&](std::uint32_t slot) {
+                const sim::EntityId<sim::Unit> id = world.units().idAt(slot);
+                const sim::Unit& unit = *world.units().get(id);
+                if (isVisible(visible, unit.tile)) {
+                    addUnit(context, id, unit);
+                }
+            });
+            closeRun(out, WorldDrawBatch::Kind::Sprites, begin);
+        };
+        const auto addFlags = [&](std::uint32_t owner) {
+            const auto begin = static_cast<std::uint32_t>(out.sprites.size());
+            groups.take(owner, [&](std::uint32_t slot) {
+                const sim::Group& group = *world.groups().get(world.groups().idAt(slot));
+                const sim::Unit* bearer =
+                    group.members.empty() ? nullptr : world.units().get(group.members[0]);
+                if (bearer != nullptr && isVisible(visible, bearer->tile)) {
+                    addFlag(context, group);
+                }
+            });
+            closeRun(out, WorldDrawBatch::Kind::Sprites, begin);
+        };
+        const auto addHouses = [&](std::uint32_t owner) {
+            const auto begin = static_cast<std::uint32_t>(out.houses.size());
+            houses.take(owner, [&](std::uint32_t slot) {
+                const sim::House& house = *world.houses().get(world.houses().idAt(slot));
+                if (isVisible(visible, {house.x, house.y})) {
+                    out.houses.push_back({house.type, house.owner, house.x, house.y});
+                }
+            });
+            closeRun(out, WorldDrawBatch::Kind::Houses, begin);
+        };
+
+        // KaM Remake paints hand by hand (units, groups, houses), then the animals (unit-render.md §1).
+        for (std::uint32_t owner = 0; owner < sim::kNatureOwner; ++owner) {
+            addUnits(owner);
+            addFlags(owner);
+            addHouses(owner);
+        }
+        addHouses(sim::kNatureOwner);
+        addFlags(sim::kNatureOwner);
+        addUnits(sim::kNatureOwner);
+    }
+
+    data::UnitAction drawnAction(const data::UnitTypeTable& types, sim::UnitType type,
+                                 data::UnitAction action, std::uint8_t fishCount) {
+        constexpr std::string_view kFishKey = "fish";
+        const auto index = static_cast<std::size_t>(type);
+        if (index < types.types.size() && types.types[index].key == kFishKey) {
+            return types.render.fishAction(fishCount);
+        }
+        return action;
+    }
+
+    std::int32_t liftedPixelY(const sim::TerrainView& view, std::int32_t x5, std::int32_t y5) {
+        if (view.width <= 0 || view.height <= 0) {
+            return roundFifths(y5);
+        }
+        const std::int32_t px = std::clamp(x5, 0, view.width * kTileFifths);
+        const std::int32_t py = std::clamp(y5, 0, view.height * kTileFifths);
+        const std::int32_t tileX = std::min(px / kTileFifths, view.width - 1);
+        const std::int32_t tileY = std::min(py / kTileFifths, view.height - 1);
+        const std::int64_t fx = px - tileX * kTileFifths;
+        const std::int64_t fy = py - tileY * kTileFifths;
+        const auto heightAt = [&view](std::int32_t vertexX, std::int32_t vertexY) {
+            return std::int64_t{view.heights[view.vertexIndex(vertexX, vertexY)]};
+        };
+        constexpr std::int64_t kSide = kTileFifths;
+        const std::int64_t mixed = heightAt(tileX, tileY) * (kSide - fx) * (kSide - fy) +
+                                   heightAt(tileX + 1, tileY) * fx * (kSide - fy) +
+                                   heightAt(tileX, tileY + 1) * (kSide - fx) * fy +
+                                   heightAt(tileX + 1, tileY + 1) * fx * fy;
+        // y5 / 5 - mixed / kSide^2 * kLiftNum / kLiftDen over the common denominator, rounded half up.
+        constexpr std::int64_t kDen = kSide * kSide * kLiftDen;
+        const std::int64_t num = std::int64_t{y5} * (kDen / kScale) - mixed * kLiftNum;
+        return static_cast<std::int32_t>(floorDiv(2 * num + kDen, 2 * kDen));
+    }
+
+}
