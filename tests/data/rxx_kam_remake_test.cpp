@@ -144,3 +144,41 @@ TEST_CASE("Every KaM Remake .rxx archive parses", "[data][rxx][kam-remake]") {
         CHECK(present > 0);
     }
 }
+
+TEST_CASE("Units_a.rxx has the same sprite geometry as Units.rxx", "[data][rxx][kam-remake]") {
+    const fs::path root = kamRemakeDir();
+    if (root.empty()) {
+        SKIP("KR_KAM_REMAKE_DIR not set");
+    }
+
+    const auto plain = readRxx(root / "data" / "sprites" / "Units.rxx", RxxLayout::WithBodyBounds);
+    const auto shadowed = readRxx(root / "data" / "sprites" / "Units_a.rxx", RxxLayout::WithBodyBounds);
+    REQUIRE(plain.ok());
+    REQUIRE(shadowed.ok());
+    REQUIRE(plain.file.sprites.size() == shadowed.file.sprites.size());
+
+    std::size_t presenceDiffs = 0;
+    std::size_t geometryDiffs = 0;
+    std::string firstDiffs;
+    for (std::size_t i = 0; i < plain.file.sprites.size(); ++i) {
+        const RxxSprite& a = plain.file.sprites[i];
+        const RxxSprite& b = shadowed.file.sprites[i];
+        if (a.present != b.present) {
+            ++presenceDiffs;
+        } else if (a.present && (a.width != b.width || a.height != b.height || a.pivotX != b.pivotX ||
+                                 a.pivotY != b.pivotY)) {
+            ++geometryDiffs;
+            if (geometryDiffs <= 5) {
+                firstDiffs += "id " + std::to_string(a.index) + ": Units " + std::to_string(a.width) + "x" +
+                              std::to_string(a.height) + " pivot " + std::to_string(a.pivotX) + "," +
+                              std::to_string(a.pivotY) + " vs Units_a " + std::to_string(b.width) + "x" +
+                              std::to_string(b.height) + " pivot " + std::to_string(b.pivotX) + "," +
+                              std::to_string(b.pivotY) + "\n";
+            }
+        }
+    }
+    INFO("sprites: " << plain.file.sprites.size() << ", geometry differences: " << geometryDiffs << "\n"
+                     << firstDiffs);
+    CHECK(presenceDiffs == 0);
+    CHECK(geometryDiffs == 0);
+}
