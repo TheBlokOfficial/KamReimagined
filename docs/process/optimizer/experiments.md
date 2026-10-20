@@ -60,6 +60,17 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Oczekiwany kierunek:** bez zmian kosztu; brak sprzeczności.
 - **Status:** `open`.
 
+## E6. Wycinek z nowym ADR-em w dwóch sesjach: projekt, potem implementacja
+- **Commit:** `<E6>` (`docs/workflow.md` §4, „Kontekst architekta”; zastępuje próg ~120k przywrócony przez cofnięcie E1).
+- **Hipoteza:** sesja implementacji startująca od ADR-u i roadmapy ma kontekst architekta ~100k mniejszy niż ta sama
+  praca na końcu sesji projektu, więc wejście architekta na pozycję spada o ~1/3.
+- **Metryka:** `mainInputK / itemsDone` i `mainPeakK` (suma obu sesji wycinka); strażnicy: `wallMin` obu sesji,
+  `reworkCommits`.
+- **Baza:** sesja `4dab608f`: architekt 99 wywołań, peak 290k, 20 149k wejścia (38% sesji). Wywołania 54–99 (po commicie
+  ADR-0007 `5b0816f`) kosztowały 11 963k przy kontekście 225–290k; w świeżej sesji (~66k na starcie) ~4,8 mln.
+- **Oczekiwany kierunek:** `mainInputK / itemsDone` w dół o ≥ 25%; `wallMin` obu sesji razem najwyżej +15%.
+- **Status:** `open`.
+
 ## Kolejka (zgłoszone, niewdrożone)
 - `session_metrics.ps1`: kolumny `Type` (z `subagent_type` wywołania `Agent`) i `MaxTurns` (z frontmattera definicji), flagi `Peak>150k` i `Calls>=MaxTurns`, suma InputK z udziałem agentów. Kryterium P: przeglądy sesji 3 i 6.
 - `kam-researcher.md:12`: zastąpić „Write partial findings to the report file every ~10 tool calls...” regułą

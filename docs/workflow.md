@@ -60,7 +60,11 @@ Linki do plików zamiast wklejania treści. Analizy i porównania trafiają do `
   brief to jeden moduł źródłowy lub jeden plik danych, a brief `cpp-implementer` obejmuje najwyżej ~600 nowych linii
   (szacunek architekta przed zleceniem). Agent, który nie zdąży, zwraca `STATUS: partial` z listą pozostałych kroków.
 - **Kontekst architekta:** architekt czyta pliki do ~200 linii albo wskazane fragmenty większych; resztę czytają agenci.
-  Po przekroczeniu ~120k tokenów kontekstu architekt zapisuje stan w [roadmapie](roadmap.md).
+  Wycinek z nowym ADR-em zajmuje dwie sesje. Sesja projektu kończy się commitem ADR-u po przeglądzie `design-reviewer`
+  i listą wycinków implementacji (cel, zakres plików, szacunek linii) w sekcji „Następna sesja” [roadmapy](roadmap.md);
+  wolno w niej zlecać implementacje niezależne od tego ADR-u. Sesja implementacji czyta ADR i roadmapę, a research
+  czytają implementerzy według briefu. Uzasadnienie: każdy token w kontekście architekta jest wysyłany ponownie przy
+  każdym jego kolejnym wywołaniu.
   `docs-writer` nie ma powłoki, więc jego zmiany commituje architekt. CLAUDE.md, workflow, ADR-y i definicje agentów edytuje sam; pozostałe redakcje dokumentów zleca `docs-writer`.
   Zmiany workflow, definicji agentów i `tools/session-metrics/` przygotowuje też `process-optimizer` (§5).
 - **Równolegle i w tle:** niezależne zadania to osobni agenci uruchomieni w jednym kroku.
