@@ -82,6 +82,17 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Oczekiwany kierunek:** 0 poprawek architekta w plikach badaczy; 0 badaczy na limicie bez pliku.
 - **Status:** `open`.
 
+## E8. Budżet ~600 linii briefu `cpp-implementer` liczy testy
+- **Commit:** zob. `git log --grep=E8` (`docs/workflow.md` §4, „Budżet agenta”).
+- **Hipoteza:** briefy szacowały ~550 linii produkcyjnych, a commity miały 1,4–2,9× tyle, bo testy dodają ~0,85× kodu.
+  Szacunek z testami daje wycinki o rozmiarze, przy którym E4 mierzyła peak 64–138k.
+- **Metryka:** `agentsPeakOver150k`; wejście implementerów na linię commitów (insertions + deletions).
+- **Baza:** sesja `179deeb3`: 3 z 7 implementerów > 150k; wycinki ≥ 1252 dodanych linii (`a86217a`, `a1dd0ab`, `af04319`)
+  peak 187–244k i 10,7k wejścia na linię, wycinki ≤ 1077 linii peak 56–138k i 3,7k na linię; łącznie 52,6 mln / 7197 linii
+  = 7,3k na linię.
+- **Oczekiwany kierunek:** 0–1 implementer > 150k; wejście na linię w dół o ≥ 30%; `reworkCommits` bez wzrostu.
+- **Status:** `open`.
+
 ## Kolejka (zgłoszone, niewdrożone)
 - `session_metrics.ps1`: kolumny `Type` (z `subagent_type` wywołania `Agent`) i `MaxTurns` (z frontmattera definicji), flagi `Peak>150k` i `Calls>=MaxTurns`, suma InputK z udziałem agentów. Kryterium P: przeglądy sesji 3 i 6.
 - `metrics.csv`: uzupełnić puste komórki sesji `bbf4ab31` i `b12843ee` oraz wiersze starszych sesji z [reviews/](reviews/).
