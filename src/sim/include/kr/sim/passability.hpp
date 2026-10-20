@@ -30,18 +30,21 @@ namespace kr::sim {
         return static_cast<PassabilityMask>(1U << static_cast<unsigned>(passability));
     }
 
-    // Scale of the vertex heights handed to the rules. The import works on KaM Remake heights straight from
-    // the map file (ADR-0008 point 4), so its results are the Remake's to the unit. Terrain stores
-    // round(h * 17 / 10) (ADR-0004 point 10). The Remake's thresholds stay in Remake units and are compared
-    // exactly in integers: d < t in Remake units, d * 10 < t * 17 in Terrain units. After the rounding the
-    // Terrain scale passes a superset of what the Remake scale passes: a Remake step of 24 is at most 41 in
-    // Terrain units (passes, < 42.5), a step of 26 at least 44 (fails), and only a step of exactly 25 becomes
-    // 42 or 43. So a tile with a step of 25 may be passable in game though not at import, never the reverse,
-    // and World's debug check of imported units on Terrain heights cannot raise a false alarm.
+    // Scale of the vertex heights handed to the rules: KaM Remake units straight from the map file (the
+    // import, ADR-0008 point 4) or Terrain units, round(h * 17 / 10) (ADR-0004 point 10). Terrain heights go
+    // back to Remake units through remakeHeightOf and both scales then meet the Remake's thresholds in the
+    // same integer comparison, so a converted map passes exactly the tiles it passes in the Remake.
     enum class HeightScale : std::uint8_t {
         Remake,
         Terrain,
     };
+
+    // Inverse of the map conversion h_T = round(h_R * 17 / 10): |h_T / 1.7 - h_R| <= 0.5 / 1.7 < 0.3, so the
+    // floor of h_T / 1.7 + 0.47 is h_R for every converted height, without ties. A height edited in game gets
+    // the nearest Remake height.
+    [[nodiscard]] constexpr std::int32_t remakeHeightOf(std::int32_t terrainHeight) noexcept {
+        return (terrainHeight * 10 + 8) / 17;
+    }
 
     // Passability properties of a terrain kind (data::TerrainKindInfo) or of a tile, as bits.
     using KindFlags = std::uint8_t;

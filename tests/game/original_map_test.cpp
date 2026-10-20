@@ -471,19 +471,10 @@ namespace {
             (tile.sand ? kr::sim::kKindSand : 0U) | (tile.soil ? kr::sim::kKindSoil : 0U));
     }
 
-    // Whether a step CheckHeightPass compares lies within one unit of its threshold (Remake units; corners
-    // NW, NE, SE, SW are the Remake's 1, 2, 4, 3).
-    bool stepNearThreshold(const std::array<std::int32_t, 4>& h) {
-        const auto near = [](std::int32_t a, std::int32_t b, std::int32_t threshold) {
-            return std::abs(std::abs(a - b) - threshold) <= 1;
-        };
-        return near(h[0], h[1], 25) || near(h[3], h[2], 25) || near(h[3], h[0], 25) || near(h[0], h[2], 25) ||
-               near(h[2], h[1], 50) || near(h[3], h[1], 50);
-    }
-
     struct ScaleComparison {
-        std::array<std::size_t, kr::sim::kPassabilityCount> differences{}; // tiles per passability
-        std::size_t violations = 0; // differences that are not "Terrain passes more, a step near a threshold"
+        std::array<std::size_t, kr::sim::kPassabilityCount> flags{}; // tiles whose flag differs
+        std::array<std::size_t, kr::sim::kPassabilityCount> areas{}; // tiles whose WalkConnect id differs
+        std::size_t unmapped = 0; // vertex heights scaleMapHeight never produces
     };
 
     // Passability of `terrain` in Terrain units against the same tiles in the Remake units its heights came
@@ -500,7 +491,7 @@ namespace {
             for (std::int32_t x = 0; x < terrain.vertexWidth(); ++x) {
                 const std::int32_t h = remakeOf[terrain.heightAt(x, y)];
                 if (h < 0) {
-                    ++comparison.violations;
+                    ++comparison.unmapped;
                 }
                 remake.setVertexHeight(x, y, static_cast<std::uint8_t>(std::max(h, 0)));
             }
@@ -511,20 +502,15 @@ namespace {
         inRemake.rebuild(remake, rules, kr::sim::HeightScale::Remake);
         for (std::int32_t y = 0; y < terrain.height(); ++y) {
             for (std::int32_t x = 0; x < terrain.width(); ++x) {
-                const kr::sim::PassabilityMask a = inTerrain.flagsAt(x, y);
-                const kr::sim::PassabilityMask b = inRemake.flagsAt(x, y);
-                if (a == b) {
-                    continue;
-                }
                 for (std::size_t p = 0; p < kr::sim::kPassabilityCount; ++p) {
-                    if (((a ^ b) & kr::sim::passabilityBit(static_cast<kr::sim::Passability>(p))) != 0) {
-                        ++comparison.differences[p];
+                    const auto passability = static_cast<kr::sim::Passability>(p);
+                    if (inTerrain.passable(x, y, passability) != inRemake.passable(x, y, passability)) {
+                        ++comparison.flags[p];
                     }
-                }
-                const auto heights = kr::sim::tileSurroundings(remake, x, y, kr::sim::HeightScale::Remake);
-                const bool superset = (b & ~a) == 0;
-                if (!superset || !stepNearThreshold(heights.cornerHeights)) {
-                    ++comparison.violations;
+                    if (inTerrain.walkConnectAt(x, y, passability) !=
+                        inRemake.walkConnectAt(x, y, passability)) {
+                        ++comparison.areas[p];
+                    }
                 }
             }
         }
@@ -606,12 +592,11 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
     CHECK(fields > 0);
     WARN(std::to_string(loaded) + " missions loaded: " + std::to_string(roads) + " road tiles, " +
          std::to_string(fields) + " fields. " + tsk01);
-    // Every tile's base override is its tile id's; Terrain heights only add passable tiles at steps of 25.
+    // Every tile's base override is its tile id's; Terrain heights judge every tile as the Remake's do.
     CHECK(baseMismatches == 0);
-    CHECK(scales.violations == 0);
-    WARN("Terrain vs Remake height scale, tiles that differ: walk " + std::to_string(scales.differences[0]) +
-         ", wolf " + std::to_string(scales.differences[1]) + ", fish " +
-         std::to_string(scales.differences[2]) + ", crab " + std::to_string(scales.differences[3]));
+    CHECK(scales.unmapped == 0);
+    CHECK(scales.flags == std::array<std::size_t, kr::sim::kPassabilityCount>{});
+    CHECK(scales.areas == std::array<std::size_t, kr::sim::kPassabilityCount>{});
 }
 
 TEST_CASE("loadMapFile starts TSK01 with the mission next to it", "[game][mission][kam]") {

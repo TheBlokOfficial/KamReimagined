@@ -10,16 +10,12 @@ namespace kr::sim {
         constexpr std::int32_t kWalkStep = 25;
         constexpr std::int32_t kWalkStepWide = 50;
 
-        [[nodiscard]] bool stepBelow(std::int32_t a, std::int32_t b, std::int32_t remakeThreshold,
-                                     HeightScale scale) noexcept {
-            const std::int32_t step = std::abs(a - b);
-            switch (scale) {
-            case HeightScale::Remake:
-                return step < remakeThreshold;
-            case HeightScale::Terrain:
-                return step * 10 < remakeThreshold * 17;
-            }
-            return false;
+        [[nodiscard]] bool stepBelow(std::int32_t a, std::int32_t b, std::int32_t threshold) noexcept {
+            return std::abs(a - b) < threshold;
+        }
+
+        [[nodiscard]] std::int32_t inRemakeUnits(std::int32_t height, HeightScale scale) noexcept {
+            return scale == HeightScale::Terrain ? remakeHeightOf(height) : height;
         }
 
         [[nodiscard]] TileBase derivedBase(const TileSurroundings& tile,
@@ -105,13 +101,13 @@ namespace kr::sim {
     bool heightAllowsWalking(const std::array<std::int32_t, 4>& cornerHeights, HeightScale scale) noexcept {
         // The Remake's vertex names [1 2 / 3 4]; its two wide checks (right edge, NE-SW diagonal) are kept
         // as they are, asymmetric (unit-placement.md O1).
-        const std::int32_t h1 = cornerHeights[0];
-        const std::int32_t h2 = cornerHeights[1];
-        const std::int32_t h4 = cornerHeights[2];
-        const std::int32_t h3 = cornerHeights[3];
-        return stepBelow(h1, h2, kWalkStep, scale) && stepBelow(h3, h4, kWalkStep, scale) &&
-               stepBelow(h3, h1, kWalkStep, scale) && stepBelow(h4, h2, kWalkStepWide, scale) &&
-               stepBelow(h1, h4, kWalkStep, scale) && stepBelow(h3, h2, kWalkStepWide, scale);
+        const std::int32_t h1 = inRemakeUnits(cornerHeights[0], scale);
+        const std::int32_t h2 = inRemakeUnits(cornerHeights[1], scale);
+        const std::int32_t h4 = inRemakeUnits(cornerHeights[2], scale);
+        const std::int32_t h3 = inRemakeUnits(cornerHeights[3], scale);
+        return stepBelow(h1, h2, kWalkStep) && stepBelow(h3, h4, kWalkStep) && stepBelow(h3, h1, kWalkStep) &&
+               stepBelow(h4, h2, kWalkStepWide) && stepBelow(h1, h4, kWalkStep) &&
+               stepBelow(h3, h2, kWalkStepWide);
     }
 
     PassabilityMask computePassability(const TileSurroundings& tile, const PassabilityRules& rules) noexcept {

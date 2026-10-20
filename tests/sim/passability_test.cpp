@@ -131,11 +131,13 @@ TEST_CASE("computePassability: a house lock takes every flag", "[sim][passabilit
 }
 
 TEST_CASE("Height threshold 25 compares exactly in both scales", "[sim][passability]") {
-    // NW, NE, SE, SW. 25 Remake units are 42.5 Terrain units.
+    // NW, NE, SE, SW. Terrain heights 41 and 42 go back to Remake 24 and 25.
     CHECK(kr::sim::heightAllowsWalking({0, 24, 24, 0}, HeightScale::Remake));
     CHECK_FALSE(kr::sim::heightAllowsWalking({0, 25, 25, 0}, HeightScale::Remake));
-    CHECK(kr::sim::heightAllowsWalking({0, 42, 42, 0}, HeightScale::Terrain));
-    CHECK_FALSE(kr::sim::heightAllowsWalking({0, 43, 43, 0}, HeightScale::Terrain));
+    CHECK(kr::sim::heightAllowsWalking({0, 41, 41, 0}, HeightScale::Terrain));
+    CHECK_FALSE(kr::sim::heightAllowsWalking({0, 42, 42, 0}, HeightScale::Terrain));
+    // Remake 1 and 26 (step 25) become 2 and 44 (step 42): still refused, as in the Remake.
+    CHECK_FALSE(kr::sim::heightAllowsWalking({2, 44, 44, 2}, HeightScale::Terrain));
     // The NW-SE diagonal has the narrow threshold as well.
     CHECK(kr::sim::heightAllowsWalking({24, 24, 0, 24}, HeightScale::Remake));
     CHECK_FALSE(kr::sim::heightAllowsWalking({25, 25, 0, 25}, HeightScale::Remake));
@@ -190,4 +192,11 @@ TEST_CASE("Terrain's base override wins over the corners", "[sim][passability]")
           bits({Passability::Walk}));
     const kr::sim::TileBase layered{true, kr::sim::kKindSoil | kr::sim::kKindSand};
     CHECK(kr::sim::decodeTileBase(kr::sim::encodeTileBase(layered)) == layered);
+}
+TEST_CASE("remakeHeightOf inverts round(h * 17 / 10) on the whole Remake range", "[sim][passability]") {
+    for (std::int32_t remake = 0; remake <= 150; ++remake) {
+        const std::int32_t terrain = (remake * 17 + 5) / 10; // game::scaleMapHeight, half up
+        CHECK(kr::sim::remakeHeightOf(terrain) == remake);
+    }
+    CHECK(kr::sim::remakeHeightOf(255) == 150);
 }
