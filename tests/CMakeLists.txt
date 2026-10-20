@@ -29,6 +29,8 @@ kr_add_tests(data
         data/house_dat_test.cpp
         data/house_types_test.cpp
         data/houses_kam_remake_test.cpp
+        data/unit_dat_test.cpp
+        data/units_kam_remake_test.cpp
         data/palette_colors_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"

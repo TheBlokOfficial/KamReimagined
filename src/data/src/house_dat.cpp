@@ -1,3 +1,5 @@
+#include "anim_loop_reader.hpp"
+
 #include <kr/core/binary_stream.hpp>
 #include <kr/data/house_dat.hpp>
 
@@ -11,15 +13,6 @@
 namespace kr::data {
 
     namespace {
-
-        void readAnimLoop(core::BinaryReader& reader, HouseAnimLoop& loop) noexcept {
-            for (auto& step : loop.steps) {
-                step = reader.readI16();
-            }
-            loop.count = reader.readU16(); // i16 in the file; a negative count shows up as > 30
-            loop.moveX = reader.readI32();
-            loop.moveY = reader.readI32();
-        }
 
         void readWareSprites(core::BinaryReader& reader, HouseWareSprites& sprites) noexcept {
             for (auto& slot : sprites) {
@@ -78,10 +71,6 @@ namespace kr::data {
             // Foot1 (i8[12]) and Foot2 (i16[12]) close the record.
         }
 
-        bool countInRange(const HouseAnimLoop& loop) noexcept {
-            return loop.count <= kHouseAnimMaxSteps;
-        }
-
         HouseDatResult fail(HouseDatError error, std::string message) {
             HouseDatResult result;
             result.error = error;
@@ -120,7 +109,7 @@ namespace kr::data {
         core::BinaryReader beastReader(fileBytes.first(kHouseDatBeastLoops * kHouseAnimLoopBytes));
         for (std::size_t i = 0; i < kHouseDatBeastLoops; ++i) {
             readAnimLoop(beastReader, result.file.beasts[i]);
-            if (!countInRange(result.file.beasts[i])) {
+            if (!animCountInRange(result.file.beasts[i])) {
                 return badCount("beast loop " + std::to_string(i), result.file.beasts[i]);
             }
         }
@@ -136,7 +125,7 @@ namespace kr::data {
             readRecord(reader, record);
             assert(reader.ok()); // the record span always holds a whole record
             for (std::size_t action = 0; action < kHouseActionCount; ++action) {
-                if (!countInRange(record.anims[action])) {
+                if (!animCountInRange(record.anims[action])) {
                     return badCount("house " + std::to_string(id) + " action " + std::to_string(action),
                                     record.anims[action]);
                 }
