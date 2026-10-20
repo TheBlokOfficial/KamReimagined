@@ -33,7 +33,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 | Szkielet encji: `core` `SaveArchive`/`LoadArchive`/`HashArchive` nad jednym `visit`; `sim` `EntityId<T>`, `Pool<T>`, `visit` terenu i świata | Gotowe, scalone do `main` (sesja 9) |
 | Domy z misji ([ADR-0007](decisions/0007-houses.md), research [umieszczenie](research/kam-remake/house-placement.md), [render](research/kam-remake/house-render.md), [przegląd](design/reviews/houses.md)) | Gotowe, scalone do `main` (sesja 9); ocena wizualna zatwierdzona (sesja 10). `data`: czytnik `houses.dat`, `houses.json` (plany, kopalnie, ukryte akcje), kolory graczy, paleta `pal0.bbm`; `sim`: `TileLock`, `House`, `insertBuiltHouse`; import `SET_HOUSE`/`SET_STOCK` (walidacja, blokady, droga pod wejściem, usunięcie obiektów, spłaszczanie), kolory z misji; `render`: wspólna lista i przebieg dla obiektów i domów (`WorldSpriteLayer`), kolor gracza na flagach. Na 148 misjach kampanii: 12749 domów wstawionych, 2 odrzucone |
 | Czytniki `.dat` domów i jednostek, importer zasobów | Domy (sesja 9) i `unit.dat` (sesja 10, wspólny `data::AnimLoop`) gotowe; importer odłożony |
-| Jednostki z misji ([ADR-0008](decisions/0008-units.md), research [rozstawienie](research/kam-remake/unit-placement.md), [render](research/kam-remake/unit-render.md), [przegląd](design/reviews/units.md)) | ADR Accepted (sesja 10); implementacja w sesji 11 |
+| Jednostki z misji ([ADR-0008](decisions/0008-units.md), research [rozstawienie](research/kam-remake/unit-placement.md), [render](research/kam-remake/unit-render.md), [przegląd](design/reviews/units.md)) | Gotowe, scalone do `main` (sesja 11); ocena wizualna w sesji 12. `data`: `units.json` (typy, render, sekcja `rules`: `maxCondition`, `defaultFishCount`, `fishType`), czytnik typów, poprawki statystyk; `sim`: przechodniość walk/wolf/fish/crab i `WalkConnect` jako cache pochodne, nadpisanie flag kafla z id kafla oryginału (`Terrain::tileBases`), reguły rozstawienia (spirala, szyk całkowity, `findPlace`), `Unit`, `Group`, siatka zajętości, snapshot do interpolacji; `game`: import w kolejności pliku (`SET_UNIT`, `SET_GROUP`, `SET_UNIT_BY_STOCK`, `*_FOOD`), lista rysowania jednostek, flag i zwierząt z przycięciem do widoku z marginesem 2 kafli i miejscem na filtr mgły; `render`: lista archiwów (Trees, Houses, Units), klucz sortowania w 1/5 px, jeden stabilny sort. Na 148 misjach kampanii: 94074 jednostki (11671 zwierząt), 6392 oddziały, 25 jednostek bez miejsca, 9 stoi na kaflach zablokowanych potem przez drogi misji (jak w Remake'u) |
 
 ## Ustalenia architekta (D1, aktualne)
 - Sprite'y jednostek bez referencji w tabelach używanych przez grę, w tym machiny oblężnicze (sloty 28–29 `unit.dat`, id 8001..9270), importer nazywa `units/unreferenced/<id>`; gra ich nie używa.
@@ -48,6 +48,10 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 - Instancja sprite'a: numer sprite'a 24 bity (globalny w archiwach renderera) + indeks koloru gracza 8 bitów ([ADR-0007](decisions/0007-houses.md) pkt 4).
 - Import misji trzyma własne blokady kafli; `World` dostaje domy wyłącznie przez `insertBuiltHouse` ([ADR-0007](decisions/0007-houses.md) pkt 2–3).
 - Listę domów do rysowania buduje `game` z widoku `World`; tam wejdzie filtr mgły wojny ([deviations.md #12](design/deviations.md)).
+- Progi wysokości przechodniości porównujemy w jednostkach Remake'a, po dokładnym odwróceniu przeliczenia wysokości ([ADR-0004](decisions/0004-terrain.md) pkt 10). Test kampanii pilnuje identycznych flag i `WalkConnect` w obu skalach.
+- W regułach rozstawienia wymiary mapy są w naszej liczbie kafli: W = MapX − 1 wartości Remake'a. Dopuszczalne są wszystkie kafle 0..W−1.
+- Jednostki rysujemy z `Units_a.rxx`; geometria jest identyczna z `Units.rxx`, co pilnuje test.
+- Świeży worktree konfiguruje build bez pobierania zależności: podaj `-DFETCHCONTENT_SOURCE_DIR_<NAZWA>=<główny checkout>/build/debug/_deps/<nazwa>-src` dla ZLIB, GLFW, STB, YYJSON, CATCH2. Bez tego FetchContent może zawisnąć bez limitu czasu.
 
 ## Kierunki produktu (decyzje użytkownika)
 - **AI przeciwnika:** przebudowa, [deviations.md #10](design/deviations.md). Własny ADR przed implementacją.
@@ -55,36 +59,30 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 - **Mgła wojny:** dynamiczna, [deviations.md #12](design/deviations.md); szczegóły do ustalenia, bez implementacji. Do tego czasu każdy kod dotykający widoczności zostawia na nią miejsce: widoczność per gracz i kafel jako dwa stany (odkryty na zawsze, widoczny teraz), a `render` i UI pytają o nią przez widok tylko do odczytu, bez flagi „odkryty” wbitej w dane encji.
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (11): implementacja jednostek z misji
+## Następna sesja (12): ocena jednostek i projekt ruchu
 
-**Stan po sesji 10:** na `main` są woda nearest, czytnik `unit.dat` i [ADR-0008](decisions/0008-units.md); testy 317/317.
-Implementerzy czytają ADR-0008, [przegląd](design/reviews/units.md) (testy T1–T14 w §8) i research według briefu.
+**Stan po sesji 11:** na `main` są jednostki z misji; testy 392/392.
 
-1. **Wycinki implementacji** (fala 1 równolegle: A, B, C, D; potem E; potem F, G):
-
-   | # | Cel | Pliki | Szacunek |
-   |---|---|---|---|
-   | A | `assets_src/units/units.json` i czytnik typów: id, klucz, rodzaj, rekord `unit.dat`, id skryptu `SET_UNIT`/`SET_GROUP`, przechodniość, typ grupy, poprawki statystyk; sekcja `render` (klatki stojące, offsety flagi, stadia ryby). Testy T1–T3 (z O3: klatka stojąca na `-1`) | `assets_src/units/`, `src/data/`, `tests/data/` | ~400 |
-   | B | Przechodniość `walk`/`wolf`/`fish`/`crab` jako czysta funkcja kafla (flagi rodzajów w `terrain_kinds.json`, reguła rogów, obiekt, wysokość, `TileLock`) i `WalkConnect` (flood fill, 8 sąsiadów, blokada przekątnej); cache pochodne. Wejście wysokości w dwóch skalach (import 0..100, `sim` 0..255) | `src/sim/`, `assets_src/terrain/`, `tests/sim/` | ~450 |
-   | C | Reguły rozstawienia: spirala 51 offsetów, szyk całkowity (`GetPositionInGroup2`), wyszukanie miejsca nad interfejsem siatki. Testy T4, T5 | `src/sim/` (nowe pliki), `tests/sim/` | ~300 |
-   | D | `render`: lista archiwów w `WorldSpriteLayer` (Trees, Houses, Units), atlas `Units`/`Units_a` z maską bez progu id i budżetem warstw, klucz sortowania w 1/5 px, jeden sort końcowy z kolejnością dodania | `src/render/`, `tests/render/` | ~450 |
-   | E | `sim`: `Unit`, `Group`, pule, siatka zajętości, `insertUnit`/`insertGroup`, cache przechodniości w `World`, `visit` (zapis, hash), snapshot | `src/sim/`, `tests/sim/` | ~550 |
-   | F | Import w `game`: jeden przebieg w kolejności pliku (`SET_UNIT`, `SET_GROUP`, `SET_UNIT_BY_STOCK`, `*_FOOD`), jednostka odrzuca późniejszy dom, kondycja z `RandomStream`, wstawienie do `World`. Testy T6–T10 i statystyka na 148 misjach kampanii | `src/game/`, `tests/game/` | ~550 |
-   | G | Render jednostek i flag: lista z `World` i snapshotu w `game`, pozycja i wysokość dwuliniowa, klatka, flaga ∓0,01, kolejność graczy i zwierząt. Testy T11–T14 | `src/game/`, `src/render/`, `tests/` | ~550 |
-
-2. **Ocena wizualna użytkownika** po scaleniu G: jednostki, oddziały z flagami i zwierzęta na TSK01 i jednej mapie TPR.
-3. **Odłożone z jednostek** ([ADR-0008](decisions/0008-units.md), Konsekwencje): `SEND_GROUP` i rozkazy, ruch zwierząt,
+1. **Ocena wizualna użytkownika:** jednostki, oddziały z flagami i zwierzęta na TSK01 i jednej mapie TPR (polecenie: `kam_reimagined.exe --map "<KaM Remake>/Campaigns/The Shattered Kingdom/TSK01/TSK01.map"` z `KR_KAM_REMAKE_DIR`). Poprawki po ocenie przed nową pracą.
+2. **Sesja projektu ruchu jednostek** (dwie sesje wg [workflow §4](workflow.md)): `kam-researcher` (ruch między kaflami, szukanie ścieżki, omijanie, `SEND_GROUP`, ruch zwierząt; co widzi gracz i liczby) → `design-reviewer` → ADR ruchu z listą wycinków implementacji w tej sekcji. Zapis jednostek ma już akcję i zadanie; ADR dopisuje pola postępu ruchu.
+3. **Drobne długi z przeglądów sesji 11** (do zrobienia przy okazji, bez osobnej sesji):
+   - parser `units.json` przyjmuje pustą listę typów i nie sprawdza formatu `key`;
+   - lista slotów `unit.dat` niebędących typami (28, 29, 38–40) jest w kodzie;
+   - `WorldSpriteLayer` nie wykrywa `addHouses`/`finishFrame` bez `beginFrame`;
+   - debug `World::tick` porównuje siatkę zajętości z przebudową co tick (koszt O(mapa));
+   - brak znaku nowej linii na końcu `tests/render/world_sprite_layer_test.cpp` i `sprite_gpu_test.cpp`.
+4. **Odłożone z jednostek** ([ADR-0008](decisions/0008-units.md), Konsekwencje): `SEND_GROUP` i rozkazy, ruch zwierząt,
    głód, przypisanie obywateli do domów, myśli, zaznaczenie, pasek HP.
-4. **Odłożone z domów** ([ADR-0007](decisions/0007-houses.md), Konsekwencje):
+5. **Odłożone z domów** ([ADR-0007](decisions/0007-houses.md), Konsekwencje):
    - `EnsureWalkable`: bez niego 267 kafli kampanii traci próg wysokości `hpWalking`; dotyczy także dróg;
    - śnieg na domach, rysowanie rynku;
    - stany domu z robotnikiem (Idle/Work, licznik animacji z opóźnieniem 1 ticku, dym), towary, budowa (maska postępu);
    - uszkodzenia (`SET_HOUSE_DAMAGE`) i ogień, „ostatni dom” skryptu;
    - właściciel kafli, dom jako źródło widzenia;
-   - drobne: sortowanie sprite'ów alokuje co klatkę; test zapisu domu przy krawędzi mapy.
-5. **Odłożone z sesji 8** do czasu, aż będą potrzebne:
+   - drobne: test zapisu domu przy krawędzi mapy.
+6. **Odłożone z sesji 8** do czasu, aż będą potrzebne:
    - bit nakładki w `TerrainDirtyMask`, gdy `sim` zacznie zmieniać nakładki;
    - padające drzewa razem ze ścinaniem.
-6. Kamera, do zrobienia, gdy pojawi się UI: szerokość paska bocznego (224 px) w widoku kamery; blokada przewijania w pauzie.
+7. Kamera, do zrobienia, gdy pojawi się UI: szerokość paska bocznego (224 px) w widoku kamery; blokada przewijania w pauzie.
 
 Odłożone do czasu, aż będą potrzebne do kolejnego widocznego kroku: importer `tools/asset_import` i `assets_src/` w pełnym zakresie, własny format mapy, hash hierarchiczny z chunkami `terrainRoot`, research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG, `GenerateAddnData` (edytor i mapy bez ADDN).
