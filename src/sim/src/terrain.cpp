@@ -20,7 +20,8 @@ namespace kr::sim {
           m_heights(static_cast<std::size_t>(vertexWidth()) * static_cast<std::size_t>(vertexHeight()), 0),
           m_kinds(m_heights.size(), static_cast<std::uint8_t>(TerrainKind::Grass)),
           m_objects(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), kNoObject),
-          m_overlays(m_objects.size(), static_cast<std::uint8_t>(TileOverlay::None)) {
+          m_overlays(m_objects.size(), static_cast<std::uint8_t>(TileOverlay::None)),
+          m_locks(m_objects.size(), static_cast<std::uint8_t>(TileLock::None)) {
     }
 
     void Terrain::setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept {
@@ -43,6 +44,12 @@ namespace kr::sim {
             value <= kTileOverlayMax ? value : static_cast<std::uint8_t>(TileOverlay::None);
     }
 
+    void Terrain::setTileLock(std::int32_t x, std::int32_t y, TileLock lock) noexcept {
+        const auto value = static_cast<std::uint8_t>(lock);
+        assert(value <= kTileLockMax && "Terrain: unknown tile lock");
+        m_locks[tileIndex(x, y)] = value <= kTileLockMax ? value : static_cast<std::uint8_t>(TileLock::None);
+    }
+
     // Dimensions first: they size the arrays on load, and two maps with the same byte count but a different
     // shape never collide trivially in the hash.
     template <class Ar, class Self> void Terrain::visitFields(Ar& ar, Self& self) {
@@ -62,13 +69,16 @@ namespace kr::sim {
         ar.bytes(self.m_kinds, vertexCount);
         ar.bytes(self.m_objects, tileCount);
         ar.bytes(self.m_overlays, tileCount);
+        ar.bytes(self.m_locks, tileCount);
         ar.check(self.m_heights.size() == vertexCount && self.m_kinds.size() == vertexCount &&
-                 self.m_objects.size() == tileCount && self.m_overlays.size() == tileCount);
-        // Heights and objects accept every byte value; kinds and overlays do not.
+                 self.m_objects.size() == tileCount && self.m_overlays.size() == tileCount &&
+                 self.m_locks.size() == tileCount);
+        // Heights and objects accept every byte value; kinds, overlays and locks do not.
         if constexpr (Ar::kLoading) {
             ar.check(std::ranges::all_of(self.m_kinds, isValidTerrainKind));
             ar.check(
                 std::ranges::all_of(self.m_overlays, [](std::uint8_t v) { return v <= kTileOverlayMax; }));
+            ar.check(std::ranges::all_of(self.m_locks, [](std::uint8_t v) { return v <= kTileLockMax; }));
         }
     }
 

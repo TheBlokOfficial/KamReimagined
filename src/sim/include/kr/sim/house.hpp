@@ -1,0 +1,28 @@
+#pragma once
+
+#include <cstdint>
+
+namespace kr::sim {
+
+    // A finished house (ADR-0007 point 2). `type` is the id of data::HouseTypeDefinition. (x, y) is KaM
+    // Remake's house position in 0-based tiles: plan tile [kHousePlanPositionRow][kHousePlanPositionColumn]
+    // (data/house_types.hpp); footprint and entrance follow from the type's plan. Workers, wares and damage
+    // join later.
+    struct House {
+        std::uint8_t type = 0;
+        std::uint8_t owner = 0; // player index
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+
+        friend bool operator==(const House&, const House&) = default;
+
+        // Archive description (core/archive.hpp). The type is checked against the type table by World.
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.type);
+            ar.value(self.owner);
+            ar.value(self.x);
+            ar.value(self.y);
+        }
+    };
+
+}

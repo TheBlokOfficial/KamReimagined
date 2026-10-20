@@ -31,7 +31,7 @@ namespace {
     }
 
     World sampleWorld() {
-        World world(sampleTerrain());
+        World world(sampleTerrain(), {});
         world.enqueue(SetVertexHeight{.x = 1, .y = 1, .height = 200});
         world.tick();
         world.tick();
@@ -39,7 +39,8 @@ namespace {
     }
 
     // A hand-written 1x1 terrain stream (2x2 vertices).
-    std::vector<std::byte> rawTerrain(std::int32_t width, std::uint8_t kind, std::uint8_t overlay) {
+    std::vector<std::byte> rawTerrain(std::int32_t width, std::uint8_t kind, std::uint8_t overlay,
+                                      std::uint8_t lock = 0) {
         BinaryWriter writer;
         writer.writeMarker("terrain");
         writer.writeI32(width);
@@ -50,6 +51,7 @@ namespace {
         writer.writeBytes(kinds);
         writer.writeBytes(std::vector<std::byte>{std::byte{255}});
         writer.writeBytes(std::vector<std::byte>{std::byte{overlay}});
+        writer.writeBytes(std::vector<std::byte>{std::byte{lock}});
         return writer.takeBuffer();
     }
 
@@ -86,9 +88,12 @@ TEST_CASE("Terrain load rejects invalid content and keeps the terrain unchanged"
 
     CHECK(loadState(rawTerrain(0, 1, 0), terrain) == ReadError::InvalidValue);
     CHECK(loadState(rawTerrain(Terrain::kMaxEdge + 1, 1, 0), terrain) == ReadError::InvalidValue);
-    CHECK(loadState(rawTerrain(1, 30, 0), terrain) == ReadError::InvalidValue); // unknown kind
-    CHECK(loadState(rawTerrain(1, 1, 6), terrain) == ReadError::InvalidValue);  // unknown overlay
-    CHECK(loadState(rawTerrain(2, 1, 0), terrain) == ReadError::InvalidValue);  // arrays too short for 2x1
+    CHECK(loadState(rawTerrain(1, 30, 0), terrain) == ReadError::InvalidValue);   // unknown kind
+    CHECK(loadState(rawTerrain(1, 1, 6), terrain) == ReadError::InvalidValue);    // unknown overlay
+    CHECK(loadState(rawTerrain(1, 1, 0, 1), terrain) == ReadError::None);         // House lock
+    CHECK(loadState(rawTerrain(1, 1, 0, 2), terrain) == ReadError::InvalidValue); // unknown lock
+    REQUIRE(loadState(before, terrain) == ReadError::None);
+    CHECK(loadState(rawTerrain(2, 1, 0), terrain) == ReadError::InvalidValue); // arrays too short for 2x1
 
     auto truncated = saveState(terrain);
     truncated.pop_back();
@@ -101,7 +106,7 @@ TEST_CASE("World save, load and save give the same bytes and hash", "[sim][world
     const World original = sampleWorld();
     const auto bytes = saveState(original);
 
-    World loaded(Terrain(1, 1));
+    World loaded(Terrain(1, 1), {});
     REQUIRE(loadState(bytes, loaded) == ReadError::None);
     CHECK(saveState(loaded) == bytes);
     CHECK(hashOfState(loaded) == hashOfState(original));
@@ -117,7 +122,7 @@ TEST_CASE("World save, load and save give the same bytes and hash", "[sim][world
 }
 
 TEST_CASE("World load rejects a wrong marker or a truncated stream", "[sim][world][archive]") {
-    World world(Terrain(2, 2));
+    World world(Terrain(2, 2), {});
     world.tick();
     const auto before = saveState(world);
 

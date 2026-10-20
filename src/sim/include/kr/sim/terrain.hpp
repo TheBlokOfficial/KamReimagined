@@ -27,6 +27,16 @@ namespace kr::sim {
 
     inline constexpr std::uint8_t kTileOverlayMax = static_cast<std::uint8_t>(TileOverlay::Road);
 
+    // What occupies a tile (KaM Remake TKMTileLock, ADR-0007 point 2). Fenced and Digged join with
+    // construction. A vertex may change height only while none of its 4 tiles is House: that is derived from
+    // the locks, never stored.
+    enum class TileLock : std::uint8_t {
+        None = 0,
+        House = 1,
+    };
+
+    inline constexpr std::uint8_t kTileLockMax = static_cast<std::uint8_t>(TileLock::House);
+
     // Read-only snapshot of the terrain for render and game code; valid until the owning Terrain is resized
     // or destroyed (tick() never resizes). Vertex arrays are row-major, (width + 1) * (height + 1) entries;
     // tile arrays are row-major, width * height entries.
@@ -37,6 +47,7 @@ namespace kr::sim {
         std::span<const std::uint8_t> kinds;    // TerrainKind values
         std::span<const std::uint8_t> objects;  // per tile: map object id or Terrain::kNoObject
         std::span<const std::uint8_t> overlays; // per tile: TileOverlay values
+        std::span<const std::uint8_t> locks;    // per tile: TileLock values
 
         [[nodiscard]] constexpr std::int32_t vertexWidth() const noexcept { return width + 1; }
         [[nodiscard]] constexpr std::int32_t vertexHeight() const noexcept { return height + 1; }
@@ -71,8 +82,8 @@ namespace kr::sim {
         static constexpr std::int32_t kMaxEdge =
             1024; // largest supported map edge in tiles (ADR-0004, point 12)
 
-        // Flat terrain: height 0, kind Grass, no objects, no overlays. Precondition: 1 <= width, height <=
-        // kMaxEdge (asserts; release clamps).
+        // Flat terrain: height 0, kind Grass, no objects, no overlays, no locks. Precondition: 1 <= width,
+        // height <= kMaxEdge (asserts; release clamps).
         Terrain(std::int32_t width, std::int32_t height);
 
         [[nodiscard]] std::int32_t width() const noexcept { return m_width; }
@@ -115,6 +126,9 @@ namespace kr::sim {
         [[nodiscard]] TileOverlay overlayAt(std::int32_t x, std::int32_t y) const noexcept {
             return static_cast<TileOverlay>(m_overlays[tileIndex(x, y)]);
         }
+        [[nodiscard]] TileLock lockAt(std::int32_t x, std::int32_t y) const noexcept {
+            return static_cast<TileLock>(m_locks[tileIndex(x, y)]);
+        }
 
         // Every byte value is a valid height (0..kMaxHeight).
         void setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
@@ -123,19 +137,22 @@ namespace kr::sim {
         void setTileObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept;
         // Precondition: a TileOverlay enumerator (asserts; release stores None).
         void setTileOverlay(std::int32_t x, std::int32_t y, TileOverlay overlay) noexcept;
+        // Precondition: a TileLock enumerator (asserts; release stores None).
+        void setTileLock(std::int32_t x, std::int32_t y, TileLock lock) noexcept;
 
         [[nodiscard]] std::span<const std::uint8_t> heights() const noexcept { return m_heights; }
         [[nodiscard]] std::span<const std::uint8_t> kinds() const noexcept { return m_kinds; }
         [[nodiscard]] std::span<const std::uint8_t> objects() const noexcept { return m_objects; }
         [[nodiscard]] std::span<const std::uint8_t> overlays() const noexcept { return m_overlays; }
+        [[nodiscard]] std::span<const std::uint8_t> locks() const noexcept { return m_locks; }
 
         [[nodiscard]] TerrainView view() const noexcept {
-            return {m_width, m_height, m_heights, m_kinds, m_objects, m_overlays};
+            return {m_width, m_height, m_heights, m_kinds, m_objects, m_overlays, m_locks};
         }
 
         // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive
         // and HashArchive. A load is rejected unless the edges are in 1..kMaxEdge, the arrays match them and
-        // every kind and overlay is known; a failed load leaves `self` unchanged.
+        // every kind, overlay and lock is known; a failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -150,6 +167,7 @@ namespace kr::sim {
         std::vector<std::uint8_t> m_kinds;
         std::vector<std::uint8_t> m_objects;  // per tile
         std::vector<std::uint8_t> m_overlays; // per tile
+        std::vector<std::uint8_t> m_locks;    // per tile
     };
 
 }

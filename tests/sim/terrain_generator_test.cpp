@@ -174,7 +174,7 @@ TEST_CASE("generateTerrain output is pinned for a small seed", "[sim][terrain]")
     // Golden value: any change to the generator, the RNG or the hash layout changes it. Update it only on
     // purpose.
     const Terrain terrain = generateTerrain({.width = 16, .height = 16, .seed = 42});
-    CHECK(terrainHash(terrain) == 0x389000B9E562FDCAULL);
+    CHECK(terrainHash(terrain) == 0x4A04433CE1B16A15ULL);
 }
 
 TEST_CASE("generateTerrain gives different terrain for different seeds", "[sim][terrain]") {
