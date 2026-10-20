@@ -14,11 +14,13 @@
 namespace kr::data {
 
     // House types (assets_src/houses/houses.json, ADR-0007 pkt 1): the data KaM Remake hard-codes instead of
-    // reading it from houses.dat. The list order is fixed; an index into it is the house type.
+    // reading it from houses.dat.
     //
     // File format, one type per line:
-    //   {"houses": [{"key": "sawmill", "scriptId": 0, "plan": ["0000", "0000", "1111", "1211"]},
-    //               {"key": "iron_mine", "scriptId": 4, "plan": [...], "mine": "iron"}, ...]}
+    //   {"houses": [{"id": 0, "key": "sawmill", "scriptId": 0, "plan": ["0000", "0000", "1111", "1211"]},
+    //               {"id": 4, "key": "iron_mine", "scriptId": 4, "plan": [...], "mine": "iron"}, ...]}
+    // `id` is the house type saved in game state, so it never changes once given: ids are unique and cover
+    // 0..N-1, in any file order.
     // `plan` is KaM Remake's PlanYX, rows from the top: 0 = not part of the house, 1 = house tile, 2 = house
     // tile with the entrance, exactly one and always in the bottom row. `mine` is optional.
 
@@ -37,6 +39,7 @@ namespace kr::data {
     using HousePlan = std::array<std::array<HousePlanTile, kHousePlanSize>, kHousePlanSize>; // [row][column]
 
     struct HouseTypeDefinition {
+        std::uint8_t id = 0;       // index into HouseTypeTable::types
         std::string key;           // snake_case, e.g. "swine_farm"
         std::uint8_t scriptId = 0; // 0-based id in KaM mission scripts and houses.dat
         HousePlan plan{};
@@ -52,9 +55,9 @@ namespace kr::data {
     };
 
     struct HouseTypeTable {
-        std::vector<HouseTypeDefinition> types; // in file order
+        std::vector<HouseTypeDefinition> types; // indexed by id
 
-        // Index into `types` of the type with this script id; nullopt when no type has it.
+        // Id of the type with this script id; nullopt when no type has it.
         [[nodiscard]] std::optional<std::size_t> typeOfScriptId(std::uint8_t scriptId) const noexcept;
     };
 

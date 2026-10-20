@@ -2,6 +2,7 @@
 
 #include <kr/data/house_types.hpp>
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -75,7 +76,8 @@ namespace kr::data {
         bool readType(const JsonValue& entry, HouseTypeDefinition& type, JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a house type", error) ||
-                !checkKeys(entry, {"key", "scriptId", "plan", "mine"}, error) ||
+                !checkKeys(entry, {"id", "key", "scriptId", "plan", "mine"}, error) ||
+                !readIntegerMember(entry, "id", type.id, error) ||
                 !readStringMember(entry, "key", key, error) ||
                 !readIntegerMember(entry, "scriptId", type.scriptId, error, std::uint8_t{0},
                                    static_cast<std::uint8_t>(kHouseScriptIdCount - 1)) ||
@@ -101,6 +103,31 @@ namespace kr::data {
                         return false;
                     }
                 }
+            }
+            return true;
+        }
+
+        // Ids are saved in game state, so they are explicit and must cover 0..N-1 exactly once; the file
+        // order does not matter. Returns the types ordered by id.
+        bool orderById(const std::vector<JsonValue>& entries, std::vector<HouseTypeDefinition>& types,
+                       JsonError& error) {
+            std::vector<std::optional<HouseTypeDefinition>> slots(types.size());
+            for (std::size_t i = 0; i < types.size(); ++i) {
+                const std::size_t id = types[i].id;
+                if (id >= slots.size()) {
+                    error = entries[i].error("house id " + std::to_string(id) + " outside 0.." +
+                                             std::to_string(slots.size() - 1) + " (ids must be dense)");
+                    return false;
+                }
+                if (slots[id]) {
+                    error = entries[i].error("house id " + std::to_string(id) + " is already used by '" +
+                                             slots[id]->key + "'");
+                    return false;
+                }
+                slots[id] = std::move(types[i]);
+            }
+            for (std::size_t id = 0; id < slots.size(); ++id) {
+                types[id] = std::move(*slots[id]);
             }
             return true;
         }
@@ -153,7 +180,8 @@ namespace kr::data {
                 return failure(std::move(error));
             }
         }
-        if (!checkUnique(entries, result.table.types, error)) {
+        if (!checkUnique(entries, result.table.types, error) ||
+            !orderById(entries, result.table.types, error)) {
             return failure(std::move(error));
         }
         return result;

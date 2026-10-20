@@ -17,7 +17,7 @@ namespace {
     }
 
     std::string withPlan(const std::string& plan) {
-        return houseJson(R"({"key": "a", "scriptId": 0, "plan": )" + plan + "}");
+        return houseJson(R"({"id": 0, "key": "a", "scriptId": 0, "plan": )" + plan + "}");
     }
 
 }
@@ -29,8 +29,11 @@ TEST_CASE("houses.json lists the 29 KaM house types in script id order", "[data]
     const auto& table = read.table;
     REQUIRE(table.types.size() == 29);
 
-    for (std::size_t i = 1; i < table.types.size(); ++i) {
-        CHECK(table.types[i - 1].scriptId < table.types[i].scriptId);
+    for (std::size_t i = 0; i < table.types.size(); ++i) {
+        CHECK(table.types[i].id == i);
+        if (i > 0) {
+            CHECK(table.types[i - 1].scriptId < table.types[i].scriptId);
+        }
     }
     CHECK(table.types.front().key == "sawmill");
     CHECK(table.types.back().key == "marketplace");
@@ -62,7 +65,7 @@ TEST_CASE("houses.json lists the 29 KaM house types in script id order", "[data]
 
 TEST_CASE("parseHouseTypes reads a type", "[data][houses]") {
     const auto read = parseHouseTypes(
-        houseJson(R"({"key": "gold_mine", "scriptId": 5, "plan": ["0000", "0000", "0010", "0120"],
+        houseJson(R"({"id": 0, "key": "gold_mine", "scriptId": 5, "plan": ["0000", "0000", "0010", "0120"],
                       "mine": "gold"})"));
     INFO(read.error.toString());
     REQUIRE(read.ok());
@@ -96,25 +99,43 @@ TEST_CASE("parseHouseTypes rejects bad keys, ids and mines", "[data][houses]") {
     const std::string plan = R"("plan": ["0000", "0000", "0000", "0002"])";
     const auto type = [&](const std::string& fields) { return "{" + fields + ", " + plan + "}"; };
 
-    CHECK(parseHouseTypes(houseJson(type(R"("key": "a", "scriptId": 29)"))).ok());
-    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("key": "a", "scriptId": 30)"))).ok());
-    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("key": "", "scriptId": 1)"))).ok());
-    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("scriptId": 1)"))).ok());
-    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("key": "a", "scriptId": 1, "size": 2)"))).ok());
-    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("key": "a", "scriptId": 1, "mine": "coal")"))).ok());
-    CHECK(parseHouseTypes(houseJson(type(R"("key": "a", "scriptId": 1, "mine": "iron")"))).ok());
+    CHECK(parseHouseTypes(houseJson(type(R"("id": 0, "key": "a", "scriptId": 29)"))).ok());
+    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("id": 0, "key": "a", "scriptId": 30)"))).ok());
+    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("id": 0, "key": "", "scriptId": 1)"))).ok());
+    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("id": 0, "scriptId": 1)"))).ok());
+    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("key": "a", "scriptId": 1)"))).ok()); // no id
+    CHECK_FALSE(parseHouseTypes(houseJson(type(R"("id": 0, "key": "a", "scriptId": 1, "size": 2)"))).ok());
+    CHECK_FALSE(
+        parseHouseTypes(houseJson(type(R"("id": 0, "key": "a", "scriptId": 1, "mine": "coal")"))).ok());
+    CHECK(parseHouseTypes(houseJson(type(R"("id": 0, "key": "a", "scriptId": 1, "mine": "iron")"))).ok());
 
-    const auto sameKey = parseHouseTypes(
-        houseJson(type(R"("key": "a", "scriptId": 1)") + ", " + type(R"("key": "a", "scriptId": 2)")));
+    const auto two = [&](const std::string& first, const std::string& second) {
+        return parseHouseTypes(houseJson(type(first) + ", " + type(second)));
+    };
+    const auto sameKey =
+        two(R"("id": 0, "key": "a", "scriptId": 1)", R"("id": 1, "key": "a", "scriptId": 2)");
     CHECK_FALSE(sameKey.ok());
     CHECK(sameKey.error.message.find("'a'") != std::string::npos);
-    const auto sameId = parseHouseTypes(
-        houseJson(type(R"("key": "a", "scriptId": 1)") + ", " + type(R"("key": "b", "scriptId": 1)")));
-    CHECK_FALSE(sameId.ok());
-    CHECK(sameId.error.line == 1);
-    CHECK(parseHouseTypes(
-              houseJson(type(R"("key": "a", "scriptId": 1)") + ", " + type(R"("key": "b", "scriptId": 2)")))
-              .ok());
+    const auto sameScriptId =
+        two(R"("id": 0, "key": "a", "scriptId": 1)", R"("id": 1, "key": "b", "scriptId": 1)");
+    CHECK_FALSE(sameScriptId.ok());
+    CHECK(sameScriptId.error.line == 1);
+    CHECK(two(R"("id": 0, "key": "a", "scriptId": 1)", R"("id": 1, "key": "b", "scriptId": 2)").ok());
+
+    // Ids are unique and dense, in any file order; the table is indexed by id.
+    const auto reversed =
+        two(R"("id": 1, "key": "a", "scriptId": 1)", R"("id": 0, "key": "b", "scriptId": 2)");
+    REQUIRE(reversed.ok());
+    CHECK(reversed.table.types[0].key == "b");
+    CHECK(reversed.table.types[1].key == "a");
+    CHECK(reversed.table.typeOfScriptId(1) == std::optional<std::size_t>{1});
+    const auto sameTypeId =
+        two(R"("id": 0, "key": "a", "scriptId": 1)", R"("id": 0, "key": "b", "scriptId": 2)");
+    CHECK_FALSE(sameTypeId.ok());
+    CHECK(sameTypeId.error.message.find("already used by 'a'") != std::string::npos);
+    const auto gap = two(R"("id": 0, "key": "a", "scriptId": 1)", R"("id": 2, "key": "b", "scriptId": 2)");
+    CHECK_FALSE(gap.ok());
+    CHECK(gap.error.message.find("dense") != std::string::npos);
 
     CHECK_FALSE(parseHouseTypes(R"({"houses": {}})").ok());
     CHECK_FALSE(parseHouseTypes(R"({"types": []})").ok());
