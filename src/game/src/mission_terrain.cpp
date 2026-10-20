@@ -17,7 +17,6 @@ namespace kr::game::detail {
         constexpr std::uint8_t kCustomKind = 0;
         constexpr std::uint8_t kStoreScriptId = 11;
         constexpr std::int32_t kNoHouseScriptId = 26; // a hole in KaM Remake HOUSE_ID_TO_TYPE (htNone)
-        constexpr std::int32_t kMarketScriptId = 29;  // no houses.dat record yet (ADR-0007 point 1)
         constexpr std::uint8_t kAllCorners = 0b1111;
 
         enum class FieldType : std::uint8_t { Corn, Wine };
@@ -189,10 +188,10 @@ namespace kr::game::detail {
                                                   "): " + std::string(problem));
             }
 
-            // KaM Remake HOUSE_ID_TO_TYPE: nullopt for ids without a type we can place.
+            // KaM Remake HOUSE_ID_TO_TYPE: nullopt for ids without a type we can place. Precondition:
+            // scriptId in 0..kHouseScriptIdCount - 1.
             [[nodiscard]] std::optional<std::size_t> houseTypeOf(std::int32_t scriptId) const noexcept {
-                if (scriptId < 0 || scriptId >= data::kHouseScriptIdCount || scriptId == kNoHouseScriptId ||
-                    scriptId == kMarketScriptId) {
+                if (scriptId == kNoHouseScriptId) {
                     return std::nullopt;
                 }
                 return m_rules.houses.typeOfScriptId(static_cast<std::uint8_t>(scriptId));
@@ -204,14 +203,14 @@ namespace kr::game::detail {
                 const auto scriptId = command.param(0);
                 const auto x = command.param(1);
                 const auto y = command.param(2);
-                if (!scriptId || !x || !y || !isPointInMap(*x, *y)) {
-                    return; // KaM Remake skips these without a word
+                // KaM Remake skips these without a word, an id outside its table included.
+                if (!scriptId || !x || !y || !isPointInMap(*x, *y) || *scriptId < 0 ||
+                    *scriptId >= data::kHouseScriptIdCount) {
+                    return;
                 }
                 std::string_view problem;
                 const std::optional<std::size_t> type = houseTypeOf(*scriptId);
-                if (*scriptId == kMarketScriptId) {
-                    problem = "the marketplace is not supported yet";
-                } else if (!type) {
+                if (!type) {
                     problem = "no such house type";
                 } else {
                     problem = placeProblem(m_rules.houses.types[*type], {*x, *y});
