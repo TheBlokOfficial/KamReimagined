@@ -47,7 +47,8 @@ kr_add_tests(sim
         sim/world_test.cpp
         sim/pool_test.cpp
         sim/state_archive_test.cpp
-        sim/house_test.cpp)
+        sim/house_test.cpp
+        sim/placement_test.cpp)
 
 # Window-free parts only: tests must not need a display or a GL driver.
 kr_add_tests(platform
