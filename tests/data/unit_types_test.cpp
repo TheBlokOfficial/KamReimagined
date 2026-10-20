@@ -1,0 +1,244 @@
+#include <kr/data/unit_types.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+
+using kr::data::parseUnitTypes;
+using kr::data::UnitAction;
+using kr::data::UnitDirection;
+using kr::data::UnitGroupType;
+using kr::data::UnitKind;
+using kr::data::UnitPassability;
+
+namespace {
+
+    constexpr std::string_view kRender =
+        R"("render": {"stillFrames": [3, 2, 2, 1, 6, 7, 6, 6], "flagOffsets": {)"
+        R"("melee": {"x": [1, 2, 3, 4, 5, 6, 7, 8], "y": [0, 0, 0, 0, 0, 0, 0, -9]},)"
+        R"("antiHorse": {"x": [0, 0, 0, 0, 0, 0, 0, 0], "y": [0, 0, 0, 0, 0, 0, 0, 0]},)"
+        R"("ranged": {"x": [0, 0, 0, 0, 0, 0, 0, 0], "y": [0, 0, 0, 0, 0, 0, 0, 0]},)"
+        R"("mounted": {"x": [0, 0, 0, 0, 0, 0, 0, 0], "y": [0, 0, 0, 0, 0, 0, 0, 0]}},)"
+        R"("fishStages": [{"minFishCount": 5, "action": "work1"}, {"minFishCount": 1, "action": "walk"}]})";
+
+    std::string unitsJson(const std::string& entries, std::string_view render = kRender) {
+        return R"({"units": [)" + entries + "], " + std::string(render) + "}";
+    }
+
+    // A valid citizen with `extra` fields appended (or replacing nothing: keys must not repeat).
+    std::string citizen(const std::string& extra = "", int id = 0, const std::string& key = "a") {
+        return R"({"id": )" + std::to_string(id) + R"(, "key": ")" + key +
+               R"(", "kind": "citizen", "datRecord": )" + std::to_string(id) + R"(, "passability": "walk")" +
+               extra + "}";
+    }
+
+    bool parses(const std::string& json) {
+        return parseUnitTypes(json).ok();
+    }
+
+}
+
+TEST_CASE("units.json maps both script id tables to unit types (T1)", "[data][units]") {
+    const auto read = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    const auto& table = read.table;
+    REQUIRE(table.types.size() == 36);
+    const auto keyOf = [&](std::optional<std::size_t> id) {
+        return id ? table.types[*id].key : std::string("-");
+    };
+
+    // SET_UNIT and SET_GROUP agree on 0..23 (citizens and TSK warriors).
+    for (std::uint8_t id = 0; id < 24; ++id) {
+        CHECK(table.typeOfScriptUnitId(id) == std::optional<std::size_t>(id));
+        CHECK(table.typeOfScriptGroupId(id) == std::optional<std::size_t>(id));
+    }
+    constexpr std::array<std::string_view, 8> kAnimals{"wolf", "fish",        "watersnake", "seastar",
+                                                       "crab", "waterflower", "waterleaf",  "duck"};
+    for (std::uint8_t i = 0; i < 8; ++i) {
+        CHECK(keyOf(table.typeOfScriptUnitId(static_cast<std::uint8_t>(24 + i))) == kAnimals[i]);
+        CHECK(keyOf(table.typeOfScriptGroupId(static_cast<std::uint8_t>(30 + i))) == kAnimals[i]);
+    }
+    constexpr std::array<std::string_view, 4> kTpr{"rebel", "rogue", "warrior", "vagabond"};
+    for (std::uint8_t i = 0; i < 4; ++i) {
+        CHECK(keyOf(table.typeOfScriptGroupId(static_cast<std::uint8_t>(24 + i))) == kTpr[i]);
+    }
+    CHECK_FALSE(table.typeOfScriptGroupId(28));
+    CHECK_FALSE(table.typeOfScriptGroupId(29));
+    CHECK_FALSE(table.typeOfScriptGroupId(38));
+    CHECK_FALSE(table.typeOfScriptUnitId(32));
+
+    std::size_t warriors = 0;
+    for (const auto& type : table.types) {
+        INFO(type.key);
+        CHECK(type.groupType.has_value() == (type.kind == UnitKind::Warrior));
+        warriors += type.kind == UnitKind::Warrior ? 1 : 0;
+        if (type.kind != UnitKind::Animal) {
+            CHECK(type.passability == UnitPassability::Walk);
+        }
+    }
+    CHECK(warriors == 14);
+    const auto typeNamed = [&](std::string_view key) -> const kr::data::UnitTypeDefinition& {
+        for (const auto& type : table.types) {
+            if (type.key == key) {
+                return type;
+            }
+        }
+        FAIL("no type " << key);
+        return table.types.front();
+    };
+    CHECK(typeNamed("duck").passability == UnitPassability::Fish);
+    CHECK(typeNamed("crab").passability == UnitPassability::Crab);
+    CHECK(typeNamed("wolf").passability == UnitPassability::Wolf);
+    CHECK(typeNamed("watersnake").passability == UnitPassability::Fish);
+    CHECK(typeNamed("wolf").datRecord == 30);
+    CHECK(typeNamed("rogue").groupType == UnitGroupType::Ranged);
+    CHECK(typeNamed("rebel").groupType == UnitGroupType::AntiHorse);
+    CHECK(typeNamed("vagabond").groupType == UnitGroupType::Mounted);
+    CHECK(typeNamed("warrior").groupType == UnitGroupType::Melee);
+
+    const auto& render = table.render;
+    CHECK(render.stillFrames == std::array<std::uint8_t, 8>{3, 2, 2, 1, 6, 7, 6, 6});
+    CHECK(render.flagOffset(UnitGroupType::Melee, UnitDirection::N).x == 10);
+    CHECK(render.flagOffset(UnitGroupType::Mounted, UnitDirection::SW).y == 2);
+    CHECK(render.flagOffset(UnitGroupType::AntiHorse, UnitDirection::W).x == 10);
+    CHECK(render.fishAction(10) == UnitAction::Work1);
+    CHECK(render.fishAction(9) == UnitAction::Work1);
+    CHECK(render.fishAction(8) == UnitAction::Die);
+    CHECK(render.fishAction(5) == UnitAction::Special);
+    CHECK(render.fishAction(4) == UnitAction::Work);
+    CHECK(render.fishAction(1) == UnitAction::Walk);
+}
+
+TEST_CASE("parseUnitTypes reads a type and the render section", "[data][units]") {
+    const auto read = parseUnitTypes(unitsJson(
+        R"({"id": 0, "key": "knight", "kind": "warrior", "datRecord": 22, "scriptGroupId": 37, )"
+        R"("passability": "walk", "groupType": "mounted", "statPatches": [{"field": "speed", "from": 39, "to": 40}]})"));
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    const auto& type = read.table.types.at(0);
+    CHECK(type.key == "knight");
+    CHECK(type.datRecord == 22);
+    CHECK_FALSE(type.scriptUnitId);
+    CHECK(type.scriptGroupId == std::uint8_t{37});
+    CHECK(type.groupType == UnitGroupType::Mounted);
+    REQUIRE(type.statPatches.size() == 1);
+    CHECK(type.statPatches[0].field == kr::data::UnitStatField::Speed);
+    CHECK(type.statPatches[0].to == 40);
+    CHECK(read.table.render.flagOffset(UnitGroupType::Melee, UnitDirection::NW).y == -9);
+    CHECK(read.table.render.fishAction(0) == UnitAction::Walk);
+}
+
+TEST_CASE("parseUnitTypes rejects bad types", "[data][units]") {
+    CHECK(parses(unitsJson(citizen())));
+    CHECK(parses(unitsJson(citizen(R"(, "scriptUnitId": 31, "scriptGroupId": 37)"))));
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "scriptUnitId": 32)"))));
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "scriptGroupId": 38)"))));
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "groupType": "melee")")))); // only warriors
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "colour": 1)"))));          // unknown key
+    CHECK_FALSE(parses(unitsJson(R"({"id": 0, "key": "a", "kind": "warrior", "datRecord": 14, )"
+                                 R"("passability": "walk"})"))); // warrior without groupType
+    CHECK_FALSE(
+        parses(unitsJson(R"({"id": 0, "key": "a", "kind": "pet", "datRecord": 0, "passability": "walk"})")));
+    CHECK_FALSE(parses(
+        unitsJson(R"({"id": 0, "key": "a", "kind": "animal", "datRecord": 30, "passability": "air"})")));
+    for (const int slot : {28, 29, 38, 40, 41}) {
+        CHECK_FALSE(parses(unitsJson(R"({"id": 0, "key": "a", "kind": "animal", "datRecord": )" +
+                                     std::to_string(slot) + R"(, "passability": "wolf"})")));
+    }
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "statPatches": [{"field": "luck", "from": 1, "to": 2}])"))));
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "statPatches": [{"field": "sight", "from": 1}])"))));
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "statPatches": [{"field": "sight", "from": 1, "to": 2}, )"
+                                         R"({"field": "sight", "from": 2, "to": 3}])"))));
+}
+
+TEST_CASE("parseUnitTypes rejects repeated and gapped ids", "[data][units]") {
+    CHECK(parses(unitsJson(citizen("", 1, "b") + ", " + citizen("", 0, "a"))));       // file order is free
+    CHECK_FALSE(parses(unitsJson(citizen("", 0, "a") + ", " + citizen("", 2, "b")))); // gap
+    CHECK_FALSE(parses(unitsJson(citizen("", 0, "a") + ", " + citizen("", 1, "a")))); // key
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "scriptUnitId": 3)", 0, "a") + ", " +
+                                 citizen(R"(, "scriptUnitId": 3)", 1, "b"))));
+    const auto group = parseUnitTypes(unitsJson(citizen(R"(, "scriptGroupId": 3)", 0, "a") + ", " +
+                                                citizen(R"(, "scriptGroupId": 3)", 1, "b")));
+    CHECK_FALSE(group.ok());
+    CHECK(group.error.message == "'scriptGroupId' of 'b' is already used by 'a'");
+    CHECK(parses(unitsJson(citizen(R"(, "scriptUnitId": 3)", 0, "a") + ", " +
+                           citizen(R"(, "scriptGroupId": 3)", 1, "b")))); // separate numberings
+}
+
+TEST_CASE("parseUnitTypes rejects a bad render section", "[data][units]") {
+    const auto withRender = [](const std::string& render) { return parses(unitsJson(citizen(), render)); };
+    const std::string flags = R"("flagOffsets": {"melee": {"x": [0,0,0,0,0,0,0,0], "y": [0,0,0,0,0,0,0,0]}, )"
+                              R"("antiHorse": {"x": [0,0,0,0,0,0,0,0], "y": [0,0,0,0,0,0,0,0]}, )"
+                              R"("ranged": {"x": [0,0,0,0,0,0,0,0], "y": [0,0,0,0,0,0,0,0]}, )"
+                              R"("mounted": {"x": [0,0,0,0,0,0,0,0], "y": [0,0,0,0,0,0,0,0]}})";
+    const std::string still = R"("stillFrames": [3, 2, 2, 1, 6, 7, 6, 6])";
+    const std::string fish = R"("fishStages": [{"minFishCount": 1, "action": "walk"}])";
+    CHECK(withRender(R"("render": {)" + still + ", " + flags + ", " + fish + "}"));
+    CHECK_FALSE(withRender(R"("other": 1)"));                              // no render
+    CHECK_FALSE(withRender(R"("render": {)" + flags + ", " + fish + "}")); // no stillFrames
+    CHECK_FALSE(
+        withRender(R"("render": {"stillFrames": [3, 2, 2, 1, 6, 7, 6], )" + flags + ", " + fish + "}"));
+    CHECK_FALSE(
+        withRender(R"("render": {"stillFrames": [3, 2, 2, 1, 6, 7, 6, 30], )" + flags + ", " + fish + "}"));
+    CHECK_FALSE(withRender(R"("render": {)" + still + ", " + fish + "}")); // no flagOffsets
+    CHECK_FALSE(withRender(R"("render": {)" + still +
+                           R"(, "flagOffsets": {"melee": {"x": [0,0,0,0,0,0,0,0], )"
+                           R"("y": [0,0,0,0,0,0,0,0]}}, )" +
+                           fish + "}")); // missing groups
+    CHECK_FALSE(withRender(R"("render": {)" + still + ", " + flags + R"(, "fishStages": []})"));
+    CHECK_FALSE(
+        withRender(R"("render": {)" + still + ", " + flags +
+                   R"(, "fishStages": [{"minFishCount": 3, "action": "walk"}]})")); // does not end at 1
+    CHECK_FALSE(withRender(R"("render": {)" + still + ", " + flags +
+                           R"(, "fishStages": [{"minFishCount": 1, "action": "walk"}, )"
+                           R"({"minFishCount": 2, "action": "die"}]})")); // not descending
+    CHECK_FALSE(withRender(R"("render": {)" + still + ", " + flags +
+                           R"(, "fishStages": [{"minFishCount": 1, "action": "swim"}]})"));
+}
+
+TEST_CASE("applyStatPatches patches only the original value", "[data][units]") {
+    const auto read = parseUnitTypes(unitsJson(
+        citizen(
+            R"(, "statPatches": [{"field": "sight", "from": 9, "to": 13}, {"field": "attack", "from": 40, "to": 35}])",
+            0, "a") +
+        ", " + citizen(R"(, "statPatches": [{"field": "speed", "from": 39, "to": 40}])", 1, "b")));
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    kr::data::UnitDatFile file;
+    file.records.resize(2);
+    file.records[0].stats.sight = 9;
+    file.records[0].stats.attack = 41; // modded: kept
+    file.records[1].stats.speed = 39;
+    const auto warnings = kr::data::applyStatPatches(read.table, file);
+    CHECK(file.records[0].stats.sight == 13);
+    CHECK(file.records[0].stats.attack == 41);
+    CHECK(file.records[1].stats.speed == 40);
+    REQUIRE(warnings.size() == 1);
+    CHECK(warnings[0] == "unit 'a': attack is 41 in unit.dat, not 40; kept instead of 35");
+
+    // Second pass: sight is already 13 and attack still 41 (two warnings), and the record of 'b' is missing.
+    file.records.resize(1);
+    const auto second = kr::data::applyStatPatches(read.table, file);
+    REQUIRE(second.size() == 3);
+    CHECK(second[2] == "unit 'b': unit.dat has no record 1, stat patches not applied");
+    CHECK(file.records[0].stats.sight == 13);
+}
+
+TEST_CASE("stillStep picks Step[stillFrame mod Count]", "[data][units]") {
+    kr::data::AnimLoop loop;
+    CHECK(kr::data::stillStep(loop, 6) == -1); // empty loop draws nothing
+    loop.count = 4;
+    loop.steps = {10, 11, -1, 13};
+    CHECK(kr::data::stillStep(loop, 1) == 11);
+    CHECK(kr::data::stillStep(loop, 6) == -1); // 6 mod 4 = 2, a hole: nothing is drawn (O3)
+    CHECK(kr::data::stillStep(loop, 7) == 13);
+    loop.count = 1;
+    loop.steps[0] = -1; // KaM's "no animation" placeholder
+    CHECK(kr::data::stillStep(loop, 3) == -1);
+}
