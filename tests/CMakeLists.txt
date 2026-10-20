@@ -87,7 +87,9 @@ kr_add_tests(game
 target_compile_definitions(kr_game_tests PRIVATE
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
     KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
-    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects")
+    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
+    KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
+    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players")
 
 # A real campaign map through game and render; same GPU rules as kr_render_gpu_tests.
 add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp)

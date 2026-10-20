@@ -1,35 +1,60 @@
 #pragma once
 
+#include <kr/data/color.hpp>
+#include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/map_object_rules.hpp>
 #include <kr/data/mission_script.hpp>
+#include <kr/data/palette.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/terrain.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace kr::game {
 
+    // KaM Remake MAX_HANDS: player numbers a mission may use (SET_CURR_PLAYER 0..26).
+    inline constexpr std::size_t kMaxPlayers = 27;
+
+    // A finished house a mission placed, for sim::World::insertBuiltHouse (ADR-0007 point 3).
+    struct MissionHouse {
+        std::uint8_t type = 0;  // data::HouseTypeDefinition::id
+        std::uint8_t owner = 0; // player
+        std::int32_t x = 0;     // house position in 0-based tiles (sim::House)
+        std::int32_t y = 0;
+
+        friend bool operator==(const MissionHouse&, const MissionHouse&) = default;
+    };
+
     // A KaM / KaM Remake map turned into game state (ADR-0006, point 9): the simulation terrain plus the look
-    // saved in the file, which belongs to the presentation side and goes to render.
+    // saved in the file, which belongs to the presentation side and goes to render. With a mission, also its
+    // houses (their tiles are not locked yet: World::insertBuiltHouse does that) and the player colours;
+    // without one, no houses and all colours black (the caller has the defaults).
     struct OriginalMap {
         sim::Terrain terrain;
         render::SavedTerrainLook look;
+        std::vector<MissionHouse> houses;                 // in mission order
+        std::array<data::Rgb8, kMaxPlayers> playerColors; // flag colour of each player
     };
 
     // What a mission script laid on the map, for diagnostics.
     struct MissionTerrainStats {
-        std::size_t roads = 0;  // SET_STREET / SET_STOCK road tiles inside the map, repeats included
-        std::size_t fields = 0; // SET_FIELD* / SET_WINEFIELD* commands on tiles of the map
+        std::size_t roads = 0;          // SET_STREET / SET_STOCK road tiles inside the map, repeats included
+        std::size_t fields = 0;         // SET_FIELD* / SET_WINEFIELD* commands on tiles of the map
+        std::size_t houses = 0;         // SET_HOUSE / SET_STOCK houses placed
+        std::size_t housesRejected = 0; // SET_HOUSE commands KaM Remake refuses (also in `warnings`)
+        std::vector<std::string> warnings; // KaM Remake's minor mission errors; the mission still loads
     };
 
     struct OriginalMapResult {
@@ -55,17 +80,23 @@ namespace kr::game {
     // Game rules a mission needs to change the terrain, all read from data files.
     struct MissionTerrainRules {
         const data::MapObjectRuleTable& objects;     // map_objects.json: KillByRoad, field stages
-        const data::TerrainKindTable& kinds;         // terrain_kinds.json: factorable kinds
+        const data::TerrainKindTable& kinds;         // terrain_kinds.json: factorable kinds, base tiles
         std::span<const data::TileDefinition> tiles; // KaM Remake tiles.json: corner kinds, corn / wine tiles
         std::span<const data::MapElement> elements;  // KaM Remake mapelem.dat: WineOrCorn objects
+        const data::HouseTypeTable& houses;          // houses.json: plans, mines
+        std::span<const data::Rgb8> playerColors;    // player_colors.json: colours before the mission's
+        const data::Palette* palette;                // pal0.bbm for SET_MAP_COLOR; null = not available
     };
 
     // The same, then what `mission` (the map's .dat) lays on the terrain at mission start, as KaM Remake does
-    // (tile-overlays.md): fields (SET_FIELD, SET_WINEFIELD and their _STAGED forms) replace the saved look's
-    // base tile and set the crop object; roads (SET_STREET, three tiles below SET_STOCK) become Road
-    // overlays, remove WineOrCorn objects and the objects marked KillByRoad, and flatten the terrain under
-    // them. Other commands are ignored, and so are coordinates outside the map. Tiles the tile definitions
-    // do not cover count as neither field nor any terrain kind.
+    // (tile-overlays.md, house-placement.md): fields (SET_FIELD, SET_WINEFIELD and their _STAGED forms)
+    // replace the saved look's base tile and set the crop object; houses (SET_HOUSE if KaM Remake accepts
+    // the place, SET_STOCK always) get a road at the entrance, clear the objects under them and flatten
+    // their plan; roads (SET_STREET, three tiles below SET_STOCK) become Road overlays, remove WineOrCorn
+    // objects and the objects marked KillByRoad, and flatten the terrain under them without moving vertices
+    // of houses. SET_MAP_COLOR / SET_RGB_COLOR set the current player's colour. Other commands are ignored,
+    // and so are coordinates outside the map. Tiles the tile definitions do not cover count as neither field
+    // nor any terrain kind.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions,
                                                     const data::MissionScript& mission,

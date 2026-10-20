@@ -4,23 +4,32 @@
 #include <kr/game/original_map.hpp>
 #include <kr/sim/terrain.hpp>
 
+#include <array>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace kr::game::detail {
 
+    struct MissionTerrainResult {
+        MissionTerrainStats stats;
+        std::vector<MissionHouse> houses;                   // in command order
+        std::array<data::Rgb8, kMaxPlayers> playerColors{}; // defaults, then the mission's colour commands
+    };
+
     // Applies what a mission script lays on the terrain at mission start, in KaM Remake order
-    // (tile-overlays.md): field commands immediately, in script order; then per player in player order, the
-    // roads of SET_STREET / SET_STOCK, which remove field and KillByRoad objects, followed by flattening the
-    // terrain under those roads.
+    // (tile-overlays.md, house-placement.md §3): field and house commands immediately, in script order; then
+    // per player in player order, the roads of SET_STREET / SET_STOCK, which remove field and KillByRoad
+    // objects, followed by flattening the terrain under those roads.
     //
     // `looks` are the saved tile looks (W * H): fields replace a tile's base tile. `remakeHeights` are the
     // raw .map vertex heights ((W + 1) * (H + 1)); flattening runs on them so it rounds exactly like KaM
-    // Remake, and the caller scales the result. Terrain heights are not touched here.
-    [[nodiscard]] MissionTerrainStats applyMissionTerrain(const data::MissionScript& script,
-                                                          const MissionTerrainRules& rules,
-                                                          sim::Terrain& terrain,
-                                                          std::span<data::TileLook> looks,
-                                                          std::span<std::uint8_t> remakeHeights);
+    // Remake, and the caller scales the result. Terrain heights and tile locks are not touched here: house
+    // locks live in this pass only, World::insertBuiltHouse sets them from the result.
+    [[nodiscard]] MissionTerrainResult applyMissionTerrain(const data::MissionScript& script,
+                                                           const MissionTerrainRules& rules,
+                                                           sim::Terrain& terrain,
+                                                           std::span<data::TileLook> looks,
+                                                           std::span<std::uint8_t> remakeHeights);
 
 }

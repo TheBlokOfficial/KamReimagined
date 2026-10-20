@@ -170,8 +170,14 @@ TEST_CASE("the first TSK campaign map shows its mission roads", "[game][gpu][kam
     const auto objectRules = kr::data::readMapObjectRules(KR_OBJECTS_ASSETS_DIR "/map_objects.json");
     const auto overlays = kr::data::readTileOverlayRules(KR_TERRAIN_ASSETS_DIR "/overlays.json");
     REQUIRE((elements.ok() && objectRules.ok() && overlays.ok()));
-    const kr::game::MissionTerrainRules rules{objectRules.table, assets.kinds.table, assets.definitions.tiles,
-                                              elements.elements};
+    const kr::data::HouseTypeTable noHouses;
+    const kr::game::MissionTerrainRules rules{objectRules.table,
+                                              assets.kinds.table,
+                                              assets.definitions.tiles,
+                                              elements.elements,
+                                              noHouses,
+                                              {},
+                                              nullptr};
     std::string note;
     auto loaded = kr::game::loadMapFile(assets.mapPath, assets.transitions.transitions, &rules, note);
     INFO(loaded.error << note);
