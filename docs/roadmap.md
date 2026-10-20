@@ -35,7 +35,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 | Czytniki `.dat` domów i jednostek, importer zasobów | Domy gotowe (sesja 9); zostają jednostki i importer (odłożone) |
 
 ## Ustalenia architekta (D1, aktualne)
-- Sprite'y jednostek bez referencji w `unit.dat` (~1 022, prawdopodobnie machiny oblężnicze) importer zapisuje jako `units/unreferenced/<id>.png`.
+- Sprite'y jednostek bez referencji w `unit.dat` (~1 022, prawdopodobnie machiny oblężnicze) importer nazywa `units/unreferenced/<id>`.
 - Sprite'y obiektów mapy współdzielone między gatunkami: aliasy w JSON-ie definicji, bez duplikowania PNG.
 - `kam-researcher` nie czyta binariów (brak powłoki). Wartości tabel `.dat` weryfikuje kod: czytniki `.dat` ze zrzutem i asercjami pokrycia.
 - glad2 jest wygenerowany raz i dołączony w `third_party/glad/` (generator wymaga Pythona przy configure). Polecenie generatora: `third_party/glad/README.md`.
