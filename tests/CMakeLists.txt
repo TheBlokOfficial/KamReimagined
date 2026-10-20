@@ -51,7 +51,11 @@ kr_add_tests(sim
         sim/pool_test.cpp
         sim/state_archive_test.cpp
         sim/house_test.cpp
-        sim/placement_test.cpp)
+        sim/placement_test.cpp
+        sim/passability_test.cpp
+        sim/walk_connect_test.cpp)
+target_compile_definitions(kr_sim_tests PRIVATE
+    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
 
 # Window-free parts only: tests must not need a display or a GL driver.
 kr_add_tests(platform

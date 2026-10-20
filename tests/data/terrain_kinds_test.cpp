@@ -1,3 +1,4 @@
+#include <kr/data/kam_tiles.hpp>
 #include <kr/data/terrain_kinds.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -5,6 +6,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -135,4 +139,63 @@ TEST_CASE("terrain_kinds.json marks mines, lava, abyss and custom as not factora
     CHECK_FALSE(kr::data::parseTerrainKinds(
                     R"({"kinds": [{"number": 0, "name": "a", "baseTile": 0, "order": 0, "factorable": 1}]})")
                     .ok());
+}
+
+TEST_CASE("parseTerrainKinds reads the optional passability flags", "[data][terrain]") {
+    const auto result = parseTerrainKinds(R"({"kinds": [
+        {"number": 0, "name": "a", "baseTile": 0, "order": 0},
+        {"number": 1, "name": "b", "baseTile": 0, "order": 0, "walkable": true, "water": true, "sand": true,
+         "soil": true, "impassableCorner": true}
+    ]})");
+    REQUIRE(result.ok());
+    const auto& plain = result.table.kinds[0];
+    CHECK_FALSE((plain.walkable || plain.water || plain.sand || plain.soil || plain.impassableCorner));
+    const auto& all = result.table.kinds[1];
+    CHECK((all.walkable && all.water && all.sand && all.soil && all.impassableCorner));
+    CHECK_THAT(
+        parseTerrainKinds(R"({"kinds": [{"number": 0, "name": "a", "baseTile": 0, "order": 0, "soil": 1}]})")
+            .error.message,
+        ContainsSubstring("'soil'"));
+}
+
+TEST_CASE("terrain_kinds.json pins the passability flags of every kind", "[data][terrain]") {
+    const auto read = kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+    REQUIRE(read.ok());
+    // One letter per flag: walkable, water, sand, soil, impassable corner; '-' = false. Values of the base
+    // tiles in KaM Remake's tiles.json (checked against the file by the kam-remake test below).
+    static constexpr const char* kExpected[] = {
+        "W--S-", "W--S-", "W--S-", "W--S-", "W-s--", "W--S-", "W--S-", "W--S-", "W----", "W--S-",
+        "W--S-", "W----", "-w---", "-----", "W----", "W--S-", "W--S-", "W----", "W----", "-----",
+        "-----", "-----", "----X", "W--S-", "W----", "-----", "-----", "-w---", "-w---", "----X",
+    };
+    REQUIRE(read.table.kinds.size() == std::size(kExpected));
+    for (std::size_t kind = 0; kind < read.table.kinds.size(); ++kind) {
+        const auto& info = read.table.kinds[kind];
+        const std::string flags{info.walkable ? 'W' : '-', info.water ? 'w' : '-', info.sand ? 's' : '-',
+                                info.soil ? 'S' : '-', info.impassableCorner ? 'X' : '-'};
+        CHECK(flags == std::string(kExpected[kind]));
+    }
+}
+
+TEST_CASE("terrain_kinds.json passability flags match the base tiles of KaM Remake's tiles.json",
+          "[data][terrain][kam-remake]") {
+    const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (dir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR not set");
+    }
+    const auto kinds = kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+    REQUIRE(kinds.ok());
+    const auto tiles =
+        kr::data::readKamTiles(std::filesystem::path(dir) / "data" / "defines" / "tiles.json", kinds.table);
+    INFO(tiles.error.toString());
+    REQUIRE(tiles.ok());
+    for (const auto& kind : kinds.table.kinds) {
+        INFO(kind.name);
+        REQUIRE(kind.base.tileId < tiles.tiles.size());
+        const auto& tile = tiles.tiles[kind.base.tileId];
+        CHECK(kind.walkable == tile.walkable);
+        CHECK(kind.water == tile.water);
+        CHECK(kind.sand == tile.sand);
+        CHECK(kind.soil == tile.soil);
+    }
 }

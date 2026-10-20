@@ -17,7 +17,8 @@ namespace kr::data {
     // other data files can refer to kinds by name.
     //
     // File format (assets_src/terrain/terrain_kinds.json), one kind per line:
-    //   {"kinds": [{"number": 0, "name": "tkCustom", "baseTile": 0, "order": 0, "factorable": false}, ...]}
+    //   {"kinds": [{"number": 0, "name": "tkCustom", "baseTile": 0, "order": 0, "factorable": false,
+    //               "walkable": true, "soil": true}, ...]}
     // Every kind from 0 to the largest number must appear exactly once, so the table can be indexed by kind
     // without gaps; names must be unique.
     struct TerrainBaseTile {
@@ -31,6 +32,15 @@ namespace kr::data {
         // Optional key, default true. False for kinds whose vertices never pull the average when the terrain
         // under a road is flattened (KaM Remake VerticeIsFactorable: mines, lava, abyss, custom).
         bool factorable = true;
+        // Optional keys, default false: the passability flags of the kind's base tile (KaM Remake tiles.json
+        // Walkable, Water, Sand, Soil), read per corner by sim's passability (unit-placement.md O1).
+        bool walkable = false;
+        bool water = false;
+        bool sand = false;
+        bool soil = false;
+        // Optional key, default false. One corner of this kind leaves a layered tile without any passability
+        // (KaM Remake TileHasParameter: lava, abyss).
+        bool impassableCorner = false;
     };
 
     struct TerrainKindTable {

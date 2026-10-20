@@ -2,6 +2,7 @@
 
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/game/original_map.hpp>
+#include <kr/sim/passability.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
 #include <algorithm>
@@ -92,6 +93,30 @@ namespace kr::game {
             return terrain;
         }
 
+        // Original tiles keep KaM Remake's per-tile passability (ADR-0004 point 3): every tile whose id
+        // tiles.json defines gets the flags of its base tile, layered when a transition layer lies over it
+        // (KaM Remake HasNoLayers, as mission_terrain's isWalkable reads it). Set everywhere, not only where
+        // the corners would derive something else, so the result needs no comparison and is plainly
+        // deterministic.
+        void setTileBases(sim::Terrain& terrain, std::span<const data::TileLook> looks,
+                          std::span<const data::TileDefinition> tiles) {
+            constexpr std::uint8_t kCustomKind = 0;
+            for (std::int32_t y = 0; y < terrain.height(); ++y) {
+                for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                    const data::TileLook& look = looks[terrain.tileIndex(x, y)];
+                    if (look.baseTile >= tiles.size()) {
+                        continue;
+                    }
+                    const data::TileDefinition& tile = tiles[look.baseTile];
+                    const auto flags = static_cast<sim::KindFlags>(
+                        (tile.walkable ? sim::kKindWalkable : 0U) | (tile.water ? sim::kKindWater : 0U) |
+                        (tile.sand ? sim::kKindSand : 0U) | (tile.soil ? sim::kKindSoil : 0U));
+                    const sim::TileBase base{look.layers[0].kind != kCustomKind, flags};
+                    terrain.setTileBase(x, y, sim::encodeTileBase(base));
+                }
+            }
+        }
+
     }
 
     std::uint8_t scaleMapHeight(std::uint8_t remakeHeight) noexcept {
@@ -134,6 +159,8 @@ namespace kr::game {
         result.mission = std::move(applied.stats);
         result.map->houses = std::move(applied.houses);
         result.map->playerColors = applied.playerColors;
+        // After the mission: its fields replace base tiles.
+        setTileBases(terrain, result.map->look.looks, rules.tiles);
         for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
             for (std::int32_t x = 0; x < terrain.vertexWidth(); ++x) {
                 terrain.setVertexHeight(x, y, scaleMapHeight(remakeHeights[terrain.vertexIndex(x, y)]));

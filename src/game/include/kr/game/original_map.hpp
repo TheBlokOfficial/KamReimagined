@@ -97,7 +97,8 @@ namespace kr::game {
     // objects and the objects marked KillByRoad, and flatten the terrain under them without moving vertices
     // of houses. SET_MAP_COLOR / SET_RGB_COLOR set the current player's colour. Other commands are ignored,
     // and so are coordinates outside the map. Tiles the tile definitions do not cover count as neither field
-    // nor any terrain kind.
+    // nor any terrain kind. Every other tile gets the passability base override of its final base tile
+    // (sim::Terrain::tileBaseAt); the overload without a mission has no tile definitions and sets none.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions,
                                                     const data::MissionScript& mission,

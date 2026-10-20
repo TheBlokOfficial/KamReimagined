@@ -22,16 +22,29 @@ namespace kr::data {
         bool readKind(const JsonValue& entry, std::uint8_t& number, TerrainKindInfo& info, JsonError& error) {
             std::string_view name;
             if (!expectObject(entry, "a kind", error) ||
-                !checkKeys(entry, {"number", "name", "baseTile", "order", "factorable"}, error) ||
+                !checkKeys(entry,
+                           {"number", "name", "baseTile", "order", "factorable", "walkable", "water", "sand",
+                            "soil", "impassableCorner"},
+                           error) ||
                 !readIntegerMember(entry, "number", number, error, std::uint8_t{0}, kMaxKind) ||
                 !readStringMember(entry, "name", name, error) ||
                 !readIntegerMember(entry, "baseTile", info.base.tileId, error) ||
                 !readIntegerMember(entry, "order", info.base.order, error)) {
                 return false;
             }
-            if (const JsonValue factorable = entry.find("factorable");
-                factorable.valid() && !readBool(factorable, "'factorable'", info.factorable, error)) {
-                return false;
+            const std::pair<std::string_view, bool*> optionalFlags[] = {
+                {"factorable", &info.factorable},
+                {"walkable", &info.walkable},
+                {"water", &info.water},
+                {"sand", &info.sand},
+                {"soil", &info.soil},
+                {"impassableCorner", &info.impassableCorner},
+            };
+            for (const auto& [key, out] : optionalFlags) {
+                if (const JsonValue value = entry.find(key);
+                    value.valid() && !readBool(value, inQuotes(key), *out, error)) {
+                    return false;
+                }
             }
             info.name = std::string(name);
             return true;

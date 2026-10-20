@@ -1,0 +1,89 @@
+#pragma once
+
+#include <kr/sim/passability.hpp>
+#include <kr/sim/terrain.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace kr::sim {
+
+    // WalkConnect area id of a tile; kNoArea for an impassable tile or a single-tile island, which KaM
+    // Remake's flood fill leaves unnumbered (unit-placement.md O2), so it matches no other tile.
+    using AreaId = std::uint32_t;
+    inline constexpr AreaId kNoArea = 0;
+
+    // KaM Remake UpdateWalkConnect (flood fill variant): tiles reachable from each other through 8-neighbours
+    // passable for `passability` share an id. A diagonal step needs the object on the tile whose top-left
+    // vertex is the shared corner to lack DiagonalBlocked. Ids are 1..count in row-major order of each area's
+    // first tile. Per-tile spans are row-major width * height; `areas` is overwritten. Returns the area
+    // count.
+    AreaId labelWalkConnect(std::int32_t width, std::int32_t height, std::span<const PassabilityMask> flags,
+                            Passability passability, std::span<const std::uint8_t> diagonalBlocked,
+                            std::span<AreaId> areas);
+
+    // Half-open rectangle in tile coordinates: [x0, x1) x [y0, y1).
+    struct TileRect {
+        std::int32_t x0 = 0;
+        std::int32_t y0 = 0;
+        std::int32_t x1 = 0;
+        std::int32_t y1 = 0;
+    };
+
+    // Passabilities of every tile and the WalkConnect ids of each passability (ADR-0008 point 2). Derived
+    // from a Terrain and the rules, so never saved or hashed: owners rebuild it after a load.
+    class PassabilityCache {
+    public:
+        PassabilityCache() = default;
+
+        // Recomputes everything; the heights of `terrain` are in `scale`.
+        void rebuild(const Terrain& terrain, const PassabilityRules& rules,
+                     HeightScale scale = HeightScale::Terrain);
+
+        // Recomputes the tiles of `rect` (clipped to the map), which must cover every tile whose lock,
+        // object, overlay or corner vertex changed (e.g. a house footprint). Precondition: rebuild() ran on a
+        // terrain of the same size. Ids are relabelled over the whole map when anything changed, so they
+        // equal a rebuild. Returns whether any passability or diagonal block changed.
+        bool update(const Terrain& terrain, const PassabilityRules& rules, TileRect rect,
+                    HeightScale scale = HeightScale::Terrain);
+
+        [[nodiscard]] std::int32_t width() const noexcept { return m_width; }
+        [[nodiscard]] std::int32_t height() const noexcept { return m_height; }
+
+        // Tile accessors: precondition 0 <= x < width(), 0 <= y < height().
+        [[nodiscard]] PassabilityMask flagsAt(std::int32_t x, std::int32_t y) const noexcept {
+            return m_flags[index(x, y)];
+        }
+        [[nodiscard]] bool passable(std::int32_t x, std::int32_t y, Passability passability) const noexcept {
+            return (flagsAt(x, y) & passabilityBit(passability)) != 0;
+        }
+        [[nodiscard]] AreaId walkConnectAt(std::int32_t x, std::int32_t y,
+                                           Passability passability) const noexcept {
+            return m_areas[static_cast<std::size_t>(passability)][index(x, y)];
+        }
+        [[nodiscard]] AreaId areaCount(Passability passability) const noexcept {
+            return m_areaCounts[static_cast<std::size_t>(passability)];
+        }
+
+    private:
+        [[nodiscard]] std::size_t index(std::int32_t x, std::int32_t y) const noexcept {
+            return static_cast<std::size_t>(y) * static_cast<std::size_t>(m_width) +
+                   static_cast<std::size_t>(x);
+        }
+        // Whether the tile's cached values changed.
+        bool recomputeTile(const Terrain& terrain, const PassabilityRules& rules, std::int32_t x,
+                           std::int32_t y, HeightScale scale);
+        void relabel();
+
+        std::int32_t m_width = 0;
+        std::int32_t m_height = 0;
+        std::vector<PassabilityMask> m_flags;
+        std::vector<std::uint8_t> m_diagonalBlocked; // 1 when the tile's object blocks diagonal steps
+        std::array<std::vector<AreaId>, kPassabilityCount> m_areas;
+        std::array<AreaId, kPassabilityCount> m_areaCounts{};
+    };
+
+}
