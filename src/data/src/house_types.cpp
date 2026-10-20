@@ -1,0 +1,203 @@
+#include "json_fields.hpp"
+
+#include <kr/data/house_types.hpp>
+
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace kr::data {
+
+    namespace {
+
+        using namespace json_fields;
+
+        // Each row is a string of kHousePlanSize digits 0..2; the single 2 sits in the bottom row.
+        bool readPlan(const JsonValue& entry, HousePlan& plan, JsonError& error) {
+            JsonValue value;
+            std::vector<JsonValue> rows;
+            if (!requireMember(entry, "plan", value, error) || !readArray(value, "'plan'", rows, error)) {
+                return false;
+            }
+            if (rows.size() != kHousePlanSize) {
+                error = value.error("'plan' must have 4 rows");
+                return false;
+            }
+            std::size_t entrances = 0;
+            for (std::size_t row = 0; row < kHousePlanSize; ++row) {
+                std::string_view text;
+                if (!readString(rows[row], "a plan row", text, error)) {
+                    return false;
+                }
+                if (text.size() != kHousePlanSize ||
+                    text.find_first_not_of("012") != std::string_view::npos) {
+                    error = rows[row].error("a plan row must be 4 digits 0..2");
+                    return false;
+                }
+                for (std::size_t column = 0; column < kHousePlanSize; ++column) {
+                    plan[row][column] = static_cast<HousePlanTile>(text[column] - '0');
+                    if (plan[row][column] == HousePlanTile::Entrance) {
+                        ++entrances;
+                        if (row != kHousePlanPositionRow) {
+                            error = rows[row].error("the entrance (2) must be in the bottom row");
+                            return false;
+                        }
+                    }
+                }
+            }
+            if (entrances != 1) {
+                error = value.error("'plan' must have exactly one entrance (2)");
+                return false;
+            }
+            return true;
+        }
+
+        bool readMine(const JsonValue& entry, MineKind& mine, JsonError& error) {
+            const JsonValue value = entry.find("mine");
+            if (!value.valid()) {
+                return true; // optional, default None
+            }
+            std::string_view name;
+            if (!readString(value, "'mine'", name, error)) {
+                return false;
+            }
+            if (name == "iron") {
+                mine = MineKind::Iron;
+            } else if (name == "gold") {
+                mine = MineKind::Gold;
+            } else {
+                error = value.error("'mine' must be \"iron\" or \"gold\"");
+                return false;
+            }
+            return true;
+        }
+
+        bool readType(const JsonValue& entry, HouseTypeDefinition& type, JsonError& error) {
+            std::string_view key;
+            if (!expectObject(entry, "a house type", error) ||
+                !checkKeys(entry, {"id", "key", "scriptId", "plan", "mine"}, error) ||
+                !readIntegerMember(entry, "id", type.id, error) ||
+                !readStringMember(entry, "key", key, error) ||
+                !readIntegerMember(entry, "scriptId", type.scriptId, error, std::uint8_t{0},
+                                   static_cast<std::uint8_t>(kHouseScriptIdCount - 1)) ||
+                !readPlan(entry, type.plan, error) || !readMine(entry, type.mine, error)) {
+                return false;
+            }
+            type.key = key;
+            return true;
+        }
+
+        // Returns the error for the first entry whose key or script id repeats an earlier one.
+        bool checkUnique(const std::vector<JsonValue>& entries, const std::vector<HouseTypeDefinition>& types,
+                         JsonError& error) {
+            for (std::size_t i = 0; i < types.size(); ++i) {
+                for (std::size_t j = 0; j < i; ++j) {
+                    if (types[j].key == types[i].key) {
+                        error = entries[i].error("house key '" + types[i].key + "' is already used");
+                        return false;
+                    }
+                    if (types[j].scriptId == types[i].scriptId) {
+                        error = entries[i].error("script id " + std::to_string(types[i].scriptId) +
+                                                 " is already used by '" + types[j].key + "'");
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        // Ids are saved in game state, so they are explicit and must cover 0..N-1 exactly once; the file
+        // order does not matter. Returns the types ordered by id.
+        bool orderById(const std::vector<JsonValue>& entries, std::vector<HouseTypeDefinition>& types,
+                       JsonError& error) {
+            std::vector<std::optional<HouseTypeDefinition>> slots(types.size());
+            for (std::size_t i = 0; i < types.size(); ++i) {
+                const std::size_t id = types[i].id;
+                if (id >= slots.size()) {
+                    error = entries[i].error("house id " + std::to_string(id) + " outside 0.." +
+                                             std::to_string(slots.size() - 1) + " (ids must be dense)");
+                    return false;
+                }
+                if (slots[id]) {
+                    error = entries[i].error("house id " + std::to_string(id) + " is already used by '" +
+                                             slots[id]->key + "'");
+                    return false;
+                }
+                slots[id] = std::move(types[i]);
+            }
+            for (std::size_t id = 0; id < slots.size(); ++id) {
+                types[id] = std::move(*slots[id]);
+            }
+            return true;
+        }
+
+        HouseTypesResult failure(JsonError error) {
+            HouseTypesResult result;
+            result.error = std::move(error);
+            return result;
+        }
+
+    }
+
+    std::size_t HouseTypeDefinition::entranceColumn() const noexcept {
+        const auto& bottom = plan[kHousePlanPositionRow];
+        for (std::size_t column = 0; column < kHousePlanSize; ++column) {
+            if (bottom[column] == HousePlanTile::Entrance) {
+                return column;
+            }
+        }
+        return kHousePlanPositionColumn; // unreachable for a validated plan
+    }
+
+    std::optional<std::size_t> HouseTypeTable::typeOfScriptId(std::uint8_t scriptId) const noexcept {
+        for (std::size_t i = 0; i < types.size(); ++i) {
+            if (types[i].scriptId == scriptId) {
+                return i;
+            }
+        }
+        return std::nullopt;
+    }
+
+    HouseTypesResult parseHouseTypes(std::string_view json) {
+        const JsonParseResult parsed = parseJson(json);
+        if (!parsed.ok()) {
+            return failure(parsed.error);
+        }
+        const JsonValue root = parsed.document.root();
+        JsonError error;
+        JsonValue housesValue;
+        std::vector<JsonValue> entries;
+        if (!expectObject(root, "the file", error) || !checkKeys(root, {"houses"}, error) ||
+            !requireMember(root, "houses", housesValue, error) ||
+            !readArray(housesValue, "'houses'", entries, error)) {
+            return failure(std::move(error));
+        }
+
+        HouseTypesResult result;
+        for (const JsonValue& entry : entries) {
+            if (!readType(entry, result.table.types.emplace_back(), error)) {
+                return failure(std::move(error));
+            }
+        }
+        if (!checkUnique(entries, result.table.types, error) ||
+            !orderById(entries, result.table.types, error)) {
+            return failure(std::move(error));
+        }
+        return result;
+    }
+
+    HouseTypesResult readHouseTypes(const std::filesystem::path& path) {
+        HouseTypesResult result;
+        if (const auto text = readTextFile(path)) {
+            result = parseHouseTypes(*text);
+        } else {
+            result.error.message = "cannot read the file";
+        }
+        if (!result.ok()) {
+            result.error.file = path.string();
+        }
+        return result;
+    }
+
+}

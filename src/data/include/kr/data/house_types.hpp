@@ -1,0 +1,76 @@
+#pragma once
+
+#include <kr/data/json.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace kr::data {
+
+    // House types (assets_src/houses/houses.json, ADR-0007 pkt 1): the data KaM Remake hard-codes instead of
+    // reading it from houses.dat.
+    //
+    // File format, one type per line:
+    //   {"houses": [{"id": 0, "key": "sawmill", "scriptId": 0, "plan": ["0000", "0000", "1111", "1211"]},
+    //               {"id": 4, "key": "iron_mine", "scriptId": 4, "plan": [...], "mine": "iron"}, ...]}
+    // `id` is the house type saved in game state, so it never changes once given: ids are unique and cover
+    // 0..N-1, in any file order.
+    // `plan` is KaM Remake's PlanYX, rows from the top: 0 = not part of the house, 1 = house tile, 2 = house
+    // tile with the entrance, exactly one and always in the bottom row. `mine` is optional.
+
+    inline constexpr std::size_t kHousePlanSize = 4;
+    // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
+    // [row][column] lies at position + (column - 2, row - 3) (house-placement.md §2).
+    inline constexpr std::size_t kHousePlanPositionRow = 3;
+    inline constexpr std::size_t kHousePlanPositionColumn = 2;
+    inline constexpr std::uint8_t kHouseScriptIdCount = 30; // KaM script ids 0..29
+
+    enum class HousePlanTile : std::uint8_t { None = 0, House = 1, Entrance = 2 };
+
+    // Which deposit every plan tile needs (KaM Remake TileGoodForIronMine/GoldMine). The coal mine has none.
+    enum class MineKind : std::uint8_t { None, Iron, Gold };
+
+    using HousePlan = std::array<std::array<HousePlanTile, kHousePlanSize>, kHousePlanSize>; // [row][column]
+
+    struct HouseTypeDefinition {
+        std::uint8_t id = 0;       // index into HouseTypeTable::types
+        std::string key;           // snake_case, e.g. "swine_farm"
+        std::uint8_t scriptId = 0; // 0-based id in KaM mission scripts and houses.dat
+        HousePlan plan{};
+        MineKind mine = MineKind::None;
+
+        // 0-based column of the entrance in the bottom row.
+        [[nodiscard]] std::size_t entranceColumn() const noexcept;
+
+        // Entrance tile = position + (entranceOffsetX(), 0); matches houses.dat's EntranceOffsetX.
+        [[nodiscard]] int entranceOffsetX() const noexcept {
+            return static_cast<int>(entranceColumn()) - static_cast<int>(kHousePlanPositionColumn);
+        }
+    };
+
+    struct HouseTypeTable {
+        std::vector<HouseTypeDefinition> types; // indexed by id
+
+        // Id of the type with this script id; nullopt when no type has it.
+        [[nodiscard]] std::optional<std::size_t> typeOfScriptId(std::uint8_t scriptId) const noexcept;
+    };
+
+    struct HouseTypesResult {
+        HouseTypeTable table; // meaningful only when ok()
+        JsonError error;
+
+        [[nodiscard]] bool ok() const noexcept { return error.empty(); }
+    };
+
+    [[nodiscard]] HouseTypesResult parseHouseTypes(std::string_view json);
+
+    // Reads `path` from disk and parses it; the error's `file` is set to the path.
+    [[nodiscard]] HouseTypesResult readHouseTypes(const std::filesystem::path& path);
+
+}

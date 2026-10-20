@@ -1,12 +1,16 @@
 kr_add_module(data
         DEPS core
         SOURCES
+        src/house_dat.cpp
+        src/house_types.cpp
         src/json.cpp
         src/kam_tiles.cpp
         src/map_elements.cpp
         src/map_file.cpp
         src/map_object_rules.cpp
         src/mission_script.cpp
+        src/palette.cpp
+        src/player_colors.cpp
         src/rxx_file.cpp
         src/terrain_kinds.cpp
         src/terrain_transitions.cpp
