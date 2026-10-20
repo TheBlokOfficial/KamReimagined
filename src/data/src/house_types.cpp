@@ -84,6 +84,10 @@ namespace kr::data {
                 !readPlan(entry, type.plan, error) || !readMine(entry, type.mine, error)) {
                 return false;
             }
+            if (type.scriptId == kHouseScriptIdUnused) {
+                error = entry.find("scriptId").error("script id 26 is not a house");
+                return false;
+            }
             type.key = key;
             return true;
         }

@@ -101,6 +101,10 @@ TEST_CASE("parseHouseTypes rejects bad keys, ids and mines", "[data][houses]") {
 
     CHECK(parseHouseTypes(houseJson(type(R"("id": 0, "key": "a", "scriptId": 29)"))).ok());
     CHECK_FALSE(parseHouseTypes(houseJson(type(R"("id": 0, "key": "a", "scriptId": 30)"))).ok());
+    const auto unused = parseHouseTypes(houseJson(type(R"("id": 0, "key": "a", "scriptId": 26)")));
+    CHECK_FALSE(unused.ok());
+    CHECK(unused.error.message == "script id 26 is not a house");
+    CHECK(unused.error.line == 1);
     CHECK_FALSE(parseHouseTypes(houseJson(type(R"("id": 0, "key": "", "scriptId": 1)"))).ok());
     CHECK_FALSE(parseHouseTypes(houseJson(type(R"("id": 0, "scriptId": 1)"))).ok());
     CHECK_FALSE(parseHouseTypes(houseJson(type(R"("key": "a", "scriptId": 1)"))).ok()); // no id

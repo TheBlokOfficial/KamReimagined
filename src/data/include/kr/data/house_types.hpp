@@ -29,7 +29,8 @@ namespace kr::data {
     // [row][column] lies at position + (column - 2, row - 3) (house-placement.md §2).
     inline constexpr std::size_t kHousePlanPositionRow = 3;
     inline constexpr std::size_t kHousePlanPositionColumn = 2;
-    inline constexpr std::uint8_t kHouseScriptIdCount = 30; // KaM script ids 0..29
+    inline constexpr std::uint8_t kHouseScriptIdCount = 30;  // KaM script ids 0..29
+    inline constexpr std::uint8_t kHouseScriptIdUnused = 26; // an empty slot in KaM's id table, not a house
 
     enum class HousePlanTile : std::uint8_t { None = 0, House = 1, Entrance = 2 };
 
