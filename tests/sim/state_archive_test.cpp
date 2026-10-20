@@ -13,6 +13,8 @@ using kr::core::ReadError;
 using kr::sim::generateTerrain;
 using kr::sim::SetVertexHeight;
 using kr::sim::Terrain;
+using kr::sim::TerrainDirty;
+using kr::sim::TerrainDirtyMask;
 using kr::sim::TileOverlay;
 using kr::sim::World;
 using kr::sim::test::hashOfState;
@@ -105,6 +107,9 @@ TEST_CASE("World save, load and save give the same bytes and hash", "[sim][world
     CHECK(hashOfState(loaded) == hashOfState(original));
     CHECK(loaded.tickCount() == 2);
     CHECK(loaded.terrain().heightAt(1, 1) == 200);
+    // Consumers rebuild everything through the normal dirty path.
+    CHECK(loaded.lastTerrainDirty() ==
+          TerrainDirty{.rect = {0, 0, 13, 10}, .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind});
 
     kr::core::StateHasher hasher;
     original.hashState(hasher);

@@ -77,6 +77,11 @@ namespace kr::sim {
             World loaded(Terrain(1, 1));
             visitFields(ar, loaded);
             if (ar.ok()) {
+                // Every vertex may differ from what consumers built before the load.
+                const Terrain& terrain = loaded.m_terrain;
+                loaded.m_lastTerrainDirty =
+                    TerrainDirty{.rect = {0, 0, terrain.vertexWidth(), terrain.vertexHeight()},
+                                 .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind};
                 self = std::move(loaded);
             }
         } else {

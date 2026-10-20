@@ -37,8 +37,8 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive and
         // HashArchive: the tick count and the terrain. Queued commands and the last dirty report are not
-        // state; a successful load drops them, so the caller must redraw everything. A failed load leaves
-        // `self` unchanged.
+        // state: a successful load drops the queue and reports the whole map dirty (every vertex, every mask
+        // bit), so consumers rebuild through the usual dirty path. A failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.

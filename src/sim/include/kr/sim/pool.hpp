@@ -2,6 +2,7 @@
 
 #include <kr/sim/entity_id.hpp>
 
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -153,10 +154,13 @@ namespace kr::sim {
         }
 
         template <class Self, class F> static void forEachIn(Self& self, F& f, bool includeDying) {
-            for (std::uint32_t index = 0; index < self.m_slots.size(); ++index) {
+            // create() inside f could reallocate the slots under the reference passed to f.
+            const std::size_t slotCount = self.m_slots.size();
+            for (std::uint32_t index = 0; index < slotCount; ++index) {
                 auto& slot = self.m_slots[index];
                 if (slot.state == SlotState::Alive || (includeDying && slot.state == SlotState::Dying)) {
                     f(Id{index, slot.generation}, slot.value);
+                    assert(self.m_slots.size() == slotCount && "Pool: entity created during forEach");
                 }
             }
         }

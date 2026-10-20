@@ -97,6 +97,21 @@ TEST_CASE("EntityId{} is empty and ids compare by slot and generation", "[sim][p
     CHECK(UnitId{2, 3} != UnitId{1, 3});
 }
 
+TEST_CASE("EntityId load accepts only one encoding of the empty id", "[sim][pool][archive]") {
+    const auto rawId = [](std::uint32_t slot, std::uint32_t generation) {
+        BinaryWriter writer;
+        writer.writeU32(slot);
+        writer.writeU32(generation);
+        return writer.takeBuffer();
+    };
+    UnitId id{3, 4};
+    CHECK(loadState(rawId(0, 0), id) == ReadError::None);
+    CHECK(id.empty());
+    CHECK(loadState(rawId(5, 0), id) == ReadError::InvalidValue);
+    CHECK(loadState(rawId(5, 7), id) == ReadError::None);
+    CHECK(id == UnitId{5, 7});
+}
+
 TEST_CASE("Pool creates slots in order and resolves ids", "[sim][pool]") {
     UnitPool pool(8);
     const UnitId a = pool.create(Unit{1});
