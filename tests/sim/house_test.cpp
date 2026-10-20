@@ -127,3 +127,51 @@ TEST_CASE("World save and load keep houses and locks; the hash covers them", "[s
     CHECK(loadState(bytes, narrow) == ReadError::InvalidValue);
     CHECK(saveState(narrow) == narrowBefore);
 }
+
+TEST_CASE("insertBuiltHouse refuses an owner past the last player", "[sim][world][house]") {
+    World world(Terrain(8, 8), houseTypes());
+    CHECK_FALSE(world.insertBuiltHouse(0, kr::sim::kMaxPlayers - 1, 4, 5).empty());
+    CHECK(world.insertBuiltHouse(0, kr::sim::kMaxPlayers, 4, 5).empty());
+    CHECK(world.houses().size() == 1);
+}
+
+TEST_CASE("World load rejects House locks that do not match the houses' plans",
+          "[sim][world][house][archive]") {
+    // Locks without a house.
+    Terrain locked(10, 10);
+    locked.setTileLock(2, 2, TileLock::House);
+    const auto stray = saveState(World(locked, houseTypes()));
+    World target(Terrain(2, 2), houseTypes());
+    const auto before = saveState(target);
+    CHECK(loadState(stray, target) == ReadError::InvalidValue);
+    CHECK(saveState(target) == before);
+
+    // A store saved under one plan, loaded with a type 0 of another plan: locks both missing and extra.
+    World store(Terrain(10, 10), houseTypes());
+    REQUIRE_FALSE(store.insertBuiltHouse(0, 0, 4, 4).empty());
+    const auto bytes = saveState(store);
+    kr::data::HouseTypeTable otherPlan = houseTypes();
+    otherPlan.types[0].plan = otherPlan.types[1].plan;
+    World other(Terrain(2, 2), std::move(otherPlan));
+    CHECK(loadState(bytes, other) == ReadError::InvalidValue);
+    World same(Terrain(2, 2), houseTypes());
+    CHECK(loadState(bytes, same) == ReadError::None);
+}
+
+TEST_CASE("World load rejects a house owner past the last player", "[sim][world][house][archive]") {
+    World world(Terrain(10, 10), houseTypes());
+    REQUIRE_FALSE(world.insertBuiltHouse(0, kr::sim::kMaxPlayers - 1, 4, 4).empty());
+    auto bytes = saveState(world);
+    // The house record: type, owner, x and y (int32 little endian).
+    const std::array<std::byte, 10> record{std::byte{0}, std::byte{kr::sim::kMaxPlayers - 1},
+                                           std::byte{4}, std::byte{0},
+                                           std::byte{0}, std::byte{0},
+                                           std::byte{4}, std::byte{0},
+                                           std::byte{0}, std::byte{0}};
+    const auto found = std::ranges::search(bytes, record);
+    REQUIRE(found.begin() != bytes.end());
+    REQUIRE(std::ranges::search(found.end(), bytes.end(), record.begin(), record.end()).empty());
+    found.begin()[1] = std::byte{kr::sim::kMaxPlayers};
+    World target(Terrain(2, 2), houseTypes());
+    CHECK(loadState(bytes, target) == ReadError::InvalidValue);
+}

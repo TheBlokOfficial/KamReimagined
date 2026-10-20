@@ -44,24 +44,4 @@ namespace kr::render {
                            std::span<const SpriteGeometry> sprites, const TileRect& clip, std::uint32_t tick,
                            std::vector<SpriteInstance>& out);
 
-    // The object layer of a frame: the trees archive on the GPU plus what is needed to place its sprites.
-    class MapObjectLayer {
-    public:
-        // `sprites`: Trees_a.rxx (or Trees.rxx) geometry, the archive `renderer` was created from.
-        MapObjectLayer(SpriteRenderer renderer, std::vector<SpriteGeometry> sprites,
-                       const MapElementTable& elements);
-
-        // Draws the objects visible in the view over what is already drawn; same viewport contract as
-        // TerrainRenderer::draw, `tick` is the same simulation tick.
-        void draw(const sim::TerrainView& view, const TerrainCamera& camera, Viewport viewport,
-                  std::uint32_t tick);
-
-    private:
-        SpriteRenderer m_renderer;
-        std::vector<SpriteGeometry> m_sprites;
-        MapElementTable m_elements;
-        std::int32_t m_spriteExtent = 0;
-        std::vector<SpriteInstance> m_instances; // reused every frame
-    };
-
 }

@@ -2,9 +2,57 @@
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 #include <utility>
+#include <vector>
 
 namespace kr::sim {
+
+    namespace {
+
+        // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
+        template <class Visit>
+        void forEachPlanTile(const Terrain& terrain, const data::HousePlan& plan, std::int32_t x,
+                             std::int32_t y, Visit&& visit) {
+            for (std::size_t row = 0; row < data::kHousePlanSize; ++row) {
+                for (std::size_t column = 0; column < data::kHousePlanSize; ++column) {
+                    const std::int32_t tileX = x + static_cast<std::int32_t>(column) -
+                                               static_cast<std::int32_t>(data::kHousePlanPositionColumn);
+                    const std::int32_t tileY = y + static_cast<std::int32_t>(row) -
+                                               static_cast<std::int32_t>(data::kHousePlanPositionRow);
+                    if (plan[row][column] != data::HousePlanTile::None &&
+                        terrain.containsTile(tileX, tileY)) {
+                        visit(tileX, tileY);
+                    }
+                }
+            }
+        }
+
+        // The invariants insertBuiltHouse keeps, for a loaded world: known types, owners below kMaxPlayers,
+        // and House locks on exactly the plan tiles of the houses.
+        bool housesMatchTerrain(const Terrain& terrain, const Pool<House>& houses,
+                                const data::HouseTypeTable& types) {
+            bool valid = true;
+            std::vector<std::uint8_t> planned(terrain.locks().size(), 0);
+            houses.forEach([&](EntityId<House>, const House& house) {
+                if (house.type >= types.types.size() || house.owner >= kMaxPlayers) {
+                    valid = false;
+                    return;
+                }
+                forEachPlanTile(
+                    terrain, types.types[house.type].plan, house.x, house.y,
+                    [&](std::int32_t x, std::int32_t y) { planned[terrain.tileIndex(x, y)] = 1; });
+            });
+            const std::span<const std::uint8_t> locks = terrain.locks();
+            for (std::size_t i = 0; valid && i < locks.size(); ++i) {
+                valid = (locks[i] == static_cast<std::uint8_t>(TileLock::House)) == (planned[i] != 0);
+            }
+            return valid;
+        }
+
+    }
 
     World::World(Terrain terrain, data::HouseTypeTable houseTypes)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)) {
@@ -12,25 +60,17 @@ namespace kr::sim {
 
     EntityId<House> World::insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
                                             std::int32_t y) {
-        if (type >= m_houseTypes.types.size()) {
+        if (type >= m_houseTypes.types.size() || owner >= kMaxPlayers) {
             return {};
         }
         const EntityId<House> id = m_houses.create(House{.type = type, .owner = owner, .x = x, .y = y});
         if (id.empty()) {
             return id;
         }
-        const data::HousePlan& plan = m_houseTypes.types[type].plan;
-        for (std::size_t row = 0; row < data::kHousePlanSize; ++row) {
-            for (std::size_t column = 0; column < data::kHousePlanSize; ++column) {
-                const std::int32_t tileX = x + static_cast<std::int32_t>(column) -
-                                           static_cast<std::int32_t>(data::kHousePlanPositionColumn);
-                const std::int32_t tileY = y + static_cast<std::int32_t>(row) -
-                                           static_cast<std::int32_t>(data::kHousePlanPositionRow);
-                if (plan[row][column] != data::HousePlanTile::None && m_terrain.containsTile(tileX, tileY)) {
-                    m_terrain.setTileLock(tileX, tileY, TileLock::House);
-                }
-            }
-        }
+        forEachPlanTile(m_terrain, m_houseTypes.types[type].plan, x, y,
+                        [this](std::int32_t tileX, std::int32_t tileY) {
+                            m_terrain.setTileLock(tileX, tileY, TileLock::House);
+                        });
         return id;
     }
 
@@ -100,12 +140,9 @@ namespace kr::sim {
         }
         Pool<House>::visit(ar, self.m_houses);
         if constexpr (Ar::kLoading) {
-            bool typesKnown = true;
-            const std::size_t typeCount = self.m_houseTypes.types.size();
-            self.m_houses.forEach([&typesKnown, typeCount](EntityId<House>, const House& house) {
-                typesKnown &= house.type < typeCount;
-            });
-            ar.check(typesKnown);
+            if (ar.ok()) {
+                ar.check(housesMatchTerrain(self.m_terrain, self.m_houses, self.m_houseTypes));
+            }
         }
     }
 

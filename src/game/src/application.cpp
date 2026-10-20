@@ -1,4 +1,5 @@
 #include <kr/core/version.hpp>
+#include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
@@ -19,15 +20,16 @@
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
-#include <kr/render/map_object_layer.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
+#include <kr/render/world_sprite_layer.hpp>
 #include <kr/sim/terrain_generator.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <cstdio>
@@ -128,6 +130,9 @@ namespace kr::game {
             std::vector<data::RxxSprite> trees;
             render::MapElementTable mapElements{};
             bool mapElementsLoaded = false;
+            // House sprites and animations; empty houses = houses are not drawn.
+            std::vector<data::RxxSprite> houses;
+            data::HouseDatFile houseDat;
             // Rules a --map's mission needs besides the above; without object rules or map elements the
             // mission is left out.
             data::TerrainKindTable terrainKinds;
@@ -161,6 +166,28 @@ namespace kr::game {
                 return;
             }
             assets.trees = std::move(trees.file.sprites);
+        }
+
+        // Houses_a.rxx is Houses.rxx with soft shadows, like the trees. Optional too: without the sprites or
+        // houses.dat the houses stay in the world but are not drawn.
+        void loadHouseAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
+            const std::filesystem::path datPath = kamDir / "data" / "defines" / "houses.dat";
+            const std::filesystem::path spritesPath = kamDir / "data" / "Sprites" / "Houses_a.rxx";
+            auto dat = data::readHouseDat(datPath);
+            if (!dat.ok()) {
+                std::fprintf(
+                    stderr, "warning: cannot load '%s': %s; houses are not drawn\n", datPath.string().c_str(),
+                    (dat.message.empty() ? std::string(data::toString(dat.error)) : dat.message).c_str());
+                return;
+            }
+            auto houses = data::readRxx(spritesPath, data::RxxLayout::Standard);
+            if (!houses.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; houses are not drawn\n",
+                             spritesPath.string().c_str(), std::string(data::toString(houses.error)).c_str());
+                return;
+            }
+            assets.houseDat = std::move(dat.file);
+            assets.houses = std::move(houses.file.sprites);
         }
 
         // Our own data files the game can run without: their absence only leaves roads or missions out.
@@ -267,29 +294,45 @@ namespace kr::game {
                                  .trees = {},
                                  .mapElements = {},
                                  .mapElementsLoaded = false,
+                                 .houses = {},
+                                 .houseDat = {},
                                  .terrainKinds = terrainKinds.table,
                                  .objectRules = std::nullopt,
                                  .houseTypes = {},
                                  .playerColors = {},
                                  .palette = std::nullopt};
             loadMapObjectAssets(kamDir, assets);
+            loadHouseAssets(kamDir, assets);
             loadOptionalGameData(options, assets);
             loadPalette(kamDir, assets);
             return assets;
         }
 
-        // Needs the GL context; a failure only leaves the objects out, like missing files.
-        std::optional<render::MapObjectLayer> createMapObjectLayer(const StartupAssets& assets) {
-            if (assets.trees.empty()) {
+        // Map objects and houses in one layer (ADR-0007 point 4); an archive whose files are missing is
+        // empty. Needs the GL context; a failure only leaves both out, like missing files.
+        std::optional<render::WorldSpriteLayer> createWorldSpriteLayer(const StartupAssets& assets) {
+            if (assets.trees.empty() && assets.houses.empty()) {
                 return std::nullopt;
             }
-            auto sprites = render::SpriteRenderer::create(assets.trees);
+            const std::array<std::span<const data::RxxSprite>, 2> archives{assets.trees, assets.houses};
+            auto sprites = render::SpriteRenderer::create(archives);
             if (!sprites.ok()) {
-                std::fprintf(stderr, "warning: %s; map objects are not drawn\n", sprites.error.c_str());
+                std::fprintf(stderr, "warning: %s; map objects and houses are not drawn\n",
+                             sprites.error.c_str());
                 return std::nullopt;
             }
-            return render::MapObjectLayer(std::move(*sprites.renderer), render::spriteGeometry(assets.trees),
-                                          assets.mapElements);
+            return render::WorldSpriteLayer(std::move(*sprites.renderer),
+                                            render::spriteGeometry(assets.trees),
+                                            render::spriteGeometry(assets.houses), assets.mapElements,
+                                            assets.houseDat, assets.houseTypes);
+        }
+
+        // player_colors.json's colours, for a world without a mission to set them; black past its list.
+        std::array<data::Rgb8, kMaxPlayers> defaultPlayerColors(const StartupAssets& assets) {
+            std::array<data::Rgb8, kMaxPlayers> colors{};
+            std::copy_n(assets.playerColors.begin(), std::min(assets.playerColors.size(), kMaxPlayers),
+                        colors.begin());
+            return colors;
         }
 
         OriginalMapResult loadMapWithMission(const std::filesystem::path& mapPath,
@@ -312,7 +355,10 @@ namespace kr::game {
         std::optional<OriginalMap> loadStartingMap(const ApplicationOptions& options,
                                                    const StartupAssets& assets, std::string& error) {
             if (options.mapPath.empty()) {
-                return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.seed}), {}, {}, {}};
+                return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.seed}),
+                                   {},
+                                   {},
+                                   defaultPlayerColors(assets)};
             }
             std::string missionNote;
             OriginalMapResult loaded = loadMapWithMission(options.mapPath, assets, missionNote);
@@ -323,6 +369,7 @@ namespace kr::game {
             if (!missionNote.empty()) {
                 std::fprintf(stderr, "warning: %s; the map starts without its mission\n",
                              missionNote.c_str());
+                loaded.map->playerColors = defaultPlayerColors(assets);
             } else {
                 for (const std::string& warning : loaded.mission.warnings) {
                     std::fprintf(stderr, "mission warning: %s\n", warning.c_str());
@@ -350,11 +397,11 @@ namespace kr::game {
         class Application {
         public:
             Application(platform::Window window, render::TerrainRenderer terrainRenderer,
-                        std::optional<render::MapObjectLayer> mapObjects, const ApplicationOptions& options,
+                        std::optional<render::WorldSpriteLayer> sprites, const ApplicationOptions& options,
                         sim::World world, render::SavedTerrainLook look)
                 : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
                   m_world(std::move(world)), m_terrainRenderer(std::move(terrainRenderer)),
-                  m_mapObjects(std::move(mapObjects)) {
+                  m_sprites(std::move(sprites)) {
                 const sim::TerrainView terrain = m_world.terrainView();
                 m_terrainRenderer.setTerrain(terrain, options.seed, std::move(look));
                 m_cameraMap = cameraMap(terrain);
@@ -452,15 +499,25 @@ namespace kr::game {
                     // Objects animate with the same tick as the terrain (map-objects-render.md §2).
                     const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
                     m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height}, tick);
-                    if (m_mapObjects) {
-                        m_mapObjects->draw(m_world.terrainView(), m_camera.terrainCamera(),
-                                           {size.width, size.height}, tick);
+                    if (m_sprites) {
+                        collectHouseItems();
+                        m_sprites->draw(m_world.terrainView(), m_houseItems, m_camera.terrainCamera(),
+                                        {size.width, size.height}, tick);
                     }
                     if (m_hover) {
                         m_terrainRenderer.drawHighlight(m_camera.terrainCamera(), {size.width, size.height},
                                                         *m_hover);
                     }
                 }
+            }
+
+            // The houses the player sees, in pool slot order; the fog of war filter goes here
+            // (ADR-0007 point 4).
+            void collectHouseItems() {
+                m_houseItems.clear();
+                m_world.houses().forEach([this](sim::EntityId<sim::House>, const sim::House& house) {
+                    m_houseItems.push_back({house.type, house.owner, house.x, house.y});
+                });
             }
 
             platform::Window m_window;
@@ -470,7 +527,8 @@ namespace kr::game {
             TitleStats m_title;
             sim::World m_world;
             render::TerrainRenderer m_terrainRenderer;
-            std::optional<render::MapObjectLayer> m_mapObjects; // empty: object files missing
+            std::optional<render::WorldSpriteLayer> m_sprites; // empty: object and house files missing
+            std::vector<render::HouseDrawItem> m_houseItems;   // reused every frame
             Camera m_camera;
             CameraMap m_cameraMap;
             TerrainEditor m_editor;
@@ -563,12 +621,15 @@ namespace kr::game {
             std::fprintf(stderr, "error: %s\n", terrainRenderer.error.c_str());
             return 1;
         }
-        auto mapObjects = createMapObjectLayer(*assets);
+        auto sprites = createWorldSpriteLayer(*assets);
+        if (sprites) {
+            sprites->setTeamColors(start->playerColors);
+        }
         sim::World world =
             buildWorld(std::move(start->terrain), std::move(assets->houseTypes), start->houses);
-        assets.reset(); // the tileset and the trees now live on the GPU
+        assets.reset(); // the tileset, the trees and the houses now live on the GPU
         Application application(std::move(*created.window), std::move(*terrainRenderer.renderer),
-                                std::move(mapObjects), options, std::move(world), std::move(start->look));
+                                std::move(sprites), options, std::move(world), std::move(start->look));
         return application.run();
     }
 

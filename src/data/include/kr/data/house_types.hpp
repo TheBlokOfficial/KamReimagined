@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
 
 #include <array>
@@ -23,6 +24,8 @@ namespace kr::data {
     // 0..N-1, in any file order.
     // `plan` is KaM Remake's PlanYX, rows from the top: 0 = not part of the house, 1 = house tile, 2 = house
     // tile with the entrance, exactly one and always in the bottom row. `mine` is optional.
+    // `hiddenActions` (optional) lists houses.dat animations KaM Remake never plays for the type although the
+    // record has frames, by HouseAction name in snake_case ("flag3", "work1", "smoke", "fire8"), each once.
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -45,6 +48,11 @@ namespace kr::data {
         std::uint8_t scriptId = 0; // 0-based id in KaM mission scripts and houses.dat
         HousePlan plan{};
         MineKind mine = MineKind::None;
+        std::uint32_t hiddenActions = 0; // bit 1 << HouseAction
+
+        [[nodiscard]] bool hides(HouseAction action) const noexcept {
+            return (hiddenActions >> static_cast<std::uint32_t>(action) & 1U) != 0;
+        }
 
         // 0-based column of the entrance in the bottom row.
         [[nodiscard]] std::size_t entranceColumn() const noexcept;

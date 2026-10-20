@@ -2,8 +2,11 @@
 
 #include <kr/data/house_types.hpp>
 
+#include <algorithm>
+#include <array>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -73,15 +76,50 @@ namespace kr::data {
             return true;
         }
 
+        // HouseAction names in snake_case, indexed by HouseAction.
+        constexpr std::array<std::string_view, kHouseActionCount> kActionNames{
+            "work1", "work2", "work3", "work4", "work5", "smoke", "flagpole", "idle",  "flag1", "flag2",
+            "flag3", "fire1", "fire2", "fire3", "fire4", "fire5", "fire6",    "fire7", "fire8"};
+
+        bool readHiddenActions(const JsonValue& entry, std::uint32_t& hidden, JsonError& error) {
+            const JsonValue value = entry.find("hiddenActions");
+            if (!value.valid()) {
+                return true; // optional, default none
+            }
+            std::vector<JsonValue> names;
+            if (!readArray(value, "'hiddenActions'", names, error)) {
+                return false;
+            }
+            for (const JsonValue& nameValue : names) {
+                std::string_view name;
+                if (!readString(nameValue, "a hidden action", name, error)) {
+                    return false;
+                }
+                const auto found = std::ranges::find(kActionNames, name);
+                if (found == kActionNames.end()) {
+                    error = nameValue.error("unknown house action '" + std::string(name) + "'");
+                    return false;
+                }
+                const std::uint32_t bit = 1U << static_cast<std::uint32_t>(found - kActionNames.begin());
+                if ((hidden & bit) != 0) {
+                    error = nameValue.error("house action '" + std::string(name) + "' is listed twice");
+                    return false;
+                }
+                hidden |= bit;
+            }
+            return true;
+        }
+
         bool readType(const JsonValue& entry, HouseTypeDefinition& type, JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a house type", error) ||
-                !checkKeys(entry, {"id", "key", "scriptId", "plan", "mine"}, error) ||
+                !checkKeys(entry, {"id", "key", "scriptId", "plan", "mine", "hiddenActions"}, error) ||
                 !readIntegerMember(entry, "id", type.id, error) ||
                 !readStringMember(entry, "key", key, error) ||
                 !readIntegerMember(entry, "scriptId", type.scriptId, error, std::uint8_t{0},
                                    static_cast<std::uint8_t>(kHouseScriptIdCount - 1)) ||
-                !readPlan(entry, type.plan, error) || !readMine(entry, type.mine, error)) {
+                !readPlan(entry, type.plan, error) || !readMine(entry, type.mine, error) ||
+                !readHiddenActions(entry, type.hiddenActions, error)) {
                 return false;
             }
             if (type.scriptId == kHouseScriptIdUnused) {

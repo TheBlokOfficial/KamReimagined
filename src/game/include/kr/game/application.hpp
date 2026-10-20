@@ -22,8 +22,8 @@ namespace kr::game {
         // generate. Excludes --seed, because the seed only shapes the generated world.
         std::filesystem::path mapPath;
         // --kam-dir <path>: KaM Remake installation to read Tileset.rxx and data/defines/tiles.json from, and
-        // the optional map object files Trees_a.rxx and data/defines/mapelem.dat; empty = use
-        // KR_KAM_REMAKE_DIR.
+        // the optional map object files Trees_a.rxx and data/defines/mapelem.dat and house files Houses_a.rxx
+        // and data/defines/houses.dat; empty = use KR_KAM_REMAKE_DIR.
         std::filesystem::path kamDir;
         // Directory with the game's own data files (data/terrain/terrain_kinds.json and
         // terrain_transitions.json). Not a CLI option: app sets it to the "data" directory next to the

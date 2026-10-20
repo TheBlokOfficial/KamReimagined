@@ -192,6 +192,22 @@ TEST_CASE("the house clip widens the object clip by the sprites' reach", "[rende
     const TileRect houses = kr::render::houseClip(camera, viewport, 64, 64, 100);
     CHECK(houses == TileRect{objects.x0 - 3, objects.y0 - 3, objects.x1 + 3, objects.y1});
     CHECK(kr::render::houseClip(camera, viewport, 20, 20, 100).x1 == 20);
+    // A view past the bottom right corner of a 12 x 12 map has no tiles of its own, yet the houses of the
+    // last 3 rows and columns can reach into it.
+    CHECK(kr::render::mapObjectClip(camera, viewport, 12, 12, 100).empty());
+    CHECK(kr::render::houseClip(camera, viewport, 12, 12, 100) == TileRect{9, 9, 12, 12});
+}
+
+TEST_CASE("a house type's hidden animations are not drawn", "[render]") {
+    // KaM Remake's tannery has Flag3 frames it never plays (sprites-houses.md §5.2).
+    HouseTypeTable types = houseTypes();
+    types.types[kBakery].hiddenActions = 1U << static_cast<unsigned>(HouseAction::Flag3);
+    std::vector<SpriteInstance> out;
+    const Terrain terrain = flatTerrain(0);
+    const std::vector<HouseDrawItem> houses{{kBakery, 0, 3, 4}};
+    collectHouses(terrain.view(), houses, houseDat(), types, houseGeometry(), kBase, {0, 0, 8, 8}, 0, out);
+    REQUIRE(out.size() == 3);
+    CHECK(out[2].sprite == spriteWithTeam(kBase + kFlagA, 1));
 }
 
 TEST_CASE("Bakery flag pixels under the team mask are the KaM grey or white", "[render][kam]") {

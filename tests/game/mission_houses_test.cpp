@@ -186,10 +186,14 @@ TEST_CASE("SET_HOUSE is rejected where KaM Remake refuses it", "[game][mission][
     CHECK_FALSE(placed(flat, "!SET_HOUSE 11 3 9")); // row 9 is not
     CHECK_FALSE(placed(flat, "!SET_HOUSE 9 9 5"));  // woodcutter x 7..9
 
-    CHECK_FALSE(placed(flat, "!SET_HOUSE 26 4 5")); // no type
-    CHECK_FALSE(placed(flat, "!SET_HOUSE 30 4 5"));
-    CHECK_FALSE(placed(flat, "!SET_HOUSE -1 4 5"));
-    CHECK_FALSE(placed(flat, "!SET_HOUSE 29 4 5")); // marketplace: no houses.dat record yet
+    CHECK_FALSE(placed(flat, "!SET_HOUSE 26 4 5")); // no type: a warning
+    CHECK(placed(flat, "!SET_HOUSE 29 4 5"));       // marketplace x 2..5: its plan is in houses.json
+    // Ids outside KaM's table are skipped without a word, as KaM Remake does.
+    for (const std::string_view outside : {"!SET_HOUSE 30 4 5", "!SET_HOUSE -1 4 5"}) {
+        const auto skipped = load(flat, "!SET_CURR_PLAYER 0 " + std::string(outside));
+        CHECK(skipped.mission.houses + skipped.mission.housesRejected == 0);
+        CHECK(skipped.mission.warnings.empty());
+    }
 
     kr::data::MapFile water = flatMap();
     record(water, 4, 4).terrain = kWaterTile;

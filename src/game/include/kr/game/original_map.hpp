@@ -11,6 +11,7 @@
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/render/terrain_appearance.hpp>
+#include <kr/sim/house.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <array>
@@ -25,7 +26,7 @@
 namespace kr::game {
 
     // KaM Remake MAX_HANDS: player numbers a mission may use (SET_CURR_PLAYER 0..26).
-    inline constexpr std::size_t kMaxPlayers = 27;
+    inline constexpr std::size_t kMaxPlayers = sim::kMaxPlayers;
 
     // A finished house a mission placed, for sim::World::insertBuiltHouse (ADR-0007 point 3).
     struct MissionHouse {

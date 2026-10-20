@@ -296,6 +296,10 @@ void main() {
         return m_impl->pageCount;
     }
 
+    std::size_t SpriteRenderer::archiveCount() const noexcept {
+        return m_impl->archiveBases.size();
+    }
+
     std::uint32_t SpriteRenderer::archiveBase(std::size_t archive) const noexcept {
         return m_impl->archiveBases[archive];
     }

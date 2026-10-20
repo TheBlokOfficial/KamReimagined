@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 
+using kr::data::HouseAction;
 using kr::data::HousePlanTile;
 using kr::data::MineKind;
 using kr::data::parseHouseTypes;
@@ -61,6 +62,39 @@ TEST_CASE("houses.json lists the 29 KaM house types in script id order", "[data]
     CHECK(store.plan[1][3] == HousePlanTile::None);
     CHECK(store.entranceColumn() == 1);
     CHECK(store.entranceOffsetX() == -1);
+
+    // KaM Remake zeroes the tannery's Flag3 count (sprites-houses.md §5.2); no other type hides anything.
+    for (const auto& type : table.types) {
+        INFO(type.key);
+        CHECK(type.hiddenActions ==
+              (type.key == "tannery" ? 1U << static_cast<unsigned>(HouseAction::Flag3) : 0U));
+    }
+}
+
+TEST_CASE("parseHouseTypes reads hidden actions", "[data][houses]") {
+    const auto hidden = [](const std::string& list) {
+        return parseHouseTypes(houseJson(
+            R"({"id": 0, "key": "a", "scriptId": 0, "plan": ["0000", "0000", "0000", "0002"], "hiddenActions": )" +
+            list + "}"));
+    };
+    const auto read = hidden(R"(["flag3", "work1", "fire8"])");
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    const auto& type = read.table.types[0];
+    CHECK(type.hides(HouseAction::Flag3));
+    CHECK(type.hides(HouseAction::Work1));
+    CHECK(type.hides(HouseAction::Fire8));
+    CHECK_FALSE(type.hides(HouseAction::Flag2));
+    CHECK_FALSE(type.hides(HouseAction::Flagpole));
+    CHECK(hidden("[]").ok());
+    CHECK_FALSE(hidden(R"(["Flag3"])").ok()); // names are lower case
+    CHECK_FALSE(hidden(R"(["flag4"])").ok());
+    CHECK_FALSE(hidden(R"(["flag3", "flag3"])").ok());
+    CHECK_FALSE(hidden("[10]").ok());
+    CHECK_FALSE(hidden(R"("flag3")").ok());
+    const auto none = parseHouseTypes(withPlan(R"(["0000", "0000", "0000", "0002"])"));
+    REQUIRE(none.ok());
+    CHECK(none.table.types[0].hiddenActions == 0);
 }
 
 TEST_CASE("parseHouseTypes reads a type", "[data][houses]") {

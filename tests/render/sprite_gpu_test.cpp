@@ -10,7 +10,6 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
-#include <kr/render/map_object_layer.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/render/world_sprite_layer.hpp>
@@ -78,6 +77,16 @@ namespace {
         return std::move(*created.renderer);
     }
 
+    // A sprite layer with map objects only: the houses archive is empty, as when its files are missing.
+    kr::render::WorldSpriteLayer objectLayer(std::span<const kr::data::RxxSprite> trees,
+                                             const kr::render::MapElementTable& elements) {
+        const std::array<std::span<const kr::data::RxxSprite>, 2> archives{trees, {}};
+        auto created = SpriteRenderer::create(archives);
+        INFO(created.error);
+        REQUIRE(created.ok());
+        return {std::move(*created.renderer), kr::render::spriteGeometry(trees), {}, elements, {}, {}};
+    }
+
     // Topmost (or bottommost) row in `column` that is not the magenta clear colour, -1 when none.
     int edgeRow(const std::vector<std::uint8_t>& pixels, Viewport size, int column, bool fromTop) {
         for (int i = 0; i < size.height; ++i) {
@@ -123,12 +132,13 @@ TEST_CASE("a map object's foot meets its lifted terrain vertex on screen", "[ren
     trees[0].pivotY = -10;
     kr::render::MapElementTable elements{};
     elements[1].frameCount = 1; // steps[0] = 0: sprite 1
-    kr::render::MapObjectLayer objects(createSprites(trees), kr::render::spriteGeometry(trees), elements);
+    kr::render::WorldSpriteLayer objects = objectLayer(trees, elements);
 
     // Origin (40, 150): vertex (3, 0) is at screen x 160.
     const TerrainCamera camera{4.0F, 0.0F, 40.0F};
     const auto terrainOnly = target.renderWith([&] { ground.draw(camera, kViewport, 0); });
-    const auto objectsOnly = target.renderWith([&] { objects.draw(terrain.view(), camera, kViewport, 0); });
+    const auto objectsOnly =
+        target.renderWith([&] { objects.draw(terrain.view(), {}, camera, kViewport, 0); });
     for (const int column : {157, 160, 162}) {
         INFO("column " << column);
         const int terrainTop = edgeRow(terrainOnly, kViewport, column, true);
@@ -310,8 +320,7 @@ TEST_CASE("map objects of the real trees archive draw over the real terrain", "[
     kr::render::TerrainRenderer ground =
         gpu_test::createRenderer(tileset.file.sprites, kr::render::TerrainStyle(kinds.table.baseTiles()));
     ground.setTerrain(terrain.view(), 3);
-    kr::render::MapObjectLayer objects(createSprites(trees.file.sprites),
-                                       kr::render::spriteGeometry(trees.file.sprites), elements.elements);
+    kr::render::WorldSpriteLayer objects = objectLayer(trees.file.sprites, elements.elements);
 
     const std::array<TerrainCamera, 3> shots{TerrainCamera{24.0F, 16.0F, 40.0F},
                                              TerrainCamera{24.0F, 26.0F, 40.0F},
@@ -320,7 +329,7 @@ TEST_CASE("map objects of the real trees archive draw over the real terrain", "[
         const auto bare = target.renderWith([&] { ground.draw(shots[i], kShot, 7); });
         const auto withObjects = target.renderWith([&] {
             ground.draw(shots[i], kShot, 7);
-            objects.draw(terrain.view(), shots[i], kShot, 7);
+            objects.draw(terrain.view(), {}, shots[i], kShot, 7);
         });
         std::size_t changed = 0;
         for (std::size_t p = 0; p < bare.size(); p += 4) {

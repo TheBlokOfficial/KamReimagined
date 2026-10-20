@@ -111,6 +111,8 @@ namespace kr::render {
         ~SpriteRenderer();
 
         [[nodiscard]] std::uint32_t pageCount() const noexcept;
+        // Number of archives the renderer was created from.
+        [[nodiscard]] std::size_t archiveCount() const noexcept;
         // Global slot of archive `archive`'s first sprite; precondition: archive < number of archives.
         [[nodiscard]] std::uint32_t archiveBase(std::size_t archive) const noexcept;
 

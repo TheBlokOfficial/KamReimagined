@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdlib>
 #include <iterator>
@@ -98,10 +99,9 @@ namespace kr::render {
 
     TileRect houseClip(const TerrainCamera& camera, Viewport viewport, std::int32_t mapWidth,
                        std::int32_t mapHeight, std::int32_t reach) {
+        // Widened even when `rows` is empty: a view just past the map's right or bottom edge has no rows of
+        // its own, yet houses on the last rows and columns can reach into it.
         const TileRect rows = mapObjectClip(camera, viewport, mapWidth, mapHeight, reach);
-        if (rows.empty()) {
-            return rows;
-        }
         const std::int32_t margin = (std::max(reach, 0) + kTile - 1) / kTile;
         return {std::max(rows.x0 - margin, 0), std::max(rows.y0 - margin, 0),
                 std::min(rows.x1 + margin, mapWidth), rows.y1};
@@ -121,6 +121,7 @@ namespace kr::render {
             if (body == nullptr) {
                 continue;
             }
+            const data::HouseTypeDefinition& type = houseTypes.types[house.type];
             // One height for the whole house: the bottom left vertex of the position tile, LandExt[Y + 1, X]
             // (house-render.md §1), sampled exactly at the vertex so nothing is interpolated.
             const std::int32_t lift = spriteLiftAt(view, 2 * house.x * kTile, (house.y + 1) * kTile);
@@ -130,7 +131,7 @@ namespace kr::render {
             const auto team = static_cast<std::uint8_t>(house.owner < 255 ? house.owner + 1 : 0);
             for (const data::HouseAction action : kIdleHouseActions) {
                 const data::HouseAnimLoop& anim = record->anim(action);
-                if (anim.count == 0) {
+                if (anim.count == 0 || type.hides(action)) {
                     continue;
                 }
                 const std::int16_t step = anim.steps[tick % anim.count];
@@ -151,6 +152,7 @@ namespace kr::render {
           m_elements(elements), m_houseDat(std::move(houseDat)), m_houseTypes(std::move(houseTypes)),
           m_objectExtent(mapObjectSpriteExtent(m_elements, m_trees)),
           m_houseReach(houseSpriteReach(m_houseDat, m_houses)) {
+        assert(m_renderer.archiveCount() == 2);
     }
 
     void WorldSpriteLayer::setTeamColors(std::span<const data::Rgb8> colors) {
