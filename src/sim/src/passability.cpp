@@ -156,6 +156,7 @@ namespace kr::sim {
         tile.object = terrain.objectAt(x, y);
         tile.overlay = terrain.overlayAt(x, y);
         tile.lock = terrain.lockAt(x, y);
+        tile.base = decodeTileBase(terrain.tileBaseAt(x, y));
         return tile;
     }
 

@@ -21,7 +21,8 @@ namespace kr::sim {
           m_kinds(m_heights.size(), static_cast<std::uint8_t>(TerrainKind::Grass)),
           m_objects(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), kNoObject),
           m_overlays(m_objects.size(), static_cast<std::uint8_t>(TileOverlay::None)),
-          m_locks(m_objects.size(), static_cast<std::uint8_t>(TileLock::None)) {
+          m_locks(m_objects.size(), static_cast<std::uint8_t>(TileLock::None)),
+          m_tileBases(m_objects.size(), kTileBaseNone) {
     }
 
     void Terrain::setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept {
@@ -30,7 +31,19 @@ namespace kr::sim {
     }
 
     void Terrain::setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept {
-        m_kinds[vertexIndex(x, y)] = static_cast<std::uint8_t>(kind);
+        const auto value = static_cast<std::uint8_t>(kind);
+        if (m_kinds[vertexIndex(x, y)] == value) {
+            return;
+        }
+        m_kinds[vertexIndex(x, y)] = value;
+        // The override describes the original tile, whose corners no longer match (ADR-0004 point 8).
+        for (std::int32_t ty = y - 1; ty <= y; ++ty) {
+            for (std::int32_t tx = x - 1; tx <= x; ++tx) {
+                if (containsTile(tx, ty)) {
+                    m_tileBases[tileIndex(tx, ty)] = kTileBaseNone;
+                }
+            }
+        }
     }
 
     void Terrain::setTileObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept {
@@ -48,6 +61,11 @@ namespace kr::sim {
         const auto value = static_cast<std::uint8_t>(lock);
         assert(value <= kTileLockMax && "Terrain: unknown tile lock");
         m_locks[tileIndex(x, y)] = value <= kTileLockMax ? value : static_cast<std::uint8_t>(TileLock::None);
+    }
+
+    void Terrain::setTileBase(std::int32_t x, std::int32_t y, std::uint8_t base) noexcept {
+        assert(isValidTileBase(base) && "Terrain: invalid tile base override");
+        m_tileBases[tileIndex(x, y)] = isValidTileBase(base) ? base : kTileBaseNone;
     }
 
     // Dimensions first: they size the arrays on load, and two maps with the same byte count but a different
@@ -70,15 +88,17 @@ namespace kr::sim {
         ar.bytes(self.m_objects, tileCount);
         ar.bytes(self.m_overlays, tileCount);
         ar.bytes(self.m_locks, tileCount);
+        ar.bytes(self.m_tileBases, tileCount);
         ar.check(self.m_heights.size() == vertexCount && self.m_kinds.size() == vertexCount &&
                  self.m_objects.size() == tileCount && self.m_overlays.size() == tileCount &&
-                 self.m_locks.size() == tileCount);
-        // Heights and objects accept every byte value; kinds, overlays and locks do not.
+                 self.m_locks.size() == tileCount && self.m_tileBases.size() == tileCount);
+        // Heights and objects accept every byte value; kinds, overlays, locks and base overrides do not.
         if constexpr (Ar::kLoading) {
             ar.check(std::ranges::all_of(self.m_kinds, isValidTerrainKind));
             ar.check(
                 std::ranges::all_of(self.m_overlays, [](std::uint8_t v) { return v <= kTileOverlayMax; }));
             ar.check(std::ranges::all_of(self.m_locks, [](std::uint8_t v) { return v <= kTileLockMax; }));
+            ar.check(std::ranges::all_of(self.m_tileBases, isValidTileBase));
         }
     }
 

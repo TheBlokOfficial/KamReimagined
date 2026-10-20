@@ -172,3 +172,22 @@ TEST_CASE("tileSurroundings reads the tile and its corner vertices", "[sim][pass
     CHECK(tile.lock == kr::sim::TileLock::House);
     CHECK_FALSE(tile.base.has_value());
 }
+
+TEST_CASE("Terrain's base override wins over the corners", "[sim][passability]") {
+    const auto rules = testRules();
+    kr::sim::Terrain terrain(2, 1);
+    for (std::int32_t x = 0; x <= 2; ++x) {
+        terrain.setVertexKind(x, 0, TerrainKind::Water);
+        terrain.setVertexKind(x, 1, TerrainKind::Water);
+    }
+    const kr::sim::TileBase walkable{false, kr::sim::kKindWalkable};
+    terrain.setTileBase(1, 0, kr::sim::encodeTileBase(walkable));
+    CHECK(kr::sim::decodeTileBase(terrain.tileBaseAt(1, 0)) == walkable);
+    CHECK_FALSE(kr::sim::decodeTileBase(terrain.tileBaseAt(0, 0)).has_value());
+    CHECK(computePassability(kr::sim::tileSurroundings(terrain, 0, 0, HeightScale::Terrain), rules) ==
+          bits({Passability::Fish}));
+    CHECK(computePassability(kr::sim::tileSurroundings(terrain, 1, 0, HeightScale::Terrain), rules) ==
+          bits({Passability::Walk}));
+    const kr::sim::TileBase layered{true, kr::sim::kKindSoil | kr::sim::kKindSand};
+    CHECK(kr::sim::decodeTileBase(kr::sim::encodeTileBase(layered)) == layered);
+}

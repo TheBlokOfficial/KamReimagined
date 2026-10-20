@@ -27,6 +27,7 @@ namespace {
         Terrain terrain = generateTerrain({.width = 12, .height = 9, .seed = 3});
         terrain.setTileObject(4, 5, 17);
         terrain.setTileOverlay(2, 2, TileOverlay::Road);
+        terrain.setTileBase(3, 1, kr::sim::kTileBaseSet | kr::sim::kTileBaseLayered | 0x05U);
         return terrain;
     }
 
@@ -40,7 +41,7 @@ namespace {
 
     // A hand-written 1x1 terrain stream (2x2 vertices).
     std::vector<std::byte> rawTerrain(std::int32_t width, std::uint8_t kind, std::uint8_t overlay,
-                                      std::uint8_t lock = 0) {
+                                      std::uint8_t lock = 0, std::uint8_t tileBase = 0) {
         BinaryWriter writer;
         writer.writeMarker("terrain");
         writer.writeI32(width);
@@ -52,6 +53,7 @@ namespace {
         writer.writeBytes(std::vector<std::byte>{std::byte{255}});
         writer.writeBytes(std::vector<std::byte>{std::byte{overlay}});
         writer.writeBytes(std::vector<std::byte>{std::byte{lock}});
+        writer.writeBytes(std::vector<std::byte>{std::byte{tileBase}});
         return writer.takeBuffer();
     }
 
@@ -69,6 +71,12 @@ TEST_CASE("Terrain save, load and save give the same bytes and hash", "[sim][ter
     CHECK(loaded.height() == 9);
     CHECK(loaded.objectAt(4, 5) == 17);
     CHECK(loaded.overlayAt(2, 2) == TileOverlay::Road);
+    CHECK(loaded.tileBaseAt(3, 1) == (kr::sim::kTileBaseSet | kr::sim::kTileBaseLayered | 0x05U));
+    CHECK(loaded.tileBaseAt(0, 0) == kr::sim::kTileBaseNone);
+
+    Terrain withoutBase = sampleTerrain();
+    withoutBase.setTileBase(3, 1, kr::sim::kTileBaseNone);
+    CHECK(hashOfState(withoutBase) != hashOfState(original));
 }
 
 TEST_CASE("Terrain hashState is the HashArchive visit", "[sim][terrain][archive]") {
@@ -88,10 +96,13 @@ TEST_CASE("Terrain load rejects invalid content and keeps the terrain unchanged"
 
     CHECK(loadState(rawTerrain(0, 1, 0), terrain) == ReadError::InvalidValue);
     CHECK(loadState(rawTerrain(Terrain::kMaxEdge + 1, 1, 0), terrain) == ReadError::InvalidValue);
-    CHECK(loadState(rawTerrain(1, 30, 0), terrain) == ReadError::InvalidValue);   // unknown kind
-    CHECK(loadState(rawTerrain(1, 1, 6), terrain) == ReadError::InvalidValue);    // unknown overlay
-    CHECK(loadState(rawTerrain(1, 1, 0, 1), terrain) == ReadError::None);         // House lock
-    CHECK(loadState(rawTerrain(1, 1, 0, 2), terrain) == ReadError::InvalidValue); // unknown lock
+    CHECK(loadState(rawTerrain(1, 30, 0), terrain) == ReadError::InvalidValue);         // unknown kind
+    CHECK(loadState(rawTerrain(1, 1, 6), terrain) == ReadError::InvalidValue);          // unknown overlay
+    CHECK(loadState(rawTerrain(1, 1, 0, 1), terrain) == ReadError::None);               // House lock
+    CHECK(loadState(rawTerrain(1, 1, 0, 2), terrain) == ReadError::InvalidValue);       // unknown lock
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0xCF), terrain) == ReadError::None);         // layered, all flags
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0x01), terrain) == ReadError::InvalidValue); // flags without Set
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0x90), terrain) == ReadError::InvalidValue); // unused bit
     REQUIRE(loadState(before, terrain) == ReadError::None);
     CHECK(loadState(rawTerrain(2, 1, 0), terrain) == ReadError::InvalidValue); // arrays too short for 2x1
 

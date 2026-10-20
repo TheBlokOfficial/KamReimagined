@@ -31,10 +31,13 @@ namespace kr::sim {
     }
 
     // Scale of the vertex heights handed to the rules. The import works on KaM Remake heights straight from
-    // the map file (ADR-0008 point 4), so its results are the Remake's to the unit; Terrain stores them x 17
-    // / 10 (ADR-0004 point 10). The Remake's thresholds stay in Remake units and are compared exactly in
-    // integers: d < t in Remake units, d * 10 < t * 17 in Terrain units. Terrain heights are rounded, so a
-    // step within one unit of a threshold may judge differently than the Remake did on the unrounded map.
+    // the map file (ADR-0008 point 4), so its results are the Remake's to the unit. Terrain stores
+    // round(h * 17 / 10) (ADR-0004 point 10). The Remake's thresholds stay in Remake units and are compared
+    // exactly in integers: d < t in Remake units, d * 10 < t * 17 in Terrain units. After the rounding the
+    // Terrain scale passes a superset of what the Remake scale passes: a Remake step of 24 is at most 41 in
+    // Terrain units (passes, < 42.5), a step of 26 at least 44 (fails), and only a step of exactly 25 becomes
+    // 42 or 43. So a tile with a step of 25 may be passable in game though not at import, never the reverse,
+    // and World's debug check of imported units on Terrain heights cannot raise a false alarm.
     enum class HeightScale : std::uint8_t {
         Remake,
         Terrain,
@@ -46,6 +49,8 @@ namespace kr::sim {
     inline constexpr KindFlags kKindWater = 1U << 1U;
     inline constexpr KindFlags kKindSand = 1U << 2U;
     inline constexpr KindFlags kKindSoil = 1U << 3U;
+    static_assert((kKindWalkable | kKindWater | kKindSand | kKindSoil) <= kTileBaseFlagsMask,
+                  "Terrain's tile base override keeps every kind flag");
 
     // Terrain kind and map object properties the rules read. Definitions, not state.
     class PassabilityRules {
@@ -74,19 +79,33 @@ namespace kr::sim {
         std::array<bool, data::kMapElementCount> m_diagonalBlocked{};
     };
 
-    // The tile's own base tile (KaM Remake Land.BaseLayer). The import knows it from the map's tile ids; sim
-    // keeps only vertex kinds (ADR-0004 point 2) and derives it: layered unless all four corners share a
-    // kind, base = the corner kind laid lowest (smallest order), as transition tiles are composed (ADR-0004
-    // point 6).
+    // The tile's own base tile (KaM Remake Land.BaseLayer). Original tiles carry it as Terrain's tile base
+    // override, set by the import from the tile id. Without one (new or edited tiles) it is derived from the
+    // vertex kinds: layered unless all four corners share a kind, base = the corner kind laid lowest
+    // (smallest order), as transition tiles are composed (ADR-0004 point 6).
     struct TileBase {
         bool layered = false; // has transition layers (KaM Remake: not HasNoLayers)
         KindFlags flags = 0;  // flags of the base tile itself
+
+        friend bool operator==(const TileBase&, const TileBase&) = default;
     };
+
+    // Terrain's tile base byte (kTileBaseNone or an override) and TileBase. Only the KindFlags bits survive.
+    [[nodiscard]] constexpr std::optional<TileBase> decodeTileBase(std::uint8_t raw) noexcept {
+        if ((raw & kTileBaseSet) == 0) {
+            return std::nullopt;
+        }
+        return TileBase{(raw & kTileBaseLayered) != 0, static_cast<KindFlags>(raw & kTileBaseFlagsMask)};
+    }
+
+    [[nodiscard]] constexpr std::uint8_t encodeTileBase(const TileBase& base) noexcept {
+        return static_cast<std::uint8_t>(kTileBaseSet | (base.layered ? kTileBaseLayered : 0U) |
+                                         (base.flags & kTileBaseFlagsMask));
+    }
 
     // Everything one tile's passability depends on.
     struct TileSurroundings {
-        // Clockwise from the top left: NW, NE, SE, SW (vertices (x, y), (x + 1, y), (x + 1, y + 1), (x, y +
-        // 1)).
+        // Clockwise from the top left: NW, NE, SE, SW, i.e. vertices (x, y), (x+1, y), (x+1, y+1), (x, y+1).
         std::array<std::uint8_t, 4> cornerKinds{};
         std::array<std::int32_t, 4> cornerHeights{}; // same order, in heightScale
         HeightScale heightScale = HeightScale::Terrain;
@@ -94,7 +113,7 @@ namespace kr::sim {
         TileOverlay overlay = TileOverlay::None;
         TileLock lock = TileLock::None;
         bool cropField = false;       // corn or wine field (KaM Remake TileIsCornField / TileIsWineField)
-        std::optional<TileBase> base; // empty: derived from the corners
+        std::optional<TileBase> base; // empty: derived from the corners (Terrain without an override)
     };
 
     // KaM Remake CheckHeightPass(hpWalking): every edge and diagonal of the tile is gentle enough to walk.

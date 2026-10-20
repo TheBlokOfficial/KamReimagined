@@ -37,17 +37,31 @@ namespace kr::sim {
 
     inline constexpr std::uint8_t kTileLockMax = static_cast<std::uint8_t>(TileLock::House);
 
+    // Per-tile override of the base tile that passability otherwise derives from the corners (ADR-0004
+    // points 3 and 8; sim::TileBase). kTileBaseNone, or kTileBaseSet | kTileBaseLayered when the original
+    // tile has transition layers | the passability flags of its base tile (sim::KindFlags, low four bits).
+    // The import sets it from the original tile id; a change of a corner kind clears it.
+    inline constexpr std::uint8_t kTileBaseNone = 0;
+    inline constexpr std::uint8_t kTileBaseSet = 0x80;
+    inline constexpr std::uint8_t kTileBaseLayered = 0x40;
+    inline constexpr std::uint8_t kTileBaseFlagsMask = 0x0F;
+
+    [[nodiscard]] constexpr bool isValidTileBase(std::uint8_t raw) noexcept {
+        return raw == kTileBaseNone || ((raw & kTileBaseSet) != 0 && (raw & 0x30U) == 0);
+    }
+
     // Read-only snapshot of the terrain for render and game code; valid until the owning Terrain is resized
     // or destroyed (tick() never resizes). Vertex arrays are row-major, (width + 1) * (height + 1) entries;
     // tile arrays are row-major, width * height entries.
     struct TerrainView {
-        std::int32_t width = 0;                 // in tiles
-        std::int32_t height = 0;                // in tiles
-        std::span<const std::uint8_t> heights;  // 0..Terrain::kMaxHeight
-        std::span<const std::uint8_t> kinds;    // TerrainKind values
-        std::span<const std::uint8_t> objects;  // per tile: map object id or Terrain::kNoObject
-        std::span<const std::uint8_t> overlays; // per tile: TileOverlay values
-        std::span<const std::uint8_t> locks;    // per tile: TileLock values
+        std::int32_t width = 0;                  // in tiles
+        std::int32_t height = 0;                 // in tiles
+        std::span<const std::uint8_t> heights;   // 0..Terrain::kMaxHeight
+        std::span<const std::uint8_t> kinds;     // TerrainKind values
+        std::span<const std::uint8_t> objects;   // per tile: map object id or Terrain::kNoObject
+        std::span<const std::uint8_t> overlays;  // per tile: TileOverlay values
+        std::span<const std::uint8_t> locks;     // per tile: TileLock values
+        std::span<const std::uint8_t> tileBases; // per tile: kTileBaseNone or a base override
 
         [[nodiscard]] constexpr std::int32_t vertexWidth() const noexcept { return width + 1; }
         [[nodiscard]] constexpr std::int32_t vertexHeight() const noexcept { return height + 1; }
@@ -82,8 +96,8 @@ namespace kr::sim {
         static constexpr std::int32_t kMaxEdge =
             1024; // largest supported map edge in tiles (ADR-0004, point 12)
 
-        // Flat terrain: height 0, kind Grass, no objects, no overlays, no locks. Precondition: 1 <= width,
-        // height <= kMaxEdge (asserts; release clamps).
+        // Flat terrain: height 0, kind Grass, no objects, no overlays, no locks, no base overrides.
+        // Precondition: 1 <= width, height <= kMaxEdge (asserts; release clamps).
         Terrain(std::int32_t width, std::int32_t height);
 
         [[nodiscard]] std::int32_t width() const noexcept { return m_width; }
@@ -129,9 +143,13 @@ namespace kr::sim {
         [[nodiscard]] TileLock lockAt(std::int32_t x, std::int32_t y) const noexcept {
             return static_cast<TileLock>(m_locks[tileIndex(x, y)]);
         }
+        [[nodiscard]] std::uint8_t tileBaseAt(std::int32_t x, std::int32_t y) const noexcept {
+            return m_tileBases[tileIndex(x, y)];
+        }
 
         // Every byte value is a valid height (0..kMaxHeight).
         void setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
+        // A different kind clears the base override of the (up to) 4 tiles sharing the vertex.
         void setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
         // Every byte value is accepted; kNoObject clears the tile.
         void setTileObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept;
@@ -139,20 +157,23 @@ namespace kr::sim {
         void setTileOverlay(std::int32_t x, std::int32_t y, TileOverlay overlay) noexcept;
         // Precondition: a TileLock enumerator (asserts; release stores None).
         void setTileLock(std::int32_t x, std::int32_t y, TileLock lock) noexcept;
+        // Precondition: isValidTileBase(base) (asserts; release stores kTileBaseNone).
+        void setTileBase(std::int32_t x, std::int32_t y, std::uint8_t base) noexcept;
 
         [[nodiscard]] std::span<const std::uint8_t> heights() const noexcept { return m_heights; }
         [[nodiscard]] std::span<const std::uint8_t> kinds() const noexcept { return m_kinds; }
         [[nodiscard]] std::span<const std::uint8_t> objects() const noexcept { return m_objects; }
         [[nodiscard]] std::span<const std::uint8_t> overlays() const noexcept { return m_overlays; }
         [[nodiscard]] std::span<const std::uint8_t> locks() const noexcept { return m_locks; }
+        [[nodiscard]] std::span<const std::uint8_t> tileBases() const noexcept { return m_tileBases; }
 
         [[nodiscard]] TerrainView view() const noexcept {
-            return {m_width, m_height, m_heights, m_kinds, m_objects, m_overlays, m_locks};
+            return {m_width, m_height, m_heights, m_kinds, m_objects, m_overlays, m_locks, m_tileBases};
         }
 
         // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive
         // and HashArchive. A load is rejected unless the edges are in 1..kMaxEdge, the arrays match them and
-        // every kind, overlay and lock is known; a failed load leaves `self` unchanged.
+        // every kind, overlay, lock and base override is valid; a failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -165,9 +186,10 @@ namespace kr::sim {
         std::int32_t m_height = 0;
         std::vector<std::uint8_t> m_heights;
         std::vector<std::uint8_t> m_kinds;
-        std::vector<std::uint8_t> m_objects;  // per tile
-        std::vector<std::uint8_t> m_overlays; // per tile
-        std::vector<std::uint8_t> m_locks;    // per tile
+        std::vector<std::uint8_t> m_objects;   // per tile
+        std::vector<std::uint8_t> m_overlays;  // per tile
+        std::vector<std::uint8_t> m_locks;     // per tile
+        std::vector<std::uint8_t> m_tileBases; // per tile
     };
 
 }

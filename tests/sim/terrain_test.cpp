@@ -78,3 +78,27 @@ TEST_CASE("Tile overlays are part of the terrain state hash", "[sim][terrain][ov
     withRoad.setTileOverlay(1, 2, kr::sim::TileOverlay::None);
     CHECK(terrainHash(plain) == terrainHash(withRoad));
 }
+
+TEST_CASE("A new corner kind clears the base override of the 4 tiles sharing the vertex", "[sim][terrain]") {
+    Terrain terrain(4, 3);
+    constexpr std::uint8_t kBase = kr::sim::kTileBaseSet | 0x01U;
+    for (std::int32_t y = 0; y < 3; ++y) {
+        for (std::int32_t x = 0; x < 4; ++x) {
+            terrain.setTileBase(x, y, kBase);
+        }
+    }
+    CHECK(terrain.view().tileBases.size() == std::size_t{12});
+    terrain.setVertexKind(2, 1, kr::sim::TerrainKind::Grass); // same kind: nothing changes
+    CHECK(std::ranges::all_of(terrain.tileBases(), [](std::uint8_t b) { return b == kBase; }));
+
+    terrain.setVertexKind(2, 1, kr::sim::TerrainKind::Water);
+    for (std::int32_t y = 0; y < 3; ++y) {
+        for (std::int32_t x = 0; x < 4; ++x) {
+            const bool shares = (x == 1 || x == 2) && (y == 0 || y == 1);
+            CHECK(terrain.tileBaseAt(x, y) == (shares ? kr::sim::kTileBaseNone : kBase));
+        }
+    }
+    terrain.setVertexKind(0, 0, kr::sim::TerrainKind::Water); // map corner: one tile
+    CHECK(terrain.tileBaseAt(0, 0) == kr::sim::kTileBaseNone);
+    CHECK(terrain.tileBaseAt(0, 1) == kBase);
+}
