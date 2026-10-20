@@ -307,6 +307,23 @@ TEST_CASE("World load rejects broken unit references and keeps the world", "[sim
         broken[at + 19] = std::byte{0}; // member 1 = slot 0 again
         CHECK(loadState(broken, target) == ReadError::InvalidValue);
     }
+    // Unit record: type, owner, x (4), y (4), direction, animStep (4), condition (4), hit points (2), fish
+    // count, then group slot (4) at +22 and group generation (4) at +26.
+    SECTION("unit naming a group that does not list it") {
+        auto broken = bytes;
+        const std::size_t at = uniqueOffset(broken, u8s({0, 1, 5, 0, 0, 0, 5, 0, 0, 0}));
+        REQUIRE(broken[at + 26] == std::byte{0});
+        broken[at + 26] = std::byte{1}; // the lone serf now names group {slot 0, generation 1}
+        CHECK(loadState(broken, target) == ReadError::InvalidValue);
+    }
+    SECTION("member naming a stale generation of its group") {
+        auto broken = bytes;
+        // The member at (3, 2): militia, owner 7.
+        const std::size_t at = uniqueOffset(broken, u8s({1, 7, 3, 0, 0, 0, 2, 0, 0, 0}));
+        REQUIRE(broken[at + 26] == std::byte{1});
+        broken[at + 26] = std::byte{2};
+        CHECK(loadState(broken, target) == ReadError::InvalidValue);
+    }
     CHECK(saveState(target) == before);
 }
 
@@ -367,7 +384,28 @@ TEST_CASE("Inserted units enter the snapshot flagged kNoInterpolate", "[sim][wor
     REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
     CHECK(loaded.unitSnapshot().current.generation[id.slot] == id.generation);
     CHECK(loaded.unitSnapshot().current.flags[id.slot] == kr::sim::kNoInterpolate);
-    CHECK(loaded.unitSnapshot().previous.size() == 0);
+    CHECK(loaded.unitSnapshot().previous.size() == loaded.unitSnapshot().current.size());
+    CHECK(loaded.unitSnapshot().previous.generation[id.slot] == 0);
+}
+
+TEST_CASE("The previous snapshot always covers every slot of the current one",
+          "[sim][world][unit][snapshot]") {
+    World world = makeWorld();
+    world.tick();
+    const EntityId<Unit> id = world.insertUnit(kSerf, 0, {1, 1}, Direction::N, 0);
+    REQUIRE(id.slot == 0);
+    const kr::sim::UnitSnapshotView view = world.unitSnapshot();
+    REQUIRE(view.current.size() == 1);
+    REQUIRE(view.previous.size() == view.current.size());
+    CHECK(view.previous.generation[0] == 0);
+    CHECK(view.previous.flags[0] == kr::sim::kNoInterpolate);
+
+    // Same after a group grows the pool by several slots within a tick's gap.
+    REQUIRE_FALSE(
+        world.insertGroup(0, Direction::N, 2, Members{{kMilitia, {3, 3}, 0}, {kMilitia, {4, 3}, 0}}).empty());
+    CHECK(world.unitSnapshot().previous.size() == world.unitSnapshot().current.size());
+    world.tick();
+    CHECK(world.unitSnapshot().previous.size() == world.unitSnapshot().current.size());
 }
 
 TEST_CASE("makeUnitDefinitions takes each type's stats from its unit.dat record", "[sim][unit]") {

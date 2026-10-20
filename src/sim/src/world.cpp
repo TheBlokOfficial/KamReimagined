@@ -125,6 +125,7 @@ namespace kr::sim {
         assert(valid && "World: units overlap");
         m_previousSnapshot = {};
         m_currentSnapshot.capture(m_units, kNoInterpolate);
+        matchSnapshotSizes();
     }
 
     bool World::occupancyMatchesUnits() const {
@@ -166,6 +167,7 @@ namespace kr::sim {
         assert(!id.empty());
         m_occupancy.place(tile, id.slot);
         m_currentSnapshot.write(id, unit, kNoInterpolate);
+        matchSnapshotSizes();
         return id;
     }
 
@@ -254,6 +256,13 @@ namespace kr::sim {
         assert(occupancyMatchesUnits() && "World: occupancy grid diverged from the units");
         std::swap(m_previousSnapshot, m_currentSnapshot);
         m_currentSnapshot.capture(m_units, 0);
+        matchSnapshotSizes();
+    }
+
+    // The current snapshot only grows (the unit pool never shrinks), so growing the previous one with free
+    // slots keeps the view's equal-size guarantee.
+    void World::matchSnapshotSizes() {
+        m_previousSnapshot.resize(m_currentSnapshot.size());
     }
 
     void World::apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept {

@@ -130,6 +130,7 @@ namespace kr::sim {
         EntityId<Unit> createUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
                                   std::int32_t condition, EntityId<Group> group);
         void rebuildCaches();
+        void matchSnapshotSizes();
         [[nodiscard]] bool occupancyMatchesUnits() const;
 
         Terrain m_terrain;

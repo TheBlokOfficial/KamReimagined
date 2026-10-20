@@ -13,7 +13,7 @@ namespace kr::sim {
         animId.resize(slots, data::UnitAction::Walk);
         animStep.resize(slots, 0);
         owner.resize(slots, 0);
-        flags.resize(slots, 0);
+        flags.resize(slots, kNoInterpolate);
     }
 
     void UnitSnapshot::write(EntityId<Unit> id, const Unit& unit, std::uint8_t entryFlags) {
