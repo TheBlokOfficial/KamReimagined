@@ -81,7 +81,7 @@ namespace kr::sim {
             m_unitDefinitions.types.types[static_cast<std::size_t>(type)].passability);
     }
 
-    // People by slot, then animals by slot (ADR-0009 pkt 4); groups will come first once they give orders.
+    // People by slot, then animals by slot, after the groups (ADR-0009 pkt 4).
     // Sequential with immediate reservation: a lower slot wins a tie for a free tile, whatever its hand.
     void World::updateUnits() {
         for (const bool animals : {false, true}) {

@@ -37,6 +37,8 @@ namespace kr::sim {
         data::PathCostRules pathCost;
         // movement.json `walk` (ADR-0009 pkt 6). The zero default (no data) finds no closest tile.
         data::WalkRules walk;
+        // movement.json `group` (ADR-0009 pkt 6). The zero default (no data) never ends a group order.
+        data::GroupRules group;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);
@@ -143,7 +145,36 @@ namespace kr::sim {
         friend bool operator==(const VanishTask&, const VanishTask&) = default;
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
-    using UnitTask = std::variant<NoTask, VanishTask>;
+    // An order the member has not taken yet.
+    enum class PendingOrder : std::uint8_t { None, Walk };
+    // A group member's walk order (KaM Remake TKMUnitWarrior fNextOrder, fOrderLoc, fUseExactTarget and
+    // FaceDir, ADR-0009 pkt 6). The group gives it; the member takes it once its action can be interrupted.
+    struct MemberOrderTask {
+        // Bound of |orderTile.x| and |orderTile.y|: beyond every formation slot of a Group::kMaxMembers
+        // group.
+        static constexpr std::int32_t kMaxCoordinate = Terrain::kMaxEdge + (1 << 17);
+
+        PendingOrder pending = PendingOrder::None;
+        TilePos orderTile; // the member's formation slot, possibly off the map
+        // Walk onto orderTile itself; else to the closest free tile around it, and the order counts as done
+        // once the member stops.
+        bool exact = false;
+        Direction faceDir = Direction::N; // faced once the slot is reached
+
+        friend bool operator==(const MemberOrderTask&, const MemberOrderTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.pending);
+            ar.check(self.pending <= PendingOrder::Walk);
+            ar.value(self.orderTile.x);
+            ar.value(self.orderTile.y);
+            ar.check(self.orderTile.x >= -kMaxCoordinate && self.orderTile.x <= kMaxCoordinate &&
+                     self.orderTile.y >= -kMaxCoordinate && self.orderTile.y <= kMaxCoordinate);
+            ar.value(self.exact);
+            ar.value(self.faceDir);
+            ar.check(static_cast<std::int32_t>(self.faceDir) < kDirectionCount);
+        }
+    };
+    using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask>;
 
     // Animation loop (data::UnitAction) an action draws from.
     [[nodiscard]] constexpr data::UnitAction animationOf(const StayAction& /*action*/) noexcept {

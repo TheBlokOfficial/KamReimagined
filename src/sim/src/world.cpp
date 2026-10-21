@@ -76,8 +76,9 @@ namespace kr::sim {
         }
 
         // The invariants insertUnit, insertGroup and the unit phase keep, for a loaded world: known types,
-        // valid owners, valid steps, at most one unit per tile and per crossed vertex, every group non-empty
-        // and listing exactly the units whose `group` names it, owned by the group's owner.
+        // valid owners, valid steps, at most one unit per tile and per crossed vertex, every group non-empty,
+        // with its order tile inside the map and listing exactly the units whose `group` names it, owned by
+        // the group's owner.
         bool unitsMatchGroups(const Terrain& terrain, const Pool<Unit>& units, const Pool<Group>& groups,
                               const UnitDefinitions& definitions) {
             bool steps = true;
@@ -91,7 +92,8 @@ namespace kr::sim {
             bool valid = true;
             std::vector<std::uint8_t> listed(units.slotCount(), 0);
             groups.forEach([&](EntityId<Group> id, const Group& group) {
-                valid = valid && group.owner < kMaxPlayers && !group.members.empty();
+                valid = valid && group.owner < kMaxPlayers && !group.members.empty() &&
+                        terrain.containsTile(group.orderTile.x, group.orderTile.y);
                 for (const EntityId<Unit> member : group.members) {
                     const Unit* unit = units.get(member);
                     if (!valid || unit == nullptr || unit->group != id || unit->owner != group.owner ||
@@ -103,8 +105,10 @@ namespace kr::sim {
                 }
             });
             units.forEach([&](EntityId<Unit> id, const Unit& unit) {
+                // Only a member takes group orders.
                 valid = valid && definitions.knows(unit.type) && isUnitOwner(unit.owner) &&
-                        unit.group.empty() == (listed[id.slot] == 0);
+                        unit.group.empty() == (listed[id.slot] == 0) &&
+                        (!unit.group.empty() || !std::holds_alternative<MemberOrderTask>(unit.task));
             });
             return valid;
         }
@@ -219,7 +223,12 @@ namespace kr::sim {
                                                          .direction = direction,
                                                          .unitsPerRow = unitsPerRow,
                                                          .bornTick = m_tick,
-                                                         .members = {}});
+                                                         .members = {},
+                                                         .order = GroupOrder::None,
+                                                         .orderTile = members[0].tile,
+                                                         .orderKind = GroupOrderKind::None,
+                                                         .pushbackCount = 0,
+                                                         .manualFormation = false});
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {
@@ -254,7 +263,8 @@ namespace kr::sim {
     void World::tick() {
         ++m_tick;
 
-        // Units (ADR-0002 point 2, phases 4-5), then commands last (phase 8).
+        // Groups, then units (ADR-0002 point 2, phases 4-5, ADR-0009 pkt 4), then commands last (phase 8).
+        updateGroups();
         updateUnits();
         TerrainDirty dirty;
         for (const Command& command : m_pending) {

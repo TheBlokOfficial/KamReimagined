@@ -10,9 +10,6 @@ namespace kr::sim {
 
     namespace {
 
-        // KaM Remake's SWAP_COUNT_DEFAULT.
-        constexpr std::int32_t kGreedySwapPasses = 4;
-
         constexpr std::int64_t kInfinity = std::numeric_limits<std::int64_t>::max();
 
         std::size_t index(std::int32_t value) {
@@ -132,7 +129,7 @@ namespace kr::sim {
         return solution;
     }
 
-    std::vector<std::int32_t> solveAssignmentGreedy(const AssignmentCosts& costs) {
+    std::vector<std::int32_t> solveAssignmentGreedy(const AssignmentCosts& costs, std::int32_t swapPasses) {
         const std::int32_t n = costs.size;
         assert(costs.cells.size() == index(n) * index(n));
         std::vector<std::int32_t> solution(index(n), 0);
@@ -150,7 +147,7 @@ namespace kr::sim {
             claimedBy[index(solution[index(row)])] = row;
         }
 
-        for (std::int32_t pass = 0; pass < kGreedySwapPasses; ++pass) {
+        for (std::int32_t pass = 0; pass < swapPasses; ++pass) {
             if (!greedySwapPass(costs, solution, claimedBy)) {
                 break;
             }
@@ -173,7 +170,8 @@ namespace kr::sim {
     }
 
     std::vector<std::int32_t> assignMembersToSlots(std::span<const TilePos> members,
-                                                   std::span<const TilePos> slots, std::int32_t exactLimit) {
+                                                   std::span<const TilePos> slots, std::int32_t exactLimit,
+                                                   std::int32_t swapPasses) {
         assert(members.size() == slots.size());
         const auto count = static_cast<std::int32_t>(members.size());
         std::vector<std::int32_t> result(members.size(), 0);
@@ -191,7 +189,7 @@ namespace kr::sim {
         }
 
         const std::vector<std::int32_t> solution =
-            costs.size <= exactLimit ? solveAssignmentExact(costs) : solveAssignmentGreedy(costs);
+            costs.size <= exactLimit ? solveAssignmentExact(costs) : solveAssignmentGreedy(costs, swapPasses);
         for (std::int32_t row = 0; row < costs.size; ++row) {
             result[index(row) + 1] = solution[index(row)] + 1;
         }
