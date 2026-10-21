@@ -174,18 +174,20 @@ namespace kr::sim {
         group.order = GroupOrder::WalkTo;
         group.pushbackCount = 0;
 
-        // Members from the tile their routes start on to the slots nearest them; the leader keeps slot 0.
+        // Members from the tile they count as standing on (KaM Remake's Position, not the route's start) to
+        // the slots nearest them; the leader keeps slot 0.
         std::vector<TilePos> positions;
         std::vector<TilePos> slots;
         positions.reserve(group.members.size());
         slots.reserve(group.members.size());
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             const Unit* unit = m_units.get(group.members[i]);
-            positions.push_back(unit != nullptr ? unit->next : TilePos{});
+            positions.push_back(unit != nullptr ? unit->logicalTile() : TilePos{});
             slots.push_back(slotOf(group, i));
         }
         const std::vector<std::int32_t> assigned =
-            assignMembersToSlots(positions, slots, m_unitDefinitions.group.exactAssignmentMax);
+            assignMembersToSlots(positions, slots, m_unitDefinitions.group.exactAssignmentMax,
+                                 m_unitDefinitions.group.greedySwapPasses);
         std::vector<EntityId<Unit>> reordered;
         reordered.reserve(group.members.size());
         for (const std::int32_t member : assigned) {
@@ -256,14 +258,15 @@ namespace kr::sim {
             return;
         }
         const data::GroupRules& rules = m_unitDefinitions.group;
-        const bool limitReached =
-            group.pushbackCount > pushbackLimit(static_cast<std::uint32_t>(group.members.size()), rules);
+        const std::uint16_t limit = pushbackLimit(static_cast<std::uint32_t>(group.members.size()), rules);
         bool executed = true;
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             Unit* unit = m_units.get(group.members[i]);
             if (unit == nullptr) {
                 continue;
             }
+            // Per member, as in KaM Remake: a correction earlier in this check can already exhaust the limit.
+            const bool limitReached = group.pushbackCount > limit;
             const bool idle = isIdle(*unit);
             const bool done = isOrderDone(*unit);
             executed = executed && idle && (done || limitReached);

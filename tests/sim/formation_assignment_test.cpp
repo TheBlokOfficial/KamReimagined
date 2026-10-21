@@ -20,8 +20,10 @@ using kr::sim::TilePos;
 
 namespace {
 
-    // The original's exact-solver limit; the game reads it from movement.json.
+    // The original's exact-solver limit and swap passes (HUNGARIAN_MAX, SWAP_COUNT_DEFAULT,
+    // group-orders.md Q1); the game reads both from movement.json.
     constexpr std::int32_t kExactLimit = 25;
+    constexpr std::int32_t kSwapPasses = 4;
 
     std::int64_t totalCost(const AssignmentCosts& costs, const std::vector<std::int32_t>& solution) {
         std::int64_t sum = 0;
@@ -110,7 +112,7 @@ TEST_CASE("T12: a group moved by one tile keeps every member on its index", "[si
         for (const TilePos step : {TilePos{1, 0}, TilePos{0, 1}, TilePos{-1, 0}, TilePos{1, -1}}) {
             const std::vector<TilePos> members = formation({30, 30}, Direction::S, count, 5);
             const std::vector<TilePos> slots = formation({30 + step.x, 30 + step.y}, Direction::S, count, 5);
-            CHECK(assignMembersToSlots(members, slots, kExactLimit) ==
+            CHECK(assignMembersToSlots(members, slots, kExactLimit, kSwapPasses) ==
                   identity(static_cast<std::size_t>(count)));
         }
     }
@@ -120,10 +122,10 @@ TEST_CASE("The leader keeps slot 0 even when another member is nearer to it", "[
     const std::vector<TilePos> members{{0, 0}, {10, 10}, {5, 5}};
     const std::vector<TilePos> slots{{10, 10}, {0, 0}, {5, 6}};
     const std::vector<std::int32_t> expected{0, 2, 1};
-    CHECK(assignMembersToSlots(members, slots, kExactLimit) == expected);
-    CHECK(assignMembersToSlots(std::vector<TilePos>{{3, 3}}, std::vector<TilePos>{{9, 9}}, kExactLimit) ==
-          std::vector<std::int32_t>{0});
-    CHECK(assignMembersToSlots({}, {}, kExactLimit).empty());
+    CHECK(assignMembersToSlots(members, slots, kExactLimit, kSwapPasses) == expected);
+    CHECK(assignMembersToSlots(std::vector<TilePos>{{3, 3}}, std::vector<TilePos>{{9, 9}}, kExactLimit,
+                               kSwapPasses) == std::vector<std::int32_t>{0});
+    CHECK(assignMembersToSlots({}, {}, kExactLimit, kSwapPasses).empty());
 }
 
 TEST_CASE("The exact solver finds the minimum sum and prefers own indices on a tie", "[sim][formation]") {
@@ -163,19 +165,21 @@ TEST_CASE("The exact solver finds the minimum sum and prefers own indices on a t
 TEST_CASE("The greedy solver follows KaM Remake's TSimpleSolver step by step", "[sim][formation]") {
     SECTION("an equally cheap free column goes to the highest index") {
         const AssignmentCosts costs{3, {1, 9, 9, 9, 9, 1, 5, 5, 9}};
-        CHECK(solveAssignmentGreedy(costs) == std::vector<std::int32_t>{0, 2, 1});
+        CHECK(solveAssignmentGreedy(costs, kSwapPasses) == std::vector<std::int32_t>{0, 2, 1});
     }
     SECTION("a pair swap repairs a greedy claim") {
         // Row 2 claims column 0, row 1 column 1, row 0 is left with 100; one swap of rows 1 and 0 gives 4.
         const AssignmentCosts costs{3, {50, 1, 100, 50, 2, 3, 0, 50, 60}};
-        CHECK(solveAssignmentGreedy(costs) == std::vector<std::int32_t>{1, 2, 0});
+        CHECK(solveAssignmentGreedy(costs, kSwapPasses) == std::vector<std::int32_t>{1, 2, 0});
+        // Without swap passes the greedy claims stand: 102 still beats the identity's 112.
+        CHECK(solveAssignmentGreedy(costs, 0) == std::vector<std::int32_t>{2, 1, 0});
     }
     SECTION("the identity wins when it costs no more") {
         // The greedy claims cost 38; the identity costs 38 here and 39 once row 0 loses its discount.
         const AssignmentCosts tie{3, {16, 18, 18, 18, 19, 18, 2, 18, 3}};
-        CHECK(solveAssignmentGreedy(tie) == std::vector<std::int32_t>{0, 1, 2});
+        CHECK(solveAssignmentGreedy(tie, kSwapPasses) == std::vector<std::int32_t>{0, 1, 2});
         const AssignmentCosts dearer{3, {17, 18, 18, 18, 19, 18, 2, 18, 3}};
-        CHECK(solveAssignmentGreedy(dearer) == std::vector<std::int32_t>{1, 2, 0});
+        CHECK(solveAssignmentGreedy(dearer, kSwapPasses) == std::vector<std::int32_t>{1, 2, 0});
     }
 }
 
@@ -185,15 +189,15 @@ TEST_CASE("T12: greedy assignment of 30 members on a fixed input", "[sim][format
     const std::vector<std::int32_t> expected{0, 22, 15, 27, 3,  5,  21, 8,  23, 9,  10, 30, 19, 7,  4, 24,
                                              2, 17, 6,  20, 13, 26, 18, 14, 16, 28, 11, 12, 1,  25, 29};
     const std::vector<TilePos> slots = thirtySlots();
-    CHECK(assignMembersToSlots(kThirtyMembers, slots, kExactLimit) == expected);
+    CHECK(assignMembersToSlots(kThirtyMembers, slots, kExactLimit, kSwapPasses) == expected);
 
     const AssignmentCosts costs = slotMemberCosts(kThirtyMembers, slots);
-    const std::vector<std::int32_t> greedy = solveAssignmentGreedy(costs);
+    const std::vector<std::int32_t> greedy = solveAssignmentGreedy(costs, kSwapPasses);
     CHECK(totalCost(costs, greedy) == 120824);
     CHECK(totalCost(costs, identity(30)) == 216035);
 
     // Raising the limit to 30 switches the same group to the exact solver, which does strictly better.
-    const std::vector<std::int32_t> exact = assignMembersToSlots(kThirtyMembers, slots, 30);
+    const std::vector<std::int32_t> exact = assignMembersToSlots(kThirtyMembers, slots, 30, kSwapPasses);
     std::vector<std::int32_t> exactRows;
     for (std::size_t slot = 1; slot < exact.size(); ++slot) {
         exactRows.push_back(exact[slot] - 1);
