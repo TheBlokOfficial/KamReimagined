@@ -425,3 +425,27 @@ TEST_CASE("makeUnitDefinitions takes each type's stats from its unit.dat record"
     CHECK(definitions.knows(UnitType{2}));
     CHECK_FALSE(definitions.knows(UnitType{3}));
 }
+
+TEST_CASE("Stay action fields are saved and hashed with the unit", "[sim][unit][archive]") {
+    Unit unit;
+    unit.tile = {3, 4};
+    unit.action = kr::sim::StayAction{.ticksLeft = 0x1234, .locked = true};
+    const auto bytes = saveState(unit);
+    // Last in the record: action index 0, ticksLeft (u16), locked, then task index 0.
+    REQUIRE(bytes.size() >= 5);
+    CHECK(std::vector<std::byte>(bytes.end() - 5, bytes.end()) == u8s({0, 0x34, 0x12, 1, 0}));
+
+    Unit loaded;
+    REQUIRE(loadState(bytes, loaded) == ReadError::None);
+    CHECK(loaded == unit);
+
+    Unit unlocked = unit;
+    std::get<kr::sim::StayAction>(unlocked.action).locked = false;
+    CHECK(hashOfState(unlocked) != hashOfState(unit));
+    Unit shorter = unit;
+    std::get<kr::sim::StayAction>(shorter.action).ticksLeft = 0x1233;
+    CHECK(hashOfState(shorter) != hashOfState(unit));
+
+    // A placed unit stays without a time limit and can be pushed.
+    CHECK(kr::sim::StayAction{} == kr::sim::StayAction{.ticksLeft = 0, .locked = false});
+}

@@ -9,6 +9,7 @@ kr_add_module(data
         src/map_file.cpp
         src/map_object_rules.cpp
         src/mission_script.cpp
+        src/movement_rules.cpp
         src/palette.cpp
         src/player_colors.cpp
         src/rxx_file.cpp
