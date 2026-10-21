@@ -21,6 +21,11 @@ namespace kr::sim {
             return offset == 1 || offset == kDirectionCount - 1;
         }
 
+        [[nodiscard]] bool isReverse(Direction from, Direction to) noexcept {
+            return (static_cast<std::int32_t>(from) + kDirectionCount / 2) % kDirectionCount ==
+                   static_cast<std::int32_t>(to);
+        }
+
     }
 
     bool World::canSteer(UnitType type) const noexcept {
@@ -36,7 +41,9 @@ namespace kr::sim {
             unit.action = StayAction{.ticksLeft = 0, .locked = true};
             unit.task = VanishTask{};
         } else if (canSteer(unit.type)) {
+            // A new Steer starts its walk loop from the first frame (unit-walk-animation.md Q2).
             unit.action = SteerAction{};
+            unit.animStep = 0;
         } else {
             unit.action = StayAction{};
         }
@@ -74,8 +81,19 @@ namespace kr::sim {
 
     // ChooseNextStep of KaM Remake with our step: the turn draw always comes first, so an animal takes the
     // same number of draws whether or not the tile ahead is free.
-    bool World::updateSteer(EntityId<Unit> id, Unit& unit, SteerAction& steer) {
-        if (unit.isStepping() || !canSteer(unit.type)) {
+    bool World::updateSteer(EntityId<Unit> id, Unit& unit, SteerAction& steer, bool arrived) {
+        if (unit.isStepping()) {
+            // Step 0 is a reserved U-turn (Unit): it moves once it can take the vertex, waiting without limit
+            // while a step along the other diagonal crosses it, like KaM Remake's Steer.
+            if (unit.step == 0) {
+                if (!m_vertexOccupancy.canCross(unit.tile, unit.next)) {
+                    return false;
+                }
+                m_vertexOccupancy.enter(unit.tile, unit.next);
+            }
+            return true;
+        }
+        if (!canSteer(unit.type)) {
             return true;
         }
         const data::AnimalRules& rules = m_unitDefinitions.animal;
@@ -121,10 +139,16 @@ namespace kr::sim {
         }
         steer.stuckFor = 0;
         const data::StepTicks ticks = m_unitDefinitions.stepTicksOf(unit.type);
+        const bool uTurn = arrived && isDiagonal(direction) && isReverse(unit.direction, direction);
         startStep(id, unit, direction, isDiagonal(direction) ? ticks.diagonal : ticks.straight);
-        // Turning onto a diagonal takes the tick on its own (animal-movement.md §Q2), so a diagonal step of
-        // an animal costs one tick more than a walker's.
-        return !isDiagonal(direction);
+        if (uTurn) {
+            // Leaving and retaking a vertex in one update shows it free to nobody, so an animal pacing one
+            // diagonal would block the crossing one for good. Only this U-turn waits a tick, with the vertex
+            // free; any other diagonal starts at once, as in r16397 (deviations.md #14).
+            m_vertexOccupancy.leave(unit.tile, unit.next);
+            return false;
+        }
+        return true;
     }
 
     // CloseUnit of KaM Remake releases the tile in the update that kills the unit, not at the end of the
@@ -132,7 +156,7 @@ namespace kr::sim {
     void World::vanish(EntityId<Unit> id, const Unit& unit) noexcept {
         // Only animals die so far, and they belong to no group.
         assert(unit.group.empty() && "World: a dying unit still listed by its group");
-        if (unit.tile.x != unit.next.x && unit.tile.y != unit.next.y) {
+        if (unit.step > 0 && unit.tile.x != unit.next.x && unit.tile.y != unit.next.y) {
             m_vertexOccupancy.leave(unit.tile, unit.next);
         }
         m_occupancy.clear(unit.next);

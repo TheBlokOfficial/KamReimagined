@@ -51,7 +51,8 @@ namespace kr::sim {
     // Map vertices crossed by diagonal steps (ADR-0009 pkt 1): a step between two diagonal tiles crosses
     // their shared corner, and a step along the other diagonal of that corner must wait, or the two units
     // would pass through each other. In use from the start of the step until its arrival is processed
-    // (tile != next). Derived like UnitOccupancy: never saved or hashed.
+    // (tile != next), except while an animal's U-turn has only reserved its tile (step == 0, Unit). Derived
+    // like UnitOccupancy: never saved or hashed.
     class VertexOccupancy {
     public:
         // The two diagonals through a vertex.

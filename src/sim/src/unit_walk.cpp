@@ -99,7 +99,8 @@ namespace kr::sim {
         // A VanishTask given by this update's action did its first phase on creation, like TKMTaskDie.Create;
         // its kill waits for the next tick.
         const bool vanishing = std::holds_alternative<VanishTask>(unit.task);
-        if (unit.stepTotal > 0 && unit.step == unit.stepTotal) {
+        const bool arrived = unit.stepTotal > 0 && unit.step == unit.stepTotal;
+        if (arrived) {
             completeStep(unit);
         }
 
@@ -118,7 +119,7 @@ namespace kr::sim {
                 stand(unit);
             }
         } else if (auto* steer = std::get_if<SteerAction>(&unit.action)) {
-            advance = updateSteer(id, unit, *steer);
+            advance = updateSteer(id, unit, *steer, arrived);
         }
 
         // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame.
