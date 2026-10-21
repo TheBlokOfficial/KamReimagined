@@ -70,6 +70,10 @@ Our VanishTask shortcut is consistent.
 
 ## Wnioski dla nas
 
+**Rozstrzygnięcie architekta:** tick A dodano po r16397 (`Changelog.txt`, sekcja `r_____`: „Fixed animals blocking
+units when walking back and forth diagonally”), więc w wersji wzorcowej go nie ma. Decyzja użytkownika: zwierzę wchodzi
+na przekątną bez pauzy; pauza zostaje tylko przy zawróceniu po tej samej przekątnej (ten przypadek blokował innych).
+
 **Objaw 1 (zamarcie na starcie kroku po przekątnej).** Przyczyna u nas: `src/sim/src/animal_steer.cpp:130-133` + `src/sim/src/unit_walk.cpp:73-76`
 (tick rezerwacji przekątnej bez `++step` i `++animStep`). **Remake robi dokładnie to samo** (`KM_UnitActionSteer.pas:181-185`: `Exit` po
 `Walk`, kierunek już nowy, `AnimStep` nie rośnie). Zatem to NIE jest błąd względem Remake'a (ref r16413), tylko ewentualny kandydat na

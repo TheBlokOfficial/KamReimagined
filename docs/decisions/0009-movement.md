@@ -79,8 +79,9 @@ i testami T1–T16: [reviews/movement.md](../design/reviews/movement.md) (dalej 
    przy równym `g`, kierunek przeszukiwania) wybiera implementacja; test przypina te trasy i ich odbicia. Artefaktów
    kopca Remake'a bez decrease-key nie odtwarzamy: nasze trasy są zawsze optymalne.
 9. **Zwierzęta** (przegląd §7): `Stay` 10 ticków zablokowany, potem `Steer` bez celu: skręt z P = `min(k,10)/10`,
-   wagi 6 (±45°) i 1, wymuszony przy zablokowanym kaflu; krok wspólny z chodem, ale wejście na przekątną kosztuje
-   w Steerze 1 tick więcej. Pierwszy ruch zwierzęcia z misji w ticku 11 (prosto) albo 12 (ukośnie). Zakleszczenie > 200 ticków → test
+   wagi 6 (±45°) i 1, wymuszony przy zablokowanym kaflu; krok wspólny z chodem. Wejście na przekątną bez dodatkowego
+   ticku, jak w r16397; tick bez ruchu tylko przy zawróceniu po przekątnej właśnie przebytej
+   ([deviations.md](../design/deviations.md) #14). Pierwszy ruch zwierzęcia z misji w ticku 11. Zakleszczenie > 200 ticków → test
    „utknęło” → śmierć przez `VanishTask`, flagę `dying` i sweep, bez animacji. Człowiek za zwierzęciem czeka bez
    eskalacji.
 10. **Dane i moduły:** `assets_src/units/movement.json` (sekcje `speed`, `pathCost`, `interaction`, `outOfTheWay`,

@@ -23,6 +23,9 @@ Rules:
 - Extract behaviour, not structure: rules, state machines, formulas, numbers, timings, tables, UI layout,
   binary layouts. Do not recommend copying Pascal class hierarchies.
 - Cite every key claim as `path:line` in the reference repo. Mark guesses explicitly as "unverified".
+- The behaviour baseline is release r16397, older than the checkout. Before reporting a behaviour, check the
+  top section `KaM Remake Beta r_____` of `Changelog.txt` in the reference repo; tag findings touched by an entry
+  there **after r16397** and describe the r16397 behaviour too when the code comments or the entry allow it.
 - Write the full findings to the file named in the brief (default `docs/research/kam-remake/<topic>.md`),
   dense markdown, tables over prose. Write nothing else.
 - Return to the caller only: STATUS, report file path, 3–6 bullet key findings, open questions. Max 200 words.
