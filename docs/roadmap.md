@@ -72,6 +72,15 @@ Decyzja użytkownika do podjęcia przed W7: [deviations.md](design/deviations.md
 0. **Ocena wizualna W3 przez użytkownika:** zwierzęta na misji OER07
    (`--map "<KaM Remake>\Campaigns\On Foreign Lands - Empire Reborn\OER07\OER07.map"`). 108 z 1256 zwierząt znika
    w ticku 11, bo po postoju wszyscy ich sąsiedzi są zajęci; tak samo jest w Remake'u.
+   Ocena użytkownika (sesja 13), dwa problemy do zbadania przed W4 (research Remake'a + poprawka):
+   - **zwierzę na przekątnej zamiera na 1 tick** na starcie każdego kroku: pozycja i klatka stoją. Hipoteza: dodatkowy
+     tick przekątnej w Steerze (ADR-0009 pkt 9) robimy jako tick bez ruchu i bez `++animStep` (`step` = 0 w ticku
+     rezerwacji, `src/sim/src/unit_walk.cpp`, `animal_steer.cpp`). Sprawdzić w Remake'u (`KM_UnitActionSteer`,
+     `KM_UnitActionWalkTo`, rysowanie jednostek), czy animacja i pozycja w tym ticku też stoją i czy Remake wygładza
+     pozycję między tickami;
+   - **wilk „sunie” po ziemi:** klatki chodu zmieniają się szybciej, niż wilk się przesuwa (S = 39, 6 ticków na kafel).
+     Sprawdzić tempo `animStep` (1 klatka na tick?), liczbę klatek pętli chodu wilka w `unit.dat`/`units.json` i wybór
+     klatki w `src/game/src/unit_sprites.cpp` względem Remake'a; porównać obok siebie z Remake'iem na tej samej mapie.
 1. Sesja 14: W4 → W6 sekwencyjnie (W6 to pierwszy marsz oddziałów z `SEND_GROUP`, ocena wizualna). W8 po W4, jeśli
    zostanie budżet, nie równolegle z W6 (te same pliki `src/sim`).
 2. **Długi z sesji 13:**
