@@ -13,6 +13,8 @@ namespace kr::sim {
 
     namespace {
 
+        [[maybe_unused]] constexpr std::uint32_t kOccupancyCheckInterval = 64;
+
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
         void forEachPlanTile(const Terrain& terrain, const data::HousePlan& plan, std::int32_t x,
@@ -236,8 +238,11 @@ namespace kr::sim {
                 TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
         }
 
-        // O(map) per tick, debug only: the grid is a cache of the pool (ADR-0008 point 2).
-        assert(occupancyMatchesUnits() && "World: occupancy grid diverged from the units");
+        // Debug only: the grid is a cache of the pool (ADR-0008 point 2). The check is O(map), so it runs on
+        // every kOccupancyCheckInterval-th tick; the condition reads only the tick count and changes no
+        // state.
+        assert((m_tick % kOccupancyCheckInterval != 0 || occupancyMatchesUnits()) &&
+               "World: occupancy grid diverged from the units");
         std::swap(m_previousSnapshot, m_currentSnapshot);
         m_currentSnapshot.capture(m_units, 0);
         matchSnapshotSizes();
