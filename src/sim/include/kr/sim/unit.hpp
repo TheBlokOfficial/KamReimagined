@@ -109,18 +109,13 @@ namespace kr::sim {
         friend bool operator==(const NoTask&, const NoTask&) = default;
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
-    // The silent death of an animal (KaM Remake TKMTaskDie for TKMUnitAnimal, ADR-0009 pkt 9): it stands
-    // locked, keeping its tile, for phases 0 and 1, one tick each, and is killed in phase 2.
+    // The silent death of an animal (KaM Remake TKMTaskDie for TKMUnitAnimal, ADR-0009 pkt 9). The Remake
+    // skips phase 0 of a visible unit and runs phase 1 (a locked stay) in the tick of the kill, so what is
+    // left is one phase: the animal stands locked, keeping its tile, until the task's first update in the
+    // next tick kills it and frees the tile.
     struct VanishTask {
-        static constexpr std::uint8_t kLastPhase = 2;
-
-        std::uint8_t phase = 0; // the phase the next update runs
-
         friend bool operator==(const VanishTask&, const VanishTask&) = default;
-        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
-            ar.value(self.phase);
-            ar.check(self.phase <= kLastPhase);
-        }
+        template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
     using UnitTask = std::variant<NoTask, VanishTask>;
 

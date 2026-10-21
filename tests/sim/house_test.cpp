@@ -24,6 +24,8 @@ using kr::sim::test::saveState;
 
 namespace {
 
+    constexpr std::uint64_t kSeed = 1; // a fixed match seed
+
     kr::data::HousePlan plan(const std::array<std::string_view, 4>& rows) {
         kr::data::HousePlan result{};
         for (std::size_t row = 0; row < 4; ++row) {
@@ -58,7 +60,7 @@ namespace {
 }
 
 TEST_CASE("insertBuiltHouse locks the plan tiles and adds the house", "[sim][world][house]") {
-    World world(Terrain(8, 8), houseTypes());
+    World world(Terrain(8, 8), kSeed, houseTypes());
     const EntityId<House> id = world.insertBuiltHouse(0, 3, 4, 5);
     REQUIRE_FALSE(id.empty());
     REQUIRE(world.houses().get(id) != nullptr);
@@ -76,7 +78,7 @@ TEST_CASE("insertBuiltHouse locks the plan tiles and adds the house", "[sim][wor
 }
 
 TEST_CASE("insertBuiltHouse skips plan tiles outside the map", "[sim][world][house]") {
-    World world(Terrain(8, 8), houseTypes());
+    World world(Terrain(8, 8), kSeed, houseTypes());
     REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 1, 1).empty()); // plan x -1..1, y -1..1
     CHECK(houseTiles(world) == 4);
     CHECK(world.terrain().lockAt(0, 0) == TileLock::House);
@@ -90,24 +92,24 @@ TEST_CASE("insertBuiltHouse skips plan tiles outside the map", "[sim][world][hou
 }
 
 TEST_CASE("insertBuiltHouse with an unknown type changes nothing", "[sim][world][house]") {
-    World world(Terrain(8, 8), houseTypes());
+    World world(Terrain(8, 8), kSeed, houseTypes());
     const auto before = hashOfState(world);
     CHECK(world.insertBuiltHouse(2, 0, 4, 4).empty());
-    CHECK(World(Terrain(8, 8)).insertBuiltHouse(0, 0, 4, 4).empty()); // a world without house types
+    CHECK(World(Terrain(8, 8), kSeed).insertBuiltHouse(0, 0, 4, 4).empty()); // a world without house types
     CHECK(world.houses().size() == 0);
     CHECK(houseTiles(world) == 0);
     CHECK(hashOfState(world) == before);
 }
 
 TEST_CASE("World save and load keep houses and locks; the hash covers them", "[sim][world][house][archive]") {
-    World original(Terrain(10, 10), houseTypes());
+    World original(Terrain(10, 10), kSeed, houseTypes());
     const auto empty = hashOfState(original);
     original.insertBuiltHouse(0, 1, 4, 4);
     original.insertBuiltHouse(1, 2, 8, 8);
     CHECK(hashOfState(original) != empty);
     const auto bytes = saveState(original);
 
-    World loaded(Terrain(1, 1), houseTypes());
+    World loaded(Terrain(1, 1), kSeed, houseTypes());
     REQUIRE(loadState(bytes, loaded) == ReadError::None);
     CHECK(saveState(loaded) == bytes);
     CHECK(hashOfState(loaded) == hashOfState(original));
@@ -122,14 +124,14 @@ TEST_CASE("World save and load keep houses and locks; the hash covers them", "[s
     // A house of a type the loading world does not define is rejected, and the world stays as it was.
     kr::data::HouseTypeTable storeOnly = houseTypes();
     storeOnly.types.pop_back();
-    World narrow(Terrain(2, 2), std::move(storeOnly));
+    World narrow(Terrain(2, 2), kSeed, std::move(storeOnly));
     const auto narrowBefore = saveState(narrow);
     CHECK(loadState(bytes, narrow) == ReadError::InvalidValue);
     CHECK(saveState(narrow) == narrowBefore);
 }
 
 TEST_CASE("insertBuiltHouse refuses an owner past the last player", "[sim][world][house]") {
-    World world(Terrain(8, 8), houseTypes());
+    World world(Terrain(8, 8), kSeed, houseTypes());
     CHECK_FALSE(world.insertBuiltHouse(0, kr::sim::kMaxPlayers - 1, 4, 5).empty());
     CHECK(world.insertBuiltHouse(0, kr::sim::kMaxPlayers, 4, 5).empty());
     CHECK(world.houses().size() == 1);
@@ -140,26 +142,26 @@ TEST_CASE("World load rejects House locks that do not match the houses' plans",
     // Locks without a house.
     Terrain locked(10, 10);
     locked.setTileLock(2, 2, TileLock::House);
-    const auto stray = saveState(World(locked, houseTypes()));
-    World target(Terrain(2, 2), houseTypes());
+    const auto stray = saveState(World(locked, kSeed, houseTypes()));
+    World target(Terrain(2, 2), kSeed, houseTypes());
     const auto before = saveState(target);
     CHECK(loadState(stray, target) == ReadError::InvalidValue);
     CHECK(saveState(target) == before);
 
     // A store saved under one plan, loaded with a type 0 of another plan: locks both missing and extra.
-    World store(Terrain(10, 10), houseTypes());
+    World store(Terrain(10, 10), kSeed, houseTypes());
     REQUIRE_FALSE(store.insertBuiltHouse(0, 0, 4, 4).empty());
     const auto bytes = saveState(store);
     kr::data::HouseTypeTable otherPlan = houseTypes();
     otherPlan.types[0].plan = otherPlan.types[1].plan;
-    World other(Terrain(2, 2), std::move(otherPlan));
+    World other(Terrain(2, 2), kSeed, std::move(otherPlan));
     CHECK(loadState(bytes, other) == ReadError::InvalidValue);
-    World same(Terrain(2, 2), houseTypes());
+    World same(Terrain(2, 2), kSeed, houseTypes());
     CHECK(loadState(bytes, same) == ReadError::None);
 }
 
 TEST_CASE("World load rejects a house owner past the last player", "[sim][world][house][archive]") {
-    World world(Terrain(10, 10), houseTypes());
+    World world(Terrain(10, 10), kSeed, houseTypes());
     REQUIRE_FALSE(world.insertBuiltHouse(0, kr::sim::kMaxPlayers - 1, 4, 4).empty());
     auto bytes = saveState(world);
     // The house record: type, owner, x and y (int32 little endian).
@@ -172,6 +174,6 @@ TEST_CASE("World load rejects a house owner past the last player", "[sim][world]
     REQUIRE(found.begin() != bytes.end());
     REQUIRE(std::ranges::search(found.end(), bytes.end(), record.begin(), record.end()).empty());
     found.begin()[1] = std::byte{kr::sim::kMaxPlayers};
-    World target(Terrain(2, 2), houseTypes());
+    World target(Terrain(2, 2), kSeed, houseTypes());
     CHECK(loadState(bytes, target) == ReadError::InvalidValue);
 }

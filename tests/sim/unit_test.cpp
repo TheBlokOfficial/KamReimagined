@@ -86,8 +86,10 @@ namespace {
         return table;
     }
 
+    constexpr std::uint64_t kSeed = 1; // a fixed match seed
+
     World makeWorld(UnitDefinitions definitions = unitDefinitions()) {
-        return World(Terrain(10, 10), houseTypes(), std::move(definitions), passabilityRules());
+        return World(Terrain(10, 10), kSeed, houseTypes(), std::move(definitions), passabilityRules());
     }
 
     // A grouped and a lone unit, a tick in between.
@@ -165,7 +167,7 @@ TEST_CASE("insertUnit refuses an occupied or outside tile, an unknown type or ow
     CHECK(world.insertUnit(kSerf, 0, {4, -1}, Direction::N, 0).empty());
     CHECK(world.insertUnit(UnitType{2}, 0, {1, 1}, Direction::N, 0).empty());
     CHECK(world.insertUnit(kSerf, kr::sim::kMaxPlayers, {1, 1}, Direction::N, 0).empty());
-    CHECK(World(Terrain(4, 4)).insertUnit(kSerf, 0, {1, 1}, Direction::N, 0).empty()); // no unit types
+    CHECK(World(Terrain(4, 4), kSeed).insertUnit(kSerf, 0, {1, 1}, Direction::N, 0).empty()); // no unit types
 
     CHECK(saveState(world) == before);
     CHECK(hashOfState(world) == hashBefore);

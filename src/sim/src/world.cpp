@@ -119,8 +119,8 @@ namespace kr::sim {
 
     }
 
-    World::World(Terrain terrain, data::HouseTypeTable houseTypes, UnitDefinitions units,
-                 PassabilityRules passabilityRules, std::uint64_t seed)
+    World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
+                 PassabilityRules passabilityRules)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed) {
         rebuildCaches();
@@ -356,7 +356,9 @@ namespace kr::sim {
 
     template <class Ar, class Self> void World::visit(Ar& ar, Self& self) {
         if constexpr (Ar::kLoading) {
-            World loaded(Terrain(1, 1), self.m_houseTypes, self.m_unitDefinitions, self.m_passabilityRules);
+            // The seed is read with the rest of the state.
+            World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
+                         self.m_passabilityRules);
             visitFields(ar, loaded);
             if (ar.ok()) {
                 loaded.rebuildCaches();

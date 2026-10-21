@@ -133,26 +133,19 @@ namespace kr::sim {
         return !isDiagonal(direction);
     }
 
-    void World::updateVanish(EntityId<Unit> id, VanishTask& vanish) noexcept {
-        if (vanish.phase < VanishTask::kLastPhase) {
-            ++vanish.phase;
-            return;
+    // CloseUnit of KaM Remake releases the tile in the update that kills the unit, not at the end of the
+    // tick.
+    void World::vanish(EntityId<Unit> id, const Unit& unit) noexcept {
+        // Only animals die so far, and they belong to no group.
+        assert(unit.group.empty() && "World: a dying unit still listed by its group");
+        if (unit.tile.x != unit.next.x && unit.tile.y != unit.next.y) {
+            m_vertexOccupancy.leave(unit.tile, unit.next);
         }
+        m_occupancy.clear(unit.next);
         m_units.kill(id);
     }
 
     void World::sweepUnits() {
-        m_units.forEach([this](EntityId<Unit> id, const Unit& unit) {
-            if (m_units.isAlive(id)) {
-                return;
-            }
-            // Only animals die so far, and they belong to no group.
-            assert(unit.group.empty() && "World: a dying unit still listed by its group");
-            if (unit.tile.x != unit.next.x && unit.tile.y != unit.next.y) {
-                m_vertexOccupancy.leave(unit.tile, unit.next);
-            }
-            m_occupancy.clear(unit.next);
-        });
         m_units.sweep();
     }
 

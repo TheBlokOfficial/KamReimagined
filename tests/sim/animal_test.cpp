@@ -4,6 +4,7 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
+#include <kr/sim/terrain_kind.hpp>
 #include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -41,6 +42,8 @@ namespace {
 
     constexpr UnitType kSerf{0};
     constexpr UnitType kWolf{1};
+    constexpr UnitType kCrab{2};
+    constexpr std::uint64_t kSeed = 0; // a fixed match seed
 
     // movement.json's animal section.
     constexpr kr::data::AnimalRules kShippedAnimal{
@@ -48,7 +51,7 @@ namespace {
 
     UnitDefinitions unitDefinitions(kr::data::AnimalRules animal, kr::data::StepTicks wolfTicks) {
         UnitDefinitions definitions;
-        for (std::uint8_t id = 0; id < 2; ++id) {
+        for (std::uint8_t id = 0; id < 3; ++id) {
             kr::data::UnitTypeDefinition type;
             type.id = id;
             type.key = "type_" + std::to_string(id);
@@ -56,9 +59,11 @@ namespace {
         }
         definitions.types.types[1].kind = kr::data::UnitKind::Animal;
         definitions.types.types[1].passability = kr::data::UnitPassability::Wolf;
+        definitions.types.types[2].kind = kr::data::UnitKind::Animal;
+        definitions.types.types[2].passability = kr::data::UnitPassability::Crab;
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
-        definitions.stats.resize(2);
-        definitions.stepTicks = {{10, 14, 7, 9}, wolfTicks};
+        definitions.stats.resize(3);
+        definitions.stepTicks = {{10, 14, 7, 9}, wolfTicks, wolfTicks};
         definitions.animal = animal;
         return definitions;
     }
@@ -74,10 +79,10 @@ namespace {
         return rules;
     }
 
-    World makeWorld(std::int32_t edge = 10, std::uint64_t seed = 0,
+    World makeWorld(std::int32_t edge = 10, std::uint64_t seed = kSeed,
                     kr::data::AnimalRules animal = kShippedAnimal,
                     kr::data::StepTicks wolfTicks = {6, 9, 4, 6}) {
-        World world(Terrain(edge, edge), {}, unitDefinitions(animal, wolfTicks), passabilityRules(), seed);
+        World world(Terrain(edge, edge), seed, {}, unitDefinitions(animal, wolfTicks), passabilityRules());
         REQUIRE(world.passability().passable(0, 0, Passability::Wolf));
         return world;
     }
@@ -219,22 +224,41 @@ TEST_CASE("T14: a turn weighs the two 45 degree neighbours 6 and the rest 1", "[
     }
 }
 
-TEST_CASE("T14: an animal with no free neighbour after its stay vanishes silently 2 ticks later",
+// TKMTaskDie.Create runs phase 1 at once for a visible unit, so the kill comes one tick after the stuck test.
+TEST_CASE("T14: an animal with no free neighbour after its stay vanishes silently in the next tick",
           "[sim][animal]") {
     World world = makeWorld();
     const EntityId<Unit> wolf = placeWolf(world, {4, 4});
     surround(world, {4, 4}, {});
-    ticks(world, 10);
-    CHECK(std::get<VanishTask>(unitOf(world, wolf).task) == VanishTask{.phase = 1});
+    ticks(world, 10); // 10: the stay ends and the stuck test fails
+    CHECK(std::holds_alternative<VanishTask>(unitOf(world, wolf).task));
     CHECK(std::get<StayAction>(unitOf(world, wolf).action).locked);
-    world.tick();
     CHECK(world.units().isAlive(wolf));
     CHECK(world.unitAt({4, 4}) == wolf);
-    world.tick(); // 12: killed and swept
+    world.tick(); // 11: killed and swept
     CHECK(world.units().get(wolf) == nullptr);
     CHECK(world.unitAt({4, 4}).empty());
     CHECK(world.unitSnapshot().current.generation[wolf.slot] == 0);
     CHECK(occupancyIsRebuild(world));
+}
+
+TEST_CASE("T14: a vanishing animal frees its tile for the units updated after it in the same tick",
+          "[sim][animal]") {
+    World world = makeWorld();
+    const EntityId<Unit> doomed = placeWolf(world, {4, 4});
+    surround(world, {4, 4}, {Direction::E});
+    world.tick();
+    // Placed a tick later, its stay ends in tick 11, when `doomed` (a lower slot) is killed before it.
+    const EntityId<Unit> later = placeWolf(world, {5, 4});
+    for (const TilePos tile : {TilePos{6, 3}, TilePos{6, 4}, TilePos{6, 5}}) {
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, 0).empty());
+    }
+    ticks(world, 9); // 10
+    REQUIRE(std::holds_alternative<VanishTask>(unitOf(world, doomed).task));
+    world.tick(); // 11
+    CHECK(world.units().get(doomed) == nullptr);
+    CHECK(std::holds_alternative<SteerAction>(unitOf(world, later).action));
+    CHECK(std::holds_alternative<kr::sim::NoTask>(unitOf(world, later).task));
 }
 
 TEST_CASE("T14: an animal blocked for more than 200 ticks dies", "[sim][animal]") {
@@ -249,11 +273,42 @@ TEST_CASE("T14: an animal blocked for more than 200 ticks dies", "[sim][animal]"
     CHECK(std::get<SteerAction>(unitOf(world, wolf).action).stuckFor == 200);
     world.tick(); // 211: aborted, stuck, vanishing
     CHECK(std::holds_alternative<VanishTask>(unitOf(world, wolf).task));
-    ticks(world, 1);
     CHECK(world.units().isAlive(wolf));
-    ticks(world, 1); // 213
+    world.tick(); // 212
     CHECK(world.units().get(wolf) == nullptr);
+    CHECK(world.unitAt({4, 4}).empty());
     CHECK(occupancyIsRebuild(world));
+}
+
+TEST_CASE("T14: a wolf steps onto a road, a crab keeps off it", "[sim][animal]") {
+    // The road south of the animal is the only neighbour the wolf could take; the crab has north as well.
+    const auto worldOf = [](kr::sim::TerrainKind kind) {
+        Terrain terrain(10, 10);
+        for (std::int32_t y = 0; y <= 10; ++y) {
+            for (std::int32_t x = 0; x <= 10; ++x) {
+                terrain.setVertexKind(x, y, kind);
+            }
+        }
+        terrain.setTileOverlay(4, 5, kr::sim::TileOverlay::Road);
+        return World(std::move(terrain), kSeed, {}, unitDefinitions(kShippedAnimal, {6, 9, 4, 6}),
+                     passabilityRules());
+    };
+
+    World grass = worldOf(kr::sim::TerrainKind::Grass);
+    REQUIRE(grass.passability().passable(4, 5, Passability::Wolf));
+    const EntityId<Unit> wolf = placeWolf(grass, {4, 4});
+    surround(grass, {4, 4}, {Direction::S});
+    ticks(grass, 11);
+    CHECK(unitOf(grass, wolf).next == TilePos{4, 5});
+
+    World sand = worldOf(kr::sim::TerrainKind::CoastSand);
+    REQUIRE(sand.passability().passable(4, 3, Passability::Crab));
+    REQUIRE_FALSE(sand.passability().passable(4, 5, Passability::Crab));
+    const EntityId<Unit> crab = sand.insertUnit(kCrab, kNatureOwner, {4, 4}, Direction::S, 0);
+    REQUIRE_FALSE(crab.empty());
+    surround(sand, {4, 4}, {Direction::N, Direction::S});
+    ticks(sand, 11); // facing the road, it must turn
+    CHECK(unitOf(sand, crab).next == TilePos{4, 3});
 }
 
 TEST_CASE("Steering is saved, hashed and replays from the seed", "[sim][animal][archive]") {

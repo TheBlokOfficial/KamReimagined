@@ -37,9 +37,11 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -425,7 +427,7 @@ namespace kr::game {
         std::optional<OriginalMap> loadStartingMap(const ApplicationOptions& options,
                                                    const StartupAssets& assets, std::string& error) {
             if (options.mapPath.empty()) {
-                return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.seed}),
+                return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.mapSeed}),
                                    {},
                                    {},
                                    defaultPlayerColors(assets),
@@ -457,15 +459,23 @@ namespace kr::game {
             return std::move(loaded.map);
         }
 
+        // The match seed is an input of the match like the map, not simulation state, so it may come from the
+        // platform's entropy; the simulation only ever sees the number (ADR-0002 point 5).
+        std::uint64_t drawMatchSeed() {
+            std::random_device device;
+            const std::uint64_t high = device();
+            return (high << 32U) | device();
+        }
+
         // Houses first, then units and groups in mission order (ADR-0008 point 4). The mission import
         // already checked every place, so anything that does not go in is a bug.
         // Takes the map's terrain.
-        sim::World buildWorld(OriginalMap& map, const StartupAssets& assets) {
+        sim::World buildWorld(OriginalMap& map, const StartupAssets& assets, std::uint64_t matchSeed) {
             sim::PassabilityRules passabilityRules;
             if (assets.mapElementsLoaded) {
                 passabilityRules = sim::PassabilityRules(assets.terrainKinds, assets.mapElements);
             }
-            sim::World world(std::move(map.terrain), assets.houseTypes,
+            sim::World world(std::move(map.terrain), matchSeed, assets.houseTypes,
                              assets.unitDefinitions.value_or(sim::UnitDefinitions{}),
                              std::move(passabilityRules));
             const PopulateFailures failures = populateWorld(world, map);
@@ -486,7 +496,7 @@ namespace kr::game {
                   m_world(std::move(world)), m_unitTypes(std::move(unitTypes)), m_unitDat(std::move(unitDat)),
                   m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
                 const sim::TerrainView terrain = m_world.terrainView();
-                m_terrainRenderer.setTerrain(terrain, options.seed, std::move(look));
+                m_terrainRenderer.setTerrain(terrain, options.mapSeed, std::move(look));
                 m_cameraMap = cameraMap(terrain);
                 m_camera.centreX = static_cast<float>(terrain.width) * 0.5F;
                 m_camera.centreY = static_cast<float>(terrain.height) * 0.5F;
@@ -634,7 +644,7 @@ namespace kr::game {
 
     CommandLineResult parseCommandLine(std::span<const std::string_view> args) {
         CommandLineResult result;
-        bool seedGiven = false;
+        bool mapSeedGiven = false;
         for (std::size_t i = 0; i < args.size(); ++i) {
             const std::string_view arg = args[i];
             const bool hasValue = i + 1 < args.size();
@@ -650,17 +660,21 @@ namespace kr::game {
                 result.options.maxFrames = frames;
                 continue;
             }
-            if (arg == "--seed") {
+            if (arg == "--seed" || arg == "--map-seed") {
                 const auto seed = hasValue ? parseUnsigned(args[++i]) : std::nullopt;
                 if (!seed) {
-                    result.error = "--seed needs a non-negative integer";
+                    result.error = std::string(arg) + " needs a non-negative integer";
                     if (hasValue) {
                         result.error += ", got '" + std::string(args[i]) + "'";
                     }
                     return result;
                 }
-                result.options.seed = *seed;
-                seedGiven = true;
+                if (arg == "--seed") {
+                    result.options.matchSeed = *seed;
+                } else {
+                    result.options.mapSeed = *seed;
+                    mapSeedGiven = true;
+                }
                 continue;
             }
             if (arg == "--map") {
@@ -682,8 +696,9 @@ namespace kr::game {
             result.error = "unknown argument '" + std::string(arg) + "'";
             return result;
         }
-        if (seedGiven && !result.options.mapPath.empty()) {
-            result.error = "--seed and --map exclude each other: the seed only shapes a generated map";
+        if (mapSeedGiven && !result.options.mapPath.empty()) {
+            result.error =
+                "--map-seed and --map exclude each other: the map seed only shapes a generated map";
         }
         return result;
     }
@@ -720,7 +735,11 @@ namespace kr::game {
         if (sprites) {
             sprites->setTeamColors(start->playerColors);
         }
-        sim::World world = buildWorld(*start, *assets);
+        const std::uint64_t matchSeed = options.matchSeed ? *options.matchSeed : drawMatchSeed();
+        std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
+                    std::to_string(matchSeed).c_str());
+        std::fflush(stdout);
+        sim::World world = buildWorld(*start, *assets, matchSeed);
         data::UnitTypeTable unitTypes = std::move(assets->unitTypes);
         data::UnitDatFile unitDat = std::move(assets->unitDat);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU

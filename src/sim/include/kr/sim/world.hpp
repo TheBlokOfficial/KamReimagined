@@ -47,8 +47,9 @@ namespace kr::sim {
         // can hold, `units` every unit type, `passabilityRules` the terrain kinds and objects behind the
         // passability cache. Without them the world holds no houses or units and no tile is passable.
         // `seed` is the match seed of every random stream (ADR-0002 point 5); it is state, saved and hashed.
-        explicit World(Terrain terrain, data::HouseTypeTable houseTypes = {}, UnitDefinitions units = {},
-                       PassabilityRules passabilityRules = {}, std::uint64_t seed = 0);
+        // It has no default, so no caller plays every match with the same seed by omission.
+        World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
+              UnitDefinitions units = {}, PassabilityRules passabilityRules = {});
 
         // Collected for the next tick().
         void enqueue(const Command& command);
@@ -164,8 +165,9 @@ namespace kr::sim {
         [[nodiscard]] bool canStepTo(const Unit& unit, Direction direction) const noexcept;
         [[nodiscard]] bool isStuck(const Unit& unit) const noexcept;
         [[nodiscard]] bool canSteer(UnitType type) const noexcept;
-        void updateVanish(EntityId<Unit> id, VanishTask& vanish) noexcept;
-        // Frees the tiles of the units killed this tick, then their slots (ADR-0002 point 6).
+        // Kills the unit and frees its tiles at once, so a unit updated later in the same tick may take them.
+        void vanish(EntityId<Unit> id, const Unit& unit) noexcept;
+        // Frees the slots of the units killed this tick (ADR-0002 point 6).
         void sweepUnits();
 
         Terrain m_terrain;

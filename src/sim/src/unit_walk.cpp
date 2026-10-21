@@ -44,6 +44,9 @@ namespace kr::sim {
     // Arrival, action, new step, move, task (ADR-0009 pkt 1). The action runs before the task, so a walk a
     // task creates in tick T starts moving in tick T+1, as in KaM Remake.
     void World::updateUnit(EntityId<Unit> id, Unit& unit) {
+        // A VanishTask given by this update's action did its first phase on creation, like TKMTaskDie.Create;
+        // its kill waits for the next tick.
+        const bool vanishing = std::holds_alternative<VanishTask>(unit.task);
         if (unit.stepTotal > 0 && unit.step == unit.stepTotal) {
             completeStep(unit);
         }
@@ -72,8 +75,8 @@ namespace kr::sim {
             ++unit.animStep;
         }
 
-        if (auto* vanish = std::get_if<VanishTask>(&unit.task)) {
-            updateVanish(id, *vanish);
+        if (vanishing) {
+            vanish(id, unit);
         }
     }
 

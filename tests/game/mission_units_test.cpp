@@ -40,6 +40,7 @@ using kr::sim::UnitType;
 
 namespace {
 
+    constexpr std::uint64_t kSeed = 1;        // a fixed match seed
     constexpr std::uint16_t kWaterTile = 192; // water, not walkable
     constexpr std::uint16_t kCornTile = 60;   // corn field
 
@@ -155,7 +156,7 @@ namespace {
 
     // The loaded map in a World, as the game builds it; every house, unit and group must go in.
     kr::sim::World populate(const OriginalMapResult& result) {
-        kr::sim::World world(result.map->terrain, houseTypes(), unitDefinitions(),
+        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), unitDefinitions(),
                              kr::sim::PassabilityRules(kindTable(), mapElements()));
         CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
         return world;
@@ -498,7 +499,7 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World", "[g
         total.unitsRejected += result.mission.unitsRejected;
         total.housesRejectedByUnits += result.mission.housesRejectedByUnits;
 
-        kr::sim::World world(result.map->terrain, houseTypes(), definitions, passabilityRules);
+        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules);
         CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
         CHECK(world.units().size() == result.mission.units);
         CHECK(world.groups().size() == result.mission.groups);
@@ -552,8 +553,13 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
                                               houseTypes(),  {},          nullptr,     &definitions};
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
 
-    // OER07 has the most animals of all campaign missions (1256); about 100 of them die stuck within 400
-    // ticks.
+    // OER07 has the most animals of all campaign missions (1256). When their first stay ends in tick 10,
+    // 108 of them find every neighbour their species may enter held (CheckAnimalIsStuck) and vanish in
+    // tick 11, as TKMTaskDie closes them a tick after the kill; no other dies within 400 ticks. The stuck
+    // test draws no random numbers, so the seed changes none of it.
+    constexpr std::size_t kStuckAtStart = 108;
+    constexpr std::uint32_t kDeathTick = 11;
+    constexpr std::uint32_t kTicks = 400;
     const std::string bestName = "OER07";
     std::optional<OriginalMapResult> best;
     for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
@@ -571,8 +577,8 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
     REQUIRE(best);
     REQUIRE(best->mission.animals > 1000);
 
-    const auto start = [&] {
-        kr::sim::World world(best->map->terrain, houseTypes(), definitions, passabilityRules, 20261021);
+    const auto start = [&](std::uint64_t seed) {
+        kr::sim::World world(best->map->terrain, seed, houseTypes(), definitions, passabilityRules);
         REQUIRE(kr::game::populateWorld(world, *best->map) == kr::game::PopulateFailures{});
         return world;
     };
@@ -581,21 +587,49 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
         world.hashState(hasher);
         return hasher.value();
     };
-    kr::sim::World world = start();
-    kr::sim::World replay = start();
+    const auto animalSlots = [](const kr::sim::World& world) {
+        std::vector<std::uint32_t> slots;
+        world.units().forEach([&](kr::sim::EntityId<kr::sim::Unit> id, const kr::sim::Unit& unit) {
+            if (unit.owner == kr::sim::kNatureOwner) {
+                slots.push_back(id.slot);
+            }
+        });
+        return slots;
+    };
+    kr::sim::World world = start(20261021);
+    kr::sim::World replay = start(20261021);
+    kr::sim::World other = start(7);
     std::vector<TilePos> startTiles;
     world.units().forEach([&](auto, const kr::sim::Unit& unit) { startTiles.push_back(unit.tile); });
     const std::size_t animalsAtStart = best->mission.animals;
-    for (int tick = 0; tick < 400; ++tick) {
+    REQUIRE(animalSlots(world).size() == animalsAtStart);
+    std::vector<std::uint32_t> deathTicks; // one entry per death, in both seeds
+    std::vector<std::uint32_t> otherDeathTicks;
+    const auto countDeaths = [&](const kr::sim::World& w, std::size_t before,
+                                 std::vector<std::uint32_t>& out) {
+        const std::size_t after = animalSlots(w).size();
+        out.insert(out.end(), before - after, w.tickCount());
+        return after;
+    };
+    std::size_t alive = animalsAtStart;
+    std::size_t otherAlive = animalsAtStart;
+    for (std::uint32_t tick = 0; tick < kTicks; ++tick) {
         world.tick();
         replay.tick();
+        other.tick();
         REQUIRE(hashOf(world) == hashOf(replay));
+        alive = countDeaths(world, alive, deathTicks);
+        otherAlive = countDeaths(other, otherAlive, otherDeathTicks);
         if (tick % 25 == 0) {
             kr::sim::UnitOccupancy rebuilt(world.terrain().width(), world.terrain().height());
             REQUIRE(rebuilt.rebuild(world.units()));
             REQUIRE(rebuilt == world.occupancy());
         }
     }
+    CHECK(hashOf(world) != hashOf(other));
+    CHECK(deathTicks == std::vector<std::uint32_t>(kStuckAtStart, kDeathTick));
+    CHECK(otherDeathTicks == deathTicks);
+    CHECK(animalSlots(other) == animalSlots(world)); // the same animals died
     std::size_t moved = 0;
     std::size_t animals = 0;
     world.units().forEach([&](kr::sim::EntityId<kr::sim::Unit> id, const kr::sim::Unit& unit) {

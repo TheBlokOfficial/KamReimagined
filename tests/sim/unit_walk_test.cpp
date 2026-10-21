@@ -54,7 +54,8 @@ namespace {
     }
 
     World makeWorld() {
-        return World(Terrain(10, 10), {}, unitDefinitions());
+        constexpr std::uint64_t kSeed = 1; // a fixed match seed
+        return World(Terrain(10, 10), kSeed, {}, unitDefinitions());
     }
 
     EntityId<Unit> place(World& world, UnitType type, TilePos tile, Direction direction = Direction::S) {

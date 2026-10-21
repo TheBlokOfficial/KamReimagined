@@ -33,6 +33,7 @@ using kr::sim::TileOverlay;
 
 namespace {
 
+    constexpr std::uint64_t kSeed = 1;              // a fixed match seed
     constexpr std::int32_t kEdge = 10;              // test maps: 10 x 10 tiles
     constexpr std::int32_t kVertexEdge = kEdge + 1; // 11 x 11 vertex records
     constexpr std::uint16_t kWaterTile = 192;       // not walkable
@@ -171,7 +172,7 @@ TEST_CASE("SET_HOUSE places a house: entrance road, objects cleared", "[game][mi
     // Locks are World's: the import leaves the terrain unlocked.
     CHECK(std::ranges::count(terrain.locks(), std::uint8_t{0}) == kEdge * kEdge);
 
-    kr::sim::World world(result.map->terrain, houseTypes());
+    kr::sim::World world(result.map->terrain, kSeed, houseTypes());
     REQUIRE_FALSE(world.insertBuiltHouse(typeOf(11), 2, 4, 5).empty());
     CHECK(world.terrain().lockAt(2, 3) == kr::sim::TileLock::House);
     CHECK(world.terrain().lockAt(2, 2) == kr::sim::TileLock::None); // plan row 0 is empty
@@ -411,7 +412,7 @@ TEST_CASE("Campaign houses: placed, rejected and tiles made too steep without En
         }
 
         // Every placed house goes into the world.
-        kr::sim::World world(terrain, houseTypes());
+        kr::sim::World world(terrain, kSeed, houseTypes());
         for (const MissionHouse& house : result.map->houses) {
             CHECK_FALSE(world.insertBuiltHouse(house.type, house.owner, house.x, house.y).empty());
         }

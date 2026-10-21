@@ -84,8 +84,9 @@ namespace {
     }
 
     World makeWorld(const kr::data::UnitDatFile& dat, kr::sim::Terrain terrain = kr::sim::Terrain(12, 12)) {
-        return World(std::move(terrain), houseTypes(), kr::sim::makeUnitDefinitions(unitTypes(), dat, {}),
-                     passabilityRules());
+        constexpr std::uint64_t kSeed = 1; // a fixed match seed
+        return World(std::move(terrain), kSeed, houseTypes(),
+                     kr::sim::makeUnitDefinitions(unitTypes(), dat, {}), passabilityRules());
     }
 
     // Every loop has 4 frames; frame i of direction d is sprite 10 d + i + 1.
