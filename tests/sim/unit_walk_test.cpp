@@ -113,7 +113,7 @@ TEST_CASE("makeUnitDefinitions gives each type the step ticks of its speed", "[s
     CHECK(definitions.stepTicksOf(kStill) == kr::data::StepTicks{});
     CHECK(definitions.stepTicksOf(UnitType{3}) == kr::data::StepTicks{});
     // Without movement rules no type can walk.
-    CHECK(kr::sim::makeUnitDefinitions(table, dat).stepTicksOf(kSerf) == kr::data::StepTicks{});
+    CHECK(kr::sim::makeUnitDefinitions(table, dat, {}).stepTicksOf(kSerf) == kr::data::StepTicks{});
 }
 
 TEST_CASE("Steps take 10/14 ticks at Speed 24 and 6/8 at Speed 40 (T2)", "[sim][unit][walk]") {

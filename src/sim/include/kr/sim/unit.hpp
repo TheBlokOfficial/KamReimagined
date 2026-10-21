@@ -44,9 +44,9 @@ namespace kr::sim {
     };
 
     // Pairs every type with its unit.dat record; a record missing from `dat` gives zero stats. Step ticks
-    // come from `speed` (movement.json); the default rules give none, so no type can walk.
+    // come from `speed` (movement.json); empty rules give none, so no type can walk.
     [[nodiscard]] UnitDefinitions makeUnitDefinitions(data::UnitTypeTable types, const data::UnitDatFile& dat,
-                                                      const data::SpeedRules& speed = {});
+                                                      const data::SpeedRules& speed);
 
     // Actions and tasks are POD variants (ADR-0002 point 7); the movement ADR adds alternatives. The variant
     // index is part of the save format, so alternatives are only ever appended.

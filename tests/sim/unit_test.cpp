@@ -420,7 +420,7 @@ TEST_CASE("makeUnitDefinitions takes each type's stats from its unit.dat record"
     table.types.push_back(unitType(0, kr::data::UnitKind::Citizen, 2));
     table.types.push_back(unitType(1, kr::data::UnitKind::Citizen, 1));
     table.types.push_back(unitType(2, kr::data::UnitKind::Citizen, 30));
-    const UnitDefinitions definitions = kr::sim::makeUnitDefinitions(table, dat);
+    const UnitDefinitions definitions = kr::sim::makeUnitDefinitions(table, dat, {});
     REQUIRE(definitions.stats.size() == 3);
     CHECK(definitions.stats[0].hitPoints == 5);
     CHECK(definitions.stats[1].hitPoints == 9);

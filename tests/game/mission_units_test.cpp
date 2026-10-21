@@ -94,7 +94,7 @@ namespace {
     // Without unit.dat: every type has zero stats, enough for placement.
     const kr::sim::UnitDefinitions& unitDefinitions() {
         static const kr::sim::UnitDefinitions definitions =
-            kr::sim::makeUnitDefinitions(unitTypes(), kr::data::UnitDatFile{});
+            kr::sim::makeUnitDefinitions(unitTypes(), kr::data::UnitDatFile{}, {});
         return definitions;
     }
 
@@ -459,7 +459,7 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World", "[g
     auto dat = kr::data::readUnitDat(defines / "unit.dat");
     REQUIRE(dat.ok());
     CHECK(kr::data::applyStatPatches(unitTypes(), dat.file).empty());
-    const kr::sim::UnitDefinitions definitions = kr::sim::makeUnitDefinitions(unitTypes(), dat.file);
+    const kr::sim::UnitDefinitions definitions = kr::sim::makeUnitDefinitions(unitTypes(), dat.file, {});
     const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
                                               houseTypes(),  {},          nullptr,     &definitions};
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
