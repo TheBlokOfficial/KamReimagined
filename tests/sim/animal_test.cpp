@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <span>
 #include <string>
 #include <utility>
 #include <variant>
@@ -33,6 +34,7 @@ using kr::sim::UnitDefinitions;
 using kr::sim::UnitOccupancy;
 using kr::sim::UnitType;
 using kr::sim::VanishTask;
+using kr::sim::VertexOccupancy;
 using kr::sim::World;
 using kr::sim::test::hashOfState;
 using kr::sim::test::loadState;
@@ -104,6 +106,26 @@ namespace {
         }
     }
 
+    struct Crossers {
+        EntityId<Unit> leaving;  // on (4, 5), updated first
+        EntityId<Unit> crossing; // on (5, 4)
+    };
+
+    // Idle people on every neighbour of (4, 4) and (5, 5) but each other, so a wolf placed on (4, 4) paces
+    // that diagonal. The two people on the other diagonal of its vertex come first, in slot order.
+    Crossers holdAroundPacing(World& world) {
+        const Crossers crossers{.leaving = world.insertUnit(kSerf, 0, {4, 5}, Direction::S, 0),
+                                .crossing = world.insertUnit(kSerf, 0, {5, 4}, Direction::S, 0)};
+        REQUIRE_FALSE(crossers.leaving.empty());
+        REQUIRE_FALSE(crossers.crossing.empty());
+        for (const TilePos tile :
+             {TilePos{3, 3}, TilePos{4, 3}, TilePos{5, 3}, TilePos{3, 4}, TilePos{6, 4}, TilePos{3, 5},
+              TilePos{6, 5}, TilePos{4, 6}, TilePos{5, 6}, TilePos{6, 6}}) {
+            REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, 0).empty());
+        }
+        return crossers;
+    }
+
     const Unit& unitOf(const World& world, EntityId<Unit> id) {
         const Unit* unit = world.units().get(id);
         REQUIRE(unit != nullptr);
@@ -118,7 +140,9 @@ namespace {
 
     bool occupancyIsRebuild(const World& world) {
         UnitOccupancy rebuilt(world.terrain().width(), world.terrain().height());
-        return rebuilt.rebuild(world.units()) && rebuilt == world.occupancy();
+        VertexOccupancy vertices(world.terrain().width(), world.terrain().height());
+        return rebuilt.rebuild(world.units()) && rebuilt == world.occupancy() &&
+               vertices.rebuild(world.units()) && vertices == world.vertexOccupancy();
     }
 
     // |observed - n p| within 4 standard deviations (plus one for small counts).
@@ -130,8 +154,9 @@ namespace {
 
 }
 
-TEST_CASE("T13: a mission animal stands locked for 10 ticks and first moves in tick 11 or 12",
-          "[sim][animal]") {
+// Stay 10 locked, then Steer from animStep 0 (animal-movement.md §Q1, unit-walk-animation.md Q2); a
+// diagonal entry costs no tick, as in r16397 (deviations.md #14).
+TEST_CASE("T13: a mission animal stands locked for 10 ticks and first moves in tick 11", "[sim][animal]") {
     World world = makeWorld();
     const EntityId<Unit> straight = placeWolf(world, {2, 2});
     surround(world, {2, 2}, {Direction::S});
@@ -144,24 +169,158 @@ TEST_CASE("T13: a mission animal stands locked for 10 ticks and first moves in t
     for (const EntityId<Unit> id : {straight, diagonal}) {
         CHECK_FALSE(unitOf(world, id).isStepping());
         CHECK(std::holds_alternative<SteerAction>(unitOf(world, id).action));
+        CHECK(unitOf(world, id).animStep == 0);
     }
 
-    world.tick(); // 11: straight ahead moves; the forced turn onto the diagonal only reserves it
+    world.tick(); // 11: both move, straight ahead and on the forced turn onto the diagonal
     CHECK(unitOf(world, straight).next == TilePos{2, 3});
     CHECK(unitOf(world, straight).step == 1);
+    CHECK(unitOf(world, straight).animStep == 1);
     CHECK(unitOf(world, diagonal).next == TilePos{7, 7});
     CHECK(unitOf(world, diagonal).direction == Direction::SE);
-    CHECK(unitOf(world, diagonal).step == 0);
-    CHECK(world.unitAt({7, 7}) == diagonal);
-    const std::uint32_t frame = unitOf(world, diagonal).animStep;
-
-    world.tick(); // 12
     CHECK(unitOf(world, diagonal).step == 1);
-    CHECK(unitOf(world, diagonal).animStep == frame + 1);
-    // The diagonal (9 ticks) arrives one tick after a walker would: 9 moving ticks from tick 12.
-    ticks(world, 8);
+    CHECK(unitOf(world, diagonal).animStep == 1);
+    CHECK(world.unitAt({7, 7}) == diagonal);
+
+    // The diagonal takes the wolf's 9 ticks, like a walker's: 9 moving ticks from tick 11.
+    ticks(world, 8); // 19
     CHECK(unitOf(world, diagonal).step == 9);
     CHECK(unitOf(world, diagonal).stepTotal == 9);
+    CHECK(unitOf(world, diagonal).animStep == 9);
+}
+
+TEST_CASE("T13: only a U-turn along the diagonal just walked waits a tick, with the vertex free",
+          "[sim][animal]") {
+    // The wolf paces the diagonal (4, 4) - (5, 5): every other neighbour of both tiles is held.
+    World world = makeWorld();
+    const EntityId<Unit> wolf = placeWolf(world, {4, 4});
+    for (const TilePos tile :
+         {TilePos{3, 3}, TilePos{4, 3}, TilePos{5, 3}, TilePos{3, 4}, TilePos{5, 4}, TilePos{6, 4},
+          TilePos{3, 5}, TilePos{4, 5}, TilePos{6, 5}, TilePos{4, 6}, TilePos{5, 6}, TilePos{6, 6}}) {
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, 0).empty());
+    }
+    // (5, 4) -> (4, 5) crosses the vertex the wolf's diagonal crosses.
+    const auto crossingFree = [&] { return world.vertexOccupancy().canCross({5, 4}, {4, 5}); };
+
+    ticks(world, 11); // 11: the plain diagonal entry moves at once
+    CHECK(unitOf(world, wolf).direction == Direction::SE);
+    CHECK(unitOf(world, wolf).step == 1);
+    CHECK_FALSE(crossingFree());
+    ticks(world, 8); // 19: arrived after 9 moving ticks
+    CHECK(unitOf(world, wolf).step == 9);
+    const std::uint32_t frame = unitOf(world, wolf).animStep;
+
+    world.tick(); // 20: the U-turn reserves (4, 4) and stands, leaving the vertex free
+    CHECK(unitOf(world, wolf).tile == TilePos{5, 5});
+    CHECK(unitOf(world, wolf).next == TilePos{4, 4});
+    CHECK(unitOf(world, wolf).direction == Direction::NW);
+    CHECK(unitOf(world, wolf).step == 0);
+    CHECK(unitOf(world, wolf).animStep == frame);
+    CHECK(world.unitAt({4, 4}) == wolf);
+    CHECK(crossingFree());
+
+    // A save in the waiting tick loads back to the same state, the free vertex included.
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(world));
+    CHECK(loaded.vertexOccupancy() == world.vertexOccupancy());
+
+    world.tick(); // 21: exactly one idle tick, then the 9 ticks back
+    CHECK(unitOf(world, wolf).step == 1);
+    CHECK(unitOf(world, wolf).animStep == frame + 1);
+    CHECK_FALSE(crossingFree());
+    ticks(world, 8); // 29
+    CHECK(unitOf(world, wolf).step == 9);
+    world.tick(); // 30: back on (4, 4), the next U-turn waits again
+    CHECK(unitOf(world, wolf).tile == TilePos{4, 4});
+    CHECK(unitOf(world, wolf).direction == Direction::SE);
+    CHECK(unitOf(world, wolf).step == 0);
+    CHECK(crossingFree());
+}
+
+TEST_CASE("T13: a U-turn waits while a step along the other diagonal crosses its vertex", "[sim][animal]") {
+    World world = makeWorld();
+    const EntityId<Unit> wolf = placeWolf(world, {4, 4});
+    const Crossers crossers = holdAroundPacing(world);
+    ticks(world, 20); // 20: the U-turn pause, (5, 5) left free
+    REQUIRE(unitOf(world, wolf).next == TilePos{4, 4});
+    REQUIRE(unitOf(world, wolf).step == 0);
+    const std::uint32_t frame = unitOf(world, wolf).animStep;
+
+    // People update before animals: in tick 21 `leaving` frees (4, 5), and `crossing` steps there from
+    // (5, 4) through the free vertex before the wolf can take it.
+    REQUIRE(world.walkUnit(crossers.leaving, std::array{Direction::E}));
+    REQUIRE(world.walkUnit(crossers.crossing, std::array{Direction::SW}));
+    world.tick(); // 21
+    REQUIRE(unitOf(world, crossers.crossing).next == TilePos{4, 5});
+    REQUIRE(unitOf(world, crossers.crossing).step == 1);
+
+    std::uint32_t waited = 0;
+    while (unitOf(world, crossers.crossing).isStepping()) {
+        CHECK(unitOf(world, wolf).step == 0);
+        CHECK(unitOf(world, wolf).animStep == frame);
+        CHECK(occupancyIsRebuild(world));
+        world.tick();
+        ++waited;
+        REQUIRE(waited <= 14);
+    }
+    // The person's 14-tick diagonal ends in tick 35, whose arrival frees the vertex before the wolf's update.
+    CHECK(waited == 14);
+    CHECK(unitOf(world, wolf).step == 1);
+    CHECK(unitOf(world, wolf).animStep == frame + 1);
+    CHECK_FALSE(world.vertexOccupancy().canCross({5, 4}, {4, 5}));
+    CHECK(occupancyIsRebuild(world));
+}
+
+TEST_CASE("T13: a walk given to an animal in its U-turn pause takes the vertex once", "[sim][animal]") {
+    World world = makeWorld();
+    const EntityId<Unit> wolf = placeWolf(world, {4, 4});
+    holdAroundPacing(world);
+    ticks(world, 20); // 20: the U-turn pause
+    REQUIRE(unitOf(world, wolf).next == TilePos{4, 4});
+    REQUIRE(unitOf(world, wolf).step == 0);
+    REQUIRE(world.walkUnit(wolf, std::span<const Direction>{}));
+
+    // A save with the walk in the pause loads back.
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(world));
+
+    for (World* each : {&world, &loaded}) {
+        each->tick(); // 21: the walk carries the step on, with the vertex taken
+        CHECK(unitOf(*each, wolf).step == 1);
+        CHECK_FALSE(each->vertexOccupancy().canCross({5, 4}, {4, 5}));
+        CHECK(occupancyIsRebuild(*each));
+        ticks(*each, 9); // 30: arrived, and the walk with no route left ends
+        CHECK(unitOf(*each, wolf).tile == TilePos{4, 4});
+        CHECK_FALSE(unitOf(*each, wolf).isStepping());
+        CHECK(std::holds_alternative<StayAction>(unitOf(*each, wolf).action));
+        CHECK(each->vertexOccupancy().canCross({5, 4}, {4, 5}));
+        CHECK(occupancyIsRebuild(*each));
+    }
+    CHECK(hashOfState(loaded) == hashOfState(world));
+}
+
+TEST_CASE("T13: a diagonal after a diagonal in the same direction starts in the arrival tick",
+          "[sim][animal]") {
+    // From (4, 4) to (5, 5), then on to (6, 6): the only free neighbours are along the diagonal.
+    World world = makeWorld();
+    const EntityId<Unit> wolf = placeWolf(world, {4, 4});
+    for (const TilePos tile :
+         {TilePos{3, 3}, TilePos{4, 3}, TilePos{5, 3}, TilePos{3, 4}, TilePos{5, 4}, TilePos{6, 4},
+          TilePos{3, 5}, TilePos{4, 5}, TilePos{6, 5}, TilePos{4, 6}, TilePos{5, 6}}) {
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, 0).empty());
+    }
+    ticks(world, 11);
+    REQUIRE(unitOf(world, wolf).next == TilePos{5, 5});
+    // The tile it left is taken, so the step from (5, 5) can only go on to (6, 6).
+    REQUIRE_FALSE(world.insertUnit(kSerf, 0, {4, 4}, Direction::S, 0).empty());
+    ticks(world, 8); // 19: arrived
+    world.tick();    // 20
+    CHECK(unitOf(world, wolf).tile == TilePos{5, 5});
+    CHECK(unitOf(world, wolf).next == TilePos{6, 6});
+    CHECK(unitOf(world, wolf).step == 1);
+    CHECK(unitOf(world, wolf).animStep == 10);
 }
 
 TEST_CASE("T14: the turn chance on the k-th step is min(k, 10) / 10", "[sim][animal]") {

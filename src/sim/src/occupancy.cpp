@@ -31,7 +31,7 @@ namespace kr::sim {
         std::fill(m_uses.begin(), m_uses.end(), Uses{});
         bool valid = true;
         units.forEach([&](EntityId<Unit> /*id*/, const Unit& unit) {
-            if (!valid || unit.tile.x == unit.next.x || unit.tile.y == unit.next.y) {
+            if (!valid || unit.step == 0 || unit.tile.x == unit.next.x || unit.tile.y == unit.next.y) {
                 return;
             }
             const TilePos low{std::min(unit.tile.x, unit.next.x), std::min(unit.tile.y, unit.next.y)};

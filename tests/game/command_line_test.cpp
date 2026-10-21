@@ -81,6 +81,14 @@ TEST_CASE("parseCommandLine rejects a missing --map path and --map with --map-se
     CHECK_FALSE(parse({"--map-seed", "1", "--map", "a.map"}).ok());
 }
 
+TEST_CASE("parseCommandLine reads --smooth-units, off by default", "[game][cli]") {
+    CHECK_FALSE(parse({}).options.smoothUnits);
+    const auto result = parse({"--smooth-units", "--frames", "2"});
+    REQUIRE(result.ok());
+    CHECK(result.options.smoothUnits);
+    CHECK(*result.options.maxFrames == 2);
+}
+
 TEST_CASE("parseCommandLine rejects bad input", "[game][cli]") {
     CHECK_FALSE(parse({"--frames"}).ok());
     CHECK_FALSE(parse({"--frames", "0"}).ok());

@@ -206,8 +206,9 @@ namespace kr::sim {
         // Animals (animal_steer.cpp, ADR-0009 pkt 9).
         // A finished Stay or an aborted Steer: the stuck test, then a new Steer or the VanishTask.
         void onAnimalActionDone(Unit& unit) const;
-        // False when the step just started only reserves its tile, so it does not advance this tick.
-        [[nodiscard]] bool updateSteer(EntityId<Unit> id, Unit& unit, SteerAction& steer);
+        // False when the step does not advance this tick: a U-turn along the diagonal just walked (`arrived`
+        // in this update) only reserves its tile, and takes the crossed vertex in a later update.
+        [[nodiscard]] bool updateSteer(EntityId<Unit> id, Unit& unit, SteerAction& steer, bool arrived);
         [[nodiscard]] bool canStepTo(const Unit& unit, Direction direction) const noexcept;
         [[nodiscard]] bool isStuck(const Unit& unit) const noexcept;
         [[nodiscard]] bool canSteer(UnitType type) const noexcept;

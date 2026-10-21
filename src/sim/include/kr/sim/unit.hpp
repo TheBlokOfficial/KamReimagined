@@ -224,8 +224,9 @@ namespace kr::sim {
     // World::insertGroup.
     //
     // A step between tiles (ADR-0009 pkt 1): standing, next == tile and step == stepTotal == 0; stepping,
-    // next is a neighbour of tile and 1 <= step <= stepTotal, or step == 0 after the tick in which an
-    // animal turned onto a diagonal and only reserved it (ADR-0009 pkt 9). Between ticks step == stepTotal
+    // next is a neighbour of tile and 1 <= step <= stepTotal, or step == 0 after an animal turned back along
+    // the diagonal it had just walked and only reserved the tile, not yet the vertex (ADR-0009 pkt 9,
+    // deviations.md #14). Between ticks step == stepTotal
     // means the unit has reached next but its next update has not processed the arrival yet: tile still holds
     // the node it left, so the diagonal vertex stays in use until then.
     struct Unit {

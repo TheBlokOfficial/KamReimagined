@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <string>
@@ -397,6 +398,18 @@ TEST_CASE("Units move alpha of the way from the previous to the current snapshot
     CHECK(kr::game::unitPose(snapshot, id, unit, Fixed::fromInt(1)).footY5 == 800 + 120);
     // A third of a tile floors to whole fifths of a pixel: 200 / 3 = 66.67.
     CHECK(kr::game::unitPose(snapshot, id, unit, Fixed::fromRatio(1, 3)).footX5 == 400 + 66 + 100);
+
+    // Without --smooth-units every frame draws current, whatever the frame's alpha; with it, alpha applies.
+    for (const Fixed alpha : {Fixed{}, Fixed::fromRatio(1, 4), Fixed::fromRatio(1, 3), Fixed::fromInt(1)}) {
+        const kr::game::UnitPose still =
+            kr::game::unitPose(snapshot, id, unit, kr::game::unitAlpha(alpha, false));
+        CHECK(still.footX5 == 600 + 100);
+        CHECK(still.footY5 == 800 + 120);
+        CHECK(kr::game::unitPose(snapshot, id, unit, kr::game::unitAlpha(alpha, true)) ==
+              kr::game::unitPose(snapshot, id, unit, alpha));
+    }
+    CHECK(kr::game::unitPose(snapshot, id, unit, kr::game::unitAlpha(Fixed::fromRatio(1, 4), true)) ==
+          quarter);
 
     // kNoInterpolate (spawn, teleport) and a reused slot draw current as it is.
     current.flags[0] = kr::sim::kNoInterpolate;
