@@ -5,6 +5,7 @@
 
 #include <kr/data/json.hpp>
 
+#include <algorithm>
 #include <concepts>
 #include <cstdint>
 #include <initializer_list>
@@ -127,6 +128,22 @@ namespace kr::data::json_fields {
                                  JsonError& error) {
         JsonValue value;
         return requireMember(object, key, value, error) && readString(value, inQuotes(key), out, error);
+    }
+
+    // Type keys are referenced from other data files and scripts, so they keep one portable shape:
+    // [a-z][a-z0-9_]*.
+    inline bool readKeyMember(const JsonValue& object, std::string_view key, std::string_view& out,
+                              JsonError& error) {
+        if (!readStringMember(object, key, out, error)) {
+            return false;
+        }
+        const auto isLower = [](char c) { return c >= 'a' && c <= 'z'; };
+        const auto isTail = [&](char c) { return isLower(c) || (c >= '0' && c <= '9') || c == '_'; };
+        if (!isLower(out.front()) || !std::all_of(out.begin(), out.end(), isTail)) {
+            error = object.find(key).error(inQuotes(key) + " must match [a-z][a-z0-9_]*");
+            return false;
+        }
+        return true;
     }
 
 }

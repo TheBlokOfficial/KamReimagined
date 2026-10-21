@@ -73,6 +73,7 @@ namespace kr::render {
     // Map objects, houses and units of a frame in one list, sorted once and drawn in one go. A frame is
     // beginFrame (map objects), then houses and ready sprites added in KaM Remake's tie order (per player:
     // units, flags, houses; animals last), then finishFrame; draw does it for objects and houses alone.
+    // Adding or finishing outside beginFrame..finishFrame is a programming error (assert).
     class WorldSpriteLayer {
     public:
         // `renderer` was created from kWorldArchiveCount archives in WorldArchive order: Trees_a.rxx,
@@ -122,6 +123,7 @@ namespace kr::render {
         std::int32_t m_objectExtent = 0;
         std::int32_t m_houseReach = 0;
         Frame m_frame;
+        bool m_frameOpen = false; // between beginFrame and finishFrame; add* and finishFrame need it
         std::vector<SpriteInstance> m_instances; // reused every frame
         SpriteSorter m_sorter;
     };

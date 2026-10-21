@@ -67,9 +67,27 @@ namespace kr::data {
             return true;
         }
 
-        // Slots 28-29 (siege engines) and 38-40 (placeholders) hold no unit type KaM Remake loads.
-        bool isUnitTypeRecord(std::size_t slot) {
-            return slot < 28 || (slot >= 30 && slot <= 37);
+        // unit.dat slots that hold no unit type KaM Remake loads (siege engines, placeholders).
+        bool readNonUnitDatRecords(const JsonValue& root, std::vector<std::uint8_t>& slots,
+                                   JsonError& error) {
+            JsonValue value;
+            std::vector<JsonValue> items;
+            if (!requireMember(root, "nonUnitDatRecords", value, error) ||
+                !readArray(value, "'nonUnitDatRecords'", items, error)) {
+                return false;
+            }
+            for (const JsonValue& item : items) {
+                std::uint8_t& slot = slots.emplace_back();
+                if (!readInteger(item, "'nonUnitDatRecords'", slot, error, std::uint8_t{0},
+                                 static_cast<std::uint8_t>(kUnitDatRecordCount - 1))) {
+                    return false;
+                }
+                if (std::ranges::count(slots, slot) > 1) {
+                    error = item.error("unit.dat slot " + std::to_string(slot) + " is listed twice");
+                    return false;
+                }
+            }
+            return true;
         }
 
         bool readStatPatches(const JsonValue& entry, std::vector<UnitStatPatch>& patches, JsonError& error) {
@@ -100,15 +118,15 @@ namespace kr::data {
             return true;
         }
 
-        bool readType(const JsonValue& entry, UnitTypeDefinition& type, JsonError& error) {
+        bool readType(const JsonValue& entry, const std::vector<std::uint8_t>& nonUnitSlots,
+                      UnitTypeDefinition& type, JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a unit type", error) ||
                 !checkKeys(entry,
                            {"id", "key", "kind", "datRecord", "scriptUnitId", "scriptGroupId", "passability",
                             "groupType", "statPatches"},
                            error) ||
-                !readIntegerMember(entry, "id", type.id, error) ||
-                !readStringMember(entry, "key", key, error) ||
+                !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readNameMember(entry, "kind", kKindNames, type.kind, error) ||
                 !readIntegerMember(entry, "datRecord", type.datRecord, error, std::uint8_t{0},
                                    static_cast<std::uint8_t>(kUnitDatRecordCount - 1)) ||
@@ -118,7 +136,7 @@ namespace kr::data {
                 !readStatPatches(entry, type.statPatches, error)) {
                 return false;
             }
-            if (!isUnitTypeRecord(type.datRecord)) {
+            if (std::ranges::find(nonUnitSlots, type.datRecord) != nonUnitSlots.end()) {
                 error = entry.find("datRecord")
                             .error("unit.dat slot " + std::to_string(type.datRecord) + " is not a unit type");
                 return false;
@@ -356,15 +374,22 @@ namespace kr::data {
         JsonError error;
         JsonValue unitsValue;
         std::vector<JsonValue> entries;
-        if (!expectObject(root, "the file", error) || !checkKeys(root, {"units", "render", "rules"}, error) ||
+        std::vector<std::uint8_t> nonUnitSlots;
+        if (!expectObject(root, "the file", error) ||
+            !checkKeys(root, {"units", "nonUnitDatRecords", "render", "rules"}, error) ||
             !requireMember(root, "units", unitsValue, error) ||
-            !readArray(unitsValue, "'units'", entries, error)) {
+            !readArray(unitsValue, "'units'", entries, error) ||
+            !readNonUnitDatRecords(root, nonUnitSlots, error)) {
+            return failure(std::move(error));
+        }
+        if (entries.empty()) {
+            error = unitsValue.error("'units' must list at least one unit type");
             return failure(std::move(error));
         }
 
         UnitTypesResult result;
         for (const JsonValue& entry : entries) {
-            if (!readType(entry, result.table.types.emplace_back(), error)) {
+            if (!readType(entry, nonUnitSlots, result.table.types.emplace_back(), error)) {
                 return failure(std::move(error));
             }
         }

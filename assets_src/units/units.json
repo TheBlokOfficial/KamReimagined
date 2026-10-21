@@ -37,6 +37,7 @@
     {"id": 34, "key": "waterleaf", "kind": "animal", "datRecord": 36, "scriptUnitId": 30, "scriptGroupId": 36, "passability": "fish"},
     {"id": 35, "key": "duck", "kind": "animal", "datRecord": 37, "scriptUnitId": 31, "scriptGroupId": 37, "passability": "fish"}
   ],
+  "nonUnitDatRecords": [28, 29, 38, 39, 40],
   "render": {
     "stillFrames": [3, 2, 2, 1, 6, 7, 6, 6],
     "flagOffsets": {

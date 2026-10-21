@@ -114,8 +114,7 @@ namespace kr::data {
             std::string_view key;
             if (!expectObject(entry, "a house type", error) ||
                 !checkKeys(entry, {"id", "key", "scriptId", "plan", "mine", "hiddenActions"}, error) ||
-                !readIntegerMember(entry, "id", type.id, error) ||
-                !readStringMember(entry, "key", key, error) ||
+                !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readIntegerMember(entry, "scriptId", type.scriptId, error, std::uint8_t{0},
                                    static_cast<std::uint8_t>(kHouseScriptIdCount - 1)) ||
                 !readPlan(entry, type.plan, error) || !readMine(entry, type.mine, error) ||

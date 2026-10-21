@@ -22,12 +22,14 @@ namespace kr::data {
     //   {"units": [{"id": 21, "key": "scout", "kind": "warrior", "datRecord": 21, "scriptUnitId": 21,
     //               "scriptGroupId": 21, "passability": "walk", "groupType": "mounted",
     //               "statPatches": [{"field": "sight", "from": 9, "to": 13}]}, ...],
+    //    "nonUnitDatRecords": [28, 29, 38, 39, 40],
     //    "render": {"stillFrames": [8 x frame], "flagOffsets": {"melee": {"x": [8], "y": [8]}, ...},
     //               "fishStages": [{"minFishCount": 9, "action": "work1"}, ...]},
     //    "rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish"}}
     // `id` is the unit type saved in game state (sim::UnitType), so it never changes once given: ids are
-    // unique and cover 0..N-1, in any file order. `datRecord` is the unit.dat slot; slots 28, 29 (siege
-    // engines) and 38..40 (placeholders) are not unit types. `scriptUnitId` (SET_UNIT, 0..31) and
+    // unique and cover 0..N-1, in any file order; `units` is not empty and `key` matches [a-z][a-z0-9_]*.
+    // `datRecord` is the unit.dat slot; `nonUnitDatRecords` lists the slots that are not unit types (siege
+    // engines and placeholders), which no `datRecord` may use. `scriptUnitId` (SET_UNIT, 0..31) and
     // `scriptGroupId` (SET_GROUP, 0..37) are two separate numberings, both optional. `groupType` is required
     // for warriors and not allowed for others. `statPatches` (optional) apply only when unit.dat holds
     // `from`. Arrays per direction are in UnitDirection order N..NW. `rules.fishType` (optional) is the key
