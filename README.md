@@ -46,9 +46,10 @@ oraz kafel, wierzchołek i wysokość pod kursorem.
 
 Opcje wiersza poleceń `kam_reimagined.exe`:
 - `--kam-dir <ścieżka>`: katalog KaM Remake (domyślnie zmienna `KR_KAM_REMAKE_DIR`)
-- `--seed <liczba>`: ziarno generatora mapy
+- `--map-seed <liczba>`: ziarno generatora mapy
 - `--map <plik.map>`: start na mapie oryginału lub KaM Remake'a (np. `Campaigns\The Shattered Kingdom\TSK01\TSK01.map`)
-  zamiast wygenerowanej; wyklucza `--seed`
+  zamiast wygenerowanej; wyklucza `--map-seed`
+- `--seed <liczba>`: ziarno meczu (losowość symulacji); bez opcji losowane przy starcie i wypisywane na stdout
 - `--frames <liczba>`: zamyka grę po podanej liczbie klatek (testy)
 
 ## Struktura
