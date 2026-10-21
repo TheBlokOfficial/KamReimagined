@@ -82,18 +82,8 @@ namespace kr::sim {
     // ChooseNextStep of KaM Remake with our step: the turn draw always comes first, so an animal takes the
     // same number of draws whether or not the tile ahead is free.
     bool World::updateSteer(EntityId<Unit> id, Unit& unit, SteerAction& steer, bool arrived) {
-        if (unit.isStepping()) {
-            // Step 0 is a reserved U-turn (Unit): it moves once it can take the vertex, waiting without limit
-            // while a step along the other diagonal crosses it, like KaM Remake's Steer.
-            if (unit.step == 0) {
-                if (!m_vertexOccupancy.canCross(unit.tile, unit.next)) {
-                    return false;
-                }
-                m_vertexOccupancy.enter(unit.tile, unit.next);
-            }
-            return true;
-        }
-        if (!canSteer(unit.type)) {
+        // A reserved U-turn (step 0) takes its vertex in updateUnit, whatever the action.
+        if (unit.isStepping() || !canSteer(unit.type)) {
             return true;
         }
         const data::AnimalRules& rules = m_unitDefinitions.animal;

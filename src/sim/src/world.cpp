@@ -68,9 +68,9 @@ namespace kr::sim {
             if (!unit.isStepping()) {
                 return unit.step == 0 && unit.stepTotal == 0 && !unit.exchanging;
             }
-            // Step 0 only for a diagonal a steering animal reserved in the last tick (Unit).
-            const bool reserved = std::holds_alternative<SteerAction>(unit.action) &&
-                                  unit.tile.x != unit.next.x && unit.tile.y != unit.next.y;
+            // Step 0 only for a diagonal U-turn of an animal: its tile is reserved, and it takes the vertex
+            // when it advances (Unit). Any action, since a command may replace the Steer meanwhile.
+            const bool reserved = unit.tile.x != unit.next.x && unit.tile.y != unit.next.y;
             return areNeighbours(unit.tile, unit.next) && (unit.step >= 1 || reserved) &&
                    unit.stepTotal >= 1 && unit.step <= unit.stepTotal;
         }
