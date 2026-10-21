@@ -70,9 +70,11 @@ namespace kr::game::detail {
         void addGroup(const data::MissionCommand& command, std::uint32_t number, std::int32_t hand);
         void setUnitFood(const data::MissionCommand& command, std::int32_t hand);
         void setGroupFood(const data::MissionCommand& command, std::int32_t hand);
+        void sendGroup(const data::MissionCommand& command, std::int32_t hand);
 
         [[nodiscard]] std::vector<MissionUnit> takeUnits() { return std::move(m_units); }
         [[nodiscard]] std::vector<MissionGroup> takeGroups() { return std::move(m_groups); }
+        [[nodiscard]] std::vector<MissionGroupOrder> takeGroupOrders() { return std::move(m_groupOrders); }
 
     private:
         [[nodiscard]] std::size_t tileIndex(sim::TilePos tile) const noexcept;
@@ -100,6 +102,7 @@ namespace kr::game::detail {
         std::vector<std::uint8_t> m_occupied;  // per tile: 1 under a unit
         std::vector<MissionUnit> m_units;
         std::vector<MissionGroup> m_groups;
+        std::vector<MissionGroupOrder> m_groupOrders;
         std::optional<std::size_t> m_lastUnit;  // KaM Remake fLastUnit, index into m_units
         std::optional<std::size_t> m_lastGroup; // KaM Remake fLastTroop, index into m_groups
     };

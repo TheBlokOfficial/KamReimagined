@@ -318,6 +318,7 @@ namespace kr::game {
             assets.unitDefinitions->animal = rules.animal;
             assets.unitDefinitions->pathCost = rules.pathCost;
             assets.unitDefinitions->walk = rules.walk;
+            assets.unitDefinitions->group = rules.group;
             return true;
         }
 
@@ -471,6 +472,7 @@ namespace kr::game {
                                    {},
                                    defaultPlayerColors(assets),
                                    {},
+                                   {},
                                    {}};
             }
             std::string missionNote;
@@ -519,8 +521,10 @@ namespace kr::game {
                              std::move(passabilityRules));
             const PopulateFailures failures = populateWorld(world, map);
             if (failures != PopulateFailures{}) {
-                std::fprintf(stderr, "warning: %zu houses, %zu units and %zu groups were not inserted\n",
-                             failures.houses, failures.units, failures.groups);
+                std::fprintf(stderr,
+                             "warning: %zu houses, %zu units and %zu groups were not inserted, %zu group "
+                             "orders not given\n",
+                             failures.houses, failures.units, failures.groups, failures.groupOrders);
             }
             return world;
         }

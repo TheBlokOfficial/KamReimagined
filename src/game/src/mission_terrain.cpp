@@ -118,6 +118,7 @@ namespace kr::game::detail {
             [[nodiscard]] MissionTerrainResult takeResult() {
                 m_result.units = m_units.takeUnits();
                 m_result.groups = m_units.takeGroups();
+                m_result.groupOrders = m_units.takeGroupOrders();
                 return std::move(m_result);
             }
 
@@ -216,6 +217,8 @@ namespace kr::game::detail {
                     m_units.setUnitFood(command, *m_hand);
                 } else if (name == "SET_GROUP_FOOD") {
                     m_units.setGroupFood(command, *m_hand);
+                } else if (name == "SEND_GROUP") {
+                    m_units.sendGroup(command, *m_hand);
                 } else {
                     return false;
                 }

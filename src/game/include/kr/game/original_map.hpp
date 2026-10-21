@@ -63,6 +63,15 @@ namespace kr::game {
         std::vector<sim::World::MemberPlacement> members;
     };
 
+    // A SEND_GROUP march order for sim::World::orderGroupWalk at mission start (ADR-0009 point 6).
+    struct MissionGroupOrder {
+        std::size_t group = 0; // index into OriginalMap::groups: the last SET_GROUP before the command
+        sim::TilePos tile;
+        std::optional<sim::Direction> direction; // none: -1 in the script, the group keeps its facing
+
+        friend bool operator==(const MissionGroupOrder&, const MissionGroupOrder&) = default;
+    };
+
     // A KaM / KaM Remake map turned into game state (ADR-0006, point 9): the simulation terrain plus the look
     // saved in the file, which belongs to the presentation side and goes to render. With a mission, also its
     // houses (their tiles are not locked yet: World::insertBuiltHouse does that), units, groups and the
@@ -74,6 +83,7 @@ namespace kr::game {
         std::array<data::Rgb8, kMaxPlayers> playerColors; // flag colour of each player
         std::vector<MissionUnit> units;                   // in mission order
         std::vector<MissionGroup> groups;                 // in mission order
+        std::vector<MissionGroupOrder> groupOrders;       // in mission order
     };
 
     // What a mission script laid on the map, for diagnostics.
@@ -135,7 +145,10 @@ namespace kr::game {
     // (sim::Terrain::tileBaseAt); the overload without a mission has no tile definitions and sets none.
     // Units, groups and animals (SET_UNIT, SET_GROUP, SET_UNIT_BY_STOCK, SET_UNIT_FOOD, SET_GROUP_FOOD) are
     // placed in the same pass, in file order, as KaM Remake does (ADR-0008 point 4): a unit placed earlier
-    // makes a later SET_HOUSE on its tile fail, a later unit steps aside from an earlier house.
+    // makes a later SET_HOUSE on its tile fail, a later unit steps aside from an earlier house. SEND_GROUP
+    // x y dir (dir 0..7, or -1 to keep the facing) becomes a march order of the last SET_GROUP's group to
+    // tile (x, y), which populateWorld() gives; it is skipped with a warning without such a group, on the
+    // vertex row or column past the last tile, or with another dir.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions,
                                                     const data::MissionScript& mission,
@@ -146,12 +159,15 @@ namespace kr::game {
         std::size_t houses = 0;
         std::size_t units = 0;
         std::size_t groups = 0;
+        std::size_t groupOrders = 0; // SEND_GROUP orders of a group not inserted, or refused
 
         friend bool operator==(const PopulateFailures&, const PopulateFailures&) = default;
     };
 
     // Inserts the map's houses into `world`, then its units and groups interleaved in mission order, so unit
-    // slots follow the order KaM Remake creates them in.
+    // slots follow the order KaM Remake creates them in. Then gives the SEND_GROUP orders in mission order
+    // (World::orderGroupWalk, OrderSource::Mission) as KaM Remake's PostLoadMission does: before the first
+    // tick, so the members start marching in tick 1.
     PopulateFailures populateWorld(sim::World& world, const OriginalMap& map);
 
     // The map file at `mapPath` with its mission, as the game starts it (--map): the mission script is the

@@ -394,4 +394,34 @@ namespace kr::game::detail {
         }
     }
 
+    // SEND_GROUP x y dir: a march order of the last group (group-orders.md Q3, movement review §6.3).
+    void MissionUnits::sendGroup(const data::MissionCommand& command, std::int32_t hand) {
+        if (m_rules.units == nullptr) {
+            return;
+        }
+        const auto x = command.param(0);
+        const auto y = command.param(1);
+        if (!x || !y || !m_state.terrain.containsVertex(*x, *y)) {
+            return; // KaM Remake: off the map, ignored without a word
+        }
+        if (!m_lastGroup) {
+            warn(command, hand, "no group before it; ignored");
+            return;
+        }
+        // KaM Remake's map has one more tile column and row than ours; a target there has no tile here.
+        if (!m_state.terrain.containsTile(*x, *y)) {
+            warn(command, hand, "the target is past the last tile; ignored");
+            return;
+        }
+        const auto dir = command.param(2);
+        if (!dir || *dir < -1 || *dir >= sim::kDirectionCount) {
+            warn(command, hand, "no direction in -1..7; ignored"); // KaM Remake does not check it (L12)
+            return;
+        }
+        m_groupOrders.push_back(
+            {.group = *m_lastGroup,
+             .tile = {*x, *y},
+             .direction = *dir == -1 ? std::nullopt : std::optional(static_cast<sim::Direction>(*dir))});
+    }
+
 }
