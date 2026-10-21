@@ -1,9 +1,11 @@
+#include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/map_object_rules.hpp>
 #include <kr/data/mission_script.hpp>
+#include <kr/data/movement_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/unit_dat.hpp>
@@ -22,6 +24,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -524,4 +527,84 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World", "[g
          " groups and alone, " + std::to_string(total.unitsRejected) + " left out, " +
          std::to_string(total.housesRejectedByUnits) + " houses rejected by units, " +
          std::to_string(notPassable) + " on tiles World finds impassable");
+}
+
+TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay alike",
+          "[game][mission][units][animal][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path defines = fs::path(kamDir) / "data" / "defines";
+    const auto elements = kr::data::readMapElements(defines / "mapelem.dat");
+    REQUIRE(elements.ok());
+    const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
+    REQUIRE(tiles.ok());
+    auto dat = kr::data::readUnitDat(defines / "unit.dat");
+    REQUIRE(dat.ok());
+    CHECK(kr::data::applyStatPatches(unitTypes(), dat.file).empty());
+    const auto movement = kr::data::readMovementRules(KR_UNITS_ASSETS_DIR "/movement.json");
+    REQUIRE(movement.ok());
+    kr::sim::UnitDefinitions definitions =
+        kr::sim::makeUnitDefinitions(unitTypes(), dat.file, movement.rules.speed);
+    definitions.animal = movement.rules.animal;
+    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                              houseTypes(),  {},          nullptr,     &definitions};
+    const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
+
+    // OER07 has the most animals of all campaign missions (1256); about 100 of them die stuck within 400
+    // ticks.
+    const std::string bestName = "OER07";
+    std::optional<OriginalMapResult> best;
+    for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
+        if (entry.is_regular_file() && entry.path().extension() == ".dat" &&
+            entry.path().stem() == bestName) {
+            const auto mission = kr::data::readMission(entry.path());
+            REQUIRE(mission.ok());
+            fs::path mapPath = entry.path();
+            const auto map = kr::data::readMap(mapPath.replace_extension(".map"));
+            REQUIRE(map.ok());
+            best = kr::game::loadOriginalMap(map.file, transitions(), mission.script, rules);
+            REQUIRE(best->ok());
+        }
+    }
+    REQUIRE(best);
+    REQUIRE(best->mission.animals > 1000);
+
+    const auto start = [&] {
+        kr::sim::World world(best->map->terrain, houseTypes(), definitions, passabilityRules, 20261021);
+        REQUIRE(kr::game::populateWorld(world, *best->map) == kr::game::PopulateFailures{});
+        return world;
+    };
+    const auto hashOf = [](const kr::sim::World& world) {
+        kr::core::StateHasher hasher;
+        world.hashState(hasher);
+        return hasher.value();
+    };
+    kr::sim::World world = start();
+    kr::sim::World replay = start();
+    std::vector<TilePos> startTiles;
+    world.units().forEach([&](auto, const kr::sim::Unit& unit) { startTiles.push_back(unit.tile); });
+    const std::size_t animalsAtStart = best->mission.animals;
+    for (int tick = 0; tick < 400; ++tick) {
+        world.tick();
+        replay.tick();
+        REQUIRE(hashOf(world) == hashOf(replay));
+        if (tick % 25 == 0) {
+            kr::sim::UnitOccupancy rebuilt(world.terrain().width(), world.terrain().height());
+            REQUIRE(rebuilt.rebuild(world.units()));
+            REQUIRE(rebuilt == world.occupancy());
+        }
+    }
+    std::size_t moved = 0;
+    std::size_t animals = 0;
+    world.units().forEach([&](kr::sim::EntityId<kr::sim::Unit> id, const kr::sim::Unit& unit) {
+        if (unit.owner == kr::sim::kNatureOwner) {
+            ++animals;
+            moved += id.slot < startTiles.size() && unit.tile != startTiles[id.slot] ? 1U : 0U;
+        }
+    });
+    CHECK(moved > animals / 2);
+    WARN(bestName + ": " + std::to_string(animalsAtStart) + " animals, " + std::to_string(animals) +
+         " alive after 400 ticks, " + std::to_string(moved) + " away from their start tile");
 }
