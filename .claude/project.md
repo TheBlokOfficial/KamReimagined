@@ -45,16 +45,20 @@ techniczna w ADR-ze, status i plan w roadmapie. Pamięć Claude zawiera tylko to
 ## Pipeline
 
 - **Mechanika:** `researcher` (research Remake'a) → notatka projektowa (orkiestrator) → `reviewer` (design review,
-  raport w `docs/design/reviews/`) → ADR → `implementer` (kod i testy z liczbami z oryginału) → `verifier` →
-  `reviewer` (code review) → merge → `doc-writer`, jeśli zmieniło się API lub decyzja.
+  raport w `docs/design/reviews/`) → ADR → `implementer` (kod; build i szybki zestaw testów, tylko testy wskazane
+  w briefie) → równolegle `reviewer` (code review) i `test-writer` (testy z ADR-u i liczb z researchu) →
+  `implementer` poprawek (ustalenia review i defekty wykryte przez testy, jeden na gałąź) → merge → `doc-writer`,
+  jeśli zmieniło się API lub decyzja.
+- Pełny `check` przed merge uruchamia ostatni agent zmieniający gałąź, na gałęzi ze scalonym `main`. `verifier` tylko
+  wtedy, gdy takiego przebiegu nie ma (np. po konflikcie scalenia rozwiązanym przez orkiestratora).
 - **Technologia:** `researcher` (porównanie w `docs/research/tech-stack/`) → ADR.
 - **Build i infrastruktura** (CMake, presety, FetchContent, CI): `implementer` → `verifier` (czysty configure, build
   i ctest).
 - Wycinek z nowym ADR-em zajmuje dwie sesje. Pierwsza kończy się commitem ADR-u po design review i listą wycinków
   implementacji (cel, pliki, szacunek linii) w roadmapie; wolno w niej zlecać implementacje niezależne od tego ADR-u.
   Druga implementuje według ADR-u i roadmapy, a research czytają implementerzy według briefu.
-- Rozmiar briefów: research to jeden moduł źródłowy Remake'a albo jeden plik danych; implementacja to najwyżej ~600
-  nowych linii razem z testami (testy dodają zwykle tyle linii co kod produkcyjny).
+- Rozmiar briefów: research to jeden moduł źródłowy Remake'a albo jeden plik danych; implementacja to najwyżej ~500
+  nowych linii kodu produkcyjnego; testy `test-writer`a to najwyżej ~0,5 linii testów na linię kodu wycinka.
 - Bramki: design review przed ADR-em lub implementacją opartą na researchu Remake'a; code review przed merge gałęzi
   funkcji; poprawki z review orkiestrator ogląda w diffie przed merge.
 
@@ -80,7 +84,11 @@ checklist: none
   zawisnąć bez limitu czasu). Do `cmake --preset debug` dodać
   `-DFETCHCONTENT_SOURCE_DIR_<NAZWA>=D:/Projekty/KamReimagined/build/debug/_deps/<nazwa>-src` dla ZLIB, GLFW, STB,
   YYJSON i CATCH2.
-- Równoległe buildy w głównym checkoucie: każdy agent we własnym katalogu, `cmake --preset debug -B build/<nazwa>`.
+- Szybki zestaw w trakcie pracy: `ctest --preset debug -LE slow` (ok. 16 s). Testy kampanii z tagiem `[slow]` (ok.
+  160 s) biegną tylko w pełnym `check`, raz na wycinek przed merge. Wyjście `ctest` do pliku w `$env:TEMP`, czytać
+  podsumowanie i błędy.
+- Równoległe buildy w jednym checkoucie lub worktree: każdy agent we własnym katalogu,
+  `cmake --preset debug -B build/<nazwa>`.
 - Testy uruchamiać z `mingw\bin` w `PATH`; bez niego system pokazuje okno o braku `libwinpthread-1.dll`, które
   blokuje agenta.
 
@@ -178,6 +186,12 @@ i fragmenty researchu, nie kod Remake'a.
 - Testujemy zachowanie obserwowalne przez publiczne nagłówki, nie wnętrze.
 - Symulacja: test determinizmu (ten sam seed i te same komendy → identyczny hash stanu), gdy dotyczy.
 - Liczby z researchu oryginału są oczekiwaniami testu, z odsyłaczem do raportu.
+- Co testujemy: nową logikę symulacji (Definition of done 2); poza `sim` tylko parsery i formaty danych, zapis
+  i odczyt oraz liczby z oryginału. Kolejność: zachowanie i liczby z ADR-u i researchu, determinizm i zapis-odczyt-hash,
+  przypadki brzegowe wynikające ze specyfikacji.
+- Czego nie piszemy: testów stałych i tabel przepisanych z plików danych, trywialnych akcesorów, powtórzeń
+  implementacji krok po kroku, testów pikseli dla decyzji wizualnych przed akceptacją użytkownika.
+- Przypadek trwający ponad ~1 s dostaje tag `[slow]`.
 
 ## User decisions
 
@@ -193,7 +207,11 @@ Orkiestrator decyduje sam, z wpisem w logu decyzji i wzmianką w raporcie końco
 
 ## Agents
 
-- model overrides: implementer: opus; researcher: sonnet; doc-writer: haiku
+- model overrides: implementer dla wycinków `sim`: opus (determinizm, zgodność z Remake'iem); implementer dla
+  pozostałych modułów i infrastruktury oraz poprawek po review: sonnet; test-writer: sonnet; researcher: sonnet;
+  doc-writer: haiku
+- Obniżenie do sonnet to próba od sesji 17: wycinek danego rodzaju wraca na opus, gdy review lub gra pokażą w nim
+  więcej błędów niż przedtem (porównanie w raportach doktora agent-stack).
 - project agents: none
 
 ## Conventions
