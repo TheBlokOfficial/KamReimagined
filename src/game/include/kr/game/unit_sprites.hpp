@@ -114,6 +114,13 @@ namespace kr::game {
     [[nodiscard]] UnitPose unitPose(const sim::UnitSnapshotView& snapshot, sim::EntityId<sim::Unit> id,
                                     const sim::Unit& unit, core::Fixed alpha);
 
+    // The alpha units are drawn at in a frame `frameAlpha` of the way to the next tick: `frameAlpha` with
+    // --smooth-units, else 1 (current as is), so like KaM Remake a unit's position changes once per tick
+    // together with its animation frame and the feet do not slide.
+    [[nodiscard]] constexpr core::Fixed unitAlpha(core::Fixed frameAlpha, bool smoothUnits) noexcept {
+        return smoothUnits ? frameAlpha : core::Fixed::fromInt(1);
+    }
+
     // The animation a unit of `type` shows for `action`: the stage of its fishCount for the fish type
     // (UnitRules::fishType), `action` for every other type.
     [[nodiscard]] data::UnitAction drawnAction(const data::UnitTypeTable& types, sim::UnitType type,

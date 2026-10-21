@@ -29,6 +29,9 @@ namespace kr::game {
         // the optional map object files Trees_a.rxx and data/defines/mapelem.dat and house files Houses_a.rxx
         // and data/defines/houses.dat; empty = use KR_KAM_REMAKE_DIR.
         std::filesystem::path kamDir;
+        // --smooth-units: draw units between their positions of the last two ticks. Off by default: KaM
+        // Remake moves a unit together with its animation frame once per tick, so its feet do not slide.
+        bool smoothUnits = false;
         // Directory with the game's own data files (data/terrain/terrain_kinds.json and
         // terrain_transitions.json). Not a CLI option: app sets it to the "data" directory next to the
         // executable.
@@ -45,7 +48,7 @@ namespace kr::game {
     // One-line usage text for error messages.
     inline constexpr std::string_view kCommandLineUsage =
         "usage: kam_reimagined [--frames N] [--seed N] [--map-seed N | --map <file.map>] "
-        "[--kam-dir <KaM Remake dir>]";
+        "[--kam-dir <KaM Remake dir>] [--smooth-units]";
 
     // Parses the arguments after the program name. Unknown arguments are an error, so typos are not ignored.
     [[nodiscard]] CommandLineResult parseCommandLine(std::span<const std::string_view> args);

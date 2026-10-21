@@ -619,8 +619,8 @@ namespace kr::game {
                 }
             }
 
-            // `alpha` (0..1) of the way from the last tick to the next moves units; the terrain is static
-            // between ticks.
+            // `alpha` (0..1) of the way from the last tick to the next moves units with --smooth-units; the
+            // terrain is static between ticks.
             void render(float alpha) {
                 const platform::FramebufferSize size = m_window.framebufferSize();
                 glViewport(0, 0, size.width, size.height);
@@ -652,7 +652,8 @@ namespace kr::game {
                 buildWorldDrawList(m_world, m_unitDat,
                                    {m_sprites->geometry(render::WorldArchive::Units),
                                     m_sprites->archiveBase(render::WorldArchive::Units)},
-                                   core::Fixed::fromRaw(alphaRaw), filter, m_drawList);
+                                   unitAlpha(core::Fixed::fromRaw(alphaRaw), m_options.smoothUnits), filter,
+                                   m_drawList);
                 m_sprites->beginFrame(terrain, camera, view, tick);
                 addWorldDrawList(m_drawList, *m_sprites);
                 m_sprites->finishFrame();
@@ -728,6 +729,10 @@ namespace kr::game {
                     return result;
                 }
                 result.options.kamDir = std::filesystem::path(args[++i]);
+                continue;
+            }
+            if (arg == "--smooth-units") {
+                result.options.smoothUnits = true;
                 continue;
             }
             result.error = "unknown argument '" + std::string(arg) + "'";
