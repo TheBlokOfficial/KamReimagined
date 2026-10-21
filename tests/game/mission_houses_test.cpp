@@ -349,7 +349,7 @@ namespace {
 }
 
 TEST_CASE("Campaign houses: placed, rejected and tiles made too steep without EnsureWalkable",
-          "[game][mission][house][kam]") {
+          "[game][mission][house][kam][slow]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
     if (kamDir == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");

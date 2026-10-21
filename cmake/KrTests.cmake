@@ -2,7 +2,8 @@
 #
 # Creates the Catch2 test executable `kr_<module>_tests` that links kr::<module> (plus any
 # extra DEPS, which must stay within the allowed graph in docs/architecture/overview.md)
-# and registers every TEST_CASE with CTest individually.
+# and registers every TEST_CASE with CTest individually, with its Catch2 tags as CTest labels
+# (`ctest -LE slow` skips the cases tagged [slow]).
 # Convention: tests/<module>/<feature>_test.cpp.
 
 function(kr_add_tests module)
@@ -16,5 +17,5 @@ function(kr_add_tests module)
     endforeach()
 
     kr_set_warnings(${target})
-    catch_discover_tests(${target} TEST_PREFIX "${module}.")
+    catch_discover_tests(${target} TEST_PREFIX "${module}." ADD_TAGS_AS_LABELS)
 endfunction()

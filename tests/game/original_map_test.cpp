@@ -519,7 +519,7 @@ namespace {
 
 }
 
-TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][mission][kam]") {
+TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][mission][kam][slow]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
     if (kamDir == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");

@@ -482,7 +482,8 @@ TEST_CASE("Units start with the still frame of their direction", "[game][mission
     CHECK(bySlot == std::vector<TilePos>{{2, 2}, {8, 8}, result.map->units[2].tile, {5, 5}, {7, 3}});
 }
 
-TEST_CASE("every KaM Remake campaign mission places its units in the World", "[game][mission][units][kam]") {
+TEST_CASE("every KaM Remake campaign mission places its units in the World",
+          "[game][mission][units][kam][slow]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
     if (kamDir == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
@@ -563,7 +564,7 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World", "[g
 }
 
 TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay alike",
-          "[game][mission][units][animal][kam]") {
+          "[game][mission][units][animal][kam][slow]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
     if (kamDir == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
@@ -778,7 +779,7 @@ TEST_CASE("T13: SEND_GROUP members first move in tick 1 and form up at the targe
 // a chain, a group blocked by another. Such a group never ends its order. The test pins that this is the
 // only reason a group is still marching after kTicks.
 TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
-          "[game][mission][units][group][kam]") {
+          "[game][mission][units][group][kam][slow]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
     if (kamDir == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
