@@ -88,7 +88,7 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
    - `game`: interpolacja pozycji jednostek jako opcja, domyślnie wyłączona (`unit_sprites.cpp`, `poseOf`);
    - potem ocena wizualna W3 przez użytkownika na OER07
      (`--map "<KaM Remake>\Campaigns\On Foreign Lands - Empire Reborn\OER07\OER07.map"`).
-2. W6 (pierwszy marsz oddziałów z `SEND_GROUP`, ocena wizualna), potem W8; W7 odblokowany (#13 przyjęte).
+2. W8 (mijanie i spychanie; W6 i W7 scalone), potem W9.
 3. **Długi:**
    - `sim` nie zna pól uprawnych w przechodniości (`passability.hpp`): wilk i krab mogą wejść na pole lub winnicę;
    - wersjonowanie zapisu świata przed pierwszym zapisem gry (ADR-0002 pkt 10): `BinaryWriter::writeHeader` istnieje,
@@ -119,7 +119,7 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
    | W5 ✓ | Przydział członków do miejsc (koszt, dokładny solver ≤ 25, zachłanny powyżej) jako czysta funkcja | `src/sim` | — (równolegle z W1–W3) | T12 |
    | W4 ✓ | `Pathfinder` (koszty z danych, cele z dystansem, `canStepDiagonal` wydzielone z `walk_connect`, test `WalkConnect`, kształt remisów z ADR pkt 8), `WalkAction` z trasy, spirala do 256 | `src/sim` | W2 | T6, T7 |
    | W6 ✓ | **Widoczne:** oddziały z `SEND_GROUP` maszerują na start misji (stan rozkazu grupy, `orderGroupWalk`, korekta co 7, obrót, `Halt`, `Formation`; import w `game`) | `src/sim`, `src/game` | W4, W5 | T11, T13 |
-   | W7 | Komendy `OrderGroup*` z kodekiem, `acceptsGroupOrder`, `OrderSource`, puste `combatHooks` | `src/sim` | W6, decyzja #13 | T15, T16 |
+   | W7 ✓ | Komendy `OrderGroup*` z kodekiem, `acceptsGroupOrder`, `OrderSource`, puste `combatHooks` | `src/sim` | W6, decyzja #13 | T15, T16 |
    | W8 | **Widoczne:** mijanie i spychanie (wczesne wyjścia, wymiana + slide w `game`, pchnięcie, `getOutOfTheWay`, `JamMeter`, `Waiting`) | `src/sim`, `src/game` | W4 | T8 (część), T9, T10 |
    | W9 | Rozładowanie zatorów (unik, obejście, krok w bok, `SmoothDiagSideStep`, nowa przeszkoda, `ChangeWalkTo`, śledzenie celu, `AbandonWalk`) | `src/sim` | W8 | T8 (reszta) |
 
