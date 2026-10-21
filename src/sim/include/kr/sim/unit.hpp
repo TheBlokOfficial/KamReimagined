@@ -39,9 +39,18 @@ namespace kr::sim {
 
     // Actions and tasks are POD variants (ADR-0002 point 7); the movement ADR adds alternatives. The variant
     // index is part of the save format, so alternatives are only ever appended.
+    // Standing still (KaM Remake TKMUnitActionStay). The default is the open-ended stay of an idle unit.
     struct StayAction {
+        std::uint16_t ticksLeft = 0; // 0: no time limit; else ticks until the action ends
+        // A locked stay cannot be interrupted, so walkers wait instead of pushing the unit (an animal's first
+        // ticks, a worker busy at its spot).
+        bool locked = false;
+
         friend bool operator==(const StayAction&, const StayAction&) = default;
-        template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.ticksLeft);
+            ar.value(self.locked);
+        }
     };
     using UnitAction = std::variant<StayAction>;
 
