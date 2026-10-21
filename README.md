@@ -51,6 +51,7 @@ Opcje wiersza poleceń `kam_reimagined.exe`:
   zamiast wygenerowanej; wyklucza `--map-seed`
 - `--seed <liczba>`: ziarno meczu (losowość symulacji); bez opcji losowane przy starcie i wypisywane na stdout
 - `--frames <liczba>`: zamyka grę po podanej liczbie klatek (testy)
+- `--smooth-units`: rysuje jednostki z interpolacją pozycji między tickami (domyślnie wyłączone)
 
 ## Struktura
 | Ścieżka | Zawartość |
