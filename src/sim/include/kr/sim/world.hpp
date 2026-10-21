@@ -176,11 +176,11 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive and
         // HashArchive: the tick count, the seed, the hand controllers, the terrain, the houses, the units and
-        // the groups. Queued commands,
-        // the last dirty report and the caches are not state: a successful load drops the queue, rebuilds the
-        // caches, starts a snapshot of kNoInterpolate units and reports the whole map dirty (every vertex,
-        // every mask bit), so consumers rebuild through the usual dirty path. A load whose units or groups
-        // break the insert invariants is rejected. A failed load leaves `self` unchanged.
+        // the groups. Queued commands, the last dirty report and the caches are not state: a successful load
+        // drops the queue, rebuilds the caches, starts a snapshot of kNoInterpolate units and reports the
+        // whole map dirty (every vertex, every mask bit), so consumers rebuild through the usual dirty path.
+        // A load whose units or groups break the insert invariants is rejected. A failed load leaves `self`
+        // unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.

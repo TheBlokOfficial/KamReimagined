@@ -2,6 +2,7 @@
 #include <kr/core/binary_stream.hpp>
 #include <kr/sim/command_codec.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -17,6 +18,10 @@ namespace kr::sim {
     namespace {
 
         template <class> constexpr bool kAlwaysFalse = false;
+
+        // The smallest encoded command is OrderGroupHalt: u8 hand, u8 alternative index, and the group id as
+        // two u32. A count above remaining / this cannot be satisfied by the input.
+        constexpr std::size_t kMinEncodedCommandBytes = 10;
 
         // One description per alternative for both directions, like the state archives.
         template <class Ar, class C> void visitCommand(Ar& ar, C& command) {
@@ -82,7 +87,7 @@ namespace kr::sim {
         // Bounded by the bytes left, so the reserve stays proportional to the input.
         ar.count(count, std::numeric_limits<std::uint32_t>::max());
         std::vector<IssuedCommand> commands;
-        commands.reserve(count);
+        commands.reserve(std::min<std::size_t>(count, reader.remaining() / kMinEncodedCommandBytes));
         for (std::uint32_t i = 0; i < count && ar.ok(); ++i) {
             IssuedCommand issued;
             ar.value(issued.hand);
