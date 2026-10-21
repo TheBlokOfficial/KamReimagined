@@ -84,7 +84,7 @@ namespace {
     }
 
     World makeWorld(const kr::data::UnitDatFile& dat, kr::sim::Terrain terrain = kr::sim::Terrain(12, 12)) {
-        return World(std::move(terrain), houseTypes(), kr::sim::makeUnitDefinitions(unitTypes(), dat),
+        return World(std::move(terrain), houseTypes(), kr::sim::makeUnitDefinitions(unitTypes(), dat, {}),
                      passabilityRules());
     }
 

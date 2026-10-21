@@ -5,6 +5,27 @@
 
 namespace kr::sim {
 
+    namespace {
+
+        std::int32_t positionOnAxis(std::int32_t from, std::int32_t to, const Unit& unit) noexcept {
+            const core::Fixed start = core::Fixed::fromInt(from);
+            if (unit.stepTotal == 0) {
+                return start.raw();
+            }
+            return (start + core::Fixed::fromRatio((to - from) * std::int32_t{unit.step}, unit.stepTotal))
+                .raw();
+        }
+
+    }
+
+    std::int32_t unitPositionX(const Unit& unit) noexcept {
+        return positionOnAxis(unit.tile.x, unit.next.x, unit);
+    }
+
+    std::int32_t unitPositionY(const Unit& unit) noexcept {
+        return positionOnAxis(unit.tile.y, unit.next.y, unit);
+    }
+
     void UnitSnapshot::resize(std::size_t slots) {
         generation.resize(slots, 0);
         posX.resize(slots, 0);
@@ -21,13 +42,13 @@ namespace kr::sim {
             resize(std::size_t{id.slot} + 1);
         }
         generation[id.slot] = id.generation;
-        posX[id.slot] = core::Fixed::fromInt(unit.tile.x).raw();
-        posY[id.slot] = core::Fixed::fromInt(unit.tile.y).raw();
+        posX[id.slot] = unitPositionX(unit);
+        posY[id.slot] = unitPositionY(unit);
         direction[id.slot] = unit.direction;
         animId[id.slot] = animationOf(unit.action);
         animStep[id.slot] = unit.animStep;
         owner[id.slot] = unit.owner;
-        flags[id.slot] = entryFlags;
+        flags[id.slot] = static_cast<std::uint8_t>(entryFlags | (unit.exchanging ? kExchanging : 0U));
     }
 
     void UnitSnapshot::capture(const Pool<Unit>& units, std::uint8_t entryFlags) {

@@ -4,13 +4,15 @@
 
 namespace kr::sim {
 
-    UnitDefinitions makeUnitDefinitions(data::UnitTypeTable types, const data::UnitDatFile& dat) {
-        UnitDefinitions definitions{.types = std::move(types), .stats = {}};
+    UnitDefinitions makeUnitDefinitions(data::UnitTypeTable types, const data::UnitDatFile& dat,
+                                        const data::SpeedRules& speed) {
+        UnitDefinitions definitions{.types = std::move(types), .stats = {}, .stepTicks = {}};
         definitions.stats.reserve(definitions.types.types.size());
         for (const data::UnitTypeDefinition& type : definitions.types.types) {
             definitions.stats.push_back(
                 type.datRecord < dat.records.size() ? dat.records[type.datRecord].stats : data::UnitStats{});
         }
+        definitions.stepTicks = data::stepTicksTable(speed, definitions.stats);
         return definitions;
     }
 
