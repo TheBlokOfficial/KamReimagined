@@ -189,12 +189,20 @@ liczy lewą stronę pierwszą), (2) jeśli skręt, losowanie 2. Dla nas liczy si
 
 ### L9 Fazy TaskDie zwierzęcia
 
-Częściowo ustalone. `units/tasks/KM_UnitTaskDie.pas:59-116`, `units/KM_Units.pas:1098-1112`.
+Ustalone (fragment Pascala zweryfikowany; źródła przy każdym kroku).
 
-| Faza | Co robi dla zwierzęcia | Tag | Źródło |
+| Tick | Co się dzieje dla zwierzęcia | Tag | Źródło |
 |---|---|---|---|
-| 0 (jednostka widoczna) | `SetActionLockedStay(0, uaWalk)`: akcja trwa 1 `Execute` (licznik `Dec` -> `<= 0` -> `Done`), czyli 1 tick | Observable | `KM_UnitTaskDie.pas:69-70`, `KM_UnitActionStay.pas:117-121` |
-| 1 | zwierzę nie ma animacji śmierci (`fUnit is TKMUnitAnimal`): `SetActionLockedStay(0, uaWalk, False)`, znów 1 tick; sprite chodu stoi, brak sekwencji `uaDie`, brak dźwięku śmierci | Observable | `KM_UnitTaskDie.pas:80-82` |
-| 2 (else) | `CloseUnit` (zadanie zwalnia się, jednostka "zamknięta" i znika z dalszych `UpdateState`), potem zdarzenie skryptu `EventUnitAfterDied` | Observable | `KM_UnitTaskDie.pas:98-112` |
+| T (wywołanie `Kill`) | Zakleszczenie: `Kill(HAND_NONE, True, False)` wykonuje `DoKill` od razu (bez `fKillASAP`). Dla widocznej jednostki (`aUnit.Visible`) konstruktor `TKMTaskDie` pomija fazę 0: `fPhase := 1` i od razu `Execute` (faza 1) | Observable | `KM_UnitTaskDie.pas:35-38`; `KM_Units.pas:1117, 1556-1575` |
+| T | Faza 1: `SetActionLockedStay(0, uaWalk, False)`; zwierzę nie ma animacji ani dźwięku śmierci; `fPhase := 2` | Observable | `KM_UnitTaskDie.pas:80-82, 115` |
+| T+1 | `Stay(0).Execute`: `Dec` -> `<= 0` -> `arActDone`, `FreeAndNil(fAction)`. Ten sam `UpdateState` wykonuje fazę 2 | Observable | `KM_UnitActionStay.pas:117-121`; `KM_Units.pas:1098-1111` |
+| T+1 | Faza 2: `CloseUnit` zwalnia kafel, jeśli `IsUnit = Self` (`UnitRem(PositionNext)`), ustawia `fVisible := False` i `fIsDead`, zwalnia zadanie; potem `EventUnitAfterDied` | Observable | `KM_UnitTaskDie.pas:98-112`; `KM_Units.pas:1416-1435` |
 
-Czyli sprite znika w fazie 2, **2 ticki po pierwszym wykonaniu fazy 0** (`UpdateState` zwierzęcia: `Action.Execute` -> `Done` -> `TaskDie.Execute`, jedna faza na tick). Brak animacji. Nie ustalono: (1) w którym ticku względem `Kill` wykonuje się faza 0 (zależy od `DoKill`/`fKillASAP`, `KM_Units.pas:1091-1096`, nie czytano), (2) kiedy dokładnie kafel jest zwalniany w siatce (`IsUnit`) - w `CloseUnit`/`DoKill`, nie czytano; do uzupełnienia, jeśli test W3 będzie tego wymagał.
+Wnioski:
+- Zwierzę znika (sprite i jednostka) w ticku T+1, czyli 1 tick po `Kill`. Brak animacji.
+- Kafel jest zajęty do końca ticku T i zwolniony w T+1. Gracze są aktualizowani przed zwierzętami
+  (`hands/KM_HandsCollection.pas:1249-1256`), więc w T+1 widzą kafel jeszcze zajęty; wolny od T+2 (wniosek z kolejności, Internal).
+- Przykład zakleszczenia: pierwsza nieudana próba Steera w ticku S daje `fStuckFor = 201` w ticku S+200 (`arActAborted`,
+  `KM_UnitActionSteer.pas:164-172`), wtedy śmierć w S+200 i zwolnienie kafla w S+201. Dla S = 11 (po 10 tickach postoju,
+  `KM_Units.pas:1275`) to śmierć w ticku 211 i zwolnienie w ticku 212. Przy innym S przesunięcie o S−11. Nie mierzono w grze.
+- TODO: czy zwierzę na mapie zawsze ma `Visible = True` (nie sprawdzano; od tego zależy pominięcie fazy 0).

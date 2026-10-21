@@ -10,6 +10,7 @@ namespace kr::sim {
     enum class RngDomain : std::uint16_t {
         MapInit = 0, // nonce = 0, fixed map seed
         MapGen = 1,  // random map generator; nonce = 0
+        Animal = 2,  // Steer of an animal (ADR-0009 pkt 5); subject = unit slot, nonce = tick
     };
 
 }

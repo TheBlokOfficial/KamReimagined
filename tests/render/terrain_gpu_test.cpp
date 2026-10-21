@@ -301,7 +301,8 @@ TEST_CASE("update() with dirty rectangles gives the same picture as a full uploa
     REQUIRE(target.complete());
     const auto tileset = syntheticTileset();
 
-    kr::sim::World world(Terrain(12, 10));
+    constexpr std::uint64_t kSeed = 1; // a fixed match seed
+    kr::sim::World world(Terrain(12, 10), kSeed);
     TerrainRenderer incremental = createRenderer(tileset, syntheticStyle());
     incremental.setTerrain(world.terrainView(), 9);
 

@@ -46,8 +46,10 @@ namespace kr::sim {
         // Definitions, not state (neither saved nor hashed): `houseTypes` defines every house type this world
         // can hold, `units` every unit type, `passabilityRules` the terrain kinds and objects behind the
         // passability cache. Without them the world holds no houses or units and no tile is passable.
-        explicit World(Terrain terrain, data::HouseTypeTable houseTypes = {}, UnitDefinitions units = {},
-                       PassabilityRules passabilityRules = {});
+        // `seed` is the match seed of every random stream (ADR-0002 point 5); it is state, saved and hashed.
+        // It has no default, so no caller plays every match with the same seed by omission.
+        World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
+              UnitDefinitions units = {}, PassabilityRules passabilityRules = {});
 
         // Collected for the next tick().
         void enqueue(const Command& command);
@@ -56,6 +58,7 @@ namespace kr::sim {
 
         // Number of completed ticks; ticks are numbered from 1, so this is also the number of the last tick.
         [[nodiscard]] std::uint32_t tickCount() const noexcept { return m_tick; }
+        [[nodiscard]] std::uint64_t seed() const noexcept { return m_seed; }
 
         [[nodiscard]] const Terrain& terrain() const noexcept { return m_terrain; }
         [[nodiscard]] TerrainView terrainView() const noexcept { return m_terrain.view(); }
@@ -95,7 +98,9 @@ namespace kr::sim {
         // "unit.group <=> group.members" and do not judge the place: a known type, an owner below kMaxPlayers
         // (or kNatureOwner for a single unit), a tile inside the map and free of units, else the empty id
         // and no change. A unit starts with the Stay action, no task, the still frame of its direction and
-        // the type's hit points; it is flagged kNoInterpolate in the current snapshot. Passability is not
+        // the type's hit points; it is flagged kNoInterpolate in the current snapshot. An animal's Stay is
+        // locked and lasts UnitDefinitions::animal.initialStay ticks, then it steers (ADR-0009 pkt 9).
+        // Passability is not
         // checked: KaM Remake keeps mission units whose tile a later road made impassable (ADR-0008 point 4).
         // `fishCount` is the shoal size of a fish, 0 for other types; group members always have 0.
         EntityId<Unit> insertUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
@@ -152,6 +157,19 @@ namespace kr::sim {
         void startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks) noexcept;
         void stand(Unit& unit) const noexcept;
 
+        // Animals (animal_steer.cpp, ADR-0009 pkt 9).
+        // A finished Stay or an aborted Steer: the stuck test, then a new Steer or the VanishTask.
+        void onAnimalActionDone(Unit& unit) const;
+        // False when the step just started only reserves its tile, so it does not advance this tick.
+        [[nodiscard]] bool updateSteer(EntityId<Unit> id, Unit& unit, SteerAction& steer);
+        [[nodiscard]] bool canStepTo(const Unit& unit, Direction direction) const noexcept;
+        [[nodiscard]] bool isStuck(const Unit& unit) const noexcept;
+        [[nodiscard]] bool canSteer(UnitType type) const noexcept;
+        // Kills the unit and frees its tiles at once, so a unit updated later in the same tick may take them.
+        void vanish(EntityId<Unit> id, const Unit& unit) noexcept;
+        // Frees the slots of the units killed this tick (ADR-0002 point 6).
+        void sweepUnits();
+
         Terrain m_terrain;
         // Definitions, not state: neither saved nor hashed.
         data::HouseTypeTable m_houseTypes;
@@ -162,6 +180,7 @@ namespace kr::sim {
         Pool<Unit> m_units{kMaxUnits};
         Pool<Group> m_groups{kMaxGroups};
         std::uint32_t m_tick = 0;
+        std::uint64_t m_seed = 0;
         std::vector<Command> m_pending;
         TerrainDirty m_lastTerrainDirty;
 

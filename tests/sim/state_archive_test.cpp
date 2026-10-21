@@ -23,6 +23,8 @@ using kr::sim::test::saveState;
 
 namespace {
 
+    constexpr std::uint64_t kSeed = 1; // a fixed match seed
+
     Terrain sampleTerrain() {
         Terrain terrain = generateTerrain({.width = 12, .height = 9, .seed = 3});
         terrain.setTileObject(4, 5, 17);
@@ -32,7 +34,7 @@ namespace {
     }
 
     World sampleWorld() {
-        World world(sampleTerrain(), {});
+        World world(sampleTerrain(), kSeed);
         world.enqueue(SetVertexHeight{.x = 1, .y = 1, .height = 200});
         world.tick();
         world.tick();
@@ -117,7 +119,7 @@ TEST_CASE("World save, load and save give the same bytes and hash", "[sim][world
     const World original = sampleWorld();
     const auto bytes = saveState(original);
 
-    World loaded(Terrain(1, 1), {});
+    World loaded(Terrain(1, 1), kSeed);
     REQUIRE(loadState(bytes, loaded) == ReadError::None);
     CHECK(saveState(loaded) == bytes);
     CHECK(hashOfState(loaded) == hashOfState(original));
@@ -133,7 +135,7 @@ TEST_CASE("World save, load and save give the same bytes and hash", "[sim][world
 }
 
 TEST_CASE("World load rejects a wrong marker or a truncated stream", "[sim][world][archive]") {
-    World world(Terrain(2, 2), {});
+    World world(Terrain(2, 2), kSeed);
     world.tick();
     const auto before = saveState(world);
 

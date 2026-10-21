@@ -20,6 +20,8 @@ using kr::sim::World;
 
 namespace {
 
+    constexpr std::uint64_t kSeed = 1; // a fixed match seed
+
     std::uint64_t worldHash(const World& world) {
         StateHasher hasher;
         world.hashState(hasher);
@@ -28,7 +30,7 @@ namespace {
 
     // 8x6 tiles = 9x7 vertices, flat (height 0) Grass.
     World flatWorld() {
-        return World(Terrain(8, 6), {});
+        return World(Terrain(8, 6), kSeed);
     }
 
 }
@@ -137,7 +139,7 @@ TEST_CASE("Writes that change nothing are not dirty", "[sim][world]") {
 }
 
 TEST_CASE("World hash covers tick and terrain", "[sim][world]") {
-    const auto make = [] { return World(generateTerrain({.width = 16, .height = 16, .seed = 5}), {}); };
+    const auto make = [] { return World(generateTerrain({.width = 16, .height = 16, .seed = 5}), kSeed); };
     World a = make();
     World b = make();
     CHECK(worldHash(a) == worldHash(b));

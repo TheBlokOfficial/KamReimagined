@@ -30,6 +30,8 @@ namespace kr::sim {
         // Ticks of a step of each type, from its stats and movement.json (ADR-0009 pkt 1). A type without an
         // entry, or with zero ticks, cannot walk.
         std::vector<data::StepTicks> stepTicks;
+        // movement.json `animal` (ADR-0009 pkt 9). The zero default (no data) leaves animals standing.
+        data::AnimalRules animal;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);
@@ -87,19 +89,44 @@ namespace kr::sim {
         }
     };
 
-    using UnitAction = std::variant<StayAction, WalkAction>;
+    // An animal's aimless wander, tile by tile, for as long as it can move (KaM Remake TKMUnitActionSteer,
+    // ADR-0009 pkt 9). Decisions are taken on nodes only.
+    struct SteerAction {
+        // Steps since the last change of direction, failed attempts included; wraps like the Remake's Byte.
+        std::uint8_t desire = 0;
+        std::uint16_t stuckFor = 0; // consecutive ticks without any neighbour to step to
+
+        friend bool operator==(const SteerAction&, const SteerAction&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.desire);
+            ar.value(self.stuckFor);
+        }
+    };
+
+    using UnitAction = std::variant<StayAction, WalkAction, SteerAction>;
 
     struct NoTask {
         friend bool operator==(const NoTask&, const NoTask&) = default;
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
-    using UnitTask = std::variant<NoTask>;
+    // The silent death of an animal (KaM Remake TKMTaskDie for TKMUnitAnimal, ADR-0009 pkt 9). The Remake
+    // skips phase 0 of a visible unit and runs phase 1 (a locked stay) in the tick of the kill, so what is
+    // left is one phase: the animal stands locked, keeping its tile, until the task's first update in the
+    // next tick kills it and frees the tile.
+    struct VanishTask {
+        friend bool operator==(const VanishTask&, const VanishTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
+    };
+    using UnitTask = std::variant<NoTask, VanishTask>;
 
     // Animation loop (data::UnitAction) an action draws from.
     [[nodiscard]] constexpr data::UnitAction animationOf(const StayAction& /*action*/) noexcept {
         return data::UnitAction::Walk;
     }
     [[nodiscard]] constexpr data::UnitAction animationOf(const WalkAction& /*action*/) noexcept {
+        return data::UnitAction::Walk;
+    }
+    [[nodiscard]] constexpr data::UnitAction animationOf(const SteerAction& /*action*/) noexcept {
         return data::UnitAction::Walk;
     }
     [[nodiscard]] inline data::UnitAction animationOf(const UnitAction& action) noexcept {
@@ -140,9 +167,10 @@ namespace kr::sim {
     // World::insertGroup.
     //
     // A step between tiles (ADR-0009 pkt 1): standing, next == tile and step == stepTotal == 0; stepping,
-    // next is a neighbour of tile and 1 <= step <= stepTotal. Between ticks step == stepTotal means the unit
-    // has reached next but its next update has not processed the arrival yet: tile still holds the node it
-    // left, so the diagonal vertex stays in use until then.
+    // next is a neighbour of tile and 1 <= step <= stepTotal, or step == 0 after the tick in which an
+    // animal turned onto a diagonal and only reserved it (ADR-0009 pkt 9). Between ticks step == stepTotal
+    // means the unit has reached next but its next update has not processed the arrival yet: tile still holds
+    // the node it left, so the diagonal vertex stays in use until then.
     struct Unit {
         UnitType type{};
         std::uint8_t owner = 0; // player index below kMaxPlayers, or kNatureOwner

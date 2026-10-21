@@ -9,17 +9,21 @@
 
 namespace kr::game {
 
-    // Seed of the generated world when --seed is not given; fixed, so every plain start shows the same map.
+    // Seed of the generated world when --map-seed is not given; fixed, so every plain start shows the same
+    // map.
     inline constexpr std::uint64_t kDefaultMapSeed = 1;
 
     struct ApplicationOptions {
         // --frames N: quit with exit code 0 after N rendered frames (smoke tests, CI).
         std::optional<std::int64_t> maxFrames;
-        // --seed N: seed of the randomly generated world. With --map it keeps the default and only picks the
-        // variants of looks computed after editing.
-        std::uint64_t seed = kDefaultMapSeed;
+        // --seed N: the match seed behind every random stream of the simulation (ADR-0002 point 5). Without
+        // it the game draws one when the mission starts and prints it, so --seed replays that run.
+        std::optional<std::uint64_t> matchSeed;
+        // --map-seed N: seed of the randomly generated world. With --map it keeps the default and only picks
+        // the variants of looks computed after editing.
+        std::uint64_t mapSeed = kDefaultMapSeed;
         // --map <path>: KaM / KaM Remake .map file to start on instead of a generated world; empty =
-        // generate. Excludes --seed, because the seed only shapes the generated world.
+        // generate. Excludes --map-seed, because the map seed only shapes the generated world.
         std::filesystem::path mapPath;
         // --kam-dir <path>: KaM Remake installation to read Tileset.rxx and data/defines/tiles.json from, and
         // the optional map object files Trees_a.rxx and data/defines/mapelem.dat and house files Houses_a.rxx
@@ -40,7 +44,8 @@ namespace kr::game {
 
     // One-line usage text for error messages.
     inline constexpr std::string_view kCommandLineUsage =
-        "usage: kam_reimagined [--frames N] [--seed N | --map <file.map>] [--kam-dir <KaM Remake dir>]";
+        "usage: kam_reimagined [--frames N] [--seed N] [--map-seed N | --map <file.map>] "
+        "[--kam-dir <KaM Remake dir>]";
 
     // Parses the arguments after the program name. Unknown arguments are an error, so typos are not ignored.
     [[nodiscard]] CommandLineResult parseCommandLine(std::span<const std::string_view> args);

@@ -144,7 +144,8 @@ TEST_CASE("loadOriginalMap turns X x Y vertices into (X - 1) x (Y - 1) tiles", "
                               [](std::uint8_t id) { return id == kr::sim::Terrain::kNoObject; }));
 
     // The simulation runs on it.
-    kr::sim::World world(std::move(result.map->terrain));
+    constexpr std::uint64_t kSeed = 1; // a fixed match seed
+    kr::sim::World world(std::move(result.map->terrain), kSeed);
     world.tick();
     CHECK(world.terrainView().width == 2);
 }
