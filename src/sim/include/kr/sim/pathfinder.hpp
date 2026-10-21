@@ -79,8 +79,9 @@ namespace kr::sim {
         // The cheapest route from `query.from` to a tile of `query.goal`, or none when WalkConnect shows that
         // no such tile is reachable (then no node is expanded), the start is outside the map or the costs are
         // empty. Steps cost pathCost straight / diagonal, +unit for entering a tile held by a unit that is
-        // not walking; the target tile itself never gets a penalty. Ties: straight steps first, diagonals at
-        // the end of the route (ADR-0009 pkt 8).
+        // not walking; the target tile itself never gets a penalty. Of the goal tiles the route ends on the
+        // one with the least cost plus octile estimate to the target, as KaM Remake's A* does. Ties: straight
+        // steps first, diagonals at the end of the route (ADR-0009 pkt 8).
         [[nodiscard]] std::optional<Route> findRoute(const PathView& view, const RouteQuery& query);
 
         // Nodes the last findRoute() expanded; a test and profiling aid.
@@ -103,7 +104,7 @@ namespace kr::sim {
         void push(std::uint32_t tile, std::int64_t g, std::int64_t h, std::uint8_t next);
 
         std::vector<std::uint32_t> m_stamp; // == m_generation: the tile's cost and next belong to this search
-        std::vector<std::int64_t> m_cost;   // cheapest known cost from the tile to the goal
+        std::vector<std::int64_t> m_cost;   // cheapest known cost to the goal, the end tile's seed included
         std::vector<std::uint8_t> m_next;   // direction of the step towards the goal or kGoalTile, + kClosed
         std::vector<OpenNode> m_open;
         std::uint32_t m_generation = 0;

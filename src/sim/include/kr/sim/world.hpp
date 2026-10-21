@@ -96,7 +96,8 @@ namespace kr::sim {
         // walkUnit(), for its type's passability and UnitDefinitions::pathCost. The walk ends on the first
         // node that meets walkGoalReached(), so a unit already there gets a walk that ends in its next
         // update. Returns false and changes nothing for an id that is not alive, a distance outside
-        // [0, WalkAction::kMaxDistance100] or a goal with no route (no path costs, another WalkConnect area).
+        // [0, WalkAction::kMaxDistance100], a target outside WalkAction::targetInBounds() or a goal with no
+        // route (no path costs, another WalkConnect area).
         bool walkUnitTo(EntityId<Unit> id, RouteGoal goal);
         // KaM Remake GetClosestTile, where an order to an unwalkable or taken tile leads (ADR-0009 pkt 6):
         // the first of UnitDefinitions::walk.closestTileDepth spiral tiles around `target` that is passable

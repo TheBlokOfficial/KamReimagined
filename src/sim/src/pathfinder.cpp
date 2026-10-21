@@ -111,7 +111,9 @@ namespace kr::sim {
         }
 
         // The WalkConnect test: only goal tiles in the start's area seed the search, so an unreachable goal
-        // seeds nothing and expands no node.
+        // seeds nothing and expands no node. Each seed starts at its estimate to the target: KaM Remake's
+        // forward A* ends on the first goal tile it takes, the least cost from the start plus that estimate
+        // (pathfinding.md Q3), and the backward search then ends on the same one.
         const AreaId area = map.walkConnectAt(query.from.x, query.from.y, query.passability);
         if (area == kNoArea) {
             return std::nullopt;
@@ -125,7 +127,8 @@ namespace kr::sim {
                 const TilePos tile{x, y};
                 if (routeGoalReached(tile, query.goal) &&
                     map.walkConnectAt(x, y, query.passability) == area) {
-                    push(grid.index(tile), 0, estimate(view.costs, tile, query.from), kGoalTile);
+                    push(grid.index(tile), estimate(view.costs, tile, target),
+                         estimate(view.costs, tile, query.from), kGoalTile);
                 }
             }
         }
@@ -168,12 +171,15 @@ namespace kr::sim {
             return std::nullopt;
         }
 
-        Route route{.origin = query.from, .steps = {}, .cost = m_cost[start]};
-        for (TilePos tile = query.from; (m_next[grid.index(tile)] & kNextMask) != kGoalTile;) {
+        Route route{.origin = query.from, .steps = {}, .cost = 0};
+        TilePos tile = query.from;
+        while ((m_next[grid.index(tile)] & kNextMask) != kGoalTile) {
             const auto direction = static_cast<Direction>(m_next[grid.index(tile)] & kNextMask);
             route.steps.push_back(direction);
             tile = neighbour(tile, direction);
         }
+        // The end tile's seed is not walked.
+        route.cost = m_cost[start] - estimate(view.costs, tile, target);
         return route;
     }
 

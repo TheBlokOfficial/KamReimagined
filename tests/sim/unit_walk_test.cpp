@@ -441,5 +441,21 @@ TEST_CASE("World load rejects inconsistent steps", "[sim][unit][walk][archive]")
         broken[at + 48] = std::byte{8};
         CHECK(loadState(broken, target) == ReadError::InvalidValue);
     }
+    SECTION("goal target far off the map") {
+        // After the code: routeIndex (2), target x and y (4 each), distance100 (4); kNoGoal, no target yet.
+        auto broken = bytes;
+        for (std::size_t i = 51; i < 59; ++i) {
+            REQUIRE(broken[at + i] == std::byte{0});
+        }
+        for (std::size_t i = 59; i < 63; ++i) {
+            REQUIRE(broken[at + i] == std::byte{0xFF});
+            broken[at + i] = std::byte{0};
+        }
+        broken[at + 59] = std::byte{100}; // distance100 = 100: a goal at (0, 0)
+        World valid = makeWorld();
+        REQUIRE(loadState(broken, valid) == ReadError::None);
+        broken[at + 54] = std::byte{0x80}; // target x = INT32_MIN
+        CHECK(loadState(broken, target) == ReadError::InvalidValue);
+    }
     CHECK(saveState(target) == before);
 }

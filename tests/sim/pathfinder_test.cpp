@@ -1,6 +1,8 @@
 // Tests T6 and T7 of docs/design/reviews/movement.md §12; the numbers are KaM Remake's from
 // docs/research/kam-remake/pathfinding.md (Q2 costs, Q3 goals, Q4 corners and WalkConnect, L1 route shape).
 
+#include "archive_helpers.hpp"
+
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -16,6 +18,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <optional>
 #include <queue>
 #include <string>
@@ -227,6 +230,13 @@ TEST_CASE("A goal with a distance ends A* on a straight neighbour at d = 1 (T7)"
     REQUIRE(fromDiagonal->steps.size() == 1);
     CHECK(kr::sim::routeGoalReached(endOf(*fromDiagonal), near));
 
+    // Like the Remake's A*, the route ends on the goal tile with the least cost plus estimate to the target,
+    // not on the cheapest one to reach: from (2, 2) the target (84 + 0) beats its neighbours (80 + 10).
+    const auto diagonal = fixture.find({2, 2}, near);
+    REQUIRE(diagonal.has_value());
+    CHECK(diagonal->steps == std::vector<Direction>(6, Direction::SE));
+    CHECK(diagonal->cost == 84);
+
     // Unreachable within the distance: the WalkConnect test covers every tile of the ring.
     for (std::int32_t y = 6; y <= 10; ++y) {
         for (std::int32_t x = 6; x <= 10; ++x) {
@@ -281,6 +291,11 @@ TEST_CASE("walkUnitTo walks the Pathfinder's route", "[sim][pathfinder][walk]") 
     // No route leaves the unit as it is.
     CHECK_FALSE(world.walkUnitTo(id, {.target = {-1, 4}}));
     CHECK_FALSE(world.walkUnitTo(id, {.target = {8, 5}, .distance100 = -5}));
+    // A target far off any map is refused before any length to it is computed.
+    CHECK_FALSE(
+        world.walkUnitTo(id, {.target = {std::numeric_limits<std::int32_t>::min(), 0}, .distance100 = 100}));
+    CHECK_FALSE(
+        world.walkUnitTo(id, {.target = {4, WalkAction::kMaxTargetCoordinate + 1}, .distance100 = 100}));
     CHECK_FALSE(world.walkUnitTo(EntityId<Unit>{}, {.target = {8, 5}}));
     World noCosts = makeWorld(Terrain(16, 16), {});
     const EntityId<Unit> idle = noCosts.insertUnit(kWalker, 0, {3, 3}, Direction::S, 100);
@@ -319,6 +334,37 @@ TEST_CASE("A walk to a distance ends on a diagonal neighbour A* would not stop o
     world.tick();
     CHECK(unitOf(world, close).tile == TilePos{7, 9});
     CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, close).action));
+}
+
+TEST_CASE("walkUnitTo is deterministic: the same orders give the same state hash every tick",
+          "[sim][pathfinder][walk][determinism]") {
+    const auto run = [] {
+        // A wall across the middle, so the routes go round it and the walkers meet on the way.
+        Terrain terrain(16, 16);
+        for (std::int32_t y = 2; y < 14; ++y) {
+            terrain.setTileObject(8, y, kWall);
+        }
+        World world = makeWorld(std::move(terrain));
+        const std::array<std::pair<TilePos, RouteGoal>, 4> orders{{
+            {{2, 2}, {.target = {13, 8}}},
+            {{3, 8}, {.target = {12, 3}, .distance100 = 141}},
+            {{12, 12}, {.target = {3, 3}, .distance100 = 100}},
+            {{4, 13}, {.target = {13, 2}, .distance100 = 300}},
+        }};
+        for (const auto& [from, goal] : orders) {
+            const EntityId<Unit> id = world.insertUnit(kWalker, 0, from, Direction::S, 100);
+            REQUIRE(world.walkUnitTo(id, goal));
+        }
+        std::vector<std::uint64_t> hashes;
+        for (std::int32_t i = 0; i < 300; ++i) {
+            world.tick();
+            hashes.push_back(kr::sim::test::hashOfState(world));
+        }
+        return hashes;
+    };
+    const std::vector<std::uint64_t> first = run();
+    CHECK(first.front() != first.back());
+    CHECK(run() == first);
 }
 
 TEST_CASE(

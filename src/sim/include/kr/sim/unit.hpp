@@ -5,6 +5,7 @@
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/terrain.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -78,6 +79,14 @@ namespace kr::sim {
         static constexpr std::int32_t kNoGoal = -1;
         // Bound of distance100 (sim::RouteGoal); far above any fight range.
         static constexpr std::int32_t kMaxDistance100 = 100000;
+        // Bound of |target.x| and |target.y| for a walk with a goal: further off the largest map no tile is
+        // within kMaxDistance100, and the goal tests' integer lengths stay far from overflow.
+        static constexpr std::int32_t kMaxTargetCoordinate = Terrain::kMaxEdge + kMaxDistance100 / 100;
+
+        [[nodiscard]] static constexpr bool targetInBounds(TilePos target) noexcept {
+            return target.x >= -kMaxTargetCoordinate && target.x <= kMaxTargetCoordinate &&
+                   target.y >= -kMaxTargetCoordinate && target.y <= kMaxTargetCoordinate;
+        }
 
         // Direction codes (Direction values) of the steps, 1 byte each, so a walking unit costs little in
         // the save and the per-tick hash.
@@ -97,6 +106,7 @@ namespace kr::sim {
             ar.value(self.distance100);
             if constexpr (Ar::kLoading) {
                 ar.check(self.distance100 >= kNoGoal && self.distance100 <= kMaxDistance100);
+                ar.check(self.distance100 == kNoGoal || targetInBounds(self.target));
                 ar.check(self.routeIndex <= self.route.size());
                 for (const std::uint8_t code : self.route) {
                     ar.check(code < kDirectionCount);

@@ -34,7 +34,7 @@ namespace kr::sim {
     bool World::walkUnitTo(EntityId<Unit> id, RouteGoal goal) {
         Unit* unit = m_units.get(id);
         if (unit == nullptr || !m_units.isAlive(id) || goal.distance100 < 0 ||
-            goal.distance100 > WalkAction::kMaxDistance100) {
+            goal.distance100 > WalkAction::kMaxDistance100 || !WalkAction::targetInBounds(goal.target)) {
             return false;
         }
         WalkAction walk{.route = {}, .routeIndex = 0, .target = goal.target, .distance100 = goal.distance100};
