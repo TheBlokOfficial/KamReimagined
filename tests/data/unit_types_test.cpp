@@ -28,9 +28,12 @@ namespace {
 
     constexpr std::string_view kRules = R"("rules": {"maxCondition": 2700, "defaultFishCount": 10})";
 
+    constexpr std::string_view kNonUnitSlots = R"("nonUnitDatRecords": [28, 29, 38, 39, 40])";
+
     std::string unitsJson(const std::string& entries, std::string_view render = kRender,
-                          std::string_view rules = kRules) {
-        return R"({"units": [)" + entries + "], " + std::string(render) + ", " + std::string(rules) + "}";
+                          std::string_view rules = kRules, std::string_view nonUnitSlots = kNonUnitSlots) {
+        return R"({"units": [)" + entries + "], " + std::string(nonUnitSlots) + ", " + std::string(render) +
+               ", " + std::string(rules) + "}";
     }
 
     // A valid citizen with `extra` fields appended (or replacing nothing: keys must not repeat).
@@ -163,6 +166,22 @@ TEST_CASE("parseUnitTypes rejects bad types", "[data][units]") {
     CHECK_FALSE(parses(unitsJson(citizen(R"(, "statPatches": [{"field": "sight", "from": 1}])"))));
     CHECK_FALSE(parses(unitsJson(citizen(R"(, "statPatches": [{"field": "sight", "from": 1, "to": 2}, )"
                                          R"({"field": "sight", "from": 2, "to": 3}])"))));
+}
+
+TEST_CASE("parseUnitTypes rejects an empty list, bad keys and bad non-unit slots", "[data][units]") {
+    CHECK_FALSE(parses(unitsJson("")));
+    CHECK(parses(unitsJson(citizen("", 0, "a_2"))));
+    for (const char* key : {"A", "2a", "_a", "a-b", "a b", "aB"}) {
+        INFO(key);
+        CHECK_FALSE(parses(unitsJson(citizen("", 0, key))));
+    }
+    const auto withSlots = [](std::string_view slots) {
+        return parses(unitsJson(citizen(), kRender, kRules, slots));
+    };
+    CHECK(withSlots(R"("nonUnitDatRecords": [])"));
+    CHECK_FALSE(withSlots(R"("nonUnitDatRecords": [28, 28])")); // repeated
+    CHECK_FALSE(withSlots(R"("nonUnitDatRecords": [41])"));     // outside unit.dat
+    CHECK_FALSE(withSlots(R"("nonUnitDatRecords": [0])"));      // used by the citizen
 }
 
 TEST_CASE("parseUnitTypes rejects repeated and gapped ids", "[data][units]") {
