@@ -695,13 +695,11 @@ TEST_CASE("SEND_GROUP orders the last group to its tile", "[game][mission][units
 }
 
 TEST_CASE("Broken SEND_GROUP commands warn and are skipped", "[game][mission][units][group]") {
-    // No group yet, a group of citizens, a group a new player forgot, a target on the vertex row past the
-    // last tile, a direction out of -1..7 and none.
+    // No group yet, a group of citizens, a group a new player forgot, a direction out of -1..7 and none.
     for (const std::string_view text :
          {"!SET_CURR_PLAYER 0 !SEND_GROUP 5 5 0",
           "!SET_CURR_PLAYER 0 !SET_GROUP 0 2 2 0 1 1 !SEND_GROUP 5 5 0",
           "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SET_CURR_PLAYER 1 !SEND_GROUP 5 5 0",
-          "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SEND_GROUP 10 5 0",
           "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SEND_GROUP 5 5 8",
           "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SEND_GROUP 5 5"}) {
         INFO(text);
@@ -716,6 +714,24 @@ TEST_CASE("Broken SEND_GROUP commands warn and are skipped", "[game][mission][un
         const auto result = load(flatMap(), quiet);
         CHECK(result.map->groupOrders.empty());
         CHECK(result.mission.warnings.empty());
+    }
+}
+
+// group-orders.md Q3: KaM Remake's map runs 1..MapX, so the vertex column and row past our last tile are on
+// it; the order is given and the members off the tiles go to the closest free ones (Q1).
+TEST_CASE("SEND_GROUP to the vertex row past the last tile is given", "[game][mission][units][group]") {
+    for (const TilePos target : {TilePos{10, 5}, TilePos{5, 10}, TilePos{10, 10}}) {
+        const std::string text = "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SEND_GROUP " +
+                                 std::to_string(target.x) + " " + std::to_string(target.y) + " 2";
+        INFO(text);
+        const auto result = load(flatMap(), text);
+        CHECK(result.mission.warnings.empty());
+        CHECK(result.map->groupOrders == std::vector<kr::game::MissionGroupOrder>{
+                                             {.group = 0, .tile = target, .direction = Direction::E}});
+        const kr::sim::World world = populate(result);
+        const kr::sim::Group& group = *world.groups().get(world.groups().idAt(0));
+        CHECK(group.order == kr::sim::GroupOrder::WalkTo);
+        CHECK(group.orderTile == target);
     }
 }
 

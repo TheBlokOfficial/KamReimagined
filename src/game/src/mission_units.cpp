@@ -408,11 +408,6 @@ namespace kr::game::detail {
             warn(command, hand, "no group before it; ignored");
             return;
         }
-        // KaM Remake's map has one more tile column and row than ours; a target there has no tile here.
-        if (!m_state.terrain.containsTile(*x, *y)) {
-            warn(command, hand, "the target is past the last tile; ignored");
-            return;
-        }
         const auto dir = command.param(2);
         if (!dir || *dir < -1 || *dir >= sim::kDirectionCount) {
             warn(command, hand, "no direction in -1..7; ignored"); // KaM Remake does not check it (L12)
