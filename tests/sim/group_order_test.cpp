@@ -4,6 +4,8 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
+#include <kr/sim/command.hpp>
+#include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
@@ -15,6 +17,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -26,7 +29,9 @@ using kr::sim::Direction;
 using kr::sim::EntityId;
 using kr::sim::Group;
 using kr::sim::GroupOrder;
+using kr::sim::GroupOrderContext;
 using kr::sim::GroupOrderKind;
+using kr::sim::HandController;
 using kr::sim::MemberOrderTask;
 using kr::sim::NoTask;
 using kr::sim::OrderSource;
@@ -68,12 +73,16 @@ namespace {
         return rules;
     }
 
-    World makeWorld(std::uint16_t closestTileDepth = 256) {
+    // `ranged` makes kSoldier a ranged group type (units.json groupType); the others have none.
+    World makeWorld(std::uint16_t closestTileDepth = 256, bool ranged = false) {
         kr::sim::UnitDefinitions definitions;
         for (std::uint8_t id = 0; id < 2; ++id) {
             kr::data::UnitTypeDefinition type;
             type.id = id;
             type.key = "type_" + std::to_string(id);
+            if (UnitType{id} == kSoldier && ranged) {
+                type.groupType = kr::data::UnitGroupType::Ranged;
+            }
             definitions.types.types.push_back(type);
         }
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
@@ -86,12 +95,12 @@ namespace {
     }
 
     EntityId<Group> placeGroup(World& world, Direction direction, std::uint8_t unitsPerRow,
-                               const std::vector<TilePos>& tiles) {
+                               const std::vector<TilePos>& tiles, std::uint8_t owner = 0) {
         std::vector<World::MemberPlacement> members;
         for (const TilePos tile : tiles) {
             members.push_back({.type = kSoldier, .tile = tile, .condition = 100});
         }
-        const EntityId<Group> id = world.insertGroup(0, direction, unitsPerRow, members);
+        const EntityId<Group> id = world.insertGroup(owner, direction, unitsPerRow, members);
         REQUIRE_FALSE(id.empty());
         return id;
     }
@@ -520,4 +529,181 @@ TEST_CASE("A group order command runs only from the hand that owns the group", "
     CHECK(groupOf(world, id).orderKind == GroupOrderKind::Ai);
     CHECK(groupOf(world, id).orderTile == TilePos{10, 10});
     CHECK(groupOf(world, id).direction == Direction::E);
+}
+
+// T15 (movement review §8.1): Player (ranged or not in a fight) and not blocked; Ai and Script: ranged or
+// not in a fight; Mission always.
+TEST_CASE("The order gate follows the Remake rule for every source and context", "[sim][group][gate]") {
+    const bool ranged = GENERATE(false, true);
+    const bool inFight = GENERATE(false, true);
+    const bool blocked = GENERATE(false, true);
+    const GroupOrderContext context{.ranged = ranged, .inFight = inFight, .blockPlayerOrders = blocked};
+    const bool mayLeaveFight = ranged || !inFight;
+    CHECK(kr::sim::acceptsGroupOrder(context, OrderSource::Player) == (mayLeaveFight && !blocked));
+    CHECK(kr::sim::acceptsGroupOrder(context, OrderSource::Ai) == mayLeaveFight);
+    CHECK(kr::sim::acceptsGroupOrder(context, OrderSource::Script) == mayLeaveFight);
+    CHECK(kr::sim::acceptsGroupOrder(context, OrderSource::Mission));
+}
+
+TEST_CASE("Melee in a fight refuses orders and archers take them", "[sim][group][gate]") {
+    const GroupOrderContext melee{.ranged = false, .inFight = true};
+    const GroupOrderContext archers{.ranged = true, .inFight = true};
+    CHECK_FALSE(kr::sim::acceptsGroupOrder(melee, OrderSource::Player));
+    CHECK_FALSE(kr::sim::acceptsGroupOrder(melee, OrderSource::Script));
+    CHECK(kr::sim::acceptsGroupOrder(melee, OrderSource::Mission));
+    CHECK(kr::sim::acceptsGroupOrder(archers, OrderSource::Player));
+    CHECK(kr::sim::acceptsGroupOrder(archers, OrderSource::Script));
+    CHECK_FALSE(kr::sim::acceptsGroupOrder({.blockPlayerOrders = true}, OrderSource::Player));
+    CHECK(kr::sim::acceptsGroupOrder({.blockPlayerOrders = true}, OrderSource::Ai));
+}
+
+TEST_CASE("A group's order context reports ranged only for a ranged group type", "[sim][group][gate]") {
+    World archers = makeWorld(256, true);
+    const EntityId<Group> ranged = placeGroup(archers, Direction::N, 1, {{3, 3}});
+    CHECK(archers.groupOrderContext(ranged).ranged);
+    CHECK_FALSE(archers.groupOrderContext(ranged).inFight);
+
+    World melee = makeWorld();
+    const EntityId<Group> id = placeGroup(melee, Direction::N, 1, {{3, 3}});
+    CHECK_FALSE(melee.groupOrderContext(id).ranged);
+    CHECK_FALSE(melee.groupOrderContext(EntityId<Group>{}).ranged);
+}
+
+// Movement review §9.3: the order source comes from the hand's controller; the command takes effect with
+// the tick it is enqueued for.
+TEST_CASE("Group order commands of the owner hand take effect after the tick", "[sim][group][command]") {
+    const HandController controller = GENERATE(HandController::Human, HandController::Ai);
+    const GroupOrderKind kind =
+        controller == HandController::Ai ? GroupOrderKind::Ai : GroupOrderKind::Player;
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 2, {{3, 3}, {4, 3}, {3, 2}, {4, 2}});
+    world.setHandController(0, controller);
+    CHECK(world.handController(0) == controller);
+
+    world.enqueue(0, kr::sim::OrderGroupWalk{.group = id, .tile = {10, 10}, .direction = Direction::E});
+    CHECK(groupOf(world, id).order == GroupOrder::None);
+    world.tick();
+    CHECK(groupOf(world, id).order == GroupOrder::WalkTo);
+    CHECK(groupOf(world, id).orderKind == kind);
+    CHECK(groupOf(world, id).orderTile == TilePos{10, 10});
+    CHECK(groupOf(world, id).direction == Direction::E);
+
+    for (std::uint32_t i = 0; i < 20; ++i) {
+        world.tick();
+    }
+    world.enqueue(0, kr::sim::OrderGroupHalt{.group = id});
+    world.tick();
+    CHECK(groupOf(world, id).orderKind == GroupOrderKind::Halt);
+
+    world.enqueue(0, kr::sim::OrderGroupFormation{.group = id, .turnSteps = 2, .rowDelta = 1});
+    world.tick();
+    CHECK(groupOf(world, id).direction == Direction::S);
+    CHECK(groupOf(world, id).unitsPerRow == 3);
+    CHECK(groupOf(world, id).manualFormation);
+}
+
+// An invalid command changes nothing: the state hash equals that of a world that got no command.
+TEST_CASE("A group order command from the wrong hand, no hand, a missing group or off the map is ignored",
+          "[sim][group][command]") {
+    using Build = std::function<kr::sim::Command(EntityId<Group>)>;
+    const EntityId<Group> missing{.slot = 9, .generation = 1};
+    const auto hashAfter = [](const std::optional<Build>& build, std::optional<std::uint8_t> hand) {
+        World world = makeWorld();
+        const EntityId<Group> id = placeGroup(world, Direction::S, 2, {{3, 3}, {4, 3}, {3, 2}, {4, 2}});
+        REQUIRE(world.orderGroupWalk(id, {10, 10}, Direction::E, OrderSource::Mission));
+        for (std::uint32_t i = 0; i < 20; ++i) {
+            world.tick();
+        }
+        if (build && hand) {
+            world.enqueue(*hand, (*build)(id));
+        } else if (build) {
+            world.enqueue((*build)(id));
+        }
+        world.tick();
+        return hashOfState(world);
+    };
+    const std::uint64_t untouched = hashAfter(std::nullopt, std::nullopt);
+
+    const std::vector<std::pair<std::string, Build>> commands{
+        {"walk",
+         [](EntityId<Group> id) {
+             return kr::sim::OrderGroupWalk{.group = id, .tile = {2, 12}, .direction = std::nullopt};
+         }},
+        {"halt", [](EntityId<Group> id) { return kr::sim::OrderGroupHalt{.group = id}; }},
+        {"formation",
+         [](EntityId<Group> id) { return kr::sim::OrderGroupFormation{.group = id, .turnSteps = 3}; }},
+    };
+    for (const auto& [name, build] : commands) {
+        CAPTURE(name);
+        CHECK(hashAfter(build, 0) != untouched); // the owner's command is not a no-op
+        CHECK(hashAfter(build, 1) == untouched);
+        CHECK(hashAfter(build, std::nullopt) == untouched);
+        CHECK(hashAfter([&](EntityId<Group>) { return build(missing); }, 0) == untouched);
+    }
+    const Build offMap = [](EntityId<Group> id) {
+        return kr::sim::OrderGroupWalk{.group = id, .tile = {17, 3}, .direction = Direction::W};
+    };
+    CHECK(hashAfter(offMap, 0) == untouched);
+}
+
+TEST_CASE("Hand controllers are saved and part of the state hash", "[sim][group][command]") {
+    World world = makeWorld();
+    const std::uint64_t humans = hashOfState(world);
+    world.setHandController(1, HandController::Ai);
+    CHECK(hashOfState(world) != humans);
+
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    CHECK(loaded.handController(1) == HandController::Ai);
+    CHECK(loaded.handController(0) == HandController::Human);
+    CHECK(hashOfState(loaded) == hashOfState(world));
+}
+
+namespace {
+
+    struct CompetingRun {
+        std::vector<std::uint64_t> hashes;
+        std::vector<TilePos> positions; // tile and next of every unit, every tick
+    };
+
+    // Two mirrored three-unit groups ordered to the same vertex by two hands: the groups differ only by the
+    // owner index, so the outcome must depend on where they stand, not on which hand has the lower index.
+    CompetingRun playCompeting(std::uint8_t handA, std::uint8_t handB) {
+        World world = makeWorld();
+        const EntityId<Group> a = placeGroup(world, Direction::E, 3, {{3, 8}, {3, 7}, {3, 9}}, handA);
+        const EntityId<Group> b = placeGroup(world, Direction::W, 3, {{13, 8}, {13, 7}, {13, 9}}, handB);
+        world.enqueue(handA, kr::sim::OrderGroupWalk{.group = a, .tile = {8, 8}, .direction = Direction::E});
+        world.enqueue(handB, kr::sim::OrderGroupWalk{.group = b, .tile = {8, 8}, .direction = Direction::W});
+        CompetingRun run;
+        for (std::uint32_t i = 0; i < 300; ++i) {
+            world.tick();
+            run.hashes.push_back(hashOfState(world));
+            for (const EntityId<Group> group : {a, b}) {
+                for (const EntityId<Unit> member : groupOf(world, group).members) {
+                    run.positions.push_back(unitOf(world, member).tile);
+                    run.positions.push_back(unitOf(world, member).next);
+                }
+            }
+        }
+        return run;
+    }
+
+}
+
+// T16 (movement review §12, H1): the same scenario twice gives the same hash every tick, and swapping the
+// hand indices of two competing groups gives the lower hand no advantage.
+TEST_CASE("Commands replay identically and the lower hand index gets no advantage", "[sim][group][command]") {
+    const CompetingRun first = playCompeting(0, 1);
+    const CompetingRun again = playCompeting(0, 1);
+    CHECK(first.hashes == again.hashes);
+    // Both groups came to the contested vertex, so the swap below compares a real competition.
+    for (std::size_t i = first.positions.size() - 12; i < first.positions.size(); ++i) {
+        CHECK(std::abs(first.positions[i].x - 8) <= 3);
+    }
+
+    const CompetingRun swapped = playCompeting(1, 0);
+    CHECK(first.positions.size() == swapped.positions.size());
+    const auto mismatch = std::ranges::mismatch(first.positions, swapped.positions);
+    INFO("first differing position entry: " << (mismatch.in1 - first.positions.begin()));
+    CHECK(first.positions == swapped.positions);
 }
