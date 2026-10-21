@@ -74,7 +74,13 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
 - **Baza:** sesja `4dab608f`: architekt 99 wywołań, peak 290k, 20 149k wejścia (38% sesji). Wywołania 54–99 (po commicie
   ADR-0007 `5b0816f`) kosztowały 11 963k przy kontekście 225–290k; w świeżej sesji (~66k na starcie) ~4,8 mln.
 - **Oczekiwany kierunek:** `mainInputK / itemsDone` w dół o ≥ 25%; `wallMin` obu sesji razem najwyżej +15%.
-- **Status:** `open`.
+- **Status:** `kept` (2026-10-21, 2 z 2 par).
+- **Wynik (para 2: `0206765f` projekt + `a74a6657` implementacja):** peak architekta 199k i 172k (baza 290k, −31% i −41%);
+  wejście 7,8 + 9,0 = 16,8 mln na 4940 linii = 3,4k na linię (baza 3,5k, −3%; para 1: −27%); 136k i 127k na wywołanie
+  (baza 204k, −33% i −38%). Cel −25% osiągnięty w 1 z 2 par, peak i koszt wywołania spadają w obu. Wall 41 + 98 min
+  na 4940 linii (28 min na 1k linii wobec 8,8 w bazie) przekracza strażnika, ale przerwa między sesjami to 3 min
+  (09:06→09:09); resztę daje sekwencyjny łańcuch W1→W2→W3 z przeglądem po każdym wycinku, nie podział sesji.
+  `reworkCommits` pary: 4 (zaplanowane długi z przeglądów sesji 11), 0.
 - **Wynik pośredni (1 z 2: sesje `ac1d5c5a` projekt + `179deeb3` implementacja):** peak architekta 196k i 249k (baza 290k);
   wejście 7,7 + 17,7 = 25,4 mln na 2 pozycje = 12,7 mln na pozycję (+26%), ale 2,6k na linię wobec 3,5k (−27%) i 165k
   na wywołanie wobec 204k (−19%). Pozycja „jednostki” ma 1,7× linii obu pozycji bazy, więc miara na pozycję myli;
@@ -90,7 +96,11 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
   `a3773fd`, wywołanie 25; Edit `house-placement.md` za badacza `ae3aca0`, wywołanie 52) przy kontekście 153k i 223k.
   Sesja `dc419968`: `a27f458` na limicie 35 tur bez pliku; sesja `bbf4ab31`: `af20afe` 2 zapisy w 42 wywołaniach.
 - **Oczekiwany kierunek:** 0 poprawek architekta w plikach badaczy; 0 badaczy na limicie bez pliku.
-- **Status:** `open`.
+- **Status:** `kept` (2026-10-21, sesje `ac1d5c5a`, `0206765f`).
+- **Wynik (sesja `0206765f`):** 5 badaczy, wszyscy z `SubagentHandback` i plikiem (Write/Edit 2–11 na badacza); dwóch
+  przekroczyło 35 wywołań (`a6b9181`: 40, `a7fa7b4`: 43) po wznowieniu, ale oddało raport. Luki raportów zamknął badacz
+  `a260d70` (Edit ×9), a lukę L9 w sesji 13 `docs-writer` (`6c9b8f3`), nie architekt. W `ac1d5c5a` `afe12cd` stanął
+  na limicie (obecność pliku niesprawdzona), więc cel spełniony w 1 z 2 sesji; trend bez pogorszenia.
 - **Wynik pośredni (1 z 2, sesja `ac1d5c5a`; w `179deeb3` brak badaczy):** 0 poprawek za badacza (Edit architekta
   w `sprites-units.md` dopisuje pomiar czytnika, `fbf899a`); `afe12cd` zatrzymany na limicie 35 tur bez raportu,
   `aeed449` 38 wywołań; obecność pliku w chwili limitu niesprawdzona.
@@ -105,6 +115,9 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
   = 7,3k na linię.
 - **Oczekiwany kierunek:** 0–1 implementer > 150k; wejście na linię w dół o ≥ 30%; `reworkCommits` bez wzrostu.
 - **Status:** `open`.
+- **Wynik pośredni (1 z 2, sesja `a74a6657`):** 1 implementer > 150k (`a1e5efc`, W3, 163k); 18,8 mln / 3055 linii
+  = 6,2k na linię (−15%); rework 0. Wycinki znów większe od briefu „~600 z testami”: W1 631, W2 924, W3 1014, W5 486
+  linii. W obrębie sesji hipoteza się potwierdza: ≤ 631 linii 1,7–3,6k na linię, ≥ 924 linii 5,3k i 10,7k na linię.
 
 ## E9. Nowy krok lub poprawki po > ~100k idą do nowego agenta, nie przez `SendMessage`
 - **Commit:** `07e2d89` (`docs/workflow.md` §4, „Kontynuacja pracy agenta”).
@@ -117,8 +130,11 @@ Bazą każdego wpisu jest wiersz sesji w [metrics.csv](metrics.csv).
   `a1dd0ab` (trzy decyzje po przeglądzie, wywołania 69–87, 215–241k, ~4,3 mln). Razem ~23,8 mln (32% sesji).
 - **Oczekiwany kierunek:** 0 faz po `SendMessage` z nowym krokiem przy kontekście > 100k; wejście takich prac w dół o ≥ 40%.
 - **Status:** `open`.
+- **Wynik pośredni (1 z 2, sesja `a74a6657`):** poprawki z przeglądu W3 poszły do nowego agenta `a158d79` (50 wywołań,
+  peak 128k, 4,05 mln; `b443df7`, 368 linii) wobec średnio 7,9 mln na fazę w bazie (−49%). `a1e5efc` przekroczył limit
+  (63/60) i doszedł do 163k; czy po wznowieniu, nie sprawdzono. Rework 0.
 
 ## Kolejka (zgłoszone, niewdrożone)
-- `session_metrics.ps1`: kolumny `Type` (z `subagent_type` wywołania `Agent`) i `MaxTurns` (z frontmattera definicji), flagi `Peak>150k` i `Calls>=MaxTurns`, suma InputK z udziałem agentów. Kryterium P: przeglądy sesji 3 i 6.
-- `cpp-implementer.md:3`: usunąć „in one or two engine modules” (X/P: przeglądy sesji 8, 9, 11; wycinek `a86217a` w 3 modułach).
+- `cpp-implementer.md:3`: usunąć „in one or two engine modules” (X/P: przeglądy sesji 8, 9, 11, 13; W3 w `sim` i `game`).
+  Przebieg 2026-10-21: edycja `.claude/agents/` zablokowana przez uprawnienia harnessu, zmiana do wykonania przez architekta.
 - `metrics.csv`: uzupełnić puste komórki sesji `bbf4ab31` i `b12843ee` oraz wiersze starszych sesji z [reviews/](reviews/).
