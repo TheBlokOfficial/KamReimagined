@@ -1,0 +1,115 @@
+#pragma once
+
+#include <kr/data/movement_rules.hpp>
+#include <kr/sim/direction.hpp>
+#include <kr/sim/occupancy.hpp>
+#include <kr/sim/passability.hpp>
+#include <kr/sim/pool.hpp>
+#include <kr/sim/unit.hpp>
+#include <kr/sim/walk_connect.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+// Route search (ADR-0009 pkt 2 and 8, movement review §4): one exact A* over read-only views of the world.
+namespace kr::sim {
+
+    // Where a route may end: the tiles whose KaM Remake GetLengthDiag to `target` (max + 0.41 min of the
+    // axis distances) is at most distance100 / 100. 0 is the target alone, 100 adds its straight neighbours,
+    // 141 and above its diagonal ones too.
+    struct RouteGoal {
+        TilePos target;
+        std::int32_t distance100 = 0;
+    };
+
+    // GetLengthDiag(a, b) x 100, exact in integers.
+    [[nodiscard]] constexpr std::int32_t diagLength100(TilePos a, TilePos b) noexcept {
+        const std::int32_t dx = a.x > b.x ? a.x - b.x : b.x - a.x;
+        const std::int32_t dy = a.y > b.y ? a.y - b.y : b.y - a.y;
+        return 100 * std::max(dx, dy) + 41 * std::min(dx, dy);
+    }
+
+    // The A* goal test (KaM Remake DestinationReached): no rounding, so at distance 1 a route ends on a
+    // straight neighbour of the target.
+    [[nodiscard]] constexpr bool routeGoalReached(TilePos tile, const RouteGoal& goal) noexcept {
+        return diagLength100(tile, goal.target) <= goal.distance100;
+    }
+
+    // The walk's end test (CheckWalkComplete): the length is rounded (half to even, like Delphi's Round)
+    // first, so at distance 1 a walk also ends on a diagonal neighbour (Round(1.41) = 1). Both tests are kept
+    // on purpose (movement review H5).
+    [[nodiscard]] constexpr bool walkGoalReached(TilePos tile, const RouteGoal& goal) noexcept {
+        const std::int32_t length = diagLength100(tile, goal.target);
+        std::int32_t rounded = length / 100;
+        const std::int32_t rest = length % 100;
+        if (rest > 50 || (rest == 50 && rounded % 2 == 1)) {
+            ++rounded;
+        }
+        return 100 * rounded <= goal.distance100;
+    }
+
+    struct RouteQuery {
+        TilePos from;
+        RouteGoal goal;
+        Passability passability = Passability::Walk;
+    };
+
+    // Everything a route depends on. Costs are movement.json `pathCost`; `locked` and `offRoad` wait for the
+    // avoiding walks (interactions) and road-only queries.
+    struct PathView {
+        const PassabilityCache& passability;
+        const UnitOccupancy& occupancy;
+        const Pool<Unit>& units;
+        const data::PathCostRules& costs;
+    };
+
+    struct Route {
+        TilePos origin;
+        std::vector<Direction> steps; // empty when `origin` already meets the goal
+        std::int64_t cost = 0;        // in pathCost units, penalties included
+    };
+
+    // The A* with its work buffers (per tile cost, next step and a generation stamp, so a search clears them
+    // by one increment). The route is a function of the view and the query alone: the buffers carry nothing
+    // between searches, so World keeps them outside its saved and hashed state.
+    class Pathfinder {
+    public:
+        // The cheapest route from `query.from` to a tile of `query.goal`, or none when WalkConnect shows that
+        // no such tile is reachable (then no node is expanded), the start is outside the map or the costs are
+        // empty. Steps cost pathCost straight / diagonal, +unit for entering a tile held by a unit that is
+        // not walking; the target tile itself never gets a penalty. Of the goal tiles the route ends on the
+        // one with the least cost plus octile estimate to the target, as KaM Remake's A* does. Ties: straight
+        // steps first, diagonals at the end of the route (ADR-0009 pkt 8).
+        [[nodiscard]] std::optional<Route> findRoute(const PathView& view, const RouteQuery& query);
+
+        // Nodes the last findRoute() expanded; a test and profiling aid.
+        [[nodiscard]] std::uint32_t lastExpanded() const noexcept { return m_expanded; }
+
+    private:
+        // 64-bit costs: movement.json allows penalties that would overflow 32 bits on a 1024 x 1024 map.
+        struct OpenNode {
+            std::int64_t f;
+            std::int64_t h;
+            std::uint32_t seq;
+            std::uint32_t tile;
+            std::int64_t g;
+        };
+
+        // The heap order: whether `a` is taken after `b`.
+        [[nodiscard]] static bool takenAfter(const OpenNode& a, const OpenNode& b) noexcept;
+
+        void startSearch(std::size_t tiles);
+        void push(std::uint32_t tile, std::int64_t g, std::int64_t h, std::uint8_t next);
+
+        std::vector<std::uint32_t> m_stamp; // == m_generation: the tile's cost and next belong to this search
+        std::vector<std::int64_t> m_cost;   // cheapest known cost to the goal, the end tile's seed included
+        std::vector<std::uint8_t> m_next;   // direction of the step towards the goal or kGoalTile, + kClosed
+        std::vector<OpenNode> m_open;
+        std::uint32_t m_generation = 0;
+        std::uint32_t m_seq = 0;
+        std::uint32_t m_expanded = 0;
+    };
+
+}

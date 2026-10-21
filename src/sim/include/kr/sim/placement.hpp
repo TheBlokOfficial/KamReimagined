@@ -14,13 +14,18 @@ namespace kr::sim {
     // Number of spiral candidates KaM Remake tries around a requested tile (MAX_UNITS_AROUND_HOUSE + 1):
     // the tile itself, the full rings of radius 1..3 and the first two tiles of radius 4.
     inline constexpr std::int32_t kSpiralSize = 51;
+    // Bound of positionFromIndex: the rings of radius 0..kMaxSpiralRadius, far beyond any search depth
+    // (GetClosestTile searches 256, movement.json walk.closestTileDepth at most 4096).
+    inline constexpr std::int32_t kMaxSpiralRadius = 1024;
+    inline constexpr std::int32_t kMaxSpiralIndex =
+        (2 * kMaxSpiralRadius + 1) * (2 * kMaxSpiralRadius + 1) - 1;
 
     // Largest SET_GROUP count and units-per-row: KaM Remake passes both as Word.
     inline constexpr std::int32_t kMaxGroupParameter = 65535;
 
     // Candidate `index` of the search spiral around `origin`. Rings go clockwise from the top middle tile:
     // (0,-r), right to (r,-r), down to (r,r), left to (-r,r), up to (-r,-r), right to (-1,-r).
-    // Precondition: 0 <= index < kSpiralSize.
+    // Precondition: 0 <= index <= kMaxSpiralIndex.
     [[nodiscard]] TilePos positionFromIndex(TilePos origin, std::int32_t index) noexcept;
 
     // KaM Remake's TileInMapCoords. Its tiles 1..MapX - 1 are all of ours, 0..width - 1, since our tile
@@ -46,14 +51,18 @@ namespace kr::sim {
                                                 std::int32_t unitsPerRow, std::int32_t mapWidth,
                                                 std::int32_t mapHeight) noexcept;
 
-    // First spiral candidate around `desired` that is placeable and accepted by `isFree`, or none. Off-map
-    // candidates are skipped without calling `isFree` and without shifting later indices. The caller's
-    // predicate combines passability for the unit type, a free tile and the WalkConnect area of `desired`.
+    // First of the `depth` spiral candidates around `desired` that is placeable and accepted by `isFree`, or
+    // none. Off-map candidates are skipped without calling `isFree` and without shifting later indices. The
+    // caller's predicate combines passability for the unit type, a free tile and the WalkConnect area of
+    // `desired`. The default depth is the placement around a house or mission tile; orders search
+    // walk.closestTileDepth (256, KaM Remake GetClosestTile, ADR-0009 pkt 6). Precondition:
+    // 0 <= depth <= kMaxSpiralIndex + 1.
     template <class Predicate>
         requires std::predicate<Predicate&, TilePos>
     [[nodiscard]] std::optional<TilePos> findPlace(TilePos desired, std::int32_t mapWidth,
-                                                   std::int32_t mapHeight, Predicate&& isFree) {
-        for (std::int32_t index = 0; index < kSpiralSize; ++index) {
+                                                   std::int32_t mapHeight, Predicate&& isFree,
+                                                   std::int32_t depth = kSpiralSize) {
+        for (std::int32_t index = 0; index < depth; ++index) {
             const TilePos candidate = positionFromIndex(desired, index);
             if (isPlaceableTile(candidate, mapWidth, mapHeight) && isFree(candidate)) {
                 return candidate;

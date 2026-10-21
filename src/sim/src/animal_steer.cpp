@@ -13,12 +13,6 @@ namespace kr::sim {
 
     namespace {
 
-        // data::UnitPassability and Passability list tpWalk, tpWolf, tpFish, tpCrab in the same order.
-        [[nodiscard]] Passability passabilityOf(const UnitDefinitions& definitions, UnitType type) noexcept {
-            return static_cast<Passability>(
-                definitions.types.types[static_cast<std::size_t>(type)].passability);
-        }
-
         // A +-45 degree turn from `facing`, which KaM Remake weighs above the other directions.
         [[nodiscard]] bool isSideTurn(Direction facing, Direction candidate) noexcept {
             const std::int32_t offset =
@@ -53,17 +47,17 @@ namespace kr::sim {
     bool World::canStepTo(const Unit& unit, Direction direction) const noexcept {
         const TilePos target = neighbour(unit.tile, direction);
         if (!m_occupancy.contains(target) || !m_occupancy.isFree(target) ||
-            !m_passability.passable(target.x, target.y, passabilityOf(m_unitDefinitions, unit.type))) {
+            !m_passability.passable(target.x, target.y, passabilityOf(unit.type))) {
             return false;
         }
-        return !isDiagonal(direction) || (m_passability.canStepBetween(unit.tile, target) &&
+        return !isDiagonal(direction) || (m_passability.canStepDiagonal(unit.tile, target) &&
                                           m_vertexOccupancy.canCross(unit.tile, target));
     }
 
     // CheckAnimalIsStuck: unlike canStepTo it ignores crossed vertices, so it may pass an animal that
     // cannot actually move.
     bool World::isStuck(const Unit& unit) const noexcept {
-        const Passability passability = passabilityOf(m_unitDefinitions, unit.type);
+        const Passability passability = passabilityOf(unit.type);
         if (!m_passability.passable(unit.tile.x, unit.tile.y, passability)) {
             return true;
         }
@@ -71,7 +65,7 @@ namespace kr::sim {
             const TilePos target = neighbour(unit.tile, static_cast<Direction>(code));
             if (m_occupancy.contains(target) && m_occupancy.isFree(target) &&
                 m_passability.passable(target.x, target.y, passability) &&
-                m_passability.canStepBetween(unit.tile, target)) {
+                m_passability.canStepDiagonal(unit.tile, target)) {
                 return false;
             }
         }

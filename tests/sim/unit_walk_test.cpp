@@ -388,7 +388,7 @@ TEST_CASE("Step fields and the route are saved and hashed; caches are rebuilt on
     walking.next = {1, 0};
     walking.step = 3;
     walking.stepTotal = 10;
-    walking.action = WalkAction{.route = {3, 2}, .routeIndex = 1};
+    walking.action = WalkAction{.route = {3, 2}, .routeIndex = 1, .target = {4, 4}, .distance100 = 100};
     const auto hash = hashOfState(walking);
     auto changed = [&](auto&& change) {
         Unit copy = walking;
@@ -402,6 +402,8 @@ TEST_CASE("Step fields and the route are saved and hashed; caches are rebuilt on
     CHECK(changed([](Unit& u) { u.exchanging = true; }));
     CHECK(changed([](Unit& u) { std::get<WalkAction>(u.action).route[1] = 4; }));
     CHECK(changed([](Unit& u) { std::get<WalkAction>(u.action).routeIndex = 2; }));
+    CHECK(changed([](Unit& u) { std::get<WalkAction>(u.action).target.y = 5; }));
+    CHECK(changed([](Unit& u) { std::get<WalkAction>(u.action).distance100 = WalkAction::kNoGoal; }));
 }
 
 TEST_CASE("World load rejects inconsistent steps", "[sim][unit][walk][archive]") {
@@ -437,6 +439,22 @@ TEST_CASE("World load rejects inconsistent steps", "[sim][unit][walk][archive]")
         REQUIRE(broken[at + 43] == std::byte{1});
         REQUIRE(broken[at + 44] == std::byte{1});
         broken[at + 48] = std::byte{8};
+        CHECK(loadState(broken, target) == ReadError::InvalidValue);
+    }
+    SECTION("goal target far off the map") {
+        // After the code: routeIndex (2), target x and y (4 each), distance100 (4); kNoGoal, no target yet.
+        auto broken = bytes;
+        for (std::size_t i = 51; i < 59; ++i) {
+            REQUIRE(broken[at + i] == std::byte{0});
+        }
+        for (std::size_t i = 59; i < 63; ++i) {
+            REQUIRE(broken[at + i] == std::byte{0xFF});
+            broken[at + i] = std::byte{0};
+        }
+        broken[at + 59] = std::byte{100}; // distance100 = 100: a goal at (0, 0)
+        World valid = makeWorld();
+        REQUIRE(loadState(broken, valid) == ReadError::None);
+        broken[at + 54] = std::byte{0x80}; // target x = INT32_MIN
         CHECK(loadState(broken, target) == ReadError::InvalidValue);
     }
     CHECK(saveState(target) == before);

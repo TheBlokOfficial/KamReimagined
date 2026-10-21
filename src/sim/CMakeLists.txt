@@ -5,6 +5,7 @@ kr_add_module(sim
         src/formation_assignment.cpp
         src/occupancy.cpp
         src/passability.cpp
+        src/pathfinder.cpp
         src/placement.cpp
         src/snapshot.cpp
         src/terrain.cpp

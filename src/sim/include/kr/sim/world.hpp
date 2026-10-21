@@ -8,6 +8,7 @@
 #include <kr/sim/house.hpp>
 #include <kr/sim/occupancy.hpp>
 #include <kr/sim/passability.hpp>
+#include <kr/sim/pathfinder.hpp>
 #include <kr/sim/pool.hpp>
 #include <kr/sim/snapshot.hpp>
 #include <kr/sim/terrain.hpp>
@@ -16,6 +17,7 @@
 #include <kr/sim/walk_connect.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -90,6 +92,18 @@ namespace kr::sim {
         // plans it); a step off the map ends the walk. Returns false and changes nothing for an id that is
         // not alive or a route longer than WalkAction::kMaxRouteLength.
         bool walkUnit(EntityId<Unit> id, std::span<const Direction> route);
+        // Gives a living unit a WalkAction to `goal` along the Pathfinder's route from the same tile as
+        // walkUnit(), for its type's passability and UnitDefinitions::pathCost. The walk ends on the first
+        // node that meets walkGoalReached(), so a unit already there gets a walk that ends in its next
+        // update. Returns false and changes nothing for an id that is not alive, a distance outside
+        // [0, WalkAction::kMaxDistance100], a target outside WalkAction::targetInBounds() or a goal with no
+        // route (no path costs, another WalkConnect area).
+        bool walkUnitTo(EntityId<Unit> id, RouteGoal goal);
+        // KaM Remake GetClosestTile, where an order to an unwalkable or taken tile leads (ADR-0009 pkt 6):
+        // the first of UnitDefinitions::walk.closestTileDepth spiral tiles around `target` that is passable
+        // for the unit's type, in the WalkConnect area of the tile walkUnitTo() starts from and free of other
+        // units. When there is none, that start tile, so the unit stays. Empty for an id that is not alive.
+        [[nodiscard]] std::optional<TilePos> closestTile(EntityId<Unit> id, TilePos target) const;
 
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
         [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
@@ -156,6 +170,7 @@ namespace kr::sim {
         [[nodiscard]] bool updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk);
         void startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks) noexcept;
         void stand(Unit& unit) const noexcept;
+        [[nodiscard]] Passability passabilityOf(UnitType type) const noexcept;
 
         // Animals (animal_steer.cpp, ADR-0009 pkt 9).
         // A finished Stay or an aborted Steer: the stuck test, then a new Steer or the VanishTask.
@@ -190,6 +205,8 @@ namespace kr::sim {
         VertexOccupancy m_vertexOccupancy;
         UnitSnapshot m_previousSnapshot;
         UnitSnapshot m_currentSnapshot;
+        // Work buffers only: a route never depends on an earlier search.
+        Pathfinder m_pathfinder;
     };
 
 }

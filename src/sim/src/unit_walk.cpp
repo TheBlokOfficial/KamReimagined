@@ -1,8 +1,10 @@
+#include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <span>
 #include <utility>
 #include <variant>
@@ -27,6 +29,56 @@ namespace kr::sim {
         }
         unit->action = std::move(walk);
         return true;
+    }
+
+    bool World::walkUnitTo(EntityId<Unit> id, RouteGoal goal) {
+        Unit* unit = m_units.get(id);
+        if (unit == nullptr || !m_units.isAlive(id) || goal.distance100 < 0 ||
+            goal.distance100 > WalkAction::kMaxDistance100 || !WalkAction::targetInBounds(goal.target)) {
+            return false;
+        }
+        WalkAction walk{.route = {}, .routeIndex = 0, .target = goal.target, .distance100 = goal.distance100};
+        if (!walkGoalReached(unit->next, goal)) {
+            const PathView view{.passability = m_passability,
+                                .occupancy = m_occupancy,
+                                .units = m_units,
+                                .costs = m_unitDefinitions.pathCost};
+            const std::optional<Route> route = m_pathfinder.findRoute(
+                view, {.from = unit->next, .goal = goal, .passability = passabilityOf(unit->type)});
+            if (!route || route->steps.size() > WalkAction::kMaxRouteLength) {
+                return false;
+            }
+            walk.route.reserve(route->steps.size());
+            for (const Direction direction : route->steps) {
+                walk.route.push_back(static_cast<std::uint8_t>(direction));
+            }
+        }
+        unit->action = std::move(walk);
+        return true;
+    }
+
+    std::optional<TilePos> World::closestTile(EntityId<Unit> id, TilePos target) const {
+        const Unit* unit = m_units.get(id);
+        if (unit == nullptr || !m_units.isAlive(id)) {
+            return std::nullopt;
+        }
+        const Passability passability = passabilityOf(unit->type);
+        const AreaId area = m_passability.walkConnectAt(unit->next.x, unit->next.y, passability);
+        const auto suits = [&](TilePos tile) {
+            const std::uint32_t occupant = m_occupancy.occupantAt(tile);
+            return m_passability.passable(tile.x, tile.y, passability) &&
+                   m_passability.walkConnectAt(tile.x, tile.y, passability) == area &&
+                   (occupant == 0 || occupant == id.slot + 1);
+        };
+        return findPlace(target, m_terrain.width(), m_terrain.height(), suits,
+                         m_unitDefinitions.walk.closestTileDepth)
+            .value_or(unit->next);
+    }
+
+    // data::UnitPassability and Passability list tpWalk, tpWolf, tpFish, tpCrab in the same order.
+    Passability World::passabilityOf(UnitType type) const noexcept {
+        return static_cast<Passability>(
+            m_unitDefinitions.types.types[static_cast<std::size_t>(type)].passability);
     }
 
     // People by slot, then animals by slot (ADR-0009 pkt 4); groups will come first once they give orders.
@@ -94,6 +146,11 @@ namespace kr::sim {
     bool World::updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk) {
         if (unit.isStepping()) {
             return true; // decisions are taken on nodes only
+        }
+        // Checked on every node, so the walk may stop short of its route (movement review H5).
+        if (walk.distance100 != WalkAction::kNoGoal &&
+            walkGoalReached(unit.tile, {.target = walk.target, .distance100 = walk.distance100})) {
+            return false;
         }
         if (walk.routeIndex >= walk.route.size()) {
             return false;

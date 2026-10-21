@@ -316,6 +316,8 @@ namespace kr::game {
             assets.unitDat = std::move(dat.file);
             assets.unitDefinitions = sim::makeUnitDefinitions(assets.unitTypes, assets.unitDat, rules.speed);
             assets.unitDefinitions->animal = rules.animal;
+            assets.unitDefinitions->pathCost = rules.pathCost;
+            assets.unitDefinitions->walk = rules.walk;
             return true;
         }
 

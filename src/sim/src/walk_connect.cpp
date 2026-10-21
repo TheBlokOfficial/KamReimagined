@@ -63,9 +63,7 @@ namespace kr::sim {
                         if (nx < 0 || ny < 0 || nx >= width || ny >= height || !open(grid.index(nx, ny))) {
                             continue;
                         }
-                        // The object sits on the shared corner, the top-left vertex of the lower-right tile.
-                        if (step.dx != 0 && step.dy != 0 &&
-                            diagonalBlocked[grid.index(std::max(tx, nx), std::max(ty, ny))] != 0) {
+                        if (!canStepDiagonal(diagonalBlocked, width, {tx, ty}, {nx, ny})) {
                             continue;
                         }
                         areas[grid.index(nx, ny)] = id;
