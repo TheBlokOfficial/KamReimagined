@@ -1,0 +1,303 @@
+#include <kr/sim/formation_assignment.hpp>
+#include <kr/sim/placement.hpp>
+#include <kr/sim/world.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <utility>
+#include <variant>
+#include <vector>
+
+// Group orders and the group phase of World::tick() (ADR-0009 pkt 6, 7): KaM Remake's OrderWalk, OrderHalt,
+// OrderFormation and CheckOrderDone.
+
+namespace kr::sim {
+
+    namespace {
+
+        constexpr std::int32_t kFractionBits = 30;
+        constexpr std::uint64_t kOne = std::uint64_t{1} << kFractionBits;
+        constexpr std::uint64_t kLn2 = 744261118; // ln 2 in 30-bit fixed point
+
+        // log2(value) in fixed point, value >= 1: the fraction bit by bit from the squared mantissa.
+        std::uint64_t log2Fixed(std::uint64_t value) noexcept {
+            std::uint64_t whole = 0;
+            while ((value >> (whole + 1)) != 0) {
+                ++whole;
+            }
+            std::uint64_t mantissa = (value << kFractionBits) >> whole; // in [1, 2)
+            std::uint64_t result = whole << kFractionBits;
+            for (std::int32_t bit = kFractionBits - 1; bit >= 0; --bit) {
+                mantissa = (mantissa * mantissa) >> kFractionBits;
+                if (mantissa >= 2 * kOne) {
+                    mantissa >>= 1U;
+                    result |= std::uint64_t{1} << bit;
+                }
+            }
+            return result;
+        }
+
+        // 2^exponent in fixed point: the Taylor series of e^(r ln 2) for the fraction r, so 2^0 is exact.
+        std::uint64_t exp2Fixed(std::uint64_t exponent) noexcept {
+            const std::uint64_t x = ((exponent & (kOne - 1)) * kLn2) >> kFractionBits;
+            std::uint64_t sum = kOne;
+            std::uint64_t term = kOne;
+            for (std::uint64_t k = 1; term != 0; ++k) {
+                term = ((term * x) >> kFractionBits) / k;
+                sum += term;
+            }
+            return sum << (exponent >> kFractionBits);
+        }
+
+        // KaM Remake IsIdle, plus no order waiting to be taken: such a member is about to walk, so the
+        // order check neither counts it as idle nor sends it again.
+        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
+            const auto* stay = std::get_if<StayAction>(&unit.action);
+            const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+            return stay != nullptr && !stay->locked &&
+                   (std::holds_alternative<NoTask>(unit.task) ||
+                    (order != nullptr && order->pending == PendingOrder::None));
+        }
+
+        // KaM Remake TKMUnitWarrior.OrderDone for a walk.
+        [[nodiscard]] bool isOrderDone(const Unit& unit) noexcept {
+            const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+            return order == nullptr ||
+                   (order->pending == PendingOrder::None && (!order->exact || unit.tile == order->orderTile));
+        }
+
+        // KaM Remake GetMemberLoc: may lie off the map.
+        [[nodiscard]] TilePos slotOf(const Group& group, std::size_t index) noexcept {
+            const TilePos offset =
+                groupOffset(group.direction, static_cast<std::int32_t>(index), group.unitsPerRow);
+            return {group.orderTile.x + offset.x, group.orderTile.y + offset.y};
+        }
+
+        // Combat hook (ADR-0009 pkt 7): no group fights before the fight ADR.
+        [[nodiscard]] bool groupInFight(const Group& /*group*/) noexcept {
+            return false;
+        }
+
+    }
+
+    std::uint16_t pushbackLimit(std::uint32_t members, const data::GroupRules& rules) noexcept {
+        constexpr std::uint64_t kCap = std::numeric_limits<std::uint16_t>::max();
+        const std::uint64_t n = std::min<std::uint64_t>(members, Group::kMaxMembers);
+        const std::uint64_t factor = rules.pushbackPerMember100;
+        if (n == 0 || factor == 0) {
+            return 0;
+        }
+        // n^e = n * n^(e - 1) with e - 1 in [0, 1], so n^(e - 1) <= n and the product fits in 64 bits.
+        const auto fraction =
+            static_cast<std::uint64_t>(std::clamp<std::int32_t>(rules.pushbackExponent100, 100, 200) - 100);
+        const std::uint64_t power = n * exp2Fixed(log2Fixed(n) * fraction / 100);
+        const std::uint64_t denominator = 100 * kOne;
+        if (power > (kCap + 1) * denominator / factor) {
+            return static_cast<std::uint16_t>(kCap);
+        }
+        const std::uint64_t scaled = power * factor;
+        std::uint64_t rounded = scaled / denominator;
+        const std::uint64_t twiceRemainder = 2 * (scaled % denominator);
+        if (twiceRemainder > denominator || (twiceRemainder == denominator && rounded % 2 == 1)) {
+            ++rounded;
+        }
+        return static_cast<std::uint16_t>(std::min(rounded, kCap));
+    }
+
+    bool World::orderGroupWalk(EntityId<Group> id, TilePos tile, std::optional<Direction> direction,
+                               OrderSource source) {
+        Group* group = m_groups.get(id);
+        if (group == nullptr || !m_groups.isAlive(id) || !m_terrain.containsTile(tile.x, tile.y) ||
+            (direction && static_cast<std::int32_t>(*direction) >= kDirectionCount)) {
+            return false;
+        }
+        static_assert(static_cast<std::uint8_t>(GroupOrderKind::Player) ==
+                          static_cast<std::uint8_t>(OrderSource::Player) + 1 &&
+                      static_cast<std::uint8_t>(GroupOrderKind::Mission) ==
+                          static_cast<std::uint8_t>(OrderSource::Mission) + 1);
+        issueGroupWalk(*group, tile, direction,
+                       static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1));
+        return true;
+    }
+
+    bool World::orderGroupHalt(EntityId<Group> id) {
+        Group* group = m_groups.get(id);
+        if (group == nullptr || !m_groups.isAlive(id)) {
+            return false;
+        }
+        const Unit* leader = m_units.get(group->members.front());
+        const TilePos tile =
+            group->order == GroupOrder::WalkTo && leader != nullptr ? leader->next : group->orderTile;
+        issueGroupWalk(*group, tile, std::nullopt, GroupOrderKind::Halt);
+        return true;
+    }
+
+    bool World::orderGroupFormation(EntityId<Group> id, std::int32_t turnSteps, std::int32_t rowChange) {
+        Group* group = m_groups.get(id);
+        if (group == nullptr || !m_groups.isAlive(id)) {
+            return false;
+        }
+        const std::int32_t turned =
+            (static_cast<std::int32_t>(group->direction) + turnSteps % kDirectionCount + kDirectionCount) %
+            kDirectionCount;
+        group->direction = static_cast<Direction>(turned);
+        const std::int64_t maxRows = std::min<std::int64_t>(static_cast<std::int64_t>(group->members.size()),
+                                                            std::numeric_limits<std::uint8_t>::max());
+        group->unitsPerRow = static_cast<std::uint8_t>(
+            std::clamp<std::int64_t>(std::int64_t{group->unitsPerRow} + rowChange, 1, maxRows));
+        group->manualFormation = true;
+        // KaM Remake OrderRepeat: a standing group halts on its last order tile, a walking one repeats its
+        // walk.
+        const GroupOrderKind kind =
+            group->order == GroupOrder::None ? GroupOrderKind::Halt : group->orderKind;
+        issueGroupWalk(*group, group->orderTile, std::nullopt, kind);
+        return true;
+    }
+
+    void World::issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
+                               GroupOrderKind kind) {
+        group.orderKind = kind;
+        group.direction = direction.value_or(group.direction);
+        group.orderTile = tile;
+        bool positioned = true;
+        for (std::size_t i = 0; i < group.members.size() && positioned; ++i) {
+            const Unit* unit = m_units.get(group.members[i]);
+            positioned = unit != nullptr && isIdle(*unit) && unit->tile == slotOf(group, i) &&
+                         unit->direction == group.direction;
+        }
+        if (positioned) {
+            return;
+        }
+        group.order = GroupOrder::WalkTo;
+        group.pushbackCount = 0;
+
+        // Members from the tile their routes start on to the slots nearest them; the leader keeps slot 0.
+        std::vector<TilePos> positions;
+        std::vector<TilePos> slots;
+        positions.reserve(group.members.size());
+        slots.reserve(group.members.size());
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            const Unit* unit = m_units.get(group.members[i]);
+            positions.push_back(unit != nullptr ? unit->next : TilePos{});
+            slots.push_back(slotOf(group, i));
+        }
+        const std::vector<std::int32_t> assigned =
+            assignMembersToSlots(positions, slots, m_unitDefinitions.group.exactAssignmentMax);
+        std::vector<EntityId<Unit>> reordered;
+        reordered.reserve(group.members.size());
+        for (const std::int32_t member : assigned) {
+            reordered.push_back(group.members[static_cast<std::size_t>(member)]);
+        }
+        group.members = std::move(reordered);
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            orderMember(group, i);
+        }
+    }
+
+    // KaM Remake GetMemberLocExact: the slot is exact when it is on the map, passable for the member and in
+    // the WalkConnect area the member walks from; a unit on it does not matter.
+    void World::orderMember(const Group& group, std::size_t index) {
+        Unit* unit = m_units.get(group.members[index]);
+        if (unit == nullptr) {
+            return;
+        }
+        const TilePos slot = slotOf(group, index);
+        const Passability passability = passabilityOf(unit->type);
+        const bool exact = m_terrain.containsTile(slot.x, slot.y) &&
+                           m_passability.passable(slot.x, slot.y, passability) &&
+                           m_passability.walkConnectAt(slot.x, slot.y, passability) ==
+                               m_passability.walkConnectAt(unit->next.x, unit->next.y, passability);
+        unit->task = MemberOrderTask{
+            .pending = PendingOrder::Walk, .orderTile = slot, .exact = exact, .faceDir = group.direction};
+    }
+
+    // KaM Remake TakeNextOrder: a walk is redirected without stopping, an unlocked stay is interrupted;
+    // any other action keeps the order waiting.
+    void World::takeMemberOrder(EntityId<Unit> id, Unit& unit) {
+        auto* order = std::get_if<MemberOrderTask>(&unit.task);
+        if (order == nullptr || order->pending == PendingOrder::None) {
+            return;
+        }
+        const auto* stay = std::get_if<StayAction>(&unit.action);
+        const bool walking = std::holds_alternative<WalkAction>(unit.action) && !unit.exchanging;
+        if (!walking && (stay == nullptr || stay->locked)) {
+            return;
+        }
+        order->pending = PendingOrder::None;
+        const TilePos target =
+            order->exact ? order->orderTile : closestTile(id, order->orderTile).value_or(unit.next);
+        // Without a route the member stops on its next node, and the order check sends it again.
+        if ((walking || target != unit.next) && !walkUnitTo(id, {.target = target, .distance100 = 0}) &&
+            walking) {
+            static_cast<void>(walkUnit(id, {}));
+        }
+    }
+
+    // Before the units (ADR-0009 pkt 4), so a member takes an order and walks in the same tick.
+    void World::updateGroups() {
+        const std::uint32_t every = m_unitDefinitions.group.orderDoneEvery;
+        m_groups.forEachAlive([&](EntityId<Group> /*id*/, Group& group) {
+            if (every != 0 && (m_tick - group.bornTick) % every == 0 && !groupInFight(group)) {
+                checkOrderDone(group);
+            }
+            for (const EntityId<Unit> member : group.members) {
+                if (Unit* unit = m_units.get(member); unit != nullptr && m_units.isAlive(member)) {
+                    takeMemberOrder(member, *unit);
+                }
+            }
+        });
+    }
+
+    void World::checkOrderDone(Group& group) {
+        if (group.order != GroupOrder::WalkTo) {
+            return;
+        }
+        const data::GroupRules& rules = m_unitDefinitions.group;
+        const bool limitReached =
+            group.pushbackCount > pushbackLimit(static_cast<std::uint32_t>(group.members.size()), rules);
+        bool executed = true;
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            Unit* unit = m_units.get(group.members[i]);
+            if (unit == nullptr) {
+                continue;
+            }
+            const bool idle = isIdle(*unit);
+            const bool done = isOrderDone(*unit);
+            executed = executed && idle && (done || limitReached);
+            if (done) {
+                // Each member turns as soon as it stands on its slot, without waiting for the rest.
+                const auto* order = std::get_if<MemberOrderTask>(&unit->task);
+                const Direction face = order != nullptr ? order->faceDir : group.direction;
+                if (idle && unit->direction != face) {
+                    unit->direction = face;
+                    unit->action = StayAction{.ticksLeft = rules.turnStay, .locked = false};
+                    stand(*unit);
+                }
+            } else if (!limitReached && idle) {
+                // Pushed off or blocked: back to the slot, a bounded number of times per order.
+                orderMember(group, i);
+                if (group.pushbackCount < std::numeric_limits<std::uint16_t>::max()) {
+                    ++group.pushbackCount;
+                }
+            }
+        }
+        if (!executed) {
+            return;
+        }
+        // KaM Remake OrderNone: the formation stands, facing the order direction, members given up on too.
+        for (const EntityId<Unit> member : group.members) {
+            if (Unit* unit = m_units.get(member); unit != nullptr) {
+                if (unit->direction != group.direction) {
+                    unit->direction = group.direction;
+                    stand(*unit);
+                }
+                unit->task = NoTask{};
+            }
+        }
+        group.order = GroupOrder::None;
+    }
+
+}

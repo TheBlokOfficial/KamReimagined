@@ -3,6 +3,7 @@ kr_add_module(sim
         SOURCES
         src/animal_steer.cpp
         src/formation_assignment.cpp
+        src/group_order.cpp
         src/occupancy.cpp
         src/passability.cpp
         src/pathfinder.cpp

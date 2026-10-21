@@ -16,6 +16,7 @@
 #include <kr/sim/unit.hpp>
 #include <kr/sim/walk_connect.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -105,6 +106,27 @@ namespace kr::sim {
         // units. When there is none, that start tile, so the unit stays. Empty for an id that is not alive.
         [[nodiscard]] std::optional<TilePos> closestTile(EntityId<Unit> id, TilePos target) const;
 
+        // KaM Remake OrderWalk (ADR-0009 pkt 6): the group marches to `tile` and forms up there facing
+        // `direction` (none: the group's current direction). Nothing happens when every member already stands
+        // idle on its slot facing that way. Otherwise every member gets its slot at once, the leader slot 0
+        // on `tile`; the others are reassigned to the slots nearest them (assignMembersToSlots). A member
+        // takes its order in the group phase of the next tick() (or this one's, before it) and walks in the
+        // same tick; a slot off the map, impassable or in another WalkConnect area sends the member to the
+        // closest free tile around it (closestTile). Every UnitDefinitions::group.orderDoneEvery ticks from
+        // bornTick the group turns arrived members to the direction, sends idle stragglers back to their
+        // slots (at most pushbackLimit() times per order) and ends the order once all are idle and done.
+        // Returns false and changes nothing for a group that is not alive or a tile outside the map. The
+        // order gate (acceptsGroupOrder) is the caller's.
+        bool orderGroupWalk(EntityId<Group> id, TilePos tile, std::optional<Direction> direction,
+                            OrderSource source);
+        // KaM Remake OrderHalt: a walk to the leader's next tile while the group walks, else to the last
+        // order tile, in the current direction. False for a group that is not alive.
+        bool orderGroupHalt(EntityId<Group> id);
+        // KaM Remake OrderFormation: turns the formation by `turnSteps` x 45 degrees clockwise, changes the
+        // units per row by `rowChange` (clamped to 1..min(members, 255)), marks it manual and repeats the
+        // order around the same tile. False for a group that is not alive.
+        bool orderGroupFormation(EntityId<Group> id, std::int32_t turnSteps, std::int32_t rowChange);
+
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
         [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
 
@@ -161,6 +183,15 @@ namespace kr::sim {
         void rebuildCaches();
         void matchSnapshotSizes();
         [[nodiscard]] bool occupancyMatchesUnits() const;
+
+        // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
+        void updateGroups();
+        void checkOrderDone(Group& group);
+        void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
+                            GroupOrderKind kind);
+        // Gives member `index` the walk to its formation slot.
+        void orderMember(const Group& group, std::size_t index);
+        void takeMemberOrder(EntityId<Unit> id, Unit& unit);
 
         // Unit phase of tick() (unit_walk.cpp).
         void updateUnits();
