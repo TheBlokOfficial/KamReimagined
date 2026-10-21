@@ -76,8 +76,17 @@ namespace kr::sim {
         [[nodiscard]] const Pool<Unit>& units() const noexcept { return m_units; }
         [[nodiscard]] const Pool<Group>& groups() const noexcept { return m_groups; }
         [[nodiscard]] const UnitOccupancy& occupancy() const noexcept { return m_occupancy; }
-        // The unit standing on `tile`; empty for a free tile or one outside the map.
+        [[nodiscard]] const VertexOccupancy& vertexOccupancy() const noexcept { return m_vertexOccupancy; }
+        // The unit holding `tile` (standing on it or stepping onto it); empty for a free tile or one outside
+        // the map.
         [[nodiscard]] EntityId<Unit> unitAt(TilePos tile) const noexcept;
+
+        // Gives a living unit a WalkAction along `route`, one direction per step, from the tile it stands
+        // on, or the one it is stepping onto. The unit decides its first step in its next update, so the
+        // walk starts moving in the next tick(). The route is not checked against passability (the caller
+        // plans it); a step off the map ends the walk. Returns false and changes nothing for an id that is
+        // not alive or a route longer than WalkAction::kMaxRouteLength.
+        bool walkUnit(EntityId<Unit> id, std::span<const Direction> route);
 
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
         [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
@@ -134,6 +143,15 @@ namespace kr::sim {
         void matchSnapshotSizes();
         [[nodiscard]] bool occupancyMatchesUnits() const;
 
+        // Unit phase of tick() (unit_walk.cpp).
+        void updateUnits();
+        void updateUnit(EntityId<Unit> id, Unit& unit);
+        void completeStep(Unit& unit) noexcept;
+        // False when the walk is over: the route is done or its next step cannot be taken at all.
+        [[nodiscard]] bool updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk);
+        void startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks) noexcept;
+        void stand(Unit& unit) const noexcept;
+
         Terrain m_terrain;
         // Definitions, not state: neither saved nor hashed.
         data::HouseTypeTable m_houseTypes;
@@ -150,6 +168,7 @@ namespace kr::sim {
         // Derived from the state above, never saved or hashed.
         PassabilityCache m_passability;
         UnitOccupancy m_occupancy;
+        VertexOccupancy m_vertexOccupancy;
         UnitSnapshot m_previousSnapshot;
         UnitSnapshot m_currentSnapshot;
     };

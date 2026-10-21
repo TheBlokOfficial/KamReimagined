@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/movement_rules.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/direction.hpp>
@@ -26,16 +27,26 @@ namespace kr::sim {
     struct UnitDefinitions {
         data::UnitTypeTable types;
         std::vector<data::UnitStats> stats; // unit.dat stats of each type's record, patches applied
+        // Ticks of a step of each type, from its stats and movement.json (ADR-0009 pkt 1). A type without an
+        // entry, or with zero ticks, cannot walk.
+        std::vector<data::StepTicks> stepTicks;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);
             return index < types.types.size() && index < stats.size();
         }
+
+        // Zero ticks when the type cannot walk.
+        [[nodiscard]] data::StepTicks stepTicksOf(UnitType type) const noexcept {
+            const auto index = static_cast<std::size_t>(type);
+            return index < stepTicks.size() ? stepTicks[index] : data::StepTicks{};
+        }
     };
 
-    // Pairs every type with its unit.dat record; a record missing from `dat` gives zero stats.
-    [[nodiscard]] UnitDefinitions makeUnitDefinitions(data::UnitTypeTable types,
-                                                      const data::UnitDatFile& dat);
+    // Pairs every type with its unit.dat record; a record missing from `dat` gives zero stats. Step ticks
+    // come from `speed` (movement.json); the default rules give none, so no type can walk.
+    [[nodiscard]] UnitDefinitions makeUnitDefinitions(data::UnitTypeTable types, const data::UnitDatFile& dat,
+                                                      const data::SpeedRules& speed = {});
 
     // Actions and tasks are POD variants (ADR-0002 point 7); the movement ADR adds alternatives. The variant
     // index is part of the save format, so alternatives are only ever appended.
@@ -52,7 +63,31 @@ namespace kr::sim {
             ar.value(self.locked);
         }
     };
-    using UnitAction = std::variant<StayAction>;
+    // Walking a given route node by node (KaM Remake TKMUnitActionWalkTo, ADR-0009 pkt 2). Only the fields
+    // of walking the route exist yet; the interaction state joins with the interactions.
+    struct WalkAction {
+        // Bound for the saved route; a route crosses at most a few largest maps.
+        static constexpr std::uint32_t kMaxRouteLength = 65535;
+
+        // Direction codes (Direction values) of the steps, 1 byte each, so a walking unit costs little in
+        // the save and the per-tick hash.
+        std::vector<std::uint8_t> route;
+        std::uint16_t routeIndex = 0; // the next step to take; route.size() once the last one is taken
+
+        friend bool operator==(const WalkAction&, const WalkAction&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.bytes(self.route, kMaxRouteLength);
+            ar.value(self.routeIndex);
+            if constexpr (Ar::kLoading) {
+                ar.check(self.routeIndex <= self.route.size());
+                for (const std::uint8_t code : self.route) {
+                    ar.check(code < kDirectionCount);
+                }
+            }
+        }
+    };
+
+    using UnitAction = std::variant<StayAction, WalkAction>;
 
     struct NoTask {
         friend bool operator==(const NoTask&, const NoTask&) = default;
@@ -62,6 +97,9 @@ namespace kr::sim {
 
     // Animation loop (data::UnitAction) an action draws from.
     [[nodiscard]] constexpr data::UnitAction animationOf(const StayAction& /*action*/) noexcept {
+        return data::UnitAction::Walk;
+    }
+    [[nodiscard]] constexpr data::UnitAction animationOf(const WalkAction& /*action*/) noexcept {
         return data::UnitAction::Walk;
     }
     [[nodiscard]] inline data::UnitAction animationOf(const UnitAction& action) noexcept {
@@ -99,11 +137,20 @@ namespace kr::sim {
     }
 
     // A person or an animal (ADR-0008 point 2). Enters the world only through World::insertUnit or
-    // World::insertGroup. Movement progress between tiles joins with the movement ADR.
+    // World::insertGroup.
+    //
+    // A step between tiles (ADR-0009 pkt 1): standing, next == tile and step == stepTotal == 0; stepping,
+    // next is a neighbour of tile and 1 <= step <= stepTotal. Between ticks step == stepTotal means the unit
+    // has reached next but its next update has not processed the arrival yet: tile still holds the node it
+    // left, so the diagonal vertex stays in use until then.
     struct Unit {
         UnitType type{};
         std::uint8_t owner = 0; // player index below kMaxPlayers, or kNatureOwner
-        TilePos tile;
+        TilePos tile;           // the node last processed
+        TilePos next;           // the reserved tile: what UnitOccupancy holds
+        std::uint16_t step = 0;
+        std::uint16_t stepTotal = 0; // ticks of the current step, fixed when it starts
+        bool exchanging = false;     // swapping tiles with another unit until the step ends
         Direction direction = Direction::N;
         // Step of the current action's animation loop; state, because it follows the action history. Starts
         // at the type's still frame for `direction`, so units placed together do not animate in lockstep.
@@ -117,7 +164,16 @@ namespace kr::sim {
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
-        // Archive description (core/archive.hpp). Type, owner, tile and group are checked by World.
+        [[nodiscard]] bool isStepping() const noexcept { return next != tile; }
+
+        // The tile the unit counts as standing on for sight, ranges and the like: KaM Remake's
+        // PositionRound, the nearer of tile and next, next on a tie.
+        [[nodiscard]] TilePos logicalTile() const noexcept {
+            return 2 * std::uint32_t{step} >= std::uint32_t{stepTotal} ? next : tile;
+        }
+
+        // Archive description (core/archive.hpp). Type, owner, tile, next, the step and group are checked
+        // by World. The step fields follow the group, so the record's earlier offsets stay put.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.type);
             ar.value(self.owner);
@@ -130,6 +186,11 @@ namespace kr::sim {
             ar.value(self.hitPoints);
             ar.value(self.fishCount);
             EntityId<Group>::visit(ar, self.group);
+            ar.value(self.next.x);
+            ar.value(self.next.y);
+            ar.value(self.step);
+            ar.value(self.stepTotal);
+            ar.value(self.exchanging);
             detail::visitVariant(ar, self.action);
             detail::visitVariant(ar, self.task);
         }

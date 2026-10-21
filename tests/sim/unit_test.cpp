@@ -282,14 +282,17 @@ TEST_CASE("World load rejects broken unit references and keeps the world", "[sim
         auto broken = bytes;
         // The serf at (5, 5): type, owner, x, y.
         const std::size_t at = uniqueOffset(broken, u8s({0, 1, 5, 0, 0, 0, 5, 0, 0, 0}));
-        broken[at + 2] = std::byte{8}; // onto the animal at (8, 1)
+        broken[at + 2] = std::byte{8}; // onto the animal at (8, 1), next tile too
         broken[at + 6] = std::byte{1};
+        broken[at + 30] = std::byte{8};
+        broken[at + 34] = std::byte{1};
         CHECK(loadState(broken, target) == ReadError::InvalidValue);
     }
     SECTION("unit outside the map") {
         auto broken = bytes;
         const std::size_t at = uniqueOffset(broken, u8s({0, 1, 5, 0, 0, 0, 5, 0, 0, 0}));
         broken[at + 2] = std::byte{10};
+        broken[at + 30] = std::byte{10};
         CHECK(loadState(broken, target) == ReadError::InvalidValue);
     }
     SECTION("group member that does not point back") {
@@ -308,7 +311,7 @@ TEST_CASE("World load rejects broken unit references and keeps the world", "[sim
         CHECK(loadState(broken, target) == ReadError::InvalidValue);
     }
     // Unit record: type, owner, x (4), y (4), direction, animStep (4), condition (4), hit points (2), fish
-    // count, then group slot (4) at +22 and group generation (4) at +26.
+    // count, then group slot (4) at +22 and group generation (4) at +26, next x (4) at +30 and y (4) at +34.
     SECTION("unit naming a group that does not list it") {
         auto broken = bytes;
         const std::size_t at = uniqueOffset(broken, u8s({0, 1, 5, 0, 0, 0, 5, 0, 0, 0}));

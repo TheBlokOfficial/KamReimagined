@@ -59,13 +59,29 @@ namespace kr::sim {
             return owner < kMaxPlayers || owner == kNatureOwner;
         }
 
-        // The invariants insertUnit and insertGroup keep, for a loaded world: known types, valid owners, at
-        // most one unit per tile inside the map, every group non-empty and listing exactly the units whose
-        // `group` names it, owned by the group's owner.
+        // A standing unit, or one stepping to a neighbour with 1 <= step <= stepTotal (Unit), inside the map.
+        [[nodiscard]] bool isValidStep(const Terrain& terrain, const Unit& unit) noexcept {
+            if (!terrain.containsTile(unit.tile.x, unit.tile.y) ||
+                !terrain.containsTile(unit.next.x, unit.next.y)) {
+                return false;
+            }
+            if (!unit.isStepping()) {
+                return unit.step == 0 && unit.stepTotal == 0 && !unit.exchanging;
+            }
+            return areNeighbours(unit.tile, unit.next) && unit.step >= 1 && unit.step <= unit.stepTotal;
+        }
+
+        // The invariants insertUnit, insertGroup and the unit phase keep, for a loaded world: known types,
+        // valid owners, valid steps, at most one unit per tile and per crossed vertex, every group non-empty
+        // and listing exactly the units whose `group` names it, owned by the group's owner.
         bool unitsMatchGroups(const Terrain& terrain, const Pool<Unit>& units, const Pool<Group>& groups,
                               const UnitDefinitions& definitions) {
+            bool steps = true;
+            units.forEach(
+                [&](EntityId<Unit>, const Unit& unit) { steps = steps && isValidStep(terrain, unit); });
             UnitOccupancy occupancy(terrain.width(), terrain.height());
-            if (!occupancy.rebuild(units)) {
+            VertexOccupancy vertices(terrain.width(), terrain.height());
+            if (!steps || !occupancy.rebuild(units) || !vertices.rebuild(units)) {
                 return false;
             }
             bool valid = true;
@@ -109,7 +125,9 @@ namespace kr::sim {
     void World::rebuildCaches() {
         m_passability.rebuild(m_terrain, m_passabilityRules);
         m_occupancy = UnitOccupancy(m_terrain.width(), m_terrain.height());
-        [[maybe_unused]] const bool valid = m_occupancy.rebuild(m_units);
+        m_vertexOccupancy = VertexOccupancy(m_terrain.width(), m_terrain.height());
+        [[maybe_unused]] const bool valid =
+            m_occupancy.rebuild(m_units) && m_vertexOccupancy.rebuild(m_units);
         assert(valid && "World: units overlap");
         m_previousSnapshot = {};
         m_currentSnapshot.capture(m_units, kNoInterpolate);
@@ -118,7 +136,9 @@ namespace kr::sim {
 
     bool World::occupancyMatchesUnits() const {
         UnitOccupancy rebuilt(m_terrain.width(), m_terrain.height());
-        return rebuilt.rebuild(m_units) && rebuilt == m_occupancy;
+        VertexOccupancy rebuiltVertices(m_terrain.width(), m_terrain.height());
+        return rebuilt.rebuild(m_units) && rebuilt == m_occupancy && rebuiltVertices.rebuild(m_units) &&
+               rebuiltVertices == m_vertexOccupancy;
     }
 
     EntityId<Unit> World::unitAt(TilePos tile) const noexcept {
@@ -139,6 +159,10 @@ namespace kr::sim {
             .type = type,
             .owner = owner,
             .tile = tile,
+            .next = tile,
+            .step = 0,
+            .stepTotal = 0,
+            .exchanging = false,
             .direction = direction,
             .animStep = m_unitDefinitions.types.render.stillFrames[static_cast<std::size_t>(direction)],
             .condition = condition,
@@ -224,7 +248,8 @@ namespace kr::sim {
     void World::tick() {
         ++m_tick;
 
-        // Commands run last in the tick (ADR-0002, point 2, phase 8); there are no earlier phases yet.
+        // Units (ADR-0002 point 2, phases 4-5), then commands last (phase 8).
+        updateUnits();
         TerrainDirty dirty;
         for (const Command& command : m_pending) {
             std::visit([this, &dirty](const auto& c) { apply(c, dirty); }, command);
@@ -238,9 +263,9 @@ namespace kr::sim {
                 TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
         }
 
-        // Debug only: the grid is a cache of the pool (ADR-0008 point 2). The check is O(map), so it runs on
-        // the first tick and then every kOccupancyCheckInterval-th tick, so short tests are covered too; the
-        // condition reads only the tick count and changes no state.
+        // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is
+        // O(map), so it runs on the first tick and then every kOccupancyCheckInterval-th tick, so short tests
+        // are covered too; the condition reads only the tick count and changes no state.
         assert((m_tick % kOccupancyCheckInterval != 1 || occupancyMatchesUnits()) &&
                "World: occupancy grid diverged from the units");
         std::swap(m_previousSnapshot, m_currentSnapshot);
