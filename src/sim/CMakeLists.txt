@@ -1,6 +1,7 @@
 kr_add_module(sim
         DEPS core data
         SOURCES
+        src/formation_assignment.cpp
         src/occupancy.cpp
         src/passability.cpp
         src/placement.cpp
