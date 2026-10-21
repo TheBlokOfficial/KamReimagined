@@ -34,7 +34,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 | Domy z misji ([ADR-0007](decisions/0007-houses.md), research [umieszczenie](research/kam-remake/house-placement.md), [render](research/kam-remake/house-render.md), [przegląd](design/reviews/houses.md)) | Gotowe, scalone do `main` (sesja 9); ocena wizualna zatwierdzona (sesja 10). `data`: czytnik `houses.dat`, `houses.json` (plany, kopalnie, ukryte akcje), kolory graczy, paleta `pal0.bbm`; `sim`: `TileLock`, `House`, `insertBuiltHouse`; import `SET_HOUSE`/`SET_STOCK` (walidacja, blokady, droga pod wejściem, usunięcie obiektów, spłaszczanie), kolory z misji; `render`: wspólna lista i przebieg dla obiektów i domów (`WorldSpriteLayer`), kolor gracza na flagach. Na 148 misjach kampanii: 12749 domów wstawionych, 2 odrzucone |
 | Czytniki `.dat` domów i jednostek, importer zasobów | Domy (sesja 9) i `unit.dat` (sesja 10, wspólny `data::AnimLoop`) gotowe; importer odłożony |
 | Jednostki z misji ([ADR-0008](decisions/0008-units.md), research [rozstawienie](research/kam-remake/unit-placement.md), [render](research/kam-remake/unit-render.md), [przegląd](design/reviews/units.md)) | Gotowe, scalone do `main` (sesja 11); ocena wizualna zatwierdzona (sesja 12); długi z przeglądów zamknięte (sesja 12: walidacja `key`, `nonUnitDatRecords` w danych, asercje `WorldSpriteLayer`, kontrola zajętości co 64 ticki). `data`: `units.json` (typy, render, sekcja `rules`: `maxCondition`, `defaultFishCount`, `fishType`), czytnik typów, poprawki statystyk; `sim`: przechodniość walk/wolf/fish/crab i `WalkConnect` jako cache pochodne, nadpisanie flag kafla z id kafla oryginału (`Terrain::tileBases`), reguły rozstawienia (spirala, szyk całkowity, `findPlace`), `Unit`, `Group`, siatka zajętości, snapshot do interpolacji; `game`: import w kolejności pliku (`SET_UNIT`, `SET_GROUP`, `SET_UNIT_BY_STOCK`, `*_FOOD`), lista rysowania jednostek, flag i zwierząt z przycięciem do widoku z marginesem 2 kafli i miejscem na filtr mgły; `render`: lista archiwów (Trees, Houses, Units), klucz sortowania w 1/5 px, jeden stabilny sort. Na 148 misjach kampanii: 94074 jednostki (11671 zwierząt), 6392 oddziały, 25 jednostek bez miejsca, 9 stoi na kaflach zablokowanych potem przez drogi misji (jak w Remake'u) |
-| Projekt ruchu ([ADR-0009](decisions/0009-movement.md), research [chód](research/kam-remake/unit-walk.md), [ścieżki](research/kam-remake/pathfinding.md), [rozkazy grupy](research/kam-remake/group-orders.md), [zwierzęta](research/kam-remake/animal-movement.md), [przegląd](design/reviews/movement.md)) | Accepted (sesja 12); sesja 13: W1, W2, W3, W5 scalone do `main` (`movement.json` i czytnik, krok i `WalkAction` po trasie, zajętość od `next` i `VertexOccupancy`, wędrówka i śmierć zwierząt, ziarno meczu `--seed`, przydział członków do miejsc); testy 425/425; sesja 15: W4 (A*, `walkUnitTo`, `closestTile`) scalone, 438/438; ocena wizualna W3 otwarta. Reszta: wycinki niżej |
+| Projekt ruchu ([ADR-0009](decisions/0009-movement.md), research [chód](research/kam-remake/unit-walk.md), [ścieżki](research/kam-remake/pathfinding.md), [rozkazy grupy](research/kam-remake/group-orders.md), [zwierzęta](research/kam-remake/animal-movement.md), [przegląd](design/reviews/movement.md)) | Accepted (sesja 12); sesja 13: W1, W2, W3, W5 scalone do `main` (`movement.json` i czytnik, krok i `WalkAction` po trasie, zajętość od `next` i `VertexOccupancy`, wędrówka i śmierć zwierząt, ziarno meczu `--seed`, przydział członków do miejsc); testy 425/425; sesja 15: W4 (A*, `walkUnitTo`, `closestTile`) scalone, 438/438; sesja 16: poprawki zwierząt (#14) i `--smooth-units`, W6 (rozkazy grupy, marsz z `SEND_GROUP`) scalone, 460/460; 141 z 202 grup kampanii staje do W8; ocena wizualna W3 i marszu otwarta. Reszta: wycinki niżej |
 
 ## Ustalenia architekta (D1, aktualne)
 - Sprite'y jednostek bez referencji w tabelach używanych przez grę, w tym machiny oblężnicze (sloty 28–29 `unit.dat`, id 8001..9270), importer nazywa `units/unreferenced/<id>`; gra ich nie używa.
@@ -63,11 +63,11 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
   wyjście oddziału z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (16): merge poprawek zwierząt, W6
+## Następna sesja (17): W8 mijanie i spychanie
 
-Plan i stan gałęzi: [raport sesji 15](sessions/2026-10-21-movement-w4-w6.md), „Następne sesje”. W4 scalone;
-`feat/unit-interp-option` (interpolacja `--smooth-units`, poprawki #14) czeka na review; W6a jest commitem `wip`
-na `feat/movement-w6`. Pkt 0–2 niżej są historią sesji 15; pkt 3–8 aktualne.
+Plan: [raport sesji 16](sessions/2026-10-21-merge-interp-w6.md), „Następne sesje”. W6 i poprawki zwierząt scalone;
+na mapach kampanii większość oddziałów staje w marszu, dopóki nie ma W8. Pkt 0–2 niżej są historią sesji 15–16;
+pkt 3–8 aktualne. Dodatkowy dług: testy kampanii w debug trwają ~65 s (jednostki) i ~62 s (domy).
 
 **Stan po sesji 14:** obecny, ale błędny plik danych naszych reguł (`units.json`, `movement.json`, `overlays.json`,
 `map_objects.json`, `houses.json`, `player_colors.json`) kończy start gry błędem; brak pliku nadal tylko ostrzega.
@@ -118,12 +118,13 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
    | W3 ✓ | **Widoczne:** zwierzęta wędrują (`Steer`, `Stay` 10, zakleszczenie, `VanishTask`, domena `Animal`, faza 5) | `src/sim`, `src/game` (lista rysowania) | W2 | T13 (zwierzę), T14 |
    | W5 ✓ | Przydział członków do miejsc (koszt, dokładny solver ≤ 25, zachłanny powyżej) jako czysta funkcja | `src/sim` | — (równolegle z W1–W3) | T12 |
    | W4 ✓ | `Pathfinder` (koszty z danych, cele z dystansem, `canStepDiagonal` wydzielone z `walk_connect`, test `WalkConnect`, kształt remisów z ADR pkt 8), `WalkAction` z trasy, spirala do 256 | `src/sim` | W2 | T6, T7 |
-   | W6 | **Widoczne:** oddziały z `SEND_GROUP` maszerują na start misji (stan rozkazu grupy, `orderGroupWalk`, korekta co 7, obrót, `Halt`, `Formation`; import w `game`) | `src/sim`, `src/game` | W4, W5 | T11, T13 |
+   | W6 ✓ | **Widoczne:** oddziały z `SEND_GROUP` maszerują na start misji (stan rozkazu grupy, `orderGroupWalk`, korekta co 7, obrót, `Halt`, `Formation`; import w `game`) | `src/sim`, `src/game` | W4, W5 | T11, T13 |
    | W7 | Komendy `OrderGroup*` z kodekiem, `acceptsGroupOrder`, `OrderSource`, puste `combatHooks` | `src/sim` | W6, decyzja #13 | T15, T16 |
    | W8 | **Widoczne:** mijanie i spychanie (wczesne wyjścia, wymiana + slide w `game`, pchnięcie, `getOutOfTheWay`, `JamMeter`, `Waiting`) | `src/sim`, `src/game` | W4 | T8 (część), T9, T10 |
    | W9 | Rozładowanie zatorów (unik, obejście, krok w bok, `SmoothDiagSideStep`, nowa przeszkoda, `ChangeWalkTo`, śledzenie celu, `AbandonWalk`) | `src/sim` | W8 | T8 (reszta) |
 
-   ✓ = scalone do `main` (W1–W3, W5 w sesji 13, W4 w sesji 15).
+   ✓ = scalone do `main` (W1–W3, W5 w sesji 13, W4 w sesji 15, W6 w sesji 16). W8 przed startem podzielić na
+   wycinki ≤ ~600 linii; po W8 podnieść liczby ukończonych rozkazów w teście kampanii `SEND_GROUP`.
 5. **Odłożone z jednostek** ([ADR-0008](decisions/0008-units.md), Konsekwencje): głód, przypisanie obywateli do domów,
    myśli, zaznaczenie i UI rozkazów, pasek HP. Z ruchu (ADR-0009, Konsekwencje): drogi cywilów, szturm i atak, kolejka
    tras i wariant hierarchiczny.
