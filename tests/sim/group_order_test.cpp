@@ -35,6 +35,7 @@ using kr::sim::Terrain;
 using kr::sim::TilePos;
 using kr::sim::Unit;
 using kr::sim::UnitType;
+using kr::sim::WalkAction;
 using kr::sim::World;
 using kr::sim::test::hashOfState;
 using kr::sim::test::loadState;
@@ -67,7 +68,7 @@ namespace {
         return rules;
     }
 
-    World makeWorld() {
+    World makeWorld(std::uint16_t closestTileDepth = 256) {
         kr::sim::UnitDefinitions definitions;
         for (std::uint8_t id = 0; id < 2; ++id) {
             kr::data::UnitTypeDefinition type;
@@ -79,7 +80,7 @@ namespace {
         definitions.stats.resize(2);
         definitions.stepTicks = {{10, 14, 7, 9}, {}};
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
-        definitions.walk.closestTileDepth = 256;
+        definitions.walk.closestTileDepth = closestTileDepth;
         definitions.group = kShippedGroup;
         return World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules());
     }
@@ -308,6 +309,86 @@ TEST_CASE("Halt forms the group around the leader's next tile", "[sim][group]") 
     CHECK(groupOf(world, id).orderTile == next);
     CHECK(groupOf(world, id).order == GroupOrder::None);
     CHECK_FALSE(world.orderGroupHalt(EntityId<Group>{}));
+}
+
+// group-orders.md Q2 (TakeNextOrder, W:901-911): a new order only redirects a member's walk, so the step in
+// progress runs on and the member never stands between the two orders.
+TEST_CASE("A new order redirects a walking member without stopping it", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::E, 1, {{3, 8}});
+    const EntityId<Unit> leader = groupOf(world, id).members[0];
+    REQUIRE(world.orderGroupWalk(id, {12, 8}, Direction::E, OrderSource::Player));
+    for (std::uint32_t i = 0; i < 15; ++i) {
+        world.tick();
+    }
+    // Half way through the second straight step, (4, 8) -> (5, 8).
+    REQUIRE(unitOf(world, leader).tile == TilePos{4, 8});
+    REQUIRE(unitOf(world, leader).next == TilePos{5, 8});
+    const std::uint16_t step = unitOf(world, leader).step;
+
+    REQUIRE(world.orderGroupWalk(id, {5, 12}, Direction::S, OrderSource::Player));
+    world.tick();
+    CHECK(unitOf(world, leader).next == TilePos{5, 8});
+    CHECK(unitOf(world, leader).step == step + 1);
+    while (world.tickCount() < 100 && unitOf(world, leader).tile != TilePos{5, 12}) {
+        CHECK(std::holds_alternative<WalkAction>(unitOf(world, leader).action));
+        world.tick();
+    }
+    // The step ends in tick 20 and four straight steps of 10 follow, processed on arrival in tick 61.
+    CHECK(world.tickCount() == 61);
+    CHECK(std::holds_alternative<StayAction>(unitOf(world, leader).action));
+    tickUntilDone(world, id);
+    checkFormed(world, id);
+}
+
+// group-orders.md Q1: a slot off the map is not exact, so a walking member heads for the closest free tile;
+// with a one-tile search there is none, so its target is the tile it steps onto and it stops there.
+TEST_CASE("A walking member with nowhere to go stops on its next node", "[sim][group]") {
+    World world = makeWorld(1);
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{5, 8}, {5, 7}});
+    const EntityId<Unit> leader = groupOf(world, id).members[0];
+    const EntityId<Unit> member = groupOf(world, id).members[1];
+    REQUIRE(world.orderGroupWalk(id, {10, 8}, Direction::S, OrderSource::Player));
+    for (std::uint32_t i = 0; i < 15; ++i) {
+        world.tick();
+    }
+    REQUIRE(unitOf(world, member).tile == TilePos{6, 7});
+    REQUIRE(unitOf(world, member).next == TilePos{7, 7});
+
+    // Facing west from the right edge, the member's slot behind the leader is off the map.
+    REQUIRE(world.orderGroupWalk(id, {15, 8}, Direction::W, OrderSource::Player));
+    const auto& order = std::get<MemberOrderTask>(unitOf(world, member).task);
+    CHECK(order.orderTile == TilePos{16, 8});
+    CHECK_FALSE(order.exact);
+    tickUntilDone(world, id);
+    CHECK(unitOf(world, leader).tile == TilePos{15, 8});
+    CHECK(unitOf(world, member).tile == TilePos{7, 7});
+    CHECK_FALSE(unitOf(world, member).isStepping());
+    CHECK(unitOf(world, member).direction == Direction::W);
+}
+
+// group-orders.md Q1 (HungarianReorderMembers, U:2091-2106): slots go by each member's Position, the tile it
+// counts as standing on, not the tile its step leads to. A is in the first half of a step (5, 5) -> (6, 5)
+// and B stands on (6, 6); the slots are (4, 4) and (6, 4). From (5, 5) the costs are 199 + 400 = 599
+// against 199 + 795 = 994, so A takes (4, 4); from (6, 5) they would be 981 against 895, the other way.
+TEST_CASE("A reorder assigns a stepping member from the tile it counts as standing on", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{5, 4}, {5, 5}, {6, 6}});
+    const EntityId<Unit> a = groupOf(world, id).members[1];
+    const EntityId<Unit> b = groupOf(world, id).members[2];
+    const std::array east{Direction::E};
+    REQUIRE(world.walkUnit(a, east));
+    world.tick();
+    REQUIRE(unitOf(world, a).next == TilePos{6, 5});
+    REQUIRE(unitOf(world, a).logicalTile() == TilePos{5, 5});
+
+    REQUIRE(world.orderGroupWalk(id, {5, 4}, Direction::N, OrderSource::Player));
+    CHECK(groupOf(world, id).members[1] == a);
+    CHECK(groupOf(world, id).members[2] == b);
+    CHECK(std::get<MemberOrderTask>(unitOf(world, a).task).orderTile == TilePos{4, 4});
+    CHECK(std::get<MemberOrderTask>(unitOf(world, b).task).orderTile == TilePos{6, 4});
+    tickUntilDone(world, id);
+    checkFormed(world, id);
 }
 
 TEST_CASE("Group orders replay to the same state hash and survive a save", "[sim][group]") {
