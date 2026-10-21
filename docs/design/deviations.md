@@ -18,4 +18,5 @@ i [workflow.md §2](../workflow.md).
 | 11 | Edytor map | Edytor Remake'a: ręczne malowanie kafli i rodzajów terenu, obiekty pojedynczo, pędzle | Niedestrukcyjny stos warstw-generatorów z parametrami (wysokości, rzeki, góry i złoża, lasy, drobne obiekty), przeliczany po zmianie. Ręczne narzędzia jak w Remake'u jako ostatnia warstwa wykończenia, której generatory nie nadpisują | Szybkie tworzenie dużych map | Kierunek przyjęty (decyzja użytkownika, sesja 8); wymaga własnego formatu mapy |
 | 12 | Mgła wojny | Statyczna: obszar raz odkryty zostaje widoczny na zawsze, razem z jednostkami i budynkami na nim | Dynamiczna: teren raz odkryty zostaje widoczny na stałe; jednostki są widoczne tylko w bieżącym zasięgu widzenia, a odkryty obszar poza nim jest wyszarzony. Szczegóły (co jeszcze znika poza zasięgiem, wygląd wyszarzenia) do ustalenia | Więcej zwiadu i taktyki | Kierunek przyjęty (decyzja użytkownika, sesja 8); szczegóły do ustalenia, bez implementacji |
 
-Kandydaci do omówienia: multiplayer (reconnect, obserwatorzy), natywne rozdzielczości i skalowanie UI, paleta kolorów graczy.
+Kandydaci do omówienia: multiplayer (reconnect, obserwatorzy), natywne rozdzielczości i skalowanie UI, paleta kolorów graczy,
+wyjście oddziału z wymuszonej walki (np. po stracie ponad połowy stanu; ryzyko: walka zamienia się w pościg).
