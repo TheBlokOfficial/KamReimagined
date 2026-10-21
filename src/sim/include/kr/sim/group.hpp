@@ -37,8 +37,8 @@ namespace kr::sim {
         std::uint32_t bornTick = 0;
         std::vector<EntityId<Unit>> members; // in order; members[0] carries the flag; index = formation slot
         GroupOrder order = GroupOrder::None;
-        // The order point (KaM Remake fOrderLoc), inside the map; kept after the order ends. Starts at the
-        // leader's tile.
+        // The order point (KaM Remake fOrderLoc), on a vertex of the map (Terrain::containsVertex); kept
+        // after the order ends. Starts at the leader's tile.
         TilePos orderTile;
         GroupOrderKind orderKind = GroupOrderKind::None;
         std::uint16_t pushbackCount = 0; // formation corrections of the current order, saturating

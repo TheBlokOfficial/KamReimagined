@@ -17,6 +17,7 @@ namespace kr::game::detail {
         std::array<data::Rgb8, kMaxPlayers> playerColors{}; // defaults, then the mission's colour commands
         std::vector<MissionUnit> units;                     // in command order
         std::vector<MissionGroup> groups;                   // in command order
+        std::vector<MissionGroupOrder> groupOrders;         // in command order
     };
 
     // Applies what a mission script lays on the terrain at mission start, in KaM Remake order

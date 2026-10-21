@@ -12,6 +12,7 @@
 #include <kr/data/unit_types.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/sim/passability.hpp>
+#include <kr/sim/placement.hpp>
 #include <kr/sim/terrain_kind.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
@@ -28,6 +29,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -176,6 +178,36 @@ namespace {
             tiles.push_back(member.tile);
         }
         return tiles;
+    }
+
+    const kr::data::MovementRules& movementRules() {
+        static const kr::data::MovementRules rules = [] {
+            const auto read = kr::data::readMovementRules(KR_UNITS_ASSETS_DIR "/movement.json");
+            REQUIRE(read.ok());
+            return read.rules;
+        }();
+        return rules;
+    }
+
+    // `definitions` with movement.json's rules, as the game builds them.
+    kr::sim::UnitDefinitions withMovement(kr::sim::UnitDefinitions definitions) {
+        definitions.animal = movementRules().animal;
+        definitions.pathCost = movementRules().pathCost;
+        definitions.walk = movementRules().walk;
+        definitions.group = movementRules().group;
+        return definitions;
+    }
+
+    // unitDefinitions() where militia walk at speed 24 (10 ticks a straight step, 14 a diagonal one).
+    const kr::sim::UnitDefinitions& walkingDefinitions() {
+        static const kr::sim::UnitDefinitions definitions = [] {
+            kr::sim::UnitDefinitions walking = withMovement(unitDefinitions());
+            walking.stepTicks.resize(walking.types.types.size());
+            walking.stepTicks[static_cast<std::size_t>(kMilitia)] =
+                kr::data::stepTicksOf(movementRules().speed, 24);
+            return walking;
+        }();
+        return definitions;
     }
 
     std::string repeat(std::string_view command, std::size_t times) {
@@ -641,4 +673,232 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
     CHECK(moved > animals / 2);
     WARN(bestName + ": " + std::to_string(animalsAtStart) + " animals, " + std::to_string(animals) +
          " alive after 400 ticks, " + std::to_string(moved) + " away from their start tile");
+}
+
+// group-orders.md Q3: SEND_GROUP x y dir orders the last SET_GROUP's group to tile (x, y); dir -1 keeps the
+// facing.
+TEST_CASE("SEND_GROUP orders the last group to its tile", "[game][mission][units][group]") {
+    const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 3 3 !SEND_GROUP 7 7 4"
+                                        " !SET_GROUP 14 2 6 0 1 1 !SEND_GROUP 8 3 -1 !SEND_GROUP 9 9 7");
+    using kr::game::MissionGroupOrder;
+    CHECK(result.map->groupOrders ==
+          std::vector<MissionGroupOrder>{{.group = 0, .tile = {7, 7}, .direction = Direction::S},
+                                         {.group = 1, .tile = {8, 3}, .direction = std::nullopt},
+                                         {.group = 1, .tile = {9, 9}, .direction = Direction::NW}});
+    CHECK(result.mission.warnings.empty());
+    const kr::sim::World world = populate(result);
+    const kr::sim::Group& second = *world.groups().get(world.groups().idAt(1));
+    CHECK(second.order == kr::sim::GroupOrder::WalkTo);
+    CHECK(second.orderKind == kr::sim::GroupOrderKind::Mission);
+    CHECK(second.orderTile == TilePos{9, 9}); // the later order replaces the earlier one
+    CHECK(second.direction == Direction::NW);
+}
+
+TEST_CASE("Broken SEND_GROUP commands warn and are skipped", "[game][mission][units][group]") {
+    // No group yet, a group of citizens, a group a new player forgot, a direction out of -1..7 and none.
+    for (const std::string_view text :
+         {"!SET_CURR_PLAYER 0 !SEND_GROUP 5 5 0",
+          "!SET_CURR_PLAYER 0 !SET_GROUP 0 2 2 0 1 1 !SEND_GROUP 5 5 0",
+          "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SET_CURR_PLAYER 1 !SEND_GROUP 5 5 0",
+          "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SEND_GROUP 5 5 8",
+          "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SEND_GROUP 5 5"}) {
+        INFO(text);
+        const auto result = load(flatMap(), text);
+        CHECK(result.map->groupOrders.empty());
+        CHECK(result.mission.warnings.size() == 1);
+    }
+    // Off KaM Remake's map, or without a player: skipped without a word.
+    for (const std::string_view quiet :
+         {"!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SEND_GROUP 11 5 0", "!SEND_GROUP 5 5 0"}) {
+        INFO(quiet);
+        const auto result = load(flatMap(), quiet);
+        CHECK(result.map->groupOrders.empty());
+        CHECK(result.mission.warnings.empty());
+    }
+}
+
+// group-orders.md Q3: KaM Remake's map runs 1..MapX, so the vertex column and row past our last tile are on
+// it; the order is given and the members off the tiles go to the closest free ones (Q1).
+TEST_CASE("SEND_GROUP to the vertex row past the last tile is given", "[game][mission][units][group]") {
+    for (const TilePos target : {TilePos{10, 5}, TilePos{5, 10}, TilePos{10, 10}}) {
+        const std::string text = "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SEND_GROUP " +
+                                 std::to_string(target.x) + " " + std::to_string(target.y) + " 2";
+        INFO(text);
+        const auto result = load(flatMap(), text);
+        CHECK(result.mission.warnings.empty());
+        CHECK(result.map->groupOrders == std::vector<kr::game::MissionGroupOrder>{
+                                             {.group = 0, .tile = target, .direction = Direction::E}});
+        const kr::sim::World world = populate(result);
+        const kr::sim::Group& group = *world.groups().get(world.groups().idAt(0));
+        CHECK(group.order == kr::sim::GroupOrder::WalkTo);
+        CHECK(group.orderTile == target);
+    }
+}
+
+// T13 (movement review §12): a SEND_GROUP member takes its order in tick 1, before its action, and moves in
+// the same update (unit-walk.md L4 (b), group-orders.md Q3); then the group forms up facing `dir`.
+TEST_CASE("T13: SEND_GROUP members first move in tick 1 and form up at the target",
+          "[game][mission][units][group]") {
+    // A row facing north turns into a row facing south: each member walks straight south to the slot
+    // below it, so no first step waits for another member.
+    const auto result = load(flatMap(16), "!SET_CURR_PLAYER 0 !SET_GROUP 14 5 3 0 3 3 !SEND_GROUP 5 10 4");
+    kr::sim::World world(result.map->terrain, kSeed, houseTypes(), walkingDefinitions(),
+                         kr::sim::PassabilityRules(kindTable(), mapElements()));
+    REQUIRE(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+    const auto id = world.groups().idAt(0);
+    const auto groupNow = [&]() -> const kr::sim::Group& { return *world.groups().get(id); };
+    const auto memberAt = [&](std::size_t i) -> const kr::sim::Unit& {
+        return *world.units().get(groupNow().members[i]);
+    };
+    REQUIRE(groupNow().members.size() == 3);
+    for (std::size_t i = 0; i < 3; ++i) {
+        CHECK_FALSE(memberAt(i).isStepping());
+    }
+    world.tick();
+    for (std::size_t i = 0; i < 3; ++i) {
+        INFO(i);
+        CHECK(memberAt(i).next == TilePos{memberAt(i).tile.x, memberAt(i).tile.y + 1});
+        CHECK(memberAt(i).step == 1);
+    }
+    for (std::uint32_t i = 0; i < 400 && groupNow().order != kr::sim::GroupOrder::None; ++i) {
+        world.tick();
+    }
+    REQUIRE(groupNow().order == kr::sim::GroupOrder::None);
+    for (std::size_t i = 0; i < 3; ++i) {
+        const TilePos offset = kr::sim::groupOffset(Direction::S, static_cast<std::int32_t>(i), 3);
+        CHECK(memberAt(i).tile == TilePos{5 + offset.x, 10 + offset.y});
+        CHECK(memberAt(i).direction == Direction::S);
+        CHECK_FALSE(memberAt(i).isStepping());
+    }
+}
+
+// The first visible march on the campaign maps. Every campaign SEND_GROUP is imported and given; a few
+// missions march. Until the interactions of W8 (push, exchange, side step), a walker whose next tile a unit
+// holds waits for good: a member routed through a slot a mate already stands on, mates meeting head-on or in
+// a chain, a group blocked by another. Such a group never ends its order. The test pins that this is the
+// only reason a group is still marching after kTicks.
+TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
+          "[game][mission][units][group][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path defines = fs::path(kamDir) / "data" / "defines";
+    const auto elements = kr::data::readMapElements(defines / "mapelem.dat");
+    REQUIRE(elements.ok());
+    const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
+    REQUIRE(tiles.ok());
+    auto dat = kr::data::readUnitDat(defines / "unit.dat");
+    REQUIRE(dat.ok());
+    CHECK(kr::data::applyStatPatches(unitTypes(), dat.file).empty());
+    const kr::sim::UnitDefinitions definitions =
+        withMovement(kr::sim::makeUnitDefinitions(unitTypes(), dat.file, movementRules().speed));
+    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                              houseTypes(),  {},          nullptr,     &definitions};
+    const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
+
+    // Groups ordered and orders ended within kTicks, measured before W8; W8 raises `done` to `groups`.
+    // TSK01, TCK01 and OER10 stall on a mate's slot, head-on, in a chain and behind another group; every
+    // group of AED03 and VAS08 forms up.
+    struct Marched {
+        std::string_view name;
+        std::size_t groups;
+        std::size_t done;
+    };
+    constexpr std::array kMarched{Marched{"TSK01", 2, 0}, Marched{"TCK01", 2, 0}, Marched{"OER10", 12, 0},
+                                  Marched{"AED03", 4, 4}, Marched{"VAS08", 3, 3}};
+    constexpr std::uint32_t kTicks = 3000;
+    std::size_t missions = 0;
+    std::size_t groups = 0;
+    std::size_t marched = 0;
+    std::string unexplained; // members still busy for another reason than a held next tile
+    for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
+        if (!entry.is_regular_file() || entry.path().extension() != ".dat") {
+            continue;
+        }
+        const auto mission = kr::data::readMission(entry.path());
+        REQUIRE(mission.ok());
+        fs::path mapPath = entry.path();
+        const auto map = kr::data::readMap(mapPath.replace_extension(".map"));
+        REQUIRE(map.ok());
+        if (map.file.vertexKinds.empty()) {
+            continue;
+        }
+        const auto result = kr::game::loadOriginalMap(map.file, transitions(), mission.script, rules);
+        REQUIRE(result.ok());
+        if (result.map->groupOrders.empty()) {
+            continue;
+        }
+        const std::string name = entry.path().stem().string();
+        INFO(name);
+        ++missions;
+        CHECK(std::ranges::none_of(result.mission.warnings, [](const std::string& warning) {
+            return warning.starts_with("SEND_GROUP");
+        }));
+        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules);
+        REQUIRE(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+        std::vector<kr::sim::EntityId<kr::sim::Group>> ordered;
+        world.groups().forEach([&](kr::sim::EntityId<kr::sim::Group> id, const kr::sim::Group& group) {
+            if (group.order != kr::sim::GroupOrder::None) {
+                ordered.push_back(id);
+            }
+        });
+        groups += ordered.size();
+        const auto expected =
+            std::ranges::find(kMarched, std::string_view(name), [](const Marched& m) { return m.name; });
+        if (expected == kMarched.end()) {
+            continue;
+        }
+        ++marched;
+        const auto marching = [&] {
+            return std::ranges::count_if(ordered, [&](kr::sim::EntityId<kr::sim::Group> id) {
+                return world.groups().get(id)->order != kr::sim::GroupOrder::None;
+            });
+        };
+        while (world.tickCount() < kTicks && marching() > 0) {
+            world.tick();
+        }
+        CHECK(ordered.size() == expected->groups);
+        CHECK(ordered.size() - static_cast<std::size_t>(marching()) == expected->done);
+        for (const kr::sim::EntityId<kr::sim::Group> id : ordered) {
+            const kr::sim::Group& group = *world.groups().get(id);
+            if (group.order == kr::sim::GroupOrder::None) {
+                continue;
+            }
+            const std::string where = name + " group " + std::to_string(id.slot);
+            bool anyWaiting = false;
+            for (const kr::sim::EntityId<kr::sim::Unit> member : group.members) {
+                const kr::sim::Unit& unit = *world.units().get(member);
+                const std::string at =
+                    " member at " + std::to_string(unit.tile.x) + "," + std::to_string(unit.tile.y) + "; ";
+                if (const auto* stay = std::get_if<kr::sim::StayAction>(&unit.action);
+                    stay != nullptr && !unit.isStepping()) {
+                    // Idle on its slot or given up on: neither a locked stay nor an order still to take.
+                    const auto* order = std::get_if<kr::sim::MemberOrderTask>(&unit.task);
+                    if (stay->locked || (order != nullptr && order->pending != kr::sim::PendingOrder::None)) {
+                        unexplained += where + " idle" + at;
+                    }
+                    continue;
+                }
+                const auto* walk = std::get_if<kr::sim::WalkAction>(&unit.action);
+                const bool waiting =
+                    walk != nullptr && !unit.isStepping() && walk->routeIndex < walk->route.size() &&
+                    !world
+                         .unitAt(kr::sim::neighbour(unit.tile,
+                                                    static_cast<Direction>(walk->route[walk->routeIndex])))
+                         .empty();
+                anyWaiting = anyWaiting || waiting;
+                if (!waiting) {
+                    unexplained += where + at;
+                }
+            }
+            if (!anyWaiting) {
+                unexplained += where + " has no member waiting for a held tile; ";
+            }
+        }
+    }
+    CHECK(missions == 42);
+    CHECK(groups == 202);
+    CHECK(marched == kMarched.size());
+    CHECK(unexplained == "");
 }

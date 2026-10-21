@@ -130,7 +130,7 @@ namespace kr::game {
         const auto kinds = terrain.kinds();
         render::SavedTerrainLook look{std::move(looks.looks),
                                       std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
-        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}},
+        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}, {}},
                 .error = {},
                 .mission = {}};
     }
@@ -157,6 +157,7 @@ namespace kr::game {
         result.map->playerColors = applied.playerColors;
         result.map->units = std::move(applied.units);
         result.map->groups = std::move(applied.groups);
+        result.map->groupOrders = std::move(applied.groupOrders);
         // After the mission: its fields replace base tiles.
         setTileBases(terrain, result.map->look.looks, rules.tiles);
         for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
@@ -206,6 +207,8 @@ namespace kr::game {
         // Units and groups never share a command, so merging by command restores the file order.
         auto unit = map.units.begin();
         auto group = map.groups.begin();
+        std::vector<sim::EntityId<sim::Group>> groupIds; // per map.groups entry, empty if not inserted
+        groupIds.reserve(map.groups.size());
         while (unit != map.units.end() || group != map.groups.end()) {
             if (group == map.groups.end() || (unit != map.units.end() && unit->command < group->command)) {
                 if (world
@@ -216,11 +219,21 @@ namespace kr::game {
                 }
                 ++unit;
             } else {
-                if (world.insertGroup(group->owner, group->direction, group->unitsPerRow, group->members)
-                        .empty()) {
+                groupIds.push_back(
+                    world.insertGroup(group->owner, group->direction, group->unitsPerRow, group->members));
+                if (groupIds.back().empty()) {
                     ++failures.groups;
                 }
                 ++group;
+            }
+        }
+        // After every house, road, unit and group, as KaM Remake's PostLoadMission: the orders see the
+        // final terrain and every unit.
+        for (const MissionGroupOrder& order : map.groupOrders) {
+            if (order.group >= groupIds.size() || groupIds[order.group].empty() ||
+                !world.orderGroupWalk(groupIds[order.group], order.tile, order.direction,
+                                      sim::OrderSource::Mission)) {
+                ++failures.groupOrders;
             }
         }
         return failures;
