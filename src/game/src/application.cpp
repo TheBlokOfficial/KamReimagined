@@ -269,16 +269,17 @@ namespace kr::game {
                 std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
             }
             // Optional too: without movement.json the units are placed but cannot walk.
-            data::SpeedRules speed;
+            data::MovementRules rules;
             auto movement = data::readMovementRules(options.dataDir / "units" / "movement.json");
             if (movement.ok()) {
-                speed = movement.rules.speed;
+                rules = movement.rules;
             } else {
                 std::fprintf(stderr, "warning: %s; units do not walk\n", movement.error.toString().c_str());
             }
             assets.unitTypes = std::move(types.table);
             assets.unitDat = std::move(dat.file);
-            assets.unitDefinitions = sim::makeUnitDefinitions(assets.unitTypes, assets.unitDat, speed);
+            assets.unitDefinitions = sim::makeUnitDefinitions(assets.unitTypes, assets.unitDat, rules.speed);
+            assets.unitDefinitions->animal = rules.animal;
         }
 
         void loadPalette(const std::filesystem::path& kamDir, StartupAssets& assets) {
