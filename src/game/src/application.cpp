@@ -6,6 +6,7 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/map_object_rules.hpp>
+#include <kr/data/movement_rules.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/rxx_file.hpp>
@@ -267,9 +268,17 @@ namespace kr::game {
             for (const std::string& warning : data::applyStatPatches(types.table, dat.file)) {
                 std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
             }
+            // Optional too: without movement.json the units are placed but cannot walk.
+            data::SpeedRules speed;
+            auto movement = data::readMovementRules(options.dataDir / "units" / "movement.json");
+            if (movement.ok()) {
+                speed = movement.rules.speed;
+            } else {
+                std::fprintf(stderr, "warning: %s; units do not walk\n", movement.error.toString().c_str());
+            }
             assets.unitTypes = std::move(types.table);
             assets.unitDat = std::move(dat.file);
-            assets.unitDefinitions = sim::makeUnitDefinitions(assets.unitTypes, assets.unitDat);
+            assets.unitDefinitions = sim::makeUnitDefinitions(assets.unitTypes, assets.unitDat, speed);
         }
 
         void loadPalette(const std::filesystem::path& kamDir, StartupAssets& assets) {
