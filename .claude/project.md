@@ -28,7 +28,7 @@ Kod: `src/<module>/`, testy: `tests/`, dane gry: `assets_src/`, dokumentacja: `d
 
 | Typ | Ścieżka | Szablon / zasady | Kiedy |
 |---|---|---|---|
-| ADR | `docs/decisions/NNNN-<temat>.md` | `docs/decisions/0000-template.md`; status zmienia tylko brief | decyzja architektoniczna |
+| ADR | `docs/decisions/NNNN-<temat>.md` | `docs/decisions/0000-template.md`; status zmienia tylko brief; `Proposed` nie wiąże | decyzja architektoniczna |
 | research KaM Remake | `docs/research/kam-remake/<temat>.md` | indeks: `README.md` w tym katalogu; Rules → Research Remake'a | ustalenia o zachowaniu oryginału |
 | research technologii | `docs/research/tech-stack/<temat>.md` | Rules → Research technologii | przed wyborem biblioteki lub narzędzia |
 | notatka projektowa | `docs/design/<temat>.md` | — | projekt mechaniki przed ADR-em |
