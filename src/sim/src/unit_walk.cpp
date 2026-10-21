@@ -99,11 +99,22 @@ namespace kr::sim {
         // A VanishTask given by this update's action did its first phase on creation, like TKMTaskDie.Create;
         // its kill waits for the next tick.
         const bool vanishing = std::holds_alternative<VanishTask>(unit.task);
-        if (unit.stepTotal > 0 && unit.step == unit.stepTotal) {
+        const bool arrived = unit.stepTotal > 0 && unit.step == unit.stepTotal;
+        if (arrived) {
             completeStep(unit);
         }
 
+        // Step 0 here is an animal's U-turn that only reserved its tile (Unit). It takes the crossed vertex
+        // whatever action it has by now, so the vertex count stays matched to completeStep's leave, and waits
+        // without limit while a step along the other diagonal crosses it, like KaM Remake's Steer.
         bool advance = true;
+        if (unit.isStepping() && unit.step == 0 && unit.tile.x != unit.next.x && unit.tile.y != unit.next.y) {
+            advance = m_vertexOccupancy.canCross(unit.tile, unit.next);
+            if (advance) {
+                m_vertexOccupancy.enter(unit.tile, unit.next);
+            }
+        }
+
         if (auto* stay = std::get_if<StayAction>(&unit.action)) {
             // A limited stay ends in the tick its count reaches 0, since 0 means no limit.
             if (stay->ticksLeft > 0 && --stay->ticksLeft == 0) {
@@ -118,7 +129,9 @@ namespace kr::sim {
                 stand(unit);
             }
         } else if (auto* steer = std::get_if<SteerAction>(&unit.action)) {
-            advance = updateSteer(id, unit, *steer);
+            if (!updateSteer(id, unit, *steer, arrived)) {
+                advance = false;
+            }
         }
 
         // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame.
