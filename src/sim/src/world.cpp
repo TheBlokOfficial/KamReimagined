@@ -6,7 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace kr::sim {
@@ -14,6 +16,12 @@ namespace kr::sim {
     namespace {
 
         [[maybe_unused]] constexpr std::uint32_t kOccupancyCheckInterval = 64;
+
+        // Commands that need the issuing hand.
+        template <class T>
+        constexpr bool kIsGroupOrder =
+            std::is_same_v<T, OrderGroupWalk> || std::is_same_v<T, OrderGroupHalt> ||
+            std::is_same_v<T, OrderGroupFormation>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -257,7 +265,21 @@ namespace kr::sim {
     }
 
     void World::enqueue(const Command& command) {
-        m_pending.push_back(command);
+        m_pending.push_back({.hand = kNoHand, .command = command});
+    }
+
+    void World::enqueue(std::uint8_t hand, const Command& command) {
+        m_pending.push_back({.hand = hand, .command = command});
+    }
+
+    void World::setHandController(std::uint8_t hand, HandController controller) noexcept {
+        if (hand < kMaxPlayers && controller <= HandController::Ai) {
+            m_handControllers[hand] = controller;
+        }
+    }
+
+    HandController World::handController(std::uint8_t hand) const noexcept {
+        return hand < kMaxPlayers ? m_handControllers[hand] : HandController::Human;
     }
 
     void World::tick() {
@@ -267,8 +289,16 @@ namespace kr::sim {
         updateGroups();
         updateUnits();
         TerrainDirty dirty;
-        for (const Command& command : m_pending) {
-            std::visit([this, &dirty](const auto& c) { apply(c, dirty); }, command);
+        for (const IssuedCommand& issued : m_pending) {
+            std::visit(
+                [this, &dirty, hand = issued.hand](const auto& c) {
+                    if constexpr (kIsGroupOrder<std::remove_cvref_t<decltype(c)>>) {
+                        apply(hand, c);
+                    } else {
+                        apply(c, dirty);
+                    }
+                },
+                issued.command);
         }
         m_pending.clear();
         m_lastTerrainDirty = dirty;
@@ -341,6 +371,10 @@ namespace kr::sim {
         ar.marker("world");
         ar.value(self.m_tick);
         ar.value(self.m_seed);
+        for (auto& controller : self.m_handControllers) {
+            ar.value(controller);
+            ar.check(controller <= HandController::Ai);
+        }
         Terrain::visit(ar, self.m_terrain);
         if (!ar.ok()) {
             return;

@@ -60,7 +60,8 @@ kr_add_tests(sim
         sim/animal_test.cpp
         sim/formation_assignment_test.cpp
         sim/pathfinder_test.cpp
-        sim/group_order_test.cpp)
+        sim/group_order_test.cpp
+        sim/command_codec_test.cpp)
 target_compile_definitions(kr_sim_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
 

@@ -5,6 +5,7 @@
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/group.hpp>
+#include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/occupancy.hpp>
 #include <kr/sim/passability.hpp>
@@ -16,6 +17,7 @@
 #include <kr/sim/unit.hpp>
 #include <kr/sim/walk_connect.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -54,8 +56,23 @@ namespace kr::sim {
         World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
               UnitDefinitions units = {}, PassabilityRules passabilityRules = {});
 
-        // Collected for the next tick().
+        // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
+        // enqueued this way is rejected.
         void enqueue(const Command& command);
+        // Collected for the next tick() as issued by `hand`. A group order runs only for a living group owned
+        // by `hand` that acceptsGroupOrder() lets through for the source of the hand's controller (and with
+        // the arguments orderGroupWalk() accepts); otherwise it changes nothing. Terrain edits ignore the
+        // hand.
+        void enqueue(std::uint8_t hand, const Command& command);
+
+        // Every hand starts Human. State: saved and hashed. Ignored for a hand >= kMaxPlayers or an unknown
+        // controller.
+        void setHandController(std::uint8_t hand, HandController controller) noexcept;
+        // Human for a hand >= kMaxPlayers.
+        [[nodiscard]] HandController handController(std::uint8_t hand) const noexcept;
+        // The order gate's view of a group (ADR-0009 pkt 7), for command execution and UI; all false for a
+        // group that is not alive. Ranged comes from the leader's units.json groupType.
+        [[nodiscard]] GroupOrderContext groupOrderContext(EntityId<Group> id) const noexcept;
 
         void tick();
 
@@ -158,11 +175,12 @@ namespace kr::sim {
         [[nodiscard]] const TerrainDirty& lastTerrainDirty() const noexcept { return m_lastTerrainDirty; }
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive and
-        // HashArchive: the tick count, the terrain, the houses, the units and the groups. Queued commands,
-        // the last dirty report and the caches are not state: a successful load drops the queue, rebuilds the
-        // caches, starts a snapshot of kNoInterpolate units and reports the whole map dirty (every vertex,
-        // every mask bit), so consumers rebuild through the usual dirty path. A load whose units or groups
-        // break the insert invariants is rejected. A failed load leaves `self` unchanged.
+        // HashArchive: the tick count, the seed, the hand controllers, the terrain, the houses, the units and
+        // the groups. Queued commands, the last dirty report and the caches are not state: a successful load
+        // drops the queue, rebuilds the caches, starts a snapshot of kNoInterpolate units and reports the
+        // whole map dirty (every vertex, every mask bit), so consumers rebuild through the usual dirty path.
+        // A load whose units or groups break the insert invariants is rejected. A failed load leaves `self`
+        // unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -174,6 +192,12 @@ namespace kr::sim {
         void apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept;
         void apply(const AdjustVertexHeight& command, TerrainDirty& dirty) noexcept;
         void apply(const SetVertexKind& command, TerrainDirty& dirty) noexcept;
+        // Group orders (group_order.cpp): checked by mayOrderGroup, then run.
+        void apply(std::uint8_t hand, const OrderGroupWalk& command);
+        void apply(std::uint8_t hand, const OrderGroupHalt& command);
+        void apply(std::uint8_t hand, const OrderGroupFormation& command);
+        // The group is alive, owned by `hand` and the gate takes the order from the hand's controller.
+        [[nodiscard]] bool mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept;
 
         void writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height, TerrainDirty& dirty) noexcept;
 
@@ -188,6 +212,11 @@ namespace kr::sim {
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
         void updateGroups();
         void checkOrderDone(Group& group);
+        // Combat hooks (movement review §8.2 points 3-4), empty before the fight ADR: KaM Remake's
+        // CheckForFight of a group every UnitDefinitions::group.fightCheckEvery ticks, and CheckForEnemy of a
+        // member whose action can be interrupted.
+        void checkForFight(Group& group);
+        void checkForEnemy(EntityId<Unit> id, Unit& unit);
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind);
         // Gives member `index` the walk to its formation slot.
@@ -229,7 +258,8 @@ namespace kr::sim {
         Pool<Group> m_groups{kMaxGroups};
         std::uint32_t m_tick = 0;
         std::uint64_t m_seed = 0;
-        std::vector<Command> m_pending;
+        std::array<HandController, kMaxPlayers> m_handControllers{};
+        std::vector<IssuedCommand> m_pending;
         TerrainDirty m_lastTerrainDirty;
 
         // Derived from the state above, never saved or hashed.

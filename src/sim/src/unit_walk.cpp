@@ -14,6 +14,24 @@
 
 namespace kr::sim {
 
+    namespace {
+
+        // KaM Remake's warrior CheckForEnemy period (movement review §8.2 point 4). It stays here only while
+        // the check is an empty hook; the fight ADR moves it into movement.json with the check itself.
+        constexpr std::uint32_t kEnemyCheckEvery = 6;
+
+        // KaM Remake's CanBeInterrupted for a walk: on a node and not in an exchange. A locked stay is not
+        // interruptible; other actions count as interruptible here, the fight ADR adds its own.
+        [[nodiscard]] bool canBeInterrupted(const Unit& unit) noexcept {
+            if (const auto* stay = std::get_if<StayAction>(&unit.action)) {
+                return !stay->locked;
+            }
+            return !std::holds_alternative<WalkAction>(unit.action) ||
+                   (!unit.isStepping() && !unit.exchanging);
+        }
+
+    }
+
     bool World::walkUnit(EntityId<Unit> id, std::span<const Direction> route) {
         Unit* unit = m_units.get(id);
         if (unit == nullptr || !m_units.isAlive(id) || route.size() > WalkAction::kMaxRouteLength) {
@@ -115,6 +133,10 @@ namespace kr::sim {
             }
         }
 
+        if (!unit.group.empty() && m_tick % kEnemyCheckEvery == 0 && canBeInterrupted(unit)) {
+            checkForEnemy(id, unit);
+        }
+
         if (auto* stay = std::get_if<StayAction>(&unit.action)) {
             // A limited stay ends in the tick its count reaches 0, since 0 means no limit.
             if (stay->ticksLeft > 0 && --stay->ticksLeft == 0) {
@@ -143,6 +165,10 @@ namespace kr::sim {
         if (vanishing) {
             vanish(id, unit);
         }
+    }
+
+    // Combat hook: the fight ADR lets a member that sees an enemy leave its order and attack here.
+    void World::checkForEnemy(EntityId<Unit> /*id*/, Unit& /*unit*/) {
     }
 
     void World::completeStep(Unit& unit) noexcept {

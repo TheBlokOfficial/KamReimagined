@@ -159,6 +159,46 @@ namespace kr::sim {
         return true;
     }
 
+    GroupOrderContext World::groupOrderContext(EntityId<Group> id) const noexcept {
+        const Group* group = m_groups.get(id);
+        if (group == nullptr || !m_groups.isAlive(id)) {
+            return {};
+        }
+        const Unit* leader = m_units.get(group->members.front());
+        bool ranged = false;
+        if (leader != nullptr && m_unitDefinitions.knows(leader->type)) {
+            const auto& groupType =
+                m_unitDefinitions.types.types[static_cast<std::size_t>(leader->type)].groupType;
+            ranged = groupType == data::UnitGroupType::Ranged;
+        }
+        return {.ranged = ranged, .inFight = groupInFight(*group), .blockPlayerOrders = false};
+    }
+
+    bool World::mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept {
+        const Group* group = m_groups.get(id);
+        return hand < kMaxPlayers && group != nullptr && m_groups.isAlive(id) && group->owner == hand &&
+               acceptsGroupOrder(groupOrderContext(id), orderSourceOf(m_handControllers[hand]));
+    }
+
+    void World::apply(std::uint8_t hand, const OrderGroupWalk& command) {
+        if (mayOrderGroup(hand, command.group)) {
+            static_cast<void>(orderGroupWalk(command.group, command.tile, command.direction,
+                                             orderSourceOf(m_handControllers[hand])));
+        }
+    }
+
+    void World::apply(std::uint8_t hand, const OrderGroupHalt& command) {
+        if (mayOrderGroup(hand, command.group)) {
+            static_cast<void>(orderGroupHalt(command.group));
+        }
+    }
+
+    void World::apply(std::uint8_t hand, const OrderGroupFormation& command) {
+        if (mayOrderGroup(hand, command.group)) {
+            static_cast<void>(orderGroupFormation(command.group, command.turnSteps, command.rowDelta));
+        }
+    }
+
     void World::issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                                GroupOrderKind kind) {
         group.orderKind = kind;
@@ -243,8 +283,14 @@ namespace kr::sim {
     // Before the units (ADR-0009 pkt 4), so a member takes an order and walks in the same tick.
     void World::updateGroups() {
         const std::uint32_t every = m_unitDefinitions.group.orderDoneEvery;
+        const std::uint32_t fightEvery = m_unitDefinitions.group.fightCheckEvery;
         m_groups.forEachAlive([&](EntityId<Group> /*id*/, Group& group) {
-            if (every != 0 && (m_tick - group.bornTick) % every == 0 && !groupInFight(group)) {
+            const std::uint32_t age = m_tick - group.bornTick;
+            if (fightEvery != 0 && age % fightEvery == 0) {
+                checkForFight(group);
+            }
+            // A fighting group keeps its formation where the fight put it.
+            if (every != 0 && age % every == 0 && !groupInFight(group)) {
                 checkOrderDone(group);
             }
             for (const EntityId<Unit> member : group.members) {
@@ -253,6 +299,10 @@ namespace kr::sim {
                 }
             }
         });
+    }
+
+    // Combat hook: the fight ADR finds attackers and enemies in reach here.
+    void World::checkForFight(Group& /*group*/) {
     }
 
     void World::checkOrderDone(Group& group) {
