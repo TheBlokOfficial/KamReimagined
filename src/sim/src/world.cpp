@@ -239,9 +239,9 @@ namespace kr::sim {
         }
 
         // Debug only: the grid is a cache of the pool (ADR-0008 point 2). The check is O(map), so it runs on
-        // every kOccupancyCheckInterval-th tick; the condition reads only the tick count and changes no
-        // state.
-        assert((m_tick % kOccupancyCheckInterval != 0 || occupancyMatchesUnits()) &&
+        // the first tick and then every kOccupancyCheckInterval-th tick, so short tests are covered too; the
+        // condition reads only the tick count and changes no state.
+        assert((m_tick % kOccupancyCheckInterval != 1 || occupancyMatchesUnits()) &&
                "World: occupancy grid diverged from the units");
         std::swap(m_previousSnapshot, m_currentSnapshot);
         m_currentSnapshot.capture(m_units, 0);
