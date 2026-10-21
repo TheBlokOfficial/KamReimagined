@@ -6,7 +6,12 @@ namespace kr::sim {
 
     UnitDefinitions makeUnitDefinitions(data::UnitTypeTable types, const data::UnitDatFile& dat,
                                         const data::SpeedRules& speed) {
-        UnitDefinitions definitions{.types = std::move(types), .stats = {}, .stepTicks = {}, .animal = {}};
+        UnitDefinitions definitions{.types = std::move(types),
+                                    .stats = {},
+                                    .stepTicks = {},
+                                    .animal = {},
+                                    .pathCost = {},
+                                    .walk = {}};
         definitions.stats.reserve(definitions.types.types.size());
         for (const data::UnitTypeDefinition& type : definitions.types.types) {
             definitions.stats.push_back(

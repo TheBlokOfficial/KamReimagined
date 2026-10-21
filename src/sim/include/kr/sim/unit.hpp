@@ -32,6 +32,10 @@ namespace kr::sim {
         std::vector<data::StepTicks> stepTicks;
         // movement.json `animal` (ADR-0009 pkt 9). The zero default (no data) leaves animals standing.
         data::AnimalRules animal;
+        // movement.json `pathCost` (ADR-0009 pkt 2). The zero default (no data) finds no routes.
+        data::PathCostRules pathCost;
+        // movement.json `walk` (ADR-0009 pkt 6). The zero default (no data) finds no closest tile.
+        data::WalkRules walk;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);
@@ -70,17 +74,29 @@ namespace kr::sim {
     struct WalkAction {
         // Bound for the saved route; a route crosses at most a few largest maps.
         static constexpr std::uint32_t kMaxRouteLength = 65535;
+        // distance100 of a walk that just follows its route to the end.
+        static constexpr std::int32_t kNoGoal = -1;
+        // Bound of distance100 (sim::RouteGoal); far above any fight range.
+        static constexpr std::int32_t kMaxDistance100 = 100000;
 
         // Direction codes (Direction values) of the steps, 1 byte each, so a walking unit costs little in
         // the save and the per-tick hash.
         std::vector<std::uint8_t> route;
         std::uint16_t routeIndex = 0; // the next step to take; route.size() once the last one is taken
+        // The walk's goal (sim::RouteGoal): it ends on the first node within reach of `target`, whatever is
+        // left of the route (KaM Remake CheckWalkComplete).
+        TilePos target;
+        std::int32_t distance100 = kNoGoal;
 
         friend bool operator==(const WalkAction&, const WalkAction&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.bytes(self.route, kMaxRouteLength);
             ar.value(self.routeIndex);
+            ar.value(self.target.x);
+            ar.value(self.target.y);
+            ar.value(self.distance100);
             if constexpr (Ar::kLoading) {
+                ar.check(self.distance100 >= kNoGoal && self.distance100 <= kMaxDistance100);
                 ar.check(self.routeIndex <= self.route.size());
                 for (const std::uint8_t code : self.route) {
                     ar.check(code < kDirectionCount);

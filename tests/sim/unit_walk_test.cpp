@@ -388,7 +388,7 @@ TEST_CASE("Step fields and the route are saved and hashed; caches are rebuilt on
     walking.next = {1, 0};
     walking.step = 3;
     walking.stepTotal = 10;
-    walking.action = WalkAction{.route = {3, 2}, .routeIndex = 1};
+    walking.action = WalkAction{.route = {3, 2}, .routeIndex = 1, .target = {4, 4}, .distance100 = 100};
     const auto hash = hashOfState(walking);
     auto changed = [&](auto&& change) {
         Unit copy = walking;
@@ -402,6 +402,8 @@ TEST_CASE("Step fields and the route are saved and hashed; caches are rebuilt on
     CHECK(changed([](Unit& u) { u.exchanging = true; }));
     CHECK(changed([](Unit& u) { std::get<WalkAction>(u.action).route[1] = 4; }));
     CHECK(changed([](Unit& u) { std::get<WalkAction>(u.action).routeIndex = 2; }));
+    CHECK(changed([](Unit& u) { std::get<WalkAction>(u.action).target.y = 5; }));
+    CHECK(changed([](Unit& u) { std::get<WalkAction>(u.action).distance100 = WalkAction::kNoGoal; }));
 }
 
 TEST_CASE("World load rejects inconsistent steps", "[sim][unit][walk][archive]") {
