@@ -75,6 +75,8 @@ Poza zakresem: W8, długi z roadmapy pkt 3, komendy z UI (zaznaczanie), ustawian
    przyspieszenie testów kampanii, usunięcie `chore/static-runtime`, starych gałęzi `worktree-agent-*` i katalogu
    `build/tests-w7`.
 3. **Wygładzanie animacji** (roadmapa pkt 4) po W8.
+4. **Płoty pól i winnic**: mały wycinek renderu i importu `GUI.rxx`. Start: [roadmapa](../roadmap.md) pkt 6.
+   Pomysł „wojsko w dowolnym budynku” jest w pkt 7.
 
 ## Stan
 

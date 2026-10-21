@@ -106,6 +106,25 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
    (15 z 27 przeglądów zmieniło kod, 10 poprawek poprawności, 5,2% kosztu sesji). Do decyzji architekta: brief
    recenzenta podaje, że testy przeszły; bez przeglądu małych diffów renderu lub danych. Wycinki `implementer`
    regularnie przekraczają ~600 linii (W4: ~720, 160k) — dzielić brief wcześniej.
+6. **Płoty pól i winnic** (brak widoczny dla gracza; ustalone w sesji 17): pola i winnice z misji nie mają płotu, bo
+   nie ma go ani w `sim`, ani w renderze, a `GUI.rxx` nie jest importowany.
+   - Zachowanie Remake'a: płot nie jest zapisany w mapie ani w stanie gry, tylko wyliczany z pól przy każdej zmianie
+     kafla. Rodzaj płotu: pszenica, winnica albo plac budowy. Bok kafla dostaje płot, gdy sąsiad nie jest polem tego
+     samego rodzaju (`KM_Terrain.pas:5007-5048`). Sprite'y z `GUI.rxx`: pszenica 461/465, winnica 462/466, a przy
+     budowie domu deski 463/467 i sznurek planu 105/117. Rysowanie po wysokości krawędzi kafla
+     (`KM_RenderTerrain.pas:1341`), po nakładkach terenu. Research: [tile-overlays.md](research/kam-remake/tile-overlays.md)
+     pkt 7 i ustalenie o płotkach, [terrain-render-layers.md](research/kam-remake/terrain-render-layers.md).
+   - Wycinek: import tych sprite'ów z `GUI.rxx` (ADR-0003); czysta funkcja rodzaju i boków płotu z terenu (rozpoznawanie
+     pól już jest: `isField` w `src/game/src/mission_terrain.cpp`, `cropField` w `passability.hpp` bez rozróżnienia
+     pszenicy i winnicy); rysowanie w renderze. Szacunek 200–300 linii, bez ADR-u; wygląd ocenia użytkownik. Może
+     wejść przed budową przez robotników.
+   - Budowa dróg, pól i winnic przez robotnika (plan na kafelku, robotnik buduje) jeszcze nie istnieje; dziś wszystkie
+     pochodzą z importu misji. Gdy dojdzie, ta sama warstwa płotów rysuje plac budowy i plan.
+7. **Pomysł: wojsko w dowolnym budynku** (eksperyment myślowy z sesji 17, sprawdzian podziału na fundament i miękką
+   logikę). Gdy ekonomia doda wchodzenie do domu i wychodzenie z niego, wejście wojska do wybranego budynku to flaga
+   w danych domu, komenda wejścia grupy, zadanie członka (marsz + wejście) i reguła w bramce. Zniszczenie domu
+   z jednostkami w środku działa jak w Remake'u (warownia, pracownicy). Zachowanie spoza oryginału: przed
+   implementacją wpis do [deviations.md](design/deviations.md) i zgoda użytkownika.
 
 4. **Wycinki ruchu** ([ADR-0009](decisions/0009-movement.md); pola, przebiegi i testy T1–T16 w
    [przeglądzie](design/reviews/movement.md) §3–§12, który implementerzy czytają według briefu). Każdy ~600 linii
