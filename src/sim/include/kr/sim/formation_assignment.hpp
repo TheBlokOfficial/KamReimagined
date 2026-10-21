@@ -12,13 +12,11 @@
 // isolation.
 namespace kr::sim {
 
-    // Largest number of non-leader members solved exactly (KaM Remake's HUNGARIAN_MAX). The caller passes the
-    // value from the movement data; this is the original's number.
-    inline constexpr std::int32_t kExactAssignmentLimit = 25;
-
-    // KaM Remake's per-pair cost Round(Sqr(10 * GetLengthDiag)), GetLengthDiag = max(|dx|,|dy|) + 0.41 *
-    // min(|dx|,|dy|), in integers: with d100 = 100 * max + 41 * min the cost is d100^2 / 100 rounded. d100^2
-    // mod 100 is never 50, so rounding half up equals the original's banker's rounding.
+    // Per-pair cost Round(Sqr(10 * octile)), octile = max(|dx|,|dy|) + 0.41 * min(|dx|,|dy|), exact in
+    // integers: with d100 = 100 * max + 41 * min the cost is d100^2 / 100 rounded. d100^2 mod 100 is never
+    // 50, so rounding half up equals banker's rounding. KaM Remake evaluates the same formula in floating
+    // point and can differ by 1 from about 73 tiles apart; that only reorders near-ties and is not visible in
+    // play.
     [[nodiscard]] std::int64_t assignmentCost(TilePos from, TilePos to) noexcept;
 
     // Square cost matrix, row-major: row = slot, column = member.

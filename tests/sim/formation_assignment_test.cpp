@@ -14,12 +14,14 @@ using kr::sim::assignmentCost;
 using kr::sim::AssignmentCosts;
 using kr::sim::Direction;
 using kr::sim::groupOffset;
-using kr::sim::kExactAssignmentLimit;
 using kr::sim::solveAssignmentExact;
 using kr::sim::solveAssignmentGreedy;
 using kr::sim::TilePos;
 
 namespace {
+
+    // The original's exact-solver limit; the game reads it from movement.json.
+    constexpr std::int32_t kExactLimit = 25;
 
     std::int64_t totalCost(const AssignmentCosts& costs, const std::vector<std::int32_t>& solution) {
         std::int64_t sum = 0;
@@ -108,7 +110,7 @@ TEST_CASE("T12: a group moved by one tile keeps every member on its index", "[si
         for (const TilePos step : {TilePos{1, 0}, TilePos{0, 1}, TilePos{-1, 0}, TilePos{1, -1}}) {
             const std::vector<TilePos> members = formation({30, 30}, Direction::S, count, 5);
             const std::vector<TilePos> slots = formation({30 + step.x, 30 + step.y}, Direction::S, count, 5);
-            CHECK(assignMembersToSlots(members, slots, kExactAssignmentLimit) ==
+            CHECK(assignMembersToSlots(members, slots, kExactLimit) ==
                   identity(static_cast<std::size_t>(count)));
         }
     }
@@ -118,10 +120,10 @@ TEST_CASE("The leader keeps slot 0 even when another member is nearer to it", "[
     const std::vector<TilePos> members{{0, 0}, {10, 10}, {5, 5}};
     const std::vector<TilePos> slots{{10, 10}, {0, 0}, {5, 6}};
     const std::vector<std::int32_t> expected{0, 2, 1};
-    CHECK(assignMembersToSlots(members, slots, kExactAssignmentLimit) == expected);
-    CHECK(assignMembersToSlots(std::vector<TilePos>{{3, 3}}, std::vector<TilePos>{{9, 9}},
-                               kExactAssignmentLimit) == std::vector<std::int32_t>{0});
-    CHECK(assignMembersToSlots({}, {}, kExactAssignmentLimit).empty());
+    CHECK(assignMembersToSlots(members, slots, kExactLimit) == expected);
+    CHECK(assignMembersToSlots(std::vector<TilePos>{{3, 3}}, std::vector<TilePos>{{9, 9}}, kExactLimit) ==
+          std::vector<std::int32_t>{0});
+    CHECK(assignMembersToSlots({}, {}, kExactLimit).empty());
 }
 
 TEST_CASE("The exact solver finds the minimum sum and prefers own indices on a tie", "[sim][formation]") {
@@ -183,7 +185,7 @@ TEST_CASE("T12: greedy assignment of 30 members on a fixed input", "[sim][format
     const std::vector<std::int32_t> expected{0, 22, 15, 27, 3,  5,  21, 8,  23, 9,  10, 30, 19, 7,  4, 24,
                                              2, 17, 6,  20, 13, 26, 18, 14, 16, 28, 11, 12, 1,  25, 29};
     const std::vector<TilePos> slots = thirtySlots();
-    CHECK(assignMembersToSlots(kThirtyMembers, slots, kExactAssignmentLimit) == expected);
+    CHECK(assignMembersToSlots(kThirtyMembers, slots, kExactLimit) == expected);
 
     const AssignmentCosts costs = slotMemberCosts(kThirtyMembers, slots);
     const std::vector<std::int32_t> greedy = solveAssignmentGreedy(costs);
