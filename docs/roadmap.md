@@ -81,9 +81,10 @@ Decyzja użytkownika do podjęcia przed W7: [deviations.md](design/deviations.md
    - **wilk „sunie” po ziemi:** klatki chodu zmieniają się szybciej, niż wilk się przesuwa (S = 39, 6 ticków na kafel).
      Sprawdzić tempo `animStep` (1 klatka na tick?), liczbę klatek pętli chodu wilka w `unit.dat`/`units.json` i wybór
      klatki w `src/game/src/unit_sprites.cpp` względem Remake'a; porównać obok siebie z Remake'iem na tej samej mapie;
-   - **opcja Remake'a „wygładzanie animacji”:** ustalić, co robi (pośrednie klatki sprite'ów z dodatkowych zasobów,
-     interpolacja pozycji między tickami czy jedno i drugie) i skąd bierze dane. My interpolujemy pozycję
-     (snapshot, ADR-0008), klatek nie. Wynik: propozycja do roadmapy, nie implementacja w sesji 14.
+   - **opcja Remake'a „wygładzanie animacji”** (interpolacja klatek animacji, czyli wcześniej wygenerowane klatki
+     pośrednie sprite'ów): ustalić, skąd Remake bierze klatki pośrednie (pliki zasobów, format), jak wybiera klatkę
+     w czasie między tickami i których sprite'ów to dotyczy. My interpolujemy tylko pozycję (snapshot, ADR-0008).
+     Wynik: propozycja do roadmapy (import tym samym pipeline'em co reszta grafiki), nie implementacja w sesji 14.
 1. Sesja 14: W4 → W6 sekwencyjnie (W6 to pierwszy marsz oddziałów z `SEND_GROUP`, ocena wizualna). W8 po W4, jeśli
    zostanie budżet, nie równolegle z W6 (te same pliki `src/sim`).
 2. **Długi z sesji 13:**
