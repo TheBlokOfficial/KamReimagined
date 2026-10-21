@@ -1,44 +1,38 @@
 #include <kr/sim/placement.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cassert>
-#include <cstddef>
+#include <cstdint>
 
 namespace kr::sim {
 
     namespace {
 
-        constexpr std::array<TilePos, kSpiralSize> makeSpiral() {
-            std::array<TilePos, kSpiralSize> spiral{};
-            std::size_t next = 0;
-            const auto add = [&](std::int32_t x, std::int32_t y) {
-                if (next < spiral.size()) {
-                    spiral[next++] = TilePos{x, y};
-                }
-            };
-            add(0, 0);
-            for (std::int32_t r = 1; next < spiral.size(); ++r) {
-                for (std::int32_t x = 0; x <= r; ++x) {
-                    add(x, -r);
-                }
-                for (std::int32_t y = -r + 1; y <= r; ++y) {
-                    add(r, y);
-                }
-                for (std::int32_t x = r - 1; x >= -r; --x) {
-                    add(x, r);
-                }
-                for (std::int32_t y = r - 1; y >= -r; --y) {
-                    add(-r, y);
-                }
-                for (std::int32_t x = -r + 1; x <= -1; ++x) {
-                    add(x, -r);
-                }
+        // Offset of spiral candidate `index`: ring r holds the indices (2r-1)^2 .. (2r+1)^2 - 1, 8r tiles,
+        // walked along its five edges. A formula, not a table, since orders search 256 tiles and more.
+        constexpr TilePos spiralOffset(std::int32_t index) noexcept {
+            std::int32_t r = 0;
+            while ((2 * r + 1) * (2 * r + 1) <= index) {
+                ++r;
             }
-            return spiral;
+            if (r == 0) {
+                return {};
+            }
+            const std::int32_t k = index - (2 * r - 1) * (2 * r - 1);
+            if (k <= r) {
+                return {k, -r}; // top edge, middle to the right corner
+            }
+            if (k <= 3 * r) {
+                return {r, k - 2 * r}; // right edge, down
+            }
+            if (k <= 5 * r) {
+                return {4 * r - k, r}; // bottom edge, to the left
+            }
+            if (k <= 7 * r) {
+                return {-r, 6 * r - k}; // left edge, up
+            }
+            return {k - 8 * r, -r}; // top edge, left corner + 1 to the middle - 1
         }
-
-        constexpr std::array<TilePos, kSpiralSize> kSpiral = makeSpiral();
 
         // Remake rotates diagonal formations by 45 degrees and stretches them by 1.41, so a unit step becomes
         // 1.41 * cos 45 = 0.99702056 tiles before Round. kDiagLoss = round((1 - 0.99702056) * 2^32); the loss
@@ -80,8 +74,8 @@ namespace kr::sim {
     }
 
     TilePos positionFromIndex(TilePos origin, std::int32_t index) noexcept {
-        assert(index >= 0 && index < kSpiralSize);
-        const TilePos offset = kSpiral[static_cast<std::size_t>(std::clamp(index, 0, kSpiralSize - 1))];
+        assert(index >= 0 && index <= kMaxSpiralIndex);
+        const TilePos offset = spiralOffset(std::clamp(index, 0, kMaxSpiralIndex));
         return {origin.x + offset.x, origin.y + offset.y};
     }
 

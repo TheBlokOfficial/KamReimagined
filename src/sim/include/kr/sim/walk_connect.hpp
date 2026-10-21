@@ -18,6 +18,18 @@ namespace kr::sim {
     using AreaId = std::uint32_t;
     inline constexpr AreaId kNoArea = 0;
 
+    // KaM Remake CanWalkDiagonally, the one rule WalkConnect, A*, Steer and the interactions share
+    // (ADR-0009 pkt 2): a diagonal step crosses the object on the shared corner, the top-left vertex of the
+    // lower-right tile, so that tile's DiagonalBlocked decides. Straight steps always pass. `diagonalBlocked`
+    // is per tile, row-major, `width` tiles wide. Precondition: `from` and `to` are neighbours inside it.
+    [[nodiscard]] inline bool canStepDiagonal(std::span<const std::uint8_t> diagonalBlocked,
+                                              std::int32_t width, TilePos from, TilePos to) noexcept {
+        const auto corner =
+            static_cast<std::size_t>(std::max(from.y, to.y)) * static_cast<std::size_t>(width) +
+            static_cast<std::size_t>(std::max(from.x, to.x));
+        return from.x == to.x || from.y == to.y || diagonalBlocked[corner] == 0;
+    }
+
     // KaM Remake UpdateWalkConnect (flood fill variant): tiles reachable from each other through 8-neighbours
     // passable for `passability` share an id. A diagonal step needs the object on the tile whose top-left
     // vertex is the shared corner to lack DiagonalBlocked. Ids are 1..count in row-major order of each area's
@@ -69,12 +81,9 @@ namespace kr::sim {
         [[nodiscard]] AreaId areaCount(Passability passability) const noexcept {
             return m_areaCounts[static_cast<std::size_t>(passability)];
         }
-        // KaM Remake CanWalkDiagonally, the rule labelWalkConnect applies: a diagonal step crosses the object
-        // on the shared corner, the top-left vertex of the lower-right tile. Straight steps always pass.
-        // Precondition: `from` and `to` are neighbours inside the map.
-        [[nodiscard]] bool canStepBetween(TilePos from, TilePos to) const noexcept {
-            return from.x == to.x || from.y == to.y ||
-                   m_diagonalBlocked[index(std::max(from.x, to.x), std::max(from.y, to.y))] == 0;
+        // The free canStepDiagonal on this map. Precondition: `from` and `to` are neighbours inside the map.
+        [[nodiscard]] bool canStepDiagonal(TilePos from, TilePos to) const noexcept {
+            return sim::canStepDiagonal(m_diagonalBlocked, m_width, from, to);
         }
 
     private:
