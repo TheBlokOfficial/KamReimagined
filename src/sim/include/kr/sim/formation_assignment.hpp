@@ -36,15 +36,19 @@ namespace kr::sim {
     [[nodiscard]] std::vector<std::int32_t> solveAssignmentExact(const AssignmentCosts& costs);
 
     // KaM Remake's TSimpleSolver for large groups, kept bit for bit because its choices are visible: rows
-    // claim their cheapest free column from the last row down, up to 4 passes of pair swaps follow, and the
-    // identity wins if it costs no more. result[row] = column. Precondition: cells.size() == size^2.
-    [[nodiscard]] std::vector<std::int32_t> solveAssignmentGreedy(const AssignmentCosts& costs);
+    // claim their cheapest free column from the last row down, up to `swapPasses` passes of pair swaps follow
+    // (4 in the original, SWAP_COUNT_DEFAULT), and the identity wins if it costs no more. result[row] =
+    // column. Precondition: cells.size() == size^2.
+    [[nodiscard]] std::vector<std::int32_t> solveAssignmentGreedy(const AssignmentCosts& costs,
+                                                                  std::int32_t swapPasses);
 
     // Member standing on each slot after a reorder: result[slot] = index into `members`. Index 0 of both is
     // the leader, who holds the flag and is never moved off slot 0. Up to `exactLimit` other members are
-    // solved exactly, larger groups greedily. Precondition: members.size() == slots.size().
+    // solved exactly, larger groups greedily with `swapPasses`. Precondition: members.size() ==
+    // slots.size().
     [[nodiscard]] std::vector<std::int32_t> assignMembersToSlots(std::span<const TilePos> members,
                                                                  std::span<const TilePos> slots,
-                                                                 std::int32_t exactLimit);
+                                                                 std::int32_t exactLimit,
+                                                                 std::int32_t swapPasses);
 
 }
