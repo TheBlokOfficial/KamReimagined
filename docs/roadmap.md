@@ -54,8 +54,9 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 - Jednostki rysujemy z `Units_a.rxx`; geometria jest identyczna z `Units.rxx`, co pilnuje test.
 
 ## Kierunki produktu (decyzje użytkownika)
-- **AI przeciwnika:** przebudowa, [deviations.md #10](design/deviations.md). Własny ADR przed implementacją.
-- **Edytor map:** proceduralne warstwy-generatory, ręczne narzędzia Remake'a jako wykończenie, [deviations.md #11](design/deviations.md). Wymaga własnego formatu mapy.
+- **AI przeciwnika:** przebudowa, [deviations.md #10](design/deviations.md). Własny ADR przed implementacją. Szkic: [ai-notes.md](design/ai-notes.md) (uczciwa percepcja przez mgłę, zwiad, taktyka konnicy, sieć neuronowa tylko w walce taktycznej).
+- **Edytor map:** proceduralne warstwy-generatory, ręczne narzędzia Remake'a jako wykończenie, [deviations.md #11](design/deviations.md). Wymaga własnego formatu mapy. Szkic edytora i losowego generatora (graf stref, barier i przejść): [map-generator-notes.md](design/map-generator-notes.md).
+- **Teren po wydobyciu kamienia:** warstwa gruntu pod kamieniem, [deviations.md #15](design/deviations.md); szczegóły do ustalenia, bez implementacji.
 - **Mgła wojny:** dynamiczna, [deviations.md #12](design/deviations.md); szczegóły do ustalenia, bez implementacji. Do tego czasu każdy kod dotykający widoczności zostawia na nią miejsce: widoczność per gracz i kafel jako dwa stany (odkryty na zawsze, widoczny teraz), a `render` i UI pytają o nią przez widok tylko do odczytu, bez flagi „odkryty” wbitej w dane encji.
 - **Miękkie reguły rozgrywki** (decyzje zachowania, które nie zmieniają grafiki ani tożsamości gry, np. kiedy oddział
   wchodzi w walkę i czy może z niej wyjść): implementacja jak w oryginale, ale każda taka reguła jest jedną wymienną
