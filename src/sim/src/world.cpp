@@ -77,8 +77,8 @@ namespace kr::sim {
 
         // The invariants insertUnit, insertGroup and the unit phase keep, for a loaded world: known types,
         // valid owners, valid steps, at most one unit per tile and per crossed vertex, every group non-empty,
-        // with its order tile inside the map and listing exactly the units whose `group` names it, owned by
-        // the group's owner.
+        // with its order tile on a vertex of the map and listing exactly the units whose `group` names it,
+        // owned by the group's owner.
         bool unitsMatchGroups(const Terrain& terrain, const Pool<Unit>& units, const Pool<Group>& groups,
                               const UnitDefinitions& definitions) {
             bool steps = true;
@@ -93,7 +93,7 @@ namespace kr::sim {
             std::vector<std::uint8_t> listed(units.slotCount(), 0);
             groups.forEach([&](EntityId<Group> id, const Group& group) {
                 valid = valid && group.owner < kMaxPlayers && !group.members.empty() &&
-                        terrain.containsTile(group.orderTile.x, group.orderTile.y);
+                        terrain.containsVertex(group.orderTile.x, group.orderTile.y);
                 for (const EntityId<Unit> member : group.members) {
                     const Unit* unit = units.get(member);
                     if (!valid || unit == nullptr || unit->group != id || unit->owner != group.owner ||

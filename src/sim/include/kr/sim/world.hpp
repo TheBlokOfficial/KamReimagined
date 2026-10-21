@@ -115,7 +115,8 @@ namespace kr::sim {
         // closest free tile around it (closestTile). Every UnitDefinitions::group.orderDoneEvery ticks from
         // bornTick the group turns arrived members to the direction, sends idle stragglers back to their
         // slots (at most pushbackLimit() times per order) and ends the order once all are idle and done.
-        // Returns false and changes nothing for a group that is not alive or a tile outside the map. The
+        // Returns false and changes nothing for a group that is not alive or a `tile` that is not a vertex of
+        // the map (KaM Remake's map includes the vertex column and row past the last tile). The
         // order gate (acceptsGroupOrder) is the caller's.
         bool orderGroupWalk(EntityId<Group> id, TilePos tile, std::optional<Direction> direction,
                             OrderSource source);

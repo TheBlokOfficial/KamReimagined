@@ -223,7 +223,8 @@ TEST_CASE("A group marches into formation and turns it around the leader", "[sim
     const EntityId<Group> id = placeGroup(world, Direction::S, 2, {{3, 3}, {4, 3}, {3, 2}, {4, 2}});
     const EntityId<Unit> leader = groupOf(world, id).members[0];
 
-    CHECK_FALSE(world.orderGroupWalk(id, {16, 3}, Direction::E, OrderSource::Player));
+    CHECK_FALSE(world.orderGroupWalk(id, {17, 3}, Direction::E, OrderSource::Player));
+    CHECK_FALSE(world.orderGroupWalk(id, {3, -1}, Direction::E, OrderSource::Player));
     CHECK_FALSE(world.orderGroupWalk(EntityId<Group>{}, {5, 5}, Direction::E, OrderSource::Player));
     CHECK(groupOf(world, id).order == GroupOrder::None);
 
@@ -283,6 +284,35 @@ TEST_CASE("A formation turned off the map sends members to the closest free tile
     CHECK(moved.tile.y == 0);
     CHECK((moved.tile.x == 7 || moved.tile.x == 9));
     CHECK(moved.direction == Direction::S);
+}
+
+// group-orders.md Q1, Q3: KaM Remake's map runs 1..MapX, so an order to the vertex column past the last
+// tile is given. No slot there is a tile: each member walks to the first free tile of the spiral around its
+// slot, (15, 9) around (16, 8) and (15, 10) around (17, 8), and the order ends once they stop.
+TEST_CASE("An order to the last vertex column sends members to the closest free tiles", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::N, 1, {{4, 9}, {4, 10}});
+    const EntityId<Unit> leader = groupOf(world, id).members[0];
+    const EntityId<Unit> member = groupOf(world, id).members[1];
+    REQUIRE(world.orderGroupWalk(id, {16, 8}, Direction::W, OrderSource::Mission));
+    CHECK(groupOf(world, id).orderTile == TilePos{16, 8});
+    CHECK_FALSE(std::get<MemberOrderTask>(unitOf(world, leader).task).exact);
+    CHECK(std::get<MemberOrderTask>(unitOf(world, member).task).orderTile == TilePos{17, 8});
+    CHECK_FALSE(std::get<MemberOrderTask>(unitOf(world, member).task).exact);
+
+    // The order point on the vertex column survives a save.
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(world));
+
+    tickUntilDone(world, id);
+    CHECK(unitOf(world, leader).tile == TilePos{15, 9});
+    CHECK(unitOf(world, member).tile == TilePos{15, 10});
+    for (const EntityId<Unit> unit : {leader, member}) {
+        CHECK(unitOf(world, unit).direction == Direction::W);
+        CHECK(std::holds_alternative<NoTask>(unitOf(world, unit).task));
+        CHECK_FALSE(unitOf(world, unit).isStepping());
+    }
 }
 
 // T11: Halt is a walk to the leader's next tile in the current direction (group-orders.md Q2).

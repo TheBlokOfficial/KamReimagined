@@ -110,7 +110,9 @@ namespace kr::sim {
     bool World::orderGroupWalk(EntityId<Group> id, TilePos tile, std::optional<Direction> direction,
                                OrderSource source) {
         Group* group = m_groups.get(id);
-        if (group == nullptr || !m_groups.isAlive(id) || !m_terrain.containsTile(tile.x, tile.y) ||
+        // KaM Remake's map runs 1..MapX, one vertex column and row past our tiles: a target there is on the
+        // map, and its slots that are not tiles send the members to the closest free tiles.
+        if (group == nullptr || !m_groups.isAlive(id) || !m_terrain.containsVertex(tile.x, tile.y) ||
             (direction && static_cast<std::int32_t>(*direction) >= kDirectionCount)) {
             return false;
         }
