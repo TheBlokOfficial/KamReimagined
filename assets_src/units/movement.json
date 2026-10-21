@@ -1,0 +1,26 @@
+{
+  "speed": {"divisor": 240, "diagonalPercent": 141, "stormPercent": 150},
+  "pathCost": {"straight": 10, "diagonal": 14, "unit": 15, "locked": 200, "offRoad": 25},
+  "interaction": {
+    "exchange": 0,
+    "push": 1,
+    "pushed": 10,
+    "dodge": {"after": 5, "every": 8},
+    "avoid": {"after": 10, "every": 50},
+    "sideStep": {"after": 10, "every": 15},
+    "waiting": 40
+  },
+  "outOfTheWay": {"free": 40000, "pushable": 1000, "jam": 300, "random": 2000, "badExchangeJam": 50},
+  "jam": {"perPush": 1, "decay": 3, "period": 200, "max": 255},
+  "walk": {"followNodesDivisor": 8, "attackHouseRetry": 40, "closestTileDepth": 256},
+  "group": {
+    "orderDoneEvery": 7,
+    "fightCheckEvery": 5,
+    "pushbackPerMember100": 250,
+    "pushbackExponent100": 107,
+    "turnStay": 50,
+    "exactAssignmentMax": 25,
+    "greedySwapPasses": 4
+  },
+  "animal": {"initialStay": 10, "turnRange": 10, "sideWeight": 6, "otherWeight": 1, "stuckTicks": 200}
+}
