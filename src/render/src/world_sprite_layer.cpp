@@ -185,6 +185,7 @@ namespace kr::render {
     void WorldSpriteLayer::beginFrame(const sim::TerrainView& view, const TerrainCamera& camera,
                                       Viewport viewport, std::uint32_t tick) {
         m_frame = {view, camera, viewport, tick};
+        m_frameOpen = true;
         m_instances.clear();
         collectMapObjects(view, m_elements, geometry(WorldArchive::Trees),
                           mapObjectClip(camera, viewport, view.width, view.height, m_objectExtent), tick,
@@ -192,6 +193,8 @@ namespace kr::render {
     }
 
     void WorldSpriteLayer::addHouses(std::span<const HouseDrawItem> houses) {
+        // Without beginFrame the frame's view, camera and list are a previous frame's or empty.
+        assert(m_frameOpen && "addHouses outside beginFrame..finishFrame");
         const sim::TerrainView& view = m_frame.view;
         collectHouses(view, houses, m_houseDat, m_houseTypes, geometry(WorldArchive::Houses),
                       archiveBase(WorldArchive::Houses),
@@ -200,10 +203,13 @@ namespace kr::render {
     }
 
     void WorldSpriteLayer::addSprites(std::span<const SpriteInstance> sprites) {
+        assert(m_frameOpen && "addSprites outside beginFrame..finishFrame");
         m_instances.insert(m_instances.end(), sprites.begin(), sprites.end());
     }
 
     void WorldSpriteLayer::finishFrame() {
+        assert(m_frameOpen && "finishFrame without beginFrame");
+        m_frameOpen = false;
         m_sorter.sort(m_instances);
         m_renderer.draw(m_instances, m_frame.camera, m_frame.viewport);
     }
