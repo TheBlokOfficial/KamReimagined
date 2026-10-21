@@ -69,7 +69,8 @@ i testami T1–T16: [reviews/movement.md](../design/reviews/movement.md) (dalej 
 7. **Bramka rozkazów i miejsce na walkę** (przegląd §8): jedna funkcja `acceptsGroupOrder(GroupOrderContext,
    OrderSource)` w osobnym pliku; woła ją `sim` przy wykonaniu komendy i UI przez widok `World`. Reguła jak w Remake'u
    (melee w walce nie przyjmuje rozkazów gracza i skryptu, łucznicy tak, misja zawsze). `OrderSource` dla gracza i AI
-   `sim` wyprowadza z kontrolera ręki. Do ADR-u walki `inFight` jest zawsze fałszem, a predykaty walki w ruchu
+   `sim` wyprowadza z kontrolera ręki. Gracz i AI mają w bramce te same uprawnienia; uprzywilejowana jest tylko
+   misja. Do ADR-u walki `inFight` jest zawsze fałszem, a predykaty walki w ruchu
    (`combatHooks`: grupa w walce, widzi wroga, kontrola co 5 i 6 ticków) są puste. Odstępstwo „wyjście z wymuszonej
    walki” zmieni wtedy tylko tę bramkę, `canAbandon()` akcji walki i kontrolę wroga.
 8. **Kształt trasy przy remisach:** jak w Remake'u na otwartym terenie: najpierw kroki proste, przekątne na końcu
