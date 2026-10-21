@@ -772,11 +772,11 @@ TEST_CASE("T13: SEND_GROUP members first move in tick 1 and form up at the targe
     }
 }
 
-// The first visible march on the campaign maps. Every SEND_GROUP group sets off; most end their order at
-// the target. Until the interactions of W8 (push, exchange, side step), a walker whose next tile a unit
-// holds waits for good: mostly members routed through a slot a mate already stands on, or meeting a mate
-// head-on. Such a group never ends its order. The test pins that this is the only reason a group is still
-// marching after kTicks; with W8 the stuck groups go to zero and the last check tightens.
+// The first visible march on the campaign maps. Every campaign SEND_GROUP is imported and given; a few
+// missions march. Until the interactions of W8 (push, exchange, side step), a walker whose next tile a unit
+// holds waits for good: a member routed through a slot a mate already stands on, mates meeting head-on or in
+// a chain, a group blocked by another. Such a group never ends its order. The test pins that this is the
+// only reason a group is still marching after kTicks.
 TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
           "[game][mission][units][group][kam]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
@@ -797,11 +797,20 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
                                               houseTypes(),  {},          nullptr,     &definitions};
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
 
+    // Groups ordered and orders ended within kTicks, measured before W8; W8 raises `done` to `groups`.
+    // TSK01, TCK01 and OER10 stall on a mate's slot, head-on, in a chain and behind another group; every
+    // group of AED03 and VAS08 forms up.
+    struct Marched {
+        std::string_view name;
+        std::size_t groups;
+        std::size_t done;
+    };
+    constexpr std::array kMarched{Marched{"TSK01", 2, 0}, Marched{"TCK01", 2, 0}, Marched{"OER10", 12, 0},
+                                  Marched{"AED03", 4, 4}, Marched{"VAS08", 3, 3}};
     constexpr std::uint32_t kTicks = 3000;
     std::size_t missions = 0;
     std::size_t groups = 0;
-    std::size_t done = 0;
-    std::string allDone;     // missions whose every group order ended
+    std::size_t marched = 0;
     std::string unexplained; // members still busy for another reason than a held next tile
     for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
         if (!entry.is_regular_file() || entry.path().extension() != ".dat") {
@@ -823,6 +832,9 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
         const std::string name = entry.path().stem().string();
         INFO(name);
         ++missions;
+        CHECK(std::ranges::none_of(result.mission.warnings, [](const std::string& warning) {
+            return warning.starts_with("SEND_GROUP");
+        }));
         kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules);
         REQUIRE(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
         std::vector<kr::sim::EntityId<kr::sim::Group>> ordered;
@@ -832,6 +844,12 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
             }
         });
         groups += ordered.size();
+        const auto expected =
+            std::ranges::find(kMarched, std::string_view(name), [](const Marched& m) { return m.name; });
+        if (expected == kMarched.end()) {
+            continue;
+        }
+        ++marched;
         const auto marching = [&] {
             return std::ranges::count_if(ordered, [&](kr::sim::EntityId<kr::sim::Group> id) {
                 return world.groups().get(id)->order != kr::sim::GroupOrder::None;
@@ -840,20 +858,27 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
         while (world.tickCount() < kTicks && marching() > 0) {
             world.tick();
         }
-        const auto stillMarching = static_cast<std::size_t>(marching());
-        done += ordered.size() - stillMarching;
-        if (stillMarching == 0) {
-            allDone += name + " ";
-        }
+        CHECK(ordered.size() == expected->groups);
+        CHECK(ordered.size() - static_cast<std::size_t>(marching()) == expected->done);
         for (const kr::sim::EntityId<kr::sim::Group> id : ordered) {
             const kr::sim::Group& group = *world.groups().get(id);
             if (group.order == kr::sim::GroupOrder::None) {
                 continue;
             }
+            const std::string where = name + " group " + std::to_string(id.slot);
+            bool anyWaiting = false;
             for (const kr::sim::EntityId<kr::sim::Unit> member : group.members) {
                 const kr::sim::Unit& unit = *world.units().get(member);
-                if (std::holds_alternative<kr::sim::StayAction>(unit.action) && !unit.isStepping()) {
-                    continue; // idle: on its slot, or given up on
+                const std::string at =
+                    " member at " + std::to_string(unit.tile.x) + "," + std::to_string(unit.tile.y) + "; ";
+                if (const auto* stay = std::get_if<kr::sim::StayAction>(&unit.action);
+                    stay != nullptr && !unit.isStepping()) {
+                    // Idle on its slot or given up on: neither a locked stay nor an order still to take.
+                    const auto* order = std::get_if<kr::sim::MemberOrderTask>(&unit.task);
+                    if (stay->locked || (order != nullptr && order->pending != kr::sim::PendingOrder::None)) {
+                        unexplained += where + " idle" + at;
+                    }
+                    continue;
                 }
                 const auto* walk = std::get_if<kr::sim::WalkAction>(&unit.action);
                 const bool waiting =
@@ -862,19 +887,18 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
                          .unitAt(kr::sim::neighbour(unit.tile,
                                                     static_cast<Direction>(walk->route[walk->routeIndex])))
                          .empty();
+                anyWaiting = anyWaiting || waiting;
                 if (!waiting) {
-                    unexplained += name + " group " + std::to_string(id.slot) + " member at " +
-                                   std::to_string(unit.tile.x) + "," + std::to_string(unit.tile.y) + "; ";
+                    unexplained += where + at;
                 }
+            }
+            if (!anyWaiting) {
+                unexplained += where + " has no member waiting for a held tile; ";
             }
         }
     }
-    CHECK(missions > 0);
-    CHECK(unexplained == "");
-    // Measured before W8: 61 of 202 groups formed up, the rest wait for good; W8 raises it to all.
+    CHECK(missions == 42);
     CHECK(groups == 202);
-    CHECK(done >= 61);
-    WARN(std::to_string(missions) + " missions, " + std::to_string(groups) + " groups ordered, " +
-         std::to_string(done) + " formed up within " + std::to_string(kTicks) +
-         " ticks; every order ended in: " + allDone);
+    CHECK(marched == kMarched.size());
+    CHECK(unexplained == "");
 }
