@@ -18,6 +18,7 @@
 #include <kr/data/unit_types.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/camera.hpp>
+#include <kr/game/data_file_policy.hpp>
 #include <kr/game/fixed_step_loop.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/game/terrain_editor.hpp>
@@ -216,47 +217,88 @@ namespace kr::game {
             assets.units = std::move(units.file.sprites);
         }
 
-        // Our own data files the game can run without: their absence only leaves roads or missions out.
-        void loadOptionalGameData(const ApplicationOptions& options, StartupAssets& assets) {
-            auto overlays = data::readTileOverlayRules(options.dataDir / "terrain" / "overlays.json");
+        // Decides what a result of reading one of our own data files means. An absent file only warns (the
+        // game runs without it, minus `consequence`); a present but broken one is fatal and fills `error`
+        // with the file, line and reason. Returns false on the fatal case; true otherwise, in which case
+        // the caller uses the result only when it is ok().
+        template <typename Result>
+        bool acceptDataFile(const std::filesystem::path& path, const Result& result, const char* consequence,
+                            std::string& error) {
+            switch (classifyDataFile(path, result.ok())) {
+            case DataFileState::Loaded:
+                return true;
+            case DataFileState::Missing:
+                std::fprintf(stderr, "warning: %s; %s\n", result.error.toString().c_str(), consequence);
+                return true;
+            case DataFileState::Invalid:
+                break;
+            }
+            error = result.error.toString();
+            return false;
+        }
+
+        // Our own data files the game can run without: their absence only leaves roads or missions out. A
+        // file that is there but broken stops the game.
+        bool loadOptionalGameData(const ApplicationOptions& options, StartupAssets& assets,
+                                  std::string& error) {
+            const auto overlaysPath = options.dataDir / "terrain" / "overlays.json";
+            auto overlays = data::readTileOverlayRules(overlaysPath);
+            if (!acceptDataFile(overlaysPath, overlays, "roads and dig stages are not drawn", error)) {
+                return false;
+            }
             if (overlays.ok()) {
                 assets.overlays = overlays.rules;
-            } else {
-                std::fprintf(stderr, "warning: %s; roads and dig stages are not drawn\n",
-                             overlays.error.toString().c_str());
             }
-            auto objectRules = data::readMapObjectRules(options.dataDir / "objects" / "map_objects.json");
+            const auto objectRulesPath = options.dataDir / "objects" / "map_objects.json";
+            auto objectRules = data::readMapObjectRules(objectRulesPath);
+            if (!acceptDataFile(objectRulesPath, objectRules, "map missions are not loaded", error)) {
+                return false;
+            }
             if (objectRules.ok()) {
                 assets.objectRules = std::move(objectRules.table);
-            } else {
-                std::fprintf(stderr, "warning: %s; map missions are not loaded\n",
-                             objectRules.error.toString().c_str());
             }
-            auto houseTypes = data::readHouseTypes(options.dataDir / "houses" / "houses.json");
+            const auto houseTypesPath = options.dataDir / "houses" / "houses.json";
+            auto houseTypes = data::readHouseTypes(houseTypesPath);
+            if (!acceptDataFile(houseTypesPath, houseTypes, "missions place no houses", error)) {
+                return false;
+            }
             if (houseTypes.ok()) {
                 assets.houseTypes = std::move(houseTypes.table);
-            } else {
-                std::fprintf(stderr, "warning: %s; missions place no houses\n",
-                             houseTypes.error.toString().c_str());
             }
-            auto playerColors = data::readPlayerColors(options.dataDir / "players" / "player_colors.json");
+            const auto playerColorsPath = options.dataDir / "players" / "player_colors.json";
+            auto playerColors = data::readPlayerColors(playerColorsPath);
+            if (!acceptDataFile(playerColorsPath, playerColors, "players have no default colours", error)) {
+                return false;
+            }
             if (playerColors.ok()) {
                 assets.playerColors = std::move(playerColors.colors);
-            } else {
-                std::fprintf(stderr, "warning: %s; players have no default colours\n",
-                             playerColors.error.toString().c_str());
             }
+            return true;
         }
 
         // Unit types (our units.json) and their stats and animations (KaM Remake unit.dat, patched as the
-        // Remake patches it). Optional: without them missions place no units.
-        void loadUnitData(const ApplicationOptions& options, const std::filesystem::path& kamDir,
-                          StartupAssets& assets) {
-            auto types = data::readUnitTypes(options.dataDir / "units" / "units.json");
+        // Remake patches it). Optional: without them missions place no units. Broken units.json or
+        // movement.json stop the game; false means `error` is set.
+        bool loadUnitData(const ApplicationOptions& options, const std::filesystem::path& kamDir,
+                          StartupAssets& assets, std::string& error) {
+            // Read first so a broken movement.json is caught even when units cannot be loaded anyway.
+            // Absent: the units are placed but cannot walk.
+            data::MovementRules rules;
+            const auto movementPath = options.dataDir / "units" / "movement.json";
+            const auto movement = data::readMovementRules(movementPath);
+            if (!acceptDataFile(movementPath, movement, "units do not walk", error)) {
+                return false;
+            }
+            if (movement.ok()) {
+                rules = movement.rules;
+            }
+            const auto typesPath = options.dataDir / "units" / "units.json";
+            auto types = data::readUnitTypes(typesPath);
+            if (!acceptDataFile(typesPath, types, "missions place no units", error)) {
+                return false;
+            }
             if (!types.ok()) {
-                std::fprintf(stderr, "warning: %s; missions place no units\n",
-                             types.error.toString().c_str());
-                return;
+                return true;
             }
             const std::filesystem::path datPath = kamDir / "data" / "defines" / "unit.dat";
             auto dat = data::readUnitDat(datPath);
@@ -265,23 +307,16 @@ namespace kr::game {
                     stderr, "warning: cannot load '%s': %s; missions place no units\n",
                     datPath.string().c_str(),
                     (dat.message.empty() ? std::string(data::toString(dat.error)) : dat.message).c_str());
-                return;
+                return true;
             }
             for (const std::string& warning : data::applyStatPatches(types.table, dat.file)) {
                 std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
-            }
-            // Optional too: without movement.json the units are placed but cannot walk.
-            data::MovementRules rules;
-            auto movement = data::readMovementRules(options.dataDir / "units" / "movement.json");
-            if (movement.ok()) {
-                rules = movement.rules;
-            } else {
-                std::fprintf(stderr, "warning: %s; units do not walk\n", movement.error.toString().c_str());
             }
             assets.unitTypes = std::move(types.table);
             assets.unitDat = std::move(dat.file);
             assets.unitDefinitions = sim::makeUnitDefinitions(assets.unitTypes, assets.unitDat, rules.speed);
             assets.unitDefinitions->animal = rules.animal;
+            return true;
         }
 
         void loadPalette(const std::filesystem::path& kamDir, StartupAssets& assets) {
@@ -370,8 +405,10 @@ namespace kr::game {
             loadMapObjectAssets(kamDir, assets);
             loadHouseAssets(kamDir, assets);
             loadUnitSprites(kamDir, assets);
-            loadOptionalGameData(options, assets);
-            loadUnitData(options, kamDir, assets);
+            if (!loadOptionalGameData(options, assets, error) ||
+                !loadUnitData(options, kamDir, assets, error)) {
+                return std::nullopt;
+            }
             loadPalette(kamDir, assets);
             return assets;
         }
