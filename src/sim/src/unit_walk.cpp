@@ -48,22 +48,32 @@ namespace kr::sim {
             completeStep(unit);
         }
 
+        bool advance = true;
         if (auto* stay = std::get_if<StayAction>(&unit.action)) {
             // A limited stay ends in the tick its count reaches 0, since 0 means no limit.
             if (stay->ticksLeft > 0 && --stay->ticksLeft == 0) {
                 unit.action = StayAction{};
+                if (unit.owner == kNatureOwner && std::holds_alternative<NoTask>(unit.task)) {
+                    onAnimalActionDone(unit);
+                }
             }
         } else if (auto* walk = std::get_if<WalkAction>(&unit.action)) {
             if (!updateWalk(id, unit, *walk)) {
                 unit.action = StayAction{};
                 stand(unit);
             }
+        } else if (auto* steer = std::get_if<SteerAction>(&unit.action)) {
+            advance = updateSteer(id, unit, *steer);
         }
 
         // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame.
-        if (unit.isStepping()) {
+        if (advance && unit.isStepping()) {
             ++unit.step;
             ++unit.animStep;
+        }
+
+        if (auto* vanish = std::get_if<VanishTask>(&unit.task)) {
+            updateVanish(id, *vanish);
         }
     }
 

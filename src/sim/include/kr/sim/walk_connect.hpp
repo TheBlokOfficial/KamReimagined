@@ -1,8 +1,10 @@
 #pragma once
 
+#include <kr/sim/direction.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -66,6 +68,13 @@ namespace kr::sim {
         }
         [[nodiscard]] AreaId areaCount(Passability passability) const noexcept {
             return m_areaCounts[static_cast<std::size_t>(passability)];
+        }
+        // KaM Remake CanWalkDiagonally, the rule labelWalkConnect applies: a diagonal step crosses the object
+        // on the shared corner, the top-left vertex of the lower-right tile. Straight steps always pass.
+        // Precondition: `from` and `to` are neighbours inside the map.
+        [[nodiscard]] bool canStepBetween(TilePos from, TilePos to) const noexcept {
+            return from.x == to.x || from.y == to.y ||
+                   m_diagonalBlocked[index(std::max(from.x, to.x), std::max(from.y, to.y))] == 0;
         }
 
     private:

@@ -68,7 +68,11 @@ namespace kr::sim {
             if (!unit.isStepping()) {
                 return unit.step == 0 && unit.stepTotal == 0 && !unit.exchanging;
             }
-            return areNeighbours(unit.tile, unit.next) && unit.step >= 1 && unit.step <= unit.stepTotal;
+            // Step 0 only for a diagonal a steering animal reserved in the last tick (Unit).
+            const bool reserved = std::holds_alternative<SteerAction>(unit.action) &&
+                                  unit.tile.x != unit.next.x && unit.tile.y != unit.next.y;
+            return areNeighbours(unit.tile, unit.next) && (unit.step >= 1 || reserved) &&
+                   unit.stepTotal >= 1 && unit.step <= unit.stepTotal;
         }
 
         // The invariants insertUnit, insertGroup and the unit phase keep, for a loaded world: known types,
@@ -116,9 +120,9 @@ namespace kr::sim {
     }
 
     World::World(Terrain terrain, data::HouseTypeTable houseTypes, UnitDefinitions units,
-                 PassabilityRules passabilityRules)
+                 PassabilityRules passabilityRules, std::uint64_t seed)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
-          m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)) {
+          m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed) {
         rebuildCaches();
     }
 
@@ -155,6 +159,8 @@ namespace kr::sim {
     EntityId<Unit> World::createUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
                                      std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group) {
         const auto typeIndex = static_cast<std::size_t>(type);
+        // Animals stand locked first (ADR-0009 pkt 9); without the rules they never move.
+        const std::uint16_t initialStay = owner == kNatureOwner ? m_unitDefinitions.animal.initialStay : 0;
         const Unit unit{
             .type = type,
             .owner = owner,
@@ -169,7 +175,7 @@ namespace kr::sim {
             .hitPoints = m_unitDefinitions.stats[typeIndex].hitPoints,
             .fishCount = fishCount,
             .group = group,
-            .action = StayAction{},
+            .action = StayAction{.ticksLeft = initialStay, .locked = initialStay > 0},
             .task = NoTask{},
         };
         const EntityId<Unit> id = m_units.create(unit);
@@ -256,6 +262,7 @@ namespace kr::sim {
         }
         m_pending.clear();
         m_lastTerrainDirty = dirty;
+        sweepUnits();
         if (!dirty.empty()) {
             // A vertex is a corner of the four tiles around it.
             m_passability.update(
@@ -323,6 +330,7 @@ namespace kr::sim {
     template <class Ar, class Self> void World::visitFields(Ar& ar, Self& self) {
         ar.marker("world");
         ar.value(self.m_tick);
+        ar.value(self.m_seed);
         Terrain::visit(ar, self.m_terrain);
         if (!ar.ok()) {
             return;
