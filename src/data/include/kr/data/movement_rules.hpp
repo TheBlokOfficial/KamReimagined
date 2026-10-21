@@ -13,21 +13,9 @@ namespace kr::data {
 
     // Unit movement rules (assets_src/units/movement.json, ADR-0009 pkt 10): KaM Remake's walking constants.
     //
-    // File format: one object per section, every key required, unknown keys rejected:
-    //   {"speed": {"divisor": 240, "diagonalPercent": 141, "stormPercent": 150},
-    //    "pathCost": {"straight": 10, "diagonal": 14, "unit": 15, "locked": 200, "offRoad": 25},
-    //    "interaction": {"exchange": 0, "push": 1, "pushed": 10, "dodge": {"after": 5, "every": 8},
-    //                    "avoid": {...}, "sideStep": {...}, "waiting": 40},
-    //    "outOfTheWay": {"free": 40000, "pushable": 1000, "jam": 300, "random": 2000, "badExchangeJam": 50},
-    //    "jam": {"perPush": 1, "decay": 3, "period": 200, "max": 255},
-    //    "walk": {"followNodesDivisor": 8, "attackHouseRetry": 40, "closestTileDepth": 256},
-    //    "group": {"orderDoneEvery": 7, "fightCheckEvery": 5, "pushbackPerMember100": 250,
-    //              "pushbackExponent100": 107, "turnStay": 50, "exactAssignmentMax": 25, "greedySwapPasses":
-    //              4},
-    //    "animal": {"initialStay": 10, "turnRange": 10, "sideWeight": 6, "otherWeight": 1, "stuckTicks":
-    //    200}}
-    // The ranges the reader enforces are next to each field; they keep every derived value (step ticks, path
-    // costs, weights) far from overflow.
+    // File format: one object per section named like the structs below, every key required, unknown keys
+    // rejected; the file itself is the example. The ranges the reader enforces are next to each field; they
+    // keep every derived value (step ticks, path costs, weights) far from overflow.
 
     // Ticks of a step from the unit.dat Speed S (a unit moves S/divisor of a tile per tick).
     struct SpeedRules {
@@ -91,13 +79,13 @@ namespace kr::data {
         std::uint8_t fightCheckEvery = 0;       // 1..255
         std::uint16_t pushbackPerMember100 = 0; // 0..10000: formation correction limit factor x100 (2.5)
         std::uint16_t pushbackExponent100 = 0;  // 100..200: exponent x100 of the member count (1.07)
-        std::uint16_t turnStay = 0;             // 0..10000 ticks of Stay after the turn at the target
+        std::uint16_t turnStay = 0;             // 1..10000 ticks of Stay after the turn at the target
         std::uint8_t exactAssignmentMax = 0;    // 0..64 members solved exactly; above, greedily
         std::uint8_t greedySwapPasses = 0;      // 0..255
     };
 
     struct AnimalRules {
-        std::uint16_t initialStay = 0; // 0..10000 locked Stay ticks after creation
+        std::uint16_t initialStay = 0; // 1..10000 locked Stay ticks after creation
         std::uint8_t turnRange = 0;    // 1..255: turn chance on the k-th step is min(k, this) / this
         std::uint8_t sideWeight = 0;   // 0..255: weight of a +-45 degree turn
         std::uint8_t otherWeight = 0;  // 0..255: weight of every other direction; side + other > 0

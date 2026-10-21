@@ -120,7 +120,7 @@ namespace kr::data {
                                      std::uint16_t{0}, kMaxTicks) &&
                    readIntegerMember(s, "pushbackExponent100", rules.pushbackExponent100, error,
                                      std::uint16_t{100}, std::uint16_t{200}) &&
-                   readIntegerMember(s, "turnStay", rules.turnStay, error, std::uint16_t{0}, kMaxTicks) &&
+                   readIntegerMember(s, "turnStay", rules.turnStay, error, std::uint16_t{1}, kMaxTicks) &&
                    readIntegerMember(s, "exactAssignmentMax", rules.exactAssignmentMax, error,
                                      std::uint8_t{0}, std::uint8_t{64}) &&
                    readIntegerMember(s, "greedySwapPasses", rules.greedySwapPasses, error);
@@ -131,7 +131,7 @@ namespace kr::data {
             if (!readSection(root, "animal",
                              {"initialStay", "turnRange", "sideWeight", "otherWeight", "stuckTicks"}, s,
                              error) ||
-                !readIntegerMember(s, "initialStay", rules.initialStay, error, std::uint16_t{0}, kMaxTicks) ||
+                !readIntegerMember(s, "initialStay", rules.initialStay, error, std::uint16_t{1}, kMaxTicks) ||
                 !readIntegerMember(s, "turnRange", rules.turnRange, error, std::uint8_t{1}) ||
                 !readIntegerMember(s, "sideWeight", rules.sideWeight, error) ||
                 !readIntegerMember(s, "otherWeight", rules.otherWeight, error) ||
