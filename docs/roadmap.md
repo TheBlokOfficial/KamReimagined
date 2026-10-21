@@ -63,37 +63,45 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
   wyjście oddziału z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (14): ocena W3, wycinki W4 i W6
+## Następna sesja (15): dokończenie W4, poprawki ruchu zwierząt, W6
 
-**Stan po sesji 13:** W1, W2, W3 i W5 scalone do `main`, testy 425/425. Gra losuje ziarno meczu przy starcie
-i wypisuje je; `--seed` je odtwarza, ziarno generatora mapy to `--map-seed`.
-Decyzja użytkownika do podjęcia przed W7: [deviations.md](design/deviations.md) #13.
+**Stan po sesji 14:** obecny, ale błędny plik danych naszych reguł (`units.json`, `movement.json`, `overlays.json`,
+`map_objects.json`, `houses.json`, `player_colors.json`) kończy start gry błędem; brak pliku nadal tylko ostrzega.
+Research: [unit-walk-animation.md](research/kam-remake/unit-walk-animation.md),
+[animation-interpolation.md](research/kam-remake/animation-interpolation.md). Wersją wzorcową zachowania jest wydanie
+r16397, nie nowszy checkout Remake'a ([README researchu](research/kam-remake/README.md)). Decyzje użytkownika:
+[deviations.md](design/deviations.md) #13 i #14 przyjęte; interpolacja pozycji jednostek ma być opcją, domyślnie
+wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co tick, więc stopy się nie ślizgają).
 
-0. **Ocena wizualna W3 przez użytkownika:** zwierzęta na misji OER07
-   (`--map "<KaM Remake>\Campaigns\On Foreign Lands - Empire Reborn\OER07\OER07.map"`). 108 z 1256 zwierząt znika
-   w ticku 11, bo po postoju wszyscy ich sąsiedzi są zajęci; tak samo jest w Remake'u.
-   Ocena użytkownika (sesja 13), dwa problemy do zbadania przed W4 (research Remake'a + poprawka):
-   - **zwierzę na przekątnej zamiera na 1 tick** na starcie każdego kroku: pozycja i klatka stoją. Hipoteza: dodatkowy
-     tick przekątnej w Steerze (ADR-0009 pkt 9) robimy jako tick bez ruchu i bez `++animStep` (`step` = 0 w ticku
-     rezerwacji, `src/sim/src/unit_walk.cpp`, `animal_steer.cpp`). Sprawdzić w Remake'u (`KM_UnitActionSteer`,
-     `KM_UnitActionWalkTo`, rysowanie jednostek), czy animacja i pozycja w tym ticku też stoją i czy Remake wygładza
-     pozycję między tickami;
-   - **wilk „sunie” po ziemi:** klatki chodu zmieniają się szybciej, niż wilk się przesuwa (S = 39, 6 ticków na kafel).
-     Sprawdzić tempo `animStep` (1 klatka na tick?), liczbę klatek pętli chodu wilka w `unit.dat`/`units.json` i wybór
-     klatki w `src/game/src/unit_sprites.cpp` względem Remake'a; porównać obok siebie z Remake'iem na tej samej mapie;
-   - **opcja Remake'a „wygładzanie animacji”** (interpolacja klatek animacji, czyli wcześniej wygenerowane klatki
-     pośrednie sprite'ów): ustalić, skąd Remake bierze klatki pośrednie (pliki zasobów, format), jak wybiera klatkę
-     w czasie między tickami i których sprite'ów to dotyczy. My interpolujemy tylko pozycję (snapshot, ADR-0008).
-     Wynik: propozycja do roadmapy (import tym samym pipeline'em co reszta grafiki), nie implementacja w sesji 14.
-1. Sesja 14: W4 → W6 sekwencyjnie (W6 to pierwszy marsz oddziałów z `SEND_GROUP`, ocena wizualna). W8 po W4, jeśli
-   zostanie budżet, nie równolegle z W6 (te same pliki `src/sim`).
-2. **Długi z sesji 13:**
+0. **W4 dokończyć:** `feat/movement-w4` ma jeden commit `wip` (~720 linii, niezweryfikowany: agent stanął na limicie
+   tur przy 160k). Nowy agent (nie wznowienie) z briefem: build i testy w worktree, brakujące punkty briefu W4
+   (tworzenie `WalkAction` z trasy, testy T6, T7), zastąpienie commita `wip` commitami `feat(sim)`; potem
+   `code-reviewer` i merge.
+1. **Poprawki ruchu zwierząt i wyglądu** (po W4, bo te same pliki `animal_steer.cpp`, `unit_walk.cpp`):
+   - przekątna w Steerze bez dodatkowego ticku; tick bez ruchu tylko przy zawróceniu po przekątnej właśnie przebytej
+     (#14, [ADR-0009](decisions/0009-movement.md) pkt 9); test pierwszego ruchu (tick 11) i zawrócenia;
+   - `animStep = 0` na starcie Steera (research Q2);
+   - `game`: interpolacja pozycji jednostek jako opcja, domyślnie wyłączona (`unit_sprites.cpp`, `poseOf`);
+   - potem ocena wizualna W3 przez użytkownika na OER07
+     (`--map "<KaM Remake>\Campaigns\On Foreign Lands - Empire Reborn\OER07\OER07.map"`).
+2. W6 (pierwszy marsz oddziałów z `SEND_GROUP`, ocena wizualna), potem W8; W7 odblokowany (#13 przyjęte).
+3. **Długi:**
    - `sim` nie zna pól uprawnych w przechodniości (`passability.hpp`): wilk i krab mogą wejść na pole lub winnicę;
-   - błędny `movement.json` (i `units.json`) daje w grze tylko ostrzeżenie; plik obecny, ale błędny, powinien być błędem;
-   - format zapisu zmienił się trzy razy bez wersji (ADR-0002 pkt 10): wersjonowanie przed pierwszym zapisem gry;
-   - research: czy zwierzę na mapie ma zawsze `Visible = True` (skrót `TKMTaskDie`).
-3. **Optymalizator procesu** (na polecenie użytkownika): sesje dotąd niezbadane; pytanie użytkownika, czy
-   `code-reviewer` się opłaca (ustalenia, które zmieniły kod przed merge, względem zużytych tokenów).
+   - wersjonowanie zapisu świata przed pierwszym zapisem gry (ADR-0002 pkt 10): `BinaryWriter::writeHeader` istnieje,
+     zapis świata go nie używa; test pilnujący, że zmiana formatu bez podbicia wersji nie przejdzie;
+   - `kr_*_tests.exe` uruchomiony bez `mingw\bin` w `PATH` pokazuje okno systemowe o braku `libwinpthread-1.dll`
+     i blokuje agenta. Kopiować DLL obok testów tak jak obok gry (`src/app/CMakeLists.txt`). Gałąź
+     `chore/static-runtime` (statyczny winpthread przez alias `__intrinsic_setjmpex` → `_setjmpex` z msvcrt) odrzucona:
+     miesza dwa CRT; usunąć ją lokalnie.
+4. **Propozycja: wygładzanie animacji jak opcje Remake'a „HD movements” + „HD animations”**
+   ([animation-interpolation.md](research/kam-remake/animation-interpolation.md)): import klatek pośrednich z
+   `Units.rxa`, `Houses.rxa`, `Trees.rxa` i mapy `data/defines/interp.dat` (zmiana [ADR-0003](decisions/0003-asset-pipeline.md)
+   pkt 6, który dziś pomija `.rxa`); render: klatka poprzedniego ticku i podklatka `floor(8·alpha)`, fallback na klatkę
+   oryginału. Wycinek po W6; najpierw domknąć pytania otwarte raportu (granice id, układ `interp.dat`).
+5. **Proces** ([przegląd sesji 12–13](process/optimizer/reviews/2026-10-21-a74a6657.md)): `code-reviewer` zostaje
+   (15 z 27 przeglądów zmieniło kod, 10 poprawek poprawności, 5,2% kosztu sesji). Do decyzji architekta: brief
+   recenzenta podaje, że testy przeszły; bez przeglądu małych diffów renderu lub danych. Wycinki `cpp-implementer`
+   regularnie przekraczają ~600 linii (W4: ~720, 160k) — dzielić brief wcześniej.
 
 4. **Wycinki ruchu** ([ADR-0009](decisions/0009-movement.md); pola, przebiegi i testy T1–T16 w
    [przeglądzie](design/reviews/movement.md) §3–§12, który implementerzy czytają według briefu). Każdy ~600 linii
@@ -105,7 +113,7 @@ Decyzja użytkownika do podjęcia przed W7: [deviations.md](design/deviations.md
    | W2 ✓ | `Unit::next/step/stepTotal/exchanging`, `WalkAction` po zadanej trasie (kody kierunków), zajętość od `next`, `VertexOccupancy`, `logicalTile`, snapshot, zapis i hash | `src/sim` | W1 | T2–T5 |
    | W3 ✓ | **Widoczne:** zwierzęta wędrują (`Steer`, `Stay` 10, zakleszczenie, `VanishTask`, domena `Animal`, faza 5) | `src/sim`, `src/game` (lista rysowania) | W2 | T13 (zwierzę), T14 |
    | W5 ✓ | Przydział członków do miejsc (koszt, dokładny solver ≤ 25, zachłanny powyżej) jako czysta funkcja | `src/sim` | — (równolegle z W1–W3) | T12 |
-   | W4 | `Pathfinder` (koszty z danych, cele z dystansem, `canStepDiagonal` wydzielone z `walk_connect`, test `WalkConnect`, kształt remisów z ADR pkt 8), `WalkAction` z trasy, spirala do 256 | `src/sim` | W2 | T6, T7 |
+   | W4 (wip) | `Pathfinder` (koszty z danych, cele z dystansem, `canStepDiagonal` wydzielone z `walk_connect`, test `WalkConnect`, kształt remisów z ADR pkt 8), `WalkAction` z trasy, spirala do 256 | `src/sim` | W2 | T6, T7 |
    | W6 | **Widoczne:** oddziały z `SEND_GROUP` maszerują na start misji (stan rozkazu grupy, `orderGroupWalk`, korekta co 7, obrót, `Halt`, `Formation`; import w `game`) | `src/sim`, `src/game` | W4, W5 | T11, T13 |
    | W7 | Komendy `OrderGroup*` z kodekiem, `acceptsGroupOrder`, `OrderSource`, puste `combatHooks` | `src/sim` | W6, decyzja #13 | T15, T16 |
    | W8 | **Widoczne:** mijanie i spychanie (wczesne wyjścia, wymiana + slide w `game`, pchnięcie, `getOutOfTheWay`, `JamMeter`, `Waiting`) | `src/sim`, `src/game` | W4 | T8 (część), T9, T10 |
