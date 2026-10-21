@@ -1,0 +1,83 @@
+#include <kr/sim/command_codec.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <variant>
+#include <vector>
+
+using kr::sim::Direction;
+using kr::sim::EntityId;
+using kr::sim::Group;
+using kr::sim::IssuedCommand;
+
+namespace {
+
+    std::vector<IssuedCommand> sampleCommands() {
+        const EntityId<Group> group{.slot = 7, .generation = 3};
+        return {
+            {.hand = kr::sim::kNoHand, .command = kr::sim::SetVertexHeight{.x = 1, .y = -2, .height = 200}},
+            {.hand = kr::sim::kNoHand,
+             .command = kr::sim::AdjustVertexHeight{.x = 3, .y = 4, .delta = -70000}},
+            {.hand = kr::sim::kNoHand,
+             .command = kr::sim::SetVertexKind{.x = 5, .y = 6, .kind = kr::sim::TerrainKind::Sand}},
+            {.hand = 0,
+             .command = kr::sim::OrderGroupWalk{.group = group, .tile = {9, 8}, .direction = Direction::SW}},
+            {.hand = 1,
+             .command = kr::sim::OrderGroupWalk{.group = group, .tile = {0, 0}, .direction = std::nullopt}},
+            {.hand = 2, .command = kr::sim::OrderGroupHalt{.group = EntityId<Group>{}}},
+            {.hand = 26,
+             .command = kr::sim::OrderGroupFormation{.group = group, .turnSteps = -3, .rowDelta = -300}},
+        };
+    }
+
+}
+
+TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][command]") {
+    const std::vector<IssuedCommand> commands = sampleCommands();
+    const std::vector<std::byte> bytes = kr::sim::encodeCommands(commands);
+    const std::optional<std::vector<IssuedCommand>> decoded = kr::sim::decodeCommands(bytes);
+    REQUIRE(decoded.has_value());
+    REQUIRE(decoded->size() == commands.size());
+    for (std::size_t i = 0; i < commands.size(); ++i) {
+        CHECK(decoded->at(i).hand == commands[i].hand);
+        CHECK(decoded->at(i).command.index() == commands[i].command.index());
+    }
+    const auto& walk = std::get<kr::sim::OrderGroupWalk>(decoded->at(3).command);
+    CHECK(walk.group == EntityId<Group>{.slot = 7, .generation = 3});
+    CHECK(walk.tile == kr::sim::TilePos{9, 8});
+    CHECK(walk.direction == Direction::SW);
+    CHECK_FALSE(std::get<kr::sim::OrderGroupWalk>(decoded->at(4).command).direction.has_value());
+    CHECK(std::get<kr::sim::OrderGroupFormation>(decoded->at(6).command).rowDelta == -300);
+    // The encoding is canonical and covers every field, so equal bytes mean equal commands.
+    CHECK(kr::sim::encodeCommands(*decoded) == bytes);
+
+    const std::optional<std::vector<IssuedCommand>> none =
+        kr::sim::decodeCommands(kr::sim::encodeCommands({}));
+    REQUIRE(none.has_value());
+    CHECK(none->empty());
+}
+
+TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
+    const std::vector<std::byte> bytes = kr::sim::encodeCommands(sampleCommands());
+
+    CHECK_FALSE(kr::sim::decodeCommands({}).has_value());
+    for (std::size_t size = 0; size < bytes.size(); ++size) {
+        CHECK_FALSE(kr::sim::decodeCommands(std::span{bytes}.first(size)).has_value());
+    }
+
+    auto trailing = bytes;
+    trailing.push_back(std::byte{0});
+    CHECK_FALSE(kr::sim::decodeCommands(trailing).has_value());
+
+    // u32 count, then the first command's hand and alternative index.
+    auto unknown = bytes;
+    unknown[5] = std::byte{6};
+    CHECK_FALSE(kr::sim::decodeCommands(unknown).has_value());
+
+    auto hugeCount = bytes;
+    hugeCount[3] = std::byte{0xFF};
+    CHECK_FALSE(kr::sim::decodeCommands(hugeCount).has_value());
+}

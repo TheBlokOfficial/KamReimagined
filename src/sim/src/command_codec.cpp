@@ -1,0 +1,104 @@
+#include <kr/core/archive.hpp>
+#include <kr/core/binary_stream.hpp>
+#include <kr/sim/command_codec.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <span>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace kr::sim {
+
+    namespace {
+
+        template <class> constexpr bool kAlwaysFalse = false;
+
+        // One description per alternative for both directions, like the state archives.
+        template <class Ar, class C> void visitCommand(Ar& ar, C& command) {
+            using T = std::remove_const_t<C>;
+            if constexpr (std::is_same_v<T, SetVertexHeight>) {
+                ar.value(command.x);
+                ar.value(command.y);
+                ar.value(command.height);
+            } else if constexpr (std::is_same_v<T, AdjustVertexHeight>) {
+                ar.value(command.x);
+                ar.value(command.y);
+                ar.value(command.delta);
+            } else if constexpr (std::is_same_v<T, SetVertexKind>) {
+                ar.value(command.x);
+                ar.value(command.y);
+                ar.value(command.kind);
+            } else if constexpr (std::is_same_v<T, OrderGroupWalk>) {
+                EntityId<Group>::visit(ar, command.group);
+                ar.value(command.tile.x);
+                ar.value(command.tile.y);
+                bool hasDirection = command.direction.has_value();
+                Direction direction = command.direction.value_or(Direction::N);
+                ar.value(hasDirection);
+                ar.value(direction);
+                ar.check(hasDirection || direction == Direction::N);
+                if constexpr (Ar::kLoading) {
+                    command.direction = hasDirection ? std::optional{direction} : std::nullopt;
+                }
+            } else if constexpr (std::is_same_v<T, OrderGroupHalt>) {
+                EntityId<Group>::visit(ar, command.group);
+            } else if constexpr (std::is_same_v<T, OrderGroupFormation>) {
+                EntityId<Group>::visit(ar, command.group);
+                ar.value(command.turnSteps);
+                ar.value(command.rowDelta);
+            } else {
+                static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
+            }
+        }
+
+        template <std::size_t... Index>
+        bool emplaceAlternative(Command& command, std::size_t index, std::index_sequence<Index...> /*all*/) {
+            return ((index == Index ? (command.emplace<Index>(), true) : false) || ...);
+        }
+
+    }
+
+    std::vector<std::byte> encodeCommands(std::span<const IssuedCommand> commands) {
+        core::BinaryWriter writer;
+        core::SaveArchive ar(writer);
+        ar.count(static_cast<std::uint32_t>(commands.size()), std::numeric_limits<std::uint32_t>::max());
+        for (const IssuedCommand& issued : commands) {
+            ar.value(issued.hand);
+            ar.value(static_cast<std::uint8_t>(issued.command.index()));
+            std::visit([&ar](const auto& command) { visitCommand(ar, command); }, issued.command);
+        }
+        return writer.takeBuffer();
+    }
+
+    std::optional<std::vector<IssuedCommand>> decodeCommands(std::span<const std::byte> bytes) {
+        core::BinaryReader reader(bytes);
+        core::LoadArchive ar(reader);
+        std::uint32_t count = 0;
+        // Bounded by the bytes left, so the reserve stays proportional to the input.
+        ar.count(count, std::numeric_limits<std::uint32_t>::max());
+        std::vector<IssuedCommand> commands;
+        commands.reserve(count);
+        for (std::uint32_t i = 0; i < count && ar.ok(); ++i) {
+            IssuedCommand issued;
+            ar.value(issued.hand);
+            std::uint8_t index = 0;
+            ar.value(index);
+            if (!ar.ok() || !emplaceAlternative(issued.command, index,
+                                                std::make_index_sequence<std::variant_size_v<Command>>{})) {
+                return std::nullopt;
+            }
+            std::visit([&ar](auto& command) { visitCommand(ar, command); }, issued.command);
+            commands.push_back(std::move(issued));
+        }
+        if (!ar.ok() || reader.remaining() != 0) {
+            return std::nullopt;
+        }
+        return commands;
+    }
+
+}

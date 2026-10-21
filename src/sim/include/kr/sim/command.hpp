@@ -1,11 +1,16 @@
 #pragma once
 
+#include <kr/sim/direction.hpp>
+#include <kr/sim/entity_id.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <variant>
 
 namespace kr::sim {
+
+    struct Group;
 
     // Terrain-edit commands (ADR-0002, point 3: the only way to change sim state from outside). Coordinates
     // are vertex coordinates. A command with a vertex outside the map or a value outside its range is
@@ -30,6 +35,37 @@ namespace kr::sim {
         TerrainKind kind = TerrainKind::Grass;
     };
 
-    using Command = std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind>;
+    // Group orders of a player or AI hand (ADR-0009 pkt 6-7, movement review §9.3), run as
+    // World::orderGroupWalk, orderGroupHalt and orderGroupFormation. The issuing hand comes with the command
+    // (World::enqueue), and the order source from that hand's controller, never from the command.
+    struct OrderGroupWalk {
+        EntityId<Group> group;
+        TilePos tile;                       // a vertex of the map
+        std::optional<Direction> direction; // none: keep the group's direction
+    };
+
+    struct OrderGroupHalt {
+        EntityId<Group> group;
+    };
+
+    struct OrderGroupFormation {
+        EntityId<Group> group;
+        std::int8_t turnSteps = 0; // x 45 degrees clockwise
+        std::int16_t rowDelta = 0; // change of units per row
+    };
+
+    // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
+    // appended.
+    using Command = std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk,
+                                 OrderGroupHalt, OrderGroupFormation>;
+
+    // The hand of a command enqueued without one (terrain edits); no player has it.
+    inline constexpr std::uint8_t kNoHand = 255;
+
+    // A command with the hand that issued it, as queued, replayed and sent in lockstep.
+    struct IssuedCommand {
+        std::uint8_t hand = kNoHand;
+        Command command;
+    };
 
 }

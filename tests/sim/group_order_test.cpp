@@ -499,3 +499,25 @@ TEST_CASE("A load rejects group order state the orders cannot produce", "[sim][g
         CHECK(loadState(changed, target) == ReadError::InvalidValue);
     }
 }
+
+// Movement review §8.1, §9.3: an order command runs only from the group's owner, with the source of the
+// hand's controller; any other changes nothing.
+TEST_CASE("A group order command runs only from the hand that owns the group", "[sim][group][command]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 2, {{3, 3}, {4, 3}});
+    world.setHandController(0, kr::sim::HandController::Ai);
+    const Group before = groupOf(world, id);
+
+    const kr::sim::OrderGroupWalk walk{.group = id, .tile = {10, 10}, .direction = Direction::E};
+    world.enqueue(walk);    // no hand
+    world.enqueue(1, walk); // not the owner
+    world.tick();
+    CHECK(groupOf(world, id) == before);
+
+    world.enqueue(0, walk);
+    world.tick();
+    CHECK(groupOf(world, id).order == GroupOrder::WalkTo);
+    CHECK(groupOf(world, id).orderKind == GroupOrderKind::Ai);
+    CHECK(groupOf(world, id).orderTile == TilePos{10, 10});
+    CHECK(groupOf(world, id).direction == Direction::E);
+}
