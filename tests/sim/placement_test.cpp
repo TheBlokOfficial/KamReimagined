@@ -195,4 +195,45 @@ TEST_CASE("findPlace returns the first free spiral tile or none", "[sim][placeme
         CHECK(asked.front() == TilePos{kWidth - 1, 5}); // the last column is a tile like any other
         CHECK(std::ranges::none_of(asked, [](TilePos tile) { return tile.x > kWidth - 1; }));
     }
+
+    SECTION("orders search 256 candidates, as GetClosestTile") {
+        std::int32_t calls = 0;
+        const auto onlyFar = [&](TilePos tile) {
+            ++calls;
+            return tile == positionFromIndex({40, 40}, 255);
+        };
+        CHECK(findPlace({40, 40}, 80, 80, onlyFar) == std::nullopt);
+        calls = 0;
+        CHECK(findPlace({40, 40}, 80, 80, onlyFar, 256) == TilePos{42, 48});
+        CHECK(calls == 256);
+    }
+}
+
+TEST_CASE("Spiral continues ring by ring past 51 candidates (ADR-0009 pkt 6)", "[sim][placement]") {
+    // The ring walk KaM Remake's GetPositionFromIndex describes, built tile by tile.
+    std::vector<TilePos> rings{{0, 0}};
+    for (std::int32_t r = 1; r <= 9; ++r) {
+        for (std::int32_t x = 0; x <= r; ++x) {
+            rings.push_back({x, -r});
+        }
+        for (std::int32_t y = -r + 1; y <= r; ++y) {
+            rings.push_back({r, y});
+        }
+        for (std::int32_t x = r - 1; x >= -r; --x) {
+            rings.push_back({x, r});
+        }
+        for (std::int32_t y = r - 1; y >= -r; --y) {
+            rings.push_back({-r, y});
+        }
+        for (std::int32_t x = -r + 1; x <= -1; ++x) {
+            rings.push_back({x, -r});
+        }
+    }
+    REQUIRE(rings.size() == 361);
+    for (std::int32_t index = 0; index < 361; ++index) {
+        INFO("index " << index);
+        CHECK(positionFromIndex({0, 0}, index) == rings[static_cast<std::size_t>(index)]);
+    }
+    // The last tile of the outermost ring sits left of its top middle tile.
+    CHECK(positionFromIndex({5, 5}, kr::sim::kMaxSpiralIndex) == TilePos{4, 5 - kr::sim::kMaxSpiralRadius});
 }
