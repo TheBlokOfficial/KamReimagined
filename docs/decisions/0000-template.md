@@ -2,7 +2,7 @@
 
 - **Status:** Proposed | Accepted | Superseded by ADR-XXXX | Rejected
 - **Data:** RRRR-MM-DD
-- **Poziom decyzji:** D1 | D2 | D3 (zob. docs/workflow.md §2)
+- **Decyduje:** orkiestrator | użytkownik (zob. [kontrakt](../../.claude/project.md), sekcja User decisions)
 
 ## Kontekst
 Jaki problem rozwiązujemy i jakie mamy ograniczenia.

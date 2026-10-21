@@ -39,7 +39,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 ## Ustalenia architekta (D1, aktualne)
 - Sprite'y jednostek bez referencji w tabelach używanych przez grę, w tym machiny oblężnicze (sloty 28–29 `unit.dat`, id 8001..9270), importer nazywa `units/unreferenced/<id>`; gra ich nie używa.
 - Sprite'y obiektów mapy współdzielone między gatunkami: aliasy w JSON-ie definicji, bez duplikowania PNG.
-- `kam-researcher` nie czyta binariów (brak powłoki). Wartości tabel `.dat` weryfikuje kod: czytniki `.dat` ze zrzutem i asercjami pokrycia.
+- `researcher` nie czyta binariów (brak powłoki). Wartości tabel `.dat` weryfikuje kod: czytniki `.dat` ze zrzutem i asercjami pokrycia.
 - glad2 jest wygenerowany raz i dołączony w `third_party/glad/` (generator wymaga Pythona przy configure). Polecenie generatora: `third_party/glad/README.md`.
 - Kafel bazowy rodzaju, `TER_KIND_ORDER` i reguły przejść: `assets_src/terrain/terrain_kinds.json` i `terrain_transitions.json` (`computedLayers`).
 - Wygląd kafla z rogów: [ADR-0006](decisions/0006-terrain-appearance.md) pkt 3.
@@ -76,7 +76,7 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
 0. **W4 dokończyć:** `feat/movement-w4` ma jeden commit `wip` (~720 linii, niezweryfikowany: agent stanął na limicie
    tur przy 160k). Nowy agent (nie wznowienie) z briefem: build i testy w worktree, brakujące punkty briefu W4
    (tworzenie `WalkAction` z trasy, testy T6, T7), zastąpienie commita `wip` commitami `feat(sim)`; potem
-   `code-reviewer` i merge.
+   `reviewer` i merge.
 1. **Poprawki ruchu zwierząt i wyglądu** (po W4, bo te same pliki `animal_steer.cpp`, `unit_walk.cpp`):
    - przekątna w Steerze bez dodatkowego ticku; tick bez ruchu tylko przy zawróceniu po przekątnej właśnie przebytej
      (#14, [ADR-0009](decisions/0009-movement.md) pkt 9); test pierwszego ruchu (tick 11) i zawrócenia;
@@ -98,14 +98,14 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
    `Units.rxa`, `Houses.rxa`, `Trees.rxa` i mapy `data/defines/interp.dat` (zmiana [ADR-0003](decisions/0003-asset-pipeline.md)
    pkt 6, który dziś pomija `.rxa`); render: klatka poprzedniego ticku i podklatka `floor(8·alpha)`, fallback na klatkę
    oryginału. Wycinek po W6; najpierw domknąć pytania otwarte raportu (granice id, układ `interp.dat`).
-5. **Proces** ([przegląd sesji 12–13](process/optimizer/reviews/2026-10-21-a74a6657.md)): `code-reviewer` zostaje
+5. **Proces** ([przegląd sesji 12–13](process/optimizer/reviews/2026-10-21-a74a6657.md)): `reviewer` (code review) zostaje
    (15 z 27 przeglądów zmieniło kod, 10 poprawek poprawności, 5,2% kosztu sesji). Do decyzji architekta: brief
-   recenzenta podaje, że testy przeszły; bez przeglądu małych diffów renderu lub danych. Wycinki `cpp-implementer`
+   recenzenta podaje, że testy przeszły; bez przeglądu małych diffów renderu lub danych. Wycinki `implementer`
    regularnie przekraczają ~600 linii (W4: ~720, 160k) — dzielić brief wcześniej.
 
 4. **Wycinki ruchu** ([ADR-0009](decisions/0009-movement.md); pola, przebiegi i testy T1–T16 w
    [przeglądzie](design/reviews/movement.md) §3–§12, który implementerzy czytają według briefu). Każdy ~600 linii
-   z testami, osobna gałąź `feat/movement-<wN>`, `code-reviewer` przed merge.
+   z testami, osobna gałąź `feat/movement-<wN>`, `reviewer` przed merge.
 
    | W | Cel | Pliki (główne) | Zależy od | Testy |
    |---|---|---|---|---|

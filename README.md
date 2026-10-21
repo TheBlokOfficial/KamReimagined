@@ -17,7 +17,7 @@ Biblioteki pobierają się i budują przy pierwszej konfiguracji. Gotowa gra to 
 
 ## Budowanie
 W CLion: otwórz katalog projektu i wybierz preset `debug`. Z terminala, z narzędziami CLion w `PATH`
-(ścieżki: [CLAUDE.md](CLAUDE.md#budowanie)):
+(ścieżki: [kontrakt projektu](.claude/project.md#verification)):
 ```
 cmake --preset debug
 cmake --build --preset debug
@@ -63,13 +63,12 @@ Opcje wiersza poleceń `kam_reimagined.exe`:
 | `docs/decisions/` | Rejestr decyzji (ADR) |
 | `docs/design/` | Notatki projektowe, rejestr odstępstw, przeglądy projektów |
 | `docs/research/` | Wiedza o oryginalnej grze, KaM Remake i bibliotekach |
-| `docs/workflow.md` | Zasady pracy: użytkownik, architekt, agenci |
-| `.claude/agents/` | Definicje subagentów Claude Code |
+| `.claude/project.md` | Kontrakt projektu: zasady, pipeline, weryfikacja, decyzje; silnik agentowy to plugin `stack` |
 
 ## Dokumentacja
 - [Roadmapa](docs/roadmap.md)
 - [Architektura](docs/architecture/overview.md)
-- [Workflow](docs/workflow.md)
+- [Kontrakt projektu](.claude/project.md)
 - [Decyzje](docs/decisions/)
 - [Odstępstwa od oryginału](docs/design/deviations.md)
 - [Rozpoznanie KaM Remake](docs/research/kam-remake/)

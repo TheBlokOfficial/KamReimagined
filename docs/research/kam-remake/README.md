@@ -10,7 +10,7 @@ Agentom podajemy tę ścieżkę w briefie. Nie budujemy jej, nie uruchamiamy i n
 checkout `c24539f`, który jest nowszy. Zmiany po r16397 wymienia sekcja `KaM Remake Beta r_____` na początku
 `Changelog.txt` w kopii referencyjnej; zachowanie z tych wpisów nie jest wzorcem, dopóki architekt go nie przyjmie.
 
-Raporty pisze agent `kam-researcher` (lub agenci badawczy). Odwołania `path:line` dotyczą repo KaM Remake.
+Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` dotyczą repo KaM Remake.
 
 | Raport | Temat |
 |---|---|
