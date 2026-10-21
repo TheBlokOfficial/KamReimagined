@@ -228,3 +228,13 @@ Zapisywane: UID grupy, `fNextOrder`, `fNextOrderForced`, `fOrder` (`woNone/Walk/
 - Wniosek o wykonaniu komendy ruchu wydanej tuż przed walką (Q4) pochodzi z czytania kodu, niezweryfikowany.
 - Znaczenie parametru czasu `SetActionStay(50, ...)` (ticki) przyjęto z nazwy parametru `aTimeToStay` - unverified.
 
+## Uzupełnienia (sesja 12)
+
+### L6 Członek w Stay(50) po obrocie a CheckOrderDone
+
+**Tak, jest bezczynny.** `IsIdle = (fTask = nil) and (fAction is TKMUnitActionStay) and not Stay.Locked` (`units\KM_Units.pas:2428-2431`); obrót robi `SetActionStay(50, uaWalk)`, a to `Create(..., aLocked=False)` (`units\KM_Units.pas:1806-1814`, `units\KM_UnitGroup.pas:1017-1022`). Pętla `goWalkTo` liczy `orderExecuted := orderExecuted and IsIdle and (OrderDone or pushbackLimitReached)` (`KM_UnitGroup.pas:1012`), więc **rozkaz grupy kończy się, gdy ostatni członek dojdzie na miejsce**, bez czekania na koniec 50 ticków pauzy. **Observable**: moment zakończenia rozkazu = dojście ostatniego członka, nie +50 ticków. Po wygaśnięciu `Stay(50)` `TKMUnitWarrior.UpdateState` zakłada kolejne `SetActionStay(50, uaWalk)` (`units\KM_UnitWarrior.pas:1123-1126`), a kierunek już się zgadza, więc nie ma ponownego obrotu.
+
+### L12 SEND_GROUP z dir poza -1..7
+
+Brak walidacji. Parser robi `groupOrder.Dir := TKMDirection(P[2]+1)` (zwykłe rzutowanie liczby na typ wyliczeniowy) i `Group.OrderWalk(Target, True, wtokMissionScript, Dir)` (`mission\KM_MissionScript_Standard.pas:627, 166`). `TKMDirection = (dirNA, dirN, dirNE, dirE, dirSE, dirS, dirSW, dirW, dirNW)` (`common\KM_Points.pas:8`), więc `dir` -1..7 daje 0..8 (-1 = `dirNA` = bez obrotu), a `dir` >= 8 lub < -1 daje wartość spoza typu. Dalszy skutek (indeks `UNIT_STILL_FRAMES[Direction]`, porównania `Direction <> Dir`, `SetDirection` ma `Assert(aValue <> dirNA)`) zależy od kontroli zakresu w kompilacji i **nie został ustalony** (unverified). **Zalecenie dla importu [Observable decyzja]**: odrzucić lub zacisnąć `dir` poza -1..7 z komunikatem; wierne zachowanie oryginału nie jest zdefiniowane.
+

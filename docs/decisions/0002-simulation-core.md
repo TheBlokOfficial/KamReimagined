@@ -51,7 +51,7 @@ z ref-countingiem, render czytający żywe obiekty, kontrola desynców tylko prz
    | Zasada | Opis |
    |---|---|
    | Fixed-point | `Fixed` z `core` (Q16.16) dla wyrażeń z Remake'a, weryfikowanych testami |
-   | Ruch na licznikach | pozycja w kaflu to całkowity `step ∈ [0, StepsPerTile)`; `Fixed` tylko do wyprowadzeń (render, hit-testy) |
+   | Ruch na licznikach | pozycja w kroku to całkowity `step ∈ [0, stepTotal]`, `stepTotal` per typ i kierunek kroku ([ADR-0009](0009-movement.md) pkt 1); `Fixed` tylko do wyprowadzeń (render, hit-testy) |
    | Odległości | kwadraty w int64 (helper `distSq`); Q16.16 zawija się przy mapach do 1024×1024 |
 
 5. **RNG:** counter-based, bez stanu globalnego. Szczegóły API i wektory KAT: [przegląd §3](../design/reviews/simulation-core.md).

@@ -30,7 +30,8 @@ Encje: [ADR-0002](0002-simulation-core.md) pkt 4–9. Wzorzec: [ADR-0007](0007-h
      `members[0]`). Klatka flagi = `tick − bornTick`, bez licznika inkrementowanego co tick; `bornTick` grup z misji
      daje klatkę 1 w pierwszym ticku gry, jak `fTicker` Remake'a (unit-placement.md, uzupełnienie O6).
    - Zajętość: per kafel slot jednostki + 1 (0 = wolny). Cache pochodny z puli: bez zapisu i hasha, odbudowa przy
-     wczytaniu, w debug porównanie z przebudową.
+     wczytaniu, w debug porównanie z przebudową. Od ADR-0009 pkt 1 liczona z kafla zarezerwowanego `next`, obok
+     cache wierzchołków przekątnych.
    - Przechodniość: cache flag per kafel (`walk`, `wolf`, `fish`, `crab`) z czystej funkcji kafla i jego otoczenia
      (flagi rogów z danych kafli, obiekt, wysokość, blokada kafla). `WalkConnect`: ID obszaru z flood filla po
      8 sąsiadach, przekątna tylko bez blokady przekątnej w obiekcie wspólnego rogu; 0 = nieprzechodni lub wyspa
@@ -38,8 +39,8 @@ Encje: [ADR-0002](0002-simulation-core.md) pkt 4–9. Wzorzec: [ADR-0007](0007-h
    - `World::insertUnit` i `World::insertGroup` wstawiają atomowo i pilnują niezmienników „zajętość ⇔ pula”
      i „`unit.group` ⇔ `group.members`”. Nie walidują miejsca.
    - Snapshot do interpolacji według ADR-0002 pkt 8; wstawienie ustawia `kNoInterpolate`.
-3. **Reguły rozstawienia** są czystymi funkcjami `sim` (posłużą też rekrutacji i rozkazom): spirala 51 offsetów
-   (`GetPositionFromIndex`), szyk grupy (`GetPositionInGroup2`) z całkowitą macierzą obrotu zamiast trygonometrii,
+3. **Reguły rozstawienia** są czystymi funkcjami `sim` (posłużą też rekrutacji i rozkazom): spirala offsetów
+   (`GetPositionFromIndex`; 51 w rozstawieniu, 256 w rozkazach, [ADR-0009](0009-movement.md) pkt 6), szyk grupy (`GetPositionInGroup2`) z całkowitą macierzą obrotu zamiast trygonometrii,
    wyszukanie miejsca (w mapie, przechodnie dla typu, wolne, ten sam `WalkConnect` co kafel żądany).
 4. **Wstawienie z misji:** jeden przebieg importu w kolejności komend pliku, z roboczą siatką zajętości
    i przechodniością przeliczaną po zmianach domów, więc jednostka postawiona wcześniej odrzuca późniejszy dom,

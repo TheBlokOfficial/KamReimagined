@@ -184,3 +184,17 @@ liczy lewą stronę pierwszą), (2) jeśli skręt, losowanie 2. Dla nas liczy si
 3. Czy wojownik może atakować zwierzę (tylko komentarz w `KM_UnitActionFight.pas:298`; nie badano wyboru celu).
 4. Skutek postawienia domu/pola pod chodzącym zwierzęciem w grze (z kodu: brak natychmiastowej śmierci; `tpCrab` komentarz sugeruje, że zablokowane kafle domu „fenced" pozwalają zwierzęciu przeżyć), `terrain/KM_Terrain.pas:3827`.
 5. Dokładna semantyka `KMSamePointF(a, b, eps)` (tolerancja po osi vs promień).
+
+## Uzupełnienia (sesja 12)
+
+### L9 Fazy TaskDie zwierzęcia
+
+Częściowo ustalone. `units/tasks/KM_UnitTaskDie.pas:59-116`, `units/KM_Units.pas:1098-1112`.
+
+| Faza | Co robi dla zwierzęcia | Tag | Źródło |
+|---|---|---|---|
+| 0 (jednostka widoczna) | `SetActionLockedStay(0, uaWalk)`: akcja trwa 1 `Execute` (licznik `Dec` -> `<= 0` -> `Done`), czyli 1 tick | Observable | `KM_UnitTaskDie.pas:69-70`, `KM_UnitActionStay.pas:117-121` |
+| 1 | zwierzę nie ma animacji śmierci (`fUnit is TKMUnitAnimal`): `SetActionLockedStay(0, uaWalk, False)`, znów 1 tick; sprite chodu stoi, brak sekwencji `uaDie`, brak dźwięku śmierci | Observable | `KM_UnitTaskDie.pas:80-82` |
+| 2 (else) | `CloseUnit` (zadanie zwalnia się, jednostka "zamknięta" i znika z dalszych `UpdateState`), potem zdarzenie skryptu `EventUnitAfterDied` | Observable | `KM_UnitTaskDie.pas:98-112` |
+
+Czyli sprite znika w fazie 2, **2 ticki po pierwszym wykonaniu fazy 0** (`UpdateState` zwierzęcia: `Action.Execute` -> `Done` -> `TaskDie.Execute`, jedna faza na tick). Brak animacji. Nie ustalono: (1) w którym ticku względem `Kill` wykonuje się faza 0 (zależy od `DoKill`/`fKillASAP`, `KM_Units.pas:1091-1096`, nie czytano), (2) kiedy dokładnie kafel jest zwalniany w siatce (`IsUnit`) - w `CloseUnit`/`DoKill`, nie czytano; do uzupełnienia, jeśli test W3 będzie tego wymagał.

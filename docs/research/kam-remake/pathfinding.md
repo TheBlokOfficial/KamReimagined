@@ -59,7 +59,7 @@ Koszt = całkowitoliczbowy, jednostka 0,1 kafla. `MovementCost(from,to)` (`PF:27
 
 ### Po zbudowaniu trasy
 
-- Brak wygładzania trasy. Istnieje `SmoothDiagSideStep` (wygładza zbędny uskok ukośny wokół zniknętej jednostki), ale nie jest nigdzie wołane (jedynie deklaracja i definicja): **martwy kod** (`WT:55, 415-451`; Grep po całym `WT`).
+- Brak wygładzania trasy w A*. `SmoothDiagSideStep` (wygładza zbędny uskok ukośny wokół zniknętej jednostki, `WT:415-451`) jest wołane przez chód na początku każdego kroku (`WT:1243`); zob. [unit-walk.md](unit-walk.md), uzupełnienie L2.
 - Jednostka w marszu może zmienić następny krok (uskok/omijanie, `ChangeStepTo`), co nie jest pathfindingiem (`WT:404-412`).
 
 ## Q3 Tryby i cele
@@ -222,3 +222,35 @@ Start musi być przechodni dla `fPass`, inaczej `MakeRoute` zwraca `False` od ra
 - `TryRouteFromCache` ignoruje wiek wpisu; czy to zamierzone (komentarz "TEMP") - bez znaczenia dla zachowania, ale cache wpływa na kształt (zachowanie zależne od historii zapytań). Dla naszego silnika decyzja: cache jako optymalizacja bez wpływu na wynik albo odtwarzanie efektu.
 - `RouteCanBeMade` z dystansem>0 sprawdza dwa warunki niezależnie (może przepuścić nieosiągalny cel): do potwierdzenia w grze (unverified).
 - Dla map 1024x1024: kopiec `Word`, tablica statyczna i brak limitu węzłów nie skalują się; wybór algorytmu (np. hierarchiczny) poza zakresem, ale kształt trasy musi zachować Q2.
+
+## Uzupełnienia (sesja 12)
+
+### L1 Kształt tras A* New przy remisach
+
+Skróty: `BH` = `utils\algorithms\BinaryHeap.pas`, `AN`, `PF` jak wyżej. Współrzędne: x w prawo, y w dół (jak kafle), start A = (0,0), cel B = przesunięcie. Prześledzenie wykonane **ręcznie** (bez uruchamiania kodu), na pustej, otwartej mapie, `fDistance=0`, bez kar, bez cache (cache tylko dla `GetLengthDiag - dystans > PATH_CACHE_MIN_DIST_TO_USE`, `PF:162`; na pierwszym zapytaniu pusty).
+
+**Dokładne reguły (pewne, z kodu):**
+
+| Element | Zachowanie | Tag | Źródło |
+|---|---|---|---|
+| Komparator | `HeapCmp(A,B) = A.Estim + A.CostTo < B.Estim + B.CostTo`, ściśle `<`, **bez drugiego klucza** (remis po H, po g i po kolejności wstawienia nie są rozróżniane). Wartości liczone na żywo z pól węzła | Internal | `AN:77-80` |
+| Wstawianie (`Push`) | element na końcu tablicy, wynurza się tylko gdy ściśle mniejszy od rodzica (rodzic `(pos-1) shr 1`) => nowy remisowy węzeł **nie wyprzedza** starszego | Internal | `BH:55-61, 102-120` |
+| Zdjęcie (`Pop`) | ostatni element trafia na korzeń, schodzi do liścia, **zawsze do mniejszego dziecka; przy remisie dzieci wygrywa PRAWE** (`not Cmp(lewe,prawe)`), potem wynurza się ściśle `<` | Internal | `BH:65-84, 123-144` |
+| Start | węzeł startowy nie trafia do kopca; jest `fMinN` pierwszej iteracji i od razu "zamknięty" | Internal | `AN:106-118` |
+| Sąsiedzi | `Y` zewnętrzna -1..+1, `X` wewnętrzna -1..+1: NW, N, NE, W, E, SW, S, SE; nowy węzeł dostaje `Parent` = rozwijany i jest wstawiany od razu w tej kolejności | Internal | `AN:121-137` |
+| Aktualizacja otwartego | tylko gdy `g(rozwijany)+koszt kroku < N.CostTo` (**ściśle**); zmieniane `Parent` i `CostTo`; **pozycja w kopcu nie jest korygowana** (`UpdateItem` zakomentowane) => klucz węzła w kopcu staje się nieaktualny i niższy niż jego miejsce, kopiec traci niezmiennik | Internal | `AN:144-157` |
+| Koniec | test `DestinationReached` na węźle zdjętym z kopca. Rodzic celu = **pierwszy rozwinięty** sąsiad dający optymalne `g` (remis kosztu nie zmienia rodzica) | Internal | `AN:116, 149` |
+| Heurystyka | dokładna (oktylna) na pustym terenie, więc każdy węzeł leżący na jakiejś optymalnej trasie ma `f = h(start)`; wszystkie takie węzły remisują | Internal | `PF:310-322` |
+
+**Wyniki prześledzenia:**
+
+| Cel | Trasa (kolejność kroków od startu) | Koszt | Pewność |
+|---|---|---|---|
+| (5,2) | E,E,E,SE,SE: `(0,0),(1,0),(2,0),(3,0),(4,1),(5,2)` | 58 | wysoka (ręczny ślad 11 zdjęć z kopca, w całości bez stale-kluczy: żadna aktualizacja otwartego węzła nie zaszła) |
+| (2,5) | S,S,S,SE,SE: `(0,0),(0,1),(0,2),(0,3),(1,4),(2,5)` | 58 | wysoka (ślad 9 zdjęć do `(1,4)`, bez aktualizacji otwartych węzłów; wynik rozstrzygają ściśle `<` i to, że `(1,4)` zostaje zdjęty przed `(2,4)`) |
+| (5,-2) | E,E,E,NE,NE: `(0,0),(1,0),(2,0),(3,0),(4,-1),(5,-2)` | 58 | **niska**: tu zachodzą aktualizacje otwartych węzłów (`(2,0)`, `(3,0)`, `(3,-1)`, `(4,-1)` dostają niższe `g` bez przesunięcia w kopcu), kopiec ma stale-klucze i zdjęto z niego węzły o `f=64` przed `f=58`. Wynik zależy od tego, że `(4,-1)` (zaktualizowany) został zdjęty przed `(4,-2)` (trasa alternatywna: NE,NE,E,E,E). Błąd arytmetyki w ~14 zdjęciach jest realny |
+| (-5,2) | nie prześledzono; ekstrapolacja: W,W,W,SW,SW (prosty sąsiad W jest wstawiany przed SW, jak E przed SE w (5,2)) | 58 | unverified |
+
+**Wniosek [Observable, z zastrzeżeniem]:** w śladach (5,2) i (2,5) trasa idzie **najpierw prosto po dłuższej osi, a przekątne są na końcu** (dwie ostatnie). Reguła mechaniczna: przy remisie `f` węzeł wstawiony wcześniej nie jest wyprzedzany (ściśle `<`), a prosty sąsiad (E=5., S=7.) jest wstawiany przed przekątnym (SE=8.). Nie jest to "przeplatanie". Dla celów w górę (NE=3. wstawiany przed E=5.) reguła ta działałaby odwrotnie (przekątne najpierw), ale w śladzie (5,-2) wygrywa przecież prosta gałąź przez stale-klucze; **kształt trasy dla celów w górę nie jest ustalony z pewnością**. **Pewne:** koszt trasy jest zawsze optymalny (58 w każdym śladzie), liczba kroków przekątnych = `min(|dx|,|dy|)`, a kształt jest deterministyczny (zależy tylko od kolejności sąsiadów i kopca, nie od RNG).
+
+**Rekomendacja dla testu:** kształt = funkcja repliki kopca (`BH`) + kolejności sąsiadów; jeśli silnik nie replikuje kopca, test powinien przypinać tylko koszt i liczbę przekątnych, a kształt zostawić jako decyzję projektową (C1). Dokładne potwierdzenie (5,-2) i (-5,2) wymaga uruchomienia repliki kopca w C++ (czytnik/test), nie ręcznego śladu.

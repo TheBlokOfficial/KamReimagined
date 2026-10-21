@@ -209,3 +209,59 @@ Odległość "octile" (`GetLengthDiag`): `max(ax,ay) + 0.41*min(ax,ay)` (`P:273-
 - Zweryfikowane: `Speed` w `RU:602` to `GetSpeed` = `Speed/240` (`RU:89`, `RU:436-440`). Akcja `Fight` jest tworzona jako `Locked=True` (`units/actions/KM_UnitActionFight.pas:66`), więc walczący blokujący nie jest pchany ani wymieniany; WalkTo obchodzi go jak zajętego robotnika (rozwiązanie Avoid, Q2 pkt 6).
 - Algorytm pathfindingu i `Route_MakeAvoid` - inny agent.
 - Zachowanie `UnitActionSteer` zwierząt - poza zakresem.
+
+## Uzupełnienia (sesja 12)
+
+### L2 Czy `SmoothDiagSideStep` jest wołane
+
+**Tak, jest wołane.** `unit-walk.md` ma rację; zdanie "martwy kod" w `pathfinding.md` Q2 "Po zbudowaniu trasy" jest błędne (Grep po `src` daje jedno wywołanie).
+
+| Fakt | Tag | Źródło |
+|---|---|---|
+| Wywołanie: `if not fDoExchange then SmoothDiagSideStep;` w `Execute`, wewnątrz bloku "jednostka dotarła na kafel" (`KMSamePointF(PositionF, węzeł, speed/2)`), po sprawdzeniu końca trasy i po pominięciu zdublowanego węzła, **przed** ustaleniem kierunku, `CheckForObstacle` i `DoUnitInteraction`. Czyli przy każdym rozpoczęciu kroku, a także w każdym ticku oczekiwania na wolny kafel (jednostka stoi na węźle, blok powtarza się) | Internal | `WT:1179, 1242-1243, 1307` |
+| Warunek 1: istnieje węzeł `+2` (`fNodePos+2 <= Count-1`) | Observable | `WT:427` |
+| Warunek 2: A=węzeł[pos], B=węzeł[pos+1], C=węzeł[pos+2]; A i C leżą w jednej kolumnie (`A.X=C.X`, `|A.Y-C.Y|=2`) i B ma inne X **albo** w jednym wierszu (`A.Y=C.Y`, `|A.X-C.X|=2`) i B ma inne Y, czyli B to "uskok" po przekątnej wokół środka | Observable | `WT:433-441` |
+| Kandydat = środek odcinka A-C (`(A.X,B.Y)` lub `(B.X,A.Y)`). Zamiana B := kandydat, gdy `fPass` (nie `GetEffectivePassability`) jest w `Passability` kafla **i** `not HasUnit(kandydat)`. Nie sprawdza `CanWalkDiagonally` ani blokad (kroki ortogonalne) | Observable | `WT:443-449` |
+| Efekt w grze: po uskoku wokół jednostki (`ChangeStepTo`, L3) trasa wraca do prostej linii, gdy tylko kafel zniknie z jednostką. Zwykły A* na pustym terenie takiego uskoku nie tworzy (28 > 20), więc to wygładzanie dotyczy wyłącznie tras zmienionych w marszu | Observable | `WT:419-426` |
+
+### L3 `ChangeStepTo` przy kroku bocznym i uniku
+
+Wywołania `ChangeStepTo`: tylko dwa, unik z wymianą (`IntSolutionDodge`, `WT:893`) i krok boczny (`IntSolutionSideStep`, `WT:985`). Inne zmiany trasy (Avoid, przeliczenie) budują nową listę.
+
+| Fakt | Tag | Źródło |
+|---|---|---|
+| Reguła: jeśli istnieje węzeł `+2` i `aPos.GetLengthDiag(węzeł[pos+2]) < 1.5` (czyli aPos sąsiaduje z nim, także po przekątnej), **węzeł[pos+1] jest zastępowany** przez aPos (trasa omija zablokowany kafel); w przeciwnym razie aPos jest **wstawiany** przed węzeł[pos+1] (`Insert(pos+1)`), a stary następny kafel zostaje kolejnym krokiem. Kierunek jednostki: natychmiast `KMGetDirection(PositionNext, aPos)` | Internal/Observable (jednostka obraca się twarzą do kafla bocznego od razu) | `WT:404-412` |
+| Ciągłość trasy (brak skoku > 1,5): **gwarantowana z konstrukcji kandydata**. Krok boczny: `FindSideStepPosition(Position, blokujący, węzeł[pos+2] lub 0,0, ...)` zwraca kafle (a) sąsiednie (8) względem `Position`, (b) w odległości `GetLengthDiag <= 1` od kafla blokującego (czyli ortogonalnie z nim sąsiednie; blokujący stoi na węźle[pos+1], `IntSolutionSideStep(opponent.Position)`), (c) przechodnie dla `GetEffectivePassability`, `CanWalkDiagonally`, `TileLock in [tlNone,tlFenced]` i **bez jednostki**. Zatem aPos sąsiaduje z `Position` i ze starym węzłem[pos+1], więc `Insert` zawsze daje ciągłą trasę `Position -> aPos -> stary następny -> ...` | Observable (jednostka robi krok w bok, potem wraca na trasę) | `WT:975-985`, `T:4051-4085`, `WT:1073` |
+| Wybór kafla: lista "najlepszych" = kandydaci sąsiadujący (<1,5) z węzłem `+2`; losowy element (`GetRandom`, RNG gry). Jeśli brak najlepszych: gdy `aOnlyTakeBest` (= ostatni krok boczny był mniej niż 2 węzły temu: `fNodePos - fLastSideStepNodePos < 2`) **brak kroku**, w przeciwnym razie losowy z wszystkich kandydatów (wtedy aPos nie sąsiaduje z `+2` i następuje `Insert`). Bez węzła `+2` lista najlepszych jest pusta (trzeci argument = 0,0), więc przy `fNodePos - fLastSideStepNodePos >= 2` wybierany jest losowy kandydat i wstawiany | Observable | `T:4071-4080`, `WT:975-978` |
+| Warunki podjęcia kroku bocznego: licznik kolizji `>= SIDESTEP_TIMEOUT=10`, nie w trakcie wymiany, blokujący nie stoi na `fWalkTo`, i co `SIDESTEP_FREQ=15` ticków od progu (`CheckInteractionFreq`); wariant "prawdziwa przeszkoda" (kafel nieprzechodni) wymusza próbę zawsze (timeout podany jako próg) | Observable | `WT:130, 970-972, 586-591` |
+| Po zmianie trasy `DoUnitInteraction` zwraca `False` i `Execute` kończy się w tym ticku **bez ruchu**; krok w bok zaczyna się w następnym ticku. W następnym ticku `SmoothDiagSideStep` (L2) może od razu cofnąć uskok, jeśli blokujący już zniknął z węzła | Observable | `WT:1071-1073, 1289-1290, 1243` |
+| Unik z wymianą (`IntSolutionDodge`): kandydat = kafel `Position + kierunek poprzedni/następny względem kierunku do węzła[pos+1]` (czyli dwa kafle przylegające do kierunku marszu, ukośne dla kroku prostego i ortogonalne dla przekątnego); stoi na nim jednostka idąca (`WalkTo`, nie w wymianie, nie w ruchu), której następny-następny punkt to nasz kafel (chce się z nami zamienić), wierzchołek wolny przy kroku ukośnym. Kandydat zawsze sąsiaduje z węzłem[pos+1] (±1 kierunek), więc `Replace/Insert` jest ciągłe. Wykonuje się wymiana (`fDoExchange=True`, przeciwnik też), a `ChangeStepTo(tempPos)` kieruje nas na jego kafel | Observable | `WT:862-895` |
+| Brak ochrony przed degeneracją: gdyby `aPos` = węzeł[pos+1] (duplikat), `Execute` pomija go (`Inc(fNodePos)`) | Internal | `WT:1235-1239` |
+
+### L4 Pierwsza zmiana pozycji (a) chód z zadania, (b) SEND_GROUP, (c) zwierzę po LockedStay(10)
+
+Numeracja: tick 1 = pierwszy `UpdateState` gry. "Zmiana pozycji" = pierwsza zmiana `PositionF` (sprite zaczyna się przesuwać). Zmiana zaokrąglonego kafla `Position` następuje później: `SetPositionRoundByPosF` wybiera `PositionNext`, gdy `|Next-PosF|² <= |Prev-PosF|²`, czyli po `k >= StepsPerTile/2` tickach ruchu (remis idzie do Next) (`U:1755-1763`). Rezerwacja kafla `PositionNext` (`Walk`) następuje w tym samym `Execute`, co pierwszy ruch (`WT:1303`).
+
+| Przypadek | Tick pierwszego ruchu `PositionF` | Uzasadnienie | Tag | Źródło |
+|---|---|---|---|---|
+| (a) chód utworzony przez zadanie (`fTask.Execute` woła `SetActionWalk...`) w ticku T | **T+1** | trasa liczona w konstruktorze akcji (`AssembleTheRoute`) w ticku T, w `UpdateState` zadanie wykonuje się **po** `fAction.Execute`, więc nowa akcja ma pierwszy `Execute` w następnym ticku. Pierwszy `Execute`: jednostka stoi na węźle 0 (test "dotarła" prawdziwy), `Inc(fNodePos)`, `Walk`, w tym samym wywołaniu `PositionF += 1/StepsPerTile` (lub `1/StepsPerTileDiag`, bez dodatkowego ticku na przekątną). Zakończenie `Stay`/innej akcji i start chodu zadania w tym samym ticku T (zadanie wykonuje się w tym samym `UpdateState`) nie dodaje opóźnienia. Jeśli zadanie tworzone jest dopiero w pierwszym `Execute` zadania po jego utworzeniu (np. nowe zadanie z poziomu `UpdateState` podklasy), dochodzi do tego tick opóźnienia zadania, czego tu nie badano (unverified) | Observable | `U:2652-2678`, `WT:196-213, 1179-1186, 1294-1323` |
+| (b) członek grupy po `SEND_GROUP` z misji | **tick 1** (jeśli `loc <> Position`; dla strzelców zawsze) | rozkaz jest wydawany po wczytaniu misji, przed tickiem 1 (`Group.OrderWalk(Target, True, wtokMissionScript, Dir)`), ustawia `fNextOrder`. W `TKMUnitWarrior.UpdateState` `TakeNextOrder` jest **przed** `inherited UpdateState`, więc `SetActionWalkToSpot` tworzy akcję i ta sama aktualizacja wywołuje jej pierwszy `Execute`: ruch w ticku 1. Tak samo każdy rozkaz marszu wydany przed ticku `UpdateState` jednostki w tym ticku (np. komenda gracza) idzie z ruchem w tym samym ticku. Uwaga: `UpdateState` jednostki wywołuje też `UpdateOrderTargets`, wcześniejsze kontrole stanu itd.; nie badano, czy w ticku 1 któraś z nich wychodzi wcześniej (unverified). Wariant: gdy bieżąca akcja nie daje się przerwać (`CanBeInterrupted`), rozkaz czeka. Wariant: jeśli akcja to już `WalkTo`, tylko `ChangeWalkTo` (bez nowej akcji) | Observable | `mission\KM_MissionScript_Standard.pas:161-166`, `units\KM_UnitWarrior.pas:888-927, 1098-1120` |
+| (c) zwierzę po `LockedStay(10)` | **tick 11** dla pierwszego kroku prostego, **tick 12** dla pierwszego kroku po przekątnej (zwierzę stworzone przed ticku 1) | `LockedStay(10)` ustawiany w konstruktorze zwierzęcia (`U:1274-1275`). `Stay.Execute` zmniejsza licznik i zwraca `Done` przy 10. wywołaniu (tick 10); w tym samym `UpdateState` `TKMUnitAnimal` tworzy `Steer` (`U:1098-1121`), ale go nie wykonuje; pierwszy `Execute` Steera w ticku 11: `firstStep`, `ChooseNextStep`, krok prosty rusza w tym samym wywołaniu (`SK:188-209`), krok ukośny kończy się `Exit` bez ruchu (L5) | Observable | `units\actions\KM_UnitActionStay.pas:97-122`, `units\KM_Units.pas:1098-1121, 1274-1275`, `units\actions\KM_UnitActionSteer.pas:144-209` |
+
+Dodatkowo: zwierzęta aktualizują się po wszystkich rękach (`simulation.md`, sekcja kolejności), więc w jednym ticku wygrywają o kafel z ręką `HAND_ANIMAL` ostatnie. `SK` = `units\actions\KM_UnitActionSteer.pas`.
+
+### L5 Steer: długość kroku i koszt wejścia na przekątną
+
+(Zwierzęta chodzą `Steer`, patrz też [animal-movement.md](animal-movement.md).)
+
+| Fakt | Tag | Źródło |
+|---|---|---|
+| Krok to dokładnie to samo co w `WalkTo`: `distance = GetEffectiveWalkSpeed(isDiag)` = `1/StepsPerTile` (prosto) lub `1/StepsPerTileDiag` (po przekątnej) **na osi**, `StepsPerTile = Round(1/Speed)`, `StepsPerTileDiag = Round(1,41/Speed)`, `Speed = dat.Speed/240`. Ruch ograniczony `Min(distance, |pozostało|)` na każdej osi, więc dojście jest dokładne | Observable | `SK:198-206`, `WT:1313-1321`, `res\KM_ResUnits.pas:446-461, 602-603` |
+| Test "dotarł" używa zawsze tolerancji prostego kroku/2 (`GetEffectiveWalkSpeed(False)/2`) | Internal | `SK:153-154` |
+| **Wejście na kafel ukośny kosztuje jeden dodatkowy tick** (tylko w `Steer`): w ticku dotarcia na kafel `ChooseNextStep` wybiera cel, `Walk` rezerwuje kafel, ustawia się kierunek, a gdy krok jest ukośny `Exit(arActContinues)` **bez ruchu**; wierzchołek (`IncVertex`) i pierwszy ruch są w następnym ticku. Krok prosty rusza w tym samym wywołaniu co dotarcie | Observable | `SK:176-196` |
+| Ticki na kafel (Steer): prosto = `StepsPerTile`; po przekątnej = `StepsPerTileDiag + 1`. Przykład `Speed=0,1` (`unit.dat` 24): 10 i `Round(14,1)+1 = 15`. W `WalkTo` krok ukośny kosztuje `StepsPerTileDiag` (bez +1), bo blok dotarcia nie wychodzi po wyborze kroku | Observable | `SK:184-185` vs `WT:1294-1323` |
+| Jeśli wierzchołek zajęty przez inną jednostkę (`not VertexUsageCompatible`), `Steer` czeka tick po ticku (`Exit(arActContinues)`, bez ruchu) | Observable | `SK:188-193` |
+| Kierunek zwierzęcia ustawiany natychmiast po wyborze celu (`KMGetDirection(Prev, Next)`), w ticku dotarcia | Observable | `SK:179` |
+| Uwaga: komentarz w tym kodzie (`SK:181-183`) wskazuje na poprawkę odbiegającą od typowego Remake (zwolnienie i ponowne zajęcie wierzchołka w jednym `Execute`); wartość "+1 tick" dotyczy tej wersji referencyjnej, zamrożonej wersji Remake'a nie sprawdzono (unverified) | Internal | `SK:181-185` |
+
+Wartości `Speed` zwierząt nadal z `units.dat` (poza zakresem).
