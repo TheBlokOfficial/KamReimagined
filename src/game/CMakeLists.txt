@@ -3,6 +3,7 @@ kr_add_module(game
         SOURCES
         src/application.cpp
         src/camera.cpp
+        src/data_file_policy.cpp
         src/fixed_step_loop.cpp
         src/mission_terrain.cpp
         src/mission_units.cpp
