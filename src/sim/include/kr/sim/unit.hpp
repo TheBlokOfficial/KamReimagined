@@ -157,7 +157,8 @@ namespace kr::sim {
                 ar.check(self.routeIndex <= self.route.size());
                 ar.check(self.status <= InteractionStatus::Waiting);
                 ar.check((self.flags & ~kKnownFlags) == 0);
-                ar.check(self.lastSideStep >= kNoSideStep && self.lastSideStep <= self.routeIndex);
+                ar.check(self.lastSideStep >= kNoSideStep &&
+                         self.lastSideStep <= static_cast<std::int32_t>(kMaxRouteLength));
                 for (const std::uint8_t code : self.route) {
                     ar.check(code < kDirectionCount);
                 }

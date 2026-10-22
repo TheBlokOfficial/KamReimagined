@@ -126,7 +126,11 @@ namespace kr::sim {
             if (index + 1 < walk.route.size()) {
                 const TilePos afterNext = neighbour(next, static_cast<Direction>(walk.route[index + 1]));
                 if (tile == afterNext) {
-                    // KaM Remake keeps the node twice and skips the copy on arrival.
+                    // KaM Remake keeps the node twice, so its node index past this step is one higher than
+                    // ours; lastSideStep follows to keep its index distances. It also stands one tick on
+                    // `tile` when it skips the copy: a one-off tick that is not visible (movement review
+                    // §5.3).
+                    walk.lastSideStep = std::max(walk.lastSideStep - 1, WalkAction::kNoSideStep);
                     *at = static_cast<std::uint8_t>(there);
                     walk.route.erase(at + 1);
                     unit.direction = there;
@@ -435,10 +439,13 @@ namespace kr::sim {
             return InteractionResult::Pass;
         }
         const TilePos tile = (fromBest ? best : all)[static_cast<std::size_t>(context.random.below(count))];
+        // Set first: changeStepTo corrects it when it skips a node.
+        const std::int32_t previousSideStep = walk.lastSideStep;
+        walk.lastSideStep = walk.routeIndex;
         if (!changeStepTo(context.unit, walk, tile)) {
+            walk.lastSideStep = previousSideStep;
             return InteractionResult::Pass;
         }
-        walk.lastSideStep = walk.routeIndex;
         markTrying(walk);
         return InteractionResult::Wait;
     }
