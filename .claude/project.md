@@ -84,13 +84,14 @@ checklist: none
   zawisnąć bez limitu czasu). Do `cmake --preset debug` dodać
   `-DFETCHCONTENT_SOURCE_DIR_<NAZWA>=D:/Projekty/KamReimagined/build/debug/_deps/<nazwa>-src` dla ZLIB, GLFW, STB,
   YYJSON i CATCH2.
-- Szybki zestaw w trakcie pracy: `ctest --preset debug -LE slow` (ok. 16 s). Testy kampanii z tagiem `[slow]` (ok.
-  160 s) biegną tylko w pełnym `check`, raz na wycinek przed merge. Wyjście `ctest` do pliku w `$env:TEMP`, czytać
-  podsumowanie i błędy.
+- Szybki zestaw w trakcie pracy: `ctest --preset debug -LE slow` (ok. 16 s). Pełny `ctest --preset debug` biegnie
+  równolegle (4 zadania, preset) i trwa ok. 85–100 s; dolną granicę wyznaczają dwa testy kampanii `[slow]`. Pełny zestaw
+  raz na wycinek przed merge. Katalog builda spoza presetu: `ctest --test-dir <katalog> -j 4`. Wyjście `ctest` do
+  pliku w `$env:TEMP`, czytać podsumowanie i błędy.
 - Równoległe buildy w jednym checkoucie lub worktree: każdy agent we własnym katalogu,
   `cmake --preset debug -B build/<nazwa>`.
-- Testy uruchamiać z `mingw\bin` w `PATH`; bez niego system pokazuje okno o braku `libwinpthread-1.dll`, które
-  blokuje agenta.
+- Gra i testy mają `libwinpthread-1.dll` obok exe (`cmake/KrRuntime.cmake`); `mingw\bin` w `PATH` jest potrzebny do
+  builda, nie do uruchomienia testów.
 
 ## Definition of done
 
