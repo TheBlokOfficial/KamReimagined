@@ -84,9 +84,9 @@ namespace {
         return makeWorld(shippedRules());
     }
 
-    // A high push threshold keeps an idle blocker where it stands; high dodge and side-step thresholds keep
-    // the walker on its route.
-    World makeWorldWithoutPush() {
+    // High push, dodge and side-step thresholds: an idle blocker stays where it stands and the walker stays
+    // on its route, so only the rows that wait and count decide.
+    World makeWorldWithoutSolutions() {
         kr::data::InteractionRules rules = shippedRules();
         rules.push = 1000;
         rules.dodge.after = 1000;
@@ -148,7 +148,7 @@ namespace {
     };
 
     ForcedScenario forcedScenario() {
-        World world = makeWorldWithoutPush();
+        World world = makeWorldWithoutSolutions();
         const EntityId<Unit> blocked = place(world, {3, 2});
         place(world, {3, 1});
         const EntityId<Unit> walker = place(world, {2, 2});
@@ -165,7 +165,7 @@ namespace {
 // T8 (movement review §12): walkers meeting head-on agree in tick t and swap in t+1; the wait count is
 // reset.
 TEST_CASE("Walkers meeting head-on exchange in the tick after agreeing", "[sim][unit][interaction]") {
-    World world = makeWorldWithoutPush();
+    World world = makeWorldWithoutSolutions();
     const EntityId<Unit> west = place(world, {2, 2});
     const EntityId<Unit> east = place(world, {3, 2});
     const std::vector<Direction> toEast{Direction::E};
@@ -216,7 +216,7 @@ TEST_CASE("A walker behind an animal waits without counting", "[sim][unit][inter
 
 // T8: a walker blocked by a unit no row resolves reports Waiting at count 40.
 TEST_CASE("A blocked walker reports Waiting at wait count 40", "[sim][unit][interaction]") {
-    World world = makeWorldWithoutPush();
+    World world = makeWorldWithoutSolutions();
     const EntityId<Unit> walker = place(world, {2, 2});
     place(world, {3, 2});
     const std::vector<Direction> toEast{Direction::E};
@@ -252,7 +252,7 @@ TEST_CASE("A walker waits for an occupied vertex without counting", "[sim][unit]
 
 // Movement review I2 row 0b: a tile reserved by a unit that has not arrived yet is waited for, uncounted.
 TEST_CASE("A walker waits for a reserved tile without counting", "[sim][unit][interaction]") {
-    World world = makeWorldWithoutPush(); // the arrived unit stays as an ordinary blocker
+    World world = makeWorldWithoutSolutions(); // the arrived unit stays as an ordinary blocker
     const EntityId<Unit> arriving = place(world, {4, 2});
     const EntityId<Unit> walker = place(world, {2, 2});
     const std::vector<Direction> west{Direction::W};
@@ -294,7 +294,7 @@ TEST_CASE("A walker behind a unit stepping off the tile counts from the first ti
 // KaM Remake CanBeInterrupted: a walk that agreed to an exchange keeps it. A group order given then waits
 // for the swap, and redirects the member in the step it has started.
 TEST_CASE("A group order waits for an agreed exchange", "[sim][unit][interaction][group]") {
-    World world = makeWorldWithoutPush();
+    World world = makeWorldWithoutSolutions();
     const std::array<World::MemberPlacement, 1> members{{{.type = kSerf, .tile = {3, 2}, .condition = 100}}};
     const EntityId<kr::sim::Group> group = world.insertGroup(0, Direction::S, 1, members);
     REQUIRE_FALSE(group.empty());
@@ -388,7 +388,7 @@ TEST_CASE("A walker forces an exchange with a Waiting blocker", "[sim][unit][int
 
 // Movement review §5.1: nothing exchanges with a unit that has no walk; without the push it stays put.
 TEST_CASE("An idle blocker is never exchanged with", "[sim][unit][interaction]") {
-    World world = makeWorldWithoutPush();
+    World world = makeWorldWithoutSolutions();
     const EntityId<Unit> walker = place(world, {2, 2});
     const EntityId<Unit> idle = place(world, {3, 2});
     const std::vector<Direction> toEast{Direction::E, Direction::E};
@@ -404,7 +404,7 @@ TEST_CASE("An idle blocker is never exchanged with", "[sim][unit][interaction]")
 // Movement review §5.1: the count ends with the step the walker finally takes; the status stays, as in KaM
 // Remake, until an exchange or a new walk resets it.
 TEST_CASE("A step taken resets the wait count but keeps the status", "[sim][unit][interaction]") {
-    World world = makeWorldWithoutPush();
+    World world = makeWorldWithoutSolutions();
     const EntityId<Unit> blocker = place(world, {3, 2});
     const EntityId<Unit> walker = place(world, {2, 2});
     const std::vector<Direction> toEast{Direction::E, Direction::E};
@@ -426,7 +426,7 @@ TEST_CASE("A step taken resets the wait count but keeps the status", "[sim][unit
 // Movement review §5.1: a Waiting walker that waits on without counting (rows 0a-0c) stays Waiting, so
 // others may still force an exchange with it.
 TEST_CASE("A Waiting walker stays Waiting while it waits without counting", "[sim][unit][interaction]") {
-    World world = makeWorldWithoutPush();
+    World world = makeWorldWithoutSolutions();
     const EntityId<Unit> blocker = place(world, {3, 2});
     const EntityId<Unit> walker = place(world, {2, 2});
     const std::vector<Direction> toEast{Direction::E, Direction::E};
@@ -451,7 +451,7 @@ TEST_CASE("Interaction state survives a save and load mid-escalation", "[sim][un
     World& world = scenario.world;
     const auto checkpoint = [&world] {
         const auto bytes = saveState(world);
-        World loaded = makeWorldWithoutPush();
+        World loaded = makeWorldWithoutSolutions();
         REQUIRE(loadState(bytes, loaded) == kr::core::ReadError::None);
         CHECK(saveState(loaded) == bytes);
         REQUIRE(hashOfState(loaded) == hashOfState(world));
@@ -729,6 +729,28 @@ TEST_CASE("A side-stepping walker rejoins its route and reaches the goal", "[sim
     }
     CHECK(onRoute);
     CHECK(unitOf(jam.world, jam.walker).tile == TilePos{5, 2});
+}
+
+// unit-walk.md Q2 row 7: a side step onto the node after next skips a node, which KaM Remake keeps twice, so
+// the index distance to the last side step stays 2 and the next one may take a tile that is not next to the
+// node after next.
+TEST_CASE("A side step that skips a node leaves the next one a random tile", "[sim][unit][interaction]") {
+    World world = makeWorldWithSideSteps();
+    place(world, {3, 2});
+    place(world, {4, 1});
+    place(world, {4, 0}); // the only tile next to the node after next, (5,0)
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const std::vector<Direction> route{Direction::E, Direction::N, Direction::E, Direction::NE};
+    REQUIRE(world.walkUnit(walker, route));
+    tick(world, 11);
+    REQUIRE(walkOf(world, walker).route.size() == 3); // NE replaced E and N
+    CHECK(walkOf(world, walker).lastSideStep == -1);
+    for (int i = 0; i < 60 && walkOf(world, walker).lastSideStep == -1; ++i) {
+        world.tick();
+    }
+    CHECK(walkOf(world, walker).lastSideStep == 1);
+    tick(world, 1);
+    CHECK(unitOf(world, walker).next == TilePos{4, 2});
 }
 
 // unit-walk.md L2/L3: the tick after the route change the blocker is gone, so the jog is smoothed away and
