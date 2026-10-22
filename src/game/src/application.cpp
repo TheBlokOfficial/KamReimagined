@@ -1,5 +1,6 @@
 #include "game_input.hpp"
 #include "game_session.hpp"
+#include "game_ui.hpp"
 #include "map_view.hpp"
 
 #include <kr/core/version.hpp>
@@ -23,6 +24,7 @@
 #include <kr/game/data_file_policy.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/game/terrain_editor.hpp>
+#include <kr/game/ui_scale.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
@@ -57,6 +59,8 @@ namespace kr::game {
         constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
         static_assert(kMaxMapEdge <= sim::Terrain::kMaxEdge,
                       "--map-size must stay inside the simulation's maps");
+        // Far above any window (an 8K framebuffer gives S = 7); only keeps the value an int.
+        constexpr std::int64_t kMaxUiScaleOption = 64;
 
         std::optional<std::int64_t> parsePositive(std::string_view text) noexcept {
             std::int64_t value = 0;
@@ -134,8 +138,14 @@ namespace kr::game {
             std::int64_t m_refreshStartNs = 0;
         };
 
-        std::string editStatus(const TerrainEditor& editor, const std::optional<render::TerrainPick>& hover,
-                               const sim::TerrainView& terrain) {
+        // The editor's mode only shows with --terrain-editor; the hovered tile always does.
+        std::string editStatus(const GameInput& input, const sim::TerrainView& terrain) {
+            const std::optional<render::TerrainPick>& hover = input.hover();
+            if (!input.terrainEditorEnabled()) {
+                return hover ? "tile " + std::to_string(hover->tileX) + "," + std::to_string(hover->tileY)
+                             : std::string("no tile");
+            }
+            const TerrainEditor& editor = input.editor();
             std::string status = "mode " + std::string(toString(editor.mode())) + " [H/K] | kind " +
                                  std::string(paintKindName(editor.paintKind())) + " [Q/E]";
             if (!hover) {
@@ -556,18 +566,61 @@ namespace kr::game {
             return world;
         }
 
+        // The hand the player commands (ADR-0010 point 5): --hand N when a human controls it, else the first
+        // hand a human controls, else 0.
+        std::uint8_t chooseLocalHand(const sim::World& world, std::optional<std::uint8_t> requested) {
+            const auto isHuman = [&world](std::size_t hand) {
+                return world.handController(static_cast<std::uint8_t>(hand)) == sim::HandController::Human;
+            };
+            std::uint8_t first = 0;
+            for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+                if (isHuman(hand)) {
+                    first = static_cast<std::uint8_t>(hand);
+                    break;
+                }
+            }
+            if (requested && *requested < kMaxPlayers && isHuman(*requested)) {
+                return *requested;
+            }
+            if (requested) {
+                std::fprintf(stderr, "warning: --hand %u is not controlled by a human; using hand %u\n",
+                             static_cast<unsigned>(*requested), static_cast<unsigned>(first));
+            }
+            return first;
+        }
+
+        // Where the world and the UI go in a framebuffer: S and the map view right of the 224 * S px panel.
+        // Without UI the world has the whole window.
+        struct FrameLayout {
+            int scale = 1;
+            MapRect map;
+            bool scaleClamped = false; // --ui-scale was cut
+        };
+
+        FrameLayout makeLayout(platform::FramebufferSize framebuffer, bool hasUi,
+                               std::optional<int> requestedScale) {
+            if (!hasUi) {
+                return {1, mapRect(framebuffer), false};
+            }
+            const UiScaleResult scale = uiScale(framebuffer.width, framebuffer.height, requestedScale);
+            return {scale.scale, mapRect(framebuffer, kPanelWidth * scale.scale), scale.clamped};
+        }
+
         class Application {
         public:
-            Application(platform::Window window, const ApplicationOptions& options, GameSession session)
+            Application(platform::Window window, const ApplicationOptions& options, GameSession session,
+                        std::optional<GameUi> ui, const GameInput::Options& inputOptions)
                 : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
-                  m_session(std::move(session)),
-                  m_input(m_session.world().terrainView(), mapRect(m_window.framebufferSize())) {}
+                  m_session(std::move(session)), m_ui(std::move(ui)),
+                  m_layout(makeLayout(m_window.framebufferSize(), m_ui.has_value(), options.uiScale)),
+                  m_input(m_session.world().terrainView(), m_layout.map, inputOptions) {}
 
             int run() {
                 std::int64_t previousNs = m_clock.nowNs();
                 std::int64_t frames = 0;
                 while (!m_window.shouldClose()) {
                     m_window.pollEvents();
+                    updateLayout();
 
                     const std::int64_t nowNs = m_clock.nowNs();
                     const std::int64_t elapsedNs = nowNs - previousNs;
@@ -578,18 +631,20 @@ namespace kr::game {
                         m_window.requestClose();
                     }
                     m_input.update(input, static_cast<float>(elapsedNs) * 1.0e-9F,
-                                   m_session.world().terrainView(), mapRect(m_window.framebufferSize()));
+                                   m_session.world().terrainView(), m_layout.map);
                     if (m_session.advance(elapsedNs, [this] { return m_input.commandForTick(); })) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
+                    }
+                    if (m_ui) {
+                        m_ui->showCursor(m_window, cursorKind(input), m_layout.scale);
                     }
 
                     render();
                     m_window.swapBuffers();
 
                     ++frames;
-                    m_title.onFrame(
-                        m_window, nowNs, m_session.world().tickCount(),
-                        editStatus(m_input.editor(), m_input.hover(), m_session.world().terrainView()));
+                    m_title.onFrame(m_window, nowNs, m_session.world().tickCount(),
+                                    editStatus(m_input, m_session.world().terrainView()));
                     if (m_options.maxFrames && frames >= *m_options.maxFrames) {
                         break;
                     }
@@ -604,13 +659,39 @@ namespace kr::game {
                        std::to_string(version.minor) + "." + std::to_string(version.patch);
             }
 
+            // S and the map view of this frame, from the framebuffer as it is after polling the events.
+            void updateLayout() {
+                m_layout = makeLayout(m_window.framebufferSize(), m_ui.has_value(), m_options.uiScale);
+                if (m_layout.scaleClamped && m_layout.scale != m_warnedScale) {
+                    m_warnedScale = m_layout.scale;
+                    std::fprintf(stderr,
+                                 "warning: --ui-scale %d would leave the window below %dx%d logical pixels; "
+                                 "using %d\n",
+                                 *m_options.uiScale, kUiMinLogicalWidth, kUiMinLogicalHeight, m_layout.scale);
+                }
+            }
+
+            // Drag while the middle button moves the map, a scroll arrow at a window edge, else the arrow.
+            [[nodiscard]] CursorKind cursorKind(const platform::Input& input) const {
+                if (m_input.camera().dragging) {
+                    return CursorKind::Drag;
+                }
+                const render::Viewport window{m_layout.map.x + m_layout.map.size.width,
+                                              m_layout.map.size.height};
+                return edgeScrollCursor(edgeScroll(input, window));
+            }
+
             void render() {
                 const platform::FramebufferSize size = m_window.framebufferSize();
                 glViewport(0, 0, size.width, size.height);
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
-                    m_session.draw(mapRect(size), m_input.camera().terrainCamera(), m_input.hover());
+                    m_session.draw(m_layout.map, m_input.camera().terrainCamera(), m_input.hover());
+                    // After the world, with its own whole-window viewport.
+                    if (m_ui) {
+                        m_ui->draw({size.width, size.height}, m_layout.scale);
+                    }
                 }
             }
 
@@ -619,6 +700,9 @@ namespace kr::game {
             platform::Clock m_clock;
             TitleStats m_title;
             GameSession m_session;
+            std::optional<GameUi> m_ui; // empty: a UI file is missing, the world has the whole window
+            FrameLayout m_layout;       // S and the map view, set every frame
+            int m_warnedScale = 0;
             GameInput m_input;
         };
 
@@ -750,6 +834,42 @@ namespace kr::game {
                 result.options.smoothUnits = true;
                 continue;
             }
+            if (arg == "--terrain-editor") {
+                result.options.terrainEditor = true;
+                continue;
+            }
+            if (arg == "--ui-scale") {
+                const auto scale = hasValue ? parsePositive(args[++i]) : std::nullopt;
+                if (!scale || *scale > kMaxUiScaleOption) {
+                    result.error = "--ui-scale needs an integer in 1.." + std::to_string(kMaxUiScaleOption);
+                    if (hasValue) {
+                        result.error += ", got '" + std::string(args[i]) + "'";
+                    }
+                    return result;
+                }
+                result.options.uiScale = static_cast<int>(*scale);
+                continue;
+            }
+            if (arg == "--lang") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--lang needs a language code of the KaM Remake's locales.txt";
+                    return result;
+                }
+                result.options.language = std::string(args[++i]);
+                continue;
+            }
+            if (arg == "--hand") {
+                const auto hand = hasValue ? parseUnsigned(args[++i]) : std::nullopt;
+                if (!hand || *hand >= kMaxPlayers) {
+                    result.error = "--hand needs a hand number in 0.." + std::to_string(kMaxPlayers - 1);
+                    if (hasValue) {
+                        result.error += ", got '" + std::string(args[i]) + "'";
+                    }
+                    return result;
+                }
+                result.options.hand = static_cast<std::uint8_t>(*hand);
+                continue;
+            }
             result.error = "unknown argument '" + std::string(arg) + "'";
             return result;
         }
@@ -775,6 +895,7 @@ namespace kr::game {
             std::fprintf(stderr, "error: %s\n", error.c_str());
             return 1;
         }
+        auto uiAssets = loadUiAssets(resolveKamDir(options), options.language);
         auto created =
             platform::Window::create(kInitialWidth, kInitialHeight, std::string(core::engineName()));
         if (!created.ok()) {
@@ -793,18 +914,26 @@ namespace kr::game {
         }
         auto sprites = createWorldSpriteLayer(*assets);
         if (sprites) {
-            sprites->setTeamColors(start->playerColors);
+            // The two selection flag colours behind the players' (ADR-0010 point 9).
+            sprites->setTeamColors(render::withSelectionColors(start->playerColors));
+        }
+        std::optional<GameUi> ui;
+        if (uiAssets) {
+            ui = GameUi::create(std::move(*uiAssets), assets->houses);
         }
         const std::uint64_t matchSeed = options.matchSeed ? *options.matchSeed : drawMatchSeed();
         std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
         sim::World world = buildWorld(*start, *assets, matchSeed);
+        const std::uint8_t localHand = chooseLocalHand(world, options.hand);
         data::UnitDatFile unitDat = std::move(assets->unitDat);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU
         GameSession session(std::move(*terrainRenderer.renderer), std::move(sprites), options,
                             std::move(world), std::move(start->look), std::move(unitDat));
-        Application application(std::move(*created.window), options, std::move(session));
+        const GameInput::Options inputOptions{.localHand = localHand, .terrainEditor = options.terrainEditor};
+        Application application(std::move(*created.window), options, std::move(session), std::move(ui),
+                                inputOptions);
         return application.run();
     }
 

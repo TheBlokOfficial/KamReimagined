@@ -118,6 +118,7 @@ kr_add_tests(game
         game/camera_test.cpp
         game/data_file_policy_test.cpp
         game/terrain_editor_test.cpp
+        game/ui_scale_test.cpp
         game/original_map_test.cpp
         game/mission_houses_test.cpp
         game/mission_units_test.cpp

@@ -289,3 +289,38 @@ TEST_CASE("the middle mouse button drags the map", "[game][camera]") {
     CHECK(camera.centreX == 63.0F);
     CHECK_FALSE(camera.dragging);
 }
+
+// ADR-0010 point 5: with a side panel the edge band belongs to the window, the wheel and a drag start to the
+// map view, and the UI can take the mouse from both.
+TEST_CASE("a side panel shifts the pointer for the wheel and the drag but not the edge band",
+          "[game][camera]") {
+    constexpr kr::game::CameraPlacement kPanel{224, {864, 480}, false}; // 640 px of map right of the panel
+    Input input;
+    input.onPointerMoved({0.0F, 240.0F}); // the window's left edge, over the panel
+    Camera edge{40.0F, 40.0F, 1.0F};
+    updateCamera(edge, input, 0.1F, kMap128, kSmallView, kPanel);
+    CHECK(edge.centreX == Approx(38.5F));
+
+    input.onPointerMoved({100.0F, 240.0F}); // over the panel: no wheel, no drag
+    input.onScroll({0.0F, 3.0F});
+    input.onMouseButton(MouseButton::Middle, true);
+    Camera overPanel{64.0F, 64.0F, 1.0F};
+    updateCamera(overPanel, input, 0.0F, kMap128, kSmallView, kPanel);
+    CHECK(overPanel.zoom == 1.0F);
+    CHECK_FALSE(overPanel.dragging);
+
+    input.beginFrame();
+    input.onMouseButton(MouseButton::Middle, false);
+    input.onPointerMoved({224.0F + 320.0F, 240.0F}); // the middle of the map view
+    input.onScroll({0.0F, 3.0F});
+    Camera onMap{64.0F, 64.0F, 1.0F};
+    updateCamera(onMap, input, 0.0F, kMap128, kSmallView, kPanel);
+    CHECK(onMap.zoom > 1.0F);
+    CHECK(onMap.centreX == Approx(64.0F)); // the pointer is at the view centre, so the zoom keeps it
+
+    input.beginFrame();
+    input.onScroll({0.0F, 3.0F});
+    Camera captured{64.0F, 64.0F, 1.0F};
+    updateCamera(captured, input, 0.0F, kMap128, kSmallView, {224, {864, 480}, true});
+    CHECK(captured.zoom == 1.0F);
+}
