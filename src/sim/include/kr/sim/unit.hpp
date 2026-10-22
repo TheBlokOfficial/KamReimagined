@@ -128,7 +128,7 @@ namespace kr::sim {
         std::int32_t newDistance100 = kNoGoal;
         // Interaction state (movement review §5.2): ticks blocked on this node by the counting rows, reset
         // by a step taken.
-        std::uint16_t interactionCount = 0;
+        std::uint32_t interactionCount = 0;
         InteractionStatus status = InteractionStatus::None;
         std::uint8_t flags = 0;
         // routeIndex of the last side step (row 7): one taken less than 2 nodes ago leaves only the tiles

@@ -38,7 +38,7 @@ namespace kr::sim {
         // The wait count the rows compare with their thresholds: the larger of the walker's and its walking
         // opponent's, so two blocked walkers escalate together; only the walker's own while its goal is
         // blocked (movement review I4).
-        std::uint16_t highest;
+        std::uint32_t highest;
         // The one UnitMove stream of the walker's update (movement review §5.4).
         core::RandomStream& random;
     };
@@ -59,7 +59,7 @@ namespace kr::sim {
         }
 
         // The wait count that decides (InteractionContext::highest).
-        [[nodiscard]] std::uint16_t decidingCount(const WalkAction& walk,
+        [[nodiscard]] std::uint32_t decidingCount(const WalkAction& walk,
                                                   const WalkAction* opponentWalk) noexcept {
             const bool destBlocked = (walk.flags & WalkAction::kDestBlocked) != 0;
             return opponentWalk != nullptr && !destBlocked
@@ -103,7 +103,7 @@ namespace kr::sim {
 
         // KaM Remake CheckInteractionFreq: first at `after`, then every `every` counts. Empty rules never
         // fire.
-        [[nodiscard]] constexpr bool checkFreq(std::uint16_t count,
+        [[nodiscard]] constexpr bool checkFreq(std::uint32_t count,
                                                data::RepeatingThreshold threshold) noexcept {
             return threshold.every > 0 && count >= threshold.after &&
                    (count - threshold.after) % threshold.every == 0;
@@ -364,7 +364,7 @@ namespace kr::sim {
             }
             return InteractionResult::Wait;
         }
-        if (walk.interactionCount < std::numeric_limits<std::uint16_t>::max()) {
+        if (walk.interactionCount < std::numeric_limits<std::uint32_t>::max()) {
             ++walk.interactionCount;
         }
         return InteractionResult::Wait;
@@ -582,7 +582,7 @@ namespace kr::sim {
             walk.status = InteractionStatus::Waiting;
         }
         // Saturates: a walker with its goal blocked waits without limit.
-        if (walk.interactionCount < std::numeric_limits<std::uint16_t>::max()) {
+        if (walk.interactionCount < std::numeric_limits<std::uint32_t>::max()) {
             ++walk.interactionCount;
         }
         return InteractionResult::Wait;

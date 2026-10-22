@@ -1031,7 +1031,7 @@ TEST_CASE("Avoid fires again at wait counts 60 and 110", "[sim][unit][interactio
         const EntityId<Unit> blocker = place(world, {3, 5});
         const EntityId<Unit> walker = place(world, {1, 5});
         REQUIRE(world.walkUnit(walker, std::vector<Direction>(5, Direction::E)));
-        const auto countIs = [&](int count) {
+        const auto countIs = [&](std::uint32_t count) {
             return tickUntil(world, 300, [&] { return walkOf(world, walker).interactionCount == count; });
         };
         REQUIRE(countIs(busyFromCount));
