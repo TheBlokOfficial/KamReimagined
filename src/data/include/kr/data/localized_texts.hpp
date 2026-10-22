@@ -1,0 +1,59 @@
+#pragma once
+
+#include <kr/data/libx_file.hpp>
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace kr::data {
+
+    // Language lookup order of KaM Remake: the chosen language, its fallback from locales.txt (only
+    // cze <-> svk have one), then English. Codes are not repeated. Empty when `languageCode` is not listed.
+    [[nodiscard]] std::vector<std::string> languageChain(const LocaleList& locales,
+                                                         std::string_view languageCode);
+
+    // Texts of one chosen language with the fallbacks applied, looked up by Remake id.
+    class LocalizedTexts {
+    public:
+        LocalizedTexts() = default;
+        // `chain` in lookup order, first the chosen language.
+        explicit LocalizedTexts(std::vector<TextLibrary> chain) : m_chain(std::move(chain)) {}
+
+        // The first non-empty text along the chain; otherwise the visible error text
+        // `~~~String <id> out of range!~~~` that Remake shows.
+        [[nodiscard]] std::string text(std::uint32_t id) const;
+
+        // nullptr when no language has the text.
+        [[nodiscard]] const std::string* find(std::uint32_t id) const noexcept;
+
+    private:
+        std::vector<TextLibrary> m_chain;
+    };
+
+    enum class LocalizedTextsError : std::uint8_t {
+        None,
+        CannotReadLocales, // <dataDir>/locales.txt missing or unreadable
+        UnknownLanguage,   // the code is not listed in locales.txt
+        CannotReadLibrary, // a text.<code>.libx of the language chain is missing or unreadable
+    };
+
+    [[nodiscard]] std::string_view toString(LocalizedTextsError error) noexcept;
+
+    struct LocalizedTextsResult {
+        LocalizedTextsError error = LocalizedTextsError::None;
+        std::string detail;   // file or language code the error is about
+        LocalizedTexts texts; // meaningful only when ok()
+
+        [[nodiscard]] bool ok() const noexcept { return error == LocalizedTextsError::None; }
+    };
+
+    // Loads the texts of `languageCode` from a KaM Remake `data` directory: locales.txt and, for every
+    // language of its chain, text/text.<code>.libx.
+    [[nodiscard]] LocalizedTextsResult loadLocalizedTexts(const std::filesystem::path& dataDir,
+                                                          std::string_view languageCode);
+
+}

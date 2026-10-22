@@ -34,7 +34,11 @@ kr_add_tests(data
         data/units_kam_remake_test.cpp
         data/unit_types_test.cpp
         data/unit_types_kam_remake_test.cpp
-        data/palette_colors_test.cpp)
+        data/palette_colors_test.cpp
+        data/fntx_reader_test.cpp
+        data/fntx_kam_remake_test.cpp
+        data/libx_reader_test.cpp
+        data/libx_kam_remake_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
