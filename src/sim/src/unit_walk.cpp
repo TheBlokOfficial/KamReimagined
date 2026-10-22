@@ -196,6 +196,10 @@ namespace kr::sim {
         if (walk.routeIndex >= walk.route.size()) {
             return false;
         }
+        // Also in every tick of a wait, so a side step is undone as soon as the unit it went around is gone.
+        if ((walk.flags & WalkAction::kDoExchange) == 0) {
+            smoothDiagSideStep(unit, walk);
+        }
         const auto direction = static_cast<Direction>(walk.route[walk.routeIndex]);
         const TilePos target = neighbour(unit.tile, direction);
         const data::StepTicks ticks = m_unitDefinitions.stepTicksOf(unit.type);

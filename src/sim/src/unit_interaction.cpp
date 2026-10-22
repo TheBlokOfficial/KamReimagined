@@ -6,6 +6,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <initializer_list>
 #include <limits>
 #include <optional>
 #include <variant>
@@ -97,10 +99,59 @@ namespace kr::sim {
             return true;
         }
 
+        // KaM Remake CheckInteractionFreq: first at `after`, then every `every` counts. Empty rules never
+        // fire.
+        [[nodiscard]] constexpr bool checkFreq(std::uint16_t count,
+                                               data::RepeatingThreshold threshold) noexcept {
+            return threshold.every > 0 && count >= threshold.after &&
+                   (count - threshold.after) % threshold.every == 0;
+        }
+
+        // KaM Remake reports Trying before rows 5-7, whichever of them decides, unless the goal is blocked.
+        void markTrying(WalkAction& walk) noexcept {
+            if ((walk.flags & WalkAction::kDestBlocked) == 0) {
+                walk.status = InteractionStatus::Trying;
+            }
+        }
+
+        // KaM Remake ChangeStepTo (rows 5 and 7): the walker steps to `tile`, a neighbour of both its tile
+        // and its next node, instead. When the node after next is one step from `tile`, `tile` replaces the
+        // next node; else it goes in before it, and the walker steps on to the old next node from there. The
+        // walker faces `tile` at once. False when the route has no room.
+        bool changeStepTo(Unit& unit, WalkAction& walk, TilePos tile) {
+            const std::size_t index = walk.routeIndex;
+            const auto at = walk.route.begin() + static_cast<std::ptrdiff_t>(index);
+            const TilePos next = neighbour(unit.tile, static_cast<Direction>(walk.route[index]));
+            const Direction there = *directionBetween(unit.tile, tile);
+            if (index + 1 < walk.route.size()) {
+                const TilePos afterNext = neighbour(next, static_cast<Direction>(walk.route[index + 1]));
+                if (tile == afterNext) {
+                    // KaM Remake keeps the node twice and skips the copy on arrival.
+                    *at = static_cast<std::uint8_t>(there);
+                    walk.route.erase(at + 1);
+                    unit.direction = there;
+                    return true;
+                }
+                if (const std::optional<Direction> onward = directionBetween(tile, afterNext)) {
+                    *at = static_cast<std::uint8_t>(there);
+                    *(at + 1) = static_cast<std::uint8_t>(*onward);
+                    unit.direction = there;
+                    return true;
+                }
+            }
+            if (walk.route.size() + 1 > WalkAction::kMaxRouteLength) {
+                return false;
+            }
+            *at = static_cast<std::uint8_t>(*directionBetween(tile, next));
+            walk.route.insert(at, static_cast<std::uint8_t>(there));
+            unit.direction = there;
+            return true;
+        }
+
     }
 
     void World::interact(EntityId<Unit> id, Unit& unit, WalkAction& walk, Direction direction) {
-        // Movement review §5.1. W9 puts tryDodge, tryAvoid and trySideStep (rows 5-7) before markWaiting.
+        // Movement review §5.1.
         static constexpr std::array kRows{
             &World::waitVertex,   // 0a
             &World::waitReserved, // 0b
@@ -110,7 +161,10 @@ namespace kr::sim {
             &World::tryPush,      // 2
             &World::tryExchange,  // 3
             &World::checkPushed,  // 4: always decides for a pushed walker
-            &World::markWaiting,  // 8: always decides
+            &World::tryDodge,     // 5
+            // 6: tryAvoid comes with the avoiding route query (W9b).
+            &World::trySideStep, // 7
+            &World::markWaiting, // 8: always decides
         };
         const TilePos target = neighbour(unit.tile, direction);
         const std::uint32_t occupant = m_occupancy.occupantAt(target);
@@ -285,6 +339,135 @@ namespace kr::sim {
             ++walk.interactionCount;
         }
         return InteractionResult::Wait;
+    }
+
+    // 5: a walker on a tile beside the step, 45 degrees to the left and then to the right, that stands on
+    // its node and steps next onto the walker's tile, swaps with it: the walker's route goes to that tile
+    // instead (changeStepTo), and updateExchange starts both steps in the next tick. KaM Remake checks no
+    // vertex here for a diagonal swap; updateExchange waits for it.
+    World::InteractionResult World::tryDodge(InteractionContext& context) {
+        Unit& unit = context.unit;
+        if (!checkFreq(context.highest, m_unitDefinitions.interaction.dodge) || unit.owner == kNatureOwner) {
+            return InteractionResult::Pass;
+        }
+        const Passability passability = passabilityOf(unit.type);
+        for (const std::int32_t turn : {kDirectionCount - 1, 1}) {
+            const auto side = static_cast<Direction>((static_cast<std::int32_t>(context.direction) + turn) %
+                                                     kDirectionCount);
+            const TilePos tile = neighbour(unit.tile, side);
+            if (!m_terrain.containsTile(tile.x, tile.y) ||
+                !m_passability.passable(tile.x, tile.y, passability) ||
+                (isDiagonal(side) && !m_passability.canStepDiagonal(unit.tile, tile)) ||
+                m_occupancy.isFree(tile)) {
+                continue;
+            }
+            const EntityId<Unit> otherId = m_units.idAt(m_occupancy.occupantAt(tile) - 1);
+            Unit* other = m_units.get(otherId);
+            WalkAction* theirs = other != nullptr ? std::get_if<WalkAction>(&other->action) : nullptr;
+            if (theirs == nullptr || other->tile != tile || other->isStepping() ||
+                other->owner == kNatureOwner || (theirs->flags & WalkAction::kDoExchange) != 0 ||
+                theirs->routeIndex >= theirs->route.size() ||
+                neighbour(tile, static_cast<Direction>(theirs->route[theirs->routeIndex])) != unit.tile ||
+                !m_passability.passable(unit.tile.x, unit.tile.y, passabilityOf(other->type)) ||
+                !changeStepTo(unit, context.walk, tile)) {
+                continue;
+            }
+            context.walk.flags = static_cast<std::uint8_t>(context.walk.flags | WalkAction::kDoExchange);
+            theirs->flags = static_cast<std::uint8_t>(theirs->flags | WalkAction::kDoExchange);
+            markTrying(context.walk);
+            return InteractionResult::Wait;
+        }
+        return InteractionResult::Pass;
+    }
+
+    // 7: the walker steps aside to a random free tile next to its own and straight beside the blocker,
+    // then on to the blocked node: preferably one next to the node after it, so the route skips the
+    // blocked node. Within 2 nodes of the last side step only those count. Not when the blocker stands on
+    // the walk's end, where stepping aside gains nothing.
+    World::InteractionResult World::trySideStep(InteractionContext& context) {
+        WalkAction& walk = context.walk;
+        const Unit& unit = context.unit;
+        if (!checkFreq(walk.interactionCount, m_unitDefinitions.interaction.sideStep) ||
+            (walk.flags & WalkAction::kDoExchange) != 0) {
+            return InteractionResult::Pass;
+        }
+        const std::size_t index = walk.routeIndex;
+        std::optional<TilePos> afterNext;
+        if (index + 1 < walk.route.size()) {
+            afterNext = neighbour(context.target, static_cast<Direction>(walk.route[index + 1]));
+        }
+        // KaM Remake's fWalkTo: the goal's target, or the route's end for a walk without one.
+        TilePos end = walk.target;
+        if (walk.distance100 == WalkAction::kNoGoal) {
+            end = unit.tile;
+            for (std::size_t step = index; step < walk.route.size(); ++step) {
+                end = neighbour(end, static_cast<Direction>(walk.route[step]));
+            }
+        }
+        if (context.target == end) {
+            return InteractionResult::Pass;
+        }
+        const Passability passability = passabilityOf(unit.type);
+        std::array<TilePos, kDirectionCount> all{};
+        std::array<TilePos, kDirectionCount> best{};
+        std::int32_t allCount = 0;
+        std::int32_t bestCount = 0;
+        for (const Direction direction : kAsideOrder) {
+            const TilePos tile = neighbour(unit.tile, direction);
+            const bool besideBlocker =
+                std::abs(tile.x - context.target.x) + std::abs(tile.y - context.target.y) == 1;
+            if (!besideBlocker || !m_terrain.containsTile(tile.x, tile.y) ||
+                m_terrain.lockAt(tile.x, tile.y) != TileLock::None ||
+                !m_passability.passable(tile.x, tile.y, passability) ||
+                (isDiagonal(direction) && !m_passability.canStepDiagonal(unit.tile, tile)) ||
+                !m_occupancy.isFree(tile)) {
+                continue;
+            }
+            all[static_cast<std::size_t>(allCount++)] = tile;
+            if (afterNext && (tile == *afterNext || areNeighbours(tile, *afterNext))) {
+                best[static_cast<std::size_t>(bestCount++)] = tile;
+            }
+        }
+        const bool onlyBest = static_cast<std::int32_t>(walk.routeIndex) - walk.lastSideStep < 2;
+        const bool fromBest = bestCount > 0;
+        const std::int32_t count = fromBest ? bestCount : (onlyBest ? 0 : allCount);
+        if (count == 0) {
+            return InteractionResult::Pass;
+        }
+        const TilePos tile = (fromBest ? best : all)[static_cast<std::size_t>(context.random.below(count))];
+        if (!changeStepTo(context.unit, walk, tile)) {
+            return InteractionResult::Pass;
+        }
+        walk.lastSideStep = walk.routeIndex;
+        markTrying(walk);
+        return InteractionResult::Wait;
+    }
+
+    void World::smoothDiagSideStep(const Unit& unit, WalkAction& walk) const {
+        const std::size_t index = walk.routeIndex;
+        if (index + 1 >= walk.route.size()) {
+            return;
+        }
+        const TilePos next = neighbour(unit.tile, static_cast<Direction>(walk.route[index]));
+        const TilePos afterNext = neighbour(next, static_cast<Direction>(walk.route[index + 1]));
+        TilePos between;
+        if (afterNext.x == unit.tile.x && std::abs(afterNext.y - unit.tile.y) == 2 && next.x != unit.tile.x) {
+            between = {unit.tile.x, next.y};
+        } else if (afterNext.y == unit.tile.y && std::abs(afterNext.x - unit.tile.x) == 2 &&
+                   next.y != unit.tile.y) {
+            between = {next.x, unit.tile.y};
+        } else {
+            return;
+        }
+        // KaM Remake checks neither the diagonals nor the tile locks here: both steps are straight.
+        if (!m_terrain.containsTile(between.x, between.y) ||
+            !m_passability.passable(between.x, between.y, passabilityOf(unit.type)) ||
+            !m_occupancy.isFree(between)) {
+            return;
+        }
+        const auto straight = static_cast<std::uint8_t>(*directionBetween(unit.tile, between));
+        walk.route[index] = straight;
+        walk.route[index + 1] = straight;
     }
 
     // 8: no solution this tick, and every such tick counts. The walker reports Trying, or Waiting once

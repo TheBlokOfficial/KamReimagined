@@ -84,8 +84,18 @@ namespace {
         return makeWorld(shippedRules());
     }
 
-    // A high push threshold keeps an idle blocker where it stands.
+    // A high push threshold keeps an idle blocker where it stands; high dodge and side-step thresholds keep
+    // the walker on its route.
     World makeWorldWithoutPush() {
+        kr::data::InteractionRules rules = shippedRules();
+        rules.push = 1000;
+        rules.dodge.after = 1000;
+        rules.sideStep.after = 1000;
+        return makeWorld(rules);
+    }
+
+    // Only the push is off: rows 5 and 7 decide.
+    World makeWorldWithSideSteps() {
         kr::data::InteractionRules rules = shippedRules();
         rules.push = 1000;
         return makeWorld(rules);
@@ -560,4 +570,89 @@ TEST_CASE("Interactions are deterministic", "[sim][unit][interaction]") {
         REQUIRE(hashOfState(first.world) == hashOfState(second.world));
     }
     CHECK(unitOf(first.world, first.walker).tile == TilePos{4, 2});
+}
+
+// Movement review §5.1 row 5 (unit-walk.md §Q2, L3: dodge at 5): a walker beside the step, 45 degrees off,
+// that wants the walker's tile swaps with it; the walker's next node is replaced, since the side tile is next
+// to the node after it.
+TEST_CASE("A blocked walker dodges with a walker beside its step at count 5", "[sim][unit][interaction]") {
+    World world = makeWorldWithSideSteps();
+    const EntityId<Unit> walker = place(world, {2, 2});
+    place(world, {3, 2});
+    const EntityId<Unit> beside = place(world, {3, 1});
+    const std::vector<Direction> east{Direction::E, Direction::E};
+    const std::vector<Direction> southWest{Direction::SW, Direction::W};
+    REQUIRE(world.walkUnit(walker, east));
+    REQUIRE(world.walkUnit(beside, southWest));
+    tick(world, 5);
+    REQUIRE(walkOf(world, walker).interactionCount == 5);
+    CHECK_FALSE(agreedToExchange(world, walker));
+
+    tick(world, 1);
+    CHECK(agreedToExchange(world, walker));
+    CHECK(agreedToExchange(world, beside));
+    CHECK(walkOf(world, walker).route == std::vector<std::uint8_t>{static_cast<std::uint8_t>(Direction::NE),
+                                                                   static_cast<std::uint8_t>(Direction::SE)});
+    CHECK(unitOf(world, walker).direction == Direction::NE);
+
+    tick(world, 1);
+    CHECK(unitOf(world, walker).next == TilePos{3, 1});
+    CHECK(unitOf(world, beside).next == TilePos{2, 2});
+    CHECK(unitOf(world, walker).exchanging);
+}
+
+// Movement review §5.1 row 7 (unit-walk.md §Q2, L3: side step at own count 10): the walker steps to a free
+// tile beside the blocker that is next to the node after it, so the blocked node is replaced. The last side
+// step is saved and hashed.
+TEST_CASE("A blocked walker side-steps around an idle blocker at count 10",
+          "[sim][unit][interaction][archive]") {
+    World world = makeWorldWithSideSteps();
+    const EntityId<Unit> walker = place(world, {2, 2});
+    place(world, {3, 2});
+    const std::vector<Direction> east{Direction::E, Direction::E, Direction::E};
+    REQUIRE(world.walkUnit(walker, east));
+    tick(world, 10);
+    REQUIRE(walkOf(world, walker).interactionCount == 10);
+    CHECK(walkOf(world, walker).lastSideStep == WalkAction::kNoSideStep);
+
+    tick(world, 1);
+    const WalkAction& walk = walkOf(world, walker);
+    CHECK(walk.interactionCount == 10); // the side step does not count
+    CHECK(walk.lastSideStep == 0);
+    REQUIRE(walk.route.size() == 3);
+    const auto first = static_cast<Direction>(walk.route[0]);
+    CHECK((first == Direction::NE || first == Direction::SE));
+    CHECK(unitOf(world, walker).direction == first);
+    CHECK(routeEnd(world, walker) == TilePos{5, 2});
+
+    const auto bytes = saveState(world);
+    World loaded = makeWorldWithSideSteps();
+    REQUIRE(loadState(bytes, loaded) == kr::core::ReadError::None);
+    CHECK(walkOf(loaded, walker).lastSideStep == 0);
+    REQUIRE(hashOfState(loaded) == hashOfState(world));
+    for (int i = 0; i < 8; ++i) {
+        loaded.tick();
+        world.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(world));
+    }
+    tick(world, 40);
+    CHECK(unitOf(world, walker).tile == TilePos{5, 2});
+}
+
+// unit-walk.md L2: on a node, two diagonal steps around a free, passable tile become two straight steps; a
+// held tile keeps the detour.
+TEST_CASE("A diagonal detour around a free tile is smoothed into a straight line",
+          "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const EntityId<Unit> held = place(world, {2, 6});
+    place(world, {3, 6});
+    const std::vector<Direction> detour{Direction::NE, Direction::SE};
+    REQUIRE(world.walkUnit(walker, detour));
+    REQUIRE(world.walkUnit(held, detour));
+    tick(world, 1);
+    CHECK(unitOf(world, walker).next == TilePos{3, 2});
+    CHECK(walkOf(world, walker).route == std::vector<std::uint8_t>{static_cast<std::uint8_t>(Direction::E),
+                                                                   static_cast<std::uint8_t>(Direction::E)});
+    CHECK(unitOf(world, held).next == TilePos{3, 5});
 }
