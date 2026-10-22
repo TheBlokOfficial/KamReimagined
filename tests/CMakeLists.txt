@@ -89,6 +89,7 @@ target_compile_definitions(kr_render_tests PRIVATE
 
 # GPU tests open a window and need a GL 4.6 driver, so they live in their own executable with the CTest label
 # `gpu` (exclude with `ctest -LE gpu`). Without a usable context they report SKIP (Catch2 exit code 4).
+# The shared RESOURCE_LOCK keeps them from opening windows at the same time under `ctest -j`.
 add_executable(kr_render_gpu_tests render/terrain_gpu_test.cpp render/terrain_layers_gpu_test.cpp
     render/sprite_gpu_test.cpp)
 target_link_libraries(kr_render_gpu_tests PRIVATE kr::render Catch2::Catch2WithMain)
@@ -96,9 +97,10 @@ target_compile_definitions(kr_render_gpu_tests PRIVATE
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
     KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
 kr_set_warnings(kr_render_gpu_tests)
+kr_copy_mingw_runtime(kr_render_gpu_tests)
 catch_discover_tests(kr_render_gpu_tests
     TEST_PREFIX "render.gpu."
-    PROPERTIES LABELS gpu SKIP_RETURN_CODE 4)
+    PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)
 
 kr_add_tests(game
     SOURCES
@@ -128,6 +130,7 @@ target_compile_definitions(kr_game_gpu_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects")
 kr_set_warnings(kr_game_gpu_tests)
+kr_copy_mingw_runtime(kr_game_gpu_tests)
 catch_discover_tests(kr_game_gpu_tests
     TEST_PREFIX "game.gpu."
-    PROPERTIES LABELS gpu SKIP_RETURN_CODE 4)
+    PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)

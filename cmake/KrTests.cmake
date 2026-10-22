@@ -17,5 +17,6 @@ function(kr_add_tests module)
     endforeach()
 
     kr_set_warnings(${target})
+    kr_copy_mingw_runtime(${target})
     catch_discover_tests(${target} TEST_PREFIX "${module}." ADD_TAGS_AS_LABELS)
 endfunction()
