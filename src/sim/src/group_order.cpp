@@ -260,14 +260,14 @@ namespace kr::sim {
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, an unlocked stay is interrupted;
     // any other action keeps the order waiting. A walk that has agreed to an exchange keeps it: the order
-    // waits for the swap, and a step in progress, the exchange step too, is redirected at its node.
+    // waits for the swap.
     void World::takeMemberOrder(EntityId<Unit> id, Unit& unit) {
         auto* order = std::get_if<MemberOrderTask>(&unit.task);
         if (order == nullptr || order->pending == PendingOrder::None) {
             return;
         }
         const auto* stay = std::get_if<StayAction>(&unit.action);
-        const auto* walk = std::get_if<WalkAction>(&unit.action);
+        auto* walk = std::get_if<WalkAction>(&unit.action);
         const bool walking = walk != nullptr && (walk->flags & WalkAction::kDoExchange) == 0;
         if (!walking && (stay == nullptr || stay->locked)) {
             return;
@@ -275,11 +275,24 @@ namespace kr::sim {
         order->pending = PendingOrder::None;
         const TilePos target =
             order->exact ? order->orderTile : closestTile(id, order->orderTile).value_or(unit.next);
-        // Without a route the member stops on its next node, and the order check sends it again.
-        if ((walking || target != unit.next) && !walkUnitTo(id, {.target = target, .distance100 = 0}) &&
-            walking) {
-            static_cast<void>(walkUnit(id, {}));
+        if (!walking) {
+            if (target != unit.next) {
+                static_cast<void>(walkUnitTo(id, {.target = target, .distance100 = 0}));
+            }
+            return;
         }
+        // KaM Remake ChangeWalkTo: the walk keeps its step and plans the route to the new goal on its next
+        // node (updateWalk); a newer goal replaces a pending one. An order to the walk's current goal
+        // changes nothing, a pending goal included, as the Remake compares with fWalkTo only. A pushed walk
+        // stops counting as pushed, so it too takes the goal on its next node.
+        if (walk->distance100 != WalkAction::kNoGoal && walk->target == target) {
+            return;
+        }
+        if (walk->status == InteractionStatus::Pushed) {
+            walk->status = InteractionStatus::None;
+        }
+        walk->newTarget = target;
+        walk->newDistance100 = 0;
     }
 
     // Before the units (ADR-0009 pkt 4), so a member takes an order and walks in the same tick.

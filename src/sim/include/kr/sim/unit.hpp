@@ -119,6 +119,10 @@ namespace kr::sim {
         // left of the route (KaM Remake CheckWalkComplete).
         TilePos target;
         std::int32_t distance100 = kNoGoal;
+        // A goal ordered during the walk (KaM Remake fNewWalkTo): the route to it is planned on the next node
+        // (World::takeNewGoal). newDistance100 is kNoGoal, and newTarget zero, when none is pending.
+        TilePos newTarget = {};
+        std::int32_t newDistance100 = kNoGoal;
         // Interaction state (movement review §5.2): ticks blocked on this node by the counting rows, reset
         // by a step taken.
         std::uint16_t interactionCount = 0;
@@ -141,12 +145,18 @@ namespace kr::sim {
             ar.value(self.target.x);
             ar.value(self.target.y);
             ar.value(self.distance100);
+            ar.value(self.newTarget.x);
+            ar.value(self.newTarget.y);
+            ar.value(self.newDistance100);
             ar.value(self.interactionCount);
             ar.value(self.status);
             ar.value(self.flags);
             if constexpr (Ar::kLoading) {
                 ar.check(self.distance100 >= kNoGoal && self.distance100 <= kMaxDistance100);
                 ar.check(self.distance100 == kNoGoal || targetInBounds(self.target));
+                ar.check(self.newDistance100 >= kNoGoal && self.newDistance100 <= kMaxDistance100);
+                ar.check(self.newDistance100 == kNoGoal ? self.newTarget == TilePos{}
+                                                        : targetInBounds(self.newTarget));
                 ar.check(self.routeIndex <= self.route.size());
                 ar.check(self.status <= InteractionStatus::Waiting);
                 ar.check((self.flags & ~kKnownFlags) == 0);

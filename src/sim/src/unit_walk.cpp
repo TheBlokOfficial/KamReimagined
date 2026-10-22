@@ -8,6 +8,7 @@
 #include <span>
 #include <utility>
 #include <variant>
+#include <vector>
 
 // The unit phase of World::tick(): steps between tiles and the actions that drive them (ADR-0009 pkt 1, 2,
 // 4).
@@ -55,23 +56,53 @@ namespace kr::sim {
             goal.distance100 > WalkAction::kMaxDistance100 || !WalkAction::targetInBounds(goal.target)) {
             return false;
         }
-        WalkAction walk{.route = {}, .routeIndex = 0, .target = goal.target, .distance100 = goal.distance100};
-        if (!walkGoalReached(unit->next, goal)) {
-            const PathView view{.passability = m_passability,
-                                .occupancy = m_occupancy,
-                                .units = m_units,
-                                .costs = m_unitDefinitions.pathCost};
-            const std::optional<Route> route = m_pathfinder.findRoute(
-                view, {.from = unit->next, .goal = goal, .passability = passabilityOf(unit->type)});
-            if (!route || route->steps.size() > WalkAction::kMaxRouteLength) {
-                return false;
-            }
-            walk.route.reserve(route->steps.size());
-            for (const Direction direction : route->steps) {
-                walk.route.push_back(static_cast<std::uint8_t>(direction));
-            }
+        std::optional<std::vector<std::uint8_t>> route = planRoute(*unit, unit->next, goal);
+        if (!route) {
+            return false;
         }
-        unit->action = std::move(walk);
+        unit->action = WalkAction{.route = std::move(*route),
+                                  .routeIndex = 0,
+                                  .target = goal.target,
+                                  .distance100 = goal.distance100};
+        return true;
+    }
+
+    std::optional<std::vector<std::uint8_t>> World::planRoute(const Unit& unit, TilePos from,
+                                                              RouteGoal goal) {
+        std::vector<std::uint8_t> codes;
+        if (walkGoalReached(from, goal)) {
+            return codes;
+        }
+        const PathView view{.passability = m_passability,
+                            .occupancy = m_occupancy,
+                            .units = m_units,
+                            .costs = m_unitDefinitions.pathCost};
+        const std::optional<Route> route = m_pathfinder.findRoute(
+            view, {.from = from, .goal = goal, .passability = passabilityOf(unit.type)});
+        if (!route || route->steps.size() > WalkAction::kMaxRouteLength) {
+            return std::nullopt;
+        }
+        codes.reserve(route->steps.size());
+        for (const Direction direction : route->steps) {
+            codes.push_back(static_cast<std::uint8_t>(direction));
+        }
+        return codes;
+    }
+
+    // KaM Remake CheckForNewDestination: the route to the new goal starts on this node, from scratch. The
+    // interaction state stays, as in the Remake, which resets neither the count, the status nor the flags.
+    bool World::takeNewGoal(const Unit& unit, WalkAction& walk) {
+        const RouteGoal goal{.target = walk.newTarget, .distance100 = walk.newDistance100};
+        walk.newTarget = {};
+        walk.newDistance100 = WalkAction::kNoGoal;
+        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, goal);
+        if (!route) {
+            return false;
+        }
+        walk.route = std::move(*route);
+        walk.routeIndex = 0;
+        walk.target = goal.target;
+        walk.distance100 = goal.distance100;
         return true;
     }
 
@@ -187,6 +218,12 @@ namespace kr::sim {
     bool World::updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk) {
         if (unit.isStepping()) {
             return true; // decisions are taken on nodes only
+        }
+        // A new goal is taken on a node, waiting there too, but not while pushed or exchanging (KaM Remake
+        // CanAbandonInternal). Without a route the walk is aborted here, as the Remake's arActAborted.
+        if (walk.newDistance100 != WalkAction::kNoGoal && walk.status != InteractionStatus::Pushed &&
+            (walk.flags & WalkAction::kDoExchange) == 0 && !takeNewGoal(unit, walk)) {
+            return false;
         }
         // Checked on every node, so the walk may stop short of its route (movement review H5).
         if (walk.distance100 != WalkAction::kNoGoal &&

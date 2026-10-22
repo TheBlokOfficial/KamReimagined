@@ -32,6 +32,7 @@ using kr::sim::GroupOrder;
 using kr::sim::GroupOrderContext;
 using kr::sim::GroupOrderKind;
 using kr::sim::HandController;
+using kr::sim::InteractionStatus;
 using kr::sim::MemberOrderTask;
 using kr::sim::NoTask;
 using kr::sim::OrderSource;
@@ -378,6 +379,100 @@ TEST_CASE("A new order redirects a walking member without stopping it", "[sim][g
     CHECK(std::holds_alternative<StayAction>(unitOf(world, leader).action));
     tickUntilDone(world, id);
     checkFormed(world, id);
+}
+
+// unit-walk.md "Nowy rozkaz w trakcie kroku" (KaM Remake ChangeWalkTo, CheckForNewDestination): the walk
+// keeps its step and its goal until its next node, then plans from there and starts the first step to the
+// new goal in the tick it arrives.
+TEST_CASE("A redirected member finishes its step and turns on the node", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::E, 1, {{3, 8}});
+    const EntityId<Unit> leader = groupOf(world, id).members[0];
+    REQUIRE(world.orderGroupWalk(id, {12, 8}, Direction::E, OrderSource::Player));
+    for (std::uint32_t i = 0; i < 15; ++i) {
+        world.tick();
+    }
+    REQUIRE(unitOf(world, leader).tile == TilePos{4, 8});
+    REQUIRE(unitOf(world, leader).next == TilePos{5, 8});
+
+    REQUIRE(world.orderGroupWalk(id, {5, 12}, Direction::S, OrderSource::Player));
+    world.tick();
+    const auto& redirected = std::get<WalkAction>(unitOf(world, leader).action);
+    CHECK(redirected.target == TilePos{12, 8});
+    CHECK(redirected.newTarget == TilePos{5, 12});
+    CHECK(redirected.newDistance100 == 0);
+    while (unitOf(world, leader).tile != TilePos{5, 8}) {
+        REQUIRE(world.tickCount() < 30);
+        CHECK(unitOf(world, leader).direction == Direction::E);
+        world.tick();
+    }
+    // The step ends in tick 20 and its arrival is processed in tick 21, as in the test above.
+    CHECK(world.tickCount() == 21);
+    const Unit& unit = unitOf(world, leader);
+    CHECK(unit.next == TilePos{5, 9});
+    CHECK(unit.direction == Direction::S);
+    CHECK(unit.step == 1);
+    const auto& walk = std::get<WalkAction>(unit.action);
+    CHECK(walk.target == TilePos{5, 12});
+    CHECK(walk.newDistance100 == WalkAction::kNoGoal);
+}
+
+// KaM Remake ChangeWalkTo makes a pushed walk an ordinary one: the member finishes its pushed step and
+// takes the order on the tile it was pushed to, in the tick it arrives there.
+TEST_CASE("A pushed member takes a new order on the tile it is pushed to", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{5, 8}});
+    const EntityId<Unit> member = groupOf(world, id).members[0];
+    const EntityId<Unit> pusher = world.insertUnit(kSoldier, 1, {4, 8}, Direction::E, 100);
+    REQUIRE_FALSE(pusher.empty());
+    const std::array east{Direction::E};
+    REQUIRE(world.walkUnit(pusher, east));
+    for (std::uint32_t i = 0; i < 10 && !unitOf(world, member).isStepping(); ++i) {
+        world.tick();
+    }
+    REQUIRE(unitOf(world, member).isStepping());
+    REQUIRE(std::get<WalkAction>(unitOf(world, member).action).status == InteractionStatus::Pushed);
+    const TilePos aside = unitOf(world, member).next;
+
+    REQUIRE(world.orderGroupWalk(id, {5, 12}, Direction::S, OrderSource::Player));
+    world.tick();
+    const auto& pushed = std::get<WalkAction>(unitOf(world, member).action);
+    CHECK(pushed.status == InteractionStatus::None);
+    CHECK(pushed.target == aside);
+    CHECK(pushed.newTarget == TilePos{5, 12});
+    CHECK(unitOf(world, member).next == aside);
+    while (unitOf(world, member).tile != aside) {
+        REQUIRE(world.tickCount() < 40);
+        world.tick();
+    }
+    CHECK(unitOf(world, member).isStepping());
+    CHECK(std::get<WalkAction>(unitOf(world, member).action).target == TilePos{5, 12});
+    tickUntilDone(world, id);
+    CHECK(unitOf(world, member).tile == TilePos{5, 12});
+}
+
+TEST_CASE("A pending goal survives a save and plays on to the same state hash", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::E, 1, {{3, 8}});
+    const EntityId<Unit> leader = groupOf(world, id).members[0];
+    REQUIRE(world.orderGroupWalk(id, {12, 8}, Direction::E, OrderSource::Player));
+    for (std::uint32_t i = 0; i < 15; ++i) {
+        world.tick();
+    }
+    REQUIRE(world.orderGroupWalk(id, {5, 12}, Direction::S, OrderSource::Player));
+    world.tick();
+    REQUIRE(std::get<WalkAction>(unitOf(world, leader).action).newDistance100 == 0);
+
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    CHECK(unitOf(loaded, leader).action == unitOf(world, leader).action);
+    CHECK(hashOfState(loaded) == hashOfState(world));
+    for (std::uint32_t i = 0; i < 60; ++i) {
+        world.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(world));
+    }
+    CHECK(unitOf(loaded, leader).tile == TilePos{5, 12});
 }
 
 // group-orders.md Q1: a slot off the map is not exact, so a walking member heads for the closest free tile;

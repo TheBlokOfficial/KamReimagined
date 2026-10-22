@@ -282,7 +282,7 @@ TEST_CASE("A walker behind a unit stepping off the tile counts from the first ti
 }
 
 // KaM Remake CanBeInterrupted: a walk that agreed to an exchange keeps it. A group order given then waits
-// for the swap, and redirects the member in the step it has started.
+// for the swap, and redirects the member on the node of the step it has started (ChangeWalkTo).
 TEST_CASE("A group order waits for an agreed exchange", "[sim][unit][interaction][group]") {
     World world = makeWorldWithoutPush();
     const std::array<World::MemberPlacement, 1> members{{{.type = kSerf, .tile = {3, 2}, .condition = 100}}};
@@ -314,7 +314,7 @@ TEST_CASE("A group order waits for an agreed exchange", "[sim][unit][interaction
     order = std::get_if<kr::sim::MemberOrderTask>(&unitOf(world, member).task);
     REQUIRE(order != nullptr);
     CHECK(order->pending == kr::sim::PendingOrder::None);
-    CHECK(routeEnd(world, member) == TilePos{2, 6});
+    CHECK(walkOf(world, member).newTarget == TilePos{2, 6});
     tick(world, 100);
     CHECK(unitOf(world, member).tile == TilePos{2, 6});
     CHECK(unitOf(world, west).tile == TilePos{3, 2});
