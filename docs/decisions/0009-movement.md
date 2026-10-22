@@ -53,7 +53,7 @@ i testami T1–T16: [reviews/movement.md](../design/reviews/movement.md) (dalej 
    z [przeglądu rdzenia](../design/reviews/simulation-core.md) jest dla ruchu spełniona. Dwufazowe rozwiązywanie
    konfliktów odrzucone (przegląd §5.3).
 5. **RNG:** domeny `Animal` (Steer) i `Unit` (wybór kafla przy pchnięciu i kroku w bok) z listy ADR-0002 pkt 5,
-   dopisane do `RngDomain` jako 2 i 3; `subject` = slot, jeden `RandomStream` na aktualizację encji.
+   dopisane do `RngDomain` jako `Animal = 2` i `UnitMove = 3`; `subject` = slot, jeden `RandomStream` na aktualizację encji.
 6. **Rozkazy grupy** (przegląd §6):
    - `World::orderGroupWalk`, `Halt`, `Formation` jak `OrderWalk` Remake'a: wszyscy członkowie naraz, chorąży na
      miejscu 0, miejsce nieprzechodnie → najbliższe wolne ze spirali do 256 (`positionFromIndex` z głębokością
