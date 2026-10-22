@@ -104,9 +104,23 @@ namespace kr::game {
         data::UnitDirection direction = data::UnitDirection::N;
         data::UnitAction action = data::UnitAction::Walk;
         std::uint32_t animStep = 0;
+        bool exchanging = false; // the snapshot has the unit swapping tiles: the sideways slide applies
 
         friend bool operator==(const UnitPose&, const UnitPose&) = default;
     };
+
+    // Sideways offset of a unit swapping tiles, in 1/kSortKeyScale sprite pixels.
+    struct SlideOffset {
+        std::int32_t x5 = 0;
+        std::int32_t y5 = 0;
+    };
+
+    // KaM Remake's slide of a unit stepping from `tile` to the neighbour `next` that is `progress5` (1/5
+    // sprite pixels, 0..one tile, clamped) along the step's longer axis: table[Round(progress * 40 *
+    // sqrt(d))] pixels (d = 1 straight, 2 diagonal) perpendicular to the way it goes, on the right of it on
+    // screen (unit-walk.md Q1). Zero when tile == next.
+    [[nodiscard]] SlideOffset exchangeSlide(const data::SlideTable& table, sim::TilePos tile,
+                                            sim::TilePos next, std::int32_t progress5);
 
     // The pose of unit `id` from the snapshot: its position `alpha` of the way from previous to current
     // (floored to 1/5 px) when both hold this generation and current lacks kNoInterpolate, else current as
