@@ -102,6 +102,10 @@ namespace kr::render {
         void addSprites(std::span<const SpriteInstance> sprites);
         // Sorts the frame's list (SpriteSorter) and draws it over what is already drawn.
         void finishFrame();
+        // The sprites of the last finished frame in draw order (back to front, SpriteSorter's order): what a
+        // picking test walks from the end to find the sprite nearest to the viewer. Valid until the next
+        // beginFrame.
+        [[nodiscard]] std::span<const SpriteInstance> lastFrameSprites() const noexcept;
 
         // beginFrame, addHouses(houses), finishFrame.
         void draw(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,

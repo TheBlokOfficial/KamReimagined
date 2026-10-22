@@ -1,5 +1,6 @@
 #include "gl_handles.hpp"
 #include "gl_program.hpp"
+#include "sprite_atlas_gl.hpp"
 
 #include <kr/platform/gl.hpp>
 #include <kr/render/sprite_renderer.hpp>
@@ -140,19 +141,13 @@ void main() {
             return layout;
         }
 
-        GLuint createPages(GLenum format, std::int32_t pageSize, std::uint32_t pageCount) {
-            GLuint name = 0;
-            glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &name);
-            glTextureStorage3D(name, 1, format, pageSize, pageSize,
-                               static_cast<GLsizei>(std::max(pageCount, 1U)));
-            glTextureParameteri(name, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTextureParameteri(name, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTextureParameteri(name, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTextureParameteri(name, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glClearTexImage(name, 0, format == GL_R8 ? GL_RED : GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-            return name;
-        }
+    }
 
+    std::vector<data::Rgb8> withSelectionColors(std::span<const data::Rgb8> playerColors) {
+        std::vector<data::Rgb8> table(playerColors.begin(), playerColors.end());
+        table.push_back(kSelectedFlagLight);
+        table.push_back(kSelectedFlagDark);
+        return table;
     }
 
     std::vector<SpriteGeometry> spriteGeometry(std::span<const data::RxxSprite> sprites) {
@@ -205,23 +200,9 @@ void main() {
 
         void uploadAtlas(const std::vector<const data::RxxSprite*>& sprites,
                          const SpriteAtlasLayout& layout) {
-            atlas.reset(createPages(GL_RGBA8, layout.pageSize, layout.pageCount));
-            masks.reset(createPages(GL_R8, layout.pageSize, layout.pageCount));
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            for (std::size_t i = 0; i < layout.entries.size(); ++i) {
-                const SpriteAtlasEntry& entry = layout.entries[i];
-                if (entry.width == 0) {
-                    continue;
-                }
-                const data::RxxSprite& sprite = *sprites[i];
-                glTextureSubImage3D(atlas.get(), 0, entry.x, entry.y, entry.page, entry.width, entry.height,
-                                    1, GL_RGBA, GL_UNSIGNED_BYTE, sprite.rgba.data());
-                if (sprite.hasTeamMask && sprite.teamMask.size() == std::size_t{entry.width} * entry.height) {
-                    glTextureSubImage3D(masks.get(), 0, entry.x, entry.y, entry.page, entry.width,
-                                        entry.height, 1, GL_RED, GL_UNSIGNED_BYTE, sprite.teamMask.data());
-                }
-            }
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            SpriteAtlasTextures textures = uploadSpritePages(sprites, layout);
+            atlas = std::move(textures.atlas);
+            masks = std::move(textures.masks);
 
             std::vector<std::array<std::uint32_t, 4>> packed;
             packed.reserve(std::max<std::size_t>(layout.entries.size(), 1));

@@ -1,0 +1,489 @@
+#include "gl_handles.hpp"
+#include "gl_program.hpp"
+#include "sprite_atlas_gl.hpp"
+
+#include <kr/platform/gl.hpp>
+#include <kr/render/sprite_renderer.hpp>
+#include <kr/render/ui_renderer.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace kr::render {
+
+    namespace {
+
+        constexpr const char* kVersion = "#version 460 core\n";
+
+        // Positions are screen pixels (y down), `aUv` atlas or page texels; the pieces of one quad share
+        // everything but the position and uv, so they are flat.
+        constexpr const char* kUiVertex = R"glsl(
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in vec2 aUv;
+layout(location = 2) in vec4 aColour;
+layout(location = 3) in vec4 aTeam;  // rgb: team colour, a: 1 paints the team mask
+layout(location = 4) in vec2 aAux;   // atlas page, mode
+
+uniform vec2 uViewportSize;
+
+out vec2 vUv;
+flat out vec4 vColour;
+flat out vec4 vTeam;
+flat out int vPage;
+flat out int vMode;
+
+void main() {
+    gl_Position = vec4(aPos.x / uViewportSize.x * 2.0 - 1.0, 1.0 - aPos.y / uViewportSize.y * 2.0, 0.0, 1.0);
+    vUv = aUv;
+    vColour = aColour;
+    vTeam = aTeam;
+    vPage = int(aAux.x);
+    vMode = int(aAux.y);
+}
+)glsl";
+
+        // Modes: 0 solid, 1 sprite, 2 glyph mask, 3 glyph multiply, 4 bevel edge, 5 sprite lightness. The
+        // output is premultiplied (blend ONE, ONE_MINUS_SRC_ALPHA) except for modes 4 (rgb is the multiplier
+        // of (DST_COLOR, ONE)) and 5 (added, blend ONE, ONE).
+        constexpr const char* kUiFragment = R"glsl(
+layout(binding = 0) uniform sampler2DArray uAtlas;
+layout(binding = 1) uniform sampler2DArray uMasks;
+layout(binding = 2) uniform sampler2D uFont;
+
+in vec2 vUv;
+flat in vec4 vColour;
+flat in vec4 vTeam;
+flat in int vPage;
+flat in int vMode;
+
+out vec4 fragColour;
+
+void main() {
+    ivec2 texel = ivec2(floor(vUv));
+    if (vMode == 0) {
+        fragColour = vec4(vColour.rgb * vColour.a, vColour.a);
+    } else if (vMode == 4) {
+        fragColour = vec4(vColour.rgb, 1.0);
+    } else if (vMode == 1 || vMode == 5) {
+        vec4 base = texelFetch(uAtlas, ivec3(texel, vPage), 0);
+        if (vMode == 5) {
+            fragColour = vec4(base.rgb * base.a * vColour.rgb, 0.0);
+        } else {
+            float mask = vTeam.a > 0.0 ? texelFetch(uMasks, ivec3(texel, vPage), 0).r : 0.0;
+            fragColour = vec4(base.rgb * base.a * (1.0 - mask) * vColour.rgb + vTeam.rgb * mask,
+                              1.0 - (1.0 - base.a) * (1.0 - mask));
+        }
+    } else {
+        vec4 glyph = texelFetch(uFont, texel, 0);
+        if (vMode == 2) {
+            float alpha = glyph.a * vColour.a;
+            fragColour = vec4(vColour.rgb * alpha, alpha);
+        } else {
+            vec4 colour = glyph * vColour;
+            fragColour = vec4(colour.rgb * colour.a, colour.a);
+        }
+    }
+}
+)glsl";
+
+        enum Mode : int {
+            kSolid = 0,
+            kSpriteMode = 1,
+            kGlyphMask = 2,
+            kGlyphMultiply = 3,
+            kBevelEdge = 4,
+            kSpriteLight = 5,
+        };
+
+        struct Vertex {
+            float x, y;
+            float u, v;
+            float r, g, b, a;
+            float teamR, teamG, teamB, teamOn;
+            float page, mode;
+        };
+        static_assert(sizeof(Vertex) == 14 * sizeof(float), "the vertex attributes assume tight packing");
+
+        // A disabled image draws with a third of its brightness (gui-widgets.md 2).
+        constexpr float kDisabledBase = 0.33F;
+        constexpr float kDisabledTeam = 1.0F / 3.0F;
+
+        enum class RunBlend : std::uint8_t { Premultiplied, Bevel, Additive };
+
+        struct ScreenRect {
+            std::int32_t x = 0;
+            std::int32_t y = 0;
+            std::int32_t width = 0;
+            std::int32_t height = 0;
+
+            friend bool operator==(const ScreenRect&, const ScreenRect&) = default;
+        };
+
+        // Consecutive vertices drawn with the same state.
+        struct Run {
+            std::size_t first = 0;
+            std::size_t count = 0;
+            RunBlend blend = RunBlend::Premultiplied;
+            std::optional<std::uint32_t> fontPage;
+            std::optional<ScreenRect> scissor;
+        };
+
+        struct FontPage {
+            GlTexture texture;
+            std::int32_t width = 0; // 0: not usable
+            std::int32_t height = 0;
+        };
+
+        ScreenRect intersect(const ScreenRect& a, const ScreenRect& b) {
+            const std::int32_t x0 = std::max(a.x, b.x);
+            const std::int32_t y0 = std::max(a.y, b.y);
+            const std::int32_t x1 = std::min(a.x + a.width, b.x + b.width);
+            const std::int32_t y1 = std::min(a.y + a.height, b.y + b.height);
+            return {x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0)};
+        }
+
+        // Turns a draw list into vertices and runs, in physical pixels.
+        class Batch {
+        public:
+            Batch(const SpriteAtlasLayout& layout, const std::vector<FontPage>& fonts, std::int32_t scale)
+                : m_layout(layout), m_fonts(fonts), m_scale(scale) {}
+
+            std::vector<Vertex> vertices;
+            std::vector<Run> runs;
+
+            void add(const UiCommand& command) {
+                std::visit([this](const auto& c) { emit(c); }, command);
+            }
+
+        private:
+            using Corners = std::array<std::array<float, 2>, 4>;
+
+            [[nodiscard]] float px(std::int32_t logical) const {
+                return static_cast<float>(logical * m_scale);
+            }
+
+            void emit(const UiRect& rect) {
+                if (rect.width <= 0 || rect.height <= 0) {
+                    return;
+                }
+                solid(rect.blend, rect.color, rect.x * m_scale, rect.y * m_scale,
+                      (rect.x + rect.width) * m_scale, (rect.y + rect.height) * m_scale);
+            }
+
+            void emit(const UiLine& line) {
+                const std::int32_t x0 = std::min(line.x0, line.x1) * m_scale;
+                const std::int32_t y0 = std::min(line.y0, line.y1) * m_scale;
+                if (line.y0 == line.y1) {
+                    solid(line.blend, line.color, x0, y0, std::max(line.x0, line.x1) * m_scale, y0 + 1);
+                } else if (line.x0 == line.x1) {
+                    solid(line.blend, line.color, x0, y0, x0 + 1, std::max(line.y0, line.y1) * m_scale);
+                }
+            }
+
+            void emit(const UiQuad& quad) {
+                Corners at{};
+                for (std::size_t i = 0; i < 4; ++i) {
+                    at[i] = {px(quad.corners[i].x), px(quad.corners[i].y)};
+                }
+                const bool bevel = quad.blend == UiBlend::Bevel;
+                triangles(bevel ? RunBlend::Bevel : RunBlend::Premultiplied, std::nullopt,
+                          bevel ? kBevelEdge : kSolid, at, {}, quad.color, {}, 0);
+            }
+
+            void emit(const UiSprite& sprite) {
+                if (sprite.sprite >= m_layout.entries.size() || m_layout.entries[sprite.sprite].width == 0) {
+                    return;
+                }
+                const SpriteAtlasEntry& entry = m_layout.entries[sprite.sprite];
+                float base = sprite.enabled ? 1.0F : kDisabledBase;
+                if (sprite.lightness < 0.0F) {
+                    base *= std::max(0.0F, 1.0F + sprite.lightness);
+                }
+                std::array<float, 4> team{};
+                if (sprite.teamColor) {
+                    const float scale = (sprite.enabled ? 1.0F : kDisabledTeam) / 255.0F;
+                    team = {sprite.teamColor->r * scale, sprite.teamColor->g * scale,
+                            sprite.teamColor->b * scale, 1.0F};
+                }
+                tiles(sprite, entry, RunBlend::Premultiplied, kSpriteMode, {base, base, base, 1.0F}, team);
+                if (sprite.lightness > 0.0F) {
+                    const float light = sprite.lightness;
+                    tiles(sprite, entry, RunBlend::Additive, kSpriteLight, {light, light, light, 1.0F}, {});
+                }
+            }
+
+            void emit(const UiGlyph& glyph) {
+                if (glyph.page >= m_fonts.size() || glyph.srcWidth <= 0 || glyph.srcHeight <= 0) {
+                    return;
+                }
+                const FontPage& page = m_fonts[glyph.page];
+                if (glyph.srcX < 0 || glyph.srcY < 0 || glyph.srcX + glyph.srcWidth > page.width ||
+                    glyph.srcY + glyph.srcHeight > page.height) {
+                    return;
+                }
+                textured(RunBlend::Premultiplied, glyph.page,
+                         glyph.mode == UiGlyphMode::Mask ? kGlyphMask : kGlyphMultiply, glyph.x, glyph.y,
+                         glyph.srcWidth, glyph.srcHeight, glyph.srcX, glyph.srcY, 0, glyph.color, {});
+            }
+
+            void emit(const UiPushScissor& push) {
+                m_scissorStack.push_back(m_scissor);
+                ScreenRect rect{push.x * m_scale, push.y * m_scale, std::max(0, push.width) * m_scale,
+                                std::max(0, push.height) * m_scale};
+                m_scissor = m_scissor ? intersect(*m_scissor, rect) : rect;
+            }
+
+            void emit(const UiPopScissor&) {
+                if (!m_scissorStack.empty()) {
+                    m_scissor = m_scissorStack.back();
+                    m_scissorStack.pop_back();
+                }
+            }
+
+            // A solid rectangle in physical pixels.
+            void solid(UiBlend blend, const UiColor& color, std::int32_t x0, std::int32_t y0, std::int32_t x1,
+                       std::int32_t y1) {
+                const auto left = static_cast<float>(x0);
+                const auto top = static_cast<float>(y0);
+                const auto right = static_cast<float>(x1);
+                const auto bottom = static_cast<float>(y1);
+                const bool bevel = blend == UiBlend::Bevel;
+                triangles(bevel ? RunBlend::Bevel : RunBlend::Premultiplied, std::nullopt,
+                          bevel ? kBevelEdge : kSolid,
+                          {{{left, top}, {right, top}, {right, bottom}, {left, bottom}}}, {}, color, {}, 0);
+            }
+
+            // A sprite of the atlas, once or repeated over its rectangle; texels are S x S blocks.
+            void tiles(const UiSprite& sprite, const SpriteAtlasEntry& entry, RunBlend blend, Mode mode,
+                       const UiColor& color, const std::array<float, 4>& team) {
+                if (!sprite.tiled) {
+                    textured(blend, std::nullopt, mode, sprite.x, sprite.y, entry.width, entry.height,
+                             entry.x, entry.y, entry.page, color, team);
+                    return;
+                }
+                for (std::int32_t y = sprite.y; y < sprite.y + sprite.height; y += entry.height) {
+                    for (std::int32_t x = sprite.x; x < sprite.x + sprite.width; x += entry.width) {
+                        textured(blend, std::nullopt, mode, x, y,
+                                 std::min<std::int32_t>(entry.width, sprite.x + sprite.width - x),
+                                 std::min<std::int32_t>(entry.height, sprite.y + sprite.height - y), entry.x,
+                                 entry.y, entry.page, color, team);
+                    }
+                }
+            }
+
+            // A width x height texel rectangle starting at (srcX, srcY) with its top-left corner at logical
+            // (x, y).
+            void textured(RunBlend blend, std::optional<std::uint32_t> fontPage, Mode mode, std::int32_t x,
+                          std::int32_t y, std::int32_t width, std::int32_t height, std::int32_t srcX,
+                          std::int32_t srcY, std::uint32_t page, const UiColor& color,
+                          const std::array<float, 4>& team) {
+                const Corners at{{{px(x), px(y)},
+                                  {px(x + width), px(y)},
+                                  {px(x + width), px(y + height)},
+                                  {px(x), px(y + height)}}};
+                const auto u0 = static_cast<float>(srcX);
+                const auto v0 = static_cast<float>(srcY);
+                const auto u1 = static_cast<float>(srcX + width);
+                const auto v1 = static_cast<float>(srcY + height);
+                const Corners uv{{{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}}};
+                triangles(blend, fontPage, mode, at, uv, color, team, page);
+            }
+
+            // Two triangles over the corners (0, 1, 2) and (0, 2, 3).
+            void triangles(RunBlend blend, std::optional<std::uint32_t> fontPage, Mode mode,
+                           const Corners& at, const Corners& uv, const UiColor& color,
+                           const std::array<float, 4>& team, std::uint32_t page) {
+                beginRun(blend, fontPage);
+                for (const std::size_t i : {0U, 1U, 2U, 0U, 2U, 3U}) {
+                    vertices.push_back({at[i][0], at[i][1], uv[i][0], uv[i][1], color.r, color.g, color.b,
+                                        color.a, team[0], team[1], team[2], team[3], static_cast<float>(page),
+                                        static_cast<float>(mode)});
+                }
+                runs.back().count += 6;
+            }
+
+            void beginRun(RunBlend blend, std::optional<std::uint32_t> fontPage) {
+                if (!runs.empty()) {
+                    Run& last = runs.back();
+                    if (last.blend == blend && last.scissor == m_scissor &&
+                        (!fontPage || !last.fontPage || last.fontPage == fontPage)) {
+                        if (fontPage) {
+                            last.fontPage = fontPage;
+                        }
+                        return;
+                    }
+                }
+                runs.push_back({vertices.size(), 0, blend, fontPage, m_scissor});
+            }
+
+            const SpriteAtlasLayout& m_layout;
+            const std::vector<FontPage>& m_fonts;
+            std::int32_t m_scale;
+            std::optional<ScreenRect> m_scissor;
+            std::vector<std::optional<ScreenRect>> m_scissorStack;
+        };
+
+    }
+
+    struct UiRenderer::Impl {
+        GlProgram program;
+        GlVertexArray vao;
+        GlBuffer vertices;
+        SpriteAtlasTextures atlas;
+        SpriteAtlasLayout layout;
+        std::optional<UiAtlasMap> map;
+        std::vector<FontPage> fonts;
+        GLint viewportLocation = -1;
+    };
+
+    UiRendererCreateResult UiRenderer::create(std::span<const data::RxxSprite> gui,
+                                              std::span<const data::RxxSprite> houses,
+                                              std::int32_t pageSize) {
+        UiRendererCreateResult result;
+        const std::vector<data::RxxSprite> flags = uiFlagSprites(houses);
+        const std::array<std::span<const data::RxxSprite>, 2> archives{gui, flags};
+        std::vector<const data::RxxSprite*> sprites;
+        for (const std::span<const data::RxxSprite> archive : archives) {
+            for (const data::RxxSprite& sprite : archive) {
+                sprites.push_back(&sprite);
+            }
+        }
+        GLint maxSize = 0;
+        GLint maxLayers = 0;
+        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
+        glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &maxLayers);
+        SpriteAtlasLayout layout = packSprites(archives, std::clamp(pageSize, 1, std::max(maxSize, 1)));
+        if (layout.pageCount > static_cast<std::uint32_t>(std::max(maxLayers, 0))) {
+            result.error = "the UI sprites need " + std::to_string(layout.pageCount) +
+                           " atlas pages, the GPU holds at most " + std::to_string(maxLayers);
+            return result;
+        }
+        auto impl = std::make_unique<Impl>();
+        impl->program = linkProgram("ui", {kVersion, kUiVertex}, {kVersion, kUiFragment}, result.error);
+        if (impl->program.get() == 0) {
+            return result;
+        }
+        impl->viewportLocation = glGetUniformLocation(impl->program.get(), "uViewportSize");
+
+        GLuint name = 0;
+        glCreateBuffers(1, &name);
+        impl->vertices.reset(name);
+        glCreateVertexArrays(1, &name);
+        impl->vao.reset(name);
+        glVertexArrayVertexBuffer(name, 0, impl->vertices.get(), 0, sizeof(Vertex));
+        // Position, uv, colour, team and the page / mode pair, in the order of Vertex.
+        constexpr std::array<GLint, 5> sizes{2, 2, 4, 4, 2};
+        GLuint offset = 0;
+        for (GLuint i = 0; i < sizes.size(); ++i) {
+            glEnableVertexArrayAttrib(name, i);
+            glVertexArrayAttribFormat(name, i, sizes[i], GL_FLOAT, GL_FALSE, offset);
+            glVertexArrayAttribBinding(name, i, 0);
+            offset += static_cast<GLuint>(sizes[i] * sizeof(float));
+        }
+
+        impl->atlas = uploadSpritePages(sprites, layout);
+        impl->layout = std::move(layout);
+        impl->map.emplace(gui.size());
+        result.renderer.emplace(UiRenderer(std::move(impl)));
+        return result;
+    }
+
+    UiRenderer::UiRenderer(std::unique_ptr<Impl> impl) noexcept : m_impl(std::move(impl)) {
+    }
+    UiRenderer::UiRenderer(UiRenderer&& other) noexcept = default;
+    UiRenderer& UiRenderer::operator=(UiRenderer&& other) noexcept = default;
+    UiRenderer::~UiRenderer() = default;
+
+    const UiAtlasMap& UiRenderer::atlas() const noexcept {
+        return *m_impl->map;
+    }
+
+    void UiRenderer::setFontPages(std::span<const UiFontPageImage> pages) {
+        m_impl->fonts.clear();
+        m_impl->fonts.resize(pages.size());
+        for (std::size_t i = 0; i < pages.size(); ++i) {
+            const UiFontPageImage& image = pages[i];
+            if (image.width <= 0 || image.height <= 0 ||
+                image.rgba.size() != std::size_t{static_cast<std::size_t>(image.width)} *
+                                         static_cast<std::size_t>(image.height) * 4) {
+                continue;
+            }
+            GLuint name = 0;
+            glCreateTextures(GL_TEXTURE_2D, 1, &name);
+            glTextureStorage2D(name, 1, GL_RGBA8, image.width, image.height);
+            glTextureParameteri(name, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTextureParameteri(name, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            glTextureSubImage2D(name, 0, 0, 0, image.width, image.height, GL_RGBA, GL_UNSIGNED_BYTE,
+                                image.rgba.data());
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            m_impl->fonts[i].texture.reset(name);
+            m_impl->fonts[i].width = image.width;
+            m_impl->fonts[i].height = image.height;
+        }
+    }
+
+    void UiRenderer::draw(const UiDrawList& list, Viewport framebuffer, std::int32_t scale) const {
+        const Impl& impl = *m_impl;
+        if (list.commands().empty() || scale < 1 || framebuffer.width <= 0 || framebuffer.height <= 0) {
+            return;
+        }
+        Batch batch(impl.layout, impl.fonts, scale);
+        for (const UiCommand& command : list.commands()) {
+            batch.add(command);
+        }
+        if (batch.vertices.empty()) {
+            return;
+        }
+        // Orphaned every frame: the list changes with the interface state.
+        glNamedBufferData(impl.vertices.get(),
+                          static_cast<GLsizeiptr>(batch.vertices.size() * sizeof(Vertex)),
+                          batch.vertices.data(), GL_STREAM_DRAW);
+
+        glViewport(0, 0, framebuffer.width, framebuffer.height);
+        glEnable(GL_BLEND);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glUseProgram(impl.program.get());
+        glProgramUniform2f(impl.program.get(), impl.viewportLocation, static_cast<float>(framebuffer.width),
+                           static_cast<float>(framebuffer.height));
+        glBindVertexArray(impl.vao.get());
+        glBindTextureUnit(0, impl.atlas.atlas.get());
+        glBindTextureUnit(1, impl.atlas.masks.get());
+        for (const Run& run : batch.runs) {
+            switch (run.blend) {
+            case RunBlend::Premultiplied:
+                glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+                break;
+            case RunBlend::Bevel:
+                glBlendFunc(GL_DST_COLOR, GL_ONE);
+                break;
+            case RunBlend::Additive:
+                glBlendFunc(GL_ONE, GL_ONE);
+                break;
+            }
+            if (run.scissor) {
+                glEnable(GL_SCISSOR_TEST);
+                glScissor(run.scissor->x, framebuffer.height - run.scissor->y - run.scissor->height,
+                          run.scissor->width, run.scissor->height);
+            } else {
+                glDisable(GL_SCISSOR_TEST);
+            }
+            if (run.fontPage) {
+                glBindTextureUnit(2, impl.fonts[*run.fontPage].texture.get());
+            }
+            glDrawArrays(GL_TRIANGLES, static_cast<GLint>(run.first), static_cast<GLsizei>(run.count));
+        }
+        glDisable(GL_SCISSOR_TEST);
+        glBindVertexArray(0);
+        glUseProgram(0);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // the state the passes before this one left
+        glDisable(GL_BLEND);
+    }
+
+}

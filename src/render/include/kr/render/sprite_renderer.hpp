@@ -44,6 +44,27 @@ namespace kr::render {
         return (slot & kSpriteSlotMask) | (std::uint32_t{team} << kSpriteSlotBits);
     }
 
+    // Colour of the selected group's flag: white, or 0x404040 when the player's colour is bright, its channel
+    // sum above 0x240 (ADR-0010 pkt 9).
+    inline constexpr std::int32_t kBrightFlagSum = 0x240;
+    inline constexpr data::Rgb8 kSelectedFlagLight{0xFF, 0xFF, 0xFF};
+    inline constexpr data::Rgb8 kSelectedFlagDark{0x40, 0x40, 0x40};
+    [[nodiscard]] constexpr data::Rgb8 selectedFlagColor(data::Rgb8 playerColor) noexcept {
+        const std::int32_t sum = playerColor.r + playerColor.g + playerColor.b;
+        return sum > kBrightFlagSum ? kSelectedFlagDark : kSelectedFlagLight;
+    }
+
+    // setTeamColors input with the two selection colours (light, dark) behind the player colours, so a
+    // renderer can draw a selected flag with a team index of its own.
+    [[nodiscard]] std::vector<data::Rgb8> withSelectionColors(std::span<const data::Rgb8> playerColors);
+    // Team index (spriteWithTeam) of a selected flag for a table made by withSelectionColors from
+    // `playerCount` player colours.
+    [[nodiscard]] constexpr std::uint8_t selectedFlagTeam(std::size_t playerCount,
+                                                          data::Rgb8 playerColor) noexcept {
+        const bool dark = selectedFlagColor(playerColor) == kSelectedFlagDark;
+        return static_cast<std::uint8_t>(playerCount + (dark ? 2 : 1));
+    }
+
     // Sort keys count 1/5 of a sprite pixel: a group flag sits 0.01 tile (0.4 px) behind or in front of its
     // bearer, which whole pixels would turn into a tie (ADR-0008 pkt 5).
     inline constexpr std::int32_t kSortKeyScale = 5;

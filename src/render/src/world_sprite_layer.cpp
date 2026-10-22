@@ -214,6 +214,10 @@ namespace kr::render {
         m_renderer.draw(m_instances, m_frame.camera, m_frame.viewport);
     }
 
+    std::span<const SpriteInstance> WorldSpriteLayer::lastFrameSprites() const noexcept {
+        return m_instances;
+    }
+
     void WorldSpriteLayer::draw(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
                                 const TerrainCamera& camera, Viewport viewport, std::uint32_t tick) {
         beginFrame(view, camera, viewport, tick);

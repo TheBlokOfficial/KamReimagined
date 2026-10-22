@@ -3,10 +3,14 @@ kr_add_module(render
         SOURCES
         src/gl_program.cpp
         src/map_object_layer.cpp
+        src/sprite_atlas_gl.cpp
         src/sprite_renderer.cpp
         src/terrain_appearance.cpp
         src/terrain_atlas.cpp
         src/terrain_picking.cpp
         src/terrain_renderer.cpp
         src/tile_overlays.cpp
+        src/ui_atlas.cpp
+        src/ui_draw_list.cpp
+        src/ui_renderer.cpp
         src/world_sprite_layer.cpp)

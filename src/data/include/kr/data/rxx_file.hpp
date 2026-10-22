@@ -12,7 +12,8 @@
 namespace kr::data {
 
     // Reader for KaM Remake .rxx sprite archives (docs/research/kam-remake/data-formats.md, section 2).
-    // Used by the asset importer (ADR-0003); the game itself never reads .rxx at runtime.
+    // Used by the asset importer (ADR-0003) and, until the importer covers them, by the game, which reads the
+    // archives from the Remake installation at runtime (ADR-0010 pkt 12).
     //
     // File layout: optional header ("RXX1" + 32 B metadata, or "RXX2" + u16 length + metadata text), then
     // a single zlib stream holding: i32 count, u8 flag[count], and for every flag == 1 sprite: u16 width,
