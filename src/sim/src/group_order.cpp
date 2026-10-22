@@ -140,10 +140,8 @@ namespace kr::sim {
             !m_passability.passable(tile.x, tile.y, passability)) {
             return false;
         }
-        // A single-tile island has no area (kNoArea), so it reaches only itself.
-        const AreaId area = m_passability.walkConnectAt(from.x, from.y, passability);
-        return tile == from ||
-               (area != kNoArea && m_passability.walkConnectAt(tile.x, tile.y, passability) == area);
+        return m_passability.walkConnectAt(tile.x, tile.y, passability) ==
+               m_passability.walkConnectAt(from.x, from.y, passability);
     }
 
     bool World::orderGroupHalt(EntityId<Group> id) {

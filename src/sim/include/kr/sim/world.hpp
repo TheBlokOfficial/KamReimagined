@@ -159,8 +159,8 @@ namespace kr::sim {
                             OrderSource source);
         // KaM Remake TKMUnitGroup.CanWalkTo with distance 0 (ADR-0010 pkt 10), the UI's test before a walk
         // order: the group is alive, `tile` is a tile of the map, and both `tile` and the tile the leader's
-        // walk starts from (walkUnitTo()) are passable for the leader's type and in one WalkConnect area, or
-        // are the same tile. Units never block, whoever stands on `tile`. True implies orderGroupWalk() takes
+        // walk starts from (walkUnitTo()) are passable for the leader's type and in one WalkConnect area.
+        // Units never block, whoever stands on `tile`. True implies orderGroupWalk() takes
         // `tile`.
         [[nodiscard]] bool canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept;
         // KaM Remake OrderHalt: a walk to the leader's next tile while the group walks, else to the last

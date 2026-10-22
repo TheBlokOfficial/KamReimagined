@@ -747,6 +747,39 @@ TEST_CASE("canGroupWalkTo ignores units on the target and changes nothing", "[si
     CHECK(world.orderGroupWalk(id, {10, 10}, std::nullopt, OrderSource::Player));
 }
 
+// KaM Remake RouteCanBeMade: the source tile has to be passable too.
+TEST_CASE("canGroupWalkTo is false while the leader stands on an impassable tile", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{3, 3}});
+    abyss(world, 3, 3, 4, 4);
+    REQUIRE_FALSE(world.passability().passable(3, 3, kr::sim::Passability::Walk));
+    CHECK_FALSE(world.canGroupWalkTo(id, {12, 12}));
+    CHECK_FALSE(world.canGroupWalkTo(id, {3, 3}));
+}
+
+// KaM Remake compares raw WalkConnect ids, and every single-tile island has none (kNoArea).
+TEST_CASE("canGroupWalkTo is true between two single-tile islands", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{2, 2}});
+    for (std::int32_t y = 0; y <= 16; ++y) {
+        for (std::int32_t x = 0; x <= 16; ++x) {
+            const bool island =
+                (x >= 2 && x <= 3 && y >= 2 && y <= 3) || (x >= 12 && x <= 13 && y >= 12 && y <= 13);
+            if (!island) {
+                world.enqueue(kr::sim::SetVertexKind{.x = x, .y = y, .kind = kr::sim::TerrainKind::Abyss});
+            }
+        }
+    }
+    world.tick();
+    for (const TilePos tile : {TilePos{2, 2}, TilePos{12, 12}}) {
+        REQUIRE(world.passability().passable(tile.x, tile.y, kr::sim::Passability::Walk));
+        REQUIRE(world.passability().walkConnectAt(tile.x, tile.y, kr::sim::Passability::Walk) ==
+                kr::sim::kNoArea);
+    }
+    CHECK(world.canGroupWalkTo(id, {12, 12}));
+    CHECK(world.canGroupWalkTo(id, {2, 2}));
+}
+
 TEST_CASE("canGroupWalkTo is false for a group that does not exist", "[sim][group]") {
     World world = makeWorld();
     const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{3, 3}});
