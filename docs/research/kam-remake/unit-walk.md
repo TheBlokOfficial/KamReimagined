@@ -148,7 +148,7 @@ Odległość "octile" (`GetLengthDiag`): `max(ax,ay) + 0.41*min(ax,ay)` (`P:273-
 ### Nowy rozkaz w trakcie kroku
 
 - **Observable** Krok jest zawsze dokańczany: nowe `SetActionWalk*`/walka/stay mogą zastąpić chód tylko, gdy `CanAbandonExternal`, czyli `PositionF` leży dokładnie na kafelku i nie trwa wymiana (inaczej `Exception`) (`WT:341-346`, `U:1880-1881`). `CanBeInterrupted = CanAbandonExternal and StepDone`, "tylko gdy jednostka czeka w interakcji" (`WT:1377-1380`).
-- **Observable** Rozkaz marszu wojownika `woWalk` w trakcie chodu: **bez nowej akcji**, `ChangeWalkTo(loc, 0)` zapisuje `fNewWalkTo`; trasa jest przeliczana dopiero po dojściu do bieżącego węzła ("let the unit arrive on next tile first"), od tego węzła (`WT:1104-1116`, `WT:509-524`, `units/KM_UnitWarrior.pas:884-909`). Jeśli jednostka jest w wymianie lub została popchnięta, rozkaz poczeka.
+- **Observable** Rozkaz marszu wojownika `woWalk` w trakcie chodu: **bez nowej akcji**, `ChangeWalkTo(loc, 0)` zapisuje `fNewWalkTo`; trasa jest przeliczana dopiero po dojściu do bieżącego węzła ("let the unit arrive on next tile first"), od tego węzła (`WT:1104-1116`, `WT:509-524`, `units/KM_UnitWarrior.pas:884-909`). Jeśli jednostka jest w wymianie, rozkaz poczeka. Popchnięta nie czeka: `ChangeWalkTo` zdejmuje status `kisPushed` (`WT:1107-1108`), więc jednostka przyjmuje rozkaz na kaflu, na który ją zepchnięto (poprawka z sesji 19).
 - **Observable** Dla rozkazów szturmu i ataku na dom: `AbandonWalk` (jeśli nie ma wymiany i nie jest popchnięty), potem przejęcie rozkazu (`KM_UnitWarrior.pas:947-968`).
 
 ### AbandonWalk
