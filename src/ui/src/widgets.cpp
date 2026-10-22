@@ -1,0 +1,477 @@
+#include <kr/ui/widgets.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+namespace kr::ui {
+
+    namespace {
+
+        using render::UiColor;
+
+        constexpr float kHoverLift = 0.4F;      // an interactive image under the pointer (gui-widgets.md 2)
+        constexpr float kButtonHover = 0.15F;   // white overlay of a 3D button
+        constexpr float kButtonDisabled = 0.5F; // black overlay of a disabled 3D button
+        constexpr int kStoneBackground = 402;   // GUI.rxx background of the bsGame button
+        constexpr std::uint32_t kGray = 0xFF808080U;          // icGray, the caption of a disabled button
+        constexpr std::uint32_t kLabelDisabled = 0xFF888888U; // a disabled label
+        constexpr int kNoClipY = 1 << 14;                     // half the vertical extent of an X-only scissor
+        constexpr UiColor kBarGreen{38.0F / 255.0F, 170.0F / 255.0F, 0.0F, 1.0F}; // $FF00AA26
+
+        // Delphi's Round: halves go to the even neighbour.
+        int roundHalfEven(double value) {
+            return static_cast<int>(std::nearbyint(value));
+        }
+
+        // Delphi's EnsureRange: the upper bound wins when the range is empty.
+        int ensureRange(int value, int low, int high) {
+            return std::min(std::max(value, low), high);
+        }
+
+        UiColor colorOf(std::uint32_t abgr) {
+            return {static_cast<float>(abgr & 0xFFU) / 255.0F,
+                    static_cast<float>((abgr >> 8) & 0xFFU) / 255.0F,
+                    static_cast<float>((abgr >> 16) & 0xFFU) / 255.0F,
+                    static_cast<float>((abgr >> 24) & 0xFFU) / 255.0F};
+        }
+
+        // Where a sprite of `native` size sits on one axis of a `span`-long box, and how far it extends.
+        struct Placement {
+            int offset = 0;
+            int extent = 0;
+        };
+        Placement placeOnAxis(int span, int native, bool nearAnchor, bool farAnchor, bool tiled) {
+            if (tiled || (nearAnchor && farAnchor)) {
+                return {0, span};
+            }
+            if (nearAnchor) {
+                return {0, native};
+            }
+            if (farAnchor) {
+                return {span - native, native};
+            }
+            return {(span - native) / 2, native};
+        }
+
+        // WriteBevel: a black fill one pixel inside the box, a dark left/top edge and a bright right/bottom
+        // edge that brightens what is behind it, all one logical pixel thick.
+        void drawBevel(render::UiDrawList& list, Box box, float edgeAlpha, float backAlpha) {
+            if (box.width < 0 || box.height < 0) {
+                return;
+            }
+            list.fillRect(
+                {box.x + 1, box.y + 1, box.width - 2, box.height - 2, {0.0F, 0.0F, 0.0F, backAlpha}});
+            if (edgeAlpha <= 0.0F) {
+                return;
+            }
+            const float bright = 0.75F * edgeAlpha;
+            const UiColor light{bright, bright, bright, 1.0F};
+            const UiColor dark{0.0F, 0.0F, 0.0F, edgeAlpha};
+            const int right = box.x + box.width;
+            const int bottom = box.y + box.height;
+            list.line({right - 1, box.y, right - 1, bottom - 1, light, render::UiBlend::Bevel});
+            list.line({box.x, bottom - 1, right, bottom - 1, light, render::UiBlend::Bevel});
+            list.line({box.x, box.y, box.x, bottom, dark, render::UiBlend::Alpha});
+            list.line({box.x + 1, box.y, right, box.y, dark, render::UiBlend::Alpha});
+        }
+
+        // WritePercentBar without the seam: the frame, the fill at least two pixels wide so that it shows
+        // from under the shadow, and the shadow on the top and left inside the frame.
+        void drawPercentBar(render::UiDrawList& list, Box box, float percent) {
+            drawBevel(list, box, 1.0F, 0.5F);
+            const double position = std::clamp(static_cast<double>(percent), 0.0, 1.0);
+            const int barWidth = roundHalfEven((box.width - 2) * position) + 2;
+            if (barWidth > 2 && box.height > 2) {
+                list.fillRect({box.x + 1, box.y + 1, barWidth - 2, box.height - 2, kBarGreen});
+            }
+            const UiColor shadow{0.0F, 0.0F, 0.0F, 0.5F};
+            const int right = box.x + box.width;
+            const int bottom = box.y + box.height;
+            // The vertical lines start below the horizontal ones so that no pixel is shaded twice.
+            list.line({box.x + 1, box.y + 2, box.x + 1, bottom - 1, shadow, render::UiBlend::Alpha});
+            list.line({box.x + 1, box.y + 1, right - 1, box.y + 1, shadow, render::UiBlend::Alpha});
+            list.line({box.x + 2, box.y + 2, right - 1, box.y + 2, shadow, render::UiBlend::Alpha});
+            list.line({box.x + 2, box.y + 3, box.x + 2, bottom - 1, shadow, render::UiBlend::Alpha});
+        }
+
+    }
+
+    std::vector<SpriteSize> spriteSizesOf(std::span<const data::RxxSprite> gui,
+                                          std::span<const data::RxxSprite> flags) {
+        std::vector<SpriteSize> sizes;
+        sizes.reserve(gui.size() + render::kUiFlagCount);
+        for (const data::RxxSprite& sprite : gui) {
+            sizes.push_back({sprite.width, sprite.height});
+        }
+        for (std::size_t i = 0; i < static_cast<std::size_t>(render::kUiFlagCount); ++i) {
+            sizes.push_back(i < flags.size() ? SpriteSize{flags[i].width, flags[i].height} : SpriteSize{});
+        }
+        return sizes;
+    }
+
+    ControlId UiTree::add(ControlKind kind, Box box, ControlId parent) {
+        Control control;
+        control.kind = kind;
+        control.box = box;
+        control.parent = parent;
+        m_controls.push_back(std::move(control));
+        rebuildOrder();
+        return m_controls.size() - 1;
+    }
+
+    // Depth-first: a parent, then its children in creation order.
+    void UiTree::rebuildOrder() {
+        std::vector<std::vector<ControlId>> children(m_controls.size());
+        std::vector<ControlId> stack;
+        for (ControlId id = m_controls.size(); id-- > 0;) {
+            const ControlId parent = m_controls[id].parent;
+            if (parent == kNoControl) {
+                stack.push_back(id);
+            } else {
+                children[parent].push_back(id);
+            }
+        }
+        m_order.clear();
+        m_order.reserve(m_controls.size());
+        while (!stack.empty()) {
+            const ControlId id = stack.back();
+            stack.pop_back();
+            m_order.push_back(id);
+            // children[id] is in descending id order, so the lowest id is popped first.
+            stack.insert(stack.end(), children[id].begin(), children[id].end());
+        }
+    }
+
+    ControlId UiTree::addPanel(Box box, ControlId parent) {
+        return add(ControlKind::Panel, box, parent);
+    }
+
+    ControlId UiTree::addImage(Box box, render::UiSpriteId sprite, ControlId parent) {
+        const ControlId id = add(ControlKind::Image, box, parent);
+        m_controls[id].sprite = sprite;
+        return id;
+    }
+
+    ControlId UiTree::addButton(Box box, render::UiSpriteId icon, ControlId parent) {
+        const ControlId id = add(ControlKind::Button, box, parent);
+        m_controls[id].sprite = icon;
+        m_controls[id].font = FontId::Metal;
+        return id;
+    }
+
+    ControlId UiTree::addBevel(Box box, ControlId parent) {
+        return add(ControlKind::Bevel, box, parent);
+    }
+
+    ControlId UiTree::addLabel(Box box, std::string text, FontId font, ControlId parent) {
+        const ControlId id = add(ControlKind::Label, box, parent);
+        m_controls[id].text = std::move(text);
+        m_controls[id].font = font;
+        return id;
+    }
+
+    ControlId UiTree::addPercentBar(Box box, ControlId parent) {
+        return add(ControlKind::PercentBar, box, parent);
+    }
+
+    ControlId UiTree::addImageStack(Box box, render::UiSpriteId sprite, render::UiSpriteId highlighted,
+                                    ControlId parent) {
+        const ControlId id = add(ControlKind::ImageStack, box, parent);
+        m_controls[id].sprite = sprite;
+        m_controls[id].sprite2 = highlighted;
+        return id;
+    }
+
+    Box UiTree::absoluteBox(ControlId id) const {
+        Box box = m_controls[id].box;
+        for (ControlId p = m_controls[id].parent; p != kNoControl; p = m_controls[p].parent) {
+            box.x += m_controls[p].box.x;
+            box.y += m_controls[p].box.y;
+        }
+        return box;
+    }
+
+    bool UiTree::shown(ControlId id) const {
+        for (; id != kNoControl; id = m_controls[id].parent) {
+            if (!m_controls[id].visible) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool UiTree::clickable(ControlId id) const {
+        if (id == kNoControl) {
+            return false;
+        }
+        const Control& c = m_controls[id];
+        return c.enabled && shown(id) &&
+               (c.kind == ControlKind::Button || (c.kind == ControlKind::Image && c.interactive));
+    }
+
+    // A control takes the pointer when it is enabled and is a button, an interactive image or has a hint;
+    // backgrounds and plain labels do not, so a panel column is the game's to claim as a whole. Disabled
+    // controls are skipped as in Remake's HitControl: no hover, no hint, and the control below can be hit.
+    // The topmost control wins, i.e. the last one drawn.
+    ControlId UiTree::hitTest(int x, int y) const {
+        for (auto it = m_order.rbegin(); it != m_order.rend(); ++it) {
+            const ControlId id = *it;
+            const Control& c = m_controls[id];
+            const bool takes =
+                c.enabled && (c.kind == ControlKind::Button || c.interactive || !c.hint.empty());
+            if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
+                return id;
+            }
+        }
+        return kNoControl;
+    }
+
+    UiUpdate UiTree::update(const platform::Input& input, int scale) {
+        using platform::MouseButton;
+        UiUpdate result;
+        if (input.focusLost()) {
+            m_pressed = kNoControl; // GLFW's artificial releases are cancellations, not clicks
+        }
+        const bool pressBefore = m_pressed != kNoControl;
+
+        const int divisor = std::max(scale, 1);
+        const platform::PointerPosition pointer = input.pointer();
+        m_hovered = input.pointerInside() ? hitTest(static_cast<int>(std::floor(pointer.x)) / divisor,
+                                                    static_cast<int>(std::floor(pointer.y)) / divisor)
+                                          : kNoControl;
+
+        for (const MouseButton button : {MouseButton::Left, MouseButton::Right}) {
+            if (!input.focusLost() && m_pressed == kNoControl && input.wasPressed(button) &&
+                clickable(m_hovered)) {
+                m_pressed = m_hovered;
+                m_pressedButton = button;
+            }
+            if (m_pressed == kNoControl || button != m_pressedButton) {
+                continue;
+            }
+            if (input.wasReleased(button)) {
+                if (m_hovered == m_pressed && clickable(m_pressed)) {
+                    result.clicks.push_back({m_pressed, button, input.modifiersAtRelease(button)});
+                }
+                m_pressed = kNoControl;
+            } else if (!input.isDown(button)) {
+                m_pressed = kNoControl;
+            }
+        }
+        result.captured = m_hovered != kNoControl || pressBefore;
+        return result;
+    }
+
+    void UiTree::drawText(render::UiDrawList& list, FontId font, std::string_view text, int x, int y,
+                          const TextOptions& options, int clipWidth) const {
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(font)];
+        // Colour 0 draws nothing, as in Remake.
+        if (source.font == nullptr || options.defaultColor == 0) {
+            return;
+        }
+        const TextLayout layout = layoutText(*source.font, source.atlasSet, text, options);
+        // The clip is on X only, as in Remake: the scissor spans far beyond the text vertically.
+        if (clipWidth > 0) {
+            list.pushScissor(x, -kNoClipY, clipWidth, 2 * kNoClipY);
+        }
+        for (const PlacedGlyph& placed : layout.glyphs) {
+            const data::FntxGlyph& g = *placed.glyph;
+            list.glyph({source.firstPage + g.atlasIndex, g.atlasX, g.atlasY, g.atlasWidth, g.atlasHeight,
+                        x + placed.x, y + placed.y, colorOf(placed.color), source.mode});
+        }
+        if (clipWidth > 0) {
+            list.popScissor();
+        }
+    }
+
+    void UiTree::drawImage(render::UiDrawList& list, const Control& c, Box abs, bool hover) const {
+        const SpriteSize native = m_assets.spriteSize(c.sprite);
+        if (native.width <= 0 || native.height <= 0) {
+            return;
+        }
+        const bool tiled = c.tileX || c.tileY;
+        const Placement px = placeOnAxis(abs.width, native.width, c.anchors.left, c.anchors.right, c.tileX);
+        const Placement py = placeOnAxis(abs.height, native.height, c.anchors.top, c.anchors.bottom, c.tileY);
+        render::UiSprite sprite;
+        sprite.sprite = c.sprite;
+        sprite.x = abs.x + px.offset;
+        sprite.y = abs.y + py.offset;
+        sprite.tiled = tiled;
+        // With tiling on, the renderer ignores drawWidth/drawHeight: both opposite anchors on the untiled
+        // axis then tile it as well instead of stretching. Without tiling the extents are the drawn size.
+        (tiled ? sprite.width : sprite.drawWidth) = px.extent;
+        (tiled ? sprite.height : sprite.drawHeight) = py.extent;
+        sprite.lightness = c.lightness + (hover ? kHoverLift : 0.0F);
+        sprite.enabled = c.enabled;
+        sprite.teamColor = c.teamColor;
+        list.sprite(sprite);
+    }
+
+    void UiTree::drawButton(render::UiDrawList& list, const Control& c, Box abs, bool hover,
+                            bool down) const {
+        const int d = down ? 1 : 0;
+        const int w = abs.width;
+        const int h = abs.height;
+
+        // The stone background is shown at 2x and continues under neighbouring buttons: the texel window
+        // follows the button's position on screen (Write3DButton).
+        const render::UiSpriteId stone = m_assets.atlas.gui(kStoneBackground);
+        const SpriteSize back = m_assets.spriteSize(stone);
+        if (back.width > 0 && back.height > 0) {
+            const float shiftX =
+                static_cast<float>(back.width) * static_cast<float>((abs.x + w / 2) / back.width) / 2.0F;
+            const float shiftY =
+                static_cast<float>(back.height) * static_cast<float>((abs.y + h / 2) / back.height) / 2.0F;
+            const auto edge = [](float v, int size) { return std::clamp(v, 0.0F, static_cast<float>(size)); };
+            render::UiSprite sprite;
+            sprite.sprite = stone;
+            sprite.x = abs.x;
+            sprite.y = abs.y;
+            sprite.drawWidth = w;
+            sprite.drawHeight = h;
+            sprite.source =
+                render::UiTexelRect{edge(static_cast<float>(abs.x - d) / 2.0F - shiftX, back.width),
+                                    edge(static_cast<float>(abs.y - d) / 2.0F - shiftY, back.height),
+                                    edge(static_cast<float>(abs.x + w - d) / 2.0F - shiftX, back.width),
+                                    edge(static_cast<float>(abs.y + h - d) / 2.0F - shiftY, back.height)};
+            list.sprite(sprite);
+        }
+
+        // Four chamfered edges, light from the top left; pressed inverts them.
+        const int chamfer = std::min(w, h) > 25 ? 3 : 2;
+        const float c1 = down ? 0.0F : 1.0F;
+        const float c2 = down ? 1.0F : 0.0F;
+        const int x0 = abs.x;
+        const int y0 = abs.y;
+        const int x1 = abs.x + w;
+        const int y1 = abs.y + h;
+        const auto quad = [&list](render::UiPoint a, render::UiPoint b, render::UiPoint cc,
+                                  render::UiPoint dd, float shade, float alpha) {
+            list.quad({{a, b, cc, dd}, {shade, shade, shade, alpha}, render::UiBlend::Alpha});
+        };
+        quad({x0, y0}, {x1, y0}, {x1 - chamfer, y0 + chamfer}, {x0 + chamfer, y0 + chamfer}, c1, 0.7F);
+        quad({x0, y0}, {x0 + chamfer, y0 + chamfer}, {x0 + chamfer, y1 - chamfer}, {x0, y1}, c1, 0.6F);
+        quad({x1, y0}, {x1, y1}, {x1 - chamfer, y1 - chamfer}, {x1 - chamfer, y0 + chamfer}, c2, 0.5F);
+        quad({x0, y1}, {x0 + chamfer, y1 - chamfer}, {x1 - chamfer, y1 - chamfer}, {x1, y1}, c2, 0.4F);
+
+        const SpriteSize icon = m_assets.spriteSize(c.sprite);
+        if (icon.width > 0 && icon.height > 0) {
+            Control image;
+            image.sprite = c.sprite;
+            image.anchors = {false, false, false, false}; // centred
+            // Remake's ShowImageEnabled defaults to true: a disabled button's icon stays at full brightness
+            // under the black overlay below.
+            image.enabled = true;
+            drawImage(list, image, {abs.x + d, abs.y + d, w, h}, false);
+        }
+
+        if (hover) {
+            list.fillRect({x0, y0, w, h, {1.0F, 1.0F, 1.0F, kButtonHover}});
+        }
+        if (!c.enabled) {
+            list.fillRect({x0, y0, w, h, {0.0F, 0.0F, 0.0F, kButtonDisabled}});
+        }
+
+        // The caption goes over the overlays, clipped to the button.
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        if (!(icon.width > 0 && icon.height > 0) && !c.text.empty() && source.font != nullptr) {
+            TextOptions options;
+            options.align = TextAlign::Center;
+            options.boxWidth = w;
+            options.defaultColor = c.enabled ? c.textColor : kGray;
+            const int textHeight = measureText(*source.font, source.atlasSet, c.text).height;
+            drawText(list, c.font, c.text, abs.x + d, abs.y + h / 2 - textHeight / 2 + 2 + d, options, w);
+        }
+    }
+
+    // TKMImageStack: `count` copies of the sprite in `columns` columns, shrunk to fit the box with the
+    // sprite's proportions (at least 8 x 6), the grid centred; the highlighted index uses sprite2.
+    void UiTree::drawImageStack(render::UiDrawList& list, const Control& c, Box abs) const {
+        const SpriteSize native = m_assets.spriteSize(c.sprite);
+        if (c.count <= 0 || native.width <= 0 || native.height <= 0) {
+            return;
+        }
+        const int columns = std::max(1, c.columns);
+        const int rows = (c.count + columns - 1) / columns;
+        int drawWidth = ensureRange(abs.width / columns, 8, native.width);
+        int drawHeight = ensureRange(abs.height / rows, 6, native.height);
+        const double aspect = static_cast<double>(native.width) / native.height;
+        if (drawHeight * aspect <= drawWidth) {
+            drawWidth = roundHalfEven(drawHeight * aspect);
+        } else {
+            drawHeight = roundHalfEven(drawWidth / aspect);
+        }
+        const int stepX = abs.width / columns;
+        const int stepY = abs.height / rows;
+        const int originX = abs.x + (abs.width - stepX * (columns - 1) - drawWidth) / 2;
+        const int originY = abs.y + (abs.height - stepY * (rows - 1) - drawHeight) / 2;
+        for (int i = 0; i < c.count; ++i) {
+            render::UiSprite sprite;
+            sprite.sprite = i == c.highlight && c.sprite2 != render::kNoUiSprite ? c.sprite2 : c.sprite;
+            sprite.x = originX + stepX * (i % columns);
+            sprite.y = originY + stepY * (i / columns);
+            sprite.drawWidth = drawWidth;
+            sprite.drawHeight = drawHeight;
+            sprite.enabled = c.enabled;
+            list.sprite(sprite);
+        }
+    }
+
+    void UiTree::drawControl(render::UiDrawList& list, ControlId id) const {
+        const Control& c = m_controls[id];
+        const Box abs = absoluteBox(id);
+        const bool over = m_hovered == id && c.enabled;
+        switch (c.kind) {
+        case ControlKind::Panel:
+            break;
+        case ControlKind::Image:
+            drawImage(list, c, abs, over && c.interactive);
+            break;
+        case ControlKind::Button:
+            drawButton(list, c, abs, over, over && m_pressed == id);
+            break;
+        case ControlKind::Bevel:
+            drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
+            break;
+        case ControlKind::Label: {
+            TextOptions options;
+            options.align = c.align;
+            options.boxWidth = abs.width;
+            options.wrap = c.wrap;
+            options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+            drawText(list, c.font, c.text, abs.x, abs.y, options,
+                     abs.width); // clipped to the control's width
+            break;
+        }
+        case ControlKind::PercentBar:
+            drawPercentBar(list, abs, c.percent);
+            break;
+        case ControlKind::ImageStack:
+            drawImageStack(list, c, abs);
+            break;
+        }
+    }
+
+    void UiTree::draw(render::UiDrawList& list, int logicalHeight) const {
+        for (const ControlId id : m_order) {
+            if (shown(id)) {
+                drawControl(list, id);
+            }
+        }
+        // The hint bar: a static strip near the bottom edge, shown the moment the pointer is over a control
+        // that has a hint, drawn above everything.
+        if (m_hovered == kNoControl || !shown(m_hovered) || m_controls[m_hovered].hint.empty()) {
+            return;
+        }
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(FontId::Outline)];
+        if (source.font == nullptr) {
+            return;
+        }
+        const std::string& hint = m_controls[m_hovered].hint;
+        const TextSize size = measureText(*source.font, source.atlasSet, hint);
+        const Box bar{kHintX, logicalHeight - (size.height + 2) - 2, size.width + 10, size.height + 2};
+        drawBevel(list, bar, 0.5F, 0.5F);
+        drawText(list, FontId::Outline, hint, bar.x + 5, bar.y + 2, {});
+    }
+
+}

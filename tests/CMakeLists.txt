@@ -114,7 +114,9 @@ catch_discover_tests(kr_render_gpu_tests
 kr_add_tests(ui
     SOURCES
         ui/text_layout_test.cpp
-        ui/text_layout_spec_test.cpp)
+        ui/text_layout_spec_test.cpp
+        ui/widgets_test.cpp
+        ui/widgets_spec_test.cpp)
 
 add_test(NAME ui.boundary.no_sim_include
     COMMAND ${CMAKE_COMMAND} -DUI_DIR=${PROJECT_SOURCE_DIR}/src/ui -P ${CMAKE_CURRENT_SOURCE_DIR}/ui/no_sim_include.cmake)

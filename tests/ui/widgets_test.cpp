@@ -1,0 +1,187 @@
+// Widget tree (ADR-0010 points 5-6, docs/research/kam-remake/gui-widgets.md 1-2): the numbers the layout
+// must produce and the click semantics, on a synthetic font and a draw list without GL.
+
+#include <kr/platform/input.hpp>
+#include <kr/render/ui_draw_list.hpp>
+#include <kr/ui/widgets.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <optional>
+#include <variant>
+
+using kr::data::FntxFont;
+using kr::data::FntxGlyph;
+using kr::platform::Input;
+using kr::platform::Key;
+using kr::platform::MouseButton;
+using kr::render::UiDrawList;
+using kr::render::UiGlyph;
+using kr::render::UiRect;
+using kr::render::UiSprite;
+using kr::ui::Box;
+using kr::ui::ControlId;
+using kr::ui::FontId;
+using kr::ui::UiAssets;
+using kr::ui::UiTree;
+
+namespace {
+
+    FntxFont syntheticFont() {
+        FntxFont font; // line height 15, 'a' advances 6
+        font.baseHeight = 10;
+        font.charSpacing = 1;
+        font.lineSpacing = 5;
+        FntxGlyph glyph;
+        glyph.codePoint = U'a';
+        glyph.width = 5;
+        glyph.height = 8;
+        glyph.yOffset = 2;
+        font.glyphs = {glyph};
+        return font;
+    }
+
+    UiAssets assetsWith(const FntxFont& font) {
+        UiAssets assets;
+        assets.fonts[static_cast<std::size_t>(FontId::Outline)].font = &font;
+        return assets;
+    }
+
+    void frame(Input& input, float x, float y) {
+        input.beginFrame();
+        input.onPointerMoved({x, y});
+    }
+
+    // Width of the green fill of a percent bar 6 px wide, -1 when there is none.
+    int fillWidth(float percent) {
+        UiTree tree{UiAssets{}};
+        const ControlId bar = tree.addPercentBar({0, 0, 6, 10});
+        tree.control(bar).percent = percent;
+        UiDrawList list;
+        tree.draw(list, 100);
+        for (const auto& command : list.commands()) {
+            const auto* rect = std::get_if<UiRect>(&command);
+            if (rect != nullptr && rect->color.g > 0.6F && rect->color.r < 0.2F) {
+                return rect->width;
+            }
+        }
+        return -1;
+    }
+
+}
+
+TEST_CASE("a percent bar fill is Round((w-2)*pos)+2 wide with halves going to even, as Delphi's Round",
+          "[ui][widgets]") {
+    // (6 - 2) * pos = 0.5, 1.5, 2.5, 3.5 -> 0, 2, 2, 4; the fill is that width minus 2 inside the frame.
+    CHECK(fillWidth(0.125F) == -1);
+    CHECK(fillWidth(0.375F) == 2);
+    CHECK(fillWidth(0.625F) == 2);
+    CHECK(fillWidth(0.875F) == 4);
+}
+
+TEST_CASE("a click needs the release over the button the press began on, with the modifiers of the release",
+          "[ui][widgets]") {
+    UiTree tree{UiAssets{}};
+    const ControlId button = tree.addButton({10, 10, 56, 40}, kr::render::kNoUiSprite);
+    const ControlId other = tree.addButton({100, 10, 56, 40}, kr::render::kNoUiSprite);
+    Input input;
+
+    // Pointer at physical (40, 40) is logical (20, 20) at scale 2.
+    frame(input, 40, 40);
+    input.onMouseButton(MouseButton::Right, true);
+    CHECK(tree.update(input, 2).captured);
+    CHECK(tree.pressed() == button);
+
+    frame(input, 210, 40); // released over the other button
+    input.onMouseButton(MouseButton::Right, false);
+    auto update = tree.update(input, 2);
+    CHECK(update.captured); // the press just ended
+    CHECK(update.clicks.empty());
+    CHECK(tree.hovered() == other);
+
+    frame(input, 40, 40);
+    input.onMouseButton(MouseButton::Left, true);
+    static_cast<void>(tree.update(input, 2));
+    frame(input, 40, 40);
+    input.onKey(Key::Shift, true);
+    input.onMouseButton(MouseButton::Left, false);
+    update = tree.update(input, 2);
+    REQUIRE(update.clicks.size() == 1);
+    CHECK(update.clicks[0].control == button);
+    CHECK(update.clicks[0].button == MouseButton::Left);
+    CHECK(update.clicks[0].modifiers.shift);
+
+    // A disabled button does not take the pointer (Remake's HitControl skips it) and cannot be pressed.
+    tree.control(button).enabled = false;
+    frame(input, 40, 40);
+    input.onMouseButton(MouseButton::Left, true);
+    CHECK_FALSE(tree.update(input, 2).captured);
+    CHECK(tree.pressed() == kr::ui::kNoControl);
+
+    // A press cancelled by a lost window focus gives no click.
+    tree.control(button).enabled = true;
+    frame(input, 40, 40);
+    input.onMouseButton(MouseButton::Left, false);
+    static_cast<void>(tree.update(input, 2));
+    frame(input, 40, 40);
+    input.onMouseButton(MouseButton::Left, true);
+    static_cast<void>(tree.update(input, 2));
+    CHECK(tree.pressed() == button);
+    frame(input, 40, 40);
+    input.onFocusChanged(false);
+    input.onMouseButton(MouseButton::Left, false);
+    CHECK(tree.update(input, 2).clicks.empty());
+    CHECK(tree.pressed() == kr::ui::kNoControl);
+}
+
+TEST_CASE("the hint bar sits at x 259, H - boxH - 2, text + 10 by text + 2, with the text at +5,+2",
+          "[ui][widgets]") {
+    const FntxFont font = syntheticFont();
+    UiTree tree{assetsWith(font)};
+    const ControlId area = tree.addImage({0, 0, 50, 50}, kr::render::kNoUiSprite);
+    tree.control(area).hint = "aa"; // 11 wide, 15 high
+    Input input;
+    frame(input, 5, 5);
+    static_cast<void>(tree.update(input, 1));
+
+    UiDrawList list;
+    tree.draw(list, 700);
+    const Box bar{259, 700 - 17 - 2, 21, 17};
+    const auto* fill = std::get_if<UiRect>(&list.commands().front());
+    REQUIRE(fill != nullptr);
+    CHECK(fill->x == bar.x + 1);
+    CHECK(fill->y == bar.y + 1);
+    CHECK(fill->width == bar.width - 2);
+    CHECK(fill->height == bar.height - 2);
+    CHECK(fill->color.a == 0.5F);
+    const auto* glyph = std::get_if<UiGlyph>(&list.commands().back());
+    REQUIRE(glyph != nullptr);
+    CHECK(glyph->x == bar.x + 5 + 6); // the second 'a'
+    CHECK(glyph->y == bar.y + 2 + 2); // plus the glyph's yOffset
+}
+
+TEST_CASE(
+    "an image stack shrinks its icons to the box, keeping proportions, and highlights unitsPerRow div 2",
+    "[ui][widgets]") {
+    UiAssets assets;
+    assets.atlas = kr::render::UiAtlasMap{50};
+    assets.spriteSizes.assign(55, {});
+    assets.spriteSizes[42] = {20, 30};
+    UiTree tree{std::move(assets)};
+    const ControlId stack = tree.addImageStack({0, 0, 56, 40}, tree.gui(43), tree.gui(50));
+    tree.control(stack).count = 8;
+    tree.control(stack).columns = 4;
+    tree.control(stack).highlight = 4 / 2;
+
+    UiDrawList list;
+    tree.draw(list, 768);
+    REQUIRE(list.commands().size() == 8);
+    // 56 div 4 = 14 wide, 40 div 2 = 20 high; 20 * (20/30) = 13.3 fits in 14, so the width becomes 13.
+    for (std::size_t i = 0; i < 8; ++i) {
+        const auto& sprite = std::get<UiSprite>(list.commands()[i]);
+        CHECK(sprite.drawWidth == 13);
+        CHECK(sprite.drawHeight == 20);
+        CHECK(sprite.sprite == (i == 2 ? tree.gui(50) : tree.gui(43)));
+    }
+}

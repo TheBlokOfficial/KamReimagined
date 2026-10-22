@@ -1,0 +1,207 @@
+#pragma once
+
+#include <kr/data/color.hpp>
+#include <kr/data/fntx_file.hpp>
+#include <kr/platform/input.hpp>
+#include <kr/render/ui_atlas.hpp>
+#include <kr/render/ui_draw_list.hpp>
+#include <kr/ui/text_layout.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace kr::ui {
+
+    // The widget tree of the in-game UI (ADR-0010 points 1, 3, 5, 6; docs/research/kam-remake/gui-widgets.md
+    // 1-2). Everything is in logical pixels, y down. The tree knows nothing of GL or `sim`: it keeps the
+    // state of the controls, turns the mouse into hover, press and click values and fills a
+    // render::UiDrawList.
+
+    struct Box {
+        int x = 0;
+        int y = 0;
+        int width = 0;
+        int height = 0;
+
+        [[nodiscard]] constexpr bool contains(int px, int py) const noexcept {
+            return px >= x && py >= y && px < x + width && py < y + height;
+        }
+    };
+
+    // The fonts a control can name; `game` and `mini` are tinted by the text colour, the rest multiplied
+    // (ADR-0010 point 7).
+    enum class FontId : std::uint8_t { Outline, Grey, Metal, Game, Mini, Count };
+
+    struct UiFont {
+        const data::FntxFont* font = nullptr; // must outlive the tree
+        data::FntxAtlasSet atlasSet = data::FntxAtlasSet::All;
+        std::uint32_t firstPage = 0; // the font's atlas i is page firstPage + i in UiRenderer::setFontPages
+        render::UiGlyphMode mode = render::UiGlyphMode::Multiply;
+    };
+
+    struct SpriteSize {
+        int width = 0;
+        int height = 0;
+    };
+
+    // What the widgets need from the loaded resources, which UiRenderer does not expose.
+    struct UiAssets {
+        render::UiAtlasMap atlas{0};
+        std::vector<SpriteSize> spriteSizes; // by atlas slot
+        std::array<UiFont, static_cast<std::size_t>(FontId::Count)> fonts{};
+
+        [[nodiscard]] SpriteSize spriteSize(render::UiSpriteId sprite) const noexcept {
+            return sprite < spriteSizes.size() ? spriteSizes[sprite] : SpriteSize{};
+        }
+    };
+
+    // Sizes of the atlas slots in UiAtlasMap's order: all of `gui`, then the kUiFlagCount flag frames of
+    // Houses_a.rxx (render::uiFlagSprites).
+    [[nodiscard]] std::vector<SpriteSize> spriteSizesOf(std::span<const data::RxxSprite> gui,
+                                                        std::span<const data::RxxSprite> flags);
+
+    using ControlId = std::size_t;
+    inline constexpr ControlId kNoControl = static_cast<ControlId>(-1);
+
+    enum class ControlKind : std::uint8_t { Panel, Image, Button, Bevel, Label, PercentBar, ImageStack };
+
+    struct Anchors {
+        bool left = true;
+        bool top = true;
+        bool right = false;
+        bool bottom = false;
+    };
+
+    // One control; the fields a kind does not use are ignored. `box` is relative to the parent's origin. A
+    // control draws and reacts only while it and all its ancestors are visible. References from
+    // UiTree::control stay valid until the next control is added.
+    struct Control {
+        ControlKind kind = ControlKind::Panel;
+        Box box;
+        ControlId parent = kNoControl;
+        bool visible = true;
+        bool enabled = true;
+        std::string hint; // shown in the hint bar while the pointer is over the control; not while disabled
+
+        // Image, Button (icon), ImageStack (the icons; `sprite2` is the highlighted one).
+        render::UiSpriteId sprite = render::kNoUiSprite;
+        render::UiSpriteId sprite2 = render::kNoUiSprite;
+        // Image only. A sprite smaller or larger than the box is placed by the anchors (both opposite
+        // anchors stretch it, none centre it); a tiled axis fills the box from its top-left corner instead.
+        // With tiling on, both anchors on the untiled axis tile that axis too: the renderer ignores the
+        // stretched extent of a tiled sprite.
+        Anchors anchors;
+        bool tileX = false;
+        bool tileY = false;
+        float lightness = 0.0F; // >= 0
+        std::optional<data::Rgb8> teamColor;
+        // Image: clickable, and lit by +0.4 under the pointer while enabled. A Button always is.
+        bool interactive = false;
+
+        // Label, and the caption of a Button (drawn when it has no icon).
+        std::string text;
+        FontId font = FontId::Outline;
+        TextAlign align = TextAlign::Left;
+        bool wrap = false;
+        std::uint32_t textColor = kWhite;
+
+        // Bevel (the defaults are TKMBevel's).
+        float edgeAlpha = 0.75F;
+        float backAlpha = 0.4F;
+
+        float percent = 0.0F; // PercentBar, 0..1
+
+        // ImageStack: `count` icons in `columns` columns, icon `highlight` drawn with sprite2.
+        int count = 0;
+        int columns = 1;
+        int highlight = -1;
+    };
+
+    // A completed click: the button was pressed and released over the same control.
+    struct UiClick {
+        ControlId control = kNoControl;
+        platform::MouseButton button = platform::MouseButton::Left;
+        platform::Modifiers modifiers; // as held at the release
+    };
+
+    struct UiUpdate {
+        // The mouse belongs to the UI this frame: the pointer is over a control, or a press that began on a
+        // control is going on or has just ended. The world must not see the mouse then.
+        bool captured = false;
+        std::vector<UiClick> clicks;
+    };
+
+    class UiTree {
+    public:
+        // The hint bar sits at this logical x (224 + 35).
+        static constexpr int kHintX = 259;
+
+        explicit UiTree(UiAssets assets) : m_assets(std::move(assets)) {}
+
+        [[nodiscard]] const UiAssets& assets() const noexcept { return m_assets; }
+        // GUI.rxx sprite `number` as a sprite id for a control.
+        [[nodiscard]] render::UiSpriteId gui(std::int32_t number) const noexcept {
+            return m_assets.atlas.gui(number);
+        }
+
+        // Controls draw depth-first: a parent, then its children in the order they were added, so a parent
+        // must exist before its children. The pointer goes to the topmost, i.e. the last drawn.
+        ControlId addPanel(Box box, ControlId parent = kNoControl);
+        ControlId addImage(Box box, render::UiSpriteId sprite, ControlId parent = kNoControl);
+        ControlId addButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
+        ControlId addBevel(Box box, ControlId parent = kNoControl);
+        ControlId addLabel(Box box, std::string text, FontId font, ControlId parent = kNoControl);
+        ControlId addPercentBar(Box box, ControlId parent = kNoControl);
+        ControlId addImageStack(Box box, render::UiSpriteId sprite, render::UiSpriteId highlighted,
+                                ControlId parent = kNoControl);
+
+        [[nodiscard]] Control& control(ControlId id) { return m_controls[id]; }
+        [[nodiscard]] const Control& control(ControlId id) const { return m_controls[id]; }
+
+        // Top-left of the control in the window.
+        [[nodiscard]] Box absoluteBox(ControlId id) const;
+
+        // Reads this frame's mouse. The pointer arrives in physical pixels and is divided by `scale` (>= 1,
+        // truncating) to logical ones. A click happens on the release of the left or right button over the
+        // control the press began on; a disabled control cannot start a press, a lost window focus cancels
+        // one. Middle button and presses begun elsewhere are ignored.
+        [[nodiscard]] UiUpdate update(const platform::Input& input, int scale);
+
+        // Appends the tree to `list` in tree order and the hint bar last; `logicalHeight` is the window's
+        // height in logical pixels.
+        void draw(render::UiDrawList& list, int logicalHeight) const;
+
+        // The control under the pointer after the last update, kNoControl if none; a press's control.
+        [[nodiscard]] ControlId hovered() const noexcept { return m_hovered; }
+        [[nodiscard]] ControlId pressed() const noexcept { return m_pressed; }
+
+    private:
+        ControlId add(ControlKind kind, Box box, ControlId parent);
+        void rebuildOrder();
+        [[nodiscard]] bool shown(ControlId id) const;
+        [[nodiscard]] ControlId hitTest(int x, int y) const;
+        [[nodiscard]] bool clickable(ControlId id) const;
+
+        void drawControl(render::UiDrawList& list, ControlId id) const;
+        void drawImage(render::UiDrawList& list, const Control& c, Box abs, bool hover) const;
+        void drawButton(render::UiDrawList& list, const Control& c, Box abs, bool hover, bool down) const;
+        void drawImageStack(render::UiDrawList& list, const Control& c, Box abs) const;
+        void drawText(render::UiDrawList& list, FontId font, std::string_view text, int x, int y,
+                      const TextOptions& options, int clipWidth = 0) const;
+
+        UiAssets m_assets;
+        std::vector<Control> m_controls;
+        std::vector<ControlId> m_order; // draw order; hit-testing walks it backwards
+        ControlId m_hovered = kNoControl;
+        ControlId m_pressed = kNoControl;
+        platform::MouseButton m_pressedButton = platform::MouseButton::Left;
+    };
+
+}
