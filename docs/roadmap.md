@@ -63,12 +63,11 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
   wyjście oddziału z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (21): długi po ruchu
+## Następna sesja (22): wybór kolejnego kierunku
 
-Plan: [raport sesji 20](sessions/2026-10-22-movement-w9b.md), „Następne sesje”. W9 zamknięte (W9a–c scalone),
-wiersz W9 w tabeli ruchu ✓. Śledzenie celu-jednostki i `AbandonWalk` odłożone do ADR-u walki (decyzja użytkownika).
-Pkt 0–2 niżej są historią sesji 15–16; pkt 3–8 aktualne. Dodatkowy dług: testy kampanii w debug trwają
-~65 s (jednostki) i ~62 s (domy).
+Plan: [raport sesji 21](sessions/2026-10-22-save-versioning.md), „Następne sesje”. Ruch (W1–W9) zamknięty, długi
+z pkt 3 zamknięte w sesji 21. Kierunek następnej mechaniki wybiera użytkownik. Pkt 0–2 niżej są historią sesji
+15–16; pkt 4–8 aktualne.
 
 **Stan po sesji 14:** obecny, ale błędny plik danych naszych reguł (`units.json`, `movement.json`, `overlays.json`,
 `map_objects.json`, `houses.json`, `player_colors.json`) kończy start gry błędem; brak pliku nadal tylko ostrzega.
@@ -90,14 +89,10 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
    - potem ocena wizualna W3 przez użytkownika na OER07
      (`--map "<KaM Remake>\Campaigns\On Foreign Lands - Empire Reborn\OER07\OER07.map"`).
 2. W8 (mijanie i spychanie; W6 i W7 scalone), potem W9.
-3. **Długi:**
-   - `sim` nie zna pól uprawnych w przechodniości (`passability.hpp`): wilk i krab mogą wejść na pole lub winnicę;
-   - wersjonowanie zapisu świata przed pierwszym zapisem gry (ADR-0002 pkt 10): `BinaryWriter::writeHeader` istnieje,
-     zapis świata go nie używa; test pilnujący, że zmiana formatu bez podbicia wersji nie przejdzie;
-   - `kr_*_tests.exe` uruchomiony bez `mingw\bin` w `PATH` pokazuje okno systemowe o braku `libwinpthread-1.dll`
-     i blokuje agenta. Kopiować DLL obok testów tak jak obok gry (`src/app/CMakeLists.txt`). Gałąź
-     `chore/static-runtime` (statyczny winpthread przez alias `__intrinsic_setjmpex` → `_setjmpex` z msvcrt) odrzucona:
-     miesza dwa CRT; usunąć ją lokalnie.
+3. **Długi (zamknięte w sesji 21):** wersjonowanie zapisu świata ([ADR-0002](decisions/0002-simulation-core.md)
+   pkt 10), DLL obok testów i równoległy `ctest`. Pola uprawne w przechodniości były już od sesji 11 (`cropField`).
+   Zostało: usunąć lokalnie gałąź `chore/static-runtime` (odrzucona) i scalone gałęzie oraz worktree (raport sesji 21,
+   „Stan”).
 4. **Propozycja: wygładzanie animacji jak opcje Remake'a „HD movements” + „HD animations”**
    ([animation-interpolation.md](research/kam-remake/animation-interpolation.md)): import klatek pośrednich z
    `Units.rxa`, `Houses.rxa`, `Trees.rxa` i mapy `data/defines/interp.dat` (zmiana [ADR-0003](decisions/0003-asset-pipeline.md)

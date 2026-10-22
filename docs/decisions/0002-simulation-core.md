@@ -130,6 +130,11 @@ z ref-countingiem, render czytający żywe obiekty, kontrola desynców tylko prz
 
 10. **Zapis i replay:**
     - Jawnie wersjonowany schemat. Symetryczne `save`/`load` na tym samym `visit(Archive&)` (pkt 9).
+    - Zapis świata: `sim::saveWorld`/`loadWorld` (`world_save.hpp`), nagłówek u32 magic `KRWS` + u32
+      `kWorldSaveVersion`. Do pierwszego wydania bez migracji: zapis innej wersji jest odrzucany.
+    - Strażnik formatu: `core::SchemaArchive` liczy odcisk samego układu pól (rodzaj i szerokość, nazwy markerów,
+      bez wartości). Test trzyma tabelę `{wersja, odcisk}` tylko do dopisywania; zmiana układu bez podbicia wersji
+      go łamie, zmiana zachowania symulacji nie.
     - Markery sekcji w buildach debug.
     - Replay: stan początkowy (`seed` i mapa) + `{tick, hand, seq, command}` + hash co K ticków.
 
