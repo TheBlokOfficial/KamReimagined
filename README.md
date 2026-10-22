@@ -33,12 +33,17 @@ Prototyp terenu: kamera i edytor wysokości oraz rodzaju terenu.
 | Środkowy przycisk myszy + ruch | Przeciąganie mapy |
 | Kółko myszy | Zoom o 1 poziom wokół kursora |
 | 1, 2, 3, 4 | Zoom 1×, 2×, 3×, 4× (piksele ekranu na teksel) |
+| Esc | Wyjście |
+
+Edytor terenu działa tylko z opcją `--terrain-editor`; wtedy dochodzą klawisze i przyciski:
+
+| Klawisz / przycisk | Działanie |
+|---|---|
 | H | Tryb wysokości |
 | K | Tryb rodzaju terenu |
 | Q, E | Poprzedni / następny rodzaj: Grass, Dirt, Sand, Stone, Snow, Water, Coal |
 | LPM | Tryb wysokości: podnosi wierzchołek pod kursorem; tryb rodzaju: maluje wybrany rodzaj |
 | PPM | Tryb wysokości: obniża wierzchołek |
-| Esc | Wyjście |
 
 Przytrzymanie przycisku powtarza edycję co tick (o 7 jednostek wysokości). Zakres wysokości wierzchołka to 0–255;
 255 to uniesienie o 4,5 kafla. Pasek tytułu pokazuje tryb, rodzaj
@@ -55,6 +60,12 @@ Opcje wiersza poleceń `kam_reimagined.exe`:
 - `--seed <liczba>`: ziarno meczu (losowość symulacji); bez opcji losowane przy starcie i wypisywane na stdout
 - `--frames <liczba>`: zamyka grę po podanej liczbie klatek (testy)
 - `--smooth-units`: rysuje jednostki z interpolacją pozycji między tickami (domyślnie wyłączone)
+- `--ui-scale N`: skala interfejsu, liczba całkowita 1–64; domyślnie liczona z rozmiaru okna: `max(1, min(⌊wysokość/768⌋, ⌊szerokość/1024⌋))`.
+  Zbyt duża wartość jest przycinana (z ostrzeżeniem), by okno logiczne miało co najmniej 1024×720
+- `--lang <kod>`: język tekstów interfejsu, kod z `data/locales.txt` KaM Remake'a (domyślnie `pol`); nieznany kod
+  daje ostrzeżenie i język `eng`
+- `--hand N`: ręka, którą steruje gracz; tylko ręka sterowana przez człowieka, inaczej pierwsza taka (z ostrzeżeniem)
+- `--terrain-editor`: włącza edytor terenu (klawisze H, K, Q, E oraz LPM i PPM, patrz Sterowanie)
 
 ## Struktura
 | Ścieżka | Zawartość |

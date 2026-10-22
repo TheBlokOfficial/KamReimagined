@@ -567,7 +567,9 @@ namespace kr::game {
         }
 
         // The hand the player commands (ADR-0010 point 5): --hand N when a human controls it, else the first
-        // hand a human controls, else 0.
+        // hand a human controls, else 0. Until the mission import gives hands a controller every hand is
+        // Human, so the gate accepts any --hand N and only becomes effective once mission hands get AI
+        // controllers.
         std::uint8_t chooseLocalHand(const sim::World& world, std::optional<std::uint8_t> requested) {
             const auto isHuman = [&world](std::size_t hand) {
                 return world.handController(static_cast<std::uint8_t>(hand)) == sim::HandController::Human;
@@ -661,7 +663,11 @@ namespace kr::game {
 
             // S and the map view of this frame, from the framebuffer as it is after polling the events.
             void updateLayout() {
-                m_layout = makeLayout(m_window.framebufferSize(), m_ui.has_value(), m_options.uiScale);
+                const platform::FramebufferSize framebuffer = m_window.framebufferSize();
+                if (framebuffer.width <= 0 || framebuffer.height <= 0) {
+                    return; // minimised: keep the layout, so no false --ui-scale clamp and no cursor rebuild
+                }
+                m_layout = makeLayout(framebuffer, m_ui.has_value(), m_options.uiScale);
                 if (m_layout.scaleClamped && m_layout.scale != m_warnedScale) {
                     m_warnedScale = m_layout.scale;
                     std::fprintf(stderr,

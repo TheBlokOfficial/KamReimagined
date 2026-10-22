@@ -96,16 +96,17 @@ namespace kr::game {
             }
         }
 
-        // A drag starts over the map view and without the UI holding the mouse; once started it goes on until
-        // the button is released, wherever the pointer is.
+        // A drag starts from a middle press over the map view and without the UI holding the mouse (so a
+        // button held down while the pointer moves in from the panel does not start one); once started it
+        // goes on until the button is released, wherever the pointer is.
         void applyDrag(Camera& camera, const platform::Input& input, render::Viewport view,
                        const CameraPlacement& placement) noexcept {
             if (!input.isDown(MouseButton::Middle)) {
                 camera.dragging = false;
                 return;
             }
-            if (!camera.dragging &&
-                (placement.mouseCaptured || !pointerOverView(input, placement.viewX, view))) {
+            if (!camera.dragging && (!input.wasPressed(MouseButton::Middle) || placement.mouseCaptured ||
+                                     !pointerOverView(input, placement.viewX, view))) {
                 return;
             }
             const platform::PointerPosition pointer = input.pointer();

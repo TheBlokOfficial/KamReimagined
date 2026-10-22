@@ -1,5 +1,6 @@
 #include "game_ui.hpp"
 
+#include <kr/game/panel_layout.hpp>
 #include <kr/game/ui_scale.hpp>
 
 #include <algorithm>
@@ -11,36 +12,8 @@ namespace kr::game {
 
     namespace {
 
-        // GUI.rxx sprite numbers (gui-gameplay-layout.md 1.1) and the panel's geometry in logical pixels.
-        constexpr std::int32_t kSidebarTopSprite = 407;
-        constexpr std::int32_t kSidebarSwordsSprite = 554;
-        constexpr std::int32_t kSidebarBottomSprite = 404;
-        constexpr std::int32_t kSidebarSwordsY = 200;
-        constexpr std::int32_t kSwordsMinHeight = 750; // Remake's PANEL_MIN_HEIGHT
-        constexpr std::int32_t kBottomTopWithSwords = 368;
-        constexpr std::int32_t kBottomTopWithoutSwords = 190;
-
         constexpr std::array<std::string_view, kUiFontCount> kFontFileNames{"outline", "grey", "metal",
                                                                             "game", "mini"};
-
-        // Sprite of GUI.rxx and the hand-measured offset that move the hotspot (gui-widgets.md 3.2).
-        struct CursorSpec {
-            std::int32_t sprite;
-            std::int32_t offsetX;
-            std::int32_t offsetY;
-        };
-        constexpr std::array<CursorSpec, kCursorKindCount> kCursorSpecs{{
-            {1, 0, 0},   // Default
-            {4, 8, 0},   // Scroll0
-            {7, 17, 0},  // Scroll1
-            {3, 17, 8},  // Scroll2
-            {9, 17, 17}, // Scroll3
-            {5, 8, 17},  // Scroll4
-            {8, 0, 17},  // Scroll5
-            {2, 0, 8},   // Scroll6
-            {6, 0, 0},   // Scroll7
-            {451, 0, 0}, // Drag
-        }};
 
         void warnNoUi(const std::filesystem::path& path, const std::string& reason) {
             std::fprintf(stderr, "warning: cannot load '%s': %s; the game starts without UI\n",
@@ -121,7 +94,7 @@ namespace kr::game {
     }
 
     void addPanelBackground(render::UiDrawList& list, const render::UiAtlasMap& atlas,
-                            std::int32_t logicalHeight) {
+                            std::int32_t framebufferHeight, std::int32_t scale) {
         const auto sprite = [&atlas](std::int32_t number, std::int32_t y) {
             render::UiSprite image;
             image.sprite = atlas.gui(number);
@@ -129,29 +102,23 @@ namespace kr::game {
             return image;
         };
         list.sprite(sprite(kSidebarTopSprite, 0));
-        const bool swords = logicalHeight >= kSwordsMinHeight;
-        if (swords) {
+        // The swords go by the logical height floor(H / S) (ADR-0010 point 3), the tiled fill reaches the
+        // bottom edge with ceil(H / S).
+        const std::int32_t logicalHeight = logicalWindowHeight(framebufferHeight, scale);
+        const std::int32_t fillHeight = (framebufferHeight + scale - 1) / scale;
+        if (panelShowsSwords(logicalHeight)) {
             list.sprite(sprite(kSidebarSwordsSprite, kSidebarSwordsY));
         }
         // Later than the top sprite, so with the swords hidden it covers the top's last 10 rows, as in
         // Remake.
-        const std::int32_t bottomTop = swords ? kBottomTopWithSwords : kBottomTopWithoutSwords;
-        if (logicalHeight > bottomTop) {
+        const std::int32_t bottomTop = panelControlsTop(logicalHeight);
+        if (fillHeight > bottomTop) {
             render::UiSprite bottom = sprite(kSidebarBottomSprite, bottomTop);
             bottom.tiled = true;
             bottom.width = kPanelWidth;
-            bottom.height = logicalHeight - bottomTop;
+            bottom.height = fillHeight - bottomTop;
             list.sprite(bottom);
         }
-    }
-    CursorKind edgeScrollCursor(const EdgeScroll& edge) noexcept {
-        // Rows are up / none / down, columns left / none / right (gui-widgets.md 3.2).
-        static constexpr CursorKind kByDirection[3][3] = {
-            {CursorKind::Scroll7, CursorKind::Scroll0, CursorKind::Scroll1},
-            {CursorKind::Scroll6, CursorKind::Default, CursorKind::Scroll2},
-            {CursorKind::Scroll5, CursorKind::Scroll4, CursorKind::Scroll3}};
-        const auto sign = [](float value) { return value < 0.0F ? 0 : (value > 0.0F ? 2 : 1); };
-        return kByDirection[sign(edge.y)][sign(edge.x)];
     }
 
     GameUi::GameUi(render::UiRenderer renderer, UiAssets assets)
@@ -166,7 +133,7 @@ namespace kr::game {
         }
         m_renderer.setFontPages(pages);
         for (std::size_t i = 0; i < kCursorKindCount; ++i) {
-            const auto number = static_cast<std::size_t>(kCursorSpecs[i].sprite);
+            const auto number = static_cast<std::size_t>(cursorSpec(static_cast<CursorKind>(i)).sprite);
             if (number >= 1 && number <= assets.gui.size()) {
                 m_cursorSprites[i] = assets.gui[number - 1];
             }
@@ -184,7 +151,7 @@ namespace kr::game {
 
     void GameUi::draw(render::Viewport framebuffer, std::int32_t scale) {
         m_list.clear();
-        addPanelBackground(m_list, m_renderer.atlas(), (framebuffer.height + scale - 1) / scale);
+        addPanelBackground(m_list, m_renderer.atlas(), framebuffer.height, scale);
         m_renderer.draw(m_list, framebuffer, scale);
     }
 
@@ -199,12 +166,13 @@ namespace kr::game {
                 continue; // a missing sprite leaves the system arrow, like Remake
             }
             const std::vector<std::uint8_t> pixels = scaledCursorPixels(sprite, scale);
-            m_cursors[i] = window.createCursor(
-                {.width = sprite.width * scale,
-                 .height = sprite.height * scale,
-                 .rgba = pixels,
-                 .hotspotX = std::max(-sprite.pivotX + kCursorSpecs[i].offsetX, 0) * scale,
-                 .hotspotY = std::max(-sprite.pivotY + kCursorSpecs[i].offsetY, 0) * scale});
+            const CursorSpec& spec = cursorSpec(static_cast<CursorKind>(i));
+            m_cursors[i] =
+                window.createCursor({.width = sprite.width * scale,
+                                     .height = sprite.height * scale,
+                                     .rgba = pixels,
+                                     .hotspotX = cursorHotspot(sprite.pivotX, spec.offsetX, scale),
+                                     .hotspotY = cursorHotspot(sprite.pivotY, spec.offsetY, scale)});
         }
         m_cursorScale = scale;
         m_shownCursor.reset();

@@ -4,6 +4,7 @@
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/game/camera.hpp>
+#include <kr/game/panel_layout.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/render/ui_atlas.hpp>
@@ -43,30 +44,11 @@ namespace kr::game {
     [[nodiscard]] std::optional<UiAssets> loadUiAssets(const std::filesystem::path& kamDir,
                                                        std::string_view language);
 
-    // Panel backgrounds of the side panel (gui-gameplay-layout.md 1.1), for a window `logicalHeight` logical
-    // pixels tall: sprite 407 at the top, the swords 554 below it when the window is at least 750 tall, and
-    // 404 tiled down to the window's bottom.
+    // Panel backgrounds of the side panel (gui-gameplay-layout.md 1.1; numbers in kr/game/panel_layout.hpp),
+    // for a framebuffer `framebufferHeight` pixels tall at scale `scale`: sprite 407 at the top, the swords
+    // 554 below it when the logical height is at least 750, and 404 tiled down to the window's bottom.
     void addPanelBackground(render::UiDrawList& list, const render::UiAtlasMap& atlas,
-                            std::int32_t logicalHeight);
-
-    // System cursors drawn from GUI.rxx (gui-widgets.md 3.2) that this slice uses.
-    enum class CursorKind : std::uint8_t {
-        Default,
-        Scroll0, // up, then clockwise: up-right, right, down-right, down, down-left, left, up-left
-        Scroll1,
-        Scroll2,
-        Scroll3,
-        Scroll4,
-        Scroll5,
-        Scroll6,
-        Scroll7,
-        Drag,
-        Count
-    };
-    inline constexpr std::size_t kCursorKindCount = static_cast<std::size_t>(CursorKind::Count);
-
-    // The scroll cursor for the edge the pointer is in; Default away from the edges.
-    [[nodiscard]] CursorKind edgeScrollCursor(const EdgeScroll& edge) noexcept;
+                            std::int32_t framebufferHeight, std::int32_t scale);
 
     class GameUi {
     public:

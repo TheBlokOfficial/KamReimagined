@@ -11,6 +11,7 @@ kr_add_module(game
         src/mission_terrain.cpp
         src/mission_units.cpp
         src/original_map.cpp
+        src/panel_layout.cpp
         src/terrain_editor.cpp
         src/ui_scale.cpp
         src/unit_sprites.cpp)

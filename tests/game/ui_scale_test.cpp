@@ -11,6 +11,7 @@ TEST_CASE("uiScale follows the smaller of the two axes, at least 1", "[game][ui]
     CHECK(uiScale(2048, 1536, std::nullopt).scale == 2);
     CHECK(uiScale(3840, 2160, std::nullopt).scale == 2); // the height gives 2, the width 3
     CHECK(uiScale(3072, 1100, std::nullopt).scale == 1); // the width alone would give 3
+    CHECK(uiScale(2560, 1440, std::nullopt).scale == 1); // 1440 / 768 = 1, the width alone would give 2
     CHECK(uiScale(800, 600, std::nullopt).scale == 1);   // a window under the design size
     CHECK_FALSE(uiScale(3840, 2160, std::nullopt).clamped);
 }
