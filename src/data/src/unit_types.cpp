@@ -275,13 +275,43 @@ namespace kr::data {
             return true;
         }
 
+        bool readSlideRow(const JsonValue& slide, std::string_view key, std::vector<std::uint8_t>& row,
+                          JsonError& error) {
+            JsonValue value;
+            std::vector<JsonValue> items;
+            if (!requireMember(slide, key, value, error) || !readArray(value, inQuotes(key), items, error)) {
+                return false;
+            }
+            if (items.empty()) {
+                error = value.error(inQuotes(key) + " must not be empty");
+                return false;
+            }
+            for (const JsonValue& item : items) {
+                // A unit never slides further than one tile (40 pixels).
+                if (!readInteger(item, inQuotes(key), row.emplace_back(), error, std::uint8_t{0},
+                                 std::uint8_t{40})) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool readSlide(const JsonValue& render, SlideTable& table, JsonError& error) {
+            JsonValue slide;
+            return requireMember(render, "slide", slide, error) && expectObject(slide, "'slide'", error) &&
+                   checkKeys(slide, {"straight", "diagonal"}, error) &&
+                   readSlideRow(slide, "straight", table.straight, error) &&
+                   readSlideRow(slide, "diagonal", table.diagonal, error);
+        }
+
         bool readRender(const JsonValue& root, UnitRenderData& data, JsonError& error) {
             JsonValue render;
             return requireMember(root, "render", render, error) && expectObject(render, "'render'", error) &&
-                   checkKeys(render, {"stillFrames", "flagOffsets", "fishStages"}, error) &&
+                   checkKeys(render, {"stillFrames", "flagOffsets", "fishStages", "slide"}, error) &&
                    readDirections(render, "stillFrames", data.stillFrames, std::uint8_t{0},
                                   static_cast<std::uint8_t>(kAnimLoopMaxSteps - 1), error) &&
-                   readFlagOffsets(render, data, error) && readFishStages(render, data.fishStages, error);
+                   readFlagOffsets(render, data, error) && readFishStages(render, data.fishStages, error) &&
+                   readSlide(render, data.slide, error);
         }
 
         bool readRules(const JsonValue& root, const std::vector<UnitTypeDefinition>& types, UnitRules& rules,
@@ -346,6 +376,13 @@ namespace kr::data {
             return std::nullopt;
         }
 
+    }
+
+    std::int32_t SlideTable::pixels(bool isDiagonal, std::int32_t index) const noexcept {
+        const std::vector<std::uint8_t>& row = isDiagonal ? diagonal : straight;
+        return index >= 0 && static_cast<std::size_t>(index) < row.size()
+                   ? row[static_cast<std::size_t>(index)]
+                   : 0;
     }
 
     UnitAction UnitRenderData::fishAction(int fishCount) const noexcept {
