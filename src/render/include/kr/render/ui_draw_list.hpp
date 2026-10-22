@@ -37,18 +37,37 @@ namespace kr::render {
     using UiSpriteId = std::uint32_t;
     inline constexpr UiSpriteId kNoUiSprite = 0xFFFF'FFFFU;
 
-    // `sprite` drawn at its native size, each sprite pixel an S x S block. With `tiled` the logical rectangle
-    // width x height is filled with copies from its top-left corner and clipped at its edges; otherwise
-    // width and height are ignored.
+    // A rectangle of a sprite's texels, (u0, v0) top-left inclusive to (u1, v1) exclusive, in sprite texels
+    // from the sprite's own top-left corner. It may reach past the sprite: the texels outside clamp to the
+    // sprite's edge texels (gui-widgets.md 1.1, a button background shows a part of its sprite).
+    struct UiTexelRect {
+        float u0 = 0.0F;
+        float v0 = 0.0F;
+        float u1 = 0.0F;
+        float v1 = 0.0F;
+
+        friend bool operator==(const UiTexelRect&, const UiTexelRect&) = default;
+    };
+
+    // `sprite` at (x, y), nearest-sampled, each destination pixel of the logical size an S x S block. Not
+    // `tiled`: `source` (the whole sprite when empty) is stretched to drawWidth x drawHeight, 0 meaning the
+    // size of the source in texels, so the default is the native size and one texel is an S x S block. With
+    // `tiled` the logical rectangle width x height is filled with native-size copies from its top-left
+    // corner and clipped at its edges; source, drawWidth and drawHeight are ignored. Sampling never leaves
+    // the sprite's own rectangle of the atlas page.
     struct UiSprite {
         UiSpriteId sprite = kNoUiSprite;
         std::int32_t x = 0;
         std::int32_t y = 0;
+        std::int32_t drawWidth = 0;
+        std::int32_t drawHeight = 0;
+        std::optional<UiTexelRect> source;
         bool tiled = false;
         std::int32_t width = 0;
         std::int32_t height = 0;
-        // Added on top of the sprite (> 0: lightness * colour of the sprite, gui-widgets.md 2) or darkening
-        // it (< 0: multiplied by 1 + lightness). Hover adds 0.4 to an image's lightness.
+        // Added on top of the sprite: lightness * colour of the sprite (gui-widgets.md 2); hover adds 0.4 to
+        // an image's lightness. Precondition: >= 0. A dimmed image is `enabled` = false (Remake's
+        // (SRC_ALPHA, ZERO) darkening is not needed).
         float lightness = 0.0F;
         // false: a third of the brightness (a disabled image), and of the team colour.
         bool enabled = true;
@@ -91,8 +110,10 @@ namespace kr::render {
         friend bool operator==(const UiRect&, const UiRect&) = default;
     };
 
-    // A line one screen pixel thick along the pixel row (horizontal) or column (vertical) that logical point
-    // (x0, y0) scales to, running to the scaled (x1, y1) exclusive. Axis-aligned only: bevel edges.
+    // A line one logical pixel (S screen pixels) thick, so a bevel's edges leave no unpainted strip at S >=
+    // 2: the row (horizontal) or column (vertical) of logical point (x0, y0), running between the two ends
+    // given in either order, the larger one exclusive. Axis-aligned only (bevel edges): other lines draw
+    // nothing.
     struct UiLine {
         std::int32_t x0 = 0;
         std::int32_t y0 = 0;

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <string>
 #include <utility>
 
@@ -144,6 +145,8 @@ void main() {
     }
 
     std::vector<data::Rgb8> withSelectionColors(std::span<const data::Rgb8> playerColors) {
+        assert(playerColors.size() <= kMaxSelectionPlayers &&
+               "too many player colours for the selection colours");
         std::vector<data::Rgb8> table(playerColors.begin(), playerColors.end());
         table.push_back(kSelectedFlagLight);
         table.push_back(kSelectedFlagDark);

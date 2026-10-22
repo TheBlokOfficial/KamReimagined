@@ -14,6 +14,7 @@ namespace kr::render {
     }
 
     void UiDrawList::sprite(const UiSprite& sprite) {
+        assert(sprite.lightness >= 0.0F && "a sprite's lightness only brightens");
         m_commands.emplace_back(sprite);
     }
 

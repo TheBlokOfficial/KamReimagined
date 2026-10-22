@@ -31,6 +31,19 @@ namespace {
         return sprite;
     }
 
+    // Texel column c is green 50 * (c + 1), the same in every row.
+    kr::data::RxxSprite stripedSprite(std::uint16_t width, std::uint16_t height) {
+        kr::data::RxxSprite sprite;
+        sprite.present = true;
+        sprite.width = width;
+        sprite.height = height;
+        for (std::size_t i = 0; i < std::size_t{width} * height; ++i) {
+            sprite.rgba.insert(sprite.rgba.end(),
+                               {0, static_cast<std::uint8_t>(50 * (i % width + 1)), 0, 255});
+        }
+        return sprite;
+    }
+
     struct Pixel {
         int r;
         int g;
@@ -93,5 +106,58 @@ TEST_CASE("the UI pass draws a rectangle and a sprite scaled by S", "[render][gp
         CHECK(green(13 * scale - 1, 7 * scale - 1));
         CHECK(isMagenta(pixelAt(pixels, kBuffer, 13 * scale, 5 * scale)));
         CHECK(isMagenta(pixelAt(pixels, kBuffer, 10 * scale, 7 * scale)));
+    }
+}
+
+TEST_CASE("the UI pass stretches a sprite and keeps its sampling inside the sprite", "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    constexpr Viewport kBuffer{64, 48};
+    OffscreenTarget target(kBuffer);
+    REQUIRE(target.complete());
+
+    // GUI sprite number 3 is 4 x 2 texels in columns of green 50, 100, 150, 200; the neighbours on its atlas
+    // page are other colours.
+    const std::vector<kr::data::RxxSprite> gui{solidSprite(1, 1, 0), solidSprite(3, 2, 255),
+                                               stripedSprite(4, 2)};
+    auto created = UiRenderer::create(gui, {});
+    INFO(created.error);
+    REQUIRE(created.ok());
+    UiRenderer& renderer = *created.renderer;
+
+    kr::render::UiSprite whole;
+    whole.sprite = renderer.atlas().gui(3);
+    whole.x = 2;
+    whole.y = 2;
+    whole.drawWidth = 8; // twice the native size: each texel two logical pixels wide
+    whole.drawHeight = 4;
+    kr::render::UiSprite part = whole; // the middle texels 1 and 2 over 4 x 2 logical pixels
+    part.y = 10;
+    part.drawWidth = 4;
+    part.drawHeight = 2;
+    part.source = kr::render::UiTexelRect{1.0F, 0.0F, 3.0F, 2.0F};
+    kr::render::UiSprite past = part; // texels 2..5: the ones past the sprite's edge repeat its last column
+    past.y = 20;
+    past.source = kr::render::UiTexelRect{2.0F, 0.0F, 6.0F, 2.0F};
+    UiDrawList list;
+    list.sprite(whole);
+    list.sprite(part);
+    list.sprite(past);
+
+    for (const int scale : {1, 2}) {
+        INFO("scale " << scale);
+        const auto pixels = target.renderWith([&] { renderer.draw(list, kBuffer, scale); });
+        const auto greenAt = [&](int x, int y) { return pixelAt(pixels, kBuffer, x * scale, y * scale).g; };
+        // Logical pixel offsets 0..7 of the stretched sprite fall on texels 0, 0, 1, 1, 2, 2, 3, 3.
+        for (int dx = 0; dx < 8; ++dx) {
+            CHECK(greenAt(2 + dx, 2) == 50 * (dx / 2 + 1));
+        }
+        CHECK(greenAt(2 + 8, 2) == 0); // the cleared background, magenta, has no green
+        for (int dx = 0; dx < 4; ++dx) {
+            CHECK(greenAt(2 + dx, 10) == 100 + 50 * (dx / 2));
+        }
+        const int expected[4] = {150, 200, 200, 200};
+        for (int dx = 0; dx < 4; ++dx) {
+            CHECK(greenAt(2 + dx, 20) == expected[dx]);
+        }
     }
 }

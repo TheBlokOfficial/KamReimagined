@@ -402,9 +402,11 @@ TEST_CASE("the units archive fits the atlas next to trees and houses", "[render]
                        0}};
     const auto pixels = target.renderWith([&] {
         layer.beginFrame(terrain.view(), TerrainCamera{10.0F, 10.0F, 40.0F}, kViewport, 0);
-        layer.addSprites(unit);
+        CHECK(layer.addSprites(unit) == 0); // no map objects or houses before it
+        CHECK(layer.addSprites(unit) == 1);
         layer.finishFrame();
     });
+    CHECK(layer.lastFrameOrder().size() == 2);
     std::size_t blue = 0;
     for (int y = 0; y < kViewport.height; ++y) {
         for (int x = 0; x < kViewport.width; ++x) {

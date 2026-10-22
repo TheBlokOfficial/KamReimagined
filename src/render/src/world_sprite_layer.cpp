@@ -152,8 +152,11 @@ namespace kr::render {
         }
         std::sort(m_order.begin(), m_order.end());
         m_sorted.clear();
+        m_draw.clear();
         for (const std::uint64_t entry : m_order) {
-            m_sorted.push_back(instances[static_cast<std::size_t>(entry & 0xFFFF'FFFFU)]);
+            const auto index = static_cast<std::uint32_t>(entry & 0xFFFF'FFFFU);
+            m_draw.push_back(index);
+            m_sorted.push_back(instances[index]);
         }
         instances.swap(m_sorted); // both buffers keep their capacity for the next call
     }
@@ -202,9 +205,11 @@ namespace kr::render {
                       m_frame.tick, m_instances);
     }
 
-    void WorldSpriteLayer::addSprites(std::span<const SpriteInstance> sprites) {
+    std::uint32_t WorldSpriteLayer::addSprites(std::span<const SpriteInstance> sprites) {
         assert(m_frameOpen && "addSprites outside beginFrame..finishFrame");
+        const auto base = static_cast<std::uint32_t>(m_instances.size());
         m_instances.insert(m_instances.end(), sprites.begin(), sprites.end());
+        return base;
     }
 
     void WorldSpriteLayer::finishFrame() {
@@ -214,8 +219,8 @@ namespace kr::render {
         m_renderer.draw(m_instances, m_frame.camera, m_frame.viewport);
     }
 
-    std::span<const SpriteInstance> WorldSpriteLayer::lastFrameSprites() const noexcept {
-        return m_instances;
+    std::span<const std::uint32_t> WorldSpriteLayer::lastFrameOrder() const noexcept {
+        return m_sorter.order();
     }
 
     void WorldSpriteLayer::draw(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,

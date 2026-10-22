@@ -4,6 +4,7 @@
 #include <kr/data/rxx_file.hpp>
 #include <kr/render/terrain_renderer.hpp>
 
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -54,13 +55,19 @@ namespace kr::render {
         return sum > kBrightFlagSum ? kSelectedFlagDark : kSelectedFlagLight;
     }
 
+    // Most player colours a table with the two selection colours can hold: a team index is a uint8 and the
+    // dark colour sits at playerCount + 2.
+    inline constexpr std::size_t kMaxSelectionPlayers = 253;
+
     // setTeamColors input with the two selection colours (light, dark) behind the player colours, so a
-    // renderer can draw a selected flag with a team index of its own.
+    // renderer can draw a selected flag with a team index of its own. Precondition: playerColors.size() <=
+    // kMaxSelectionPlayers (the table is cut at 255 colours, which would drop the dark one).
     [[nodiscard]] std::vector<data::Rgb8> withSelectionColors(std::span<const data::Rgb8> playerColors);
     // Team index (spriteWithTeam) of a selected flag for a table made by withSelectionColors from
-    // `playerCount` player colours.
+    // `playerCount` player colours. Precondition: playerCount <= kMaxSelectionPlayers.
     [[nodiscard]] constexpr std::uint8_t selectedFlagTeam(std::size_t playerCount,
                                                           data::Rgb8 playerColor) noexcept {
+        assert(playerCount <= kMaxSelectionPlayers && "the selection team index would not fit a uint8");
         const bool dark = selectedFlagColor(playerColor) == kSelectedFlagDark;
         return static_cast<std::uint8_t>(playerCount + (dark ? 2 : 1));
     }

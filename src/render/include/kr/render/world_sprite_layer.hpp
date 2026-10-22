@@ -59,8 +59,14 @@ namespace kr::render {
         // Precondition: instances.size() < 2^32.
         void sort(std::vector<SpriteInstance>& instances);
 
+        // After sort: the indices the sorted list's sprites had before it (the order of addition), in the
+        // sorted order, so order()[i] says which added sprite is now at instances[i]. Valid until the next
+        // sort.
+        [[nodiscard]] std::span<const std::uint32_t> order() const noexcept { return m_draw; }
+
     private:
         std::vector<std::uint64_t> m_order; // biased key << 32 | index of addition
+        std::vector<std::uint32_t> m_draw;
         std::vector<SpriteInstance> m_sorted;
     };
 
@@ -83,7 +89,7 @@ namespace kr::render {
                          const MapElementTable& elements, data::HouseDatFile houseDat,
                          data::HouseTypeTable houseTypes);
 
-        // Player colours, index = owner.
+        // Player colours in owner order, then the two selection colours (withSelectionColors).
         void setTeamColors(std::span<const data::Rgb8> colors);
 
         // Global slot of the archive's first sprite: a sprite with 0-based index i in that archive (unit.dat
@@ -98,14 +104,17 @@ namespace kr::render {
         // Adds the visible `houses` (collectHouses).
         void addHouses(std::span<const HouseDrawItem> houses);
         // Adds sprites placed by the caller (units, flags): global slots with team colour, sortKey in
-        // kSortKeyScale units on the same scale as objects and houses. Not clipped.
-        void addSprites(std::span<const SpriteInstance> sprites);
+        // kSortKeyScale units on the same scale as objects and houses. Not clipped. Returns the frame index
+        // of the first sprite added: the call's n sprites are the frame indices [base, base + n), after the
+        // map objects and houses added so far.
+        std::uint32_t addSprites(std::span<const SpriteInstance> sprites);
         // Sorts the frame's list (SpriteSorter) and draws it over what is already drawn.
         void finishFrame();
-        // The sprites of the last finished frame in draw order (back to front, SpriteSorter's order): what a
-        // picking test walks from the end to find the sprite nearest to the viewer. Valid until the next
-        // beginFrame.
-        [[nodiscard]] std::span<const SpriteInstance> lastFrameSprites() const noexcept;
+        // The last finished frame in draw order (back to front, SpriteSorter's order) as frame indices, the
+        // order of addition counted from the map objects: what a picking test walks from the end to find the
+        // sprite nearest to the viewer, keeping the indices in the range addSprites returned for its own.
+        // Valid until the next beginFrame.
+        [[nodiscard]] std::span<const std::uint32_t> lastFrameOrder() const noexcept;
 
         // beginFrame, addHouses(houses), finishFrame.
         void draw(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
