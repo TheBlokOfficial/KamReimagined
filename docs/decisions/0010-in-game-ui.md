@@ -61,12 +61,15 @@ szturm, podział, łączenie, karmienie, dźwięk, mgła, menu główne.
    Kliknięcie przycisku: zwolnienie LPM lub PPM nad tym samym przyciskiem, na którym zaczęło się wciśnięcie;
    modyfikatory z chwili zwolnienia. Kolejność rysowania = kolejność drzewa; podpowiedź na końcu.
 7. **Czcionki i teksty.**
-   - `.fntx` z `data/gfx/fonts` (wzorzec r16397 ładuje tylko je; Unicode). Czytnik: wszystkie atlasy, UV zamienione
+   - `.fntx` z `data/gfx/fonts` (wzorzec r16397 ładuje tylko je; Unicode). Czytnik: atlas 0 i jego glify, a wszystkie
+     atlasy tylko dla języka z `needsFullFonts` w `locales.txt` (jak `LoadFullFonts = False` Remake'a; `pol` i `eng`
+     mieszczą się w atlasie 0), UV zamienione
      na całkowity prostokąt (`round(u·TexW)`, test: szerokość = `W`), wysokość linii `BaseHeight + LineSpacing` z pliku.
      Czcionki `outline`, `grey`, `metal`, `game`, `mini`; `game` i `mini` barwione kolorem tekstu (maska alfa), reszta
      mnożona przez kolor. Kwantyzacja `GL_RGB5_A1` Remake'a pominięta.
    - Tekst: zasięg znaku `max(0, W + CharSpacing)`, szerokość linii bez końcowego `CharSpacing`, spacja `WordSpacing`,
-     brak znaku → glif 0, `|` jako koniec linii, wyrównanie per linia z dzieleniem całkowitym, tagi `[$BBGGRR]`/`[]`
+     brak znaku → glif 0 przy wszystkich atlasach, a przy samym atlasie 0 pusty znak o zasięgu `max(0, CharSpacing)`
+     (Remake w trybie minimalnym oznacza wszystkie kody jako użyte), `|` jako koniec linii, wyrównanie per linia z dzieleniem całkowitym, tagi `[$BBGGRR]`/`[]`
      bez szerokości i z przeniesieniem koloru przy zawijaniu, zawijanie według [czcionek](../research/kam-remake/gui-fonts.md) §3.
    - `.libx` z `data/text`, język `--lang <kod>` (kody z `data/locales.txt`), domyślnie `pol`; brak lub pusty tekst →
      język zastępczy z `locales.txt` → `eng` → `~~~String N out of range!~~~`. BOM UTF-8 pomijany. Teksty po numerze
