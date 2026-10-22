@@ -64,7 +64,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
   wyjście oddziału z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (24): UI w grze, U4a–U7 według ADR-0010
+## Następna sesja (25): UI w grze, U5b–U7 według ADR-0010
 
 Specyfikacja: [ADR-0010](decisions/0010-in-game-ui.md); liczby i testy: [przegląd](design/reviews/ui.md) §2 („Co
 przypiąć testami”) i research `docs/research/kam-remake/gui-*.md`, które implementerzy czytają według briefu. Sesja 22
@@ -78,14 +78,14 @@ sesji 15–16; pkt 4–8 aktualne.
 | U1 ✓ | czytniki `.fntx` (wszystkie atlasy, prostokąty glifów, `LineSpacing`), `.libx` i `locales.txt`; test na prawdziwych danych z liczbami metryk | `data` | — | 300 |
 | U2 ✓ | `render::UiDrawList` i `UiRenderer` (przebieg ekranowy, skala `S`, blend bevelu, nożyce), atlas UI (`GUI.rxx` + flagi `Houses_a` 1159–1163), dwa kolory zaznaczenia w tabeli graczy, publiczny komparator kolejności sprite'ów, test nieprzezroczystości teł 407/554/404; poprawka komentarza `rxx_file.hpp:14-15` | `render` | — | 400 |
 | U3 ✓ | `platform`: klawisze (`,` `.` `=`/`-` oddzielone od numerycznych, Alt, Tab, Enter, Delete), modyfikatory, kursor systemowy z RGBA, ukrycie, `setCursorPosition` w pikselach bufora | `platform` | — | 150 |
-| U4a | `ui`: tekst (pomiar, zawijanie, tagi koloru, wyrównanie) jako czyste funkcje z testami; nowy moduł w CMake z testem granicy `ui` bez `kr/sim/` | `ui` | U1 | 250 |
-| U4b | `ui`: drzewo widgetów, układ w pikselach logicznych, hit-test, stany przycisku, pasek podpowiedzi; testy układu z liczbami | `ui` | U2, U4a | 400 |
-| U5 | ramka panelu w grze: skala `S`, `glViewport` mapy i przesunięcie wskaźnika, przechwytywanie, przewijanie krawędzią okna, opcje `--ui-scale --lang --hand --terrain-editor`, kursory `Default`/`Scroll`/`Drag`, zakładki odznaczają | `game` | U0, U2, U3, U4b | 350 |
-| U6a | zaznaczanie: `bodyBounds` w geometrii sprite'a, hit-test na liście ostatniej klatki, stan zaznaczenia, flaga zaznaczonej grupy, kursor `Info` | `game`, `render` | U5 | 300 |
+| U4a ✓ | `ui`: tekst (pomiar, zawijanie, tagi koloru, wyrównanie) jako czyste funkcje z testami; nowy moduł w CMake z testem granicy `ui` bez `kr/sim/` | `ui` | U1 | 250 |
+| U4b ✓ | `ui`: drzewo widgetów, układ w pikselach logicznych, hit-test, stany przycisku, pasek podpowiedzi; testy układu z liczbami | `ui` | U2, U4a | 400 |
+| U5a ✓ / U5b | U5a ✓: ramka panelu po stronie `game` (tła przez `UiDrawList`); U5b: drzewo `ui` w ramce, zakładki jako przyciski `bsGame`, przechwytywanie, **skala S usunięta (S = 1, deviations #15 wycofane)**. Pierwotnie: skala `S`, `glViewport` mapy i przesunięcie wskaźnika, przechwytywanie, przewijanie krawędzią okna, opcje `--ui-scale --lang --hand --terrain-editor`, kursory `Default`/`Scroll`/`Drag`, zakładki odznaczają | `game` | U0, U2, U3, U4b | 350 |
+| U6a wip | zaznaczanie (commit `wip` e1b966e na `feat/ui-u6a` w `.claude/worktrees/agent-af0f224a5b549d6a2`, niezweryfikowany): `bodyBounds` w geometrii sprite'a, hit-test na liście ostatniej klatki, stan zaznaczenia, flaga zaznaczonej grupy, kursor `Info` | `game`, `render` | U5 | 300 |
 | U6b | panel oddziału: model, przyciski, `armyMultiplier`, klawisze, teksty, flaga i zwój | `game`, `ui` | U6a | 400 |
 | U7 | marsz myszą: `World::canGroupWalkTo` (`sim` ✓ w sesji 23), wybór kierunku, rozkaz, ścieżka zwolnienia | `game` | U6a | 250 |
 
-✓ = scalone do `main` w sesji 23. Każdy wycinek: osobna gałąź `feat/ui-<u>`, `reviewer` przed merge,
+✓ = scalone do `main` (U0–U3 w sesji 23, U4a, U4b, U5a w sesji 24); raport sesji 24: [2026-10-22-ui-u4-u7.md](sessions/2026-10-22-ui-u4-u7.md). Każdy wycinek: osobna gałąź `feat/ui-<u>`, `reviewer` przed merge,
 testy `test-writer`a z przeglądu §2 przy U1, U4a, U4b, U6b, U7. Ocena wyglądu przez użytkownika po U6b.
 
 **Stan po sesji 14:** obecny, ale błędny plik danych naszych reguł (`units.json`, `movement.json`, `overlays.json`,
