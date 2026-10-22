@@ -63,11 +63,11 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
   wyjście oddziału z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (20): dokończenie W9b
+## Następna sesja (21): długi po ruchu
 
-Plan: [raport sesji 19](sessions/2026-10-22-movement-w9.md), „Następne sesje”. W9a (unik, krok w bok, wygładzanie)
-i W9c (`ChangeWalkTo` na węźle) scalone. W9b (obejście zajętych, nowa przeszkoda) przerwany jako `wip` na
-`feat/movement-w9b`. Śledzenie celu-jednostki i `AbandonWalk` odłożone do ADR-u walki (decyzja użytkownika). Pkt 0–2 niżej są historią sesji 15–16; pkt 3–8 aktualne. Dodatkowy dług: testy kampanii w debug trwają
+Plan: [raport sesji 20](sessions/2026-10-22-movement-w9b.md), „Następne sesje”. W9 zamknięte (W9a–c scalone),
+wiersz W9 w tabeli ruchu ✓. Śledzenie celu-jednostki i `AbandonWalk` odłożone do ADR-u walki (decyzja użytkownika).
+Pkt 0–2 niżej są historią sesji 15–16; pkt 3–8 aktualne. Dodatkowy dług: testy kampanii w debug trwają
 ~65 s (jednostki) i ~62 s (domy).
 
 **Stan po sesji 14:** obecny, ale błędny plik danych naszych reguł (`units.json`, `movement.json`, `overlays.json`,
@@ -117,15 +117,17 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
      pkt 7 i ustalenie o płotkach, [terrain-render-layers.md](research/kam-remake/terrain-render-layers.md).
    - Wycinek: import tych sprite'ów z `GUI.rxx` (ADR-0003); czysta funkcja rodzaju i boków płotu z terenu (rozpoznawanie
      pól już jest: `isField` w `src/game/src/mission_terrain.cpp`, `cropField` w `passability.hpp` bez rozróżnienia
-     pszenicy i winnicy); rysowanie w renderze. Szacunek 200–300 linii, bez ADR-u; wygląd ocenia użytkownik. Może
-     wejść przed budową przez robotników.
+     pszenicy i winnicy); rysowanie w renderze. Szacunek 200–300 linii, bez ADR-u; wygląd ocenia użytkownik.
    - Budowa dróg, pól i winnic przez robotnika (plan na kafelku, robotnik buduje) jeszcze nie istnieje; dziś wszystkie
      pochodzą z importu misji. Gdy dojdzie, ta sama warstwa płotów rysuje plac budowy i plan.
-7. **Pomysł: wojsko w dowolnym budynku** (eksperyment myślowy z sesji 17, sprawdzian podziału na fundament i miękką
-   logikę). Gdy ekonomia doda wchodzenie do domu i wychodzenie z niego, wejście wojska do wybranego budynku to flaga
-   w danych domu, komenda wejścia grupy, zadanie członka (marsz + wejście) i reguła w bramce. Zniszczenie domu
-   z jednostkami w środku działa jak w Remake'u (warownia, pracownicy). Zachowanie spoza oryginału: przed
-   implementacją wpis do [deviations.md](design/deviations.md) i zgoda użytkownika.
+   - **Odłożone (sesja 20)** do czasu, aż `sim` będzie znał rodzaj pola (budowa pól przez robotnika, wzrost upraw).
+     Dziś pszenicę od winnicy odróżnia tylko `game` (`OriginalMap.look`, `TileLook.baseTile` z flagami
+     `TileDefinition.corn/.wine` w `data`), a `sim::TerrainView` nie ma id kafla. Płot liczony teraz w `render` z listy
+     startowej trzeba by przepisać, gdy pola zmienią się w grze. Przed rysowaniem brakuje researchu `RenderFence`
+     (`KM_RenderTerrain.pas:864-887`, `:1341`): który sprite (461/465, 462/466) na który bok, kotwica i wysokość końców
+     krawędzi. Projekt z mapy kodu: klasyfikator rodzaju i maski boków jako czysta funkcja, numery sprite'ów
+     w `assets_src/terrain/fences.json`, warstwa rysowana między terenem a sprite'ami świata (`application.cpp:641-642`),
+     wysokość z `spriteLiftAt`; ok. 300 linii produkcyjnych w dwóch wycinkach.
 
 4. **Wycinki ruchu** ([ADR-0009](decisions/0009-movement.md); pola, przebiegi i testy T1–T16 w
    [przeglądzie](design/reviews/movement.md) §3–§12, który implementerzy czytają według briefu). Każdy ~600 linii
@@ -141,10 +143,10 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
    | W6 ✓ | **Widoczne:** oddziały z `SEND_GROUP` maszerują na start misji (stan rozkazu grupy, `orderGroupWalk`, korekta co 7, obrót, `Halt`, `Formation`; import w `game`) | `src/sim`, `src/game` | W4, W5 | T11, T13 |
    | W7 ✓ | Komendy `OrderGroup*` z kodekiem, `acceptsGroupOrder`, `OrderSource`, puste `combatHooks` | `src/sim` | W6, decyzja #13 | T15, T16 |
    | W8 ✓ | **Widoczne:** mijanie i spychanie (wczesne wyjścia, wymiana + slide w `game`, pchnięcie, `getOutOfTheWay`, `JamMeter`, `Waiting`) | `src/sim`, `src/game` | W4 | T8 (część), T9, T10 |
-   | W9 | Rozładowanie zatorów: W9a ✓ unik, krok w bok, `SmoothDiagSideStep`; W9c ✓ `ChangeWalkTo`; W9b obejście, nowa przeszkoda (`wip`) | `src/sim` | W8 | T8 (reszta) |
+   | W9 ✓ | Rozładowanie zatorów: W9a unik, krok w bok, `SmoothDiagSideStep`; W9c `ChangeWalkTo`; W9b obejście, nowa przeszkoda | `src/sim` | W8 | T8 (reszta) |
 
    ✓ = scalone do `main` (W1–W3, W5 w sesji 13, W4 w sesji 15, W6 w sesji 16, W7 w sesji 17, W8 w sesji 18 jako
-   W8a–c, W9a i W9c w sesji 19). Po W9b cofnąć zmieniony predykat `unexplained` w teście kampanii `SEND_GROUP`.
+   W8a–c, W9a i W9c w sesji 19, W9b w sesji 20).
    Śledzenie celu-jednostki i `AbandonWalk` przechodzą do ADR-u walki.
 5. **Odłożone z jednostek** ([ADR-0008](decisions/0008-units.md), Konsekwencje): głód, przypisanie obywateli do domów,
    myśli, zaznaczenie i UI rozkazów, pasek HP. Z ruchu (ADR-0009, Konsekwencje): drogi cywilów, szturm i atak, kolejka
