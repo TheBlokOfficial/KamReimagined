@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -62,6 +63,9 @@ namespace {
         definitions.stats.resize(1);
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.interaction = rules;
+        definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
+        definitions.walk.closestTileDepth = 256;
+        definitions.group.orderDoneEvery = 7;
         return World(Terrain(10, 10), kSeed, {}, std::move(definitions), passabilityRules());
     }
 
@@ -198,7 +202,7 @@ TEST_CASE("A blocked walker reports Waiting at wait count 40", "[sim][unit][inte
     REQUIRE(world.walkUnit(walker, toEast));
     tick(world, 40);
     CHECK(walkOf(world, walker).interactionCount == 40);
-    CHECK(walkOf(world, walker).status == InteractionStatus::None);
+    CHECK(walkOf(world, walker).status == InteractionStatus::Trying);
     tick(world, 1);
     CHECK(walkOf(world, walker).interactionCount == 41);
     CHECK(walkOf(world, walker).status == InteractionStatus::Waiting);
@@ -242,6 +246,67 @@ TEST_CASE("A walker waits for a reserved tile without counting", "[sim][unit][in
     tick(world, 24); // the unit stands on the tile: an ordinary blocker
     CHECK(unitOf(world, arriving).tile == TilePos{3, 2});
     CHECK(walkOf(world, walker).interactionCount > 0);
+}
+
+// Movement review I2 row 0b, KaM Remake's 3x3 search by rounded position: the tile is reserved by a unit that
+// has not arrived, but the unit still stepping off it (before half its step) is the opponent, and counts.
+TEST_CASE("A walker behind a unit stepping off the tile counts from the first tick",
+          "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> leaving = place(world, {3, 2});
+    const EntityId<Unit> arriving = place(world, {4, 2});
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const std::vector<Direction> north{Direction::N};
+    const std::vector<Direction> west{Direction::W};
+    const std::vector<Direction> east{Direction::E, Direction::E};
+    REQUIRE(world.walkUnit(leaving, north));
+    REQUIRE(world.walkUnit(arriving, west));
+    REQUIRE(world.walkUnit(walker, east));
+    tick(world, 1);
+    REQUIRE(unitOf(world, arriving).next == TilePos{3, 2});
+    REQUIRE(unitOf(world, leaving).tile == TilePos{3, 2});
+    CHECK(walkOf(world, walker).interactionCount == 1);
+    tick(world, 3);
+    CHECK(walkOf(world, walker).interactionCount == 4);
+}
+
+// KaM Remake CanBeInterrupted: a walk that agreed to an exchange keeps it. A group order given then waits
+// for the swap, and redirects the member in the step it has started.
+TEST_CASE("A group order waits for an agreed exchange", "[sim][unit][interaction][group]") {
+    World world = makeWorld();
+    const std::array<World::MemberPlacement, 1> members{{{.type = kSerf, .tile = {3, 2}, .condition = 100}}};
+    const EntityId<kr::sim::Group> group = world.insertGroup(0, Direction::S, 1, members);
+    REQUIRE_FALSE(group.empty());
+    const EntityId<Unit> member = world.groups().get(group)->members[0];
+    const EntityId<Unit> west = place(world, {2, 2});
+    const std::vector<Direction> toEast{Direction::E};
+    const std::vector<Direction> toWest{Direction::W};
+    REQUIRE(world.walkUnit(west, toEast));
+    tick(world, 5);
+    REQUIRE(world.walkUnit(member, toWest));
+    tick(world, 1);
+    REQUIRE(agreedToExchange(world, member));
+    REQUIRE(agreedToExchange(world, west));
+
+    REQUIRE(world.orderGroupWalk(group, {2, 6}, std::nullopt, kr::sim::OrderSource::Player));
+    tick(world, 1);
+    for (const EntityId<Unit> id : {member, west}) {
+        CHECK(unitOf(world, id).exchanging);
+        CHECK(unitOf(world, id).step == 1);
+    }
+    CHECK(unitOf(world, member).next == TilePos{2, 2});
+    const auto* order = std::get_if<kr::sim::MemberOrderTask>(&unitOf(world, member).task);
+    REQUIRE(order != nullptr);
+    CHECK(order->pending == kr::sim::PendingOrder::Walk);
+
+    tick(world, 1);
+    order = std::get_if<kr::sim::MemberOrderTask>(&unitOf(world, member).task);
+    REQUIRE(order != nullptr);
+    CHECK(order->pending == kr::sim::PendingOrder::None);
+    CHECK(routeEnd(world, member) == TilePos{2, 6});
+    tick(world, 100);
+    CHECK(unitOf(world, member).tile == TilePos{2, 6});
+    CHECK(unitOf(world, west).tile == TilePos{3, 2});
 }
 
 // Movement review I4: the count that decides is the larger of the walker's and the opposite walker's.
@@ -290,6 +355,8 @@ TEST_CASE("A walker forces an exchange with a Waiting blocker", "[sim][unit][int
     CHECK(unitOf(world, scenario.blocked).next == TilePos{2, 2});
     CHECK(unitOf(world, scenario.walker).exchanging);
     CHECK(unitOf(world, scenario.blocked).exchanging);
+    CHECK(walkOf(world, scenario.walker).status == InteractionStatus::None);
+    CHECK(walkOf(world, scenario.blocked).status == InteractionStatus::None);
 
     tick(world, 10);
     CHECK(unitOf(world, scenario.walker).tile == TilePos{3, 2});
@@ -314,8 +381,9 @@ TEST_CASE("An idle blocker is never exchanged with", "[sim][unit][interaction]")
     }
 }
 
-// Movement review Â§5.1: the count and the Waiting status end with the step the walker finally takes.
-TEST_CASE("A step taken resets the wait count and Waiting", "[sim][unit][interaction]") {
+// Movement review §5.1: the count ends with the step the walker finally takes; the status stays, as in KaM
+// Remake, until an exchange or a new walk resets it.
+TEST_CASE("A step taken resets the wait count but keeps the status", "[sim][unit][interaction]") {
     World world = makeWorldWithoutPush();
     const EntityId<Unit> blocker = place(world, {3, 2});
     const EntityId<Unit> walker = place(world, {2, 2});
@@ -332,7 +400,28 @@ TEST_CASE("A step taken resets the wait count and Waiting", "[sim][unit][interac
     REQUIRE(unitOf(world, walker).isStepping());
     CHECK(unitOf(world, walker).next == TilePos{3, 2});
     CHECK(walkOf(world, walker).interactionCount == 0);
-    CHECK(walkOf(world, walker).status == InteractionStatus::None);
+    CHECK(walkOf(world, walker).status == InteractionStatus::Waiting);
+}
+
+// Movement review §5.1: a Waiting walker that waits on without counting (rows 0a-0c) stays Waiting, so
+// others may still force an exchange with it.
+TEST_CASE("A Waiting walker stays Waiting while it waits without counting", "[sim][unit][interaction]") {
+    World world = makeWorldWithoutPush();
+    const EntityId<Unit> blocker = place(world, {3, 2});
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const std::vector<Direction> toEast{Direction::E, Direction::E};
+    const std::vector<Direction> north{Direction::N};
+    REQUIRE(world.walkUnit(walker, toEast));
+    tick(world, 45);
+    REQUIRE(walkOf(world, walker).status == InteractionStatus::Waiting);
+
+    // The blocker leaves; an animal takes the tile it frees, which the walker waits for uncounted.
+    REQUIRE(world.walkUnit(blocker, north));
+    place(world, {4, 2}, kr::sim::kNatureOwner);
+    tick(world, 30);
+    CHECK(unitOf(world, walker).tile == TilePos{3, 2}); // past the first step
+    CHECK(walkOf(world, walker).interactionCount == 0);
+    CHECK(walkOf(world, walker).status == InteractionStatus::Waiting);
 }
 
 // The interaction state is saved and hashed: a world loaded in the middle of an escalation, and in the tick
