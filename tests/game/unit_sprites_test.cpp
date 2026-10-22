@@ -427,6 +427,65 @@ TEST_CASE("The pose carries the snapshot's exchanging flag", "[game][unit_sprite
     CHECK(kr::game::unitPose(snapshot, id, unit, kr::core::Fixed{}).exchanging);
 }
 
+TEST_CASE("The slide follows the drawn pose along the step's axis", "[game][unit_sprites]") {
+    using kr::core::Fixed;
+    const kr::data::SlideTable table = unitTypes().render.slide;
+    const kr::sim::EntityId<kr::sim::Unit> id{0, 3};
+    const kr::sim::Unit unit;
+    kr::sim::UnitSnapshot previous;
+    kr::sim::UnitSnapshot current;
+    previous.resize(1);
+    current.resize(1);
+    previous.generation[0] = 3;
+    current.generation[0] = 3;
+    current.flags[0] = kr::sim::kExchanging;
+    const kr::sim::UnitSnapshotView snapshot{previous, current};
+    const auto setPosition = [](kr::sim::UnitSnapshot& snap, Fixed x, Fixed y) {
+        snap.posX[0] = x.raw();
+        snap.posY[0] = y.raw();
+    };
+    const auto slideAt = [&](TilePos from, TilePos to, Fixed alpha) {
+        return kr::game::poseSlide(table, from, to, kr::game::unitPose(snapshot, id, unit, alpha));
+    };
+    const auto half = [](std::int32_t tile) { return Fixed::fromRatio(2 * tile + 1, 2); };
+    const auto quarters = [](std::int32_t whole, std::int32_t quarter) {
+        return Fixed::fromRatio(4 * whole + quarter, 4);
+    };
+
+    // South along y: from 0.5 of the step (9 px) at alpha 0 to 0.75 (index 30, 3 px) at alpha 1; x gets +px.
+    setPosition(previous, Fixed::fromInt(5), half(5));
+    setPosition(current, Fixed::fromInt(5), quarters(5, 3));
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed{}).x5 == 45);
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed{}).y5 == 0);
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed::fromRatio(1, 2)).x5 == 35); // 0.625: index 25, 7 px
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed::fromInt(1)).x5 == 15);
+
+    // kNoInterpolate draws current whatever alpha is.
+    current.flags[0] = kr::sim::kExchanging | kr::sim::kNoInterpolate;
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed{}).x5 == 15);
+    current.flags[0] = kr::sim::kExchanging;
+
+    // Diagonal: both axes advance, the progress is taken on x (0.5: index 28, 7 px; 0.75: index 42, 2 px).
+    setPosition(previous, half(5), half(5));
+    setPosition(current, quarters(5, 3), quarters(5, 3));
+    CHECK(slideAt({5, 5}, {6, 6}, Fixed{}).x5 == 35);
+    CHECK(slideAt({5, 5}, {6, 6}, Fixed{}).y5 == -35);
+    CHECK(slideAt({5, 5}, {6, 6}, Fixed::fromInt(1)).x5 == 10);
+    CHECK(slideAt({5, 5}, {6, 6}, Fixed::fromInt(1)).y5 == -10);
+
+    // West along x: the position runs below the start tile, the progress is its absolute value.
+    setPosition(previous, half(4), Fixed::fromInt(5));
+    setPosition(current, half(4), Fixed::fromInt(5));
+    CHECK(slideAt({5, 5}, {4, 5}, Fixed{}).y5 == 45);
+    CHECK(slideAt({5, 5}, {4, 5}, Fixed{}).x5 == 0);
+
+    // Without the flag, or standing, there is no slide.
+    current.flags[0] = 0;
+    CHECK(slideAt({5, 5}, {4, 5}, Fixed{}).y5 == 0);
+    current.flags[0] = kr::sim::kExchanging;
+    CHECK(slideAt({5, 5}, {5, 5}, Fixed{}).y5 == 0);
+}
+
 TEST_CASE("Exchanging units slide sideways by KaM Remake's SLIDE_LOOKUP", "[game][unit_sprites]") {
     // unit-walk.md Q1: index Round(progress * 40 * sqrt(d)); X += dY * px, Y -= dX * px. Progress is in
     // 1/5 px (200 per tile), the offsets in 1/5 px too.

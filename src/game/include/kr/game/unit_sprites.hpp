@@ -117,10 +117,15 @@ namespace kr::game {
 
     // KaM Remake's slide of a unit stepping from `tile` to the neighbour `next` that is `progress5` (1/5
     // sprite pixels, 0..one tile, clamped) along the step's longer axis: table[Round(progress * 40 *
-    // sqrt(d))] pixels (d = 1 straight, 2 diagonal) perpendicular to the way it goes, on the right of it on
-    // screen (unit-walk.md Q1). Zero when tile == next.
+    // sqrt(d))] pixels (d = 1 straight, 2 diagonal) perpendicular to the step, on the unit's left on
+    // screen (y grows down; unit-walk.md Q1). Zero when tile == next.
     [[nodiscard]] SlideOffset exchangeSlide(const data::SlideTable& table, sim::TilePos tile,
                                             sim::TilePos next, std::int32_t progress5);
+
+    // The slide of a unit drawn at `pose` on the step from `tile` to `next`: exchangeSlide with the progress
+    // taken from the pose's feet; zero unless `pose.exchanging`.
+    [[nodiscard]] SlideOffset poseSlide(const data::SlideTable& table, sim::TilePos tile, sim::TilePos next,
+                                        const UnitPose& pose);
 
     // The pose of unit `id` from the snapshot: its position `alpha` of the way from previous to current
     // (floored to 1/5 px) when both hold this generation and current lacks kNoInterpolate, else current as

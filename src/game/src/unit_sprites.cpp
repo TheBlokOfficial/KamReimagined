@@ -136,16 +136,9 @@ namespace kr::game {
             }
             Pose pose = poseOf(context.world.unitSnapshot(), id, unit, context.alpha);
             const data::UnitTypeTable& types = context.world.unitDefinitions().types;
-            if (pose.exchanging && unit.isStepping()) {
-                // The step's progress along its longer axis, from the drawn feet and the step's start tile.
-                const std::int32_t along = unit.next.x != unit.tile.x
-                                               ? pose.footX5 - kFootX5 - unit.tile.x * kTileFifths
-                                               : pose.footY5 - kFootY5 - unit.tile.y * kTileFifths;
-                const SlideOffset slide =
-                    exchangeSlide(types.render.slide, unit.tile, unit.next, std::abs(along));
-                pose.footX5 += slide.x5;
-                pose.footY5 += slide.y5;
-            }
+            const SlideOffset slide = poseSlide(types.render.slide, unit.tile, unit.next, pose);
+            pose.footX5 += slide.x5;
+            pose.footY5 += slide.y5;
             pose.action = drawnAction(types, unit.type, pose.action, unit.fishCount);
             const data::AnimLoop& loop = record->anim(pose.action, pose.direction);
             const std::uint8_t stillFrame =
@@ -356,9 +349,21 @@ namespace kr::game {
         const std::int64_t num = std::clamp(progress5, 0, kTileFifths) * (diagonal ? kSqrt2Micro : kMicro);
         const auto index =
             static_cast<std::int32_t>(floorDiv(2 * num + kScale * kMicro, 2 * kScale * kMicro));
-        // Sideways to the right of the way the unit moves: x += dy * pixels, y -= dx * pixels.
+        // Perpendicular to the step, on the unit's left on screen (y grows down): x += dy * pixels,
+        // y -= dx * pixels.
         const std::int32_t pixels5 = table.pixels(diagonal, index) * kScale;
         return {dy * pixels5, -dx * pixels5};
+    }
+
+    SlideOffset poseSlide(const data::SlideTable& table, sim::TilePos tile, sim::TilePos next,
+                          const UnitPose& pose) {
+        if (!pose.exchanging || tile == next) {
+            return {};
+        }
+        // The drawn feet minus the start tile's feet: how far along the step, on the axis that changes.
+        const std::int32_t along = next.x != tile.x ? pose.footX5 - kFootX5 - tile.x * kTileFifths
+                                                    : pose.footY5 - kFootY5 - tile.y * kTileFifths;
+        return exchangeSlide(table, tile, next, std::abs(along));
     }
 
     UnitPose unitPose(const sim::UnitSnapshotView& snapshot, sim::EntityId<sim::Unit> id,
