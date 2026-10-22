@@ -8,9 +8,10 @@ namespace kr::sim {
     // these numbers, so values are APPEND-ONLY: never reorder, renumber or reuse one. New domains go at the
     // end.
     enum class RngDomain : std::uint16_t {
-        MapInit = 0, // nonce = 0, fixed map seed
-        MapGen = 1,  // random map generator; nonce = 0
-        Animal = 2,  // Steer of an animal (ADR-0009 pkt 5); subject = unit slot, nonce = tick
+        MapInit = 0,  // nonce = 0, fixed map seed
+        MapGen = 1,   // random map generator; nonce = 0
+        Animal = 2,   // Steer of an animal (ADR-0009 pkt 5); subject = unit slot, nonce = tick
+        UnitMove = 3, // getOutOfTheWay, side steps (ADR-0009 pkt 5); subject = unit slot, nonce = tick
     };
 
 }

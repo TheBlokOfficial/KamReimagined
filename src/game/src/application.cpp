@@ -320,6 +320,8 @@ namespace kr::game {
             assets.unitDefinitions->walk = rules.walk;
             assets.unitDefinitions->group = rules.group;
             assets.unitDefinitions->interaction = rules.interaction;
+            assets.unitDefinitions->outOfTheWay = rules.outOfTheWay;
+            assets.unitDefinitions->jam = rules.jam;
             return true;
         }
 

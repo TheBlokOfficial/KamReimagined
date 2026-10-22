@@ -7,6 +7,7 @@
 #include <kr/sim/group.hpp>
 #include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/house.hpp>
+#include <kr/sim/jam_meter.hpp>
 #include <kr/sim/occupancy.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/pathfinder.hpp>
@@ -25,6 +26,7 @@
 #include <vector>
 
 namespace kr::core {
+    class RandomStream;
     class StateHasher;
 }
 
@@ -123,6 +125,23 @@ namespace kr::sim {
         // units. When there is none, that start tile, so the unit stays. Empty for an id that is not alive.
         [[nodiscard]] std::optional<TilePos> closestTile(EntityId<Unit> id, TilePos target) const;
 
+        // Where getOutOfTheWay sends a pushed unit; `badExchange` when the tile is the pusher's and the
+        // pusher was pushed itself.
+        struct OutOfTheWay {
+            TilePos tile;
+            bool badExchange = false;
+        };
+        // KaM Remake GetOutOfTheWay (ADR-0009 pkt 3, unit-walk.md §Q2): the neighbour of `unit` with the
+        // largest weight from UnitDefinitions::outOfTheWay, free * [no unit holds it] + pushable * [an idle
+        // person stands there, or it is `pusher`'s tile and the pusher was not pushed] - jam * jamAt() + one
+        // draw below `random`. A strictly larger weight wins, so a tie keeps the first in the order NW, N,
+        // NE, W, E, SW, S, SE. Candidates are inside the map, unlocked, passable for the unit's type and, if
+        // diagonal, steppable (canStepDiagonal); each takes one draw. The unit's own tile when there is none.
+        [[nodiscard]] OutOfTheWay getOutOfTheWay(const Unit& unit, std::optional<TilePos> pusher,
+                                                 bool pusherWasPushed, core::RandomStream& random) const;
+        // The tile's JamMeter in the current tick; 0 outside the map.
+        [[nodiscard]] std::uint8_t jamAt(TilePos tile) const noexcept;
+
         // KaM Remake OrderWalk (ADR-0009 pkt 6): the group marches to `tile` and forms up there facing
         // `direction` (none: the group's current direction). Nothing happens when every member already stands
         // idle on its slot facing that way. Otherwise every member gets its slot at once, the leader slot 0
@@ -175,12 +194,12 @@ namespace kr::sim {
         [[nodiscard]] const TerrainDirty& lastTerrainDirty() const noexcept { return m_lastTerrainDirty; }
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive and
-        // HashArchive: the tick count, the seed, the hand controllers, the terrain, the houses, the units and
-        // the groups. Queued commands, the last dirty report and the caches are not state: a successful load
-        // drops the queue, rebuilds the caches, starts a snapshot of kNoInterpolate units and reports the
-        // whole map dirty (every vertex, every mask bit), so consumers rebuild through the usual dirty path.
-        // A load whose units or groups break the insert invariants is rejected. A failed load leaves `self`
-        // unchanged.
+        // HashArchive: the tick count, the seed, the hand controllers, the terrain, the JamMeter, the houses,
+        // the units and the groups. Queued commands, the last dirty report and the caches are not state: a
+        // successful load drops the queue, rebuilds the caches, starts a snapshot of kNoInterpolate units and
+        // reports the whole map dirty (every vertex, every mask bit), so consumers rebuild through the usual
+        // dirty path. A load whose units or groups break the insert invariants is rejected. A failed load
+        // leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -243,8 +262,15 @@ namespace kr::sim {
         InteractionResult waitReserved(InteractionContext& context);
         InteractionResult waitAnimal(InteractionContext& context);
         InteractionResult waitDoorway(InteractionContext& context);
+        InteractionResult checkPushing(InteractionContext& context);
+        InteractionResult tryPush(InteractionContext& context);
         InteractionResult tryExchange(InteractionContext& context);
+        InteractionResult checkPushed(InteractionContext& context);
         InteractionResult markWaiting(InteractionContext& context);
+        // KaM Remake SetActionWalkPushed: a Pushed walk of one step to `tile`, a neighbour of the unit's
+        // tile; JamMeter +perPush on both tiles.
+        [[nodiscard]] WalkAction walkAside(const Unit& unit, TilePos tile);
+        void addJam(TilePos tile, std::uint32_t amount) noexcept;
         // A walker that agreed on an exchange: true when it starts or keeps waiting for it, false when its
         // partner no longer agrees and the flag is dropped.
         [[nodiscard]] bool updateExchange(EntityId<Unit> id, Unit& unit, WalkAction& walk,
@@ -252,6 +278,9 @@ namespace kr::sim {
         // Combat hook (movement review §8.2), false before the fight ADR: an enemy in a fight is not
         // exchanged with.
         [[nodiscard]] bool fightBlocksExchange(const Unit& unit, const Unit& opponent) const noexcept;
+        // Combat hook (movement review §8.2), false before the fight ADR: a warrior that sees an enemy is
+        // not pushed.
+        [[nodiscard]] bool enemyBlocksPush(const Unit& opponent) const noexcept;
 
         // Animals (animal_steer.cpp, ADR-0009 pkt 9).
         // A finished Stay or an aborted Steer: the stuck test, then a new Steer or the VanishTask.
@@ -279,6 +308,7 @@ namespace kr::sim {
         std::uint32_t m_tick = 0;
         std::uint64_t m_seed = 0;
         std::array<HandController, kMaxPlayers> m_handControllers{};
+        JamMeter m_jam; // per tile of m_terrain
         std::vector<IssuedCommand> m_pending;
         TerrainDirty m_lastTerrainDirty;
 

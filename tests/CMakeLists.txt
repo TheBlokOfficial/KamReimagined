@@ -58,6 +58,8 @@ kr_add_tests(sim
         sim/unit_test.cpp
         sim/unit_walk_test.cpp
         sim/interaction_test.cpp
+        sim/jam_meter_test.cpp
+        sim/push_test.cpp
         sim/animal_test.cpp
         sim/formation_assignment_test.cpp
         sim/pathfinder_test.cpp

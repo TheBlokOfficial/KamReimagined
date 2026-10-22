@@ -42,6 +42,11 @@ namespace kr::sim {
         // movement.json `interaction` (ADR-0009 pkt 3). The zero default (no data) tries every solution at
         // once.
         data::InteractionRules interaction;
+        // movement.json `outOfTheWay` (ADR-0009 pkt 3). The zero default (no data) leaves the first
+        // candidate tile.
+        data::OutOfTheWayRules outOfTheWay;
+        // movement.json `jam` (ADR-0009 pkt 3). The zero default (no data) keeps every JamMeter at 0.
+        data::JamRules jam;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);
