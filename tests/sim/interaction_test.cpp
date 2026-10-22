@@ -639,6 +639,133 @@ TEST_CASE("A blocked walker side-steps around an idle blocker at count 10",
     CHECK(unitOf(world, walker).tile == TilePos{5, 2});
 }
 
+namespace {
+
+    // An idle blocker (placed first, so it updates first) at (3,2) jams a walker sent east from (2,2).
+    struct SideStepJam {
+        World world = makeWorldWithSideSteps();
+        EntityId<Unit> blocker = place(world, {3, 2});
+        EntityId<Unit> walker = place(world, {2, 2});
+
+        SideStepJam() {
+            const std::vector<Direction> east{Direction::E, Direction::E, Direction::E};
+            REQUIRE(world.walkUnit(walker, east));
+        }
+    };
+
+}
+
+// unit-walk.md Q2 row 7: side step at own count 10, 25, 40 (freq 15). Both tiles that could serve are held
+// until count 11, so the step waits for the next firing count, 25, and does not fire in between.
+TEST_CASE("A side step waits for the next firing count when no tile is free", "[sim][unit][interaction]") {
+    World world = makeWorldWithSideSteps();
+    place(world, {3, 2});
+    const EntityId<Unit> above = place(world, {3, 1});
+    place(world, {3, 3});
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const std::vector<Direction> east{Direction::E, Direction::E, Direction::E};
+    const std::vector<Direction> north{Direction::N};
+    REQUIRE(world.walkUnit(walker, east));
+    tick(world, 11);
+    REQUIRE(walkOf(world, walker).interactionCount == 11);
+    REQUIRE(walkOf(world, walker).lastSideStep == WalkAction::kNoSideStep);
+    REQUIRE(world.walkUnit(above, north));
+    for (int i = 0; i < 20 && walkOf(world, walker).lastSideStep == WalkAction::kNoSideStep; ++i) {
+        world.tick();
+    }
+    CHECK(walkOf(world, walker).lastSideStep == 0);
+    CHECK(walkOf(world, walker).interactionCount == 25);
+}
+
+// unit-walk.md Q2 row 5: dodge at highest count 5, then every 8 (13, 21). The neighbour only comes to want
+// the walker's tile at count 8, so the swap waits for 13.
+TEST_CASE("A dodge fires at the next firing count after a neighbour wants the tile",
+          "[sim][unit][interaction]") {
+    kr::data::InteractionRules rules = shippedRules();
+    rules.push = 1000;
+    rules.sideStep.after = 1000;
+    World world = makeWorld(rules);
+    const EntityId<Unit> walker = place(world, {2, 2});
+    place(world, {3, 2});
+    const EntityId<Unit> beside = place(world, {3, 1});
+    const std::vector<Direction> east{Direction::E, Direction::E};
+    const std::vector<Direction> southWest{Direction::SW, Direction::W};
+    REQUIRE(world.walkUnit(walker, east));
+    tick(world, 8);
+    REQUIRE(world.walkUnit(beside, southWest));
+    for (int i = 0; i < 20 && !agreedToExchange(world, walker); ++i) {
+        world.tick();
+    }
+    REQUIRE(agreedToExchange(world, walker));
+    CHECK(walkOf(world, walker).interactionCount == 13);
+}
+
+// unit-walk.md Q2 row 7: no side step while the blocker stands on the walk's goal.
+TEST_CASE("A walker does not side-step around a blocker on its goal", "[sim][unit][interaction]") {
+    World world = makeWorldWithSideSteps();
+    place(world, {3, 2});
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const std::vector<Direction> east{Direction::E};
+    REQUIRE(world.walkUnit(walker, east));
+    tick(world, 60);
+    CHECK(walkOf(world, walker).lastSideStep == WalkAction::kNoSideStep);
+    CHECK(unitOf(world, walker).next == TilePos{2, 2});
+}
+
+// unit-walk.md L3: no move in the tick of the route change; the walker steps aside, rejoins its row and still
+// reaches the goal.
+TEST_CASE("A side-stepping walker rejoins its route and reaches the goal", "[sim][unit][interaction]") {
+    SideStepJam jam;
+    tick(jam.world, 11);
+    CHECK(walkOf(jam.world, jam.walker).lastSideStep == 0);
+    CHECK(unitOf(jam.world, jam.walker).next == TilePos{2, 2});
+    tick(jam.world, 1);
+    const TilePos aside = unitOf(jam.world, jam.walker).next;
+    CHECK((aside == TilePos{3, 1} || aside == TilePos{3, 3}));
+    bool onRoute = false;
+    for (int i = 0; i < 60; ++i) {
+        jam.world.tick();
+        onRoute = onRoute || unitOf(jam.world, jam.walker).tile == TilePos{4, 2};
+    }
+    CHECK(onRoute);
+    CHECK(unitOf(jam.world, jam.walker).tile == TilePos{5, 2});
+}
+
+// unit-walk.md L2/L3: the tick after the route change the blocker is gone, so the jog is smoothed away and
+// the walker takes the straight tile.
+TEST_CASE("A side-step jog is undone when the blocker leaves", "[sim][unit][interaction]") {
+    SideStepJam jam;
+    tick(jam.world, 11);
+    const std::vector<Direction> away{Direction::E, Direction::E, Direction::E};
+    REQUIRE(jam.world.walkUnit(jam.blocker, away));
+    tick(jam.world, 1);
+    const std::uint8_t east = static_cast<std::uint8_t>(Direction::E);
+    CHECK(walkOf(jam.world, jam.walker).route == std::vector<std::uint8_t>{east, east, east});
+    CHECK(unitOf(jam.world, jam.walker).next == TilePos{3, 2});
+}
+
+// T16: a jam resolved by side step runs the same twice; a world loaded mid-walk (last side step set)
+// continues with the same hash.
+TEST_CASE("A side-step jam is deterministic and survives a save and load",
+          "[sim][unit][interaction][archive]") {
+    SideStepJam first;
+    SideStepJam second;
+    tick(first.world, 20);
+    tick(second.world, 20);
+    REQUIRE(hashOfState(first.world) == hashOfState(second.world));
+    const auto bytes = saveState(first.world);
+    World loaded = makeWorldWithSideSteps();
+    REQUIRE(loadState(bytes, loaded) == kr::core::ReadError::None);
+    CHECK(walkOf(loaded, first.walker).lastSideStep == walkOf(first.world, first.walker).lastSideStep);
+    for (int i = 0; i < 50; ++i) {
+        first.world.tick();
+        second.world.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(first.world) == hashOfState(second.world));
+        REQUIRE(hashOfState(loaded) == hashOfState(first.world));
+    }
+}
+
 // unit-walk.md L2: on a node, two diagonal steps around a free, passable tile become two straight steps; a
 // held tile keeps the detour.
 TEST_CASE("A diagonal detour around a free tile is smoothed into a straight line",
