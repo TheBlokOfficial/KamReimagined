@@ -94,9 +94,9 @@ TEST_CASE("cursor hotspots on the real GUI.rxx", "[game][ui][kam-remake]") {
             CHECK(cursorHotspot(sprite.pivotX, row.offsetX, scale) == row.hotspotX * scale);
             CHECK(cursorHotspot(sprite.pivotY, row.offsetY, scale) == row.hotspotY * scale);
         }
-        // The hotspot lies inside the image.
-        CHECK(cursorHotspot(sprite.pivotX, row.offsetX, 1) < sprite.width);
-        CHECK(cursorHotspot(sprite.pivotY, row.offsetY, 1) < sprite.height);
+        // The hotspot is on the image or on its far edge (sprite 9 is 17 tall with offset 17).
+        CHECK(cursorHotspot(sprite.pivotX, row.offsetX, 1) <= sprite.width);
+        CHECK(cursorHotspot(sprite.pivotY, row.offsetY, 1) <= sprite.height);
     }
 
     // The game's table holds the same sprite and offsets for the cursors it shows.
