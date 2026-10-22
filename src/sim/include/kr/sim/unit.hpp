@@ -311,6 +311,14 @@ namespace kr::sim {
 
         [[nodiscard]] bool isStepping() const noexcept { return next != tile; }
 
+        // KaM Remake Action.Locked: busy at its spot, so walkers go around it instead of waiting for it to
+        // move (interaction row 6, the pathfinder's avoid mode). Today only a locked stay; the fight ADR
+        // adds its actions here.
+        [[nodiscard]] bool isBusy() const noexcept {
+            const auto* stay = std::get_if<StayAction>(&action);
+            return stay != nullptr && stay->locked;
+        }
+
         // The tile the unit counts as standing on for sight, ranges and the like: KaM Remake's
         // PositionRound, the nearer of tile and next, next on a tie.
         [[nodiscard]] TilePos logicalTile() const noexcept {

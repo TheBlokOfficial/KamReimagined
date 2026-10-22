@@ -48,14 +48,21 @@ namespace kr::sim {
             return costs.straight * std::max(dx, dy) + (costs.diagonal - costs.straight) * std::min(dx, dy);
         }
 
-        // KaM Remake PathfindingShouldAvoid: a walking unit will have moved on, a standing one will not.
-        [[nodiscard]] std::int64_t unitPenalty(const PathView& view, TilePos tile) noexcept {
+        // KaM Remake PathfindingShouldAvoid: a walking unit will have moved on, a standing one will not. In
+        // avoid mode a busy one adds its own penalty on top, as in the Remake's MovementCost.
+        [[nodiscard]] std::int64_t unitPenalty(const PathView& view, TilePos tile,
+                                               bool avoidLocked) noexcept {
             const std::uint32_t occupant = view.occupancy.occupantAt(tile);
             if (occupant == 0) {
                 return 0;
             }
             const Unit* unit = view.units.get(view.units.idAt(occupant - 1));
-            return unit != nullptr && !std::holds_alternative<WalkAction>(unit->action) ? view.costs.unit : 0;
+            if (unit == nullptr) {
+                return 0;
+            }
+            const std::int64_t standing =
+                std::holds_alternative<WalkAction>(unit->action) ? 0 : view.costs.unit;
+            return standing + (avoidLocked && unit->isBusy() ? view.costs.locked : 0);
         }
 
     }
@@ -148,7 +155,7 @@ namespace kr::sim {
             ++m_expanded;
             const TilePos tile = grid.tile(node.tile);
             // Entering `tile` on the way to the goal costs its penalty; the target itself has none.
-            const std::int64_t entry = tile == target ? 0 : unitPenalty(view, tile);
+            const std::int64_t entry = tile == target ? 0 : unitPenalty(view, tile, query.avoidLocked);
             for (const Direction direction : kNeighbourOrder) {
                 const TilePos from = neighbour(tile, direction);
                 if (!grid.contains(from) || !map.passable(from.x, from.y, query.passability) ||
