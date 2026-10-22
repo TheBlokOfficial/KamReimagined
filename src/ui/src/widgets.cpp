@@ -13,7 +13,9 @@ namespace kr::ui {
         constexpr float kButtonHover = 0.15F;   // white overlay of a 3D button
         constexpr float kButtonDisabled = 0.5F; // black overlay of a disabled 3D button
         constexpr int kStoneBackground = 402;   // GUI.rxx background of the bsGame button
-        constexpr std::uint32_t kGray = 0xFF808080U; // icGray, the caption of a disabled button
+        constexpr std::uint32_t kGray = 0xFF808080U;          // icGray, the caption of a disabled button
+        constexpr std::uint32_t kLabelDisabled = 0xFF888888U; // a disabled label
+        constexpr int kNoClipY = 1 << 14;                     // half the vertical extent of an X-only scissor
         constexpr UiColor kBarGreen{38.0F / 255.0F, 170.0F / 255.0F, 0.0F, 1.0F}; // $FF00AA26
 
         // Delphi's Round: halves go to the even neighbour.
@@ -85,10 +87,11 @@ namespace kr::ui {
             const UiColor shadow{0.0F, 0.0F, 0.0F, 0.5F};
             const int right = box.x + box.width;
             const int bottom = box.y + box.height;
-            list.line({box.x + 1, box.y + 1, box.x + 1, bottom - 1, shadow, render::UiBlend::Alpha});
+            // The vertical lines start below the horizontal ones so that no pixel is shaded twice.
+            list.line({box.x + 1, box.y + 2, box.x + 1, bottom - 1, shadow, render::UiBlend::Alpha});
             list.line({box.x + 1, box.y + 1, right - 1, box.y + 1, shadow, render::UiBlend::Alpha});
             list.line({box.x + 2, box.y + 2, right - 1, box.y + 2, shadow, render::UiBlend::Alpha});
-            list.line({box.x + 2, box.y + 2, box.x + 2, bottom - 1, shadow, render::UiBlend::Alpha});
+            list.line({box.x + 2, box.y + 3, box.x + 2, bottom - 1, shadow, render::UiBlend::Alpha});
         }
 
     }
@@ -112,7 +115,31 @@ namespace kr::ui {
         control.box = box;
         control.parent = parent;
         m_controls.push_back(std::move(control));
+        rebuildOrder();
         return m_controls.size() - 1;
+    }
+
+    // Depth-first: a parent, then its children in creation order.
+    void UiTree::rebuildOrder() {
+        std::vector<std::vector<ControlId>> children(m_controls.size());
+        std::vector<ControlId> stack;
+        for (ControlId id = m_controls.size(); id-- > 0;) {
+            const ControlId parent = m_controls[id].parent;
+            if (parent == kNoControl) {
+                stack.push_back(id);
+            } else {
+                children[parent].push_back(id);
+            }
+        }
+        m_order.clear();
+        m_order.reserve(m_controls.size());
+        while (!stack.empty()) {
+            const ControlId id = stack.back();
+            stack.pop_back();
+            m_order.push_back(id);
+            // children[id] is in descending id order, so the lowest id is popped first.
+            stack.insert(stack.end(), children[id].begin(), children[id].end());
+        }
     }
 
     ControlId UiTree::addPanel(Box box, ControlId parent) {
@@ -182,13 +209,16 @@ namespace kr::ui {
                (c.kind == ControlKind::Button || (c.kind == ControlKind::Image && c.interactive));
     }
 
-    // A control takes the pointer when it is a button, an interactive image or has a hint; backgrounds and
-    // plain labels do not, so a panel column is the game's to claim as a whole. Disabled controls take it
-    // too: a click on them must not reach the world, and their hint says why they are off.
+    // A control takes the pointer when it is enabled and is a button, an interactive image or has a hint;
+    // backgrounds and plain labels do not, so a panel column is the game's to claim as a whole. Disabled
+    // controls are skipped as in Remake's HitControl: no hover, no hint, and the control below can be hit.
+    // The topmost control wins, i.e. the last one drawn.
     ControlId UiTree::hitTest(int x, int y) const {
-        for (ControlId id = m_controls.size(); id-- > 0;) {
+        for (auto it = m_order.rbegin(); it != m_order.rend(); ++it) {
+            const ControlId id = *it;
             const Control& c = m_controls[id];
-            const bool takes = c.kind == ControlKind::Button || c.interactive || !c.hint.empty();
+            const bool takes =
+                c.enabled && (c.kind == ControlKind::Button || c.interactive || !c.hint.empty());
             if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
                 return id;
             }
@@ -240,8 +270,9 @@ namespace kr::ui {
             return;
         }
         const TextLayout layout = layoutText(*source.font, source.atlasSet, text, options);
+        // The clip is on X only, as in Remake: the scissor spans far beyond the text vertically.
         if (clipWidth > 0) {
-            list.pushScissor(x, y, clipWidth, layout.height);
+            list.pushScissor(x, -kNoClipY, clipWidth, 2 * kNoClipY);
         }
         for (const PlacedGlyph& placed : layout.glyphs) {
             const data::FntxGlyph& g = *placed.glyph;
@@ -266,7 +297,8 @@ namespace kr::ui {
         sprite.x = abs.x + px.offset;
         sprite.y = abs.y + py.offset;
         sprite.tiled = tiled;
-        // A tiled axis spans the box; the other keeps one native copy (or the stretched size).
+        // With tiling on, the renderer ignores drawWidth/drawHeight: both opposite anchors on the untiled
+        // axis then tile it as well instead of stretching. Without tiling the extents are the drawn size.
         (tiled ? sprite.width : sprite.drawWidth) = px.extent;
         (tiled ? sprite.height : sprite.drawHeight) = py.extent;
         sprite.lightness = c.lightness + (hover ? kHoverLift : 0.0F);
@@ -327,18 +359,10 @@ namespace kr::ui {
             Control image;
             image.sprite = c.sprite;
             image.anchors = {false, false, false, false}; // centred
-            image.enabled = c.enabled;
+            // Remake's ShowImageEnabled defaults to true: a disabled button's icon stays at full brightness
+            // under the black overlay below.
+            image.enabled = true;
             drawImage(list, image, {abs.x + d, abs.y + d, w, h}, false);
-        } else if (!c.text.empty() && m_assets.fonts[static_cast<std::size_t>(c.font)].font != nullptr) {
-            TextOptions options;
-            options.align = TextAlign::Center;
-            options.boxWidth = w;
-            options.defaultColor = c.enabled ? c.textColor : kGray;
-            const int textHeight =
-                measureText(*m_assets.fonts[static_cast<std::size_t>(c.font)].font,
-                            m_assets.fonts[static_cast<std::size_t>(c.font)].atlasSet, c.text)
-                    .height;
-            drawText(list, c.font, c.text, abs.x + d, abs.y + h / 2 - textHeight / 2 + 2 + d, options);
         }
 
         if (hover) {
@@ -346,6 +370,17 @@ namespace kr::ui {
         }
         if (!c.enabled) {
             list.fillRect({x0, y0, w, h, {0.0F, 0.0F, 0.0F, kButtonDisabled}});
+        }
+
+        // The caption goes over the overlays, clipped to the button.
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        if (!(icon.width > 0 && icon.height > 0) && !c.text.empty() && source.font != nullptr) {
+            TextOptions options;
+            options.align = TextAlign::Center;
+            options.boxWidth = w;
+            options.defaultColor = c.enabled ? c.textColor : kGray;
+            const int textHeight = measureText(*source.font, source.atlasSet, c.text).height;
+            drawText(list, c.font, c.text, abs.x + d, abs.y + h / 2 - textHeight / 2 + 2 + d, options, w);
         }
     }
 
@@ -403,7 +438,7 @@ namespace kr::ui {
             options.align = c.align;
             options.boxWidth = abs.width;
             options.wrap = c.wrap;
-            options.defaultColor = c.textColor;
+            options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
             drawText(list, c.font, c.text, abs.x, abs.y, options,
                      abs.width); // clipped to the control's width
             break;
@@ -418,7 +453,7 @@ namespace kr::ui {
     }
 
     void UiTree::draw(render::UiDrawList& list, int logicalHeight) const {
-        for (ControlId id = 0; id < m_controls.size(); ++id) {
+        for (const ControlId id : m_order) {
             if (shown(id)) {
                 drawControl(list, id);
             }

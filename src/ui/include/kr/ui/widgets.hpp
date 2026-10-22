@@ -88,13 +88,15 @@ namespace kr::ui {
         ControlId parent = kNoControl;
         bool visible = true;
         bool enabled = true;
-        std::string hint; // shown in the hint bar while the pointer is over the control, even a disabled one
+        std::string hint; // shown in the hint bar while the pointer is over the control; not while disabled
 
         // Image, Button (icon), ImageStack (the icons; `sprite2` is the highlighted one).
         render::UiSpriteId sprite = render::kNoUiSprite;
         render::UiSpriteId sprite2 = render::kNoUiSprite;
         // Image only. A sprite smaller or larger than the box is placed by the anchors (both opposite
         // anchors stretch it, none centre it); a tiled axis fills the box from its top-left corner instead.
+        // With tiling on, both anchors on the untiled axis tile that axis too: the renderer ignores the
+        // stretched extent of a tiled sprite.
         Anchors anchors;
         bool tileX = false;
         bool tileY = false;
@@ -149,8 +151,8 @@ namespace kr::ui {
             return m_assets.atlas.gui(number);
         }
 
-        // Controls draw in the order they are added, children after their parent, so a parent must exist
-        // before its children.
+        // Controls draw depth-first: a parent, then its children in the order they were added, so a parent
+        // must exist before its children. The pointer goes to the topmost, i.e. the last drawn.
         ControlId addPanel(Box box, ControlId parent = kNoControl);
         ControlId addImage(Box box, render::UiSpriteId sprite, ControlId parent = kNoControl);
         ControlId addButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
@@ -182,6 +184,7 @@ namespace kr::ui {
 
     private:
         ControlId add(ControlKind kind, Box box, ControlId parent);
+        void rebuildOrder();
         [[nodiscard]] bool shown(ControlId id) const;
         [[nodiscard]] ControlId hitTest(int x, int y) const;
         [[nodiscard]] bool clickable(ControlId id) const;
@@ -195,6 +198,7 @@ namespace kr::ui {
 
         UiAssets m_assets;
         std::vector<Control> m_controls;
+        std::vector<ControlId> m_order; // draw order; hit-testing walks it backwards
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;
         platform::MouseButton m_pressedButton = platform::MouseButton::Left;

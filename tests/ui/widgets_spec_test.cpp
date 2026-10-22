@@ -19,6 +19,7 @@ using kr::platform::Key;
 using kr::platform::MouseButton;
 using kr::render::UiDrawList;
 using kr::render::UiGlyph;
+using kr::render::UiPushScissor;
 using kr::render::UiRect;
 using kr::render::UiSprite;
 using kr::ui::Box;
@@ -132,7 +133,7 @@ TEST_CASE("an image stack icon is clamp(56 div columns, 8, spriteW) by clamp(40 
     CHECK(iconSize(10, 12, 1, 1) == std::pair<int, int>{10, 12});   // upper clamp: the sprite's own size
 }
 
-TEST_CASE("the hint bar follows the window height and the text, over a disabled control too",
+TEST_CASE("the hint bar follows the window height and the text, and a disabled control gives none",
           "[ui][widgets]") {
     const auto font = syntheticFont();
     UiTree tree{spriteAssets(&font, {4, 4})};
@@ -140,9 +141,19 @@ TEST_CASE("the hint bar follows the window height and the text, over a disabled 
     tree.control(area).hint = "aaaa"; // 23 wide, 15 high
     tree.control(area).enabled = false;
     Input input;
-    step(tree, input, 5, 5);
 
+    // Remake's HitControl skips disabled controls: no hover, no capture, no hint.
     UiDrawList list;
+    CHECK_FALSE(step(tree, input, 5, 5).captured);
+    CHECK(tree.hovered() == kNoControl);
+    tree.draw(list, 500);
+    for (const auto& command : list.commands()) {
+        CHECK_FALSE(std::holds_alternative<UiGlyph>(command));
+    }
+
+    tree.control(area).enabled = true;
+    step(tree, input, 5, 5);
+    list.clear();
     tree.draw(list, 500);
     // Box 33 x 17 at (259, 500 - 17 - 2); the fill is the box inside its 1 px frame.
     const auto* fill = std::get_if<UiRect>(&list.commands().front());
@@ -293,4 +304,77 @@ TEST_CASE("controls draw in creation order, the hint last, and nothing under an 
     CHECK_FALSE(step(tree, input, 25, 5).captured);
     CHECK(tree.hovered() == kNoControl);
     static_cast<void>(last);
+}
+
+TEST_CASE("controls draw depth-first and the pointer goes to the topmost, the last drawn", "[ui][widgets]") {
+    UiTree tree{spriteAssets(nullptr, {4, 4})};
+    const ControlId panelA = tree.addPanel({0, 0, 100, 100});
+    const ControlId panelB = tree.addPanel({0, 0, 100, 100});
+    tree.addImage({0, 0, 10, 10}, tree.gui(7), panelB);
+    tree.addImage({0, 0, 10, 10}, tree.gui(5), panelA); // created after B's first child
+    tree.addImage({0, 0, 10, 10}, tree.gui(9), panelB);
+    const ControlId buttonB = tree.addButton({0, 0, 50, 50}, kr::render::kNoUiSprite, panelB);
+    tree.addButton({0, 0, 50, 50}, kr::render::kNoUiSprite, panelA);
+
+    UiDrawList list;
+    tree.draw(list, 100);
+    std::vector<kr::render::UiSpriteId> ids;
+    for (const auto& command : list.commands()) {
+        if (const auto* sprite = std::get_if<UiSprite>(&command)) {
+            ids.push_back(sprite->sprite);
+        }
+    }
+    // A with its subtree (5), then B with its children in creation order (7, 9).
+    CHECK(ids == std::vector{tree.gui(5), tree.gui(7), tree.gui(9)});
+
+    // B's subtree is drawn after A's, so B's button is above A's, whichever was created last.
+    Input input;
+    step(tree, input, 20, 20);
+    CHECK(tree.hovered() == buttonB);
+}
+
+TEST_CASE(
+    "a disabled button keeps its icon bright under the black overlay, and the caption is drawn over the "
+    "overlay, clipped to the button",
+    "[ui][widgets]") {
+    const auto font = syntheticFont();
+    UiTree tree{spriteAssets(&font, {4, 4})};
+    const ControlId icon = tree.addButton({10, 10, 56, 40}, tree.gui(8));
+    const ControlId caption = tree.addButton({100, 10, 56, 40}, kr::render::kNoUiSprite);
+    tree.control(caption).text = "aaa";
+    tree.control(caption).font = kr::ui::FontId::Outline;
+    tree.control(icon).enabled = false;
+    tree.control(caption).enabled = false;
+
+    UiDrawList list;
+    tree.draw(list, 100);
+    const auto& commands = list.commands();
+
+    const std::size_t none = commands.size();
+    std::size_t iconOverlay = none;
+    std::size_t captionOverlay = none;
+    std::size_t scissor = none;
+    std::size_t glyph = none;
+    for (std::size_t i = 0; i < commands.size(); ++i) {
+        if (const auto* sprite = std::get_if<UiSprite>(&commands[i]); sprite != nullptr) {
+            if (sprite->sprite == tree.gui(8)) {
+                CHECK(sprite->enabled); // not dimmed
+            }
+        } else if (const auto* rect = std::get_if<UiRect>(&commands[i]); rect != nullptr) {
+            if (rect->color.r == 0.0F && rect->color.a == 0.5F && rect->width == 56) {
+                (rect->x == 10 ? iconOverlay : captionOverlay) = i;
+            }
+        } else if (const auto* push = std::get_if<UiPushScissor>(&commands[i]); push != nullptr) {
+            CHECK(push->width == 56);
+            scissor = i;
+        } else if (std::holds_alternative<UiGlyph>(commands[i])) {
+            glyph = i;
+        }
+    }
+    REQUIRE(iconOverlay != none);
+    REQUIRE(captionOverlay != none);
+    REQUIRE(scissor != none);
+    REQUIRE(glyph != none);
+    CHECK(captionOverlay < scissor);
+    CHECK(scissor < glyph);
 }
