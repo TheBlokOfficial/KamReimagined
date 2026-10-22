@@ -266,7 +266,12 @@ namespace kr::sim {
         InteractionResult tryPush(InteractionContext& context);
         InteractionResult tryExchange(InteractionContext& context);
         InteractionResult checkPushed(InteractionContext& context);
+        InteractionResult tryDodge(InteractionContext& context);
+        InteractionResult trySideStep(InteractionContext& context);
         InteractionResult markWaiting(InteractionContext& context);
+        // KaM Remake SmoothDiagSideStep, on a node before its step: two diagonal steps that make one
+        // straight line of two tiles become two straight steps when the tile between is passable and free.
+        void smoothDiagSideStep(const Unit& unit, WalkAction& walk) const;
         // KaM Remake SetActionWalkPushed: a Pushed walk of one step to `tile`, a neighbour of the unit's
         // tile; JamMeter +perPush on both tiles.
         [[nodiscard]] WalkAction walkAside(const Unit& unit, TilePos tile);

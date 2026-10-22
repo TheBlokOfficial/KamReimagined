@@ -105,6 +105,9 @@ namespace kr::sim {
         static constexpr std::uint8_t kDestBlocked = 1U << 0; // a busy unit holds the goal: lowest priority
         static constexpr std::uint8_t kDoExchange = 1U << 1; // agreed to swap tiles with the next tile's unit
         static constexpr std::uint8_t kKnownFlags = kDestBlocked | kDoExchange;
+        // lastSideStep of a walk without a side step yet: at least 2 below any routeIndex, so the first one
+        // may take any tile (KaM Remake starts fLastSideStepNodePos at -3).
+        static constexpr std::int32_t kNoSideStep = -2;
 
         [[nodiscard]] static constexpr bool targetInBounds(TilePos target) noexcept {
             return target.x >= -kMaxTargetCoordinate && target.x <= kMaxTargetCoordinate &&
@@ -124,6 +127,9 @@ namespace kr::sim {
         std::uint16_t interactionCount = 0;
         InteractionStatus status = InteractionStatus::None;
         std::uint8_t flags = 0;
+        // routeIndex of the last side step (row 7): one taken less than 2 nodes ago leaves only the tiles
+        // next to the node after next (KaM Remake fLastSideStepNodePos).
+        std::int32_t lastSideStep = kNoSideStep;
 
         // The step at routeIndex has started: the wait on the node is over. The status stays, as in KaM
         // Remake: only an exchange and a new walk reset it, so a Waiting walker that waits without counting
@@ -144,12 +150,15 @@ namespace kr::sim {
             ar.value(self.interactionCount);
             ar.value(self.status);
             ar.value(self.flags);
+            ar.value(self.lastSideStep);
             if constexpr (Ar::kLoading) {
                 ar.check(self.distance100 >= kNoGoal && self.distance100 <= kMaxDistance100);
                 ar.check(self.distance100 == kNoGoal || targetInBounds(self.target));
                 ar.check(self.routeIndex <= self.route.size());
                 ar.check(self.status <= InteractionStatus::Waiting);
                 ar.check((self.flags & ~kKnownFlags) == 0);
+                ar.check(self.lastSideStep >= kNoSideStep &&
+                         self.lastSideStep <= static_cast<std::int32_t>(kMaxRouteLength));
                 for (const std::uint8_t code : self.route) {
                     ar.check(code < kDirectionCount);
                 }
