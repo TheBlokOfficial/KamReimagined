@@ -139,8 +139,8 @@ namespace kr::ui {
 
         // Splits at line ends and, when `wrapWidth > 0`, where a line would overflow it: at the last space or
         // tab (which is dropped), else before the character that does not fit. Like KaM Remake the overflow
-        // test counts every character's charSpacing; a space or tab itself never forces a break, so a word
-        // that fits is not pushed down by the blank after it.
+        // test counts every character's charSpacing and tabs (KM_ResFonts.pas WordWrap), and it runs after
+        // every character: a space or tab that itself sticks out breaks the line at that blank.
         std::vector<Range> splitLines(const std::vector<Item>& items, int wrapWidth) {
             std::vector<Range> lines;
             std::size_t begin = 0;
@@ -156,6 +156,13 @@ namespace kr::ui {
                     continue;
                 }
                 int advance = advanceAt(item, x);
+                if (item.breakable() && wrapWidth > 0 && x + advance > wrapWidth) {
+                    lines.push_back({begin, i});
+                    begin = i + 1;
+                    breakAt = kNone;
+                    x = 0;
+                    continue;
+                }
                 while (wrapWidth > 0 && !item.breakable() && x + advance > wrapWidth) {
                     std::size_t next = i;
                     if (breakAt != kNone) {
@@ -204,16 +211,20 @@ namespace kr::ui {
 
             // Place left-aligned first, then shift by the alignment once the width is known.
             int x = 0;
+            int tabAdvance = 0; // advance of the last character, used only when it is a tab
             for (std::size_t i = range.begin; i < range.end; ++i) {
                 const Item& item = items[i];
                 if (item.glyph != nullptr) {
                     layout.glyphs.push_back({item.glyph, x, line.y + item.glyph->yOffset, item.color});
                 }
-                x += advanceAt(item, x);
+                tabAdvance = advanceAt(item, x);
+                x += tabAdvance;
             }
-            // The last character's charSpacing is not a gap in the line; a blank has none to remove.
-            const bool endsInGlyph = range.end > range.begin && items[range.end - 1].kind == Kind::Glyph;
-            line.width = std::max(0, endsInGlyph ? x - font.charSpacing : x);
+            // KaM Remake takes the last character's charSpacing off every line (KM_RenderUI.pas WriteText),
+            // blanks included; a tab that ends the whole text loses its advance too.
+            const bool tailTab = range.end == items.size() && range.end > range.begin &&
+                                 items[range.end - 1].kind == Kind::Tab;
+            line.width = std::max(0, x - font.charSpacing - (tailTab ? tabAdvance : 0));
             line.glyphCount = layout.glyphs.size() - line.firstGlyph;
 
             if (options.align == TextAlign::Center) {
