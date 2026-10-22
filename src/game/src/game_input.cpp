@@ -13,8 +13,8 @@ namespace kr::game {
 
     }
 
-    GameInput::GameInput(const sim::TerrainView& terrain, const MapRect& map)
-        : m_cameraMap(cameraMap(terrain)) {
+    GameInput::GameInput(const sim::TerrainView& terrain, const MapRect& map, const Options& options)
+        : m_options(options), m_cameraMap(cameraMap(terrain)) {
         m_camera.centreX = static_cast<float>(terrain.width) * 0.5F;
         m_camera.centreY = static_cast<float>(terrain.height) * 0.5F;
         clampCamera(m_camera, m_cameraMap, map.size);
@@ -43,14 +43,18 @@ namespace kr::game {
     void GameInput::updateWorld(const platform::Input& input, const sim::TerrainView& terrain,
                                 const MapRect& map, bool mouseCaptured) {
         m_hover = mouseCaptured ? std::nullopt : pickUnderPointer(input.pointer(), terrain, map);
-        m_editor.onFrame(input, m_hover);
+        if (m_options.terrainEditor) {
+            m_editor.onFrame(input, m_hover);
+        }
     }
 
     // mouseCaptured is for the wheel and the middle-button drag, which belong to the map only when the UI
     // did not take the mouse; nothing captures it yet. Edge panning ignores it (ADR-0010 point 5).
     void GameInput::updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
-                                     bool /*mouseCaptured*/) {
-        updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size);
+                                     bool mouseCaptured) {
+        const CameraPlacement placement{map.x, {map.x + map.size.width, map.size.height}, mouseCaptured};
+        updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size,
+                     placement);
     }
 
     std::optional<render::TerrainPick> GameInput::pickUnderPointer(platform::PointerPosition pointer,

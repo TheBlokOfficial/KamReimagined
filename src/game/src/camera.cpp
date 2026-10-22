@@ -21,8 +21,14 @@ namespace kr::game {
         constexpr float kScrollTilesPerSecondAtZoom1 = (0.5F + kScrollSpeed / 5.0F) * 10.0F;
         constexpr float kScrollZoomExponent = 0.8F;
 
-        bool pointerOverView(const platform::Input& input, render::Viewport view) noexcept {
-            const platform::PointerPosition pointer = input.pointer();
+        // The pointer in map view pixels; the view sits viewX pixels from the window's left edge.
+        platform::PointerPosition viewPointer(const platform::Input& input, int viewX) noexcept {
+            return {input.pointer().x - static_cast<float>(viewX), input.pointer().y};
+        }
+
+        // Live pointer over the map view (not merely over the window).
+        bool pointerOverView(const platform::Input& input, int viewX, render::Viewport view) noexcept {
+            const platform::PointerPosition pointer = viewPointer(input, viewX);
             return input.focused() && input.pointerInside() && pointer.x >= 0.0F && pointer.y >= 0.0F &&
                    pointer.x < static_cast<float>(view.width) && pointer.y < static_cast<float>(view.height);
         }
@@ -66,18 +72,18 @@ namespace kr::game {
         }
 
         void applyWheelZoom(Camera& camera, const platform::Input& input, const CameraMap& map,
-                            render::Viewport view) noexcept {
+                            render::Viewport view, const CameraPlacement& placement) noexcept {
             camera.wheelCarry += input.scroll().y;
             const float notches = std::trunc(camera.wheelCarry);
             if (notches == 0.0F) {
                 return;
             }
             camera.wheelCarry -= notches;
-            if (!pointerOverView(input, view)) {
+            if (placement.mouseCaptured || !pointerOverView(input, placement.viewX, view)) {
                 return; // KaM Remake zooms only with the pointer over the map
             }
             const float zoom = clampZoom(camera.zoom * wheelZoomFactor(notches), map, view);
-            zoomAround(camera, zoom, input.pointer(), view);
+            zoomAround(camera, zoom, viewPointer(input, placement.viewX), view);
         }
 
         void applyKeyZoom(Camera& camera, const platform::Input& input, float seconds) noexcept {
@@ -90,9 +96,17 @@ namespace kr::game {
             }
         }
 
-        void applyDrag(Camera& camera, const platform::Input& input) noexcept {
+        // A drag starts from a middle press over the map view and without the UI holding the mouse (so a
+        // button held down while the pointer moves in from the panel does not start one); once started it
+        // goes on until the button is released, wherever the pointer is.
+        void applyDrag(Camera& camera, const platform::Input& input, render::Viewport view,
+                       const CameraPlacement& placement) noexcept {
             if (!input.isDown(MouseButton::Middle)) {
                 camera.dragging = false;
+                return;
+            }
+            if (!camera.dragging && (!input.wasPressed(MouseButton::Middle) || placement.mouseCaptured ||
+                                     !pointerOverView(input, placement.viewX, view))) {
                 return;
             }
             const platform::PointerPosition pointer = input.pointer();
@@ -124,12 +138,13 @@ namespace kr::game {
 
         // Keys and edge add up, and diagonals are not normalised, as in KaM Remake.
         void applyScroll(Camera& camera, const platform::Input& input, float seconds,
-                         render::Viewport view) noexcept {
+                         const CameraPlacement& placement) noexcept {
             float x = keyAxis(input, Key::Left, Key::Right);
             float y = keyAxis(input, Key::Up, Key::Down);
-            if (!camera.dragging && pointerOverView(input, view)) {
-                x += edgeAxis(input.pointer().x, view.width);
-                y += edgeAxis(input.pointer().y, view.height);
+            if (!camera.dragging) {
+                const EdgeScroll edge = edgeScroll(input, placement.window);
+                x += edge.x;
+                y += edge.y;
             }
             const float step = scrollTilesPerSecond(camera.zoom) * seconds;
             camera.centreX += x * step;
@@ -184,16 +199,30 @@ namespace kr::game {
         return kScrollTilesPerSecondAtZoom1 / std::pow(zoom, kScrollZoomExponent);
     }
 
+    EdgeScroll edgeScroll(const platform::Input& input, render::Viewport window) noexcept {
+        const platform::PointerPosition pointer = input.pointer();
+        if (!input.focused() || !input.pointerInside() || pointer.x < 0.0F || pointer.y < 0.0F ||
+            pointer.x >= static_cast<float>(window.width) || pointer.y >= static_cast<float>(window.height)) {
+            return {};
+        }
+        return {edgeAxis(pointer.x, window.width), edgeAxis(pointer.y, window.height)};
+    }
+
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
-                      render::Viewport view) noexcept {
+                      render::Viewport view, const CameraPlacement& placement) noexcept {
         if (input.wasPressed(Key::Backspace)) {
             camera.zoom = kDefaultZoom;
         }
-        applyWheelZoom(camera, input, map, view);
+        applyWheelZoom(camera, input, map, view, placement);
         applyKeyZoom(camera, input, seconds);
-        applyDrag(camera, input);
-        applyScroll(camera, input, seconds, view);
+        applyDrag(camera, input, view, placement);
+        applyScroll(camera, input, seconds, placement);
         clampCamera(camera, map, view);
+    }
+
+    void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
+                      render::Viewport view) noexcept {
+        updateCamera(camera, input, seconds, map, view, CameraPlacement{0, view, false});
     }
 
 }

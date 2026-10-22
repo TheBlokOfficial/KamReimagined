@@ -68,10 +68,31 @@ namespace kr::game {
     // Panning speed in tiles per second at `zoom`, before the edge band's falloff.
     [[nodiscard]] float scrollTilesPerSecond(float zoom) noexcept;
 
+    // How far into each edge band the pointer is, -1..1 per axis (negative = left / up), 0 outside the band
+    // or when the pointer is not live (unfocused window, pointer outside). The band is kEdgeScrollBand
+    // pixels at the edges of the whole `window`, also over a side panel (ADR-0010 point 5).
+    struct EdgeScroll {
+        float x = 0.0F;
+        float y = 0.0F;
+    };
+
+    [[nodiscard]] EdgeScroll edgeScroll(const platform::Input& input, render::Viewport window) noexcept;
+
+    // Where the map view sits in the window. The pointer of Input is in window pixels.
+    struct CameraPlacement {
+        int viewX = 0;              // window pixels left of the map view; the pointer shifts by it
+        render::Viewport window;    // the whole window: the edge band and its falloff are relative to it
+        bool mouseCaptured = false; // the UI holds the mouse: the wheel and a new middle drag are ignored
+    };
+
     // One frame of input, then clampCamera. Wheel notches zoom around the map point under the pointer
     // (flat projection); PageDown / PageUp zoom in / out continuously around the view centre; Backspace
     // resets the zoom; arrows and the window edge pan; the middle mouse button drags (and stops edge
-    // panning).
+    // panning). The wheel and a drag start only with the pointer over the map view and not captured.
+    void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
+                      render::Viewport view, const CameraPlacement& placement) noexcept;
+
+    // The map view is the whole window.
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
                       render::Viewport view) noexcept;
 
