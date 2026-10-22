@@ -63,11 +63,11 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
   wyjście oddziału z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (19): W9 rozładowanie zatorów
+## Następna sesja (20): dokończenie W9b
 
-Plan: [raport sesji 18](sessions/2026-10-22-movement-w8.md), „Następne sesje”. W8 scalony: grupy z `SEND_GROUP`
-dochodzą do celu na mapach testu kampanii; w zatorach jednostki w `Waiting` wahają się wymianą, dopóki W9 nie doda
-wierszy 5–7. Pkt 0–2 niżej są historią sesji 15–16; pkt 3–8 aktualne. Dodatkowy dług: testy kampanii w debug trwają
+Plan: [raport sesji 19](sessions/2026-10-22-movement-w9.md), „Następne sesje”. W9a (unik, krok w bok, wygładzanie)
+i W9c (`ChangeWalkTo` na węźle) scalone. W9b (obejście zajętych, nowa przeszkoda) przerwany jako `wip` na
+`feat/movement-w9b`. Śledzenie celu-jednostki i `AbandonWalk` odłożone do ADR-u walki (decyzja użytkownika). Pkt 0–2 niżej są historią sesji 15–16; pkt 3–8 aktualne. Dodatkowy dług: testy kampanii w debug trwają
 ~65 s (jednostki) i ~62 s (domy).
 
 **Stan po sesji 14:** obecny, ale błędny plik danych naszych reguł (`units.json`, `movement.json`, `overlays.json`,
@@ -141,11 +141,11 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
    | W6 ✓ | **Widoczne:** oddziały z `SEND_GROUP` maszerują na start misji (stan rozkazu grupy, `orderGroupWalk`, korekta co 7, obrót, `Halt`, `Formation`; import w `game`) | `src/sim`, `src/game` | W4, W5 | T11, T13 |
    | W7 ✓ | Komendy `OrderGroup*` z kodekiem, `acceptsGroupOrder`, `OrderSource`, puste `combatHooks` | `src/sim` | W6, decyzja #13 | T15, T16 |
    | W8 ✓ | **Widoczne:** mijanie i spychanie (wczesne wyjścia, wymiana + slide w `game`, pchnięcie, `getOutOfTheWay`, `JamMeter`, `Waiting`) | `src/sim`, `src/game` | W4 | T8 (część), T9, T10 |
-   | W9 | Rozładowanie zatorów (unik, obejście, krok w bok, `SmoothDiagSideStep`, nowa przeszkoda, `ChangeWalkTo`, śledzenie celu, `AbandonWalk`) | `src/sim` | W8 | T8 (reszta) |
+   | W9 | Rozładowanie zatorów: W9a ✓ unik, krok w bok, `SmoothDiagSideStep`; W9c ✓ `ChangeWalkTo`; W9b obejście, nowa przeszkoda (`wip`) | `src/sim` | W8 | T8 (reszta) |
 
    ✓ = scalone do `main` (W1–W3, W5 w sesji 13, W4 w sesji 15, W6 w sesji 16, W7 w sesji 17, W8 w sesji 18 jako
-   W8a–c). W9 przed startem podzielić na wycinki ≤ ~400 linii (wycinki interakcji W8 doszły do 165–187k kontekstu);
-   po W9 cofnąć zmieniony predykat `unexplained` w teście kampanii `SEND_GROUP`.
+   W8a–c, W9a i W9c w sesji 19). Po W9b cofnąć zmieniony predykat `unexplained` w teście kampanii `SEND_GROUP`.
+   Śledzenie celu-jednostki i `AbandonWalk` przechodzą do ADR-u walki.
 5. **Odłożone z jednostek** ([ADR-0008](decisions/0008-units.md), Konsekwencje): głód, przypisanie obywateli do domów,
    myśli, zaznaczenie i UI rozkazów, pasek HP. Z ruchu (ADR-0009, Konsekwencje): drogi cywilów, szturm i atak, kolejka
    tras i wariant hierarchiczny.
