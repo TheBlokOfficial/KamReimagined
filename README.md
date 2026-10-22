@@ -47,8 +47,11 @@ oraz kafel, wierzchołek i wysokość pod kursorem.
 Opcje wiersza poleceń `kam_reimagined.exe`:
 - `--kam-dir <ścieżka>`: katalog KaM Remake (domyślnie zmienna `KR_KAM_REMAKE_DIR`)
 - `--map-seed <liczba>`: ziarno generatora mapy
-- `--map <plik.map>`: start na mapie oryginału lub KaM Remake'a (np. `Campaigns\The Shattered Kingdom\TSK01\TSK01.map`)
-  zamiast wygenerowanej; wyklucza `--map-seed`
+- `--map-size <N | WxH>`: rozmiar generowanej mapy w kaflach, każdy bok 32–1024 (od najmniejszej mapy edytora KaM Remake'a do największej mapy symulacji):
+  `N` daje mapę kwadratową, `160x96` szerokość x wysokość; domyślnie `128x128`; wyklucza `--map`
+- `--map <plik.map | katalog>`: start na mapie oryginału lub KaM Remake'a (np. `Campaigns\The Shattered Kingdom\TSK01\TSK01.map`)
+  zamiast wygenerowanej; wyklucza `--map-seed` i `--map-size`. Dla katalogu mapy (np. `Maps\TSK01`) gra bierze
+  `<nazwa katalogu>.map`, a gdy go nie ma, jedyny plik `.map` w katalogu; przy kilku plikach `.map` podaje się plik
 - `--seed <liczba>`: ziarno meczu (losowość symulacji); bez opcji losowane przy starcie i wypisywane na stdout
 - `--frames <liczba>`: zamyka grę po podanej liczbie klatek (testy)
 - `--smooth-units`: rysuje jednostki z interpolacją pozycji między tickami (domyślnie wyłączone)

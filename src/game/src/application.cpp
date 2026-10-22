@@ -36,11 +36,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <optional>
 #include <random>
 #include <string>
@@ -54,7 +56,8 @@ namespace kr::game {
         constexpr int kInitialWidth = 1280;
         constexpr int kInitialHeight = 720;
         constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
-        constexpr std::int32_t kMapEdge = 128;
+        static_assert(kMaxMapEdge <= sim::Terrain::kMaxEdge,
+                      "--map-size must stay inside the simulation's maps");
         // Longest frame the camera integrates, so a stall (window drag, breakpoint) does not fling the view
         // away.
         constexpr float kMaxCameraStepSeconds = 0.1F;
@@ -75,6 +78,30 @@ namespace kr::game {
                 return std::nullopt;
             }
             return value;
+        }
+
+        // "N" (square) or "WxH", each edge within kMinMapEdge..kMaxMapEdge; false on anything else.
+        bool parseMapSize(std::string_view text, std::int32_t& width, std::int32_t& height) noexcept {
+            const std::size_t cross = text.find('x');
+            const auto width64 = parsePositive(text.substr(0, cross));
+            const auto height64 =
+                cross == std::string_view::npos ? width64 : parsePositive(text.substr(cross + 1));
+            const auto inRange = [](const std::optional<std::int64_t>& edge) {
+                return edge && *edge >= kMinMapEdge && *edge <= kMaxMapEdge;
+            };
+            if (!inRange(width64) || !inRange(height64)) {
+                return false;
+            }
+            width = static_cast<std::int32_t>(*width64);
+            height = static_cast<std::int32_t>(*height64);
+            return true;
+        }
+
+        bool hasMapExtension(const std::filesystem::path& path) {
+            std::string extension = path.extension().string();
+            std::transform(extension.begin(), extension.end(), extension.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return extension == ".map";
         }
 
         // Frames per second and tick count in the title bar, refreshed about once per second, plus a status
@@ -470,13 +497,14 @@ namespace kr::game {
         std::optional<OriginalMap> loadStartingMap(const ApplicationOptions& options,
                                                    const StartupAssets& assets, std::string& error) {
             if (options.mapPath.empty()) {
-                return OriginalMap{sim::generateTerrain({kMapEdge, kMapEdge, options.mapSeed}),
-                                   {},
-                                   {},
-                                   defaultPlayerColors(assets),
-                                   {},
-                                   {},
-                                   {}};
+                return OriginalMap{
+                    sim::generateTerrain({options.mapWidth, options.mapHeight, options.mapSeed}),
+                    {},
+                    {},
+                    defaultPlayerColors(assets),
+                    {},
+                    {},
+                    {}};
             }
             std::string missionNote;
             OriginalMapResult loaded = loadMapWithMission(options.mapPath, assets, missionNote);
@@ -689,9 +717,62 @@ namespace kr::game {
 
     }
 
+    MapPathResult resolveMapPath(const std::filesystem::path& path) {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        if (!fs::is_directory(path, ec)) {
+            return {path, {}};
+        }
+        // A trailing separator leaves the last path element empty, and "." or ".." have no usable name.
+        fs::path named = fs::absolute(path, ec).lexically_normal();
+        if (!named.has_filename()) {
+            named = named.parent_path();
+        }
+        // Built as a path, not through a narrow string: the directory name may not fit the active code page.
+        fs::path stem = named.filename();
+        stem += ".map";
+        const fs::path sameName = path / stem;
+        if (fs::is_regular_file(sameName, ec)) {
+            return {sameName, {}};
+        }
+        // Error text must never throw: path::string() can throw on a name outside the code page.
+        const auto text = [](const fs::path& p) {
+            try {
+                const std::u8string utf8 = p.u8string();
+                return std::string(utf8.begin(), utf8.end());
+            } catch (const std::exception&) {
+                return std::string("<unprintable path>");
+            }
+        };
+        std::vector<fs::path> maps;
+        for (fs::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code entryEc;
+            if (it->is_regular_file(entryEc) && !entryEc && hasMapExtension(it->path())) {
+                maps.push_back(it->path());
+            }
+        }
+        if (ec) {
+            return {{}, "cannot read map directory '" + text(path) + "': " + ec.message()};
+        }
+        if (maps.size() == 1) {
+            return {maps.front(), {}};
+        }
+        if (maps.empty()) {
+            return {{}, "map directory '" + text(path) + "' has no .map file"};
+        }
+        std::sort(maps.begin(), maps.end());
+        std::string error = "map directory '" + text(path) + "' has no " + text(sameName.filename()) +
+                            " and holds several .map files, name one of them:";
+        for (const fs::path& map : maps) {
+            error += " " + text(map.filename());
+        }
+        return {{}, error};
+    }
+
     CommandLineResult parseCommandLine(std::span<const std::string_view> args) {
         CommandLineResult result;
         bool mapSeedGiven = false;
+        bool mapSizeGiven = false;
         for (std::size_t i = 0; i < args.size(); ++i) {
             const std::string_view arg = args[i];
             const bool hasValue = i + 1 < args.size();
@@ -724,12 +805,30 @@ namespace kr::game {
                 }
                 continue;
             }
-            if (arg == "--map") {
-                if (!hasValue || args[i + 1].empty()) {
-                    result.error = "--map needs the path of a .map file";
+            if (arg == "--map-size") {
+                if (!hasValue ||
+                    !parseMapSize(args[++i], result.options.mapWidth, result.options.mapHeight)) {
+                    result.error = "--map-size needs N or WxH with each edge in " +
+                                   std::to_string(kMinMapEdge) + ".." + std::to_string(kMaxMapEdge);
+                    if (hasValue) {
+                        result.error += ", got '" + std::string(args[i]) + "'";
+                    }
                     return result;
                 }
-                result.options.mapPath = std::filesystem::path(args[++i]);
+                mapSizeGiven = true;
+                continue;
+            }
+            if (arg == "--map") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--map needs the path of a .map file or of a map directory";
+                    return result;
+                }
+                const MapPathResult resolved = resolveMapPath(std::filesystem::path(args[++i]));
+                if (!resolved.ok()) {
+                    result.error = "--map: " + resolved.error;
+                    return result;
+                }
+                result.options.mapPath = resolved.path;
                 continue;
             }
             if (arg == "--kam-dir") {
@@ -750,6 +849,9 @@ namespace kr::game {
         if (mapSeedGiven && !result.options.mapPath.empty()) {
             result.error =
                 "--map-seed and --map exclude each other: the map seed only shapes a generated map";
+        } else if (mapSizeGiven && !result.options.mapPath.empty()) {
+            result.error =
+                "--map-size and --map exclude each other: the map size only shapes a generated map";
         }
         return result;
     }

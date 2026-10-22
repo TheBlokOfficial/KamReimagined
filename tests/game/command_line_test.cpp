@@ -2,8 +2,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <initializer_list>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -13,6 +16,30 @@ namespace {
 
     kr::game::CommandLineResult parse(std::vector<std::string_view> args) {
         return parseCommandLine(args);
+    }
+
+    // A fresh directory under the system temp directory, removed with the object.
+    struct TempDir {
+        std::filesystem::path path;
+
+        TempDir() {
+            static int counter = 0;
+            path = std::filesystem::temp_directory_path() /
+                   ("kr_command_line_test_" + std::to_string(++counter) + "_" +
+                    std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+            std::filesystem::create_directories(path);
+        }
+        TempDir(const TempDir&) = delete;
+        TempDir& operator=(const TempDir&) = delete;
+        ~TempDir() {
+            std::error_code ec;
+            std::filesystem::remove_all(path, ec);
+        }
+    };
+
+    void touch(const std::filesystem::path& file) {
+        std::filesystem::create_directories(file.parent_path());
+        std::ofstream(file).put('\n');
     }
 
 }
@@ -79,6 +106,92 @@ TEST_CASE("parseCommandLine rejects a missing --map path and --map with --map-se
     CHECK_FALSE(parse({"--map", ""}).ok());
     CHECK_FALSE(parse({"--map", "a.map", "--map-seed", "3"}).ok());
     CHECK_FALSE(parse({"--map-seed", "1", "--map", "a.map"}).ok());
+}
+
+TEST_CASE("resolveMapPath leaves a file path alone and finds the .map of a map directory", "[game][cli]") {
+    namespace fs = std::filesystem;
+    const TempDir temp;
+    CHECK(kr::game::resolveMapPath("missing\\a.map").path == fs::path("missing\\a.map"));
+
+    // <dir name>.map wins over other .map files.
+    touch(temp.path / "TSK01" / "TSK01.map");
+    touch(temp.path / "TSK01" / "TSK01.dat");
+    touch(temp.path / "TSK01" / "other.map");
+    CHECK(kr::game::resolveMapPath(temp.path / "TSK01").path == temp.path / "TSK01" / "TSK01.map");
+    // A trailing separator does not hide the directory name.
+    CHECK(kr::game::resolveMapPath(temp.path / "TSK01" / "").path == temp.path / "TSK01" / "TSK01.map");
+
+    // Without a file of that name, the only .map file is taken.
+    touch(temp.path / "Renamed" / "start.map");
+    touch(temp.path / "Renamed" / "start.dat");
+    CHECK(kr::game::resolveMapPath(temp.path / "Renamed").path == temp.path / "Renamed" / "start.map");
+
+    const auto parsed = parse({"--map", (temp.path / "TSK01").string()});
+    REQUIRE(parsed.ok());
+    CHECK(parsed.options.mapPath == temp.path / "TSK01" / "TSK01.map");
+}
+
+TEST_CASE("resolveMapPath finds the .map of a directory whose name is not ASCII", "[game][cli]") {
+    namespace fs = std::filesystem;
+    const TempDir temp;
+    const fs::path dir = temp.path / fs::path(u8"Mapa żółta");
+    touch(dir / fs::path(u8"Mapa żółta.map"));
+    touch(dir / "other.map");
+    CHECK(kr::game::resolveMapPath(dir).path == dir / fs::path(u8"Mapa żółta.map"));
+}
+
+TEST_CASE("resolveMapPath rejects a map directory without a single .map file", "[game][cli]") {
+    const TempDir temp;
+    touch(temp.path / "Empty" / "readme.txt");
+    touch(temp.path / "Several" / "a.map");
+    touch(temp.path / "Several" / "b.map");
+
+    const auto none = kr::game::resolveMapPath(temp.path / "Empty");
+    CHECK_FALSE(none.ok());
+    CHECK(none.error.find("Empty") != std::string::npos);
+    CHECK(none.error.find("no .map file") != std::string::npos);
+
+    const auto several = kr::game::resolveMapPath(temp.path / "Several");
+    CHECK_FALSE(several.ok());
+    CHECK(several.error.find("Several") != std::string::npos);
+    CHECK(several.error.find("a.map") != std::string::npos);
+    CHECK(several.error.find("b.map") != std::string::npos);
+
+    CHECK_FALSE(parse({"--map", (temp.path / "Several").string()}).ok());
+}
+
+TEST_CASE("parseCommandLine reads --map-size N and WxH, 128x128 by default", "[game][cli]") {
+    CHECK(parse({}).options.mapWidth == 128);
+    CHECK(parse({}).options.mapHeight == 128);
+
+    const auto square = parse({"--map-size", "64"});
+    REQUIRE(square.ok());
+    CHECK(square.options.mapWidth == 64);
+    CHECK(square.options.mapHeight == 64);
+
+    const auto rectangle = parse({"--map-size", "160x96", "--map-seed", "5"});
+    REQUIRE(rectangle.ok());
+    CHECK(rectangle.options.mapWidth == 160);
+    CHECK(rectangle.options.mapHeight == 96);
+
+    // Well beyond the KaM Remake editor's 256, up to the largest map the simulation supports.
+    const auto largest = parse({"--map-size", "1024x1024"});
+    REQUIRE(largest.ok());
+    CHECK(largest.options.mapWidth == 1024);
+    CHECK(parse({"--map-size", "32x1024"}).ok());
+    CHECK(parse({"--map-size", "32"}).ok());
+}
+
+TEST_CASE("parseCommandLine rejects a bad --map-size and --map-size with --map", "[game][cli]") {
+    for (const std::string_view size :
+         {"", "31", "1025", "0", "-64", "64x", "x64", "64x31", "1025x64", "64x64x64", "64 x 64", "6e1",
+          "0x40", "99999999999999999999", "64X64"}) {
+        INFO("--map-size '" << size << "'");
+        CHECK_FALSE(parse({"--map-size", size}).ok());
+    }
+    CHECK_FALSE(parse({"--map-size"}).ok());
+    CHECK_FALSE(parse({"--map", "a.map", "--map-size", "64"}).ok());
+    CHECK_FALSE(parse({"--map-size", "64", "--map", "a.map"}).ok());
 }
 
 TEST_CASE("parseCommandLine reads --smooth-units, off by default", "[game][cli]") {
