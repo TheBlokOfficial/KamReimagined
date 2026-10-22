@@ -204,9 +204,61 @@ Wybór w `MouseMove` (`IGP:3708-3869`), kolejność reguł (pierwsza pasująca w
 1. Czy `HousesHitTest` (kafel domu) uwzględnia mgłę? Jednostka we mgle nie ma `ObjectUID` (`RP:1962`), ale test domu idzie po kaflu (`SP:204-206`); wejście `MouseUp` odrzuca tylko kafel o `CheckTileRevelation = 0` (`IGP:3947`) przy zaznaczaniu, a przy rozkazie ataku domu nie sprawdza mgły. Nieczytane: `gHands.HousesHitTest`, `TKMHouse.HitTest`.
 2. Esc (`kfCloseMenu`) a odznaczanie: kod `IGP:3338-3360` nie czyści `Selected`; `Changelog.txt:1115` twierdzi inaczej dla starszego wydania. Czy `SwitchPage(Button_Back)` pośrednio czyści zaznaczenie (np. przez `HidePages`/ukrycie paneli)? `HidePages` nie czytane.
 3. Kolejność „następnego” obiektu w `SelectNextGameObjWSameType` (`gHands.GetNextUnitWSameType/HouseWSameType/GroupWSameType`) - nie czytane.
-4. Dokładne rozmiary i położenie `SelectionRect` sprite'ów (od niego zależy obszar klikalny jednostki); pochodzi z budowania listy renderu (`RP`, `AddUnit`), nie czytane. **Wpływa na „odczucie”** - warto zmierzyć w grze.
+4. ~~Dokładne rozmiary i położenie `SelectionRect` sprite'ów~~ **Odpowiedziano** w sekcji „Uzupełnienie: komórka kursora i prostokąt trafienia” (B). Pozostaje do zmierzenia w grze tylko odczucie na wzgórzach (rect liczony w przestrzeni płaskiej).
 5. Czy `Image_DirectionCursor` (kontrolka) ma własne rozmiary/pivot per kierunek identyczne z `CURSOR_SPRITE_INDEX`; offsety pochodzą z `Pivot` w RX (`ResCursors.pas:37-41`) - plik danych, nie czytany.
 6. Dźwięki: która próbka dla jakiego `TKMWarriorSpeech` i jednostki (`FileOfWarrior`, `res\KM_ResSound.pas`) - nie czytane; potrzebne przy imporcie dźwięków.
 7. Znacznik zaznaczenia domu w świecie - nie przeszukano `Paint` domów (grupa: kolor flagi, Q4).
 8. Wartość `DBG_ALLOW_SELECT_ALL` i `DBG_LIVE_GAME_ON_PAUSE` w wydaniu r16397 - ustalono tylko użycie, nie wartość domyślną (zakładam `False`: flagi debugowe).
 9. Zachowanie w grze (nie kod): czy wciśnięcie PPM na własnej jednostce (ally-as-own) z zaznaczoną grupą rzeczywiście zaczyna wybór kierunku - z kodu tak (`IGP:3673-3674`: `Alliances[Owner] = atAlly`; dla własnej ręki `Alliances[sam]` - nie sprawdzono, czy zwraca `atAlly`).
+10. ~~Który kafel/wierzchołek mapy wskazuje punkt ekranu przy rozkazie PPM (P3 z `docs/design/reviews/ui.md`)~~ **Odpowiedziano** w sekcji „Uzupełnienie: komórka kursora i prostokąt trafienia” (A).
+
+## Uzupełnienie: komórka kursora i prostokąt trafienia
+
+Odpowiada na P3 i P6 z `docs/design/reviews/ui.md`. Skróty ścieżek Remake'a (`src\`): `IG` = `gui\KM_InterfaceGame.pas`, `TR` = `terrain\KM_Terrain.pas`, `RP` = `render\KM_RenderPool.pas`, `RT` = `render\KM_RenderTerrain.pas`, `UN` = `units\KM_Units.pas`, `DF` = `common\KM_Defaults.pas`. Stałe: `CELL_SIZE_PX = 40` (`DF:13`), `CELL_HEIGHT_DIV = 33.333` (`DF:14`), `FOG_OF_WAR_MIN = 80` (`DF:531`), `UNIT_OFF_X/Y = -0.5 / -0.4` (`res\KM_ResUnits.pas:188-189`).
+
+### A. Komórka kursora (`gCursor.Cell`)
+
+| # | Ustalenie | Znacznik | Źródło |
+|---|---|---|---|
+| A1 | Mapa jest rysowana w „przestrzeni płaskiej” 1 kafel = 1.0: kafel `(tX,tY)` (1-based) to czworokąt o rogach `(tX-1,tY-1)..(tX,tY)`, wierzchołek `(tX,tY)` jest przesunięty w górę o `RenderHeight / 33.333` kafla. **Kafle to czworokąty (rzut z góry), nie romby.** | Observable | `RT:527-530` |
+| A2 | Punkt kursora → przestrzeń płaska: `X = Pos.X + (mx - ViewRect.Right/2 - Toolbar/2) / 40 / Zoom`, `Y` analogicznie bez paska; potem `Y` jest korygowany o wysokość terenu | Internal | `IG:671-676` |
+| A3 | Korekta wysokości (`ConvertCursorToMapCoord`): `Xc,Yc = Round(in+0.5)` zaciśnięte do `1..Map-1`; dla wierszy `Yc-2..Yc+4` (długość `2*Ceil(HEIGHT_MAX/DIV)+1`, 1/3 ujemnej części) liczy ekranową współrzędną Y górnej krawędzi wiersza z wysokości wierzchołków **interpolowanych liniowo po `frac(X)`** w kolumnie kursora; pierwszy przedział `[Ycoef[i], Ycoef[i+1]]` zawierający `Y` daje `Y_płaskie = (wiersz-1) + ułamek w przedziale`. Brak trafienia: `Y` bez zmian. Efekt: wynik to punkt płaski kafla **faktycznie narysowanego** pod kursorem (pierwszy, tj. najwyżej leżący, przedział, gdy stok jest tak stromy, że przedziały nie są monotoniczne) | Observable (efekt), Internal (algorytm) | `TR:5061-5096` |
+| A4 | `Cell = EnsureRange(Round(Float + 0.5), 1, Map-1)` osobno dla X i Y; `Round` Delphi to zaokrąglanie do parzystej, więc tylko dla `Float` dokładnie na krawędzi kafla (miara zero) wynik zależy od parzystości. Dla `Float.X ∈ [T-1, T)` wynik to `T`. **Reguła: Cell = kafel, w którego narysowanym czworokącie leży kursor, w całym jego obszarze; nie ma przesunięcia o sąsiada w żadnym ćwiartce.** | Observable | `IG:691-692` |
+| A5 | Obcięcie: kursor poza mapą (lewo/góra `Float < 0`, prawo/dół `Float > Map-1`) daje najbliższy kafel brzegowy; `Cell` nigdy nie jest ostatnią kolumną/wierszem `MapX/MapY` (to tylko wierzchołki wysokości). `Cell` jest więc zawsze zdefiniowane (brak „pustego ekranu”). `ObjectUID` używa nieobciętego `Float` | Observable | `IG:690-694` |
+| A6 | Pozycja jednostki stojącej na kaflu `(X,Y)`: `PositionF = (X,Y)` (całkowite), rysowana w `(X-0.5, Y-0.4)`: środek kolumny kafla, 0.6 wysokości kafla od jego górnej krawędzi (czyli lekko poniżej środka). Sprite: lewa krawędź `pX + Pivot.X/40`, dolna `pY_wys + (Pivot.Y+Size.Y)/40`, `Pivot` to przesunięcie lewego górnego piksela od punktu kotwiczenia | Observable | `UN:1247`, `UN:1031-1032`, `RP:1052-1053`, `RP:1219-1222` |
+
+**Mapowanie na nasze współrzędne.** `TerrainPick.tileX/tileY` = „kafel, którego narysowany czworokąt pokrywa punkt” (0-based, `terrain_picking.hpp:27-28`, `pickTile` zwraca `tileX,tileY` z pętli po kafelkach, `terrain_picking.cpp:69,100-106`); `vertexX/vertexY` = „róg kafla najbliższy punktowi na ekranie” (`:29-30`, `.cpp:63-70`). `World::orderGroupWalk` bierze `TilePos` będący **wierzchołkiem** `0..width` (`containsVertex`, `group_order.cpp:113-118`, `world.hpp:155-157`); Remake `(X,Y)` 1-based ↔ `TilePos (X-1,Y-1)`, a `MapX = width+1`.
+
+- **Reguła: `Cell.X - 1 == TerrainPick.tileX`, `Cell.Y - 1 == TerrainPick.tileY`.** `vertexX/Y` **nie** równa się `Cell` (różni się w 3 z 4 ćwiartek). Zakres `Cell` `1..MapX-1` ↔ `tileX ∈ 0..width-1`; wierzchołek `width` jest poprawnym celem `orderGroupWalk`, ale kliknięciem nieosiągalnym.
+- **Obcięcie krawędzi**: `pickTerrain` zwraca `nullopt` poza narysowanym terenem (`terrain_picking.hpp:46`, `.cpp:87-111`), Remake nigdy. Potrzebny zapas: `clamp(floorDiv(point.x, kPickUnitsPerTile), 0, width-1)` i analogicznie Y (bez wysokości) - **wnioskowanie**, nie testowane.
+
+Przykład: kafel Remake `T = (5,3)` = nasz `tile (4,2)`; punkty w czterech ćwiartkach jego czworokąta (przestrzeń płaska, rogi `(4,2)..(5,3)`):
+
+| Ćwiartka | Float (płaski) | `Round(F+0.5)` → `Cell` | nasz `tileX,tileY` | `vertexX,vertexY` (najbliższy róg) | `Cell-1` = tile? |
+|---|---|---|---|---|---|
+| NW (lewo-góra) | (4.2, 2.2) | (5, 3) | (4, 2) | (4, 2) | tak |
+| NE (prawo-góra) | (4.8, 2.2) | (5, 3) | (4, 2) | (5, 2) | tak |
+| SW (lewo-dół) | (4.2, 2.8) | (5, 3) | (4, 2) | (4, 3) | tak |
+| SE (prawo-dół) | (4.8, 2.8) | (5, 3) | (4, 2) | (5, 3) | tak |
+| poza mapą (prawo), `MapX=10` | (11.3, 2.8) | (9, 3) po obcięciu | brak (`nullopt`) → zapas `clamp` = 8 | - | - |
+
+**Różnica wewnętrzna z widocznym skutkiem tylko na stromiznach** (**wnioskowanie**, nie mierzone): Remake wybiera wiersz z odwrócenia po-kolumnowego (pierwszy pasujący przedział = wiersz bardziej na północ), nasz `pickTerrain` bierze kafel rysowany później (`.cpp:95-100`), czyli wiersz bardziej na południe. Na płaskim i łagodnym terenie wyniki są identyczne.
+
+### B. Prostokąt trafienia jednostki (`SelectionRect`)
+
+| # | Ustalenie | Znacznik | Źródło |
+|---|---|---|---|
+| B1 | `SelectionRect` (`TKMRectF`) ma **tylko** element listy renderu z `UID > 0`; wypełnia go `AddSpriteG`. Trafia `KMInRect(Float, rect)` (przedziały domknięte) dla kursora w przestrzeni płaskiej z A3 | Internal | `RP:24`, `RP:2109-2125`, `RP:1968`, `common\KM_Points.pas:773-776` |
+| B2 | Poziomo: **dokładnie 1 kafel**: `Left = pX_sprite - 0.5 - Pivot.X/40` gdzie `pX_sprite = pX + Pivot.X/40`, więc `Left = pX_rysowania - 0.5 = PositionF.X - 1`, `Right = PositionF.X`. Szerokość sprite'a i `Pivot.X` się skracają: **kolumna kafla jednostki**, niezależnie od sprite'a (z poślizgiem `SlideX` w ruchu) | Observable | `RP:2121-2122`, `RP:1052` |
+| B3 | Pionowo (N = 40 px): `imH = SizeNoShadow.Bottom - Top + 1` (dół włącznie); `hAdd = max(0, 40 - imH)`; `hTop = clamp(imH, 40, 60)`; `Bottom = ground + (hAdd/2 - (Size.Y - SizeNoShadow.Bottom - 1)) / 40`; `Top = Bottom - hTop/40`. `ground = pY_rys + (Pivot.Y + Size.Y)/40` klatki **tej samej akcji w kroku `UNIT_STILL_FRAMES[dir]`** (stała w czasie animacji). Wniosek: wysokość rect = **1.0 do 1.5 kafla**, dół = dół ciała bez cienia (cień poniżej `Bottom` ucięty), niskie sprite'y dopełnione o `hAdd` (połowa w dół, połowa w górę), sprite'y wyższe niż 60 px - tylko dolne 60 px | Observable | `RP:2092,2112-2124`, `RP:1054` |
+| B4 | Używana jest **`SizeNoShadow`** (prostokąt ciała bez cienia, tylko w archiwach Units) wraz z `Size` i `Pivot` sprite'a; pełny prostokąt sprite'a służy tylko do dolnej korekty o cień (`Size.Y - SizeNoShadow.Bottom - 1`). `AddSpriteG` zawsze czyta `fUnitsRXData` (nawet dla innych RX, ale UID>0 dostają tylko jednostki) | Internal | `RP:1944`, `RP:2112-2123`, `res\KM_ResSprites.pas:583,821-823` |
+| B5 | Nasze `bodyBounds` (`rxx_file.hpp:35-44,55`): 4×`int16` `left,top,right,bottom` czytane po rekordzie rozmiaru tylko dla `WithBodyBounds` (`rxx_file.cpp:160-171`); Remake czyta ten sam 8-bajtowy rekord w tej samej kolejności (`KM_ResSprites.pas:823`, eksport `KM_ResExporter.pas:737-742`, tylko Units). **Wniosek: `bodyBounds == SizeNoShadow`** (zgodność układu i roli; bajty nie porównywane z plikiem). `bottom` włącznie, współrzędne w pikselach sprite'a od lewego górnego rogu; `pivotX/Y` = przesunięcie lewego górnego piksela od kotwicy (`rxx_file.hpp:52-54`) | Internal | jw. |
+| B6 | **Domy nie biorą udziału**: wszystkie `AddSpriteG` dla domów, drzew i GUI mają `UID = 0` (`RP:625,652,693,711,804-820`), sprite'y dziecka `AddSprite` mają `UID := 0` (`RP:2141`). Dom przed jednostką **nie zasłania** jej w teście trafienia; dom jest trafiany po kaflu (`HousesHitTest`, patrz Q1) | Observable | jw. |
+| B7 | `UID = 0` mają też: jednostka w akcji `uaDie` lub `uaEat` (`UID * Byte(not (act in [uaDie, uaEat]))`), zwierzęta poza edytorem map (`UID * Byte(IsMapEditor)`), chorągiew w podglądzie rozkazu. Wojownik zawsze ma UID. Niewybieralne: umierające, jedzące w karczmie, zwierzęta | Observable | `UN:506,882,1034`, `UN:1159`, `UN:1145`, `units\KM_UnitGroup.pas:2332` |
+| B8 | Mgła: gdy `FogOfWar.CheckRevelation(Float) <= 80` trafienie jest wyłączone w całości (jednostka we mgle lub w niezbadanym terenie nie jest wybierana) | Observable | `RP:1962`, `DF:531` |
+| B9 | Kolejność: lista jest sortowana **rosnąco po `Feet.Y`** (stabilny merge sort; remisy w kolejności dodania); `Feet.Y = ground` z B3, `Feet.X` pomijane; do porządku trafiają tylko elementy `NewInst`. Trafienie iteruje od końca (**najwyższe `Feet.Y` pierwsze = jednostka najniżej na ekranie, „najbliższa”**) i zwraca pierwszy `UID>0` z rect zawierającym kursor; przy remisie `Feet.Y` wygrywa element dodany później | Observable | `RP:1997-2086,1964-1970,1980-1993,2101` |
+| B10 | Lista pochodzi z ostatnio narysowanej klatki (trafienie w `UpdateGameCursor` używa jej bez własnego przeliczenia) | Internal | `IG:694`, `RP:1956-1971` |
+
+**Wnioski dla ADR**: (a) rozkaz PPM celuje w kafel `TerrainPick.tileX/tileY` (= `Cell - 1`), bez przesunięcia i bez użycia wierzchołka; poza terenem obcięcie do `0..width-1`/`0..height-1`; (b) jednostkę trafia się prostokątem: kolumna kafla jednostki × pas `1.0-1.5` kafla ponad dołem ciała (`bodyBounds`), kolejność po najwyższym `Feet.Y`, domy nie zasłaniają, mgła i `die`/`eat` wyłączają trafienie.
+
+**Uwagi (Attention)**: Remake używa 40 px na kafel dla sprite'ów (`DF:13`), a nasz teren ma `kTileTexels = 32` (`terrain_renderer.hpp:18`); przeliczenie `bodyBounds` na kafle musi dzielić przez 40 (jednostka przestrzeni sprite'ów), nie przez skalę terenu. Odwzorowanie `Remake (X,Y) ↔ TilePos (X-1,Y-1)` wzięto z briefu i `world.hpp:155-157`; położenia rysowania jednostki w naszym rendererze nie sprawdzano. Kod renderowania sprite'ów jednostek w naszym repo nie był czytany.

@@ -35,6 +35,7 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
 | Czytniki `.dat` domów i jednostek, importer zasobów | Domy (sesja 9) i `unit.dat` (sesja 10, wspólny `data::AnimLoop`) gotowe; importer odłożony |
 | Jednostki z misji ([ADR-0008](decisions/0008-units.md), research [rozstawienie](research/kam-remake/unit-placement.md), [render](research/kam-remake/unit-render.md), [przegląd](design/reviews/units.md)) | Gotowe, scalone do `main` (sesja 11); ocena wizualna zatwierdzona (sesja 12); długi z przeglądów zamknięte (sesja 12: walidacja `key`, `nonUnitDatRecords` w danych, asercje `WorldSpriteLayer`, kontrola zajętości co 64 ticki). `data`: `units.json` (typy, render, sekcja `rules`: `maxCondition`, `defaultFishCount`, `fishType`), czytnik typów, poprawki statystyk; `sim`: przechodniość walk/wolf/fish/crab i `WalkConnect` jako cache pochodne, nadpisanie flag kafla z id kafla oryginału (`Terrain::tileBases`), reguły rozstawienia (spirala, szyk całkowity, `findPlace`), `Unit`, `Group`, siatka zajętości, snapshot do interpolacji; `game`: import w kolejności pliku (`SET_UNIT`, `SET_GROUP`, `SET_UNIT_BY_STOCK`, `*_FOOD`), lista rysowania jednostek, flag i zwierząt z przycięciem do widoku z marginesem 2 kafli i miejscem na filtr mgły; `render`: lista archiwów (Trees, Houses, Units), klucz sortowania w 1/5 px, jeden stabilny sort. Na 148 misjach kampanii: 94074 jednostki (11671 zwierząt), 6392 oddziały, 25 jednostek bez miejsca, 9 stoi na kaflach zablokowanych potem przez drogi misji (jak w Remake'u) |
 | Projekt ruchu ([ADR-0009](decisions/0009-movement.md), research [chód](research/kam-remake/unit-walk.md), [ścieżki](research/kam-remake/pathfinding.md), [rozkazy grupy](research/kam-remake/group-orders.md), [zwierzęta](research/kam-remake/animal-movement.md), [przegląd](design/reviews/movement.md)) | Accepted (sesja 12); sesja 13: W1, W2, W3, W5 scalone do `main` (`movement.json` i czytnik, krok i `WalkAction` po trasie, zajętość od `next` i `VertexOccupancy`, wędrówka i śmierć zwierząt, ziarno meczu `--seed`, przydział członków do miejsc); testy 425/425; sesja 15: W4 (A*, `walkUnitTo`, `closestTile`) scalone, 438/438; sesja 16: poprawki zwierząt (#14) i `--smooth-units`, W6 (rozkazy grupy, marsz z `SEND_GROUP`) scalone, 460/460; 141 z 202 grup kampanii staje do W8; ocena wizualna W3 i marszu otwarta. Reszta: wycinki niżej |
+| UI w grze ([ADR-0010](decisions/0010-in-game-ui.md), [notatka](design/ui.md), [przegląd](design/reviews/ui.md), research `gui-*` w [kam-remake](research/kam-remake/README.md)) | Accepted (sesja 22); implementacja: wycinki U0–U7 w „Następna sesja” |
 
 ## Ustalenia architekta (D1, aktualne)
 - Sprite'y jednostek bez referencji w tabelach używanych przez grę, w tym machiny oblężnicze (sloty 28–29 `unit.dat`, id 8001..9270), importer nazywa `units/unreferenced/<id>`; gra ich nie używa.
@@ -63,12 +64,28 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
   wyjście oddziału z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (22): UI w grze, zaznaczanie i rozkazy (research → ADR)
+## Następna sesja (23): UI w grze, implementacja według ADR-0010
 
-Plan: [raport sesji 21](sessions/2026-10-22-save-versioning.md), „Następne sesje” pkt 1. Kierunek wybrał użytkownik:
-panel boczny w grze z zaznaczaniem oddziału i rozkazami (marsz, szyk, stój) przez gotowe komendy `OrderGroup*`.
-Menu główne później, na tym samym zestawie widgetów. Ruch (W1–W9) i długi z pkt 3 zamknięte. Pkt 0–2 niżej są
-historią sesji 15–16; pkt 4–8 aktualne.
+Specyfikacja: [ADR-0010](decisions/0010-in-game-ui.md); liczby i testy: [przegląd](design/reviews/ui.md) §2 („Co
+przypiąć testami”) i research `docs/research/kam-remake/gui-*.md`, które implementerzy czytają według briefu. Sesja 22
+zakończyła research, notatkę [ui.md](design/ui.md), przegląd i ADR. Pkt 0–2 niżej są historią sesji 15–16; pkt 4–8
+aktualne.
+
+| U | Cel | Moduły | Zależy od | Linie prod. |
+|---|---|---|---|---|
+| U0 | `Application`: wydzielenie sesji gry i warstwy wejścia (kolejność UI → świat → kamera), bez zmiany zachowania | `game` | — | 200 |
+| U1 | czytniki `.fntx` (wszystkie atlasy, prostokąty glifów, `LineSpacing`), `.libx` i `locales.txt`; test na prawdziwych danych z liczbami metryk | `data` | — | 300 |
+| U2 | `render::UiDrawList` i `UiRenderer` (przebieg ekranowy, skala `S`, blend bevelu, nożyce), atlas UI (`GUI.rxx` + flagi `Houses_a` 1159–1163), dwa kolory zaznaczenia w tabeli graczy, publiczny komparator kolejności sprite'ów, test nieprzezroczystości teł 407/554/404; poprawka komentarza `rxx_file.hpp:14-15` | `render` | — | 400 |
+| U3 | `platform`: klawisze (`,` `.` `=`/`-` oddzielone od numerycznych, Alt, Tab, Enter, Delete), modyfikatory, kursor systemowy z RGBA, ukrycie, `setCursorPosition` w pikselach bufora | `platform` | — | 150 |
+| U4a | `ui`: tekst (pomiar, zawijanie, tagi koloru, wyrównanie) jako czyste funkcje z testami; nowy moduł w CMake z testem granicy `ui` bez `kr/sim/` | `ui` | U1 | 250 |
+| U4b | `ui`: drzewo widgetów, układ w pikselach logicznych, hit-test, stany przycisku, pasek podpowiedzi; testy układu z liczbami | `ui` | U2, U4a | 400 |
+| U5 | ramka panelu w grze: skala `S`, `glViewport` mapy i przesunięcie wskaźnika, przechwytywanie, przewijanie krawędzią okna, opcje `--ui-scale --lang --hand --terrain-editor`, kursory `Default`/`Scroll`/`Drag`, zakładki odznaczają | `game` | U0, U2, U3, U4b | 350 |
+| U6a | zaznaczanie: `bodyBounds` w geometrii sprite'a, hit-test na liście ostatniej klatki, stan zaznaczenia, flaga zaznaczonej grupy, kursor `Info` | `game`, `render` | U5 | 300 |
+| U6b | panel oddziału: model, przyciski, `armyMultiplier`, klawisze, teksty, flaga i zwój | `game`, `ui` | U6a | 400 |
+| U7 | marsz myszą: `World::canGroupWalkTo` (`sim`, implementer opus), wybór kierunku, rozkaz, ścieżka zwolnienia | `sim`, `game` | U6a (część `sim` od razu) | 300 |
+
+U0–U3 i część `sim` z U7 równolegle na start. Każdy wycinek: osobna gałąź `feat/ui-<u>`, `reviewer` przed merge,
+testy `test-writer`a z przeglądu §2 przy U1, U4a, U4b, U6b, U7. Ocena wyglądu przez użytkownika po U6b.
 
 **Stan po sesji 14:** obecny, ale błędny plik danych naszych reguł (`units.json`, `movement.json`, `overlays.json`,
 `map_objects.json`, `houses.json`, `player_colors.json`) kończy start gry błędem; brak pliku nadal tylko ostrzega.
@@ -144,7 +161,7 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
    W8a–c, W9a i W9c w sesji 19, W9b w sesji 20).
    Śledzenie celu-jednostki i `AbandonWalk` przechodzą do ADR-u walki.
 5. **Odłożone z jednostek** ([ADR-0008](decisions/0008-units.md), Konsekwencje): głód, przypisanie obywateli do domów,
-   myśli, zaznaczenie i UI rozkazów, pasek HP. Z ruchu (ADR-0009, Konsekwencje): drogi cywilów, szturm i atak, kolejka
+   myśli, pasek HP (zaznaczenie i UI rozkazów: ADR-0010). Z ruchu (ADR-0009, Konsekwencje): drogi cywilów, szturm i atak, kolejka
    tras i wariant hierarchiczny.
 6. **Odłożone z domów** ([ADR-0007](decisions/0007-houses.md), Konsekwencje):
    - `EnsureWalkable`: bez niego 267 kafli kampanii traci próg wysokości `hpWalking`; dotyczy także dróg;
@@ -156,6 +173,7 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
 7. **Odłożone z sesji 8** do czasu, aż będą potrzebne:
    - bit nakładki w `TerrainDirtyMask`, gdy `sim` zacznie zmieniać nakładki;
    - padające drzewa razem ze ścinaniem.
-8. Kamera, do zrobienia, gdy pojawi się UI: szerokość paska bocznego (224 px) w widoku kamery; blokada przewijania w pauzie.
+8. Kamera: szerokość paska bocznego w widoku kamery w U5 (ADR-0010 pkt 5); blokada przewijania w pauzie, gdy
+   pojawi się pauza.
 
 Odłożone do czasu, aż będą potrzebne do kolejnego widocznego kroku: importer `tools/asset_import` i `assets_src/` w pełnym zakresie, własny format mapy, hash hierarchiczny z chunkami `terrainRoot`, research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG, `GenerateAddnData` (edytor i mapy bez ADDN).
