@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <string>
 #include <string_view>
 
@@ -26,9 +27,11 @@ namespace {
     class DataDir {
     public:
         DataDir() {
+            // ctest runs every test case in its own process, so std::rand() (never seeded) and the counter
+            // alone give all of them the same directory; random_device keeps parallel runs apart.
             static std::atomic<int> counter{0};
-            m_path = fs::temp_directory_path() /
-                     ("kr_localized_texts_" + std::to_string(counter++) + "_" + std::to_string(std::rand()));
+            m_path = fs::temp_directory_path() / ("kr_localized_texts_" + std::to_string(counter++) + "_" +
+                                                  std::to_string(std::random_device{}()));
             fs::create_directories(m_path / "text");
         }
         ~DataDir() {
