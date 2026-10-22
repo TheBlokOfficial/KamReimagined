@@ -150,10 +150,19 @@ TEST_CASE("Input keeps the main block and keypad signs apart", "[platform][input
     CHECK_FALSE(input.isDown(Key::KeypadMinus));
 }
 
-TEST_CASE("Input tracks window focus", "[platform][input]") {
+TEST_CASE("Input flags a focus loss for the frame of the artificial releases", "[platform][input]") {
     Input input;
-    CHECK(input.focused());
-    input.onFocusChanged(false);
+    input.beginFrame();
+    input.onMouseButton(MouseButton::Right, true);
+    input.beginFrame();
+    input.onFocusChanged(false); // GLFW calls the focus callback first, then releases what is held
+    input.onMouseButton(MouseButton::Right, false);
+    CHECK(input.wasReleased(MouseButton::Right));
+    CHECK(input.focusLost());
+    CHECK_FALSE(input.focused());
+
+    input.beginFrame();
+    CHECK_FALSE(input.focusLost());
     CHECK_FALSE(input.focused());
 }
 

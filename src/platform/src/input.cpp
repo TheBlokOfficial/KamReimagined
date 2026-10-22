@@ -64,6 +64,7 @@ namespace kr::platform {
             button = {button.heldCount, false, false, {}, {}};
         }
         m_scroll = {};
+        m_focusLost = false;
     }
 
     void Input::onKey(Key key, bool down) noexcept {

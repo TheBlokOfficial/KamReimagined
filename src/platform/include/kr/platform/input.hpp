@@ -83,7 +83,9 @@ namespace kr::platform {
 
     enum class MouseButton : std::uint8_t { Left, Right, Middle, Count };
 
-    // Shift, Ctrl and Alt as held when an edge happened, not as they are at the end of the frame.
+    // Shift, Ctrl and Alt as held when an edge happened, not as they are at the end of the frame. On Windows
+    // GLFW reports AltGr as Alt alone (it drops the fake left Ctrl); Remake sees Ctrl+Alt, which gives the
+    // same multiplier result because Ctrl is zeroed there.
     struct Modifiers {
         bool shift = false;
         bool ctrl = false;
@@ -126,6 +128,9 @@ namespace kr::platform {
         // must not count as resting at a window edge.
         [[nodiscard]] bool pointerInside() const noexcept { return m_pointerInside; }
         [[nodiscard]] bool focused() const noexcept { return m_focused; } // the window has keyboard focus
+        // The window lost focus since beginFrame(). GLFW then releases every held key and button
+        // artificially, so releases seen in a frame with focusLost() are cancellations, not clicks.
+        [[nodiscard]] bool focusLost() const noexcept { return m_focusLost; }
         [[nodiscard]] ScrollDelta scroll() const noexcept {
             return m_scroll;
         } // accumulated since beginFrame()
@@ -136,7 +141,10 @@ namespace kr::platform {
         void onMouseButton(MouseButton button, bool down) noexcept;
         void onPointerMoved(PointerPosition position) noexcept; // also marks the pointer inside
         void onPointerLeft() noexcept;
-        void onFocusChanged(bool focused) noexcept { m_focused = focused; }
+        void onFocusChanged(bool focused) noexcept {
+            m_focused = focused;
+            m_focusLost = m_focusLost || !focused;
+        }
         void onScroll(ScrollDelta delta) noexcept;
 
     private:
@@ -157,6 +165,7 @@ namespace kr::platform {
         PointerPosition m_pointer{};
         bool m_pointerInside = false;
         bool m_focused = true;
+        bool m_focusLost = false;
         ScrollDelta m_scroll{};
     };
 

@@ -4,6 +4,7 @@
 #include <GLFW/glfw3.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -344,14 +345,18 @@ namespace kr::platform {
 
     void Window::setCursorPosition(PointerPosition position) noexcept {
         // GLFW ignores the call while the window is unfocused, so the input state must not move either.
-        if (!m_impl->input.focused()) {
+        if (glfwGetWindowAttrib(m_impl->handle, GLFW_FOCUSED) == GLFW_FALSE) {
             return;
         }
+        // GLFW truncates window coordinates to whole units, so warp to a whole unit and report exactly that;
+        // otherwise the next poll would show a phantom move of under one unit.
         const PixelScale scale = framebufferPixelScale(m_impl->handle);
-        glfwSetCursorPos(m_impl->handle, static_cast<double>(position.x) / scale.x,
-                         static_cast<double>(position.y) / scale.y);
+        const double windowX = std::round(static_cast<double>(position.x) / scale.x);
+        const double windowY = std::round(static_cast<double>(position.y) / scale.y);
+        glfwSetCursorPos(m_impl->handle, windowX, windowY);
         // The matching GLFW cursor event arrives with the next poll; readers of this frame see the move now.
-        m_impl->input.onPointerMoved(position);
+        m_impl->input.onPointerMoved(
+            {static_cast<float>(windowX * scale.x), static_cast<float>(windowY * scale.y)});
     }
 
     void Window::swapBuffers() noexcept {
