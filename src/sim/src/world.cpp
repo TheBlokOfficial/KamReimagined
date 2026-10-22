@@ -134,7 +134,8 @@ namespace kr::sim {
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
                  PassabilityRules passabilityRules)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
-          m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed) {
+          m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed),
+          m_jam(m_terrain.locks().size()) {
         rebuildCaches();
     }
 
@@ -376,6 +377,11 @@ namespace kr::sim {
             ar.check(controller <= HandController::Ai);
         }
         Terrain::visit(ar, self.m_terrain);
+        if (!ar.ok()) {
+            return;
+        }
+        JamMeter::visit(ar, self.m_jam);
+        ar.check(self.m_jam.size() == self.m_terrain.locks().size());
         if (!ar.ok()) {
             return;
         }

@@ -1,3 +1,5 @@
+#include <kr/core/random.hpp>
+#include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -33,6 +35,8 @@ namespace kr::sim {
         // opponent's, so two blocked walkers escalate together; only the walker's own while its goal is
         // blocked (movement review I4).
         std::uint16_t highest;
+        // The one UnitMove stream of the walker's update (movement review §5.4).
+        core::RandomStream random;
     };
 
     namespace {
@@ -57,6 +61,16 @@ namespace kr::sim {
             return opponentWalk != nullptr && !destBlocked
                        ? std::max(walk.interactionCount, opponentWalk->interactionCount)
                        : walk.interactionCount;
+        }
+
+        // getOutOfTheWay's candidate order, row by row: a tie keeps the first.
+        constexpr std::array kAsideOrder{Direction::NW, Direction::N,  Direction::NE, Direction::W,
+                                         Direction::E,  Direction::SW, Direction::S,  Direction::SE};
+
+        // An idle person can be pushed (KaM Remake: a Stay that is not locked); animals never are.
+        [[nodiscard]] bool isPushable(const Unit& unit) noexcept {
+            const auto* stay = std::get_if<StayAction>(&unit.action);
+            return stay != nullptr && !stay->locked && !unit.isStepping() && unit.owner != kNatureOwner;
         }
 
         // KaM Remake's forced exchange: `tile`, a neighbour of the waiting unit, goes to the front of its
@@ -86,14 +100,16 @@ namespace kr::sim {
     }
 
     void World::interact(EntityId<Unit> id, Unit& unit, WalkAction& walk, Direction direction) {
-        // Movement review §5.1. W8b puts checkPushing and tryPush (rows 1, 2) before tryExchange and
-        // checkPushed (4) after it; W9 tryDodge, tryAvoid and trySideStep (5-7) before markWaiting.
+        // Movement review §5.1. W9 puts tryDodge, tryAvoid and trySideStep (rows 5-7) before markWaiting.
         static constexpr std::array kRows{
             &World::waitVertex,   // 0a
             &World::waitReserved, // 0b
             &World::waitAnimal,   // 0c
             &World::waitDoorway,  // 0d
+            &World::checkPushing, // 1
+            &World::tryPush,      // 2
             &World::tryExchange,  // 3
+            &World::checkPushed,  // 4: always decides for a pushed walker
             &World::markWaiting,  // 8: always decides
         };
         const TilePos target = neighbour(unit.tile, direction);
@@ -111,6 +127,12 @@ namespace kr::sim {
             .opponent = opponent,
             .opponentWalk = opponentWalk,
             .highest = decidingCount(walk, opponentWalk),
+            .random =
+                core::RandomStream(core::RngKey{.seed = m_seed,
+                                                .domain = static_cast<std::uint16_t>(RngDomain::UnitMove),
+                                                .salt = 0,
+                                                .subject = id.slot,
+                                                .nonce = m_tick}),
         };
         for (const auto row : kRows) {
             if ((this->*row)(context) == InteractionResult::Wait) {
@@ -173,6 +195,45 @@ namespace kr::sim {
         return InteractionResult::Pass;
     }
 
+    // 1: a pusher waits, uncounted, while the unit it pushed walks aside. Anyone else on the tile (the
+    // pushed unit is gone, or done) starts the count again from 0, as Trying.
+    World::InteractionResult World::checkPushing(InteractionContext& context) {
+        WalkAction& walk = context.walk;
+        if (walk.status != InteractionStatus::Pushing) {
+            return InteractionResult::Pass;
+        }
+        if (context.opponentWalk != nullptr && context.opponentWalk->status == InteractionStatus::Pushed) {
+            return InteractionResult::Wait;
+        }
+        walk.interactionCount = 0;
+        walk.status = InteractionStatus::Trying;
+        context.highest = decidingCount(walk, context.opponentWalk);
+        return InteractionResult::Pass;
+    }
+
+    // 2: an idle blocker is sent aside (getOutOfTheWay), and the walker waits for it as Pushing. With nowhere
+    // to send it the push is not made, so the walker's count goes on to the later rows.
+    World::InteractionResult World::tryPush(InteractionContext& context) {
+        Unit& opponent = *context.opponent;
+        if (context.highest < m_unitDefinitions.interaction.push || !isPushable(opponent) ||
+            enemyBlocksPush(opponent)) {
+            return InteractionResult::Pass;
+        }
+        const bool pusherWasPushed = context.walk.status == InteractionStatus::Pushed;
+        const OutOfTheWay aside =
+            getOutOfTheWay(opponent, context.unit.tile, pusherWasPushed, context.random);
+        if (aside.tile == opponent.tile) {
+            return InteractionResult::Pass;
+        }
+        // Before the walk's own +perPush, as in KaM Remake (terrain-pace.md §3).
+        if (aside.badExchange) {
+            addJam(opponent.tile, m_unitDefinitions.outOfTheWay.badExchangeJam);
+        }
+        opponent.action = walkAside(opponent, aside.tile);
+        context.walk.status = InteractionStatus::Pushing;
+        return InteractionResult::Wait;
+    }
+
     // 3: walkers meeting head-on agree to swap tiles; one Waiting long first gets the walker's tile put into
     // its route (forced exchange). The opponent stands on its node (tile == next, KaM Remake fDoesWalking,
     // movement review I8) and can step onto the walker's tile. updateExchange starts both steps in the
@@ -197,6 +258,26 @@ namespace kr::sim {
         }
         context.walk.flags = static_cast<std::uint8_t>(context.walk.flags | WalkAction::kDoExchange);
         theirs->flags = static_cast<std::uint8_t>(theirs->flags | WalkAction::kDoExchange);
+        return InteractionResult::Wait;
+    }
+
+    // 4: a pushed walker only waits, and counts; at `pushed` it picks another tile, away from nobody, and
+    // starts a new pushed walk there.
+    World::InteractionResult World::checkPushed(InteractionContext& context) {
+        WalkAction& walk = context.walk;
+        if (walk.status != InteractionStatus::Pushed) {
+            return InteractionResult::Pass;
+        }
+        if (walk.interactionCount >= m_unitDefinitions.interaction.pushed) {
+            const OutOfTheWay aside = getOutOfTheWay(context.unit, std::nullopt, false, context.random);
+            if (aside.tile != context.unit.tile) {
+                walk = walkAside(context.unit, aside.tile);
+                return InteractionResult::Wait;
+            }
+        }
+        if (walk.interactionCount < std::numeric_limits<std::uint16_t>::max()) {
+            ++walk.interactionCount;
+        }
         return InteractionResult::Wait;
     }
 
@@ -272,6 +353,66 @@ namespace kr::sim {
 
     bool World::fightBlocksExchange(const Unit& /*unit*/, const Unit& /*opponent*/) const noexcept {
         return false;
+    }
+
+    bool World::enemyBlocksPush(const Unit& /*opponent*/) const noexcept {
+        return false;
+    }
+
+    World::OutOfTheWay World::getOutOfTheWay(const Unit& unit, std::optional<TilePos> pusher,
+                                             bool pusherWasPushed, core::RandomStream& random) const {
+        const data::OutOfTheWayRules& rules = m_unitDefinitions.outOfTheWay;
+        const Passability passability = passabilityOf(unit.type);
+        OutOfTheWay best{.tile = unit.tile, .badExchange = false};
+        std::int64_t bestWeight = std::numeric_limits<std::int64_t>::min();
+        for (const Direction direction : kAsideOrder) {
+            const TilePos tile = neighbour(unit.tile, direction);
+            if (!m_terrain.containsTile(tile.x, tile.y) ||
+                m_terrain.lockAt(tile.x, tile.y) != TileLock::None ||
+                !m_passability.passable(tile.x, tile.y, passability) ||
+                (isDiagonal(direction) && !m_passability.canStepDiagonal(unit.tile, tile))) {
+                continue;
+            }
+            const bool vacant = m_occupancy.isFree(tile);
+            const bool isPusher = pusher == tile;
+            const Unit* occupant =
+                vacant ? nullptr : m_units.get(m_units.idAt(m_occupancy.occupantAt(tile) - 1));
+            const bool pushable =
+                isPusher ? !pusherWasPushed
+                         : occupant != nullptr && occupant->tile == tile && isPushable(*occupant);
+            const std::int64_t weight =
+                std::int64_t{vacant ? rules.free : 0} + (pushable ? rules.pushable : 0) -
+                std::int64_t{rules.jam} * jamAt(tile) + (rules.random > 0 ? random.below(rules.random) : 0);
+            if (weight > bestWeight) {
+                bestWeight = weight;
+                best = {.tile = tile, .badExchange = isPusher && pusherWasPushed};
+            }
+        }
+        return best;
+    }
+
+    std::uint8_t World::jamAt(TilePos tile) const noexcept {
+        return m_terrain.containsTile(tile.x, tile.y)
+                   ? m_jam.valueAt(m_terrain.tileIndex(tile.x, tile.y), m_tick, m_unitDefinitions.jam)
+                   : std::uint8_t{0};
+    }
+
+    void World::addJam(TilePos tile, std::uint32_t amount) noexcept {
+        m_jam.add(m_terrain.tileIndex(tile.x, tile.y), m_tick, amount, m_unitDefinitions.jam);
+    }
+
+    // KaM Remake's pushed walk goes to `tile` at distance 0; the step is direct, so its route is the one
+    // step. JamMeter counts it on the tile left and the tile taken.
+    WalkAction World::walkAside(const Unit& unit, TilePos tile) {
+        addJam(tile, m_unitDefinitions.jam.perPush);
+        addJam(unit.tile, m_unitDefinitions.jam.perPush);
+        return WalkAction{.route = {static_cast<std::uint8_t>(*directionBetween(unit.tile, tile))},
+                          .routeIndex = 0,
+                          .target = tile,
+                          .distance100 = 0,
+                          .interactionCount = 0,
+                          .status = InteractionStatus::Pushed,
+                          .flags = 0};
     }
 
 }

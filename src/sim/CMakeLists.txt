@@ -6,6 +6,7 @@ kr_add_module(sim
         src/formation_assignment.cpp
         src/group_order.cpp
         src/group_order_gate.cpp
+        src/jam_meter.cpp
         src/occupancy.cpp
         src/passability.cpp
         src/pathfinder.cpp
