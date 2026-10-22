@@ -1,10 +1,13 @@
 kr_add_module(data
         DEPS core
         SOURCES
+        src/fntx_file.cpp
         src/house_dat.cpp
         src/house_types.cpp
         src/json.cpp
         src/kam_tiles.cpp
+        src/libx_file.cpp
+        src/localized_texts.cpp
         src/map_elements.cpp
         src/map_file.cpp
         src/map_object_rules.cpp

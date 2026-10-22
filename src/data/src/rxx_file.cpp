@@ -20,10 +20,6 @@ namespace kr::data {
         constexpr std::uint32_t kMagicRxx2 = 0x32585852U;
         constexpr std::size_t kRxx1MetadataSize = 32;
 
-        // Variable-size blocks are inflated in pieces of this size, so a corrupt size field cannot make us
-        // allocate much more than the stream really holds.
-        constexpr std::size_t kReadChunk = std::size_t{1} << 20;
-
         struct Header {
             RxxFormat format = RxxFormat::Headerless;
             std::string metadata;
@@ -86,19 +82,6 @@ namespace kr::data {
             return RxxError::TruncatedData;
         }
 
-        // Inflates exactly `count` bytes into `out` (replacing its contents).
-        bool readBlock(ZlibInflater& inflater, std::vector<std::uint8_t>& out, std::size_t count) {
-            out.clear();
-            while (out.size() < count) {
-                const std::size_t offset = out.size();
-                out.resize(offset + std::min(kReadChunk, count - offset));
-                if (!inflater.read(std::as_writable_bytes(std::span(out).subspan(offset)))) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
         // Fixed-size records are inflated into small arrays and decoded with core::BinaryReader; each array
         // is exactly as large as what is read from it, so those readers cannot fail.
         class PayloadParser {
@@ -120,7 +103,7 @@ namespace kr::data {
                 }
 
                 std::vector<std::uint8_t> flags;
-                if (!readBlock(m_inflater, flags, static_cast<std::size_t>(count))) {
+                if (!m_inflater.readInto(flags, static_cast<std::size_t>(count))) {
                     return inflateError();
                 }
 
@@ -180,7 +163,7 @@ namespace kr::data {
                 if (pixelCount > std::numeric_limits<std::size_t>::max() / 4) {
                     return RxxError::LimitExceeded;
                 }
-                if (!readBlock(m_inflater, sprite.rgba, pixelCount * 4)) {
+                if (!m_inflater.readInto(sprite.rgba, pixelCount * 4)) {
                     return inflateError();
                 }
 
@@ -193,7 +176,7 @@ namespace kr::data {
                     return RxxError::InvalidValue;
                 }
                 sprite.hasTeamMask = hasMask == 1;
-                if (sprite.hasTeamMask && !readBlock(m_inflater, sprite.teamMask, pixelCount)) {
+                if (sprite.hasTeamMask && !m_inflater.readInto(sprite.teamMask, pixelCount)) {
                     return inflateError();
                 }
                 return RxxError::None;
