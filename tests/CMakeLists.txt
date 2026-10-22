@@ -114,6 +114,7 @@ catch_discover_tests(kr_render_gpu_tests
 kr_add_tests(ui
     SOURCES
         ui/text_layout_test.cpp
+        ui/text_layout_spec_test.cpp
         ui/widgets_test.cpp)
 
 add_test(NAME ui.boundary.no_sim_include

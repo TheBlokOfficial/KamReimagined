@@ -139,3 +139,23 @@ TEST_CASE("KaM Remake outline font line widths", "[ui][text][kam-remake]") {
     CHECK(measureText(font, FntxAtlasSet::All, "A A").width == 34);
     CHECK(measureText(font, FntxAtlasSet::All, "A|Aa").height == 38);
 }
+
+TEST_CASE("every line loses the last charSpacing and a tab that ends the text loses its advance",
+          "[ui][text]") {
+    const FntxFont font = syntheticFont();
+    CHECK(measureText(font, FntxAtlasSet::All, "a ").width == 9);    // 6 + 4 - 1
+    CHECK(measureText(font, FntxAtlasSet::All, "a\t").width == 5);   // 6 + 24 - 1 - 24
+    CHECK(measureText(font, FntxAtlasSet::All, "a\tb").width == 37); // the tab inside the text stays
+}
+
+TEST_CASE("a space that sticks out past the wrap width breaks the line at that blank", "[ui][text]") {
+    const FntxFont font = syntheticFont();
+
+    const TextLayout twoSpaces = layoutText(font, FntxAtlasSet::All, "b  b", wrapped(10));
+    REQUIRE(twoSpaces.lines.size() == 3);
+    CHECK(twoSpaces.lines[0].glyphCount == 1);
+    CHECK(twoSpaces.lines[1].glyphCount == 0);
+    CHECK(twoSpaces.lines[2].glyphCount == 1);
+
+    CHECK(layoutText(font, FntxAtlasSet::All, "aa ", wrapped(14)).lines.size() == 2);
+}
