@@ -23,6 +23,10 @@ namespace kr::data {
             return text.substr(first, text.find_last_not_of(kSpace) - first + 1);
         }
 
+        bool isLocaleCode(std::string_view text) noexcept {
+            return text.size() == 3 && std::ranges::all_of(text, [](char c) { return c >= 'a' && c <= 'z'; });
+        }
+
         // Calls `visit` for every non-empty line; CR, LF and CRLF all end a line.
         template <typename Visit> void forEachLine(std::string_view text, Visit&& visit) {
             std::size_t start = 0;
@@ -163,6 +167,12 @@ namespace kr::data {
                 line.remove_prefix(comma + 1);
             }
             fields[count] = trim(line);
+
+            // The code is used to build file names, so anything but three lower-case letters is junk.
+            // An empty fallback means none.
+            if (!isLocaleCode(fields[0]) || (!fields[5].empty() && !isLocaleCode(fields[5]))) {
+                return;
+            }
 
             LocaleInfo info;
             info.code = fields[0];

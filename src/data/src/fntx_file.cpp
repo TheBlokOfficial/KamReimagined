@@ -21,10 +21,6 @@ namespace kr::data {
         constexpr std::size_t kCodeCount = 65536;
         constexpr std::size_t kGlyphRecordSize = 24;
 
-        // Atlases are inflated in pieces of this size, so a corrupt atlas size cannot make us allocate much
-        // more than the stream really holds.
-        constexpr std::size_t kReadChunk = std::size_t{1} << 20;
-
         FntxError toFntxError(InflateError error) noexcept {
             switch (error) {
             case InflateError::Corrupt:
@@ -36,19 +32,6 @@ namespace kr::data {
                 break;
             }
             return FntxError::TruncatedData;
-        }
-
-        // Inflates exactly `count` bytes into `out` (replacing its contents).
-        bool readBlock(ZlibInflater& inflater, std::vector<std::uint8_t>& out, std::size_t count) {
-            out.clear();
-            while (out.size() < count) {
-                const std::size_t offset = out.size();
-                out.resize(offset + std::min(kReadChunk, count - offset));
-                if (!inflater.read(std::as_writable_bytes(std::span(out).subspan(offset)))) {
-                    return false;
-                }
-            }
-            return true;
         }
 
         // The file stores texture coordinates as fractions of the atlas; the glyph rectangle is the
@@ -63,8 +46,9 @@ namespace kr::data {
 
         class FontParser {
         public:
-            FontParser(std::span<const std::byte> compressed, const FntxLimits& limits)
-                : m_inflater(compressed, limits.maxDecompressedBytes), m_limits(limits) {}
+            FontParser(std::span<const std::byte> compressed, FntxAtlasSet atlasSet, const FntxLimits& limits)
+                : m_inflater(compressed, limits.maxDecompressedBytes), m_atlasSet(atlasSet),
+                  m_limits(limits) {}
 
             FntxError parse(FntxFont& font) {
                 std::array<std::byte, kHeaderSize> header{};
@@ -81,7 +65,7 @@ namespace kr::data {
                 font.lineSpacing = headerReader.readU8();
 
                 std::vector<std::uint8_t> used;
-                if (!readBlock(m_inflater, used, kCodeCount)) {
+                if (!m_inflater.readInto(used, kCodeCount)) {
                     return inflateError();
                 }
                 std::vector<GlyphRecord> records;
@@ -107,18 +91,31 @@ namespace kr::data {
                 if (font.atlasWidth > m_limits.maxAtlasSide || font.atlasHeight > m_limits.maxAtlasSide) {
                     return FntxError::LimitExceeded;
                 }
+                if (atlasCount > 0 && (font.atlasWidth == 0 || font.atlasHeight == 0)) {
+                    return FntxError::InvalidValue;
+                }
 
+                // The atlases are the last thing in the stream, so with FirstOnly the reader simply stops
+                // after atlas 0; glyphs are still validated against the declared atlas count.
+                const std::size_t keptAtlases =
+                    m_atlasSet == FntxAtlasSet::FirstOnly ? std::min<std::size_t>(atlasCount, 1) : atlasCount;
                 const std::size_t atlasBytes =
                     std::size_t{font.atlasWidth} * std::size_t{font.atlasHeight} * 4;
-                font.atlases.resize(atlasCount);
+                font.atlases.resize(keptAtlases);
                 for (auto& atlas : font.atlases) {
-                    if (!readBlock(m_inflater, atlas, atlasBytes)) {
+                    if (!m_inflater.readInto(atlas, atlasBytes)) {
                         return inflateError();
                     }
                 }
 
                 font.glyphs.reserve(records.size());
                 for (const GlyphRecord& record : records) {
+                    if (record.glyph.atlasIndex >= atlasCount) {
+                        return FntxError::InvalidValue;
+                    }
+                    if (record.glyph.atlasIndex >= keptAtlases) {
+                        continue;
+                    }
                     FntxGlyph glyph = record.glyph;
                     if (!placeGlyph(record, font, glyph)) {
                         return FntxError::InvalidValue;
@@ -157,9 +154,6 @@ namespace kr::data {
             }
 
             static bool placeGlyph(const GlyphRecord& record, const FntxFont& font, FntxGlyph& glyph) {
-                if (glyph.atlasIndex >= font.atlases.size()) {
-                    return false;
-                }
                 const std::int64_t x1 = toPixelEdge(record.u1, font.atlasWidth);
                 const std::int64_t y1 = toPixelEdge(record.v1, font.atlasHeight);
                 const std::int64_t x2 = toPixelEdge(record.u2, font.atlasWidth);
@@ -175,6 +169,7 @@ namespace kr::data {
             }
 
             ZlibInflater m_inflater;
+            FntxAtlasSet m_atlasSet;
             FntxLimits m_limits;
         };
 
@@ -211,9 +206,10 @@ namespace kr::data {
         return "unknown error";
     }
 
-    FntxReadResult parseFntx(std::span<const std::byte> fileBytes, const FntxLimits& limits) {
+    FntxReadResult parseFntx(std::span<const std::byte> fileBytes, FntxAtlasSet atlasSet,
+                             const FntxLimits& limits) {
         FntxReadResult result;
-        FontParser parser(fileBytes, limits);
+        FontParser parser(fileBytes, atlasSet, limits);
         result.error = parser.parse(result.font);
         if (!result.ok()) {
             result.font = {};
@@ -221,7 +217,8 @@ namespace kr::data {
         return result;
     }
 
-    FntxReadResult readFntx(const std::filesystem::path& path, const FntxLimits& limits) {
+    FntxReadResult readFntx(const std::filesystem::path& path, FntxAtlasSet atlasSet,
+                            const FntxLimits& limits) {
         FntxReadResult failure;
         failure.error = FntxError::CannotReadFile;
 
@@ -239,7 +236,7 @@ namespace kr::data {
         if (static_cast<std::size_t>(stream.gcount()) != bytes.size()) {
             return failure;
         }
-        return parseFntx(bytes, limits);
+        return parseFntx(bytes, atlasSet, limits);
     }
 
 }

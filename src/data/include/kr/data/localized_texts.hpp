@@ -12,7 +12,8 @@
 namespace kr::data {
 
     // Language lookup order of KaM Remake: the chosen language, its fallback from locales.txt (only
-    // cze <-> svk have one), then English. Codes are not repeated. Empty when `languageCode` is not listed.
+    // cze <-> svk have one), then English. Codes are not repeated, and a fallback or English missing from
+    // locales.txt is left out. Empty when `languageCode` is not listed.
     [[nodiscard]] std::vector<std::string> languageChain(const LocaleList& locales,
                                                          std::string_view languageCode);
 
@@ -38,7 +39,7 @@ namespace kr::data {
         None,
         CannotReadLocales, // <dataDir>/locales.txt missing or unreadable
         UnknownLanguage,   // the code is not listed in locales.txt
-        CannotReadLibrary, // a text.<code>.libx of the language chain is missing or unreadable
+        CannotReadLibrary, // text.<code>.libx of the chosen language is missing or unreadable
     };
 
     [[nodiscard]] std::string_view toString(LocalizedTextsError error) noexcept;
@@ -52,7 +53,8 @@ namespace kr::data {
     };
 
     // Loads the texts of `languageCode` from a KaM Remake `data` directory: locales.txt and, for every
-    // language of its chain, text/text.<code>.libx.
+    // language of its chain, text/text.<code>.libx. Only the chosen language's file is required; missing
+    // files of the fallback languages are skipped, as in Remake.
     [[nodiscard]] LocalizedTextsResult loadLocalizedTexts(const std::filesystem::path& dataDir,
                                                           std::string_view languageCode);
 

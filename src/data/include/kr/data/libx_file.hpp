@@ -63,7 +63,8 @@ namespace kr::data {
 
     // `locales.txt`: `Code, Title, Codepage, FullFonts, FlagSpriteID, FallbackLocale, TranslatorCredit` per
     // line (the last field takes the rest of the line). Lines shorter than 3 characters, starting with `//`
-    // or with fewer than 7 fields are skipped.
+    // or with fewer than 7 fields are skipped, and so are lines whose code, or non-empty fallback code, is
+    // not three lower-case letters (the code becomes part of a file name).
     struct LocaleList {
         std::vector<LocaleInfo> locales;
 

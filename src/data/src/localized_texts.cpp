@@ -24,8 +24,13 @@ namespace kr::data {
         }
         std::vector<std::string> chain;
         appendOnce(chain, chosen->code);
-        appendOnce(chain, chosen->fallbackCode);
-        appendOnce(chain, kDefaultLanguage);
+        // Like Remake, only locales listed in locales.txt join the chain; the code ends up in a file path.
+        if (locales.find(chosen->fallbackCode) != nullptr) {
+            appendOnce(chain, chosen->fallbackCode);
+        }
+        if (locales.find(kDefaultLanguage) != nullptr) {
+            appendOnce(chain, kDefaultLanguage);
+        }
         return chain;
     }
 
@@ -82,6 +87,10 @@ namespace kr::data {
             const std::filesystem::path path = dataDir / "text" / ("text." + code + ".libx");
             LibxReadResult library = readLibx(path);
             if (!library.ok()) {
+                // Only the chosen language is required; Remake skips missing files of the later languages.
+                if (!libraries.empty()) {
+                    continue;
+                }
                 result.error = LocalizedTextsError::CannotReadLibrary;
                 result.detail = path.string();
                 return result;

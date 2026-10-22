@@ -80,12 +80,32 @@ TEST_CASE("parseLocales reads the seven fields and skips junk lines", "[data][li
     CHECK(list.find("vie") == nullptr);
 }
 
+TEST_CASE("parseLocales skips lines whose codes are not three lower-case letters", "[data][libx]") {
+    const auto list = parseLocales("../a, Path,   1250, 0, 1, ,    X\n"
+                                   "PL,  Upper,  1250, 0, 2, ,    X\n"
+                                   "abcd, Long,  1250, 0, 3, ,    X\n"
+                                   "ab1, Digit,  1250, 0, 4, ,    X\n"
+                                   "pol, BadFb,  1250, 0, 5, ../x, X\n"
+                                   "cze, Czech,  1250, 0, 6, svk, X\n"
+                                   "eng, English, 1252, 0, 7, ,   X\n");
+    REQUIRE(list.locales.size() == 2);
+    CHECK(list.locales[0].code == "cze");
+    CHECK(list.locales[1].code == "eng");
+}
+
 TEST_CASE("languageChain is language, its fallback, English", "[data][libx]") {
     const auto list = parseLocales(kLocales);
     CHECK(languageChain(list, "pol") == std::vector<std::string>{"pol", "eng"});
     CHECK(languageChain(list, "cze") == std::vector<std::string>{"cze", "svk", "eng"});
     CHECK(languageChain(list, "eng") == std::vector<std::string>{"eng"});
     CHECK(languageChain(list, "xxx").empty());
+}
+
+TEST_CASE("languageChain leaves out a fallback or English missing from locales.txt", "[data][libx]") {
+    const auto list = parseLocales("cze, Czech, 1250, 0, 49, svk, A\n"
+                                   "pol, Polish, 1250, 0, 47, , B\n");
+    CHECK(languageChain(list, "cze") == std::vector<std::string>{"cze"});
+    CHECK(languageChain(list, "pol") == std::vector<std::string>{"pol"});
 }
 
 TEST_CASE("LocalizedTexts falls through the chain and ends with the visible error text", "[data][libx]") {

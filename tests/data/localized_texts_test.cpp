@@ -107,13 +107,29 @@ TEST_CASE("loadLocalizedTexts names the file or language it fails on", "[data][l
         CHECK(result.error == LocalizedTextsError::UnknownLanguage);
         CHECK(result.detail == "vie");
     }
-    SECTION("library of the chain missing") {
+    SECTION("library of the chosen language missing") {
         dir.write("locales.txt", kLocales);
-        dir.writeLibx("pol", "1:x\n");
-        const auto result = loadLocalizedTexts(dir.path(), "pol"); // no English file
+        dir.writeLibx("eng", "1:x\n");
+        const auto result = loadLocalizedTexts(dir.path(), "pol"); // no Polish file
         CHECK(result.error == LocalizedTextsError::CannotReadLibrary);
         CHECK_FALSE(result.detail.empty());
     }
+}
+
+TEST_CASE("loadLocalizedTexts skips missing files of the later languages", "[data][libx]") {
+    const DataDir dir;
+    dir.write("locales.txt", kLocales);
+    dir.writeLibx("pol", "1:Polish one\n");
+
+    const auto pol = loadLocalizedTexts(dir.path(), "pol"); // no English file
+    REQUIRE(pol.ok());
+    CHECK(pol.texts.text(1) == "Polish one");
+    CHECK(pol.texts.find(2) == nullptr);
+
+    dir.writeLibx("cze", "1:Czech one\n"); // svk and English files absent
+    const auto cze = loadLocalizedTexts(dir.path(), "cze");
+    REQUIRE(cze.ok());
+    CHECK(cze.texts.text(1) == "Czech one");
 }
 
 TEST_CASE("KaM Remake serf unit name is text 58 in Polish and English", "[data][libx][kam-remake]") {
@@ -126,6 +142,7 @@ TEST_CASE("KaM Remake serf unit name is text 58 in Polish and English", "[data][
     const auto pol = loadLocalizedTexts(dataDir, "pol");
     REQUIRE(pol.ok());
     CHECK(pol.texts.text(58) == "Pomocnik");
+    CHECK(pol.texts.text(72) == "Żołdak");
 
     const auto eng = loadLocalizedTexts(dataDir, "eng");
     REQUIRE(eng.ok());

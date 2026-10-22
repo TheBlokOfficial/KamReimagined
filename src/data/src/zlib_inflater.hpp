@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace kr::data {
 
@@ -31,6 +32,10 @@ namespace kr::data {
 
         // Fills `destination` completely; returns false (and records the error) if that is impossible.
         bool read(std::span<std::byte> destination) noexcept;
+
+        // Inflates exactly `count` bytes into `out`, replacing its contents. The buffer grows in pieces, so a
+        // corrupt size field cannot make the caller allocate much more than the stream really holds.
+        bool readInto(std::vector<std::uint8_t>& out, std::size_t count);
 
         [[nodiscard]] InflateError error() const noexcept { return m_error; }
 

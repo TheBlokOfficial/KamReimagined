@@ -11,6 +11,7 @@
 #include <vector>
 
 using kr::core::BinaryWriter;
+using kr::data::FntxAtlasSet;
 using kr::data::FntxError;
 using kr::data::parseFntx;
 using kr::data::readFntx;
@@ -32,7 +33,8 @@ namespace {
     constexpr std::uint16_t kAtlasSide = 16;
 
     std::vector<std::byte> buildPayload(const std::vector<TestGlyph>& glyphs, std::uint8_t atlasCount,
-                                        std::byte magicFirst = std::byte{'F'}) {
+                                        std::byte magicFirst = std::byte{'F'},
+                                        std::uint16_t atlasSide = kAtlasSide) {
         BinaryWriter w;
         w.writeU8(static_cast<std::uint8_t>(magicFirst));
         w.writeU8('N');
@@ -60,10 +62,10 @@ namespace {
             }
         }
         w.writeU8(atlasCount);
-        w.writeU16(kAtlasSide);
-        w.writeU16(kAtlasSide);
+        w.writeU16(atlasSide);
+        w.writeU16(atlasSide);
         for (std::size_t atlas = 0; atlas < atlasCount; ++atlas) {
-            for (std::size_t i = 0; i < std::size_t{kAtlasSide} * kAtlasSide * 4; ++i) {
+            for (std::size_t i = 0; i < std::size_t{atlasSide} * atlasSide * 4; ++i) {
                 w.writeU8(static_cast<std::uint8_t>(atlas * 100 + i % 7));
             }
         }
@@ -170,7 +172,41 @@ TEST_CASE("parseFntx rejects damaged files with a specific error", "[data][fntx]
     SECTION("atlas larger than the limit") {
         kr::data::FntxLimits limits;
         limits.maxAtlasSide = 8;
-        CHECK(parseFntx(compress(buildPayload(glyphs, 1)), limits).error == FntxError::LimitExceeded);
+        CHECK(parseFntx(compress(buildPayload(glyphs, 1)), FntxAtlasSet::All, limits).error ==
+              FntxError::LimitExceeded);
+    }
+    SECTION("atlases of zero size") {
+        CHECK(parseFntx(compress(buildPayload(glyphs, 1, std::byte{'F'}, 0))).error ==
+              FntxError::InvalidValue);
+    }
+}
+
+TEST_CASE("parseFntx with FirstOnly keeps atlas 0 and drops the glyphs of the others", "[data][fntx]") {
+    const std::vector<TestGlyph> glyphs = {glyphAt(0, 0, 0, 0, 5, 7), glyphAt(65, 0, 5, 3, 6, 8),
+                                           glyphAt(1046, 1, 9, 5, 7, 9)};
+
+    SECTION("synthetic font with two atlases") {
+        const auto result = parseFntx(compress(buildPayload(glyphs, 2)), FntxAtlasSet::FirstOnly);
+        REQUIRE(result.ok());
+        REQUIRE(result.font.atlases.size() == 1);
+        CHECK(result.font.atlases[0][8] == 1);
+        REQUIRE(result.font.glyphs.size() == 2);
+        CHECK(result.font.findGlyph(U'A') != nullptr);
+        CHECK(result.font.findGlyph(U'Ж') == nullptr);
+        for (const auto& glyph : result.font.glyphs) {
+            CHECK(glyph.atlasIndex == 0);
+        }
+    }
+    SECTION("the data of the skipped atlases is not needed") {
+        auto payload = buildPayload(glyphs, 2);
+        payload.resize(payload.size() - 10); // cuts into atlas 1
+        const auto compressed = compress(payload);
+        CHECK(parseFntx(compressed, FntxAtlasSet::FirstOnly).ok());
+        CHECK(parseFntx(compressed, FntxAtlasSet::All).error == FntxError::TruncatedData);
+    }
+    SECTION("glyphs are still checked against the declared atlas count") {
+        CHECK(parseFntx(compress(buildPayload({glyphAt(65, 2, 0, 0, 6, 8)}, 2)), FntxAtlasSet::FirstOnly)
+                  .error == FntxError::InvalidValue);
     }
 }
 

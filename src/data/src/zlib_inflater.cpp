@@ -12,6 +12,9 @@ namespace kr::data {
     namespace {
         // zlib counts bytes in uInt; larger buffers are handed over in pieces of at most this size.
         constexpr std::size_t kMaxZlibChunk = std::numeric_limits<uInt>::max();
+
+        // readInto() grows its buffer in pieces of this size.
+        constexpr std::size_t kReadChunk = std::size_t{1} << 20;
     }
 
     struct ZlibInflater::Stream {
@@ -84,6 +87,18 @@ namespace kr::data {
             }
         }
         return m_error == InflateError::None;
+    }
+
+    bool ZlibInflater::readInto(std::vector<std::uint8_t>& out, std::size_t count) {
+        out.clear();
+        while (out.size() < count) {
+            const std::size_t offset = out.size();
+            out.resize(offset + std::min(kReadChunk, count - offset));
+            if (!read(std::as_writable_bytes(std::span(out).subspan(offset)))) {
+                return false;
+            }
+        }
+        return true;
     }
 
 }

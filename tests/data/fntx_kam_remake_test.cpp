@@ -13,6 +13,7 @@
 
 namespace fs = std::filesystem;
 
+using kr::data::FntxAtlasSet;
 using kr::data::FntxFont;
 using kr::data::FntxGlyph;
 using kr::data::readFntx;
@@ -46,5 +47,24 @@ TEST_CASE("KaM Remake UI fonts parse and every glyph rectangle matches its width
             INFO("code point " << glyph.codePoint);
             CHECK(glyph.atlasWidth == glyph.width);
         }
+    }
+}
+
+TEST_CASE("KaM Remake outline font in FirstOnly mode keeps one atlas with the Polish letters",
+          "[data][fntx][kam-remake]") {
+    const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (dir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR not set");
+    }
+
+    const auto result =
+        readFntx(fs::path(dir) / "data" / "gfx" / "fonts" / "outline.fntx", FntxAtlasSet::FirstOnly);
+    REQUIRE(result.ok());
+    CHECK(result.font.atlases.size() == 1);
+    for (const char32_t c : std::u32string_view(U"ąćęłńóśźżĄĆĘŁŃÓŚŹŻAaz")) {
+        INFO("code point " << static_cast<std::uint32_t>(c));
+        const FntxGlyph* glyph = result.font.findGlyph(c);
+        REQUIRE(glyph != nullptr);
+        CHECK(glyph->atlasIndex == 0);
     }
 }

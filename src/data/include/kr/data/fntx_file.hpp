@@ -51,7 +51,9 @@ namespace kr::data {
         // Distance between two text lines.
         [[nodiscard]] int lineHeight() const noexcept { return int{baseHeight} + int{lineSpacing}; }
 
-        // nullptr when the font has no glyph for `codePoint` (also for code points above U+FFFF).
+        // nullptr when the font has no glyph for `codePoint` (also for code points above U+FFFF). Text layout
+        // handles space, '|', tab and '\n' before calling this: a space advances by `wordSpacing` and has no
+        // glyph of its own.
         [[nodiscard]] const FntxGlyph* findGlyph(char32_t codePoint) const noexcept;
 
         // KaM Remake draws characters missing from a font as glyph 0 (the replacement box). Returns that
@@ -65,7 +67,7 @@ namespace kr::data {
         CorruptStream,  // zlib rejected the compressed data
         TruncatedData,  // the (compressed or decompressed) data ends before the content it declares
         BadMagic,       // decompressed data does not start with "FNTX"
-        InvalidValue,   // glyph points at a missing atlas or outside it, or no atlas size
+        InvalidValue,   // glyph points at an undeclared atlas or outside it, or atlases of zero size
         LimitExceeded,  // atlas size or total decompressed size above FntxLimits
     };
 
@@ -73,7 +75,17 @@ namespace kr::data {
     // fonts of the KaM Remake release (checked by the opt-in real-data test).
     struct FntxLimits {
         std::uint16_t maxAtlasSide = 8192;
-        std::size_t maxDecompressedBytes = std::size_t{1} << 29;
+        std::size_t maxDecompressedBytes = std::size_t{1} << 27; // 128 MiB
+    };
+
+    // Which atlases of the file to load. KaM Remake loads every atlas only for locales with
+    // LocaleInfo::needsFullFonts (its LoadFullFonts setting, off by default); otherwise it keeps atlas 0,
+    // which holds the glyphs of the Latin-based locales such as `pol` and `eng`. Callers pick the mode from
+    // LocaleInfo::needsFullFonts of the chosen locale. FirstOnly skips the glyphs of the other atlases, so
+    // every kept glyph has atlasIndex 0.
+    enum class FntxAtlasSet : std::uint8_t {
+        All,
+        FirstOnly,
     };
 
     [[nodiscard]] std::string_view toString(FntxError error) noexcept;
@@ -88,9 +100,12 @@ namespace kr::data {
 
     // Parses a whole .fntx file held in memory.
     [[nodiscard]] FntxReadResult parseFntx(std::span<const std::byte> fileBytes,
+                                           FntxAtlasSet atlasSet = FntxAtlasSet::All,
                                            const FntxLimits& limits = {});
 
     // Reads `path` from disk and parses it.
-    [[nodiscard]] FntxReadResult readFntx(const std::filesystem::path& path, const FntxLimits& limits = {});
+    [[nodiscard]] FntxReadResult readFntx(const std::filesystem::path& path,
+                                          FntxAtlasSet atlasSet = FntxAtlasSet::All,
+                                          const FntxLimits& limits = {});
 
 }
