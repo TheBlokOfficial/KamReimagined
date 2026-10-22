@@ -54,10 +54,13 @@ namespace kr::sim {
         TilePos from;
         RouteGoal goal;
         Passability passability = Passability::Walk;
+        // KaM Remake palAvoidByMovementCost (interaction row 6): a tile held by a busy unit (Unit::isBusy)
+        // costs pathCost.locked more to enter.
+        bool avoidLocked = false;
     };
 
-    // Everything a route depends on. Costs are movement.json `pathCost`; `locked` and `offRoad` wait for the
-    // avoiding walks (interactions) and road-only queries.
+    // Everything a route depends on. Costs are movement.json `pathCost`; `offRoad` waits for road-only
+    // queries.
     struct PathView {
         const PassabilityCache& passability;
         const UnitOccupancy& occupancy;
@@ -79,7 +82,8 @@ namespace kr::sim {
         // The cheapest route from `query.from` to a tile of `query.goal`, or none when WalkConnect shows that
         // no such tile is reachable (then no node is expanded), the start is outside the map or the costs are
         // empty. Steps cost pathCost straight / diagonal, +unit for entering a tile held by a unit that is
-        // not walking; the target tile itself never gets a penalty. Of the goal tiles the route ends on the
+        // not walking, +locked more with `avoidLocked` when that unit is busy; the target tile itself never
+        // gets a penalty. Of the goal tiles the route ends on the
         // one with the least cost plus octile estimate to the target, as KaM Remake's A* does. Ties: straight
         // steps first, diagonals at the end of the route (ADR-0009 pkt 8).
         [[nodiscard]] std::optional<Route> findRoute(const PathView& view, const RouteQuery& query);
