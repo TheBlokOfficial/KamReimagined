@@ -20,14 +20,14 @@ namespace kr::sim {
         // the check is an empty hook; the fight ADR moves it into movement.json with the check itself.
         constexpr std::uint32_t kEnemyCheckEvery = 6;
 
-        // KaM Remake's CanBeInterrupted for a walk: on a node and not in an exchange. A locked stay is not
-        // interruptible; other actions count as interruptible here, the fight ADR adds its own.
+        // KaM Remake's CanBeInterrupted for a walk: on a node and without an agreed exchange. A locked stay
+        // is not interruptible; other actions count as interruptible here, the fight ADR adds its own.
         [[nodiscard]] bool canBeInterrupted(const Unit& unit) noexcept {
             if (const auto* stay = std::get_if<StayAction>(&unit.action)) {
                 return !stay->locked;
             }
-            return !std::holds_alternative<WalkAction>(unit.action) ||
-                   (!unit.isStepping() && !unit.exchanging);
+            const auto* walk = std::get_if<WalkAction>(&unit.action);
+            return walk == nullptr || (!unit.isStepping() && (walk->flags & WalkAction::kDoExchange) == 0);
         }
 
     }

@@ -120,14 +120,12 @@ namespace kr::sim {
         InteractionStatus status = InteractionStatus::None;
         std::uint8_t flags = 0;
 
-        // The step at routeIndex has started: the wait on the node is over. A pushed walk stays pushed to
-        // its end, since its row (checkPushed) acts on every node.
+        // The step at routeIndex has started: the wait on the node is over. The status stays, as in KaM
+        // Remake: only an exchange and a new walk reset it, so a Waiting walker that waits without counting
+        // (rows 0a-0c) is still Waiting, and a pushed walk stays pushed to its end.
         void stepTaken() noexcept {
             ++routeIndex;
             interactionCount = 0;
-            if (status != InteractionStatus::Pushed) {
-                status = InteractionStatus::None;
-            }
             flags = static_cast<std::uint8_t>(flags & ~kDoExchange);
         }
 

@@ -50,6 +50,15 @@ namespace kr::sim {
             return std::nullopt;
         }
 
+        // The wait count that decides (InteractionContext::highest).
+        [[nodiscard]] std::uint16_t decidingCount(const WalkAction& walk,
+                                                  const WalkAction* opponentWalk) noexcept {
+            const bool destBlocked = (walk.flags & WalkAction::kDestBlocked) != 0;
+            return opponentWalk != nullptr && !destBlocked
+                       ? std::max(walk.interactionCount, opponentWalk->interactionCount)
+                       : walk.interactionCount;
+        }
+
         // KaM Remake's forced exchange: `tile`, a neighbour of the waiting unit, goes to the front of its
         // route; then straight on to the route's next node when that is one step from `tile`, else back to
         // the unit's own tile first. False when the route has no room.
@@ -92,7 +101,6 @@ namespace kr::sim {
         const EntityId<Unit> opponentId = occupant == 0 ? EntityId<Unit>{} : m_units.idAt(occupant - 1);
         Unit* opponent = opponentId.empty() ? nullptr : m_units.get(opponentId);
         WalkAction* opponentWalk = opponent != nullptr ? std::get_if<WalkAction>(&opponent->action) : nullptr;
-        const bool destBlocked = (walk.flags & WalkAction::kDestBlocked) != 0;
         InteractionContext context{
             .id = id,
             .unit = unit,
@@ -102,9 +110,7 @@ namespace kr::sim {
             .opponentId = opponentId,
             .opponent = opponent,
             .opponentWalk = opponentWalk,
-            .highest = opponentWalk != nullptr && !destBlocked
-                           ? std::max(walk.interactionCount, opponentWalk->interactionCount)
-                           : walk.interactionCount,
+            .highest = decidingCount(walk, opponentWalk),
         };
         for (const auto row : kRows) {
             if ((this->*row)(context) == InteractionResult::Wait) {
@@ -125,11 +131,34 @@ namespace kr::sim {
     }
 
     // 0b, without counting: the tile is reserved by a unit not on it yet, by KaM Remake's rounded position
-    // (Unit::logicalTile). With no unit at all only the vertex blocks, and 0a waits then.
+    // (Unit::logicalTile). KaM Remake looks for the opponent by that position in the 3x3 around the tile, so
+    // a unit still stepping off the tile (before half its step) is the opponent then, and counts. With no
+    // unit at all only the vertex blocks, and 0a waits then.
     World::InteractionResult World::waitReserved(InteractionContext& context) {
-        return context.opponent == nullptr || context.opponent->logicalTile() != context.target
-                   ? InteractionResult::Wait
-                   : InteractionResult::Pass;
+        if (context.opponent == nullptr) {
+            return InteractionResult::Wait;
+        }
+        if (context.opponent->logicalTile() == context.target) {
+            return InteractionResult::Pass;
+        }
+        // The unit leaving the tile holds its next tile, one of the target's neighbours, until it arrives.
+        for (std::int32_t index = 0; index < kDirectionCount; ++index) {
+            const TilePos around = neighbour(context.target, static_cast<Direction>(index));
+            if (!m_occupancy.contains(around) || m_occupancy.isFree(around)) {
+                continue;
+            }
+            const EntityId<Unit> leavingId = m_units.idAt(m_occupancy.occupantAt(around) - 1);
+            Unit* leaving = m_units.get(leavingId);
+            if (leaving != nullptr && leaving->tile == context.target &&
+                leaving->logicalTile() == context.target) {
+                context.opponentId = leavingId;
+                context.opponent = leaving;
+                context.opponentWalk = std::get_if<WalkAction>(&leaving->action);
+                context.highest = decidingCount(context.walk, context.opponentWalk);
+                return InteractionResult::Pass;
+            }
+        }
+        return InteractionResult::Wait;
     }
 
     // 0c, without counting: animals are neither pushed nor exchanged with, so a person waits until the
@@ -171,12 +200,15 @@ namespace kr::sim {
         return InteractionResult::Wait;
     }
 
-    // 8: no solution this tick, and every such tick counts. Blocked long, or with its goal blocked, the
-    // walker reports Waiting, so others may force an exchange with it.
+    // 8: no solution this tick, and every such tick counts. The walker reports Trying, or Waiting once
+    // blocked long or with its goal blocked, so others may force an exchange with it.
     World::InteractionResult World::markWaiting(InteractionContext& context) {
         WalkAction& walk = context.walk;
-        if (walk.interactionCount >= m_unitDefinitions.interaction.waiting ||
-            (walk.flags & WalkAction::kDestBlocked) != 0) {
+        const bool destBlocked = (walk.flags & WalkAction::kDestBlocked) != 0;
+        if (!destBlocked) {
+            walk.status = InteractionStatus::Trying;
+        }
+        if (walk.interactionCount >= m_unitDefinitions.interaction.waiting || destBlocked) {
             walk.status = InteractionStatus::Waiting;
         }
         // Saturates: a walker with its goal blocked waits without limit.
@@ -225,6 +257,7 @@ namespace kr::sim {
             stepper.stepTotal = total;
             stepper.exchanging = true;
             steps.stepTaken();
+            steps.status = InteractionStatus::None;
         };
         begin(unit, walk, direction, ticks);
         begin(*partner, *theirs, back, partnerTotal);

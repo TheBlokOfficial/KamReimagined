@@ -259,14 +259,16 @@ namespace kr::sim {
     }
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, an unlocked stay is interrupted;
-    // any other action keeps the order waiting.
+    // any other action keeps the order waiting. A walk that has agreed to an exchange keeps it: the order
+    // waits for the swap, and a step in progress, the exchange step too, is redirected at its node.
     void World::takeMemberOrder(EntityId<Unit> id, Unit& unit) {
         auto* order = std::get_if<MemberOrderTask>(&unit.task);
         if (order == nullptr || order->pending == PendingOrder::None) {
             return;
         }
         const auto* stay = std::get_if<StayAction>(&unit.action);
-        const bool walking = std::holds_alternative<WalkAction>(unit.action) && !unit.exchanging;
+        const auto* walk = std::get_if<WalkAction>(&unit.action);
+        const bool walking = walk != nullptr && (walk->flags & WalkAction::kDoExchange) == 0;
         if (!walking && (stay == nullptr || stay->locked)) {
             return;
         }
