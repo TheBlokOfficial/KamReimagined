@@ -125,6 +125,25 @@ namespace kr::sim {
         return true;
     }
 
+    bool World::canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept {
+        const Group* group = m_groups.get(id);
+        if (group == nullptr || !m_groups.isAlive(id) || !m_terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        const Unit* leader = m_units.get(group->members.front());
+        if (leader == nullptr) {
+            return false;
+        }
+        const Passability passability = passabilityOf(leader->type);
+        const TilePos from = leader->next;
+        if (!m_passability.passable(from.x, from.y, passability) ||
+            !m_passability.passable(tile.x, tile.y, passability)) {
+            return false;
+        }
+        return m_passability.walkConnectAt(tile.x, tile.y, passability) ==
+               m_passability.walkConnectAt(from.x, from.y, passability);
+    }
+
     bool World::orderGroupHalt(EntityId<Group> id) {
         Group* group = m_groups.get(id);
         if (group == nullptr || !m_groups.isAlive(id)) {
