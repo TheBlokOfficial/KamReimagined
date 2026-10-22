@@ -44,7 +44,7 @@ Skróty ścieżek: `WT` = `units/actions/KM_UnitActionWalkTo.pas`, `U` = `units/
 
 - **Observable** Pozycja rysowania = `PositionF + (-0.5, -0.4) + Slide` (`UNIT_OFF_X/Y`: `RU:188-189`; `U:503-504`). `PositionF` zmienia się płynnie co tick, bez przesunięć bocznych przy zwykłym chodzie.
 - **Observable** `Slide` jest niezerowy tylko gdy `IsExchanging` (wymiana miejsc z drugą jednostką), do końca tego kroku (flaga zdejmowana przy przybyciu: `WT:1191`). Jednostki przechodzą "przez siebie", ale graficznie mijają się bokiem (komentarz `WT:789`).
-- **Observable** Skala: `CELL_SIZE_PX = 40` (`common/KM_Defaults.pas:13`). Indeks tabeli `pixelPos = Round(postęp_na_osi * 40 * sqrt(d))`, `d=1` prosty, `d=2` przekątna. Przesunięcie w kaflach = `wartość/40`; X: `+dY*tab/40`, Y: `-dX*tab/40` (przesunięcie prostopadłe do ruchu, po prawej stronie kierunku jazdy w układzie ekranu) (`U:2318-2349`, `U:2352-2388`).
+- **Observable** Skala: `CELL_SIZE_PX = 40` (`common/KM_Defaults.pas:13`). Indeks tabeli `pixelPos = Round(postęp_na_osi * 40 * sqrt(d))`, `d=1` prosty, `d=2` przekątna. Przesunięcie w kaflach = `wartość/40`; X: `+dY*tab/40`, Y: `-dX*tab/40` (przesunięcie prostopadłe do ruchu, po lewej stronie kierunku jazdy na ekranie, gdzie y rośnie w dół; potwierdzone w code review W8c) (`U:2318-2349`, `U:2352-2388`).
 
 Tabela `SLIDE_LOOKUP` (piksele, "dzwonowa", ręcznie strojona; `U:410-417`):
 
