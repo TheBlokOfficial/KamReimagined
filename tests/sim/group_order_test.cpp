@@ -690,6 +690,105 @@ TEST_CASE("A group order command runs only from the hand that owns the group", "
     CHECK(groupOf(world, id).direction == Direction::E);
 }
 
+namespace {
+
+    // Abyss on the vertex rectangle [x0, x1] x [y0, y1], applied by one tick.
+    void abyss(World& world, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1) {
+        for (std::int32_t y = y0; y <= y1; ++y) {
+            for (std::int32_t x = x0; x <= x1; ++x) {
+                world.enqueue(kr::sim::SetVertexKind{.x = x, .y = y, .kind = kr::sim::TerrainKind::Abyss});
+            }
+        }
+        world.tick();
+    }
+
+}
+
+// ADR-0010 pkt 10, group-orders.md Q3 (CanWalkTo(target, 0)): the target is a tile of the map.
+TEST_CASE("canGroupWalkTo is false for a target off the map", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{3, 3}});
+    CHECK(world.canGroupWalkTo(id, {15, 15}));
+    CHECK_FALSE(world.canGroupWalkTo(id, {-1, 3}));
+    CHECK_FALSE(world.canGroupWalkTo(id, {3, -1}));
+    CHECK_FALSE(world.canGroupWalkTo(id, {16, 3})); // a vertex orderGroupWalk takes, not a tile
+    CHECK_FALSE(world.canGroupWalkTo(id, {3, 16}));
+}
+
+TEST_CASE("canGroupWalkTo is false for an impassable target", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{3, 3}});
+    abyss(world, 8, 8, 9, 9);
+    REQUIRE_FALSE(world.passability().passable(8, 8, kr::sim::Passability::Walk));
+    CHECK_FALSE(world.canGroupWalkTo(id, {8, 8}));
+    CHECK(world.canGroupWalkTo(id, {12, 12}));
+}
+
+TEST_CASE("canGroupWalkTo is false for a target in another WalkConnect area", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{3, 8}});
+    abyss(world, 8, 0, 9, 16); // a wall across the map
+    REQUIRE(world.passability().passable(12, 8, kr::sim::Passability::Walk));
+    CHECK_FALSE(world.canGroupWalkTo(id, {12, 8}));
+    CHECK(world.canGroupWalkTo(id, {5, 12}));
+}
+
+TEST_CASE("canGroupWalkTo ignores units on the target and changes nothing", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 2, {{3, 3}, {4, 3}});
+    static_cast<void>(placeGroup(world, Direction::S, 1, {{10, 10}}));              // an ally
+    static_cast<void>(placeGroup(world, Direction::S, 1, {{12, 12}}, /*owner=*/1)); // an enemy
+    const std::uint64_t before = hashOfState(world);
+    CHECK(world.canGroupWalkTo(id, {10, 10}));
+    CHECK(world.canGroupWalkTo(id, {12, 12}));
+    CHECK(world.canGroupWalkTo(id, {4, 3})); // its own member
+    CHECK(world.canGroupWalkTo(id, {3, 3})); // the leader's tile
+    CHECK(hashOfState(world) == before);
+    CHECK(world.orderGroupWalk(id, {10, 10}, std::nullopt, OrderSource::Player));
+}
+
+// KaM Remake RouteCanBeMade: the source tile has to be passable too.
+TEST_CASE("canGroupWalkTo is false while the leader stands on an impassable tile", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{3, 3}});
+    abyss(world, 3, 3, 4, 4);
+    REQUIRE_FALSE(world.passability().passable(3, 3, kr::sim::Passability::Walk));
+    CHECK_FALSE(world.canGroupWalkTo(id, {12, 12}));
+    CHECK_FALSE(world.canGroupWalkTo(id, {3, 3}));
+}
+
+// KaM Remake compares raw WalkConnect ids, and every single-tile island has none (kNoArea).
+TEST_CASE("canGroupWalkTo is true between two single-tile islands", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{2, 2}});
+    for (std::int32_t y = 0; y <= 16; ++y) {
+        for (std::int32_t x = 0; x <= 16; ++x) {
+            const bool island =
+                (x >= 2 && x <= 3 && y >= 2 && y <= 3) || (x >= 12 && x <= 13 && y >= 12 && y <= 13);
+            if (!island) {
+                world.enqueue(kr::sim::SetVertexKind{.x = x, .y = y, .kind = kr::sim::TerrainKind::Abyss});
+            }
+        }
+    }
+    world.tick();
+    for (const TilePos tile : {TilePos{2, 2}, TilePos{12, 12}}) {
+        REQUIRE(world.passability().passable(tile.x, tile.y, kr::sim::Passability::Walk));
+        REQUIRE(world.passability().walkConnectAt(tile.x, tile.y, kr::sim::Passability::Walk) ==
+                kr::sim::kNoArea);
+    }
+    CHECK(world.canGroupWalkTo(id, {12, 12}));
+    CHECK(world.canGroupWalkTo(id, {2, 2}));
+}
+
+TEST_CASE("canGroupWalkTo is false for a group that does not exist", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{3, 3}});
+    CHECK_FALSE(world.canGroupWalkTo(EntityId<Group>{}, {5, 5}));
+    CHECK_FALSE(
+        world.canGroupWalkTo(EntityId<Group>{.slot = id.slot, .generation = id.generation + 1}, {5, 5}));
+    CHECK_FALSE(world.canGroupWalkTo(EntityId<Group>{.slot = id.slot + 1, .generation = 1}, {5, 5}));
+}
+
 // T15 (movement review §8.1): Player (ranged or not in a fight) and not blocked; Ai and Script: ranged or
 // not in a fight; Mission always.
 TEST_CASE("The order gate follows the Remake rule for every source and context", "[sim][group][gate]") {
