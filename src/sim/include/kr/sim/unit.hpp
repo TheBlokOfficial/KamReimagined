@@ -39,6 +39,9 @@ namespace kr::sim {
         data::WalkRules walk;
         // movement.json `group` (ADR-0009 pkt 6). The zero default (no data) never ends a group order.
         data::GroupRules group;
+        // movement.json `interaction` (ADR-0009 pkt 3). The zero default (no data) tries every solution at
+        // once.
+        data::InteractionRules interaction;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);
@@ -72,8 +75,17 @@ namespace kr::sim {
             ar.value(self.locked);
         }
     };
-    // Walking a given route node by node (KaM Remake TKMUnitActionWalkTo, ADR-0009 pkt 2). Only the fields
-    // of walking the route exist yet; the interaction state joins with the interactions.
+    // Where a walker stands in the interactions at a held tile (KaM Remake TKMInteractionStatus, movement
+    // review §5.1). Saved, so values are only ever appended.
+    enum class InteractionStatus : std::uint8_t {
+        None,    // walking, or blocked without a solution yet
+        Pushing, // waits for the unit it pushed to step aside
+        Pushed,  // walks aside for a pusher
+        Trying,  // its push failed
+        Waiting, // blocked long: others may force an exchange with it
+    };
+
+    // Walking a given route node by node (KaM Remake TKMUnitActionWalkTo, ADR-0009 pkt 2, 3).
     struct WalkAction {
         // Bound for the saved route; a route crosses at most a few largest maps.
         static constexpr std::uint32_t kMaxRouteLength = 65535;
@@ -84,6 +96,10 @@ namespace kr::sim {
         // Bound of |target.x| and |target.y| for a walk with a goal: further off the largest map no tile is
         // within kMaxDistance100, and the goal tests' integer lengths stay far from overflow.
         static constexpr std::int32_t kMaxTargetCoordinate = Terrain::kMaxEdge + kMaxDistance100 / 100;
+        // `flags` bits; the others are reserved for the later interactions (movement review §5.2).
+        static constexpr std::uint8_t kDestBlocked = 1U << 0; // a busy unit holds the goal: lowest priority
+        static constexpr std::uint8_t kDoExchange = 1U << 1; // agreed to swap tiles with the next tile's unit
+        static constexpr std::uint8_t kKnownFlags = kDestBlocked | kDoExchange;
 
         [[nodiscard]] static constexpr bool targetInBounds(TilePos target) noexcept {
             return target.x >= -kMaxTargetCoordinate && target.x <= kMaxTargetCoordinate &&
@@ -98,6 +114,22 @@ namespace kr::sim {
         // left of the route (KaM Remake CheckWalkComplete).
         TilePos target;
         std::int32_t distance100 = kNoGoal;
+        // Interaction state (movement review §5.2): ticks blocked on this node by the counting rows, reset
+        // by a step taken.
+        std::uint16_t interactionCount = 0;
+        InteractionStatus status = InteractionStatus::None;
+        std::uint8_t flags = 0;
+
+        // The step at routeIndex has started: the wait on the node is over. A pushed walk stays pushed to
+        // its end, since its row (checkPushed) acts on every node.
+        void stepTaken() noexcept {
+            ++routeIndex;
+            interactionCount = 0;
+            if (status != InteractionStatus::Pushed) {
+                status = InteractionStatus::None;
+            }
+            flags = static_cast<std::uint8_t>(flags & ~kDoExchange);
+        }
 
         friend bool operator==(const WalkAction&, const WalkAction&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -106,10 +138,15 @@ namespace kr::sim {
             ar.value(self.target.x);
             ar.value(self.target.y);
             ar.value(self.distance100);
+            ar.value(self.interactionCount);
+            ar.value(self.status);
+            ar.value(self.flags);
             if constexpr (Ar::kLoading) {
                 ar.check(self.distance100 >= kNoGoal && self.distance100 <= kMaxDistance100);
                 ar.check(self.distance100 == kNoGoal || targetInBounds(self.target));
                 ar.check(self.routeIndex <= self.route.size());
+                ar.check(self.status <= InteractionStatus::Waiting);
+                ar.check((self.flags & ~kKnownFlags) == 0);
                 for (const std::uint8_t code : self.route) {
                     ar.check(code < kDirectionCount);
                 }

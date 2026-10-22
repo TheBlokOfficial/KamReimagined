@@ -12,7 +12,8 @@ namespace kr::sim {
                                     .animal = {},
                                     .pathCost = {},
                                     .walk = {},
-                                    .group = {}};
+                                    .group = {},
+                                    .interaction = {}};
         definitions.stats.reserve(definitions.types.types.size());
         for (const data::UnitTypeDefinition& type : definitions.types.types) {
             definitions.stats.push_back(
