@@ -475,6 +475,70 @@ TEST_CASE("A pending goal survives a save and plays on to the same state hash", 
     CHECK(unitOf(loaded, leader).tile == TilePos{5, 12});
 }
 
+// KaM Remake ChangeWalkTo keeps one pending goal (fNewWalkTo): the newest order replaces an older one that
+// the walk has not planned yet.
+TEST_CASE("A second order while a goal is pending replaces it", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::E, 1, {{3, 8}});
+    const EntityId<Unit> leader = groupOf(world, id).members[0];
+    REQUIRE(world.orderGroupWalk(id, {12, 8}, Direction::E, OrderSource::Player));
+    for (std::uint32_t i = 0; i < 15; ++i) {
+        world.tick();
+    }
+    REQUIRE(world.orderGroupWalk(id, {5, 12}, Direction::S, OrderSource::Player));
+    world.tick();
+    REQUIRE(std::get<WalkAction>(unitOf(world, leader).action).newTarget == TilePos{5, 12});
+    REQUIRE(world.orderGroupWalk(id, {9, 4}, Direction::N, OrderSource::Player));
+    world.tick();
+    CHECK(std::get<WalkAction>(unitOf(world, leader).action).newTarget == TilePos{9, 4});
+    tickUntilDone(world, id);
+    CHECK(unitOf(world, leader).tile == TilePos{9, 4});
+    CHECK(unitOf(world, leader).direction == Direction::N);
+}
+
+// unit-walk.md "Kiedy przeliczana trasa": a re-plan from the node without a route ends the walk on that
+// node; the group's order check then sends the member again, to the closest tile it can reach.
+TEST_CASE("A redirect without a route ends the walk on the node", "[sim][group]") {
+    World world = makeWorld();
+    const EntityId<Group> id = placeGroup(world, Direction::E, 1, {{3, 8}});
+    const EntityId<Unit> leader = groupOf(world, id).members[0];
+    REQUIRE(world.orderGroupWalk(id, {12, 8}, Direction::E, OrderSource::Player));
+    for (std::uint32_t i = 0; i < 15; ++i) {
+        world.tick();
+    }
+    REQUIRE(unitOf(world, leader).next == TilePos{5, 8});
+    REQUIRE(world.orderGroupWalk(id, {5, 12}, Direction::S, OrderSource::Player));
+    // The goal is walled in by the time the walk plans from the node.
+    for (const TilePos vertex : {TilePos{5, 12}, TilePos{6, 12}, TilePos{5, 13}, TilePos{6, 13}}) {
+        world.enqueue(
+            kr::sim::SetVertexKind{.x = vertex.x, .y = vertex.y, .kind = kr::sim::TerrainKind::Abyss});
+    }
+    tickUntilDone(world, id);
+    const Unit& unit = unitOf(world, leader);
+    CHECK(unit.tile != TilePos{5, 12});
+    CHECK(unit.tile.y > 8); // the group's order check sent it on towards the walled slot, as far as it goes
+    CHECK(std::holds_alternative<StayAction>(unit.action));
+    CHECK_FALSE(unit.isStepping());
+}
+
+TEST_CASE("A mid-walk redirect replays to the same state hash", "[sim][group]") {
+    const auto play = [] {
+        World world = makeWorld();
+        const EntityId<Group> id = placeGroup(world, Direction::E, 2, {{3, 8}, {3, 7}, {3, 9}, {2, 8}});
+        std::vector<std::uint64_t> hashes;
+        REQUIRE(world.orderGroupWalk(id, {12, 8}, Direction::E, OrderSource::Player));
+        for (std::uint32_t i = 0; i < 200; ++i) {
+            if (i == 15 || i == 16) {
+                REQUIRE(world.orderGroupWalk(id, {i == 15 ? 5 : 10, 12}, Direction::S, OrderSource::Player));
+            }
+            world.tick();
+            hashes.push_back(hashOfState(world));
+        }
+        return hashes;
+    };
+    CHECK(play() == play());
+}
+
 // group-orders.md Q1: a slot off the map is not exact, so a walking member heads for the closest free tile;
 // with a one-tile search there is none, so its target is the tile it steps onto and it stops there.
 TEST_CASE("A walking member with nowhere to go stops on its next node", "[sim][group]") {
