@@ -18,11 +18,12 @@ option(KR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 if(MINGW)
     add_link_options(-static-libgcc -static-libstdc++)
     # Static winpthread does not link with this toolchain either, so libwinpthread-1.dll is
-    # copied next to the executable instead (see src/app/CMakeLists.txt) and ships with the game.
+    # copied next to the executable instead (see cmake/KrRuntime.cmake) and ships with the game.
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(KrModule)
+include(KrRuntime)
 include(Dependencies)
 
 add_subdirectory(src)
