@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <optional>
 
 namespace kr::game {
@@ -64,9 +65,12 @@ namespace kr::game {
                 x = fromX + (x - fromX) * alpha;
                 y = fromY + (y - fromY) * alpha;
             }
-            return {fifthsOf(x.raw()) + kFootX5, fifthsOf(y.raw()) + kFootY5,
-                    static_cast<data::UnitDirection>(current.direction[slot]), current.animId[slot],
-                    current.animStep[slot]};
+            return {fifthsOf(x.raw()) + kFootX5,
+                    fifthsOf(y.raw()) + kFootY5,
+                    static_cast<data::UnitDirection>(current.direction[slot]),
+                    current.animId[slot],
+                    current.animStep[slot],
+                    (current.flags[slot] & sim::kExchanging) != 0};
         }
 
         const render::SpriteGeometry* geometryOf(std::span<const render::SpriteGeometry> sprites,
@@ -132,6 +136,9 @@ namespace kr::game {
             }
             Pose pose = poseOf(context.world.unitSnapshot(), id, unit, context.alpha);
             const data::UnitTypeTable& types = context.world.unitDefinitions().types;
+            const SlideOffset slide = poseSlide(types.render.slide, unit.tile, unit.next, pose);
+            pose.footX5 += slide.x5;
+            pose.footY5 += slide.y5;
             pose.action = drawnAction(types, unit.type, pose.action, unit.fishCount);
             const data::AnimLoop& loop = record->anim(pose.action, pose.direction);
             const std::uint8_t stillFrame =
@@ -326,6 +333,37 @@ namespace kr::game {
             return types.render.fishAction(fishCount);
         }
         return action;
+    }
+
+    SlideOffset exchangeSlide(const data::SlideTable& table, sim::TilePos tile, sim::TilePos next,
+                              std::int32_t progress5) {
+        const std::int32_t dx = (next.x > tile.x) - (next.x < tile.x);
+        const std::int32_t dy = (next.y > tile.y) - (next.y < tile.y);
+        if (dx == 0 && dy == 0) {
+            return {};
+        }
+        // Round(progress * 40 * sqrt(d)) with d = 1 straight, 2 diagonal; progress5 / 5 is progress * 40.
+        constexpr std::int64_t kMicro = 1'000'000;
+        constexpr std::int64_t kSqrt2Micro = 1'414'214;
+        const bool diagonal = dx != 0 && dy != 0;
+        const std::int64_t num = std::clamp(progress5, 0, kTileFifths) * (diagonal ? kSqrt2Micro : kMicro);
+        const auto index =
+            static_cast<std::int32_t>(floorDiv(2 * num + kScale * kMicro, 2 * kScale * kMicro));
+        // Perpendicular to the step, on the unit's left on screen (y grows down): x += dy * pixels,
+        // y -= dx * pixels.
+        const std::int32_t pixels5 = table.pixels(diagonal, index) * kScale;
+        return {dy * pixels5, -dx * pixels5};
+    }
+
+    SlideOffset poseSlide(const data::SlideTable& table, sim::TilePos tile, sim::TilePos next,
+                          const UnitPose& pose) {
+        if (!pose.exchanging || tile == next) {
+            return {};
+        }
+        // The drawn feet minus the start tile's feet: how far along the step, on the axis that changes.
+        const std::int32_t along = next.x != tile.x ? pose.footX5 - kFootX5 - tile.x * kTileFifths
+                                                    : pose.footY5 - kFootY5 - tile.y * kTileFifths;
+        return exchangeSlide(table, tile, next, std::abs(along));
     }
 
     UnitPose unitPose(const sim::UnitSnapshotView& snapshot, sim::EntityId<sim::Unit> id,

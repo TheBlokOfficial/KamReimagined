@@ -425,6 +425,118 @@ TEST_CASE("Units move alpha of the way from the previous to the current snapshot
     CHECK(kr::game::unitPose(snapshot, {5, 3}, unit, Fixed{}).footX5 == 9 * 200 + 100);
 }
 
+TEST_CASE("The pose carries the snapshot's exchanging flag", "[game][unit_sprites]") {
+    const kr::sim::EntityId<kr::sim::Unit> id{0, 3};
+    kr::sim::Unit unit;
+    kr::sim::UnitSnapshot previous;
+    kr::sim::UnitSnapshot current;
+    previous.resize(1);
+    current.resize(1);
+    current.generation[0] = 3;
+    current.flags[0] = 0;
+    const kr::sim::UnitSnapshotView snapshot{previous, current};
+    CHECK_FALSE(kr::game::unitPose(snapshot, id, unit, kr::core::Fixed{}).exchanging);
+    current.flags[0] = kr::sim::kExchanging;
+    CHECK(kr::game::unitPose(snapshot, id, unit, kr::core::Fixed{}).exchanging);
+}
+
+TEST_CASE("The slide follows the drawn pose along the step's axis", "[game][unit_sprites]") {
+    using kr::core::Fixed;
+    const kr::data::SlideTable table = unitTypes().render.slide;
+    const kr::sim::EntityId<kr::sim::Unit> id{0, 3};
+    const kr::sim::Unit unit;
+    kr::sim::UnitSnapshot previous;
+    kr::sim::UnitSnapshot current;
+    previous.resize(1);
+    current.resize(1);
+    previous.generation[0] = 3;
+    current.generation[0] = 3;
+    current.flags[0] = kr::sim::kExchanging;
+    const kr::sim::UnitSnapshotView snapshot{previous, current};
+    const auto setPosition = [](kr::sim::UnitSnapshot& snap, Fixed x, Fixed y) {
+        snap.posX[0] = x.raw();
+        snap.posY[0] = y.raw();
+    };
+    const auto slideAt = [&](TilePos from, TilePos to, Fixed alpha) {
+        return kr::game::poseSlide(table, from, to, kr::game::unitPose(snapshot, id, unit, alpha));
+    };
+    const auto half = [](std::int32_t tile) { return Fixed::fromRatio(2 * tile + 1, 2); };
+    const auto quarters = [](std::int32_t whole, std::int32_t quarter) {
+        return Fixed::fromRatio(4 * whole + quarter, 4);
+    };
+
+    // South along y: from 0.5 of the step (9 px) at alpha 0 to 0.75 (index 30, 3 px) at alpha 1; x gets +px.
+    setPosition(previous, Fixed::fromInt(5), half(5));
+    setPosition(current, Fixed::fromInt(5), quarters(5, 3));
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed{}).x5 == 45);
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed{}).y5 == 0);
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed::fromRatio(1, 2)).x5 == 35); // 0.625: index 25, 7 px
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed::fromInt(1)).x5 == 15);
+
+    // kNoInterpolate draws current whatever alpha is.
+    current.flags[0] = kr::sim::kExchanging | kr::sim::kNoInterpolate;
+    CHECK(slideAt({5, 5}, {5, 6}, Fixed{}).x5 == 15);
+    current.flags[0] = kr::sim::kExchanging;
+
+    // Diagonal: both axes advance, the progress is taken on x (0.5: index 28, 7 px; 0.75: index 42, 2 px).
+    setPosition(previous, half(5), half(5));
+    setPosition(current, quarters(5, 3), quarters(5, 3));
+    CHECK(slideAt({5, 5}, {6, 6}, Fixed{}).x5 == 35);
+    CHECK(slideAt({5, 5}, {6, 6}, Fixed{}).y5 == -35);
+    CHECK(slideAt({5, 5}, {6, 6}, Fixed::fromInt(1)).x5 == 10);
+    CHECK(slideAt({5, 5}, {6, 6}, Fixed::fromInt(1)).y5 == -10);
+
+    // West along x: the position runs below the start tile, the progress is its absolute value.
+    setPosition(previous, half(4), Fixed::fromInt(5));
+    setPosition(current, half(4), Fixed::fromInt(5));
+    CHECK(slideAt({5, 5}, {4, 5}, Fixed{}).y5 == 45);
+    CHECK(slideAt({5, 5}, {4, 5}, Fixed{}).x5 == 0);
+
+    // Without the flag, or standing, there is no slide.
+    current.flags[0] = 0;
+    CHECK(slideAt({5, 5}, {4, 5}, Fixed{}).y5 == 0);
+    current.flags[0] = kr::sim::kExchanging;
+    CHECK(slideAt({5, 5}, {5, 5}, Fixed{}).y5 == 0);
+}
+
+TEST_CASE("Exchanging units slide sideways by KaM Remake's SLIDE_LOOKUP", "[game][unit_sprites]") {
+    // unit-walk.md Q1: index Round(progress * 40 * sqrt(d)); X += dY * px, Y -= dX * px. Progress is in
+    // 1/5 px (200 per tile), the offsets in 1/5 px too.
+    const kr::data::SlideTable slide = unitTypes().render.slide;
+    const auto offset = [&](TilePos from, TilePos to, std::int32_t progress5) {
+        return kr::game::exchangeSlide(slide, from, to, progress5);
+    };
+
+    // Straight east: half a tile is index 20, the 9 px peak, along -y (Y -= dX * px).
+    CHECK(offset({5, 5}, {6, 5}, 100).x5 == 0);
+    CHECK(offset({5, 5}, {6, 5}, 100).y5 == -45);
+    // The same step walked south slides along +x; west along +y; north along -x.
+    CHECK(offset({5, 5}, {5, 6}, 100).x5 == 45);
+    CHECK(offset({5, 5}, {5, 6}, 100).y5 == 0);
+    CHECK(offset({5, 5}, {4, 5}, 100).y5 == 45);
+    CHECK(offset({5, 5}, {5, 4}, 100).x5 == -45);
+    // Other points of the straight row: 6 px is 1 px, the ends and a tile are 0.
+    CHECK(offset({5, 5}, {6, 5}, 30).y5 == -5);
+    CHECK(offset({5, 5}, {6, 5}, 0).y5 == 0);
+    CHECK(offset({5, 5}, {6, 5}, 200).y5 == 0);
+    CHECK(offset({5, 5}, {6, 5}, 500).y5 == 0); // clamped to a tile
+
+    // Diagonal: half a tile on an axis is index Round(20 * sqrt(2)) = 28, the 7 px peak, on both axes.
+    const kr::game::SlideOffset diagonal = offset({5, 5}, {6, 6}, 100);
+    CHECK(diagonal.x5 == 35);
+    CHECK(diagonal.y5 == -35);
+    CHECK(offset({5, 5}, {4, 4}, 100).x5 == -35);
+    CHECK(offset({5, 5}, {4, 6}, 100).x5 == 35); // dX = -1, dY = 1
+    CHECK(offset({5, 5}, {4, 6}, 100).y5 == 35);
+    // Three quarters of the way: index Round(30 * sqrt(2)) = 42, 2 px.
+    CHECK(offset({5, 5}, {6, 6}, 150).x5 == 10);
+    CHECK(offset({5, 5}, {6, 6}, 200).x5 == 0); // index 57, past the row
+
+    // No step, no slide.
+    CHECK(offset({5, 5}, {5, 5}, 100).x5 == 0);
+    CHECK(offset({5, 5}, {5, 5}, 100).y5 == 0);
+}
+
 TEST_CASE("Fish draw the action of their fish count stage", "[game][unit_sprites]") {
     const kr::data::UnitTypeTable types = unitTypes();
     CHECK(kr::game::drawnAction(types, kFish, UnitAction::Walk, 10) == UnitAction::Work1);
