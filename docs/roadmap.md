@@ -63,11 +63,12 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
   wyjście oddziału z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (22): wybór kolejnego kierunku
+## Następna sesja (22): UI w grze, zaznaczanie i rozkazy (research → ADR)
 
-Plan: [raport sesji 21](sessions/2026-10-22-save-versioning.md), „Następne sesje”. Ruch (W1–W9) zamknięty, długi
-z pkt 3 zamknięte w sesji 21. Kierunek następnej mechaniki wybiera użytkownik. Pkt 0–2 niżej są historią sesji
-15–16; pkt 4–8 aktualne.
+Plan: [raport sesji 21](sessions/2026-10-22-save-versioning.md), „Następne sesje” pkt 1. Kierunek wybrał użytkownik:
+panel boczny w grze z zaznaczaniem oddziału i rozkazami (marsz, szyk, stój) przez gotowe komendy `OrderGroup*`.
+Menu główne później, na tym samym zestawie widgetów. Ruch (W1–W9) i długi z pkt 3 zamknięte. Pkt 0–2 niżej są
+historią sesji 15–16; pkt 4–8 aktualne.
 
 **Stan po sesji 14:** obecny, ale błędny plik danych naszych reguł (`units.json`, `movement.json`, `overlays.json`,
 `map_objects.json`, `houses.json`, `player_colors.json`) kończy start gry błędem; brak pliku nadal tylko ostrzega.
@@ -90,9 +91,8 @@ wyłączoną (jak w Remake'u: bez niej klatka i pozycja zmieniają się razem co
      (`--map "<KaM Remake>\Campaigns\On Foreign Lands - Empire Reborn\OER07\OER07.map"`).
 2. W8 (mijanie i spychanie; W6 i W7 scalone), potem W9.
 3. **Długi (zamknięte w sesji 21):** wersjonowanie zapisu świata ([ADR-0002](decisions/0002-simulation-core.md)
-   pkt 10), DLL obok testów i równoległy `ctest`. Pola uprawne w przechodniości były już od sesji 11 (`cropField`).
-   Zostało: usunąć lokalnie gałąź `chore/static-runtime` (odrzucona) i scalone gałęzie oraz worktree (raport sesji 21,
-   „Stan”).
+   pkt 10), DLL obok testów i równoległy `ctest`, usunięte scalone gałęzie i worktree. Pola uprawne w przechodniości
+   były już od sesji 11 (`cropField`).
 4. **Propozycja: wygładzanie animacji jak opcje Remake'a „HD movements” + „HD animations”**
    ([animation-interpolation.md](research/kam-remake/animation-interpolation.md)): import klatek pośrednich z
    `Units.rxa`, `Houses.rxa`, `Trees.rxa` i mapy `data/defines/interp.dat` (zmiana [ADR-0003](decisions/0003-asset-pipeline.md)

@@ -58,6 +58,8 @@ Poza zakresem: wygładzanie animacji, płoty, długi ruchu z sesji 17–18.
 - Wygładzanie animacji odłożone bez wyzwalacza (niski priorytet).
 - Ocena wizualna ruchu po sesjach 18–20 zatwierdzona.
 - Zlecenia dzielić drobniej; przy dużych wycinkach testy w osobnym zleceniu.
+- Następny pionowy wycinek: panel w grze z zaznaczaniem i rozkazami; menu główne później. Lokalne gałęzie i worktree
+  usunął użytkownik.
 
 ## Otwarte
 
@@ -70,17 +72,15 @@ Poza zakresem: wygładzanie animacji, płoty, długi ruchu z sesji 17–18.
 
 ## Następne sesje
 
-1. **Wybór kolejnej mechaniki** (decyzja użytkownika). Kandydaci z [roadmapy](../roadmap.md) pkt 5–6:
-   zaznaczenie i UI rozkazów (gracz rozkazuje oddziałom, komendy `OrderGroup*` już są), ADR walki (szturm, atak,
-   śledzenie celu, `AbandonWalk`), gospodarka (drogi cywilów, robotnik w domu, budowa). Czytać: roadmapa pkt 5–6
-   i Konsekwencje ADR-u wybranej dziedziny.
-2. **Porządki lokalne** (wymaga zgody na usuwanie): komenda w „Stan”.
-3. **Płoty pól i winnic** dopiero po budowie pól przez robotnika (roadmapa pkt 6).
+1. **UI w grze: panel boczny, zaznaczanie oddziału i rozkazy** (wybór użytkownika). Pierwsza sesja nowego ADR-u:
+   research GUI Remake'a w wąskich zleceniach (format czcionek, sprite'y `GUI.rxx` panelu i kursorów, układ panelu
+   oddziału, zasady zaznaczania i kliknięcia rozkazu, skalowanie UI przy różnych rozdzielczościach), notatka
+   projektowa, design review, ADR UI z listą wycinków w roadmapie. Wygląd i odstępstwa (np. skalowanie UI) do
+   użytkownika. Czytać: [overview.md](../architecture/overview.md) (moduł `ui`),
+   [ADR-0009](../decisions/0009-movement.md) pkt 7 i Konsekwencje (komendy `OrderGroup*`, bramka rozkazów),
+   [ADR-0003](../decisions/0003-asset-pipeline.md) (import zasobów).
+2. **Płoty pól i winnic** dopiero po budowie pól przez robotnika (roadmapa pkt 6).
 
 ## Stan
 
-- `main` w `9af2234` + commit tego raportu; pełny check zielony (wyżej). Wypchnięcie: Stan w wiadomości końcowej.
-- Do usunięcia lokalnie (scalone, poza odrzuconą `chore/static-runtime`). Worktree: `.claude/worktrees/` →
-  `agent-a2a6eaa7fac365f0d`, `agent-a3f0f963ecf00c175`, `agent-a5c31e1c208e785d9`, `agent-aafd861c6d872fbf3`,
-  `map-args`. Gałęzie: `chore/static-runtime`, `chore/test-runtime`, `feat/game-map-args`, `feat/movement-w9a`,
-  `feat/movement-w9b`, `feat/movement-w9c`, `feat/sim-save-version`, `worktree-agent-*`.
+- `main` wypchnięty, pełny check zielony (wyżej). Lokalnie tylko `main`, bez dodatkowych worktree.
