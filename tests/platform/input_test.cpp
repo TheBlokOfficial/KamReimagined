@@ -109,6 +109,63 @@ TEST_CASE("Input knows the camera keys", "[platform][input]") {
     }
 }
 
+TEST_CASE("Input reports the modifiers held at the moment of the edge", "[platform][input]") {
+    Input input;
+    input.beginFrame();
+    input.onKey(Key::Shift, true);
+    input.onKey(Key::Alt, true);
+    input.onMouseButton(MouseButton::Left, true);
+    input.beginFrame();
+    input.onMouseButton(MouseButton::Left, false);
+    input.onKey(Key::Shift, false); // released after the button, in the same frame
+
+    const auto atRelease = input.modifiersAtRelease(MouseButton::Left);
+    CHECK(atRelease.shift);
+    CHECK(atRelease.alt);
+    CHECK_FALSE(atRelease.ctrl);
+    CHECK_FALSE(input.isDown(Key::Shift)); // the end-of-frame state differs
+
+    input.beginFrame();
+    CHECK_FALSE(input.modifiersAtRelease(MouseButton::Left).shift); // no edge this frame
+}
+
+TEST_CASE("Input keeps press and release modifiers apart", "[platform][input]") {
+    Input input;
+    input.beginFrame();
+    input.onKey(Key::Ctrl, true);
+    input.onKey(Key::H, true);
+    input.onKey(Key::Ctrl, false);
+    input.onKey(Key::H, false);
+    CHECK(input.modifiersAtPress(Key::H).ctrl);
+    CHECK_FALSE(input.modifiersAtRelease(Key::H).ctrl);
+}
+
+TEST_CASE("Input keeps the main block and keypad signs apart", "[platform][input]") {
+    Input input;
+    input.beginFrame();
+    input.onKey(Key::KeypadPlus, true);
+    CHECK(input.wasPressed(Key::KeypadPlus));
+    CHECK_FALSE(input.isDown(Key::Equal));
+    input.onKey(Key::Minus, true);
+    CHECK_FALSE(input.isDown(Key::KeypadMinus));
+}
+
+TEST_CASE("Input flags a focus loss for the frame of the artificial releases", "[platform][input]") {
+    Input input;
+    input.beginFrame();
+    input.onMouseButton(MouseButton::Right, true);
+    input.beginFrame();
+    input.onFocusChanged(false); // GLFW calls the focus callback first, then releases what is held
+    input.onMouseButton(MouseButton::Right, false);
+    CHECK(input.wasReleased(MouseButton::Right));
+    CHECK(input.focusLost());
+    CHECK_FALSE(input.focused());
+
+    input.beginFrame();
+    CHECK_FALSE(input.focusLost());
+    CHECK_FALSE(input.focused());
+}
+
 TEST_CASE("Input treats out-of-range enum values as never down", "[platform][input]") {
     Input input;
     input.onKey(Key::Count, true);

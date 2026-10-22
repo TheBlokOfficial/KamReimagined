@@ -6,7 +6,7 @@
 
 namespace kr::platform {
 
-    // Keys the game reacts to. Shift, Ctrl, Plus and Minus each stand for several physical keys (left/right,
+    // Keys the game reacts to. Shift, Ctrl, Alt and Enter each stand for several physical keys (left/right,
     // main block/keypad); they count as down while any of them is held.
     enum class Key : std::uint8_t {
         A,
@@ -65,15 +65,32 @@ namespace kr::platform {
         F10,
         F11,
         F12,
-        Plus,  // '=' / '+' key of the main block and keypad '+'
-        Minus, // '-' key of the main block and keypad '-'
+        Equal,       // '=' of the main block
+        Minus,       // '-' of the main block
+        KeypadPlus,  // kept apart from the main block: the unit panel binds only the main-block keys
+        KeypadMinus, // (ADR-0010 point 8)
         PageUp,
         PageDown,
         Backspace,
+        Alt,
+        Tab,
+        Enter, // main block and keypad
+        Delete,
+        Comma,
+        Period,
         Count
     };
 
     enum class MouseButton : std::uint8_t { Left, Right, Middle, Count };
+
+    // Shift, Ctrl and Alt as held when an edge happened, not as they are at the end of the frame. On Windows
+    // GLFW reports AltGr as Alt alone (it drops the fake left Ctrl); Remake sees Ctrl+Alt, which gives the
+    // same multiplier result because Ctrl is zeroed there.
+    struct Modifiers {
+        bool shift = false;
+        bool ctrl = false;
+        bool alt = false;
+    };
 
     struct PointerPosition {
         float x = 0.0F; // framebuffer pixels, origin at the top-left corner
@@ -98,11 +115,22 @@ namespace kr::platform {
         [[nodiscard]] bool wasPressed(MouseButton button) const noexcept;
         [[nodiscard]] bool wasReleased(MouseButton button) const noexcept;
 
+        // Modifiers at the moment of the last press / release edge of this frame; all false without such an
+        // edge. They follow the order of events, so Shift released after the button in the same frame is
+        // still reported as held for the button's release.
+        [[nodiscard]] Modifiers modifiersAtPress(Key key) const noexcept;
+        [[nodiscard]] Modifiers modifiersAtRelease(Key key) const noexcept;
+        [[nodiscard]] Modifiers modifiersAtPress(MouseButton button) const noexcept;
+        [[nodiscard]] Modifiers modifiersAtRelease(MouseButton button) const noexcept;
+
         [[nodiscard]] PointerPosition pointer() const noexcept { return m_pointer; }
         // Whether pointer() is live: after the pointer leaves the window it keeps its last position, which
         // must not count as resting at a window edge.
         [[nodiscard]] bool pointerInside() const noexcept { return m_pointerInside; }
         [[nodiscard]] bool focused() const noexcept { return m_focused; } // the window has keyboard focus
+        // The window lost focus since beginFrame(). GLFW then releases every held key and button
+        // artificially, so releases seen in a frame with focusLost() are cancellations, not clicks.
+        [[nodiscard]] bool focusLost() const noexcept { return m_focusLost; }
         [[nodiscard]] ScrollDelta scroll() const noexcept {
             return m_scroll;
         } // accumulated since beginFrame()
@@ -113,7 +141,10 @@ namespace kr::platform {
         void onMouseButton(MouseButton button, bool down) noexcept;
         void onPointerMoved(PointerPosition position) noexcept; // also marks the pointer inside
         void onPointerLeft() noexcept;
-        void onFocusChanged(bool focused) noexcept { m_focused = focused; }
+        void onFocusChanged(bool focused) noexcept {
+            m_focused = focused;
+            m_focusLost = m_focusLost || !focused;
+        }
         void onScroll(ScrollDelta delta) noexcept;
 
     private:
@@ -122,15 +153,19 @@ namespace kr::platform {
             std::uint8_t heldCount = 0;
             bool pressed = false;
             bool released = false;
+            Modifiers pressModifiers{};
+            Modifiers releaseModifiers{};
         };
 
-        static void apply(ButtonState& state, bool down) noexcept;
+        [[nodiscard]] Modifiers currentModifiers() const noexcept;
+        void apply(ButtonState& state, bool down) noexcept;
 
         std::array<ButtonState, static_cast<std::size_t>(Key::Count)> m_keys{};
         std::array<ButtonState, static_cast<std::size_t>(MouseButton::Count)> m_buttons{};
         PointerPosition m_pointer{};
         bool m_pointerInside = false;
         bool m_focused = true;
+        bool m_focusLost = false;
         ScrollDelta m_scroll{};
     };
 
