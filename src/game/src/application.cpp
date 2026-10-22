@@ -1,4 +1,7 @@
-#include <kr/core/fixed.hpp>
+#include "game_input.hpp"
+#include "game_session.hpp"
+#include "map_view.hpp"
+
 #include <kr/core/version.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
@@ -17,12 +20,9 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/game/application.hpp>
-#include <kr/game/camera.hpp>
 #include <kr/game/data_file_policy.hpp>
-#include <kr/game/fixed_step_loop.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/game/terrain_editor.hpp>
-#include <kr/game/unit_sprites.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
@@ -38,7 +38,6 @@
 #include <array>
 #include <cctype>
 #include <charconv>
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -58,9 +57,6 @@ namespace kr::game {
         constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
         static_assert(kMaxMapEdge <= sim::Terrain::kMaxEdge,
                       "--map-size must stay inside the simulation's maps");
-        // Longest frame the camera integrates, so a stall (window drag, breakpoint) does not fling the view
-        // away.
-        constexpr float kMaxCameraStepSeconds = 0.1F;
 
         std::optional<std::int64_t> parsePositive(std::string_view text) noexcept {
             std::int64_t value = 0;
@@ -562,20 +558,10 @@ namespace kr::game {
 
         class Application {
         public:
-            Application(platform::Window window, render::TerrainRenderer terrainRenderer,
-                        std::optional<render::WorldSpriteLayer> sprites, const ApplicationOptions& options,
-                        sim::World world, render::SavedTerrainLook look, data::UnitTypeTable unitTypes,
-                        data::UnitDatFile unitDat)
+            Application(platform::Window window, const ApplicationOptions& options, GameSession session)
                 : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
-                  m_world(std::move(world)), m_unitTypes(std::move(unitTypes)), m_unitDat(std::move(unitDat)),
-                  m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
-                const sim::TerrainView terrain = m_world.terrainView();
-                m_terrainRenderer.setTerrain(terrain, options.mapSeed, std::move(look));
-                m_cameraMap = cameraMap(terrain);
-                m_camera.centreX = static_cast<float>(terrain.width) * 0.5F;
-                m_camera.centreY = static_cast<float>(terrain.height) * 0.5F;
-                clampCamera(m_camera, m_cameraMap, viewport());
-            }
+                  m_session(std::move(session)),
+                  m_input(m_session.world().terrainView(), mapRect(m_window.framebufferSize())) {}
 
             int run() {
                 std::int64_t previousNs = m_clock.nowNs();
@@ -586,19 +572,24 @@ namespace kr::game {
                     const std::int64_t nowNs = m_clock.nowNs();
                     const std::int64_t elapsedNs = nowNs - previousNs;
                     previousNs = nowNs;
-                    handleInput(static_cast<float>(elapsedNs) * 1.0e-9F);
 
-                    const FrameSteps steps = m_loop.advance(elapsedNs);
-                    for (int i = 0; i < steps.ticks; ++i) {
-                        simulateTick();
+                    const platform::Input& input = m_window.input();
+                    if (input.wasPressed(platform::Key::Escape)) {
+                        m_window.requestClose();
+                    }
+                    m_input.update(input, static_cast<float>(elapsedNs) * 1.0e-9F,
+                                   m_session.world().terrainView(), mapRect(m_window.framebufferSize()));
+                    if (m_session.advance(elapsedNs, [this] { return m_input.commandForTick(); })) {
+                        m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
 
-                    render(steps.alpha);
+                    render();
                     m_window.swapBuffers();
 
                     ++frames;
-                    m_title.onFrame(m_window, nowNs, m_world.tickCount(),
-                                    editStatus(m_editor, m_hover, m_world.terrainView()));
+                    m_title.onFrame(
+                        m_window, nowNs, m_session.world().tickCount(),
+                        editStatus(m_input.editor(), m_input.hover(), m_session.world().terrainView()));
                     if (m_options.maxFrames && frames >= *m_options.maxFrames) {
                         break;
                     }
@@ -613,106 +604,22 @@ namespace kr::game {
                        std::to_string(version.minor) + "." + std::to_string(version.patch);
             }
 
-            // The map view. It is the whole window while there is no side bar; once there is one, its width
-            // comes off here (and drawing, picking and the pointer shift by it).
-            [[nodiscard]] render::Viewport viewport() const {
-                const platform::FramebufferSize size = m_window.framebufferSize();
-                return {size.width, size.height};
-            }
-
-            void handleInput(float seconds) {
-                const platform::Input& input = m_window.input();
-                if (input.wasPressed(platform::Key::Escape)) {
-                    m_window.requestClose();
-                }
-                updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap,
-                             viewport());
-                m_hover = pickUnderPointer(input.pointer());
-                m_editor.onFrame(input, m_hover);
-            }
-
-            [[nodiscard]] std::optional<render::TerrainPick>
-            pickUnderPointer(platform::PointerPosition pointer) const {
-                const render::Viewport view = viewport();
-                if (pointer.x < 0.0F || pointer.y < 0.0F || pointer.x >= static_cast<float>(view.width) ||
-                    pointer.y >= static_cast<float>(view.height)) {
-                    return std::nullopt;
-                }
-                // The drawn colour of a pixel is sampled at its centre.
-                const render::ScreenPoint centre{std::floor(pointer.x) + 0.5F, std::floor(pointer.y) + 0.5F};
-                return render::pickTerrain(m_world.terrainView(), m_camera.terrainCamera(), view, centre);
-            }
-
-            void simulateTick() {
-                if (const auto command = m_editor.commandForTick()) {
-                    m_world.enqueue(*command);
-                }
-                m_world.tick();
-                const sim::TerrainDirty& dirty = m_world.lastTerrainDirty();
-                m_terrainRenderer.update(m_world.terrainView(), dirty);
-                // A raised or lowered vertex near the top edge changes how far the view may go above it.
-                if (sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height)) {
-                    m_cameraMap = cameraMap(m_world.terrainView());
-                }
-            }
-
-            // `alpha` (0..1) of the way from the last tick to the next moves units with --smooth-units; the
-            // terrain is static between ticks.
-            void render(float alpha) {
+            void render() {
                 const platform::FramebufferSize size = m_window.framebufferSize();
                 glViewport(0, 0, size.width, size.height);
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
-                    // Objects animate with the same tick as the terrain (map-objects-render.md §2).
-                    const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
-                    m_terrainRenderer.draw(m_camera.terrainCamera(), {size.width, size.height}, tick);
-                    if (m_sprites) {
-                        drawWorldSprites({size.width, size.height}, tick, alpha);
-                    }
-                    if (m_hover) {
-                        m_terrainRenderer.drawHighlight(m_camera.terrainCamera(), {size.width, size.height},
-                                                        *m_hover);
-                    }
+                    m_session.draw(mapRect(size), m_input.camera().terrainCamera(), m_input.hover());
                 }
-            }
-
-            // Map objects, then units, flags and houses in KaM Remake's order of addition, sorted once
-            // (ADR-0008 point 5). The fog of war goes into the filter's visible tiles.
-            void drawWorldSprites(render::Viewport view, std::uint32_t tick, float alpha) {
-                const sim::TerrainView terrain = m_world.terrainView();
-                const render::TerrainCamera camera = m_camera.terrainCamera();
-                const auto alphaRaw = static_cast<std::int32_t>(
-                    std::lround(std::clamp(alpha, 0.0F, 1.0F) * static_cast<float>(core::Fixed::kOneRaw)));
-                const WorldDrawFilter filter{
-                    .unitClip = unitClip(camera, view, terrain.width, terrain.height), .visibleTiles = {}};
-                buildWorldDrawList(m_world, m_unitDat,
-                                   {m_sprites->geometry(render::WorldArchive::Units),
-                                    m_sprites->archiveBase(render::WorldArchive::Units)},
-                                   unitAlpha(core::Fixed::fromRaw(alphaRaw), m_options.smoothUnits), filter,
-                                   m_drawList);
-                m_sprites->beginFrame(terrain, camera, view, tick);
-                addWorldDrawList(m_drawList, *m_sprites);
-                m_sprites->finishFrame();
             }
 
             platform::Window m_window;
             ApplicationOptions m_options;
             platform::Clock m_clock;
-            FixedStepLoop m_loop;
             TitleStats m_title;
-            sim::World m_world;
-            // Unit types (units.json, with the render section) and unit.dat (stat patches applied), for
-            // drawing units; empty when either file is missing.
-            data::UnitTypeTable m_unitTypes;
-            data::UnitDatFile m_unitDat;
-            render::TerrainRenderer m_terrainRenderer;
-            std::optional<render::WorldSpriteLayer> m_sprites; // empty: object, house and unit files missing
-            WorldDrawList m_drawList;                          // reused every frame
-            Camera m_camera;
-            CameraMap m_cameraMap;
-            TerrainEditor m_editor;
-            std::optional<render::TerrainPick> m_hover;
+            GameSession m_session;
+            GameInput m_input;
         };
 
     }
@@ -893,12 +800,11 @@ namespace kr::game {
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
         sim::World world = buildWorld(*start, *assets, matchSeed);
-        data::UnitTypeTable unitTypes = std::move(assets->unitTypes);
         data::UnitDatFile unitDat = std::move(assets->unitDat);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU
-        Application application(std::move(*created.window), std::move(*terrainRenderer.renderer),
-                                std::move(sprites), options, std::move(world), std::move(start->look),
-                                std::move(unitTypes), std::move(unitDat));
+        GameSession session(std::move(*terrainRenderer.renderer), std::move(sprites), options,
+                            std::move(world), std::move(start->look), std::move(unitDat));
+        Application application(std::move(*created.window), options, std::move(session));
         return application.run();
     }
 
