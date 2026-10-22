@@ -97,6 +97,7 @@ namespace kr::sim {
                                          std::int32_t y);
 
         [[nodiscard]] const UnitDefinitions& unitDefinitions() const noexcept { return m_unitDefinitions; }
+        [[nodiscard]] const PassabilityRules& passabilityRules() const noexcept { return m_passabilityRules; }
         // Iterated by slot, like houses().
         [[nodiscard]] const Pool<Unit>& units() const noexcept { return m_units; }
         [[nodiscard]] const Pool<Group>& groups() const noexcept { return m_groups; }
