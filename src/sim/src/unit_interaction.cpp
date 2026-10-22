@@ -196,7 +196,8 @@ namespace kr::sim {
     }
 
     // 1: a pusher waits, uncounted, while the unit it pushed walks aside. Anyone else on the tile (the
-    // pushed unit is gone, or done) starts the count again from 0, as Trying.
+    // pushed unit is gone, or done) starts the count again from 0, as Trying. `highest` stays as computed
+    // before the rows, as in KaM Remake, so a new idle blocker on the tile is pushed in this very tick.
     World::InteractionResult World::checkPushing(InteractionContext& context) {
         WalkAction& walk = context.walk;
         if (walk.status != InteractionStatus::Pushing) {
@@ -207,12 +208,12 @@ namespace kr::sim {
         }
         walk.interactionCount = 0;
         walk.status = InteractionStatus::Trying;
-        context.highest = decidingCount(walk, context.opponentWalk);
         return InteractionResult::Pass;
     }
 
-    // 2: an idle blocker is sent aside (getOutOfTheWay), and the walker waits for it as Pushing. With nowhere
-    // to send it the push is not made, so the walker's count goes on to the later rows.
+    // 2: an idle blocker is sent aside (getOutOfTheWay), and the walker waits for it as Pushing. KaM Remake
+    // always makes the push: with nowhere to send the blocker its walk ends where it began, so the walker
+    // waits as Pushing, uncounted, and the blocker keeps standing, unjammed.
     World::InteractionResult World::tryPush(InteractionContext& context) {
         Unit& opponent = *context.opponent;
         if (context.highest < m_unitDefinitions.interaction.push || !isPushable(opponent) ||
@@ -223,7 +224,8 @@ namespace kr::sim {
         const OutOfTheWay aside =
             getOutOfTheWay(opponent, context.unit.tile, pusherWasPushed, context.random);
         if (aside.tile == opponent.tile) {
-            return InteractionResult::Pass;
+            context.walk.status = InteractionStatus::Pushing;
+            return InteractionResult::Wait;
         }
         // Before the walk's own +perPush, as in KaM Remake (terrain-pace.md §3).
         if (aside.badExchange) {
@@ -262,7 +264,8 @@ namespace kr::sim {
     }
 
     // 4: a pushed walker only waits, and counts; at `pushed` it picks another tile, away from nobody, and
-    // starts a new pushed walk there.
+    // starts a new pushed walk there. With no tile to pick, KaM Remake ends its walk: it is done at the
+    // start of its next update (updateWalk).
     World::InteractionResult World::checkPushed(InteractionContext& context) {
         WalkAction& walk = context.walk;
         if (walk.status != InteractionStatus::Pushed) {
@@ -272,8 +275,11 @@ namespace kr::sim {
             const OutOfTheWay aside = getOutOfTheWay(context.unit, std::nullopt, false, context.random);
             if (aside.tile != context.unit.tile) {
                 walk = walkAside(context.unit, aside.tile);
-                return InteractionResult::Wait;
+            } else {
+                walk.status = InteractionStatus::None;
+                walk.routeIndex = static_cast<std::uint16_t>(walk.route.size());
             }
+            return InteractionResult::Wait;
         }
         if (walk.interactionCount < std::numeric_limits<std::uint16_t>::max()) {
             ++walk.interactionCount;
