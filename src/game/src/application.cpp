@@ -633,7 +633,7 @@ namespace kr::game {
                         m_window.requestClose();
                     }
                     m_input.update(input, static_cast<float>(elapsedNs) * 1.0e-9F,
-                                   m_session.world().terrainView(), m_layout.map);
+                                   m_session.world().terrainView(), m_layout.map, m_session);
                     if (m_session.advance(elapsedNs, [this] { return m_input.commandForTick(); })) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
@@ -677,14 +677,19 @@ namespace kr::game {
                 }
             }
 
-            // Drag while the middle button moves the map, a scroll arrow at a window edge, else the arrow.
+            // Drag while the middle button moves the map, a scroll arrow at a window edge, Info over a unit
+            // of the local hand, else the arrow.
             [[nodiscard]] CursorKind cursorKind(const platform::Input& input) const {
                 if (m_input.camera().dragging) {
                     return CursorKind::Drag;
                 }
                 const render::Viewport window{m_layout.map.x + m_layout.map.size.width,
                                               m_layout.map.size.height};
-                return edgeScrollCursor(edgeScroll(input, window));
+                const CursorKind scroll = edgeScrollCursor(edgeScroll(input, window));
+                if (scroll != CursorKind::Default) {
+                    return scroll;
+                }
+                return m_input.overOwnUnit() ? CursorKind::Info : CursorKind::Default;
             }
 
             void render() {
@@ -693,7 +698,9 @@ namespace kr::game {
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
-                    m_session.draw(m_layout.map, m_input.camera().terrainCamera(), m_input.hover());
+                    m_session.draw(m_layout.map, m_input.camera().terrainCamera(), m_input.hover(),
+                                   m_input.selection() ? m_input.selection()->group
+                                                       : sim::EntityId<sim::Group>{});
                     // After the world, with its own whole-window viewport.
                     if (m_ui) {
                         m_ui->draw({size.width, size.height}, m_layout.scale);
@@ -937,6 +944,7 @@ namespace kr::game {
         assets.reset(); // the tileset, the trees and the houses now live on the GPU
         GameSession session(std::move(*terrainRenderer.renderer), std::move(sprites), options,
                             std::move(world), std::move(start->look), std::move(unitDat));
+        session.setPlayerColors(start->playerColors);
         const GameInput::Options inputOptions{.localHand = localHand, .terrainEditor = options.terrainEditor};
         Application application(std::move(*created.window), options, std::move(session), std::move(ui),
                                 inputOptions);

@@ -14,6 +14,7 @@ namespace kr::game {
             {2, 0, 8},   // Scroll6
             {6, 0, 0},   // Scroll7
             {451, 0, 0}, // Drag
+            {452, 0, 9}, // Info
         }};
         return kSpecs[static_cast<std::size_t>(kind)];
     }

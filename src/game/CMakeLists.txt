@@ -1,4 +1,4 @@
-kr_add_module(game
+﻿kr_add_module(game
         DEPS core platform data sim render
         SOURCES
         src/application.cpp
@@ -14,4 +14,5 @@ kr_add_module(game
         src/panel_layout.cpp
         src/terrain_editor.cpp
         src/ui_scale.cpp
+        src/unit_pick.cpp
         src/unit_sprites.cpp)

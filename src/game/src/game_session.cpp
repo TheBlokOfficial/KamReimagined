@@ -37,14 +37,29 @@ namespace kr::game {
         return sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height);
     }
 
+    void GameSession::setPlayerColors(std::span<const data::Rgb8> colors) {
+        m_playerColors.assign(colors.begin(), colors.end());
+    }
+
+    sim::EntityId<sim::Unit> GameSession::unitAt(render::PickPoint point) const {
+        if (!m_sprites) {
+            return {};
+        }
+        return pickUnit(m_drawList, m_frameSprites, m_sprites->lastFrameOrder(),
+                        m_sprites->geometry(render::WorldArchive::Units),
+                        m_sprites->archiveBase(render::WorldArchive::Units), spritePointOf(point),
+                        [this](sim::EntityId<sim::Unit> id) { return isPickableUnit(m_world, id); });
+    }
+
     void GameSession::draw(const MapRect& map, const render::TerrainCamera& camera,
-                           const std::optional<render::TerrainPick>& hover) {
+                           const std::optional<render::TerrainPick>& hover,
+                           sim::EntityId<sim::Group> selectedGroup) {
         glViewport(map.x, 0, map.size.width, map.size.height);
         // Objects animate with the same tick as the terrain (map-objects-render.md §2).
         const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
         m_terrainRenderer.draw(camera, map.size, tick);
         if (m_sprites) {
-            drawWorldSprites(map.size, camera, tick);
+            drawWorldSprites(map.size, camera, tick, selectedGroup);
         }
         if (hover) {
             m_terrainRenderer.drawHighlight(camera, map.size, *hover);
@@ -54,18 +69,25 @@ namespace kr::game {
     // Map objects, then units, flags and houses in KaM Remake's order of addition, sorted once
     // (ADR-0008 point 5). The fog of war goes into the filter's visible tiles.
     void GameSession::drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
-                                       std::uint32_t tick) {
+                                       std::uint32_t tick, sim::EntityId<sim::Group> selectedGroup) {
         const sim::TerrainView terrain = m_world.terrainView();
         const auto alphaRaw = static_cast<std::int32_t>(
             std::lround(std::clamp(m_alpha, 0.0F, 1.0F) * static_cast<float>(core::Fixed::kOneRaw)));
         const WorldDrawFilter filter{.unitClip = unitClip(camera, view, terrain.width, terrain.height),
                                      .visibleTiles = {}};
+        SelectedFlag flag;
+        const sim::Group* selected = m_world.groups().get(selectedGroup);
+        if (selected != nullptr && selected->owner < m_playerColors.size()) {
+            flag = {selectedGroup,
+                    render::selectedFlagTeam(m_playerColors.size(), m_playerColors[selected->owner])};
+        }
         buildWorldDrawList(m_world, m_unitDat,
                            {m_sprites->geometry(render::WorldArchive::Units),
                             m_sprites->archiveBase(render::WorldArchive::Units)},
-                           unitAlpha(core::Fixed::fromRaw(alphaRaw), m_smoothUnits), filter, m_drawList);
+                           unitAlpha(core::Fixed::fromRaw(alphaRaw), m_smoothUnits), filter, m_drawList,
+                           flag);
         m_sprites->beginFrame(terrain, camera, view, tick);
-        addWorldDrawList(m_drawList, *m_sprites);
+        addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);
         m_sprites->finishFrame();
     }
 

@@ -50,6 +50,7 @@ namespace kr::game {
         Scroll6,
         Scroll7,
         Drag,
+        Info, // over a unit of the local hand
         Count
     };
     inline constexpr std::size_t kCursorKindCount = static_cast<std::size_t>(CursorKind::Count);
