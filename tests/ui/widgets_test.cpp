@@ -112,11 +112,11 @@ TEST_CASE("a click needs the release over the button the press began on, with th
     CHECK(update.clicks[0].button == MouseButton::Left);
     CHECK(update.clicks[0].modifiers.shift);
 
-    // A disabled button takes the pointer but cannot be pressed.
+    // A disabled button does not take the pointer (Remake's HitControl skips it) and cannot be pressed.
     tree.control(button).enabled = false;
     frame(input, 40, 40);
     input.onMouseButton(MouseButton::Left, true);
-    CHECK(tree.update(input, 2).captured);
+    CHECK_FALSE(tree.update(input, 2).captured);
     CHECK(tree.pressed() == kr::ui::kNoControl);
 
     // A press cancelled by a lost window focus gives no click.
