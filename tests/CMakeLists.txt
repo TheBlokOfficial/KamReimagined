@@ -111,6 +111,14 @@ catch_discover_tests(kr_render_gpu_tests
     TEST_PREFIX "render.gpu."
     PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)
 
+kr_add_tests(ui
+    SOURCES
+        ui/text_layout_test.cpp
+        ui/text_layout_spec_test.cpp)
+
+add_test(NAME ui.boundary.no_sim_include
+    COMMAND ${CMAKE_COMMAND} -DUI_DIR=${PROJECT_SOURCE_DIR}/src/ui -P ${CMAKE_CURRENT_SOURCE_DIR}/ui/no_sim_include.cmake)
+
 kr_add_tests(game
     SOURCES
         game/fixed_step_loop_test.cpp
