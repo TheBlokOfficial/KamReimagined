@@ -41,7 +41,8 @@ namespace kr::game {
         [[nodiscard]] bool updateUi(const platform::Input& input) noexcept;
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured);
-        void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map);
+        void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
+                              bool mouseCaptured);
 
         [[nodiscard]] std::optional<render::TerrainPick> pickUnderPointer(platform::PointerPosition pointer,
                                                                           const sim::TerrainView& terrain,

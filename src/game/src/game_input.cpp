@@ -24,7 +24,7 @@ namespace kr::game {
                            const MapRect& map) {
         const bool mouseCaptured = updateUi(input);
         updateWorld(input, terrain, map, mouseCaptured);
-        updateCameraStep(input, seconds, map);
+        updateCameraStep(input, seconds, map, mouseCaptured);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
         // the highlight is drawn with the camera as it is now, so it needs the pick under that one.
         if (!mouseCaptured) {
@@ -46,7 +46,10 @@ namespace kr::game {
         m_editor.onFrame(input, m_hover);
     }
 
-    void GameInput::updateCameraStep(const platform::Input& input, float seconds, const MapRect& map) {
+    // mouseCaptured is for the wheel and the middle-button drag, which belong to the map only when the UI
+    // did not take the mouse; nothing captures it yet. Edge panning ignores it (ADR-0010 point 5).
+    void GameInput::updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
+                                     bool /*mouseCaptured*/) {
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size);
     }
 

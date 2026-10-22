@@ -3,7 +3,6 @@
 #include "map_view.hpp"
 
 #include <kr/data/unit_dat.hpp>
-#include <kr/data/unit_types.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/fixed_step_loop.hpp>
 #include <kr/game/unit_sprites.hpp>
@@ -28,7 +27,7 @@ namespace kr::game {
 
         GameSession(render::TerrainRenderer terrainRenderer, std::optional<render::WorldSpriteLayer> sprites,
                     const ApplicationOptions& options, sim::World world, render::SavedTerrainLook look,
-                    data::UnitTypeTable unitTypes, data::UnitDatFile unitDat);
+                    data::UnitDatFile unitDat);
 
         // Runs the ticks that `elapsedNs` of real time adds up to, asking `commandForTick` before each. True
         // when one of them changed the terrain's heights.
@@ -53,9 +52,7 @@ namespace kr::game {
         // is static between ticks.
         float m_alpha = 0.0F;
         sim::World m_world;
-        // Unit types (units.json, with the render section) and unit.dat (stat patches applied), for
-        // drawing units; empty when either file is missing.
-        data::UnitTypeTable m_unitTypes;
+        // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;
         render::TerrainRenderer m_terrainRenderer;
         std::optional<render::WorldSpriteLayer> m_sprites; // empty: object, house and unit files missing

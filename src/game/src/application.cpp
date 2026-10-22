@@ -800,12 +800,10 @@ namespace kr::game {
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
         sim::World world = buildWorld(*start, *assets, matchSeed);
-        data::UnitTypeTable unitTypes = std::move(assets->unitTypes);
         data::UnitDatFile unitDat = std::move(assets->unitDat);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU
         GameSession session(std::move(*terrainRenderer.renderer), std::move(sprites), options,
-                            std::move(world), std::move(start->look), std::move(unitTypes),
-                            std::move(unitDat));
+                            std::move(world), std::move(start->look), std::move(unitDat));
         Application application(std::move(*created.window), options, std::move(session));
         return application.run();
     }
