@@ -46,7 +46,7 @@ namespace {
         return rules;
     }
 
-    // The shipped thresholds (unit-walk.md Â§Q2: exchange 0, waiting 40).
+    // The shipped thresholds (unit-walk.md §Q2: exchange 0, waiting 40).
     kr::data::InteractionRules shippedRules() {
         const auto movement =
             kr::data::readMovementRules(std::string(KR_UNITS_ASSETS_DIR) + "/movement.json");
@@ -141,7 +141,7 @@ namespace {
 
 }
 
-// T8 (movement review Â§12): walkers meeting head-on agree in tick t and swap in t+1; the wait count is
+// T8 (movement review §12): walkers meeting head-on agree in tick t and swap in t+1; the wait count is
 // reset.
 TEST_CASE("Walkers meeting head-on exchange in the tick after agreeing", "[sim][unit][interaction]") {
     World world = makeWorld();
@@ -208,7 +208,7 @@ TEST_CASE("A blocked walker reports Waiting at wait count 40", "[sim][unit][inte
     CHECK(walkOf(world, walker).status == InteractionStatus::Waiting);
 }
 
-// Movement review I2 row 0a (unit-walk.md Â§Q2): the opposite diagonal waits for the vertex without counting.
+// Movement review I2 row 0a (unit-walk.md §Q2): the opposite diagonal waits for the vertex without counting.
 TEST_CASE("A walker waits for an occupied vertex without counting", "[sim][unit][interaction]") {
     World world = makeWorld();
     const EntityId<Unit> first = place(world, {2, 2});
@@ -331,7 +331,7 @@ TEST_CASE("Interactions use the larger count of both walkers", "[sim][unit][inte
     CHECK(walkOf(world, east).interactionCount == 0);
 }
 
-// Movement review Â§5.1 row 3 and T8: a blocker that is not walking to my tile is exchanged with only once it
+// Movement review §5.1 row 3 and T8: a blocker that is not walking to my tile is exchanged with only once it
 // reports Waiting; its route then still leads to its goal.
 TEST_CASE("A walker forces an exchange with a Waiting blocker", "[sim][unit][interaction]") {
     ForcedScenario scenario = forcedScenario();
@@ -365,7 +365,7 @@ TEST_CASE("A walker forces an exchange with a Waiting blocker", "[sim][unit][int
     CHECK(routeEnd(world, scenario.blocked) == TilePos{3, 0});
 }
 
-// Movement review Â§5.1: nothing exchanges with a unit that has no walk; the push of an idle unit is the
+// Movement review §5.1: nothing exchanges with a unit that has no walk; the push of an idle unit is the
 // later slice's.
 TEST_CASE("An idle blocker is never exchanged with", "[sim][unit][interaction]") {
     World world = makeWorld();
