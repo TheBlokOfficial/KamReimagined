@@ -177,6 +177,48 @@ TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]"
     CHECK(kr::sim::saveWorld(loaded) == bytes);
 }
 
+TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {
+    using Bytes = std::vector<std::byte>;
+    const Bytes good = kr::sim::saveWorld(fixtureWorld());
+    const auto setU32 = [](Bytes& bytes, std::size_t offset, std::uint32_t value) {
+        for (std::size_t i = 0; i < 4; ++i) {
+            bytes[offset + i] = static_cast<std::byte>((value >> (8 * i)) & 0xFFU);
+        }
+    };
+    const auto rejects = [&](const Bytes& bytes, ReadError expected) {
+        World target = makeWorld();
+        const std::uint64_t before = stateHash(target);
+        const ReadError error = kr::sim::loadWorld(bytes, target);
+        if (expected == ReadError::None) {
+            CHECK(error != ReadError::None);
+        } else {
+            CHECK(error == expected);
+        }
+        CHECK(stateHash(target) == before);
+    };
+
+    Bytes badMagic = good;
+    setU32(badMagic, 0, kr::sim::kWorldSaveMagic ^ 1U);
+    rejects(badMagic, ReadError::BadMagic);
+
+    for (const std::uint32_t version : {0U, kr::sim::kWorldSaveVersion + 1, 0xFFFF'FFFFU}) {
+        INFO("version " << version);
+        Bytes bytes = good;
+        setU32(bytes, 4, version);
+        rejects(bytes, ReadError::UnsupportedVersion);
+    }
+
+    Bytes trailing = good;
+    trailing.push_back(std::byte{0});
+    rejects(trailing, ReadError::InvalidValue);
+
+    // Any error will do for a cut stream; the cuts hit the header, the middle and the last byte.
+    for (const std::size_t size : {std::size_t{0}, std::size_t{7}, good.size() / 2, good.size() - 1}) {
+        INFO("truncated to " << size);
+        rejects(Bytes(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(size)), ReadError::None);
+    }
+}
+
 TEST_CASE("The world save layout matches its version", "[sim][save]") {
     const std::uint64_t fingerprint = kr::sim::worldSchemaFingerprint(fixtureWorld());
     INFO("The world save layout changed (fingerprint 0x"
