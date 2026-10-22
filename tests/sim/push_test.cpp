@@ -251,6 +251,50 @@ TEST_CASE("A pusher waits as Pushing, then takes the vacated tile", "[sim][unit]
     CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, pusher).action));
 }
 
+// KaM Remake takes the deciding count once, before the rows: when the pushed unit is gone and an idle unit
+// stands on its tile, the pusher's count restarts at 0 but this tick's push still goes by the old count.
+TEST_CASE("A new idle blocker is pushed in the tick its pusher notices the change",
+          "[sim][unit][interaction]") {
+    World world = makeWorld(Terrain(10, 10), shipped().jam);
+    const EntityId<Unit> pusher = place(world, {3, 3});
+    place(world, {3, 4});
+    REQUIRE(world.walkUnit(pusher, kSouth));
+    tickTo(world, 2);
+    REQUIRE(walkOf(world, pusher).status == InteractionStatus::Pushing);
+    // The pushed unit frees its tile when its step starts, a tick before the pusher, updated first, can
+    // take it: the tile is vacant at the end of that tick.
+    for (int i = 0; i < 60 && !world.unitAt({3, 4}).empty(); ++i) {
+        world.tick();
+    }
+    REQUIRE(world.unitAt({3, 4}).empty());
+    REQUIRE_FALSE(unitOf(world, pusher).isStepping());
+    REQUIRE(walkOf(world, pusher).status == InteractionStatus::Pushing);
+
+    const EntityId<Unit> second = place(world, {3, 4});
+    world.tick();
+    CHECK(walkOf(world, second).status == InteractionStatus::Pushed);
+    CHECK(walkOf(world, pusher).status == InteractionStatus::Pushing);
+}
+
+// KaM Remake always makes the push: with every tile around the blocker locked it has nowhere to go, so the
+// pusher waits as Pushing and the blocker keeps standing, with no jam.
+TEST_CASE("A push with nowhere to send the blocker leaves it standing", "[sim][unit][interaction]") {
+    Terrain terrain(10, 10);
+    lockAround(terrain, {3, 4}, {});
+    World world = makeWorld(std::move(terrain), shipped().jam);
+    const EntityId<Unit> pusher = place(world, {3, 3});
+    const EntityId<Unit> blocker = place(world, {3, 4});
+    REQUIRE(world.walkUnit(pusher, kSouth));
+    tickTo(world, 2);
+    CHECK(walkOf(world, pusher).status == InteractionStatus::Pushing);
+    CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, blocker).action));
+    CHECK(world.jamAt({3, 4}) == 0);
+    tickTo(world, 60);
+    CHECK(unitOf(world, pusher).tile == TilePos{3, 3});
+    CHECK(unitOf(world, blocker).tile == TilePos{3, 4});
+    CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, blocker).action));
+}
+
 // Movement review I2: an animal is waited for, never pushed, and a refused push leaves no jam.
 TEST_CASE("An animal is not pushed and leaves no jam", "[sim][unit][interaction]") {
     World world = makeWorld(Terrain(10, 10), shipped().jam);
