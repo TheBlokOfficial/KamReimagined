@@ -254,7 +254,7 @@ albo progu.
 | 3 | `tryExchange` | `highest ≥ exchange (0)`, nie `destBlocked`, blokujący ma chód, `tile == next`, jego następny węzeł = mój kafel, mój kafel przechodni dla niego, wierzchołek wolny; albo blokujący `Waiting` (wymuszona, wstawienie węzłów) | `doExchange` obu, przejście w następnym ticku | |
 | 4 | `checkPushed` | status `Pushed`; `own ≥ pushed (10)` | nowy cel z `getOutOfTheWay` bez pchającego | |
 | 5 | `tryDodge` | `checkFreq(highest, 5, 8)`, sąsiad ±45° chce na mój kafel | zamiana z nim (`changeStepTo`) | |
-| 6 | `tryAvoid` | `checkFreq(own, 10, 50)` lub `destBlocked`; blokujący zajęty | `RouteQuery` z `LockedAsCost`; nadal zajęte lub blokujący na celu → `destBlocked`, `Waiting` | |
+| 6 | `tryAvoid` | `checkFreq(own, 10, 50)` (także gdy `destBlocked`); blokujący zajęty | `RouteQuery` z `LockedAsCost`; nadal zajęte lub blokujący na celu → `destBlocked`, `Waiting` | |
 | 7 | `trySideStep` | `checkFreq(own, 10, 15)`, blokujący nie na celu, brak wymiany | losowy wolny kafel obok mnie i obok blokującego | |
 | 8 | `markWaiting` | `own ≥ waiting (40)` lub `destBlocked` | status `Waiting` | +1 |
 
@@ -270,7 +270,7 @@ Licznik zeruje się przy udanym kroku i przy wymianie. Predykaty walki („widzi
 | `targetUnit`, `targetHouse` | `EntityId<>` | UID |
 | `passability` | `Passability` | `fPass` |
 | `route`, `routeIndex` | `vector<u8>`, `u16` | `fNodeList`, `fNodePos` |
-| `interactionCount` | `u16` | `fInteractionCount` |
+| `interactionCount` | `u32` | `fInteractionCount` |
 | `status` | enum `u8` | `fInteractionStatus` |
 | `flags` | `u8`: `destBlocked`, `doExchange`, `avoidLockedAsCost`, `waitingOnStep` | jak obok |
 | `lastSideStepNode` | `i32` | `fLastSideStepNodePos` |
