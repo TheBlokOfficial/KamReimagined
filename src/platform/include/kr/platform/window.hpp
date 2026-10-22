@@ -2,8 +2,10 @@
 
 #include <kr/platform/input.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -12,6 +14,21 @@ namespace kr::platform {
     struct FramebufferSize {
         int width = 0; // pixels
         int height = 0;
+    };
+
+    // RGBA, 8 bits per channel, rows top to bottom, not premultiplied.
+    struct CursorImage {
+        int width = 0;
+        int height = 0;
+        std::span<const std::uint8_t> rgba; // width * height * 4 bytes
+        int hotspotX = 0;                   // pixels from the top-left corner
+        int hotspotY = 0;
+    };
+
+    struct CursorHandle {
+        std::uint32_t id = 0; // 0 = none
+
+        [[nodiscard]] bool valid() const noexcept { return id != 0; }
     };
 
     struct WindowCreateResult;
@@ -41,6 +58,21 @@ namespace kr::platform {
         [[nodiscard]] FramebufferSize framebufferSize() const noexcept;
         void setTitle(std::string_view title);
         void swapBuffers() noexcept;
+
+        // OS cursors. The window owns them (released at the latest with the window); a handle stays unique,
+        // so a destroyed one is simply ignored later. Scaling to the UI scale and caching per scale is the
+        // caller's job.
+        // Invalid handle on a bad image (size mismatch, non-positive size) or a GLFW failure.
+        [[nodiscard]] CursorHandle createCursor(const CursorImage& image);
+        void setCursor(CursorHandle cursor) noexcept; // unknown or destroyed handle: no change
+        void resetCursor() noexcept;                  // back to the system arrow
+        void destroyCursor(CursorHandle cursor) noexcept;
+        // Hidden only over this window (the pointer is not captured), so the position still tracks and
+        // setCursorPosition keeps working.
+        void setCursorVisible(bool visible) noexcept;
+        // Warps the OS pointer to a position in framebuffer pixels (converted to window coordinates here) and
+        // updates input().pointer() at once. No effect while the window is unfocused.
+        void setCursorPosition(PointerPosition position) noexcept;
 
     private:
         struct Impl;

@@ -3,11 +3,15 @@
 
 #include <GLFW/glfw3.h>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace kr::platform {
 
@@ -54,18 +58,34 @@ namespace kr::platform {
             case GLFW_KEY_LEFT_CONTROL:
             case GLFW_KEY_RIGHT_CONTROL:
                 return Key::Ctrl;
+            case GLFW_KEY_LEFT_ALT:
+            case GLFW_KEY_RIGHT_ALT:
+                return Key::Alt;
             case GLFW_KEY_EQUAL:
-            case GLFW_KEY_KP_ADD:
-                return Key::Plus;
+                return Key::Equal;
             case GLFW_KEY_MINUS:
-            case GLFW_KEY_KP_SUBTRACT:
                 return Key::Minus;
+            case GLFW_KEY_KP_ADD:
+                return Key::KeypadPlus;
+            case GLFW_KEY_KP_SUBTRACT:
+                return Key::KeypadMinus;
             case GLFW_KEY_PAGE_UP:
                 return Key::PageUp;
             case GLFW_KEY_PAGE_DOWN:
                 return Key::PageDown;
             case GLFW_KEY_BACKSPACE:
                 return Key::Backspace;
+            case GLFW_KEY_TAB:
+                return Key::Tab;
+            case GLFW_KEY_ENTER:
+            case GLFW_KEY_KP_ENTER:
+                return Key::Enter;
+            case GLFW_KEY_DELETE:
+                return Key::Delete;
+            case GLFW_KEY_COMMA:
+                return Key::Comma;
+            case GLFW_KEY_PERIOD:
+                return Key::Period;
             default:
                 return std::nullopt;
             }
@@ -84,19 +104,27 @@ namespace kr::platform {
             }
         }
 
+        struct PixelScale {
+            double x = 1.0; // framebuffer pixels per window (screen) coordinate unit
+            double y = 1.0;
+        };
+
         // GLFW reports the cursor in screen coordinates; rendering works in framebuffer pixels, which differ
         // on scaled (high-DPI) displays.
-        PointerPosition toFramebufferPixels(GLFWwindow* window, double x, double y) noexcept {
+        PixelScale framebufferPixelScale(GLFWwindow* window) noexcept {
             int windowWidth = 0;
             int windowHeight = 0;
             int framebufferWidth = 0;
             int framebufferHeight = 0;
             glfwGetWindowSize(window, &windowWidth, &windowHeight);
             glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
-            const double scaleX = windowWidth > 0 ? static_cast<double>(framebufferWidth) / windowWidth : 1.0;
-            const double scaleY =
-                windowHeight > 0 ? static_cast<double>(framebufferHeight) / windowHeight : 1.0;
-            return {static_cast<float>(x * scaleX), static_cast<float>(y * scaleY)};
+            return {windowWidth > 0 ? static_cast<double>(framebufferWidth) / windowWidth : 1.0,
+                    windowHeight > 0 ? static_cast<double>(framebufferHeight) / windowHeight : 1.0};
+        }
+
+        PointerPosition toFramebufferPixels(GLFWwindow* window, double x, double y) noexcept {
+            const PixelScale scale = framebufferPixelScale(window);
+            return {static_cast<float>(x * scale.x), static_cast<float>(y * scale.y)};
         }
 
         const char* debugSeverityName(GLenum severity) noexcept {
@@ -144,6 +172,11 @@ namespace kr::platform {
         Impl& operator=(const Impl&) = delete;
 
         ~Impl() {
+            for (GLFWcursor* cursor : cursors) {
+                if (cursor != nullptr) {
+                    glfwDestroyCursor(cursor);
+                }
+            }
             if (handle != nullptr) {
                 glfwDestroyWindow(handle);
             }
@@ -194,6 +227,13 @@ namespace kr::platform {
         GLFWwindow* handle = nullptr;
         bool glfwInitialized = false;
         Input input;
+        // CursorHandle::id - 1 indexes this list; destroyed slots stay null so a stale handle never aliases a
+        // newer cursor.
+        std::vector<GLFWcursor*> cursors;
+
+        [[nodiscard]] GLFWcursor* cursorOf(CursorHandle cursor) const noexcept {
+            return cursor.id >= 1 && cursor.id <= cursors.size() ? cursors[cursor.id - 1] : nullptr;
+        }
     };
 
     WindowCreateResult Window::create(int width, int height, std::string_view title) {
@@ -263,6 +303,55 @@ namespace kr::platform {
     void Window::setTitle(std::string_view title) {
         const std::string titleText(title);
         glfwSetWindowTitle(m_impl->handle, titleText.c_str());
+    }
+
+    CursorHandle Window::createCursor(const CursorImage& image) {
+        const auto expectedBytes = static_cast<std::size_t>(std::max(image.width, 0)) *
+                                   static_cast<std::size_t>(std::max(image.height, 0)) * 4;
+        if (image.width <= 0 || image.height <= 0 || image.rgba.size() != expectedBytes) {
+            return {};
+        }
+        // GLFW only reads the pixels (it copies them) but takes a non-const pointer.
+        GLFWimage glfwImage{image.width, image.height, const_cast<unsigned char*>(image.rgba.data())};
+        GLFWcursor* cursor = glfwCreateCursor(&glfwImage, image.hotspotX, image.hotspotY);
+        if (cursor == nullptr) {
+            return {};
+        }
+        m_impl->cursors.push_back(cursor);
+        return {static_cast<std::uint32_t>(m_impl->cursors.size())};
+    }
+
+    void Window::setCursor(CursorHandle cursor) noexcept {
+        if (GLFWcursor* native = m_impl->cursorOf(cursor)) {
+            glfwSetCursor(m_impl->handle, native);
+        }
+    }
+
+    void Window::resetCursor() noexcept {
+        glfwSetCursor(m_impl->handle, nullptr);
+    }
+
+    void Window::destroyCursor(CursorHandle cursor) noexcept {
+        if (GLFWcursor* native = m_impl->cursorOf(cursor)) {
+            glfwDestroyCursor(native); // windows still showing it fall back to the default cursor
+            m_impl->cursors[cursor.id - 1] = nullptr;
+        }
+    }
+
+    void Window::setCursorVisible(bool visible) noexcept {
+        glfwSetInputMode(m_impl->handle, GLFW_CURSOR, visible ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_HIDDEN);
+    }
+
+    void Window::setCursorPosition(PointerPosition position) noexcept {
+        // GLFW ignores the call while the window is unfocused, so the input state must not move either.
+        if (!m_impl->input.focused()) {
+            return;
+        }
+        const PixelScale scale = framebufferPixelScale(m_impl->handle);
+        glfwSetCursorPos(m_impl->handle, static_cast<double>(position.x) / scale.x,
+                         static_cast<double>(position.y) / scale.y);
+        // The matching GLFW cursor event arrives with the next poll; readers of this frame see the move now.
+        m_impl->input.onPointerMoved(position);
     }
 
     void Window::swapBuffers() noexcept {
