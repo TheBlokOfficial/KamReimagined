@@ -728,30 +728,43 @@ namespace kr::game {
         if (!named.has_filename()) {
             named = named.parent_path();
         }
-        const fs::path sameName = path / (named.filename().string() + ".map");
+        // Built as a path, not through a narrow string: the directory name may not fit the active code page.
+        fs::path stem = named.filename();
+        stem += ".map";
+        const fs::path sameName = path / stem;
         if (fs::is_regular_file(sameName, ec)) {
             return {sameName, {}};
         }
+        // Error text must never throw: path::string() can throw on a name outside the code page.
+        const auto text = [](const fs::path& p) {
+            try {
+                const std::u8string utf8 = p.u8string();
+                return std::string(utf8.begin(), utf8.end());
+            } catch (const std::exception&) {
+                return std::string("<unprintable path>");
+            }
+        };
         std::vector<fs::path> maps;
         for (fs::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
-            if (it->is_regular_file(ec) && hasMapExtension(it->path())) {
+            std::error_code entryEc;
+            if (it->is_regular_file(entryEc) && !entryEc && hasMapExtension(it->path())) {
                 maps.push_back(it->path());
             }
         }
         if (ec) {
-            return {{}, "cannot read map directory '" + path.string() + "': " + ec.message()};
+            return {{}, "cannot read map directory '" + text(path) + "': " + ec.message()};
         }
         if (maps.size() == 1) {
             return {maps.front(), {}};
         }
         if (maps.empty()) {
-            return {{}, "map directory '" + path.string() + "' has no .map file"};
+            return {{}, "map directory '" + text(path) + "' has no .map file"};
         }
         std::sort(maps.begin(), maps.end());
-        std::string error = "map directory '" + path.string() + "' has no " + sameName.filename().string() +
+        std::string error = "map directory '" + text(path) + "' has no " + text(sameName.filename()) +
                             " and holds several .map files, name one of them:";
         for (const fs::path& map : maps) {
-            error += " " + map.filename().string();
+            error += " " + text(map.filename());
         }
         return {{}, error};
     }

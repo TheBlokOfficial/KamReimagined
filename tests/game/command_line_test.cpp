@@ -131,6 +131,15 @@ TEST_CASE("resolveMapPath leaves a file path alone and finds the .map of a map d
     CHECK(parsed.options.mapPath == temp.path / "TSK01" / "TSK01.map");
 }
 
+TEST_CASE("resolveMapPath finds the .map of a directory whose name is not ASCII", "[game][cli]") {
+    namespace fs = std::filesystem;
+    const TempDir temp;
+    const fs::path dir = temp.path / fs::path(u8"Mapa żółta");
+    touch(dir / fs::path(u8"Mapa żółta.map"));
+    touch(dir / "other.map");
+    CHECK(kr::game::resolveMapPath(dir).path == dir / fs::path(u8"Mapa żółta.map"));
+}
+
 TEST_CASE("resolveMapPath rejects a map directory without a single .map file", "[game][cli]") {
     const TempDir temp;
     touch(temp.path / "Empty" / "readme.txt");
