@@ -950,3 +950,181 @@ TEST_CASE("A diagonal step that canStepDiagonal forbids is never taken", "[sim][
     CHECK(unitOf(world, walker).tile == TilePos{3, 6});
     CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, walker).action));
 }
+
+namespace {
+
+    template <class Done> bool tickUntil(World& world, int limit, Done done) {
+        for (int i = 0; i < limit && !done(); ++i) {
+            world.tick();
+        }
+        return done();
+    }
+
+    void raise(World& world, std::initializer_list<TilePos> vertices) {
+        for (const TilePos vertex : vertices) {
+            world.enqueue(
+                kr::sim::SetVertexHeight{.x = vertex.x, .y = vertex.y, .height = Terrain::kMaxHeight});
+        }
+    }
+
+    // Walls off tile rows 3, 4, 6 and 7 of the 10x10 map: row 5 is the only way east.
+    void buildCorridor(World& world) {
+        for (std::int32_t x = 0; x <= 10; ++x) {
+            raise(world, {{x, 4}, {x, 7}});
+        }
+        tick(world, 1);
+        REQUIRE(world.passability().passable(3, 5, kr::sim::Passability::Walk));
+        REQUIRE_FALSE(world.passability().passable(3, 4, kr::sim::Passability::Walk));
+        REQUIRE_FALSE(world.passability().passable(3, 6, kr::sim::Passability::Walk));
+    }
+
+    // Like makeBusy: an interaction status no input can reach in one place is patched into a save.
+    void setStatus(World& world, EntityId<Unit> id, InteractionStatus status) {
+        auto bytes = saveState(world);
+        Unit unit = unitOf(world, id);
+        const auto record = saveState(unit);
+        std::get<WalkAction>(unit.action).status = status;
+        const auto patched = saveState(unit);
+        REQUIRE(patched.size() == record.size());
+        const auto found = std::ranges::search(bytes, record);
+        REQUIRE(found.begin() != bytes.end());
+        std::ranges::copy(patched, found.begin());
+        REQUIRE(loadState(bytes, world) == kr::core::ReadError::None);
+    }
+
+}
+
+// unit-walk.md Q2 row 6 and "Cel zajety lub nieosiagalny": when the route around a busy unit still starts on
+// its tile, or it holds the goal, the walker goes destBlocked, is Waiting at once and waits without limit.
+TEST_CASE("A walker that avoiding cannot help is destBlocked and Waiting without limit",
+          "[sim][unit][interaction]") {
+    World world = makeWorld();
+    TilePos busyTile{3, 5};
+    TilePos goal{6, 5};
+    SECTION("the first tile of every route is busy (corridor)") {
+        buildCorridor(world);
+    }
+    SECTION("the busy unit holds the goal") {
+        busyTile = goal = {4, 5};
+    }
+    makeBusy(world, place(world, busyTile));
+    const EntityId<Unit> walker = place(world, {1, 5});
+    REQUIRE(world.walkUnitTo(walker, {.target = goal, .distance100 = 0}));
+
+    REQUIRE(
+        tickUntil(world, 80, [&] { return (walkOf(world, walker).flags & WalkAction::kDestBlocked) != 0; }));
+    const TilePos stuck = unitOf(world, walker).tile;
+    CHECK(walkOf(world, walker).status == InteractionStatus::Waiting);
+    tick(world, 400);
+    CHECK((walkOf(world, walker).flags & WalkAction::kDestBlocked) != 0);
+    CHECK(walkOf(world, walker).status == InteractionStatus::Waiting);
+    CHECK(unitOf(world, walker).tile == stuck);
+    CHECK(stuck == TilePos{busyTile.x - 1, 5});
+}
+
+// assets_src/units/movement.json interaction.avoid {after 10, every 50}: with push, dodge and side step off,
+// a blocker that turns busy at wait count 20 is avoided at 60, one that turns busy at 70 at 110, and in
+// between the walker only waits.
+TEST_CASE("Avoid fires again at wait counts 60 and 110", "[sim][unit][interaction]") {
+    const auto run = [](int busyFromCount, int firesAtCount) {
+        World world = makeWorldWithoutSolutions();
+        const EntityId<Unit> blocker = place(world, {3, 5});
+        const EntityId<Unit> walker = place(world, {1, 5});
+        REQUIRE(world.walkUnit(walker, std::vector<Direction>(5, Direction::E)));
+        const auto countIs = [&](int count) {
+            return tickUntil(world, 300, [&] { return walkOf(world, walker).interactionCount == count; });
+        };
+        REQUIRE(countIs(busyFromCount));
+        makeBusy(world, blocker);
+        REQUIRE(countIs(firesAtCount));
+        CHECK(walkOf(world, walker).routeIndex == 1); // the old route until the firing count
+        tick(world, 1);
+        const WalkAction& walk = walkOf(world, walker);
+        CHECK(walk.routeIndex == 0);
+        CHECK(walk.interactionCount == 0);
+        CHECK(walk.status == InteractionStatus::None);
+        CHECK(routeEnd(world, walker) == TilePos{6, 5});
+    };
+    run(20, 60);
+    run(70, 110);
+}
+
+// unit-walk.md Q2 "Nowa przeszkoda" and row 6: a re-route is a new walk, so the interaction state of the old
+// one (Waiting, Pushed) is gone.
+TEST_CASE("A re-route after a new obstacle drops the interaction status", "[sim][unit][interaction]") {
+    World world = makeWorldWithoutSolutions();
+    place(world, {3, 5});
+    const EntityId<Unit> walker = place(world, {1, 5});
+    REQUIRE(world.walkUnit(walker, std::vector<Direction>(5, Direction::E)));
+    SECTION("Waiting") {
+        tick(world, 60);
+        REQUIRE(walkOf(world, walker).status == InteractionStatus::Waiting);
+    }
+    SECTION("Pushed") {
+        tick(world, 14); // wait count 3, before the pushed walker would pick another tile at 10
+        setStatus(world, walker, InteractionStatus::Pushed);
+    }
+    raise(world, {{4, 4}, {4, 6}}); // no tile beside the blocker is left: a new route
+    REQUIRE(tickUntil(world, 5, [&] { return walkOf(world, walker).routeIndex == 0; }));
+    const WalkAction& walk = walkOf(world, walker);
+    CHECK(walk.status == InteractionStatus::None);
+    CHECK(walk.interactionCount == 0);
+    CHECK(routeEnd(world, walker) == TilePos{6, 5});
+}
+
+// ADR-0009 pt 3, W9c: lastSideStep stays when a new goal replaces the route, so it may exceed routeIndex.
+// The save accepts it (bound kMaxRouteLength) and the loaded world plays on to the same hash.
+TEST_CASE("A side step followed by a new goal survives a save and load",
+          "[sim][unit][interaction][archive]") {
+    World world = makeWorldWithSideSteps();
+    const std::array<World::MemberPlacement, 1> members{{{.type = kSerf, .tile = {1, 2}, .condition = 100}}};
+    const auto group = world.insertGroup(0, Direction::E, 1, members);
+    REQUIRE_FALSE(group.empty());
+    const EntityId<Unit> member = world.groups().get(group)->members[0];
+    const auto walkOrNull = [&] { return std::get_if<WalkAction>(&unitOf(world, member).action); };
+    REQUIRE(world.orderGroupWalk(group, {9, 2}, Direction::E, kr::sim::OrderSource::Player));
+    tick(world, 5);
+    place(world, {5, 2}); // after the route was planned around nothing, so the walker meets it
+    REQUIRE(tickUntil(world, 200, [&] {
+        return walkOrNull() != nullptr && walkOrNull()->lastSideStep != WalkAction::kNoSideStep;
+    }));
+    REQUIRE(world.orderGroupWalk(group, {2, 8}, Direction::S, kr::sim::OrderSource::Player));
+    REQUIRE(tickUntil(world, 100,
+                      [&] { return walkOrNull() != nullptr && walkOrNull()->target == TilePos{2, 8}; }));
+    REQUIRE(walkOrNull()->lastSideStep > static_cast<std::int32_t>(walkOrNull()->routeIndex));
+
+    const auto bytes = saveState(world);
+    World loaded = makeWorldWithSideSteps();
+    REQUIRE(loadState(bytes, loaded) == kr::core::ReadError::None);
+    CHECK(saveState(loaded) == bytes);
+    for (int i = 0; i < 120; ++i) {
+        REQUIRE(hashOfState(loaded) == hashOfState(world));
+        loaded.tick();
+        world.tick();
+    }
+    CHECK(unitOf(loaded, member).tile == TilePos{2, 8});
+}
+
+// T16: an avoid, a push and an obstacle re-route run twice from the same seed and commands hash the same
+// every tick.
+TEST_CASE("Avoiding and obstacle re-routing are deterministic", "[sim][unit][interaction]") {
+    const auto build = [] {
+        World world = makeWorld();
+        makeBusy(world, place(world, {3, 5}));
+        place(world, {4, 8}); // idle: pushed
+        const EntityId<Unit> avoider = place(world, {1, 5});
+        const EntityId<Unit> pusher = place(world, {1, 8});
+        REQUIRE(world.walkUnit(avoider, std::vector<Direction>(5, Direction::E)));
+        REQUIRE(world.walkUnit(pusher, std::vector<Direction>(6, Direction::E)));
+        raise(world, {{6, 8}});
+        return std::pair{std::move(world), avoider};
+    };
+    auto first = build();
+    auto second = build();
+    for (int i = 0; i < 250; ++i) {
+        first.first.tick();
+        second.first.tick();
+        REQUIRE(hashOfState(first.first) == hashOfState(second.first));
+    }
+    CHECK(unitOf(first.first, first.second).tile == TilePos{6, 5});
+}
