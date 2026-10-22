@@ -9,6 +9,7 @@
 #include <kr/sim/command.hpp>
 #include <kr/sim/terrain.hpp>
 
+#include <cstdint>
 #include <optional>
 
 namespace kr::game {
@@ -18,7 +19,14 @@ namespace kr::game {
     // did not take it; then the camera. Window-free: the caller passes the polled Input.
     class GameInput {
     public:
-        GameInput(const sim::TerrainView& terrain, const MapRect& map);
+        struct Options {
+            // The hand whose units the player commands (ADR-0010 point 5); ordering needs it from U6a on.
+            std::uint8_t localHand = 0;
+            // --terrain-editor: the only way the TerrainEditor reacts to input.
+            bool terrainEditor = false;
+        };
+
+        GameInput(const sim::TerrainView& terrain, const MapRect& map, const Options& options);
 
         // Once per frame, after input polling. `seconds` is the real frame time.
         void update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
@@ -29,9 +37,11 @@ namespace kr::game {
 
         // Once per simulated tick, before World::tick(): the command the world's input yields, if any.
         [[nodiscard]] std::optional<sim::Command> commandForTick() noexcept {
-            return m_editor.commandForTick();
+            return m_options.terrainEditor ? m_editor.commandForTick() : std::nullopt;
         }
 
+        [[nodiscard]] std::uint8_t localHand() const noexcept { return m_options.localHand; }
+        [[nodiscard]] bool terrainEditorEnabled() const noexcept { return m_options.terrainEditor; }
         [[nodiscard]] const Camera& camera() const noexcept { return m_camera; }
         [[nodiscard]] const TerrainEditor& editor() const noexcept { return m_editor; }
         [[nodiscard]] const std::optional<render::TerrainPick>& hover() const noexcept { return m_hover; }
@@ -48,6 +58,7 @@ namespace kr::game {
                                                                           const sim::TerrainView& terrain,
                                                                           const MapRect& map) const;
 
+        Options m_options;
         Camera m_camera;
         CameraMap m_cameraMap;
         TerrainEditor m_editor;

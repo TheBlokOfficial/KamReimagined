@@ -25,7 +25,7 @@ czerwony), np. `$FFFF00FF` = magenta (R=255, G=0, B=255) (`KM_RenderUI.pas:553`)
 | Stan wciśnięty (`down`=1) | kolory odwrócone: góra/lewo czarne (0.70/0.60), prawo/dół białe (0.50/0.40) | Observable | `KM_RenderUI.pas:262-263,273-276` |
 | Obrazek na przycisku | `WritePicture` w (down, down), rozmiar przycisku, kotwice `[]` = wyśrodkowany; `aID=0` -> brak | Observable | `KM_RenderUI.pas:283-287` |
 | Hover | biała nakładka alfa **0.15** na całym przycisku; tylko gdy `Enabled` | Observable | `KM_RenderUI.pas:292-298`, `KM_ControlsBase.pas:728-729` |
-| Disabled | czarna nakładka alfa **0.50** + obrazek 0.33 jasności (`ShowImageEnabled`/`Enabled`) + tekst `icGray` `$FF808080` | Observable | `KM_RenderUI.pas:301-307`, `KM_ControlsBase.pas:739-740` |
+| Disabled | czarna nakładka alfa **0.50** + obrazek w pełnej jasności (domyślne `ShowImageEnabled := True`, `KM_ControlsBase.pas:656, 735`; 0.33 tylko przy `ShowImageEnabled = False`) + tekst `icGray` `$FF808080` | Observable | `KM_RenderUI.pas:301-307`, `KM_ControlsBase.pas:739-740` |
 | Warunek "down" | `csOver` **i** `csDown` (zjechanie myszą poza przycisk w trakcie trzymania gasi wciśnięcie) | Observable | `KM_ControlsBase.pas:730-731` |
 | Podpis (gdy `TexID=0`) | przesunięty o +1,+1 gdy wciśnięty + `CapOffset`; domyślnie wyśrodkowany w poziomie, w pionie `Height/2 - textH/2 + 2`; czcionka domyślnie `fntMetal`, kolor `icWhite` | Observable | `KM_ControlsBase.pas:652-659,742-752` |
 | Dźwięk | `sfxnButtonClick` na `MouseUp`, gdy `Enabled`, `MakesSound` i `csDown` | Observable | `KM_ControlsBase.pas:711-717` |
