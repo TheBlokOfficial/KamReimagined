@@ -18,3 +18,9 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [data-formats.md](data-formats.md) | Formaty zasobów: sprite'y, palety, teren, mapy, misje, definicje, dźwięki, zapisy |
 | [simulation.md](simulation.md) | Tick, determinizm, multiplayer, encje, ekonomia, pathfinding, walka, render, skrypty |
 | [terrain-pace.md](terrain-pace.md) | Faza skanu terenu (`TERRAIN_PACE=200`, `f(idx) = idx mod 200`), zanik, wzrost i odczyty `JamMeter`, co jeszcze robi skan |
+| [gui-fonts.md](gui-fonts.md) | Czcionki: formaty `.fnt`/`.fntx`, metryki, reguły rysowania tekstu (wyrównanie, `\|`, tagi koloru, zawijanie) |
+| [gui-widgets.md](gui-widgets.md) | Rysowanie przycisków, bevelu, obrazów, paska procentowego i podpowiedzi; kursory (sprite'y `GUI.rxx`, hotspoty, selektor kierunku) |
+| [gui-gameplay-layout.md](gui-gameplay-layout.md) | Panel boczny w grze (sprite'y, pozycje, zakładki, strony), rozdzielczość bez skali UI, znaczniki zaznaczenia w świecie |
+| [gui-unit-panel.md](gui-unit-panel.md) | Panel jednostki i oddziału: układ, przyciski armii z modyfikatorami i klawiszami, aktywność przycisków, odświeżanie, łączenie |
+| [gui-selection-orders.md](gui-selection-orders.md) | Zaznaczanie klikiem, hit-test, rozkaz marszu z wyborem kierunku PPM, atak, kursory w świecie, informacja zwrotna |
+| [gui-texts.md](gui-texts.md) | Teksty `.libx` (format, języki, język zastępczy), id nazw jednostek i zwojów, id tekstów panelu oddziału |
