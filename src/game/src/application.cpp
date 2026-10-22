@@ -319,6 +319,7 @@ namespace kr::game {
             assets.unitDefinitions->pathCost = rules.pathCost;
             assets.unitDefinitions->walk = rules.walk;
             assets.unitDefinitions->group = rules.group;
+            assets.unitDefinitions->interaction = rules.interaction;
             return true;
         }
 

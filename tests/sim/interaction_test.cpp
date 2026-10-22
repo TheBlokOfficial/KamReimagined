@@ -1,0 +1,465 @@
+#include "archive_helpers.hpp"
+
+#include <kr/data/map_elements.hpp>
+#include <kr/data/movement_rules.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/sim/world.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+using kr::sim::Direction;
+using kr::sim::EntityId;
+using kr::sim::InteractionStatus;
+using kr::sim::Terrain;
+using kr::sim::TilePos;
+using kr::sim::Unit;
+using kr::sim::UnitType;
+using kr::sim::WalkAction;
+using kr::sim::World;
+using kr::sim::test::hashOfState;
+using kr::sim::test::loadState;
+using kr::sim::test::saveState;
+
+namespace {
+
+    constexpr UnitType kSerf{0};       // Speed 24: 10 ticks a straight step
+    constexpr std::uint64_t kSeed = 1; // a fixed match seed
+
+    const kr::sim::PassabilityRules& passabilityRules() {
+        static const kr::sim::PassabilityRules rules = [] {
+            const auto kinds =
+                kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+            REQUIRE(kinds.ok());
+            const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+            return kr::sim::PassabilityRules(kinds.table, objects);
+        }();
+        return rules;
+    }
+
+    // The shipped thresholds (unit-walk.md §Q2: exchange 0, waiting 40).
+    kr::data::InteractionRules shippedRules() {
+        const auto movement =
+            kr::data::readMovementRules(std::string(KR_UNITS_ASSETS_DIR) + "/movement.json");
+        REQUIRE(movement.ok());
+        return movement.rules.interaction;
+    }
+
+    World makeWorld(const kr::data::InteractionRules& rules) {
+        kr::sim::UnitDefinitions definitions;
+        kr::data::UnitTypeDefinition type;
+        type.key = "serf";
+        definitions.types.types.push_back(type);
+        definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.stats.resize(1);
+        definitions.stepTicks = {{10, 14, 7, 9}};
+        definitions.interaction = rules;
+        definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
+        definitions.walk.closestTileDepth = 256;
+        definitions.group.orderDoneEvery = 7;
+        return World(Terrain(10, 10), kSeed, {}, std::move(definitions), passabilityRules());
+    }
+
+    World makeWorld() {
+        return makeWorld(shippedRules());
+    }
+
+    // A push is the later slice's: a high threshold keeps an idle blocker where it stands.
+    World makeWorldWithoutPush() {
+        kr::data::InteractionRules rules = shippedRules();
+        rules.push = 1000;
+        return makeWorld(rules);
+    }
+
+    EntityId<Unit> place(World& world, TilePos tile, std::uint8_t owner = 0) {
+        const EntityId<Unit> id = world.insertUnit(kSerf, owner, tile, Direction::S, 100);
+        REQUIRE_FALSE(id.empty());
+        return id;
+    }
+
+    const Unit& unitOf(const World& world, EntityId<Unit> id) {
+        const Unit* unit = world.units().get(id);
+        REQUIRE(unit != nullptr);
+        return *unit;
+    }
+
+    const WalkAction& walkOf(const World& world, EntityId<Unit> id) {
+        const auto* walk = std::get_if<WalkAction>(&unitOf(world, id).action);
+        REQUIRE(walk != nullptr);
+        return *walk;
+    }
+
+    void tick(World& world, int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            world.tick();
+        }
+    }
+
+    bool agreedToExchange(const World& world, EntityId<Unit> id) {
+        return (walkOf(world, id).flags & WalkAction::kDoExchange) != 0;
+    }
+
+    // Where the unit ends once it walks what is left of its route.
+    TilePos routeEnd(const World& world, EntityId<Unit> id) {
+        const WalkAction& walk = walkOf(world, id);
+        TilePos end = unitOf(world, id).next;
+        for (std::size_t i = walk.routeIndex; i < walk.route.size(); ++i) {
+            end = kr::sim::neighbour(end, static_cast<Direction>(walk.route[i]));
+        }
+        return end;
+    }
+
+    // `blocked` wants (3,0) through (3,1), where an idle unit stands, so it waits long. Its wait count is 20
+    // when `walker` is sent east through the tile `blocked` holds.
+    struct ForcedScenario {
+        World world;
+        EntityId<Unit> walker;
+        EntityId<Unit> blocked;
+    };
+
+    ForcedScenario forcedScenario() {
+        World world = makeWorldWithoutPush();
+        const EntityId<Unit> blocked = place(world, {3, 2});
+        place(world, {3, 1});
+        const EntityId<Unit> walker = place(world, {2, 2});
+        const std::vector<Direction> north{Direction::N, Direction::N};
+        REQUIRE(world.walkUnit(blocked, north));
+        tick(world, 20);
+        const std::vector<Direction> east{Direction::E, Direction::E};
+        REQUIRE(world.walkUnit(walker, east));
+        return {std::move(world), walker, blocked};
+    }
+
+}
+
+// T8 (movement review §12): walkers meeting head-on agree in tick t and swap in t+1; the wait count is
+// reset.
+TEST_CASE("Walkers meeting head-on exchange in the tick after agreeing", "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> west = place(world, {2, 2});
+    const EntityId<Unit> east = place(world, {3, 2});
+    const std::vector<Direction> toEast{Direction::E};
+    const std::vector<Direction> toWest{Direction::W};
+    REQUIRE(world.walkUnit(west, toEast));
+    tick(world, 5); // blocked by an idle unit: no exchange, every tick counts
+    REQUIRE(walkOf(world, west).interactionCount == 5);
+
+    REQUIRE(world.walkUnit(east, toWest));
+    tick(world, 1);
+    for (const EntityId<Unit> id : {west, east}) {
+        CHECK((walkOf(world, id).flags & WalkAction::kDoExchange) != 0);
+        CHECK_FALSE(unitOf(world, id).isStepping());
+    }
+    CHECK(walkOf(world, west).interactionCount == 5); // agreeing does not count
+
+    tick(world, 1);
+    for (const auto [id, next] : {std::pair{west, TilePos{3, 2}}, std::pair{east, TilePos{2, 2}}}) {
+        const Unit& unit = unitOf(world, id);
+        CHECK(unit.next == next);
+        CHECK(unit.step == 1);
+        CHECK(unit.exchanging);
+        CHECK(walkOf(world, id).interactionCount == 0);
+        CHECK(walkOf(world, id).flags == 0);
+        CHECK(world.unitAt(next) == id);
+    }
+
+    tick(world, 10); // the arrival is processed in the update after the 10th step tick
+    CHECK(unitOf(world, west).tile == TilePos{3, 2});
+    CHECK(unitOf(world, east).tile == TilePos{2, 2});
+    CHECK_FALSE(unitOf(world, west).exchanging);
+    CHECK_FALSE(unitOf(world, east).exchanging);
+}
+
+// Movement review I2: a person behind an animal waits without escalating until the animal moves on.
+TEST_CASE("A walker behind an animal waits without counting", "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> walker = place(world, {2, 2});
+    place(world, {3, 2}, kr::sim::kNatureOwner);
+    const std::vector<Direction> toEast{Direction::E};
+    REQUIRE(world.walkUnit(walker, toEast));
+    tick(world, 60);
+    CHECK(unitOf(world, walker).tile == TilePos{2, 2});
+    CHECK_FALSE(unitOf(world, walker).isStepping());
+    CHECK(walkOf(world, walker).interactionCount == 0);
+    CHECK(walkOf(world, walker).status == InteractionStatus::None);
+}
+
+// T8: a walker blocked by a unit no row resolves reports Waiting at count 40.
+TEST_CASE("A blocked walker reports Waiting at wait count 40", "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> walker = place(world, {2, 2});
+    place(world, {3, 2});
+    const std::vector<Direction> toEast{Direction::E};
+    REQUIRE(world.walkUnit(walker, toEast));
+    tick(world, 40);
+    CHECK(walkOf(world, walker).interactionCount == 40);
+    CHECK(walkOf(world, walker).status == InteractionStatus::Trying);
+    tick(world, 1);
+    CHECK(walkOf(world, walker).interactionCount == 41);
+    CHECK(walkOf(world, walker).status == InteractionStatus::Waiting);
+}
+
+// Movement review I2 row 0a (unit-walk.md §Q2): the opposite diagonal waits for the vertex without counting.
+TEST_CASE("A walker waits for an occupied vertex without counting", "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> first = place(world, {2, 2});
+    const EntityId<Unit> second = place(world, {3, 2});
+    const std::vector<Direction> southEast{Direction::SE};
+    const std::vector<Direction> southWest{Direction::SW};
+    REQUIRE(world.walkUnit(first, southEast));
+    REQUIRE(world.walkUnit(second, southWest));
+    tick(world, 12); // the diagonal step takes 14 ticks
+    CHECK(unitOf(world, first).isStepping());
+    CHECK_FALSE(unitOf(world, second).isStepping());
+    CHECK(walkOf(world, second).interactionCount == 0);
+
+    for (int i = 0; i < 20 && !unitOf(world, second).isStepping(); ++i) {
+        world.tick();
+    }
+    CHECK(unitOf(world, second).isStepping()); // it crosses once the first has arrived
+    CHECK(walkOf(world, second).interactionCount == 0);
+}
+
+// Movement review I2 row 0b: a tile reserved by a unit that has not arrived yet is waited for, uncounted.
+TEST_CASE("A walker waits for a reserved tile without counting", "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> arriving = place(world, {4, 2});
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const std::vector<Direction> west{Direction::W};
+    const std::vector<Direction> east{Direction::E, Direction::E};
+    REQUIRE(world.walkUnit(arriving, west));
+    REQUIRE(world.walkUnit(walker, east));
+    tick(world, 4); // the unit is on the tile for others from half its step (T3)
+    CHECK(unitOf(world, arriving).next == TilePos{3, 2});
+    CHECK_FALSE(unitOf(world, walker).isStepping());
+    CHECK(walkOf(world, walker).interactionCount == 0);
+
+    tick(world, 24); // the unit stands on the tile: an ordinary blocker
+    CHECK(unitOf(world, arriving).tile == TilePos{3, 2});
+    CHECK(walkOf(world, walker).interactionCount > 0);
+}
+
+// Movement review I2 row 0b, KaM Remake's 3x3 search by rounded position: the tile is reserved by a unit that
+// has not arrived, but the unit still stepping off it (before half its step) is the opponent, and counts.
+TEST_CASE("A walker behind a unit stepping off the tile counts from the first tick",
+          "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> leaving = place(world, {3, 2});
+    const EntityId<Unit> arriving = place(world, {4, 2});
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const std::vector<Direction> north{Direction::N};
+    const std::vector<Direction> west{Direction::W};
+    const std::vector<Direction> east{Direction::E, Direction::E};
+    REQUIRE(world.walkUnit(leaving, north));
+    REQUIRE(world.walkUnit(arriving, west));
+    REQUIRE(world.walkUnit(walker, east));
+    tick(world, 1);
+    REQUIRE(unitOf(world, arriving).next == TilePos{3, 2});
+    REQUIRE(unitOf(world, leaving).tile == TilePos{3, 2});
+    CHECK(walkOf(world, walker).interactionCount == 1);
+    tick(world, 3);
+    CHECK(walkOf(world, walker).interactionCount == 4);
+}
+
+// KaM Remake CanBeInterrupted: a walk that agreed to an exchange keeps it. A group order given then waits
+// for the swap, and redirects the member in the step it has started.
+TEST_CASE("A group order waits for an agreed exchange", "[sim][unit][interaction][group]") {
+    World world = makeWorld();
+    const std::array<World::MemberPlacement, 1> members{{{.type = kSerf, .tile = {3, 2}, .condition = 100}}};
+    const EntityId<kr::sim::Group> group = world.insertGroup(0, Direction::S, 1, members);
+    REQUIRE_FALSE(group.empty());
+    const EntityId<Unit> member = world.groups().get(group)->members[0];
+    const EntityId<Unit> west = place(world, {2, 2});
+    const std::vector<Direction> toEast{Direction::E};
+    const std::vector<Direction> toWest{Direction::W};
+    REQUIRE(world.walkUnit(west, toEast));
+    tick(world, 5);
+    REQUIRE(world.walkUnit(member, toWest));
+    tick(world, 1);
+    REQUIRE(agreedToExchange(world, member));
+    REQUIRE(agreedToExchange(world, west));
+
+    REQUIRE(world.orderGroupWalk(group, {2, 6}, std::nullopt, kr::sim::OrderSource::Player));
+    tick(world, 1);
+    for (const EntityId<Unit> id : {member, west}) {
+        CHECK(unitOf(world, id).exchanging);
+        CHECK(unitOf(world, id).step == 1);
+    }
+    CHECK(unitOf(world, member).next == TilePos{2, 2});
+    const auto* order = std::get_if<kr::sim::MemberOrderTask>(&unitOf(world, member).task);
+    REQUIRE(order != nullptr);
+    CHECK(order->pending == kr::sim::PendingOrder::Walk);
+
+    tick(world, 1);
+    order = std::get_if<kr::sim::MemberOrderTask>(&unitOf(world, member).task);
+    REQUIRE(order != nullptr);
+    CHECK(order->pending == kr::sim::PendingOrder::None);
+    CHECK(routeEnd(world, member) == TilePos{2, 6});
+    tick(world, 100);
+    CHECK(unitOf(world, member).tile == TilePos{2, 6});
+    CHECK(unitOf(world, west).tile == TilePos{3, 2});
+}
+
+// Movement review I4: the count that decides is the larger of the walker's and the opposite walker's.
+TEST_CASE("Interactions use the larger count of both walkers", "[sim][unit][interaction]") {
+    kr::data::InteractionRules rules = shippedRules();
+    rules.exchange = 3;
+    rules.push = 1000;
+    World world = makeWorld(rules);
+    const EntityId<Unit> east = place(world, {3, 2}); // updates before the other
+    const EntityId<Unit> west = place(world, {2, 2});
+    const std::vector<Direction> toEast{Direction::E};
+    const std::vector<Direction> toWest{Direction::W};
+    REQUIRE(world.walkUnit(west, toEast));
+    tick(world, 5); // an idle blocker is no exchange: the count is 5
+    REQUIRE(walkOf(world, west).interactionCount == 5);
+
+    REQUIRE(world.walkUnit(east, toWest));
+    tick(world, 1);
+    // Its own count is 0 < 3, but the waiting walker's 5 makes the exchange: nothing is counted.
+    CHECK(agreedToExchange(world, east));
+    CHECK(agreedToExchange(world, west));
+    CHECK(walkOf(world, east).interactionCount == 0);
+}
+
+// Movement review §5.1 row 3 and T8: a blocker that is not walking to my tile is exchanged with only once it
+// reports Waiting; its route then still leads to its goal.
+TEST_CASE("A walker forces an exchange with a Waiting blocker", "[sim][unit][interaction]") {
+    ForcedScenario scenario = forcedScenario();
+    World& world = scenario.world;
+    bool agreed = false;
+    for (int i = 0; i < 80 && !agreed; ++i) {
+        world.tick();
+        agreed = agreedToExchange(world, scenario.walker);
+        if (!agreed) {
+            CHECK(walkOf(world, scenario.blocked).status != InteractionStatus::Waiting);
+            CHECK_FALSE(unitOf(world, scenario.walker).isStepping());
+        }
+    }
+    REQUIRE(agreed);
+    CHECK(walkOf(world, scenario.blocked).status == InteractionStatus::Waiting);
+    CHECK(agreedToExchange(world, scenario.blocked));
+    CHECK_FALSE(unitOf(world, scenario.walker).isStepping());
+
+    tick(world, 1);
+    CHECK(unitOf(world, scenario.walker).next == TilePos{3, 2});
+    CHECK(unitOf(world, scenario.blocked).next == TilePos{2, 2});
+    CHECK(unitOf(world, scenario.walker).exchanging);
+    CHECK(unitOf(world, scenario.blocked).exchanging);
+    CHECK(walkOf(world, scenario.walker).status == InteractionStatus::None);
+    CHECK(walkOf(world, scenario.blocked).status == InteractionStatus::None);
+
+    tick(world, 10);
+    CHECK(unitOf(world, scenario.walker).tile == TilePos{3, 2});
+    CHECK(unitOf(world, scenario.blocked).tile == TilePos{2, 2});
+    CHECK(routeEnd(world, scenario.walker) == TilePos{4, 2});
+    CHECK(routeEnd(world, scenario.blocked) == TilePos{3, 0});
+}
+
+// Movement review §5.1: nothing exchanges with a unit that has no walk; the push of an idle unit is the
+// later slice's.
+TEST_CASE("An idle blocker is never exchanged with", "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const EntityId<Unit> idle = place(world, {3, 2});
+    const std::vector<Direction> toEast{Direction::E, Direction::E};
+    REQUIRE(world.walkUnit(walker, toEast));
+    for (int i = 0; i < 60; ++i) {
+        world.tick();
+        CHECK_FALSE(agreedToExchange(world, walker));
+        CHECK_FALSE(unitOf(world, walker).exchanging);
+        CHECK_FALSE(unitOf(world, idle).exchanging);
+    }
+}
+
+// Movement review §5.1: the count ends with the step the walker finally takes; the status stays, as in KaM
+// Remake, until an exchange or a new walk resets it.
+TEST_CASE("A step taken resets the wait count but keeps the status", "[sim][unit][interaction]") {
+    World world = makeWorldWithoutPush();
+    const EntityId<Unit> blocker = place(world, {3, 2});
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const std::vector<Direction> toEast{Direction::E, Direction::E};
+    const std::vector<Direction> north{Direction::N};
+    REQUIRE(world.walkUnit(walker, toEast));
+    tick(world, 45);
+    REQUIRE(walkOf(world, walker).status == InteractionStatus::Waiting);
+
+    REQUIRE(world.walkUnit(blocker, north));
+    for (int i = 0; i < 5 && !unitOf(world, walker).isStepping(); ++i) {
+        world.tick();
+    }
+    REQUIRE(unitOf(world, walker).isStepping());
+    CHECK(unitOf(world, walker).next == TilePos{3, 2});
+    CHECK(walkOf(world, walker).interactionCount == 0);
+    CHECK(walkOf(world, walker).status == InteractionStatus::Waiting);
+}
+
+// Movement review §5.1: a Waiting walker that waits on without counting (rows 0a-0c) stays Waiting, so
+// others may still force an exchange with it.
+TEST_CASE("A Waiting walker stays Waiting while it waits without counting", "[sim][unit][interaction]") {
+    World world = makeWorldWithoutPush();
+    const EntityId<Unit> blocker = place(world, {3, 2});
+    const EntityId<Unit> walker = place(world, {2, 2});
+    const std::vector<Direction> toEast{Direction::E, Direction::E};
+    const std::vector<Direction> north{Direction::N};
+    REQUIRE(world.walkUnit(walker, toEast));
+    tick(world, 45);
+    REQUIRE(walkOf(world, walker).status == InteractionStatus::Waiting);
+
+    // The blocker leaves; an animal takes the tile it frees, which the walker waits for uncounted.
+    REQUIRE(world.walkUnit(blocker, north));
+    place(world, {4, 2}, kr::sim::kNatureOwner);
+    tick(world, 30);
+    CHECK(unitOf(world, walker).tile == TilePos{3, 2}); // past the first step
+    CHECK(walkOf(world, walker).interactionCount == 0);
+    CHECK(walkOf(world, walker).status == InteractionStatus::Waiting);
+}
+
+// The interaction state is saved and hashed: a world loaded in the middle of an escalation, and in the tick
+// two walkers agreed to exchange, continues with the same hash every tick.
+TEST_CASE("Interaction state survives a save and load mid-escalation", "[sim][unit][interaction][archive]") {
+    ForcedScenario scenario = forcedScenario();
+    World& world = scenario.world;
+    const auto checkpoint = [&world] {
+        const auto bytes = saveState(world);
+        World loaded = makeWorldWithoutPush();
+        REQUIRE(loadState(bytes, loaded) == kr::core::ReadError::None);
+        CHECK(saveState(loaded) == bytes);
+        REQUIRE(hashOfState(loaded) == hashOfState(world));
+        for (int i = 0; i < 8; ++i) {
+            loaded.tick();
+            world.tick();
+            REQUIRE(hashOfState(loaded) == hashOfState(world));
+        }
+    };
+    tick(world, 10);
+    checkpoint();
+    bool agreed = false;
+    for (int i = 0; i < 80 && !agreed; ++i) {
+        world.tick();
+        agreed = agreedToExchange(world, scenario.walker);
+    }
+    REQUIRE(agreed);
+    checkpoint();
+}
+
+// Same scenario twice: the same hash in every tick, through the wait, the forced exchange and the walk on.
+TEST_CASE("Interactions are deterministic", "[sim][unit][interaction]") {
+    ForcedScenario first = forcedScenario();
+    ForcedScenario second = forcedScenario();
+    for (int i = 0; i < 100; ++i) {
+        first.world.tick();
+        second.world.tick();
+        REQUIRE(hashOfState(first.world) == hashOfState(second.world));
+    }
+    CHECK(unitOf(first.world, first.walker).tile == TilePos{4, 2});
+}

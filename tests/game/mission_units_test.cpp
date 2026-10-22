@@ -195,6 +195,7 @@ namespace {
         definitions.pathCost = movementRules().pathCost;
         definitions.walk = movementRules().walk;
         definitions.group = movementRules().group;
+        definitions.interaction = movementRules().interaction;
         return definitions;
     }
 
@@ -777,7 +778,8 @@ TEST_CASE("T13: SEND_GROUP members first move in tick 1 and form up at the targe
 // missions march. Until the interactions of W8 (push, exchange, side step), a walker whose next tile a unit
 // holds waits for good: a member routed through a slot a mate already stands on, mates meeting head-on or in
 // a chain, a group blocked by another. Such a group never ends its order. The test pins that this is the
-// only reason a group is still marching after kTicks.
+// only reason a group is still marching after kTicks. Since the exchange (W8a), walkers long blocked in such
+// a jam also swap tiles back and forth (forced exchange), so a member in an exchange counts as jammed too.
 TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
           "[game][mission][units][group][kam][slow]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
@@ -883,11 +885,13 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
                 }
                 const auto* walk = std::get_if<kr::sim::WalkAction>(&unit.action);
                 const bool waiting =
-                    walk != nullptr && !unit.isStepping() && walk->routeIndex < walk->route.size() &&
-                    !world
-                         .unitAt(kr::sim::neighbour(unit.tile,
-                                                    static_cast<Direction>(walk->route[walk->routeIndex])))
-                         .empty();
+                    walk != nullptr &&
+                    (unit.exchanging ||
+                     (!unit.isStepping() && walk->routeIndex < walk->route.size() &&
+                      !world
+                           .unitAt(kr::sim::neighbour(unit.tile,
+                                                      static_cast<Direction>(walk->route[walk->routeIndex])))
+                           .empty()));
                 anyWaiting = anyWaiting || waiting;
                 if (!waiting) {
                     unexplained += where + at;

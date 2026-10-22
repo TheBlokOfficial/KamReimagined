@@ -233,6 +233,26 @@ namespace kr::sim {
         void stand(Unit& unit) const noexcept;
         [[nodiscard]] Passability passabilityOf(UnitType type) const noexcept;
 
+        // Interactions at a held tile (unit_interaction.cpp, ADR-0009 pkt 3, movement review §5.1).
+        struct InteractionContext;
+        enum class InteractionResult : std::uint8_t;
+        // A walker on a node whose next tile or crossed vertex is held: the rows in their fixed order
+        // (kInteractionRows), until one decides.
+        void interact(EntityId<Unit> id, Unit& unit, WalkAction& walk, Direction direction);
+        InteractionResult waitVertex(InteractionContext& context);
+        InteractionResult waitReserved(InteractionContext& context);
+        InteractionResult waitAnimal(InteractionContext& context);
+        InteractionResult waitDoorway(InteractionContext& context);
+        InteractionResult tryExchange(InteractionContext& context);
+        InteractionResult markWaiting(InteractionContext& context);
+        // A walker that agreed on an exchange: true when it starts or keeps waiting for it, false when its
+        // partner no longer agrees and the flag is dropped.
+        [[nodiscard]] bool updateExchange(EntityId<Unit> id, Unit& unit, WalkAction& walk,
+                                          Direction direction, std::uint16_t ticks);
+        // Combat hook (movement review §8.2), false before the fight ADR: an enemy in a fight is not
+        // exchanged with.
+        [[nodiscard]] bool fightBlocksExchange(const Unit& unit, const Unit& opponent) const noexcept;
+
         // Animals (animal_steer.cpp, ADR-0009 pkt 9).
         // A finished Stay or an aborted Steer: the stuck test, then a new Steer or the VanishTask.
         void onAnimalActionDone(Unit& unit) const;

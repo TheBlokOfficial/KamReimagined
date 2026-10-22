@@ -20,14 +20,14 @@ namespace kr::sim {
         // the check is an empty hook; the fight ADR moves it into movement.json with the check itself.
         constexpr std::uint32_t kEnemyCheckEvery = 6;
 
-        // KaM Remake's CanBeInterrupted for a walk: on a node and not in an exchange. A locked stay is not
-        // interruptible; other actions count as interruptible here, the fight ADR adds its own.
+        // KaM Remake's CanBeInterrupted for a walk: on a node and without an agreed exchange. A locked stay
+        // is not interruptible; other actions count as interruptible here, the fight ADR adds its own.
         [[nodiscard]] bool canBeInterrupted(const Unit& unit) noexcept {
             if (const auto* stay = std::get_if<StayAction>(&unit.action)) {
                 return !stay->locked;
             }
-            return !std::holds_alternative<WalkAction>(unit.action) ||
-                   (!unit.isStepping() && !unit.exchanging);
+            const auto* walk = std::get_if<WalkAction>(&unit.action);
+            return walk == nullptr || (!unit.isStepping() && (walk->flags & WalkAction::kDoExchange) == 0);
         }
 
     }
@@ -124,9 +124,11 @@ namespace kr::sim {
 
         // Step 0 here is an animal's U-turn that only reserved its tile (Unit). It takes the crossed vertex
         // whatever action it has by now, so the vertex count stays matched to completeStep's leave, and waits
-        // without limit while a step along the other diagonal crosses it, like KaM Remake's Steer.
+        // without limit while a step along the other diagonal crosses it, like KaM Remake's Steer. An
+        // exchange partner's step 0 is started by the lower slot of the pair, vertex included.
         bool advance = true;
-        if (unit.isStepping() && unit.step == 0 && unit.tile.x != unit.next.x && unit.tile.y != unit.next.y) {
+        if (unit.isStepping() && unit.step == 0 && !unit.exchanging && unit.tile.x != unit.next.x &&
+            unit.tile.y != unit.next.y) {
             advance = m_vertexOccupancy.canCross(unit.tile, unit.next);
             if (advance) {
                 m_vertexOccupancy.enter(unit.tile, unit.next);
@@ -201,14 +203,18 @@ namespace kr::sim {
         if (!m_occupancy.contains(target) || total == 0) {
             return false;
         }
-        // A held tile or a crossed vertex makes the unit wait, facing the way it came and keeping its frame;
-        // the interactions that resolve the wait come later (ADR-0009 pkt 3).
+        if ((walk.flags & WalkAction::kDoExchange) != 0 && updateExchange(id, unit, walk, direction, total)) {
+            return true;
+        }
+        // A held tile or a crossed vertex makes the unit wait, facing the way it came and keeping its frame,
+        // until an interaction resolves it.
         if (!m_occupancy.isFree(target) ||
             (isDiagonal(direction) && !m_vertexOccupancy.canCross(unit.tile, target))) {
+            interact(id, unit, walk, direction);
             return true;
         }
         startStep(id, unit, direction, total);
-        ++walk.routeIndex;
+        walk.stepTaken();
         return true;
     }
 

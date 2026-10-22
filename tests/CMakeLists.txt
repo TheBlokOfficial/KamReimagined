@@ -57,13 +57,15 @@ kr_add_tests(sim
         sim/walk_connect_test.cpp
         sim/unit_test.cpp
         sim/unit_walk_test.cpp
+        sim/interaction_test.cpp
         sim/animal_test.cpp
         sim/formation_assignment_test.cpp
         sim/pathfinder_test.cpp
         sim/group_order_test.cpp
         sim/command_codec_test.cpp)
 target_compile_definitions(kr_sim_tests PRIVATE
-    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
+    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
+    KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units")
 
 # Window-free parts only: tests must not need a display or a GL driver.
 kr_add_tests(platform
