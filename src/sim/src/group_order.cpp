@@ -125,6 +125,27 @@ namespace kr::sim {
         return true;
     }
 
+    bool World::canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept {
+        const Group* group = m_groups.get(id);
+        if (group == nullptr || !m_groups.isAlive(id) || !m_terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        const Unit* leader = m_units.get(group->members.front());
+        if (leader == nullptr) {
+            return false;
+        }
+        const Passability passability = passabilityOf(leader->type);
+        const TilePos from = leader->next;
+        if (!m_passability.passable(from.x, from.y, passability) ||
+            !m_passability.passable(tile.x, tile.y, passability)) {
+            return false;
+        }
+        // A single-tile island has no area (kNoArea), so it reaches only itself.
+        const AreaId area = m_passability.walkConnectAt(from.x, from.y, passability);
+        return tile == from ||
+               (area != kNoArea && m_passability.walkConnectAt(tile.x, tile.y, passability) == area);
+    }
+
     bool World::orderGroupHalt(EntityId<Group> id) {
         Group* group = m_groups.get(id);
         if (group == nullptr || !m_groups.isAlive(id)) {
