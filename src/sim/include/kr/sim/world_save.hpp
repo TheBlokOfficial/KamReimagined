@@ -26,7 +26,9 @@ namespace kr::sim {
     // UnsupportedVersion. Bytes after the world are InvalidValue. A failed load leaves `world` unchanged.
     [[nodiscard]] core::ReadError loadWorld(std::span<const std::byte> bytes, World& world);
 
-    // World::visit through a SchemaArchive: the save layout of `world`, without its values.
+    // World::visit through a SchemaArchive: the save layout of `world`, without its values, plus every unit
+    // action and task alternative and a pool with a freed slot, so those do not depend on what `world`
+    // holds. Pass a world the simulation never ticked, with a house, a group and a unit in it.
     [[nodiscard]] std::uint64_t worldSchemaFingerprint(const World& world);
 
 }

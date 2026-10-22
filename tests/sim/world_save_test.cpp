@@ -15,7 +15,6 @@
 #include <cstdint>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 using kr::core::ReadError;
@@ -25,7 +24,6 @@ using kr::sim::Group;
 using kr::sim::OrderSource;
 using kr::sim::Terrain;
 using kr::sim::TilePos;
-using kr::sim::Unit;
 using kr::sim::UnitType;
 using kr::sim::World;
 
@@ -97,9 +95,21 @@ namespace {
         }
     }
 
-    // Every saved branch after tick 11: a house, a marching group (WalkAction, MemberOrderTask), idle
-    // soldiers (StayAction, NoTask), a steering wolf (SteerAction), a wolf about to vanish (VanishTask) and
-    // the freed slot of one that vanished in tick 11.
+    // Never ticked, so what it holds does not follow simulation behaviour: a house, a group with members, a
+    // unit and a hand controller. worldSchemaFingerprint() adds the unit variants and free slots itself.
+    World schemaWorld() {
+        World world = makeWorld();
+        world.setHandController(1, kr::sim::HandController::Ai);
+        REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
+        const std::vector<World::MemberPlacement> members{
+            {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
+        REQUIRE_FALSE(world.insertGroup(0, Direction::N, 3, members).empty());
+        REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {3, 3}, Direction::S, 0).empty());
+        return world;
+    }
+
+    // A world the simulation ran in, for the round trip: a marching group, idle soldiers, steering wolves, a
+    // wolf about to vanish and the freed slot of one that vanished in tick 11.
     World fixtureWorld() {
         World world = makeWorld();
         world.setHandController(1, kr::sim::HandController::Ai);
@@ -123,14 +133,6 @@ namespace {
         return world;
     }
 
-    template <class Variant>
-    std::vector<bool> coveredAlternatives(const World& world, Variant Unit::* member) {
-        std::vector<bool> covered(std::variant_size_v<Variant>, false);
-        world.units().forEach(
-            [&](EntityId<Unit> /*id*/, const Unit& unit) { covered[(unit.*member).index()] = true; });
-        return covered;
-    }
-
     std::uint64_t stateHash(const World& world) {
         kr::core::StateHasher hasher;
         world.hashState(hasher);
@@ -139,32 +141,14 @@ namespace {
 
     struct SaveVersion {
         std::uint32_t version;
-        std::uint64_t fingerprint; // worldSchemaFingerprint(fixtureWorld()) of that version
+        std::uint64_t fingerprint; // worldSchemaFingerprint(schemaWorld()) of that version
     };
 
     // Append-only: one row per kWorldSaveVersion, never edited once committed.
     constexpr std::array kSaveVersions{
-        SaveVersion{1, 0xD7EB'BF80'B61C'6BA1ULL},
+        SaveVersion{1, 0x1591'47CE'6F24'4665ULL},
     };
 
-}
-
-TEST_CASE("The save fixture world covers every saved branch", "[sim][save]") {
-    const World world = fixtureWorld();
-    CHECK(world.houses().size() == 1);
-    CHECK(world.groups().size() == 1);
-    CHECK(world.units().size() < world.units().slotCount()); // a freed slot
-
-    const auto actions = coveredAlternatives(world, &Unit::action);
-    for (std::size_t index = 0; index < actions.size(); ++index) {
-        INFO("UnitAction alternative " << index << " has no unit in fixtureWorld(); add one");
-        CHECK(actions[index]);
-    }
-    const auto tasks = coveredAlternatives(world, &Unit::task);
-    for (std::size_t index = 0; index < tasks.size(); ++index) {
-        INFO("UnitTask alternative " << index << " has no unit in fixtureWorld(); add one");
-        CHECK(tasks[index]);
-    }
 }
 
 TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]") {
@@ -220,7 +204,7 @@ TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[s
 }
 
 TEST_CASE("The world save layout matches its version", "[sim][save]") {
-    const std::uint64_t fingerprint = kr::sim::worldSchemaFingerprint(fixtureWorld());
+    const std::uint64_t fingerprint = kr::sim::worldSchemaFingerprint(schemaWorld());
     INFO("The world save layout changed (fingerprint 0x"
          << std::hex << fingerprint << std::dec
          << "): bump sim::kWorldSaveVersion and append a row "
