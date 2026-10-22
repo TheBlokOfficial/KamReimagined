@@ -252,9 +252,10 @@ namespace kr::sim {
         void stand(Unit& unit) const noexcept;
         [[nodiscard]] Passability passabilityOf(UnitType type) const noexcept;
         // The Pathfinder's route from `from` to `goal` for the unit's type, as WalkAction::route codes; empty
-        // when `from` meets the goal, none without a route or for one too long to save.
-        [[nodiscard]] std::optional<std::vector<std::uint8_t>> planRoute(const Unit& unit, TilePos from,
-                                                                         RouteGoal goal);
+        // when `from` meets the goal, none without a route or for one too long to save. `avoidLocked` is
+        // RouteQuery's avoid mode.
+        [[nodiscard]] std::optional<std::vector<std::uint8_t>>
+        planRoute(const Unit& unit, TilePos from, RouteGoal goal, bool avoidLocked = false);
         // Replaces the walk's route with one from the unit's tile to its new goal; false without a route.
         [[nodiscard]] bool takeNewGoal(const Unit& unit, WalkAction& walk);
 
@@ -263,7 +264,20 @@ namespace kr::sim {
         enum class InteractionResult : std::uint8_t;
         // A walker on a node whose next tile or crossed vertex is held: the rows in their fixed order
         // (kInteractionRows), until one decides.
-        void interact(EntityId<Unit> id, Unit& unit, WalkAction& walk, Direction direction);
+        void interact(EntityId<Unit> id, Unit& unit, WalkAction& walk, Direction direction,
+                      core::RandomStream& random);
+        // The one UnitMove stream of a walker's update (movement review §5.4).
+        [[nodiscard]] core::RandomStream moveRandom(EntityId<Unit> id) const noexcept;
+        // KaM Remake CheckForObstacle, on a node before its step: the next tile became impassable for the
+        // unit's type, or the diagonal step blocked. A side step around it, else a new route from the
+        // unit's tile to the same goal (a fresh walk, from the next tick), else the walk ends.
+        enum class ObstacleCheck : std::uint8_t { Clear, ReRouted, NoRoute };
+        [[nodiscard]] ObstacleCheck checkForObstacle(Unit& unit, WalkAction& walk,
+                                                     core::RandomStream& random);
+        // Row 7's step aside around `blocked`, the next node, also for an obstacle there; false when there
+        // is no tile to take.
+        [[nodiscard]] bool sideStep(Unit& unit, WalkAction& walk, TilePos blocked,
+                                    core::RandomStream& random) const;
         InteractionResult waitVertex(InteractionContext& context);
         InteractionResult waitReserved(InteractionContext& context);
         InteractionResult waitAnimal(InteractionContext& context);
@@ -273,6 +287,7 @@ namespace kr::sim {
         InteractionResult tryExchange(InteractionContext& context);
         InteractionResult checkPushed(InteractionContext& context);
         InteractionResult tryDodge(InteractionContext& context);
+        InteractionResult tryAvoid(InteractionContext& context);
         InteractionResult trySideStep(InteractionContext& context);
         InteractionResult markWaiting(InteractionContext& context);
         // KaM Remake SmoothDiagSideStep, on a node before its step: two diagonal steps that make one

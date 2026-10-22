@@ -10,7 +10,9 @@
 #include <initializer_list>
 #include <limits>
 #include <optional>
+#include <utility>
 #include <variant>
+#include <vector>
 
 // Interactions at a held tile (ADR-0009 pkt 3, movement review §5.1): a walker on a node whose next tile or
 // crossed vertex is held tries the rows in their fixed order, until one decides. Each row is one function
@@ -38,7 +40,7 @@ namespace kr::sim {
         // blocked (movement review I4).
         std::uint16_t highest;
         // The one UnitMove stream of the walker's update (movement review §5.4).
-        core::RandomStream random;
+        core::RandomStream& random;
     };
 
     namespace {
@@ -107,6 +109,25 @@ namespace kr::sim {
                    (count - threshold.after) % threshold.every == 0;
         }
 
+        // KaM Remake's fWalkTo and fDistance: the walk's goal, or the route's end for a walk without one.
+        [[nodiscard]] RouteGoal walkGoal(const Unit& unit, const WalkAction& walk) noexcept {
+            if (walk.distance100 != WalkAction::kNoGoal) {
+                return {.target = walk.target, .distance100 = walk.distance100};
+            }
+            TilePos end = unit.tile;
+            for (std::size_t step = walk.routeIndex; step < walk.route.size(); ++step) {
+                end = neighbour(end, static_cast<Direction>(walk.route[step]));
+            }
+            return {.target = end, .distance100 = 0};
+        }
+
+        // Lowest priority (row 6): the walker reports Waiting, uses only its own count and starts no
+        // exchange, so others can get past it and force exchanges with it.
+        void blockGoal(WalkAction& walk) noexcept {
+            walk.flags = static_cast<std::uint8_t>(walk.flags | WalkAction::kDestBlocked);
+            walk.status = InteractionStatus::Waiting;
+        }
+
         // KaM Remake reports Trying before rows 5-7, whichever of them decides, unless the goal is blocked.
         void markTrying(WalkAction& walk) noexcept {
             if ((walk.flags & WalkAction::kDestBlocked) == 0) {
@@ -154,7 +175,16 @@ namespace kr::sim {
 
     }
 
-    void World::interact(EntityId<Unit> id, Unit& unit, WalkAction& walk, Direction direction) {
+    core::RandomStream World::moveRandom(EntityId<Unit> id) const noexcept {
+        return core::RandomStream(core::RngKey{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::UnitMove),
+                                               .salt = 0,
+                                               .subject = id.slot,
+                                               .nonce = m_tick});
+    }
+
+    void World::interact(EntityId<Unit> id, Unit& unit, WalkAction& walk, Direction direction,
+                         core::RandomStream& random) {
         // Movement review §5.1.
         static constexpr std::array kRows{
             &World::waitVertex,   // 0a
@@ -166,9 +196,9 @@ namespace kr::sim {
             &World::tryExchange,  // 3
             &World::checkPushed,  // 4: always decides for a pushed walker
             &World::tryDodge,     // 5
-            // 6: tryAvoid comes with the avoiding route query (W9b).
-            &World::trySideStep, // 7
-            &World::markWaiting, // 8: always decides
+            &World::tryAvoid,     // 6
+            &World::trySideStep,  // 7
+            &World::markWaiting,  // 8: always decides
         };
         const TilePos target = neighbour(unit.tile, direction);
         const std::uint32_t occupant = m_occupancy.occupantAt(target);
@@ -185,12 +215,7 @@ namespace kr::sim {
             .opponent = opponent,
             .opponentWalk = opponentWalk,
             .highest = decidingCount(walk, opponentWalk),
-            .random =
-                core::RandomStream(core::RngKey{.seed = m_seed,
-                                                .domain = static_cast<std::uint16_t>(RngDomain::UnitMove),
-                                                .salt = 0,
-                                                .subject = id.slot,
-                                                .nonce = m_tick}),
+            .random = random,
         };
         for (const auto row : kRows) {
             if ((this->*row)(context) == InteractionResult::Wait) {
@@ -384,32 +409,75 @@ namespace kr::sim {
         return InteractionResult::Pass;
     }
 
+    // 6: a busy blocker (Unit::isBusy) will not move, so at the walker's own count 10, then every 50, it
+    // plans a new route from its tile that avoids busy units' tiles by cost. A busy blocker on the goal, or a
+    // new route still starting on a busy unit's tile, blocks the goal: the walker waits at lowest priority,
+    // and re-plans at these counts whatever blocks it until a route is free. A new route replaces the old
+    // one with the interaction state from scratch, and the walker steps in the next tick.
+    World::InteractionResult World::tryAvoid(InteractionContext& context) {
+        WalkAction& walk = context.walk;
+        const Unit& unit = context.unit;
+        if (!checkFreq(walk.interactionCount, m_unitDefinitions.interaction.avoid)) {
+            return InteractionResult::Pass;
+        }
+        const bool busy = context.opponent->isBusy();
+        const RouteGoal goal = walkGoal(unit, walk);
+        // KaM Remake still goes around a busy unit on its goal when the goal is a house's; no walk has one
+        // before the houses' entrance ADR.
+        if (busy && context.opponent->tile == goal.target) {
+            blockGoal(walk);
+            return InteractionResult::Pass;
+        }
+        if (!busy && (walk.flags & WalkAction::kDestBlocked) == 0) {
+            return InteractionResult::Pass;
+        }
+        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, goal, true);
+        if (!route) {
+            return InteractionResult::Pass;
+        }
+        if (!route->empty()) {
+            const std::uint32_t occupant =
+                m_occupancy.occupantAt(neighbour(unit.tile, static_cast<Direction>(route->front())));
+            const Unit* holder = occupant == 0 ? nullptr : m_units.get(m_units.idAt(occupant - 1));
+            if (holder != nullptr && holder->isBusy()) {
+                blockGoal(walk);
+                return InteractionResult::Pass;
+            }
+        }
+        // KaM Remake SetInitValues; the goal and a pending new goal stay.
+        walk.route = std::move(*route);
+        walk.routeIndex = 0;
+        walk.interactionCount = 0;
+        walk.status = InteractionStatus::None;
+        walk.flags =
+            static_cast<std::uint8_t>(walk.flags & ~(WalkAction::kDestBlocked | WalkAction::kDoExchange));
+        walk.lastSideStep = WalkAction::kNoSideStep;
+        return InteractionResult::Wait;
+    }
+
     // 7: the walker steps aside to a random free tile next to its own and straight beside the blocker,
     // then on to the blocked node: preferably one next to the node after it, so the route skips the
     // blocked node. Within 2 nodes of the last side step only those count. Not when the blocker stands on
     // the walk's end, where stepping aside gains nothing.
     World::InteractionResult World::trySideStep(InteractionContext& context) {
         WalkAction& walk = context.walk;
-        const Unit& unit = context.unit;
         if (!checkFreq(walk.interactionCount, m_unitDefinitions.interaction.sideStep) ||
-            (walk.flags & WalkAction::kDoExchange) != 0) {
+            (walk.flags & WalkAction::kDoExchange) != 0 ||
+            !sideStep(context.unit, walk, context.target, context.random)) {
             return InteractionResult::Pass;
         }
+        markTrying(walk);
+        return InteractionResult::Wait;
+    }
+
+    bool World::sideStep(Unit& unit, WalkAction& walk, TilePos blocked, core::RandomStream& random) const {
         const std::size_t index = walk.routeIndex;
         std::optional<TilePos> afterNext;
         if (index + 1 < walk.route.size()) {
-            afterNext = neighbour(context.target, static_cast<Direction>(walk.route[index + 1]));
+            afterNext = neighbour(blocked, static_cast<Direction>(walk.route[index + 1]));
         }
-        // KaM Remake's fWalkTo: the goal's target, or the route's end for a walk without one.
-        TilePos end = walk.target;
-        if (walk.distance100 == WalkAction::kNoGoal) {
-            end = unit.tile;
-            for (std::size_t step = index; step < walk.route.size(); ++step) {
-                end = neighbour(end, static_cast<Direction>(walk.route[step]));
-            }
-        }
-        if (context.target == end) {
-            return InteractionResult::Pass;
+        if (blocked == walkGoal(unit, walk).target) {
+            return false;
         }
         const Passability passability = passabilityOf(unit.type);
         std::array<TilePos, kDirectionCount> all{};
@@ -418,8 +486,7 @@ namespace kr::sim {
         std::int32_t bestCount = 0;
         for (const Direction direction : kAsideOrder) {
             const TilePos tile = neighbour(unit.tile, direction);
-            const bool besideBlocker =
-                std::abs(tile.x - context.target.x) + std::abs(tile.y - context.target.y) == 1;
+            const bool besideBlocker = std::abs(tile.x - blocked.x) + std::abs(tile.y - blocked.y) == 1;
             if (!besideBlocker || !m_terrain.containsTile(tile.x, tile.y) ||
                 m_terrain.lockAt(tile.x, tile.y) != TileLock::None ||
                 !m_passability.passable(tile.x, tile.y, passability) ||
@@ -436,18 +503,44 @@ namespace kr::sim {
         const bool fromBest = bestCount > 0;
         const std::int32_t count = fromBest ? bestCount : (onlyBest ? 0 : allCount);
         if (count == 0) {
-            return InteractionResult::Pass;
+            return false;
         }
-        const TilePos tile = (fromBest ? best : all)[static_cast<std::size_t>(context.random.below(count))];
+        const TilePos tile = (fromBest ? best : all)[static_cast<std::size_t>(random.below(count))];
         // Set first: changeStepTo corrects it when it skips a node.
         const std::int32_t previousSideStep = walk.lastSideStep;
         walk.lastSideStep = walk.routeIndex;
-        if (!changeStepTo(context.unit, walk, tile)) {
+        if (!changeStepTo(unit, walk, tile)) {
             walk.lastSideStep = previousSideStep;
-            return InteractionResult::Pass;
+            return false;
         }
-        markTrying(walk);
-        return InteractionResult::Wait;
+        return true;
+    }
+
+    World::ObstacleCheck World::checkForObstacle(Unit& unit, WalkAction& walk, core::RandomStream& random) {
+        // KaM Remake also ends a worker's walk whose next tile is nearer an enemy tower in range; no tower
+        // shoots before the fight ADR.
+        const auto direction = static_cast<Direction>(walk.route[walk.routeIndex]);
+        const TilePos next = neighbour(unit.tile, direction);
+        if (!m_terrain.containsTile(next.x, next.y) ||
+            (m_passability.passable(next.x, next.y, passabilityOf(unit.type)) &&
+             (!isDiagonal(direction) || m_passability.canStepDiagonal(unit.tile, next)))) {
+            return ObstacleCheck::Clear;
+        }
+        // A real obstacle tries the side step at once, whatever the count (the Remake passes the
+        // threshold as the count).
+        if (sideStep(unit, walk, next, random)) {
+            return ObstacleCheck::Clear;
+        }
+        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, walkGoal(unit, walk));
+        if (!route) {
+            return ObstacleCheck::NoRoute;
+        }
+        // The Remake's SetActionWalk to the same goal: a fresh walk, its interaction state from scratch.
+        walk = WalkAction{.route = std::move(*route),
+                          .routeIndex = 0,
+                          .target = walk.target,
+                          .distance100 = walk.distance100};
+        return ObstacleCheck::ReRouted;
     }
 
     void World::smoothDiagSideStep(const Unit& unit, WalkAction& walk) const {

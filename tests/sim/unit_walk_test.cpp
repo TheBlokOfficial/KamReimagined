@@ -1,13 +1,16 @@
 #include "archive_helpers.hpp"
 
 #include <kr/core/fixed.hpp>
+#include <kr/data/map_elements.hpp>
 #include <kr/data/movement_rules.hpp>
+#include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -50,12 +53,26 @@ namespace {
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
         definitions.stats.resize(3);
         definitions.stepTicks = {{10, 14, 7, 9}, {6, 8, 4, 6}, {}};
+        // No push: a walker blocked by an idle unit just waits (interaction_test covers the rows).
+        definitions.interaction.push = 1000;
         return definitions;
+    }
+
+    // Every tile walkable: a walk checks its next tile for a new obstacle before each step.
+    const kr::sim::PassabilityRules& passabilityRules() {
+        static const kr::sim::PassabilityRules rules = [] {
+            const auto kinds =
+                kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+            REQUIRE(kinds.ok());
+            const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+            return kr::sim::PassabilityRules(kinds.table, objects);
+        }();
+        return rules;
     }
 
     World makeWorld() {
         constexpr std::uint64_t kSeed = 1; // a fixed match seed
-        return World(Terrain(10, 10), kSeed, {}, unitDefinitions());
+        return World(Terrain(10, 10), kSeed, {}, unitDefinitions(), passabilityRules());
     }
 
     EntityId<Unit> place(World& world, UnitType type, TilePos tile, Direction direction = Direction::S) {

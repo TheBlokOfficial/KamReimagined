@@ -10,9 +10,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <utility>
@@ -34,15 +36,17 @@ using kr::sim::test::saveState;
 
 namespace {
 
-    constexpr UnitType kSerf{0};       // Speed 24: 10 ticks a straight step
-    constexpr std::uint64_t kSeed = 1; // a fixed match seed
+    constexpr UnitType kSerf{0};                 // Speed 24: 10 ticks a straight step
+    constexpr std::uint64_t kSeed = 1;           // a fixed match seed
+    constexpr std::uint8_t kDiagonalObject = 20; // blocks diagonal steps across its tile's top-left vertex
 
     const kr::sim::PassabilityRules& passabilityRules() {
         static const kr::sim::PassabilityRules rules = [] {
             const auto kinds =
                 kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
             REQUIRE(kinds.ok());
-            const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+            std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+            objects[kDiagonalObject].diagonalBlocked = true;
             return kr::sim::PassabilityRules(kinds.table, objects);
         }();
         return rules;
@@ -63,7 +67,7 @@ namespace {
         return shippedMovement().interaction;
     }
 
-    World makeWorld(const kr::data::InteractionRules& rules) {
+    World makeWorld(const kr::data::InteractionRules& rules, Terrain terrain = Terrain(10, 10)) {
         kr::sim::UnitDefinitions definitions;
         kr::data::UnitTypeDefinition type;
         type.key = "serf";
@@ -77,7 +81,7 @@ namespace {
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         definitions.walk.closestTileDepth = 256;
         definitions.group.orderDoneEvery = 7;
-        return World(Terrain(10, 10), kSeed, {}, std::move(definitions), passabilityRules());
+        return World(std::move(terrain), kSeed, {}, std::move(definitions), passabilityRules());
     }
 
     World makeWorld() {
@@ -123,6 +127,21 @@ namespace {
         for (int i = 0; i < ticks; ++i) {
             world.tick();
         }
+    }
+
+    // A busy unit (Unit::isBusy): no task starts a locked stay yet, so it is patched into a save.
+    void makeBusy(World& world, EntityId<Unit> id) {
+        auto bytes = saveState(world);
+        Unit unit = unitOf(world, id);
+        const auto record = saveState(unit);
+        unit.action = kr::sim::StayAction{.locked = true};
+        const auto busy = saveState(unit);
+        REQUIRE(busy.size() == record.size());
+        const auto found = std::ranges::search(bytes, record);
+        REQUIRE(found.begin() != bytes.end());
+        std::ranges::copy(busy, found.begin());
+        REQUIRE(loadState(bytes, world) == kr::core::ReadError::None);
+        REQUIRE(unitOf(world, id).isBusy());
     }
 
     bool agreedToExchange(const World& world, EntityId<Unit> id) {
@@ -804,4 +823,130 @@ TEST_CASE("A diagonal detour around a free tile is smoothed into a straight line
     CHECK(walkOf(world, walker).route == std::vector<std::uint8_t>{static_cast<std::uint8_t>(Direction::E),
                                                                    static_cast<std::uint8_t>(Direction::E)});
     CHECK(unitOf(world, held).next == TilePos{3, 5});
+}
+
+// T8 (movement review §12, unit-walk.md Q2 row 6): a busy blocker is not pushed; at wait count 10 the walker
+// plans a new route around its tile and takes it from the next tick, with the interaction state from
+// scratch.
+TEST_CASE("A walker routes around a busy blocker at wait count 10", "[sim][unit][interaction]") {
+    World world = makeWorld();
+    const EntityId<Unit> busy = place(world, {3, 5});
+    makeBusy(world, busy);
+    const EntityId<Unit> walker = place(world, {1, 5});
+    const std::vector<Direction> east(5, Direction::E);
+    REQUIRE(world.walkUnit(walker, east));
+
+    tick(world, 20); // on (2, 5) from tick 11
+    REQUIRE(unitOf(world, walker).tile == TilePos{2, 5});
+    REQUIRE(walkOf(world, walker).routeIndex == 1);
+    REQUIRE(walkOf(world, walker).interactionCount == 10);
+
+    tick(world, 1);
+    const WalkAction& walk = walkOf(world, walker);
+    CHECK_FALSE(unitOf(world, walker).isStepping());
+    CHECK(walk.routeIndex == 0);
+    CHECK(walk.interactionCount == 0);
+    CHECK(walk.status == InteractionStatus::None);
+    CHECK(walk.lastSideStep == WalkAction::kNoSideStep);
+    CHECK(routeEnd(world, walker) == TilePos{6, 5});
+    TilePos tile = unitOf(world, walker).tile;
+    for (const std::uint8_t code : walk.route) {
+        tile = kr::sim::neighbour(tile, static_cast<Direction>(code));
+        CHECK(tile != TilePos{3, 5});
+    }
+
+    tick(world, 1);
+    CHECK(unitOf(world, walker).isStepping());
+    tick(world, 80);
+    CHECK(unitOf(world, walker).tile == TilePos{6, 5});
+    CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, walker).action));
+    CHECK(unitOf(world, busy).tile == TilePos{3, 5});
+}
+
+// unit-walk.md Q2 "Zakleszczenia": a next tile that became impassable is side-stepped at once, without the
+// row 7 threshold; without a side step the walk plans a new route from its tile, taken from the next tick;
+// without a route it ends.
+TEST_CASE("A new obstacle on the route is side-stepped, routed around or ends the walk",
+          "[sim][unit][interaction]") {
+    // A raised vertex makes the four tiles around it impassable.
+    const auto raise = [](World& world, std::initializer_list<TilePos> vertices) {
+        for (const TilePos vertex : vertices) {
+            world.enqueue(
+                kr::sim::SetVertexHeight{.x = vertex.x, .y = vertex.y, .height = Terrain::kMaxHeight});
+        }
+    };
+    const auto walkable = [](const World& world, TilePos tile) {
+        return world.passability().passable(tile.x, tile.y, kr::sim::Passability::Walk);
+    };
+    World world = makeWorld();
+    const EntityId<Unit> walker = place(world, {1, 5});
+
+    SECTION("a free tile beside the obstacle: a side step in the tick the walker reaches it") {
+        const std::vector<Direction> east(6, Direction::E);
+        REQUIRE(world.walkUnit(walker, east));
+        tick(world, 5);
+        raise(world, {{4, 5}});
+        tick(world, 6); // the walker reaches (2, 5) in tick 11
+        REQUIRE_FALSE(walkable(world, {3, 5}));
+        REQUIRE(walkable(world, {3, 6}));
+        CHECK(unitOf(world, walker).next == TilePos{3, 6});
+        CHECK(unitOf(world, walker).step == 1);
+
+        tick(world, 80);
+        CHECK(unitOf(world, walker).tile == TilePos{7, 5});
+        CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, walker).action));
+    }
+
+    SECTION("no tile beside the obstacle: a new route, taken from the next tick") {
+        const std::vector<Direction> east(6, Direction::E);
+        REQUIRE(world.walkUnit(walker, east));
+        tick(world, 5);
+        raise(world, {{4, 4}, {4, 6}});
+        tick(world, 6);
+        REQUIRE_FALSE(walkable(world, {3, 4}));
+        REQUIRE_FALSE(walkable(world, {3, 6}));
+        const Unit& unit = unitOf(world, walker);
+        CHECK(unit.tile == TilePos{2, 5});
+        CHECK_FALSE(unit.isStepping());
+        CHECK(walkOf(world, walker).routeIndex == 0);
+        CHECK(routeEnd(world, walker) == TilePos{7, 5});
+
+        tick(world, 1);
+        CHECK(unitOf(world, walker).isStepping());
+        CHECK(walkable(world, unitOf(world, walker).next));
+        tick(world, 120);
+        CHECK(unitOf(world, walker).tile == TilePos{7, 5});
+        CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, walker).action));
+    }
+
+    SECTION("the obstacle on the walk's end: no route, the walk ends") {
+        const std::vector<Direction> east(2, Direction::E);
+        REQUIRE(world.walkUnit(walker, east));
+        tick(world, 5);
+        raise(world, {{4, 6}});
+        tick(world, 6);
+        CHECK(unitOf(world, walker).tile == TilePos{2, 5});
+        CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, walker).action));
+    }
+}
+
+// Movement review W9a: a route may hold a diagonal step that canStepDiagonal forbids (here given
+// directly); the check before the step treats it as an obstacle and the walker goes by straight steps.
+TEST_CASE("A diagonal step that canStepDiagonal forbids is never taken", "[sim][unit][interaction]") {
+    Terrain terrain(10, 10);
+    terrain.setTileObject(3, 6, kDiagonalObject); // blocks (2, 5) -> (3, 6)
+    World world = makeWorld(shippedRules(), std::move(terrain));
+    const EntityId<Unit> walker = place(world, {2, 5});
+    const std::vector<Direction> southEast{Direction::SE};
+    REQUIRE(world.walkUnit(walker, southEast));
+
+    tick(world, 1);
+    CHECK_FALSE(unitOf(world, walker).isStepping());
+    CHECK(walkOf(world, walker).route.size() == 2);
+    tick(world, 1);
+    const TilePos next = unitOf(world, walker).next;
+    CHECK((next == TilePos{3, 5} || next == TilePos{2, 6}));
+    tick(world, 30);
+    CHECK(unitOf(world, walker).tile == TilePos{3, 6});
+    CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, walker).action));
 }

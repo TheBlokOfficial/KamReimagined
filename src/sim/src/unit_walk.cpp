@@ -1,3 +1,4 @@
+#include <kr/core/random.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
@@ -67,8 +68,8 @@ namespace kr::sim {
         return true;
     }
 
-    std::optional<std::vector<std::uint8_t>> World::planRoute(const Unit& unit, TilePos from,
-                                                              RouteGoal goal) {
+    std::optional<std::vector<std::uint8_t>> World::planRoute(const Unit& unit, TilePos from, RouteGoal goal,
+                                                              bool avoidLocked) {
         std::vector<std::uint8_t> codes;
         if (walkGoalReached(from, goal)) {
             return codes;
@@ -77,8 +78,11 @@ namespace kr::sim {
                             .occupancy = m_occupancy,
                             .units = m_units,
                             .costs = m_unitDefinitions.pathCost};
-        const std::optional<Route> route = m_pathfinder.findRoute(
-            view, {.from = from, .goal = goal, .passability = passabilityOf(unit.type)});
+        const std::optional<Route> route =
+            m_pathfinder.findRoute(view, {.from = from,
+                                          .goal = goal,
+                                          .passability = passabilityOf(unit.type),
+                                          .avoidLocked = avoidLocked});
         if (!route || route->steps.size() > WalkAction::kMaxRouteLength) {
             return std::nullopt;
         }
@@ -234,8 +238,18 @@ namespace kr::sim {
             return false;
         }
         // Also in every tick of a wait, so a side step is undone as soon as the unit it went around is gone.
+        core::RandomStream random = moveRandom(id);
         if ((walk.flags & WalkAction::kDoExchange) == 0) {
             smoothDiagSideStep(unit, walk);
+            // Not during an agreed exchange, as in KaM Remake.
+            switch (checkForObstacle(unit, walk, random)) {
+            case ObstacleCheck::Clear:
+                break;
+            case ObstacleCheck::ReRouted:
+                return true; // the new walk starts in the next tick
+            case ObstacleCheck::NoRoute:
+                return false;
+            }
         }
         const auto direction = static_cast<Direction>(walk.route[walk.routeIndex]);
         const TilePos target = neighbour(unit.tile, direction);
@@ -251,7 +265,7 @@ namespace kr::sim {
         // until an interaction resolves it.
         if (!m_occupancy.isFree(target) ||
             (isDiagonal(direction) && !m_vertexOccupancy.canCross(unit.tile, target))) {
-            interact(id, unit, walk, direction);
+            interact(id, unit, walk, direction, random);
             return true;
         }
         startStep(id, unit, direction, total);
