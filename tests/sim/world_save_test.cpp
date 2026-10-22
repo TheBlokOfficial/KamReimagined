@@ -1,0 +1,222 @@
+#include <kr/core/binary_stream.hpp>
+#include <kr/core/state_hasher.hpp>
+#include <kr/data/house_types.hpp>
+#include <kr/data/map_elements.hpp>
+#include <kr/data/movement_rules.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/sim/world.hpp>
+#include <kr/sim/world_save.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+using kr::core::ReadError;
+using kr::sim::Direction;
+using kr::sim::EntityId;
+using kr::sim::Group;
+using kr::sim::OrderSource;
+using kr::sim::Terrain;
+using kr::sim::TilePos;
+using kr::sim::UnitType;
+using kr::sim::World;
+
+namespace {
+
+    constexpr UnitType kSoldier{0};
+    constexpr UnitType kWolf{1};
+    constexpr std::uint64_t kSeed = 3; // a fixed match seed
+
+    // Storehouse plan: position (x, y) covers x-2..x, y-2..y.
+    kr::data::HouseTypeTable houseTypes() {
+        kr::data::HouseTypeTable table;
+        kr::data::HousePlan plan{};
+        for (std::size_t row = 1; row < 4; ++row) {
+            for (std::size_t column = 0; column < 3; ++column) {
+                plan[row][column] = kr::data::HousePlanTile::House;
+            }
+        }
+        plan[3][1] = kr::data::HousePlanTile::Entrance;
+        table.types.push_back(
+            {.id = 0, .key = "store", .scriptId = 11, .plan = plan, .mine = kr::data::MineKind::None});
+        return table;
+    }
+
+    kr::sim::UnitDefinitions unitDefinitions() {
+        kr::sim::UnitDefinitions definitions;
+        for (std::uint8_t id = 0; id < 2; ++id) {
+            kr::data::UnitTypeDefinition type;
+            type.id = id;
+            type.key = "type_" + std::to_string(id);
+            definitions.types.types.push_back(type);
+        }
+        definitions.types.types[1].kind = kr::data::UnitKind::Animal;
+        definitions.types.types[1].passability = kr::data::UnitPassability::Wolf;
+        definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.stats.resize(2);
+        definitions.stepTicks = {{10, 14, 7, 9}, {6, 9, 4, 6}};
+        definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
+        definitions.walk.closestTileDepth = 256;
+        definitions.group = {.orderDoneEvery = 7,
+                             .fightCheckEvery = 5,
+                             .pushbackPerMember100 = 250,
+                             .pushbackExponent100 = 107,
+                             .turnStay = 50,
+                             .exactAssignmentMax = 25,
+                             .greedySwapPasses = 4};
+        definitions.animal = {
+            .initialStay = 10, .turnRange = 10, .sideWeight = 6, .otherWeight = 1, .stuckTicks = 200};
+        return definitions;
+    }
+
+    kr::sim::PassabilityRules passabilityRules() {
+        const auto kinds =
+            kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+        REQUIRE(kinds.ok());
+        const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+        return {kinds.table, objects};
+    }
+
+    World makeWorld() {
+        return World(Terrain(16, 16), kSeed, houseTypes(), unitDefinitions(), passabilityRules());
+    }
+
+    // Idle soldiers outside any group on every neighbour of `tile`, so a wolf there vanishes after its stay.
+    void surround(World& world, TilePos tile) {
+        for (std::int32_t code = 0; code < kr::sim::kDirectionCount; ++code) {
+            const TilePos around = kr::sim::neighbour(tile, static_cast<Direction>(code));
+            REQUIRE_FALSE(world.insertUnit(kSoldier, 0, around, Direction::S, 0).empty());
+        }
+    }
+
+    // Never ticked, so what it holds does not follow simulation behaviour: a house, a group with members, a
+    // unit and a hand controller. worldSchemaFingerprint() adds the unit variants and free slots itself.
+    World schemaWorld() {
+        World world = makeWorld();
+        world.setHandController(1, kr::sim::HandController::Ai);
+        REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
+        const std::vector<World::MemberPlacement> members{
+            {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
+        REQUIRE_FALSE(world.insertGroup(0, Direction::N, 3, members).empty());
+        REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {3, 3}, Direction::S, 0).empty());
+        return world;
+    }
+
+    // A world the simulation ran in, for the round trip: a marching group, idle soldiers, steering wolves, a
+    // wolf about to vanish and the freed slot of one that vanished in tick 11.
+    World fixtureWorld() {
+        World world = makeWorld();
+        world.setHandController(1, kr::sim::HandController::Ai);
+        REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
+        const std::vector<World::MemberPlacement> members{
+            {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
+        const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
+        REQUIRE_FALSE(group.empty());
+        REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {3, 3}, Direction::S, 0).empty());
+        surround(world, {3, 3});
+        REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {12, 3}, Direction::S, 0).empty());
+        world.tick();
+        // Its stay ends in tick 11, when the first wolf is swept, so it holds its VanishTask after it.
+        REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {3, 8}, Direction::S, 0).empty());
+        surround(world, {3, 8});
+        while (world.tickCount() < 10) {
+            world.tick();
+        }
+        REQUIRE(world.orderGroupWalk(group, {8, 4}, Direction::N, OrderSource::Player));
+        world.tick();
+        return world;
+    }
+
+    std::uint64_t stateHash(const World& world) {
+        kr::core::StateHasher hasher;
+        world.hashState(hasher);
+        return hasher.value();
+    }
+
+    struct SaveVersion {
+        std::uint32_t version;
+        std::uint64_t fingerprint; // worldSchemaFingerprint(schemaWorld()) of that version
+    };
+
+    // Append-only: one row per kWorldSaveVersion, never edited once committed.
+    constexpr std::array kSaveVersions{
+        SaveVersion{1, 0x1591'47CE'6F24'4665ULL},
+    };
+
+}
+
+TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]") {
+    const World original = fixtureWorld();
+    const auto bytes = kr::sim::saveWorld(original);
+
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+}
+
+TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {
+    using Bytes = std::vector<std::byte>;
+    const Bytes good = kr::sim::saveWorld(fixtureWorld());
+    const auto setU32 = [](Bytes& bytes, std::size_t offset, std::uint32_t value) {
+        for (std::size_t i = 0; i < 4; ++i) {
+            bytes[offset + i] = static_cast<std::byte>((value >> (8 * i)) & 0xFFU);
+        }
+    };
+    const auto rejects = [&](const Bytes& bytes, ReadError expected) {
+        World target = makeWorld();
+        const std::uint64_t before = stateHash(target);
+        const ReadError error = kr::sim::loadWorld(bytes, target);
+        if (expected == ReadError::None) {
+            CHECK(error != ReadError::None);
+        } else {
+            CHECK(error == expected);
+        }
+        CHECK(stateHash(target) == before);
+    };
+
+    Bytes badMagic = good;
+    setU32(badMagic, 0, kr::sim::kWorldSaveMagic ^ 1U);
+    rejects(badMagic, ReadError::BadMagic);
+
+    for (const std::uint32_t version : {0U, kr::sim::kWorldSaveVersion + 1, 0xFFFF'FFFFU}) {
+        INFO("version " << version);
+        Bytes bytes = good;
+        setU32(bytes, 4, version);
+        rejects(bytes, ReadError::UnsupportedVersion);
+    }
+
+    Bytes trailing = good;
+    trailing.push_back(std::byte{0});
+    rejects(trailing, ReadError::InvalidValue);
+
+    // Any error will do for a cut stream; the cuts hit the header, the middle and the last byte.
+    for (const std::size_t size : {std::size_t{0}, std::size_t{7}, good.size() / 2, good.size() - 1}) {
+        INFO("truncated to " << size);
+        rejects(Bytes(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(size)), ReadError::None);
+    }
+}
+
+TEST_CASE("The world save layout matches its version", "[sim][save]") {
+    const std::uint64_t fingerprint = kr::sim::worldSchemaFingerprint(schemaWorld());
+    INFO("The world save layout changed (fingerprint 0x"
+         << std::hex << fingerprint << std::dec
+         << "): bump sim::kWorldSaveVersion and append a row "
+            "with the new fingerprint; never edit an existing "
+            "row.");
+
+    CHECK(kSaveVersions.size() == kr::sim::kWorldSaveVersion);
+    CHECK(kSaveVersions.back().fingerprint == fingerprint);
+    for (std::size_t row = 0; row < kSaveVersions.size(); ++row) {
+        CHECK(kSaveVersions[row].version == row + 1);
+        for (std::size_t other = row + 1; other < kSaveVersions.size(); ++other) {
+            CHECK(kSaveVersions[row].fingerprint != kSaveVersions[other].fingerprint);
+        }
+    }
+}

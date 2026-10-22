@@ -21,8 +21,9 @@ namespace kr::core {
     //
     //     template <class Ar, class Self> static void visit(Ar& ar, Self& self);
     //
-    // called with SaveArchive or HashArchive (Self = const T) and LoadArchive (Self = T). A field added to
-    // visit() is therefore saved, loaded and hashed; the three can never drift apart. Rules for visit():
+    // called with SaveArchive, HashArchive or SchemaArchive (Self = const T) and LoadArchive (Self = T). A
+    // field added to visit() is therefore saved, loaded and hashed; the three can never drift apart. Rules
+    // for visit():
     // - plain fields go through ar.value(), byte arrays through ar.bytes(), nested state through
     //   Nested::visit(ar, self.nested);
     // - a container writes its size with ar.count() and resizes under `if constexpr (Ar::kLoading)`;
@@ -192,6 +193,62 @@ namespace kr::core {
         [[nodiscard]] bool ok() const noexcept { return true; }
 
     private:
+        StateHasher& m_hasher;
+    };
+
+    // Fingerprints the stream layout a visit() produces, never its values: the kind and width of every
+    // value, the name of every marker and the place of every byte array and count. A save format version
+    // must change exactly when the layout does; a simulation behaviour change alters values only, so it
+    // leaves the fingerprint alone. The layout still follows the visited state where visit() branches on it
+    // (container sizes, variant alternatives, free slots), so compare fingerprints of the same state.
+    class SchemaArchive {
+    public:
+        static constexpr bool kLoading = false;
+
+        explicit SchemaArchive(StateHasher& hasher) noexcept : m_hasher(hasher) {}
+
+        // Widths are the wire widths (binary_stream.hpp), not the host's sizeof of bool or Fixed.
+        template <ArchiveValue T> void value(const T& /*v*/) noexcept {
+            if constexpr (std::is_enum_v<T>) {
+                addTag(Tag::Enum, sizeof(std::underlying_type_t<T>));
+            } else if constexpr (std::same_as<T, bool>) {
+                addTag(Tag::Bool, 1);
+            } else if constexpr (std::same_as<T, Fixed>) {
+                addTag(Tag::Fixed, sizeof(std::int32_t));
+            } else if constexpr (std::is_signed_v<T>) {
+                addTag(Tag::Signed, sizeof(T));
+            } else {
+                addTag(Tag::Unsigned, sizeof(T));
+            }
+        }
+        template <class T> void value(const T& v) = delete;
+
+        // Length first, so adjacent names cannot trade characters.
+        void marker(std::string_view name) noexcept {
+            addTag(Tag::Marker, 0);
+            m_hasher.add(static_cast<std::uint32_t>(name.size()));
+            m_hasher.addBytes(std::as_bytes(std::span{name}));
+        }
+
+        void bytes(const std::vector<std::uint8_t>& /*data*/, std::size_t /*maxSize*/) noexcept {
+            addTag(Tag::Bytes, 0);
+        }
+
+        void count(std::uint32_t /*n*/, std::uint32_t /*maxCount*/) noexcept { addTag(Tag::Count, 0); }
+
+        void check(bool /*condition*/) const noexcept {}
+        [[nodiscard]] bool ok() const noexcept { return true; }
+
+        [[nodiscard]] std::uint64_t fingerprint() const noexcept { return m_hasher.value(); }
+
+    private:
+        enum class Tag : std::uint8_t { Signed = 1, Unsigned, Bool, Fixed, Enum, Marker, Bytes, Count };
+
+        void addTag(Tag tag, std::size_t width) noexcept {
+            m_hasher.add(tag);
+            m_hasher.add(static_cast<std::uint8_t>(width));
+        }
+
         StateHasher& m_hasher;
     };
 

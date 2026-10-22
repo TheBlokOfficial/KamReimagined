@@ -117,6 +117,7 @@ namespace kr::sim {
     template void Terrain::visit<core::SaveArchive, const Terrain>(core::SaveArchive&, const Terrain&);
     template void Terrain::visit<core::LoadArchive, Terrain>(core::LoadArchive&, Terrain&);
     template void Terrain::visit<core::HashArchive, const Terrain>(core::HashArchive&, const Terrain&);
+    template void Terrain::visit<core::SchemaArchive, const Terrain>(core::SchemaArchive&, const Terrain&);
 
     void Terrain::hashState(core::StateHasher& hasher) const noexcept {
         core::HashArchive archive(hasher);

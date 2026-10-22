@@ -12,6 +12,7 @@ using kr::core::HashArchive;
 using kr::core::LoadArchive;
 using kr::core::ReadError;
 using kr::core::SaveArchive;
+using kr::core::SchemaArchive;
 using kr::core::StateHasher;
 
 namespace {
@@ -190,6 +191,52 @@ TEST_CASE("LoadArchive fails on a truncated stream", "[core][archive]") {
     Sample loaded;
     Sample::visit(archive, loaded);
     CHECK(reader.error() == ReadError::Underflow);
+}
+
+TEST_CASE("SchemaArchive fingerprints the layout, not the values", "[core][archive]") {
+    const auto layout = [](auto&& visit) {
+        StateHasher hasher;
+        SchemaArchive archive(hasher);
+        visit(archive);
+        return archive.fingerprint();
+    };
+
+    Sample other = filledSample();
+    other.blob = {7, 7, 7, 7, 7, 7}; // another length, same place
+    const auto sampleSchema = [](const Sample& s) { return [&s](auto& ar) { Sample::visit(ar, s); }; };
+    CHECK(layout(sampleSchema(Sample{})) == layout(sampleSchema(filledSample())));
+    CHECK(layout(sampleSchema(filledSample())) == layout(sampleSchema(other)));
+
+    const std::int32_t i32 = 0;
+    const std::uint32_t u32 = 0;
+    const std::int16_t i16 = 0;
+    const std::uint8_t u8 = 0;
+    const std::vector<std::uint8_t> blob;
+    const auto base = layout([&](auto& ar) { ar.value(i32); });
+    CHECK(base != layout([&](auto& ar) { ar.value(i16); }));     // width
+    CHECK(base != layout([&](auto& ar) { ar.value(u32); }));     // kind
+    CHECK(base != layout([&](auto& ar) { ar.count(0, 1); }));    // value -> count
+    CHECK(base != layout([&](auto& ar) { ar.bytes(blob, 1); })); // value -> bytes
+    CHECK(layout([&](auto& ar) { ar.value(u8); }) != layout([&](auto& ar) { ar.value(true); }));
+    CHECK(base != layout([&](auto& ar) { ar.value(Fixed{}); })); // same width, other kind
+    const std::uint16_t u16 = 0;
+    CHECK(layout([&](auto& ar) { ar.value(Mode::Idle); }) != layout([&](auto& ar) { ar.value(u16); }));
+
+    CHECK(layout([&](auto& ar) {
+              ar.value(i32);
+              ar.value(i16);
+          }) != layout([&](auto& ar) {
+              ar.value(i16);
+              ar.value(i32);
+          })); // order
+    CHECK(layout([&](auto& ar) { ar.marker("ab"); }) != layout([&](auto& ar) { ar.marker("ac"); }));
+    CHECK(layout([&](auto& ar) {
+              ar.marker("a");
+              ar.marker("bc");
+          }) != layout([&](auto& ar) {
+              ar.marker("ab");
+              ar.marker("c");
+          }));
 }
 
 TEST_CASE("check() fails a load but is ignored by save and hash", "[core][archive]") {
