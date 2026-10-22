@@ -251,6 +251,12 @@ namespace kr::sim {
         void startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks) noexcept;
         void stand(Unit& unit) const noexcept;
         [[nodiscard]] Passability passabilityOf(UnitType type) const noexcept;
+        // The Pathfinder's route from `from` to `goal` for the unit's type, as WalkAction::route codes; empty
+        // when `from` meets the goal, none without a route or for one too long to save.
+        [[nodiscard]] std::optional<std::vector<std::uint8_t>> planRoute(const Unit& unit, TilePos from,
+                                                                         RouteGoal goal);
+        // Replaces the walk's route with one from the unit's tile to its new goal; false without a route.
+        [[nodiscard]] bool takeNewGoal(const Unit& unit, WalkAction& walk);
 
         // Interactions at a held tile (unit_interaction.cpp, ADR-0009 pkt 3, movement review §5.1).
         struct InteractionContext;
