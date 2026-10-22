@@ -427,6 +427,7 @@ namespace kr::sim {
     template void World::visit<core::SaveArchive, const World>(core::SaveArchive&, const World&);
     template void World::visit<core::LoadArchive, World>(core::LoadArchive&, World&);
     template void World::visit<core::HashArchive, const World>(core::HashArchive&, const World&);
+    template void World::visit<core::SchemaArchive, const World>(core::SchemaArchive&, const World&);
 
     void World::hashState(core::StateHasher& hasher) const noexcept {
         core::HashArchive archive(hasher);

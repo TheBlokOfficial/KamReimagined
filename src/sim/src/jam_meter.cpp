@@ -58,5 +58,6 @@ namespace kr::sim {
     template void JamMeter::visit<core::SaveArchive, const JamMeter>(core::SaveArchive&, const JamMeter&);
     template void JamMeter::visit<core::LoadArchive, JamMeter>(core::LoadArchive&, JamMeter&);
     template void JamMeter::visit<core::HashArchive, const JamMeter>(core::HashArchive&, const JamMeter&);
+    template void JamMeter::visit<core::SchemaArchive, const JamMeter>(core::SchemaArchive&, const JamMeter&);
 
 }

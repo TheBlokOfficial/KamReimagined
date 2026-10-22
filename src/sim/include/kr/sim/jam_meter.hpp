@@ -31,7 +31,7 @@ namespace kr::sim {
                  const data::JamRules& rules) noexcept;
 
         // Archive description (core/archive.hpp), instantiated in jam_meter.cpp for SaveArchive,
-        // LoadArchive and HashArchive. World checks the size against its terrain.
+        // LoadArchive, HashArchive and SchemaArchive. World checks the size against its terrain.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
     private:
