@@ -167,8 +167,11 @@ TEST_CASE("houses sort among map objects by the body's key, objects first on a t
     collectHouses(terrain.view(), houses, houseDat(), houseTypes(), houseGeometry(), kBase, {0, 0, 8, 8}, 0,
                   out);
     // A unit sprite added last with the same key as the houses (in 1/5 px) stays after them on the tie.
+    const auto base =
+        static_cast<std::uint32_t>(out.size()); // what addSprites returns: after objects and houses
     out.push_back({0, 0, 999, 155 * kKey});
-    SpriteSorter().sort(out);
+    SpriteSorter sorter;
+    sorter.sort(out);
 
     // The order of the whole-pixel keys of before: the keys are only scaled by 5.
     REQUIRE(out.size() == 3 + 2 * 4 + 1);
@@ -180,6 +183,12 @@ TEST_CASE("houses sort among map objects by the body's key, objects first on a t
     CHECK(out[6].x == 3 * 40 - 100);
     CHECK(out[10].sprite == 999);
     CHECK(out[11].sortKey == 195 * kKey);
+
+    // The order names each sprite by its place in the list before sorting: three objects, the houses'
+    // layers, then the added sprite at ase.
+    CHECK(base == 3 + 2 * 4);
+    const std::vector<std::uint32_t> expected{0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 2};
+    CHECK(std::vector<std::uint32_t>(sorter.order().begin(), sorter.order().end()) == expected);
 }
 
 TEST_CASE("the sprite sorter is stable and reuses its buffers", "[render]") {
@@ -193,6 +202,9 @@ TEST_CASE("the sprite sorter is stable and reuses its buffers", "[render]") {
         order.push_back(sprite.sprite);
     }
     CHECK(order == std::vector<std::uint32_t>{2, 6, 3, 1, 4, 7, 5});
+    // Ties (the keys -7 and 500) keep the order of addition; the indices are 0-based.
+    CHECK(std::vector<std::uint32_t>(sorter.order().begin(), sorter.order().end()) ==
+          std::vector<std::uint32_t>{1, 5, 2, 0, 3, 6, 4});
 
     // Two buffers swap places; once both are as large as the list, sorting it again allocates nothing.
     sorter.sort(list);

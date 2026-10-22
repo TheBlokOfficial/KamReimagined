@@ -4,6 +4,7 @@
 #include <kr/data/rxx_file.hpp>
 #include <kr/render/terrain_renderer.hpp>
 
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -42,6 +43,33 @@ namespace kr::render {
     // k - 1 of SpriteRenderer::setTeamColors.
     [[nodiscard]] constexpr std::uint32_t spriteWithTeam(std::uint32_t slot, std::uint8_t team) noexcept {
         return (slot & kSpriteSlotMask) | (std::uint32_t{team} << kSpriteSlotBits);
+    }
+
+    // Colour of the selected group's flag: white, or 0x404040 when the player's colour is bright, its channel
+    // sum above 0x240 (ADR-0010 pkt 9).
+    inline constexpr std::int32_t kBrightFlagSum = 0x240;
+    inline constexpr data::Rgb8 kSelectedFlagLight{0xFF, 0xFF, 0xFF};
+    inline constexpr data::Rgb8 kSelectedFlagDark{0x40, 0x40, 0x40};
+    [[nodiscard]] constexpr data::Rgb8 selectedFlagColor(data::Rgb8 playerColor) noexcept {
+        const std::int32_t sum = playerColor.r + playerColor.g + playerColor.b;
+        return sum > kBrightFlagSum ? kSelectedFlagDark : kSelectedFlagLight;
+    }
+
+    // Most player colours a table with the two selection colours can hold: a team index is a uint8 and the
+    // dark colour sits at playerCount + 2.
+    inline constexpr std::size_t kMaxSelectionPlayers = 253;
+
+    // setTeamColors input with the two selection colours (light, dark) behind the player colours, so a
+    // renderer can draw a selected flag with a team index of its own. Precondition: playerColors.size() <=
+    // kMaxSelectionPlayers (the table is cut at 255 colours, which would drop the dark one).
+    [[nodiscard]] std::vector<data::Rgb8> withSelectionColors(std::span<const data::Rgb8> playerColors);
+    // Team index (spriteWithTeam) of a selected flag for a table made by withSelectionColors from
+    // `playerCount` player colours. Precondition: playerCount <= kMaxSelectionPlayers.
+    [[nodiscard]] constexpr std::uint8_t selectedFlagTeam(std::size_t playerCount,
+                                                          data::Rgb8 playerColor) noexcept {
+        assert(playerCount <= kMaxSelectionPlayers && "the selection team index would not fit a uint8");
+        const bool dark = selectedFlagColor(playerColor) == kSelectedFlagDark;
+        return static_cast<std::uint8_t>(playerCount + (dark ? 2 : 1));
     }
 
     // Sort keys count 1/5 of a sprite pixel: a group flag sits 0.01 tile (0.4 px) behind or in front of its
