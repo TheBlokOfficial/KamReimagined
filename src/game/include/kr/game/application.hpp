@@ -13,6 +13,14 @@ namespace kr::game {
     // map.
     inline constexpr std::uint64_t kDefaultMapSeed = 1;
 
+    // Edge of the generated world when --map-size is not given, and the range --map-size accepts per side.
+    // The minimum is the KaM Remake editor's smallest map; the maximum is the largest map the simulation
+    // supports (sim::Terrain::kMaxEdge, checked in application.cpp), far above the editor's 256 so that
+    // debugging can use big worlds.
+    inline constexpr std::int32_t kDefaultMapEdge = 128;
+    inline constexpr std::int32_t kMinMapEdge = 32;
+    inline constexpr std::int32_t kMaxMapEdge = 1024;
+
     struct ApplicationOptions {
         // --frames N: quit with exit code 0 after N rendered frames (smoke tests, CI).
         std::optional<std::int64_t> maxFrames;
@@ -22,8 +30,13 @@ namespace kr::game {
         // --map-seed N: seed of the randomly generated world. With --map it keeps the default and only picks
         // the variants of looks computed after editing.
         std::uint64_t mapSeed = kDefaultMapSeed;
-        // --map <path>: KaM / KaM Remake .map file to start on instead of a generated world; empty =
-        // generate. Excludes --map-seed, because the map seed only shapes the generated world.
+        // --map-size N | WxH: edges of the generated world in tiles, kMinMapEdge..kMaxMapEdge each. Excludes
+        // --map, because a map file brings its own size.
+        std::int32_t mapWidth = kDefaultMapEdge;
+        std::int32_t mapHeight = kDefaultMapEdge;
+        // --map <path>: KaM / KaM Remake .map file to start on instead of a generated world, or the directory
+        // of one (see resolveMapPath; parseCommandLine stores the resolved file). Empty = generate. Excludes
+        // --map-seed and --map-size, because they only shape the generated world.
         std::filesystem::path mapPath;
         // --kam-dir <path>: KaM Remake installation to read Tileset.rxx and data/defines/tiles.json from, and
         // the optional map object files Trees_a.rxx and data/defines/mapelem.dat and house files Houses_a.rxx
@@ -47,8 +60,22 @@ namespace kr::game {
 
     // One-line usage text for error messages.
     inline constexpr std::string_view kCommandLineUsage =
-        "usage: kam_reimagined [--frames N] [--seed N] [--map-seed N | --map <file.map>] "
+        "usage: kam_reimagined [--frames N] [--seed N] "
+        "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir>] "
         "[--kam-dir <KaM Remake dir>] [--smooth-units]";
+
+    struct MapPathResult {
+        std::filesystem::path path; // the .map file to load
+        std::string error;          // empty on success
+
+        [[nodiscard]] bool ok() const noexcept { return error.empty(); }
+    };
+
+    // The .map file behind a --map argument. A file path is returned as given (it is opened, and reported,
+    // when the map loads). For a directory, which is how KaM Remake keeps a map (Maps/TSK01/TSK01.map next
+    // to TSK01.dat ...): <dir>/<dir name>.map if it exists, else the directory's only *.map file, else an
+    // error naming the directory and listing the .map files when there are several.
+    [[nodiscard]] MapPathResult resolveMapPath(const std::filesystem::path& path);
 
     // Parses the arguments after the program name. Unknown arguments are an error, so typos are not ignored.
     [[nodiscard]] CommandLineResult parseCommandLine(std::span<const std::string_view> args);
