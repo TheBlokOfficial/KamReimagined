@@ -24,7 +24,8 @@ namespace {
         R"("antiHorse": {"x": [0, 0, 0, 0, 0, 0, 0, 0], "y": [0, 0, 0, 0, 0, 0, 0, 0]},)"
         R"("ranged": {"x": [0, 0, 0, 0, 0, 0, 0, 0], "y": [0, 0, 0, 0, 0, 0, 0, 0]},)"
         R"("mounted": {"x": [0, 0, 0, 0, 0, 0, 0, 0], "y": [0, 0, 0, 0, 0, 0, 0, 0]}},)"
-        R"("fishStages": [{"minFishCount": 5, "action": "work1"}, {"minFishCount": 1, "action": "walk"}]})";
+        R"("fishStages": [{"minFishCount": 5, "action": "work1"}, {"minFishCount": 1, "action": "walk"}],)"
+        R"("slide": {"straight": [0, 1], "diagonal": [0, 2]}})";
 
     constexpr std::string_view kRules = R"("rules": {"maxCondition": 2700, "defaultFishCount": 10})";
 
@@ -124,6 +125,20 @@ TEST_CASE("units.json maps both script id tables to unit types (T1)", "[data][un
     CHECK(render.fishAction(5) == UnitAction::Special);
     CHECK(render.fishAction(4) == UnitAction::Work);
     CHECK(render.fishAction(1) == UnitAction::Walk);
+
+    // SLIDE_LOOKUP (unit-walk.md Q1): peaks of 9 px (straight, indices 19-22) and 7 px (diagonal, 27-30).
+    for (std::int32_t i = 19; i <= 22; ++i) {
+        CHECK(render.slide.pixels(false, i) == 9);
+    }
+    for (std::int32_t i = 27; i <= 30; ++i) {
+        CHECK(render.slide.pixels(true, i) == 7);
+    }
+    CHECK(render.slide.pixels(false, 0) == 0);
+    CHECK(render.slide.pixels(false, 6) == 1);
+    CHECK(render.slide.pixels(false, 36) == 0);
+    CHECK(render.slide.pixels(true, 9) == 1);
+    CHECK(render.slide.pixels(true, 49) == 0);
+    CHECK(render.slide.pixels(true, 57) == 0);
 }
 
 TEST_CASE("parseUnitTypes reads a type and the render section", "[data][units]") {
@@ -237,27 +252,59 @@ TEST_CASE("parseUnitTypes rejects a bad render section", "[data][units]") {
                               R"("mounted": {"x": [0,0,0,0,0,0,0,0], "y": [0,0,0,0,0,0,0,0]}})";
     const std::string still = R"("stillFrames": [3, 2, 2, 1, 6, 7, 6, 6])";
     const std::string fish = R"("fishStages": [{"minFishCount": 1, "action": "walk"}])";
-    CHECK(withRender(R"("render": {)" + still + ", " + flags + ", " + fish + "}"));
-    CHECK_FALSE(withRender(R"("other": 1)"));                              // no render
-    CHECK_FALSE(withRender(R"("render": {)" + flags + ", " + fish + "}")); // no stillFrames
-    CHECK_FALSE(
-        withRender(R"("render": {"stillFrames": [3, 2, 2, 1, 6, 7, 6], )" + flags + ", " + fish + "}"));
-    CHECK_FALSE(
-        withRender(R"("render": {"stillFrames": [3, 2, 2, 1, 6, 7, 6, 30], )" + flags + ", " + fish + "}"));
-    CHECK_FALSE(withRender(R"("render": {)" + still + ", " + fish + "}")); // no flagOffsets
+    const std::string slide = R"("slide": {"straight": [0, 1], "diagonal": [0, 2]})";
+    CHECK(withRender(R"("render": {)" + still + ", " + flags + ", " + fish + ", " + slide + "}"));
+    CHECK_FALSE(withRender(R"("other": 1)"));                                             // no render
+    CHECK_FALSE(withRender(R"("render": {)" + flags + ", " + fish + ", " + slide + "}")); // no stillFrames
+    CHECK_FALSE(withRender(R"("render": {"stillFrames": [3, 2, 2, 1, 6, 7, 6], )" + flags + ", " + fish +
+                           ", " + slide + "}"));
+    CHECK_FALSE(withRender(R"("render": {"stillFrames": [3, 2, 2, 1, 6, 7, 6, 30], )" + flags + ", " + fish +
+                           ", " + slide + "}"));
+    CHECK_FALSE(withRender(R"("render": {)" + still + ", " + fish + ", " + slide + "}")); // no flagOffsets
     CHECK_FALSE(withRender(R"("render": {)" + still +
                            R"(, "flagOffsets": {"melee": {"x": [0,0,0,0,0,0,0,0], )"
                            R"("y": [0,0,0,0,0,0,0,0]}}, )" +
-                           fish + "}")); // missing groups
-    CHECK_FALSE(withRender(R"("render": {)" + still + ", " + flags + R"(, "fishStages": []})"));
+                           fish + ", " + slide + "}")); // missing groups
     CHECK_FALSE(
-        withRender(R"("render": {)" + still + ", " + flags +
-                   R"(, "fishStages": [{"minFishCount": 3, "action": "walk"}]})")); // does not end at 1
+        withRender(R"("render": {)" + still + ", " + flags + R"(, "fishStages": [], )" + slide + "}"));
+    CHECK_FALSE(withRender(R"("render": {)" + still + ", " + flags +
+                           R"(, "fishStages": [{"minFishCount": 3, "action": "walk"}], )" + slide +
+                           "}")); // does not end at 1
     CHECK_FALSE(withRender(R"("render": {)" + still + ", " + flags +
                            R"(, "fishStages": [{"minFishCount": 1, "action": "walk"}, )"
-                           R"({"minFishCount": 2, "action": "die"}]})")); // not descending
+                           R"({"minFishCount": 2, "action": "die"}], )" +
+                           slide + "}")); // not descending
     CHECK_FALSE(withRender(R"("render": {)" + still + ", " + flags +
-                           R"(, "fishStages": [{"minFishCount": 1, "action": "swim"}]})"));
+                           R"(, "fishStages": [{"minFishCount": 1, "action": "swim"}], )" + slide + "}"));
+}
+
+TEST_CASE("parseUnitTypes reads the slide table and rejects a bad one", "[data][units]") {
+    const auto read = parseUnitTypes(unitsJson(citizen()));
+    REQUIRE(read.ok());
+    const auto& table = read.table.render.slide;
+    CHECK(table.pixels(false, 1) == 1);
+    CHECK(table.pixels(true, 1) == 2);
+    CHECK(table.pixels(false, 2) == 0); // past the end of the row
+    CHECK(table.pixels(true, -1) == 0);
+
+    const std::string still = R"("stillFrames": [3, 2, 2, 1, 6, 7, 6, 6])";
+    const std::string zeros = R"([0,0,0,0,0,0,0,0])";
+    const std::string flags = R"("flagOffsets": {"melee": {"x": )" + zeros + R"(, "y": )" + zeros +
+                              R"(}, "antiHorse": {"x": )" + zeros + R"(, "y": )" + zeros +
+                              R"(}, "ranged": {"x": )" + zeros + R"(, "y": )" + zeros +
+                              R"(}, "mounted": {"x": )" + zeros + R"(, "y": )" + zeros + "}}";
+    const std::string fish = R"("fishStages": [{"minFishCount": 1, "action": "walk"}])";
+    const auto withSlide = [&](const std::string& slide) {
+        return parses(unitsJson(citizen(), R"("render": {)" + still + ", " + flags + ", " + fish +
+                                               (slide.empty() ? "" : ", " + slide) + "}"));
+    };
+    CHECK(withSlide(R"("slide": {"straight": [0, 40], "diagonal": [3]})"));
+    CHECK_FALSE(withSlide(""));                                                       // no slide
+    CHECK_FALSE(withSlide(R"("slide": {"straight": [0, 1]})"));                       // no diagonal row
+    CHECK_FALSE(withSlide(R"("slide": {"straight": [], "diagonal": [0]})"));          // empty row
+    CHECK_FALSE(withSlide(R"("slide": {"straight": [0, 41], "diagonal": [0]})"));     // more than a tile
+    CHECK_FALSE(withSlide(R"("slide": {"straight": [0, -1], "diagonal": [0]})"));     // negative
+    CHECK_FALSE(withSlide(R"("slide": {"straight": [0], "diagonal": [0], "x": 1})")); // unknown key
 }
 
 TEST_CASE("applyStatPatches patches only the original value", "[data][units]") {

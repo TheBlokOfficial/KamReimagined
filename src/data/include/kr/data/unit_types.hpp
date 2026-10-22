@@ -24,7 +24,8 @@ namespace kr::data {
     //               "statPatches": [{"field": "sight", "from": 9, "to": 13}]}, ...],
     //    "nonUnitDatRecords": [28, 29, 38, 39, 40],
     //    "render": {"stillFrames": [8 x frame], "flagOffsets": {"melee": {"x": [8], "y": [8]}, ...},
-    //               "fishStages": [{"minFishCount": 9, "action": "work1"}, ...]},
+    //               "fishStages": [{"minFishCount": 9, "action": "work1"}, ...],
+    //               "slide": {"straight": [0, 0, 1, ...], "diagonal": [0, 0, 1, ...]}},
     //    "rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish"}}
     // `id` is the unit type saved in game state (sim::UnitType), so it never changes once given: ids are
     // unique and cover 0..N-1, in any file order; `units` is not empty and `key` matches [a-z][a-z0-9_]*.
@@ -33,7 +34,7 @@ namespace kr::data {
     // `scriptGroupId` (SET_GROUP, 0..37) are two separate numberings, both optional. `groupType` is required
     // for warriors and not allowed for others. `statPatches` (optional) apply only when unit.dat holds
     // `from`. Arrays per direction are in UnitDirection order N..NW. `rules.fishType` (optional) is the key
-    // of an animal type.
+    // of an animal type. A `slide` row is not empty and holds 0..40 pixels per entry.
 
     inline constexpr std::uint8_t kUnitScriptUnitIdCount = 32;  // SET_UNIT ids 0..31
     inline constexpr std::uint8_t kUnitScriptGroupIdCount = 38; // SET_GROUP ids 0..37
@@ -80,10 +81,21 @@ namespace kr::data {
         UnitAction action = UnitAction::Walk;
     };
 
+    // KaM Remake's SLIDE_LOOKUP: the sideways offset in pixels (40 per tile) of a unit swapping tiles with
+    // another one, by how far along its step it is (unit-walk.md Q1). Two rows: a straight step and a
+    // diagonal one; an index past the end of a row is 0.
+    struct SlideTable {
+        std::vector<std::uint8_t> straight;
+        std::vector<std::uint8_t> diagonal;
+
+        [[nodiscard]] std::int32_t pixels(bool isDiagonal, std::int32_t index) const noexcept;
+    };
+
     struct UnitRenderData {
         std::array<std::uint8_t, kUnitDirectionCount> stillFrames{}; // walk loop step of a standing unit
         std::array<std::array<UnitFlagOffset, kUnitDirectionCount>, kUnitGroupTypeCount> flagOffsets{};
         std::vector<FishStage> fishStages; // minFishCount strictly descending, the last one is 1
+        SlideTable slide;
 
         [[nodiscard]] const UnitFlagOffset& flagOffset(UnitGroupType group,
                                                        UnitDirection direction) const noexcept {
