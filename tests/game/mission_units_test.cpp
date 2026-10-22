@@ -196,6 +196,8 @@ namespace {
         definitions.walk = movementRules().walk;
         definitions.group = movementRules().group;
         definitions.interaction = movementRules().interaction;
+        definitions.outOfTheWay = movementRules().outOfTheWay;
+        definitions.jam = movementRules().jam;
         return definitions;
     }
 
@@ -800,15 +802,15 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets or wait for W8",
                                               houseTypes(),  {},          nullptr,     &definitions};
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
 
-    // Groups ordered and orders ended within kTicks, measured before W8; W8 raises `done` to `groups`.
-    // TSK01, TCK01 and OER10 stall on a mate's slot, head-on, in a chain and behind another group; every
-    // group of AED03 and VAS08 forms up.
+    // Groups ordered and orders ended within kTicks. Before W8 TSK01, TCK01 and OER10 stalled on a mate's
+    // slot, head-on, in a chain and behind another group (0 done); with the push of W8b every group forms
+    // up.
     struct Marched {
         std::string_view name;
         std::size_t groups;
         std::size_t done;
     };
-    constexpr std::array kMarched{Marched{"TSK01", 2, 0}, Marched{"TCK01", 2, 0}, Marched{"OER10", 12, 0},
+    constexpr std::array kMarched{Marched{"TSK01", 2, 2}, Marched{"TCK01", 2, 2}, Marched{"OER10", 12, 12},
                                   Marched{"AED03", 4, 4}, Marched{"VAS08", 3, 3}};
     constexpr std::uint32_t kTicks = 3000;
     std::size_t missions = 0;
