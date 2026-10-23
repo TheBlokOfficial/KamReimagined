@@ -2,6 +2,8 @@
 #include <kr/sim/group_order_gate.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <variant>
 
 namespace kr::game {
 

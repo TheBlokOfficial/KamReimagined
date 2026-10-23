@@ -37,8 +37,8 @@ namespace kr::game {
                                                                      std::optional<data::Rgb8> teamColor);
 
     // The command of a button asked for: Stop halts; a rotation turns by armyRotationSteps (left minus,
-    // right plus); the row buttons add or remove armyMultiplier rows (more plus, fewer minus), nothing when
-    // the multiplier is 0. The other buttons have no order yet.
+    // right plus); the row buttons change the units per row by armyMultiplier (MoreRows, Remake's "Add
+    // line", plus; FewerRows minus), nothing when the multiplier is 0. The other buttons have no order yet.
     [[nodiscard]] std::optional<sim::Command> armyCommand(sim::EntityId<sim::Group> group,
                                                           const ui::ArmyAction& action);
 
