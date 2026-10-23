@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Data:** 2026-10-22
-- **Decyduje:** orkiestrator (architektura, po [design review](../design/reviews/ui.md)); użytkownik (skala UI
-  [deviations.md](../design/deviations.md) #15, zakres, język, wierne zaznaczanie)
+- **Decyduje:** orkiestrator (architektura, po [design review](../design/reviews/ui.md)); użytkownik (UI 1:1, skala
+  [deviations.md](../design/deviations.md) #15 wycofana w sesji 24; zakres, język, wierne zaznaczanie)
 
 ## Kontekst
 
@@ -27,25 +27,24 @@ szturm, podział, łączenie, karmienie, dźwięk, mgła, menu główne.
    nożyce; typ w publicznym nagłówku `render`), a `render::UiRenderer` ją rysuje; `ui` nie woła GL. Test CTest
    pilnuje, że `src/ui` nie włącza `kr/sim/` (CMake linkuje zależności jako PUBLIC, więc granica nie jest wymuszona
    inaczej).
-2. **Stan prezentacji.** Zaznaczenie `{EntityId<Group>, EntityId<Unit> member}`, hover, wybór kierunku, skala UI
+2. **Stan prezentacji.** Zaznaczenie `{EntityId<Group>, EntityId<Unit> member}`, hover, wybór kierunku
    i lokalna ręka są w `game`/`ui`, poza `World`, zapisem i hashem. Do `sim` trafiają tylko komendy z liczbami
    całkowitymi przez `World::enqueue(lokalnaRęka, cmd)`, od razu po akcji (wykonanie na końcu następnego ticku).
-3. **Skala UI (#15).** `S = max(1, min(floor(H/768), floor(W/1024)))` dla bufora ramki `W × H`, liczona co klatkę;
-   `--ui-scale N` nadpisuje, przycięte tak, by okno logiczne `floor(W/S) × floor(H/S)` miało co najmniej 1024×720
-   (z ostrzeżeniem). Sprite'y i glify: blok `S × S` pikseli, nearest. Prymitywy (fazowanie, linie bevelu) skalują
-   współrzędne i rasteryzują się w pikselach ekranu. Wszystkie progi UI (kierunek 20/32 px, pozycje) są w pikselach
-   logicznych; pas przewijania krawędzią nie (pkt 5).
+3. **UI 1:1.** Jeden piksel UI = jeden piksel bufora ramki, jak w Remake'u; panel ma 224 px przy każdym rozmiarze
+   okna, kursory nie są skalowane. Skala całkowita z #15 wycofana (decyzja użytkownika, sesja 24), więc API `game`,
+   `ui` i `render` nie mają parametru skali. Wszystkie progi UI (kierunek 20/32 px, pozycje, pas przewijania) są
+   w pikselach bufora.
 4. **Układ panelu** (wartości: [układ panelu](../research/kam-remake/gui-gameplay-layout.md) §1): panel 224 px
-   logicznych przy lewej krawędzi; sprite'y `GUI.rxx` 407 (0,0), 554 (0,200) gdy wysokość logiczna ≥ 750, 404
-   kafelkowany pionowo co 400 od `Top` do dołu okna (`ceil(H/S)`); `Top` = 368 z mieczami, 190 bez; minimapa
+   przy lewej krawędzi; sprite'y `GUI.rxx` 407 (0,0), 554 (0,200) gdy wysokość okna ≥ 750, 404
+   kafelkowany pionowo co 400 od `Top` do dołu okna; `Top` = 368 z mieczami, 190 bez; minimapa
    (10,10) 176×176 na razie pusta; zakładki 439–442 na (9 + 46·i, Top + 4) 42×36 z podpowiedziami; strona oddziału
    (9, Top + 44). Klik w zakładkę odznacza oddział (jak w Remake'u) i nie otwiera strony, dopóki stron nie ma.
 5. **Widok mapy i wejście.**
-   - Świat rysowany z `glViewport(224·S, 0, W − 224·S, H)` i `Viewport{W − 224·S, H}` dla kamery, terenu i sprite'ów;
-     `game` odejmuje `x₀ = 224·S` od wskaźnika przed pickingiem i hit-testem. Warunek: tła 407/554/404 nie mają
+   - Świat rysowany z `glViewport(224, 0, W − 224, H)` i `Viewport{W − 224, H}` dla kamery, terenu i sprite'ów;
+     `game` odejmuje `x₀ = 224` od wskaźnika przed pickingiem i hit-testem. Warunek: tła 407/554/404 nie mają
      przezroczystych pikseli poza prostokątem minimapy; sprawdza to test na prawdziwym `GUI.rxx` (U2). Gdy mają,
-     świat wraca pod całe okno z przesunięciem środka kamery o `112·S` (wariant Remake'a).
-   - Przewijanie krawędzią: pas 4 px fizycznych przy krawędziach **okna**, także nad panelem, bez bramki
+     świat wraca pod całe okno z przesunięciem środka kamery o `112` (wariant Remake'a).
+   - Przewijanie krawędzią: pas 4 px przy krawędziach **okna**, także nad panelem, bez bramki
      przechwycenia. Kółko i przeciąganie środkowym: tylko w prostokącie mapy i gdy `ui` nie przechwyciło myszy.
    - Kolejność w klatce: `ui.update(input)` → świat (zaznaczanie, rozkazy, hover) → kamera. `ui` przechwytuje mysz,
      gdy kursor jest nad kontrolką albo trwa wciśnięcie zaczęte na kontrolce. Świat dostaje mysz tylko w prostokącie
@@ -109,17 +108,16 @@ szturm, podział, łączenie, karmienie, dźwięk, mgła, menu główne.
       i bez rozkazu (atak w ADR-ze walki); dom → bez rozkazu; `World::canGroupWalkTo(group, cel)` fałsz → bez rozkazu.
       Inaczej start wyboru: kursor systemowy ukryty, obraz `GUI.rxx` 519 w punkcie wciśnięcia z przesunięciem pivotu,
       cel zamrożony.
-    - Ruch: wektor od punktu wciśnięcia w pikselach logicznych; `|d| ≤ 20` → bez kierunku, inaczej 8 sektorów po 45°
+    - Ruch: wektor od punktu wciśnięcia w pikselach; `|d| ≤ 20` → bez kierunku, inaczej 8 sektorów po 45°
       (`+22,5°`, N w górę, zgodnie z zegarem), sprite'y 511–518; przy `|d|² > 34²` kursor przestawiany na koło 32.
     - PPM zwolniony: `OrderGroupWalk{group, cel, kierunek lub brak}`, gdy `canGroupWalkTo` nadal prawdziwe. Potem
       jedna ścieżka zwolnienia: kursor na punkt wciśnięcia i widoczny, obraz ukryty. Ta sama ścieżka bez rozkazu,
-      gdy okno traci fokus, wciśnięto LPM lub środkowy, zaznaczenie przestało być ważne albo zmieniło się `S`.
+      gdy okno traci fokus, wciśnięto LPM lub środkowy, albo zaznaczenie przestało być ważne.
     - Bramki `acceptsGroupOrder` UI nie sprawdza przy kliku w świat; odrzuca ją `sim` (jak Remake).
     - `canGroupWalkTo` (nowe zapytanie `World`, const): cel na mapie, przechodni dla typu chorążego i w obszarze
       `WalkConnect` kafla chorążego; jednostka sojusznika na celu nie blokuje.
 11. **Kursory** ([widgety](../research/kam-remake/gui-widgets.md) §3): systemowe przez GLFW z RGBA sprite'a
-    przeskalowanego nearest do `S`, przezroczystość binarna, hotspot `max(−pivot + offset, 0) · S`; zestaw cache'owany
-    per `S`. Na ten zakres: `Default` (1), `Info` (452) nad własną jednostką, `Scroll0..7` (2–9) przy przewijaniu
+    1:1, przezroczystość binarna, hotspot `max(−pivot + offset, 0)`; zestaw tworzony raz. Na ten zakres: `Default` (1), `Info` (452) nad własną jednostką, `Scroll0..7` (2–9) przy przewijaniu
     krawędzią, `Drag` (451) przy przeciąganiu środkowym, ukryty podczas wyboru kierunku. Nad kontrolką `Default`,
     a kursor przewijania wygrywa z `Default`. Animowany `cur1.ani` Remake'a pominięty (spoza oryginalnych zasobów).
     `platform`: tworzenie i wybór kursora, ukrycie, `setCursorPosition` w pikselach bufora (konwersja na współrzędne
