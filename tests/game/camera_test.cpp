@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <optional>
 
 using Catch::Approx;
 using kr::game::Camera;
@@ -242,20 +243,36 @@ TEST_CASE("arrows pan 15 tiles per second at zoom 1, slower when zoomed in", "[g
     CHECK(zoomed.centreY == 40.0F);
 }
 
-TEST_CASE("the pointer at the window edge pans, fading over 4 pixels", "[game][camera]") {
-    const auto panAt = [](PointerPosition pointer, bool inside = true, bool drag = false) {
+namespace {
+
+    using kr::game::CameraPlacement;
+    using kr::game::edgeScroll;
+    using kr::game::ScreenPointer;
+    using kr::platform::ScreenBounds;
+
+    // A 640 x 480 window that fills its screen, as a maximised one does.
+    constexpr ScreenBounds kWindowIsScreen{0.0F, 0.0F, 640.0F, 480.0F};
+    // The same window inside a larger screen: it starts 100 px right of and 50 px below the screen's corner.
+    constexpr ScreenBounds kWindowOnScreen{-100.0F, -50.0F, 1820.0F, 1030.0F};
+
+    // How far one 0.1 s frame pans from (40, 40) with the OS pointer at `pointer` on a screen of `bounds`.
+    PointerPosition panAt(PointerPosition pointer, const ScreenBounds& bounds = kWindowIsScreen,
+                          bool focused = true, bool drag = false) {
         Input input;
         input.onPointerMoved(pointer);
-        if (!inside) {
-            input.onPointerLeft();
-        }
+        input.onFocusChanged(focused);
         Camera camera{40.0F, 40.0F, 1.0F, 0.0F, drag, pointer};
         if (drag) {
             input.onMouseButton(MouseButton::Middle, true);
         }
-        updateCamera(camera, input, 0.1F, kMap128, kSmallView);
+        const CameraPlacement placement{0, false, ScreenPointer{pointer, bounds}};
+        updateCamera(camera, input, 0.1F, kMap128, kSmallView, placement);
         return PointerPosition{camera.centreX - 40.0F, camera.centreY - 40.0F};
-    };
+    }
+
+}
+
+TEST_CASE("the pointer at the screen edge pans, fading over 4 pixels", "[game][camera]") {
     CHECK(panAt({639.0F, 240.0F}).x == Approx(1.5F));
     CHECK(panAt({637.0F, 240.0F}).x == Approx(0.75F));
     CHECK(panAt({0.0F, 240.0F}).x == Approx(-1.5F));
@@ -264,8 +281,64 @@ TEST_CASE("the pointer at the window edge pans, fading over 4 pixels", "[game][c
     CHECK(panAt({0.0F, 0.0F}).x == Approx(-1.5F));
     CHECK(panAt({0.0F, 0.0F}).y == Approx(-1.5F));
     CHECK(panAt({320.0F, 240.0F}).x == 0.0F);
-    CHECK(panAt({639.0F, 240.0F}, false).x == 0.0F);      // the pointer left the window there
-    CHECK(panAt({639.0F, 240.0F}, true, true).x == 0.0F); // dragging
+    CHECK(panAt({639.0F, 240.0F}, kWindowIsScreen, true, true).x == 0.0F); // dragging
+
+    // Without a polled pointer (the plain overload) nothing pans.
+    Input input;
+    input.onPointerMoved({639.0F, 240.0F});
+    Camera camera{40.0F, 40.0F, 1.0F};
+    updateCamera(camera, input, 0.1F, kMap128, kSmallView);
+    CHECK(camera.centreX == 40.0F);
+}
+
+TEST_CASE("a pointer beyond the screen is clamped to its edge", "[game][camera]") {
+    CHECK(panAt({700.0F, 240.0F}).x == Approx(1.5F)); // on another monitor to the right
+    CHECK(panAt({-3000.0F, 240.0F}).x == Approx(-1.5F));
+    CHECK(panAt({320.0F, 900.0F}).y == Approx(1.5F));
+    CHECK(panAt({-20.0F, -20.0F}).x == Approx(-1.5F));
+    CHECK(panAt({-20.0F, -20.0F}).y == Approx(-1.5F));
+    CHECK(panAt({-20.0F, 240.0F}).y == 0.0F);
+}
+
+TEST_CASE("the edge of a window inside the screen does not pan", "[game][camera]") {
+    // The window's own edges, and the pointer outside them (title bar, taskbar), are far from the screen's.
+    CHECK(panAt({639.0F, 240.0F}, kWindowOnScreen).x == 0.0F);
+    CHECK(panAt({0.0F, 240.0F}, kWindowOnScreen).x == 0.0F);
+    CHECK(panAt({320.0F, 479.0F}, kWindowOnScreen).y == 0.0F);
+    CHECK(panAt({320.0F, -20.0F}, kWindowOnScreen).y == 0.0F);
+    // The band is at the screen's edge: the outermost pixel is full speed, 2 px in is half, 4 px in is none.
+    CHECK(panAt({-100.0F, 240.0F}, kWindowOnScreen).x == Approx(-1.5F));
+    CHECK(panAt({-98.0F, 240.0F}, kWindowOnScreen).x == Approx(-0.75F));
+    CHECK(panAt({-96.0F, 240.0F}, kWindowOnScreen).x == 0.0F);
+    CHECK(panAt({1819.0F, 240.0F}, kWindowOnScreen).x == Approx(1.5F));
+    CHECK(panAt({320.0F, -50.0F}, kWindowOnScreen).y ==
+          Approx(-1.5F)); // the screen's top, over the title bar
+    CHECK(panAt({320.0F, 1029.0F}, kWindowOnScreen).y ==
+          Approx(1.5F)); // the screen's bottom, past the window
+}
+
+TEST_CASE("an unfocused window does not pan", "[game][camera]") {
+    CHECK(panAt({639.0F, 240.0F}, kWindowIsScreen, false).x == 0.0F);
+}
+
+TEST_CASE("edgeScroll gives the share of the band the clamped pointer is in", "[game][camera]") {
+    const ScreenBounds screen{0.0F, 0.0F, 1920.0F, 1080.0F};
+    CHECK(edgeScroll({960.0F, 540.0F}, screen).x == 0.0F);
+    CHECK(edgeScroll({0.0F, 540.0F}, screen).x == -1.0F);
+    CHECK(edgeScroll({1919.0F, 540.0F}, screen).x == 1.0F);
+    CHECK(edgeScroll({1918.0F, 1079.0F}, screen).x == Approx(0.75F));
+    CHECK(edgeScroll({1918.0F, 1079.0F}, screen).y == 1.0F);
+    CHECK(edgeScroll({-500.0F, -500.0F}, screen).x == -1.0F);
+    CHECK(edgeScroll({-500.0F, -500.0F}, screen).y == -1.0F);
+    CHECK(edgeScroll({5000.0F, 5000.0F}, screen).x == 1.0F);
+    CHECK(edgeScroll({5000.0F, 5000.0F}, screen).y == 1.0F);
+    // A screen reaching into negative coordinates (a monitor left of and above the window).
+    const ScreenBounds spanning{-1920.0F, -1080.0F, 1920.0F, 1080.0F};
+    CHECK(edgeScroll({-1920.0F, 0.0F}, spanning).x == -1.0F);
+    CHECK(edgeScroll({-1916.0F, 0.0F}, spanning).x == 0.0F);
+    CHECK(edgeScroll({0.0F, 0.0F}, spanning).x == 0.0F);
+    // No screen, no scrolling.
+    CHECK(edgeScroll({0.0F, 0.0F}, ScreenBounds{}).x == 0.0F);
 }
 
 TEST_CASE("the middle mouse button drags the map", "[game][camera]") {
@@ -290,15 +363,19 @@ TEST_CASE("the middle mouse button drags the map", "[game][camera]") {
     CHECK_FALSE(camera.dragging);
 }
 
-// ADR-0010 point 5: with a side panel the edge band belongs to the window, the wheel and a drag start to the
+// ADR-0010 point 5: with a side panel the edge band belongs to the screen, the wheel and a drag start to the
 // map view, and the UI can take the mouse from both.
 TEST_CASE("a side panel shifts the pointer for the wheel and the drag but not the edge band",
           "[game][camera]") {
-    constexpr kr::game::CameraPlacement kPanel{224, {864, 480}, false}; // 640 px of map right of the panel
+    // 640 px of map right of the panel; the 864 px wide window fills its screen, the pointer is over the
+    // panel at its left edge.
+    constexpr kr::game::CameraPlacement kPanel{224, false, std::nullopt};
+    const kr::game::CameraPlacement atEdge{
+        224, false, ScreenPointer{{0.0F, 240.0F}, ScreenBounds{0.0F, 0.0F, 864.0F, 480.0F}}};
     Input input;
     input.onPointerMoved({0.0F, 240.0F}); // the window's left edge, over the panel
     Camera edge{40.0F, 40.0F, 1.0F};
-    updateCamera(edge, input, 0.1F, kMap128, kSmallView, kPanel);
+    updateCamera(edge, input, 0.1F, kMap128, kSmallView, atEdge);
     CHECK(edge.centreX == Approx(38.5F));
 
     input.onPointerMoved({100.0F, 240.0F}); // over the panel: no wheel, no drag
@@ -321,6 +398,6 @@ TEST_CASE("a side panel shifts the pointer for the wheel and the drag but not th
     input.beginFrame();
     input.onScroll({0.0F, 3.0F});
     Camera captured{64.0F, 64.0F, 1.0F};
-    updateCamera(captured, input, 0.0F, kMap128, kSmallView, {224, {864, 480}, true});
+    updateCamera(captured, input, 0.0F, kMap128, kSmallView, {224, true, std::nullopt});
     CHECK(captured.zoom == 1.0F);
 }

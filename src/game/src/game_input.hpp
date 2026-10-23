@@ -35,8 +35,10 @@ namespace kr::game {
 
         // Once per frame, after input polling. `seconds` is the real frame time; `session` is the match,
         // whose last drawn frame the world step hit-tests. `panel` is the side panel; null without UI.
+        // `screen` is the OS pointer polled this frame, for edge panning; without it the edge does not pan.
         void update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
-                    const MapRect& map, GameSession& session, PanelUi* panel = nullptr);
+                    const MapRect& map, GameSession& session, PanelUi* panel = nullptr,
+                    const std::optional<ScreenPointer>& screen = std::nullopt);
 
         // A raised or lowered vertex near the top edge changes how far the view may go above it.
         void onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept;
@@ -76,7 +78,7 @@ namespace kr::game {
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, GameSession& session);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
-                              bool mouseCaptured);
+                              bool mouseCaptured, const std::optional<ScreenPointer>& screen);
 
         // Clicking: select the group of a hit warrior of the local hand; the hover cursor follows the hit.
         void updateSelection(const platform::Input& input, const MapRect& map, const GameSession& session);

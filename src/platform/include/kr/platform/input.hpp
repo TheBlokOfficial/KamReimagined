@@ -97,6 +97,15 @@ namespace kr::platform {
         float y = 0.0F;
     };
 
+    // A rectangle in the same pixels as PointerPosition; right and bottom are exclusive. May reach beyond the
+    // framebuffer, as the screen does beyond the window.
+    struct ScreenBounds {
+        float left = 0.0F;
+        float top = 0.0F;
+        float right = 0.0F;
+        float bottom = 0.0F;
+    };
+
     struct ScrollDelta {
         float x = 0.0F; // positive = right
         float y = 0.0F; // positive = away from the user (wheel up)

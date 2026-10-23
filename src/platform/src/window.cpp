@@ -138,6 +138,24 @@ namespace kr::platform {
             return {static_cast<float>(x * scale.x), static_cast<float>(y * scale.y)};
         }
 
+        // A rectangle in GLFW screen coordinates; right and bottom exclusive.
+        struct ScreenRect {
+            int left = 0;
+            int top = 0;
+            int right = 0;
+            int bottom = 0;
+        };
+
+        std::int64_t overlapArea(const ScreenRect& a, const ScreenRect& b) noexcept {
+            const std::int64_t width = std::min(a.right, b.right) - std::max(a.left, b.left);
+            const std::int64_t height = std::min(a.bottom, b.bottom) - std::max(a.top, b.top);
+            return width > 0 && height > 0 ? width * height : 0;
+        }
+
+        // Counts the changes of the monitor setup. GLFW's monitor callback is global and has no user pointer;
+        // the single Window compares this against the value its cached screen bounds were computed at.
+        std::uint64_t monitorSetupChanges = 0;
+
         const char* debugSeverityName(GLenum severity) noexcept {
             switch (severity) {
             case GL_DEBUG_SEVERITY_HIGH:
@@ -228,10 +246,28 @@ namespace kr::platform {
                     of(window).input.onPointerLeft();
                 }
             });
+            // The cached screen bounds depend on where the window is and how large; a monitor may change
+            // unnoticed by these (hot-plug, resolution), hence the monitor callback and the refresh on focus.
+            glfwSetWindowPosCallback(handle, [](GLFWwindow* window, int /*x*/, int /*y*/) {
+                of(window).screenBoundsStale = true;
+            });
+            glfwSetWindowSizeCallback(handle, [](GLFWwindow* window, int /*width*/, int /*height*/) {
+                of(window).screenBoundsStale = true;
+            });
+            glfwSetWindowMaximizeCallback(
+                handle, [](GLFWwindow* window, int /*maximized*/) { of(window).screenBoundsStale = true; });
+            glfwSetWindowIconifyCallback(
+                handle, [](GLFWwindow* window, int /*iconified*/) { of(window).screenBoundsStale = true; });
+            glfwSetWindowContentScaleCallback(handle, [](GLFWwindow* window, float /*x*/, float /*y*/) {
+                of(window).screenBoundsStale = true;
+            });
+            glfwSetMonitorCallback([](GLFWmonitor* /*monitor*/, int /*event*/) { ++monitorSetupChanges; });
             glfwSetWindowFocusCallback(handle, [](GLFWwindow* window, int focused) {
                 Impl& impl = of(window);
                 if (focused == GLFW_FALSE) {
                     impl.releaseConfinement(); // the caller asks again once the window is focused
+                } else {
+                    impl.screenBoundsStale = true;
                 }
                 impl.input.onFocusChanged(focused != GLFW_FALSE);
             });
@@ -250,6 +286,12 @@ namespace kr::platform {
         [[nodiscard]] GLFWcursor* cursorOf(CursorHandle cursor) const noexcept {
             return cursor.id >= 1 && cursor.id <= cursors.size() ? cursors[cursor.id - 1] : nullptr;
         }
+
+        // Window::screenBounds() is cached: queried from the monitors again when stale or when the monitor
+        // setup changed since.
+        bool screenBoundsStale = true;
+        std::uint64_t screenBoundsSetup = 0;
+        ScreenBounds screenBoundsCache;
 
         // The request of setCursorConfined(); empty while the pointer is free. Dropped with the focus.
         std::optional<int> confineInset;
@@ -428,6 +470,77 @@ namespace kr::platform {
         // The matching GLFW cursor event arrives with the next poll; readers of this frame see the move now.
         m_impl->input.onPointerMoved(
             {static_cast<float>(windowX * scale.x), static_cast<float>(windowY * scale.y)});
+    }
+
+    PointerPosition Window::screenPointer() const noexcept {
+        double x = 0.0;
+        double y = 0.0;
+        glfwGetCursorPos(m_impl->handle, &x, &y);
+        return toFramebufferPixels(m_impl->handle, x, y);
+    }
+
+    ScreenBounds Window::screenBounds() const noexcept {
+        Impl& impl = *m_impl;
+        if (!impl.screenBoundsStale && impl.screenBoundsSetup == monitorSetupChanges) {
+            return impl.screenBoundsCache;
+        }
+        GLFWwindow* handle = impl.handle;
+        ScreenRect window;
+        int width = 0;
+        int height = 0;
+        glfwGetWindowPos(handle, &window.left, &window.top);
+        glfwGetWindowSize(handle, &width, &height);
+        const ScreenRect client{window.left, window.top, window.left + width, window.top + height};
+        // The frame counts as window, as the title bar does when it reaches onto a neighbouring monitor.
+        int frameLeft = 0;
+        int frameTop = 0;
+        int frameRight = 0;
+        int frameBottom = 0;
+        glfwGetWindowFrameSize(handle, &frameLeft, &frameTop, &frameRight, &frameBottom);
+        window = {client.left - frameLeft, client.top - frameTop, client.right + frameRight,
+                  client.bottom + frameBottom};
+
+        const bool maximised = glfwGetWindowAttrib(handle, GLFW_MAXIMIZED) != GLFW_FALSE;
+        std::optional<ScreenRect> screen;
+        std::int64_t bestOverlap = 0;
+        int monitorCount = 0;
+        GLFWmonitor** monitors = glfwGetMonitors(&monitorCount);
+        for (int i = 0; monitors != nullptr && i < monitorCount; ++i) {
+            const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
+            if (mode == nullptr) {
+                continue;
+            }
+            ScreenRect monitor;
+            glfwGetMonitorPos(monitors[i], &monitor.left, &monitor.top);
+            monitor.right = monitor.left + mode->width;
+            monitor.bottom = monitor.top + mode->height;
+            const std::int64_t overlap = overlapArea(window, monitor);
+            if (overlap <= 0) {
+                continue;
+            }
+            if (maximised) {
+                if (overlap > bestOverlap) {
+                    bestOverlap = overlap;
+                    screen = monitor;
+                }
+            } else {
+                screen = screen ? ScreenRect{std::min(screen->left, monitor.left),
+                                             std::min(screen->top, monitor.top),
+                                             std::max(screen->right, monitor.right),
+                                             std::max(screen->bottom, monitor.bottom)}
+                                : monitor;
+            }
+        }
+        const ScreenRect bounds = screen ? *screen : client;
+
+        const PixelScale scale = framebufferPixelScale(handle);
+        impl.screenBoundsCache = {static_cast<float>((bounds.left - client.left) * scale.x),
+                                  static_cast<float>((bounds.top - client.top) * scale.y),
+                                  static_cast<float>((bounds.right - client.left) * scale.x),
+                                  static_cast<float>((bounds.bottom - client.top) * scale.y)};
+        impl.screenBoundsStale = false;
+        impl.screenBoundsSetup = monitorSetupChanges;
+        return impl.screenBoundsCache;
     }
 
     void Window::swapBuffers() noexcept {
