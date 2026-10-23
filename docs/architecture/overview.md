@@ -66,6 +66,31 @@ Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza 
 - Pętla gry spięta z idle loopem GUI i sesja „od wszystkiego” (`TKMGame`): u nas osobne `game::Session` i `sim::World`.
 - Zapisy bez wersjonowania: u nas wersjonowany schemat.
 
+## Ustalenia przekrojowe
+Decyzje architekta (D1) bez własnego ADR-u; decyzje techniczne mają ADR-y w [decisions](../decisions/).
+- **Format map i misji.** Gra czyta w runtime formaty Remake'a (`.map`, `.dat` misji, `.rxx`, `mapelem.dat`,
+  `tiles.json`) jako skrót prototypu ([ADR-0003](../decisions/0003-asset-pipeline.md) pkt 7). Docelowo: własny
+  wersjonowany format mapy i misji (ta sama serializacja co zapisy gry), a `.map` + `.dat` stają się wejściem importera;
+  tłumaczenie z `game/original_map*` i `game/mission_terrain*` przechodzi do importera bez zmiany reguł. ADR formatu mapy
+  powstaje razem z encjami w `sim`.
+- **Dane reguł.** Reguły gry są w plikach: `assets_src/objects/map_objects.json` (KillByRoad, etapy pól),
+  `assets_src/terrain/overlays.json` (kafle dróg i kopania), flaga `factorable` w `terrain_kinds.json`. Obecny, ale
+  błędny plik danych reguł (`units.json`, `movement.json`, `overlays.json`, `map_objects.json`, `houses.json`,
+  `player_colors.json`) kończy start gry błędem; brak pliku tylko ostrzega.
+- **Sprite'y bez referencji.** Sprite'y jednostek bez referencji w tabelach używanych przez grę, w tym machiny
+  oblężnicze (sloty 28–29 `unit.dat`, id 8001..9270), importer nazywa `units/unreferenced/<id>`; gra ich nie używa.
+- **Sprite'y współdzielone.** Sprite'y obiektów mapy współdzielone między gatunkami to aliasy w JSON-ie definicji,
+  bez duplikowania PNG.
+- **Siatka sprite'ów.** Sprite'y są wyrównane do siatki 1/40 kafla (pełny piksel przy zoomie 1); przy zoomie ≠ 1 stopa
+  obiektu może odstawać od terenu o 1 px.
+- **Jednostki.** Rysujemy je z `Units_a.rxx`; geometria jest identyczna z `Units.rxx`, co pilnuje test. W regułach
+  rozstawienia wymiary mapy są w naszej liczbie kafli: W = MapX − 1 wartości Remake'a; dopuszczalne są wszystkie kafle
+  0..W−1.
+- **Research bez binariów.** `researcher` nie czyta binariów (brak powłoki). Wartości tabel `.dat` weryfikuje kod:
+  czytniki `.dat` ze zrzutem i asercjami pokrycia.
+- **Pomiary na danych gry.** `Tileset.rxx`: 5449 sprite'ów, tablica tekstur 1066 warstw. 148 map kampanii się
+  wczytuje, warstwy przejść ma 5 z nich (sesja 6).
+
 ## Otwarte kwestie (do kolejnych ADR-ów)
 - Format definicji gry: własne pliki tekstowe (JSON/TOML) generowane z oryginalnych `.dat` vs. czytanie oryginałów wprost.
 - Skrypty misji: zgodność z PascalScript z KaM Remake vs. własny język (Lua).

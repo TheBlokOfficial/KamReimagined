@@ -77,3 +77,6 @@ Encje: [ADR-0002](0002-simulation-core.md) pkt 6 i 9. Przegląd: [reviews/houses
   i stany Idle/Work (licznik animacji domu z opóźnieniem 1 ticku, dym), towary, budowa (maska postępu), uszkodzenia
   (`SET_HOUSE_DAMAGE`) i ogień, rynek, `EnsureWalkable` (po pomiarze), właściciel kafli, dom jako źródło widzenia.
 - „Ostatni dom” skryptu (`fLastHouse`, cel `SET_HOUSE_DAMAGE` itp.) wejdzie z tymi komendami.
+- Pomiar na 148 misjach kampanii: 12749 domów wstawionych, 2 odrzucone przez walidację.
+- Bez `EnsureWalkable` 267 kafli kampanii traci próg wysokości `hpWalking`; dotyczy także dróg.
+- Drobne: test zapisu domu przy krawędzi mapy.
