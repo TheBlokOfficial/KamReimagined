@@ -109,6 +109,7 @@ namespace kr::game {
             core::Fixed alpha;
             sim::TerrainView view;
             WorldDrawList& out;
+            const SelectedFlag& selected;
         };
 
         const data::UnitDatRecord* recordOf(const Context& context, sim::UnitType type) {
@@ -150,11 +151,12 @@ namespace kr::game {
         }
 
         void push(const Context& context, std::int32_t x, std::int32_t y, std::int16_t step,
-                  std::uint8_t team, std::int32_t sortKey) {
+                  std::uint8_t team, std::int32_t sortKey, sim::EntityId<sim::Unit> unit) {
             context.out.sprites.push_back(
                 {x, y,
                  render::spriteWithTeam(context.archive.archiveBase + static_cast<std::uint32_t>(step), team),
                  sortKey});
+            context.out.spriteUnits.push_back(unit);
         }
 
         void addUnit(const Context& context, sim::EntityId<sim::Unit> id, const sim::Unit& unit) {
@@ -173,7 +175,7 @@ namespace kr::game {
                 static_cast<std::uint8_t>(unit.owner == sim::kNatureOwner ? kNoTeam : unit.owner + 1);
             push(context, roundFifths(pose.footX5) + sprite->pivotX,
                  liftedPixelY(context.view, pose.footX5, pose.footY5) + sprite->pivotY, step, team,
-                 place->sortKey);
+                 place->sortKey, id);
         }
 
         // IsFlagRenderBeforeUnit: the flag hides behind its bearer when he faces down or left.
@@ -182,7 +184,7 @@ namespace kr::game {
             return direction == SE || direction == S || direction == SW || direction == W;
         }
 
-        void addFlag(const Context& context, const sim::Group& group) {
+        void addFlag(const Context& context, sim::EntityId<sim::Group> groupId, const sim::Group& group) {
             if (group.members.empty()) {
                 return;
             }
@@ -207,10 +209,12 @@ namespace kr::game {
             }
             const std::int32_t shift5 = flagBehind(pose.direction) ? -kFlagShift5 : kFlagShift5;
             const data::UnitFlagOffset& offset = types.render.flagOffset(*groupType, pose.direction);
+            const bool selected = !groupId.empty() && groupId == context.selected.group;
+            const auto team = selected ? context.selected.team : static_cast<std::uint8_t>(group.owner + 1);
             push(context, roundFifths(pose.footX5) + sprite->pivotX + offset.x - kFlagLeft,
                  liftedPixelY(context.view, pose.footX5, pose.footY5 + shift5) + sprite->pivotY + offset.y -
                      kFlagUp,
-                 step, static_cast<std::uint8_t>(group.owner + 1), place->sortKey + shift5);
+                 step, team, place->sortKey + shift5, {});
         }
 
         // Appends the slots of `pool` grouped by owner, slot order kept within an owner (owner << 32 | slot),
@@ -265,11 +269,12 @@ namespace kr::game {
 
     void buildWorldDrawList(const sim::World& world, const data::UnitDatFile& unitDat,
                             const UnitSpriteArchive& archive, core::Fixed alpha,
-                            const WorldDrawFilter& filter, WorldDrawList& out) {
+                            const WorldDrawFilter& filter, WorldDrawList& out, const SelectedFlag& selected) {
         out.sprites.clear();
+        out.spriteUnits.clear();
         out.houses.clear();
         out.batches.clear();
-        const Context context{world, unitDat, archive, alpha, world.terrainView(), out};
+        const Context context{world, unitDat, archive, alpha, world.terrainView(), out, selected};
 
         // Each pool ordered by owner once, into one scratch list; the three runs then merge owner by owner.
         // Houses include dying ones, as the house list always has.
@@ -297,12 +302,13 @@ namespace kr::game {
         const auto addFlags = [&](std::uint32_t owner) {
             const auto begin = static_cast<std::uint32_t>(out.sprites.size());
             groups.take(owner, [&](std::uint32_t slot) {
-                const sim::Group& group = *world.groups().get(world.groups().idAt(slot));
+                const sim::EntityId<sim::Group> groupId = world.groups().idAt(slot);
+                const sim::Group& group = *world.groups().get(groupId);
                 const sim::Unit* bearer =
                     group.members.empty() ? nullptr : world.units().get(group.members[0]);
                 if (bearer != nullptr && inClip(filter.unitClip, bearer->tile) &&
                     isVisible(filter, context.view, bearer->tile)) {
-                    addFlag(context, group);
+                    addFlag(context, groupId, group);
                 }
             });
             closeRun(out, WorldDrawBatch::Kind::Sprites, begin);

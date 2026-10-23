@@ -158,7 +158,7 @@ void main() {
         for (std::size_t i = 0; i < sprites.size(); ++i) {
             const data::RxxSprite& sprite = sprites[i];
             if (sprite.present) {
-                geometry[i] = {sprite.width, sprite.height, sprite.pivotX, sprite.pivotY};
+                geometry[i] = {sprite.width, sprite.height, sprite.pivotX, sprite.pivotY, sprite.bodyBounds};
             }
         }
         return geometry;

@@ -5,6 +5,7 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/game/original_map.hpp>
+#include <kr/game/unit_pick.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/render/map_object_layer.hpp>
 #include <kr/render/sprite_renderer.hpp>
@@ -142,9 +143,12 @@ namespace {
         std::vector<SpriteInstance> sprites;
         std::vector<kr::render::HouseDrawItem> houses;
 
-        void addSprites(std::span<const SpriteInstance> added) {
+        // Like WorldSpriteLayer: the frame index of the first sprite added, here counting sprites only.
+        std::uint32_t addSprites(std::span<const SpriteInstance> added) {
+            const auto base = static_cast<std::uint32_t>(sprites.size());
             calls.push_back({false, added.size()});
             sprites.insert(sprites.end(), added.begin(), added.end());
+            return base;
         }
         void addHouses(std::span<const kr::render::HouseDrawItem> added) {
             calls.push_back({true, added.size()});
@@ -671,4 +675,69 @@ TEST_CASE("T11, T12: real sprites give KaM Remake's unit keys, flag keys, positi
             checkFlag(build(world, real->dat, real->sprites).sprites[1], 3);
         }
     }
+}
+
+TEST_CASE("A click selects the group of a living warrior of the local hand and nothing else",
+          "[game][selection]") {
+    const kr::data::UnitDatFile dat = syntheticDat();
+    World world = makeWorld(dat);
+    const auto own =
+        world.insertGroup(0, Direction::S, 2, Members{{kBowman, {2, 2}, 0}, {kBowman, {3, 2}, 0}});
+    const auto enemy = world.insertGroup(1, Direction::S, 1, Members{{kBowman, {5, 2}, 0}});
+    const auto serf = world.insertUnit(kSerf, 0, {7, 2}, Direction::S, 0);
+    const auto animal = world.insertUnit(kSerf, kr::sim::kNatureOwner, {9, 2}, Direction::S, 0);
+    REQUIRE_FALSE((own.empty() || enemy.empty() || serf.empty() || animal.empty()));
+    const auto second = world.groups().get(own)->members[1];
+
+    using kr::game::GroupSelection;
+    CHECK(kr::game::selectionFor(world, 0, second) == GroupSelection{own, second});
+    CHECK_FALSE(kr::game::selectionFor(world, 0, world.groups().get(enemy)->members[0]).has_value());
+    CHECK_FALSE(kr::game::selectionFor(world, 0, serf).has_value());
+    CHECK_FALSE(kr::game::selectionFor(world, 0, animal).has_value());
+    CHECK_FALSE(kr::game::selectionFor(world, 0, {}).has_value());
+
+    // The Info cursor shows over any unit of the hand, a civilian included, not over an enemy or an animal.
+    CHECK(kr::game::isOwnUnit(world, 0, serf));
+    CHECK(kr::game::isOwnUnit(world, 0, second));
+    CHECK_FALSE(kr::game::isOwnUnit(world, 0, world.groups().get(enemy)->members[0]));
+    CHECK_FALSE(kr::game::isOwnUnit(world, 0, animal));
+    CHECK_FALSE(kr::game::isPickableUnit(world, animal));
+
+    CHECK(kr::game::selectionHolds(world, {own, second}));
+    CHECK_FALSE(kr::game::selectionHolds(world, {}));
+}
+
+TEST_CASE("The selected group's flag takes the selection colour, every unit maps back to its sprite",
+          "[game][selection]") {
+    const kr::data::UnitDatFile dat = syntheticDat();
+    const std::vector<SpriteGeometry> sprites = syntheticSprites();
+    World world = makeWorld(dat);
+    const auto first = world.insertGroup(0, Direction::S, 1, Members{{kBowman, {2, 2}, 0}});
+    const auto second = world.insertGroup(1, Direction::S, 1, Members{{kBowman, {6, 2}, 0}});
+    REQUIRE_FALSE((first.empty() || second.empty()));
+
+    WorldDrawList list;
+    kr::game::buildWorldDrawList(world, dat, {sprites, kArchiveBase}, kr::core::Fixed::fromInt(1), {}, list,
+                                 {second, 11});
+    // Player 0: bowman, flag; player 1: bowman, flag.
+    REQUIRE(list.sprites.size() == 4);
+    REQUIRE(list.spriteUnits.size() == 4);
+    CHECK(teamOf(list.sprites[1]) == 1);
+    CHECK(teamOf(list.sprites[3]) == 11);
+    CHECK(teamOf(list.sprites[0]) == 1);
+    CHECK(teamOf(list.sprites[2]) == 2);
+    CHECK(list.spriteUnits[0] == world.groups().get(first)->members[0]);
+    CHECK(list.spriteUnits[1].empty());
+    CHECK(list.spriteUnits[2] == world.groups().get(second)->members[0]);
+    CHECK(list.spriteUnits[3].empty());
+
+    // The frame map: the layer put two house sprites before the first batch of units.
+    struct OffsetLayer : FakeLayer {
+        std::uint32_t addSprites(std::span<const SpriteInstance> added) {
+            return FakeLayer::addSprites(added) + 2;
+        }
+    } layer;
+    std::vector<std::int32_t> frameSprites;
+    kr::game::addWorldDrawList(list, layer, &frameSprites);
+    CHECK(frameSprites == std::vector<std::int32_t>{-1, -1, 0, 1, 2, 3});
 }

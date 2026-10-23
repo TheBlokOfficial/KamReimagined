@@ -21,9 +21,9 @@ namespace kr::game {
     }
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
-                           const MapRect& map) {
+                           const MapRect& map, const GameSession& session) {
         const bool mouseCaptured = updateUi(input);
-        updateWorld(input, terrain, map, mouseCaptured);
+        updateWorld(input, terrain, map, mouseCaptured, session);
         updateCameraStep(input, seconds, map, mouseCaptured);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
         // the highlight is drawn with the camera as it is now, so it needs the pick under that one.
@@ -36,15 +36,46 @@ namespace kr::game {
         m_cameraMap = cameraMap(terrain);
     }
 
+    void GameInput::validateSelection(const sim::World& world) {
+        if (m_selection && !selectionHolds(world, *m_selection)) {
+            m_selection.reset();
+        }
+    }
+
     bool GameInput::updateUi(const platform::Input& /*input*/) noexcept {
         return false;
     }
 
     void GameInput::updateWorld(const platform::Input& input, const sim::TerrainView& terrain,
-                                const MapRect& map, bool mouseCaptured) {
+                                const MapRect& map, bool mouseCaptured, const GameSession& session) {
         m_hover = mouseCaptured ? std::nullopt : pickUnderPointer(input.pointer(), terrain, map);
+        m_overOwnUnit = false;
         if (m_options.terrainEditor) {
             m_editor.onFrame(input, m_hover);
+            return; // selection is off with the editor (ADR-0010 pkt 5)
+        }
+        validateSelection(session.world());
+        if (!mouseCaptured) {
+            updateSelection(input, map, session);
+        }
+    }
+
+    // The hit-test runs on the list of the last drawn frame, so it uses the camera that frame was drawn with:
+    // this frame's camera step comes after the world step.
+    void GameInput::updateSelection(const platform::Input& input, const MapRect& map,
+                                    const GameSession& session) {
+        const std::optional<render::ScreenPoint> point = mapPoint(input.pointer(), map);
+        if (!point) {
+            return;
+        }
+        const sim::World& world = session.world();
+        const sim::EntityId<sim::Unit> unit =
+            session.unitAt(render::screenToPickPoint(m_camera.terrainCamera(), map.size, *point));
+        m_overOwnUnit = isOwnUnit(world, m_options.localHand, unit);
+        if (input.wasReleased(platform::MouseButton::Left)) {
+            if (const auto selected = selectionFor(world, m_options.localHand, unit)) {
+                m_selection = selected;
+            }
         }
     }
 
@@ -57,17 +88,25 @@ namespace kr::game {
                      placement);
     }
 
-    std::optional<render::TerrainPick> GameInput::pickUnderPointer(platform::PointerPosition pointer,
-                                                                   const sim::TerrainView& terrain,
-                                                                   const MapRect& map) const {
+    std::optional<render::ScreenPoint> GameInput::mapPoint(platform::PointerPosition pointer,
+                                                           const MapRect& map) {
         const float x = pointer.x - static_cast<float>(map.x);
         if (x < 0.0F || pointer.y < 0.0F || x >= static_cast<float>(map.size.width) ||
             pointer.y >= static_cast<float>(map.size.height)) {
             return std::nullopt;
         }
         // The drawn colour of a pixel is sampled at its centre.
-        const render::ScreenPoint centre{std::floor(x) + 0.5F, std::floor(pointer.y) + 0.5F};
-        return render::pickTerrain(terrain, m_camera.terrainCamera(), map.size, centre);
+        return render::ScreenPoint{std::floor(x) + 0.5F, std::floor(pointer.y) + 0.5F};
+    }
+
+    std::optional<render::TerrainPick> GameInput::pickUnderPointer(platform::PointerPosition pointer,
+                                                                   const sim::TerrainView& terrain,
+                                                                   const MapRect& map) const {
+        const std::optional<render::ScreenPoint> centre = mapPoint(pointer, map);
+        if (!centre) {
+            return std::nullopt;
+        }
+        return render::pickTerrain(terrain, m_camera.terrainCamera(), map.size, *centre);
     }
 
 }

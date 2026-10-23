@@ -26,6 +26,14 @@ namespace kr::render {
         std::uint16_t height = 0;
         std::int16_t pivotX = 0; // offset of the top-left pixel from the anchor (RxxSprite::pivotX)
         std::int16_t pivotY = 0;
+        // The body without its shadow in sprite pixels (RxxSprite::bodyBounds): set for unit archives only.
+        std::optional<data::SpriteBounds> bodyBounds;
+
+        // A constructor, so the four-value initializers of archives without body bounds stay complete.
+        constexpr SpriteGeometry() noexcept = default;
+        constexpr SpriteGeometry(std::uint16_t w, std::uint16_t h, std::int16_t px, std::int16_t py,
+                                 std::optional<data::SpriteBounds> body = std::nullopt) noexcept
+            : width(w), height(h), pivotX(px), pivotY(py), bodyBounds(body) {}
 
         [[nodiscard]] constexpr bool present() const noexcept { return width > 0 && height > 0; }
     };

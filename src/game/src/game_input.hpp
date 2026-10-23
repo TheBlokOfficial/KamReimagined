@@ -1,9 +1,11 @@
 #pragma once
 
+#include "game_session.hpp"
 #include "map_view.hpp"
 
 #include <kr/game/camera.hpp>
 #include <kr/game/terrain_editor.hpp>
+#include <kr/game/unit_pick.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/sim/command.hpp>
@@ -28,12 +30,17 @@ namespace kr::game {
 
         GameInput(const sim::TerrainView& terrain, const MapRect& map, const Options& options);
 
-        // Once per frame, after input polling. `seconds` is the real frame time.
+        // Once per frame, after input polling. `seconds` is the real frame time; `session` is the match,
+        // whose last drawn frame the world step hit-tests.
         void update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
-                    const MapRect& map);
+                    const MapRect& map, const GameSession& session);
 
         // A raised or lowered vertex near the top edge changes how far the view may go above it.
         void onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept;
+
+        // Drops the selection when its group is gone. Called after the ticks of a frame, so a group that died
+        // in one is not selected while that frame is drawn; update() checks again before it hit-tests.
+        void validateSelection(const sim::World& world);
 
         // Once per simulated tick, before World::tick(): the command the world's input yields, if any.
         [[nodiscard]] std::optional<sim::Command> commandForTick() noexcept {
@@ -45,15 +52,28 @@ namespace kr::game {
         [[nodiscard]] const Camera& camera() const noexcept { return m_camera; }
         [[nodiscard]] const TerrainEditor& editor() const noexcept { return m_editor; }
         [[nodiscard]] const std::optional<render::TerrainPick>& hover() const noexcept { return m_hover; }
+        // The group the player selected (a left click on one of its warriors) and the warrior clicked; empty
+        // when none, and again once the group dies. Presentation state outside World, read by the panel and
+        // the march orders (ADR-0010 pkt 2).
+        [[nodiscard]] const std::optional<GroupSelection>& selection() const noexcept { return m_selection; }
+        // The pointer is over a unit of the local hand in the map and nothing holds the mouse: the Info
+        // cursor.
+        [[nodiscard]] bool overOwnUnit() const noexcept { return m_overOwnUnit; }
 
     private:
         // Extension point of the UI step; true when the UI holds the mouse this frame.
         [[nodiscard]] bool updateUi(const platform::Input& input) noexcept;
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
-                         bool mouseCaptured);
+                         bool mouseCaptured, const GameSession& session);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
                               bool mouseCaptured);
 
+        // Clicking: select the group of a hit warrior of the local hand; the hover cursor follows the hit.
+        void updateSelection(const platform::Input& input, const MapRect& map, const GameSession& session);
+
+        // The centre of the pixel under the pointer, in map-rect coordinates; nothing outside the map rect.
+        [[nodiscard]] static std::optional<render::ScreenPoint> mapPoint(platform::PointerPosition pointer,
+                                                                         const MapRect& map);
         [[nodiscard]] std::optional<render::TerrainPick> pickUnderPointer(platform::PointerPosition pointer,
                                                                           const sim::TerrainView& terrain,
                                                                           const MapRect& map) const;
@@ -63,6 +83,8 @@ namespace kr::game {
         CameraMap m_cameraMap;
         TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
+        std::optional<GroupSelection> m_selection;
+        bool m_overOwnUnit = false;
     };
 
 }

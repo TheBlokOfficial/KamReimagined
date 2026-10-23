@@ -10,6 +10,7 @@
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <span>
@@ -32,6 +33,13 @@ namespace kr::game {
         // visible. The fog of war plugs in here (roadmap, "Kierunki produktu"), so entities carry no
         // visibility flags. Applies to units, flags and houses alike.
         std::span<const std::uint8_t> visibleTiles;
+    };
+
+    // The group whose flag draws with team colour index `team` (render::selectedFlagTeam) instead of its
+    // owner's; the empty id selects nothing.
+    struct SelectedFlag {
+        sim::EntityId<sim::Group> group;
+        std::uint8_t team = 0;
     };
 
     // The tiles whose units can show in the view: mapObjectClip (which already reaches down for the
@@ -60,6 +68,9 @@ namespace kr::game {
     // grown.
     struct WorldDrawList {
         std::vector<render::SpriteInstance> sprites; // units and flags, global slots, unsorted
+        // Per entry of `sprites`: the unit it draws, the empty id for a flag. What a hit-test maps a hit
+        // sprite back to.
+        std::vector<sim::EntityId<sim::Unit>> spriteUnits;
         std::vector<render::HouseDrawItem> houses;
         // KaM Remake's order of addition, which decides ties of the one stable sort: per player 0..n-1 its
         // units (pool slot order), flags (group slot order) and houses (slot order); animals last.
@@ -77,19 +88,34 @@ namespace kr::game {
     // for animals (sim::kNatureOwner). Group flag: WalkArm of the bearer (members[0]) at frame
     // Group::flagFrame(tick), placed with the flag offsets of the bearer's group type; its key is the
     // bearer's minus 0.01 tile for SE, S, SW, W (behind the bearer) and plus 0.01 otherwise. Steps of -1,
-    // empty loops and empty sprites draw nothing, and so does what `filter` leaves out.
+    // empty loops and empty sprites draw nothing, and so does what `filter` leaves out. The flag of
+    // `selected.group` takes team colour `selected.team`.
     void buildWorldDrawList(const sim::World& world, const data::UnitDatFile& unitDat,
                             const UnitSpriteArchive& archive, core::Fixed alpha,
-                            const WorldDrawFilter& filter, WorldDrawList& out);
+                            const WorldDrawFilter& filter, WorldDrawList& out,
+                            const SelectedFlag& selected = {});
 
     // Adds `list` to `layer` (render::WorldSpriteLayer or a test double) between its beginFrame and
-    // finishFrame, batch by batch.
-    template <class Layer> void addWorldDrawList(const WorldDrawList& list, Layer& layer) {
+    // finishFrame, batch by batch. `frameSprites`, when given, is cleared and filled with the frame index
+    // (what addSprites returns, counted from the first map object) -> index into list.sprites, -1 for the
+    // frame indices of map objects and houses; frame indices past its end hold no sprite.
+    template <class Layer>
+    void addWorldDrawList(const WorldDrawList& list, Layer& layer,
+                          std::vector<std::int32_t>* frameSprites = nullptr) {
+        if (frameSprites != nullptr) {
+            frameSprites->clear();
+        }
         for (const WorldDrawBatch& batch : list.batches) {
             const std::size_t count = batch.end - batch.begin;
             if (batch.kind == WorldDrawBatch::Kind::Sprites) {
-                layer.addSprites(
+                const std::size_t base = layer.addSprites(
                     std::span<const render::SpriteInstance>(list.sprites).subspan(batch.begin, count));
+                if (frameSprites != nullptr) {
+                    frameSprites->resize(std::max(frameSprites->size(), base + count), -1);
+                    for (std::size_t i = 0; i < count; ++i) {
+                        (*frameSprites)[base + i] = static_cast<std::int32_t>(batch.begin + i);
+                    }
+                }
             } else {
                 layer.addHouses(
                     std::span<const render::HouseDrawItem>(list.houses).subspan(batch.begin, count));

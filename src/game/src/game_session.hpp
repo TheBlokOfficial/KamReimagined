@@ -2,9 +2,11 @@
 
 #include "map_view.hpp"
 
+#include <kr/data/color.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/fixed_step_loop.hpp>
+#include <kr/game/unit_pick.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -15,6 +17,8 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
+#include <vector>
 
 namespace kr::game {
 
@@ -33,10 +37,23 @@ namespace kr::game {
         // when one of them changed the terrain's heights.
         [[nodiscard]] bool advance(std::int64_t elapsedNs, const TickCommandSource& commandForTick);
 
-        // Draws the world into `map` of the framebuffer, with `hover` highlighted. Sets the GL viewport to
-        // the map rect, so whatever is drawn after it (the UI) must set its own.
+        // Gives `command` to the world as issued by `hand`, for the player's actions right after they happen
+        // (ADR-0010 pkt 2); it runs at the end of the next tick.
+        void enqueue(std::uint8_t hand, const sim::Command& command) { m_world.enqueue(hand, command); }
+
+        // The players' colours in hand order, which decide the selected flag's colour
+        // (render::selectedFlagTeam).
+        void setPlayerColors(std::span<const data::Rgb8> colors);
+
+        // Draws the world into `map` of the framebuffer, with `hover` highlighted and the flag of
+        // `selectedGroup` (empty: none) in its selection colour. Sets the GL viewport to the map rect, so
+        // whatever is drawn after it (the UI) must set its own.
         void draw(const MapRect& map, const render::TerrainCamera& camera,
-                  const std::optional<render::TerrainPick>& hover);
+                  const std::optional<render::TerrainPick>& hover, sim::EntityId<sim::Group> selectedGroup);
+
+        // The unit nearest to the viewer at `point` in the last drawn frame (dying units and animals
+        // skipped), or the empty id: the hit-test of the player's clicks.
+        [[nodiscard]] sim::EntityId<sim::Unit> unitAt(render::PickPoint point) const;
 
         [[nodiscard]] const sim::World& world() const noexcept { return m_world; }
 
@@ -44,7 +61,8 @@ namespace kr::game {
         // True when the tick changed the terrain's heights.
         [[nodiscard]] bool simulateTick(const TickCommandSource& commandForTick);
 
-        void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick);
+        void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
+                              sim::EntityId<sim::Group> selectedGroup);
 
         bool m_smoothUnits;
         FixedStepLoop m_loop;
@@ -57,6 +75,8 @@ namespace kr::game {
         render::TerrainRenderer m_terrainRenderer;
         std::optional<render::WorldSpriteLayer> m_sprites; // empty: object, house and unit files missing
         WorldDrawList m_drawList;                          // reused every frame
+        std::vector<std::int32_t> m_frameSprites;          // frame index -> m_drawList.sprites, see unitAt
+        std::vector<data::Rgb8> m_playerColors;
     };
 
 }
