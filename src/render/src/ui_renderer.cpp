@@ -157,13 +157,13 @@ void main() {
             return {x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0)};
         }
 
-        // Turns a draw list into vertices and runs, in physical pixels.
+        // Turns a draw list into vertices and runs, in framebuffer pixels.
         class Batch {
         public:
             // `vertices` and `runs` are the caller's, kept between frames; cleared here.
-            Batch(const SpriteAtlasLayout& layout, const std::vector<FontPage>& fonts, std::int32_t scale,
+            Batch(const SpriteAtlasLayout& layout, const std::vector<FontPage>& fonts,
                   std::vector<Vertex>& vertexBuffer, std::vector<Run>& runBuffer)
-                : vertices(vertexBuffer), runs(runBuffer), m_layout(layout), m_fonts(fonts), m_scale(scale) {
+                : vertices(vertexBuffer), runs(runBuffer), m_layout(layout), m_fonts(fonts) {
                 vertices.clear();
                 runs.clear();
             }
@@ -178,33 +178,28 @@ void main() {
         private:
             using Corners = std::array<std::array<float, 2>, 4>;
 
-            [[nodiscard]] float px(std::int32_t logical) const {
-                return static_cast<float>(logical * m_scale);
-            }
-
             void emit(const UiRect& rect) {
                 if (rect.width <= 0 || rect.height <= 0) {
                     return;
                 }
-                solid(rect.blend, rect.color, rect.x * m_scale, rect.y * m_scale,
-                      (rect.x + rect.width) * m_scale, (rect.y + rect.height) * m_scale);
+                solid(rect.blend, rect.color, rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
             }
 
             void emit(const UiLine& line) {
-                const std::int32_t x0 = std::min(line.x0, line.x1) * m_scale;
-                const std::int32_t y0 = std::min(line.y0, line.y1) * m_scale;
-                // One logical pixel thick: S screen pixels.
+                const std::int32_t x0 = std::min(line.x0, line.x1);
+                const std::int32_t y0 = std::min(line.y0, line.y1);
+                // One pixel thick.
                 if (line.y0 == line.y1) {
-                    solid(line.blend, line.color, x0, y0, std::max(line.x0, line.x1) * m_scale, y0 + m_scale);
+                    solid(line.blend, line.color, x0, y0, std::max(line.x0, line.x1), y0 + 1);
                 } else if (line.x0 == line.x1) {
-                    solid(line.blend, line.color, x0, y0, x0 + m_scale, std::max(line.y0, line.y1) * m_scale);
+                    solid(line.blend, line.color, x0, y0, x0 + 1, std::max(line.y0, line.y1));
                 }
             }
 
             void emit(const UiQuad& quad) {
                 Corners at{};
                 for (std::size_t i = 0; i < 4; ++i) {
-                    at[i] = {px(quad.corners[i].x), px(quad.corners[i].y)};
+                    at[i] = {static_cast<float>(quad.corners[i].x), static_cast<float>(quad.corners[i].y)};
                 }
                 const bool bevel = quad.blend == UiBlend::Bevel;
                 triangles(bevel ? RunBlend::Bevel : RunBlend::Premultiplied, std::nullopt,
@@ -250,8 +245,7 @@ void main() {
 
             void emit(const UiPushScissor& push) {
                 m_scissorStack.push_back(m_scissor);
-                ScreenRect rect{push.x * m_scale, push.y * m_scale, std::max(0, push.width) * m_scale,
-                                std::max(0, push.height) * m_scale};
+                ScreenRect rect{push.x, push.y, std::max(0, push.width), std::max(0, push.height)};
                 m_scissor = m_scissor ? intersect(*m_scissor, rect) : rect;
             }
 
@@ -262,7 +256,7 @@ void main() {
                 }
             }
 
-            // A solid rectangle in physical pixels.
+            // A solid rectangle in framebuffer pixels.
             void solid(UiBlend blend, const UiColor& color, std::int32_t x0, std::int32_t y0, std::int32_t x1,
                        std::int32_t y1) {
                 const auto left = static_cast<float>(x0);
@@ -275,7 +269,7 @@ void main() {
                           {{{left, top}, {right, top}, {right, bottom}, {left, bottom}}}, {}, color, {}, 0);
             }
 
-            // A sprite of the atlas, once or repeated over its rectangle; texels are S x S blocks.
+            // A sprite of the atlas, once or repeated over its rectangle.
             void tiles(const UiSprite& sprite, const SpriteAtlasEntry& entry, RunBlend blend, Mode mode,
                        const UiColor& color, const std::array<float, 4>& team) {
                 const auto entryClip = std::array<float, 4>{
@@ -317,16 +311,17 @@ void main() {
                 }
             }
 
-            // A width x height logical rectangle with its top-left corner at (x, y) showing the texel
+            // A width x height rectangle with its top-left corner at (x, y) showing the texel
             // rectangle `src`; `clip` is the texel rectangle sprite sampling stays inside.
             void textured(RunBlend blend, std::optional<std::uint32_t> fontPage, Mode mode, std::int32_t x,
                           std::int32_t y, std::int32_t width, std::int32_t height, const UiTexelRect& src,
                           std::uint32_t page, const UiColor& color, const std::array<float, 4>& team,
                           const std::array<float, 4>& clip = {}) {
-                const Corners at{{{px(x), px(y)},
-                                  {px(x + width), px(y)},
-                                  {px(x + width), px(y + height)},
-                                  {px(x), px(y + height)}}};
+                const auto fx = static_cast<float>(x);
+                const auto fy = static_cast<float>(y);
+                const auto right = static_cast<float>(x + width);
+                const auto bottom = static_cast<float>(y + height);
+                const Corners at{{{fx, fy}, {right, fy}, {right, bottom}, {fx, bottom}}};
                 const Corners uv{{{src.u0, src.v0}, {src.u1, src.v0}, {src.u1, src.v1}, {src.u0, src.v1}}};
                 triangles(blend, fontPage, mode, at, uv, color, team, page, clip);
             }
@@ -361,7 +356,6 @@ void main() {
 
             const SpriteAtlasLayout& m_layout;
             const std::vector<FontPage>& m_fonts;
-            std::int32_t m_scale;
             std::optional<ScreenRect> m_scissor;
             std::vector<std::optional<ScreenRect>> m_scissorStack;
         };
@@ -469,12 +463,12 @@ void main() {
         }
     }
 
-    void UiRenderer::draw(const UiDrawList& list, Viewport framebuffer, std::int32_t scale) const {
+    void UiRenderer::draw(const UiDrawList& list, Viewport framebuffer) const {
         Impl& impl = *m_impl;
-        if (list.commands().empty() || scale < 1 || framebuffer.width <= 0 || framebuffer.height <= 0) {
+        if (list.commands().empty() || framebuffer.width <= 0 || framebuffer.height <= 0) {
             return;
         }
-        Batch batch(impl.layout, impl.fonts, scale, impl.batchVertices, impl.batchRuns);
+        Batch batch(impl.layout, impl.fonts, impl.batchVertices, impl.batchRuns);
         for (const UiCommand& command : list.commands()) {
             batch.add(command);
         }

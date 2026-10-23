@@ -9,7 +9,7 @@
 
 namespace kr::ui {
 
-    // Text layout in logical pixels, integers only (docs/research/kam-remake/gui-fonts.md sections 2-3,
+    // Text layout in pixels, integers only (docs/research/kam-remake/gui-fonts.md sections 2-3,
     // ADR-0010 point 7). Pure functions: no GL, no state. The result refers to glyphs of the font it was laid
     // out with, so the font must outlive the layout.
     //
