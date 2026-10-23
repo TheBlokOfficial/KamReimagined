@@ -131,6 +131,7 @@ kr_add_tests(game
         game/group_march_test.cpp
         game/group_march_spec_test.cpp
         game/panel_layout_test.cpp
+        game/panel_ui_test.cpp
         game/original_map_test.cpp
         game/mission_houses_test.cpp
         game/mission_units_test.cpp

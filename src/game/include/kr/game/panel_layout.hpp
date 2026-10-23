@@ -34,6 +34,17 @@ namespace kr::game {
         return panelShowsSwords(windowHeight) ? 368 : 190;
     }
 
+    // The four tab buttons (gui-gameplay-layout.md 1.3): Build, Ratios, Stats, Menu. The icon of tab i is
+    // GUI.rxx 439 + i and its hint the text 102 + i; the button sits at x = 9 + 46 * i, Top + 4.
+    inline constexpr std::int32_t kTabCount = 4;
+    inline constexpr std::int32_t kTabIconSprite = 439;
+    inline constexpr std::int32_t kTabHintText = 102;
+    inline constexpr std::int32_t kTabPadX = 9;
+    inline constexpr std::int32_t kTabStepX = 46;
+    inline constexpr std::int32_t kTabOffsetY = 4;
+    inline constexpr std::int32_t kTabWidth = 42;
+    inline constexpr std::int32_t kTabHeight = 36;
+
     // System cursors drawn from GUI.rxx (gui-widgets.md 3.2) that the game uses.
     enum class CursorKind : std::uint8_t {
         Default,

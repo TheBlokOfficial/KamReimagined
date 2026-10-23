@@ -1,5 +1,7 @@
 #include "game_input.hpp"
 
+#include <kr/game/panel_ui.hpp>
+
 #include <algorithm>
 #include <cmath>
 
@@ -21,8 +23,8 @@ namespace kr::game {
     }
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
-                           const MapRect& map, GameSession& session) {
-        const bool mouseCaptured = updateUi(input);
+                           const MapRect& map, GameSession& session, PanelUi* panel) {
+        const bool mouseCaptured = updateUi(input, panel);
         updateWorld(input, terrain, map, mouseCaptured, session);
         updateCameraStep(input, seconds, map, mouseCaptured);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
@@ -45,8 +47,15 @@ namespace kr::game {
         }
     }
 
-    bool GameInput::updateUi(const platform::Input& /*input*/) noexcept {
-        return false;
+    bool GameInput::updateUi(const platform::Input& input, PanelUi* panel) {
+        if (panel == nullptr) {
+            return false;
+        }
+        const PanelUpdate update = panel->update(input);
+        if (update.tabClicked) {
+            m_selection.reset();
+        }
+        return update.captured;
     }
 
     void GameInput::updateWorld(const platform::Input& input, const sim::TerrainView& terrain,
@@ -102,7 +111,7 @@ namespace kr::game {
     }
 
     // mouseCaptured is for the wheel and the middle-button drag, which belong to the map only when the UI
-    // did not take the mouse; nothing captures it yet. Edge panning ignores it (ADR-0010 point 5).
+    // did not take the mouse. Edge panning ignores it (ADR-0010 point 5).
     void GameInput::updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
                                      bool mouseCaptured) {
         const CameraPlacement placement{map.x, {map.x + map.size.width, map.size.height}, mouseCaptured};

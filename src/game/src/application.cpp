@@ -620,7 +620,8 @@ namespace kr::game {
                         m_window.requestClose();
                     }
                     m_input.update(input, static_cast<float>(elapsedNs) * 1.0e-9F,
-                                   m_session.world().terrainView(), m_map, m_session);
+                                   m_session.world().terrainView(), m_map, m_session,
+                                   m_ui ? &m_ui->panel() : nullptr);
                     if (m_session.advance(elapsedNs, [this] { return m_input.commandForTick(); })) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
@@ -657,6 +658,9 @@ namespace kr::game {
                     return; // minimised: keep the map view
                 }
                 m_map = makeMapRect(framebuffer, m_ui.has_value());
+                if (m_ui) {
+                    m_ui->panel().relayout(framebuffer.height);
+                }
             }
 
             // Drag while the middle button moves the map, a scroll arrow at a window edge, Info over a unit
