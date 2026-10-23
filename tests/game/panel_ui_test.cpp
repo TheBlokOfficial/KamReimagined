@@ -90,7 +90,10 @@ TEST_CASE("the tabs sit at 9 + 46 i, Top + 4 with Top 368 under the swords and 1
             CHECK(box.width == 42);
             CHECK(box.height == 36);
             CHECK(box.x == tabBox(i, height).x);
-            CHECK(panel.tree().control(panel.tab(i)).hint == "hint " + std::to_string(102 + i));
+            const kr::ui::Control& tab = panel.tree().control(panel.tab(i));
+            CHECK(tab.kind == kr::ui::ControlKind::Button);
+            CHECK(tab.sprite == panel.tree().gui(439 + i));
+            CHECK(tab.hint == "hint " + std::to_string(102 + i));
         }
     }
 }
@@ -139,6 +142,20 @@ TEST_CASE("the whole panel column belongs to the UI, the map does not", "[game][
 
     frame(input, 30, 380); // over the first tab
     CHECK(panel.update(input).captured);
+
+    // A press that began on a tab keeps the mouse over the map until the frame of its release.
+    frame(input, 30, 380);
+    input.onMouseButton(MouseButton::Left, true);
+    CHECK(panel.update(input).captured);
+    frame(input, 500, 300);
+    CHECK(panel.update(input).captured);
+    frame(input, 500, 300);
+    input.onMouseButton(MouseButton::Left, false);
+    const kr::game::PanelUpdate release = panel.update(input);
+    CHECK(release.captured);
+    CHECK_FALSE(release.tabClicked);
+    frame(input, 500, 300);
+    CHECK_FALSE(panel.update(input).captured);
 }
 
 TEST_CASE("a tab is clicked with either button and an empty part of the panel is not a tab",

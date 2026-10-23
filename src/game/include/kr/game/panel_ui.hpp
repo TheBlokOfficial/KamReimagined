@@ -7,6 +7,7 @@
 #include <kr/ui/widgets.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace kr::game {

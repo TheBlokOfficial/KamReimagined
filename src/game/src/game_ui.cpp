@@ -98,7 +98,7 @@ namespace kr::game {
                                 std::span<const data::RxxSprite> houses, const UiFonts& fonts) {
             ui::UiAssets result;
             result.atlas = atlas;
-            result.spriteSizes = ui::spriteSizesOf(assets.gui, houses);
+            result.spriteSizes = ui::spriteSizesOf(assets.gui, render::uiFlagSprites(houses));
             std::uint32_t firstPage = 0;
             for (std::size_t i = 0; i < kUiFontCount; ++i) {
                 const bool tinted = i == static_cast<std::size_t>(UiFont::Game) ||
