@@ -87,26 +87,25 @@ TEST_CASE("a click needs the release over the button the press began on, with th
     const ControlId other = tree.addButton({100, 10, 56, 40}, kr::render::kNoUiSprite);
     Input input;
 
-    // Pointer at physical (40, 40) is logical (20, 20) at scale 2.
-    frame(input, 40, 40);
+    frame(input, 20, 20);
     input.onMouseButton(MouseButton::Right, true);
-    CHECK(tree.update(input, 2).captured);
+    CHECK(tree.update(input).captured);
     CHECK(tree.pressed() == button);
 
-    frame(input, 210, 40); // released over the other button
+    frame(input, 105, 20); // released over the other button
     input.onMouseButton(MouseButton::Right, false);
-    auto update = tree.update(input, 2);
+    auto update = tree.update(input);
     CHECK(update.captured); // the press just ended
     CHECK(update.clicks.empty());
     CHECK(tree.hovered() == other);
 
-    frame(input, 40, 40);
+    frame(input, 20, 20);
     input.onMouseButton(MouseButton::Left, true);
-    static_cast<void>(tree.update(input, 2));
-    frame(input, 40, 40);
+    static_cast<void>(tree.update(input));
+    frame(input, 20, 20);
     input.onKey(Key::Shift, true);
     input.onMouseButton(MouseButton::Left, false);
-    update = tree.update(input, 2);
+    update = tree.update(input);
     REQUIRE(update.clicks.size() == 1);
     CHECK(update.clicks[0].control == button);
     CHECK(update.clicks[0].button == MouseButton::Left);
@@ -114,24 +113,24 @@ TEST_CASE("a click needs the release over the button the press began on, with th
 
     // A disabled button does not take the pointer (Remake's HitControl skips it) and cannot be pressed.
     tree.control(button).enabled = false;
-    frame(input, 40, 40);
+    frame(input, 20, 20);
     input.onMouseButton(MouseButton::Left, true);
-    CHECK_FALSE(tree.update(input, 2).captured);
+    CHECK_FALSE(tree.update(input).captured);
     CHECK(tree.pressed() == kr::ui::kNoControl);
 
     // A press cancelled by a lost window focus gives no click.
     tree.control(button).enabled = true;
-    frame(input, 40, 40);
+    frame(input, 20, 20);
     input.onMouseButton(MouseButton::Left, false);
-    static_cast<void>(tree.update(input, 2));
-    frame(input, 40, 40);
+    static_cast<void>(tree.update(input));
+    frame(input, 20, 20);
     input.onMouseButton(MouseButton::Left, true);
-    static_cast<void>(tree.update(input, 2));
+    static_cast<void>(tree.update(input));
     CHECK(tree.pressed() == button);
-    frame(input, 40, 40);
+    frame(input, 20, 20);
     input.onFocusChanged(false);
     input.onMouseButton(MouseButton::Left, false);
-    CHECK(tree.update(input, 2).clicks.empty());
+    CHECK(tree.update(input).clicks.empty());
     CHECK(tree.pressed() == kr::ui::kNoControl);
 }
 
@@ -143,7 +142,7 @@ TEST_CASE("the hint bar sits at x 259, H - boxH - 2, text + 10 by text + 2, with
     tree.control(area).hint = "aa"; // 11 wide, 15 high
     Input input;
     frame(input, 5, 5);
-    static_cast<void>(tree.update(input, 1));
+    static_cast<void>(tree.update(input));
 
     UiDrawList list;
     tree.draw(list, 700);

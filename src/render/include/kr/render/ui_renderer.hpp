@@ -24,9 +24,8 @@ namespace kr::render {
     struct UiRendererCreateResult;
 
     // The screen pass of the UI (ADR-0010 pkt 3), drawn after the world: an orthographic projection over the
-    // whole framebuffer in physical pixels. Sprites and glyphs are blocks of S x S pixels with nearest
-    // sampling; rectangles, lines and quads scale their coordinates and rasterise in screen pixels. Scissors
-    // are glScissor rectangles in physical pixels. Needs a current GL context for its whole lifetime.
+    // whole framebuffer, one UI pixel being one framebuffer pixel. Sprites and glyphs are sampled nearest.
+    // Scissors are glScissor rectangles. Needs a current GL context for its whole lifetime.
     class UiRenderer {
     public:
         // The atlas packs `gui` (GUI.rxx) and the flag frames of `houses` (Houses_a.rxx, uiFlagSprites) into
@@ -49,10 +48,10 @@ namespace kr::render {
         // Replaces the glyph pages of all fonts; a page with inconsistent dimensions draws nothing.
         void setFontPages(std::span<const UiFontPageImage> pages);
 
-        // Draws `list` over the framebuffer of `framebuffer` pixels with UI scale `scale` (>= 1): sets the
-        // viewport to the whole buffer and leaves blending and scissoring off. The scissor stack must be
-        // balanced (UiDrawList::scissorDepth() == 0).
-        void draw(const UiDrawList& list, Viewport framebuffer, std::int32_t scale) const;
+        // Draws `list` over the framebuffer of `framebuffer` pixels: sets the viewport to the whole buffer
+        // and leaves blending and scissoring off. The scissor stack must be balanced
+        // (UiDrawList::scissorDepth() == 0).
+        void draw(const UiDrawList& list, Viewport framebuffer) const;
 
     private:
         struct Impl;

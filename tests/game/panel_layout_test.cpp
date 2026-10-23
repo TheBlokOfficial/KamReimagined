@@ -1,6 +1,5 @@
 ﻿#include <kr/data/rxx_file.hpp>
 #include <kr/game/panel_layout.hpp>
-#include <kr/game/ui_scale.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,8 +9,8 @@
 
 using namespace kr::game;
 
-// ADR-0010 point 4: Top = 368 with the swords 554 (logical height >= 750), 190 without.
-TEST_CASE("panelControlsTop follows the swords threshold of 750 logical pixels", "[game][ui]") {
+// ADR-0010 point 4: Top = 368 with the swords 554 (window height >= 750), 190 without.
+TEST_CASE("panelControlsTop follows the swords threshold of 750 pixels", "[game][ui]") {
     CHECK(panelControlsTop(768) == 368);
     CHECK(panelControlsTop(750) == 368);
     CHECK(panelControlsTop(749) == 190);
@@ -20,26 +19,12 @@ TEST_CASE("panelControlsTop follows the swords threshold of 750 logical pixels",
     CHECK_FALSE(panelShowsSwords(749));
 }
 
-// ADR-0010 point 3: the threshold takes the logical height floor(H / S), not the rounded-up one that tiles
-// the background to the bottom edge.
-TEST_CASE("the swords threshold uses floor(H / S)", "[game][ui]") {
-    // H = 1499 at --ui-scale 2: floor = 749 (no swords), ceil would give 750.
-    const std::int32_t height = logicalWindowHeight(1499, 2);
-    CHECK(height == 749);
-    CHECK_FALSE(panelShowsSwords(height));
-    CHECK(panelControlsTop(height) == 190);
-
-    CHECK(panelShowsSwords(logicalWindowHeight(1500, 2)));
-    CHECK(panelControlsTop(logicalWindowHeight(768, 1)) == 368);
-}
-
-TEST_CASE("cursorHotspot is max(-pivot + offset, 0) * S", "[game][ui]") {
-    CHECK(cursorHotspot(0, 8, 1) == 8);
-    CHECK(cursorHotspot(0, 8, 3) == 24);
-    CHECK(cursorHotspot(-4, 8, 2) == 24); // a negative pivot adds to the offset
-    CHECK(cursorHotspot(5, 8, 2) == 6);   // a positive pivot subtracts
-    CHECK(cursorHotspot(20, 8, 2) == 0);  // never below the sprite's corner
-    CHECK(cursorHotspot(-3, 0, 4) == 12);
+TEST_CASE("cursorHotspot is max(-pivot + offset, 0)", "[game][ui]") {
+    CHECK(cursorHotspot(0, 8) == 8);
+    CHECK(cursorHotspot(-4, 8) == 12); // a negative pivot adds to the offset
+    CHECK(cursorHotspot(5, 8) == 3);   // a positive pivot subtracts
+    CHECK(cursorHotspot(20, 8) == 0);  // never below the sprite's corner
+    CHECK(cursorHotspot(-3, 0) == 3);
 }
 
 TEST_CASE("edgeScrollCursor maps the pointer's edge to the arrow pointing at it", "[game][ui]") {
@@ -54,7 +39,7 @@ TEST_CASE("edgeScrollCursor maps the pointer's edge to the arrow pointing at it"
     CHECK(edgeScrollCursor({-1.0F, -1.0F}) == CursorKind::Scroll7);
 }
 
-// gui-widgets.md 3.2: sprite and hand-measured offset per cursor; the hotspot is max(-pivot + offset, 0) * S
+// gui-widgets.md 3.2: sprite and hand-measured offset per cursor; the hotspot is max(-pivot + offset, 0)
 // with the pivot read from GUI.rxx (0,0 for every arrow, -11,0 for the Info cursor 452).
 TEST_CASE("cursor hotspots on the real GUI.rxx", "[game][ui][kam-remake]") {
     const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
@@ -69,7 +54,7 @@ TEST_CASE("cursor hotspots on the real GUI.rxx", "[game][ui][kam-remake]") {
         std::int32_t sprite;
         std::int32_t offsetX;
         std::int32_t offsetY;
-        std::int32_t hotspotX; // at S = 1
+        std::int32_t hotspotX;
         std::int32_t hotspotY;
     };
     constexpr Row kRows[] = {
@@ -90,13 +75,11 @@ TEST_CASE("cursor hotspots on the real GUI.rxx", "[game][ui][kam-remake]") {
         REQUIRE(row.sprite <= static_cast<std::int32_t>(gui.file.sprites.size()));
         const kr::data::RxxSprite& sprite = gui.file.sprites[static_cast<std::size_t>(row.sprite - 1)];
         REQUIRE(sprite.present);
-        for (const std::int32_t scale : {1, 3}) {
-            CHECK(cursorHotspot(sprite.pivotX, row.offsetX, scale) == row.hotspotX * scale);
-            CHECK(cursorHotspot(sprite.pivotY, row.offsetY, scale) == row.hotspotY * scale);
-        }
+        CHECK(cursorHotspot(sprite.pivotX, row.offsetX) == row.hotspotX);
+        CHECK(cursorHotspot(sprite.pivotY, row.offsetY) == row.hotspotY);
         // The hotspot is on the image or on its far edge (sprite 9 is 17 tall with offset 17).
-        CHECK(cursorHotspot(sprite.pivotX, row.offsetX, 1) <= sprite.width);
-        CHECK(cursorHotspot(sprite.pivotY, row.offsetY, 1) <= sprite.height);
+        CHECK(cursorHotspot(sprite.pivotX, row.offsetX) <= sprite.width);
+        CHECK(cursorHotspot(sprite.pivotY, row.offsetY) <= sprite.height);
     }
 
     // The game's table holds the same sprite and offsets for the cursors it shows.

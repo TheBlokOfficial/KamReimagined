@@ -54,21 +54,21 @@ namespace {
         return assets;
     }
 
-    // One frame: the pointer at physical (x, y), optionally a button edge, then update.
-    UiUpdate step(UiTree& tree, Input& input, float x, float y, int scale = 1,
+    // One frame: the pointer at (x, y), optionally a button edge, then update.
+    UiUpdate step(UiTree& tree, Input& input, float x, float y,
                   std::optional<std::pair<MouseButton, bool>> edge = std::nullopt) {
         input.beginFrame();
         input.onPointerMoved({x, y});
         if (edge) {
             input.onMouseButton(edge->first, edge->second);
         }
-        return tree.update(input, scale);
+        return tree.update(input);
     }
     UiUpdate press(UiTree& t, Input& i, float x, float y, MouseButton b = MouseButton::Left) {
-        return step(t, i, x, y, 1, std::make_pair(b, true));
+        return step(t, i, x, y, std::make_pair(b, true));
     }
     UiUpdate release(UiTree& t, Input& i, float x, float y, MouseButton b = MouseButton::Left) {
-        return step(t, i, x, y, 1, std::make_pair(b, false));
+        return step(t, i, x, y, std::make_pair(b, false));
     }
 
     // Width of the green fill of a percent bar `width` wide; -1 when no fill is drawn.
@@ -230,11 +230,11 @@ TEST_CASE("a click is the release over the pressed control, by either button, wi
     input.onPointerMoved({20, 20});
     input.onKey(Key::Ctrl, true);
     input.onMouseButton(MouseButton::Left, true);
-    static_cast<void>(tree.update(input, 1));
+    static_cast<void>(tree.update(input));
     input.beginFrame();
     input.onKey(Key::Ctrl, false);
     input.onMouseButton(MouseButton::Left, false);
-    update = tree.update(input, 1);
+    update = tree.update(input);
     REQUIRE(update.clicks.size() == 1);
     CHECK_FALSE(update.clicks[0].modifiers.ctrl);
 
@@ -246,25 +246,23 @@ TEST_CASE("a click is the release over the pressed control, by either button, wi
     CHECK(release(tree, input, 20, 20, MouseButton::Middle).clicks.empty());
 }
 
-TEST_CASE("the pointer is divided by the scale and truncated, and children sit in their parent's frame",
+TEST_CASE("the pointer is truncated to whole pixels, and children sit in their parent's frame",
           "[ui][widgets]") {
     UiTree tree{UiAssets{}};
     const ControlId panel = tree.addPanel({100, 100, 80, 80});
     const ControlId child = tree.addButton({10, 10, 20, 20}, kr::render::kNoUiSprite, panel);
     Input input;
 
-    // Logical 110..129 on both axes is the child.
-    step(tree, input, 220, 220, 2);
+    // Pixels 110..129 on both axes are the child.
+    step(tree, input, 110.0F, 110.0F);
     CHECK(tree.hovered() == child);
-    step(tree, input, 259, 259, 2); // 129
+    step(tree, input, 129.9F, 129.9F); // pixel 129
     CHECK(tree.hovered() == child);
-    step(tree, input, 260, 260, 2); // 130
+    step(tree, input, 130.0F, 130.0F);
     CHECK(tree.hovered() != child);
-    step(tree, input, 219, 219, 2); // 109
+    step(tree, input, 109.9F, 109.9F); // pixel 109
     CHECK(tree.hovered() != child);
-    step(tree, input, 389, 389, 3); // 129
-    CHECK(tree.hovered() == child);
-    step(tree, input, 15, 15, 1); // physical = logical at S = 1: the panel's origin is not the child
+    step(tree, input, 15, 15); // the panel's origin is not the child
     CHECK(tree.hovered() == kNoControl);
 }
 

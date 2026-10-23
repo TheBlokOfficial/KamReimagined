@@ -1,7 +1,6 @@
 #include "game_ui.hpp"
 
 #include <kr/game/panel_layout.hpp>
-#include <kr/game/ui_scale.hpp>
 
 #include <algorithm>
 #include <cstdio>
@@ -20,20 +19,17 @@ namespace kr::game {
                          path.string().c_str(), reason.c_str());
         }
 
-        // The cursor image of `sprite` at scale `scale`: every texel an S x S block, alpha binary like the
-        // Remake's cursors (a pixel is either clear or opaque).
-        std::vector<std::uint8_t> scaledCursorPixels(const data::RxxSprite& sprite, std::int32_t scale) {
-            const auto width = static_cast<std::size_t>(sprite.width);
-            const auto height = static_cast<std::size_t>(sprite.height);
-            const auto factor = static_cast<std::size_t>(scale);
-            std::vector<std::uint8_t> pixels(width * factor * height * factor * 4);
-            for (std::size_t y = 0; y < height * factor; ++y) {
-                for (std::size_t x = 0; x < width * factor; ++x) {
-                    const std::uint8_t* from = &sprite.rgba[((y / factor) * width + x / factor) * 4];
-                    std::uint8_t* to = &pixels[(y * width * factor + x) * 4];
-                    std::copy_n(from, 3, to);
-                    to[3] = from[3] == 0 ? 0 : 255;
-                }
+        // The cursor image of `sprite` with binary alpha like the Remake's cursors (a pixel is either
+        // clear or opaque).
+        std::vector<std::uint8_t> cursorPixels(const data::RxxSprite& sprite) {
+            const auto texels =
+                static_cast<std::size_t>(sprite.width) * static_cast<std::size_t>(sprite.height);
+            std::vector<std::uint8_t> pixels(texels * 4);
+            for (std::size_t i = 0; i < texels; ++i) {
+                const std::uint8_t* from = &sprite.rgba[i * 4];
+                std::uint8_t* to = &pixels[i * 4];
+                std::copy_n(from, 3, to);
+                to[3] = from[3] == 0 ? 0 : 255;
             }
             return pixels;
         }
@@ -94,7 +90,7 @@ namespace kr::game {
     }
 
     void addPanelBackground(render::UiDrawList& list, const render::UiAtlasMap& atlas,
-                            std::int32_t framebufferHeight, std::int32_t scale) {
+                            std::int32_t framebufferHeight) {
         const auto sprite = [&atlas](std::int32_t number, std::int32_t y) {
             render::UiSprite image;
             image.sprite = atlas.gui(number);
@@ -102,21 +98,17 @@ namespace kr::game {
             return image;
         };
         list.sprite(sprite(kSidebarTopSprite, 0));
-        // The swords go by the logical height floor(H / S) (ADR-0010 point 3), the tiled fill reaches the
-        // bottom edge with ceil(H / S).
-        const std::int32_t logicalHeight = logicalWindowHeight(framebufferHeight, scale);
-        const std::int32_t fillHeight = (framebufferHeight + scale - 1) / scale;
-        if (panelShowsSwords(logicalHeight)) {
+        if (panelShowsSwords(framebufferHeight)) {
             list.sprite(sprite(kSidebarSwordsSprite, kSidebarSwordsY));
         }
         // Later than the top sprite, so with the swords hidden it covers the top's last 10 rows, as in
         // Remake.
-        const std::int32_t bottomTop = panelControlsTop(logicalHeight);
-        if (fillHeight > bottomTop) {
+        const std::int32_t bottomTop = panelControlsTop(framebufferHeight);
+        if (framebufferHeight > bottomTop) {
             render::UiSprite bottom = sprite(kSidebarBottomSprite, bottomTop);
             bottom.tiled = true;
             bottom.width = kPanelWidth;
-            bottom.height = fillHeight - bottomTop;
+            bottom.height = framebufferHeight - bottomTop;
             list.sprite(bottom);
         }
     }
@@ -149,13 +141,13 @@ namespace kr::game {
         return GameUi(std::move(*renderer.renderer), std::move(assets));
     }
 
-    void GameUi::draw(render::Viewport framebuffer, std::int32_t scale) {
+    void GameUi::draw(render::Viewport framebuffer) {
         m_list.clear();
-        addPanelBackground(m_list, m_renderer.atlas(), framebuffer.height, scale);
-        m_renderer.draw(m_list, framebuffer, scale);
+        addPanelBackground(m_list, m_renderer.atlas(), framebuffer.height);
+        m_renderer.draw(m_list, framebuffer);
     }
 
-    void GameUi::buildCursors(platform::Window& window, std::int32_t scale) {
+    void GameUi::buildCursors(platform::Window& window) {
         for (platform::CursorHandle& cursor : m_cursors) {
             window.destroyCursor(cursor);
             cursor = {};
@@ -165,22 +157,21 @@ namespace kr::game {
             if (!sprite.present || sprite.width == 0 || sprite.height == 0) {
                 continue; // a missing sprite leaves the system arrow, like Remake
             }
-            const std::vector<std::uint8_t> pixels = scaledCursorPixels(sprite, scale);
+            const std::vector<std::uint8_t> pixels = cursorPixels(sprite);
             const CursorSpec& spec = cursorSpec(static_cast<CursorKind>(i));
-            m_cursors[i] =
-                window.createCursor({.width = sprite.width * scale,
-                                     .height = sprite.height * scale,
-                                     .rgba = pixels,
-                                     .hotspotX = cursorHotspot(sprite.pivotX, spec.offsetX, scale),
-                                     .hotspotY = cursorHotspot(sprite.pivotY, spec.offsetY, scale)});
+            m_cursors[i] = window.createCursor({.width = sprite.width,
+                                                .height = sprite.height,
+                                                .rgba = pixels,
+                                                .hotspotX = cursorHotspot(sprite.pivotX, spec.offsetX),
+                                                .hotspotY = cursorHotspot(sprite.pivotY, spec.offsetY)});
         }
-        m_cursorScale = scale;
+        m_cursorsBuilt = true;
         m_shownCursor.reset();
     }
 
-    void GameUi::showCursor(platform::Window& window, CursorKind kind, std::int32_t scale) {
-        if (scale != m_cursorScale) {
-            buildCursors(window, scale);
+    void GameUi::showCursor(platform::Window& window, CursorKind kind) {
+        if (!m_cursorsBuilt) {
+            buildCursors(window);
         }
         if (m_shownCursor == kind) {
             return;

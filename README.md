@@ -60,8 +60,6 @@ Opcje wiersza poleceń `kam_reimagined.exe`:
 - `--seed <liczba>`: ziarno meczu (losowość symulacji); bez opcji losowane przy starcie i wypisywane na stdout
 - `--frames <liczba>`: zamyka grę po podanej liczbie klatek (testy)
 - `--smooth-units`: rysuje jednostki z interpolacją pozycji między tickami (domyślnie wyłączone)
-- `--ui-scale N`: skala interfejsu, liczba całkowita 1–64; domyślnie liczona z rozmiaru okna: `max(1, min(⌊wysokość/768⌋, ⌊szerokość/1024⌋))`.
-  Zbyt duża wartość jest przycinana (z ostrzeżeniem), by okno logiczne miało co najmniej 1024×720
 - `--lang <kod>`: język tekstów interfejsu, kod z `data/locales.txt` KaM Remake'a (domyślnie `pol`); nieznany kod
   daje ostrzeżenie i język `eng`
 - `--hand N`: ręka, którą steruje gracz; tylko ręka sterowana przez człowieka, inaczej pierwsza taka (z ostrzeżeniem)

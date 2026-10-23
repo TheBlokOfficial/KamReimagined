@@ -20,7 +20,7 @@
 namespace kr::ui {
 
     // The widget tree of the in-game UI (ADR-0010 points 1, 3, 5, 6; docs/research/kam-remake/gui-widgets.md
-    // 1-2). Everything is in logical pixels, y down. The tree knows nothing of GL or `sim`: it keeps the
+    // 1-2). Everything is in pixels, y down. The tree knows nothing of GL or `sim`: it keeps the
     // state of the controls, turns the mouse into hover, press and click values and fills a
     // render::UiDrawList.
 
@@ -140,7 +140,7 @@ namespace kr::ui {
 
     class UiTree {
     public:
-        // The hint bar sits at this logical x (224 + 35).
+        // The hint bar sits at this x (224 + 35).
         static constexpr int kHintX = 259;
 
         explicit UiTree(UiAssets assets) : m_assets(std::move(assets)) {}
@@ -168,15 +168,15 @@ namespace kr::ui {
         // Top-left of the control in the window.
         [[nodiscard]] Box absoluteBox(ControlId id) const;
 
-        // Reads this frame's mouse. The pointer arrives in physical pixels and is divided by `scale` (>= 1,
-        // truncating) to logical ones. A click happens on the release of the left or right button over the
-        // control the press began on; a disabled control cannot start a press, a lost window focus cancels
-        // one. Middle button and presses begun elsewhere are ignored.
-        [[nodiscard]] UiUpdate update(const platform::Input& input, int scale);
+        // Reads this frame's mouse. The pointer is in framebuffer pixels, which are the UI's pixels
+        // (ADR-0010), truncated to whole ones. A click happens on the release of the left or right button
+        // over the control the press began on; a disabled control cannot start a press, a lost window focus
+        // cancels one. Middle button and presses begun elsewhere are ignored.
+        [[nodiscard]] UiUpdate update(const platform::Input& input);
 
-        // Appends the tree to `list` in tree order and the hint bar last; `logicalHeight` is the window's
-        // height in logical pixels.
-        void draw(render::UiDrawList& list, int logicalHeight) const;
+        // Appends the tree to `list` in tree order and the hint bar last; `windowHeight` is the window's
+        // height in pixels.
+        void draw(render::UiDrawList& list, int windowHeight) const;
 
         // The control under the pointer after the last update, kNoControl if none; a press's control.
         [[nodiscard]] ControlId hovered() const noexcept { return m_hovered; }

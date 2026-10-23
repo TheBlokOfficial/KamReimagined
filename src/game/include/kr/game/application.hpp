@@ -45,9 +45,6 @@ namespace kr::game {
         // --smooth-units: draw units between their positions of the last two ticks. Off by default: KaM
         // Remake moves a unit together with its animation frame once per tick, so its feet do not slide.
         bool smoothUnits = false;
-        // --ui-scale N: the UI scale S instead of the one the window size gives (ui_scale.hpp); cut to keep
-        // the logical window at least 1024 x 720, with a warning.
-        std::optional<int> uiScale;
         // --lang <code>: language of the UI texts, a code of KaM Remake's data/locales.txt. An unknown code
         // falls back to English with a warning.
         std::string language = "pol";
@@ -74,7 +71,7 @@ namespace kr::game {
     inline constexpr std::string_view kCommandLineUsage =
         "usage: kam_reimagined [--frames N] [--seed N] "
         "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir>] "
-        "[--kam-dir <KaM Remake dir>] [--smooth-units] [--ui-scale N] [--lang <code>] [--hand N] "
+        "[--kam-dir <KaM Remake dir>] [--smooth-units] [--lang <code>] [--hand N] "
         "[--terrain-editor]";
 
     struct MapPathResult {
