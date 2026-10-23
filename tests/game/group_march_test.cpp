@@ -56,7 +56,8 @@ TEST_CASE("marchDirection has no direction up to and including 20 pixels", "[gam
     CHECK_FALSE(marchDirection(0.0F, -20.0F).has_value());
     CHECK_FALSE(marchDirection(12.0F, 16.0F).has_value()); // 12-16-20
     CHECK(marchDirection(21.0F, 0.0F) == Direction::E);
-    CHECK(marchDirection(12.0F, 17.0F) == Direction::S);
+    CHECK(marchDirection(0.0F, 21.0F) == Direction::S);
+    CHECK(marchDirection(12.0F, 17.0F) == Direction::SE); // 12-17 is past 20 px, 35 degrees off south
 }
 
 TEST_CASE("marchClampedPointer moves the pointer onto the circle of 32 beyond 34 pixels", "[game][ui]") {
