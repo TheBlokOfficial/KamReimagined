@@ -87,7 +87,9 @@ namespace kr::platform {
         [[nodiscard]] PointerPosition screenPointer() const noexcept;
         // The screen the window can pan against, in the same pixels as screenPointer(): the monitor with the
         // largest share of the window when it is maximised, else the bounding box of all monitors the window
-        // overlaps (KaM Remake's edge scrolling). The window itself when no monitor is known.
+        // overlaps (KaM Remake's edge scrolling). The window itself when no monitor is known. Cheap to call
+        // every frame: the monitors are queried again only after the window moved, resized, was maximised,
+        // minimised or focused, or the monitor setup changed.
         [[nodiscard]] ScreenBounds screenBounds() const noexcept;
 
     private:
