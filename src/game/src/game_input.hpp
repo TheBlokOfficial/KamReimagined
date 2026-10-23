@@ -16,6 +16,8 @@
 
 namespace kr::game {
 
+    class PanelUi;
+
     // The player's input for one frame, in a fixed order (ADR-0010 point 5): the UI first, so it can take the
     // mouse; then the world (hover, and later selection and orders), which only sees the mouse when the UI
     // did not take it; then the camera. Window-free: the caller passes the polled Input.
@@ -31,9 +33,9 @@ namespace kr::game {
         GameInput(const sim::TerrainView& terrain, const MapRect& map, const Options& options);
 
         // Once per frame, after input polling. `seconds` is the real frame time; `session` is the match,
-        // whose last drawn frame the world step hit-tests.
+        // whose last drawn frame the world step hit-tests. `panel` is the side panel; null without UI.
         void update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
-                    const MapRect& map, const GameSession& session);
+                    const MapRect& map, const GameSession& session, PanelUi* panel = nullptr);
 
         // A raised or lowered vertex near the top edge changes how far the view may go above it.
         void onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept;
@@ -61,8 +63,9 @@ namespace kr::game {
         [[nodiscard]] bool overOwnUnit() const noexcept { return m_overOwnUnit; }
 
     private:
-        // Extension point of the UI step; true when the UI holds the mouse this frame.
-        [[nodiscard]] bool updateUi(const platform::Input& input) noexcept;
+        // The UI step; true when the UI holds the mouse this frame. A click on a tab deselects the group
+        // (Remake's SwitchPage); no pages open yet.
+        [[nodiscard]] bool updateUi(const platform::Input& input, PanelUi* panel);
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, const GameSession& session);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,

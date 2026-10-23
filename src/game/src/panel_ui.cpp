@@ -1,0 +1,49 @@
+#include <kr/game/panel_ui.hpp>
+
+#include <algorithm>
+#include <utility>
+
+namespace kr::game {
+
+    PanelUi::PanelUi(ui::UiAssets assets, const data::LocalizedTexts& texts) : m_tree(std::move(assets)) {
+        // Drawn in this order, so with the swords hidden 404 covers the last rows of 407, as in Remake.
+        m_tree.addImage({0, 0, kPanelWidth, kSidebarSwordsY}, m_tree.gui(kSidebarTopSprite));
+        m_swords = m_tree.addImage({0, kSidebarSwordsY, kPanelWidth, 168}, m_tree.gui(kSidebarSwordsSprite));
+        m_bottom = m_tree.addImage({}, m_tree.gui(kSidebarBottomSprite));
+        ui::Control& bottom = m_tree.control(m_bottom);
+        bottom.tileY = true;
+        bottom.anchors.right = true; // both anchors on the untiled axis tile it across the panel's width
+        for (std::int32_t i = 0; i < kTabCount; ++i) {
+            const ui::ControlId tab = m_tree.addButton(tabBox(i, 0), m_tree.gui(kTabIconSprite + i));
+            m_tree.control(tab).hint = texts.text(static_cast<std::uint32_t>(kTabHintText + i));
+            m_tabs[static_cast<std::size_t>(i)] = tab;
+        }
+        relayout(0);
+    }
+
+    void PanelUi::relayout(std::int32_t windowHeight) {
+        if (windowHeight == m_height) {
+            return;
+        }
+        m_height = windowHeight;
+        const std::int32_t top = panelControlsTop(windowHeight);
+        m_tree.control(m_swords).visible = panelShowsSwords(windowHeight);
+        ui::Control& bottom = m_tree.control(m_bottom);
+        bottom.box = {0, top, kPanelWidth, std::max(windowHeight - top, 0)};
+        bottom.visible = windowHeight > top;
+        for (std::int32_t i = 0; i < kTabCount; ++i) {
+            m_tree.control(tab(i)).box = tabBox(i, windowHeight);
+        }
+    }
+
+    PanelUpdate PanelUi::update(const platform::Input& input) {
+        const ui::UiUpdate update = m_tree.update(input);
+        PanelUpdate result;
+        result.captured = update.captured || (input.pointerInside() && input.pointer().x < kPanelWidth);
+        for (const ui::UiClick& click : update.clicks) {
+            result.tabClicked = result.tabClicked || std::ranges::find(m_tabs, click.control) != m_tabs.end();
+        }
+        return result;
+    }
+
+}

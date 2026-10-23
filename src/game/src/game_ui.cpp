@@ -86,41 +86,41 @@ namespace kr::game {
             }
             assets.fonts[i] = std::move(font.font);
         }
+        assets.atlasSet = atlasSet;
         return assets;
     }
 
-    void addPanelBackground(render::UiDrawList& list, const render::UiAtlasMap& atlas,
-                            std::int32_t framebufferHeight) {
-        const auto sprite = [&atlas](std::int32_t number, std::int32_t y) {
-            render::UiSprite image;
-            image.sprite = atlas.gui(number);
-            image.y = y;
-            return image;
-        };
-        list.sprite(sprite(kSidebarTopSprite, 0));
-        if (panelShowsSwords(framebufferHeight)) {
-            list.sprite(sprite(kSidebarSwordsSprite, kSidebarSwordsY));
+    namespace {
+
+        // What the widget tree needs from the loaded files. Font `i`'s atlases are the pages after those of
+        // the fonts before it, as GameUi's constructor hands them to the renderer.
+        ui::UiAssets treeAssets(const render::UiAtlasMap& atlas, const UiAssets& assets,
+                                std::span<const data::RxxSprite> houses, const UiFonts& fonts) {
+            ui::UiAssets result;
+            result.atlas = atlas;
+            result.spriteSizes = ui::spriteSizesOf(assets.gui, render::uiFlagSprites(houses));
+            std::uint32_t firstPage = 0;
+            for (std::size_t i = 0; i < kUiFontCount; ++i) {
+                const bool tinted = i == static_cast<std::size_t>(UiFont::Game) ||
+                                    i == static_cast<std::size_t>(UiFont::Mini);
+                result.fonts[i] = {&fonts[i], assets.atlasSet, firstPage,
+                                   tinted ? render::UiGlyphMode::Mask : render::UiGlyphMode::Multiply};
+                firstPage += static_cast<std::uint32_t>(fonts[i].atlases.size());
+            }
+            return result;
         }
-        // Later than the top sprite, so with the swords hidden it covers the top's last 10 rows, as in
-        // Remake.
-        const std::int32_t bottomTop = panelControlsTop(framebufferHeight);
-        if (framebufferHeight > bottomTop) {
-            render::UiSprite bottom = sprite(kSidebarBottomSprite, bottomTop);
-            bottom.tiled = true;
-            bottom.width = kPanelWidth;
-            bottom.height = framebufferHeight - bottomTop;
-            list.sprite(bottom);
-        }
+
     }
 
-    GameUi::GameUi(render::UiRenderer renderer, UiAssets assets)
-        : m_renderer(std::move(renderer)), m_fonts(std::move(assets.fonts)),
-          m_texts(std::move(assets.texts)) {
+    GameUi::GameUi(render::UiRenderer renderer, UiAssets assets, std::span<const data::RxxSprite> houses)
+        : m_renderer(std::move(renderer)), m_fonts(std::make_unique<UiFonts>(std::move(assets.fonts))),
+          m_texts(std::move(assets.texts)),
+          m_panel(treeAssets(m_renderer.atlas(), assets, houses, *m_fonts), m_texts) {
         std::vector<render::UiFontPageImage> pages;
         for (std::size_t i = 0; i < kUiFontCount; ++i) {
             m_fontFirstPage[i] = static_cast<std::uint32_t>(pages.size());
-            for (const std::vector<std::uint8_t>& atlas : m_fonts[i].atlases) {
-                pages.push_back({m_fonts[i].atlasWidth, m_fonts[i].atlasHeight, atlas});
+            for (const std::vector<std::uint8_t>& atlas : (*m_fonts)[i].atlases) {
+                pages.push_back({(*m_fonts)[i].atlasWidth, (*m_fonts)[i].atlasHeight, atlas});
             }
         }
         m_renderer.setFontPages(pages);
@@ -138,12 +138,13 @@ namespace kr::game {
             std::fprintf(stderr, "warning: %s; the game starts without UI\n", renderer.error.c_str());
             return std::nullopt;
         }
-        return GameUi(std::move(*renderer.renderer), std::move(assets));
+        return GameUi(std::move(*renderer.renderer), std::move(assets), houses);
     }
 
     void GameUi::draw(render::Viewport framebuffer) {
         m_list.clear();
-        addPanelBackground(m_list, m_renderer.atlas(), framebuffer.height);
+        m_panel.relayout(framebuffer.height);
+        m_panel.draw(m_list, framebuffer.height);
         m_renderer.draw(m_list, framebuffer);
     }
 
