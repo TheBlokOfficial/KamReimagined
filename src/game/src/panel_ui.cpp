@@ -1,11 +1,13 @@
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace kr::game {
 
-    PanelUi::PanelUi(ui::UiAssets assets, const data::LocalizedTexts& texts) : m_tree(std::move(assets)) {
+    PanelUi::PanelUi(ui::UiAssets assets, data::LocalizedTexts texts)
+        : m_tree(std::move(assets)), m_texts(std::move(texts)) {
         // Drawn in this order, so with the swords hidden 404 covers the last rows of 407, as in Remake.
         m_tree.addImage({0, 0, kPanelWidth, kSidebarSwordsY}, m_tree.gui(kSidebarTopSprite));
         m_swords = m_tree.addImage({0, kSidebarSwordsY, kPanelWidth, 168}, m_tree.gui(kSidebarSwordsSprite));
@@ -15,9 +17,10 @@ namespace kr::game {
         bottom.anchors.right = true; // both anchors on the untiled axis tile it across the panel's width
         for (std::int32_t i = 0; i < kTabCount; ++i) {
             const ui::ControlId tab = m_tree.addButton(tabBox(i, 0), m_tree.gui(kTabIconSprite + i));
-            m_tree.control(tab).hint = texts.text(static_cast<std::uint32_t>(kTabHintText + i));
+            m_tree.control(tab).hint = m_texts.text(static_cast<std::uint32_t>(kTabHintText + i));
             m_tabs[static_cast<std::size_t>(i)] = tab;
         }
+        m_army = ui::ArmyPanel(m_tree, m_texts); // above the background, so created after it
         relayout(0);
     }
 
@@ -34,14 +37,34 @@ namespace kr::game {
         for (std::int32_t i = 0; i < kTabCount; ++i) {
             m_tree.control(tab(i)).box = tabBox(i, windowHeight);
         }
+        m_army.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
     }
 
-    PanelUpdate PanelUi::update(const platform::Input& input) {
+    void PanelUi::showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds) {
+        m_group = model;
+        m_flagClock += seconds;
+        const auto steps = static_cast<std::int32_t>(std::floor(m_flagClock / kFlagFrameSeconds));
+        if (steps > 0) {
+            m_flagClock -= static_cast<float>(steps) * kFlagFrameSeconds;
+            m_flagFrame = (m_flagFrame + steps) % render::kUiFlagCount;
+        }
+        m_army.apply(m_tree, m_texts, m_group ? &*m_group : nullptr, m_flagFrame);
+    }
+
+    PanelUpdate PanelUi::update(const platform::Input& input, bool armyKeys) {
         const ui::UiUpdate update = m_tree.update(input);
         PanelUpdate result;
         result.captured = update.captured || (input.pointerInside() && input.pointer().x < kPanelWidth);
         for (const ui::UiClick& click : update.clicks) {
             result.tabClicked = result.tabClicked || std::ranges::find(m_tabs, click.control) != m_tabs.end();
+            if (const auto action = m_army.actionOf(click)) {
+                result.army.push_back(*action);
+            }
+        }
+        if (armyKeys && m_group) {
+            if (const auto action = ui::armyKeyAction(input, *m_group)) {
+                result.army.push_back(*action);
+            }
         }
         return result;
     }

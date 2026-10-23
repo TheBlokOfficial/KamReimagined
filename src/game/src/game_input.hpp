@@ -66,9 +66,11 @@ namespace kr::game {
         [[nodiscard]] const GroupMarch& march() const noexcept { return m_march; }
 
     private:
-        // The UI step; true when the UI holds the mouse this frame. A click on a tab deselects the group
-        // (Remake's SwitchPage); no pages open yet.
-        [[nodiscard]] bool updateUi(const platform::Input& input, PanelUi* panel);
+        // The UI step; true when the UI holds the mouse this frame. The group page shows the selection, and
+        // its buttons and shortcuts (not while a direction is being chosen) enqueue orders. A click on a tab
+        // deselects the group (Remake's SwitchPage).
+        [[nodiscard]] bool updateUi(const platform::Input& input, float seconds, PanelUi* panel,
+                                    GameSession& session);
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, GameSession& session);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,

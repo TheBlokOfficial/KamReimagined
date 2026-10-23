@@ -116,7 +116,8 @@ kr_add_tests(ui
         ui/text_layout_test.cpp
         ui/text_layout_spec_test.cpp
         ui/widgets_test.cpp
-        ui/widgets_spec_test.cpp)
+        ui/widgets_spec_test.cpp
+        ui/army_panel_test.cpp)
 
 add_test(NAME ui.boundary.no_sim_include
     COMMAND ${CMAKE_COMMAND} -DUI_DIR=${PROJECT_SOURCE_DIR}/src/ui -P ${CMAKE_CURRENT_SOURCE_DIR}/ui/no_sim_include.cmake)
@@ -135,6 +136,7 @@ kr_add_tests(game
         game/original_map_test.cpp
         game/mission_houses_test.cpp
         game/mission_units_test.cpp
+        game/group_panel_test.cpp
         game/unit_pick_test.cpp
         game/unit_sprites_test.cpp)
 target_compile_definitions(kr_game_tests PRIVATE

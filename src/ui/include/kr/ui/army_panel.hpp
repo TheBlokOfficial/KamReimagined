@@ -1,0 +1,152 @@
+#pragma once
+
+#include <kr/data/color.hpp>
+#include <kr/data/localized_texts.hpp>
+#include <kr/platform/input.hpp>
+#include <kr/ui/widgets.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+namespace kr::ui {
+
+    // The group (army) page of the side panel (ADR-0010 points 1 and 8, docs/research/kam-remake/
+    // gui-unit-panel.md Q1-Q2). The page knows only a model of what to show and returns the actions the
+    // player asks for; `game` fills the model from the world and turns actions into commands.
+
+    // The buttons of the page; the order is the order they are created in.
+    enum class ArmyButton : std::uint8_t {
+        Stop,
+        RotateLeft,
+        Storm,
+        RotateRight,
+        FewerRows,
+        MoreRows,
+        Split,
+        Join,
+        Feed,
+        Count
+    };
+    inline constexpr std::size_t kArmyButtonCount = static_cast<std::size_t>(ArmyButton::Count);
+
+    // A button asked for: a click, or a key press (a key counts as the left button).
+    struct ArmyAction {
+        ArmyButton kind = ArmyButton::Stop;
+        platform::MouseButton button = platform::MouseButton::Left;
+        platform::Modifiers modifiers;
+    };
+
+    // What the page shows. Texts are ids of the localized texts, resolved by the page.
+    struct GroupPanelModel {
+        std::optional<data::Rgb8> teamColor; // the owner's flag colour: the flag and the scroll
+        std::uint32_t unitNameText = 0;      // type of the shown member
+        std::int32_t scrollSprite = 0;       // GUI.rxx number of that type's scroll
+        std::uint32_t activityText = 0;
+        float condition = 0.0F; // 0..1 of the shown member
+        std::int32_t memberCount = 0;
+        std::int32_t unitsPerRow = 1;
+        // The group belongs to the local hand and takes the player's orders (acceptsGroupOrder).
+        bool acceptsOrders = false;
+    };
+
+    // Where a button sits on the page (relative to the page's origin), its icon, hint text and key.
+    struct ArmyButtonSpec {
+        ArmyButton kind;
+        Box box;
+        std::int32_t sprite;    // GUI.rxx number
+        std::uint32_t hintText; // Remake text id
+        platform::Key key;      // the shortcut
+        char keyName;           // as the hint shows it: H , . = - X S L F
+    };
+
+    // The page is 180 px wide. The army panel starts 160 px below its top; its grid is 56 x 40 with a
+    // 62 x 46 step and the last row 34 px tall. GoTo and Attack are hidden in Remake, so Stop is alone in
+    // the top row.
+    inline constexpr int kArmyPageWidth = 180;
+    inline constexpr int kArmyPanelY = 160;
+    inline constexpr std::array<ArmyButtonSpec, kArmyButtonCount> kArmyButtons{{
+        {ArmyButton::Stop, {62, kArmyPanelY, 56, 40}, 26, 622, platform::Key::H, 'H'},
+        {ArmyButton::RotateLeft, {0, kArmyPanelY + 46, 56, 40}, 23, 158, platform::Key::Comma, ','},
+        {ArmyButton::Storm, {62, kArmyPanelY + 46, 56, 40}, 28, 163, platform::Key::X, 'X'},
+        {ArmyButton::RotateRight, {124, kArmyPanelY + 46, 56, 40}, 24, 159, platform::Key::Period, '.'},
+        {ArmyButton::FewerRows, {0, kArmyPanelY + 92, 56, 40}, 33, 165, platform::Key::Minus, '-'},
+        {ArmyButton::MoreRows, {124, kArmyPanelY + 92, 56, 40}, 32, 164, platform::Key::Equal, '='},
+        {ArmyButton::Split, {0, kArmyPanelY + 138, 56, 34}, 31, 624, platform::Key::S, 'S'},
+        {ArmyButton::Join, {62, kArmyPanelY + 138, 56, 34}, 30, 623, platform::Key::L, 'L'},
+        {ArmyButton::Feed, {124, kArmyPanelY + 138, 56, 34}, 29, 162, platform::Key::F, 'F'},
+    }};
+
+    [[nodiscard]] constexpr const ArmyButtonSpec& armyButtonSpec(ArmyButton button) noexcept {
+        return kArmyButtons[static_cast<std::size_t>(button)];
+    }
+
+    // The unit name label's offset in the 180 px page for a text `textWidth` wide in fntOutline: it keeps
+    // the text off the flag (gui-unit-panel.md Q1).
+    [[nodiscard]] constexpr int unitNameOffset(int textWidth) noexcept {
+        if (textWidth <= 140) {
+            return 0;
+        }
+        if (textWidth <= 160) {
+            return 20;
+        }
+        return 180 - textWidth > 0 ? 180 - textWidth : 0;
+    }
+
+    // Rows per click (Remake's GetMultiplicator with step 5): Ctrl is ignored and Alt + left is the right
+    // button; then left 1, right 5, Shift + left 25, Shift + right 125, anything else (the middle button,
+    // Alt + right) 0.
+    [[nodiscard]] int armyMultiplier(platform::MouseButton button,
+                                     const platform::Modifiers& modifiers) noexcept;
+
+    // Rotation steps of 45 degrees per click: 4 with Shift, else 2 with the right button or Alt + left,
+    // else 1.
+    [[nodiscard]] int armyRotationSteps(platform::MouseButton button,
+                                        const platform::Modifiers& modifiers) noexcept;
+
+    // Storm, split, join and feed are shown disabled until the simulation has those orders.
+    [[nodiscard]] bool armyButtonEnabled(ArmyButton button, const GroupPanelModel& model) noexcept;
+
+    // The shortcut pressed this frame whose button is enabled, as a left-button action with the modifiers
+    // of the key press (Shift = Shift + left, Alt = right). The main-block `=` and `-` only: the keypad's
+    // are other keys.
+    [[nodiscard]] std::optional<ArmyAction> armyKeyAction(const platform::Input& input,
+                                                          const GroupPanelModel& model);
+
+    // The controls of the page in a UiTree. Holds only control ids, so the tree may be moved.
+    class ArmyPanel {
+    public:
+        // An empty page, to be replaced by one built when its place in the tree's draw order comes.
+        ArmyPanel() = default;
+        // Adds the page (hidden) to `tree`. Hints are the button's text and ` ('<key>')`.
+        ArmyPanel(UiTree& tree, const data::LocalizedTexts& texts);
+
+        // Puts the page's origin at (x, y) of the window.
+        void place(UiTree& tree, int x, int y) const;
+
+        // Shows `model` with flag frame `flagFrame` (0..kUiFlagCount - 1); no model hides the page.
+        void apply(UiTree& tree, const data::LocalizedTexts& texts, const GroupPanelModel* model,
+                   int flagFrame) const;
+
+        [[nodiscard]] std::optional<ArmyAction> actionOf(const UiClick& click) const noexcept;
+
+        [[nodiscard]] ControlId page() const noexcept { return m_page; }
+        [[nodiscard]] ControlId button(ArmyButton kind) const noexcept {
+            return m_buttons[static_cast<std::size_t>(kind)];
+        }
+        [[nodiscard]] ControlId unitName() const noexcept { return m_name; }
+
+    private:
+        ControlId m_page = kNoControl;
+        ControlId m_flag = kNoControl;
+        ControlId m_name = kNoControl;
+        ControlId m_scroll = kNoControl;
+        ControlId m_bar = kNoControl;
+        ControlId m_activity = kNoControl;
+        ControlId m_stack = kNoControl;
+        ControlId m_count = kNoControl;
+        std::array<ControlId, kArmyButtonCount> m_buttons{};
+    };
+
+}

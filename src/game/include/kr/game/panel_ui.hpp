@@ -4,11 +4,14 @@
 #include <kr/game/panel_layout.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
+#include <kr/ui/army_panel.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <vector>
 
 namespace kr::game {
 
@@ -23,19 +26,34 @@ namespace kr::game {
         // or a press that began on a control is going on.
         bool captured = false;
         bool tabClicked = false; // a tab was clicked with either button
+        // What the player asked of the shown group, by click and by shortcut, in the order they happened.
+        std::vector<ui::ArmyAction> army;
     };
 
-    // The side panel as a widget tree: the background layers and the four tabs (ADR-0010 points 4 and 6).
-    // Window-free and GL-free; GameUi draws it.
+    // The group page's origin below the tab row: (9, Top + 44) (ADR-0010 point 4).
+    inline constexpr std::int32_t kGroupPageX = 9;
+    inline constexpr std::int32_t kGroupPageOffsetY = 44;
+    // The flag on the page changes its frame this often, in real time (ADR-0010 point 8).
+    inline constexpr float kFlagFrameSeconds = 0.1F;
+
+    // The side panel as a widget tree: the background layers, the four tabs and the group page (ADR-0010
+    // points 4, 6 and 8). Window-free and GL-free; GameUi draws it.
     class PanelUi {
     public:
-        // `assets` as ui::UiTree takes them; the tab hints come from `texts`.
-        PanelUi(ui::UiAssets assets, const data::LocalizedTexts& texts);
+        // `assets` as ui::UiTree takes them; the hints and the page's texts come from `texts`.
+        PanelUi(ui::UiAssets assets, data::LocalizedTexts texts);
 
-        // Moves the layers and the tabs for a window `windowHeight` pixels tall; cheap when it is unchanged.
+        // Moves the layers, the tabs and the page for a window `windowHeight` pixels tall; cheap when it is
+        // unchanged.
         void relayout(std::int32_t windowHeight);
 
-        [[nodiscard]] PanelUpdate update(const platform::Input& input);
+        // Shows the group page for `model`, or hides it for none; `seconds` is the real frame time that
+        // turns the flag. Call before update(), so the buttons' state is the one the mouse is tested
+        // against.
+        void showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds);
+
+        // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing.
+        [[nodiscard]] PanelUpdate update(const platform::Input& input, bool armyKeys = true);
 
         // Tree order, hint bar last.
         void draw(render::UiDrawList& list, std::int32_t windowHeight) const {
@@ -51,6 +69,11 @@ namespace kr::game {
 
     private:
         ui::UiTree m_tree;
+        data::LocalizedTexts m_texts;
+        ui::ArmyPanel m_army;
+        std::optional<ui::GroupPanelModel> m_group;
+        float m_flagClock = 0.0F; // seconds since the last flag frame
+        std::int32_t m_flagFrame = 0;
         ui::ControlId m_swords = ui::kNoControl;
         ui::ControlId m_bottom = ui::kNoControl;
         std::array<ui::ControlId, kTabCount> m_tabs{};
