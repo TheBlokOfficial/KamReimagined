@@ -38,6 +38,10 @@ namespace kr::game {
         // A raised or lowered vertex near the top edge changes how far the view may go above it.
         void onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept;
 
+        // Drops the selection when its group is gone. Called after the ticks of a frame, so a group that died
+        // in one is not selected while that frame is drawn; update() checks again before it hit-tests.
+        void validateSelection(const sim::World& world);
+
         // Once per simulated tick, before World::tick(): the command the world's input yields, if any.
         [[nodiscard]] std::optional<sim::Command> commandForTick() noexcept {
             return m_options.terrainEditor ? m_editor.commandForTick() : std::nullopt;

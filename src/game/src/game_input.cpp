@@ -36,6 +36,12 @@ namespace kr::game {
         m_cameraMap = cameraMap(terrain);
     }
 
+    void GameInput::validateSelection(const sim::World& world) {
+        if (m_selection && !selectionHolds(world, *m_selection)) {
+            m_selection.reset();
+        }
+    }
+
     bool GameInput::updateUi(const platform::Input& /*input*/) noexcept {
         return false;
     }
@@ -48,9 +54,7 @@ namespace kr::game {
             m_editor.onFrame(input, m_hover);
             return; // selection is off with the editor (ADR-0010 pkt 5)
         }
-        if (m_selection && !selectionHolds(session.world(), *m_selection)) {
-            m_selection.reset();
-        }
+        validateSelection(session.world());
         if (!mouseCaptured) {
             updateSelection(input, map, session);
         }

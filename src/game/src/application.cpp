@@ -637,6 +637,7 @@ namespace kr::game {
                     if (m_session.advance(elapsedNs, [this] { return m_input.commandForTick(); })) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
+                    m_input.validateSelection(m_session.world());
                     if (m_ui) {
                         m_ui->showCursor(m_window, cursorKind(input), m_layout.scale);
                     }
