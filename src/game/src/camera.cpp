@@ -124,8 +124,9 @@ namespace kr::game {
         }
 
         // KaM Remake's edge falloff: full speed on the outermost pixel, none kEdgeScrollBand pixels in.
-        float edgeAxis(float pointer, int viewPixels) noexcept {
-            const float last = static_cast<float>(viewPixels) - 1.0F;
+        // `pointer` counts from the first pixel of the `size` pixels it lies in.
+        float edgeAxis(float pointer, float size) noexcept {
+            const float last = size - 1.0F;
             float value = 0.0F;
             if (pointer <= kEdgeScrollBand) {
                 value -= std::clamp(1.0F - pointer / kEdgeScrollBand, 0.0F, 1.0F);
@@ -141,8 +142,8 @@ namespace kr::game {
                          const CameraPlacement& placement) noexcept {
             float x = keyAxis(input, Key::Left, Key::Right);
             float y = keyAxis(input, Key::Up, Key::Down);
-            if (!camera.dragging) {
-                const EdgeScroll edge = edgeScroll(input, placement.window);
+            if (!camera.dragging && input.focused() && placement.screen) {
+                const EdgeScroll edge = edgeScroll(placement.screen->position, placement.screen->bounds);
                 x += edge.x;
                 y += edge.y;
             }
@@ -199,13 +200,16 @@ namespace kr::game {
         return kScrollTilesPerSecondAtZoom1 / std::pow(zoom, kScrollZoomExponent);
     }
 
-    EdgeScroll edgeScroll(const platform::Input& input, render::Viewport window) noexcept {
-        const platform::PointerPosition pointer = input.pointer();
-        if (!input.focused() || !input.pointerInside() || pointer.x < 0.0F || pointer.y < 0.0F ||
-            pointer.x >= static_cast<float>(window.width) || pointer.y >= static_cast<float>(window.height)) {
+    EdgeScroll edgeScroll(platform::PointerPosition pointer, const platform::ScreenBounds& bounds) noexcept {
+        const float width = bounds.right - bounds.left;
+        const float height = bounds.bottom - bounds.top;
+        if (width < 1.0F || height < 1.0F) {
             return {};
         }
-        return {edgeAxis(pointer.x, window.width), edgeAxis(pointer.y, window.height)};
+        // Clamped like KaM Remake does, so a pointer beyond the screen (another monitor) is at its edge.
+        const float x = std::clamp(pointer.x, bounds.left, bounds.right - 1.0F) - bounds.left;
+        const float y = std::clamp(pointer.y, bounds.top, bounds.bottom - 1.0F) - bounds.top;
+        return {edgeAxis(x, width), edgeAxis(y, height)};
     }
 
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
@@ -222,7 +226,7 @@ namespace kr::game {
 
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
                       render::Viewport view) noexcept {
-        updateCamera(camera, input, seconds, map, view, CameraPlacement{0, view, false});
+        updateCamera(camera, input, seconds, map, view, CameraPlacement{0, false, {}});
     }
 
 }

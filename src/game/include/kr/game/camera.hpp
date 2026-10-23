@@ -5,6 +5,7 @@
 #include <kr/sim/terrain.hpp>
 
 #include <cstdint>
+#include <optional>
 
 namespace kr::game {
 
@@ -19,7 +20,7 @@ namespace kr::game {
     // KaM Remake's ScrollSpeed setting at its default; scales panning, wheel and key zoom. A player setting
     // once there are options.
     inline constexpr float kScrollSpeed = 5.0F;
-    inline constexpr float kEdgeScrollBand = 4.0F; // pixels at the window edge that pan the view
+    inline constexpr float kEdgeScrollBand = 4.0F; // pixels at the screen edge that pan the view
 
     // Where the player looks. Presentation state only, so floats are fine here; nothing of it reaches the
     // simulation except through picked integer coordinates.
@@ -68,31 +69,42 @@ namespace kr::game {
     // Panning speed in tiles per second at `zoom`, before the edge band's falloff.
     [[nodiscard]] float scrollTilesPerSecond(float zoom) noexcept;
 
-    // How far into each edge band the pointer is, -1..1 per axis (negative = left / up), 0 outside the band
-    // or when the pointer is not live (unfocused window, pointer outside). The band is kEdgeScrollBand
-    // pixels at the edges of the whole `window`, also over a side panel (ADR-0010 point 5).
+    // How far into each edge band the pointer is, -1..1 per axis (negative = left / up), 0 outside the band.
+    // As in KaM Remake the band is kEdgeScrollBand pixels at the edges of the SCREEN, not of the window, and
+    // the pointer is clamped to it: a pointer past an edge (above the window's title bar, on another monitor)
+    // counts as at the edge. Window edges inside the screen do not pan. Also over a side panel (ADR-0010
+    // point 5). `pointer` and `bounds` are in the same pixels.
     struct EdgeScroll {
         float x = 0.0F;
         float y = 0.0F;
     };
 
-    [[nodiscard]] EdgeScroll edgeScroll(const platform::Input& input, render::Viewport window) noexcept;
+    [[nodiscard]] EdgeScroll edgeScroll(platform::PointerPosition pointer,
+                                        const platform::ScreenBounds& bounds) noexcept;
+
+    // The OS pointer polled this frame and the screen it pans against, from platform::Window; both may lie
+    // outside the window's framebuffer.
+    struct ScreenPointer {
+        platform::PointerPosition position;
+        platform::ScreenBounds bounds;
+    };
 
     // Where the map view sits in the window. The pointer of Input is in window pixels.
     struct CameraPlacement {
         int viewX = 0;              // window pixels left of the map view; the pointer shifts by it
-        render::Viewport window;    // the whole window: the edge band and its falloff are relative to it
         bool mouseCaptured = false; // the UI holds the mouse: the wheel and a new middle drag are ignored
+        // Edge panning: off while the window is unfocused or without a polled pointer (nullopt).
+        std::optional<ScreenPointer> screen;
     };
 
     // One frame of input, then clampCamera. Wheel notches zoom around the map point under the pointer
     // (flat projection); PageDown / PageUp zoom in / out continuously around the view centre; Backspace
-    // resets the zoom; arrows and the window edge pan; the middle mouse button drags (and stops edge
+    // resets the zoom; arrows and the screen edge pan; the middle mouse button drags (and stops edge
     // panning). The wheel and a drag start only with the pointer over the map view and not captured.
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
                       render::Viewport view, const CameraPlacement& placement) noexcept;
 
-    // The map view is the whole window.
+    // The map view is the whole window, without edge panning.
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
                       render::Viewport view) noexcept;
 

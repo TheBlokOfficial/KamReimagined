@@ -619,16 +619,19 @@ namespace kr::game {
                     if (input.wasPressed(platform::Key::Escape)) {
                         m_window.requestClose();
                     }
+                    // Edge panning follows the OS pointer on the screen, which input.pointer() does not
+                    // report once it left the window.
+                    const ScreenPointer screen{m_window.screenPointer(), m_window.screenBounds()};
                     m_input.update(input, static_cast<float>(elapsedNs) * 1.0e-9F,
                                    m_session.world().terrainView(), m_map, m_session,
-                                   m_ui ? &m_ui->panel() : nullptr);
+                                   m_ui ? &m_ui->panel() : nullptr, screen);
                     if (m_session.advance(elapsedNs, [this] { return m_input.commandForTick(); })) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
                     m_input.validateSelection(m_session.world());
                     m_input.march().syncCursor(m_window, m_ui.has_value());
                     if (m_ui) {
-                        m_ui->showCursor(m_window, cursorKind(input));
+                        m_ui->showCursor(m_window, cursorKind(input, screen));
                     }
 
                     render();
@@ -663,14 +666,16 @@ namespace kr::game {
                 }
             }
 
-            // Drag while the middle button moves the map, a scroll arrow at a window edge, Info over a unit
-            // of the local hand, else the arrow.
-            [[nodiscard]] CursorKind cursorKind(const platform::Input& input) const {
+            // Drag while the middle button moves the map, a scroll arrow at a screen edge (the same test as
+            // the panning), Info over a unit of the local hand, else the arrow.
+            [[nodiscard]] CursorKind cursorKind(const platform::Input& input,
+                                                const ScreenPointer& screen) const {
                 if (m_input.camera().dragging) {
                     return CursorKind::Drag;
                 }
-                const render::Viewport window{m_map.x + m_map.size.width, m_map.size.height};
-                const CursorKind scroll = edgeScrollCursor(edgeScroll(input, window));
+                const CursorKind scroll = input.focused()
+                                              ? edgeScrollCursor(edgeScroll(screen.position, screen.bounds))
+                                              : CursorKind::Default;
                 if (scroll != CursorKind::Default) {
                     return scroll;
                 }

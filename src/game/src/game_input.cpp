@@ -24,7 +24,8 @@ namespace kr::game {
     }
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
-                           const MapRect& map, GameSession& session, PanelUi* panel) {
+                           const MapRect& map, GameSession& session, PanelUi* panel,
+                           const std::optional<ScreenPointer>& screen) {
         const std::optional<GroupSelection> before = m_selection;
         const bool mouseCaptured = updateUi(input, seconds, panel, session);
         updateWorld(input, terrain, map, mouseCaptured, session);
@@ -33,7 +34,7 @@ namespace kr::game {
         if (panel != nullptr && m_selection != before) {
             showSelection(*panel, session, 0.0F);
         }
-        updateCameraStep(input, seconds, map, mouseCaptured);
+        updateCameraStep(input, seconds, map, mouseCaptured, screen);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
         // the highlight is drawn with the camera as it is now, so it needs the pick under that one.
         if (!mouseCaptured) {
@@ -142,8 +143,8 @@ namespace kr::game {
     // mouseCaptured is for the wheel and the middle-button drag, which belong to the map only when the UI
     // did not take the mouse. Edge panning ignores it (ADR-0010 point 5).
     void GameInput::updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
-                                     bool mouseCaptured) {
-        const CameraPlacement placement{map.x, {map.x + map.size.width, map.size.height}, mouseCaptured};
+                                     bool mouseCaptured, const std::optional<ScreenPointer>& screen) {
+        const CameraPlacement placement{map.x, mouseCaptured, screen};
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size,
                      placement);
     }
