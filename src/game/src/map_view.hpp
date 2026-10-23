@@ -13,7 +13,7 @@ namespace kr::game {
     // the camera's wheel and drag shift it by x, while edge panning measures against the whole window
     // (ADR-0010 point 5), which is x + size.width wide.
     struct MapRect {
-        int x = 0; // framebuffer pixels from the left edge, 224 * S with the panel
+        int x = 0; // framebuffer pixels from the left edge, 224 with the panel
         render::Viewport size;
     };
 

@@ -20,7 +20,7 @@ namespace kr::game {
     inline constexpr std::int32_t kSidebarBottomSprite = 404;
     inline constexpr std::int32_t kSidebarSwordsY = 200;
 
-    // The swords 554 show when the window is at least this many logical pixels tall (Remake's
+    // The swords 554 show when the window is at least this many pixels tall (Remake's
     // PANEL_MIN_HEIGHT).
     inline constexpr std::int32_t kSwordsMinHeight = 750;
 
