@@ -71,6 +71,8 @@ namespace kr::game {
         // deselects the group (Remake's SwitchPage).
         [[nodiscard]] bool updateUi(const platform::Input& input, float seconds, PanelUi* panel,
                                     GameSession& session);
+        // Shows the selection, if it still holds, on the group page; `seconds` turns the flag.
+        void showSelection(PanelUi& panel, const GameSession& session, float seconds);
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, GameSession& session);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
