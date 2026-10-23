@@ -61,7 +61,8 @@ namespace kr::game {
         if (!mouseCaptured) {
             updateSelection(input, map, session);
         }
-        updateMarch(input, map, mouseCaptured, session); // also ends a choice the UI would now capture
+        // Also under capture: a choice started in the map ends wherever the button is released.
+        updateMarch(input, map, mouseCaptured, session);
     }
 
     // The hit-test runs on the list of the last drawn frame, so it uses the camera that frame was drawn with:

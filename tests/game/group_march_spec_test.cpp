@@ -307,4 +307,8 @@ TEST_CASE("GroupMarch: it does not start where no walk can follow", "[game][ui][
     SECTION("the right button did not go down") {
         noStart(scene.selection, scene.press(), false);
     }
+    SECTION("a target off the map") {
+        noStart(scene.selection, scene.press({}, {20, 3}));
+        noStart(scene.selection, scene.press({}, {-1, 3}));
+    }
 }

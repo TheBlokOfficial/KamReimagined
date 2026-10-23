@@ -104,7 +104,10 @@ namespace kr::game {
         if (isPickableUnit(world, press.unit) && world.units().get(press.unit)->owner != hand) {
             return; // an enemy: the attack of the combat ADR
         }
-        if (world.terrain().lockAt(press.target.x, press.target.y) == sim::TileLock::House) {
+        // A target off the map has no lock; canGroupWalkTo rejects it below.
+        const sim::Terrain& terrain = world.terrain();
+        if (terrain.containsTile(press.target.x, press.target.y) &&
+            terrain.lockAt(press.target.x, press.target.y) == sim::TileLock::House) {
             return;
         }
         if (!world.canGroupWalkTo(selection->group, press.target)) {
