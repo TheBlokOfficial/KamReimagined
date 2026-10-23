@@ -182,6 +182,11 @@ namespace kr::ui {
         [[nodiscard]] ControlId hovered() const noexcept { return m_hovered; }
         [[nodiscard]] ControlId pressed() const noexcept { return m_pressed; }
 
+        // The hint bar's text: the hint of the hovered control while it is shown, empty when there is none or
+        // hints are off. Off, hovering still highlights; only the bar stays empty.
+        [[nodiscard]] std::string_view hintText() const noexcept;
+        void setHintsEnabled(bool enabled) noexcept { m_hintsEnabled = enabled; }
+
     private:
         ControlId add(ControlKind kind, Box box, ControlId parent);
         void rebuildOrder();
@@ -201,6 +206,7 @@ namespace kr::ui {
         std::vector<ControlId> m_order; // draw order; hit-testing walks it backwards
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;
+        bool m_hintsEnabled = true;
         platform::MouseButton m_pressedButton = platform::MouseButton::Left;
     };
 

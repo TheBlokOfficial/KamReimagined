@@ -158,6 +158,23 @@ TEST_CASE("the whole panel column belongs to the UI, the map does not", "[game][
     CHECK_FALSE(panel.update(input).captured);
 }
 
+TEST_CASE("the hint bar is empty while a troop direction is being chosen", "[game][panel]") {
+    PanelUi panel = makePanel();
+    panel.relayout(kTall);
+    Input input;
+
+    frame(input, 30, 380); // over the first tab
+    static_cast<void>(panel.update(input));
+    CHECK(panel.tree().hintText() == "hint 102");
+
+    static_cast<void>(panel.update(input, false));
+    CHECK(panel.tree().hintText().empty());
+    CHECK(panel.tree().hovered() == panel.tab(0)); // the highlight stays
+
+    static_cast<void>(panel.update(input));
+    CHECK(panel.tree().hintText() == "hint 102");
+}
+
 TEST_CASE("a tab is clicked with either button and an empty part of the panel is not a tab",
           "[game][panel]") {
     PanelUi panel = makePanel();
