@@ -1,11 +1,14 @@
 // The group page's rules (ADR-0010 point 8, docs/research/kam-remake/gui-unit-panel.md Q1-Q2): the click
 // multipliers, which buttons work, the shortcuts and a disabled button ignoring the mouse.
 
+#include <kr/data/libx_file.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/ui/army_panel.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <vector>
 
 using kr::platform::Input;
 using kr::platform::Key;
@@ -133,6 +136,17 @@ TEST_CASE("armyKeyAction: a disabled button's key and the keypad's plus and minu
     CHECK_FALSE(armyKeyAction(input, model(true, 5)));
     tap(input, Key::X, kNone); // storm: no order yet
     CHECK_FALSE(armyKeyAction(input, model(true, 5)));
+}
+
+TEST_CASE("the page's hints: the key in place of the text's %s, else as a (' ') suffix", "[ui][army]") {
+    // The texts of r16397's text.eng.libx (gui-unit-panel.md Q2).
+    const kr::data::LocalizedTexts texts(std::vector<kr::data::TextLibrary>{kr::data::parseLibx(
+        "622:Halt troop\n624:Separate troop (%s). Separate one unit from troop (Ctrl + %s)\n")});
+    kr::ui::UiTree tree{kr::ui::UiAssets{}};
+    const kr::ui::ArmyPanel page(tree, texts);
+    CHECK(tree.control(page.button(ArmyButton::Stop)).hint == "Halt troop ('H')");
+    CHECK(tree.control(page.button(ArmyButton::Split)).hint ==
+          "Separate troop (S). Separate one unit from troop (Ctrl + S)");
 }
 
 TEST_CASE("the page: an enabled button clicks, a disabled one ignores the mouse", "[ui][army]") {

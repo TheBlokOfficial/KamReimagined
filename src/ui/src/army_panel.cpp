@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 
 namespace kr::ui {
 
@@ -25,6 +26,21 @@ namespace kr::ui {
         bool isRightButton(platform::MouseButton button, const platform::Modifiers& modifiers) noexcept {
             return button == platform::MouseButton::Right ||
                    (button == platform::MouseButton::Left && modifiers.alt);
+        }
+
+        // A text that names its key itself (split's "Separate troop (%s) ... (Ctrl + %s)") gets the key in
+        // place of every %s; any other gets the ` ('<key>')` suffix.
+        std::string hintWithKey(std::string text, char key) {
+            constexpr std::string_view kSlot = "%s";
+            bool named = false;
+            for (std::size_t at = text.find(kSlot); at != std::string::npos; at = text.find(kSlot, at + 1)) {
+                text.replace(at, kSlot.size(), 1, key);
+                named = true;
+            }
+            if (!named) {
+                text += std::string(" ('") + key + "')";
+            }
+            return text;
         }
 
     }
@@ -96,7 +112,7 @@ namespace kr::ui {
         tree.control(m_activity).wrap = true;
         for (const ArmyButtonSpec& spec : kArmyButtons) {
             const ControlId id = tree.addButton(spec.box, tree.gui(spec.sprite), m_page);
-            tree.control(id).hint = texts.text(spec.hintText) + " ('" + spec.keyName + "')";
+            tree.control(id).hint = hintWithKey(texts.text(spec.hintText), spec.keyName);
             m_buttons[static_cast<std::size_t>(spec.kind)] = id;
         }
         m_stack =

@@ -94,9 +94,9 @@ namespace kr::ui {
         return 180 - textWidth > 0 ? 180 - textWidth : 0;
     }
 
-    // Rows per click (Remake's GetMultiplicator with step 5): Ctrl is ignored and Alt + left is the right
-    // button; then left 1, right 5, Shift + left 25, Shift + right 125, anything else (the middle button,
-    // Alt + right) 0.
+    // Units per row added or removed per click (Remake's GetMultiplicator with step 5): Ctrl is ignored and
+    // Alt + left is the right button; then left 1, right 5, Shift + left 25, Shift + right 125, anything else
+    // (the middle button, Alt + right) 0.
     [[nodiscard]] int armyMultiplier(platform::MouseButton button,
                                      const platform::Modifiers& modifiers) noexcept;
 
@@ -119,7 +119,8 @@ namespace kr::ui {
     public:
         // An empty page, to be replaced by one built when its place in the tree's draw order comes.
         ArmyPanel() = default;
-        // Adds the page (hidden) to `tree`. Hints are the button's text and ` ('<key>')`.
+        // Adds the page (hidden) to `tree`. Hints are the button's text and ` ('<key>')`, or the text with
+        // the key in place of its %s (split's hint names the key twice).
         ArmyPanel(UiTree& tree, const data::LocalizedTexts& texts);
 
         // Puts the page's origin at (x, y) of the window.
