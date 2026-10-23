@@ -406,7 +406,11 @@ namespace kr::platform {
         if (glfwGetWindowAttrib(m_impl->handle, GLFW_FOCUSED) == GLFW_FALSE) {
             return;
         }
-        m_impl->confineInset = std::max(*inset, 0);
+        const int clamped = std::max(*inset, 0);
+        if (m_impl->confineInset == clamped) {
+            return; // pollEvents already re-applies it each frame
+        }
+        m_impl->confineInset = clamped;
         m_impl->applyConfinement();
     }
 
