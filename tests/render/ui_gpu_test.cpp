@@ -1,5 +1,5 @@
-// GPU test of the UI pass: a rectangle and a sprite land on the expected pixels at UI scale 1 and 2. Same GL
-// rules as terrain_gpu_test.cpp.
+// GPU test of the UI pass: a rectangle and a sprite land on the expected pixels. Same GL rules as
+// terrain_gpu_test.cpp.
 
 #include "gpu_test_support.hpp"
 
@@ -63,7 +63,7 @@ namespace {
 
 }
 
-TEST_CASE("the UI pass draws a rectangle and a sprite scaled by S", "[render][gpu]") {
+TEST_CASE("the UI pass draws a rectangle and a sprite 1:1", "[render][gpu]") {
     auto window = createWindowOrSkip();
     constexpr Viewport kBuffer{64, 48};
     OffscreenTarget target(kBuffer);
@@ -84,29 +84,26 @@ TEST_CASE("the UI pass draws a rectangle and a sprite scaled by S", "[render][gp
     sprite.y = 5;
     list.sprite(sprite);
 
-    for (const int scale : {1, 2}) {
-        INFO("scale " << scale);
-        const auto pixels = target.renderWith([&] { renderer.draw(list, kBuffer, scale); });
-        const auto red = [&](int x, int y) {
-            const Pixel p = pixelAt(pixels, kBuffer, x, y);
-            return p.r == 255 && p.g == 0 && p.b == 0;
-        };
-        const auto green = [&](int x, int y) {
-            const Pixel p = pixelAt(pixels, kBuffer, x, y);
-            return p.r == 0 && p.g == 200 && p.b == 0;
-        };
-        // Rectangle: logical (2, 3) 4 x 2 covers screen [2S, 6S) x [3S, 5S).
-        CHECK(red(2 * scale, 3 * scale));
-        CHECK(red(6 * scale - 1, 5 * scale - 1));
-        CHECK(isMagenta(pixelAt(pixels, kBuffer, 6 * scale, 3 * scale)));
-        CHECK(isMagenta(pixelAt(pixels, kBuffer, 2 * scale - 1, 3 * scale)));
-        CHECK(isMagenta(pixelAt(pixels, kBuffer, 2 * scale, 5 * scale)));
-        // Sprite: 3 x 2 texels at logical (10, 5), each an S x S block.
-        CHECK(green(10 * scale, 5 * scale));
-        CHECK(green(13 * scale - 1, 7 * scale - 1));
-        CHECK(isMagenta(pixelAt(pixels, kBuffer, 13 * scale, 5 * scale)));
-        CHECK(isMagenta(pixelAt(pixels, kBuffer, 10 * scale, 7 * scale)));
-    }
+    const auto pixels = target.renderWith([&] { renderer.draw(list, kBuffer); });
+    const auto red = [&](int x, int y) {
+        const Pixel p = pixelAt(pixels, kBuffer, x, y);
+        return p.r == 255 && p.g == 0 && p.b == 0;
+    };
+    const auto green = [&](int x, int y) {
+        const Pixel p = pixelAt(pixels, kBuffer, x, y);
+        return p.r == 0 && p.g == 200 && p.b == 0;
+    };
+    // Rectangle: (2, 3) 4 x 2 covers [2, 6) x [3, 5).
+    CHECK(red(2, 3));
+    CHECK(red(5, 4));
+    CHECK(isMagenta(pixelAt(pixels, kBuffer, 6, 3)));
+    CHECK(isMagenta(pixelAt(pixels, kBuffer, 1, 3)));
+    CHECK(isMagenta(pixelAt(pixels, kBuffer, 2, 5)));
+    // Sprite: 3 x 2 texels at (10, 5), one pixel each.
+    CHECK(green(10, 5));
+    CHECK(green(12, 6));
+    CHECK(isMagenta(pixelAt(pixels, kBuffer, 13, 5)));
+    CHECK(isMagenta(pixelAt(pixels, kBuffer, 10, 7)));
 }
 
 TEST_CASE("the UI pass stretches a sprite and keeps its sampling inside the sprite", "[render][gpu]") {
@@ -128,9 +125,9 @@ TEST_CASE("the UI pass stretches a sprite and keeps its sampling inside the spri
     whole.sprite = renderer.atlas().gui(3);
     whole.x = 2;
     whole.y = 2;
-    whole.drawWidth = 8; // twice the native size: each texel two logical pixels wide
+    whole.drawWidth = 8; // twice the native size: each texel two pixels wide
     whole.drawHeight = 4;
-    kr::render::UiSprite part = whole; // the middle texels 1 and 2 over 4 x 2 logical pixels
+    kr::render::UiSprite part = whole; // the middle texels 1 and 2 over 4 x 2 pixels
     part.y = 10;
     part.drawWidth = 4;
     part.drawHeight = 2;
@@ -143,21 +140,18 @@ TEST_CASE("the UI pass stretches a sprite and keeps its sampling inside the spri
     list.sprite(part);
     list.sprite(past);
 
-    for (const int scale : {1, 2}) {
-        INFO("scale " << scale);
-        const auto pixels = target.renderWith([&] { renderer.draw(list, kBuffer, scale); });
-        const auto greenAt = [&](int x, int y) { return pixelAt(pixels, kBuffer, x * scale, y * scale).g; };
-        // Logical pixel offsets 0..7 of the stretched sprite fall on texels 0, 0, 1, 1, 2, 2, 3, 3.
-        for (int dx = 0; dx < 8; ++dx) {
-            CHECK(greenAt(2 + dx, 2) == 50 * (dx / 2 + 1));
-        }
-        CHECK(greenAt(2 + 8, 2) == 0); // the cleared background, magenta, has no green
-        for (int dx = 0; dx < 4; ++dx) {
-            CHECK(greenAt(2 + dx, 10) == 100 + 50 * (dx / 2));
-        }
-        const int expected[4] = {150, 200, 200, 200};
-        for (int dx = 0; dx < 4; ++dx) {
-            CHECK(greenAt(2 + dx, 20) == expected[dx]);
-        }
+    const auto pixels = target.renderWith([&] { renderer.draw(list, kBuffer); });
+    const auto greenAt = [&](int x, int y) { return pixelAt(pixels, kBuffer, x, y).g; };
+    // Pixel offsets 0..7 of the stretched sprite fall on texels 0, 0, 1, 1, 2, 2, 3, 3.
+    for (int dx = 0; dx < 8; ++dx) {
+        CHECK(greenAt(2 + dx, 2) == 50 * (dx / 2 + 1));
+    }
+    CHECK(greenAt(2 + 8, 2) == 0); // the cleared background, magenta, has no green
+    for (int dx = 0; dx < 4; ++dx) {
+        CHECK(greenAt(2 + dx, 10) == 100 + 50 * (dx / 2));
+    }
+    const int expected[4] = {150, 200, 200, 200};
+    for (int dx = 0; dx < 4; ++dx) {
+        CHECK(greenAt(2 + dx, 20) == expected[dx]);
     }
 }

@@ -202,28 +202,21 @@ TEST_CASE("parseCommandLine reads --smooth-units, off by default", "[game][cli]"
     CHECK(*result.options.maxFrames == 2);
 }
 
-TEST_CASE("parseCommandLine reads --ui-scale, --lang, --hand and --terrain-editor", "[game][cli]") {
+TEST_CASE("parseCommandLine reads --lang, --hand and --terrain-editor", "[game][cli]") {
     const auto defaults = parse({});
-    CHECK_FALSE(defaults.options.uiScale.has_value());
     CHECK(defaults.options.language == "pol");
     CHECK_FALSE(defaults.options.hand.has_value());
     CHECK_FALSE(defaults.options.terrainEditor);
 
-    const auto result = parse({"--ui-scale", "2", "--lang", "eng", "--hand", "26", "--terrain-editor"});
+    const auto result = parse({"--lang", "eng", "--hand", "26", "--terrain-editor"});
     REQUIRE(result.ok());
-    CHECK(result.options.uiScale == 2);
     CHECK(result.options.language == "eng");
     CHECK(result.options.hand == 26);
     CHECK(result.options.terrainEditor);
     CHECK(parse({"--hand", "0"}).options.hand == 0);
 }
 
-TEST_CASE("parseCommandLine rejects a bad --ui-scale, --lang and --hand", "[game][cli]") {
-    for (const std::string_view scale : {"", "0", "-1", "1.5", "2x", "65"}) {
-        INFO("--ui-scale '" << scale << "'");
-        CHECK_FALSE(parse({"--ui-scale", scale}).ok());
-    }
-    CHECK_FALSE(parse({"--ui-scale"}).ok());
+TEST_CASE("parseCommandLine rejects a bad --lang and --hand", "[game][cli]") {
     CHECK_FALSE(parse({"--lang"}).ok());
     CHECK_FALSE(parse({"--lang", ""}).ok());
     for (const std::string_view hand : {"", "-1", "27", "1e1", "x"}) {

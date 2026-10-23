@@ -13,8 +13,8 @@
 namespace kr::render {
 
     // What the UI wants on screen in one frame, as plain data the `ui` module fills and UiRenderer draws; it
-    // knows nothing of GL (ADR-0010 pkt 1). Coordinates are logical pixels, y down, from the top-left corner
-    // of the frame; the renderer multiplies them by the UI scale S (pkt 3). Commands draw in list order.
+    // knows nothing of GL (ADR-0010 pkt 1). Coordinates are framebuffer pixels, y down, from the top-left
+    // corner of the frame (the UI is 1:1, ADR-0010). Commands draw in list order.
 
     // Straight-alpha colour, channels 0..1.
     struct UiColor {
@@ -49,12 +49,11 @@ namespace kr::render {
         friend bool operator==(const UiTexelRect&, const UiTexelRect&) = default;
     };
 
-    // `sprite` at (x, y), nearest-sampled, each destination pixel of the logical size an S x S block. Not
-    // `tiled`: `source` (the whole sprite when empty) is stretched to drawWidth x drawHeight, 0 meaning the
-    // size of the source in texels, so the default is the native size and one texel is an S x S block. With
-    // `tiled` the logical rectangle width x height is filled with native-size copies from its top-left
-    // corner and clipped at its edges; source, drawWidth and drawHeight are ignored. Sampling never leaves
-    // the sprite's own rectangle of the atlas page.
+    // `sprite` at (x, y), nearest-sampled. Not `tiled`: `source` (the whole sprite when empty) is stretched
+    // to drawWidth x drawHeight, 0 meaning the size of the source in texels, so the default is the native
+    // size and one texel is one pixel. With `tiled` the rectangle width x height is filled with native-size
+    // copies from its top-left corner and clipped at its edges; source, drawWidth and drawHeight are
+    // ignored. Sampling never leaves the sprite's own rectangle of the atlas page.
     struct UiSprite {
         UiSpriteId sprite = kNoUiSprite;
         std::int32_t x = 0;
@@ -84,7 +83,7 @@ namespace kr::render {
     };
 
     // One character: a texel rectangle of a font page (an index in UiRenderer::setFontPages) drawn with its
-    // top-left corner at (x, y), each texel an S x S block.
+    // top-left corner at (x, y), each texel one pixel.
     struct UiGlyph {
         std::uint32_t page = 0;
         std::int32_t srcX = 0;
@@ -110,10 +109,9 @@ namespace kr::render {
         friend bool operator==(const UiRect&, const UiRect&) = default;
     };
 
-    // A line one logical pixel (S screen pixels) thick, so a bevel's edges leave no unpainted strip at S >=
-    // 2: the row (horizontal) or column (vertical) of logical point (x0, y0), running between the two ends
-    // given in either order, the larger one exclusive. Axis-aligned only (bevel edges): other lines draw
-    // nothing.
+    // A line one pixel thick: the row (horizontal) or column (vertical) of point (x0, y0), running between
+    // the two ends given in either order, the larger one exclusive. Axis-aligned only (bevel edges): other
+    // lines draw nothing.
     struct UiLine {
         std::int32_t x0 = 0;
         std::int32_t y0 = 0;
@@ -125,8 +123,7 @@ namespace kr::render {
         friend bool operator==(const UiLine&, const UiLine&) = default;
     };
 
-    // A convex quadrilateral (the chamfered edges of a 3D button) with corners in order around it; corners
-    // scale, the edges rasterise in screen pixels.
+    // A convex quadrilateral (the chamfered edges of a 3D button) with corners in order around it.
     struct UiPoint {
         std::int32_t x = 0;
         std::int32_t y = 0;
@@ -141,7 +138,7 @@ namespace kr::render {
         friend bool operator==(const UiQuad&, const UiQuad&) = default;
     };
 
-    // Clips later commands to the intersection of this rectangle (logical pixels) with the enclosing scissor.
+    // Clips later commands to the intersection of this rectangle with the enclosing scissor.
     struct UiPushScissor {
         std::int32_t x = 0;
         std::int32_t y = 0;

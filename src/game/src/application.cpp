@@ -23,8 +23,8 @@
 #include <kr/game/application.hpp>
 #include <kr/game/data_file_policy.hpp>
 #include <kr/game/original_map.hpp>
+#include <kr/game/panel_layout.hpp>
 #include <kr/game/terrain_editor.hpp>
-#include <kr/game/ui_scale.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
@@ -59,8 +59,6 @@ namespace kr::game {
         constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
         static_assert(kMaxMapEdge <= sim::Terrain::kMaxEdge,
                       "--map-size must stay inside the simulation's maps");
-        // Far above any window (an 8K framebuffer gives S = 7); only keeps the value an int.
-        constexpr std::int64_t kMaxUiScaleOption = 64;
 
         std::optional<std::int64_t> parsePositive(std::string_view text) noexcept {
             std::int64_t value = 0;
@@ -591,21 +589,10 @@ namespace kr::game {
             return first;
         }
 
-        // Where the world and the UI go in a framebuffer: S and the map view right of the 224 * S px panel.
-        // Without UI the world has the whole window.
-        struct FrameLayout {
-            int scale = 1;
-            MapRect map;
-            bool scaleClamped = false; // --ui-scale was cut
-        };
-
-        FrameLayout makeLayout(platform::FramebufferSize framebuffer, bool hasUi,
-                               std::optional<int> requestedScale) {
-            if (!hasUi) {
-                return {1, mapRect(framebuffer), false};
-            }
-            const UiScaleResult scale = uiScale(framebuffer.width, framebuffer.height, requestedScale);
-            return {scale.scale, mapRect(framebuffer, kPanelWidth * scale.scale), scale.clamped};
+        // Where the world goes in a framebuffer: the map view right of the 224 px panel. Without UI the world
+        // has the whole window.
+        MapRect makeMapRect(platform::FramebufferSize framebuffer, bool hasUi) {
+            return hasUi ? mapRect(framebuffer, kPanelWidth) : mapRect(framebuffer);
         }
 
         class Application {
@@ -614,8 +601,8 @@ namespace kr::game {
                         std::optional<GameUi> ui, const GameInput::Options& inputOptions)
                 : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
                   m_session(std::move(session)), m_ui(std::move(ui)),
-                  m_layout(makeLayout(m_window.framebufferSize(), m_ui.has_value(), options.uiScale)),
-                  m_input(m_session.world().terrainView(), m_layout.map, inputOptions) {}
+                  m_map(makeMapRect(m_window.framebufferSize(), m_ui.has_value())),
+                  m_input(m_session.world().terrainView(), m_map, inputOptions) {}
 
             int run() {
                 std::int64_t previousNs = m_clock.nowNs();
@@ -633,12 +620,12 @@ namespace kr::game {
                         m_window.requestClose();
                     }
                     m_input.update(input, static_cast<float>(elapsedNs) * 1.0e-9F,
-                                   m_session.world().terrainView(), m_layout.map);
+                                   m_session.world().terrainView(), m_map);
                     if (m_session.advance(elapsedNs, [this] { return m_input.commandForTick(); })) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
                     if (m_ui) {
-                        m_ui->showCursor(m_window, cursorKind(input), m_layout.scale);
+                        m_ui->showCursor(m_window, cursorKind(input));
                     }
 
                     render();
@@ -661,20 +648,13 @@ namespace kr::game {
                        std::to_string(version.minor) + "." + std::to_string(version.patch);
             }
 
-            // S and the map view of this frame, from the framebuffer as it is after polling the events.
+            // The map view of this frame, from the framebuffer as it is after polling the events.
             void updateLayout() {
                 const platform::FramebufferSize framebuffer = m_window.framebufferSize();
                 if (framebuffer.width <= 0 || framebuffer.height <= 0) {
-                    return; // minimised: keep the layout, so no false --ui-scale clamp and no cursor rebuild
+                    return; // minimised: keep the map view
                 }
-                m_layout = makeLayout(framebuffer, m_ui.has_value(), m_options.uiScale);
-                if (m_layout.scaleClamped && m_layout.scale != m_warnedScale) {
-                    m_warnedScale = m_layout.scale;
-                    std::fprintf(stderr,
-                                 "warning: --ui-scale %d would leave the window below %dx%d logical pixels; "
-                                 "using %d\n",
-                                 *m_options.uiScale, kUiMinLogicalWidth, kUiMinLogicalHeight, m_layout.scale);
-                }
+                m_map = makeMapRect(framebuffer, m_ui.has_value());
             }
 
             // Drag while the middle button moves the map, a scroll arrow at a window edge, else the arrow.
@@ -682,8 +662,7 @@ namespace kr::game {
                 if (m_input.camera().dragging) {
                     return CursorKind::Drag;
                 }
-                const render::Viewport window{m_layout.map.x + m_layout.map.size.width,
-                                              m_layout.map.size.height};
+                const render::Viewport window{m_map.x + m_map.size.width, m_map.size.height};
                 return edgeScrollCursor(edgeScroll(input, window));
             }
 
@@ -693,10 +672,10 @@ namespace kr::game {
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
-                    m_session.draw(m_layout.map, m_input.camera().terrainCamera(), m_input.hover());
+                    m_session.draw(m_map, m_input.camera().terrainCamera(), m_input.hover());
                     // After the world, with its own whole-window viewport.
                     if (m_ui) {
-                        m_ui->draw({size.width, size.height}, m_layout.scale);
+                        m_ui->draw({size.width, size.height});
                     }
                 }
             }
@@ -707,8 +686,7 @@ namespace kr::game {
             TitleStats m_title;
             GameSession m_session;
             std::optional<GameUi> m_ui; // empty: a UI file is missing, the world has the whole window
-            FrameLayout m_layout;       // S and the map view, set every frame
-            int m_warnedScale = 0;
+            MapRect m_map;              // the map view, set every frame
             GameInput m_input;
         };
 
@@ -842,18 +820,6 @@ namespace kr::game {
             }
             if (arg == "--terrain-editor") {
                 result.options.terrainEditor = true;
-                continue;
-            }
-            if (arg == "--ui-scale") {
-                const auto scale = hasValue ? parsePositive(args[++i]) : std::nullopt;
-                if (!scale || *scale > kMaxUiScaleOption) {
-                    result.error = "--ui-scale needs an integer in 1.." + std::to_string(kMaxUiScaleOption);
-                    if (hasValue) {
-                        result.error += ", got '" + std::string(args[i]) + "'";
-                    }
-                    return result;
-                }
-                result.options.uiScale = static_cast<int>(*scale);
                 continue;
             }
             if (arg == "--lang") {

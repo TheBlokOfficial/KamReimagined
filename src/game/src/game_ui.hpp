@@ -45,10 +45,10 @@ namespace kr::game {
                                                        std::string_view language);
 
     // Panel backgrounds of the side panel (gui-gameplay-layout.md 1.1; numbers in kr/game/panel_layout.hpp),
-    // for a framebuffer `framebufferHeight` pixels tall at scale `scale`: sprite 407 at the top, the swords
-    // 554 below it when the logical height is at least 750, and 404 tiled down to the window's bottom.
+    // for a framebuffer `framebufferHeight` pixels tall: sprite 407 at the top, the swords 554 below it when
+    // the height is at least 750, and 404 tiled down to the window's bottom.
     void addPanelBackground(render::UiDrawList& list, const render::UiAtlasMap& atlas,
-                            std::int32_t framebufferHeight, std::int32_t scale);
+                            std::int32_t framebufferHeight);
 
     class GameUi {
     public:
@@ -58,10 +58,10 @@ namespace kr::game {
                                                           std::span<const data::RxxSprite> houses);
 
         // Draws the UI over the whole framebuffer after the world; sets its own viewport.
-        void draw(render::Viewport framebuffer, std::int32_t scale);
+        void draw(render::Viewport framebuffer);
 
-        // Shows `kind` as the window's cursor. The set is built for `scale` and rebuilt when it changes.
-        void showCursor(platform::Window& window, CursorKind kind, std::int32_t scale);
+        // Shows `kind` as the window's cursor. The set is built on the first call.
+        void showCursor(platform::Window& window, CursorKind kind);
 
         [[nodiscard]] const data::FntxFont& font(UiFont font) const noexcept {
             return m_fonts[static_cast<std::size_t>(font)];
@@ -76,17 +76,17 @@ namespace kr::game {
     private:
         GameUi(render::UiRenderer renderer, UiAssets assets);
 
-        void buildCursors(platform::Window& window, std::int32_t scale);
+        void buildCursors(platform::Window& window);
 
         render::UiRenderer m_renderer;
         render::UiDrawList m_list; // reused every frame
         std::array<data::FntxFont, kUiFontCount> m_fonts;
         std::array<std::uint32_t, kUiFontCount> m_fontFirstPage{};
         data::LocalizedTexts m_texts;
-        // The sprites of the cursors, kept to rebuild them for another scale.
+        // The sprites of the cursors, kept until the window exists to build them on the first showCursor.
         std::array<data::RxxSprite, kCursorKindCount> m_cursorSprites;
         std::array<platform::CursorHandle, kCursorKindCount> m_cursors{};
-        std::int32_t m_cursorScale = 0; // 0: not built yet
+        bool m_cursorsBuilt = false;
         std::optional<CursorKind> m_shownCursor;
     };
 

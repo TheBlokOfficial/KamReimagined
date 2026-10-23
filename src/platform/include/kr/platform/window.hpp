@@ -60,8 +60,7 @@ namespace kr::platform {
         void swapBuffers() noexcept;
 
         // OS cursors. The window owns them (released at the latest with the window); a handle stays unique,
-        // so a destroyed one is simply ignored later. Scaling to the UI scale and caching per scale is the
-        // caller's job.
+        // so a destroyed one is simply ignored later. The image is shown at its own size, unscaled.
         // Invalid handle on a bad image (size mismatch, non-positive size) or a GLFW failure.
         [[nodiscard]] CursorHandle createCursor(const CursorImage& image);
         void setCursor(CursorHandle cursor) noexcept; // unknown or destroyed handle: no change

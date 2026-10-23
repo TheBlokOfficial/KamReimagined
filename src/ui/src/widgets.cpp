@@ -54,7 +54,7 @@ namespace kr::ui {
         }
 
         // WriteBevel: a black fill one pixel inside the box, a dark left/top edge and a bright right/bottom
-        // edge that brightens what is behind it, all one logical pixel thick.
+        // edge that brightens what is behind it, all one pixel thick.
         void drawBevel(render::UiDrawList& list, Box box, float edgeAlpha, float backAlpha) {
             if (box.width < 0 || box.height < 0) {
                 return;
@@ -226,7 +226,7 @@ namespace kr::ui {
         return kNoControl;
     }
 
-    UiUpdate UiTree::update(const platform::Input& input, int scale) {
+    UiUpdate UiTree::update(const platform::Input& input) {
         using platform::MouseButton;
         UiUpdate result;
         if (input.focusLost()) {
@@ -234,10 +234,9 @@ namespace kr::ui {
         }
         const bool pressBefore = m_pressed != kNoControl;
 
-        const int divisor = std::max(scale, 1);
         const platform::PointerPosition pointer = input.pointer();
-        m_hovered = input.pointerInside() ? hitTest(static_cast<int>(std::floor(pointer.x)) / divisor,
-                                                    static_cast<int>(std::floor(pointer.y)) / divisor)
+        m_hovered = input.pointerInside() ? hitTest(static_cast<int>(std::floor(pointer.x)),
+                                                    static_cast<int>(std::floor(pointer.y)))
                                           : kNoControl;
 
         for (const MouseButton button : {MouseButton::Left, MouseButton::Right}) {
@@ -452,7 +451,7 @@ namespace kr::ui {
         }
     }
 
-    void UiTree::draw(render::UiDrawList& list, int logicalHeight) const {
+    void UiTree::draw(render::UiDrawList& list, int windowHeight) const {
         for (const ControlId id : m_order) {
             if (shown(id)) {
                 drawControl(list, id);
@@ -469,7 +468,7 @@ namespace kr::ui {
         }
         const std::string& hint = m_controls[m_hovered].hint;
         const TextSize size = measureText(*source.font, source.atlasSet, hint);
-        const Box bar{kHintX, logicalHeight - (size.height + 2) - 2, size.width + 10, size.height + 2};
+        const Box bar{kHintX, windowHeight - (size.height + 2) - 2, size.width + 10, size.height + 2};
         drawBevel(list, bar, 0.5F, 0.5F);
         drawText(list, FontId::Outline, hint, bar.x + 5, bar.y + 2, {});
     }
