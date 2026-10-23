@@ -626,6 +626,7 @@ namespace kr::game {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
                     m_input.validateSelection(m_session.world());
+                    m_input.march().syncCursor(m_window, m_ui.has_value());
                     if (m_ui) {
                         m_ui->showCursor(m_window, cursorKind(input));
                     }
@@ -687,7 +688,7 @@ namespace kr::game {
                                                        : sim::EntityId<sim::Group>{});
                     // After the world, with its own whole-window viewport.
                     if (m_ui) {
-                        m_ui->draw({size.width, size.height});
+                        m_ui->draw({size.width, size.height}, m_input.march().image());
                     }
                 }
             }

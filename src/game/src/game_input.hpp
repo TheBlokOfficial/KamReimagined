@@ -4,6 +4,7 @@
 #include "map_view.hpp"
 
 #include <kr/game/camera.hpp>
+#include <kr/game/group_march.hpp>
 #include <kr/game/terrain_editor.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/platform/input.hpp>
@@ -35,7 +36,7 @@ namespace kr::game {
         // Once per frame, after input polling. `seconds` is the real frame time; `session` is the match,
         // whose last drawn frame the world step hit-tests. `panel` is the side panel; null without UI.
         void update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
-                    const MapRect& map, const GameSession& session, PanelUi* panel = nullptr);
+                    const MapRect& map, GameSession& session, PanelUi* panel = nullptr);
 
         // A raised or lowered vertex near the top edge changes how far the view may go above it.
         void onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept;
@@ -61,18 +62,24 @@ namespace kr::game {
         // The pointer is over a unit of the local hand in the map and nothing holds the mouse: the Info
         // cursor.
         [[nodiscard]] bool overOwnUnit() const noexcept { return m_overOwnUnit; }
+        [[nodiscard]] GroupMarch& march() noexcept { return m_march; }
+        [[nodiscard]] const GroupMarch& march() const noexcept { return m_march; }
 
     private:
         // The UI step; true when the UI holds the mouse this frame. A click on a tab deselects the group
         // (Remake's SwitchPage); no pages open yet.
         [[nodiscard]] bool updateUi(const platform::Input& input, PanelUi* panel);
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
-                         bool mouseCaptured, const GameSession& session);
+                         bool mouseCaptured, GameSession& session);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
                               bool mouseCaptured);
 
         // Clicking: select the group of a hit warrior of the local hand; the hover cursor follows the hit.
         void updateSelection(const platform::Input& input, const MapRect& map, const GameSession& session);
+        // Right button: the march of the selected group with the choice of its direction; the order it ends
+        // with is enqueued at once (ADR-0010 pkt 2).
+        void updateMarch(const platform::Input& input, const MapRect& map, bool mouseCaptured,
+                         GameSession& session);
 
         // The centre of the pixel under the pointer, in map-rect coordinates; nothing outside the map rect.
         [[nodiscard]] static std::optional<render::ScreenPoint> mapPoint(platform::PointerPosition pointer,
@@ -88,6 +95,7 @@ namespace kr::game {
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
         bool m_overOwnUnit = false;
+        GroupMarch m_march;
     };
 
 }

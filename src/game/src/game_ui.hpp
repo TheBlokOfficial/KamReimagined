@@ -4,6 +4,7 @@
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/game/camera.hpp>
+#include <kr/game/group_march.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/panel_ui.hpp>
 #include <kr/platform/window.hpp>
@@ -56,8 +57,9 @@ namespace kr::game {
         [[nodiscard]] static std::optional<GameUi> create(UiAssets assets,
                                                           std::span<const data::RxxSprite> houses);
 
-        // Draws the UI over the whole framebuffer after the world; sets its own viewport.
-        void draw(render::Viewport framebuffer);
+        // Draws the UI over the whole framebuffer after the world; sets its own viewport. `march` is the
+        // direction image of a group march, drawn last.
+        void draw(render::Viewport framebuffer, const std::optional<MarchImage>& march = std::nullopt);
 
         [[nodiscard]] PanelUi& panel() noexcept { return m_panel; }
 
@@ -89,6 +91,9 @@ namespace kr::game {
         // The sprites of the cursors, kept until the window exists to build them on the first showCursor.
         std::array<data::RxxSprite, kCursorKindCount> m_cursorSprites;
         std::array<platform::CursorHandle, kCursorKindCount> m_cursors{};
+        // The pivots of the direction images (GUI.rxx 511..519), which place them relative to the press
+        // point.
+        std::array<std::array<std::int32_t, 2>, kMarchSpriteCount> m_marchPivots{};
         bool m_cursorsBuilt = false;
         std::optional<CursorKind> m_shownCursor;
     };

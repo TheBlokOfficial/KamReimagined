@@ -23,7 +23,7 @@ namespace kr::game {
     }
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
-                           const MapRect& map, const GameSession& session, PanelUi* panel) {
+                           const MapRect& map, GameSession& session, PanelUi* panel) {
         const bool mouseCaptured = updateUi(input, panel);
         updateWorld(input, terrain, map, mouseCaptured, session);
         updateCameraStep(input, seconds, map, mouseCaptured);
@@ -31,6 +31,9 @@ namespace kr::game {
         // the highlight is drawn with the camera as it is now, so it needs the pick under that one.
         if (!mouseCaptured) {
             m_hover = pickUnderPointer(input.pointer(), terrain, map);
+        }
+        if (m_march.active()) {
+            m_hover = m_march.pick(); // the target stays where the button went down
         }
     }
 
@@ -56,7 +59,7 @@ namespace kr::game {
     }
 
     void GameInput::updateWorld(const platform::Input& input, const sim::TerrainView& terrain,
-                                const MapRect& map, bool mouseCaptured, const GameSession& session) {
+                                const MapRect& map, bool mouseCaptured, GameSession& session) {
         m_hover = mouseCaptured ? std::nullopt : pickUnderPointer(input.pointer(), terrain, map);
         m_overOwnUnit = false;
         if (m_options.terrainEditor) {
@@ -67,6 +70,8 @@ namespace kr::game {
         if (!mouseCaptured) {
             updateSelection(input, map, session);
         }
+        // Also under capture: a choice started in the map ends wherever the button is released.
+        updateMarch(input, map, mouseCaptured, session);
     }
 
     // The hit-test runs on the list of the last drawn frame, so it uses the camera that frame was drawn with:
@@ -85,6 +90,23 @@ namespace kr::game {
             if (const auto selected = selectionFor(world, m_options.localHand, unit)) {
                 m_selection = selected;
             }
+        }
+    }
+
+    void GameInput::updateMarch(const platform::Input& input, const MapRect& map, bool mouseCaptured,
+                                GameSession& session) {
+        std::optional<MarchPress> press;
+        const std::optional<render::ScreenPoint> point = mapPoint(input.pointer(), map);
+        if (point && !mouseCaptured && input.wasPressed(platform::MouseButton::Right)) {
+            const render::PickPoint at =
+                render::screenToPickPoint(m_camera.terrainCamera(), map.size, *point);
+            const sim::TerrainView terrain = session.world().terrainView();
+            press = MarchPress{marchTargetTile(m_hover, at, terrain.width, terrain.height), m_hover,
+                               session.unitAt(at)};
+        }
+        if (const auto order =
+                m_march.update(input, session.world(), m_options.localHand, m_selection, press)) {
+            session.enqueue(m_options.localHand, *order);
         }
     }
 

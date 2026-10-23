@@ -1,0 +1,150 @@
+#include <kr/game/group_march.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace kr::game {
+
+    namespace {
+
+        constexpr std::int32_t kSectorCount = sim::kDirectionCount;
+        constexpr double kSectorDegrees = 360.0 / kSectorCount;
+
+        // Rounds towards minus infinity, so a point left of or above the map falls in the tile before 0.
+        std::int64_t floorDiv(std::int64_t value, std::int64_t divisor) noexcept {
+            const std::int64_t quotient = value / divisor;
+            return (value % divisor != 0 && (value < 0)) ? quotient - 1 : quotient;
+        }
+
+    }
+
+    std::optional<sim::Direction> marchDirection(float dx, float dy) noexcept {
+        const double x = dx;
+        const double y = dy;
+        if (x * x + y * y <= static_cast<double>(kMarchNaRadius) * kMarchNaRadius) {
+            return std::nullopt;
+        }
+        // Degrees clockwise from north: screen y grows downwards.
+        double degrees = std::atan2(x, -y) * 180.0 / std::numbers::pi;
+        if (degrees < 0.0) {
+            degrees += 360.0;
+        }
+        const auto sector =
+            static_cast<std::int32_t>(std::floor((degrees + kSectorDegrees / 2) / kSectorDegrees));
+        return static_cast<sim::Direction>(sector % kSectorCount);
+    }
+
+    std::optional<platform::PointerPosition> marchClampedPointer(platform::PointerPosition origin,
+                                                                 platform::PointerPosition pointer) noexcept {
+        const double dx = static_cast<double>(pointer.x) - origin.x;
+        const double dy = static_cast<double>(pointer.y) - origin.y;
+        const double squared = dx * dx + dy * dy;
+        if (squared <= static_cast<double>(kMarchCircleLimit) * kMarchCircleLimit) {
+            return std::nullopt;
+        }
+        const double scale = kMarchCircleRadius / std::sqrt(squared);
+        return platform::PointerPosition{static_cast<float>(origin.x + dx * scale),
+                                         static_cast<float>(origin.y + dy * scale)};
+    }
+
+    sim::TilePos marchTargetTile(const std::optional<render::TerrainPick>& pick, render::PickPoint point,
+                                 std::int32_t mapWidth, std::int32_t mapHeight) noexcept {
+        if (pick) {
+            return {pick->tileX, pick->tileY};
+        }
+        const auto tile = [](std::int64_t units, std::int32_t size) {
+            return static_cast<std::int32_t>(
+                std::clamp<std::int64_t>(floorDiv(units, render::kPickUnitsPerTile), 0, size - 1));
+        };
+        return {tile(point.x, mapWidth), tile(point.y, mapHeight)};
+    }
+
+    std::optional<sim::OrderGroupWalk> GroupMarch::update(const platform::Input& input,
+                                                          const sim::World& world, std::uint8_t hand,
+                                                          const std::optional<GroupSelection>& selection,
+                                                          const std::optional<MarchPress>& press) {
+        if (!m_active && press && input.wasPressed(platform::MouseButton::Right)) {
+            start(input.pointer(), world, hand, selection, *press);
+        }
+        if (!m_active) {
+            return std::nullopt;
+        }
+        const bool selected = selection && selection->group == m_group && selectionHolds(world, *selection);
+        if (input.focusLost() || input.wasPressed(platform::MouseButton::Left) ||
+            input.wasPressed(platform::MouseButton::Middle) || !selected) {
+            release();
+            return std::nullopt;
+        }
+        const platform::PointerPosition pointer = input.pointer();
+        m_direction = marchDirection(pointer.x - m_origin.x, pointer.y - m_origin.y);
+        if (input.wasReleased(platform::MouseButton::Right) || !input.isDown(platform::MouseButton::Right)) {
+            std::optional<sim::OrderGroupWalk> order;
+            if (world.canGroupWalkTo(m_group, m_target)) {
+                order = sim::OrderGroupWalk{m_group, m_target, m_direction};
+            }
+            release();
+            return order;
+        }
+        m_warp = marchClampedPointer(m_origin, pointer);
+        return std::nullopt;
+    }
+
+    // The sim rejects what the hand may not order (acceptsGroupOrder), as Remake does; the UI only keeps the
+    // choice from starting where it cannot lead to a walk.
+    void GroupMarch::start(platform::PointerPosition origin, const sim::World& world, std::uint8_t hand,
+                           const std::optional<GroupSelection>& selection, const MarchPress& press) {
+        if (!selection || !selectionHolds(world, *selection)) {
+            return;
+        }
+        const sim::Group& group = *world.groups().get(selection->group);
+        if (group.owner != hand) {
+            return;
+        }
+        if (isPickableUnit(world, press.unit) && world.units().get(press.unit)->owner != hand) {
+            return; // an enemy: the attack of the combat ADR
+        }
+        // A target off the map has no lock; canGroupWalkTo rejects it below.
+        const sim::Terrain& terrain = world.terrain();
+        if (terrain.containsTile(press.target.x, press.target.y) &&
+            terrain.lockAt(press.target.x, press.target.y) == sim::TileLock::House) {
+            return;
+        }
+        if (!world.canGroupWalkTo(selection->group, press.target)) {
+            return;
+        }
+        m_active = true;
+        m_group = selection->group;
+        m_target = press.target;
+        m_pick = press.pick;
+        m_direction.reset();
+        m_origin = origin;
+        m_warp.reset();
+    }
+
+    void GroupMarch::release() noexcept {
+        m_active = false;
+        m_pick.reset();
+        m_warp = m_origin;
+    }
+
+    void GroupMarch::syncCursor(platform::Window& window, bool hideCursor) {
+        if (m_warp) {
+            window.setCursorPosition(*m_warp);
+            m_warp.reset();
+        }
+        const bool hidden = m_active && hideCursor;
+        if (hidden != m_cursorHidden) {
+            window.setCursorVisible(!hidden);
+            m_cursorHidden = hidden;
+        }
+    }
+
+    std::optional<MarchImage> GroupMarch::image() const noexcept {
+        if (!m_active) {
+            return std::nullopt;
+        }
+        return MarchImage{marchSprite(m_direction), m_origin};
+    }
+
+}

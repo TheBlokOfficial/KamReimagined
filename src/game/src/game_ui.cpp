@@ -3,6 +3,7 @@
 #include <kr/game/panel_layout.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <utility>
@@ -124,6 +125,13 @@ namespace kr::game {
             }
         }
         m_renderer.setFontPages(pages);
+        for (std::int32_t i = 0; i < kMarchSpriteCount; ++i) {
+            const auto number = static_cast<std::size_t>(kMarchFirstSprite + i);
+            if (number <= assets.gui.size()) {
+                m_marchPivots[static_cast<std::size_t>(i)] = {assets.gui[number - 1].pivotX,
+                                                              assets.gui[number - 1].pivotY};
+            }
+        }
         for (std::size_t i = 0; i < kCursorKindCount; ++i) {
             const auto number = static_cast<std::size_t>(cursorSpec(static_cast<CursorKind>(i)).sprite);
             if (number >= 1 && number <= assets.gui.size()) {
@@ -141,10 +149,18 @@ namespace kr::game {
         return GameUi(std::move(*renderer.renderer), std::move(assets), houses);
     }
 
-    void GameUi::draw(render::Viewport framebuffer) {
+    void GameUi::draw(render::Viewport framebuffer, const std::optional<MarchImage>& march) {
         m_list.clear();
         m_panel.relayout(framebuffer.height);
         m_panel.draw(m_list, framebuffer.height);
+        if (march) {
+            const auto& pivot = m_marchPivots[static_cast<std::size_t>(march->sprite - kMarchFirstSprite)];
+            render::UiSprite image;
+            image.sprite = m_renderer.atlas().gui(march->sprite);
+            image.x = static_cast<std::int32_t>(std::lround(march->at.x)) + pivot[0];
+            image.y = static_cast<std::int32_t>(std::lround(march->at.y)) + pivot[1];
+            m_list.sprite(image);
+        }
         m_renderer.draw(m_list, framebuffer);
     }
 
