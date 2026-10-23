@@ -84,4 +84,6 @@ Encje: [ADR-0002](0002-simulation-core.md) pkt 4–9. Wzorzec: [ADR-0007](0007-h
 - Mapy kampanii pokazują jednostki, oddziały z flagami i zwierzęta na pozycjach z Remake'a.
 - Luki pierwszego kroku, do roadmapy: `SEND_GROUP` i rozkazy, ruch zwierząt, głód, przypisanie obywateli do domów,
   myśli, zaznaczenie, pasek HP.
+- Pomiar na 148 misjach kampanii: 94074 jednostki (w tym 11671 zwierząt), 6392 oddziały; 25 jednostek bez miejsca,
+  9 stoi na kaflach zablokowanych potem przez drogi misji (jak w Remake'u).
 - Zapis jednostek obejmuje akcję i zadanie od początku; ADR ruchu dopisuje pola postępu i warianty akcji.

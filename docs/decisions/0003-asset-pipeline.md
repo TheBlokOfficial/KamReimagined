@@ -37,7 +37,7 @@
 5. **Teren:** importer zachowuje oryginalne kafle (w tym przejścia i klatki animacji) oraz maski; szczegóły w
    [ADR-0004](0004-terrain.md).
 6. **`.rxa` pomijamy.** Klatki interpolowane można odtworzyć później we własnym pipeline.
-7. **Do czasu importera** gra czyta pliki Remake'a w runtime (skrót prototypu, roadmapa „Ustalenia architekta”).
+7. **Do czasu importera** gra czyta pliki Remake'a w runtime (skrót prototypu, [overview.md](../architecture/overview.md), „Ustalenia przekrojowe”).
 
 ## Rozważone alternatywy
 - **Import z oryginalnej instalacji KaM:** wymaga odtworzenia algorytmów packera Remake'a i nie daje dodatków

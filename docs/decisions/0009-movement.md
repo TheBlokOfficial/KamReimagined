@@ -117,4 +117,5 @@ i testami T1–T16: [reviews/movement.md](../design/reviews/movement.md) (dalej 
   użytkownika.
 - Poza tym ADR-em: drogi cywilów i `ReturnToWalkable` (ADR zadań), szturm i atak (ADR walki), zaznaczanie i UI
   rozkazów, kolejka żądań tras i wariant hierarchiczny (wydajność map > 256).
+- Śledzenie celu-jednostki i `AbandonWalk` nie mają dziś wywołującego; wejdą z ADR-em walki.
 - Wycinki implementacji: [roadmapa](../roadmap.md), sekcja „Następna sesja”.

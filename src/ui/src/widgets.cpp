@@ -451,6 +451,13 @@ namespace kr::ui {
         }
     }
 
+    std::string_view UiTree::hintText() const noexcept {
+        if (!m_hintsEnabled || m_hovered == kNoControl || !shown(m_hovered)) {
+            return {};
+        }
+        return m_controls[m_hovered].hint;
+    }
+
     void UiTree::draw(render::UiDrawList& list, int windowHeight) const {
         for (const ControlId id : m_order) {
             if (shown(id)) {
@@ -459,14 +466,14 @@ namespace kr::ui {
         }
         // The hint bar: a static strip near the bottom edge, shown the moment the pointer is over a control
         // that has a hint, drawn above everything.
-        if (m_hovered == kNoControl || !shown(m_hovered) || m_controls[m_hovered].hint.empty()) {
+        const std::string_view hint = hintText();
+        if (hint.empty()) {
             return;
         }
         const UiFont& source = m_assets.fonts[static_cast<std::size_t>(FontId::Outline)];
         if (source.font == nullptr) {
             return;
         }
-        const std::string& hint = m_controls[m_hovered].hint;
         const TextSize size = measureText(*source.font, source.atlasSet, hint);
         const Box bar{kHintX, windowHeight - (size.height + 2) - 2, size.width + 10, size.height + 2};
         drawBevel(list, bar, 0.5F, 0.5F);

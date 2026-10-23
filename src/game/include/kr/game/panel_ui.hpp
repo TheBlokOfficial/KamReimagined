@@ -52,7 +52,8 @@ namespace kr::game {
         // against.
         void showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds);
 
-        // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing.
+        // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing and
+        // the hint bar stays empty (the hover highlight stays).
         [[nodiscard]] PanelUpdate update(const platform::Input& input, bool armyKeys = true);
 
         // Tree order, hint bar last.

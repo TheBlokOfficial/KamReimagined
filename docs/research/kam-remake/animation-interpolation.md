@@ -136,6 +136,11 @@ jeśli opcja wyłączona  LUB id <= 0  LUB id > RXData.Count  LUB Size[id].X == 
 - Drzewa, domy, zwierzęta domowe: bez opóźnienia, `animStep` z licznika globalnego i bieżący `alpha`; domy z regułą `aAnimStep = prev + 1`.
 - Ruch pocisków i myśli analogicznie (flight percent -> klatka + ułamek).
 
+**Propozycja wdrożenia** (status: propozycja w backlogu roadmapy, bez decyzji):
+- Wymaga zmiany [ADR-0003](../../decisions/0003-asset-pipeline.md) pkt 6, który dziś pomija `.rxa` (otwarte pytanie 6).
+- Render: klatka poprzedniego ticku i podklatka `floor(8·alpha)`, fallback na klatkę oryginału.
+- Kolejność: wycinek po W6 (ruch); najpierw zamknąć otwarte pytania 1 i 2 (granice id, układ `interp.dat`).
+
 ## Otwarte pytania
 
 1. Dokładne ID graniczne `.rxx`/`.rxa` w r16397 (czy interpolowane zaczynają się od 9300/260/2100, czy od 10000): wymaga odczytu liczników, binaria poza moimi możliwościami.
