@@ -73,7 +73,7 @@ namespace kr::game {
         [[nodiscard]] std::uint32_t fontFirstPage(UiFont font) const noexcept {
             return m_fontFirstPage[static_cast<std::size_t>(font)];
         }
-        [[nodiscard]] const data::LocalizedTexts& texts() const noexcept { return m_texts; }
+        [[nodiscard]] const data::LocalizedTexts& texts() const noexcept { return m_panel.texts(); }
         [[nodiscard]] const render::UiAtlasMap& atlas() const noexcept { return m_renderer.atlas(); }
 
     private:
@@ -86,8 +86,7 @@ namespace kr::game {
         // On the heap: the widget tree points at the fonts, and GameUi is moved after it is built.
         std::unique_ptr<UiFonts> m_fonts;
         std::array<std::uint32_t, kUiFontCount> m_fontFirstPage{};
-        data::LocalizedTexts m_texts;
-        PanelUi m_panel;
+        PanelUi m_panel; // holds the texts
         // The sprites of the cursors, kept until the window exists to build them on the first showCursor.
         std::array<data::RxxSprite, kCursorKindCount> m_cursorSprites;
         std::array<platform::CursorHandle, kCursorKindCount> m_cursors{};

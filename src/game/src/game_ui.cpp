@@ -115,8 +115,7 @@ namespace kr::game {
 
     GameUi::GameUi(render::UiRenderer renderer, UiAssets assets, std::span<const data::RxxSprite> houses)
         : m_renderer(std::move(renderer)), m_fonts(std::make_unique<UiFonts>(std::move(assets.fonts))),
-          m_texts(std::move(assets.texts)),
-          m_panel(treeAssets(m_renderer.atlas(), assets, houses, *m_fonts), m_texts) {
+          m_panel(treeAssets(m_renderer.atlas(), assets, houses, *m_fonts), std::move(assets.texts)) {
         std::vector<render::UiFontPageImage> pages;
         for (std::size_t i = 0; i < kUiFontCount; ++i) {
             m_fontFirstPage[i] = static_cast<std::uint32_t>(pages.size());

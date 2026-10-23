@@ -61,6 +61,7 @@ namespace kr::game {
         }
 
         [[nodiscard]] const ui::UiTree& tree() const noexcept { return m_tree; }
+        [[nodiscard]] const data::LocalizedTexts& texts() const noexcept { return m_texts; }
         [[nodiscard]] ui::ControlId tab(std::int32_t index) const noexcept {
             return m_tabs[static_cast<std::size_t>(index)];
         }
