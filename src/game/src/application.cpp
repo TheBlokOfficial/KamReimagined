@@ -57,6 +57,9 @@ namespace kr::game {
         constexpr int kInitialWidth = 1280;
         constexpr int kInitialHeight = 720;
         constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
+        // While the map is dragged, KaM Remake keeps the pointer one pixel inside the window, "to fix jump
+        // viewport when drag-scrolling over the window border".
+        constexpr int kDragConfineInset = 1;
         static_assert(kMaxMapEdge <= sim::Terrain::kMaxEdge,
                       "--map-size must stay inside the simulation's maps");
 
@@ -627,6 +630,7 @@ namespace kr::game {
                     }
                     m_input.validateSelection(m_session.world());
                     m_input.march().syncCursor(m_window, m_ui.has_value());
+                    m_window.setCursorConfined(cursorConfinement());
                     if (m_ui) {
                         m_ui->showCursor(m_window, cursorKind(input));
                     }
@@ -663,6 +667,15 @@ namespace kr::game {
                 }
             }
 
+            // The pointer stays in the window for the whole map drag and for a troop direction choice, as in
+            // KaM Remake; the drag keeps it one pixel off the border.
+            [[nodiscard]] std::optional<int> cursorConfinement() const noexcept {
+                if (m_input.camera().dragging) {
+                    return kDragConfineInset;
+                }
+                return m_input.march().active() ? std::optional<int>(0) : std::nullopt;
+            }
+
             // Drag while the middle button moves the map, a scroll arrow at a window edge, Info over a unit
             // of the local hand, else the arrow.
             [[nodiscard]] CursorKind cursorKind(const platform::Input& input) const {
@@ -683,7 +696,9 @@ namespace kr::game {
                 glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
-                    m_session.draw(m_map, m_input.camera().terrainCamera(), m_input.hover(),
+                    // The hover highlight is an editor aid; the original has none.
+                    m_session.draw(m_map, m_input.camera().terrainCamera(),
+                                   m_options.terrainEditor ? m_input.hover() : std::nullopt,
                                    m_input.selection() ? m_input.selection()->group
                                                        : sim::EntityId<sim::Group>{});
                     // After the world, with its own whole-window viewport.

@@ -69,6 +69,14 @@ namespace kr::platform {
         // Hidden only over this window (the pointer is not captured), so the position still tracks and
         // setCursorPosition keeps working.
         void setCursorVisible(bool visible) noexcept;
+        // Keeps the OS pointer inside the window's client area shrunk by `inset` pixels on every side (0 =
+        // the whole area); nullopt frees it. Follows the window when it moves or is resized (re-applied in
+        // pollEvents). Calling again with the current value is cheap, so a caller may simply state the wanted
+        // confinement every frame. Losing the focus drops the request, and a request made while the window is
+        // unfocused is ignored, so the pointer is never held in a window that is not active; the caller asks
+        // again after the focus returns. The window's destruction releases it. Windows only; elsewhere it
+        // does nothing.
+        void setCursorConfined(std::optional<int> inset) noexcept;
         // Warps the OS pointer to a position in framebuffer pixels (converted to window coordinates here) and
         // updates input().pointer() at once. No effect while the window is unfocused.
         void setCursorPosition(PointerPosition position) noexcept;
