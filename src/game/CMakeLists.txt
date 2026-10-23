@@ -1,4 +1,4 @@
-﻿kr_add_module(game
+kr_add_module(game
         DEPS core platform data sim render
         SOURCES
         src/application.cpp

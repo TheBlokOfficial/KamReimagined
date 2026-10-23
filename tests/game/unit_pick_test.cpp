@@ -1,4 +1,4 @@
-﻿#include <kr/game/unit_pick.hpp>
+#include <kr/game/unit_pick.hpp>
 #include <kr/render/sprite_renderer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
