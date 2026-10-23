@@ -49,13 +49,8 @@ namespace kr::ui {
         if (button != platform::MouseButton::Left && button != platform::MouseButton::Right) {
             return 0;
         }
-        // Alt + left becomes the right button; Alt with the right button is a combination Remake maps to
-        // nothing.
-        const bool altLeft = button == platform::MouseButton::Left && modifiers.alt;
-        if (button == platform::MouseButton::Right && modifiers.alt) {
-            return 0;
-        }
-        const bool right = button == platform::MouseButton::Right || altLeft;
+        // Alt + left becomes the right button, and with the right button Remake drops Alt.
+        const bool right = isRightButton(button, modifiers);
         if (modifiers.shift) {
             return right ? 125 : 25;
         }

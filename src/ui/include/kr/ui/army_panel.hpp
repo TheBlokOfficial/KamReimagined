@@ -95,8 +95,8 @@ namespace kr::ui {
     }
 
     // Units per row added or removed per click (Remake's GetMultiplicator with step 5): Ctrl is ignored and
-    // Alt + left is the right button; then left 1, right 5, Shift + left 25, Shift + right 125, anything else
-    // (the middle button, Alt + right) 0.
+    // Alt + left is the right button and Alt + right stays right; then left 1, right 5, Shift + left 25,
+    // Shift + right 125, the middle button 0.
     [[nodiscard]] int armyMultiplier(platform::MouseButton button,
                                      const platform::Modifiers& modifiers) noexcept;
 

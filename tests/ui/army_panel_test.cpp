@@ -52,8 +52,7 @@ namespace {
 
 }
 
-TEST_CASE("armyMultiplier: 1 / 5 / 25 / 125, Alt + left is right, Ctrl is ignored, the rest 0",
-          "[ui][army]") {
+TEST_CASE("armyMultiplier: 1 / 5 / 25 / 125, Alt + left is right, Ctrl is ignored, middle 0", "[ui][army]") {
     using kr::ui::armyMultiplier;
     CHECK(armyMultiplier(MouseButton::Left, kNone) == 1);
     CHECK(armyMultiplier(MouseButton::Right, kNone) == 5);
@@ -62,7 +61,8 @@ TEST_CASE("armyMultiplier: 1 / 5 / 25 / 125, Alt + left is right, Ctrl is ignore
     CHECK(armyMultiplier(MouseButton::Left, kAlt) == 5);
     CHECK(armyMultiplier(MouseButton::Left, kCtrl) == 1);
     CHECK(armyMultiplier(MouseButton::Right, kCtrl) == 5);
-    CHECK(armyMultiplier(MouseButton::Right, kAlt) == 0);
+    // KM_UtilsExt.pas GetMultiplicator: with the right button Alt is dropped.
+    CHECK(armyMultiplier(MouseButton::Right, kAlt) == 5);
     CHECK(armyMultiplier(MouseButton::Middle, kNone) == 0);
 }
 
