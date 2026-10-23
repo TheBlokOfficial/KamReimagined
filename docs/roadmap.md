@@ -64,10 +64,11 @@ Stan: kryterium („teren z oryginalnej mapy wyrenderowany”) spełnione w sesj
   wyjście oddziału z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Zasoby:** jedynym źródłem jest instalacja KaM Remake (zawiera grafikę oryginału i dodatki Remake'a); importer w projekcie buduje z niej paczki przy buildzie, wersja Remake'a zamrożona. Projekt prywatny, bez publikacji. Szczegóły: [ADR-0003](decisions/0003-asset-pipeline.md).
 
-## Następna sesja (26): UI w grze, dokończenie U6b według ADR-0010
+## Następna sesja (27): domknięcia UI
 
-Start: [raport sesji 25](sessions/2026-10-23-ui-u5b-u7.md), „Następne sesje” pkt 1 — gotowe briefy review z poprawkami
-i testów U6b; tabela niżej to stan wycinków.
+Start: [raport sesji 26](sessions/2026-10-23-ui-u6b.md), „Następne sesje” pkt 1. ADR-0010 zrealizowany (U0–U7
+scalone); zostają domknięcia z „Otwarte” i propozycja skali UI w opcjach ([deviations.md](design/deviations.md) #16).
+Tabela niżej to historia wycinków.
 
 Specyfikacja: [ADR-0010](decisions/0010-in-game-ui.md); liczby i testy: [przegląd](design/reviews/ui.md) §2 („Co
 przypiąć testami”) i research `docs/research/kam-remake/gui-*.md`, które implementerzy czytają według briefu. Sesja 22
@@ -85,10 +86,10 @@ sesji 15–16; pkt 4–8 aktualne.
 | U4b ✓ | `ui`: drzewo widgetów, układ w pikselach logicznych, hit-test, stany przycisku, pasek podpowiedzi; testy układu z liczbami | `ui` | U2, U4a | 400 |
 | U5a ✓ / U5b ✓ | U5a: ramka panelu po stronie `game`; U5b: drzewo `ui` w ramce (`PanelUi`), zakładki `bsGame` z podpowiedziami, przechwytywanie kolumny panelu, klik w zakładkę odznacza. Skala S usunięta (S = 1, deviations #15 wycofane) | `game` | U0, U2, U3, U4b | 350 |
 | U6a ✓ | zaznaczanie: `bodyBounds`, hit-test na liście ostatniej klatki, stan zaznaczenia, flaga zaznaczonej grupy, kursor `Info` | `game`, `render` | U5 | 300 |
-| U6b impl. | panel oddziału: model, przyciski, `armyMultiplier`, klawisze, teksty, flaga i zwój; zaimplementowany na `feat/ui-u6b`, czeka na review z poprawkami i testy | `game`, `ui` | U6a | 400 |
+| U6b ✓ | panel oddziału: model, przyciski, `armyMultiplier`, klawisze, teksty, flaga i zwój | `game`, `ui` | U6a | 400 |
 | U7 ✓ | marsz myszą: `World::canGroupWalkTo`, wybór kierunku (`GroupMarch`), rozkaz, ścieżka zwolnienia | `game` | U6a | 250 |
 
-✓ = scalone do `main` (U0–U3 w sesji 23, U4a, U4b, U5a w sesji 24, U5b, U6a, U7 w sesji 25); raport sesji 25: [2026-10-23-ui-u5b-u7.md](sessions/2026-10-23-ui-u5b-u7.md). Każdy wycinek: osobna gałąź `feat/ui-<u>`, `reviewer` przed merge,
+✓ = scalone do `main` (U0–U3 w sesji 23, U4a, U4b, U5a w sesji 24, U5b, U6a, U7 w sesji 25, U6b w sesji 26); raport sesji 26: [2026-10-23-ui-u6b.md](sessions/2026-10-23-ui-u6b.md). Każdy wycinek: osobna gałąź `feat/ui-<u>`, `reviewer` przed merge,
 testy `test-writer`a z przeglądu §2 przy U1, U4a, U4b, U6b, U7. Ocena wyglądu przez użytkownika po U6b.
 
 **Stan po sesji 14:** obecny, ale błędny plik danych naszych reguł (`units.json`, `movement.json`, `overlays.json`,
