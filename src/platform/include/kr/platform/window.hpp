@@ -73,6 +73,15 @@ namespace kr::platform {
         // updates input().pointer() at once. No effect while the window is unfocused.
         void setCursorPosition(PointerPosition position) noexcept;
 
+        // The OS pointer read now, in framebuffer pixels from the window's top-left corner. Unlike
+        // input().pointer() it is valid wherever the pointer is, also outside the window (negative or past
+        // the framebuffer), and needs no event.
+        [[nodiscard]] PointerPosition screenPointer() const noexcept;
+        // The screen the window can pan against, in the same pixels as screenPointer(): the monitor with the
+        // largest share of the window when it is maximised, else the bounding box of all monitors the window
+        // overlaps (KaM Remake's edge scrolling). The window itself when no monitor is known.
+        [[nodiscard]] ScreenBounds screenBounds() const noexcept;
+
     private:
         struct Impl;
         explicit Window(std::unique_ptr<Impl> impl) noexcept;
