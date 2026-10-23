@@ -1,5 +1,6 @@
 #include "game_input.hpp"
 
+#include <kr/game/group_panel.hpp>
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
@@ -24,8 +25,14 @@ namespace kr::game {
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
                            const MapRect& map, GameSession& session, PanelUi* panel) {
-        const bool mouseCaptured = updateUi(input, panel);
+        const std::optional<GroupSelection> before = m_selection;
+        const bool mouseCaptured = updateUi(input, seconds, panel, session);
         updateWorld(input, terrain, map, mouseCaptured, session);
+        // A tab click or a click in the map changed the selection after the page was shown: the page drawn
+        // this frame shows the new one.
+        if (panel != nullptr && m_selection != before) {
+            showSelection(*panel, session, 0.0F);
+        }
         updateCameraStep(input, seconds, map, mouseCaptured);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
         // the highlight is drawn with the camera as it is now, so it needs the pick under that one.
@@ -47,15 +54,37 @@ namespace kr::game {
         }
     }
 
-    bool GameInput::updateUi(const platform::Input& input, PanelUi* panel) {
+    bool GameInput::updateUi(const platform::Input& input, float seconds, PanelUi* panel,
+                             GameSession& session) {
         if (panel == nullptr) {
             return false;
         }
-        const PanelUpdate update = panel->update(input);
+        // The page shows the selection as it is this frame, and its buttons are enabled before the mouse is
+        // tested against them. With the editor there is no selection.
+        showSelection(*panel, session, seconds);
+        const PanelUpdate update = panel->update(input, !m_march.active());
         if (update.tabClicked) {
             m_selection.reset();
         }
+        if (m_selection) {
+            for (const ui::ArmyAction& action : update.army) {
+                if (const auto command = armyCommand(m_selection->group, action)) {
+                    session.enqueue(m_options.localHand, *command);
+                }
+            }
+        }
         return update.captured;
+    }
+
+    void GameInput::showSelection(PanelUi& panel, const GameSession& session, float seconds) {
+        validateSelection(session.world());
+        std::optional<ui::GroupPanelModel> model;
+        if (m_selection) {
+            model =
+                groupPanelModel(session.world(), *m_selection, m_options.localHand,
+                                session.playerColor(session.world().groups().get(m_selection->group)->owner));
+        }
+        panel.showGroup(model, seconds);
     }
 
     void GameInput::updateWorld(const platform::Input& input, const sim::TerrainView& terrain,

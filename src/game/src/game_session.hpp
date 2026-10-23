@@ -44,6 +44,11 @@ namespace kr::game {
         // The players' colours in hand order, which decide the selected flag's colour
         // (render::selectedFlagTeam).
         void setPlayerColors(std::span<const data::Rgb8> colors);
+        // The colour of `hand`, empty for a hand without one.
+        [[nodiscard]] std::optional<data::Rgb8> playerColor(std::uint8_t hand) const noexcept {
+            return hand < m_playerColors.size() ? std::optional<data::Rgb8>(m_playerColors[hand])
+                                                : std::nullopt;
+        }
 
         // Draws the world into `map` of the framebuffer, with `hover` highlighted and the flag of
         // `selectedGroup` (empty: none) in its selection colour. Sets the GL viewport to the map rect, so
