@@ -2,6 +2,16 @@
 #include <kr/platform/window.hpp>
 
 #include <GLFW/glfw3.h>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -173,6 +183,7 @@ namespace kr::platform {
         Impl& operator=(const Impl&) = delete;
 
         ~Impl() {
+            releaseConfinement(); // ClipCursor is process-wide and would outlive the window
             for (GLFWcursor* cursor : cursors) {
                 if (cursor != nullptr) {
                     glfwDestroyCursor(cursor);
@@ -218,7 +229,11 @@ namespace kr::platform {
                 }
             });
             glfwSetWindowFocusCallback(handle, [](GLFWwindow* window, int focused) {
-                of(window).input.onFocusChanged(focused != GLFW_FALSE);
+                Impl& impl = of(window);
+                if (focused == GLFW_FALSE) {
+                    impl.releaseConfinement(); // the caller asks again once the window is focused
+                }
+                impl.input.onFocusChanged(focused != GLFW_FALSE);
             });
             glfwSetScrollCallback(handle, [](GLFWwindow* window, double dx, double dy) {
                 of(window).input.onScroll({static_cast<float>(dx), static_cast<float>(dy)});
@@ -234,6 +249,43 @@ namespace kr::platform {
 
         [[nodiscard]] GLFWcursor* cursorOf(CursorHandle cursor) const noexcept {
             return cursor.id >= 1 && cursor.id <= cursors.size() ? cursors[cursor.id - 1] : nullptr;
+        }
+
+        // The request of setCursorConfined(); empty while the pointer is free. Dropped with the focus.
+        std::optional<int> confineInset;
+
+        // Clips the OS pointer to the client area less the inset; follows a moved or resized window when
+        // called again. An area emptied by the inset (or a minimised window) clips nothing.
+        void applyConfinement() noexcept {
+#ifdef _WIN32
+            if (!confineInset) {
+                return;
+            }
+            const HWND native = glfwGetWin32Window(handle);
+            RECT client{};
+            POINT origin{0, 0};
+            if (native == nullptr || GetClientRect(native, &client) == FALSE ||
+                ClientToScreen(native, &origin) == FALSE) {
+                return;
+            }
+            const RECT area{origin.x + *confineInset, origin.y + *confineInset,
+                            origin.x + client.right - *confineInset,
+                            origin.y + client.bottom - *confineInset};
+            if (area.right > area.left && area.bottom > area.top) {
+                ClipCursor(&area);
+            } else {
+                ClipCursor(nullptr);
+            }
+#endif
+        }
+
+        void releaseConfinement() noexcept {
+#ifdef _WIN32
+            if (confineInset) {
+                ClipCursor(nullptr);
+            }
+#endif
+            confineInset.reset();
         }
     };
 
@@ -281,6 +333,7 @@ namespace kr::platform {
     void Window::pollEvents() {
         m_impl->input.beginFrame();
         glfwPollEvents();
+        m_impl->applyConfinement(); // the window may have moved or been resized
     }
 
     const Input& Window::input() const noexcept {
@@ -341,6 +394,20 @@ namespace kr::platform {
 
     void Window::setCursorVisible(bool visible) noexcept {
         glfwSetInputMode(m_impl->handle, GLFW_CURSOR, visible ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_HIDDEN);
+    }
+
+    void Window::setCursorConfined(std::optional<int> inset) noexcept {
+        if (!inset) {
+            m_impl->releaseConfinement();
+            return;
+        }
+        // Not while unfocused: the pointer then belongs to another window, and the focus loss already dropped
+        // the request.
+        if (glfwGetWindowAttrib(m_impl->handle, GLFW_FOCUSED) == GLFW_FALSE) {
+            return;
+        }
+        m_impl->confineInset = std::max(*inset, 0);
+        m_impl->applyConfinement();
     }
 
     void Window::setCursorPosition(PointerPosition position) noexcept {
