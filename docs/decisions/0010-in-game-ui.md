@@ -44,8 +44,9 @@ szturm, podział, łączenie, karmienie, dźwięk, mgła, menu główne.
      `game` odejmuje `x₀ = 224` od wskaźnika przed pickingiem i hit-testem. Warunek: tła 407/554/404 nie mają
      przezroczystych pikseli poza prostokątem minimapy; sprawdza to test na prawdziwym `GUI.rxx` (U2). Gdy mają,
      świat wraca pod całe okno z przesunięciem środka kamery o `112` (wariant Remake'a).
-   - Przewijanie krawędzią: pas 4 px przy krawędziach **okna**, także nad panelem, bez bramki
-     przechwycenia. Kółko i przeciąganie środkowym: tylko w prostokącie mapy i gdy `ui` nie przechwyciło myszy.
+   - Przewijanie krawędzią: pas 4 px przy krawędziach **ekranu**, nie okna (zmiana w sesji 27, jak Remake:
+     `KM_Viewport.pas:401-431`): pozycja kursora systemowego także poza oknem, przycięta do granic monitora okna
+     zmaksymalizowanego albo prostokąta monitorów, na które okno zachodzi; tylko z fokusem; bez bramki przechwycenia. Kółko i przeciąganie środkowym: tylko w prostokącie mapy i gdy `ui` nie przechwyciło myszy.
    - Kolejność w klatce: `ui.update(input)` → świat (zaznaczanie, rozkazy, hover) → kamera. `ui` przechwytuje mysz,
      gdy kursor jest nad kontrolką albo trwa wciśnięcie zaczęte na kontrolce. Świat dostaje mysz tylko w prostokącie
      mapy i bez przechwycenia; cała kolumna panelu należy do UI. Klawisze: najpierw skróty panelu, potem kamera.
