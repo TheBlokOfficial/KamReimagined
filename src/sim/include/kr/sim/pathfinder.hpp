@@ -51,19 +51,34 @@ namespace kr::sim {
         return 100 * rounded <= goal.distance100;
     }
 
-    // The tiles of a rectangle free of the off-lane cost (ADR-0012 pkt 10); every tile outside it pays.
-    struct LaneMask {
+    // A set of tiles within a rectangle; every tile outside the rectangle is out of the set.
+    struct TileMask {
         TilePos origin;
         std::int32_t width = 0;
         std::int32_t height = 0;
-        std::vector<std::uint8_t> free; // row by row from origin; 1 = no cost
+        std::vector<std::uint8_t> tiles; // row by row from origin; 1 = in the set
 
-        [[nodiscard]] bool isFree(TilePos tile) const noexcept {
+        [[nodiscard]] bool contains(TilePos tile) const noexcept {
             const std::int32_t x = tile.x - origin.x;
             const std::int32_t y = tile.y - origin.y;
             return x >= 0 && y >= 0 && x < width && y < height &&
-                   free[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
-                        static_cast<std::size_t>(x)] != 0;
+                   tiles[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
+                         static_cast<std::size_t>(x)] != 0;
+        }
+    };
+
+    // The tiles free of the off-lane cost (ADR-0012 pkt 10); every other tile pays. Both masks belong to the
+    // group and are shared by its members, so a member's route costs no pass over the whole lane: its lane is
+    // `route` moved by its offset.
+    struct LaneMask {
+        const TileMask* route = nullptr; // the leader's route widened by the lane width
+        const TileMask* fixed = nullptr; // free for every member: around the order tile, reserved tiles
+        TilePos offset;                  // of the member's lane from the leader's route
+        bool corridor = false;           // the leader's route as wide is free too
+
+        [[nodiscard]] bool isFree(TilePos tile) const noexcept {
+            return fixed->contains(tile) || route->contains({tile.x - offset.x, tile.y - offset.y}) ||
+                   (corridor && route->contains(tile));
         }
     };
 
