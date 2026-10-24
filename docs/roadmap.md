@@ -2,14 +2,14 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (32): tryb ruchu alternatywnego, domknięcie
+## Następna sesja (33): implementacja walki, część 2
 
-Stan po sesji 31 ([raport](sessions/2026-10-24-alt-movement-mode.md)): [ADR-0012](decisions/0012-alternative-movement-mode.md)
-Accepted, przełącznik i wszystkie elementy (P2, dowódca na celu, `orderDoneEvery` 3, W2, W1b, R4, F6) na gałęzi
-`claude/ecstatic-ramanujan-bxk364`. Zostaje: code review I2 i I4, testy `test-writer`, poprawki, pomiar na poligonie
-(ADR pkt 13), merge do `main`, ocena w grze. Briefy w raporcie sesji 31.
+Przed nią użytkownik scala gałąź `claude/funny-turing-2tyiji` (sesje 30–32, tryb ruchu alternatywnego) do `main`
+i ocenia tryb w grze. Stan po sesji 32 ([raport](sessions/2026-10-24-alt-movement-closure.md)):
+[ADR-0012](decisions/0012-alternative-movement-mode.md) zaimplementowany, przejrzany, przetestowany i zmierzony; pasy F6
+wyłączone flagą (zator z zamianami W2 przy n=60). Uwagi z gry trafiają do osobnej sesji poprawek trybu.
 
-## Potem: implementacja walki, część 2
+## Walka, część 2
 
 Stan po sesji 29 ([raport](sessions/2026-10-24-combat-impl-1.md)): R1–R4, C0a, C0b na `main`. Start od C1a i C2a od
 nowa; briefy z wąskimi zakresami czytania (cel ≤ ~80k tokenów na wycinek). C11b: bez paska HP jednostki (R4).
