@@ -4,8 +4,10 @@
 // the offending value) on failure, so a reader is a chain of `if (!read...) return failure;`.
 
 #include <kr/data/json.hpp>
+#include <kr/data/unit_types.hpp>
 
 #include <algorithm>
+#include <array>
 #include <concepts>
 #include <cstdint>
 #include <initializer_list>
@@ -135,6 +137,34 @@ namespace kr::data::json_fields {
                                  JsonError& error) {
         JsonValue value;
         return requireMember(object, key, value, error) && readString(value, inQuotes(key), out, error);
+    }
+
+    // Names of UnitGroupType, indexed by the enum value.
+    inline constexpr std::array<std::string_view, kUnitGroupTypeCount> kGroupNames{"melee", "antiHorse",
+                                                                                   "ranged", "mounted"};
+
+    // A string naming one entry of `names`; the entry's index becomes the enum value.
+    template <typename Enum, std::size_t N>
+    bool readName(const JsonValue& value, std::string_view what, const std::array<std::string_view, N>& names,
+                  Enum& out, JsonError& error) {
+        std::string_view name;
+        if (!readString(value, what, name, error)) {
+            return false;
+        }
+        const auto found = std::ranges::find(names, name);
+        if (found == names.end()) {
+            error = value.error(std::string(what) + ": unknown name '" + std::string(name) + "'");
+            return false;
+        }
+        out = static_cast<Enum>(found - names.begin());
+        return true;
+    }
+
+    template <typename Enum, std::size_t N>
+    bool readNameMember(const JsonValue& object, std::string_view key,
+                        const std::array<std::string_view, N>& names, Enum& out, JsonError& error) {
+        JsonValue value;
+        return requireMember(object, key, value, error) && readName(value, inQuotes(key), names, out, error);
     }
 
     // Type keys are referenced from other data files and scripts, so they keep one portable shape:

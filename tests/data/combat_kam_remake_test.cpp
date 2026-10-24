@@ -9,7 +9,6 @@
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
-#include <iostream>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -31,31 +30,13 @@ TEST_CASE("Warrior animation counts and house health follow the real unit.dat an
     INFO(combat.error.toString());
     REQUIRE(combat.ok());
 
-    // Count(Work, dir) / Count(Die, dir) for N NE E SE S SW W NW; the table goes to the combat C0a report.
     const auto traits = kr::data::unitCombatTraitsTable(units.table, dat.file);
     REQUIRE(traits.size() == units.table.types.size());
-    std::cout << "\nunit  group  Count(Work) N..NW  Count(Die) N..NW\n";
-    for (const auto& type : units.table.types) {
-        if (type.kind != kr::data::UnitKind::Warrior) {
-            continue;
-        }
-        const auto& t = traits[type.id];
-        std::cout << type.key << (t.ranged ? " ranged" : t.mounted ? " mounted" : " foot") << "  work";
-        for (const auto count : t.workCount) {
-            std::cout << ' ' << static_cast<int>(count);
-        }
-        std::cout << "  die";
-        for (const auto count : t.dieCount) {
-            std::cout << ' ' << static_cast<int>(count);
-        }
-        std::cout << '\n';
-    }
 
     // combat.json lists as ranged only the types units.json files under the ranged group.
     for (const auto& ranged : combat.rules.ranged.types) {
-        const auto& t = traits[ranged.unitType];
         INFO(units.table.types[ranged.unitType].key);
-        CHECK(t.ranged);
+        CHECK(units.table.types[ranged.unitType].groupType == kr::data::UnitGroupType::Ranged);
     }
 
     const auto houses = kr::data::readHouseDat(fs::path(dir) / "data" / "defines" / "houses.dat");

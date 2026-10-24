@@ -136,11 +136,9 @@ namespace kr::data {
     // Reads `path` from disk and parses it; the error's `file` is set to the path.
     [[nodiscard]] UnitTypesResult readUnitTypes(const std::filesystem::path& path);
 
-    // What combat needs to know about a type beyond its stats (ADR-0011 pkt 5, 13): the group type says
-    // ranged or mounted, unit.dat the length of the work (strike, shot) and die animations per direction.
+    // What combat needs to know about a type beyond its stats (ADR-0011 pkt 5, 13): unit.dat the length of
+    // the work (strike, shot) and die animations per direction. Whether it shoots or rides is its groupType.
     struct UnitCombatTraits {
-        bool ranged = false;
-        bool mounted = false;
         std::array<std::uint8_t, kUnitDirectionCount> workCount{}; // Count(Work, direction)
         std::array<std::uint8_t, kUnitDirectionCount> dieCount{};  // Count(Die, direction)
     };

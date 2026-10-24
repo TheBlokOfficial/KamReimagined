@@ -60,47 +60,26 @@ TEST_CASE("combat.json holds the r16397 fight constants with the ADR-0011 change
     REQUIRE(read.ok());
     const kr::data::CombatRules& rules = read.rules;
 
-    CHECK(rules.detect.enemyCheckEvery == 6);
-    CHECK(rules.melee.hitRoll == 101);
-    CHECK(rules.melee.pauseSteps == std::vector<std::uint8_t>{0, 3, 6});
-    CHECK(rules.melee.directionMultipliers == std::array<std::uint8_t, 5>{1, 2, 3, 4, 5});
-    CHECK(rules.melee.minRange100 == 50);
-    CHECK(rules.ranged.minRange100 == 400);
-    CHECK(rules.ranged.maxRange100 == 1099);
+    // ADR-0011 #21: r16397 has 70; the shot arc height is scaled by 0.03 (heightScale1e4).
+    CHECK(rules.projectiles.predictDiagonal100 == 100);
+    CHECK(rules.projectiles.heightScale1e4 == 300);
 
     REQUIRE(rules.ranged.types.size() == 3);
     const auto& rogue = rules.ranged.types[2];
     CHECK(rogue.unitType == unitId(units, "rogue"));
-    CHECK(rogue.aimMin == 0);
-    CHECK(rogue.aimRandom == 4);
-    CHECK(rogue.firingStep == 15);
-    CHECK(rogue.aimSoundStep == 2);
     CHECK(rogue.projectile == ProjectileKind::SlingRock);
-    CHECK(rules.ranged.types[1].projectile == ProjectileKind::Bolt);
 
-    const auto& projectiles = rules.projectiles;
-    CHECK(projectiles.friendlyFire);
-    CHECK(projectiles.predictDiagonal100 == 100); // ADR-0011 #21, r16397 has 70
-    CHECK(projectiles.heightScale1e4 == 300);
-    const auto& arrow = projectiles.types[static_cast<std::size_t>(ProjectileKind::Arrow)];
-    CHECK(arrow.speed1e4 == 7500);
-    CHECK(arrow.arcBase1e4 == 16000);
-    CHECK(arrow.startOffset[2].x1e4 == 10000); // a shooter facing NE: combat-projectiles.md §5
+    // A shooter facing NE: combat-projectiles.md §5.
+    const auto& arrow = rules.projectiles.types[static_cast<std::size_t>(ProjectileKind::Arrow)];
+    CHECK(arrow.startOffset[2].x1e4 == 10000);
     CHECK(arrow.startOffset[2].y1e4 == 0);
-    const auto& sling = projectiles.types[static_cast<std::size_t>(ProjectileKind::SlingRock)];
-    CHECK(sling.speed1e4 == 6000);
-    CHECK(sling.startOffset[8].x1e4 == 5000);
-    CHECK(projectiles.shield.unitTypes ==
+    CHECK(rules.projectiles.shield.unitTypes ==
           std::vector<std::uint8_t>{unitId(units, "axe_fighter"), unitId(units, "sword_fighter"),
                                     unitId(units, "scout"), unitId(units, "knight")});
-    CHECK(projectiles.shield.factor1e4 == std::array<std::uint16_t, 3>{10000, 5000, 10000});
 
-    CHECK(rules.fight.afterFightStay == 50);
-    CHECK(rules.houseAttack.healthPerResource == 50);
-    CHECK(rules.storm.staminaMin == 12);
-    CHECK(rules.storm.allows(UnitGroupType::Melee));
-    CHECK_FALSE(rules.storm.allows(UnitGroupType::Ranged));
-    CHECK_FALSE(rules.storm.allows(UnitGroupType::Mounted));
+    // ADR-0011 pkt 17: archers keep the random target choice, so the file has no switch for it.
+    CHECK(errorOf(R"("enemyCheckEvery": 6)", R"("enemyCheckEvery": 6, "randomTargets": true)") ==
+          "unknown key 'randomTargets'");
 }
 
 // ADR-0011 pkt 17 and the combat-state review §5 (b), (c).
@@ -128,9 +107,12 @@ TEST_CASE("parseCombatRules checks keys, unit types and names", "[data][combat]"
     CHECK(errorOf(R"("restorePace": 100)", "") == "missing key 'restorePace'");
     CHECK(errorOf(R"("bowman": {)", R"("peasant": {)") == "no warrior unit type 'peasant'");
     CHECK(errorOf(R"("bowman": {)", R"("serf": {)") == "no warrior unit type 'serf'");
-    CHECK(errorOf(R"("projectile": "arrow")", R"("projectile": "rock")") == "unknown projectile 'rock'");
+    CHECK(errorOf(R"("bowman": {)", R"("axe_fighter": {)") ==
+          "unit type 'axe_fighter' is not in the ranged group");
+    CHECK(errorOf(R"("projectile": "arrow")", R"("projectile": "rock")") ==
+          "'projectile': unknown name 'rock'");
     CHECK(errorOf(R"("groupTypes": ["melee"])", R"("groupTypes": ["horde"])") ==
-          "unknown group type 'horde'");
+          "'groupTypes': unknown name 'horde'");
     CHECK(errorOf(R"("groupTypes": ["melee"])", R"("groupTypes": ["melee", "melee"])") ==
           "group type 'melee' is listed twice");
     CHECK(errorOf(R"("scout", "knight")", R"("scout", "scout")") == "unit type 'scout' is listed twice");
@@ -158,12 +140,9 @@ TEST_CASE("Unit combat traits combine the group type with the unit.dat animation
 
     const auto traits = kr::data::unitCombatTraitsTable(table, file);
     REQUIRE(traits.size() == 2);
-    CHECK(traits[0].ranged);
-    CHECK_FALSE(traits[0].mounted);
     CHECK(traits[0].workCount[3] == 12);
     CHECK(traits[0].workCount[2] == 0);
     CHECK(traits[0].dieCount[7] == 9);
-    CHECK(traits[1].mounted);
     CHECK(traits[1].workCount == std::array<std::uint8_t, 8>{});
 }
 

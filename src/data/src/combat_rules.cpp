@@ -6,6 +6,7 @@
 #include <array>
 #include <functional>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -19,12 +20,10 @@ namespace kr::data {
 
         constexpr std::array<std::string_view, kProjectileKindCount> kProjectileNames{"arrow", "bolt",
                                                                                       "slingRock"};
-        constexpr std::array<std::string_view, kUnitGroupTypeCount> kGroupNames{"melee", "antiHorse",
-                                                                                "ranged", "mounted"};
         constexpr std::int32_t kMaxFraction = 50000;
         constexpr std::uint8_t kMaxStep = 31;     // an animation loop holds fewer than 32 steps
         constexpr std::uint16_t kMaxRange = 2000; // x100 tiles
-        constexpr std::uint16_t kMaxTicks = 1000;
+        constexpr std::uint16_t kMaxSmall = 1000; // ticks, damage and distances x100
         constexpr std::uint8_t kLastAimTick = 15; // aim ticks fit the 16 values the shot countdown holds
 
         // One integer key of a section with its allowed range.
@@ -104,11 +103,17 @@ namespace kr::data {
             return true;
         }
 
+        // The warrior type with this key; `group`, when given, is the group type it must belong to.
         bool findWarrior(const UnitTypeTable& units, std::string_view name, const JsonValue& at,
-                         std::uint8_t& id, JsonError& error) {
+                         std::optional<UnitGroupType> group, std::uint8_t& id, JsonError& error) {
             const auto found = std::ranges::find(units.types, name, &UnitTypeDefinition::key);
             if (found == units.types.end() || found->kind != UnitKind::Warrior) {
                 error = at.error("no warrior unit type '" + std::string(name) + "'");
+                return false;
+            }
+            if (group && found->groupType != *group) {
+                error = at.error("unit type '" + std::string(name) + "' is not in the " +
+                                 std::string(kGroupNames[static_cast<std::size_t>(*group)]) + " group");
                 return false;
             }
             id = found->id;
@@ -160,17 +165,7 @@ namespace kr::data {
         }
 
         bool readProjectileKind(const JsonValue& entry, ProjectileKind& kind, JsonError& error) {
-            std::string_view name;
-            if (!readStringMember(entry, "projectile", name, error)) {
-                return false;
-            }
-            const auto found = std::ranges::find(kProjectileNames, name);
-            if (found == kProjectileNames.end()) {
-                error = entry.find("projectile").error("unknown projectile '" + std::string(name) + "'");
-                return false;
-            }
-            kind = static_cast<ProjectileKind>(found - kProjectileNames.begin());
-            return true;
+            return readNameMember(entry, "projectile", kProjectileNames, kind, error);
         }
 
         bool readRangedType(const JsonMember& member, const UnitTypeTable& units, RangedUnitRules& rules,
@@ -179,7 +174,7 @@ namespace kr::data {
             if (!expectObject(entry, inQuotes(member.key), error) ||
                 !checkKeys(entry, {"aimMin", "aimRandom", "firingStep", "aimSoundStep", "projectile"},
                            error) ||
-                !findWarrior(units, member.key, entry, rules.unitType, error) ||
+                !findWarrior(units, member.key, entry, UnitGroupType::Ranged, rules.unitType, error) ||
                 !readInts(entry, error, field("aimMin", rules.aimMin, 0, 100),
                           field("aimRandom", rules.aimRandom, 1, 100),
                           field("firingStep", rules.firingStep, 0, kMaxStep),
@@ -231,9 +226,7 @@ namespace kr::data {
             }
             for (std::size_t k = 0; k < kProjectileKindCount; ++k) {
                 ProjectileTypeRules& r = rules.types[k];
-                JsonValue t;
-                if (!openSection(types, kProjectileNames[k], t, error) ||
-                    !readIntSection(types, kProjectileNames[k], error,
+                if (!readIntSection(types, kProjectileNames[k], error,
                                     field("speed1e4", r.speed1e4, 1000, 20000),
                                     field("speedJitter1e4", r.speedJitter1e4, 0, kMaxFraction),
                                     field("arcBase1e4", r.arcBase1e4, 0, kMaxFraction),
@@ -245,7 +238,9 @@ namespace kr::data {
                 }
                 // A zero speed would never land the shot.
                 if (r.speedJitter1e4 >= r.speed1e4) {
-                    error = t.find("speedJitter1e4").error("'speedJitter1e4' must be below 'speed1e4'");
+                    error = types.find(kProjectileNames[k])
+                                .find("speedJitter1e4")
+                                .error("'speedJitter1e4' must be below 'speed1e4'");
                     return false;
                 }
             }
@@ -289,7 +284,7 @@ namespace kr::data {
             }
             return forEachString(s, "types", error, [&](std::string_view name, const JsonValue& at) {
                 std::uint8_t id = 0;
-                if (!findWarrior(units, name, at, id, error)) {
+                if (!findWarrior(units, name, at, std::nullopt, id, error)) {
                     return false;
                 }
                 if (std::ranges::find(shield.unitTypes, id) != shield.unitTypes.end()) {
@@ -321,15 +316,15 @@ namespace kr::data {
 
         bool readHouseAttack(const JsonValue& root, HouseAttackRules& r, JsonError& error) {
             return readIntSection(root, "houseAttack", error,
-                                  field("meleeDamage", r.meleeDamage, 1, kMaxTicks),
-                                  field("swingTicks", r.swingTicks, 1, kMaxTicks),
-                                  field("recoverTicks", r.recoverTicks, 1, kMaxTicks),
-                                  field("recoverStartStep", r.recoverStartStep, 1, kMaxTicks),
-                                  field("meleeReach100", r.meleeReach100, 1, kMaxTicks),
-                                  field("meleeCheck100", r.meleeCheck100, 1, kMaxTicks),
-                                  field("rangedTooCloseStay", r.rangedTooCloseStay, 1, kMaxTicks),
-                                  field("projectileDamage", r.projectileDamage, 1, kMaxTicks),
-                                  field("healthPerResource", r.healthPerResource, 1, kMaxTicks));
+                                  field("meleeDamage", r.meleeDamage, 1, kMaxSmall),
+                                  field("swingTicks", r.swingTicks, 1, kMaxSmall),
+                                  field("recoverTicks", r.recoverTicks, 1, kMaxSmall),
+                                  field("recoverStartStep", r.recoverStartStep, 1, kMaxSmall),
+                                  field("meleeReach100", r.meleeReach100, 1, kMaxSmall),
+                                  field("meleeCheck100", r.meleeCheck100, 1, kMaxSmall),
+                                  field("rangedTooCloseStay", r.rangedTooCloseStay, 1, kMaxSmall),
+                                  field("projectileDamage", r.projectileDamage, 1, kMaxSmall),
+                                  field("healthPerResource", r.healthPerResource, 1, kMaxSmall));
         }
 
         bool readStorm(const JsonValue& root, StormRules& rules, JsonError& error) {
@@ -342,12 +337,11 @@ namespace kr::data {
                 return false;
             }
             return forEachString(s, "groupTypes", error, [&](std::string_view name, const JsonValue& at) {
-                const auto found = std::ranges::find(kGroupNames, name);
-                if (found == kGroupNames.end()) {
-                    error = at.error("unknown group type '" + std::string(name) + "'");
+                UnitGroupType group{};
+                if (!readName(at, "'groupTypes'", kGroupNames, group, error)) {
                     return false;
                 }
-                bool& allowed = rules.groupTypes[static_cast<std::size_t>(found - kGroupNames.begin())];
+                bool& allowed = rules.groupTypes[static_cast<std::size_t>(group)];
                 if (allowed) {
                     error = at.error("group type '" + std::string(name) + "' is listed twice");
                     return false;
@@ -385,10 +379,10 @@ namespace kr::data {
             !readIntSection(root, "hitPoints", error,
                             field("restorePace", rules.hitPoints.restorePace, 0, 10000)) ||
             !readIntSection(root, "fight", error,
-                            field("afterFightStay", rules.fight.afterFightStay, 1, kMaxTicks),
-                            field("rangedNoTargetStay", rules.fight.rangedNoTargetStay, 1, kMaxTicks),
-                            field("followDistanceDivisor", rules.fight.followDistanceDivisor, 1, kMaxTicks),
-                            field("followOctileMinor100", rules.fight.followOctileMinor100, 1, kMaxTicks)) ||
+                            field("afterFightStay", rules.fight.afterFightStay, 1, kMaxSmall),
+                            field("rangedNoTargetStay", rules.fight.rangedNoTargetStay, 1, kMaxSmall),
+                            field("followDistanceDivisor", rules.fight.followDistanceDivisor, 1, kMaxSmall),
+                            field("followOctileMinor100", rules.fight.followOctileMinor100, 1, kMaxSmall)) ||
             !readHouseAttack(root, rules.houseAttack, error) || !readStorm(root, rules.storm, error)) {
             return failure(std::move(error));
         }

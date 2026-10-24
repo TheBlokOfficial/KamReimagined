@@ -75,7 +75,7 @@ Decyzje architekta (D1) bez własnego ADR-u; decyzje techniczne mają ADR-y w [d
   powstaje razem z encjami w `sim`.
 - **Dane reguł.** Reguły gry są w plikach: `assets_src/objects/map_objects.json` (KillByRoad, etapy pól),
   `assets_src/terrain/overlays.json` (kafle dróg i kopania), flaga `factorable` w `terrain_kinds.json`. Obecny, ale
-  błędny plik danych reguł (`units.json`, `movement.json`, `overlays.json`, `map_objects.json`, `houses.json`,
+  błędny plik danych reguł (`units.json`, `movement.json`, `combat.json`, `overlays.json`, `map_objects.json`, `houses.json`,
   `player_colors.json`) kończy start gry błędem; brak pliku tylko ostrzega.
 - **Sprite'y bez referencji.** Sprite'y jednostek bez referencji w tabelach używanych przez grę, w tym machiny
   oblężnicze (sloty 28–29 `unit.dat`, id 8001..9270), importer nazywa `units/unreferenced/<id>`; gra ich nie używa.
