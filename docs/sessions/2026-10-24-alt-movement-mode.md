@@ -25,3 +25,7 @@
 ## Odłożone
 - Linux: `tests/core/state_hasher_test.cpp:25` i `archive_test.cpp:50` — `static_assert` z `long` nie przechodzi pod GCC/Linux (`int64_t` = `long`); MinGW OK. Build z `-k 0`.
 - I1 zużył ~150k tokenów (ponad limit 120k); kolejne briefy z zakresami linii zamiast całych plików.
+- Review I1 (do wycinka testów): test pkt 11 z obcym, który nigdy nie schodzi z kafla rezerwacji (rozkaz kończy się po
+  `leaderExtraCorrections`); testy odrzucenia rezerwacji przy wczytaniu (slot nierosnący/zdublowany, ≥ liczba
+  członków, kafel poza mapą). Do obejrzenia na poligonie: członek `!exact` stojący na kaflu rezerwacji dowódcy zużywa
+  wspólny budżet (`suits`, group_order.cpp:333).

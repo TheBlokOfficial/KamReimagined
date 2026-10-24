@@ -96,6 +96,12 @@ namespace {
         defs.interaction = rules.movement.interaction;
         defs.outOfTheWay = rules.movement.outOfTheWay;
         defs.jam = rules.movement.jam;
+        // The alternative section exists only from commit 78c3d3f on; older trees build without it.
+        [](auto& d, const auto& m) {
+            if constexpr (requires { d.alternative = m.alternative; }) {
+                d.alternative = m.alternative;
+            }
+        }(defs, rules.movement);
         if (rules.exactOverride) {
             defs.group.exactAssignmentMax = *rules.exactOverride;
         }
