@@ -77,7 +77,8 @@ namespace kr::sim {
         const PathView view{.passability = m_passability,
                             .occupancy = m_occupancy,
                             .units = m_units,
-                            .costs = m_unitDefinitions.pathCost};
+                            .costs = m_unitDefinitions.pathCost,
+                            .tick = m_tick};
         const std::optional<Route> route =
             m_pathfinder.findRoute(view, {.from = from,
                                           .goal = goal,
