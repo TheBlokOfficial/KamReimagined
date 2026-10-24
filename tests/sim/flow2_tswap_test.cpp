@@ -130,6 +130,30 @@ TEST_CASE("Flow2: a member passing a row standing on its targets moves one of th
     CHECK(passTheRow(MovementMode::Flow, false) > 1); // Flow pushes the row along at once
 }
 
+// The leader on its target blocks a groupmate walking on: it must not swap back and forth with the one
+// that gave way.
+TEST_CASE("Flow2: the leader blocked by a groupmate on its target gets through without swinging",
+          "[sim][group][flow]") {
+    World world = makeWorld(Terrain(32, 32), MovementMode::Flow2);
+    const EntityId<Group> id = place(world, 1, {{16, 19}, {16, 17}});
+    const Group& group = *world.groups().get(id);
+    REQUIRE(world.orderGroupWalk(id, {16, 16}, Direction::N, OrderSource::Player));
+    std::array<TilePos, 2> last{TilePos{16, 19}, TilePos{16, 17}};
+    std::array<int, 2> steps{};
+    for (int tick = 0; tick < 300 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+        for (std::size_t k = 0; k < 2; ++k) {
+            const TilePos next = unitOf(world, group.members[k]).next;
+            steps[k] += next != last[k] ? 1 : 0;
+            last[k] = next;
+        }
+    }
+    REQUIRE(group.order == GroupOrder::None);
+    CHECK(unitOf(world, group.members[0]).tile == TilePos{16, 16});
+    CHECK(steps[0] == 3);
+    CHECK(steps[1] <= 2);
+}
+
 TEST_CASE("Flow2: a save and load amid target swaps replays with the same hash", "[sim][save][flow]") {
     static_cast<void>(passTheRow(MovementMode::Flow2, true));
 }
