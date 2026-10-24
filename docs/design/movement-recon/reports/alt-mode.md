@@ -36,21 +36,12 @@ H hipotezy, **F** = dowódca A na slocie obcego B (24), **R** = obrót n=60, rz�
 |alt|H|16|533→618 (8/3)|17 (3)|24/1492/1036|0|1 (1)|0|0|
 |alt|F|24|535→491 (10/11)|17 (16)|304/74/42|0|24 (16)|0|76|
 |alt|R|9|266→197 (8/0)|0 (0)|0/154/187|0|0 (0)|0|0|
-|alt−lanes−swap|A|592|277→269 (75/18)|18 (14)|1848/616/4584|0|0 (0)|0|0|
-|alt−lanes−swap|B|72|90→74 (21/3)|4 (3)|136/80/428|0|0 (0)|0|0|
-|alt−lanes−swap|C|405|181→175 (85/55)|51 (44)|1752/748/4578|0|0 (0)|0|0|
-|alt−lanes−swap|D|99|649→621 (39/12)|20 (12)|1916/2484/4513|0|0 (0)|367|0|
-|alt−lanes−swap|Dpast|48|1046→890 (42/2)|2 (2)|3521/2008/8303|0|0 (0)|922|13|
-|alt−lanes−swap|E|3|749→682 (3/0)|0 (0)|59/104/98|0|0 (0)|0|0|
-|alt−lanes−swap|H|16|533→504 (10/1)|0 (0)|161/768/413|0|1 (1)|0|0|
-|alt−lanes−swap|F|24|535→523 (6/2)|20 (16)|434/54/304|0|24 (16)|0|76|
-|alt−lanes−swap|R|9|266→204 (7/2)|0 (0)|114/60/185|0|0 (0)|0|0|
 
 Budżet korekt (max `pushbackCount`/limit): `std` D 0,92, Dpast 1,01; `alt` D 0,24, Dpast 0,23. Dziury `exact` (Σ`exactOffSlotEnd`): Dpast 2 → 65 (timeouty lanes; bez lanes 0), F 151 → 139.
 F: oba końce rozkazów dochodzą (TO 0, max koniec 777 → 720 ticków); `fail` 24 w obu trybach (slot B pod dowódcą A jest
 nieosiągalny z definicji), więc F rozróżnia tryby tylko czasem.
 
-## 2. Bez jednego elementu (ref = pełny alt; tylko wiersze różne od ref)
+## 2. Bez jednego elementu (stan przed W2; ref = pełny alt; pominięto −shieldLeader, −rowDepart i alt−lanes−swap: liczby w Werdyktach)
 
 |bez|rodz.|n|done|LD|P/E/S|TO|fail|split|shared|
 |---|---|---|---|---|---|---|---|---|---|
@@ -63,16 +54,6 @@ nieosiągalny z definicji), więc F rozróżnia tryby tylko czasem.
 |−lanes|Dpast|48|1467→854 (39/0)|1 (1)|1638/3998/8671|0|0 (0)|922|13|
 |−lanes|H|16|618→510 (3/4)|0 (0)|29/938/418|0|1 (1)|0|0|
 |−lanes|F|24|491→519 (11/10)|20 (16)|347/118/322|0|24 (16)|0|76|
-|−rowDepart|B|72|74→80 (2/7)|8 (6)|0/324/638|0|0 (0)|0|0|
-|−rowDepart|H|16|618→627 (0/4)|20 (6)|24/1522/1063|0|1 (1)|0|0|
-|−rowDepart|R|9|197→238 (2/7)|4 (3)|0/186/552|0|0 (0)|0|0|
-|−shieldLeader|A|592|256→256 (1/0)|4 (3)|0/2014/3268|0|0 (0)|0|0|
-|−shieldLeader|B|72|74→74 (1/0)|17 (12)|0/268/429|0|0 (0)|0|0|
-|−shieldLeader|C|405|165→161 (55/3)|210 (113)|0/2468/3669|0|0 (0)|0|0|
-|−shieldLeader|D|99|671→667 (11/1)|23 (14)|201/4124/8660|0|0 (0)|76|0|
-|−shieldLeader|Dpast|48|1467→1427 (15/1)|218 (29)|1042/14782/14554|9|9 (1)|1|14|
-|−shieldLeader|H|16|618→606 (2/0)|26 (3)|24/1468/1024|0|1 (1)|0|0|
-|−shieldLeader|F|24|491→490 (1/0)|18 (16)|304/74/42|0|24 (16)|0|76|
 |−swapStanding|A|592|256→260 (28/45)|3 (3)|1623/560/3186|0|0 (0)|0|0|
 |−swapStanding|B|72|74→74 (6/5)|4 (3)|136/80/428|0|0 (0)|0|0|
 |−swapStanding|C|405|165→171 (27/60)|55 (46)|1589/802/3836|0|0 (0)|0|0|
@@ -107,11 +88,44 @@ Zmieniają się tylko B, R i 5 wierszy H. Średnia płaska (±3%), 180° n=60 ma
 | W1b `shieldLeader` (8) | **zostaje** | LD C 210 → 62, B 17 → 4; koszt czasu C +2,4%, D +0,6%, Dpast +3% |
 | R4 `rowDepart` (9) | **zostaje, `rowDepartGap` 4** | R 238 → 197 (−17%), B 80 → 74, H −1,4%; pchnięcia 150 → 0; gap 3/6/8 bez zysku |
 | E10 `leaderFinish` (11) | **zostaje** (niemierzalny) | zero różnic w 1268 + stresie; budżet nie jest wyczerpywany; sprawdzić testem jednostkowym |
-| F6 `lanes` (10) | **wyłączyć flagą** (`lanes: false`) | 9 timeoutów Dpast n=60 (0 bez lanes lub bez swap); bez lanes D 671 → 605, Dpast 1467 → 854, H 618 → 510; koszt wyłączenia: split D 76 → 367, Dpast 1 → 922, A +2,7% |
+| F6 `lanes` (10) | **wyłączyć flagą** (`lanes: false`; potwierdzone po W2, sekcja niżej) | 9 timeoutów Dpast n=60 (0 bez lanes lub bez swap); bez lanes D 671 → 605, Dpast 1467 → 854, H 618 → 510; koszt wyłączenia: split D 76 → 367, Dpast 1 → 922, A +2,7% |
 
-**Regresja lanes.** 9 timeoutów to n=60 (r8/r12, jezioro i góra), poza Dpast 0. Klatka `D-n60r12-lakepast2` (t=1000): dowódca
-stoi na slocie, ogon tkwi (`w`) na wschodnim brzegu do 3000. Zator tylko przy lanes razem z swap (osobno 0 TO). Cena lanes przy
-przeszkodzie względem `std`: lakefar +30%, mountainfar +30%, mountain15 +16%, wallend +16%, za to rozłam 71 → 0 i 50 → 0.
-Jeśli użytkownik woli brak rozłamu od czasu, lanes wraca po naprawie zatoru swap×lanes (`laneOffPenalty` nie przestrajany). `alt−lanes−swap` (tab. 1) jest lepszy od `std` w każdej rodzinie (D −4%, Dpast −15%, H −5%), ale zostawia rozłam.
+**Regresja lanes (przed W2).** 9 timeoutów to n=60 (r8/r12, jezioro i góra); zator tylko przy lanes razem z swap (osobno 0 TO). Cena lanes
+przy przeszkodzie względem `std`: lakefar +30%, mountainfar +30%, mountain15 +16%, wallend +16%, za to rozłam 71 → 0 i 50 → 0.
+`alt−lanes−swap` był lepszy od `std` w każdej rodzinie (D −4%, Dpast −15%, H −5%), ale zostawiał rozłam.
 
 Alt/`std`: A −8%, B −17%, C −9%, E −13%, R −26%, F −8%; D +3%, H +16%, Dpast +55% (z lanes).
+
+## Po poprawce W2 (32f5a85)
+
+HEAD `2ff4e3b` (sim jak `32f5a85`; różni się tylko ADR-0012), te same 1268 przebiegów, ref `std`. `std` identyczny z poprzednim pomiarem
+(poza nazwą `rules`). Warianty: pełny `alt`, `alt−lanes`, `alt−swapStanding`. Przed = tab. 1/2 wyżej.
+
+|wariant|rodz.|done ref→var|TO|split|P/E/S|dziury|
+|---|---|---|---|---|---|---|
+|std|D / Dpast|649 / 1046|0 / 0|363 / 928|3196/2978/4455 / 7791/5038/8344|0 / 2|
+|alt|D|649→670 (37/33)|0|76|230/4084/8660|0|
+|alt|Dpast|971→1518 (0/41)|**7** (przed 9)|1|1016/14188/14624|60 (przed 65)|
+|alt|H / F|533→610 / 535→489|0 / 0|0 / 0|24/1422/1035 / 303/64/44|0 / 139|
+|−lanes|D|649→605 (53/12)|0|367|360/3820/4804|0|
+|−lanes|Dpast|1046→943 (35/9)|0|922|1640/3940/8675|0|
+|−lanes|H / F|533→508 / 535→520|0 / 0|0 / 0|26/936/418 / 356/116/322|0 / 151|
+|−swap|D|649→655 (32/33)|0|76|1817/2354/8018|0|
+|−swap|Dpast|1046→1384 (1/46)|0|1|5680/6232/13727|162|
+
+Względem pełnego `alt` (pary bez timeoutu): bez lanes D 670 → 605, Dpast 1518 → 877, H 610 → 508; A 256 → 263, C 165 → 166
+(wynik jak przed W2). Bez swap Dpast 1518 → 1250 (ale 8 przebiegów `fail`, pb 1,01 = budżet korekt wyczerpany).
+Cena lanes przy przeszkodzie względem `std` (D bez timeoutu): lakefar 952 → 1234 (bez lanes 796), mountainfar 856 → 1116 (736),
+mountain15 657 → 760, wallend 722 → 838; rozłam 71 → 0 i 50 → 0 (bez lanes 72 i 50: rozłam wraca).
+
+**Zator został (7 TO, wcześniej 9).** Wszystkie to D-past n=60: lakepast1/2/3/5 (r8, r12) i mountpast2 r12. Poprawka W2 usunęła tylko 2 z 9
+timeoutów; średni czas Dpast bez poprawy (1467 → 1518, inne zbiory par), zator swap × lanes został.
+Klatka `D-n60r12-lakepast2` (t=700 i 3000): dowódca stoi na slocie; 37 członków nigdy nie stanęło na slocie, 3 mają osiągalny
+slot poza nim. Szyk na brzegu jeziora jest zamknięty: wolny slot `o` (59,68) otaczają stojący `U`, a 3 chodzące `w` stoją na wschodnim
+końcu rzędu 68 (x 70..72), ogon `s` wisi w rzędach 65..67. Chodzący nie przechodzą przez stojących, zator trwa do 3000
+(hipoteza z samej klatki: zamiana ze stojącym vs kara `laneOffPenalty` za zejście z toru; bez śladu pętli).
+
+**Werdykt: `lanes: false`.** Zator pasów F6 × W2 nie zniknął po poprawce (TO 9 → 7, Dpast 1518 vs 877 bez lanes). Wyłączenie
+lanes daje 0 timeoutów, D −10%, Dpast −42%, H −17%; płaci rozłamem (D 76 → 367, Dpast 1 → 922) i A +3%. Wyłączenie `swapStanding`
+nie jest alternatywą (A, C, R i budżet korekt gorsze). Lanes wraca dopiero po naprawie zatoru dla n=60 przy przeszkodzie
+(kryterium: 0 TO w Dpast n=60 przy zachowaniu rozłamu ≈ 0).

@@ -31,7 +31,10 @@ Opcje: `--movement <movement.json>` (wariant reguł), `--rules-name <nazwa>` (ko
 (Speed z unit.dat dla wszystkich typów, domyślnie 24), `--filter <podciąg id>`, `--frames <id>` (powtarzalne),
 `--no-auto-frames`, `--repo <dir>` (źródło danych `assets_src/units`), `--movement-mode standard|alternative`
 (tryb ruchu świata, domyślnie `standard`; dla `alternative` kolumna `rules` dostaje sufiks `+alternative`, `standard` daje
-CSV bajt w bajt jak przed przełącznikiem; drzewo bez `kr/sim/movement_mode.hpp` przyjmuje tylko `standard`).
+CSV bajt w bajt jak przed przełącznikiem; drzewo bez `kr/sim/movement_mode.hpp` przyjmuje tylko `standard`), `--alt-scenarios` (pomiar trybu alternative, ADR-0012
+pkt 13: dodatkowe rodziny F = dowódca A na slocie obcego B, R = obrót n=60 z rzędami 6/8/10, D-past = cel 1/2/3/5 kafli za
+jeziorem lub górą dla n 16/36/60; do CSV dochodzą kolumny `splitMembers`, `pushbackFrac`, `groupDone`; bez opcji macierz i CSV
+bez zmian; 1268 przebiegów; tabele: `alt_tables.py`, wyniki: `alt-mode.md`).
 Build Release: `build/linux-rel` (preset `release`, bez pobierania zależności).
 
 ## Dane
