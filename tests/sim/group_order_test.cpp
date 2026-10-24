@@ -1378,3 +1378,36 @@ TEST_CASE("Alternative: a march along lanes replays after a load", "[sim][group]
     }
     CHECK(groupOf(loaded, id).order == GroupOrder::None);
 }
+
+// ADR-0012 pkt 7 (W2) with zero interaction thresholds: a walker swapped onto a member's slot and blocked
+// there by the leader is not forced back by the member returning to its slot, which would restart the
+// walker's count and the swap for ever, so it never reached leaderSwapAfter. The member waits for its slot.
+TEST_CASE("Alternative: a member swapped off its slot waits for it to clear", "[sim][group][alternative]") {
+    World world = alternativeWorld();
+    abyss(world, 6, 2, 6, 14);
+    abyss(world, 9, 2, 9, 14);
+    REQUIRE(world.passability().passable(7, 4, kr::sim::Passability::Walk));
+    REQUIRE_FALSE(world.passability().passable(6, 9, kr::sim::Passability::Walk));
+    REQUIRE_FALSE(world.passability().passable(8, 9, kr::sim::Passability::Walk));
+    // A column facing north in a corridor one tile wide (x = 7): the leader on (7, 8), the members south of
+    // it.
+    // Placed facing south, so the order runs while they turn on their slots.
+    const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{7, 8}, {7, 9}, {7, 10}});
+    REQUIRE(world.orderGroupWalk(id, {7, 8}, Direction::N, OrderSource::Player));
+    world.tick();
+    REQUIRE(groupOf(world, id).order == GroupOrder::WalkTo);
+    REQUIRE(slotOf(groupOf(world, id), 1) == TilePos{7, 9});
+    REQUIRE(slotOf(groupOf(world, id), 2) == TilePos{7, 10});
+    const EntityId<Unit> standing = groupOf(world, id).members[1];
+    const EntityId<Unit> walker = groupOf(world, id).members[2];
+    REQUIRE(world.walkUnitTo(walker, {.target = {7, 4}, .distance100 = 0}));
+    bool swapped = false;
+    for (std::uint32_t i = 0; i < 200 && unitOf(world, walker).tile != TilePos{7, 4}; ++i) {
+        world.tick();
+        swapped = swapped || unitOf(world, standing).tile == TilePos{7, 10};
+    }
+    CHECK(swapped);
+    CHECK(unitOf(world, walker).tile == TilePos{7, 4});
+    tickUntilDone(world, id);
+    checkFormed(world, id);
+}
