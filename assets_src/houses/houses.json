@@ -28,6 +28,6 @@
     {"id": 25, "key": "tannery", "scriptId": 25, "plan": ["0000", "0000", "0111", "0121"], "hiddenActions": ["flag3"]},
     {"id": 26, "key": "inn", "scriptId": 27, "plan": ["0000", "0111", "1111", "1211"]},
     {"id": 27, "key": "vineyard", "scriptId": 28, "plan": ["0000", "0000", "0111", "0112"]},
-    {"id": 28, "key": "marketplace", "scriptId": 29, "plan": ["0000", "0111", "1111", "1112"]}
+    {"id": 28, "key": "marketplace", "scriptId": 29, "plan": ["0000", "0111", "1111", "1112"], "woodCost": 5, "stoneCost": 6}
   ]
 }

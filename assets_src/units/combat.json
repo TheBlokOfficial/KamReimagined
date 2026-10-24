@@ -1,0 +1,57 @@
+{
+  "detect": {"enemyCheckEvery": 6, "passingByRange100": 0},
+  "melee": {
+    "strikeStep": 5,
+    "pauseSteps": [0, 3, 6],
+    "pauseRandom": 2,
+    "hitRoll": 101,
+    "damagePerHit": 1,
+    "directionMultipliers": [1, 2, 3, 4, 5],
+    "searchRange100": 100,
+    "diagonalSearchRange100": 142,
+    "keepRange100": 142,
+    "minRange100": 50,
+    "stormSearchRange100": 142
+  },
+  "ranged": {
+    "minRange100": 400,
+    "maxRange100": 1099,
+    "types": {
+      "bowman": {"aimMin": 6, "aimRandom": 6, "firingStep": 0, "aimSoundStep": 0, "projectile": "arrow"},
+      "crossbowman": {"aimMin": 8, "aimRandom": 8, "firingStep": 0, "aimSoundStep": 0, "projectile": "bolt"},
+      "rogue": {"aimMin": 0, "aimRandom": 4, "firingStep": 15, "aimSoundStep": 2, "projectile": "slingRock"}
+    }
+  },
+  "projectiles": {
+    "friendlyFire": true,
+    "predictDiagonal100": 100,
+    "hitSoundLead": 6,
+    "maxHitRadius100": 100,
+    "heightScale1e4": 300,
+    "types": {
+      "arrow": {"speed1e4": 7500, "speedJitter1e4": 500, "arcBase1e4": 16000, "arcRandom1e4": 5000, "jitter1e4": 2600, "houseJitter1e4": 6000, "predictJitter100": 200},
+      "bolt": {"speed1e4": 7500, "speedJitter1e4": 500, "arcBase1e4": 14000, "arcRandom1e4": 4000, "jitter1e4": 2900, "houseJitter1e4": 6000, "predictJitter100": 200},
+      "slingRock": {"speed1e4": 6000, "speedJitter1e4": 500, "arcBase1e4": 25000, "arcRandom1e4": 10000, "jitter1e4": 2600, "houseJitter1e4": 6000, "predictJitter100": 200}
+    },
+    "startOffset": {
+      "arrow": {"x1e4": [5000, 5000, 10000, 7000, 7000, 4000, 4000, 4000, 3000], "y1e4": [2000, 2000, 0, 3000, 5000, 3000, 4000, 2000, 1000]},
+      "bolt": {"x1e4": [5000, 5000, 5000, 5000, 5000, 4000, 4000, 4000, 5000], "y1e4": [2000, 2000, 6000, 3500, 4000, 2000, 4000, 3000, 3000]},
+      "slingRock": {"x1e4": [5000, 7000, 7000, 7000, 7000, 3000, 5000, 5000, 5000], "y1e4": [2000, 2000, 5000, 3000, 5000, 4000, 2000, 3000, 3000]}
+    },
+    "shield": {"types": ["axe_fighter", "sword_fighter", "scout", "knight"], "arrow1e4": 10000, "bolt1e4": 5000, "slingRock1e4": 10000}
+  },
+  "hitPoints": {"restorePace": 100},
+  "fight": {"afterFightStay": 50, "rangedNoTargetStay": 10, "followDistanceDivisor": 4, "followOctileMinor100": 41},
+  "houseAttack": {
+    "meleeDamage": 2,
+    "swingTicks": 6,
+    "recoverTicks": 6,
+    "recoverStartStep": 6,
+    "meleeReach100": 100,
+    "meleeCheck100": 142,
+    "rangedTooCloseStay": 20,
+    "projectileDamage": 1,
+    "healthPerResource": 50
+  },
+  "storm": {"staminaMin": 12, "staminaRandom": 2, "rowDelay": 5, "groupTypes": ["melee"]}
+}

@@ -1,6 +1,7 @@
 kr_add_module(data
         DEPS core
         SOURCES
+        src/combat_rules.cpp
         src/fntx_file.cpp
         src/house_dat.cpp
         src/house_types.cpp

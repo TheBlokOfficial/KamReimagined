@@ -136,6 +136,22 @@ namespace kr::data {
     // Reads `path` from disk and parses it; the error's `file` is set to the path.
     [[nodiscard]] UnitTypesResult readUnitTypes(const std::filesystem::path& path);
 
+    // What combat needs to know about a type beyond its stats (ADR-0011 pkt 5, 13): the group type says
+    // ranged or mounted, unit.dat the length of the work (strike, shot) and die animations per direction.
+    struct UnitCombatTraits {
+        bool ranged = false;
+        bool mounted = false;
+        std::array<std::uint8_t, kUnitDirectionCount> workCount{}; // Count(Work, direction)
+        std::array<std::uint8_t, kUnitDirectionCount> dieCount{};  // Count(Die, direction)
+    };
+
+    // A type whose unit.dat record is missing gets zero counts.
+    [[nodiscard]] UnitCombatTraits unitCombatTraits(const UnitTypeDefinition& type, const UnitDatFile& file);
+
+    // unitCombatTraits of each type, indexed by id.
+    [[nodiscard]] std::vector<UnitCombatTraits> unitCombatTraitsTable(const UnitTypeTable& table,
+                                                                      const UnitDatFile& file);
+
     // Applies every type's statPatches to its record in `file` (as read by readUnitDat). Returns one warning
     // per patch left unapplied (unit.dat does not hold `from`, or the record is missing); never logs.
     [[nodiscard]] std::vector<std::string> applyStatPatches(const UnitTypeTable& table, UnitDatFile& file);

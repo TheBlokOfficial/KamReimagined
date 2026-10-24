@@ -110,15 +110,36 @@ namespace kr::data {
             return true;
         }
 
+        bool readCost(const JsonValue& entry, std::optional<HouseBuildCost>& cost, JsonError& error) {
+            const JsonValue wood = entry.find("woodCost");
+            if (wood.valid() != entry.find("stoneCost").valid()) {
+                error = entry.error("'woodCost' and 'stoneCost' must be given together");
+                return false;
+            }
+            if (!wood.valid()) {
+                return true; // optional, default none
+            }
+            HouseBuildCost value;
+            if (!readIntegerMember(entry, "woodCost", value.wood, error) ||
+                !readIntegerMember(entry, "stoneCost", value.stone, error)) {
+                return false;
+            }
+            cost = value;
+            return true;
+        }
+
         bool readType(const JsonValue& entry, HouseTypeDefinition& type, JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a house type", error) ||
-                !checkKeys(entry, {"id", "key", "scriptId", "plan", "mine", "hiddenActions"}, error) ||
+                !checkKeys(
+                    entry,
+                    {"id", "key", "scriptId", "plan", "mine", "hiddenActions", "woodCost", "stoneCost"},
+                    error) ||
                 !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readIntegerMember(entry, "scriptId", type.scriptId, error, std::uint8_t{0},
                                    static_cast<std::uint8_t>(kHouseScriptIdCount - 1)) ||
                 !readPlan(entry, type.plan, error) || !readMine(entry, type.mine, error) ||
-                !readHiddenActions(entry, type.hiddenActions, error)) {
+                !readHiddenActions(entry, type.hiddenActions, error) || !readCost(entry, type.cost, error)) {
                 return false;
             }
             if (type.scriptId == kHouseScriptIdUnused) {
@@ -224,6 +245,29 @@ namespace kr::data {
         if (!checkUnique(entries, result.table.types, error) ||
             !orderById(entries, result.table.types, error)) {
             return failure(std::move(error));
+        }
+        return result;
+    }
+
+    HouseMaxHealthResult houseMaxHealthTable(const HouseTypeTable& table, const HouseDatFile& file,
+                                             std::uint16_t healthPerResource) {
+        HouseMaxHealthResult result;
+        for (const HouseTypeDefinition& type : table.types) {
+            std::optional<HouseBuildCost> cost = type.cost;
+            if (!cost && type.scriptId < file.records.size() && file.records[type.scriptId]) {
+                const HouseDatRecord& record = *file.records[type.scriptId];
+                cost = HouseBuildCost{record.woodCost, record.stoneCost};
+            }
+            if (!cost) {
+                result.error = "house '" + type.key + "' has no build cost in houses.json or houses.dat";
+                return result;
+            }
+            const std::int32_t health = (cost->wood + cost->stone) * std::int32_t{healthPerResource};
+            if (health <= 0) {
+                result.error = "house '" + type.key + "' would have a maxHealth of 0";
+                return result;
+            }
+            result.maxHealth.push_back(health);
         }
         return result;
     }

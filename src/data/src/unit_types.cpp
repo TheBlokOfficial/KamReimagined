@@ -478,6 +478,31 @@ namespace kr::data {
         return warnings;
     }
 
+    UnitCombatTraits unitCombatTraits(const UnitTypeDefinition& type, const UnitDatFile& file) {
+        UnitCombatTraits traits;
+        traits.ranged = type.groupType == UnitGroupType::Ranged;
+        traits.mounted = type.groupType == UnitGroupType::Mounted;
+        if (type.datRecord < file.records.size()) {
+            const UnitDatRecord& record = file.records[type.datRecord];
+            for (std::size_t d = 0; d < kUnitDirectionCount; ++d) {
+                const auto direction = static_cast<UnitDirection>(d);
+                traits.workCount[d] =
+                    static_cast<std::uint8_t>(record.anim(UnitAction::Work, direction).count);
+                traits.dieCount[d] = static_cast<std::uint8_t>(record.anim(UnitAction::Die, direction).count);
+            }
+        }
+        return traits;
+    }
+
+    std::vector<UnitCombatTraits> unitCombatTraitsTable(const UnitTypeTable& table, const UnitDatFile& file) {
+        std::vector<UnitCombatTraits> traits;
+        traits.reserve(table.types.size());
+        for (const UnitTypeDefinition& type : table.types) {
+            traits.push_back(unitCombatTraits(type, file));
+        }
+        return traits;
+    }
+
     std::int16_t stillStep(const AnimLoop& loop, std::uint8_t stillFrame) noexcept {
         if (loop.count == 0) {
             return -1;

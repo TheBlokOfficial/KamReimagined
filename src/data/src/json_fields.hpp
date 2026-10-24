@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -31,8 +32,8 @@ namespace kr::data::json_fields {
 
     // Our own data files reject unknown and repeated keys, so a misspelt or duplicated key is an error
     // instead of a silently ignored value.
-    inline bool checkKeys(const JsonValue& object, std::initializer_list<std::string_view> allowed,
-                          JsonError& error) {
+    inline bool checkKeySpan(const JsonValue& object, std::span<const std::string_view> allowed,
+                             JsonError& error) {
         const std::vector<JsonMember> members = object.members();
         for (std::size_t i = 0; i < members.size(); ++i) {
             const JsonMember& member = members[i];
@@ -52,6 +53,12 @@ namespace kr::data::json_fields {
             }
         }
         return true;
+    }
+
+    inline bool checkKeys(const JsonValue& object, std::initializer_list<std::string_view> allowed,
+                          JsonError& error) {
+        return checkKeySpan(object, std::span<const std::string_view>(allowed.begin(), allowed.size()),
+                            error);
     }
 
     inline bool requireMember(const JsonValue& object, std::string_view key, JsonValue& out,
