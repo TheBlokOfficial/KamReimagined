@@ -21,6 +21,8 @@
 - Pomiar ([alt-mode.md](../design/movement-recon/reports/alt-mode.md), `d218aa9`): P2, W2, W1b, R4 (`rowDepartGap` 4),
   E10 zostają; F6 (pasy) z W2 daje 9 timeoutów w D-past n=60 → według ADR pkt 13 `lanes: false`, chyba że poprawka
   pętli W2 usunie zator (ponowny pomiar D-past po scaleniu poprawek).
+- Testy trybu (`e1099d9`): punkty 1–8 przeglądu, luki I1 (a)(b), zapis w trakcie W2/W1b; bez defektów; 279 linii
+  (limit ~250, przyjęte). Pkt 4: 144 z exp-turn.md to średnia B po rozmiarach — test sprawdza średnią i n=60 Alt < Std.
 
 ## Odłożone
 
@@ -28,3 +30,5 @@
 - Do sprawdzenia: R4 liczy szeregi według starego kierunku (`group_order.cpp:91-121`); ADR pkt 9 mówi o szeregach
   nowego szyku; przy 180° wychodzi to samo, przy 90° niesprawdzone.
 - proving-ground.md: dopisać opcję `--alt-scenarios` (rodziny F, R, D-past).
+- Oba tryby: obcy, który nie umie chodzić, stojący na dokładnym celu dowódcy, blokuje rozkaz bez końca (test-writer,
+  2000 ticków) — sprawdzić z Remake'iem, czy tak samo.
