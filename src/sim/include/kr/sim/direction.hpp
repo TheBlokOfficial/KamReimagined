@@ -28,6 +28,19 @@ namespace kr::sim {
         friend constexpr bool operator==(const TilePos&, const TilePos&) = default;
     };
 
+    // Archive description (core/archive.hpp) of a tile list: its count, at most maxCount, then each tile.
+    template <class Ar, class Tiles> void visitTiles(Ar& ar, Tiles& tiles, std::uint32_t maxCount) {
+        auto count = static_cast<std::uint32_t>(tiles.size());
+        ar.count(count, maxCount);
+        if constexpr (Ar::kLoading) {
+            tiles.resize(count);
+        }
+        for (auto& tile : tiles) {
+            ar.value(tile.x);
+            ar.value(tile.y);
+        }
+    }
+
     [[nodiscard]] constexpr bool isDiagonal(Direction direction) noexcept {
         return (static_cast<std::int32_t>(direction) & 1) != 0;
     }

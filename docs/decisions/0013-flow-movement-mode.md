@@ -43,7 +43,9 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
 6. **Trasa grupy i korytarz.** Każdy rozkaz liczy jedną trasę A* od `next` dowódcy do jego celu, po statycznej
    przechodności i bez jednostek. Trasa jest stanem `Group`.
    - Korytarz to suma trzech obszarów: pasa Czebyszewa `corridorHalfWidth` wokół trasy, prostokąta szyku docelowego
-     powiększonego o `formationMargin` (strefa dojścia) i prostokąta bieżących pozycji członków.
+     powiększonego o `formationMargin` (strefa dojścia) i prostokąta pozycji (`next`) członków z chwili przydziału.
+     Prostokąt jest stały do następnego przydziału: przy pozycjach bieżących każdy członek byłby zawsze w korytarzu,
+     a pole przebudowywałoby się po każdym kroku (sesja 35, review F3).
    - Członek poza korytarzem dochodzi do jego najbliższego kafla trasą A* z limitem `detourNodeLimit` węzłów. Kroki po
      tej trasie też przechodzą przez fazę (pkt 8), a kandydat z trasy jest w niej pierwszy.
 7. **Pole i mapy slotów.** Obie struktury liczy Dijkstra w liczbach całkowitych, z kosztem 10 za krok prosty i 14 za
@@ -67,11 +69,15 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
    - Kolejność w N ustalają po kolei: liczba ticków bez postępu malejąco (0, gdy członek stoi na celu), wartość
      odległości malejąco, indeks slotu rosnąco.
    - Kandydatami są sąsiedzi posortowani po wartości (mapa slotu albo pole) oraz „zostań”. Kandydat jest zablokowany,
-     gdy stoi na nim obcy, członek w kroku albo już zaplanowany cel innego członka. Zablokowany jest też kafel, na który
-     członek wszedł w ostatnich `noReturnTicks` tickach, chyba że ruch to zamiana z pkt 9.
+     gdy stoi na nim obcy, członek w kroku albo już zaplanowany cel innego członka. Zablokowany jest też kafel, który
+     członek opuścił ostatnim krokiem, jeśli ten krok skończył się w ostatnich `noReturnTicks` tickach, chyba że
+     ruch to zamiana z pkt 9.
    - Kandydat zajęty przez niezaplanowanego członka z N rozwiązuje zamiana (pkt 9) albo rekurencja PIBT
      z dziedziczeniem priorytetu. Dziecko nie wchodzi na kafel rodzica. Zbiór odwiedzonych przerywa cykle. Cykle
      dłuższe niż 2 rozkłada ciąg zamian.
+   - Członek, którego mapa slotu nie sięga jego kafla (cel odcięty, np. wodą w strefie dojścia), porównuje kandydatów
+     po polu i może opuścić strefę. Planuje ostatni i jako korzeń bierze tylko wolne kafle, żeby nie zajmować celów
+     członków, którzy do nich dochodzą (sesja 35, review F4).
    - Wykonanie idzie post-order, od liścia: `tile` liścia zwalnia się, zanim wejdzie na niego rodzic.
    - Start kroku rezerwuje `next` i zwalnia `tile`, ale nie wchodzi na wierzchołek przekątnej. Wierzchołek zajmuje
      dotychczasowa gałąź `updateUnit` dla `step == 0`, więc na wierzchołek wchodzi się raz.
@@ -102,8 +108,8 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
       go osiągnęła. Brak poprawy przez `stallTicks` kończy rozkaz i członkowie zostają tam, gdzie stoją. Poligon liczy
       takie przypadki.
 13. **Stan w zapisie i hashu.**
-    - `Group`: trasa grupy, najlepszy potencjał i jego tick.
-    - Członek: tick ostatniego postępu, kafel i tick ostatniego wejścia (pkt 8), stan ominięcia (kafel blokady, trasa,
+    - `Group`: trasa grupy, prostokąt pozycji członków z chwili przydziału (pkt 6), najlepszy potencjał i jego tick.
+    - Członek: tick ostatniego postępu, kafel opuszczony ostatnim krokiem i tick końca tego kroku (pkt 8), stan ominięcia (kafel blokady, trasa,
       tick końca).
     - Cele po zamianach są zapisane przez kolejność `members` i `orderTile` zadań.
     - Wszystkie nowe pola mają wpisy `visit` i są zerowane przy ponownym użyciu slotu puli. Remisy rozstrzyga indeks

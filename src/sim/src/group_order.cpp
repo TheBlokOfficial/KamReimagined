@@ -152,10 +152,13 @@ namespace kr::sim {
     }
 
     EffectiveGroupRules World::groupRules() const noexcept {
-        EffectiveGroupRules rules{.group = m_unitDefinitions.group, .alternative = {}};
+        EffectiveGroupRules rules{.group = m_unitDefinitions.group, .alternative = {}, .flow = {}};
         if (m_movementMode == MovementMode::Alternative) {
             rules.alternative = m_unitDefinitions.alternative;
             rules.group.orderDoneEvery = rules.alternative.orderDoneEvery;
+        } else if (m_movementMode == MovementMode::Flow) {
+            rules.flow = m_unitDefinitions.flow;
+            rules.group.orderDoneEvery = rules.flow.orderDoneEvery;
         }
         return rules;
     }
@@ -288,6 +291,9 @@ namespace kr::sim {
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
+        group.flowRoute.clear();
+        group.flowBestPotential = 0;
+        group.flowBestTick = 0;
         bool positioned = true;
         for (std::size_t i = 0; i < group.members.size() && positioned; ++i) {
             const Unit* unit = m_units.get(group.members[i]);
@@ -301,38 +307,116 @@ namespace kr::sim {
         group.pushbackCount = 0;
         group.leaderCorrections = 0;
         const EffectiveGroupRules rules = groupRules();
+        const std::vector<TilePos> slots = assignGroupSlots(group, rules);
+        if (rules.alternative.lanes) {
+            planGroupLanes(group, slots.front());
+        }
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            orderMember(group, i);
+        }
+        if (m_movementMode == MovementMode::Flow) {
+            planFlowRoute(group);
+        }
+    }
 
+    std::vector<TilePos> World::assignGroupSlots(Group& group, const EffectiveGroupRules& rules) {
+        const bool flow = m_movementMode == MovementMode::Flow;
         // Members from the tile they count as standing on (KaM Remake's Position, not the route's start) to
-        // the slots nearest them; the leader keeps slot 0.
+        // the slots nearest them; in Flow from the node they walk to, as the order takes effect there.
         std::vector<TilePos> positions;
         std::vector<TilePos> slots;
         positions.reserve(group.members.size());
         slots.reserve(group.members.size());
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             const Unit* unit = m_units.get(group.members[i]);
-            positions.push_back(unit != nullptr ? unit->logicalTile() : TilePos{});
+            positions.push_back(unit == nullptr ? TilePos{} : flow ? unit->next : unit->logicalTile());
             slots.push_back(slotOf(group, i));
         }
-        if (rules.alternative.inexactTargets) {
+        if (flow && !positions.empty()) {
+            const auto xs = std::ranges::minmax(positions, {}, &TilePos::x);
+            const auto ys = std::ranges::minmax(positions, {}, &TilePos::y);
+            group.flowStartMin = {xs.min.x, ys.min.y};
+            group.flowStartMax = {xs.max.x, ys.max.y};
+        }
+        if (rules.alternative.inexactTargets || flow) {
             // The assignment weighs the walk to the reserved tile, where the member of the slot goes.
             reserveSlotTiles(group, slots);
             for (const SlotReservation& reservation : group.reservations) {
                 slots[reservation.slot] = reservation.tile;
             }
         }
-        const std::vector<std::int32_t> assigned = assignMembersToSlots(
-            positions, slots, rules.group.exactAssignmentMax, rules.group.greedySwapPasses);
+        const std::int32_t exactLimit =
+            flow ? std::int32_t{Group::kMaxMembers} : std::int32_t{rules.group.exactAssignmentMax};
+        const std::vector<std::int32_t> assigned =
+            assignMembersToSlots(positions, slots, exactLimit, rules.group.greedySwapPasses);
         std::vector<EntityId<Unit>> reordered;
         reordered.reserve(group.members.size());
         for (const std::int32_t member : assigned) {
             reordered.push_back(group.members[static_cast<std::size_t>(member)]);
         }
         group.members = std::move(reordered);
-        if (rules.alternative.lanes) {
-            planGroupLanes(group, slots.front());
+        return slots;
+    }
+
+    void World::planFlowRoute(Group& group) {
+        group.flowRoute.clear();
+        const Unit* leader = m_units.get(group.members.front());
+        const auto* task = leader != nullptr ? std::get_if<MemberOrderTask>(&leader->task) : nullptr;
+        if (task == nullptr) {
+            return;
         }
+        // The route of the formation, not of the leader: the units of the moment do not bend it.
+        data::PathCostRules costs = m_unitDefinitions.pathCost;
+        costs.unit = 0;
+        costs.locked = 0;
+        const PathView view{.passability = m_passability,
+                            .occupancy = m_occupancy,
+                            .units = m_units,
+                            .costs = costs,
+                            .tick = m_tick};
+        const std::optional<Route> route =
+            m_pathfinder.findRoute(view, {.from = leader->next,
+                                          .goal = {.target = task->orderTile, .distance100 = 0},
+                                          .passability = passabilityOf(leader->type),
+                                          .avoidLocked = false,
+                                          .lane = nullptr,
+                                          .offLane = 0});
+        if (!route || route->steps.size() >= Group::kMaxFlowRoute) {
+            return;
+        }
+        group.flowRoute.reserve(route->steps.size() + 1);
+        group.flowRoute.push_back(route->origin);
+        for (const Direction step : route->steps) {
+            group.flowRoute.push_back(neighbour(group.flowRoute.back(), step));
+        }
+    }
+
+    void World::groupMembersChanged(Group& group) {
+        group.reservations.clear();
+        group.laneStart = {};
+        group.laneRoute.clear();
+        group.laneOffsets.clear();
+        if (m_movementMode != MovementMode::Flow || group.members.empty()) {
+            return;
+        }
+        const Unit* leader = m_units.get(group.members.front());
+        const auto* before = leader != nullptr ? std::get_if<MemberOrderTask>(&leader->task) : nullptr;
+        const std::optional<TilePos> leaderTarget =
+            before != nullptr ? std::optional{before->orderTile} : std::nullopt;
+        // The slots shifted: the formation forms anew around the same order tile, walking or standing.
+        group.order = GroupOrder::WalkTo;
+        group.flowBestPotential = 0;
+        group.flowBestTick = 0;
+        group.pushbackCount = 0;
+        group.leaderCorrections = 0;
+        static_cast<void>(assignGroupSlots(group, groupRules()));
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             orderMember(group, i);
+        }
+        const Unit* moved = m_units.get(group.members.front());
+        const auto* after = moved != nullptr ? std::get_if<MemberOrderTask>(&moved->task) : nullptr;
+        if (after == nullptr || leaderTarget != after->orderTile) {
+            planFlowRoute(group);
         }
     }
 
@@ -410,7 +494,13 @@ namespace kr::sim {
                                      .orderTile = target,
                                      .exact = exact,
                                      .faceDir = group.direction,
-                                     .departTick = departTick};
+                                     .departTick = departTick,
+                                     .progressTick = 0,
+                                     .lastEnteredTile = {},
+                                     .lastEnteredTick = 0,
+                                     .detourBlock = {},
+                                     .detourRoute = {},
+                                     .detourEndTick = 0};
     }
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, an unlocked stay is interrupted;
@@ -455,14 +545,27 @@ namespace kr::sim {
         const EffectiveGroupRules rules = groupRules();
         const std::uint32_t every = rules.group.orderDoneEvery;
         const std::uint32_t fightEvery = rules.group.fightCheckEvery;
-        m_groups.forEachAlive([&](EntityId<Group> /*id*/, Group& group) {
+        // ADR-0013 pkt 8: Flow members take no order; the group's step phase moves them.
+        const bool takeOrders = m_movementMode != MovementMode::Flow;
+        std::vector<std::pair<TilePos, TilePos>> flowDiagonals;
+        if (!takeOrders) {
+            m_groups.forEachAlive([&](EntityId<Group> /*id*/, Group& group) { completeFlowSteps(group); });
+        }
+        m_groups.forEachAlive([&](EntityId<Group> id, Group& group) {
             const std::uint32_t age = m_tick - group.bornTick;
             if (fightEvery != 0 && age % fightEvery == 0) {
                 checkForFight(group);
             }
+            // Before the order check, so it sees the members that arrived in this tick.
+            if (!takeOrders) {
+                updateFlowGroup(id, group, flowDiagonals);
+            }
             // A fighting group keeps its formation where the fight put it.
             if (every != 0 && age % every == 0 && !groupInFight(group)) {
                 checkOrderDone(group);
+            }
+            if (!takeOrders) {
+                return;
             }
             for (const EntityId<Unit> member : group.members) {
                 if (Unit* unit = m_units.get(member); unit != nullptr && m_units.isAlive(member)) {

@@ -278,7 +278,8 @@ namespace kr::sim {
 
     // Reserves the next tile and frees the current one at once, so a unit updated later in the same tick may
     // already take the tile this one leaves.
-    void World::startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks) noexcept {
+    void World::startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks,
+                          bool enterVertex) noexcept {
         const TilePos target = neighbour(unit.tile, direction);
         unit.direction = direction;
         unit.next = target;
@@ -286,7 +287,7 @@ namespace kr::sim {
         unit.stepTotal = ticks;
         m_occupancy.clear(unit.tile);
         m_occupancy.place(target, id.slot);
-        if (isDiagonal(direction)) {
+        if (enterVertex && isDiagonal(direction)) {
             m_vertexOccupancy.enter(unit.tile, target);
         }
     }

@@ -129,8 +129,9 @@ namespace kr::game {
                 m_movementMode = movementMode;
                 // The mode is shown so a tester can confirm which rule set a match runs without trusting the
                 // command line (deviation #25).
-                const char* modeName =
-                    movementMode == sim::MovementMode::Alternative ? "alternative" : "standard";
+                const char* modeName = movementMode == sim::MovementMode::Alternative ? "alternative"
+                                       : movementMode == sim::MovementMode::Flow      ? "flow"
+                                                                                      : "standard";
                 window.setTitle(m_baseTitle + " | " + std::to_string(m_fps) + " FPS | tick " +
                                 std::to_string(m_tickCount) + " | movement " + modeName + " | " + m_status);
             }
@@ -363,6 +364,7 @@ namespace kr::game {
             assets.unitDefinitions->outOfTheWay = rules.outOfTheWay;
             assets.unitDefinitions->jam = rules.jam;
             assets.unitDefinitions->alternative = rules.alternative;
+            assets.unitDefinitions->flow = rules.flow;
             return true;
         }
 
@@ -891,8 +893,10 @@ namespace kr::game {
                     result.options.movementMode = sim::MovementMode::Standard;
                 } else if (mode == "alternative") {
                     result.options.movementMode = sim::MovementMode::Alternative;
+                } else if (mode == "flow") {
+                    result.options.movementMode = sim::MovementMode::Flow;
                 } else {
-                    result.error = "--movement-mode needs standard or alternative";
+                    result.error = "--movement-mode needs standard, alternative or flow";
                     if (hasValue) {
                         result.error += ", got '" + std::string(args[i]) + "'";
                     }
