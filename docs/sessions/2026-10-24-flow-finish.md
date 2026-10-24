@@ -132,6 +132,15 @@
   stringop-overflow); Debug czysty. Harness buduje się z `-O1`.
 - `opposite()` w trzech kopiach (z sesji 36).
 
+- Test gracza `flow2` po scaleniu (screeny w rozmowie, nie w repo), diagnoza dopiero w następnej sesji:
+  - **Hardlock na starcie:** dowódca stoi tuż przed swoim slotem, swój stoi pod nim, nikt się nie rusza i nie
+    zamienia. Podejrzenie: strażnik `!back` z poprawki `1e81683` w `tswapStep` (`flow_phase.cpp`, wymiany z dowódcą)
+    blokuje wymianę na zawsze, gdy jedyny kafel do celu to kafel z ostatniego kroku; albo `walksOn(j)` prawdziwe
+    dla swojego, który i tak nie ruszy.
+  - **Marsz kilka kafli do przodu:** tylne rzędy obchodzą blok bokami i stają w kolumnach po obu stronach. Podejrzenie:
+    odstępstwo T1b od reguły 3 (członek wchodzi na gorszy od najlepszego wolny kafel zamiast czekać na swojego, który
+    idzie) razem z kluczem oktylnym; TSWAP każe czekać.
+
 ## Następne sesje
 
 1. **Test gracza `flow` wobec `flow2`** (`--movement-mode flow` / `flow2`, build `main`): czy znikły kaskady pchnięć,
