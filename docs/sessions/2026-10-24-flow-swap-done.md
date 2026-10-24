@@ -53,6 +53,10 @@
   składową spójności strefy z przesunięciem K_C (wejście do składowej zawsze obniża wartość, potencjał F7 monotoniczny)
   — ten sam implementer opus (kontekst < 100k, przeprojektowanie zamiast drobnej poprawki); plus odrzucenie mapy,
   która nie dociera do odciętej części, i test zapisu-odczytu.
+- Poprawki F7b (`caf4faf`): mapa podejścia na składową, przesunięcie K per cel (największa skończona wartość jego mapy
+  slotu), składowe rozpoznane po skończoności map slotów zamiast osobnego flood filla; mapa bez dojścia do odciętej
+  części odrzucana. 64 członków: jedna przebudowa ~13 ms (Debug), 2 mapy po ~5 KB. Diff obejrzany; 717/717. Scalenie
+  `feat/sim-flow-slot-corridor` (`2e7b711`).
 
 ## Odłożone
 
@@ -65,3 +69,5 @@
 - Brak testu „swoi się nie pchają” (wymaga pchnięcia przez obcego) — do F6.
 - 3 z 3000 losowych startów w ślepym zaułku (jednostki na zachód od ściany) bez końca po 400 tickach, także przed
   poprawką F5 — sprawdzić przy F8 albo po F7b.
+- Objazdy (ADR-0013 pkt 6, 10, F6) wybierają kafel korytarza o mniejszej wartości pola; dla członków z mapą podejścia
+  muszą użyć `value(i, ·)`, nie pola (uwaga z review F7b).
