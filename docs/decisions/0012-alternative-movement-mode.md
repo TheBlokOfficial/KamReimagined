@@ -81,6 +81,9 @@ go poprawił. Ten ADR jest wiążący tam, gdzie różni się od notatki. Miejsc
     - Pusta trasa (obrót w miejscu) oznacza brak kary. Trasa jest ignorowana, gdy `order != WalkTo`.
     - Pas dostaje każde planowanie trasy członka w ramach rozkazu marszu grupy: start, korekty, przeplanowanie
       w węźle i omijanie (`avoid`).
+    - Zmiana składu grupy (śmierć, podział, dołączenie) czyści trasę i offsety, tak jak rezerwacje z pkt 6.
+    - Maski pasów są pamięcią podręczną poza stanem, budowaną ze stanu grupy raz na rozkaz; trasa członka nie zależy
+      od tego, czy pamięć jest ciepła.
 11. **Dowódca kończy rozkaz na celu.**
     - Gdy wyczerpie się budżet korekt, rozkaz nie kończy się, dopóki dowódca nie stoi na celu swojego zadania.
       Dotyczy to tylko sytuacji, gdy cel jest dokładny (`exact`) albo jest kaflem rezerwacji z pkt 6.
