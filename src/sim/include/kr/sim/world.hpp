@@ -5,6 +5,7 @@
 #include <kr/sim/command.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/flow_field.hpp>
 #include <kr/sim/group.hpp>
 #include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/house.hpp>
@@ -23,6 +24,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <vector>
@@ -191,6 +193,13 @@ namespace kr::sim {
 
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
         [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
+
+        // ADR-0013 pkt 6-7: the corridor, march field and slot maps of a Flow group, from its route, its
+        // members' order tiles by slot, flowStartMin/Max, groupRules().flow and the current passability.
+        // A cache, not state: built on the first read and again on any read that sees an input or the
+        // passability changed, so a loaded world reads the same values. Valid until the next call for the
+        // same group. Null for a group that is not alive and outside Flow.
+        [[nodiscard]] const FlowField* flowField(EntityId<Group> id) const;
 
         // The only ways units enter the world (ADR-0008 point 2). They keep "occupancy <=> unit pool" and
         // "unit.group <=> group.members" and do not judge the place: a known type, an owner below kMaxPlayers
@@ -391,6 +400,10 @@ namespace kr::sim {
 
         // Derived from the state above, never saved or hashed.
         PassabilityCache m_passability;
+        // Grows with every change of m_passability, so a FlowField built before it is stale.
+        std::uint64_t m_passabilityEpoch = 0;
+        // By group slot; an ordered map, so no hash order exists to leak into a decision.
+        mutable std::map<std::uint32_t, FlowField> m_flowFields;
         UnitOccupancy m_occupancy;
         VertexOccupancy m_vertexOccupancy;
         UnitSnapshot m_previousSnapshot;

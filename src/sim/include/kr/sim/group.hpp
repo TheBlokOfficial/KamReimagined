@@ -88,6 +88,10 @@ namespace kr::sim {
         std::vector<TilePos> flowRoute;
         std::uint64_t flowBestPotential = 0;
         std::uint32_t flowBestTick = 0;
+        // ADR-0013 pkt 6, in Flow only: the rectangle of the members' nodes at the assignment, corners
+        // included, one of the corridor's three parts. Kept as state, as the nodes move on.
+        TilePos flowStartMin;
+        TilePos flowStartMax;
 
         friend bool operator==(const Group&, const Group&) = default;
 
@@ -159,6 +163,12 @@ namespace kr::sim {
             visitTiles(ar, self.flowRoute, kMaxFlowRoute);
             ar.value(self.flowBestPotential);
             ar.value(self.flowBestTick);
+            ar.value(self.flowStartMin.x);
+            ar.value(self.flowStartMin.y);
+            ar.value(self.flowStartMax.x);
+            ar.value(self.flowStartMax.y);
+            ar.check(self.flowStartMin.x <= self.flowStartMax.x &&
+                     self.flowStartMin.y <= self.flowStartMax.y);
         }
     };
 

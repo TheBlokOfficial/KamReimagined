@@ -189,6 +189,8 @@ namespace kr::sim {
 
     void World::rebuildCaches() {
         m_passability.rebuild(m_terrain, m_passabilityRules);
+        ++m_passabilityEpoch;
+        m_flowFields.clear();
         m_occupancy = UnitOccupancy(m_terrain.width(), m_terrain.height());
         m_vertexOccupancy = VertexOccupancy(m_terrain.width(), m_terrain.height());
         [[maybe_unused]] const bool valid =
@@ -293,7 +295,9 @@ namespace kr::sim {
                                                          .laneOffsets = {},
                                                          .flowRoute = {},
                                                          .flowBestPotential = 0,
-                                                         .flowBestTick = 0});
+                                                         .flowBestTick = 0,
+                                                         .flowStartMin = {},
+                                                         .flowStartMax = {}});
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {
@@ -317,7 +321,9 @@ namespace kr::sim {
                         [this](std::int32_t tileX, std::int32_t tileY) {
                             m_terrain.setTileLock(tileX, tileY, TileLock::House);
                         });
-        m_passability.update(m_terrain, m_passabilityRules, planRect(x, y));
+        if (m_passability.update(m_terrain, m_passabilityRules, planRect(x, y))) {
+            ++m_passabilityEpoch;
+        }
         return id;
     }
 
@@ -381,9 +387,11 @@ namespace kr::sim {
         sweepUnits();
         if (!dirty.empty()) {
             // A vertex is a corner of the four tiles around it.
-            m_passability.update(
-                m_terrain, m_passabilityRules,
-                TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
+            if (m_passability.update(
+                    m_terrain, m_passabilityRules,
+                    TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1})) {
+                ++m_passabilityEpoch;
+            }
         }
 
         // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is

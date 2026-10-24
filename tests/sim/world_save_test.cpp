@@ -169,9 +169,8 @@ namespace {
         SaveVersion{2, 0xB1AC'F6F1'8EBD'FE9BULL}, // alliances (ADR-0011 pkt 3)
         SaveVersion{
             3, 0xDE4A'63CC'BA46'1317ULL}, // movement mode, slot reservations, depart tick, lanes (ADR-0012)
-        SaveVersion{4, 0xBC2D'7C01'809B'36E3ULL}, // flow route, potential, progress, detour (ADR-0013)
+        SaveVersion{4, 0xDC46'7E98'4BBA'AA83ULL}, // flow route, start, potential, progress, detour (ADR-0013)
     };
-
 }
 
 TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]") {

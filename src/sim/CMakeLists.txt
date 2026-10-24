@@ -3,6 +3,7 @@ kr_add_module(sim
         SOURCES
         src/animal_steer.cpp
         src/combat_policy.cpp
+        src/flow_field.cpp
         src/command_codec.cpp
         src/formation_assignment.cpp
         src/group_lanes.cpp

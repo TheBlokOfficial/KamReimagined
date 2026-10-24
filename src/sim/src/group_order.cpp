@@ -332,6 +332,12 @@ namespace kr::sim {
             positions.push_back(unit == nullptr ? TilePos{} : flow ? unit->next : unit->logicalTile());
             slots.push_back(slotOf(group, i));
         }
+        if (flow && !positions.empty()) {
+            const auto xs = std::ranges::minmax(positions, {}, &TilePos::x);
+            const auto ys = std::ranges::minmax(positions, {}, &TilePos::y);
+            group.flowStartMin = {xs.min.x, ys.min.y};
+            group.flowStartMax = {xs.max.x, ys.max.y};
+        }
         if (rules.alternative.inexactTargets || flow) {
             // The assignment weighs the walk to the reserved tile, where the member of the slot goes.
             reserveSlotTiles(group, slots);
