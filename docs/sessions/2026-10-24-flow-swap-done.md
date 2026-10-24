@@ -37,6 +37,10 @@
   dla F7 (227 linii testów implementera, luki ocenia review).
 - Scalenie gałęzi sesji (F7) do `feat/sim-flow-swap` (`c2c8556`, konflikt tylko w `tests/CMakeLists.txt`): build bez
   ostrzeżeń, 711/711.
+- Review F5: bez defektów poważnych; jeden drobny błąd (zamiana celów, gdy kandydat 0 to kafel zakazu powrotu —
+  członek nie wchodzi na nowy cel, partner zostaje bez planu w tej fazie; poprawka: krok na przejęty cel jest zamianą
+  i zwalnia z zakazu) i cztery luki testów (swoi się nie pchają, zamiana po przekątnej, dowódca bez zamiany celu,
+  zapis-odczyt w trakcie zamiany). Wszystko do jednego implementera poprawek (sonnet).
 
 ## Odłożone
 
