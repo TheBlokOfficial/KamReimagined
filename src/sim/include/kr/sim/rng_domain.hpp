@@ -12,6 +12,10 @@ namespace kr::sim {
         MapGen = 1,   // random map generator; nonce = 0
         Animal = 2,   // Steer of an animal (ADR-0009 pkt 5); subject = unit slot, nonce = tick
         UnitMove = 3, // getOutOfTheWay, side steps (ADR-0009 pkt 5); subject = unit slot, nonce = tick
+        // Combat (ADR-0011 pkt 2); nonce = tick, one stream per entity update.
+        Combat = 4,      // subject = unit slot
+        GroupCombat = 5, // subject = group slot
+        Projectile = 6,  // subject = projectile slot
     };
 
 }

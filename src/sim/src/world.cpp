@@ -2,6 +2,7 @@
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -61,6 +62,18 @@ namespace kr::sim {
                 valid = (locks[i] == static_cast<std::uint8_t>(TileLock::House)) == (planned[i] != 0);
             }
             return valid;
+        }
+
+        // A bit per hand in a World::m_enemies row.
+        constexpr std::uint32_t kAllHands = (1U << kMaxPlayers) - 1U;
+
+        // KaM Remake AddPlayers: every other hand an enemy, the hand itself an ally.
+        std::array<std::uint32_t, kMaxPlayers> defaultEnemies() noexcept {
+            std::array<std::uint32_t, kMaxPlayers> enemies{};
+            for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
+                enemies[hand] = kAllHands & ~(1U << hand);
+            }
+            return enemies;
         }
 
         [[nodiscard]] bool isUnitOwner(std::uint8_t owner) noexcept {
@@ -135,7 +148,7 @@ namespace kr::sim {
                  PassabilityRules passabilityRules)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed),
-          m_jam(m_terrain.locks().size()) {
+          m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
         rebuildCaches();
     }
 
@@ -283,6 +296,25 @@ namespace kr::sim {
         return hand < kMaxPlayers ? m_handControllers[hand] : HandController::Human;
     }
 
+    void World::setAlliance(std::uint8_t hand, std::uint8_t other, Alliance alliance) noexcept {
+        if (hand >= kMaxPlayers || other >= kMaxPlayers || hand == other) {
+            return;
+        }
+        const std::uint32_t bit = 1U << other;
+        if (alliance == Alliance::Enemy) {
+            m_enemies[hand] |= bit;
+        } else {
+            m_enemies[hand] &= ~bit;
+        }
+    }
+
+    Alliance World::alliance(std::uint8_t hand, std::uint8_t other) const noexcept {
+        if (hand >= kMaxPlayers || other >= kMaxPlayers) {
+            return Alliance::Ally;
+        }
+        return ((m_enemies[hand] >> other) & 1U) != 0 ? Alliance::Enemy : Alliance::Ally;
+    }
+
     void World::tick() {
         ++m_tick;
 
@@ -375,6 +407,12 @@ namespace kr::sim {
         for (auto& controller : self.m_handControllers) {
             ar.value(controller);
             ar.check(controller <= HandController::Ai);
+        }
+        for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
+            auto& enemies = self.m_enemies[hand];
+            ar.value(enemies);
+            // A hand is never its own enemy, and there are no hands past kMaxPlayers.
+            ar.check((enemies & ~kAllHands) == 0 && ((enemies >> hand) & 1U) == 0);
         }
         Terrain::visit(ar, self.m_terrain);
         if (!ar.ok()) {

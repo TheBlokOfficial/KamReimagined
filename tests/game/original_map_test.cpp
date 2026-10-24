@@ -429,6 +429,32 @@ TEST_CASE("SET_CURR_PLAYER out of range keeps the previous player", "[game][miss
     CHECK(result.mission.roads == 1);
 }
 
+// combat-alliances.md §1, §3: SET_ALLIANCE sets the current player's view only; 1 is an ally, anything
+// else an enemy; the player itself, a player out of range and a command before SET_CURR_PLAYER are skipped.
+TEST_CASE("SET_ALLIANCE sets one side of the current player's relation", "[game][mission]") {
+    const auto result = loadMission(flatMap(), "!SET_ALLIANCE 1 1 !SET_CURR_PLAYER 0 !SET_ALLIANCE 1 0 "
+                                               "!SET_ALLIANCE 0 0 !SET_ALLIANCE 27 1 !SET_ALLIANCE 2 1 "
+                                               "!SET_CURR_PLAYER 1 !SET_ALLIANCE 0 1 !SET_ALLIANCE 2 1 "
+                                               "!SET_ALLIANCE 2 5 !SET_ALLIANCE 3");
+    using kr::game::MissionAlliance;
+    using kr::sim::Alliance;
+    CHECK(result.map->alliances ==
+          std::vector<MissionAlliance>{{.hand = 0, .other = 1, .alliance = Alliance::Enemy},
+                                       {.hand = 0, .other = 2, .alliance = Alliance::Ally},
+                                       {.hand = 1, .other = 0, .alliance = Alliance::Ally},
+                                       {.hand = 1, .other = 2, .alliance = Alliance::Ally},
+                                       {.hand = 1, .other = 2, .alliance = Alliance::Enemy},
+                                       {.hand = 1, .other = 3, .alliance = Alliance::Enemy}});
+
+    kr::sim::World world(result.map->terrain, 1);
+    CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+    CHECK(world.alliance(0, 1) == Alliance::Enemy); // TCK20: 0 -> 1 enemy, 1 -> 0 ally
+    CHECK(world.alliance(1, 0) == Alliance::Ally);
+    CHECK(world.alliance(0, 2) == Alliance::Ally);
+    CHECK(world.alliance(2, 0) == Alliance::Enemy);
+    CHECK(world.alliance(1, 2) == Alliance::Enemy); // the later command wins
+}
+
 TEST_CASE("Mission fields set the base tile, the crop object and drop layers and rotation",
           "[game][mission]") {
     kr::data::MapFile map = flatMap();

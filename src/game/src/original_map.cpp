@@ -130,7 +130,7 @@ namespace kr::game {
         const auto kinds = terrain.kinds();
         render::SavedTerrainLook look{std::move(looks.looks),
                                       std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
-        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}, {}},
+        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}, {}, {}},
                 .error = {},
                 .mission = {}};
     }
@@ -158,6 +158,7 @@ namespace kr::game {
         result.map->units = std::move(applied.units);
         result.map->groups = std::move(applied.groups);
         result.map->groupOrders = std::move(applied.groupOrders);
+        result.map->alliances = std::move(applied.alliances);
         // After the mission: its fields replace base tiles.
         setTileBases(terrain, result.map->look.looks, rules.tiles);
         for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
@@ -199,6 +200,9 @@ namespace kr::game {
 
     PopulateFailures populateWorld(sim::World& world, const OriginalMap& map) {
         PopulateFailures failures;
+        for (const MissionAlliance& alliance : map.alliances) {
+            world.setAlliance(alliance.hand, alliance.other, alliance.alliance);
+        }
         for (const MissionHouse& house : map.houses) {
             if (world.insertBuiltHouse(house.type, house.owner, house.x, house.y).empty()) {
                 ++failures.houses;

@@ -511,6 +511,7 @@ namespace kr::game {
                     defaultPlayerColors(assets),
                     {},
                     {},
+                    {},
                     {}};
             }
             std::string missionNote;

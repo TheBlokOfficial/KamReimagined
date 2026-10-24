@@ -72,6 +72,15 @@ namespace kr::game {
         friend bool operator==(const MissionGroupOrder&, const MissionGroupOrder&) = default;
     };
 
+    // A SET_ALLIANCE for sim::World::setAlliance: how `hand` (the current player) sees `other`.
+    struct MissionAlliance {
+        std::uint8_t hand = 0;
+        std::uint8_t other = 0;
+        sim::Alliance alliance = sim::Alliance::Enemy;
+
+        friend bool operator==(const MissionAlliance&, const MissionAlliance&) = default;
+    };
+
     // A KaM / KaM Remake map turned into game state (ADR-0006, point 9): the simulation terrain plus the look
     // saved in the file, which belongs to the presentation side and goes to render. With a mission, also its
     // houses (their tiles are not locked yet: World::insertBuiltHouse does that), units, groups and the
@@ -84,6 +93,7 @@ namespace kr::game {
         std::vector<MissionUnit> units;                   // in mission order
         std::vector<MissionGroup> groups;                 // in mission order
         std::vector<MissionGroupOrder> groupOrders;       // in mission order
+        std::vector<MissionAlliance> alliances;           // in mission order; a later one wins
     };
 
     // What a mission script laid on the map, for diagnostics.
@@ -148,7 +158,9 @@ namespace kr::game {
     // makes a later SET_HOUSE on its tile fail, a later unit steps aside from an earlier house. SEND_GROUP
     // x y dir (dir 0..7, or -1 to keep the facing) becomes a march order of the last SET_GROUP's group to
     // tile (x, y), which populateWorld() gives; it is skipped with a warning without such a group, on the
-    // vertex row or column past the last tile, or with another dir.
+    // vertex row or column past the last tile, or with another dir. SET_ALLIANCE p v sets how the current
+    // player sees player p, one side only: Ally for v 1, Enemy for any other or no v (combat-alliances.md
+    // §1); it is skipped for p the current player itself or out of 0..kMaxPlayers - 1.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions,
                                                     const data::MissionScript& mission,
@@ -164,10 +176,10 @@ namespace kr::game {
         friend bool operator==(const PopulateFailures&, const PopulateFailures&) = default;
     };
 
-    // Inserts the map's houses into `world`, then its units and groups interleaved in mission order, so unit
-    // slots follow the order KaM Remake creates them in. Then gives the SEND_GROUP orders in mission order
-    // (World::orderGroupWalk, OrderSource::Mission) as KaM Remake's PostLoadMission does: before the first
-    // tick, so the members start marching in tick 1.
+    // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses, then its units and
+    // groups interleaved in mission order, so unit slots follow the order KaM Remake creates them in. Then
+    // gives the SEND_GROUP orders in mission order (World::orderGroupWalk, OrderSource::Mission) as KaM
+    // Remake's PostLoadMission does: before the first tick, so the members start marching in tick 1.
     PopulateFailures populateWorld(sim::World& world, const OriginalMap& map);
 
     // The map file at `mapPath` with its mission, as the game starts it (--map): the mission script is the

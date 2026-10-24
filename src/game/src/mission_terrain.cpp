@@ -180,6 +180,10 @@ namespace kr::game::detail {
                     setRgbColor(command);
                     return;
                 }
+                if (name == "SET_ALLIANCE") {
+                    addAlliance(command);
+                    return;
+                }
                 const auto x = command.param(0);
                 const auto y = command.param(1);
                 if (!x || !y || !isPointInMap(*x, *y)) {
@@ -388,6 +392,18 @@ namespace kr::game::detail {
                     .r = static_cast<std::uint8_t>(bgr & 0xFFU),
                     .g = static_cast<std::uint8_t>((bgr >> 8U) & 0xFFU),
                     .b = static_cast<std::uint8_t>((bgr >> 16U) & 0xFFU)};
+            }
+
+            // SET_ALLIANCE: one side of the relation, combat-alliances.md §1. A hand is always its own ally.
+            void addAlliance(const data::MissionCommand& command) {
+                const auto other = command.param(0);
+                if (!other || *other < 0 || *other >= kMaxHands || *other == *m_hand) {
+                    return;
+                }
+                m_result.alliances.push_back(
+                    {.hand = static_cast<std::uint8_t>(*m_hand),
+                     .other = static_cast<std::uint8_t>(*other),
+                     .alliance = command.param(1) == 1 ? sim::Alliance::Ally : sim::Alliance::Enemy});
             }
 
             // KaM Remake passes the integer to a Byte parameter: it keeps the low 8 bits, and a missing

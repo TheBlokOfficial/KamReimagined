@@ -2,6 +2,7 @@ kr_add_module(sim
         DEPS core data
         SOURCES
         src/animal_steer.cpp
+        src/combat_policy.cpp
         src/command_codec.cpp
         src/formation_assignment.cpp
         src/group_order.cpp

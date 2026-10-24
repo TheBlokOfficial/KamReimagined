@@ -18,6 +18,7 @@ namespace kr::game::detail {
         std::vector<MissionUnit> units;                     // in command order
         std::vector<MissionGroup> groups;                   // in command order
         std::vector<MissionGroupOrder> groupOrders;         // in command order
+        std::vector<MissionAlliance> alliances;             // in command order
     };
 
     // Applies what a mission script lays on the terrain at mission start, in KaM Remake order

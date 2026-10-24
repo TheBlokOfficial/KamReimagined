@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/house_types.hpp>
+#include <kr/sim/combat_policy.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
@@ -72,6 +73,15 @@ namespace kr::sim {
         void setHandController(std::uint8_t hand, HandController controller) noexcept;
         // Human for a hand >= kMaxPlayers.
         [[nodiscard]] HandController handController(std::uint8_t hand) const noexcept;
+
+        // Sets how `hand` sees `other`, one side only: KaM Remake's matrix may be asymmetric
+        // (combat-alliances.md §3). Every pair of different hands starts Enemy, every hand Ally to itself.
+        // State: saved and hashed. Ignored for hand == other (never its own enemy) or a hand >= kMaxPlayers.
+        void setAlliance(std::uint8_t hand, std::uint8_t other, Alliance alliance) noexcept;
+        // How `hand` sees `other`; Ally when either is not a hand below kMaxPlayers. Combat asks
+        // isEnemy() (combat_policy.hpp), which also covers animals.
+        [[nodiscard]] Alliance alliance(std::uint8_t hand, std::uint8_t other) const noexcept;
+
         // The order gate's view of a group (ADR-0009 pkt 7), for command execution and UI; all false for a
         // group that is not alive. Ranged comes from the leader's units.json groupType.
         [[nodiscard]] GroupOrderContext groupOrderContext(EntityId<Group> id) const noexcept;
@@ -201,12 +211,12 @@ namespace kr::sim {
         [[nodiscard]] const TerrainDirty& lastTerrainDirty() const noexcept { return m_lastTerrainDirty; }
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
-        // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the terrain, the
-        // JamMeter, the houses, the units and the groups. Queued commands, the last dirty report and the
-        // caches are not state: a successful load drops the queue, rebuilds the caches, starts a snapshot of
-        // kNoInterpolate units and reports the whole map dirty (every vertex, every mask bit), so consumers
-        // rebuild through the usual dirty path. A load whose units or groups break the insert invariants is
-        // rejected. A failed load leaves `self` unchanged.
+        // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the alliances, the
+        // terrain, the JamMeter, the houses, the units and the groups. Queued commands, the last dirty report
+        // and the caches are not state: a successful load drops the queue, rebuilds the caches, starts a
+        // snapshot of kNoInterpolate units and reports the whole map dirty (every vertex, every mask bit), so
+        // consumers rebuild through the usual dirty path. A load whose units or groups break the insert
+        // invariants is rejected. A failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -341,6 +351,8 @@ namespace kr::sim {
         std::uint32_t m_tick = 0;
         std::uint64_t m_seed = 0;
         std::array<HandController, kMaxPlayers> m_handControllers{};
+        // Per hand, bit `other` set when the hand sees hand `other` as an enemy; never its own bit.
+        std::array<std::uint32_t, kMaxPlayers> m_enemies;
         JamMeter m_jam; // per tile of m_terrain
         std::vector<IssuedCommand> m_pending;
         TerrainDirty m_lastTerrainDirty;

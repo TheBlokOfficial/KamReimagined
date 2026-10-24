@@ -113,6 +113,7 @@ namespace {
     World fixtureWorld() {
         World world = makeWorld();
         world.setHandController(1, kr::sim::HandController::Ai);
+        world.setAlliance(1, 0, kr::sim::Alliance::Ally); // one side only
         REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
         const std::vector<World::MemberPlacement> members{
             {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
@@ -147,6 +148,7 @@ namespace {
     // Append-only: one row per kWorldSaveVersion, never edited once committed.
     constexpr std::array kSaveVersions{
         SaveVersion{1, 0x1591'47CE'6F24'4665ULL},
+        SaveVersion{2, 0xB1AC'F6F1'8EBD'FE9BULL}, // alliances (ADR-0011 pkt 3)
     };
 
 }
@@ -159,6 +161,33 @@ TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]"
     REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
     CHECK(stateHash(loaded) == stateHash(original));
     CHECK(kr::sim::saveWorld(loaded) == bytes);
+    CHECK(loaded.alliance(1, 0) == kr::sim::Alliance::Ally);
+    CHECK(loaded.alliance(0, 1) == kr::sim::Alliance::Enemy);
+}
+
+TEST_CASE("The alliances are hashed and a hand's own enemy bit is rejected", "[sim][save]") {
+    const World original = makeWorld();
+    World allied = makeWorld();
+    allied.setAlliance(0, 1, kr::sim::Alliance::Ally);
+    CHECK(stateHash(allied) != stateHash(original));
+
+    // Hand 0's row is the only difference, so the first differing byte holds its bit 1; bit 0 shares it.
+    const auto bytes = kr::sim::saveWorld(original);
+    const auto alliedBytes = kr::sim::saveWorld(allied);
+    REQUIRE(bytes.size() == alliedBytes.size());
+    std::size_t row = 0;
+    while (row < bytes.size() && bytes[row] == alliedBytes[row]) {
+        ++row;
+    }
+    REQUIRE(row < bytes.size());
+    REQUIRE((bytes[row] ^ alliedBytes[row]) == std::byte{0b10});
+
+    auto selfEnemy = bytes;
+    selfEnemy[row] |= std::byte{0b1};
+    World target = makeWorld();
+    const std::uint64_t before = stateHash(target);
+    CHECK(kr::sim::loadWorld(selfEnemy, target) == ReadError::InvalidValue);
+    CHECK(stateHash(target) == before);
 }
 
 TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {
