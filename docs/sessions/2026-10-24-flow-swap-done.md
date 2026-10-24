@@ -26,6 +26,12 @@
 - deviation: test-writer dla F7 pominięty — implementer pokrył trzy punkty specyfikacji (koniec na celach, stop po
   `stallTicks`, zapis-odczyt w trakcie pomiaru) w 206 liniach, ponad limit testów wycinka (~0,5 × 73); luki ocenia
   review.
+- Review F7: bez defektów poprawności; dwie luki testów (przesunięcie stopu przez poprawę przy marszu dłuższym niż
+  `stallTicks`, obrót `turnStay` w trakcie rozkazu) idą do implementera sonnet.
 
 ## Odłożone
 
+- `checkFlowOrderDone` nie pomija członków `Dying` (`isAlive`), w przeciwieństwie do fazy (`flow_phase.cpp:71`);
+  dziś członkowie grupy nie giną — do wycinków walki.
+- Potencjał skacze na granicy strefy dojścia (pole → mapa slotu); recenzent szacuje, że nie daje fałszywego stopu
+  w 200 tickach. Sprawdzić w pomiarze F8.
