@@ -60,6 +60,16 @@
 - Kierunek strojenia (pomysły użytkownika): zamiana celów zamiast pchnięcia między swoimi (żołnierze grupy są wymienni)
   i zajmowanie najpierw najdalszych slotów. Potwierdzone przez niezależną propozycję (TSWAP, koszt kwadratowy).
 
+## Test użytkownika (po zamknięciu sesji)
+
+- `Flow` szybszy od trybu `standard` (Remake) we wszystkich sprawdzonych sytuacjach.
+- Nienaturalne kaskady: jeden żołnierz, przechodząc, przesuwa naraz rząd 4–5 swoich o kafel (do tyłu albo w bok).
+  Pchnięcia PIBT między swoimi — dokładnie to, co T1 usuwa (zamiana celów zamiast pchnięcia).
+- Obrót o 180°: szyk gotowy, ale dowódca idzie kolumną na front i każdy napotkany żołnierz schodzi mu z drogi,
+  pchając kolejnych; bałagan znika po ~2 s, ale wygląda źle. Dowódca ma stały slot, więc potrzebuje zamiany kafli
+  (krok wymiany) z napotkanym swoim zamiast pchnięcia.
+- Prośba użytkownika: T1 jako osobny tryb (`flow2`) obok `Flow`, żeby móc porównywać oba, bez dużej ilości kodu.
+
 ## Otwarte
 
 - Pomiar w `proving-ground.md` jest sprzed poprawek F6; nowe wyniki pełnej macierzy:
@@ -85,8 +95,10 @@
 
 ```
 Agent: stack:implementer, model opus
-Goal: zmniejszyć cofanie (`backSteps`, `reversals`) trybu `Flow` do celu ADR-0013 pkt 14: przydział slotów z kosztem
-  kwadratu drogi po polu oraz zamiana celów ze swoim zamiast pchnięcia PIBT według TSWAP.
+Goal: tryb `flow2` obok `Flow` (wspólny kod, przełączniki zamiast kopii), który zmniejsza cofanie (`backSteps`,
+  `reversals`) do celu ADR-0013 pkt 14 i usuwa kaskady pchnięć widoczne w teście użytkownika: przydział slotów
+  z kosztem kwadratu drogi po polu, zamiana celów ze swoim zamiast pchnięcia PIBT według TSWAP, dowódca zamienia się
+  kaflami z napotkanym swoim zamiast go pchać.
 Read: docs/design/movement-recon/group-movement-proposal.md (całość, ~12 KB); docs/decisions/0013-flow-movement-mode.md
   pkt 5, 8, 9; src/sim/src/flow_phase.cpp (całość); przydział węgierski w src/sim/src/group_order.cpp (Grep
   `hungarian`); docs/design/movement-recon/reports/proving-ground.md sekcja „Flow (F1–F7, sesja 37)”.
