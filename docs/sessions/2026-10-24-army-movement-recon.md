@@ -22,6 +22,8 @@
 - faza 2 w trzech równoległych wycinkach: strategie rozkazów i warianty danych (harness), eksperymenty z przydziałem
   slotów (P1-P3) i z interakcjami/prędkością/korektami (W1-W4) w odłączonych worktree w scratchpadzie, bez commitu —
   eksperyment wewnętrzny, odwracalny.
+- od użytkownika: wszystkie jednostki poza konnicą mają tę samą prędkość (konnica szybsza), drzewa i kamienie nie są
+  przeszkodami (brak kolizji); założenia poligonu pasują; H12 i W3 (mieszane prędkości w grupie) odpadają.
 
 ## Odłożone
 
