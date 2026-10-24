@@ -303,6 +303,9 @@ namespace kr::sim {
         // units. `diagonals` holds the diagonal steps started by the phases of this tick, whose vertices
         // the units' update enters only later.
         struct FlowPhase;
+        // R1: ends the steps of the group's members that arrived. Runs for every Flow group before any
+        // phase, so no phase sees a vertex that another group's arrived step still holds.
+        void completeFlowSteps(Group& group);
         void updateFlowGroup(EntityId<Group> id, Group& group,
                              std::vector<std::pair<TilePos, TilePos>>& diagonals);
 

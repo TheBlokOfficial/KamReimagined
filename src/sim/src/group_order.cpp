@@ -548,6 +548,9 @@ namespace kr::sim {
         // ADR-0013 pkt 8: Flow members take no order; the group's step phase moves them.
         const bool takeOrders = m_movementMode != MovementMode::Flow;
         std::vector<std::pair<TilePos, TilePos>> flowDiagonals;
+        if (!takeOrders) {
+            m_groups.forEachAlive([&](EntityId<Group> /*id*/, Group& group) { completeFlowSteps(group); });
+        }
         m_groups.forEachAlive([&](EntityId<Group> id, Group& group) {
             const std::uint32_t age = m_tick - group.bornTick;
             if (fightEvery != 0 && age % fightEvery == 0) {

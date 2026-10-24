@@ -12,6 +12,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <variant>
 #include <vector>
 
 // ADR-0013 pkt 8: the step phase of a Flow group.
@@ -64,8 +66,9 @@ namespace {
         return {kinds.table, objects};
     }
 
-    World makeWorld() {
-        return World(Terrain(32, 32), kSeed, {}, unitDefinitions(), passabilityRules(), MovementMode::Flow);
+    World makeWorld(Terrain terrain = Terrain(32, 32)) {
+        return World(std::move(terrain), kSeed, {}, unitDefinitions(), passabilityRules(),
+                     MovementMode::Flow);
     }
 
     TilePos slotTile(TilePos origin, Direction direction, std::size_t index, std::int32_t unitsPerRow) {
@@ -174,4 +177,89 @@ TEST_CASE("Flow phase: the same orders replay to the same state hash", "[sim][gr
         return hashes;
     };
     CHECK(play() == play());
+}
+
+// Review of F4: a member whose own target lies across water inside the arrival zone has no slot map on its
+// tile. It follows the march field, so it does not freeze in the zone, and it takes no tile from the members
+// whose targets it shares the field minimum with. Whether its order ends is a matter of the stall rule (F7):
+// its target is unreachable from its side.
+TEST_CASE("Flow phase: a member cut off from its target by water does not hold back the others",
+          "[sim][group][flow]") {
+    constexpr std::int32_t kPerRow = 8;
+    constexpr std::int32_t kMapSize = 48;
+    Terrain terrain(kMapSize, kMapSize);
+    // A river along vertex column 32 (tiles 31 and 32), open only below row 40, beyond the corridor.
+    for (std::int32_t y = 0; y < 40; ++y) {
+        terrain.setVertexKind(32, y, kr::sim::TerrainKind::Abyss);
+    }
+    World world = makeWorld(std::move(terrain));
+    const EntityId<Group> id = insertBlock(world, {24, 22}, 8, kPerRow);
+    REQUIRE(world.orderGroupWalk(id, {30, 20}, Direction::N, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    REQUIRE_FALSE(world.passability().passable(31, 20, kr::sim::Passability::Walk));
+
+    // The members whose targets lie east of the river start west of it, inside the zone (x 24..35).
+    const auto targetOf = [&](std::size_t i) {
+        return std::get<kr::sim::MemberOrderTask>(world.units().get(group.members[i])->task).orderTile;
+    };
+    std::vector<std::size_t> west;
+    std::vector<std::size_t> east;
+    std::vector<TilePos> starts;
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        (targetOf(i).x < 31 ? west : east).push_back(i);
+        starts.push_back(world.units().get(group.members[i])->tile);
+        REQUIRE(world.units().get(group.members[i])->tile.x < 31);
+    }
+    REQUIRE_FALSE(east.empty());
+    REQUIRE_FALSE(west.empty());
+
+    for (int tick = 1; tick <= 300; ++tick) {
+        world.tick();
+        INFO("tick " << tick);
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            const Unit& unit = *world.units().get(group.members[i]);
+            REQUIRE(world.occupancy().occupantAt(unit.next) == group.members[i].slot + 1);
+        }
+    }
+    for (const std::size_t i : west) {
+        INFO("west member " << i);
+        const Unit& unit = *world.units().get(group.members[i]);
+        CHECK(unit.tile == targetOf(i));
+        CHECK_FALSE(unit.isStepping());
+    }
+    for (const std::size_t i : east) {
+        INFO("cut off member " << i);
+        CHECK(world.units().get(group.members[i])->tile != starts[i]);
+    }
+}
+
+// Strangers are F6's; here only robustness: a unit outside the group standing in the corridor leaves the
+// vertex counts equal to a rebuild, and the group still walks into its formation around it.
+TEST_CASE("Flow phase: a stranger standing in the corridor does not stop the march", "[sim][group][flow]") {
+    constexpr std::int32_t kPerRow = 3;
+    constexpr TilePos kTarget{16, 12};
+    World world = makeWorld();
+    const EntityId<Group> id = insertBlock(world, {16, 26}, 9, kPerRow);
+    REQUIRE_FALSE(world.insertUnit(kSoldier, 1, {16, 20}, Direction::N, 100).empty());
+    REQUIRE_FALSE(world.insertUnit(kSoldier, 1, {15, 18}, Direction::N, 100).empty());
+    REQUIRE(world.orderGroupWalk(id, kTarget, Direction::N, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    for (int tick = 1; tick <= 400 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+        INFO("tick " << tick);
+        kr::sim::VertexOccupancy rebuilt(32, 32);
+        REQUIRE(rebuilt.rebuild(world.units()));
+        REQUIRE(rebuilt == world.vertexOccupancy());
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            const Unit& unit = *world.units().get(group.members[i]);
+            REQUIRE(world.occupancy().occupantAt(unit.next) == group.members[i].slot + 1);
+        }
+    }
+    REQUIRE(group.order == GroupOrder::None);
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        INFO("slot " << i);
+        const Unit& unit = *world.units().get(group.members[i]);
+        CHECK(unit.tile == slotTile(kTarget, Direction::N, i, kPerRow));
+        CHECK_FALSE(unit.isStepping());
+    }
 }

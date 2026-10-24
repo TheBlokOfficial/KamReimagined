@@ -51,6 +51,7 @@ namespace kr::sim {
             MemberOrderTask* task = nullptr;
             State state = State::Out;
             std::uint32_t value = kFlowUnreachable;
+            bool cutOff = false;   // its slot map does not reach its tile: it follows the field (see towards)
             TilePos plan;          // the tile chosen, or tried while InProgress; the own tile to stay
             Direction direction{}; // of the step to `plan`
         };
@@ -84,13 +85,22 @@ namespace kr::sim {
                 }
                 if (!unit->isStepping() && hasFlowAction(*unit)) {
                     member.state = State::Unplanned;
+                    // On the scale `towards` compares on: the field where the slot map has no value.
                     member.value = field.value(i, unit->tile);
+                    member.cutOff = member.value == kFlowUnreachable;
+                    if (member.cutOff) {
+                        member.value = field.fieldValue(unit->tile);
+                    }
                     member.plan = unit->tile;
                     order.push_back(i);
                 }
             }
-            // Longest without progress first, then the farthest, then the lower slot.
+            // The cut off members last: their field minimum is somebody else's target, so they must not
+            // hold it against its owner. Then the longest without progress, the farthest, the lower slot.
             std::ranges::sort(order, [&](std::size_t a, std::size_t b) {
+                if (members[a].cutOff != members[b].cutOff) {
+                    return members[b].cutOff;
+                }
                 const std::uint32_t waitA = world.m_tick - members[a].task->progressTick;
                 const std::uint32_t waitB = world.m_tick - members[b].task->progressTick;
                 if (waitA != waitB) {
@@ -147,8 +157,8 @@ namespace kr::sim {
             for (std::size_t c = 0; c < count; ++c) {
                 const TilePos to = neighbour(from, candidates[c].direction);
                 std::optional<std::size_t> occupant;
-                if (!isFree(from, to, occupant)) {
-                    continue;
+                if (!isFree(from, to, occupant) || (member.cutOff && !parent && occupant)) {
+                    continue; // a cut off root takes free tiles only, it pushes nobody off a target
                 }
                 member.plan = to;
                 member.direction = candidates[c].direction;
@@ -174,8 +184,10 @@ namespace kr::sim {
         // The value of `to` for member `i` stepping from `from`, on the scale of `from`: the field outside
         // the arrival zone, the slot map inside, which a member in the zone does not leave (ADR-0013 pkt 7).
         // value() alone mixes the two at the zone's edge, where the slot map may exceed the field.
+        // A member whose own slot map does not reach its tile (its target is cut off from it, by water in
+        // the zone say) would never move or yield, so it follows the field and may leave the zone.
         [[nodiscard]] std::uint32_t towards(std::size_t i, TilePos from, TilePos to) const noexcept {
-            if (!field.inArrivalZone(from)) {
+            if (field.value(i, from) == kFlowUnreachable || !field.inArrivalZone(from)) {
                 return field.fieldValue(to);
             }
             return field.inArrivalZone(to) ? field.value(i, to) : kFlowUnreachable;
@@ -235,12 +247,11 @@ namespace kr::sim {
         }
     };
 
-    void World::updateFlowGroup(EntityId<Group> id, Group& group,
-                                std::vector<std::pair<TilePos, TilePos>>& diagonals) {
+    void World::completeFlowSteps(Group& group) {
         if (group.order != GroupOrder::WalkTo) {
             return;
         }
-        // R1: a step that arrived ends before the phase reads the nodes, so each lasts exactly its ticks.
+        // A step that arrived ends before the phases read the nodes, so each lasts exactly its ticks.
         for (const EntityId<Unit> member : group.members) {
             Unit* unit = m_units.get(member);
             if (unit == nullptr || !m_units.isAlive(member) || unit->stepTotal == 0 ||
@@ -253,6 +264,13 @@ namespace kr::sim {
                 task->lastEnteredTile = left;
                 task->lastEnteredTick = m_tick;
             }
+        }
+    }
+
+    void World::updateFlowGroup(EntityId<Group> id, Group& group,
+                                std::vector<std::pair<TilePos, TilePos>>& diagonals) {
+        if (group.order != GroupOrder::WalkTo) {
+            return;
         }
         const FlowField* field = flowField(id);
         if (field == nullptr) {
