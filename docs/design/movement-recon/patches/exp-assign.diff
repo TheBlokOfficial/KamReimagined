@@ -1,0 +1,395 @@
+diff --git a/src/sim/include/kr/sim/group.hpp b/src/sim/include/kr/sim/group.hpp
+index 69fe8b6..ad352c7 100644
+--- a/src/sim/include/kr/sim/group.hpp
++++ b/src/sim/include/kr/sim/group.hpp
+@@ -43,6 +43,7 @@ namespace kr::sim {
+         GroupOrderKind orderKind = GroupOrderKind::None;
+         std::uint16_t pushbackCount = 0; // formation corrections of the current order, saturating
+         bool manualFormation = false;    // the player changed the formation
++        std::vector<TilePos> expTargets; // EXPERIMENT: reserved targets of inexact slots, per slot
+ 
+         friend bool operator==(const Group&, const Group&) = default;
+ 
+diff --git a/src/sim/include/kr/sim/world.hpp b/src/sim/include/kr/sim/world.hpp
+index edd0f0f..30c4304 100644
+--- a/src/sim/include/kr/sim/world.hpp
++++ b/src/sim/include/kr/sim/world.hpp
+@@ -36,6 +36,9 @@ namespace kr::sim {
+     // Owns the simulation state and advances it one tick at a time. Commands enqueued between ticks are
+     // applied at the end of the next tick, in enqueue order (ADR-0002, point 3); their effect is visible
+     // right after tick().
++    // EXPERIMENT: KR_EXP_ASSIGN tokens (route, linear, inexact, rows, pivot) joined by '+'.
++    std::uint32_t expModeFromEnv();
++
+     class World {
+     public:
+         // Far above any KaM map: a house covers at least 2 tiles plus a free ring.
+@@ -257,6 +260,8 @@ namespace kr::sim {
+                             GroupOrderKind kind);
+         // Gives member `index` the walk to its formation slot.
+         void orderMember(const Group& group, std::size_t index);
++        std::vector<std::int32_t> expAssign(Group& group, std::vector<TilePos>& positions,
++                                            std::vector<TilePos>& slots, Direction prevDir);
+         void takeMemberOrder(EntityId<Unit> id, Unit& unit);
+ 
+         // Unit phase of tick() (unit_walk.cpp).
+@@ -357,6 +362,9 @@ namespace kr::sim {
+         std::vector<IssuedCommand> m_pending;
+         TerrainDirty m_lastTerrainDirty;
+ 
++        // EXPERIMENT (KR_EXP_ASSIGN): assignment variant flags, read once at construction.
++        std::uint32_t m_expMode = 0;
++        std::int32_t m_expPrevDir = -1;
+         // Derived from the state above, never saved or hashed.
+         PassabilityCache m_passability;
+         UnitOccupancy m_occupancy;
+diff --git a/src/sim/src/group_order.cpp b/src/sim/src/group_order.cpp
+index 4573fc0..9a7ec34 100644
+--- a/src/sim/src/group_order.cpp
++++ b/src/sim/src/group_order.cpp
+@@ -3,6 +3,12 @@
+ #include <kr/sim/world.hpp>
+ 
+ #include <algorithm>
++#include <array>
++#include <cstdlib>
++#include <functional>
++#include <queue>
++#include <set>
++#include <string>
+ #include <cstddef>
+ #include <cstdint>
+ #include <limits>
+@@ -81,6 +87,116 @@ namespace kr::sim {
+             return false;
+         }
+ 
++
++        // ---- EXPERIMENT (KR_EXP_ASSIGN) ----
++        constexpr std::uint32_t kExpRoute = 1;
++        constexpr std::uint32_t kExpLinear = 2;
++        constexpr std::uint32_t kExpInexact = 4;
++        constexpr std::uint32_t kExpRows = 8;
++        constexpr std::uint32_t kExpPivot = 16;
++        constexpr std::int64_t kExpUnreachable = 1000000;
++        constexpr std::int64_t kExpRowPenalty = 1000000000000;
++
++        std::int64_t octile100(TilePos a, TilePos b) noexcept {
++            const std::int64_t dx = std::abs(static_cast<std::int64_t>(a.x) - b.x);
++            const std::int64_t dy = std::abs(static_cast<std::int64_t>(a.y) - b.y);
++            return 100 * std::max(dx, dy) + 41 * std::min(dx, dy);
++        }
++
++        std::int32_t rowOfIndex(std::int32_t index, std::int32_t perRow) noexcept {
++            if (index == 0) {
++                return 0;
++            }
++            const std::int32_t half = perRow / 2;
++            const std::int32_t slot = index <= half ? index - 1 : index;
++            return slot / perRow;
++        }
++
++        constexpr std::int64_t kDiagLossX = 12796591;
++        std::int32_t diagonalX(std::int32_t m) noexcept {
++            const std::int64_t magnitude = m < 0 ? -std::int64_t{m} : std::int64_t{m};
++            const auto loss = static_cast<std::int32_t>((magnitude * kDiagLossX + (std::int64_t{1} << 31)) >> 32);
++            return m < 0 ? m + loss : m - loss;
++        }
++        TilePos rotateX(Direction dir, std::int32_t px, std::int32_t py) noexcept {
++            switch (dir) {
++            case Direction::N: return {px, py};
++            case Direction::NE: return {diagonalX(px - py), diagonalX(px + py)};
++            case Direction::E: return {-py, px};
++            case Direction::SE: return {diagonalX(-px - py), diagonalX(px - py)};
++            case Direction::S: return {-px, -py};
++            case Direction::SW: return {diagonalX(-px + py), diagonalX(-px - py)};
++            case Direction::W: return {py, -px};
++            case Direction::NW: return {diagonalX(px + py), diagonalX(-px + py)};
++            }
++            return {px, py};
++        }
++
++        // Walking distance (100 straight, 141 diagonal) from `source` to every tile of the box, -1 where not
++        // reached. Dijkstra with an ordered heap: ties broken by tile index, so the field is deterministic.
++        void routeField(const PassabilityCache& map, Passability passability, TilePos source, std::int32_t x0,
++                        std::int32_t y0, std::int32_t w, std::int32_t h, std::vector<std::int64_t>& dist,
++                        const std::vector<std::uint8_t>& wanted, std::int32_t wantedCount) {
++            dist.assign(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), -1);
++            std::vector<std::uint8_t> closed(dist.size(), 0);
++            std::int32_t settled = 0;
++            using Node = std::pair<std::int64_t, std::int32_t>;
++            std::priority_queue<Node, std::vector<Node>, std::greater<>> open;
++            const auto at = [&](std::int32_t x, std::int32_t y) { return (y - y0) * w + (x - x0); };
++            dist[static_cast<std::size_t>(at(source.x, source.y))] = 0;
++            open.push({0, at(source.x, source.y)});
++            static constexpr std::array<std::array<std::int32_t, 2>, 8> kSteps{
++                {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}}};
++            while (!open.empty()) {
++                const auto [d, i] = open.top();
++                open.pop();
++                if (d != dist[static_cast<std::size_t>(i)] || closed[static_cast<std::size_t>(i)] != 0) {
++                    continue;
++                }
++                closed[static_cast<std::size_t>(i)] = 1;
++                // Stop once every member tile is final: the rest of the box cannot change their costs.
++                if (wanted[static_cast<std::size_t>(i)] != 0 && ++settled == wantedCount) {
++                    return;
++                }
++                const TilePos tile{x0 + i % w, y0 + i / w};
++                for (std::size_t k = 0; k < kSteps.size(); ++k) {
++                    const TilePos next{tile.x + kSteps[k][0], tile.y + kSteps[k][1]};
++                    if (next.x < x0 || next.y < y0 || next.x >= x0 + w || next.y >= y0 + h ||
++                        !map.passable(next.x, next.y, passability) || !map.canStepDiagonal(tile, next)) {
++                        continue;
++                    }
++                    const std::int64_t nd = d + (k < 4 ? 100 : 141);
++                    auto& slotDist = dist[static_cast<std::size_t>(at(next.x, next.y))];
++                    if (slotDist == -1 || nd < slotDist) {
++                        slotDist = nd;
++                        open.push({nd, at(next.x, next.y)});
++                    }
++                }
++            }
++        }
++        // ---- end EXPERIMENT ----
++
++    }
++
++    std::uint32_t expModeFromEnv() {
++        const char* env = std::getenv("KR_EXP_ASSIGN");
++        if (env == nullptr) {
++            return 0;
++        }
++        const std::string value(env);
++        std::uint32_t mode = 0;
++        std::size_t start = 0;
++        while (start <= value.size()) {
++            std::size_t end = value.find('+', start);
++            if (end == std::string::npos) {
++                end = value.size();
++            }
++            const std::string token = value.substr(start, end - start);
++            mode |= token == "route" ? kExpRoute : token == "linear" ? kExpLinear : token == "inexact" ? kExpInexact
++                    : token == "rows" ? kExpRows : token == "pivot" ? kExpPivot : 0U;
++            start = end + 1;
++        }
++        return mode;
+     }
+ 
+     std::uint16_t pushbackLimit(std::uint32_t members, const data::GroupRules& rules) noexcept {
+@@ -164,6 +280,9 @@ namespace kr::sim {
+         const std::int32_t turned =
+             (static_cast<std::int32_t>(group->direction) + turnSteps % kDirectionCount + kDirectionCount) %
+             kDirectionCount;
++        const Direction expOldDir = group->direction;
++        const std::uint8_t expOldPerRow = group->unitsPerRow;
++        m_expPrevDir = static_cast<std::int32_t>(group->direction);
+         group->direction = static_cast<Direction>(turned);
+         const std::int64_t maxRows = std::min<std::int64_t>(static_cast<std::int64_t>(group->members.size()),
+                                                             std::numeric_limits<std::uint8_t>::max());
+@@ -174,7 +293,22 @@ namespace kr::sim {
+         // walk.
+         const GroupOrderKind kind =
+             group->order == GroupOrder::None ? GroupOrderKind::Halt : group->orderKind;
+-        issueGroupWalk(*group, group->orderTile, std::nullopt, kind);
++        TilePos expTile = group->orderTile;
++        // EXPERIMENT pivot: a standing group turning 180 degrees keeps its footprint; only the leader crosses.
++        if ((m_expMode & kExpPivot) != 0 && group->order == GroupOrder::None &&
++            (turned - static_cast<std::int32_t>(expOldDir) + kDirectionCount) % kDirectionCount == 4 &&
++            group->unitsPerRow == expOldPerRow) {
++            const auto n = static_cast<std::int32_t>(group->members.size());
++            const std::int32_t w = group->unitsPerRow;
++            const std::int32_t half = w / 2;
++            const std::int32_t rows = rowOfIndex(n - 1, w) + 1;
++            const TilePos shift = rotateX(expOldDir, w - 1 - 2 * half, rows - 1);
++            const TilePos candidate{group->orderTile.x + shift.x, group->orderTile.y + shift.y};
++            if (n > 1 && m_terrain.containsVertex(candidate.x, candidate.y)) {
++                expTile = candidate;
++            }
++        }
++        issueGroupWalk(*group, expTile, std::nullopt, kind);
+         return true;
+     }
+ 
+@@ -220,6 +354,9 @@ namespace kr::sim {
+ 
+     void World::issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
+                                GroupOrderKind kind) {
++        const Direction expPrevDir =
++            m_expPrevDir >= 0 ? static_cast<Direction>(m_expPrevDir) : group.direction;
++        m_expPrevDir = -1;
+         group.orderKind = kind;
+         group.direction = direction.value_or(group.direction);
+         group.orderTile = tile;
+@@ -246,9 +383,14 @@ namespace kr::sim {
+             positions.push_back(unit != nullptr ? unit->logicalTile() : TilePos{});
+             slots.push_back(slotOf(group, i));
+         }
+-        const std::vector<std::int32_t> assigned =
+-            assignMembersToSlots(positions, slots, m_unitDefinitions.group.exactAssignmentMax,
+-                                 m_unitDefinitions.group.greedySwapPasses);
++        group.expTargets.clear();
++        std::vector<std::int32_t> assigned;
++        if (m_expMode == 0 || group.members.size() <= 1) {
++            assigned = assignMembersToSlots(positions, slots, m_unitDefinitions.group.exactAssignmentMax,
++                                            m_unitDefinitions.group.greedySwapPasses);
++        } else {
++            assigned = expAssign(group, positions, slots, expPrevDir);
++        }
+         std::vector<EntityId<Unit>> reordered;
+         reordered.reserve(group.members.size());
+         for (const std::int32_t member : assigned) {
+@@ -273,8 +415,140 @@ namespace kr::sim {
+                            m_passability.passable(slot.x, slot.y, passability) &&
+                            m_passability.walkConnectAt(slot.x, slot.y, passability) ==
+                                m_passability.walkConnectAt(unit->next.x, unit->next.y, passability);
++        // EXPERIMENT inexact: the target reserved for this slot at the order replaces the slot itself.
++        const TilePos target = !exact && index < group.expTargets.size() ? group.expTargets[index] : slot;
+         unit->task = MemberOrderTask{
+-            .pending = PendingOrder::Walk, .orderTile = slot, .exact = exact, .faceDir = group.direction};
++            .pending = PendingOrder::Walk, .orderTile = target, .exact = exact, .faceDir = group.direction};
++    }
++
++    std::vector<std::int32_t> World::expAssign(Group& group, std::vector<TilePos>& positions,
++                                               std::vector<TilePos>& slots, Direction prevDir) {
++        const auto n = static_cast<std::int32_t>(group.members.size());
++        const Unit* leader = m_units.get(group.members.front());
++        const Passability passability = leader != nullptr ? passabilityOf(leader->type) : Passability::Walk;
++        const TilePos from = leader != nullptr ? leader->next : positions.front();
++        const AreaId area = m_passability.walkConnectAt(from.x, from.y, passability);
++        const auto exactFor = [&](TilePos tile) {
++            return m_terrain.containsTile(tile.x, tile.y) && m_passability.passable(tile.x, tile.y, passability) &&
++                   m_passability.walkConnectAt(tile.x, tile.y, passability) == area;
++        };
++        // P2: every inexact slot gets its own nearest free walkable tile, in slot order, before assignment.
++        std::vector<TilePos> targets = slots;
++        if ((m_expMode & kExpInexact) != 0) {
++            std::set<std::pair<std::int32_t, std::int32_t>> taken;
++            std::set<std::uint32_t> ours;
++            for (const EntityId<Unit> member : group.members) {
++                ours.insert(member.slot + 1);
++            }
++            for (std::int32_t i = 0; i < n; ++i) {
++                if (exactFor(slots[static_cast<std::size_t>(i)])) {
++                    taken.insert({slots[static_cast<std::size_t>(i)].x, slots[static_cast<std::size_t>(i)].y});
++                }
++            }
++            group.expTargets = slots;
++            for (std::int32_t i = 1; i < n; ++i) {
++                const TilePos slot = slots[static_cast<std::size_t>(i)];
++                if (exactFor(slot)) {
++                    continue;
++                }
++                const auto suits = [&](TilePos tile) {
++                    const std::uint32_t occupant = m_occupancy.occupantAt(tile);
++                    return exactFor(tile) && !taken.contains({tile.x, tile.y}) &&
++                           (occupant == 0 || ours.contains(occupant));
++                };
++                const std::optional<TilePos> place = findPlace(slot, m_terrain.width(), m_terrain.height(), suits,
++                                                               m_unitDefinitions.walk.closestTileDepth);
++                if (place) {
++                    taken.insert({place->x, place->y});
++                    group.expTargets[static_cast<std::size_t>(i)] = *place;
++                    targets[static_cast<std::size_t>(i)] = *place;
++                }
++            }
++        }
++
++        // P1: walking distance per slot (one Dijkstra field per target over the members' and slots' box).
++        std::int32_t x0 = std::numeric_limits<std::int32_t>::max();
++        std::int32_t y0 = x0;
++        std::int32_t x1 = std::numeric_limits<std::int32_t>::min();
++        std::int32_t y1 = x1;
++        for (std::int32_t i = 0; i < n; ++i) {
++            for (const TilePos p : {positions[static_cast<std::size_t>(i)], targets[static_cast<std::size_t>(i)]}) {
++                x0 = std::min(x0, p.x);
++                y0 = std::min(y0, p.y);
++                x1 = std::max(x1, p.x);
++                y1 = std::max(y1, p.y);
++            }
++        }
++        constexpr std::int32_t kMargin = 24;
++        x0 = std::max(0, x0 - kMargin);
++        y0 = std::max(0, y0 - kMargin);
++        x1 = std::min(m_terrain.width() - 1, x1 + kMargin);
++        y1 = std::min(m_terrain.height() - 1, y1 + kMargin);
++        const std::int32_t bw = x1 - x0 + 1;
++        const std::int32_t bh = y1 - y0 + 1;
++        bool route = (m_expMode & kExpRoute) != 0 && bw > 0 && bh > 0;
++        // Open ground: walking distance equals the octile distance, so skip the fields.
++        if (route) {
++            bool blocked = false;
++            for (std::int32_t y = y0; y <= y1 && !blocked; ++y) {
++                for (std::int32_t x = x0; x <= x1 && !blocked; ++x) {
++                    blocked = !m_passability.passable(x, y, passability) ||
++                              (x > x0 && y > y0 && !m_passability.canStepDiagonal({x - 1, y - 1}, {x, y}));
++                }
++            }
++            route = blocked;
++        }
++        const bool rows = (m_expMode & kExpRows) != 0 &&
++                          (static_cast<std::int32_t>(group.direction) - static_cast<std::int32_t>(prevDir) +
++                           kDirectionCount) % kDirectionCount == 4;
++        const std::int32_t perRow = group.unitsPerRow;
++
++        AssignmentCosts costs{n - 1, {}};
++        costs.cells.reserve(static_cast<std::size_t>(n - 1) * static_cast<std::size_t>(n - 1));
++        std::vector<std::int64_t> field;
++        std::vector<std::uint8_t> wanted(static_cast<std::size_t>(bw) * static_cast<std::size_t>(bh), 0);
++        std::int32_t wantedCount = 0;
++        for (std::int32_t member = 1; member < n; ++member) {
++            const TilePos p = positions[static_cast<std::size_t>(member)];
++            if (p.x >= x0 && p.y >= y0 && p.x <= x1 && p.y <= y1) {
++                auto& w = wanted[static_cast<std::size_t>((p.y - y0) * bw + (p.x - x0))];
++                wantedCount += w == 0 ? 1 : 0;
++                w = 1;
++            }
++        }
++        for (std::int32_t slot = 1; slot < n; ++slot) {
++            const TilePos target = targets[static_cast<std::size_t>(slot)];
++            const bool fieldOk = route && exactFor(target) && target.x >= x0 && target.y >= y0 &&
++                                 target.x <= x1 && target.y <= y1;
++            if (fieldOk) {
++                routeField(m_passability, passability, target, x0, y0, bw, bh, field, wanted, wantedCount);
++            }
++            for (std::int32_t member = 1; member < n; ++member) {
++                const TilePos p = positions[static_cast<std::size_t>(member)];
++                std::int64_t d = octile100(target, p);
++                if (fieldOk) {
++                    const bool inside = p.x >= x0 && p.y >= y0 && p.x <= x1 && p.y <= y1;
++                    const std::int64_t r =
++                        inside ? field[static_cast<std::size_t>((p.y - y0) * bw + (p.x - x0))] : -1;
++                    d = r >= 0 ? r : d + kExpUnreachable;
++                }
++                std::int64_t c = (m_expMode & kExpLinear) != 0 ? d : (d * d + 50) / 100;
++                if (rows && rowOfIndex(member, perRow) != rowOfIndex(slot, perRow)) {
++                    c += kExpRowPenalty;
++                }
++                costs.cells.push_back(c);
++            }
++        }
++        const std::vector<std::int32_t> solution =
++            costs.size <= m_unitDefinitions.group.exactAssignmentMax
++                ? solveAssignmentExact(costs)
++                : solveAssignmentGreedy(costs, m_unitDefinitions.group.greedySwapPasses);
++        std::vector<std::int32_t> result(static_cast<std::size_t>(n), 0);
++        for (std::int32_t row = 0; row < costs.size; ++row) {
++            result[static_cast<std::size_t>(row) + 1] = solution[static_cast<std::size_t>(row)] + 1;
++        }
++        // Reserved targets follow the slots, which keep their index; nothing to permute.
++        return result;
+     }
+ 
+     // KaM Remake TakeNextOrder: a walk is redirected without stopping, an unlocked stay is interrupted;
+diff --git a/src/sim/src/world.cpp b/src/sim/src/world.cpp
+index 0123aec..21ea5da 100644
+--- a/src/sim/src/world.cpp
++++ b/src/sim/src/world.cpp
+@@ -149,6 +149,7 @@ namespace kr::sim {
+         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
+           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed),
+           m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
++        m_expMode = expModeFromEnv();
+         rebuildCaches();
+     }
+ 

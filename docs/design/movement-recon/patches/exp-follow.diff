@@ -1,0 +1,332 @@
+diff --git a/src/sim/include/kr/sim/pathfinder.hpp b/src/sim/include/kr/sim/pathfinder.hpp
+index a4c5c62..166e244 100644
+--- a/src/sim/include/kr/sim/pathfinder.hpp
++++ b/src/sim/include/kr/sim/pathfinder.hpp
+@@ -57,6 +57,13 @@ namespace kr::sim {
+         // KaM Remake palAvoidByMovementCost (interaction row 6): a tile held by a busy unit (Unit::isBusy)
+         // costs pathCost.locked more to enter.
+         bool avoidLocked = false;
++        // EXPERIMENT: tiles whose corridor entry is 0 cost offCorridor more to enter.
++        const std::vector<std::uint8_t>* corridor = nullptr;
++        std::int32_t offCorridor = 0;
++        TilePos corridorShift{};    // a tile t is on the corridor when corridor[t - shift] is 1
++        TilePos zoneCentre{};       // tiles within zoneRadius (Chebyshev) of it carry no penalty
++        std::int32_t zoneRadius = -1;
++        bool alsoUnshifted = false; // the unshifted corridor is free too
+     };
+ 
+     // Everything a route depends on. Costs are movement.json `pathCost`; `offRoad` waits for road-only
+diff --git a/src/sim/include/kr/sim/world.hpp b/src/sim/include/kr/sim/world.hpp
+index edd0f0f..0073a92 100644
+--- a/src/sim/include/kr/sim/world.hpp
++++ b/src/sim/include/kr/sim/world.hpp
+@@ -90,6 +90,8 @@ namespace kr::sim {
+ 
+         // Number of completed ticks; ticks are numbered from 1, so this is also the number of the last tick.
+         [[nodiscard]] std::uint32_t tickCount() const noexcept { return m_tick; }
++        // EXPERIMENT (follow-the-leader recon): A* nodes expanded since construction.
++        [[nodiscard]] std::uint64_t expExpanded() const noexcept { return m_expExpanded; }
+         [[nodiscard]] std::uint64_t seed() const noexcept { return m_seed; }
+ 
+         [[nodiscard]] const Terrain& terrain() const noexcept { return m_terrain; }
+@@ -365,6 +367,31 @@ namespace kr::sim {
+         UnitSnapshot m_currentSnapshot;
+         // Work buffers only: a route never depends on an earlier search.
+         Pathfinder m_pathfinder;
++
++        // EXPERIMENT (follow-the-leader recon, KR_EXP_FOLLOW): not saved, not hashed.
++        struct ExpGroupRoute {
++            TilePos orderTile;
++            std::vector<TilePos> tiles;       // leader's route tiles, tiles[0] = start
++            std::vector<std::uint8_t> codes;  // tiles[i+1] = neighbour(tiles[i], codes[i])
++            std::vector<std::uint8_t> mask;   // F2/F3: 1 = free of the off-corridor penalty
++            std::int32_t side = 0;            // F3: -1 route passes left (x smaller) of the march line, +1 right
++            std::int32_t zoneRadius = 0;      // tiles within it of orderTile are free (Chebyshev)
++            std::vector<std::pair<EntityId<Unit>, TilePos>> offsets; // F4: member next - leader next at the order
++        };
++        std::int32_t m_expMode = 0;  // 0 F0, 1 F1, 2 F2, 3 F3
++        std::int32_t m_expK = 1;
++        std::int32_t m_expPenalty = 40;
++        std::uint64_t m_expExpanded = 0;
++        TilePos m_expShift{};
++        bool m_expAlso = false;
++        TilePos m_expZoneCentre{};
++        std::int32_t m_expZoneRadius = -1;
++        std::vector<ExpGroupRoute> m_expRoutes; // by group slot
++        void expBuildGroupRoute(const Group& group);
++        [[nodiscard]] const ExpGroupRoute* expRouteFor(const Unit& unit, RouteGoal goal) const;
++        [[nodiscard]] std::optional<std::vector<std::uint8_t>>
++        planRouteRaw(const Unit& unit, TilePos from, RouteGoal goal, bool avoidLocked,
++                     const std::vector<std::uint8_t>* corridor);
+     };
+ 
+ }
+diff --git a/src/sim/src/group_order.cpp b/src/sim/src/group_order.cpp
+index 4573fc0..f685898 100644
+--- a/src/sim/src/group_order.cpp
++++ b/src/sim/src/group_order.cpp
+@@ -3,6 +3,7 @@
+ #include <kr/sim/world.hpp>
+ 
+ #include <algorithm>
++#include <cstdlib>
+ #include <cstddef>
+ #include <cstdint>
+ #include <limits>
+@@ -255,11 +256,69 @@ namespace kr::sim {
+             reordered.push_back(group.members[static_cast<std::size_t>(member)]);
+         }
+         group.members = std::move(reordered);
++        expBuildGroupRoute(group);
+         for (std::size_t i = 0; i < group.members.size(); ++i) {
+             orderMember(group, i);
+         }
+     }
+ 
++    // EXPERIMENT: the leader's route from its next node to the order tile, as the leader would plan it now.
++    void World::expBuildGroupRoute(const Group& group) {
++        if (m_expMode == 0) {
++            return;
++        }
++        const Unit* leader = group.members.empty() ? nullptr : m_units.get(group.members[0]);
++        if (leader == nullptr || leader->group.empty()) {
++            return;
++        }
++        const std::uint32_t index = leader->group.slot;
++        if (m_expRoutes.size() <= index) {
++            m_expRoutes.resize(index + 1);
++        }
++        ExpGroupRoute& route = m_expRoutes[index];
++        route = ExpGroupRoute{.orderTile = group.orderTile};
++        std::optional<std::vector<std::uint8_t>> codes =
++            planRouteRaw(*leader, leader->next, {.target = group.orderTile, .distance100 = 0}, false, nullptr);
++        if (!codes) {
++            return;
++        }
++        route.codes = std::move(*codes);
++        route.tiles.push_back(leader->next);
++        for (const std::uint8_t code : route.codes) {
++            route.tiles.push_back(neighbour(route.tiles.back(), static_cast<Direction>(code)));
++        }
++        if (m_expMode < 2) {
++            return;
++        }
++        const std::int32_t width = m_terrain.width();
++        const std::int32_t height = m_terrain.height();
++        route.mask.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0);
++        std::int32_t radius = 0;
++        for (std::size_t i = 0; i < group.members.size(); ++i) {
++            const TilePos s = slotOf(group, i);
++            radius = std::max({radius, std::abs(s.x - group.orderTile.x), std::abs(s.y - group.orderTile.y)});
++        }
++        auto mark = [&](TilePos centre, std::int32_t r) {
++            for (std::int32_t y = std::max(0, centre.y - r); y <= std::min(height - 1, centre.y + r); ++y) {
++                for (std::int32_t x = std::max(0, centre.x - r); x <= std::min(width - 1, centre.x + r); ++x) {
++                    route.mask[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
++                               static_cast<std::size_t>(x)] = 1;
++                }
++            }
++        };
++        for (const TilePos tile : route.tiles) {
++            mark(tile, m_expK);
++        }
++        route.zoneRadius = radius + 1;
++        for (const EntityId<Unit> id : group.members) {
++            const Unit* member = m_units.get(id);
++            if (member != nullptr) {
++                route.offsets.emplace_back(
++                    id, TilePos{member->next.x - leader->next.x, member->next.y - leader->next.y});
++            }
++        }
++    }
++
+     // KaM Remake GetMemberLocExact: the slot is exact when it is on the map, passable for the member and in
+     // the WalkConnect area the member walks from; a unit on it does not matter.
+     void World::orderMember(const Group& group, std::size_t index) {
+diff --git a/src/sim/src/pathfinder.cpp b/src/sim/src/pathfinder.cpp
+index 9d85aca..cb939a3 100644
+--- a/src/sim/src/pathfinder.cpp
++++ b/src/sim/src/pathfinder.cpp
+@@ -103,6 +103,19 @@ namespace kr::sim {
+         std::push_heap(m_open.begin(), m_open.end(), takenAfter);
+     }
+ 
++    namespace {
++        // EXPERIMENT: whether entering `tile` costs the off-corridor penalty.
++        template <typename G> bool offCorridor(const G& grid, const RouteQuery& query, TilePos tile) {
++            if (std::max(std::abs(tile.x - query.zoneCentre.x), std::abs(tile.y - query.zoneCentre.y)) <=
++                query.zoneRadius) {
++                return false;
++            }
++            const TilePos lane{tile.x - query.corridorShift.x, tile.y - query.corridorShift.y};
++            const bool offLane = !grid.contains(lane) || (*query.corridor)[grid.index(lane)] == 0;
++            return offLane && (!query.alsoUnshifted || (*query.corridor)[grid.index(tile)] == 0);
++        }
++    }
++
+     // The search runs from the goal tiles back to the start. The "nearer the start first" rule then puts the
+     // diagonal steps next to the goal, which gives KaM Remake's shape: straight steps first, diagonals at the
+     // end (ADR-0009 pkt 8, pathfinding.md L1). The route also reads forwards along m_next, unreversed.
+@@ -155,7 +168,12 @@ namespace kr::sim {
+             ++m_expanded;
+             const TilePos tile = grid.tile(node.tile);
+             // Entering `tile` on the way to the goal costs its penalty; the target itself has none.
+-            const std::int64_t entry = tile == target ? 0 : unitPenalty(view, tile, query.avoidLocked);
++            const std::int64_t entry =
++                tile == target ? 0
++                               : unitPenalty(view, tile, query.avoidLocked) +
++                                     (query.corridor != nullptr && offCorridor(grid, query, tile)
++                                          ? query.offCorridor
++                                          : 0);
+             for (const Direction direction : kNeighbourOrder) {
+                 const TilePos from = neighbour(tile, direction);
+                 if (!grid.contains(from) || !map.passable(from.x, from.y, query.passability) ||
+diff --git a/src/sim/src/unit_walk.cpp b/src/sim/src/unit_walk.cpp
+index c35bf4c..9fe6642 100644
+--- a/src/sim/src/unit_walk.cpp
++++ b/src/sim/src/unit_walk.cpp
+@@ -68,8 +68,97 @@ namespace kr::sim {
+         return true;
+     }
+ 
++    const World::ExpGroupRoute* World::expRouteFor(const Unit& unit, RouteGoal goal) const {
++        if (m_expMode == 0 || unit.group.empty() || goal.distance100 != 0 ||
++            unit.group.slot >= m_expRoutes.size()) {
++            return nullptr;
++        }
++        const Group* group = m_groups.get(unit.group);
++        const ExpGroupRoute& route = m_expRoutes[unit.group.slot];
++        if (group == nullptr || group->order != GroupOrder::WalkTo || route.orderTile != group->orderTile ||
++            route.tiles.empty()) {
++            return nullptr;
++        }
++        return &route;
++    }
++
+     std::optional<std::vector<std::uint8_t>> World::planRoute(const Unit& unit, TilePos from, RouteGoal goal,
+                                                               bool avoidLocked) {
++        const ExpGroupRoute* group = expRouteFor(unit, goal);
++        if (group == nullptr || walkGoalReached(from, goal)) {
++            return planRouteRaw(unit, from, goal, avoidLocked, nullptr);
++        }
++        if (m_expMode >= 2) {
++            TilePos shift{};
++            if (m_expMode >= 4) {
++                for (const auto& [id, offset] : group->offsets) {
++                    if (m_units.get(id) == &unit) {
++                        shift = offset;
++                        break;
++                    }
++                }
++            }
++            m_expShift = shift;
++            // F6: the leader's corridor is free too only for a member whose own lane is blocked somewhere.
++            m_expAlso = m_expMode == 5;
++            if (m_expMode == 6) {
++                const Passability passability = passabilityOf(unit.type);
++                for (const TilePos tile : group->tiles) {
++                    const TilePos lane{tile.x + shift.x, tile.y + shift.y};
++                    if (!m_terrain.containsTile(lane.x, lane.y) ||
++                        !m_passability.passable(lane.x, lane.y, passability)) {
++                        m_expAlso = true;
++                        break;
++                    }
++                }
++            }
++            m_expZoneCentre = group->orderTile;
++            m_expZoneRadius = group->zoneRadius;
++            std::optional<std::vector<std::uint8_t>> route =
++                planRouteRaw(unit, from, goal, avoidLocked, &group->mask);
++            return route ? route : planRouteRaw(unit, from, goal, avoidLocked, nullptr);
++        }
++        // F1: to the nearest tile of the leader's route (ties: the later one), along it, and off it at its
++        // tile nearest the goal (ties: the earlier one).
++        const std::vector<TilePos>& tiles = group->tiles;
++        std::size_t join = 0;
++        std::int32_t best = diagLength100(from, tiles[0]);
++        for (std::size_t i = 1; i < tiles.size(); ++i) {
++            const std::int32_t d = diagLength100(from, tiles[i]);
++            if (d <= best) {
++                best = d;
++                join = i;
++            }
++        }
++        std::size_t leave = join;
++        best = diagLength100(tiles[join], goal.target);
++        for (std::size_t i = join + 1; i < tiles.size(); ++i) {
++            const std::int32_t d = diagLength100(tiles[i], goal.target);
++            if (d < best) {
++                best = d;
++                leave = i;
++            }
++        }
++        if (leave <= join) {
++            return planRouteRaw(unit, from, goal, avoidLocked, nullptr);
++        }
++        std::optional<std::vector<std::uint8_t>> first =
++            planRouteRaw(unit, from, {.target = tiles[join], .distance100 = 0}, avoidLocked, nullptr);
++        std::optional<std::vector<std::uint8_t>> last = planRouteRaw(unit, tiles[leave], goal, avoidLocked, nullptr);
++        if (!first || !last ||
++            first->size() + (leave - join) + last->size() > WalkAction::kMaxRouteLength) {
++            return planRouteRaw(unit, from, goal, avoidLocked, nullptr);
++        }
++        std::vector<std::uint8_t> codes = std::move(*first);
++        codes.insert(codes.end(), group->codes.begin() + static_cast<std::ptrdiff_t>(join),
++                     group->codes.begin() + static_cast<std::ptrdiff_t>(leave));
++        codes.insert(codes.end(), last->begin(), last->end());
++        return codes;
++    }
++
++    std::optional<std::vector<std::uint8_t>> World::planRouteRaw(const Unit& unit, TilePos from, RouteGoal goal,
++                                                                 bool avoidLocked,
++                                                                 const std::vector<std::uint8_t>* corridor) {
+         std::vector<std::uint8_t> codes;
+         if (walkGoalReached(from, goal)) {
+             return codes;
+@@ -82,7 +171,14 @@ namespace kr::sim {
+             m_pathfinder.findRoute(view, {.from = from,
+                                           .goal = goal,
+                                           .passability = passabilityOf(unit.type),
+-                                          .avoidLocked = avoidLocked});
++                                          .avoidLocked = avoidLocked,
++                                          .corridor = corridor,
++                                          .offCorridor = m_expPenalty,
++                                          .corridorShift = m_expShift,
++                                          .zoneCentre = m_expZoneCentre,
++                                          .zoneRadius = m_expZoneRadius,
++                                          .alsoUnshifted = m_expAlso});
++        m_expExpanded += m_pathfinder.lastExpanded();
+         if (!route || route->steps.size() > WalkAction::kMaxRouteLength) {
+             return std::nullopt;
+         }
+diff --git a/src/sim/src/world.cpp b/src/sim/src/world.cpp
+index 0123aec..0b1eafd 100644
+--- a/src/sim/src/world.cpp
++++ b/src/sim/src/world.cpp
+@@ -1,3 +1,6 @@
++#include <cstdio>
++#include <cstdlib>
++#include <string>
+ #include <kr/core/archive.hpp>
+ #include <kr/sim/world.hpp>
+ 
+@@ -150,6 +153,19 @@ namespace kr::sim {
+           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed),
+           m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
+         rebuildCaches();
++        if (const char* mode = std::getenv("KR_EXP_FOLLOW"); mode != nullptr) {
++            const std::string text = mode;
++            if (text.starts_with("F1")) {
++                m_expMode = 1;
++            } else if (text.starts_with("F2") || text.starts_with("F3") || text.starts_with("F4") || text.starts_with("F5") || text.starts_with("F6")) {
++                m_expMode = text[1] - '0';
++                int k = 1;
++                int p = 40;
++                static_cast<void>(std::sscanf(text.c_str() + 2, "k%dp%d", &k, &p));
++                m_expK = k;
++                m_expPenalty = p;
++            }
++        }
+     }
+ 
+     void World::rebuildCaches() {
