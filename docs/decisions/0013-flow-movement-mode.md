@@ -43,7 +43,9 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
 6. **Trasa grupy i korytarz.** Każdy rozkaz liczy jedną trasę A* od `next` dowódcy do jego celu, po statycznej
    przechodności i bez jednostek. Trasa jest stanem `Group`.
    - Korytarz to suma trzech obszarów: pasa Czebyszewa `corridorHalfWidth` wokół trasy, prostokąta szyku docelowego
-     powiększonego o `formationMargin` (strefa dojścia) i prostokąta bieżących pozycji członków.
+     powiększonego o `formationMargin` (strefa dojścia) i prostokąta pozycji (`next`) członków z chwili przydziału.
+     Prostokąt jest stały do następnego przydziału: przy pozycjach bieżących każdy członek byłby zawsze w korytarzu,
+     a pole przebudowywałoby się po każdym kroku (sesja 35, review F3).
    - Członek poza korytarzem dochodzi do jego najbliższego kafla trasą A* z limitem `detourNodeLimit` węzłów. Kroki po
      tej trasie też przechodzą przez fazę (pkt 8), a kandydat z trasy jest w niej pierwszy.
 7. **Pole i mapy slotów.** Obie struktury liczy Dijkstra w liczbach całkowitych, z kosztem 10 za krok prosty i 14 za
@@ -102,7 +104,7 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
       go osiągnęła. Brak poprawy przez `stallTicks` kończy rozkaz i członkowie zostają tam, gdzie stoją. Poligon liczy
       takie przypadki.
 13. **Stan w zapisie i hashu.**
-    - `Group`: trasa grupy, najlepszy potencjał i jego tick.
+    - `Group`: trasa grupy, prostokąt pozycji członków z chwili przydziału (pkt 6), najlepszy potencjał i jego tick.
     - Członek: tick ostatniego postępu, kafel i tick ostatniego wejścia (pkt 8), stan ominięcia (kafel blokady, trasa,
       tick końca).
     - Cele po zamianach są zapisane przez kolejność `members` i `orderTile` zadań.
