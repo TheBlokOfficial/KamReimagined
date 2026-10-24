@@ -48,8 +48,8 @@ namespace kr::sim {
             return costs.straight * std::max(dx, dy) + (costs.diagonal - costs.straight) * std::min(dx, dy);
         }
 
-        // KaM Remake PathfindingShouldAvoid: a walking unit will have moved on, a standing one will not; nor
-        // will a group member with an order still to take, as it is about to walk (the Remake's warrior
+        // KaM Remake PathfindingShouldAvoid: a walking unit will have moved on, a standing one will not. A
+        // group member with an order still to take counts as walking, as it is about to (the Remake's warrior
         // override, fNextOrder <> woNone). In avoid mode a busy one adds its own penalty on top, as in the
         // Remake's MovementCost.
         [[nodiscard]] std::int64_t unitPenalty(const PathView& view, TilePos tile,
