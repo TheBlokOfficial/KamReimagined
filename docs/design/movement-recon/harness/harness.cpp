@@ -38,6 +38,10 @@ using sim::TilePos;
 
 namespace {
 
+    // --alt-scenarios: the alternative-mode scenario families (F, R, D-*past*), the split metric and four more CSV
+    // columns. Off by default, so the default matrix and CSV stay byte-identical to older runs.
+    bool g_altCols = false;
+
     // ---------------------------------------------------------------- rules (definitions, not state)
 
     struct Rules {
@@ -174,6 +178,9 @@ namespace {
         std::vector<GroupSpec> extraGroups; // more groups in the same world (H9)
         std::optional<std::uint8_t> exactAssignmentMax; // overrides movement.json group.exactAssignmentMax
         std::uint32_t timeout = 3000;
+        // Split metric (--alt-scenarios): the one blocking obstacle of a march towards N; members are classified by
+        // the side (x < x0 left, x > x1 right) on which they step through its rows y0..y1.
+        std::optional<Obstacle> splitRect;
         // Fields a CSV row carries for filtering.
         std::int32_t dist = 0;
         std::string bearing;
@@ -220,6 +227,10 @@ namespace {
         std::uint32_t leaderTicksToSlot = 0; // ticks from the last order to the leader's first arrival; 0 never
         std::uint32_t leaderDisplaced = 0;   // times a leader left its slot after having reached it
         bool leaderKept = false;             // members[0] is still the unit that led at the start
+        std::int32_t splitMembers = 0;       // members whose side differs from their leader's (splitRect)
+        std::int32_t splitSided = 0;         // members with a side (stepped beside the obstacle)
+        double pushbackFrac = 0;             // max over groups of pushbackCount / (movement.json group limit)
+        std::string groupDone;               // per group orderDoneTick, ';'-separated
     };
 
     // ---------------------------------------------------------------- helpers
@@ -369,6 +380,7 @@ namespace {
         bool wasExchanging = false;
         std::int32_t lastSideStep = sim::WalkAction::kNoSideStep;
         std::optional<TilePos> firstTarget; // first walk goal after the last order
+        std::int32_t stepsLeft = 0, stepsRight = 0; // steps into tiles beside splitRect
         bool exact = true;                   // MemberOrderTask.exact of the last order
     };
 
@@ -432,6 +444,10 @@ namespace {
             runs.push_back(run);
         }
         m.placed = true;
+        if (s.splitRect && g_altCols) {
+            grow({s.splitRect->x0 - 1, s.splitRect->y0});
+            grow({s.splitRect->x1 + 1, s.splitRect->y1});
+        }
         std::vector<EntityId<sim::Group>> gids;
         for (const auto& r : runs) gids.push_back(r.id);
         if (frames != nullptr) {
@@ -493,6 +509,11 @@ namespace {
                     const auto id = g->members[i];
                     const sim::Unit* u = world.units().get(id);
                     MemberTrack& tr = tracks[key(id)];
+                    if (u->tile != tr.prev && s.splitRect && lastOrder && u->tile.y >= s.splitRect->y0 &&
+                        u->tile.y <= s.splitRect->y1) {
+                        if (u->tile.x < s.splitRect->x0) ++tr.stepsLeft;
+                        if (u->tile.x > s.splitRect->x1) ++tr.stepsRight;
+                    }
                     if (u->tile != tr.prev) {
                         tr.walked += (u->tile.x != tr.prev.x && u->tile.y != tr.prev.y) ? 1.41 : 1.0;
                         tr.prev = u->tile;
@@ -582,6 +603,13 @@ namespace {
             const sim::Group* g = world.groups().get(run.id);
             m.timeout = m.timeout || g->order != sim::GroupOrder::None;
             m.pushbackCount += g->pushbackCount;
+            {
+                const auto& gr = rules.movement.group;
+                const double limit = gr.pushbackPerMember100 / 100.0 *
+                                     std::pow(static_cast<double>(g->members.size()), gr.pushbackExponent100 / 100.0);
+                m.pushbackFrac = std::max(m.pushbackFrac, limit > 0 ? g->pushbackCount / limit : 0.0);
+                m.groupDone += (gi == 0 ? "" : ";") + std::to_string(run.doneTick);
+            }
             m.leaderArriveTick = run.leaderArrive == 0 ? 0 : std::max(m.leaderArriveTick, run.leaderArrive);
             const Direction want = run.spec.expectedFacing.value_or(g->direction);
             m.groupDirOk = m.groupDirOk && g->direction == want;
@@ -599,11 +627,19 @@ namespace {
                 m.endOrderTile = std::to_string(g->orderTile.x) + ";" + std::to_string(g->orderTile.y);
                 m.endLeaderTile = std::to_string(leader->tile.x) + ";" + std::to_string(leader->tile.y);
             }
+            auto sideOf = [](const MemberTrack& t) {
+                return t.stepsLeft == 0 && t.stepsRight == 0 ? 0 : (t.stepsLeft >= t.stepsRight ? -1 : 1);
+            };
+            const std::int32_t leaderSide = sideOf(tracks[key(g->members[0])]);
             for (std::size_t i = 0; i < g->members.size(); ++i) {
                 const auto id = g->members[i];
                 const sim::Unit* u = world.units().get(id);
                 const MemberTrack& tr = tracks[key(id)];
                 const TilePos slot = slotOf(*g, i);
+                if (const std::int32_t side = sideOf(tr); side != 0) {
+                    ++m.splitSided;
+                    m.splitMembers += leaderSide != 0 && side != leaderSide ? 1 : 0;
+                }
                 const bool onSlot = u->tile == slot && !u->isStepping();
                 ++members;
                 m.neverReached += tr.reached ? 0 : 1;
@@ -786,6 +822,9 @@ namespace {
                     s.dist = cheb(dStart, c.goal);
                     s.bearing = "N";
                     s.id = "D-" + tag(s) + "-" + c.name;
+                    if (c.obs.size() == 1 && c.name != "slotsblocked" && c.name != "cliffslots") {
+                        s.splitRect = c.obs[0];
+                    }
                     s.params = c.desc;
                     all.push_back(s);
                 }
@@ -916,6 +955,95 @@ namespace {
             s.id = "E-" + tag(s) + "-corridor1-waypoint";
             s.params = "corridor1 with a waypoint at (64 92) first";
             all.push_back(s);
+        }
+        return all;
+    }
+
+
+    // ---------------------------------------------------------------- alternative-mode scenarios (--alt-scenarios)
+
+    // F: a lone-order foreign slot. Group A walks to T and its leader stands on T; group B (group 0 of the scenario)
+    // is ordered so that its slot k falls on T. `early`: A arrives first and B walks into a standing leader; late: B
+    // stands first and A's leader walks to a tile held by a member of B. Both orders are asked to end.
+    // R: standing n=60 formation turned by the button (orderGroupFormation) in rows of 6/8/10; the rowDepartGap sweep
+    // runs this family (and the B family) with several movement.json variants.
+    // D past: lake / mountain between start and goal, the goal k tiles past the obstacle (k=1: first free tile), so
+    // the rear rows of the formation fall into it and the leader has to finish on its own (ADR-0012 pkt 11).
+    std::vector<Scenario> buildAltScenarios() {
+        std::vector<Scenario> all;
+        const TilePos target{64, 64};
+        for (const bool early : {true, false}) {
+            for (const std::int32_t nA : {1, 9}) {
+                for (const auto& [nB, rB] : std::vector<std::pair<std::int32_t, std::int32_t>>{{16, 4}, {36, 6}}) {
+                    for (const std::int32_t k : {0, nB / 2, nB - 1}) {
+                        Scenario s;
+                        s.family = "F";
+                        s.size = nB;
+                        s.unitsPerRow = rB;
+                        const TilePos off = sim::groupOffset(Direction::N, k, rB);
+                        const TilePos bTile{target.x - off.x, target.y - off.y};
+                        s.origin = early ? TilePos{64, 104} : TilePos{64, 80};
+                        s.orders.push_back({.tile = bTile, .direction = Direction::N});
+                        s.expectedFacing = Direction::N;
+                        GroupSpec a{.size = nA, .unitsPerRow = nA == 1 ? 1 : 3, .origin = early ? TilePos{64, 72} : TilePos{64, 108},
+                                    .facing = Direction::N, .orders = {{.tile = target, .direction = Direction::N}},
+                                    .expectedFacing = Direction::N};
+                        s.extraGroups.push_back(a);
+                        s.dist = cheb(s.origin, bTile);
+                        s.bearing = "N";
+                        s.id = "F-n" + std::to_string(nB) + "r" + std::to_string(rB) + "-a" + std::to_string(nA) + "-k" +
+                               std::to_string(k) + (early ? "-early" : "-late");
+                        s.params = std::string("group A (") + std::to_string(nA) + ") leader on (64 64); slot " + std::to_string(k) +
+                                   " of group B on that tile; A arrives " + (early ? "first" : "last");
+                        all.push_back(s);
+                    }
+                }
+            }
+        }
+        for (const std::int32_t r : {6, 8, 10}) {
+            for (const std::int32_t k : {2, 3, 4}) {
+                Scenario s;
+                s.family = "R";
+                s.size = 60;
+                s.unitsPerRow = r;
+                s.origin = target;
+                s.orders.push_back({.kind = Order::Kind::Formation, .turnSteps = k});
+                s.expectedFacing = rotate(Direction::N, k);
+                s.turnDeg = 45 * k;
+                s.explicitDir = true;
+                s.id = "R-n60r" + std::to_string(r) + "-turn" + std::to_string(45 * k);
+                s.params = "turn in place " + std::to_string(45 * k) + " of 60 via OrderGroupFormation";
+                all.push_back(s);
+            }
+        }
+        const TilePos dStart{64, 100};
+        for (const bool lake : {true, false}) {
+            const Obstacle obs = lake ? Obstacle{ObstacleKind::Water, 49, 70, 79, 81} : Obstacle{ObstacleKind::Mountain, 54, 70, 74, 84};
+            const std::int32_t firstFree = lake ? 68 : 69;
+            for (const std::int32_t k : {1, 2, 3, 5}) {
+                for (const auto& [n, rs] : std::vector<std::pair<std::int32_t, std::vector<std::int32_t>>>{
+                         {16, {4, 8}}, {36, {6, 10}}, {60, {8, 12}}}) {
+                    for (const std::int32_t r : rs) {
+                        Scenario s;
+                        s.family = "D";
+                        s.size = n;
+                        s.unitsPerRow = r;
+                        s.origin = dStart;
+                        s.obstacles = {obs};
+                        s.splitRect = obs;
+                        const TilePos goal{64, firstFree - (k - 1)};
+                        s.orders.push_back({.tile = goal, .direction = std::nullopt});
+                        s.expectedFacing = Direction::N;
+                        s.dist = cheb(dStart, goal);
+                        s.bearing = "N";
+                        s.id = "D-n" + std::to_string(n) + "r" + std::to_string(r) + "-" + (lake ? "lake" : "mount") + "past" +
+                               std::to_string(k);
+                        s.params = std::string(lake ? "lake 31x12" : "mountain 21x15") + "; goal " + std::to_string(k) +
+                                   " tile(s) past it (k=1 first free tile)";
+                        all.push_back(s);
+                    }
+                }
+            }
         }
         return all;
     }
@@ -1065,7 +1193,8 @@ namespace {
                "sharedTargets,meanOverhead,maxOverhead,sumOverhead,meanWalked,maxExtraTiles,worstMember,spreadPeak,"
                "formRadius,stalledTicks,waitingTicks,pushes,exchanges,sideSteps,pushbackCount,maxJam,facingOk,"
                "groupDirOk,leaderFinalOnSlot,leaderTicksToSlot,leaderDisplaced,leaderKept,endOrderTile,"
-               "endLeaderTile,fail,rules" + (g_strategyCol ? ",strategy" : "");
+               "endLeaderTile,fail,rules" + (g_altCols ? ",splitMembers,splitSided,pushbackFrac,groupDone" : "") +
+               (g_strategyCol ? ",strategy" : "");
     }
 
     // fail: the user's leader invariant broken, or the run did not end formed (timeout, a member off its
@@ -1095,6 +1224,7 @@ namespace {
           << m.pushbackCount << ',' << m.maxJam << ',' << m.facingOk << ',' << m.groupDirOk << ','
           << m.leaderFinalOnSlot << ',' << m.leaderTicksToSlot << ',' << m.leaderDisplaced << ',' << m.leaderKept
           << ',' << m.endOrderTile << ',' << m.endLeaderTile << ',' << failReason(m) << ',' << r.name;
+        if (g_altCols) o << ',' << m.splitMembers << ',' << m.splitSided << ',' << f3(m.pushbackFrac) << ',' << m.groupDone;
         if (g_strategyCol) o << ',' << s.strategy;
         return o.str();
     }
@@ -1126,10 +1256,11 @@ int main(int argc, char** argv) {
         else if (a == "--frames") frameIds.push_back(next());
         else if (a == "--no-auto-frames") autoFrames = false;
         else if (a == "--strategies") strategies = true;
+        else if (a == "--alt-scenarios") g_altCols = true;
         else if (a == "--exact-max") exactMaxFlag = static_cast<std::uint8_t>(std::stoi(next()));
         else {
             std::fprintf(stderr, "usage: harness [--repo DIR] [--out DIR] [--movement movement.json] [--speed S] "
-                                 "[--rules-name NAME] [--movement-mode standard|alternative] [--filter SUBSTR] [--frames ID]... [--no-auto-frames]\n");
+                                 "[--rules-name NAME] [--movement-mode standard|alternative] [--alt-scenarios] [--filter SUBSTR] [--frames ID]... [--no-auto-frames]\n");
             return 2;
         }
     }
@@ -1154,6 +1285,10 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(out / "frames");
 
     std::vector<Scenario> matrix = strategies ? buildStrategies(buildMatrix()) : buildMatrix();
+    if (g_altCols && !strategies) {
+        const std::vector<Scenario> more = buildAltScenarios();
+        matrix.insert(matrix.end(), more.begin(), more.end());
+    }
     std::ofstream csv(out / (strategies ? "strategies.csv" : "baseline.csv"));
     csv << csvHeader() << "\n";
     const auto t0 = std::chrono::steady_clock::now();
