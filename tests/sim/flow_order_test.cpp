@@ -159,13 +159,16 @@ TEST_CASE("Flow: the order plans one group route past units and keeps it through
     }
     CHECK(group.flowRoute == straight);
 
-    // takeMemberOrder does not run in Flow: the members keep their orders and stand.
+    // takeMemberOrder does not run in Flow: no member walks a route of its own; the step phase moves them
+    // one step at a time.
     for (int tick = 0; tick < 20; ++tick) {
         world.tick();
     }
     for (std::size_t i = 0; i < group.members.size(); ++i) {
         const Unit& unit = *world.units().get(group.members[i]);
-        CHECK(unit.tile == placements[i].tile);
+        const auto* walk = std::get_if<kr::sim::WalkAction>(&unit.action);
+        CHECK((walk == nullptr ||
+               ((walk->flags & kr::sim::WalkAction::kFlow) != 0 && walk->route.size() == 1)));
         CHECK(orderOf(world, group.members[i]).pending == PendingOrder::Walk);
     }
 

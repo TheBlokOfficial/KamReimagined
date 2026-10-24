@@ -1,0 +1,177 @@
+#include <kr/core/state_hasher.hpp>
+#include <kr/data/map_elements.hpp>
+#include <kr/data/movement_rules.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/sim/placement.hpp>
+#include <kr/sim/world.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// ADR-0013 pkt 8: the step phase of a Flow group.
+
+using kr::sim::Direction;
+using kr::sim::EntityId;
+using kr::sim::Group;
+using kr::sim::GroupOrder;
+using kr::sim::MovementMode;
+using kr::sim::OrderSource;
+using kr::sim::Terrain;
+using kr::sim::TilePos;
+using kr::sim::Unit;
+using kr::sim::UnitType;
+using kr::sim::World;
+
+namespace {
+
+    constexpr UnitType kSoldier{0};
+    constexpr std::uint64_t kSeed = 5; // a fixed match seed
+
+    kr::sim::UnitDefinitions unitDefinitions() {
+        const auto read = kr::data::readMovementRules(KR_UNITS_ASSETS_DIR "/movement.json");
+        INFO(read.error.toString());
+        REQUIRE(read.ok());
+        const kr::data::MovementRules& movement = read.rules;
+        kr::sim::UnitDefinitions definitions;
+        kr::data::UnitTypeDefinition soldier;
+        soldier.key = "soldier";
+        definitions.types.types.push_back(soldier);
+        definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.stats.resize(1);
+        definitions.stepTicks = {{10, 14, 7, 9}}; // Speed 24
+        definitions.pathCost = movement.pathCost;
+        definitions.walk = movement.walk;
+        definitions.group = movement.group;
+        definitions.interaction = movement.interaction;
+        definitions.outOfTheWay = movement.outOfTheWay;
+        definitions.jam = movement.jam;
+        definitions.alternative = movement.alternative;
+        definitions.flow = movement.flow;
+        return definitions;
+    }
+
+    kr::sim::PassabilityRules passabilityRules() {
+        const auto kinds =
+            kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+        REQUIRE(kinds.ok());
+        const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+        return {kinds.table, objects};
+    }
+
+    World makeWorld() {
+        return World(Terrain(32, 32), kSeed, {}, unitDefinitions(), passabilityRules(), MovementMode::Flow);
+    }
+
+    TilePos slotTile(TilePos origin, Direction direction, std::size_t index, std::int32_t unitsPerRow) {
+        const TilePos offset = kr::sim::groupOffset(direction, static_cast<std::int32_t>(index), unitsPerRow);
+        return {origin.x + offset.x, origin.y + offset.y};
+    }
+
+    EntityId<Group> insertBlock(World& world, TilePos origin, std::size_t count, std::int32_t unitsPerRow) {
+        std::vector<World::MemberPlacement> placements;
+        for (std::size_t i = 0; i < count; ++i) {
+            placements.push_back({kSoldier, slotTile(origin, Direction::N, i, unitsPerRow), 100});
+        }
+        const EntityId<Group> id =
+            world.insertGroup(0, Direction::N, static_cast<std::uint8_t>(unitsPerRow), placements);
+        REQUIRE_FALSE(id.empty());
+        return id;
+    }
+
+    std::uint64_t stateHash(const World& world) {
+        kr::core::StateHasher hasher;
+        world.hashState(hasher);
+        return hasher.value();
+    }
+
+}
+
+// ADR-0013 pkt 14 and review R1: a step lasts exactly its 10 ticks at Speed 24, so 10 tiles take 100.
+TEST_CASE("Flow phase: a lone member walks 10 straight tiles in 100 ticks", "[sim][group][flow]") {
+    World world = makeWorld();
+    const EntityId<Group> id = insertBlock(world, {16, 24}, 1, 1);
+    REQUIRE(world.orderGroupWalk(id, {16, 14}, Direction::N, OrderSource::Player));
+    const Unit& unit = *world.units().get(world.groups().get(id)->members.front());
+    for (std::int32_t tick = 1; tick <= 100; ++tick) {
+        world.tick();
+        INFO("tick " << tick);
+        // Step k starts in tick 10(k-1)+1 and reaches its tile in tick 10k.
+        REQUIRE(unit.next == TilePos{16, 24 - ((tick - 1) / 10 + 1)});
+        REQUIRE(unit.step == (tick - 1) % 10 + 1);
+    }
+    CHECK(unit.stepTotal == 10);
+    world.tick();
+    CHECK(unit.tile == TilePos{16, 14});
+    CHECK_FALSE(unit.isStepping());
+}
+
+TEST_CASE("Flow phase: a 3x3 group walks into its formation 5 tiles away", "[sim][group][flow]") {
+    constexpr std::int32_t kPerRow = 3;
+    constexpr TilePos kTarget{16, 15};
+    World world = makeWorld();
+    const EntityId<Group> id = insertBlock(world, {16, 20}, 9, kPerRow);
+    REQUIRE(world.orderGroupWalk(id, kTarget, Direction::N, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    for (int tick = 0; tick < 200 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+    }
+    // The members standing on their targets finish the order through the usual order check.
+    REQUIRE(group.order == GroupOrder::None);
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        INFO("slot " << i);
+        const Unit& unit = *world.units().get(group.members[i]);
+        CHECK(unit.tile == slotTile(kTarget, Direction::N, i, kPerRow));
+        CHECK_FALSE(unit.isStepping());
+    }
+}
+
+TEST_CASE("Flow phase: a 4x4 block turning 180 degrees never puts two members on one tile",
+          "[sim][group][flow]") {
+    constexpr std::int32_t kPerRow = 4;
+    constexpr TilePos kOrigin{16, 16};
+    World world = makeWorld();
+    const EntityId<Group> id = insertBlock(world, kOrigin, 16, kPerRow);
+    REQUIRE(world.orderGroupFormation(id, 4, 0));
+    const Group& group = *world.groups().get(id);
+    for (int tick = 0; tick < 300 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+        INFO("tick " << tick);
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            const Unit& unit = *world.units().get(group.members[i]);
+            // Each member holds its own reserved tile, and no other member reserves it.
+            REQUIRE(world.occupancy().occupantAt(unit.next) == group.members[i].slot + 1);
+            for (std::size_t j = i + 1; j < group.members.size(); ++j) {
+                REQUIRE(world.units().get(group.members[j])->next != unit.next);
+            }
+        }
+    }
+    REQUIRE(group.order == GroupOrder::None);
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        INFO("slot " << i);
+        CHECK(world.units().get(group.members[i])->tile == slotTile(kOrigin, Direction::S, i, kPerRow));
+    }
+}
+
+TEST_CASE("Flow phase: the same orders replay to the same state hash", "[sim][group][flow]") {
+    const auto play = [] {
+        World world = makeWorld();
+        const EntityId<Group> id = insertBlock(world, {16, 22}, 12, 4);
+        REQUIRE(world.orderGroupWalk(id, {14, 14}, Direction::NE, OrderSource::Player));
+        std::vector<std::uint64_t> hashes;
+        for (int tick = 0; tick < 120; ++tick) {
+            if (tick == 40) {
+                REQUIRE(world.orderGroupFormation(id, 4, 0));
+            }
+            world.tick();
+            hashes.push_back(stateHash(world));
+        }
+        return hashes;
+    };
+    CHECK(play() == play());
+}

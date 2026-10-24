@@ -547,10 +547,15 @@ namespace kr::sim {
         const std::uint32_t fightEvery = rules.group.fightCheckEvery;
         // ADR-0013 pkt 8: Flow members take no order; the group's step phase moves them.
         const bool takeOrders = m_movementMode != MovementMode::Flow;
-        m_groups.forEachAlive([&](EntityId<Group> /*id*/, Group& group) {
+        std::vector<std::pair<TilePos, TilePos>> flowDiagonals;
+        m_groups.forEachAlive([&](EntityId<Group> id, Group& group) {
             const std::uint32_t age = m_tick - group.bornTick;
             if (fightEvery != 0 && age % fightEvery == 0) {
                 checkForFight(group);
+            }
+            // Before the order check, so it sees the members that arrived in this tick.
+            if (!takeOrders) {
+                updateFlowGroup(id, group, flowDiagonals);
             }
             // A fighting group keeps its formation where the fight put it.
             if (every != 0 && age % every == 0 && !groupInFight(group)) {

@@ -27,6 +27,7 @@
 #include <map>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace kr::core {
@@ -298,6 +299,12 @@ namespace kr::sim {
         // when the unit has no lane: not in a group walking with a lane route.
         [[nodiscard]] const LaneMask* laneMaskFor(const Unit& unit);
         void takeMemberOrder(EntityId<Unit> id, Unit& unit);
+        // ADR-0013 pkt 8 (flow_phase.cpp): the step phase of a Flow group walking to its order, before the
+        // units. `diagonals` holds the diagonal steps started by the phases of this tick, whose vertices
+        // the units' update enters only later.
+        struct FlowPhase;
+        void updateFlowGroup(EntityId<Group> id, Group& group,
+                             std::vector<std::pair<TilePos, TilePos>>& diagonals);
 
         // Unit phase of tick() (unit_walk.cpp).
         void updateUnits();
@@ -305,7 +312,10 @@ namespace kr::sim {
         void completeStep(Unit& unit) noexcept;
         // False when the walk is over: the route is done or its next step cannot be taken at all.
         [[nodiscard]] bool updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk);
-        void startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks) noexcept;
+        // Without `enterVertex` a diagonal step leaves its vertex to updateUnit's step-0 branch (ADR-0013 pkt
+        // 8).
+        void startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks,
+                       bool enterVertex = true) noexcept;
         void stand(Unit& unit) const noexcept;
         [[nodiscard]] Passability passabilityOf(UnitType type) const noexcept;
         // The Pathfinder's route from `from` to `goal` for the unit's type, as WalkAction::route codes; empty
