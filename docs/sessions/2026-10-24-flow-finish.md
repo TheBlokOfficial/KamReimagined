@@ -148,6 +148,14 @@
     `standard` już ma (Remake). Brakuje tylko reguły: zamiast pchnąć swojego stojącego na slocie, zamienić z nim cele
     (obaj liczą trasę od nowa). Tani eksperyment: tryb `standard2` = `standard` + ta reguła w `interact`, ~50 linii,
     porównanie w grze z `flow2`. Ryzyko z sesji 33: zmiany reguł lokalnych `standard` dawały wyniki niestabilne.
+  - Gracz: w grze `standard` (Remake) remisuje albo wygrywa z `flow2` (wbrew pomiarowi harnessu, gdzie `flow2` jest
+    o 12,6% szybszy od v1 — harness porównywał z `alternative`, nie ze `standard`). `flow` był szybszy od `standard`.
+    Kierunek: `standard2` jako główny kandydat.
+  - `standard2` (`91515dd` na `main`, opus): `tradeTargetsWithStanding` w `unit_interaction.cpp`, wołane z `tryPush`
+    tylko w `Standard2` — idący (nie pchany, nie dowódca) zamienia się slotem i `orderTile`/`exact` ze stojącym na swoim
+    slocie członkiem tej grupy; obaj `pending = Walk`, trasy z `takeMemberOrder`. deviation (decyzja użytkownika): bez
+    testów, bez `ctest`, bez review; tylko build. Brak w harnessie. Do następnej sesji: testy i review, jeśli tryb
+    zostaje.
 
 ## Następne sesje
 
