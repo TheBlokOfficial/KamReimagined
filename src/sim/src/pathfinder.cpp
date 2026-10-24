@@ -155,7 +155,10 @@ namespace kr::sim {
             ++m_expanded;
             const TilePos tile = grid.tile(node.tile);
             // Entering `tile` on the way to the goal costs its penalty; the target itself has none.
-            const std::int64_t entry = tile == target ? 0 : unitPenalty(view, tile, query.avoidLocked);
+            const std::int64_t entry =
+                tile == target ? 0
+                               : unitPenalty(view, tile, query.avoidLocked) +
+                                     (query.lane != nullptr && !query.lane->isFree(tile) ? query.offLane : 0);
             for (const Direction direction : kNeighbourOrder) {
                 const TilePos from = neighbour(tile, direction);
                 if (!grid.contains(from) || !map.passable(from.x, from.y, query.passability) ||

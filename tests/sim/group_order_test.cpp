@@ -101,7 +101,8 @@ namespace {
     // `ranged` makes kSoldier a ranged group type (units.json groupType); the others have none.
     World makeWorld(std::uint16_t closestTileDepth = 256, bool ranged = false,
                     MovementMode mode = MovementMode::Standard,
-                    const kr::data::InteractionRules& interaction = {}) {
+                    const kr::data::InteractionRules& interaction = {},
+                    const kr::data::AlternativeRules& alternative = kShippedAlternative) {
         kr::sim::UnitDefinitions definitions;
         for (std::uint8_t id = 0; id < 2; ++id) {
             kr::data::UnitTypeDefinition type;
@@ -118,7 +119,7 @@ namespace {
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         definitions.walk.closestTileDepth = closestTileDepth;
         definitions.group = kShippedGroup;
-        definitions.alternative = kShippedAlternative;
+        definitions.alternative = alternative;
         definitions.interaction = interaction;
         return World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules(), mode);
     }
@@ -1269,6 +1270,107 @@ TEST_CASE("Alternative: a turn saved while rows wait replays after a load", "[si
     REQUIRE(waiting == 6);
     World loaded = makeWorld();
     REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    for (std::uint32_t i = 0; i < 300; ++i) {
+        world.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(world));
+    }
+    CHECK(groupOf(loaded, id).order == GroupOrder::None);
+}
+
+namespace {
+
+    // A row of five facing north at y = 13, the leader in the middle at x = 5, ordered north past an abyss
+    // wider than the row: its tiles span about x 3..9 and y 5..8, so the leader's way round is west.
+    EntityId<Group> orderPastAbyss(World& world) {
+        abyss(world, 4, 6, 9, 8);
+        const EntityId<Group> id =
+            placeGroup(world, Direction::N, 5, {{5, 13}, {4, 13}, {6, 13}, {3, 13}, {7, 13}});
+        REQUIRE(world.orderGroupWalk(id, {5, 2}, Direction::N, OrderSource::Player));
+        return id;
+    }
+
+    // For each member, by unit, the sides of x = 6 on which it crossed the abyss's rows: bit 1 west, 2 east.
+    std::vector<std::uint8_t> passingSides(World& world, EntityId<Group> id) {
+        const std::vector<EntityId<Unit>> members = groupOf(world, id).members;
+        std::vector<std::uint8_t> sides(members.size(), 0);
+        for (std::uint32_t i = 0; i < 400 && groupOf(world, id).order != GroupOrder::None; ++i) {
+            world.tick();
+            for (std::size_t m = 0; m < members.size(); ++m) {
+                const TilePos tile = unitOf(world, members[m]).tile;
+                if (tile.y >= 5 && tile.y <= 8) {
+                    sides[m] = static_cast<std::uint8_t>(sides[m] | (tile.x < 6 ? 1 : 2));
+                }
+            }
+        }
+        REQUIRE(groupOf(world, id).order == GroupOrder::None);
+        return sides;
+    }
+}
+
+// ADR-0012 pkt 10 (F6): without lanes the row splits around the abyss; with them every member passes on
+// the leader's side.
+TEST_CASE("Alternative: lanes keep a group on the leader's side of an obstacle",
+          "[sim][group][alternative]") {
+    kr::data::AlternativeRules noLanes = kShippedAlternative;
+    noLanes.lanes = false;
+    World split = makeWorld(256, false, MovementMode::Alternative, {}, noLanes);
+    const EntityId<Group> splitId = orderPastAbyss(split);
+    CHECK(groupOf(split, splitId).laneRoute.empty());
+    const std::vector<std::uint8_t> splitSides = passingSides(split, splitId);
+    REQUIRE(std::ranges::find(splitSides, 1) != splitSides.end());
+    REQUIRE(std::ranges::find(splitSides, 2) != splitSides.end());
+
+    World world = alternativeWorld();
+    const EntityId<Group> id = orderPastAbyss(world);
+    const Group& group = groupOf(world, id);
+    REQUIRE_FALSE(group.laneRoute.empty());
+    CHECK(group.laneStart == unitOf(world, group.members[0]).next);
+    REQUIRE(group.laneOffsets.size() == group.members.size());
+    CHECK(group.laneOffsets[0] == TilePos{});
+    const std::vector<std::uint8_t> sides = passingSides(world, id);
+    INFO("leader side " << int{sides[0]});
+    CHECK(sides[0] == 1);
+    for (const std::uint8_t side : sides) {
+        CHECK(side == sides[0]);
+    }
+    checkFormed(world, id);
+}
+
+// ADR-0012 pkt 10: a turn on the spot has an empty lane route and plays exactly as without lanes.
+TEST_CASE("Alternative: a turn on the spot is the same with and without lanes", "[sim][group][alternative]") {
+    kr::data::AlternativeRules noLanes = kShippedAlternative;
+    noLanes.lanes = false;
+    World plain = makeWorld(256, false, MovementMode::Alternative, {}, noLanes);
+    World world = alternativeWorld();
+    const std::vector<TilePos> tiles{{5, 8}, {4, 8}, {6, 8}, {3, 8}, {7, 8}, {5, 9}};
+    const EntityId<Group> plainId = placeGroup(plain, Direction::N, 5, tiles);
+    const EntityId<Group> id = placeGroup(world, Direction::N, 5, tiles);
+    REQUIRE(plain.orderGroupFormation(plainId, 2, -2));
+    REQUIRE(world.orderGroupFormation(id, 2, -2));
+    CHECK(groupOf(world, id).order == GroupOrder::WalkTo);
+    CHECK(groupOf(world, id).laneRoute.empty());
+    CHECK(groupOf(world, id).laneOffsets.empty());
+    for (std::uint32_t i = 0; i < 200; ++i) {
+        plain.tick();
+        world.tick();
+        REQUIRE(hashOfState(world) == hashOfState(plain));
+    }
+    CHECK(groupOf(world, id).order == GroupOrder::None);
+}
+
+// ADR-0012 pkt 10 and 12: the lanes are saved, so a load mid-march plays on to the same state hash.
+TEST_CASE("Alternative: a march along lanes replays after a load", "[sim][group][alternative]") {
+    World world = alternativeWorld();
+    const EntityId<Group> id = orderPastAbyss(world);
+    for (std::uint32_t i = 0; i < 20; ++i) {
+        world.tick();
+    }
+    REQUIRE(groupOf(world, id).order == GroupOrder::WalkTo);
+    REQUIRE_FALSE(groupOf(world, id).laneRoute.empty());
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    CHECK(groupOf(loaded, id) == groupOf(world, id));
     for (std::uint32_t i = 0; i < 300; ++i) {
         world.tick();
         loaded.tick();

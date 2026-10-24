@@ -283,8 +283,11 @@ namespace kr::sim {
         group.orderKind = kind;
         group.direction = direction.value_or(group.direction);
         group.orderTile = tile;
-        // Reservations belong to the slots of one order.
+        // Reservations and lanes belong to one order.
         group.reservations.clear();
+        group.laneStart = {};
+        group.laneRoute.clear();
+        group.laneOffsets.clear();
         bool positioned = true;
         for (std::size_t i = 0; i < group.members.size() && positioned; ++i) {
             const Unit* unit = m_units.get(group.members[i]);
@@ -325,6 +328,9 @@ namespace kr::sim {
             reordered.push_back(group.members[static_cast<std::size_t>(member)]);
         }
         group.members = std::move(reordered);
+        if (rules.alternative.lanes) {
+            planGroupLanes(group, slots.front());
+        }
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             orderMember(group, i);
         }

@@ -269,6 +269,12 @@ namespace kr::sim {
         void orderMember(const Group& group, std::size_t index, bool correction = false);
         // ADR-0012 pkt 6: fills group.reservations for `slots`, the slots of the order by index.
         void reserveSlotTiles(Group& group, std::span<const TilePos> slots) const;
+        // ADR-0012 pkt 10 (group_lanes.cpp): fills the group's lanes from the leader's route to
+        // `leaderTarget`, the target of slot 0. Called after the members are assigned to slots.
+        void planGroupLanes(Group& group, TilePos leaderTarget);
+        // The tiles free of the off-lane cost for a route of `unit`, in m_laneMask; none when the unit has no
+        // lane: not in a group walking with a lane route.
+        [[nodiscard]] const LaneMask* laneMaskFor(const Unit& unit);
         void takeMemberOrder(EntityId<Unit> id, Unit& unit);
 
         // Unit phase of tick() (unit_walk.cpp).
@@ -282,7 +288,7 @@ namespace kr::sim {
         [[nodiscard]] Passability passabilityOf(UnitType type) const noexcept;
         // The Pathfinder's route from `from` to `goal` for the unit's type, as WalkAction::route codes; empty
         // when `from` meets the goal, none without a route or for one too long to save. `avoidLocked` is
-        // RouteQuery's avoid mode.
+        // RouteQuery's avoid mode. A member of a group walking with lanes pays for leaving its lane.
         [[nodiscard]] std::optional<std::vector<std::uint8_t>>
         planRoute(const Unit& unit, TilePos from, RouteGoal goal, bool avoidLocked = false);
         // Replaces the walk's route with one from the unit's tile to its new goal; false without a route.
@@ -378,6 +384,7 @@ namespace kr::sim {
         UnitSnapshot m_currentSnapshot;
         // Work buffers only: a route never depends on an earlier search.
         Pathfinder m_pathfinder;
+        LaneMask m_laneMask;
     };
 
 }

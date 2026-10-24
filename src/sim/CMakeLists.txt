@@ -5,6 +5,7 @@ kr_add_module(sim
         src/combat_policy.cpp
         src/command_codec.cpp
         src/formation_assignment.cpp
+        src/group_lanes.cpp
         src/group_order.cpp
         src/group_order_gate.cpp
         src/jam_meter.cpp
