@@ -25,4 +25,10 @@
 - Baza sesji: gałąź `claude/busy-mccarthy-kddsj0` przesunięta fast-forwardem na `claude/eager-euler-h76b8j`
   (`bf0ea1b`, raport sesji 33), bo tam jest stan z sesji 33; push na `claude/busy-mccarthy-kddsj0`.
 
+- Poligon (`de2d7e9`): rozmiar 100 (10×10) i miary miotania `reversals`, `backSteps`, `idleTicks` na końcu CSV;
+  1302 przebiegi, stare wiersze bez zmian. Punkt odniesienia dla v2 (standard | alternative v1), sumy całej macierzy
+  `reversals/backSteps/idleTicks`: 16327/21879/1519870 | 13200/10453/1418935; n=100 B+C `orderDoneTick` suma
+  w `bc100_table.md` (scratchpad). Najgorsze n=100: `B-turn180-formation` 868 | 351, `C-back3-turn90` 1183 | 195.
+  Bez przeformatowania całego `harness.cpp` (clang-format tylko na zmienionych liniach).
+
 ## Odłożone
