@@ -14,6 +14,8 @@
   (`FETCHCONTENT_SOURCE_DIR_YYJSON/STB`, archiwa GitHuba blokuje proxy), GLFW bez backendów X11/Wayland,
   `KR_WARNINGS_AS_ERRORS=OFF` lokalnie (GCC 13 `-Wrange-loop-construct` w `tests/sim/terrain_generator_test.cpp:82,123`);
   testy `[group]` przechodzą.
+- wymóg użytkownika: dowódca zawsze kończy na swoim slocie na nowym froncie; poligon mierzy to osobno, a każda
+  proponowana konfiguracja lub strategia musi ten warunek spełniać.
 
 ## Odłożone
 
