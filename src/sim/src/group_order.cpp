@@ -152,10 +152,13 @@ namespace kr::sim {
     }
 
     EffectiveGroupRules World::groupRules() const noexcept {
-        EffectiveGroupRules rules{.group = m_unitDefinitions.group, .alternative = {}};
+        EffectiveGroupRules rules{.group = m_unitDefinitions.group, .alternative = {}, .flow = {}};
         if (m_movementMode == MovementMode::Alternative) {
             rules.alternative = m_unitDefinitions.alternative;
             rules.group.orderDoneEvery = rules.alternative.orderDoneEvery;
+        } else if (m_movementMode == MovementMode::Flow) {
+            rules.flow = m_unitDefinitions.flow;
+            rules.group.orderDoneEvery = rules.flow.orderDoneEvery;
         }
         return rules;
     }
@@ -410,7 +413,13 @@ namespace kr::sim {
                                      .orderTile = target,
                                      .exact = exact,
                                      .faceDir = group.direction,
-                                     .departTick = departTick};
+                                     .departTick = departTick,
+                                     .progressTick = 0,
+                                     .lastEnteredTile = {},
+                                     .lastEnteredTick = 0,
+                                     .detourBlock = {},
+                                     .detourRoute = {},
+                                     .detourEndTick = 0};
     }
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, an unlocked stay is interrupted;

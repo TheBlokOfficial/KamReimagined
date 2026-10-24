@@ -24,12 +24,14 @@ namespace kr::sim {
     // Round. Capped at 65535, which the saturating correction count never exceeds.
     [[nodiscard]] std::uint16_t pushbackLimit(std::uint32_t members, const data::GroupRules& rules) noexcept;
 
-    // The group rules in force for the world's MovementMode (ADR-0012 pkt 4), from World::groupRules():
-    // movement.json `group`, with the `alternative` orderDoneEvery in Alternative, and the alternative
-    // elements, all zero and switched off in Standard.
+    // The group rules in force for the world's MovementMode (ADR-0012 pkt 4, ADR-0013 pkt 3), from
+    // World::groupRules(): movement.json `group`, with the orderDoneEvery of `alternative` in Alternative
+    // and of `flow` in Flow; the alternative elements, all zero and switched off outside Alternative; the
+    // flow numbers, all zero outside Flow.
     struct EffectiveGroupRules {
         data::GroupRules group;
         data::AlternativeRules alternative;
+        data::FlowRules flow;
     };
 
     // The tile reserved for a formation slot no member can reach (ADR-0012 pkt 6).
@@ -48,6 +50,8 @@ namespace kr::sim {
         // Bounds for the saved lane: the route as long as a WalkAction's, the offsets wider than any map.
         static constexpr std::size_t kMaxLaneRoute = 65535;
         static constexpr std::int32_t kMaxLaneOffset = 65535;
+        // Bound for the saved flow route: a WalkAction's route length, plus its start.
+        static constexpr std::uint32_t kMaxFlowRoute = 65536;
 
         std::uint8_t owner = 0; // player index, below kMaxPlayers
         // The facing of the formation: the order direction (KaM Remake fOrderLoc.Dir).
@@ -78,6 +82,12 @@ namespace kr::sim {
         TilePos laneStart;
         std::vector<std::uint8_t> laneRoute;
         std::vector<TilePos> laneOffsets; // by slot; empty exactly when laneRoute is
+        // ADR-0013 pkt 6 and 12, in Flow only (empty and zero otherwise): the group route of the current
+        // order, the tiles of one A* route from the leader's node to its target; the lowest potential (sum
+        // of the members' distances) the order reached so far and the tick it was reached.
+        std::vector<TilePos> flowRoute;
+        std::uint64_t flowBestPotential = 0;
+        std::uint32_t flowBestTick = 0;
 
         friend bool operator==(const Group&, const Group&) = default;
 
@@ -145,6 +155,10 @@ namespace kr::sim {
             }
             ar.check(self.laneRoute.empty() ? self.laneOffsets.empty()
                                             : self.laneOffsets.size() == self.members.size());
+            // World checks that the route is on the map.
+            visitTiles(ar, self.flowRoute, kMaxFlowRoute);
+            ar.value(self.flowBestPotential);
+            ar.value(self.flowBestTick);
         }
     };
 

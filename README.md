@@ -63,7 +63,7 @@ Opcje wiersza poleceń `kam_reimagined.exe`:
 - `--lang <kod>`: język tekstów interfejsu, kod z `data/locales.txt` KaM Remake'a (domyślnie `pol`); nieznany kod
   daje ostrzeżenie i język `eng`
 - `--hand N`: ręka, którą steruje gracz; tylko ręka sterowana przez człowieka, inaczej pierwsza taka (z ostrzeżeniem)
-- `--movement-mode <standard | alternative>`: reguły ruchu oddziałów na cały mecz (odstępstwo #25); domyślnie `standard`
+- `--movement-mode <standard | alternative | flow>`: reguły ruchu oddziałów na cały mecz (odstępstwa #25, #26); domyślnie `standard`
 - `--terrain-editor`: włącza edytor terenu (klawisze H, K, Q, E oraz LPM i PPM, patrz Sterowanie)
 
 ## Struktura

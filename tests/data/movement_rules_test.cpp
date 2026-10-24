@@ -91,8 +91,10 @@ TEST_CASE("readMovementRules rejects bad files with a located error", "[data][mo
     CHECK(errorOf(R"("rowDepartGap": 4,)", "") == "missing key 'rowDepartGap'");
     CHECK(errorOf(R"("leaderFinish": true)", R"("leaderFinish": 1)") ==
           "'leaderFinish' must be true or false");
-    CHECK(errorOf(R"("orderDoneEvery": 3)", R"("orderDoneEvery": 0)") ==
-          "'orderDoneEvery' must be an integer in 1..255");
+    CHECK(errorOf(R"("orderDoneEvery": 3,
+    "laneOffPenalty")",
+                  R"("orderDoneEvery": 0,
+    "laneOffPenalty")") == "'orderDoneEvery' must be an integer in 1..255");
     CHECK(errorOf(R"("rowDepart": true,)", R"("rowDepart": true, "extra": true,)") == "unknown key 'extra'");
 
     const auto missing = kr::data::readMovementRules("no/such/movement.json");

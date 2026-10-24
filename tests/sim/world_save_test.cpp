@@ -169,6 +169,7 @@ namespace {
         SaveVersion{2, 0xB1AC'F6F1'8EBD'FE9BULL}, // alliances (ADR-0011 pkt 3)
         SaveVersion{
             3, 0xDE4A'63CC'BA46'1317ULL}, // movement mode, slot reservations, depart tick, lanes (ADR-0012)
+        SaveVersion{4, 0xBC2D'7C01'809B'36E3ULL}, // flow route, potential, progress, detour (ADR-0013)
     };
 
 }
@@ -206,7 +207,7 @@ TEST_CASE("The movement mode is saved, loaded, hashed and range-checked", "[sim]
     }
     REQUIRE(mode < standardBytes.size());
     auto unknownMode = standardBytes;
-    unknownMode[mode] = std::byte{2};
+    unknownMode[mode] = std::byte{3}; // past Flow
     World target = makeWorld();
     CHECK(kr::sim::loadWorld(unknownMode, target) == ReadError::InvalidValue);
     CHECK(target.movementMode() == MovementMode::Standard);
@@ -269,8 +270,9 @@ TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[s
     setU32(badMagic, 0, kr::sim::kWorldSaveMagic ^ 1U);
     rejects(badMagic, ReadError::BadMagic);
 
-    // v2, without the movement mode, is not migrated (ADR-0012 pkt 1).
-    for (const std::uint32_t version : {0U, 2U, kr::sim::kWorldSaveVersion + 1, 0xFFFF'FFFFU}) {
+    // v2, without the movement mode, and v3, without the flow state, are not migrated (ADR-0012 pkt 1,
+    // ADR-0013 pkt 1).
+    for (const std::uint32_t version : {0U, 2U, 3U, kr::sim::kWorldSaveVersion + 1, 0xFFFF'FFFFU}) {
         INFO("version " << version);
         Bytes bytes = good;
         setU32(bytes, 4, version);

@@ -110,6 +110,20 @@ namespace kr::sim {
             return onMap;
         }
 
+        bool tilesOnMap(const Terrain& terrain, const std::vector<TilePos>& tiles) {
+            return std::ranges::all_of(tiles,
+                                       [&](TilePos tile) { return terrain.containsTile(tile.x, tile.y); });
+        }
+
+        // ADR-0013 pkt 13: the tiles a member's flow state names are on the map.
+        bool memberFlowOnMap(const Terrain& terrain, const Unit& unit) {
+            const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+            return order == nullptr ||
+                   (terrain.containsTile(order->lastEnteredTile.x, order->lastEnteredTile.y) &&
+                    terrain.containsTile(order->detourBlock.x, order->detourBlock.y) &&
+                    tilesOnMap(terrain, order->detourRoute));
+        }
+
         // The invariants insertUnit, insertGroup and the unit phase keep, for a loaded world: known types,
         // valid owners, valid steps, at most one unit per tile and per crossed vertex, every group non-empty,
         // with its order tile on a vertex of the map and listing exactly the units whose `group` names it,
@@ -134,7 +148,7 @@ namespace kr::sim {
                                                 return terrain.containsTile(reservation.tile.x,
                                                                             reservation.tile.y);
                                             }) &&
-                        laneOnMap(terrain, group);
+                        laneOnMap(terrain, group) && tilesOnMap(terrain, group.flowRoute);
                 for (const EntityId<Unit> member : group.members) {
                     const Unit* unit = units.get(member);
                     if (!valid || unit == nullptr || unit->group != id || unit->owner != group.owner ||
@@ -149,7 +163,8 @@ namespace kr::sim {
                 // Only a member takes group orders.
                 valid = valid && definitions.knows(unit.type) && isUnitOwner(unit.owner) &&
                         unit.group.empty() == (listed[id.slot] == 0) &&
-                        (!unit.group.empty() || !std::holds_alternative<MemberOrderTask>(unit.task));
+                        (!unit.group.empty() || !std::holds_alternative<MemberOrderTask>(unit.task)) &&
+                        memberFlowOnMap(terrain, unit);
             });
             return valid;
         }
@@ -275,7 +290,10 @@ namespace kr::sim {
                                                          .leaderCorrections = 0,
                                                          .laneStart = {},
                                                          .laneRoute = {},
-                                                         .laneOffsets = {}});
+                                                         .laneOffsets = {},
+                                                         .flowRoute = {},
+                                                         .flowBestPotential = 0,
+                                                         .flowBestTick = 0});
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {
@@ -430,7 +448,7 @@ namespace kr::sim {
         ar.value(self.m_tick);
         ar.value(self.m_seed);
         ar.value(self.m_movementMode);
-        ar.check(self.m_movementMode <= MovementMode::Alternative);
+        ar.check(self.m_movementMode <= MovementMode::Flow);
         for (auto& controller : self.m_handControllers) {
             ar.value(controller);
             ar.check(controller <= HandController::Ai);

@@ -230,9 +230,10 @@ TEST_CASE("parseCommandLine reads --movement-mode, standard by default", "[game]
     CHECK(parse({}).options.movementMode == kr::sim::MovementMode::Standard);
     CHECK(parse({"--movement-mode", "alternative"}).options.movementMode ==
           kr::sim::MovementMode::Alternative);
+    CHECK(parse({"--movement-mode", "flow"}).options.movementMode == kr::sim::MovementMode::Flow);
     CHECK(parse({"--movement-mode", "alternative", "--movement-mode", "standard"}).options.movementMode ==
           kr::sim::MovementMode::Standard);
-    for (const std::string_view mode : {"", "Standard", "alt", "1"}) {
+    for (const std::string_view mode : {"", "Standard", "alt", "Flow", "1"}) {
         INFO("--movement-mode '" << mode << "'");
         CHECK_FALSE(parse({"--movement-mode", mode}).ok());
     }

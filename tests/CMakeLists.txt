@@ -74,7 +74,8 @@ kr_add_tests(sim
         sim/group_order_test.cpp
         sim/command_codec_test.cpp
         sim/combat_policy_test.cpp
-        sim/world_save_test.cpp)
+        sim/world_save_test.cpp
+        sim/flow_mode_test.cpp)
 target_compile_definitions(kr_sim_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units")

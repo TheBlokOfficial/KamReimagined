@@ -175,6 +175,26 @@ namespace kr::data {
                    readFlagMember(s, "leaderFinish", rules.leaderFinish, error);
         }
 
+        bool readFlow(const JsonValue& root, FlowRules& rules, JsonError& error) {
+            JsonValue s;
+            constexpr auto kOne = std::uint16_t{1};
+            return readSection(root, "flow",
+                               {"orderDoneEvery", "corridorHalfWidth", "formationMargin", "noReturnTicks",
+                                "strangerWaitTicks", "detourCommitTicks", "detourNodeLimit", "stallTicks"},
+                               s, error) &&
+                   readIntegerMember(s, "orderDoneEvery", rules.orderDoneEvery, error, std::uint8_t{1}) &&
+                   readIntegerMember(s, "corridorHalfWidth", rules.corridorHalfWidth, error) &&
+                   readIntegerMember(s, "formationMargin", rules.formationMargin, error) &&
+                   readIntegerMember(s, "noReturnTicks", rules.noReturnTicks, error, std::uint16_t{0},
+                                     kMaxTicks) &&
+                   readIntegerMember(s, "strangerWaitTicks", rules.strangerWaitTicks, error, kOne,
+                                     kMaxTicks) &&
+                   readIntegerMember(s, "detourCommitTicks", rules.detourCommitTicks, error, kOne,
+                                     kMaxTicks) &&
+                   readIntegerMember(s, "detourNodeLimit", rules.detourNodeLimit, error, kOne) &&
+                   readIntegerMember(s, "stallTicks", rules.stallTicks, error, kOne, std::uint16_t{60000});
+        }
+
         MovementRulesResult failure(JsonError error) {
             MovementRulesResult result;
             result.error = std::move(error);
@@ -212,13 +232,14 @@ namespace kr::data {
         if (!expectObject(root, "the file", error) ||
             !checkKeys(root,
                        {"speed", "pathCost", "interaction", "outOfTheWay", "jam", "walk", "group", "animal",
-                        "alternative"},
+                        "alternative", "flow"},
                        error) ||
             !readSpeed(root, rules.speed, error) || !readPathCost(root, rules.pathCost, error) ||
             !readInteraction(root, rules.interaction, error) ||
             !readOutOfTheWay(root, rules.outOfTheWay, error) || !readJam(root, rules.jam, error) ||
             !readWalk(root, rules.walk, error) || !readGroup(root, rules.group, error) ||
-            !readAnimal(root, rules.animal, error) || !readAlternative(root, rules.alternative, error)) {
+            !readAnimal(root, rules.animal, error) || !readAlternative(root, rules.alternative, error) ||
+            !readFlow(root, rules.flow, error)) {
             return failure(std::move(error));
         }
         return result;
