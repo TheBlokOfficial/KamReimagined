@@ -182,15 +182,23 @@ namespace kr::sim {
                     const bool onTarget = members[j].task->orderTile == to;
                     if (onTarget && c == 0 && i > 0 && j > 0 && !member.exchanged) {
                         exchangeTargets(i, j);
-                        return plan(j, std::nullopt);
+                        const bool planned = plan(j, std::nullopt);
+                        // The displaced member is at `i` now, past the order loop: it stands unless the new
+                        // owner's plan has reached it.
+                        if (members[i].state == State::Unplanned) {
+                            members[i].plan = members[i].unit->tile;
+                            members[i].state = State::Planned;
+                            executed.push_back(i);
+                        }
+                        return planned;
                     }
                     // Review R5: a partner on its target swaps targets or yields, never tiles.
                     if (!onTarget && swapTiles(i, j, candidates[c].direction)) {
                         return true;
                     }
                 }
-                if (candidates[c].back) {
-                    continue; // only an exchange steps back at once (ADR-0013 pkt 8)
+                if (candidates[c].back && !(member.exchanged && to == member.task->orderTile)) {
+                    continue; // only an exchange steps back at once (ADR-0013 pkt 8, 9)
                 }
                 member.plan = to;
                 member.direction = candidates[c].direction;
