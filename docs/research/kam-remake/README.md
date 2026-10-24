@@ -23,4 +23,9 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [gui-gameplay-layout.md](gui-gameplay-layout.md) | Panel boczny w grze (sprite'y, pozycje, zakładki, strony), rozdzielczość bez skali UI, znaczniki zaznaczenia w świecie |
 | [gui-unit-panel.md](gui-unit-panel.md) | Panel jednostki i oddziału: układ, przyciski armii z modyfikatorami i klawiszami, aktywność przycisków, odświeżanie, łączenie |
 | [gui-selection-orders.md](gui-selection-orders.md) | Zaznaczanie klikiem, hit-test, rozkaz marszu z wyborem kierunku PPM, atak, kursory w świecie, informacja zwrotna |
+| [combat-fight.md](combat-fight.md) | Pojedyncze starcie: automat akcji walki (wręcz i strzał z miejsca), czasy faz w tickach, obrót, warunki przerwania, trafienie i obrażenia (formuła, RNG, obrona, premia przeciw konnym, atak od tyłu ×5), HP i regeneracja, śmierć, liczby do testów |
+| [combat-warrior.md](combat-warrior.md) | Wojownik w walce: wykrywanie wrogów (zasięgi, okresy, kolejność skanu), losowy wybór celu, śledzenie celu, wyjście z walki i powrót do formacji, miękkie reguły M1–M11, liczby do testów |
+| [combat-group.md](combat-group.md) | Walka oddziału: atak na jednostkę (melee: podejście, śledzenie, łańcuch celu; strzelcy: stanowisko), atak na dom, szturm, stan „w walce” (okresy 5/6/7 ticków, napastnicy), reakcja na atak, śmierć członka i zmiana dowódcy, liczby do testów |
+| [combat-projectiles.md](combat-projectiles.md) | Pociski strzelców i wieży: prędkość, czas lotu, celowanie i rozrzut, trafienie, obrażenia, pocisk chybiony, zasięg, kolejność RNG, użycia float |
+| [combat-house-attack.md](combat-house-attack.md) | Atak domu: automat `TaskAttackHouse` (wręcz i strzelcy), obrażenia i zdrowie domu, `Demolish`, mieszkańcy i atakujący, przerwanie, liczby do testów |
 | [gui-texts.md](gui-texts.md) | Teksty `.libx` (format, języki, język zastępczy), id nazw jednostek i zwojów, id tekstów panelu oddziału |
