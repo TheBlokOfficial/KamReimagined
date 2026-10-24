@@ -70,11 +70,62 @@
   (krok wymiany) z napotkanym swoim zamiast pchnięcia.
 - Prośba użytkownika: T1 jako osobny tryb (`flow2`) obok `Flow`, żeby móc porównywać oba, bez dużej ilości kodu.
 
+## Dogrywka: `flow2` (po teście, na prośbę użytkownika)
+
+- T1a (`6b0d2e8` na `feat/sim-flow2-mode`): `MovementMode::Flow2` + `isFlowMode`, CLI, harness, README, zapis; 765/765.
+  Koszt przydziału już jest kwadratowy we wszystkich trybach (`formation_assignment.cpp:60-65`, Round(Sqr(10·octile))
+  jak w Remake'u), więc tej zmiany nie ma. Decyzja: T1 = sam TSWAP; drogowy koszt per slot (Dijkstra na slot poza
+  strefą) za drogi wobec zysku.
+- T1b (opus, ten sam worktree): TSWAP i wymiana kafli dowódcy pod warunkiem `Flow2`.
+- Błąd z gry (screen użytkownika): żołnierze idą bokiem wzdłuż szyku do linii ostatniego rzędu i dopiero wracają.
+  Przyczyna (zwiad sonnet, z kodu): poza strefą dojścia (`formationMargin` 2) kandydaci kroku sortowani tylko po polu
+  wieloźródłowym (odległość do najbliższego celu szyku, `flow_field.cpp:152`, `flow_phase.cpp:207-213, 294`), więc
+  członek schodzi do najbliższego rogu szyku, a dopiero w strefie mapa slotu go zawraca. Poprawka po T1b, w obu
+  trybach: poza pokryciem mapy slotu pierwszy klucz = odległość oktylna do własnego slotu (`orderTile`), drugi = pole;
+  warunek `value < member.value` zostaje (pole maleje, bez cykli).
+- T1b (`5540a21`, partial, ~110k kontekstu ponad budżet 90k): TSWAP w `flow2` (zamiana celów ze stojącym na celu,
+  czekanie zamiast pchnięcia, rotacja cyklu po łańcuchu `wanted` ≤ 32 ogniw, wymiana kafli dowódcy, ADR-0013 pkt 15);
+  767/767. Odstępstwa: kafel zwalniany w tej samej fazie zajmowany tick później; dodana wymiana swojego z dowódcą
+  stojącym na celu (inaczej korytarz się blokuje). Brak testów obrotu 180° i cyklu (świata z cyklem nie udało się
+  zbudować). Ryzyko: wymiana dowódcy ze swoim może oscylować w zatorze. W głównym checkoucie zostawił nieśledzoną
+  kopię `flow_phase.cpp` jako `tests/sim/flow2_tswap_test.cpp` — usunięta.
+- Poprawka prowadzenia polem + test obrotu 180° (`8756018`, sonnet): sortowanie kandydatów poza mapą slotu po
+  odległości oktylnej do `orderTile`, potem pole; 769/769. Objawu nie odtworzono w testach (blok, kolumna z boku, rząd);
+  w zatłoczonym obrocie 90° flow2 lepiej (46→32 kroków ponad prostą), flow gorzej (42→51). Decyzja użytkownika:
+  bez testu regresji, sprawdzi w grze.
+- Pomiar `flow2` (`2c45c43`, sekcja „flow2 (TSWAP, sesja 37)” w proving-ground.md), B+C n = 100 wobec alternative:
+  suma `orderDoneTick` −12,6%, `reversals` −97%, `backSteps` −90%, 0 timeoutów — tak; zatrzymania 2 (C turn180) — nie.
+  W całej macierzy 31 zatrzymań (flow i v1: 24; nowe głównie back3 z obrotem 90/180°). `idleTicks` ×1,9 wobec flow.
+  Wspólna poprawka prowadzenia polem poprawiła też `flow`: czas 11946, `reversals` 810 (kryteria tak), `backSteps`
+  wciąż +43% wobec v1.
+- Review gałęzi `flow2` (sonnet): bez blockerów; rotacja cyklu, zamiana celów, determinizm i zapis poprawne. Drobne:
+  `tswapStep` ignoruje `back` i strażników `value`/`noReturnTicks` przy wymianie z dowódcą → możliwe wahanie dowódca–swój
+  (`flow_phase.cpp:242-245, 365-374`); cykl liczy każdego `Unplanned` jako czekającego, `wanted` nie zna sortowania
+  oktylnego (`:400-440`); brak testów `rotateCycle` i wymian z dowódcą. Poprawki razem z ustaleniem diagnozy przesunięcia
+  do przodu (screen 2), jeden implementer na gałąź.
+- Diagnoza marszu do przodu (screen 2, sonnet, probe w scratchpadzie): odtworzone na `main` — blok 4×10, rozkaz o K
+  kafli na S lub W: przy K=8 na S 26/40 członków zawraca (bokiem do kolumny brzegowej i z powrotem), K=12 na W 40/40.
+  Przyczyna ta sama co wyżej (pole wieloźródłowe poza mapą slotu); przydział nie przetasowuje (0 poza indeksem).
+  Na gałęzi `flow` czysto (dokładnie K kroków), `flow2` łagodny narzut (+1 krok, po przekątnej 10/40 o 1–2 kroki,
+  rozkazy łańcuchowe 81 zamiast 48 ticków) — przyczyna niebadana. Gracz testował build `main` bez poprawki.
+- Poprawki review (`1e81683`, sonnet): `back` w `tswapStep` (bez wahania dowódca–swój), `wanted()` sortuje jak `plan`
+  (wspólne `offSlotMap`, `slotDistance`), `waiterAt` liczy czekającego tylko bez wolnego lepszego kafla; testy
+  regresji bloku 4×10 (S 8, W 12) i dowódcy zablokowanego przez swojego; 771/771. Diff obejrzany. Test regresji ma
+  zmierzone luzy: `flow` W 12 — 11 kroków zwiększa odległość (do +6 na członka), `flow2` S 8 — jeden członek +3
+  (rozbieżne z probe'em, który dla gałęzi pokazał 0/40). Test rotacji cyklu pominięty (przydział nie krzyżuje celów).
+- Scalenie `feat/sim-flow2-mode` do `main` (`0dfd244`, baza = `main`, bez konfliktów); build `main` dla testu gracza.
+
 ## Otwarte
 
-- Pomiar w `proving-ground.md` jest sprzed poprawek F6; nowe wyniki pełnej macierzy:
-  `%TEMP%\claude\...\scratchpad\measure\fix-final-all\baseline.csv` (ulotne). Do powtórzenia w wycinku strojenia.
-- D i H: 14 przebiegów kończy z członkiem na osiągalnym slocie poza slotem (alternative 0).
+- Pomiar `flow` w `proving-ground.md` (sekcja „Flow”) jest sprzed poprawek F6 i prowadzenia polem; aktualne liczby obu
+  trybów w sekcji „flow2 (TSWAP, sesja 37)”.
+- `flow2`: 2 zatrzymania w B+C n = 100 (C-n100r10-fwd3-turn180, C-n100r10-side8-turn180), w całej macierzy 31
+  (flow i v1: 24), głównie przestawienia back3 z obrotem 90/180°; `idleTicks` ×1,9 wobec `flow`; narzut +1–3 kroków
+  po przekątnej i w marszu prosto (test regresji ma luz +3).
+- `flow` W 12 (blok 4×10): 11 kroków zwiększa odległość do slotu (test ma luz +6); probe pokazał 0/40 — rozbieżność
+  do wyjaśnienia, jeśli gracz to zobaczy.
+- Rotacja celów w cyklu (`rotateCycle`) bez testu: przydział nie daje skrzyżowanych celów, świata z cyklem nie zbudowano.
+- D i H: przebiegi kończące z członkiem na osiągalnym slocie poza slotem (alternative 0).
 - Test objazdu przy drugim obcym sprawdza tylko nowy objazd, nie dojście (stop po `stallTicks` przychodzi wcześniej).
 - Wyścig po przekątnej z review F4 zostaje: poprawka wymaga zmiany ADR-0013 pkt 8 (wejście w wierzchołek w fazie).
 - Build Release (GCC 15) pada na fałszywych ostrzeżeniach `-Werror` w `flow_phase.cpp` (array-bounds,
@@ -83,36 +134,20 @@
 
 ## Następne sesje
 
-1. **Test użytkownika**: gra z `--movement-mode flow` obok Remake'a r16397. Wynik decyduje: wycinek strojenia (2),
-   zostawienie `Flow` jak jest albo usunięcie `Standard`/`Alternative`.
-2. **Strojenie `Flow`, T1** (gdy cofanie razi): koszt przydziału = kwadrat drogi po polu, zamiana celów zamiast pchnięcia
-   między swoimi według TSWAP. Brief niżej.
+1. **Test gracza `flow` wobec `flow2`** (`--movement-mode flow` / `flow2`, build `main`): czy znikły kaskady pchnięć,
+   przepychanie dowódcy przy obrocie 180° i zbaczanie do ostatniego rzędu. Wynik decyduje o wyborze jednego trybu
+   i usunięciu pozostałych (`Standard`, `Alternative`, przegrany z pary Flow) — decyzja użytkownika.
+2. **Domknięcie wybranego trybu** (jeśli test pokaże usterki): zatrzymania `flow2` przy obrocie 180° z przestawieniem
+   do tyłu, narzut kroków; dane w sekcji „flow2” proving-ground.md i w Otwartych.
 3. **Walka, część 2**: według [roadmapy](../roadmap.md).
 
 ## Następne briefy
 
-### T1: kwadrat drogi i TSWAP
-
-```
-Agent: stack:implementer, model opus
-Goal: tryb `flow2` obok `Flow` (wspólny kod, przełączniki zamiast kopii), który zmniejsza cofanie (`backSteps`,
-  `reversals`) do celu ADR-0013 pkt 14 i usuwa kaskady pchnięć widoczne w teście użytkownika: przydział slotów
-  z kosztem kwadratu drogi po polu, zamiana celów ze swoim zamiast pchnięcia PIBT według TSWAP, dowódca zamienia się
-  kaflami z napotkanym swoim zamiast go pchać.
-Read: docs/design/movement-recon/group-movement-proposal.md (całość, ~12 KB); docs/decisions/0013-flow-movement-mode.md
-  pkt 5, 8, 9; src/sim/src/flow_phase.cpp (całość); przydział węgierski w src/sim/src/group_order.cpp (Grep
-  `hungarian`); docs/design/movement-recon/reports/proving-ground.md sekcja „Flow (F1–F7, sesja 37)”.
-Constraints: kontrakt; `Standard`/`Alternative` bez zmian co do bajtu; zamiana celów tylko ze swoim stojącym na slocie
-  albo w wykrytym cyklu czekających (bez oscylacji), dowódca ze stałym slotem pcha jak dziś; obcy (F6) bez zmian;
-  koszt kwadratowy w int64 bez przepełnienia; ADR-0013 pkt 5 i 9 doprecyzować; ≤ ~200 linii produkcyjnych.
-Done when: build bez ostrzeżeń, pełny zestaw przechodzi; harness (`build.ps1`, `--movement-mode flow
-  --flow-scenarios`) przed i po: B+C n = 100 — `reversals` i `backSteps` co najmniej o połowę mniejsze niż alternative,
-  suma `orderDoneTick` nie większa, 0 timeoutów; X-headon i X-rot90/180 nie gorsze; wyniki dopisane do proving-ground.md.
-```
+Brak: następny wycinek zależy od testu gracza.
 
 ## Stan
 
-- gałąź: `main` = F8 (`2ecdf95`) + F6 z poprawkami i pomiarem (`8a7a6a2`) + ten raport; niewypchnięte. Gałęzie
-  `feat/tools-harness-flow` i `feat/sim-flow-stranger` scalone, lokalne.
-- checks: Windows/MinGW Debug, pełny `ctest` 764/764 na `f88ee1f` (gałąź F6 ze scalonym `main`); scalenie do `main`
-  bez konfliktów.
+- gałąź: `main` = F8, F6 (`8a7a6a2`), `flow2` z poprawkami (`0dfd244`) + ten raport; niewypchnięte. Gałęzie
+  `feat/tools-harness-flow`, `feat/sim-flow-stranger`, `feat/sim-flow2-mode` scalone, lokalne.
+- checks: Windows/MinGW Debug, pełny `ctest` 771/771 na `1e81683` (baza = `main`, scalenie bez konfliktów); build
+  `main` po scaleniu bez ostrzeżeń.

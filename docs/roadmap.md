@@ -7,8 +7,9 @@ Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. 
 Stan po sesji 37 ([raport](sessions/2026-10-24-flow-finish.md)): F1–F8 na `main` według
 [ADR-0013](decisions/0013-flow-movement-mode.md); sektor zamknięty decyzją użytkownika. Pomiar: 0 timeoutów i zatrzymań,
 stanie −66%, ale `reversals` −39% (cel −50%) i `backSteps` +152% względem v1. Następny krok to test użytkownika w grze.
-Gdy cofanie razi: wycinek T1 (koszt przydziału = kwadrat drogi, zamiana celów TSWAP zamiast pchnięcia między swoimi,
-[propozycja](design/movement-recon/group-movement-proposal.md)); brief w raporcie sesji 37.
+Po teście w sesji 37 dodany tryb `flow2` (TSWAP, [propozycja](design/movement-recon/group-movement-proposal.md)): w pomiarze
+spełnia pkt 14 poza 2 zatrzymaniami przy obrocie o 180°. Następny krok: test gracza `flow` wobec `flow2`, potem wybór
+jednego trybu i decyzja o usunięciu pozostałych.
 
 Wycinki (implementer `sim`: opus; każdy ≤ ~300 linii produkcyjnych; numery punktów z ADR-0013):
 
@@ -22,7 +23,7 @@ Wycinki (implementer `sim`: opus; każdy ≤ ~300 linii produkcyjnych; numery pu
 | F6 | Obcy: `kFlow`, `interact` tylko wobec obcych, adopcja, ominięcie z limitem, dojście do korytarza | 6, 10 | F4 | ~220 | zrobione (s37) |
 | F7 | Zakończenie: potencjał grupy, stop po `stallTicks`, obrót `turnStay`; mapa slotu po korytarzu dla celów z drogą poza strefą | 12 | F4 | ~100 | zrobione (s36; mapa podejścia na składową strefy) |
 | F8 | Harness `--movement-mode flow` i scenariusze pomiaru (narzędzie) | 14 | F5–F7 | ~80 | zrobione (s37) |
-| T1 | Strojenie: przydział z kosztem kwadratu drogi, zamiana celów TSWAP zamiast pchnięcia między swoimi | 5, 9 | — | ~200 | po teście użytkownika |
+| T1 | Tryb `flow2`: zamiana celów TSWAP zamiast pchnięcia między swoimi, wymiana kafli dowódcy; prowadzenie poza strefą do własnego slotu (oba tryby) | 15 | — | ~200 | zrobione (s37); czeka na test gracza |
 Każdy wycinek przechodzi review i testy `test-writer`a według pipeline'u kontraktu.
 
 ## Walka, część 2
