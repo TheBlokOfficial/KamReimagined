@@ -20,37 +20,11 @@ namespace kr::data {
         // Name tables indexed by the enum value.
         constexpr std::array<std::string_view, 3> kKindNames{"citizen", "warrior", "animal"};
         constexpr std::array<std::string_view, 4> kPassabilityNames{"walk", "wolf", "fish", "crab"};
-        constexpr std::array<std::string_view, kUnitGroupTypeCount> kGroupNames{"melee", "antiHorse",
-                                                                                "ranged", "mounted"};
         constexpr std::array<std::string_view, 6> kStatNames{"hitPoints", "attack", "attackHorse",
                                                              "defence",   "speed",  "sight"};
         constexpr std::array<std::string_view, kUnitActionCount> kActionNames{
             "walk", "work",     "special",   "die",        "work1",      "work2",       "work_end",
             "eat",  "walk_arm", "walk_tool", "walk_booty", "walk_tool2", "walk_booty2", "unknown"};
-
-        template <typename Enum, std::size_t N>
-        bool readName(const JsonValue& value, std::string_view what,
-                      const std::array<std::string_view, N>& names, Enum& out, JsonError& error) {
-            std::string_view name;
-            if (!readString(value, what, name, error)) {
-                return false;
-            }
-            const auto found = std::ranges::find(names, name);
-            if (found == names.end()) {
-                error = value.error(std::string(what) + ": unknown name '" + std::string(name) + "'");
-                return false;
-            }
-            out = static_cast<Enum>(found - names.begin());
-            return true;
-        }
-
-        template <typename Enum, std::size_t N>
-        bool readNameMember(const JsonValue& object, std::string_view key,
-                            const std::array<std::string_view, N>& names, Enum& out, JsonError& error) {
-            JsonValue value;
-            return requireMember(object, key, value, error) &&
-                   readName(value, inQuotes(key), names, out, error);
-        }
 
         bool readOptionalId(const JsonValue& entry, std::string_view key, std::uint8_t count,
                             std::optional<std::uint8_t>& out, JsonError& error) {
@@ -476,6 +450,29 @@ namespace kr::data {
             }
         }
         return warnings;
+    }
+
+    UnitCombatTraits unitCombatTraits(const UnitTypeDefinition& type, const UnitDatFile& file) {
+        UnitCombatTraits traits;
+        if (type.datRecord < file.records.size()) {
+            const UnitDatRecord& record = file.records[type.datRecord];
+            for (std::size_t d = 0; d < kUnitDirectionCount; ++d) {
+                const auto direction = static_cast<UnitDirection>(d);
+                traits.workCount[d] =
+                    static_cast<std::uint8_t>(record.anim(UnitAction::Work, direction).count);
+                traits.dieCount[d] = static_cast<std::uint8_t>(record.anim(UnitAction::Die, direction).count);
+            }
+        }
+        return traits;
+    }
+
+    std::vector<UnitCombatTraits> unitCombatTraitsTable(const UnitTypeTable& table, const UnitDatFile& file) {
+        std::vector<UnitCombatTraits> traits;
+        traits.reserve(table.types.size());
+        for (const UnitTypeDefinition& type : table.types) {
+            traits.push_back(unitCombatTraits(type, file));
+        }
+        return traits;
     }
 
     std::int16_t stillStep(const AnimLoop& loop, std::uint8_t stillFrame) noexcept {

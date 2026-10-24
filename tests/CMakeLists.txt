@@ -13,6 +13,8 @@ kr_add_tests(core
 
 kr_add_tests(data
     SOURCES
+        data/combat_rules_test.cpp
+        data/combat_kam_remake_test.cpp
         data/map_reader_test.cpp
         data/map_kam_remake_test.cpp
         data/map_elements_test.cpp

@@ -26,6 +26,8 @@ namespace kr::data {
     // tile with the entrance, exactly one and always in the bottom row. `mine` is optional.
     // `hiddenActions` (optional) lists houses.dat animations KaM Remake never plays for the type although the
     // record has frames, by HouseAction name in snake_case ("flag3", "work1", "smoke", "fire8"), each once.
+    // `woodCost` and `stoneCost` (optional, both or neither, 0..255) are the build cost of a type that has no
+    // houses.dat record (the marketplace); the other types take it from their record.
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -42,13 +44,19 @@ namespace kr::data {
 
     using HousePlan = std::array<std::array<HousePlanTile, kHousePlanSize>, kHousePlanSize>; // [row][column]
 
+    struct HouseBuildCost {
+        std::uint8_t wood = 0;
+        std::uint8_t stone = 0;
+    };
+
     struct HouseTypeDefinition {
         std::uint8_t id = 0;       // index into HouseTypeTable::types
         std::string key;           // snake_case, e.g. "swine_farm"
         std::uint8_t scriptId = 0; // 0-based id in KaM mission scripts and houses.dat
         HousePlan plan{};
         MineKind mine = MineKind::None;
-        std::uint32_t hiddenActions = 0; // bit 1 << HouseAction
+        std::uint32_t hiddenActions = 0;                   // bit 1 << HouseAction
+        std::optional<HouseBuildCost> cost = std::nullopt; // only for a type without a houses.dat record
 
         [[nodiscard]] bool hides(HouseAction action) const noexcept {
             return (hiddenActions >> static_cast<std::uint32_t>(action) & 1U) != 0;
@@ -81,5 +89,19 @@ namespace kr::data {
 
     // Reads `path` from disk and parses it; the error's `file` is set to the path.
     [[nodiscard]] HouseTypesResult readHouseTypes(const std::filesystem::path& path);
+
+    struct HouseMaxHealthResult {
+        std::vector<std::int32_t> maxHealth; // indexed by house type id; meaningful only when ok()
+        std::string error;
+
+        [[nodiscard]] bool ok() const noexcept { return error.empty(); }
+    };
+
+    // maxHealth = (woodCost + stoneCost) * healthPerResource of each type (ADR-0011 pkt 13), the cost from
+    // the type's `cost` or else its houses.dat record. Fails on the first type with neither or with a
+    // maxHealth of 0, which no house may have.
+    [[nodiscard]] HouseMaxHealthResult houseMaxHealthTable(const HouseTypeTable& table,
+                                                           const HouseDatFile& file,
+                                                           std::uint16_t healthPerResource);
 
 }
