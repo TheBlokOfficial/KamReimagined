@@ -75,6 +75,9 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
    - Kandydat zajęty przez niezaplanowanego członka z N rozwiązuje zamiana (pkt 9) albo rekurencja PIBT
      z dziedziczeniem priorytetu. Dziecko nie wchodzi na kafel rodzica. Zbiór odwiedzonych przerywa cykle. Cykle
      dłuższe niż 2 rozkłada ciąg zamian.
+   - Członek, którego mapa slotu nie sięga jego kafla (cel odcięty, np. wodą w strefie dojścia), porównuje kandydatów
+     po polu i może opuścić strefę. Planuje ostatni i jako korzeń bierze tylko wolne kafle, żeby nie zajmować celów
+     członków, którzy do nich dochodzą (sesja 35, review F4).
    - Wykonanie idzie post-order, od liścia: `tile` liścia zwalnia się, zanim wejdzie na niego rodzic.
    - Start kroku rezerwuje `next` i zwalnia `tile`, ale nie wchodzi na wierzchołek przekątnej. Wierzchołek zajmuje
      dotychczasowa gałąź `updateUnit` dla `step == 0`, więc na wierzchołek wchodzi się raz.
