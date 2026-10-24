@@ -17,6 +17,11 @@
 - wymóg użytkownika: dowódca oddziału się nie zmienia (rola nie przechodzi na innego członka), więc to ta sama
   jednostka fizycznie dochodzi na swój slot na nowym froncie; poligon mierzy to osobno, a każda proponowana
   konfiguracja lub strategia musi ten warunek spełniać.
+- baseline poligonu: 1187 przebiegów, deterministyczne; prędkości przyjęte (brak unit.dat w chmurze: Speed 24, rycerz 40);
+  „skała” = nadpisanie bazy kafla, „góra” = Stone + wysokości; trybu „za dowódcą” w sim nie ma.
+- faza 2 w trzech równoległych wycinkach: strategie rozkazów i warianty danych (harness), eksperymenty z przydziałem
+  slotów (P1-P3) i z interakcjami/prędkością/korektami (W1-W4) w odłączonych worktree w scratchpadzie, bez commitu —
+  eksperyment wewnętrzny, odwracalny.
 
 ## Odłożone
 
