@@ -297,6 +297,58 @@ TEST_CASE("A group marches into formation and turns it around the leader", "[sim
     checkFormed(world, id);
 }
 
+// pathfinding.md, PathfindingShouldAvoid: a warrior with an order still to take counts as walking, so it adds
+// no unit penalty (+15) to a route through it; one without an order, standing, still does. A leader of a
+// 10x10 block sent to the tile right behind it walks straight through its own members, in both movement
+// modes.
+TEST_CASE("A leader ordered behind its block walks through members with orders still to take",
+          "[sim][group][pathfinder]") {
+    const MovementMode mode = GENERATE(MovementMode::Standard, MovementMode::Alternative);
+    constexpr std::int32_t kCount = 100;
+    constexpr std::uint8_t kPerRow = 10;
+    TilePos min{0, 0};
+    TilePos max{0, 0};
+    for (std::int32_t i = 0; i < kCount; ++i) {
+        const TilePos offset = kr::sim::groupOffset(Direction::N, i, kPerRow);
+        min = {std::min(min.x, offset.x), std::min(min.y, offset.y)};
+        max = {std::max(max.x, offset.x), std::max(max.y, offset.y)};
+    }
+    const TilePos origin{3 - min.x, 1 - min.y};
+    std::vector<TilePos> tiles;
+    for (std::int32_t i = 0; i < kCount; ++i) {
+        const TilePos offset = kr::sim::groupOffset(Direction::N, i, kPerRow);
+        tiles.push_back({origin.x + offset.x, origin.y + offset.y});
+    }
+    const TilePos behind{origin.x, origin.y + max.y + 1};
+    REQUIRE(behind.y < 16);
+    // Every tile between the leader and `behind` holds a member.
+    const auto steps = static_cast<std::size_t>(behind.y - origin.y);
+    for (std::int32_t y = origin.y + 1; y < behind.y; ++y) {
+        REQUIRE(std::ranges::find(tiles, TilePos{origin.x, y}) != tiles.end());
+    }
+    const std::vector<std::uint8_t> straight(steps, static_cast<std::uint8_t>(Direction::S));
+
+    SECTION("a group order") {
+        World world = makeWorld(256, false, mode);
+        const EntityId<Group> id = placeGroup(world, Direction::N, kPerRow, tiles);
+        const EntityId<Unit> leader = groupOf(world, id).members[0];
+        REQUIRE(world.orderGroupWalk(id, behind, Direction::N, OrderSource::Player));
+        world.tick();
+        const auto* walk = std::get_if<WalkAction>(&unitOf(world, leader).action);
+        REQUIRE(walk != nullptr);
+        CHECK(walk->route == straight);
+    }
+    SECTION("members without an order") {
+        World world = makeWorld(256, false, mode);
+        const EntityId<Group> id = placeGroup(world, Direction::N, kPerRow, tiles);
+        const EntityId<Unit> leader = groupOf(world, id).members[0];
+        REQUIRE(world.walkUnitTo(leader, {.target = behind, .distance100 = 0}));
+        const auto* walk = std::get_if<WalkAction>(&unitOf(world, leader).action);
+        REQUIRE(walk != nullptr);
+        CHECK(walk->route != straight);
+    }
+}
+
 // group-orders.md Q1: a slot off the map is not exact, so its member walks to the closest free tile and the
 // order counts as done once it stops.
 TEST_CASE("A formation turned off the map sends members to the closest free tile", "[sim][group]") {
