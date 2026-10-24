@@ -160,13 +160,20 @@
 - **Wynik gracza:** `standard2` najlepszy ze wszystkich trybów (`alternative`, v2, `flow`, `flow2`) i lepszy od
   `standard` (Remake). Mała reguła na wiernej mechanice wygrała z ~10 sesjami własnych systemów ruchu.
 
+- Pełny `ctest` na `main` po `standard2`: 770/771; padał tylko test zapisu z bajtem „nieznanego trybu” 4, który jest
+  teraz `Standard2` — poprawiony na 5 (`world_save_test.cpp`), test przechodzi.
+- **Decyzja użytkownika (koniec sesji):** gracz używa `standard2` na co dzień i sprawdza jego niezawodność. Pozostałe
+  tryby na razie bez zmian. Później: zarchiwizować je za specjalną opcją albo usunąć, jeśli ich kod będzie przeszkadzał
+  w utrzymaniu. Utwardzenie `standard2` nie jest pilne; następna sesja wraca do walki.
+
 ## Następne sesje
 
-0. **Utwardzenie `standard2` (pierwsze, przed punktami niżej):** testy reguły zamiany slotu (zamiana ze stojącym na
-   slocie, brak wahania, dowódca pcha, obcy bez zmian, zapis-odczyt-hash), code review, pełny `ctest`, `standard2`
-   w harnessie i pomiar wobec `standard`. Wpis do [deviations.md](../design/deviations.md) (odstępstwo widoczne,
-   przyjęte przez gracza). Potem decyzje użytkownika: `standard2` domyślny; usunięcie `alternative`, `flow`, `flow2`
-   (i kodu Flow) — punkty 1–2 niżej odpadają, jeśli Flow idzie do usunięcia.
+0. **Walka, część 2** według [roadmapy](../roadmap.md) — następna sesja.
+0b. **`standard2`, gdy gracz potwierdzi niezawodność** (bez terminu): testy reguły zamiany slotu (zamiana ze stojącym
+   na slocie, brak wahania, dowódca pcha, obcy bez zmian, zapis-odczyt-hash), review, `standard2` w harnessie
+   i pomiar wobec `standard`, wpis do [deviations.md](../design/deviations.md); potem decyzja użytkownika o trybie
+   domyślnym i archiwizacji albo usunięciu `alternative`, `flow`, `flow2`. Punkty 1–2 niżej mają sens tylko, jeśli Flow
+   zostaje.
 
 1. **Test gracza `flow` wobec `flow2`** (`--movement-mode flow` / `flow2`, build `main`): czy znikły kaskady pchnięć,
    przepychanie dowódcy przy obrocie 180° i zbaczanie do ostatniego rzędu. Wynik decyduje o wyborze jednego trybu
@@ -181,7 +188,8 @@ Brak: następny wycinek zależy od testu gracza.
 
 ## Stan
 
-- gałąź: `main` = F8, F6 (`8a7a6a2`), `flow2` z poprawkami (`0dfd244`) + ten raport; niewypchnięte. Gałęzie
+- gałąź: `main` = F8, F6 (`8a7a6a2`), `flow2` z poprawkami (`0dfd244`), `standard2` (`91515dd`), poprawka testu
+  zapisu + ten raport; niewypchnięte. Gałęzie
   `feat/tools-harness-flow`, `feat/sim-flow-stranger`, `feat/sim-flow2-mode` scalone, lokalne.
 - checks: Windows/MinGW Debug, pełny `ctest` 771/771 na `1e81683` (baza = `main`, scalenie bez konfliktów); build
   `main` po scaleniu bez ostrzeżeń.
