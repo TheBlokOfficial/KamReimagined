@@ -168,7 +168,7 @@ namespace {
         SaveVersion{1, 0x1591'47CE'6F24'4665ULL},
         SaveVersion{2, 0xB1AC'F6F1'8EBD'FE9BULL}, // alliances (ADR-0011 pkt 3)
         SaveVersion{
-            3, 0x5462'69D8'7E47'2954ULL}, // movement mode, slot reservations, depart tick, lanes (ADR-0012)
+            3, 0xDE4A'63CC'BA46'1317ULL}, // movement mode, slot reservations, depart tick, lanes (ADR-0012)
     };
 
 }
