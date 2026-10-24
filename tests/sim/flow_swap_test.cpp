@@ -1,9 +1,11 @@
+#include <kr/core/state_hasher.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -103,6 +105,33 @@ namespace {
         return std::get<MemberOrderTask>(unitOf(world, id).task).orderTile;
     }
 
+    // The dead end x = 16, y = 12..20, open below row 20 and closed above row 12.
+    Terrain deadEnd() {
+        Terrain terrain = corridor(11, 20);
+        terrain.setVertexKind(16, 11, TerrainKind::Abyss);
+        terrain.setVertexKind(17, 11, TerrainKind::Abyss);
+        return terrain;
+    }
+
+    std::uint64_t stateHash(const World& world) {
+        kr::core::StateHasher hasher;
+        world.hashState(hasher);
+        return hasher.value();
+    }
+
+    // A world loaded from a save of `world` goes on with the same hash as `world` for `ticks` ticks.
+    void requireReplaysAfterSave(World& world, int ticks) {
+        World loaded = makeWorld(Terrain(kMapSize, kMapSize));
+        REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == kr::core::ReadError::None);
+        REQUIRE(stateHash(loaded) == stateHash(world));
+        for (int tick = 0; tick < ticks; ++tick) {
+            world.tick();
+            loaded.tick();
+            INFO("tick " << world.tickCount());
+            REQUIRE(stateHash(loaded) == stateHash(world));
+        }
+    }
+
     bool exchangeStarted(const Unit& a, const Unit& b) {
         return a.exchanging && b.exchanging && a.step == 1 && b.step == 1 && a.next == b.tile &&
                b.next == a.tile;
@@ -141,11 +170,7 @@ TEST_CASE("Flow swap: two members wanting each other's tiles in a corridor swap 
 // takes it; the standing member gets the arriving one's target, deeper in the dead end, and walks on.
 TEST_CASE("Flow swap: an arriving member takes the target of the member standing on it",
           "[sim][group][flow]") {
-    // The dead end x = 16, y = 12..20, open below row 20 and closed above row 12.
-    Terrain terrain = corridor(11, 20);
-    terrain.setVertexKind(16, 11, TerrainKind::Abyss);
-    terrain.setVertexKind(17, 11, TerrainKind::Abyss);
-    World world = makeWorld(std::move(terrain));
+    World world = makeWorld(deadEnd());
     REQUIRE(world.passability().passable(16, 12, kr::sim::Passability::Walk));
     REQUIRE_FALSE(world.passability().passable(16, 11, kr::sim::Passability::Walk));
     REQUIRE_FALSE(world.passability().passable(15, 13, kr::sim::Passability::Walk));
@@ -220,8 +245,88 @@ TEST_CASE("Flow swap: members passing the leader in a corridor do not oscillate"
     }
     INFO("done at tick " << doneTick);
     REQUIRE(doneTick != 0);
+    CHECK(group.members[0] == units[0]); // the leader is never target-swapped
     for (std::size_t i = 0; i < group.members.size(); ++i) {
         INFO("slot " << i);
         CHECK(unitOf(world, group.members[i]).tile == TilePos{16, 16 + static_cast<std::int32_t>(i)});
     }
+}
+
+// Code review of F5: a member stepping back onto the tile it left a few ticks ago by a target exchange
+// lifts the no-return rule (ADR-0013 pkt 8 and 9). Bunched up in the dead end, the last one of the four
+// overshoots its target and comes back to it by an exchange (tick 113); it must end in its slot.
+TEST_CASE("Flow swap: an exchange onto the tile just left completes the order", "[sim][group][flow]") {
+    World world = makeWorld(deadEnd());
+    const EntityId<Group> id = placeColumn(world, {{16, 17}, {13, 23}, {13, 22}, {14, 23}});
+    const Group& group = *world.groups().get(id);
+    const std::vector<EntityId<Unit>> units = group.members;
+    REQUIRE(world.orderGroupWalk(id, {16, 12}, Direction::N, OrderSource::Player));
+    bool exchanged = false;
+    for (int tick = 1; tick <= 300 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+        exchanged = exchanged || group.members != units;
+    }
+    REQUIRE(group.order == GroupOrder::None);
+    CHECK(exchanged);
+    CHECK(group.members[0] == units[0]);
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        INFO("slot " << i);
+        CHECK(unitOf(world, group.members[i]).tile == TilePos{16, 12 + static_cast<std::int32_t>(i)});
+        CHECK_FALSE(unitOf(world, group.members[i]).isStepping());
+    }
+}
+
+// ADR-0013 pkt 9, ADR-0009 pkt 1: two diagonal neighbours swapping tiles hold their shared vertex on both
+// diagonals while they step, and release it when they arrive.
+TEST_CASE("Flow swap: a diagonal tile swap enters and leaves the vertex twice", "[sim][group][flow]") {
+    World world = makeWorld(Terrain(kMapSize, kMapSize));
+    // Facing NE with two to a row, the second slot is one tile up and to the left of the leader's.
+    const std::vector<World::MemberPlacement> placements{{kSoldier, {15, 15}, 100},
+                                                         {kSoldier, {16, 16}, 100}};
+    const EntityId<Group> id = world.insertGroup(0, Direction::NE, 2, placements);
+    REQUIRE_FALSE(id.empty());
+    REQUIRE(world.orderGroupWalk(id, {16, 16}, Direction::NE, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    REQUIRE(targetOf(world, group.members[0]) == TilePos{16, 16});
+    REQUIRE(targetOf(world, group.members[1]) == TilePos{15, 15});
+
+    world.tick();
+    REQUIRE(exchangeStarted(unitOf(world, group.members[0]), unitOf(world, group.members[1])));
+    // The other diagonal through the shared vertex is shut while the two step, the swap's own is not.
+    CHECK_FALSE(world.vertexOccupancy().canCross({15, 16}, {16, 15}));
+    CHECK_FALSE(world.vertexOccupancy().canCross({16, 15}, {15, 16}));
+    for (int tick = 2; tick <= 40 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+    }
+    REQUIRE(group.order == GroupOrder::None);
+    CHECK(unitOf(world, group.members[0]).tile == TilePos{16, 16});
+    CHECK(unitOf(world, group.members[1]).tile == TilePos{15, 15});
+    CHECK(world.vertexOccupancy().canCross({15, 15}, {16, 16}));
+    CHECK(world.vertexOccupancy().canCross({16, 16}, {15, 15}));
+    CHECK(world.vertexOccupancy().canCross({15, 16}, {16, 15}));
+    CHECK(world.vertexOccupancy().canCross({16, 15}, {15, 16}));
+}
+
+// Save and load in the middle of a tile exchange and right after a target exchange: the loaded world
+// replays to the same hashes.
+TEST_CASE("Flow swap: a save during an exchange replays to the same hashes", "[sim][group][flow][save]") {
+    {
+        World world = makeWorld(corridor(0, kMapSize - 1));
+        const EntityId<Group> id = placeColumn(world, {{16, 16}, {16, 15}});
+        REQUIRE(world.orderGroupWalk(id, {16, 15}, Direction::N, OrderSource::Player));
+        world.tick();
+        const Group& group = *world.groups().get(id);
+        REQUIRE(exchangeStarted(unitOf(world, group.members[0]), unitOf(world, group.members[1])));
+        requireReplaysAfterSave(world, 60);
+    }
+    World world = makeWorld(deadEnd());
+    const EntityId<Group> id = placeColumn(world, {{16, 13}, {16, 15}, {13, 13}});
+    REQUIRE(world.orderGroupWalk(id, {16, 12}, Direction::N, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    const std::vector<EntityId<Unit>> units = group.members;
+    for (int tick = 1; tick <= 400 && group.members == units; ++tick) {
+        world.tick();
+    }
+    REQUIRE(group.members != units); // a target exchange has just happened
+    requireReplaysAfterSave(world, 120);
 }
