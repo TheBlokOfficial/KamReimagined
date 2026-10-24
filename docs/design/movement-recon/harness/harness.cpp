@@ -62,11 +62,12 @@ namespace {
         std::int16_t fastSpeed = 40;    // unit.dat Speed of the fast type (knight, Remake-patched 40)
         std::uint8_t fastType = 22;     // units.json "knight" (datRecord 22)
         bool alternative = false;       // --movement-mode alternative (needs the movement mode switch in sim)
-        bool flow = false;              // --movement-mode flow (ADR-0013)
+        bool flow = false;              // --movement-mode flow or flow2 (ADR-0013)
+        bool flow2 = false;             // --movement-mode flow2
     };
 
     sim::MovementMode modeOf(const Rules& rules) {
-        return rules.flow ? sim::MovementMode::Flow
+        return rules.flow ? (rules.flow2 ? sim::MovementMode::Flow2 : sim::MovementMode::Flow)
                           : (rules.alternative ? sim::MovementMode::Alternative : sim::MovementMode::Standard);
     }
 
@@ -1434,12 +1435,14 @@ int main(int argc, char** argv) {
     if (movement.empty()) movement = repo / "assets_src/units/movement.json";
     auto rules = loadRules(repo, movement, speed);
     if (!rules) return 1;
-    if (movementMode != "standard" && movementMode != "alternative" && movementMode != "flow") {
-        std::fprintf(stderr, "--movement-mode must be standard, alternative or flow\n");
+    if (movementMode != "standard" && movementMode != "alternative" && movementMode != "flow" &&
+        movementMode != "flow2") {
+        std::fprintf(stderr, "--movement-mode must be standard, alternative, flow or flow2\n");
         return 2;
     }
     rules->alternative = movementMode == "alternative";
-    rules->flow = movementMode == "flow";
+    rules->flow2 = movementMode == "flow2";
+    rules->flow = movementMode == "flow" || rules->flow2;
     g_flowCols = rules->flow || flowScenarios;
 #ifndef KR_HAS_MOVEMENT_MODE
     if (rules->alternative) {
@@ -1448,7 +1451,7 @@ int main(int argc, char** argv) {
     }
 #endif
     // The mode goes into the `rules` column only for Alternative, so Standard rows stay identical to older CSVs.
-    rules->name = rules->alternative ? rulesName + "+alternative" : (rules->flow ? rulesName + "+flow" : rulesName);
+    rules->name = rules->alternative ? rulesName + "+alternative" : (rules->flow ? rulesName + "+" + movementMode : rulesName);
     rules->exactOverride = exactMaxFlag;
     g_strategyCol = strategies;
     std::filesystem::create_directories(out / "frames");

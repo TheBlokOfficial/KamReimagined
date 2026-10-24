@@ -239,3 +239,33 @@ TEST_CASE("Flow: every key of `flow` in movement.json is required", "[data][move
         CHECK(result.error.message == "missing key '" + std::string(key) + "'");
     }
 }
+
+TEST_CASE("Flow2: runs the flow rules and path, and replays after a save and a load", "[sim][save][flow]") {
+    kr::data::MovementRules movement = shippedRules();
+    movement.flow.orderDoneEvery = 5;
+    CHECK(makeWorld(MovementMode::Flow2, movement).groupRules().group.orderDoneEvery == 5);
+
+    World world = makeWorld(MovementMode::Flow2);
+    const std::vector<World::MemberPlacement> members{
+        {kSoldier, {8, 10}, 100}, {kSoldier, {8, 11}, 101}, {kSoldier, {8, 12}, 102}};
+    const EntityId<Group> id = world.insertGroup(0, Direction::N, 1, members);
+    REQUIRE_FALSE(id.empty());
+    const EntityId<kr::sim::Unit> front = world.groups().get(id)->members[1];
+    REQUIRE(world.orderGroupWalk(id, {8, 4}, Direction::N, OrderSource::Player));
+    world.tick();
+    const Group& group = *world.groups().get(id);
+    CHECK_FALSE(group.flowRoute.empty());
+    // A column, two slots in depth: the squared cost sends the front member to the farther slot, so it
+    // does not stop in the way of the one behind.
+    CHECK(group.members[1] == front);
+
+    World loaded = makeWorld(MovementMode::Standard);
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == ReadError::None);
+    CHECK(loaded.movementMode() == MovementMode::Flow2);
+    CHECK(stateHash(loaded) == stateHash(world));
+    for (int tick = 0; tick < 40; ++tick) {
+        loaded.tick();
+        world.tick();
+    }
+    CHECK(stateHash(loaded) == stateHash(world));
+}

@@ -307,7 +307,7 @@ namespace kr::sim {
             m_flowFields.erase(id.slot); // the slot's group is gone; a new one there starts from nothing
             return nullptr;
         }
-        if (m_movementMode != MovementMode::Flow || group->members.empty()) {
+        if (!isFlowMode(m_movementMode) || group->members.empty()) {
             return nullptr;
         }
         std::vector<std::optional<TilePos>> targets;

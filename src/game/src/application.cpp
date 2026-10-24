@@ -131,6 +131,7 @@ namespace kr::game {
                 // command line (deviation #25).
                 const char* modeName = movementMode == sim::MovementMode::Alternative ? "alternative"
                                        : movementMode == sim::MovementMode::Flow      ? "flow"
+                                       : movementMode == sim::MovementMode::Flow2     ? "flow2"
                                                                                       : "standard";
                 window.setTitle(m_baseTitle + " | " + std::to_string(m_fps) + " FPS | tick " +
                                 std::to_string(m_tickCount) + " | movement " + modeName + " | " + m_status);
@@ -895,8 +896,10 @@ namespace kr::game {
                     result.options.movementMode = sim::MovementMode::Alternative;
                 } else if (mode == "flow") {
                     result.options.movementMode = sim::MovementMode::Flow;
+                } else if (mode == "flow2") {
+                    result.options.movementMode = sim::MovementMode::Flow2;
                 } else {
-                    result.error = "--movement-mode needs standard, alternative or flow";
+                    result.error = "--movement-mode needs standard, alternative, flow or flow2";
                     if (hasValue) {
                         result.error += ", got '" + std::string(args[i]) + "'";
                     }
