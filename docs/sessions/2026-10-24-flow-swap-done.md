@@ -19,6 +19,13 @@
 - Środowisko gotowe: źródła zależności w `/home/user/deps/*-src` (yyjson, stb i Catch2 z `git clone` po tagu lub
   commicie, bo proxy zwraca 403 na archiwa GitHuba), skrypt `/home/user/deps/configure.sh`, nagłówki X11 z apt.
   Na `1f3de7a`: 703/703, w tym 136 pominiętych bez danych gry (`KR_KAM_REMAKE_DIR`).
+- F7 (`afe8075` na `feat/sim-flow-done`): osobna ścieżka `checkFlowOrderDone` wołana z `updateGroups`, `checkOrderDone`
+  bez zmian. Niejasności ADR-u rozstrzygnięte przez implementera: potencjał z `value(i, next)` z powrotem do
+  `fieldValue`, kafel poza korytarzem = `kFlowUnreachable`; obracający się członek liczy się jako na celu; przy
+  zatrzymaniu członkowie w trakcie kroku nie obracają się do kierunku szyku.
+- deviation: test-writer dla F7 pominięty — implementer pokrył trzy punkty specyfikacji (koniec na celach, stop po
+  `stallTicks`, zapis-odczyt w trakcie pomiaru) w 206 liniach, ponad limit testów wycinka (~0,5 × 73); luki ocenia
+  review.
 
 ## Odłożone
 
