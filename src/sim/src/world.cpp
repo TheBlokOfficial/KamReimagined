@@ -458,7 +458,7 @@ namespace kr::sim {
         ar.value(self.m_tick);
         ar.value(self.m_seed);
         ar.value(self.m_movementMode);
-        ar.check(self.m_movementMode <= MovementMode::Flow2);
+        ar.check(self.m_movementMode <= MovementMode::Standard2);
         for (auto& controller : self.m_handControllers) {
             ar.value(controller);
             ar.check(controller <= HandController::Ai);

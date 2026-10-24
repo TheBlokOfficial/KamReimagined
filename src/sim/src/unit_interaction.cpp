@@ -169,6 +169,35 @@ namespace kr::sim {
             return true;
         }
 
+        // Standard2: instead of a push, a walker of the standing member's group, not pushed itself, trades
+        // order targets with it, as Flow2's target swap (ADR-0013 pkt 9): the index in the group stays the
+        // slot, so the two trade their entries. Both take the new order in the next tick, the standing member
+        // with a route of its own. The leader keeps its slot. Only an idle member on its slot trades, and the
+        // walker, now going there, is no such member, so the pair never trades straight back. False when the
+        // trade does not apply.
+        bool tradeTargetsWithStanding(Pool<Group>& groups, EntityId<Unit> walkerId, Unit& walker,
+                                      const WalkAction& walk, EntityId<Unit> standingId, Unit& standing) {
+            auto* walkerOrder = std::get_if<MemberOrderTask>(&walker.task);
+            if (walk.status == InteractionStatus::Pushed || walkerOrder == nullptr ||
+                walker.group != standing.group || groupOnSlot(groups, standing) == nullptr) {
+                return false;
+            }
+            std::vector<EntityId<Unit>>& members = groups.get(standing.group)->members;
+            const auto walkerAt = std::ranges::find(members, walkerId);
+            const auto standingAt = std::ranges::find(members, standingId);
+            if (walkerAt == members.begin() || standingAt == members.begin() || walkerAt == members.end() ||
+                standingAt == members.end()) {
+                return false;
+            }
+            std::iter_swap(walkerAt, standingAt);
+            auto& standingOrder = std::get<MemberOrderTask>(standing.task);
+            std::swap(walkerOrder->orderTile, standingOrder.orderTile);
+            std::swap(walkerOrder->exact, standingOrder.exact);
+            walkerOrder->pending = PendingOrder::Walk;
+            standingOrder.pending = PendingOrder::Walk;
+            return true;
+        }
+
         // Lowest priority (row 6): the walker reports Waiting, uses only its own count and starts no
         // exchange, so others can get past it and force exchanges with it.
         void blockGoal(WalkAction& walk) noexcept {
@@ -357,6 +386,11 @@ namespace kr::sim {
         if (context.highest < m_unitDefinitions.interaction.push || !isPushable(opponent) ||
             enemyBlocksPush(opponent) || flowGroupmates(context.unit, opponent)) {
             return InteractionResult::Pass;
+        }
+        if (m_movementMode == MovementMode::Standard2 &&
+            tradeTargetsWithStanding(m_groups, context.id, context.unit, context.walk, context.opponentId,
+                                     opponent)) {
+            return InteractionResult::Wait;
         }
         const data::AlternativeRules alternative = groupRules().alternative;
         const auto swap = [&] {
