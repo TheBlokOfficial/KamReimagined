@@ -88,6 +88,38 @@ namespace kr::sim {
             return found->tile;
         }
 
+        // ADR-0012 pkt 9 (R4): after a turn of a standing group its members walk off row by row, from the
+        // leader's row back, `gap` ticks apart from `firstTick`, the tick the group phase first takes the
+        // order. A member's row is its depth behind the order tile along the old direction `before`, a
+        // diagonal depth scaled by 1/sqrt(2) (181/256); a member ahead counts in the leader's row. The
+        // leader and the members already on their target do not wait, nor count for the first row.
+        void planRowDeparture(Group& group, Pool<Unit>& units, Direction before, std::uint32_t firstTick,
+                              std::uint32_t gap) {
+            const TilePos back = neighbour(
+                {}, static_cast<Direction>((static_cast<std::int32_t>(before) + 4) % kDirectionCount));
+            const bool diagonal = back.x != 0 && back.y != 0;
+            std::vector<std::int32_t> rows(group.members.size(), -1);
+            std::int32_t first = std::numeric_limits<std::int32_t>::max();
+            for (std::size_t i = 1; i < group.members.size(); ++i) {
+                const Unit* unit = units.get(group.members[i]);
+                const auto* task = unit != nullptr ? std::get_if<MemberOrderTask>(&unit->task) : nullptr;
+                if (task == nullptr || unit->logicalTile() == task->orderTile) {
+                    continue;
+                }
+                const TilePos at = unit->logicalTile();
+                const std::int32_t depth =
+                    std::max(0, (at.x - group.orderTile.x) * back.x + (at.y - group.orderTile.y) * back.y);
+                rows[i] = diagonal ? (depth * 181 + 128) / 256 : depth;
+                first = std::min(first, rows[i]);
+            }
+            for (std::size_t i = 1; i < group.members.size(); ++i) {
+                if (rows[i] >= 0) {
+                    std::get<MemberOrderTask>(units.get(group.members[i])->task).departTick =
+                        firstTick + gap * static_cast<std::uint32_t>(rows[i] - first);
+                }
+            }
+        }
+
         // Combat hook (ADR-0009 pkt 7): no group fights before the fight ADR.
         [[nodiscard]] bool groupInFight(const Group& /*group*/) noexcept {
             return false;
@@ -182,9 +214,10 @@ namespace kr::sim {
         if (group == nullptr || !m_groups.isAlive(id)) {
             return false;
         }
-        const std::int32_t turned =
-            (static_cast<std::int32_t>(group->direction) + turnSteps % kDirectionCount + kDirectionCount) %
-            kDirectionCount;
+        const Direction before = group->direction;
+        const bool standing = group->order == GroupOrder::None;
+        const std::int32_t steps = (turnSteps % kDirectionCount + kDirectionCount) % kDirectionCount;
+        const std::int32_t turned = (static_cast<std::int32_t>(before) + steps) % kDirectionCount;
         group->direction = static_cast<Direction>(turned);
         const std::int64_t maxRows = std::min<std::int64_t>(static_cast<std::int64_t>(group->members.size()),
                                                             std::numeric_limits<std::uint8_t>::max());
@@ -196,6 +229,12 @@ namespace kr::sim {
         const GroupOrderKind kind =
             group->order == GroupOrder::None ? GroupOrderKind::Halt : group->orderKind;
         issueGroupWalk(*group, group->orderTile, std::nullopt, kind);
+        // ADR-0012 pkt 9 (R4): only a standing group turned by 90..270 degrees; a walking one turns as is.
+        const data::AlternativeRules alternative = groupRules().alternative;
+        if (alternative.rowDepart && standing && steps >= 2 && steps <= 6 &&
+            group->order == GroupOrder::WalkTo) {
+            planRowDeparture(*group, m_units, before, m_tick + 1, alternative.rowDepartGap);
+        }
         return true;
     }
 
@@ -347,11 +386,13 @@ namespace kr::sim {
     // KaM Remake GetMemberLocExact: the slot is exact when it is on the map, passable for the member and in
     // the WalkConnect area the member walks from; a unit on it does not matter. An inexact slot with a
     // reservation sends the member to the reserved tile, still inexact.
-    void World::orderMember(const Group& group, std::size_t index) {
+    void World::orderMember(const Group& group, std::size_t index, bool correction) {
         Unit* unit = m_units.get(group.members[index]);
         if (unit == nullptr) {
             return;
         }
+        const auto* previous = std::get_if<MemberOrderTask>(&unit->task);
+        const std::uint32_t departTick = correction && previous != nullptr ? previous->departTick : 0;
         const TilePos slot = slotOf(group, index);
         const Passability passability = passabilityOf(unit->type);
         const bool exact = m_terrain.containsTile(slot.x, slot.y) &&
@@ -359,16 +400,19 @@ namespace kr::sim {
                            m_passability.walkConnectAt(slot.x, slot.y, passability) ==
                                m_passability.walkConnectAt(unit->next.x, unit->next.y, passability);
         const TilePos target = exact ? slot : reservedTile(group, index).value_or(slot);
-        unit->task = MemberOrderTask{
-            .pending = PendingOrder::Walk, .orderTile = target, .exact = exact, .faceDir = group.direction};
+        unit->task = MemberOrderTask{.pending = PendingOrder::Walk,
+                                     .orderTile = target,
+                                     .exact = exact,
+                                     .faceDir = group.direction,
+                                     .departTick = departTick};
     }
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, an unlocked stay is interrupted;
     // any other action keeps the order waiting. A walk that has agreed to an exchange keeps it: the order
-    // waits for the swap.
+    // waits for the swap. A member whose row departs later (ADR-0012 pkt 9) waits for its tick too.
     void World::takeMemberOrder(EntityId<Unit> id, Unit& unit) {
         auto* order = std::get_if<MemberOrderTask>(&unit.task);
-        if (order == nullptr || order->pending == PendingOrder::None) {
+        if (order == nullptr || order->pending == PendingOrder::None || order->departTick > m_tick) {
             return;
         }
         const auto* stay = std::get_if<StayAction>(&unit.action);
@@ -462,13 +506,15 @@ namespace kr::sim {
                     stand(*unit);
                 }
             } else if (!limitReached && idle) {
-                // Pushed off or blocked: back to the slot, a bounded number of times per order.
-                orderMember(group, i);
+                // Pushed off or blocked: back to the slot, a bounded number of times per order. A member
+                // waiting for its row's departure still holds its pending order, so it is neither idle nor
+                // done: never corrected, never counted against the limit (ADR-0012 pkt 9).
+                orderMember(group, i, true);
                 if (group.pushbackCount < std::numeric_limits<std::uint16_t>::max()) {
                     ++group.pushbackCount;
                 }
             } else if (extra && idle) {
-                orderMember(group, i);
+                orderMember(group, i, true);
                 ++group.leaderCorrections;
             }
         }

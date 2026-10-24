@@ -222,6 +222,8 @@ namespace kr::sim {
         // once the member stops.
         bool exact = false;
         Direction faceDir = Direction::N; // faced once the slot is reached
+        // ADR-0012 pkt 9 (R4): the order waits to be taken until this tick; 0 outside a row departure.
+        std::uint32_t departTick = 0;
 
         friend bool operator==(const MemberOrderTask&, const MemberOrderTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -234,6 +236,7 @@ namespace kr::sim {
             ar.value(self.exact);
             ar.value(self.faceDir);
             ar.check(static_cast<std::int32_t>(self.faceDir) < kDirectionCount);
+            ar.value(self.departTick);
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask>;

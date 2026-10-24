@@ -264,8 +264,9 @@ namespace kr::sim {
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind);
         // Gives member `index` the walk to its formation slot, or to the tile reserved for the slot when it
-        // is not exact for the member.
-        void orderMember(const Group& group, std::size_t index);
+        // is not exact for the member. A `correction` keeps the departure tick of the member's previous
+        // order (ADR-0012 pkt 9); a new order starts without one.
+        void orderMember(const Group& group, std::size_t index, bool correction = false);
         // ADR-0012 pkt 6: fills group.reservations for `slots`, the slots of the order by index.
         void reserveSlotTiles(Group& group, std::span<const TilePos> slots) const;
         void takeMemberOrder(EntityId<Unit> id, Unit& unit);

@@ -78,6 +78,15 @@ namespace {
                                                              .inexactTargets = true,
                                                              .leaderFinish = true};
 
+    // movement.json's interaction section: a long Waiting walker forces an exchange only after 40 ticks.
+    constexpr kr::data::InteractionRules kShippedInteraction{.exchange = 0,
+                                                             .push = 1,
+                                                             .pushed = 10,
+                                                             .dodge = {.after = 5, .every = 8},
+                                                             .avoid = {.after = 10, .every = 50},
+                                                             .sideStep = {.after = 10, .every = 15},
+                                                             .waiting = 40};
+
     const kr::sim::PassabilityRules& passabilityRules() {
         static const kr::sim::PassabilityRules rules = [] {
             const auto kinds =
@@ -91,7 +100,8 @@ namespace {
 
     // `ranged` makes kSoldier a ranged group type (units.json groupType); the others have none.
     World makeWorld(std::uint16_t closestTileDepth = 256, bool ranged = false,
-                    MovementMode mode = MovementMode::Standard) {
+                    MovementMode mode = MovementMode::Standard,
+                    const kr::data::InteractionRules& interaction = {}) {
         kr::sim::UnitDefinitions definitions;
         for (std::uint8_t id = 0; id < 2; ++id) {
             kr::data::UnitTypeDefinition type;
@@ -109,6 +119,7 @@ namespace {
         definitions.walk.closestTileDepth = closestTileDepth;
         definitions.group = kShippedGroup;
         definitions.alternative = kShippedAlternative;
+        definitions.interaction = interaction;
         return World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules(), mode);
     }
 
@@ -1092,6 +1103,173 @@ TEST_CASE("Alternative: a march with reservations replays after a load", "[sim][
     CHECK(loaded.movementMode() == MovementMode::Alternative);
     CHECK(groupOf(loaded, id) == groupOf(world, id));
     for (std::uint32_t i = 0; i < 200; ++i) {
+        world.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(world));
+    }
+    CHECK(groupOf(loaded, id).order == GroupOrder::None);
+}
+
+namespace {
+
+    // True when the unit walks aside as pushed (getOutOfTheWay), not as one of an agreed exchange.
+    bool pushed(const World& world, EntityId<Unit> id) {
+        const auto* walk = std::get_if<WalkAction>(&unitOf(world, id).action);
+        return walk != nullptr && walk->status == InteractionStatus::Pushed;
+    }
+
+    // A group of three facing south in a corridor one tile wide (x = 8, y = 4..13): the leader on (8, 8),
+    // the members north of it. Turned around, both members have to get past the leader.
+    EntityId<Group> columnInCorridor(World& world) {
+        abyss(world, 7, 5, 7, 13);
+        abyss(world, 10, 5, 10, 13);
+        REQUIRE(world.passability().passable(8, 6, kr::sim::Passability::Walk));
+        REQUIRE_FALSE(world.passability().passable(7, 8, kr::sim::Passability::Walk));
+        REQUIRE_FALSE(world.passability().passable(9, 8, kr::sim::Passability::Walk));
+        return placeGroup(world, Direction::S, 1, {{8, 8}, {8, 7}, {8, 6}});
+    }
+
+    // Nine on their slots facing north, three to a row, around the order tile (8, 8).
+    EntityId<Group> formedBlock(World& world) {
+        std::vector<TilePos> tiles;
+        for (std::int32_t i = 0; i < 9; ++i) {
+            const TilePos offset = kr::sim::groupOffset(Direction::N, i, 3);
+            tiles.push_back({8 + offset.x, 8 + offset.y});
+        }
+        return placeGroup(world, Direction::N, 3, tiles);
+    }
+
+}
+
+// ADR-0012 pkt 7 (W2): a member walking through a member of its group that stands on its slot swaps tiles
+// with it; the standing member steps onto the walker's tile and straight back, and is never pushed.
+TEST_CASE("Alternative: a walker swaps with a member standing on its slot", "[sim][group][alternative]") {
+    for (const MovementMode mode : {MovementMode::Standard, MovementMode::Alternative}) {
+        World world = makeWorld(256, false, mode);
+        abyss(world, 6, 7, 6, 10); // a wall west of x = 7, so the walk goes through the standing member
+        REQUIRE_FALSE(world.passability().passable(6, 8, kr::sim::Passability::Walk));
+        // Two to a row facing north: the leader on (8, 8), slot 1 on (7, 8), slot 2 on (7, 9).
+        const EntityId<Group> id = placeGroup(world, Direction::S, 2, {{8, 8}, {7, 8}, {7, 9}});
+        REQUIRE(world.orderGroupWalk(id, {8, 8}, Direction::N, OrderSource::Player));
+        world.tick();
+        const EntityId<Unit> standing = groupOf(world, id).members[1];
+        const EntityId<Unit> walker = groupOf(world, id).members[2];
+        REQUIRE(unitOf(world, standing).tile == TilePos{7, 8});
+        REQUIRE(world.walkUnitTo(walker, {.target = {7, 4}, .distance100 = 0}));
+        bool wasPushed = false;
+        bool swapped = false;
+        for (std::uint32_t i = 0; i < 80 && unitOf(world, walker).tile != TilePos{7, 4}; ++i) {
+            world.tick();
+            wasPushed = wasPushed || pushed(world, standing);
+            const auto* walk = std::get_if<WalkAction>(&unitOf(world, standing).action);
+            swapped = swapped || (walk != nullptr && unitOf(world, standing).tile == TilePos{7, 9});
+        }
+        CHECK(unitOf(world, walker).tile == TilePos{7, 4});
+        if (mode == MovementMode::Standard) {
+            CHECK(wasPushed);
+            continue;
+        }
+        CHECK_FALSE(wasPushed);
+        CHECK(swapped);
+        tickUntilDone(world, id);
+        checkFormed(world, id);
+    }
+}
+
+// ADR-0012 pkt 8 (W1b): turned around in a corridor, the members get past the leader on its slot by short
+// swaps after leaderSwapAfter; their push never moves it, while in Standard they push it along.
+TEST_CASE("Alternative: own members do not push the leader on its slot", "[sim][group][alternative]") {
+    for (const MovementMode mode : {MovementMode::Standard, MovementMode::Alternative}) {
+        World world = makeWorld(256, false, mode, kShippedInteraction);
+        const EntityId<Group> id = columnInCorridor(world);
+        const EntityId<Unit> leader = groupOf(world, id).members[0];
+        REQUIRE(world.orderGroupFormation(id, 4, 0));
+        bool wasPushed = false;
+        for (std::uint32_t i = 0; i < 400 && groupOf(world, id).order != GroupOrder::None; ++i) {
+            world.tick();
+            wasPushed = wasPushed || pushed(world, leader);
+        }
+        CHECK(wasPushed == (mode == MovementMode::Standard));
+        if (mode == MovementMode::Alternative) {
+            REQUIRE(groupOf(world, id).order == GroupOrder::None);
+            checkFormed(world, id);
+        }
+    }
+}
+
+// ADR-0012 pkt 8: the shield is against the leader's own group only. A unit of another group with its slot
+// on the leader's tile pushes the leader off and ends its order there while the leader's order still runs.
+TEST_CASE("Alternative: another group's unit pushes the leader and ends its order",
+          "[sim][group][alternative]") {
+    World world = alternativeWorld();
+    // The leader stands on its slot; its member walks from afar, so the order runs on.
+    const EntityId<Group> home = placeGroup(world, Direction::N, 2, {{8, 8}, {1, 1}});
+    const EntityId<Unit> leader = groupOf(world, home).members[0];
+    REQUIRE(world.orderGroupWalk(home, {8, 8}, Direction::N, OrderSource::Player));
+    const EntityId<Group> other = placeGroup(world, Direction::N, 1, {{8, 11}}, 1);
+    const EntityId<Unit> stranger = groupOf(world, other).members[0];
+    REQUIRE(world.orderGroupWalk(other, {8, 8}, Direction::N, OrderSource::Player));
+    bool wasPushed = false;
+    for (std::uint32_t i = 0; i < 100 && groupOf(world, other).order != GroupOrder::None; ++i) {
+        world.tick();
+        wasPushed = wasPushed || pushed(world, leader);
+    }
+    REQUIRE(groupOf(world, other).order == GroupOrder::None);
+    CHECK(unitOf(world, stranger).tile == TilePos{8, 8});
+    CHECK(wasPushed);
+    CHECK(groupOf(world, home).order == GroupOrder::WalkTo);
+}
+
+// ADR-0012 pkt 9 (R4): turned 180 degrees from standing, the rows walk off one by one from the leader's row,
+// rowDepartGap ticks apart; members already on a new slot do not wait. In Standard all take the order at
+// once.
+TEST_CASE("Alternative: rows of a standing group turned around depart in turn", "[sim][group][alternative]") {
+    for (const MovementMode mode : {MovementMode::Standard, MovementMode::Alternative}) {
+        World world = makeWorld(256, false, mode);
+        const EntityId<Group> id = formedBlock(world);
+        std::vector<std::pair<EntityId<Unit>, std::int32_t>> rows; // old row of each member
+        for (const EntityId<Unit> member : groupOf(world, id).members) {
+            rows.emplace_back(member, unitOf(world, member).tile.y - 8);
+        }
+        REQUIRE(world.orderGroupFormation(id, 4, 0));
+        const std::uint32_t first = world.tickCount() + 1;
+        const std::uint32_t gap = mode == MovementMode::Alternative ? kShippedAlternative.rowDepartGap : 0;
+        std::vector<std::uint32_t> taken(rows.size(), 0);
+        for (std::uint32_t i = 0; i < 2 * gap + 2; ++i) {
+            world.tick();
+            for (std::size_t m = 0; m < rows.size(); ++m) {
+                const auto* order = std::get_if<MemberOrderTask>(&unitOf(world, rows[m].first).task);
+                if (taken[m] == 0 && order != nullptr && order->pending == PendingOrder::None) {
+                    taken[m] = world.tickCount();
+                }
+            }
+        }
+        for (std::size_t m = 0; m < rows.size(); ++m) {
+            INFO("member " << m << ", old row " << rows[m].second);
+            // The assignment mirrors the block through the leader's row, so every row but the leader moves.
+            CHECK(taken[m] == first + gap * static_cast<std::uint32_t>(rows[m].second));
+        }
+        tickUntilDone(world, id);
+        checkFormed(world, id);
+    }
+}
+
+// ADR-0012 pkt 9, 12: the departure tick is saved with the member's order, so a save while a row waits
+// plays on to the same state hash.
+TEST_CASE("Alternative: a turn saved while rows wait replays after a load", "[sim][group][alternative]") {
+    World world = alternativeWorld();
+    const EntityId<Group> id = formedBlock(world);
+    REQUIRE(world.orderGroupFormation(id, 4, 0));
+    world.tick();
+    world.tick();
+    const auto waiting = std::ranges::count_if(groupOf(world, id).members, [&](EntityId<Unit> member) {
+        const auto* order = std::get_if<MemberOrderTask>(&unitOf(world, member).task);
+        return order != nullptr && order->departTick > world.tickCount();
+    });
+    REQUIRE(waiting == 6);
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    for (std::uint32_t i = 0; i < 300; ++i) {
         world.tick();
         loaded.tick();
         REQUIRE(hashOfState(loaded) == hashOfState(world));

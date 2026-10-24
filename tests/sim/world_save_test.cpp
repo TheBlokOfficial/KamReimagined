@@ -166,7 +166,7 @@ namespace {
     constexpr std::array kSaveVersions{
         SaveVersion{1, 0x1591'47CE'6F24'4665ULL},
         SaveVersion{2, 0xB1AC'F6F1'8EBD'FE9BULL}, // alliances (ADR-0011 pkt 3)
-        SaveVersion{3, 0xDFC0'959D'5962'DC64ULL}, // movement mode, slot reservations (ADR-0012)
+        SaveVersion{3, 0x5462'69D8'7E47'2954ULL}, // movement mode, slot reservations, depart tick (ADR-0012)
     };
 
 }
