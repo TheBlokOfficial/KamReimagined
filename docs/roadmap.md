@@ -2,11 +2,12 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (31): tryb ruchu alternatywnego
+## Następna sesja (32): tryb ruchu alternatywnego, domknięcie
 
-Stan po sesji 30 ([raport](sessions/2026-10-24-army-movement-recon.md)): zwiad ruchu wojska, kandydaci lepszego ruchu
-w [movement-recon](design/movement-recon/README.md), odstępstwo #25 proponowane. Cel: ADR trybu (przełącznik
-`standard` / `alternatywny`, argument uruchomienia) i build do testu w grze. Brief mapy kodu w raporcie sesji 30.
+Stan po sesji 31 ([raport](sessions/2026-10-24-alt-movement-mode.md)): [ADR-0012](decisions/0012-alternative-movement-mode.md)
+Accepted, przełącznik i wszystkie elementy (P2, dowódca na celu, `orderDoneEvery` 3, W2, W1b, R4, F6) na gałęzi
+`claude/ecstatic-ramanujan-bxk364`. Zostaje: code review I2 i I4, testy `test-writer`, poprawki, pomiar na poligonie
+(ADR pkt 13), merge do `main`, ocena w grze. Briefy w raporcie sesji 31.
 
 ## Potem: implementacja walki, część 2
 
