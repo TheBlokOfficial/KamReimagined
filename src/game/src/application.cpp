@@ -112,11 +112,11 @@ namespace kr::game {
             explicit TitleStats(std::string baseTitle) : m_baseTitle(std::move(baseTitle)) {}
 
             void onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount,
-                         std::string status) {
+                         sim::MovementMode movementMode, std::string status) {
                 ++m_framesSinceRefresh;
                 const std::int64_t spanNs = nowNs - m_refreshStartNs;
                 const bool statsDue = spanNs >= kTitleRefreshNs;
-                if (!statsDue && status == m_status) {
+                if (!statsDue && status == m_status && movementMode == m_movementMode) {
                     return;
                 }
                 if (statsDue) {
@@ -126,13 +126,19 @@ namespace kr::game {
                     m_refreshStartNs = nowNs;
                 }
                 m_status = std::move(status);
+                m_movementMode = movementMode;
+                // The mode is shown so a tester can confirm which rule set a match runs without trusting the
+                // command line (deviation #25).
+                const char* modeName =
+                    movementMode == sim::MovementMode::Alternative ? "alternative" : "standard";
                 window.setTitle(m_baseTitle + " | " + std::to_string(m_fps) + " FPS | tick " +
-                                std::to_string(m_tickCount) + " | " + m_status);
+                                std::to_string(m_tickCount) + " | movement " + modeName + " | " + m_status);
             }
 
         private:
             std::string m_baseTitle;
             std::string m_status;
+            sim::MovementMode m_movementMode = sim::MovementMode::Standard;
             std::int64_t m_fps = 0;
             std::int64_t m_tickCount = 0;
             std::int64_t m_framesSinceRefresh = 0;
@@ -646,6 +652,7 @@ namespace kr::game {
 
                     ++frames;
                     m_title.onFrame(m_window, nowNs, m_session.world().tickCount(),
+                                    m_session.world().movementMode(),
                                     editStatus(m_input, m_session.world().terrainView()));
                     if (m_options.maxFrames && frames >= *m_options.maxFrames) {
                         break;
