@@ -2,27 +2,58 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (28): plan sektora walki
+## Następna sesja (29): implementacja walki
 
-Decyzja użytkownika (sesja 27): kolejny sektor to walka. Sesja 28 jest pierwszą z dwóch sesji wycinka z nowym ADR-em
-(kontrakt, Pipeline): research Remake'a → notatka `docs/design/combat.md` → design review → ADR walki `Accepted` →
-lista wycinków implementacji (cel, pliki, szacunek linii) w tej sekcji. Start: [raport sesji
-27](sessions/2026-10-23-ui-closures.md).
+Sektor walki według [ADR-0011](decisions/0011-combat.md) (punkty „pkt N” niżej), notatki
+[combat.md](design/combat.md) (testy C1–C78, elementy E1–E16) i przyjętych odstępstw #17–#24
+([deviations.md](design/deviations.md)). Start: [raport sesji 28](sessions/2026-10-24-combat-plan.md). Całość to
+~3–4 sesje; sesja 29 robi research R1–R4 i wycinki C0a–C2b.
 
-Zakres do zbadania (Observable, liczby i czasy z r16397):
-- rozkaz ataku: prawy przycisk na wrogu (dziś `GroupMarch::start` odmawia, „atak to ADR walki”), atak domu;
-- wejście oddziału w walkę: wykrywanie wrogów w pobliżu, samoczynne starcie, wyjście z walki (miękka reguła,
-  „Kierunki produktu”);
-- walka wręcz: trafienie, obrażenia, obrona, premie typów jednostek, kolejność i czasy animacji;
-- strzelcy: zasięg, pociski, celność, czas lotu;
-- punkty życia i kondycja, śmierć (animacja, usunięcie z grupy), śledzenie celu i `AbandonWalk` (z ADR-0009);
-- panel oddziału: pasek HP, teksty aktywności poza 196/197, podpowiedź flagi „Owner”.
+Rozmiar (decyzja użytkownika, sesja 28): wycinki mniejsze niż w notatce. Research: jeden obszar pytań, ≤ ~300–500
+linii źródła, raport ≤ ~8 KB. Implementacja: ≤ ~300 linii produkcyjnych. Briefy wskazują punkty ADR-u i elementy
+notatki; research implementer czyta tylko w sekcjach z briefu.
 
-Research: jeden moduł na brief (kontrakt, Rozmiar briefów). Kandydaci w kopii referencyjnej:
-`src/units/actions/KM_UnitActionFight.pas`, `src/units/KM_UnitWarrior.pas`, `src/units/KM_UnitGroup.pas` (część
-o ataku), `src/KM_Projectiles.pas`, `src/units/tasks/KM_UnitTaskAttackHouse.pas`, statystyki w
-`src/res/KM_ResUnits.pas`; istniejące: [rozkazy grupy](research/kam-remake/group-orders.md),
-[chód](research/kam-remake/unit-walk.md).
+**Research przed wycinkami** (sonnet, równolegle na starcie; domyślne decyzje do tego czasu: ADR-0011,
+Konsekwencje):
+
+| # | Pytanie | Przed |
+|---|---|---|
+| R1 | komenda sojuszu w skrypcie misji (`.dat`) | C0b |
+| R2 | remisy: nowy chorąży i najbliższy członek celu (`<`/`<=`), hit-test przy lądowaniu, zasięg szukania łucznika od `PositionF` czy kafla | C1a, C5b, C6 |
+| R3 | cel trasy strzelca do domu (`Route_Make`, `fDistance`) | C9 |
+| R4 | wygląd paska HP, źródło nazwy ręki do podpowiedzi „Owner” | C11b |
+
+**Wycinki implementacji** (`sim`: implementer opus; reszta: sonnet):
+
+| Wycinek | Cel | Moduły | Linie | Zależy od |
+|---|---|---|---|---|
+| C0a | `combat.json` + `data::readCombatRules` (walidacja zakresów); definicje: dystansowy, konny, `Count(Work/Die)`; `maxHealth` domów, rynek w `houses.json` (pkt 13, 17) | `data`, `assets_src` | ~220 | — |
+| C0b | macierz sojuszy w `World` (zapis, hash), import z misji; `RngDomain` 4–6; szkielet `combat_policy` (`fullyRevealed`, `isVisible`, `mayAutoEngage`) (pkt 2, 3, 16) | `sim`, `game` | ~200 | C0a, R1 |
+| C1a | HP: `hit`, faza regeneracji na początku ticku, `kill`, usunięcie z grupy (chorąży, szyk, koniec grupy) (pkt 9, 10) | `sim` | ~220 | C0b, R2 |
+| C1b | `DieTask`, zwłoki, `StayAction::anim/animate`, zdarzenia `lastEvents()`, `animId` w snapshocie, wersja zapisu (pkt 1, 10, 15) | `sim` | ~200 | C1a |
+| C2a | `combat_policy` S1–S23, `findEnemy` (losowy wybór, wojownicy przed cywilami, #20) (pkt 4, 16) | `sim` | ~220 | C0b |
+| C2b | `checkForEnemy`: faza `(tick+slot) mod 6`, węzły marszu, wezwanie ofiary, sektor, wyjątek `faceDir`; `enemyBlocksPush`, `fightBlocksExchange` (pkt 4) | `sim` | ~210 | C2a |
+| C3a | `FightAction` wręcz: cykl, pauzy, cios na kroku 5, obrażenia, atak od tyłu, obrót; najpierw pomiar `Count(Work)` per kierunek na danych gry (pkt 5) | `sim` | ~250 | C1b, C2b |
+| C3b | walidacja i zmiana celu (z `offenders`), wierzchołek w `VertexOccupancy`, `Stay(50)`, `isBusy` (pkt 5) | `sim` | ~200 | C3a |
+| C4a | oddział w walce: `offenders`, czyszczenie z `pruneGrace` (#22), `inFight` w bramce, pomijanie `CheckOrderDone` (pkt 11) | `sim` | ~200 | C3b |
+| C4b | pomoc członków wręcz i łuczników, `OrderRepeat`, pola walki w `MemberOrderTask` (pkt 11) | `sim` | ~200 | C4a |
+| C5a | `Pool<Projectile>`, celowanie w `Fixed` (`isqrt`, #21), `ProjectileSnapshot`, zapis (pkt 7) | `sim`, `core` | ~250 | C1b |
+| C5b | lot, lądowanie, hit-test bez zwierząt i zwłok (#23), rzut na bliskość, obrażenia, trafienie domu, faza pocisków (pkt 8) | `sim` | ~230 | C5a, R2 |
+| C6 | `FightAction` dystansowa: celowanie, strzał, przeładowanie, `lastShotTick`, bramki łucznika (pkt 6) | `sim` | ~220 | C3b, C5b |
+| C7a | komenda `AttackUnit` + kodek, atak wręcz (śledzenie, łańcuch celu), `Halt` w ataku (pkt 12) | `sim` | ~220 | C4b |
+| C7b | atak łuczników: stanowisko, przydział Hungarian, porzucenie ze zdarzeniem (#17) (pkt 12) | `sim` | ~160 | C6, C7a |
+| C8a | `AbandonWalkAction`, `RouteGoal` „dom” w A* (pkt 13, ADR-0009 pkt 2) | `sim` | ~200 | C0b |
+| C8b | atak domu wręcz: komenda + kodek, fazy, zablokowane postoje, `damageHouse`, `destroyHouse`, ponowienie (#18) (pkt 13) | `sim` | ~280 | C4b, C8a |
+| C9 | atak domu strzelców: fazy 0–4, strzał w dom, cofnięcie na zasięg (#19) (pkt 13) | `sim` | ~200 | C6, C8b, R3 |
+| C10 | szturm: komenda + kodek, bramka `Storm`, opóźnienie rzędów, `StormAction`, bieg, test 1,42, koniec (pkt 14) | `sim` | ~300 | C4b, C8a |
+| C11a | PPM atak na jednostkę i dom, kursor `Attack`, przycisk i skrót szturmu (pkt 15, ADR-0010) | `game`, `ui` | ~180 | C7a, C8b, C10 |
+| C11b | pasek HP, teksty aktywności, podpowiedź „Owner”, zaznaczenie po śmierci (pkt 15) | `game`, `ui` | ~170 | C1b, R4 |
+| C12a | render: klatki `Work`/`Die`, zwłoki (pkt 15) | `render`, `game` | ~150 | C1b |
+| C12b | render: pociski (tor, przesunięcia) (pkt 15) | `render`, `game` | ~150 | C5a |
+
+Ścieżka krytyczna: C0a → C0b → C1a → C1b → C3a → C3b → C4a → C4b → C8b → C10 → C11a. Równolegle tylko wycinki
+o rozłącznych plikach: C2a–C2b obok C1a–C1b, C5a i C12a po C1b, C8a po C0b, C12b po C5a; wspólne nagłówki
+(`unit.hpp`, `world.hpp`, `group.hpp`) przydziela brief jednemu wycinkowi naraz.
 
 ## Stan gry
 
@@ -56,7 +87,8 @@ Ustalenia przekrojowe architekta: [overview.md](architecture/overview.md).
 
 ### Rozgrywka (`sim`)
 - Z jednostek: głód, przypisanie obywateli do domów, myśli, pasek HP ([ADR-0008](decisions/0008-units.md), Konsekwencje).
-- Z ruchu: drogi cywilów, szturm i atak, kolejka tras, wariant hierarchiczny; śledzenie celu i `AbandonWalk` w ADR-ze walki ([ADR-0009](decisions/0009-movement.md), Konsekwencje).
+- Z ruchu: drogi cywilów, kolejka tras, wariant hierarchiczny ([ADR-0009](decisions/0009-movement.md), Konsekwencje); szturm, atak, śledzenie celu i `AbandonWalk` w sektorze walki.
+- Z walki ([ADR-0011](decisions/0011-combat.md), Konsekwencje): ruina i ogień zniszczonego domu (ADR domów), wieża i kamień z wieży, kolejka zdarzeń dla AI i skryptów, sprawdzenie w r16397 rozkazu wydanego w trakcie szturmu (C72); pomysł użytkownika: wzmocnienie friendly fire.
 - Z domów: `EnsureWalkable`, śnieg, rynek, stany domu, towary, budowa, uszkodzenia i ogień, „ostatni dom”, właściciel kafli, dom jako źródło widzenia ([ADR-0007](decisions/0007-houses.md), Konsekwencje).
 - Z sesji 8: bit nakładki w `TerrainDirtyMask`, gdy `sim` zacznie zmieniać nakładki; padające drzewa ze ścinaniem ([research](research/kam-remake/map-objects-render.md)).
 
