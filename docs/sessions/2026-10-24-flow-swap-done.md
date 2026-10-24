@@ -28,6 +28,8 @@
   review.
 - Review F7: bez defektów poprawności; dwie luki testów (przesunięcie stopu przez poprawę przy marszu dłuższym niż
   `stallTicks`, obrót `turnStay` w trakcie rozkazu) idą do implementera sonnet.
+- Testy z review F7 (`ecd8854`, +2 przypadki); pełny zestaw 708/708 na gałęzi. Scalenie `feat/sim-flow-done`
+  (`36de898`) do gałęzi sesji; `main` dostanie je pushem na końcu.
 
 ## Odłożone
 
