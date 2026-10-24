@@ -197,14 +197,21 @@ TEST_CASE("Flow: the mode and the flow state replay after a save and a load", "[
     }
     CHECK(stateHash(again) == stateHash(loaded));
 
-    // A flow tile off the map is rejected and leaves the target unchanged.
-    flowTask.detourRoute.push_back({16, 10});
-    Bytes offMap = original;
-    splice(offMap, recordOf(*task), recordOf(flowTask));
-    World target = makeWorld(MovementMode::Standard);
-    const std::uint64_t before = stateHash(target);
-    CHECK(kr::sim::loadWorld(offMap, target) == ReadError::InvalidValue);
-    CHECK(stateHash(target) == before);
+    // A flow tile off the map is rejected and leaves the target unchanged, whichever field holds it.
+    MemberOrderTask offRoute = flowTask;
+    offRoute.detourRoute.push_back({16, 10});
+    MemberOrderTask offEntered = flowTask;
+    offEntered.lastEnteredTile = {16, 10};
+    MemberOrderTask offBlock = flowTask;
+    offBlock.detourBlock = {10, 16};
+    for (const MemberOrderTask& bad : {offRoute, offEntered, offBlock}) {
+        Bytes offMap = original;
+        splice(offMap, recordOf(*task), recordOf(bad));
+        World target = makeWorld(MovementMode::Standard);
+        const std::uint64_t before = stateHash(target);
+        CHECK(kr::sim::loadWorld(offMap, target) == ReadError::InvalidValue);
+        CHECK(stateHash(target) == before);
+    }
 }
 
 TEST_CASE("Flow: every key of `flow` in movement.json is required", "[data][movement][flow]") {

@@ -16,6 +16,7 @@ namespace kr::data {
     namespace {
 
         constexpr std::uint16_t kMaxTicks = 10000;
+        constexpr std::uint16_t kMaxStallTicks = 60000;
         constexpr std::uint16_t kMaxWait = 1000;
         constexpr std::uint16_t kMaxPathCost = 10000;
         constexpr std::int32_t kMaxWeight = 1000000;
@@ -192,7 +193,7 @@ namespace kr::data {
                    readIntegerMember(s, "detourCommitTicks", rules.detourCommitTicks, error, kOne,
                                      kMaxTicks) &&
                    readIntegerMember(s, "detourNodeLimit", rules.detourNodeLimit, error, kOne) &&
-                   readIntegerMember(s, "stallTicks", rules.stallTicks, error, kOne, std::uint16_t{60000});
+                   readIntegerMember(s, "stallTicks", rules.stallTicks, error, kOne, kMaxStallTicks);
         }
 
         MovementRulesResult failure(JsonError error) {

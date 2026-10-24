@@ -405,6 +405,10 @@ namespace kr::sim {
             before != nullptr ? std::optional{before->orderTile} : std::nullopt;
         // The slots shifted: the formation forms anew around the same order tile, walking or standing.
         group.order = GroupOrder::WalkTo;
+        group.flowBestPotential = 0;
+        group.flowBestTick = 0;
+        group.pushbackCount = 0;
+        group.leaderCorrections = 0;
         static_cast<void>(assignGroupSlots(group, groupRules()));
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             orderMember(group, i);
