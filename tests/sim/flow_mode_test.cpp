@@ -156,9 +156,10 @@ TEST_CASE("Flow: the mode and the flow state replay after a save and a load", "[
     REQUIRE(world.orderGroupWalk(id, {8, 4}, Direction::N, OrderSource::Player));
     world.tick();
 
-    // Neutral until the flow phases fill them; set here through the save.
+    // The order fills the route; the rest stays neutral until the flow phases fill it, set here through
+    // the save.
     const Group& group = *world.groups().get(id);
-    CHECK(group.flowRoute.empty());
+    CHECK_FALSE(group.flowRoute.empty());
     const auto* task = std::get_if<MemberOrderTask>(&world.units().get(group.members[1])->task);
     REQUIRE(task != nullptr);
     CHECK(task->detourRoute.empty());

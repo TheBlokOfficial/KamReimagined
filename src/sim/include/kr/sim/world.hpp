@@ -263,6 +263,19 @@ namespace kr::sim {
         void checkForEnemy(EntityId<Unit> id, Unit& unit);
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind);
+        // Reorders group.members onto the slots of the order and returns the target of each slot, the
+        // reserved tile where there is one. Standard and Alternative weigh each member's logicalTile();
+        // Flow (ADR-0013 pkt 5) its node `next`, solves every group exactly and reserves tiles for the
+        // slots no member can reach (ADR-0012 pkt 6). The leader keeps slot 0.
+        std::vector<TilePos> assignGroupSlots(Group& group, const EffectiveGroupRules& rules);
+        // ADR-0013 pkt 6: group.flowRoute from the leader's node to its order tile, one A* over the static
+        // passability with no unit costs; empty without a route or for one longer than kMaxFlowRoute.
+        void planFlowRoute(Group& group);
+        // ADR-0013 pkt 11, ADR-0012 pkt 6: to be called by every change of group.members (death, split,
+        // join; none exists yet) once members[0] is the leader. Clears the reservations and the lanes, as
+        // the slots shift; in Flow, reassigns the members from their nodes, gives each its new target and
+        // replans the route only when the leader's target changed.
+        void groupMembersChanged(Group& group);
         // Gives member `index` the walk to its formation slot, or to the tile reserved for the slot when it
         // is not exact for the member. A `correction` keeps the departure tick of the member's previous
         // order (ADR-0012 pkt 9); a new order starts without one.
