@@ -2,14 +2,13 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (33): ruch standardowy wierny Remake'owi
+## Następna sesja (34): powtórka testów ruchu w grze
 
-Stan po sesji 32 ([raport](sessions/2026-10-24-alt-movement-closure.md)): tryb ruchu alternatywnego na `main`
-([ADR-0012](decisions/0012-alternative-movement-mode.md), pasy F6 wyłączone). Test użytkownika w grze (100 jednostek,
-obok Remake'a r16397): tryb standardowy miota się bardziej niż Remake. Znaleziony błąd wierności w obu trybach: kara A*
-za jednostkę pomija rozkaz w kolejce (raport, Otwarte). Plan: poprawka i test (brief w raporcie), powtórka testów
-użytkownika; gdy różnica zostaje, przegląd reszty mechanizmów ruchu względem Remake'a i wersji kodu researchu (r16397).
-Potem walka, część 2.
+Stan po sesji 33 ([raport](sessions/2026-10-24-std-movement-fidelity.md)): kara A* za jednostkę jak w Remake'u
+(członek z rozkazem w kolejce liczy się jako idący); poligon `standard` −8% czasu rozkazów. Gałąź
+`claude/eager-euler-h76b8j` do scalenia z `main` (fast-forward) i `check` na Windows. Plan: użytkownik powtarza testy
+1–3 obok Remake'a r16397; gdy standard nadal miota się bardziej, research ruchu po r16397 (brief w raporcie), potem
+przegląd przepychania, wymian i końca rozkazu. Potem walka, część 2.
 
 ## Walka, część 2
 
