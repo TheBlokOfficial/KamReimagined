@@ -226,6 +226,19 @@ TEST_CASE("parseCommandLine rejects a bad --lang and --hand", "[game][cli]") {
     CHECK_FALSE(parse({"--hand"}).ok());
 }
 
+TEST_CASE("parseCommandLine reads --movement-mode, standard by default", "[game][cli]") {
+    CHECK(parse({}).options.movementMode == kr::sim::MovementMode::Standard);
+    CHECK(parse({"--movement-mode", "alternative"}).options.movementMode ==
+          kr::sim::MovementMode::Alternative);
+    CHECK(parse({"--movement-mode", "alternative", "--movement-mode", "standard"}).options.movementMode ==
+          kr::sim::MovementMode::Standard);
+    for (const std::string_view mode : {"", "Standard", "alt", "1"}) {
+        INFO("--movement-mode '" << mode << "'");
+        CHECK_FALSE(parse({"--movement-mode", mode}).ok());
+    }
+    CHECK_FALSE(parse({"--movement-mode"}).ok());
+}
+
 TEST_CASE("parseCommandLine rejects bad input", "[game][cli]") {
     CHECK_FALSE(parse({"--frames"}).ok());
     CHECK_FALSE(parse({"--frames", "0"}).ok());

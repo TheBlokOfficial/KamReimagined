@@ -9,6 +9,7 @@
 #include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/jam_meter.hpp>
+#include <kr/sim/movement_mode.hpp>
 #include <kr/sim/occupancy.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/pathfinder.hpp>
@@ -56,8 +57,10 @@ namespace kr::sim {
         // passability cache. Without them the world holds no houses or units and no tile is passable.
         // `seed` is the match seed of every random stream (ADR-0002 point 5); it is state, saved and hashed.
         // It has no default, so no caller plays every match with the same seed by omission.
+        // `movementMode` is a match setting, fixed for the world's life; it is state, saved and hashed.
         World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
-              UnitDefinitions units = {}, PassabilityRules passabilityRules = {});
+              UnitDefinitions units = {}, PassabilityRules passabilityRules = {},
+              MovementMode movementMode = MovementMode::Standard);
 
         // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
         // enqueued this way is rejected.
@@ -91,6 +94,7 @@ namespace kr::sim {
         // Number of completed ticks; ticks are numbered from 1, so this is also the number of the last tick.
         [[nodiscard]] std::uint32_t tickCount() const noexcept { return m_tick; }
         [[nodiscard]] std::uint64_t seed() const noexcept { return m_seed; }
+        [[nodiscard]] MovementMode movementMode() const noexcept { return m_movementMode; }
 
         [[nodiscard]] const Terrain& terrain() const noexcept { return m_terrain; }
         [[nodiscard]] TerrainView terrainView() const noexcept { return m_terrain.view(); }
@@ -350,6 +354,7 @@ namespace kr::sim {
         Pool<Group> m_groups{kMaxGroups};
         std::uint32_t m_tick = 0;
         std::uint64_t m_seed = 0;
+        MovementMode m_movementMode = MovementMode::Standard;
         std::array<HandController, kMaxPlayers> m_handControllers{};
         // Per hand, bit `other` set when the hand sees hand `other` as an enemy; never its own bit.
         std::array<std::uint32_t, kMaxPlayers> m_enemies;

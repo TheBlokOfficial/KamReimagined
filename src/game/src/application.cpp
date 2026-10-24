@@ -550,14 +550,15 @@ namespace kr::game {
         // Houses first, then units and groups in mission order (ADR-0008 point 4). The mission import
         // already checked every place, so anything that does not go in is a bug.
         // Takes the map's terrain.
-        sim::World buildWorld(OriginalMap& map, const StartupAssets& assets, std::uint64_t matchSeed) {
+        sim::World buildWorld(OriginalMap& map, const StartupAssets& assets, std::uint64_t matchSeed,
+                              sim::MovementMode movementMode) {
             sim::PassabilityRules passabilityRules;
             if (assets.mapElementsLoaded) {
                 passabilityRules = sim::PassabilityRules(assets.terrainKinds, assets.mapElements);
             }
             sim::World world(std::move(map.terrain), matchSeed, assets.houseTypes,
                              assets.unitDefinitions.value_or(sim::UnitDefinitions{}),
-                             std::move(passabilityRules));
+                             std::move(passabilityRules), movementMode);
             const PopulateFailures failures = populateWorld(world, map);
             if (failures != PopulateFailures{}) {
                 std::fprintf(stderr,
@@ -876,6 +877,21 @@ namespace kr::game {
                 result.options.hand = static_cast<std::uint8_t>(*hand);
                 continue;
             }
+            if (arg == "--movement-mode") {
+                const std::string_view mode = hasValue ? args[++i] : std::string_view{};
+                if (mode == "standard") {
+                    result.options.movementMode = sim::MovementMode::Standard;
+                } else if (mode == "alternative") {
+                    result.options.movementMode = sim::MovementMode::Alternative;
+                } else {
+                    result.error = "--movement-mode needs standard or alternative";
+                    if (hasValue) {
+                        result.error += ", got '" + std::string(args[i]) + "'";
+                    }
+                    return result;
+                }
+                continue;
+            }
             result.error = "unknown argument '" + std::string(arg) + "'";
             return result;
         }
@@ -931,7 +947,7 @@ namespace kr::game {
         std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
-        sim::World world = buildWorld(*start, *assets, matchSeed);
+        sim::World world = buildWorld(*start, *assets, matchSeed, options.movementMode);
         const std::uint8_t localHand = chooseLocalHand(world, options.hand);
         data::UnitDatFile unitDat = std::move(assets->unitDat);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU

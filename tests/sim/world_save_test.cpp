@@ -21,6 +21,7 @@ using kr::core::ReadError;
 using kr::sim::Direction;
 using kr::sim::EntityId;
 using kr::sim::Group;
+using kr::sim::MovementMode;
 using kr::sim::OrderSource;
 using kr::sim::Terrain;
 using kr::sim::TilePos;
@@ -83,8 +84,8 @@ namespace {
         return {kinds.table, objects};
     }
 
-    World makeWorld() {
-        return World(Terrain(16, 16), kSeed, houseTypes(), unitDefinitions(), passabilityRules());
+    World makeWorld(MovementMode mode = MovementMode::Standard) {
+        return World(Terrain(16, 16), kSeed, houseTypes(), unitDefinitions(), passabilityRules(), mode);
     }
 
     // Idle soldiers outside any group on every neighbour of `tile`, so a wolf there vanishes after its stay.
@@ -110,8 +111,8 @@ namespace {
 
     // A world the simulation ran in, for the round trip: a marching group, idle soldiers, steering wolves, a
     // wolf about to vanish and the freed slot of one that vanished in tick 11.
-    World fixtureWorld() {
-        World world = makeWorld();
+    World fixtureWorld(MovementMode mode = MovementMode::Standard) {
+        World world = makeWorld(mode);
         world.setHandController(1, kr::sim::HandController::Ai);
         world.setAlliance(1, 0, kr::sim::Alliance::Ally); // one side only
         REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
@@ -149,6 +150,7 @@ namespace {
     constexpr std::array kSaveVersions{
         SaveVersion{1, 0x1591'47CE'6F24'4665ULL},
         SaveVersion{2, 0xB1AC'F6F1'8EBD'FE9BULL}, // alliances (ADR-0011 pkt 3)
+        SaveVersion{3, 0x2DF6'CD87'197A'C0B1ULL}, // movement mode (deviation #25)
     };
 
 }
@@ -163,6 +165,33 @@ TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]"
     CHECK(kr::sim::saveWorld(loaded) == bytes);
     CHECK(loaded.alliance(1, 0) == kr::sim::Alliance::Ally);
     CHECK(loaded.alliance(0, 1) == kr::sim::Alliance::Enemy);
+}
+
+TEST_CASE("The movement mode is saved, loaded, hashed and range-checked", "[sim][save]") {
+    const World alternative = fixtureWorld(MovementMode::Alternative);
+    CHECK(alternative.movementMode() == MovementMode::Alternative);
+    CHECK(stateHash(alternative) != stateHash(fixtureWorld()));
+
+    const auto bytes = kr::sim::saveWorld(alternative);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(loaded.movementMode() == MovementMode::Alternative);
+    CHECK(stateHash(loaded) == stateHash(alternative));
+
+    // The mode is the only difference, so the first differing byte is the mode itself.
+    const auto standardBytes = kr::sim::saveWorld(makeWorld());
+    const auto alternativeBytes = kr::sim::saveWorld(makeWorld(MovementMode::Alternative));
+    REQUIRE(standardBytes.size() == alternativeBytes.size());
+    std::size_t mode = 0;
+    while (mode < standardBytes.size() && standardBytes[mode] == alternativeBytes[mode]) {
+        ++mode;
+    }
+    REQUIRE(mode < standardBytes.size());
+    auto unknownMode = standardBytes;
+    unknownMode[mode] = std::byte{2};
+    World target = makeWorld();
+    CHECK(kr::sim::loadWorld(unknownMode, target) == ReadError::InvalidValue);
+    CHECK(target.movementMode() == MovementMode::Standard);
 }
 
 TEST_CASE("The alliances are hashed and a hand's own enemy bit is rejected", "[sim][save]") {

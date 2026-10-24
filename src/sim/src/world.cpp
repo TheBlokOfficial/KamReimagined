@@ -145,10 +145,10 @@ namespace kr::sim {
     }
 
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
-                 PassabilityRules passabilityRules)
+                 PassabilityRules passabilityRules, MovementMode movementMode)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed),
-          m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
+          m_movementMode(movementMode), m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
         rebuildCaches();
     }
 
@@ -404,6 +404,8 @@ namespace kr::sim {
         ar.marker("world");
         ar.value(self.m_tick);
         ar.value(self.m_seed);
+        ar.value(self.m_movementMode);
+        ar.check(self.m_movementMode <= MovementMode::Alternative);
         for (auto& controller : self.m_handControllers) {
             ar.value(controller);
             ar.check(controller <= HandController::Ai);
@@ -444,7 +446,7 @@ namespace kr::sim {
 
     template <class Ar, class Self> void World::visit(Ar& ar, Self& self) {
         if constexpr (Ar::kLoading) {
-            // The seed is read with the rest of the state.
+            // The seed and the movement mode are read with the rest of the state.
             World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
                          self.m_passabilityRules);
             visitFields(ar, loaded);
