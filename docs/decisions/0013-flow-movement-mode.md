@@ -69,8 +69,9 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
    - Kolejność w N ustalają po kolei: liczba ticków bez postępu malejąco (0, gdy członek stoi na celu), wartość
      odległości malejąco, indeks slotu rosnąco.
    - Kandydatami są sąsiedzi posortowani po wartości (mapa slotu albo pole) oraz „zostań”. Kandydat jest zablokowany,
-     gdy stoi na nim obcy, członek w kroku albo już zaplanowany cel innego członka. Zablokowany jest też kafel, na który
-     członek wszedł w ostatnich `noReturnTicks` tickach, chyba że ruch to zamiana z pkt 9.
+     gdy stoi na nim obcy, członek w kroku albo już zaplanowany cel innego członka. Zablokowany jest też kafel, który
+     członek opuścił ostatnim krokiem, jeśli ten krok skończył się w ostatnich `noReturnTicks` tickach, chyba że
+     ruch to zamiana z pkt 9.
    - Kandydat zajęty przez niezaplanowanego członka z N rozwiązuje zamiana (pkt 9) albo rekurencja PIBT
      z dziedziczeniem priorytetu. Dziecko nie wchodzi na kafel rodzica. Zbiór odwiedzonych przerywa cykle. Cykle
      dłuższe niż 2 rozkłada ciąg zamian.
@@ -105,7 +106,7 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
       takie przypadki.
 13. **Stan w zapisie i hashu.**
     - `Group`: trasa grupy, prostokąt pozycji członków z chwili przydziału (pkt 6), najlepszy potencjał i jego tick.
-    - Członek: tick ostatniego postępu, kafel i tick ostatniego wejścia (pkt 8), stan ominięcia (kafel blokady, trasa,
+    - Członek: tick ostatniego postępu, kafel opuszczony ostatnim krokiem i tick końca tego kroku (pkt 8), stan ominięcia (kafel blokady, trasa,
       tick końca).
     - Cele po zamianach są zapisane przez kolejność `members` i `orderTile` zadań.
     - Wszystkie nowe pola mają wpisy `visit` i są zerowane przy ponownym użyciu slotu puli. Remisy rozstrzyga indeks
