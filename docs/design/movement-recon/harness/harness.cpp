@@ -231,6 +231,13 @@ namespace {
         std::int32_t splitSided = 0;         // members with a side (stepped beside the obstacle)
         double pushbackFrac = 0;             // max over groups of pushbackCount / (movement.json group limit)
         std::string groupDone;               // per group orderDoneTick, ';'-separated
+        // What the player sees as jitter, counted from the per-tick tile positions only:
+        // steps that undo the unit's previous step (tile delta == -previous delta)
+        std::uint32_t reversals = 0;
+        // steps that raise the unit's Chebyshev distance to its current slot
+        std::uint32_t backSteps = 0;
+        // member-ticks of an order in progress: off its slot, not stepping, no tile change
+        std::uint32_t idleTicks = 0;
     };
 
     // ---------------------------------------------------------------- helpers
@@ -382,6 +389,7 @@ namespace {
         std::optional<TilePos> firstTarget; // first walk goal after the last order
         std::int32_t stepsLeft = 0, stepsRight = 0; // steps into tiles beside splitRect
         bool exact = true;                   // MemberOrderTask.exact of the last order
+        TilePos lastStep{0, 0};              // tile delta of the unit's latest step; {0,0} = none yet
     };
 
     struct GroupRun {
@@ -504,11 +512,27 @@ namespace {
                 }
                 const sim::Unit* leader = world.units().get(g->members[0]);
                 std::int32_t spread = 0;
+                std::uint32_t idleThisTick = 0;
                 const Direction want = run.spec.expectedFacing.value_or(g->direction);
                 for (std::size_t i = 0; i < g->members.size(); ++i) {
                     const auto id = g->members[i];
                     const sim::Unit* u = world.units().get(id);
                     MemberTrack& tr = tracks[key(id)];
+                    {
+                        const TilePos slotNow = slotOf(*g, i);
+                        if (u->tile != tr.prev) {
+                            const TilePos delta{u->tile.x - tr.prev.x, u->tile.y - tr.prev.y};
+                            if (delta.x == -tr.lastStep.x && delta.y == -tr.lastStep.y &&
+                                (tr.lastStep.x != 0 || tr.lastStep.y != 0)) {
+                                ++m.reversals;
+                            }
+                            if (cheb(u->tile, slotNow) > cheb(tr.prev, slotNow))
+                                ++m.backSteps;
+                            tr.lastStep = delta;
+                        } else if (u->tile != slotNow && !u->isStepping()) {
+                            ++idleThisTick;
+                        }
+                    }
                     if (u->tile != tr.prev && s.splitRect && lastOrder && u->tile.y >= s.splitRect->y0 &&
                         u->tile.y <= s.splitRect->y1) {
                         if (u->tile.x < s.splitRect->x0) ++tr.stepsLeft;
@@ -547,6 +571,9 @@ namespace {
                     m.maxJam = std::max<std::uint32_t>(m.maxJam, world.jamAt(u->tile));
                 }
                 m.spreadPeak = std::max(m.spreadPeak, spread);
+                // Only while the group's order runs: once it is None (orderDoneTick) a standing unit is not waiting.
+                if (g->order != sim::GroupOrder::None)
+                    m.idleTicks += idleThisTick;
                 const bool leaderOn = leader->tile == g->orderTile && !leader->isStepping();
                 if (lastOrder && run.leaderArrive == 0 && leaderOn) {
                     run.leaderArrive = t;
@@ -687,7 +714,7 @@ namespace {
 
     std::vector<Scenario> buildMatrix() {
         std::vector<Scenario> all;
-        const std::vector<std::int32_t> sizes{1, 4, 9, 10, 16, 20, 25, 36, 60};
+        const std::vector<std::int32_t> sizes{1, 4, 9, 10, 16, 20, 25, 36, 60, 100};
         const TilePos center{64, 64};
         auto base = [&](const std::string& family, std::int32_t size, std::int32_t upr) {
             Scenario s;
@@ -808,10 +835,11 @@ namespace {
         cases.push_back({"cliffslots", "goal formation half on a 9x9 cliff plateau (height-only obstacle)",
                          {{ObstacleKind::Cliff, 65, 58, 73, 66}}, dGoal});
         for (const auto& c : cases) {
-            for (const std::int32_t n : {1, 9, 16, 25, 36, 60}) {
+            for (const std::int32_t n : {1, 9, 16, 25, 36, 60, 100}) {
                 std::vector<std::int32_t> rows{defaultRow(n)};
                 if (c.name.starts_with("corridor") || c.name == "wallgap1") {
-                    if (n >= 9) rows.push_back(n >= 25 ? 10 : 2);
+                    if (n >= 9 && n != 100)
+                        rows.push_back(n >= 25 ? 10 : 2); // n=100 is already 10 wide
                 }
                 for (const std::int32_t r : rows) {
                     Scenario s = base("D", n, r);
@@ -1194,7 +1222,7 @@ namespace {
                "formRadius,stalledTicks,waitingTicks,pushes,exchanges,sideSteps,pushbackCount,maxJam,facingOk,"
                "groupDirOk,leaderFinalOnSlot,leaderTicksToSlot,leaderDisplaced,leaderKept,endOrderTile,"
                "endLeaderTile,fail,rules" + (g_altCols ? ",splitMembers,splitSided,pushbackFrac,groupDone" : "") +
-               (g_strategyCol ? ",strategy" : "");
+               (g_strategyCol ? ",strategy" : "") + ",reversals,backSteps,idleTicks";
     }
 
     // fail: the user's leader invariant broken, or the run did not end formed (timeout, a member off its
@@ -1226,6 +1254,8 @@ namespace {
           << ',' << m.endOrderTile << ',' << m.endLeaderTile << ',' << failReason(m) << ',' << r.name;
         if (g_altCols) o << ',' << m.splitMembers << ',' << m.splitSided << ',' << f3(m.pushbackFrac) << ',' << m.groupDone;
         if (g_strategyCol) o << ',' << s.strategy;
+        // Always last, after the alt and strategy columns.
+        o << ',' << m.reversals << ',' << m.backSteps << ',' << m.idleTicks;
         return o.str();
     }
 

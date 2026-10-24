@@ -14,7 +14,8 @@ def show(title, rs, key, n=12, rev=True):
               f"done={r['orderDoneTick']:>5s} sumOv={r['sumOverhead']} maxOv={r['maxOverhead']} extra={r['maxExtraTiles']} "
               f"spread={r['spreadPeak']}/{r['formRadius']} stall={r['stalledTicks']} wait={r['waitingTicks']} push={r['pushes']} "
               f"exch={r['exchanges']} side={r['sideSteps']} pb={r['pushbackCount']} inexact={r['inexactSlots']} shared={r['sharedTargets']} "
-              f"Ldisp={r['leaderDisplaced']} Lok={r['leaderFinalOnSlot']} fail={r['fail'] or '-'}")
+              f"Ldisp={r['leaderDisplaced']} Lok={r['leaderFinalOnSlot']} fail={r['fail'] or '-'}"
+              + (f" rev={r['reversals']} back={r['backSteps']} idle={r['idleTicks']}" if 'reversals' in r else ""))
 print(f"runs {len(rows)}; fail {sum(1 for r in rows if r['fail'])}; timeouts {sum(1 for r in rows if r['timeout']=='1')}; "
       f"leader not on slot {sum(1 for r in rows if r['leaderFinalOnSlot']=='0')}; leader displaced after arrival in "
       f"{sum(1 for r in rows if i(r,'leaderDisplaced')>0)} runs")
@@ -27,6 +28,20 @@ for fam in "ABCDEH":
           f"max {max(lag) if lag else 0}; mean sumOverhead {sum(f(r,'sumOverhead') for r in rs)/len(rs):.3f}; "
           f"pushes {sum(i(r,'pushes') for r in rs)}, pushbacks {sum(i(r,'pushbackCount') for r in rs)}, "
           f"leaderDisplaced runs {sum(1 for r in rs if i(r,'leaderDisplaced')>0)}")
+# jitter columns (reversals, backSteps, idleTicks); absent in CSVs from before they were added
+jit = [k for k in ('reversals', 'backSteps', 'idleTicks') if k in rows[0]]
+if jit:
+    print("\n## jitter sums per mode (rules column) and family: reversals / backSteps / idleTicks")
+    for rules in sorted({r['rules'] for r in rows}):
+        rr = [r for r in rows if r['rules'] == rules]
+        print(f"rules {rules}: total " + " ".join(f"{k}={sum(i(r,k) for r in rr)}" for k in jit))
+        for fam in sorted({r['family'] for r in rr}):
+            fr = [r for r in rr if r['family'] == fam]
+            print(f"  family {fam}: {len(fr)} runs " + " ".join(f"{k}={sum(i(r,k) for r in fr)}" for k in jit))
+        for fam in "BC":
+            big = [r for r in rr if r['family'] == fam and r['size'] == '100']
+            if big:
+                print(f"  family {fam} n=100: {len(big)} runs " + " ".join(f"{k}={sum(i(r,k) for r in big)}" for k in jit))
 show("slowest settle after leader arrival (done - leaderArrive)", [r for r in rows if i(r,'leaderArriveTick')>0],
      lambda r: i(r,'orderDoneTick') - i(r,'leaderArriveTick'))
 show("worst sum overhead (size>1)", [r for r in rows if i(r,'size') > 1], lambda r: f(r,'sumOverhead'))

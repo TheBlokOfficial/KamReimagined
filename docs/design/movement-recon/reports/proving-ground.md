@@ -12,7 +12,7 @@ W=/home/user/KamReimagined          # np. worktree: git worktree add --detach $S
 H=$W/docs/design/movement-recon/harness
 cmake --build $W/build/linux-rel --target kr_sim kr_data kr_core -j 4   # po zmianie src/; worktree: patrz niżej
 KR_ROOT=$W KR_BUILD=$W/build/linux-rel KR_OUT=$S/harness-bin $H/build.sh
-mkdir -p $S/results && $S/harness-bin --repo $W --out $S/results   # cała macierz (1187 przebiegów, ~3 s) + klatki
+mkdir -p $S/results && $S/harness-bin --repo $W --out $S/results   # cała macierz (1302 przebiegi, ~3 s) + klatki
 python3 -I $H/analyze.py $S/results/baseline.csv > $S/results/summary.txt
 ```
 
@@ -31,10 +31,10 @@ Opcje: `--movement <movement.json>` (wariant reguł), `--rules-name <nazwa>` (ko
 (Speed z unit.dat dla wszystkich typów, domyślnie 24), `--filter <podciąg id>`, `--frames <id>` (powtarzalne),
 `--no-auto-frames`, `--repo <dir>` (źródło danych `assets_src/units`), `--movement-mode standard|alternative`
 (tryb ruchu świata, domyślnie `standard`; dla `alternative` kolumna `rules` dostaje sufiks `+alternative`, `standard` daje
-CSV bajt w bajt jak przed przełącznikiem; drzewo bez `kr/sim/movement_mode.hpp` przyjmuje tylko `standard`), `--alt-scenarios` (pomiar trybu alternative, ADR-0012
+CSV jak przed przełącznikiem (poza kolumnami drżenia); drzewo bez `kr/sim/movement_mode.hpp` przyjmuje tylko `standard`), `--alt-scenarios` (pomiar trybu alternative, ADR-0012
 pkt 13: dodatkowe rodziny F = dowódca A na slocie obcego B, R = obrót n=60 z rzędami 6/8/10, D-past = cel 1/2/3/5 kafli za
-jeziorem lub górą dla n 16/36/60; do CSV dochodzą kolumny `splitMembers`, `pushbackFrac`, `groupDone`; bez opcji macierz i CSV
-bez zmian; 1268 przebiegów; tabele: `alt_tables.py`, wyniki: `alt-mode.md`).
+jeziorem lub górą dla n 16/36/60; do CSV dochodzą kolumny `splitMembers`, `splitSided`, `pushbackFrac`, `groupDone` (przed kolumnami drżenia, patrz niżej); bez opcji macierz i CSV
+bez tych czterech kolumn; 1383 przebiegi; tabele: `alt_tables.py`, wyniki: `alt-mode.md`).
 Build Release: `build/linux-rel` (preset `release`, bez pobierania zależności).
 
 ## Dane
@@ -65,14 +65,18 @@ przez całą mapę, więc przesmyk jest jedyną drogą.
 
 | Rodzina | Zakres |
 |---|---|
-| A | marsz po otwartym: n ∈ {1,4,9,10,16,20,25,36,60}, 8 kierunków × {5,15,40} × {bez kierunku (zostaje N), twarzą w kierunku marszu}; warianty rzędów 3,4,5,6,8,10 dla n ∈ {16,25,36,60} tylko dla 15 kafli bez kierunku |
-| B | obrót w miejscu 45..180: `orderGroupFormation(turnSteps)` i marsz na własny `orderTile` z nowym kierunkiem |
-| C | przestawienie z obrotem: przód/tył/bok (E) × {3,8,20} × obrót 0..180 |
-| D | start (64,100) → (64,64), n ∈ {1,9,16,25,36,60}: skała 1×1 i 3×3, ściana z przesmykiem 1/2/3/5, ściana 31 bez przesmyku, góra 15×15, korytarz 1 i 2 × 15, cel z połową slotów na skale, cel za jeziorem, cel za górą, cel z połową slotów na klifie; warianty rzędów dla korytarzy i przesmyku 1 |
+| A | marsz po otwartym: n ∈ {1,4,9,10,16,20,25,36,60,100}, 8 kierunków × {5,15,40} × {bez kierunku (zostaje N), twarzą w kierunku marszu}; warianty rzędów 3,4,5,6,8,10 dla n ∈ {16,25,36,60} tylko dla 15 kafli bez kierunku |
+| B | n ∈ {1,4,9,10,16,20,25,36,60,100}; obrót w miejscu 45..180: `orderGroupFormation(turnSteps)` i marsz na własny `orderTile` z nowym kierunkiem |
+| C | n jak w B; przestawienie z obrotem: przód/tył/bok (E) × {3,8,20} × obrót 0..180 |
+| D | start (64,100) → (64,64), n ∈ {1,9,16,25,36,60,100}: skała 1×1 i 3×3, ściana z przesmykiem 1/2/3/5, ściana 31 bez przesmyku, góra 15×15, korytarz 1 i 2 × 15, cel z połową slotów na skale, cel za jeziorem, cel za górą, cel z połową slotów na klifie; warianty rzędów dla korytarzy i przesmyku 1 |
 | E | Symulacja **nie rozróżnia** „podążaj za dowódcą” i „idź na miejsce”: każdy członek idzie własną trasą do własnego slotu (`orderMember`). E to tylko przykład łańcucha punktów pośrednich (korytarz 1 przez punkt przed wejściem) |
 | H | hipotezy z `notes/logic.md` §7 (kolumna `hyp`): H1–H12; H13, H14 pominięte. H1/H3/H4 to wiersze B-n20r5 |
 
-Przycięcie: brak testu 100+ jednostek na dużej mapie (H13), brak zwierząt/pracowników na slotach (H14), warianty
+Rozmiar 100 to oddział 10×10 (`defaultRow(100)` = 10, jak oddział widziany w grze); w A rodziny wariantów rzędów nie obejmują 100
+(10 to już rząd domyślny), w D korytarze i przesmyk 1 dla n=100 mają tylko rząd 10. Dodanie 100 dało 115 nowych przebiegów
+(1187 → 1302; przy `--alt-scenarios` 1383); wiersze dotychczasowych scenariuszy są bez zmian co do bajtu w starych kolumnach.
+
+Przycięcie: brak testu 100+ jednostek na dużej mapie (H13; 100 jednostek jest tylko na mapie 128×128), brak zwierząt/pracowników na slotach (H14), warianty
 rzędów tylko dla części rozmiarów i odległości.
 
 ## Kolumny `baseline.csv`
@@ -107,6 +111,25 @@ Ticki liczone od wydania pierwszego rozkazu (tick 0); 0 = nie wystąpiło.
 | endOrderTile, endLeaderTile | `orderTile` i kafel dowódcy oddziału 0 na końcu, `x;y` |
 | fail | `leader;` (niezmiennik), `timeout;`, `offslot;` (członek z osiągalnym slotem poza nim), `facing;`; puste = OK |
 | rules | nazwa zestawu reguł (`--rules-name`) |
+| splitMembers, splitSided, pushbackFrac, groupDone | tylko z `--alt-scenarios`, zaraz po `rules` |
+| reversals, backSteps, idleTicks | miary drżenia (niżej); **zawsze trzy ostatnie kolumny**, po `rules`, kolumnach `--alt-scenarios` i `strategy` |
+
+### Miary drżenia (`reversals`, `backSteps`, `idleTicks`)
+
+Liczone co tick tylko z publicznego stanu (`Unit::tile`, `Unit::isStepping()`, `Group::order`, slot z `groupOffset`);
+suma po wszystkich członkach wszystkich oddziałów, przez cały przebieg (także rozkazy pośrednie). „Krok” = tick,
+w którym `Unit::tile` różni się od kafla z poprzedniego ticka (kafel zmienia się przy ukończeniu kroku); wektor kroku to
+różnica kafli. Slot to `orderTile` + `groupOffset(direction, i, unitsPerRow)` oddziału w tym ticku.
+
+| Kolumna | Definicja |
+|---|---|
+| reversals | kroki, których wektor jest równy minus wektorowi poprzedniego kroku tej samej jednostki (np. E po W, SE po NW). Postój między krokami nie zeruje pamięci poprzedniego kroku; pierwszy krok jednostki nie jest nawrotem. To miotanie się w tę i z powrotem |
+| backSteps | kroki, po których odległość Czebyszewa jednostki od jej bieżącego slotu jest większa niż przed krokiem (oddalanie się od celu). Slot liczony w tym samym ticku, więc zmiana rozkazu zmienia punkt odniesienia |
+| idleTicks | członko-ticki, w których jednostka: nie stoi na slocie (`tile != slot`), nie jest w kroku (`!isStepping()`), nie zmieniła kafla w tym ticku, a `group.order != None` na końcu ticka. Liczone więc od pierwszego ticka rozkazu do ticka przed `orderDoneTick` (w ticku `orderDoneTick` rozkaz jest już None i nie wchodzi do sumy; dla rozkazów pośrednich liczy się cały czas ich trwania). Oddział stojący w dużym szyku czekający na swoją kolej daje tu tysiące, bo każdy tick każdego czekającego członka się liczy |
+
+Nie wlicza się ticków po zakończeniu rozkazu, wahania w trakcie kroku ani jednostek stojących na slocie. `analyze.py`
+drukuje sekcję „jitter sums” z sumami na tryb (kolumna `rules`) i rodzinę oraz osobno dla B i C przy n=100 oraz dopisuje
+`rev= back= idle=` do wierszy rankingów. Wiersze standard przed i po zmianie różnią się tylko nowymi kolumnami i wierszami n=100.
 
 `failures.txt`: liczby niepowodzeń, osobno niezmiennik dowódcy. `summary.txt`: rankingi (najdłuższe dojście
 szyku po dowódcy, narzut drogi, blokady, pchnięcia, zepchnięcia dowódcy, hipotezy, B, D).
