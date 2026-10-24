@@ -157,7 +157,16 @@
     testów, bez `ctest`, bez review; tylko build. Brak w harnessie. Do następnej sesji: testy i review, jeśli tryb
     zostaje.
 
+- **Wynik gracza:** `standard2` najlepszy ze wszystkich trybów (`alternative`, v2, `flow`, `flow2`) i lepszy od
+  `standard` (Remake). Mała reguła na wiernej mechanice wygrała z ~10 sesjami własnych systemów ruchu.
+
 ## Następne sesje
+
+0. **Utwardzenie `standard2` (pierwsze, przed punktami niżej):** testy reguły zamiany slotu (zamiana ze stojącym na
+   slocie, brak wahania, dowódca pcha, obcy bez zmian, zapis-odczyt-hash), code review, pełny `ctest`, `standard2`
+   w harnessie i pomiar wobec `standard`. Wpis do [deviations.md](../design/deviations.md) (odstępstwo widoczne,
+   przyjęte przez gracza). Potem decyzje użytkownika: `standard2` domyślny; usunięcie `alternative`, `flow`, `flow2`
+   (i kodu Flow) — punkty 1–2 niżej odpadają, jeśli Flow idzie do usunięcia.
 
 1. **Test gracza `flow` wobec `flow2`** (`--movement-mode flow` / `flow2`, build `main`): czy znikły kaskady pchnięć,
    przepychanie dowódcy przy obrocie 180° i zbaczanie do ostatniego rzędu. Wynik decyduje o wyborze jednego trybu

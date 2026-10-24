@@ -2,7 +2,14 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (38): test `Flow` w grze, potem strojenie T1 albo walka
+## Następna sesja (38): utwardzenie `standard2`, potem walka
+
+Na końcu sesji 37 dodany tryb `standard2` (`standard` + zamiana slotu zamiast pchnięcia swojego stojącego na slocie),
+bez testów i review. Według gracza najlepszy ze wszystkich trybów i lepszy od Remake'a. Sesja 38: testy, review, pomiar,
+wpis w deviations.md, potem decyzja użytkownika o trybie domyślnym i usunięciu `alternative`, `flow`, `flow2`. Szczegóły:
+[raport sesji 37](sessions/2026-10-24-flow-finish.md), Następne sesje, punkt 0.
+
+### Historia: test `Flow` w grze, strojenie T1
 
 Stan po sesji 37 ([raport](sessions/2026-10-24-flow-finish.md)): F1–F8 na `main` według
 [ADR-0013](decisions/0013-flow-movement-mode.md); sektor zamknięty decyzją użytkownika. Pomiar: 0 timeoutów i zatrzymań,
