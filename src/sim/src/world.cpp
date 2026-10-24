@@ -96,6 +96,20 @@ namespace kr::sim {
                    unit.stepTotal >= 1 && unit.step <= unit.stepTotal;
         }
 
+        // ADR-0012 pkt 10: the group's lane route runs on the map from its start.
+        bool laneOnMap(const Terrain& terrain, const Group& group) {
+            if (group.laneRoute.empty()) {
+                return true;
+            }
+            TilePos tile = group.laneStart;
+            bool onMap = terrain.containsTile(tile.x, tile.y);
+            for (const std::uint8_t code : group.laneRoute) {
+                tile = neighbour(tile, static_cast<Direction>(code));
+                onMap = onMap && terrain.containsTile(tile.x, tile.y);
+            }
+            return onMap;
+        }
+
         // The invariants insertUnit, insertGroup and the unit phase keep, for a loaded world: known types,
         // valid owners, valid steps, at most one unit per tile and per crossed vertex, every group non-empty,
         // with its order tile on a vertex of the map and listing exactly the units whose `group` names it,
@@ -115,9 +129,12 @@ namespace kr::sim {
             groups.forEach([&](EntityId<Group> id, const Group& group) {
                 valid = valid && group.owner < kMaxPlayers && !group.members.empty() &&
                         terrain.containsVertex(group.orderTile.x, group.orderTile.y) &&
-                        std::ranges::all_of(group.reservations, [&](const SlotReservation& reservation) {
-                            return terrain.containsTile(reservation.tile.x, reservation.tile.y);
-                        });
+                        std::ranges::all_of(group.reservations,
+                                            [&](const SlotReservation& reservation) {
+                                                return terrain.containsTile(reservation.tile.x,
+                                                                            reservation.tile.y);
+                                            }) &&
+                        laneOnMap(terrain, group);
                 for (const EntityId<Unit> member : group.members) {
                     const Unit* unit = units.get(member);
                     if (!valid || unit == nullptr || unit->group != id || unit->owner != group.owner ||
@@ -255,7 +272,10 @@ namespace kr::sim {
                                                          .pushbackCount = 0,
                                                          .manualFormation = false,
                                                          .reservations = {},
-                                                         .leaderCorrections = 0});
+                                                         .leaderCorrections = 0,
+                                                         .laneStart = {},
+                                                         .laneRoute = {},
+                                                         .laneOffsets = {}});
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {

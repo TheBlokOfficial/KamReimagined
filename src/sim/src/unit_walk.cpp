@@ -82,7 +82,9 @@ namespace kr::sim {
             m_pathfinder.findRoute(view, {.from = from,
                                           .goal = goal,
                                           .passability = passabilityOf(unit.type),
-                                          .avoidLocked = avoidLocked});
+                                          .avoidLocked = avoidLocked,
+                                          .lane = laneMaskFor(unit),
+                                          .offLane = groupRules().alternative.laneOffPenalty});
         if (!route || route->steps.size() > WalkAction::kMaxRouteLength) {
             return std::nullopt;
         }

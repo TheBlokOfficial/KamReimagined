@@ -108,8 +108,8 @@ namespace {
         }
     }
 
-    // Never ticked, so what it holds does not follow simulation behaviour: a house, a group with members and
-    // slot reservations (an order past the map edge), a unit and a hand controller.
+    // Never ticked, so what it holds does not follow simulation behaviour: a house, a group with members,
+    // slot reservations and lanes (an order past the map edge), a unit and a hand controller.
     // worldSchemaFingerprint() adds the unit variants and free slots itself.
     World schemaWorld() {
         World world = makeWorld(MovementMode::Alternative);
@@ -121,6 +121,7 @@ namespace {
         REQUIRE_FALSE(group.empty());
         REQUIRE(world.orderGroupWalk(group, {16, 12}, Direction::N, OrderSource::Player));
         REQUIRE_FALSE(world.groups().get(group)->reservations.empty());
+        REQUIRE_FALSE(world.groups().get(group)->laneRoute.empty());
         REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {3, 3}, Direction::S, 0).empty());
         return world;
     }
@@ -166,7 +167,7 @@ namespace {
     constexpr std::array kSaveVersions{
         SaveVersion{1, 0x1591'47CE'6F24'4665ULL},
         SaveVersion{2, 0xB1AC'F6F1'8EBD'FE9BULL}, // alliances (ADR-0011 pkt 3)
-        SaveVersion{3, 0xDFC0'959D'5962'DC64ULL}, // movement mode, slot reservations (ADR-0012)
+        SaveVersion{3, 0xB3FA'D77F'92CC'4637ULL}, // movement mode, slot reservations, lanes (ADR-0012)
     };
 
 }

@@ -9,6 +9,7 @@
 #include <kr/sim/walk_connect.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -50,6 +51,22 @@ namespace kr::sim {
         return 100 * rounded <= goal.distance100;
     }
 
+    // The tiles of a rectangle free of the off-lane cost (ADR-0012 pkt 10); every tile outside it pays.
+    struct LaneMask {
+        TilePos origin;
+        std::int32_t width = 0;
+        std::int32_t height = 0;
+        std::vector<std::uint8_t> free; // row by row from origin; 1 = no cost
+
+        [[nodiscard]] bool isFree(TilePos tile) const noexcept {
+            const std::int32_t x = tile.x - origin.x;
+            const std::int32_t y = tile.y - origin.y;
+            return x >= 0 && y >= 0 && x < width && y < height &&
+                   free[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
+                        static_cast<std::size_t>(x)] != 0;
+        }
+    };
+
     struct RouteQuery {
         TilePos from;
         RouteGoal goal;
@@ -57,6 +74,9 @@ namespace kr::sim {
         // KaM Remake palAvoidByMovementCost (interaction row 6): a tile held by a busy unit (Unit::isBusy)
         // costs pathCost.locked more to enter.
         bool avoidLocked = false;
+        // ADR-0012 pkt 10: a tile off the member's lane costs offLane more to enter; none without a lane.
+        const LaneMask* lane = nullptr;
+        std::int32_t offLane = 0;
     };
 
     // Everything a route depends on. Costs are movement.json `pathCost`; `offRoad` waits for road-only
