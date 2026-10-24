@@ -1,6 +1,8 @@
 // Headless proving ground for group (army) movement. Uses only the public kr/sim and kr/data headers.
 // Scenarios are data (Scenario); runScenario(scenario, rules) -> Metrics. See results/README.md.
 
+#include <kr/core/state_hasher.hpp>
+#include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -13,6 +15,7 @@
 #endif
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -23,6 +26,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -41,6 +45,9 @@ namespace {
     // --alt-scenarios: the alternative-mode scenario families (F, R, D-*past*), the split metric and four more CSV
     // columns. Off by default, so the default matrix and CSV stay byte-identical to older runs.
     bool g_altCols = false;
+    // --movement-mode flow / --flow-scenarios: the order-stop column ("stalls", ADR-0013 pkt 12) and the pkt 14
+    // scenarios. Off otherwise, so the default CSV stays identical.
+    bool g_flowCols = false;
 
     // ---------------------------------------------------------------- rules (definitions, not state)
 
@@ -55,7 +62,13 @@ namespace {
         std::int16_t fastSpeed = 40;    // unit.dat Speed of the fast type (knight, Remake-patched 40)
         std::uint8_t fastType = 22;     // units.json "knight" (datRecord 22)
         bool alternative = false;       // --movement-mode alternative (needs the movement mode switch in sim)
+        bool flow = false;              // --movement-mode flow (ADR-0013)
     };
+
+    sim::MovementMode modeOf(const Rules& rules) {
+        return rules.flow ? sim::MovementMode::Flow
+                          : (rules.alternative ? sim::MovementMode::Alternative : sim::MovementMode::Standard);
+    }
 
     std::optional<Rules> loadRules(const std::filesystem::path& repo, const std::filesystem::path& movementPath,
                                    std::int16_t speed) {
@@ -104,6 +117,12 @@ namespace {
         [](auto& d, const auto& m) {
             if constexpr (requires { d.alternative = m.alternative; }) {
                 d.alternative = m.alternative;
+            }
+        }(defs, rules.movement);
+        // Likewise the flow section (ADR-0013); without it Flow would run on zeroed rules.
+        [](auto& d, const auto& m) {
+            if constexpr (requires { d.flow = m.flow; }) {
+                d.flow = m.flow;
             }
         }(defs, rules.movement);
         if (rules.exactOverride) {
@@ -178,6 +197,7 @@ namespace {
         std::vector<GroupSpec> extraGroups; // more groups in the same world (H9)
         std::optional<std::uint8_t> exactAssignmentMax; // overrides movement.json group.exactAssignmentMax
         std::uint32_t timeout = 3000;
+        std::uint32_t arriveBy = 0; // flow scenarios: the leader must stand on its tile by this tick (0: no bound)
         // Split metric (--alt-scenarios): the one blocking obstacle of a march towards N; members are classified by
         // the side (x < x0 left, x > x1 right) on which they step through its rows y0..y1.
         std::optional<Obstacle> splitRect;
@@ -238,6 +258,9 @@ namespace {
         std::uint32_t backSteps = 0;
         // member-ticks of an order in progress: off its slot, not stepping, no tile change
         std::uint32_t idleTicks = 0;
+        // Groups whose order ended (order back to None) with a member off its slot: the stall stop of ADR-0013 pkt 12.
+        std::uint32_t stalls = 0;
+        bool overBudget = false; // Scenario::arriveBy missed
     };
 
     // ---------------------------------------------------------------- helpers
@@ -409,7 +432,7 @@ namespace {
     Metrics runScenario(const Scenario& s, const Rules& rules, FrameSink* frames = nullptr) {
         Metrics m;
 #ifdef KR_HAS_MOVEMENT_MODE
-        const sim::MovementMode mode = rules.alternative ? sim::MovementMode::Alternative : sim::MovementMode::Standard;
+        const sim::MovementMode mode = modeOf(rules);
         sim::World world(buildTerrain(s), 1, {}, makeDefinitions(rules, s.exactAssignmentMax), rules.passability, mode);
 #else
         sim::World world(buildTerrain(s), 1, {}, makeDefinitions(rules, s.exactAssignmentMax), rules.passability);
@@ -593,7 +616,16 @@ namespace {
                     continue;
                 }
                 if (g->order == sim::GroupOrder::None) {
-                    if (run.doneTick == 0) run.doneTick = t;
+                    if (run.doneTick == 0) {
+                        run.doneTick = t;
+                        for (std::size_t i = 0; i < g->members.size(); ++i) {
+                            const sim::Unit* u = world.units().get(g->members[i]);
+                            if (u->tile != slotOf(*g, i) || u->isStepping()) {
+                                ++m.stalls;
+                                break;
+                            }
+                        }
+                    }
                 } else {
                     allDone = false;
                 }
@@ -638,6 +670,7 @@ namespace {
                 m.groupDone += (gi == 0 ? "" : ";") + std::to_string(run.doneTick);
             }
             m.leaderArriveTick = run.leaderArrive == 0 ? 0 : std::max(m.leaderArriveTick, run.leaderArrive);
+            m.overBudget = m.overBudget || (s.arriveBy != 0 && (run.leaderArrive == 0 || run.leaderArrive > s.arriveBy));
             const Direction want = run.spec.expectedFacing.value_or(g->direction);
             m.groupDirOk = m.groupDirOk && g->direction == want;
             {
@@ -1077,6 +1110,105 @@ namespace {
     }
 
 
+    // ---------------------------------------------------------------- flow scenarios (--flow-scenarios, ADR-0013 pkt 14)
+
+    // X: a lone member 10 tiles straight (the leader must stand there by tick 100); two Flow groups head on in a
+    // corridor one tile wide; a 2 tile gap on the route; the 10x10 block turned 90 and 180 degrees in place.
+    std::vector<Scenario> buildFlowScenarios() {
+        std::vector<Scenario> all;
+        auto make = [&](const std::string& id, const std::string& params, std::int32_t size, std::int32_t upr, TilePos origin) {
+            Scenario s;
+            s.family = "X";
+            s.id = "X-" + id;
+            s.params = params;
+            s.size = size;
+            s.unitsPerRow = upr;
+            s.origin = origin;
+            return s;
+        };
+        Scenario lone = make("lone10", "one member 10 tiles straight north", 1, 1, {64, 64});
+        lone.orders.push_back({.tile = {64, 54}});
+        lone.expectedFacing = Direction::N;
+        // 10 steps of 10 ticks end at tick 100; the harness sees the leader standing one tick later (standard: 101 too).
+        lone.arriveBy = 101;
+        all.push_back(lone);
+
+        Scenario head = make("headon", "two groups of 4 head on in a corridor 1 tile wide", 4, 1, {35, 64});
+        head.facing = Direction::E;
+        head.obstacles = {{ObstacleKind::Rock, 45, 56, 75, 63}, {ObstacleKind::Rock, 45, 65, 75, 72}};
+        head.orders.push_back({.tile = {82, 64}, .direction = Direction::E});
+        head.expectedFacing = Direction::E;
+        head.extraGroups.push_back({.size = 4, .unitsPerRow = 1, .origin = {88, 64}, .facing = Direction::W,
+                                    .orders = {{.tile = {38, 64}, .direction = Direction::W}},
+                                    .expectedFacing = Direction::W});
+        all.push_back(head);
+
+        Scenario narrow = make("narrow", "36 members north through a gap 2 tiles wide", 36, 6, {64, 100});
+        narrow.obstacles = {{ObstacleKind::Rock, 30, 68, 62, 75}, {ObstacleKind::Rock, 65, 68, 100, 75}};
+        narrow.orders.push_back({.tile = {64, 50}});
+        narrow.expectedFacing = Direction::N;
+        all.push_back(narrow);
+
+        for (const std::int32_t k : {2, 4}) {
+            Scenario turn = make("rot" + std::to_string(45 * k) + "-n100", "10x10 block turned in place", 100, 10, {64, 64});
+            turn.orders.push_back({.kind = Order::Kind::Formation, .turnSteps = k});
+            turn.expectedFacing = rotate(Direction::N, k);
+            turn.turnDeg = 45 * k;
+            turn.explicitDir = true;
+            all.push_back(turn);
+        }
+        return all;
+    }
+
+    // Save in the middle of a march, a house standing in the corridor, load into a fresh world: the hash after the
+    // run must equal that of the run that never saved.
+    bool runSaveCheck(const Rules& rules) {
+        Scenario s;
+        s.obstacles = {{ObstacleKind::Rock, 40, 55, 60, 85}, {ObstacleKind::Rock, 69, 55, 90, 85}};
+        data::HouseTypeTable houses; // type 0: a wall x-2..x on row y of its position
+        data::HousePlan plan{};
+        for (std::size_t c = 0; c < 3; ++c) plan[3][c] = data::HousePlanTile::House;
+        houses.types.push_back({.id = 0, .key = "wall", .scriptId = 0, .plan = plan, .mine = data::MineKind::None});
+        auto build = [&]() {
+            auto w = std::make_unique<sim::World>(buildTerrain(s), 1, houses, makeDefinitions(rules, std::nullopt),
+                                                  rules.passability, modeOf(rules));
+            std::vector<sim::World::MemberPlacement> placement;
+            for (std::int32_t i = 0; i < 16; ++i) {
+                const TilePos off = sim::groupOffset(Direction::N, i, 4);
+                placement.push_back({.type = sim::UnitType{rules.unitType}, .tile = {64 + off.x, 100 + off.y}, .condition = 2700});
+            }
+            const auto id = w->insertGroup(0, Direction::N, 4, placement);
+            return std::pair{std::move(w), id};
+        };
+        auto hashOf = [](const sim::World& w) {
+            core::StateHasher hasher;
+            w.hashState(hasher);
+            return hasher.value();
+        };
+        constexpr std::uint32_t kHouse = 100, kSave = 150, kEnd = 700;
+        auto [plain, plainId] = build();
+        auto [saved, savedId] = build();
+        bool ok = plain->orderGroupWalk(plainId, {64, 40}, std::nullopt, sim::OrderSource::Player) &&
+                  saved->orderGroupWalk(savedId, {64, 40}, std::nullopt, sim::OrderSource::Player);
+        std::unique_ptr<sim::World> loaded;
+        for (std::uint32_t t = 1; t <= kEnd && ok; ++t) {
+            plain->tick();
+            (loaded ? *loaded : *saved).tick();
+            if (t == kHouse) {
+                ok = !plain->insertBuiltHouse(0, 0, 65, 70).empty() && !saved->insertBuiltHouse(0, 0, 65, 70).empty();
+            }
+            if (t == kSave) {
+                loaded = build().first;
+                ok = ok && sim::loadWorld(sim::saveWorld(*saved), *loaded) == core::ReadError::None &&
+                     hashOf(*loaded) == hashOf(*saved);
+            }
+        }
+        const bool same = ok && hashOf(*plain) == hashOf(*loaded);
+        std::fprintf(stderr, "save check (house at tick %u, save at %u, end %u): %s\n", kHouse, kSave, kEnd,
+                     same ? "hash equal" : "HASH DIFFERS or setup failed");
+        return same;
+    }
+
     // ---------------------------------------------------------------- strategies (order-level variants)
 
     // The leader tile T (for direction newDir) whose formation best covers the footprint of the formation
@@ -1222,7 +1354,7 @@ namespace {
                "formRadius,stalledTicks,waitingTicks,pushes,exchanges,sideSteps,pushbackCount,maxJam,facingOk,"
                "groupDirOk,leaderFinalOnSlot,leaderTicksToSlot,leaderDisplaced,leaderKept,endOrderTile,"
                "endLeaderTile,fail,rules" + (g_altCols ? ",splitMembers,splitSided,pushbackFrac,groupDone" : "") +
-               (g_strategyCol ? ",strategy" : "") + ",reversals,backSteps,idleTicks";
+               (g_strategyCol ? ",strategy" : "") + ",reversals,backSteps,idleTicks" + (g_flowCols ? ",stalls" : "");
     }
 
     // fail: the user's leader invariant broken, or the run did not end formed (timeout, a member off its
@@ -1231,6 +1363,8 @@ namespace {
         std::string r;
         if (!m.leaderFinalOnSlot || !m.leaderKept) r += "leader;";
         if (m.timeout) r += "timeout;";
+        if (g_flowCols && m.stalls > 0) r += "stall;";
+        if (m.overBudget) r += "slow;";
         if (m.exactOffSlotEnd > 0) r += "offslot;";
         if (!m.facingOk) r += "facing;";
         return r;
@@ -1256,6 +1390,7 @@ namespace {
         if (g_strategyCol) o << ',' << s.strategy;
         // Always last, after the alt and strategy columns.
         o << ',' << m.reversals << ',' << m.backSteps << ',' << m.idleTicks;
+        if (g_flowCols) o << ',' << m.stalls;
         return o.str();
     }
 
@@ -1272,6 +1407,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> frameIds;
     bool autoFrames = true;
     bool strategies = false;
+    bool flowScenarios = false;
     std::optional<std::uint8_t> exactMaxFlag;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -1287,21 +1423,24 @@ int main(int argc, char** argv) {
         else if (a == "--no-auto-frames") autoFrames = false;
         else if (a == "--strategies") strategies = true;
         else if (a == "--alt-scenarios") g_altCols = true;
+        else if (a == "--flow-scenarios") flowScenarios = true;
         else if (a == "--exact-max") exactMaxFlag = static_cast<std::uint8_t>(std::stoi(next()));
         else {
             std::fprintf(stderr, "usage: harness [--repo DIR] [--out DIR] [--movement movement.json] [--speed S] "
-                                 "[--rules-name NAME] [--movement-mode standard|alternative] [--alt-scenarios] [--filter SUBSTR] [--frames ID]... [--no-auto-frames]\n");
+                                 "[--rules-name NAME] [--movement-mode standard|alternative|flow] [--alt-scenarios] [--flow-scenarios] [--filter SUBSTR] [--frames ID]... [--no-auto-frames]\n");
             return 2;
         }
     }
     if (movement.empty()) movement = repo / "assets_src/units/movement.json";
     auto rules = loadRules(repo, movement, speed);
     if (!rules) return 1;
-    if (movementMode != "standard" && movementMode != "alternative") {
-        std::fprintf(stderr, "--movement-mode must be standard or alternative\n");
+    if (movementMode != "standard" && movementMode != "alternative" && movementMode != "flow") {
+        std::fprintf(stderr, "--movement-mode must be standard, alternative or flow\n");
         return 2;
     }
     rules->alternative = movementMode == "alternative";
+    rules->flow = movementMode == "flow";
+    g_flowCols = rules->flow || flowScenarios;
 #ifndef KR_HAS_MOVEMENT_MODE
     if (rules->alternative) {
         std::fprintf(stderr, "this source tree has no movement mode (kr/sim/movement_mode.hpp)\n");
@@ -1309,7 +1448,7 @@ int main(int argc, char** argv) {
     }
 #endif
     // The mode goes into the `rules` column only for Alternative, so Standard rows stay identical to older CSVs.
-    rules->name = rules->alternative ? rulesName + "+alternative" : rulesName;
+    rules->name = rules->alternative ? rulesName + "+alternative" : (rules->flow ? rulesName + "+flow" : rulesName);
     rules->exactOverride = exactMaxFlag;
     g_strategyCol = strategies;
     std::filesystem::create_directories(out / "frames");
@@ -1317,6 +1456,10 @@ int main(int argc, char** argv) {
     std::vector<Scenario> matrix = strategies ? buildStrategies(buildMatrix()) : buildMatrix();
     if (g_altCols && !strategies) {
         const std::vector<Scenario> more = buildAltScenarios();
+        matrix.insert(matrix.end(), more.begin(), more.end());
+    }
+    if (flowScenarios && !strategies) {
+        const std::vector<Scenario> more = buildFlowScenarios();
         matrix.insert(matrix.end(), more.begin(), more.end());
     }
     std::ofstream csv(out / (strategies ? "strategies.csv" : "baseline.csv"));
@@ -1332,6 +1475,17 @@ int main(int argc, char** argv) {
     csv.close();
     const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::fprintf(stderr, "%zu runs in %.1f s\n", results.size(), secs);
+    if (g_flowCols) {
+        int timeouts = 0, stalls = 0;
+        for (const auto& [sc, m] : results) {
+            timeouts += m.timeout ? 1 : 0;
+            stalls += m.stalls > 0 ? 1 : 0;
+        }
+        std::fprintf(stderr, "timeouts %d, order stops (stalls) %d\n", timeouts, stalls);
+        if (flowScenarios && rules->flow && (filter.empty() || filter == "save")) {
+            runSaveCheck(*rules);
+        }
+    }
     if (strategies) {
         std::map<std::string, int> leaderFail;
         for (const auto& [sc, m] : results) {
