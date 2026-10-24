@@ -5,7 +5,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <iterator>
+#include <map>
 #include <optional>
+#include <queue>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -49,6 +53,15 @@ namespace kr::sim {
             return walk;
         }
 
+        // The tile after `tile` on the member's detour; none off it or at its end.
+        [[nodiscard]] std::optional<TilePos> detourStep(const MemberOrderTask& task, TilePos tile) {
+            const auto at = std::ranges::find(task.detourRoute, tile);
+            if (at == task.detourRoute.end() || std::next(at) == task.detourRoute.end()) {
+                return std::nullopt;
+            }
+            return *std::next(at);
+        }
+
     }
 
     struct World::FlowPhase {
@@ -65,13 +78,15 @@ namespace kr::sim {
             // The member it swaps tiles with; this one starts both steps.
             std::optional<std::size_t> partner;
             bool exchanged = false; // took another member's target in this phase
+            // Staying, it faces this stranger's tile with a step not taken (ADR-0013 pkt 10).
+            std::optional<Direction> waitOn;
         };
 
         World& world;
         Group& group;
         const FlowField& field;
         std::vector<DiagonalStep>& diagonals;
-        std::uint16_t noReturn = 0; // FlowRules::noReturnTicks
+        data::FlowRules rules;
         std::vector<Member> members;
         std::vector<std::size_t> executed; // the current tree in post-order: a leaf frees its tile first
 
@@ -93,6 +108,16 @@ namespace kr::sim {
                 task->pending = onTarget ? PendingOrder::None : PendingOrder::Walk;
                 if (task->progressTick == 0 || onTarget) {
                     task->progressTick = world.m_tick;
+                }
+                // A detour holds for its commit time and as long as its route leads on from the member, to a
+                // tile no stranger holds: else a stranger on it would hold the member until stallTicks.
+                if (task->detourEndTick != 0 && world.m_tick >= task->detourEndTick) {
+                    const std::optional<TilePos> next = detourStep(*task, unit->tile);
+                    if (!next || strangerAt(member, *next)) {
+                        task->detourBlock = {};
+                        task->detourRoute.clear();
+                        task->detourEndTick = 0;
+                    }
                 }
                 if (!unit->isStepping() && hasFlowAction(*unit)) {
                     member.state = State::Unplanned;
@@ -143,13 +168,17 @@ namespace kr::sim {
             const TilePos from = member.unit->tile;
             member.state = State::InProgress;
             const data::StepTicks ticks = world.m_unitDefinitions.stepTicksOf(member.unit->type);
+            MemberOrderTask& task = *member.task;
             const bool returning =
-                member.task->lastEnteredTick != 0 && world.m_tick - member.task->lastEnteredTick < noReturn;
+                task.lastEnteredTick != 0 && world.m_tick - task.lastEnteredTick < rules.noReturnTicks;
+            const bool blocked = world.m_tick < task.detourEndTick && !task.detourRoute.empty();
+            const std::optional<TilePos> onRoute = detourStep(task, from);
             struct Candidate {
                 std::uint32_t value;
                 std::int64_t index;
                 Direction direction;
-                bool back; // the tile left by the last step, open to an exchange only
+                bool back;  // the tile left by the last step, open to an exchange only
+                bool route; // the detour's next tile: first, whatever its value (ADR-0013 pkt 6, 10)
             };
             std::array<Candidate, kDirectionCount> candidates{};
             std::size_t count = 0;
@@ -158,29 +187,49 @@ namespace kr::sim {
                 const TilePos to = neighbour(from, direction);
                 if (to == parent || !world.m_occupancy.contains(to) ||
                     (isDiagonal(direction) ? ticks.diagonal : ticks.straight) == 0 ||
-                    (isDiagonal(direction) && !world.m_passability.canStepDiagonal(from, to))) {
+                    (isDiagonal(direction) && !world.m_passability.canStepDiagonal(from, to)) ||
+                    (blocked && to == task.detourBlock)) {
+                    continue;
+                }
+                const std::int64_t index = std::int64_t{to.y} * world.m_terrain.width() + to.x;
+                if (to == onRoute) {
+                    if (world.m_passability.passable(to.x, to.y, world.passabilityOf(member.unit->type))) {
+                        candidates[count++] = {0, index, direction, false, true};
+                    }
                     continue;
                 }
                 const std::uint32_t value = towards(i, from, to);
                 if (value != kFlowUnreachable && (parent.has_value() || value < member.value)) {
-                    candidates[count++] = {value, std::int64_t{to.y} * world.m_terrain.width() + to.x,
-                                           direction, returning && to == member.task->lastEnteredTile};
+                    candidates[count++] = {value, index, direction, returning && to == task.lastEnteredTile,
+                                           false};
                 }
             }
             std::sort(candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(count),
                       [](const Candidate& a, const Candidate& b) {
+                          if (a.route != b.route) {
+                              return a.route;
+                          }
                           return a.value != b.value ? a.value < b.value : a.index < b.index;
                       });
+            std::optional<Direction> waitOn; // the best tile a stranger holds, better than the own one
             for (std::size_t c = 0; c < count; ++c) {
                 const TilePos to = neighbour(from, candidates[c].direction);
                 std::optional<std::size_t> occupant;
-                if (!isFree(from, to, occupant) || (member.cutOff && !parent && occupant)) {
+                if (!isFree(from, to, occupant)) {
+                    if (!waitOn && !candidates[c].back &&
+                        (candidates[c].route || candidates[c].value < member.value) &&
+                        strangerAt(member, to)) {
+                        waitOn = candidates[c].direction;
+                    }
+                    continue;
+                }
+                if (member.cutOff && !parent && occupant) {
                     continue; // a cut off root takes free tiles only, it pushes nobody off a target
                 }
                 if (!parent && occupant) {
                     const std::size_t j = *occupant;
                     const bool onTarget = members[j].task->orderTile == to;
-                    if (onTarget && c == 0 && i > 0 && j > 0 && !member.exchanged) {
+                    if (onTarget && c == 0 && !candidates[c].route && i > 0 && j > 0 && !member.exchanged) {
                         exchangeTargets(i, j);
                         const bool planned = plan(j, std::nullopt);
                         // The displaced member is at `i` now, past the order loop: it stands unless the new
@@ -215,7 +264,21 @@ namespace kr::sim {
                     diagonals.pop_back();
                 }
             }
-            member.plan = from;
+            // A member left standing goes round a stranger blocking it since it came here, last made progress
+            // or the stranger came, and into the corridor from off it at once (ADR-0013 pkt 6, 10). A pushed
+            // one too: the back of a column plans its front as pushed, and a front that never faced its
+            // stranger would neither exchange with it nor go round it, so two groups head-on would stand.
+            const bool off =
+                field.value(i, from) == kFlowUnreachable && field.fieldValue(from) == kFlowUnreachable;
+            const std::uint32_t since = std::max({task.progressTick, task.lastEnteredTick,
+                                                  waitOn ? strangerSince(neighbour(from, *waitOn)) : 0});
+            member.plan = from; // not the tile tried last, which the second pass would find taken
+            if (task.detourEndTick == 0 &&
+                (off || (waitOn && world.m_tick - since >= rules.strangerWaitTicks)) &&
+                startDetour(i, waitOn ? neighbour(from, *waitOn) : from)) {
+                return plan(i, parent);
+            }
+            member.waitOn = waitOn;
             member.state = State::Planned;
             executed.push_back(i);
             return !parent.has_value();
@@ -305,11 +368,105 @@ namespace kr::sim {
             return false; // a stranger
         }
 
+        [[nodiscard]] bool strangerAt(const Member& member, TilePos tile) const {
+            const std::uint32_t held = world.m_occupancy.occupantAt(tile);
+            const Unit* holder = held == 0 ? nullptr : world.m_units.get(world.m_units.idAt(held - 1));
+            return holder != nullptr && !world.flowGroupmates(*member.unit, *holder);
+        }
+
+        // Since when the stranger on `tile` holds it, as far as known: a member of another Flow group since
+        // its last step. Head-on in a column, the member waited for its groupmates long before, and would
+        // go round a stranger that has just come and is about to exchange with it.
+        [[nodiscard]] std::uint32_t strangerSince(TilePos tile) const {
+            const Unit* holder =
+                world.m_units.get(world.m_units.idAt(world.m_occupancy.occupantAt(tile) - 1));
+            const auto* task = std::get_if<MemberOrderTask>(&holder->task);
+            return task != nullptr ? task->lastEnteredTick : 0;
+        }
+
+        // ADR-0013 pkt 6, 10: a route round the strangers' tiles and `blocked` to the nearest tile with a
+        // smaller value on the member's own scale (value(), not the field: an approach map lifts it), by
+        // integer Dijkstra over at most detourNodeLimit expanded nodes, as A* cannot aim at the nearest of
+        // many goals. A failed search, too, waits detourCommitTicks before the next one.
+        bool startDetour(std::size_t i, TilePos blocked) {
+            const Member& member = members[i];
+            MemberOrderTask& task = *member.task;
+            const TilePos from = member.unit->tile;
+            // A cut off member rates its tile on the field (rate), so its goal is a tile lower on the field.
+            const auto valueOf = [&](TilePos tile) {
+                return member.cutOff ? field.fieldValue(tile) : field.value(i, tile);
+            };
+            const std::int64_t width = world.m_terrain.width();
+            const Passability passability = world.passabilityOf(member.unit->type);
+            const data::StepTicks ticks = world.m_unitDefinitions.stepTicksOf(member.unit->type);
+            const auto key = [width](TilePos tile) { return std::int64_t{tile.y} * width + tile.x; };
+            const auto tileOf = [width](std::int64_t at) {
+                return TilePos{static_cast<std::int32_t>(at % width), static_cast<std::int32_t>(at / width)};
+            };
+            struct Seen {
+                std::uint32_t cost;
+                std::int64_t parent; // -1 at the start
+                bool closed;
+            };
+            std::map<std::int64_t, Seen> seen{{key(from), {0, -1, false}}};
+            using Open = std::pair<std::uint32_t, std::int64_t>; // ties go to the lower tile index
+            std::priority_queue<Open, std::vector<Open>, std::greater<>> open;
+            open.emplace(0, key(from));
+            task.detourBlock = blocked;
+            task.detourRoute.clear();
+            task.detourEndTick = world.m_tick + rules.detourCommitTicks;
+            for (std::uint32_t expanded = 0; !open.empty() && expanded < rules.detourNodeLimit;) {
+                const auto [cost, at] = open.top();
+                open.pop();
+                Seen& node = seen.at(at);
+                if (node.closed) {
+                    continue;
+                }
+                node.closed = true;
+                ++expanded;
+                const TilePos tile = tileOf(at);
+                if (tile != from && valueOf(tile) < member.value) {
+                    for (std::int64_t k = at; k != -1; k = seen.at(k).parent) {
+                        task.detourRoute.push_back(tileOf(k));
+                    }
+                    std::ranges::reverse(task.detourRoute);
+                    return true;
+                }
+                for (std::int32_t d = 0; d < kDirectionCount; ++d) {
+                    const auto direction = static_cast<Direction>(d);
+                    const TilePos to = neighbour(tile, direction);
+                    if ((isDiagonal(direction) ? ticks.diagonal : ticks.straight) == 0 ||
+                        !world.m_occupancy.contains(to) ||
+                        !world.m_passability.passable(to.x, to.y, passability) ||
+                        (isDiagonal(direction) && !world.m_passability.canStepDiagonal(tile, to)) ||
+                        to == blocked || strangerAt(member, to)) {
+                        continue;
+                    }
+                    const std::uint32_t next = cost + (isDiagonal(direction) ? kFlowDiagonal : kFlowStraight);
+                    const auto [it, fresh] = seen.try_emplace(key(to), Seen{next, at, false});
+                    if (fresh || (!it->second.closed && next < it->second.cost)) {
+                        it->second = {next, at, false};
+                        open.emplace(next, key(to));
+                    }
+                }
+            }
+            return false;
+        }
+
         void execute(std::size_t i) {
             const Member& member = members[i];
             Unit& unit = *member.unit;
             if (member.plan == unit.tile) {
-                if (std::holds_alternative<WalkAction>(unit.action)) {
+                auto* walk = std::get_if<WalkAction>(&unit.action);
+                if (member.waitOn) {
+                    // The same wait goes on, its interaction state with it; a stranger's exchange reads it.
+                    const auto code = static_cast<std::uint8_t>(*member.waitOn);
+                    if (walk == nullptr || walk->routeIndex >= walk->route.size() ||
+                        walk->route[walk->routeIndex] != code) {
+                        unit.action = flowWalk(*member.waitOn);
+                        world.stand(unit);
+                    }
+                } else if (walk != nullptr) {
                     unit.action = StayAction{};
                     world.stand(unit);
                 }
@@ -378,7 +535,7 @@ namespace kr::sim {
                         .group = group,
                         .field = *field,
                         .diagonals = diagonals,
-                        .noReturn = groupRules().flow.noReturnTicks,
+                        .rules = groupRules().flow,
                         .members = std::vector<FlowPhase::Member>(group.members.size()),
                         .executed = {}};
         phase.run();
