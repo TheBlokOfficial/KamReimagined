@@ -16,6 +16,9 @@
 - F5 i F7 równolegle w osobnych worktree i gałęziach (`feat/sim-flow-swap`, `feat/sim-flow-done`): F7 nie dotyka
   `flow_phase.cpp`. Mapa slotu po korytarzu zmienia `towards()` w `flow_phase.cpp`, więc idzie po F5 jako osobny
   wycinek (F7b).
+- Środowisko gotowe: źródła zależności w `/home/user/deps/*-src` (yyjson, stb i Catch2 z `git clone` po tagu lub
+  commicie, bo proxy zwraca 403 na archiwa GitHuba), skrypt `/home/user/deps/configure.sh`, nagłówki X11 z apt.
+  Na `1f3de7a`: 703/703, w tym 136 pominiętych bez danych gry (`KR_KAM_REMAKE_DIR`).
 
 ## Odłożone
 
