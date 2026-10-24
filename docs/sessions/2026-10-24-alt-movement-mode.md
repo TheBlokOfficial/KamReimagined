@@ -17,3 +17,4 @@
 - Rozmiar wycinków (użytkownik, sesja 31): każdy wycinek agenta do ~120k tokenów kontekstu; większe dzielić.
 
 ## Odłożone
+- Linux: `tests/core/state_hasher_test.cpp:25` i `archive_test.cpp:50` — `static_assert` z `long` nie przechodzi pod GCC/Linux (`int64_t` = `long`); MinGW OK. Build z `-k 0`.
