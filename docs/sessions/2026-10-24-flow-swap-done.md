@@ -45,6 +45,9 @@
   testy przekątnej, dowódcy i zapisu-odczytu. Test „swoi się nie pchają” pominięty: przed F6 obcy nie pcha członka
   `Flow` (kroki fazy nie idą przez `tryPush`). Diff poprawki obejrzany; 714/714. Scalenie `feat/sim-flow-swap`
   (`18d4bf3`).
+- F7b (`b853acb` na `feat/sim-flow-slot-corridor`): cel osiągalny z części strefy tylko drogą przez korytarz trzyma
+  mapę po korytarzu (bloki 8×8, tylko dla takich celów), `value()` i `towards()` ją czytają; ADR-0013 pkt 7 +1 zdanie.
+  Mapy są pochodne (pamięć podręczna pól), bez zapisu. 715/715. W review: skalowanie pamięci przy wielu odciętych celach.
 
 ## Odłożone
 
