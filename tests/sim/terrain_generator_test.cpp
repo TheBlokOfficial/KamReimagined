@@ -79,7 +79,7 @@ namespace {
                 ++size;
                 const std::int32_t x = at % vw;
                 const std::int32_t y = at / vw;
-                for (const auto [dx, dy] :
+                for (const auto& [dx, dy] :
                      {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
                     const std::int32_t nx = x + dx;
                     const std::int32_t ny = y + dy;
@@ -120,7 +120,7 @@ namespace {
                 bool grass = true;
                 int lo = 255;
                 int hi = 0;
-                for (const auto [cx, cy] : corners) {
+                for (const auto& [cx, cy] : corners) {
                     grass = grass && terrain.kindAt(cx, cy) == TerrainKind::Grass;
                     lo = std::min(lo, int{terrain.heightAt(cx, cy)});
                     hi = std::max(hi, int{terrain.heightAt(cx, cy)});

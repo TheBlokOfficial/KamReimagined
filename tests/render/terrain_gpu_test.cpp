@@ -474,7 +474,8 @@ TEST_CASE("generated world with the full KaM style: no cracks and mixed kinds", 
         for (std::int32_t x = 52; x < 76; ++x) {
             layered += kr::render::computedTileLook(view, style, x, y, 1).layers[0].kind != 0 ? 1 : 0;
             std::set<std::uint8_t> distinct;
-            for (const auto [dx, dy] : {std::pair{0, 0}, std::pair{1, 0}, std::pair{1, 1}, std::pair{0, 1}}) {
+            for (const auto& [dx, dy] :
+                 {std::pair{0, 0}, std::pair{1, 0}, std::pair{1, 1}, std::pair{0, 1}}) {
                 distinct.insert(view.kinds[static_cast<std::size_t>((y + dy) * view.vertexWidth() + x + dx)]);
             }
             threeOrMoreKinds += distinct.size() >= 3 ? 1 : 0;

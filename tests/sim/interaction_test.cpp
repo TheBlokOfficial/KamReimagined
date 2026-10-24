@@ -202,7 +202,7 @@ TEST_CASE("Walkers meeting head-on exchange in the tick after agreeing", "[sim][
     CHECK(walkOf(world, west).interactionCount == 5); // agreeing does not count
 
     tick(world, 1);
-    for (const auto [id, next] : {std::pair{west, TilePos{3, 2}}, std::pair{east, TilePos{2, 2}}}) {
+    for (const auto& [id, next] : {std::pair{west, TilePos{3, 2}}, std::pair{east, TilePos{2, 2}}}) {
         const Unit& unit = unitOf(world, id);
         CHECK(unit.next == next);
         CHECK(unit.step == 1);
