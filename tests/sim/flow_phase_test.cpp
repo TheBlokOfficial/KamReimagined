@@ -5,6 +5,7 @@
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -233,6 +234,94 @@ TEST_CASE("Flow phase: a member cut off from its target by water does not hold b
         INFO("cut off member " << i);
         CHECK(world.units().get(group.members[i])->tile != starts[i]);
     }
+}
+
+namespace {
+
+    constexpr TilePos kWallTarget{28, 14};
+
+    // F7: a wall through the formation ordered to kWallTarget, tiles 25 and 26 of rows 0..lastRow, its end
+    // beyond the margin and inside the corridor.
+    World wallWorld(std::int32_t lastRow) {
+        Terrain terrain(64, 64);
+        for (std::int32_t y = 0; y <= lastRow; ++y) {
+            terrain.setVertexKind(26, y, kr::sim::TerrainKind::Abyss);
+        }
+        World world = makeWorld(std::move(terrain));
+        REQUIRE_FALSE(world.passability().passable(25, lastRow, kr::sim::Passability::Walk));
+        REQUIRE(world.passability().passable(25, lastRow + 1, kr::sim::Passability::Walk));
+        return world;
+    }
+
+    // Per slot: an exchange of targets keeps each slot's target. Some member starts west of the wall with
+    // its target east of it.
+    std::vector<TilePos> wallTargets(const World& world, const Group& group) {
+        std::vector<TilePos> targets;
+        bool crosses = false;
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            const Unit& unit = *world.units().get(group.members[i]);
+            targets.push_back(std::get<kr::sim::MemberOrderTask>(unit.task).orderTile);
+            crosses = crosses || (unit.tile.x < 25 && targets.back().x > 26);
+        }
+        REQUIRE(crosses);
+        return targets;
+    }
+
+    // The order ends with every member on its target, not by the stall rule.
+    void walkRoundWall(World& world, const Group& group, const std::vector<TilePos>& targets, int ticks) {
+        for (int tick = 1; tick <= ticks && group.order != GroupOrder::None; ++tick) {
+            world.tick();
+        }
+        REQUIRE(group.order == GroupOrder::None);
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            INFO("slot " << i);
+            const Unit& unit = *world.units().get(group.members[i]);
+            CHECK(unit.tile == targets[i]);
+            CHECK_FALSE(unit.isStepping());
+        }
+    }
+
+}
+
+// F7: the members start west of the wall, some with targets east of it, which their slot maps reach only by
+// a path out of the arrival zone. Each follows the approach map of its target's side out of the zone, round
+// the wall and back. The arrival zone ends at row 16.
+TEST_CASE("Flow phase: members cut off by a wall in the formation walk round it beyond the margin",
+          "[sim][group][flow]") {
+    World world = wallWorld(20);
+    const EntityId<Group> id = insertBlock(world, {20, 14}, 8, 8);
+    REQUIRE(world.orderGroupWalk(id, kWallTarget, Direction::N, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    walkRoundWall(world, group, wallTargets(world, group), 1500);
+}
+
+// Review of F7: one approach map per side of the wall, not one per target, so 64 members cost no more maps.
+TEST_CASE("Flow phase: 64 members cut off by a wall in the formation walk round it", "[sim][group][flow]") {
+    World world = wallWorld(28); // eight rows deep: the arrival zone ends at row 23
+    const EntityId<Group> id = insertBlock(world, {16, 14}, 64, 8);
+    REQUIRE(world.orderGroupWalk(id, kWallTarget, Direction::N, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    walkRoundWall(world, group, wallTargets(world, group), 4000);
+}
+
+TEST_CASE("Flow phase: a save on the way round the wall continues to the same hashes", "[sim][group][flow]") {
+    World world = wallWorld(20);
+    const EntityId<Group> id = insertBlock(world, {20, 14}, 8, 8);
+    REQUIRE(world.orderGroupWalk(id, kWallTarget, Direction::N, OrderSource::Player));
+    for (int tick = 0; tick < 100; ++tick) {
+        world.tick();
+    }
+    REQUIRE(world.groups().get(id)->order != GroupOrder::None);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == kr::core::ReadError::None);
+    REQUIRE(stateHash(loaded) == stateHash(world));
+    for (int tick = 0; tick < 1500 && world.groups().get(id)->order != GroupOrder::None; ++tick) {
+        world.tick();
+        loaded.tick();
+        INFO("tick " << tick);
+        REQUIRE(stateHash(loaded) == stateHash(world));
+    }
+    CHECK(world.groups().get(id)->order == GroupOrder::None);
 }
 
 // Strangers are F6's; here only robustness: a unit outside the group standing in the corridor leaves the

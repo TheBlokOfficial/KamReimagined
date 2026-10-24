@@ -221,16 +221,17 @@ namespace kr::sim {
             return !parent.has_value();
         }
 
-        // The value of `to` for member `i` stepping from `from`, on the scale of `from`: the field outside
-        // the arrival zone, the slot map inside, which a member in the zone does not leave (ADR-0013 pkt 7).
-        // value() alone mixes the two at the zone's edge, where the slot map may exceed the field.
+        // The value of `to` for member `i` stepping from `from`, on the scale of `from`: the field where the
+        // slot map does not cover `from`, else the slot map, which a member does not leave (ADR-0013 pkt 7).
+        // value() alone mixes the two at the zone's edge, where the slot map may exceed the field. A slot
+        // map covering the corridor leads its member out of the zone and back, round a wall say.
         // A member whose own slot map does not reach its tile (its target is cut off from it, by water in
         // the zone say) would never move or yield, so it follows the field and may leave the zone.
         [[nodiscard]] std::uint32_t towards(std::size_t i, TilePos from, TilePos to) const noexcept {
-            if (field.value(i, from) == kFlowUnreachable || !field.inArrivalZone(from)) {
+            if (field.value(i, from) == kFlowUnreachable || !field.slotMapCovers(i, from)) {
                 return field.fieldValue(to);
             }
-            return field.inArrivalZone(to) ? field.value(i, to) : kFlowUnreachable;
+            return field.slotMapCovers(i, to) ? field.value(i, to) : kFlowUnreachable;
         }
 
         // Review R5: tiles are swapped only when the partner fares no worse on the member's tile, so with the

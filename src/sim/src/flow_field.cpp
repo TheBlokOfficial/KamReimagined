@@ -160,45 +160,76 @@ namespace kr::sim {
         const auto zoneWidth = static_cast<std::size_t>(m_zone.x1 - m_zone.x0);
         const std::size_t zoneArea = zoneWidth * static_cast<std::size_t>(m_zone.y1 - m_zone.y0);
         m_slotMaps.assign(in.targets.size() * zoneArea, kFlowUnreachable);
-        std::vector<Block> wide; // the corridor again, for a target only a path out of the zone reaches
+        m_approach.assign(in.targets.size(), {});
+        m_approachMaps.clear();
+        std::array<std::uint32_t, 64> unreachable{};
+        unreachable.fill(kFlowUnreachable);
+        const auto zoneAt = [&](std::size_t target, TilePos tile) {
+            return m_slotMaps[target * zoneArea + static_cast<std::size_t>(tile.y - m_zone.y0) * zoneWidth +
+                              static_cast<std::size_t>(tile.x - m_zone.x0)];
+        };
+        // A target of each zone component found so far, and its approach map or kNone. A slot map is finite
+        // exactly on its target's component, as the zone-limited spread is the flood fill.
+        std::vector<std::pair<std::size_t, std::uint32_t>> components;
         for (std::size_t target = 0; target < in.targets.size(); ++target) {
             std::uint32_t* const values = m_slotMaps.data() + target * zoneArea;
-            const auto inZone = [&](TilePos tile) -> std::uint32_t* {
-                return contains(m_zone, tile)
-                           ? values + static_cast<std::size_t>(tile.y - m_zone.y0) * zoneWidth +
-                                 static_cast<std::size_t>(tile.x - m_zone.x0)
-                           : nullptr;
-            };
-            spread(map, in.passability, std::span(&in.targets[target], 1), inZone);
-
-            // A wall inside the formation can leave the way round beyond the margin. A tile the field
-            // reaches but the zone-limited map does not would trap the member there, as the phase never
-            // leaves the zone's scale: spread over the whole corridor and keep the zone's values.
+            spread(map, in.passability, std::span(&in.targets[target], 1),
+                   [&](TilePos tile) -> std::uint32_t* {
+                       return contains(m_zone, tile)
+                                  ? values + static_cast<std::size_t>(tile.y - m_zone.y0) * zoneWidth +
+                                        static_cast<std::size_t>(tile.x - m_zone.x0)
+                                  : nullptr;
+                   });
+            Approach& approach = m_approach[target];
+            for (std::size_t i = 0; i < zoneArea; ++i) {
+                approach.offset =
+                    values[i] != kFlowUnreachable ? std::max(approach.offset, values[i]) : approach.offset;
+            }
+            const auto same = std::ranges::find_if(components, [&](const auto& component) {
+                return zoneAt(component.first, in.targets[target]) != kFlowUnreachable;
+            });
+            if (same != components.end()) {
+                approach.map = same->second;
+                continue;
+            }
+            // A wall inside the formation can leave the way round beyond the margin. A zone tile the field
+            // reaches but the component does not would trap a member there: the approach map leads it over
+            // the corridor back into its target's component.
+            components.emplace_back(target, kNone);
+            std::vector<TilePos> sources;
             bool cutOff = false;
-            for (std::int32_t y = m_zone.y0; y < m_zone.y1 && !cutOff; ++y) {
-                for (std::int32_t x = m_zone.x0; x < m_zone.x1 && !cutOff; ++x) {
-                    cutOff = *inZone({x, y}) == kFlowUnreachable && fieldValue({x, y}) != kFlowUnreachable;
+            for (std::int32_t y = m_zone.y0; y < m_zone.y1; ++y) {
+                for (std::int32_t x = m_zone.x0; x < m_zone.x1; ++x) {
+                    if (zoneAt(target, {x, y}) != kFlowUnreachable) {
+                        sources.push_back({x, y});
+                    } else {
+                        cutOff = cutOff || fieldValue({x, y}) != kFlowUnreachable;
+                    }
                 }
             }
             if (!cutOff) {
                 continue;
             }
-            wide = m_field;
-            for (Block& block : wide) {
-                block.values.fill(kFlowUnreachable);
-            }
-            spread(map, in.passability, std::span(&in.targets[target], 1),
-                   [&](TilePos tile) -> std::uint32_t* {
-                       const std::uint32_t block = blockAt(tile);
-                       return block != kNone && ((wide[block].corridor >> bitOf(tile)) & 1U) != 0
-                                  ? &wide[block].values[bitOf(tile)]
-                                  : nullptr;
-                   });
+            const std::size_t first = m_approachMaps.size();
+            m_approachMaps.resize(first + m_field.size(), unreachable);
+            spread(map, in.passability, sources, [&](TilePos tile) -> std::uint32_t* {
+                return inCorridor(tile) ? &m_approachMaps[first + blockAt(tile)][bitOf(tile)] : nullptr;
+            });
+            // Kept only if it reaches such a tile: a river with no crossing in the corridor needs none.
+            bool reaches = false;
             for (std::int32_t y = m_zone.y0; y < m_zone.y1; ++y) {
                 for (std::int32_t x = m_zone.x0; x < m_zone.x1; ++x) {
-                    *inZone({x, y}) = wide[blockAt({x, y})].values[bitOf({x, y})];
+                    reaches = reaches ||
+                              (zoneAt(target, {x, y}) == kFlowUnreachable &&
+                               m_approachMaps[first + blockAt({x, y})][bitOf({x, y})] != kFlowUnreachable);
                 }
             }
+            if (!reaches) {
+                m_approachMaps.resize(first);
+                continue;
+            }
+            approach.map = static_cast<std::uint32_t>(first / m_field.size());
+            components.back().second = approach.map;
         }
     }
 
@@ -241,15 +272,33 @@ namespace kr::sim {
         return inCorridor(tile) ? m_field[blockAt(tile)].values[bitOf(tile)] : kFlowUnreachable;
     }
 
+    bool FlowField::slotMapCovers(std::size_t slot, TilePos tile) const noexcept {
+        return slot < m_slotTarget.size() && m_slotTarget[slot] != kNone &&
+               (inArrivalZone(tile) || m_approach[m_slotTarget[slot]].map != kNone);
+    }
+
     std::uint32_t FlowField::value(std::size_t slot, TilePos tile) const noexcept {
-        if (slot >= m_slotTarget.size() || m_slotTarget[slot] == kNone || !inArrivalZone(tile)) {
+        if (!slotMapCovers(slot, tile)) {
             return fieldValue(tile);
         }
-        const auto zoneWidth = static_cast<std::size_t>(m_zone.x1 - m_zone.x0);
-        const auto zoneHeight = static_cast<std::size_t>(m_zone.y1 - m_zone.y0);
-        return m_slotMaps[(m_slotTarget[slot] * zoneHeight + static_cast<std::size_t>(tile.y - m_zone.y0)) *
-                              zoneWidth +
-                          static_cast<std::size_t>(tile.x - m_zone.x0)];
+        const Approach approach = m_approach[m_slotTarget[slot]];
+        if (inArrivalZone(tile)) {
+            const auto zoneWidth = static_cast<std::size_t>(m_zone.x1 - m_zone.x0);
+            const auto zoneHeight = static_cast<std::size_t>(m_zone.y1 - m_zone.y0);
+            const std::uint32_t value =
+                m_slotMaps[(m_slotTarget[slot] * zoneHeight + static_cast<std::size_t>(tile.y - m_zone.y0)) *
+                               zoneWidth +
+                           static_cast<std::size_t>(tile.x - m_zone.x0)];
+            if (value != kFlowUnreachable || approach.map == kNone) {
+                return value;
+            }
+        }
+        // Off the target's component: the approach lifted above the whole slot map, so that entering the
+        // component always lowers the value and the order's potential (ADR-0013 pkt 12) stays monotone.
+        const std::uint32_t value =
+            inCorridor(tile) ? m_approachMaps[approach.map * m_field.size() + blockAt(tile)][bitOf(tile)]
+                             : kFlowUnreachable;
+        return value == kFlowUnreachable ? value : value + approach.offset;
     }
 
     const FlowField* World::flowField(EntityId<Group> id) const {
