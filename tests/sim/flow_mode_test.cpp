@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -207,6 +208,20 @@ TEST_CASE("Flow: the mode and the flow state replay after a save and a load", "[
     for (const MemberOrderTask& bad : {offRoute, offEntered, offBlock}) {
         Bytes offMap = original;
         splice(offMap, recordOf(*task), recordOf(bad));
+        World target = makeWorld(MovementMode::Standard);
+        const std::uint64_t before = stateHash(target);
+        CHECK(kr::sim::loadWorld(offMap, target) == ReadError::InvalidValue);
+        CHECK(stateHash(target) == before);
+    }
+
+    // The start rectangle's corners are on the map too: the corridor adds one to the far corner.
+    Group offStartMax = flowGroup;
+    offStartMax.flowStartMax = {std::numeric_limits<std::int32_t>::max(), 10};
+    Group offStartMin = flowGroup;
+    offStartMin.flowStartMin = {-1, 10};
+    for (const Group& bad : {offStartMax, offStartMin}) {
+        Bytes offMap = original;
+        splice(offMap, recordOf(group), recordOf(bad));
         World target = makeWorld(MovementMode::Standard);
         const std::uint64_t before = stateHash(target);
         CHECK(kr::sim::loadWorld(offMap, target) == ReadError::InvalidValue);

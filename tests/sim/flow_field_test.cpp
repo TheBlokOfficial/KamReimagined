@@ -182,6 +182,34 @@ TEST_CASE("Flow field: a slot map has no local minimum behind an obstacle", "[si
     }
 }
 
+TEST_CASE("Flow field: a slot map reaches a target the way round a wall leaves the arrival zone",
+          "[sim][group][flow]") {
+    // The target (8, 8) has the zone x 6..10, y 6..10. Two walls close row 9 from x 6 to 11, so the only
+    // ways to the target run through x <= 5 or x >= 12: outside the zone.
+    World world = makeWorld();
+    REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 8, 9).empty());  // wall x 6..8, y 9
+    REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 11, 9).empty()); // wall x 9..11, y 9
+    const std::vector<World::MemberPlacement> placements{{kSoldier, {8, 14}, 100}};
+    const EntityId<Group> id = world.insertGroup(0, Direction::N, 1, placements);
+    REQUIRE_FALSE(id.empty());
+    REQUIRE(world.orderGroupWalk(id, {8, 8}, Direction::N, OrderSource::Player));
+    const FlowField* field = world.flowField(id);
+    REQUIRE(field != nullptr);
+    REQUIRE(targetOf(world, *world.groups().get(id), 0) == TilePos{8, 8});
+    REQUIRE(field->inArrivalZone({6, 10}));
+    REQUIRE_FALSE(field->inArrivalZone({5, 10}));
+
+    // Below the wall the field is finite, so the slot map must be too, and it falls along the way out.
+    REQUIRE(field->fieldValue({8, 10}) != kFlowUnreachable);
+    const std::uint32_t value = field->value(0, {8, 10});
+    CHECK(value != kFlowUnreachable);
+    CHECK(value > 20); // more than the straight distance through the wall
+    CHECK(field->value(0, {7, 10}) < value);
+    CHECK(field->value(0, {6, 10}) < field->value(0, {7, 10}));
+    CHECK(field->value(0, {8, 9}) == kFlowUnreachable); // the wall itself
+    CHECK(field->value(0, {8, 8}) == 0);
+}
+
 TEST_CASE("Flow field: a house built in the corridor changes the next read", "[sim][group][flow]") {
     World world = makeWorld();
     const std::vector<World::MemberPlacement> placements{{kSoldier, {8, 14}, 100}};

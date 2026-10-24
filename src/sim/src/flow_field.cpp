@@ -160,15 +160,45 @@ namespace kr::sim {
         const auto zoneWidth = static_cast<std::size_t>(m_zone.x1 - m_zone.x0);
         const std::size_t zoneArea = zoneWidth * static_cast<std::size_t>(m_zone.y1 - m_zone.y0);
         m_slotMaps.assign(in.targets.size() * zoneArea, kFlowUnreachable);
+        std::vector<Block> wide; // the corridor again, for a target only a path out of the zone reaches
         for (std::size_t target = 0; target < in.targets.size(); ++target) {
             std::uint32_t* const values = m_slotMaps.data() + target * zoneArea;
+            const auto inZone = [&](TilePos tile) -> std::uint32_t* {
+                return contains(m_zone, tile)
+                           ? values + static_cast<std::size_t>(tile.y - m_zone.y0) * zoneWidth +
+                                 static_cast<std::size_t>(tile.x - m_zone.x0)
+                           : nullptr;
+            };
+            spread(map, in.passability, std::span(&in.targets[target], 1), inZone);
+
+            // A wall inside the formation can leave the way round beyond the margin. A tile the field
+            // reaches but the zone-limited map does not would trap the member there, as the phase never
+            // leaves the zone's scale: spread over the whole corridor and keep the zone's values.
+            bool cutOff = false;
+            for (std::int32_t y = m_zone.y0; y < m_zone.y1 && !cutOff; ++y) {
+                for (std::int32_t x = m_zone.x0; x < m_zone.x1 && !cutOff; ++x) {
+                    cutOff = *inZone({x, y}) == kFlowUnreachable && fieldValue({x, y}) != kFlowUnreachable;
+                }
+            }
+            if (!cutOff) {
+                continue;
+            }
+            wide = m_field;
+            for (Block& block : wide) {
+                block.values.fill(kFlowUnreachable);
+            }
             spread(map, in.passability, std::span(&in.targets[target], 1),
                    [&](TilePos tile) -> std::uint32_t* {
-                       return contains(m_zone, tile)
-                                  ? values + static_cast<std::size_t>(tile.y - m_zone.y0) * zoneWidth +
-                                        static_cast<std::size_t>(tile.x - m_zone.x0)
+                       const std::uint32_t block = blockAt(tile);
+                       return block != kNone && ((wide[block].corridor >> bitOf(tile)) & 1U) != 0
+                                  ? &wide[block].values[bitOf(tile)]
                                   : nullptr;
                    });
+            for (std::int32_t y = m_zone.y0; y < m_zone.y1; ++y) {
+                for (std::int32_t x = m_zone.x0; x < m_zone.x1; ++x) {
+                    *inZone({x, y}) = wide[blockAt({x, y})].values[bitOf({x, y})];
+                }
+            }
         }
     }
 
@@ -224,7 +254,11 @@ namespace kr::sim {
 
     const FlowField* World::flowField(EntityId<Group> id) const {
         const Group* group = m_groups.get(id);
-        if (group == nullptr || m_movementMode != MovementMode::Flow || group->members.empty()) {
+        if (group == nullptr) {
+            m_flowFields.erase(id.slot); // the slot's group is gone; a new one there starts from nothing
+            return nullptr;
+        }
+        if (m_movementMode != MovementMode::Flow || group->members.empty()) {
             return nullptr;
         }
         std::vector<std::optional<TilePos>> targets;

@@ -148,7 +148,9 @@ namespace kr::sim {
                                                 return terrain.containsTile(reservation.tile.x,
                                                                             reservation.tile.y);
                                             }) &&
-                        laneOnMap(terrain, group) && tilesOnMap(terrain, group.flowRoute);
+                        laneOnMap(terrain, group) && tilesOnMap(terrain, group.flowRoute) &&
+                        terrain.containsTile(group.flowStartMin.x, group.flowStartMin.y) &&
+                        terrain.containsTile(group.flowStartMax.x, group.flowStartMax.y);
                 for (const EntityId<Unit> member : group.members) {
                     const Unit* unit = units.get(member);
                     if (!valid || unit == nullptr || unit->group != id || unit->owner != group.owner ||
