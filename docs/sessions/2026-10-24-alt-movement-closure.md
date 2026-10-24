@@ -48,6 +48,7 @@
 
 - Sesja 32 na gałęzi sesji 31: `claude/funny-turing-2tyiji` przesunięta na `claude/ecstatic-ramanujan-bxk364`.
 - Tryb ruchu ma być widoczny w tytule okna.
+- Poprawka kary za jednostki w A* (niżej, Otwarte) w następnej sesji, nie w tej.
 
 ## Otwarte
 
@@ -67,17 +68,49 @@
 - Oba tryby: obcy, który nie umie chodzić, stojący na dokładnym celu dowódcy blokuje rozkaz bez końca — porównać
   z Remake'iem.
 - Pamięć podręczna masek pasów ma jeden wpis: przeplanowania na przemian dla dwóch grup budują maski za każdym razem.
+- Test w grze (użytkownik, oddział 100 = 10×10, trzy okna: Remake r16397, standard, alternative, 165 FPS — wydajność
+  wykluczona): test 1 (dowódca na ostatnią linię + obrót 180°) Remake gorzej, standard = alternative; test 2 (cel
+  w rogu, obrót w dół) Remake = alternative, standard się miota; test 3 (cel w środku, obrót na skos) Remake
+  najszybciej, alternative chwilę, standard dłużej. Standard nie wypada jak Remake.
+- **Błąd wierności (oba tryby):** `unitPenalty` (`src/sim/src/pathfinder.cpp:51-66`) liczy jednostkę jako stojącą,
+  gdy jej akcja nie jest `WalkAction`; Remake traktuje wojownika z rozkazem w kolejce (`fNextOrder <> woNone`) jak
+  idącego ([pathfinding.md](../research/kam-remake/pathfinding.md) wiersz 36). U nas `Unit::pending`
+  (`unit.hpp:219`) jest pomijany, więc dowódca i członkowie zaraz po rozkazie płacą +15 za każdego członka:
+  dowódca obchodzi oddział (test 1: w Remake'u idzie przez środek), trasy członków omijają się już przy planowaniu.
 - Do decyzji użytkownika: czy P2 (pkt 6) i dowódca na celu (pkt 11) wchodzą też do trybu `standard`.
 
 ## Następne sesje
 
-1. **Ocena trybu alternatywnego w grze** (użytkownik, po merge do `main`): `--movement-mode alternative`, tryb
+1. **Ruch standardowy wierny Remake'owi** (sesja 33, przed walką): poprawka `unitPenalty` z rozkazem w kolejce, test,
+   powtórka testów 1–3 użytkownika obok Remake'a. Jeśli standard nadal miota się bardziej niż Remake: przegląd reszty
+   mechanizmów ruchu względem Remake'a (przepychanie i wymiany w szyku, koniec rozkazu) oraz sprawdzenie, czy research
+   ruchu nie opisał kodu nowszego niż r16397 (sekcja `KaM Remake Beta r_____` w `Changelog.txt` kopii).
+   Start: ten raport, brief niżej.
+2. **Ocena trybu alternatywnego w grze** (użytkownik, po merge do `main`): `--movement-mode alternative`, tryb
    w tytule okna. Uwagi z gry → sesja poprawek trybu; wtedy też zator F6 × W2 i R4 przy 90°.
    Start: ten raport, [ADR-0012](../decisions/0012-alternative-movement-mode.md).
-2. **Walka, część 2** (C1a, C2a od nowa): według [roadmapy](../roadmap.md) i
+3. **Walka, część 2** (C1a, C2a od nowa): według [roadmapy](../roadmap.md) i
    [raportu sesji 29](2026-10-24-combat-impl-1.md).
+
+## Następne briefy
+
+### Kara za jednostkę z rozkazem w kolejce
+
+```
+Agent: stack:implementer, model opus
+Goal: odtworzyć Remake'owe PathfindingShouldAvoid: wojownik z rozkazem w kolejce nie jest karany w A* jak stojący
+  (+15), także w trybie standard; dowódca po rozkazie grupy idzie przez własny oddział jak w Remake'u.
+Read: src/sim/src/pathfinder.cpp:45-66; src/sim/include/kr/sim/unit.hpp:120-235 (PendingOrder, pending);
+  docs/research/kam-remake/pathfinding.md:23-36; docs/research/kam-remake/group-orders.md:24, 70-71; miejsce
+  ustawiania `pending` przy rozkazie grupy w src/sim/src/group_order.cpp (grep `pending =`).
+Constraints: tylko ta reguła; zmiana trajektorii Standard zamierzona (poligon `standard` przestaje być równy bazie
+  c2ceea1 — nowa baza po commicie); test w tests/sim: dowódca grupy 10×10 z rozkazem na tył oddziału liczy trasę
+  przez członków (długość trasy = prosta), jednostka bez rozkazu nadal karana; determinizm; `check` jak w kontrakcie.
+Done when: test pada przed i przechodzi po zmianie; pełny ctest zielony; krótki przebieg poligonu std przed/po
+  w raporcie (done, P/E/S) w odpowiedzi.
+```
 
 ## Stan
 
-- branch: `claude/funny-turing-2tyiji` (wypchnięta; zawiera całą gałąź sesji 31 i `main`); niezacommitowane zmiany:
-  nie; checks: build Linux Debug (bez `-Werror`), `ctest -E kr_core_tests` 665/665; pełny `check` nie uruchamiany.
+- branch: `claude/funny-turing-2tyiji` (wypchnięta; `main` = `3e18054`, gałąź o commity dokumentacji dalej — do
+  scalenia fast-forwardem); niezacommitowane zmiany: nie; checks: build Linux Debug (bez `-Werror`), `ctest -E kr_core_tests` 665/665; pełny `check` nie uruchamiany.

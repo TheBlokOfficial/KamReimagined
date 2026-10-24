@@ -2,12 +2,14 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (33): implementacja walki, część 2
+## Następna sesja (33): ruch standardowy wierny Remake'owi
 
-Przed nią użytkownik scala gałąź `claude/funny-turing-2tyiji` (sesje 30–32, tryb ruchu alternatywnego) do `main`
-i ocenia tryb w grze. Stan po sesji 32 ([raport](sessions/2026-10-24-alt-movement-closure.md)):
-[ADR-0012](decisions/0012-alternative-movement-mode.md) zaimplementowany, przejrzany, przetestowany i zmierzony; pasy F6
-wyłączone flagą (zator z zamianami W2 przy n=60). Uwagi z gry trafiają do osobnej sesji poprawek trybu.
+Stan po sesji 32 ([raport](sessions/2026-10-24-alt-movement-closure.md)): tryb ruchu alternatywnego na `main`
+([ADR-0012](decisions/0012-alternative-movement-mode.md), pasy F6 wyłączone). Test użytkownika w grze (100 jednostek,
+obok Remake'a r16397): tryb standardowy miota się bardziej niż Remake. Znaleziony błąd wierności w obu trybach: kara A*
+za jednostkę pomija rozkaz w kolejce (raport, Otwarte). Plan: poprawka i test (brief w raporcie), powtórka testów
+użytkownika; gdy różnica zostaje, przegląd reszty mechanizmów ruchu względem Remake'a i wersji kodu researchu (r16397).
+Potem walka, część 2.
 
 ## Walka, część 2
 
