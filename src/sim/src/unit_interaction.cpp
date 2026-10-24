@@ -348,7 +348,7 @@ namespace kr::sim {
     World::InteractionResult World::tryPush(InteractionContext& context) {
         Unit& opponent = *context.opponent;
         if (context.highest < m_unitDefinitions.interaction.push || !isPushable(opponent) ||
-            enemyBlocksPush(opponent)) {
+            enemyBlocksPush(opponent) || flowGroupmates(context.unit, opponent)) {
             return InteractionResult::Pass;
         }
         const data::AlternativeRules alternative = groupRules().alternative;
@@ -699,7 +699,15 @@ namespace kr::sim {
             (isDiagonal(direction) && !m_vertexOccupancy.canCross(unit.tile, target))) {
             return true;
         }
+        beginExchange(id, unit, walk, ticks, partnerId, *partner, *theirs, partnerTotal, direction);
+        return true;
+    }
+
+    void World::beginExchange(EntityId<Unit> id, Unit& unit, WalkAction& walk, std::uint16_t ticks,
+                              EntityId<Unit> partnerId, Unit& partner, WalkAction& theirs,
+                              std::uint16_t partnerTicks, Direction direction) noexcept {
         const TilePos from = unit.tile;
+        const TilePos target = neighbour(from, direction);
         // The partner's step 0 advances in its own update later in this tick.
         const auto begin = [](Unit& stepper, WalkAction& steps, Direction way, std::uint16_t total) {
             stepper.direction = way;
@@ -711,14 +719,17 @@ namespace kr::sim {
             steps.status = InteractionStatus::None;
         };
         begin(unit, walk, direction, ticks);
-        begin(*partner, *theirs, back, partnerTotal);
+        begin(partner, theirs, opposite(direction), partnerTicks);
         m_occupancy.place(target, id.slot);
         m_occupancy.place(from, partnerId.slot);
         if (isDiagonal(direction)) {
             m_vertexOccupancy.enter(from, target);
             m_vertexOccupancy.enter(target, from);
         }
-        return true;
+    }
+
+    bool World::flowGroupmates(const Unit& unit, const Unit& other) const noexcept {
+        return m_movementMode == MovementMode::Flow && !unit.group.empty() && unit.group == other.group;
     }
 
     bool World::fightBlocksExchange(const Unit& /*unit*/, const Unit& /*opponent*/) const noexcept {
@@ -751,7 +762,8 @@ namespace kr::sim {
             const bool pushable =
                 isPusher ? !pusherWasPushed
                          : occupant != nullptr && occupant->tile == tile && isPushable(*occupant) &&
-                               !(shield && shieldedLeader(m_groups, m_units, *occupant, unit));
+                               !(shield && shieldedLeader(m_groups, m_units, *occupant, unit)) &&
+                               !flowGroupmates(unit, *occupant);
             const std::int64_t weight =
                 std::int64_t{vacant ? rules.free : 0} + (pushable ? rules.pushable : 0) -
                 std::int64_t{rules.jam} * jamAt(tile) + (rules.random > 0 ? random.below(rules.random) : 0);

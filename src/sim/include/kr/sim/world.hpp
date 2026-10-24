@@ -371,6 +371,13 @@ namespace kr::sim {
         // partner no longer agrees and the flag is dropped.
         [[nodiscard]] bool updateExchange(EntityId<Unit> id, Unit& unit, WalkAction& walk,
                                           Direction direction, std::uint16_t ticks);
+        // Starts both steps of an agreed exchange, `unit` going `direction` onto the partner's tile and back,
+        // the occupancy swapped in one go; a diagonal takes the vertex for both.
+        void beginExchange(EntityId<Unit> id, Unit& unit, WalkAction& walk, std::uint16_t ticks,
+                           EntityId<Unit> partnerId, Unit& partner, WalkAction& theirs,
+                           std::uint16_t partnerTicks, Direction direction) noexcept;
+        // ADR-0013 pkt 9: members of one Flow group never push each other.
+        [[nodiscard]] bool flowGroupmates(const Unit& unit, const Unit& other) const noexcept;
         // Combat hook (movement review §8.2), false before the fight ADR: an enemy in a fight is not
         // exchanged with.
         [[nodiscard]] bool fightBlocksExchange(const Unit& unit, const Unit& opponent) const noexcept;

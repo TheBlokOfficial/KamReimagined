@@ -41,6 +41,14 @@ namespace kr::sim {
                    (walk->flags & WalkAction::kDoExchange) == 0;
         }
 
+        // A one-step route: the intent a stranger's exchange reads (ADR-0013 pkt 8, R10).
+        [[nodiscard]] WalkAction flowWalk(Direction direction) {
+            WalkAction walk;
+            walk.route = {static_cast<std::uint8_t>(direction)};
+            walk.flags = WalkAction::kFlow;
+            return walk;
+        }
+
     }
 
     struct World::FlowPhase {
@@ -54,10 +62,13 @@ namespace kr::sim {
             bool cutOff = false;   // its slot map does not reach its tile: it follows the field (see towards)
             TilePos plan;          // the tile chosen, or tried while InProgress; the own tile to stay
             Direction direction{}; // of the step to `plan`
+            // The member it swaps tiles with; this one starts both steps.
+            std::optional<std::size_t> partner;
+            bool exchanged = false; // took another member's target in this phase
         };
 
         World& world;
-        const Group& group;
+        Group& group;
         const FlowField& field;
         std::vector<DiagonalStep>& diagonals;
         std::uint16_t noReturn = 0; // FlowRules::noReturnTicks
@@ -85,12 +96,7 @@ namespace kr::sim {
                 }
                 if (!unit->isStepping() && hasFlowAction(*unit)) {
                     member.state = State::Unplanned;
-                    // On the scale `towards` compares on: the field where the slot map has no value.
-                    member.value = field.value(i, unit->tile);
-                    member.cutOff = member.value == kFlowUnreachable;
-                    if (member.cutOff) {
-                        member.value = field.fieldValue(unit->tile);
-                    }
+                    rate(i);
                     member.plan = unit->tile;
                     order.push_back(i);
                 }
@@ -119,8 +125,19 @@ namespace kr::sim {
             }
         }
 
+        // On the scale `towards` compares on: the field where the slot map has no value.
+        void rate(std::size_t i) {
+            Member& member = members[i];
+            member.value = field.value(i, member.unit->tile);
+            member.cutOff = member.value == kFlowUnreachable;
+            if (member.cutOff) {
+                member.value = field.fieldValue(member.unit->tile);
+            }
+        }
+
         // PIBT: a root moves only to a strictly better tile, else stays; a member pushed from `parent`'s
-        // tile yields to any free corridor tile but the parent's, or stays and fails its pusher.
+        // tile yields to any free corridor tile but the parent's, or stays and fails its pusher. Only a root
+        // exchanges (ADR-0013 pkt 9): a pushed member's partner would have to take the parent's tile.
         bool plan(std::size_t i, std::optional<TilePos> parent) {
             Member& member = members[i];
             const TilePos from = member.unit->tile;
@@ -132,6 +149,7 @@ namespace kr::sim {
                 std::uint32_t value;
                 std::int64_t index;
                 Direction direction;
+                bool back; // the tile left by the last step, open to an exchange only
             };
             std::array<Candidate, kDirectionCount> candidates{};
             std::size_t count = 0;
@@ -140,14 +158,13 @@ namespace kr::sim {
                 const TilePos to = neighbour(from, direction);
                 if (to == parent || !world.m_occupancy.contains(to) ||
                     (isDiagonal(direction) ? ticks.diagonal : ticks.straight) == 0 ||
-                    (isDiagonal(direction) && !world.m_passability.canStepDiagonal(from, to)) ||
-                    (returning && to == member.task->lastEnteredTile)) {
+                    (isDiagonal(direction) && !world.m_passability.canStepDiagonal(from, to))) {
                     continue;
                 }
                 const std::uint32_t value = towards(i, from, to);
                 if (value != kFlowUnreachable && (parent.has_value() || value < member.value)) {
                     candidates[count++] = {value, std::int64_t{to.y} * world.m_terrain.width() + to.x,
-                                           direction};
+                                           direction, returning && to == member.task->lastEnteredTile};
                 }
             }
             std::sort(candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(count),
@@ -159,6 +176,21 @@ namespace kr::sim {
                 std::optional<std::size_t> occupant;
                 if (!isFree(from, to, occupant) || (member.cutOff && !parent && occupant)) {
                     continue; // a cut off root takes free tiles only, it pushes nobody off a target
+                }
+                if (!parent && occupant) {
+                    const std::size_t j = *occupant;
+                    const bool onTarget = members[j].task->orderTile == to;
+                    if (onTarget && c == 0 && i > 0 && j > 0 && !member.exchanged) {
+                        exchangeTargets(i, j);
+                        return plan(j, std::nullopt);
+                    }
+                    // Review R5: a partner on its target swaps targets or yields, never tiles.
+                    if (!onTarget && swapTiles(i, j, candidates[c].direction)) {
+                        return true;
+                    }
+                }
+                if (candidates[c].back) {
+                    continue; // only an exchange steps back at once (ADR-0013 pkt 8)
                 }
                 member.plan = to;
                 member.direction = candidates[c].direction;
@@ -191,6 +223,48 @@ namespace kr::sim {
                 return field.fieldValue(to);
             }
             return field.inArrivalZone(to) ? field.value(i, to) : kFlowUnreachable;
+        }
+
+        // Review R5: tiles are swapped only when the partner fares no worse on the member's tile, so with the
+        // member strictly better off the pair never swaps back.
+        bool swapTiles(std::size_t i, std::size_t j, Direction direction) {
+            Member& member = members[i];
+            Member& partner = members[j];
+            const TilePos from = member.unit->tile;
+            const TilePos to = partner.unit->tile;
+            const data::StepTicks ticks = world.m_unitDefinitions.stepTicksOf(partner.unit->type);
+            const std::uint32_t value = towards(j, to, from);
+            if ((isDiagonal(direction) ? ticks.diagonal : ticks.straight) == 0 || value == kFlowUnreachable ||
+                value > partner.value) {
+                return false;
+            }
+            member.plan = to;
+            member.direction = direction;
+            member.partner = j;
+            member.state = State::Planned;
+            partner.plan = from;
+            partner.direction =
+                static_cast<Direction>((static_cast<std::int32_t>(direction) + 4) % kDirectionCount);
+            partner.state = State::Planned;
+            if (isDiagonal(direction)) {
+                diagonals.emplace_back(from, to); // the partner's step shares this diagonal
+            }
+            executed.push_back(i);
+            return true;
+        }
+
+        // ADR-0013 pkt 9 (review R4, R8): member `i` takes the target of `j`, standing on it, and `j` gets
+        // the target of `i`, deeper in the formation. The index stays the slot, so the members trade their
+        // entries, and the reservations, keyed by slot, stay put.
+        void exchangeTargets(std::size_t i, std::size_t j) {
+            std::swap(group.members[i], group.members[j]);
+            std::swap(members[i], members[j]);
+            std::swap(members[i].task->orderTile, members[j].task->orderTile);
+            std::swap(members[i].task->exact, members[j].task->exact);
+            members[i].task->pending = PendingOrder::Walk;
+            members[j].exchanged = true;
+            rate(i);
+            rate(j);
         }
 
         // `occupant`: the unplanned member of N standing on `to`, to be pushed.
@@ -232,16 +306,31 @@ namespace kr::sim {
                 }
                 return;
             }
-            const data::StepTicks ticks = world.m_unitDefinitions.stepTicksOf(unit.type);
-            // A one-step route: the intent a stranger's exchange reads (ADR-0013 pkt 8, R10).
-            WalkAction walk;
-            walk.route = {static_cast<std::uint8_t>(member.direction)};
-            walk.flags = WalkAction::kFlow;
+            noteProgress(i);
+            unit.action = flowWalk(member.direction);
+            auto& walk = std::get<WalkAction>(unit.action);
+            if (member.partner) {
+                const Member& partner = members[*member.partner];
+                noteProgress(*member.partner);
+                partner.unit->action = flowWalk(partner.direction);
+                world.beginExchange(group.members[i], unit, walk, ticksOf(member),
+                                    group.members[*member.partner], *partner.unit,
+                                    std::get<WalkAction>(partner.unit->action), ticksOf(partner),
+                                    member.direction);
+                return;
+            }
             walk.stepTaken();
-            unit.action = std::move(walk);
-            world.startStep(group.members[i], unit, member.direction,
-                            isDiagonal(member.direction) ? ticks.diagonal : ticks.straight, false);
-            if (towards(i, unit.tile, member.plan) < member.value) {
+            world.startStep(group.members[i], unit, member.direction, ticksOf(member), false);
+        }
+
+        [[nodiscard]] std::uint16_t ticksOf(const Member& member) const {
+            const data::StepTicks ticks = world.m_unitDefinitions.stepTicksOf(member.unit->type);
+            return isDiagonal(member.direction) ? ticks.diagonal : ticks.straight;
+        }
+
+        void noteProgress(std::size_t i) const {
+            const Member& member = members[i];
+            if (towards(i, member.unit->tile, member.plan) < member.value) {
                 member.task->progressTick = world.m_tick;
             }
         }
