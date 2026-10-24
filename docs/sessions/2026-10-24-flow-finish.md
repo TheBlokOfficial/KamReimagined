@@ -140,6 +140,10 @@
   - **Marsz kilka kafli do przodu:** tylne rzędy obchodzą blok bokami i stają w kolumnach po obu stronach. Podejrzenie:
     odstępstwo T1b od reguły 3 (członek wchodzi na gorszy od najlepszego wolny kafel zamiast czekać na swojego, który
     idzie) razem z kluczem oktylnym; TSWAP każe czekać.
+  - Obserwacja gracza z Remake'a: przednie rzędy ruszają minimalnie wcześniej, więc tylne wchodzą na zwalniane kafle
+    płynnie, bez zatrzymania. Kandydat na poprawkę: start rozłożony po głębokości w kierunku marszu (przód pierwszy)
+    albo wejście za swoim na kafel zwalniany w tym samym kierunku (dziś T1b zajmuje go tick później — stop-and-go).
+    Przed implementacją sprawdzić w researchu Remake'a, skąd bierze się to opóźnienie i ile wynosi (Observable).
 
 ## Następne sesje
 
