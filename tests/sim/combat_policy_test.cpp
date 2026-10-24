@@ -48,6 +48,16 @@ TEST_CASE("An alliance is one-sided: each hand reads its own row", "[sim][combat
     CHECK(isEnemy(world, 1, 0));
 }
 
+// Out-of-range hands are ignored, so a stray command cannot corrupt a row.
+TEST_CASE("setAlliance ignores hands outside the player range", "[sim][combat]") {
+    World world = makeWorld();
+    world.setAlliance(27, 0, Alliance::Ally);
+    world.setAlliance(0, 27, Alliance::Ally);
+    world.setAlliance(255, 0, Alliance::Ally);
+    CHECK(isEnemy(world, 0, 1));
+    CHECK(world.alliance(0, 27) == Alliance::Ally);
+}
+
 // combat-alliances.md §4: animals are friendly both ways, whatever the hands think of each other.
 TEST_CASE("Animals are never enemies and have none", "[sim][combat]") {
     const World world = makeWorld();

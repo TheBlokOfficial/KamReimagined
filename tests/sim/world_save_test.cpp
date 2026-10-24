@@ -188,6 +188,14 @@ TEST_CASE("The alliances are hashed and a hand's own enemy bit is rejected", "[s
     const std::uint64_t before = stateHash(target);
     CHECK(kr::sim::loadWorld(selfEnemy, target) == ReadError::InvalidValue);
     CHECK(stateHash(target) == before);
+
+    // Bit 27 is the first one past the 27 hands (u32 little-endian row, so bit 27 is bit 3 of byte 3).
+    auto unknownHand = bytes;
+    unknownHand[row + 3] |= std::byte{0b1000};
+    World target2 = makeWorld();
+    const std::uint64_t before2 = stateHash(target2);
+    CHECK(kr::sim::loadWorld(unknownHand, target2) == ReadError::InvalidValue);
+    CHECK(stateHash(target2) == before2);
 }
 
 TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {
