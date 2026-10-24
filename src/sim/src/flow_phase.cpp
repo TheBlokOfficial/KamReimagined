@@ -173,7 +173,17 @@ namespace kr::sim {
                 task.lastEnteredTick != 0 && world.m_tick - task.lastEnteredTick < rules.noReturnTicks;
             const bool blocked = world.m_tick < task.detourEndTick && !task.detourRoute.empty();
             const std::optional<TilePos> onRoute = detourStep(task, from);
+            // Off its slot map a member compares tiles on the multi-source field, which leads to the nearest
+            // target of the formation, not its own: the straight way to the slot comes first, the field
+            // second.
+            const bool byField = field.value(i, from) == kFlowUnreachable || !field.slotMapCovers(i, from);
+            const auto octile = [&](TilePos tile) {
+                const std::int32_t dx = std::abs(tile.x - task.orderTile.x);
+                const std::int32_t dy = std::abs(tile.y - task.orderTile.y);
+                return byField ? 10 * std::max(dx, dy) + 4 * std::min(dx, dy) : 0;
+            };
             struct Candidate {
+                std::int32_t distance;
                 std::uint32_t value;
                 std::int64_t index;
                 Direction direction;
@@ -194,20 +204,23 @@ namespace kr::sim {
                 const std::int64_t index = std::int64_t{to.y} * world.m_terrain.width() + to.x;
                 if (to == onRoute) {
                     if (world.m_passability.passable(to.x, to.y, world.passabilityOf(member.unit->type))) {
-                        candidates[count++] = {0, index, direction, false, true};
+                        candidates[count++] = {0, 0, index, direction, false, true};
                     }
                     continue;
                 }
                 const std::uint32_t value = towards(i, from, to);
                 if (value != kFlowUnreachable && (parent.has_value() || value < member.value)) {
-                    candidates[count++] = {value, index, direction, returning && to == task.lastEnteredTile,
-                                           false};
+                    candidates[count++] = {
+                        octile(to), value, index, direction, returning && to == task.lastEnteredTile, false};
                 }
             }
             std::sort(candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(count),
                       [](const Candidate& a, const Candidate& b) {
                           if (a.route != b.route) {
                               return a.route;
+                          }
+                          if (a.distance != b.distance) {
+                              return a.distance < b.distance;
                           }
                           return a.value != b.value ? a.value < b.value : a.index < b.index;
                       });

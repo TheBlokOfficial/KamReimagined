@@ -9,9 +9,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <utility>
 #include <variant>
@@ -67,9 +69,8 @@ namespace {
         return {kinds.table, objects};
     }
 
-    World makeWorld(Terrain terrain = Terrain(32, 32)) {
-        return World(std::move(terrain), kSeed, {}, unitDefinitions(), passabilityRules(),
-                     MovementMode::Flow);
+    World makeWorld(Terrain terrain = Terrain(32, 32), MovementMode mode = MovementMode::Flow) {
+        return World(std::move(terrain), kSeed, {}, unitDefinitions(), passabilityRules(), mode);
     }
 
     TilePos slotTile(TilePos origin, Direction direction, std::size_t index, std::int32_t unitsPerRow) {
@@ -159,6 +160,65 @@ TEST_CASE("Flow phase: a 4x4 block turning 180 degrees never puts two members on
     for (std::size_t i = 0; i < group.members.size(); ++i) {
         INFO("slot " << i);
         CHECK(world.units().get(group.members[i])->tile == slotTile(kOrigin, Direction::S, i, kPerRow));
+    }
+}
+
+// Beyond the arrival zone the field leads to the nearest target of the formation, not to the member's own
+// slot: a block turning to the side must not send its members along the formation to the nearest corner.
+TEST_CASE(
+    "Flow phase: a spread row turning 90 degrees in open ground walks little farther than the straight way",
+    "[sim][group][flow]") {
+    constexpr TilePos kTarget{20, 8};
+    for (const MovementMode mode : {MovementMode::Flow, MovementMode::Flow2}) {
+        World world = makeWorld(Terrain(32, 32), mode);
+        std::vector<World::MemberPlacement> placements;
+        for (std::int32_t i = 0; i < 8; ++i) {
+            placements.push_back({kSoldier, {3 + 3 * i, 28}, 100});
+        }
+        const EntityId<Group> id = world.insertGroup(0, Direction::N, 8, placements);
+        REQUIRE_FALSE(id.empty());
+        REQUIRE(world.orderGroupWalk(id, kTarget, Direction::E, OrderSource::Player));
+        const Group& group = *world.groups().get(id);
+        std::vector<std::vector<TilePos>> paths(group.members.size()); // the distinct tiles of each member
+        for (int tick = 0; tick < 400 && group.order != GroupOrder::None; ++tick) {
+            world.tick();
+            for (std::size_t i = 0; i < group.members.size(); ++i) {
+                const TilePos next = world.units().get(group.members[i])->next;
+                if (paths[i].empty() || paths[i].back() != next) {
+                    paths[i].push_back(next);
+                }
+            }
+        }
+        REQUIRE(group.order == GroupOrder::None);
+        std::size_t extra = 0; // the steps beyond the king's distance from the start to the final tile
+        for (const std::vector<TilePos>& path : paths) {
+            const auto straight = static_cast<std::size_t>(
+                std::max(std::abs(path.front().x - path.back().x), std::abs(path.front().y - path.back().y)));
+            extra += path.size() - 1 - straight;
+        }
+        INFO("mode " << static_cast<int>(mode));
+        CHECK(extra <= 20); // a guard: the candidate order by the field alone fares as well here
+    }
+}
+TEST_CASE("Flow phase: in Flow2 a block turning 180 degrees ends on its slots, the commander in front",
+          "[sim][group][flow]") {
+    constexpr std::int32_t kPerRow = 4;
+    constexpr TilePos kOrigin{16, 16};
+    World world = makeWorld(Terrain(32, 32), MovementMode::Flow2);
+    const EntityId<Group> id = insertBlock(world, kOrigin, 16, kPerRow);
+    REQUIRE(world.orderGroupFormation(id, 4, 0));
+    const Group& group = *world.groups().get(id);
+    for (int tick = 0; tick < 400 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+    }
+    REQUIRE(group.order == GroupOrder::None);
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        INFO("slot " << i);
+        CHECK(world.units().get(group.members[i])->tile == slotTile(kOrigin, Direction::S, i, kPerRow));
+    }
+    // Facing south, the commander (slot 0) stands on the southernmost row.
+    for (const EntityId<Unit> member : group.members) {
+        CHECK(world.units().get(member)->tile.y <= world.units().get(group.members[0])->tile.y);
     }
 }
 
