@@ -411,7 +411,14 @@ namespace kr::sim {
         }
         const bool headOn =
             neighbour(opponent.tile, static_cast<Direction>(theirs->route[theirs->routeIndex])) == unit.tile;
-        if (!headOn && (theirs->status != InteractionStatus::Waiting ||
+        // ADR-0012 pkt 7 (W2): a member does not force a member of its group, Waiting on the member's goal,
+        // off it. Sent back, that walker would swap with it again (its count restarted by every step), in a
+        // loop that never ends while the walker's way on is blocked; the member waits for the tile instead.
+        const auto waitForGoal = [&] {
+            return groupRules().alternative.swapStanding && !unit.group.empty() &&
+                   unit.group == opponent.group && walkGoal(unit, context.walk).target == opponent.tile;
+        };
+        if (!headOn && (theirs->status != InteractionStatus::Waiting || waitForGoal() ||
                         !routeThrough(m_passability, opponent, *theirs, unit.tile))) {
             return InteractionResult::Pass;
         }

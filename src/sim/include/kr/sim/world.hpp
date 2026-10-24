@@ -272,8 +272,8 @@ namespace kr::sim {
         // ADR-0012 pkt 10 (group_lanes.cpp): fills the group's lanes from the leader's route to
         // `leaderTarget`, the target of slot 0. Called after the members are assigned to slots.
         void planGroupLanes(Group& group, TilePos leaderTarget);
-        // The tiles free of the off-lane cost for a route of `unit`, in m_laneMask; none when the unit has no
-        // lane: not in a group walking with a lane route.
+        // The tiles free of the off-lane cost for a route of `unit`, in m_laneMask over m_laneCache; none
+        // when the unit has no lane: not in a group walking with a lane route.
         [[nodiscard]] const LaneMask* laneMaskFor(const Unit& unit);
         void takeMemberOrder(EntityId<Unit> id, Unit& unit);
 
@@ -385,6 +385,23 @@ namespace kr::sim {
         // Work buffers only: a route never depends on an earlier search.
         Pathfinder m_pathfinder;
         LaneMask m_laneMask;
+        // ADR-0012 pkt 10: the group-wide lane masks with the group state they were built from. laneMaskFor()
+        // rebuilds them whenever that state differs, so the members of one order share one build and a route
+        // is the same whether they are warm or not (after a load, or with another group's order between).
+        struct LaneCache {
+            bool built = false;
+            TilePos laneStart;
+            std::vector<std::uint8_t> laneRoute;
+            std::int32_t width = 0;
+            TilePos orderTile;
+            Direction direction = Direction::N;
+            std::uint8_t unitsPerRow = 0;
+            std::size_t memberCount = 0;
+            std::vector<SlotReservation> reservations;
+            TileMask route;
+            TileMask fixed;
+        };
+        LaneCache m_laneCache;
     };
 
 }

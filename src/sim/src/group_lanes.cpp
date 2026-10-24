@@ -39,6 +39,30 @@ namespace kr::sim {
             }
         };
 
+        // Empties `mask` and sizes it to the rectangle from low to high.
+        void resetMask(TileMask& mask, TilePos low, TilePos high) {
+            mask.origin = low;
+            mask.width = std::max(high.x - low.x + 1, 0);
+            mask.height = std::max(high.y - low.y + 1, 0);
+            // Reuses the buffer: no allocation once it has grown to the largest rectangle.
+            mask.tiles.assign(static_cast<std::size_t>(mask.width) * static_cast<std::size_t>(mask.height),
+                              0);
+        }
+
+        // Adds the square of `radius` around `centre`, as far as it lies in the mask's rectangle.
+        void markSquare(TileMask& mask, TilePos centre, std::int32_t radius) {
+            const TilePos high{mask.origin.x + mask.width - 1, mask.origin.y + mask.height - 1};
+            for (std::int32_t y = std::max(centre.y - radius, mask.origin.y);
+                 y <= std::min(centre.y + radius, high.y); ++y) {
+                for (std::int32_t x = std::max(centre.x - radius, mask.origin.x);
+                     x <= std::min(centre.x + radius, high.x); ++x) {
+                    mask.tiles[static_cast<std::size_t>(y - mask.origin.y) *
+                                   static_cast<std::size_t>(mask.width) +
+                               static_cast<std::size_t>(x - mask.origin.x)] = 1;
+                }
+            }
+        }
+
     }
 
     void World::planGroupLanes(Group& group, TilePos leaderTarget) {
@@ -65,7 +89,8 @@ namespace kr::sim {
 
     // Free of the cost: the member's lane widened by laneWidth (Chebyshev), the leader's route as wide too
     // when the lane crosses a tile off the map or impassable for the member, the square of the formation
-    // radius + 1 around the order tile and the reserved tiles (pkt 6).
+    // radius + 1 around the order tile and the reserved tiles (pkt 6). Only the corridor test depends on the
+    // member; the masks are the group's, built once for all members of the order (m_laneCache).
     const LaneMask* World::laneMaskFor(const Unit& unit) {
         const Group* group = unit.group.empty() ? nullptr : m_groups.get(unit.group);
         if (group == nullptr || group->order != GroupOrder::WalkTo || group->laneRoute.empty()) {
@@ -81,58 +106,56 @@ namespace kr::sim {
         const TilePos offset = group->laneOffsets[slot];
         const std::int32_t width = groupRules().alternative.laneWidth;
         const Passability passability = passabilityOf(unit.type);
-        std::int32_t radius = 0;
-        for (std::size_t i = 0; i < group->members.size(); ++i) {
-            const TilePos slotOffset =
-                groupOffset(group->direction, static_cast<std::int32_t>(i), group->unitsPerRow);
-            radius = std::max({radius, std::abs(slotOffset.x), std::abs(slotOffset.y)});
-        }
-        const std::int32_t zone = radius + 1;
-
-        Bounds bounds;
-        bounds.add(group->orderTile, zone);
-        for (const SlotReservation& reservation : group->reservations) {
-            bounds.add(reservation.tile, 0);
-        }
-        bool blocked = false;
+        bool corridor = false;
         forEachRouteTile(*group, [&](TilePos tile) {
             const TilePos lane{tile.x + offset.x, tile.y + offset.y};
-            blocked = blocked || !m_terrain.containsTile(lane.x, lane.y) ||
-                      !m_passability.passable(lane.x, lane.y, passability);
-            bounds.add(lane, width);
+            corridor = corridor || !m_terrain.containsTile(lane.x, lane.y) ||
+                       !m_passability.passable(lane.x, lane.y, passability);
         });
-        if (blocked) {
-            forEachRouteTile(*group, [&](TilePos tile) { bounds.add(tile, width); });
-        }
-        const TilePos low{std::max(bounds.min.x, 0), std::max(bounds.min.y, 0)};
-        const TilePos high{std::min(bounds.max.x, m_terrain.width() - 1),
-                           std::min(bounds.max.y, m_terrain.height() - 1)};
-        LaneMask& mask = m_laneMask;
-        mask.origin = low;
-        mask.width = std::max(high.x - low.x + 1, 0);
-        mask.height = std::max(high.y - low.y + 1, 0);
-        // Reuses the buffer: no allocation once it has grown to the largest rectangle.
-        mask.free.assign(static_cast<std::size_t>(mask.width) * static_cast<std::size_t>(mask.height), 0);
-        const auto mark = [&](TilePos centre, std::int32_t r) {
-            for (std::int32_t y = std::max(centre.y - r, low.y); y <= std::min(centre.y + r, high.y); ++y) {
-                for (std::int32_t x = std::max(centre.x - r, low.x); x <= std::min(centre.x + r, high.x);
-                     ++x) {
-                    mask.free[static_cast<std::size_t>(y - low.y) * static_cast<std::size_t>(mask.width) +
-                              static_cast<std::size_t>(x - low.x)] = 1;
-                }
+
+        LaneCache& cache = m_laneCache;
+        if (!cache.built || cache.laneStart != group->laneStart || cache.laneRoute != group->laneRoute ||
+            cache.width != width || cache.orderTile != group->orderTile ||
+            cache.direction != group->direction || cache.unitsPerRow != group->unitsPerRow ||
+            cache.memberCount != group->members.size() || cache.reservations != group->reservations) {
+            cache.built = true;
+            cache.laneStart = group->laneStart;
+            cache.laneRoute = group->laneRoute;
+            cache.width = width;
+            cache.orderTile = group->orderTile;
+            cache.direction = group->direction;
+            cache.unitsPerRow = group->unitsPerRow;
+            cache.memberCount = group->members.size();
+            cache.reservations = group->reservations;
+
+            // Not clipped to the map: a member's lane is this route moved by its offset.
+            Bounds route;
+            forEachRouteTile(*group, [&](TilePos tile) { route.add(tile, width); });
+            resetMask(cache.route, route.min, route.max);
+            forEachRouteTile(*group, [&](TilePos tile) { markSquare(cache.route, tile, width); });
+
+            std::int32_t radius = 0;
+            for (std::size_t i = 0; i < group->members.size(); ++i) {
+                const TilePos slotOffset =
+                    groupOffset(group->direction, static_cast<std::int32_t>(i), group->unitsPerRow);
+                radius = std::max({radius, std::abs(slotOffset.x), std::abs(slotOffset.y)});
             }
-        };
-        mark(group->orderTile, zone);
-        for (const SlotReservation& reservation : group->reservations) {
-            mark(reservation.tile, 0);
-        }
-        forEachRouteTile(*group, [&](TilePos tile) {
-            mark({tile.x + offset.x, tile.y + offset.y}, width);
-            if (blocked) {
-                mark(tile, width);
+            const std::int32_t zone = radius + 1;
+            Bounds fixed;
+            fixed.add(group->orderTile, zone);
+            for (const SlotReservation& reservation : group->reservations) {
+                fixed.add(reservation.tile, 0);
             }
-        });
-        return &mask;
+            resetMask(cache.fixed, {std::max(fixed.min.x, 0), std::max(fixed.min.y, 0)},
+                      {std::min(fixed.max.x, m_terrain.width() - 1),
+                       std::min(fixed.max.y, m_terrain.height() - 1)});
+            markSquare(cache.fixed, group->orderTile, zone);
+            for (const SlotReservation& reservation : group->reservations) {
+                markSquare(cache.fixed, reservation.tile, 0);
+            }
+        }
+        m_laneMask = {.route = &cache.route, .fixed = &cache.fixed, .offset = offset, .corridor = corridor};
+        return &m_laneMask;
     }
 
 }
