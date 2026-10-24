@@ -138,6 +138,65 @@ TEST_CASE("Flow done: the order ends with every member on its target, facing the
     CHECK(group.flowBestTick == 0);
 }
 
+TEST_CASE("Flow done: a march longer than stallTicks does not end by the stall rule", "[sim][group][flow]") {
+    constexpr std::int32_t kPerRow = 3;
+    constexpr TilePos kTarget{16, 8};
+    World world = makeWorld(Terrain(48, 48));
+    const EntityId<Group> id = insertBlock(world, {16, 40}, 9, kPerRow);
+    REQUIRE(world.orderGroupWalk(id, kTarget, Direction::N, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    const std::uint32_t stallTicks = world.groupRules().flow.stallTicks;
+    for (int tick = 0; tick < 1500 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+    }
+    REQUIRE(group.order == GroupOrder::None);
+    // Every improvement pushes the stall back, so the order ran past stallTicks and ended on arrival.
+    CHECK(world.tickCount() > stallTicks);
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        INFO("slot " << i);
+        CHECK(world.units().get(group.members[i])->tile == slotTile(kTarget, Direction::N, i, kPerRow));
+    }
+}
+
+TEST_CASE("Flow done: a member on its target turns for turnStay ticks before the order ends",
+          "[sim][group][flow]") {
+    constexpr std::int32_t kPerRow = 3;
+    constexpr TilePos kTarget{16, 14};
+    World world = makeWorld();
+    const EntityId<Group> id = insertBlock(world, {16, 20}, 9, kPerRow);
+    REQUIRE(world.orderGroupWalk(id, kTarget, Direction::E, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    const kr::sim::EffectiveGroupRules rules = world.groupRules();
+    const Unit* arrived = nullptr;
+    for (int tick = 0; tick < 300 && arrived == nullptr; ++tick) {
+        world.tick();
+        for (std::size_t i = 0; i < group.members.size() && arrived == nullptr; ++i) {
+            const Unit& unit = *world.units().get(group.members[i]);
+            if (!unit.isStepping() && unit.tile == slotTile(kTarget, Direction::E, i, kPerRow)) {
+                arrived = &unit;
+            }
+        }
+    }
+    REQUIRE(arrived != nullptr);
+    REQUIRE(group.order == GroupOrder::WalkTo);
+    // The turn of the member itself, not the closing turn of the group: the order is still running.
+    for (std::uint32_t tick = 0; tick < rules.group.orderDoneEvery; ++tick) {
+        world.tick();
+    }
+    REQUIRE(group.order == GroupOrder::WalkTo);
+    CHECK(arrived->direction == Direction::E);
+    const auto* stay = std::get_if<kr::sim::StayAction>(&arrived->action);
+    REQUIRE(stay != nullptr);
+    CHECK(stay->ticksLeft > 0);
+    for (std::uint32_t tick = 0; tick < rules.group.turnStay; ++tick) {
+        world.tick();
+    }
+    CHECK(arrived->direction == Direction::E);
+    stay = std::get_if<kr::sim::StayAction>(&arrived->action);
+    REQUIRE(stay != nullptr);
+    CHECK(stay->ticksLeft == 0);
+}
+
 TEST_CASE("Flow done: a target cut off by water ends the order after stallTicks without progress",
           "[sim][group][flow]") {
     World world = riverWorld();
