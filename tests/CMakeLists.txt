@@ -83,6 +83,7 @@ kr_add_tests(sim
         sim/flow_phase_spec_test.cpp
         sim/flow_field_spec_test.cpp
         sim/flow_swap_test.cpp
+        sim/flow2_tswap_test.cpp
         sim/flow_done_test.cpp
         sim/flow_stranger_test.cpp)
 target_compile_definitions(kr_sim_tests PRIVATE

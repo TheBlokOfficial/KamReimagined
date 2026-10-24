@@ -206,7 +206,7 @@ TEST_CASE("The movement mode is saved, loaded, hashed and range-checked", "[sim]
     }
     REQUIRE(mode < standardBytes.size());
     auto unknownMode = standardBytes;
-    unknownMode[mode] = std::byte{3}; // past Flow
+    unknownMode[mode] = std::byte{4}; // past Flow2
     World target = makeWorld();
     CHECK(kr::sim::loadWorld(unknownMode, target) == ReadError::InvalidValue);
     CHECK(target.movementMode() == MovementMode::Standard);

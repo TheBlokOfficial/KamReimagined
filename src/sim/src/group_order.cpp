@@ -157,7 +157,7 @@ namespace kr::sim {
         if (m_movementMode == MovementMode::Alternative) {
             rules.alternative = m_unitDefinitions.alternative;
             rules.group.orderDoneEvery = rules.alternative.orderDoneEvery;
-        } else if (m_movementMode == MovementMode::Flow) {
+        } else if (isFlowMode(m_movementMode)) {
             rules.flow = m_unitDefinitions.flow;
             rules.group.orderDoneEvery = rules.flow.orderDoneEvery;
         }
@@ -315,13 +315,13 @@ namespace kr::sim {
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             orderMember(group, i);
         }
-        if (m_movementMode == MovementMode::Flow) {
+        if (isFlowMode(m_movementMode)) {
             planFlowRoute(group);
         }
     }
 
     std::vector<TilePos> World::assignGroupSlots(Group& group, const EffectiveGroupRules& rules) {
-        const bool flow = m_movementMode == MovementMode::Flow;
+        const bool flow = isFlowMode(m_movementMode);
         // Members from the tile they count as standing on (KaM Remake's Position, not the route's start) to
         // the slots nearest them; in Flow from the node they walk to, as the order takes effect there.
         std::vector<TilePos> positions;
@@ -397,7 +397,7 @@ namespace kr::sim {
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
-        if (m_movementMode != MovementMode::Flow || group.members.empty()) {
+        if (!isFlowMode(m_movementMode) || group.members.empty()) {
             return;
         }
         const Unit* leader = m_units.get(group.members.front());
@@ -547,7 +547,7 @@ namespace kr::sim {
         const std::uint32_t every = rules.group.orderDoneEvery;
         const std::uint32_t fightEvery = rules.group.fightCheckEvery;
         // ADR-0013 pkt 8: Flow members take no order; the group's step phase moves them.
-        const bool takeOrders = m_movementMode != MovementMode::Flow;
+        const bool takeOrders = !isFlowMode(m_movementMode);
         std::vector<std::pair<TilePos, TilePos>> flowDiagonals;
         if (!takeOrders) {
             m_groups.forEachAlive([&](EntityId<Group> /*id*/, Group& group) { completeFlowSteps(group); });

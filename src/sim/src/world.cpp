@@ -143,11 +143,11 @@ namespace kr::sim {
             groups.forEach([&](EntityId<Group> id, const Group& group) {
                 valid = valid && group.owner < kMaxPlayers && !group.members.empty() &&
                         terrain.containsVertex(group.orderTile.x, group.orderTile.y) &&
-                        std::ranges::all_of(group.reservations,
-                                            [&](const SlotReservation& reservation) {
-                                                return terrain.containsTile(reservation.tile.x,
-                                                                            reservation.tile.y);
-                                            }) &&
+                        std::ranges::all_of(
+                            group.reservations,
+                            [&](const SlotReservation& reservation) {
+                                return terrain.containsTile(reservation.tile.x, reservation.tile.y);
+                            }) &&
                         laneOnMap(terrain, group) && tilesOnMap(terrain, group.flowRoute) &&
                         terrain.containsTile(group.flowStartMin.x, group.flowStartMin.y) &&
                         terrain.containsTile(group.flowStartMax.x, group.flowStartMax.y);
@@ -458,7 +458,7 @@ namespace kr::sim {
         ar.value(self.m_tick);
         ar.value(self.m_seed);
         ar.value(self.m_movementMode);
-        ar.check(self.m_movementMode <= MovementMode::Flow);
+        ar.check(self.m_movementMode <= MovementMode::Flow2);
         for (auto& controller : self.m_handControllers) {
             ar.value(controller);
             ar.check(controller <= HandController::Ai);

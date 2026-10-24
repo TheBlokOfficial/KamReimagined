@@ -228,3 +228,78 @@ Flow spełnia 2 z 5 liczbowych kryteriów (timeouty, zatrzymania na B/C). Nie sp
 z obcymi (X-headon, H-twogroups-gap1) kończą się zatorem lub timeoutem, gdzie v1 przechodzi. Za to `idleTicks` −66%,
 szybsze B i obroty w miejscu. Wniosek: Flow nie jest gotowy do gry obok Remake'a; priorytety poprawek to `backSteps`
 w C przy n ≥ 25 (cofanie się członków przy przestawieniu z marszem) i zator czołowy w korytarzu 1 kafla.
+
+## flow2 (TSWAP, sesja 37)
+
+Pomiar ADR-0013 pkt 14 dla trybu `flow2` (pkt 15) względem `flow` i `alternative` (v1) na gałęzi `feat/sim-flow2-mode`
+(HEAD `8756018`; zawiera poprawkę prowadzenia polem wspólną dla `flow` i `flow2`). Przebiegi po 1307 wierszy (macierz
+1302 + 5 scenariuszy `X`), seed 1, te same kolumny CSV, 3,3 s (flow) i 3,7 s (flow2):
+
+```powershell
+build.ps1 -Out <S>\harness.exe
+<S>\harness.exe --repo <W> --out <S>\flow2 --movement-mode flow2 --flow-scenarios   # zapis: hash równy
+<S>\harness.exe --repo <W> --out <S>\flow  --movement-mode flow  --flow-scenarios   # zapis: hash równy
+```
+
+`alternative` i `flow` sprzed gałęzi (po F6, `1007e2a`) pochodzą z wcześniejszych CSV (te same kolumny; sumy zgodne
+z sekcją „Flow”).
+
+### Kryteria pkt 14 (B+C, n = 100: 8 przebiegów B + 45 przebiegów C)
+
+| Miara | flow2 | flow | flow sprzed gałęzi | alternative |
+|---|---:|---:|---:|---:|
+| suma `orderDoneTick` | 12543 | 11946 | 14403 | 14349 |
+| `reversals` | 62 | 810 | 1297 | 2113 |
+| `backSteps` | 138 | 2025 | 3565 | 1415 |
+| `idleTicks` (bez kryterium) | 85147 | 44684 | 63591 | 188443 |
+| timeouty | 0 | 0 | 0 | 0 |
+| zatrzymania rozkazu (`stalls`) | **2** | 0 | 0 | 0 |
+
+| Kryterium pkt 14 (flow2 względem v1) | Wynik | Werdykt |
+|---|---|:--:|
+| suma `orderDoneTick` nie większa | 12543 vs 14349 (−12,6%) | tak |
+| `reversals` co najmniej −50% | 62 vs 2113 (−97,1%) | tak |
+| `backSteps` co najmniej −50% | 138 vs 1415 (−90,2%) | tak |
+| zero timeoutów | 0 | tak |
+| zero zatrzymań z pkt 12 | 2 (`C-n100r10-fwd3-turn180`, `C-n100r10-side8-turn180`) | **nie** |
+
+- Poprawka wspólna sama zmieniła `flow`: suma `orderDoneTick` −17% (spełnia kryterium), `reversals` −62% względem v1
+  (spełnia), `backSteps` +43% względem v1 (dalej nie spełnia).
+- flow2 względem `flow` (ta sama gałąź): `backSteps` −93%, `reversals` −92%, `orderDoneTick` +5,0%, `idleTicks` ×1,9.
+  `backSteps` flow2 rosną z n wolno (n = 25: 57, n = 60: 111, n = 100: 138; flow: 120, 990, 2025).
+- Cała macierz B+C (530): flow2 82872 / rev 245 / back 514 / idle 154773 / 6 zatrzymań; flow 76554 / 1584 / 3585 /
+  87362 / 0; alternative 81663 / 3632 / 2453 / 337785 / 0. 0 timeoutów w 1307 przebiegach flow2.
+- Zatrzymania w całej macierzy: flow2 31 (flow 24, v1 24). Wspólne 24 to sloty nieosiągalne (D 21, H 3). Nowe 7 u flow2:
+  A 1 (`A-n36r6-d5-E-face`) i C 6 (`back3` z obrotem 90/180° dla n = 20–36, oraz dwa przypadki n = 100); w każdym
+  1–6 członków z osiągalnym slotem zostaje poza nim. Rozkaz kończy się w ~210–250 ticku, gdy v1 kończy w 36–60.
+- Poza kryteriami: `facing` flow2 0 błędów (flow 1: `D-n100r10-mountainfar`); `D-n100r10-mountainfar` flow2 kończy z 33
+  członkami poza slotem (flow 15), `H-n30r10-twogroups-gap1` bez timeoutu (1668, v1 1296; flow tyle samo).
+
+### Scenariusze dodatkowe (flow2 / flow / alternative)
+
+| Scenariusz | flow2 | flow | alternative | Wynik flow2 |
+|---|---|---|---|:--:|
+| X-lone10 | gotowe 102 | 102 | 102 | tak |
+| zapis w marszu, dom w korytarzu | hash równy | hash równy | | tak |
+| X-headon | gotowe 540, idle 36 | 540, idle 132 | 540, idle 132 | tak (zator z poprzedniego pomiaru usunięty) |
+| X-narrow | 678, rev 0, back 0 | 732, rev 19, back 87 | 765, rev 36, back 20 | tak (najszybszy) |
+| X-rot90-n100 | 132, rev 2, back 2 | 153, 8, 24 | 186, 15, 10 | tak |
+| X-rot180-n100 | 171, rev 1, back 1 | 240, 17, 45 | 351, 46, 33 | tak |
+
+### Najgorsze przypadki flow2
+
+| # | Id | flow2 vs flow vs alternative | Opis |
+|---|---|---|---|
+| 1 | C-n100r10-side8-turn180 | stop 384 (6 poza slotem, dowódca poza slotem), idle 2076 vs gotowe 189 vs 303 | przesunięcie w bok o 8 z obrotem 180° |
+| 2 | C-n100r10-fwd3-turn180 | stop 438 (1 poza slotem), idle 2033 vs 279 vs 432 | przesunięcie do przodu o 3 z obrotem 180° |
+| 3 | C-n25r5-back3-turn90 | stop 243 (3 poza slotem) vs 45 vs 51 | cofnięcie o 3 z obrotem 90°; podobnie `C-n20r5-back3-turn180` (213 vs 108 vs 36) |
+| 4 | A-n36r6-d5-E-face | stop 246 (3 poza slotem) vs 69 vs 141 | marsz 5 kafli na E z kierunkiem szyku |
+| 5 | C-n100r10-side20-turn180 | gotowe 723, idle 15051 vs 3938 (flow), 12275 (v1; gotowe 636) | bez zatrzymania, ale najwięcej `idleTicks` w B/C |
+
+### Ocena
+
+flow2 spełnia 4 z 5 liczbowych kryteriów pkt 14 z dużym zapasem (`reversals` −97%, `backSteps` −90%, czas −12,6%) i usuwa
+zator X-headon; `flow` spełnia dziś 4 (czas, `reversals`, timeouty, zatrzymania), `backSteps` nie. Wada flow2:
+7 zatrzymań rozkazu (2 w B+C n = 100), wszystkie w przestawieniach z obrotem 90/180° lub w marszu z kierunkiem, gdzie
+część członków zostaje na osiągalnych slotach poza celem (cykl czekania lub zamiana z dowódcą nie rozwiązuje ostatnich
+członków). Priorytet poprawki flow2: te zatrzymania, a w drugiej kolejności `idleTicks` (×1,9 względem `flow`).

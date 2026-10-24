@@ -736,7 +736,7 @@ namespace kr::sim {
     }
 
     bool World::flowGroupmates(const Unit& unit, const Unit& other) const noexcept {
-        return m_movementMode == MovementMode::Flow && !unit.group.empty() && unit.group == other.group;
+        return isFlowMode(m_movementMode) && !unit.group.empty() && unit.group == other.group;
     }
 
     bool World::fightBlocksExchange(const Unit& /*unit*/, const Unit& /*opponent*/) const noexcept {

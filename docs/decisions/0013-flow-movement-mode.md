@@ -137,6 +137,18 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
       - zwężenie na trasie;
       - blok 10×10 obracany o 90° i 180°.
     - Ocena końcowa: gra obok Remake'a r16397.
+15. **Tryb `flow2`.** Wariant do porównania z `flow` w grze; obcy, ominięcia i zakończenie bez zmian. Między członkami
+    tej samej grupy krok idzie według TSWAP ([propozycja](../design/movement-recon/group-movement-proposal.md) §3.2),
+    bez pchnięć PIBT:
+    - wolny lepszy kafel → krok; kafel, który swój opuszcza w tej fazie, jest zajęty do następnego ticku, więc rząd
+      nie przesuwa się naraz;
+    - na najlepszym kaflu swój stojący na swoim celu → zamiana celów jak w pkt 9 (bez dowódcy); idący czeka, tamten
+      idzie dalej do nowego celu;
+    - swój nie na celu → czekanie albo inny lepszy wolny kafel; gdy łańcuch „chce kafla następnego” (≤ 32 ogniwa, bez
+      dowódcy, tylko czekający) wraca do członka, cele obracają się po cyklu i cały cykl czeka fazę;
+    - dowódca zablokowany przez swojego, który stoi na celu albo sam nie ruszy, wymienia się z nim kaflami (swój
+      zachowuje cel); swój zablokowany przez dowódcę stojącego na celu wymienia się z nim, gdy kafel za dowódcą jest
+      wolny, więc para nie wraca.
 
 ## Rozważone alternatywy
 

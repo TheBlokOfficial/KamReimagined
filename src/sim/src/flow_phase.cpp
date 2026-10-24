@@ -173,7 +173,12 @@ namespace kr::sim {
                 task.lastEnteredTick != 0 && world.m_tick - task.lastEnteredTick < rules.noReturnTicks;
             const bool blocked = world.m_tick < task.detourEndTick && !task.detourRoute.empty();
             const std::optional<TilePos> onRoute = detourStep(task, from);
+            // Off its slot map a member compares tiles on the multi-source field, which leads to the nearest
+            // target of the formation, not its own: the straight way to the slot comes first, the field
+            // second.
+            const bool byField = offSlotMap(i, from);
             struct Candidate {
+                std::int32_t distance;
                 std::uint32_t value;
                 std::int64_t index;
                 Direction direction;
@@ -194,13 +199,17 @@ namespace kr::sim {
                 const std::int64_t index = std::int64_t{to.y} * world.m_terrain.width() + to.x;
                 if (to == onRoute) {
                     if (world.m_passability.passable(to.x, to.y, world.passabilityOf(member.unit->type))) {
-                        candidates[count++] = {0, index, direction, false, true};
+                        candidates[count++] = {0, 0, index, direction, false, true};
                     }
                     continue;
                 }
                 const std::uint32_t value = towards(i, from, to);
                 if (value != kFlowUnreachable && (parent.has_value() || value < member.value)) {
-                    candidates[count++] = {value, index, direction, returning && to == task.lastEnteredTile,
+                    candidates[count++] = {slotDistance(i, byField, to),
+                                           value,
+                                           index,
+                                           direction,
+                                           returning && to == task.lastEnteredTile,
                                            false};
                 }
             }
@@ -208,6 +217,9 @@ namespace kr::sim {
                       [](const Candidate& a, const Candidate& b) {
                           if (a.route != b.route) {
                               return a.route;
+                          }
+                          if (a.distance != b.distance) {
+                              return a.distance < b.distance;
                           }
                           return a.value != b.value ? a.value < b.value : a.index < b.index;
                       });
@@ -225,6 +237,13 @@ namespace kr::sim {
                 }
                 if (member.cutOff && !parent && occupant) {
                     continue; // a cut off root takes free tiles only, it pushes nobody off a target
+                }
+                if (world.m_movementMode == MovementMode::Flow2 && occupant) {
+                    if (tswapStep(i, *occupant, c == 0 && !candidates[c].route, candidates[c].direction,
+                                  candidates[c].back)) {
+                        return true;
+                    }
+                    continue; // groupmates are never pushed: wait or take another better tile
                 }
                 if (!parent && occupant) {
                     const std::size_t j = *occupant;
@@ -299,7 +318,7 @@ namespace kr::sim {
 
         // Review R5: tiles are swapped only when the partner fares no worse on the member's tile, so with the
         // member strictly better off the pair never swaps back.
-        bool swapTiles(std::size_t i, std::size_t j, Direction direction) {
+        bool swapTiles(std::size_t i, std::size_t j, Direction direction, bool anyValue = false) {
             Member& member = members[i];
             Member& partner = members[j];
             const TilePos from = member.unit->tile;
@@ -307,7 +326,7 @@ namespace kr::sim {
             const data::StepTicks ticks = world.m_unitDefinitions.stepTicksOf(partner.unit->type);
             const std::uint32_t value = towards(j, to, from);
             if ((isDiagonal(direction) ? ticks.diagonal : ticks.straight) == 0 || value == kFlowUnreachable ||
-                value > partner.value) {
+                (value > partner.value && !anyValue)) {
                 return false;
             }
             member.plan = to;
@@ -323,6 +342,133 @@ namespace kr::sim {
             }
             executed.push_back(i);
             return true;
+        }
+
+        // Flow2 (ADR-0013 pkt 15): member `i` meets groupmate `j`, unplanned, on its next tile; `best` when
+        // that tile is its best one, `back` when it is the tile left by the last step. No push: a target swap
+        // with `j` standing on its target, a tile exchange of the leader, a target rotation round a cycle of
+        // waiting members, or else a wait.
+        bool tswapStep(std::size_t i, std::size_t j, bool best, Direction direction, bool back) {
+            const TilePos to = members[j].unit->tile;
+            const bool onTarget = members[j].task->orderTile == to;
+            if (onTarget && best && i > 0 && j > 0 && !members[i].exchanged) {
+                exchangeTargets(i, j); // `i` is the standing one now, off to the walker's target
+                static_cast<void>(plan(i, std::nullopt));
+                stay(j);
+                return true;
+            }
+            // The leader keeps its target (ADR-0013 pkt 5): it exchanges tiles with a groupmate that would
+            // not step on anyway, and a groupmate exchanges tiles with it on its target when the tile past it
+            // is free, so the two never trade back. These exchanges skip the value and return guards of
+            // swapTiles, so none steps back on the tile just left, or the pair would swing.
+            if (i == 0 && !back && (onTarget || !walksOn(j)) && swapTiles(i, j, direction, true)) {
+                return true;
+            }
+            if (j == 0 && onTarget && best && !back) {
+                const std::optional<TilePos> past = wanted(i, to);
+                if (past && world.m_occupancy.occupantAt(*past) == 0 && swapTiles(i, j, direction, true)) {
+                    return true;
+                }
+            }
+            return best && i > 0 && rotateCycle(i);
+        }
+
+        // Whether member `i` at `from` compares tiles on the field rather than on its slot map.
+        [[nodiscard]] bool offSlotMap(std::size_t i, TilePos from) const noexcept {
+            return field.value(i, from) == kFlowUnreachable || !field.slotMapCovers(i, from);
+        }
+
+        // The first key plan sorts the tiles of member `i` by: off its slot map, the octile distance to its
+        // target, else none.
+        [[nodiscard]] std::int32_t slotDistance(std::size_t i, bool byField, TilePos tile) const {
+            const TilePos target = members[i].task->orderTile;
+            const std::int32_t dx = std::abs(tile.x - target.x);
+            const std::int32_t dy = std::abs(tile.y - target.y);
+            return byField ? 10 * std::max(dx, dy) + 4 * std::min(dx, dy) : 0;
+        }
+
+        // The tile member `k` would step to from `from` if it were free, as plan sorts them: the better
+        // tiles by octile distance (off the slot map), value and tile index. With `freeOnly`, among the
+        // tiles nobody holds.
+        [[nodiscard]] std::optional<TilePos> wanted(std::size_t k, TilePos from,
+                                                    bool freeOnly = false) const {
+            const data::StepTicks ticks = world.m_unitDefinitions.stepTicksOf(members[k].unit->type);
+            const std::uint32_t own = towards(k, from, from);
+            const bool byField = offSlotMap(k, from);
+            std::optional<TilePos> best;
+            std::array<std::int64_t, 3> bestKey{};
+            for (std::int32_t d = 0; d < kDirectionCount; ++d) {
+                const auto direction = static_cast<Direction>(d);
+                const TilePos to = neighbour(from, direction);
+                if (!world.m_occupancy.contains(to) ||
+                    (isDiagonal(direction) ? ticks.diagonal : ticks.straight) == 0 ||
+                    (isDiagonal(direction) && !world.m_passability.canStepDiagonal(from, to)) ||
+                    (freeOnly && world.m_occupancy.occupantAt(to) != 0)) {
+                    continue;
+                }
+                const std::uint32_t value = towards(k, from, to);
+                const std::array<std::int64_t, 3> key{slotDistance(k, byField, to), value,
+                                                      std::int64_t{to.y} * world.m_terrain.width() + to.x};
+                if (value < own && (!best || key < bestKey)) {
+                    best = to;
+                    bestKey = key;
+                }
+            }
+            return best;
+        }
+
+        // Whether member `k` has a free better tile to step to by itself.
+        [[nodiscard]] bool walksOn(std::size_t k) const {
+            const std::optional<TilePos> next = wanted(k, members[k].unit->tile);
+            return next && *next != members[0].unit->tile && world.m_occupancy.occupantAt(*next) == 0;
+        }
+
+        // The groupmate standing on `tile`, waiting: unplanned with no free better tile to step to, or
+        // planned to stay, and off its target.
+        [[nodiscard]] std::optional<std::size_t> waiterAt(TilePos tile) const {
+            const std::uint32_t held = world.m_occupancy.occupantAt(tile);
+            for (std::size_t j = 0; held != 0 && j < members.size(); ++j) {
+                if (group.members[j].slot + 1 == held) {
+                    const Member& other = members[j];
+                    const bool waits = (other.state == State::Unplanned && !wanted(j, tile, true)) ||
+                                       (other.state == State::Planned && other.plan == other.unit->tile);
+                    return waits && other.task->orderTile != tile ? std::optional{j} : std::nullopt;
+                }
+            }
+            return std::nullopt;
+        }
+
+        // TSWAP's deadlock rule: when the chain of members each wanting the next one's tile comes back to
+        // `i`, each one takes the target of the one wanting its tile, and all wait a phase. The leader keeps
+        // its target, so a chain through it does not rotate; it exchanges tiles instead.
+        bool rotateCycle(std::size_t i) {
+            constexpr std::size_t kMaxCycle = 32;
+            std::vector<std::size_t> cycle{i};
+            for (std::size_t k = i; cycle.size() <= kMaxCycle;) {
+                const std::optional<TilePos> next = wanted(k, members[k].unit->tile);
+                if (next && *next == members[i].unit->tile && cycle.size() > 1) {
+                    for (std::size_t m = 0; m + 1 < cycle.size(); ++m) {
+                        exchangeTargets(cycle[m], cycle[m + 1]);
+                    }
+                    for (const std::size_t member : cycle) {
+                        stay(member);
+                    }
+                    return true;
+                }
+                const std::optional<std::size_t> j = next ? waiterAt(*next) : std::nullopt;
+                if (!j || *j == 0 || std::ranges::find(cycle, *j) != cycle.end()) {
+                    return false;
+                }
+                cycle.push_back(*j);
+                k = *j;
+            }
+            return false;
+        }
+
+        void stay(std::size_t k) {
+            members[k].plan = members[k].unit->tile;
+            members[k].state = State::Planned;
+            executed.push_back(k);
         }
 
         // ADR-0013 pkt 9 (review R4, R8): member `i` takes the target of `j`, standing on it, and `j` gets
@@ -343,6 +489,11 @@ namespace kr::sim {
         bool isFree(TilePos from, TilePos to, std::optional<std::size_t>& occupant) const {
             for (const Member& other : members) {
                 if ((other.state == State::InProgress || other.state == State::Planned) && other.plan == to) {
+                    return false;
+                }
+                // Flow2 follows a tick later, so a row never shifts as one (ADR-0013 pkt 15).
+                if (other.state == State::Planned && other.unit->tile == to &&
+                    world.m_movementMode == MovementMode::Flow2) {
                     return false;
                 }
             }
