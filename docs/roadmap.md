@@ -2,13 +2,14 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (34): powtórka testów ruchu w grze
+## Następna sesja (34): tryb alternatywny v2, projekt
 
-Stan po sesji 33 ([raport](sessions/2026-10-24-std-movement-fidelity.md)): kara A* za jednostkę jak w Remake'u
-(członek z rozkazem w kolejce liczy się jako idący); poligon `standard` −8% czasu rozkazów. Gałąź
-`claude/eager-euler-h76b8j` do scalenia z `main` (fast-forward) i `check` na Windows. Plan: użytkownik powtarza testy
-1–3 obok Remake'a r16397; gdy standard nadal miota się bardziej, research ruchu po r16397 (brief w raporcie), potem
-przegląd przepychania, wymian i końca rozkazu. Potem walka, część 2.
+Stan po sesji 33 ([raport](sessions/2026-10-24-std-movement-fidelity.md)): kara A* za jednostkę z rozkazem w kolejce
+jak w Remake'u; test w grze i poligon 10×10 pokazały, że standard jest chaotyczny. Decyzja użytkownika: zamiast
+dopracowywać standard powstaje tryb alternatywny v2, nowy model ruchu oddziału (jedna logika dla każdego rozkazu,
+bez miotania, oddział jak jeden organizm). Gdy v2 się sprawdzi, standard i v1 znikają, a v2 zostaje nowym standardem.
+Plan: reguły od użytkownika, research technik i poligon (briefy w raporcie), notatka projektowa, design review,
+ADR-0013, wycinki. Gałąź `claude/eager-euler-h76b8j` do scalenia z `main` (fast-forward) i `check` na Windows.
 
 ## Walka, część 2
 

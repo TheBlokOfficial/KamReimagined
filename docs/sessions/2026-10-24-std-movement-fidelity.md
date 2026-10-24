@@ -35,6 +35,27 @@
   `terrain_gpu_test.cpp`) poprawione (`7231968`). Na Linuxie z `-Werror` buduje się teraz wszystko poza
   `kr_core_tests`.
 
+- Test użytkownika w grze po poprawce (10×10, obok Remake'a r16397):
+  - obrót o 90°: standard wpada w długi ciąg przepychania i kończy w niedokończonym szyku. Remake też to potrafi,
+    ale standard wypada wyraźnie gorzej; alternative radzi sobie dobrze;
+  - obrót o 180°: najzgrabniej Remake, standard się miota. W alternative dowódca tamuje całą linię, bo nie zamienia
+    się miejscami.
+- Poligon z oddziałem 100 = 10×10 (harness z dopisanym rozmiarem 100 w kopii w scratchpadzie, repo bez zmian; `orderDoneTick`):
+
+  | scenariusz | standard przed | standard po | alternative po |
+  |---|---|---|---|
+  | `B-n100r10-turn90-formation` | 315 | 315 | 186 |
+  | `B-n100r10-turn180-formation` | 672 | 868 | 351 |
+  | `C-n100r10-back3-turn90` | 350 | 1183 | 195 |
+  | `C-n100r10-back3-turn180` | 1078 | 266 | 330 |
+  | `C-n100r10-back8-turn180` | 427 | 1148 | 120 |
+
+  Standard jest chaotyczny: wierna poprawka zmienia wyniki kilkukrotnie w obie strony, odepchnięcia idą w setki
+  (alternative: 0 przepchnięć).
+- Ochrona dowódcy (ADR-0012 pkt 8, W1b) na 10×10: wyłączona daje −2% łącznego czasu B+C, dowódca nadal kończy na
+  slocie. Obroty w miejscu dają liczby identyczne z ochroną i bez niej, więc tamowanie przy obrocie 180° w miejscu ma
+  inne źródło (kandydaci: pkt 9 wymarsz szeregami, pkt 11 dowódca na celu; niesprawdzone).
+
 ## Decyzje
 
 - Pełny `check` z kontraktu zastąpiony przez Linux Debug z `-Werror` i `ctest -E kr_core_tests` (667/667), bo kontener
@@ -51,40 +72,71 @@
 
 ## Decyzje użytkownika
 
-- brak
+- Kierunek ruchu oddziałów: nie dopracowujemy trybu standard ani odwzorowania Remake'a. Powstaje **tryb
+  alternatywny v2**, nowy model ruchu. Jeśli się sprawdzi, standard i alternative v1 znikają, a v2 zostaje nowym
+  standardem. Do tego czasu standard i v1 są zamrożone jako punkty odniesienia na poligonie.
+- Wymagania do v2 (od użytkownika):
+  1. Jedna logika ruchu oddziału dla każdego rozkazu: marsz, obrót, zmiana pozycji czy szyku to ta sama logika,
+     bez trybów.
+  2. Jednostki się nie miotają.
+  3. Oddział działa jak jeden organizm: przydział miejsc i przepuszczanie są zamierzone, nie wynikają z chaosu
+     reguł lokalnych.
+  4. Żołnierz zachowuje „własny rozum” na niespodzianki: obcy, przeszkoda.
+  5. Koszt nie może rosnąć z dystansem ani wybuchać z wielkością oddziału.
+  Użytkownik ma jeszcze kolejne reguły (czego nie chce); zebrać je na starcie sesji 34.
+- Szkic zaakceptowanego kierunku (rozmowa, do notatki projektowej):
+  - każdy rozkaz to przejście z obecnych pozycji do szyku docelowego (miejsce, kierunek, kształt);
+  - przydział slotów raz przy rozkazie;
+  - kotwica szyku jedzie po trasie dowódcy; przy obrocie w miejscu trasa ma długość 0;
+  - rezerwacje kafli w przesuwnym oknie czasu (WHCA*) zamiast przepychania wewnątrz grupy;
+  - reguła lokalna tylko wobec obcych i niespodzianek.
 
 ## Otwarte
 
 - Testy 1–3 w grze obok Remake'a r16397 nie są powtórzone. To wyznacznik, czy standard nadal miota się bardziej.
-- Pogorszenia na poligonie przy obrocie 180° w miejscu i przy krótkim marszu z obrotem 180° (tabela wyżej):
-  nieprzejrzane, możliwe, że to wierne zachowanie Remake'a.
+- Odstępstwo „ruch oddziałów niewierny Remake'owi” (wierne zostają kafle, prędkości, kształt szyku, UI) nie jest
+  jeszcze wpisane do [deviations.md](../design/deviations.md): wpis razem z notatką projektową v2.
 - Pełny `check` na Windows/MinGW nieuruchomiony.
 
 ## Następne sesje
 
-1. **Powtórka testów w grze** (użytkownik): oddział 100 = 10×10, testy 1–3 z
-   [raportu sesji 32](2026-10-24-alt-movement-closure.md), Remake r16397 obok trybu `standard`. Najpierw scalić
-   `claude/eager-euler-h76b8j` do `main` i zbudować na Windows (`check`).
-2. **Przegląd ruchu względem r16397**, tylko jeśli standard nadal wypada gorzej niż Remake. Brief niżej. Start: ten
-   raport.
-3. **Ocena trybu alternatywnego w grze** i **Walka, część 2**: według [roadmapy](../roadmap.md) i
-   [raportu sesji 32](2026-10-24-alt-movement-closure.md).
+1. **Tryb alternatywny v2, projekt** (sesja 34): zebrać pozostałe reguły użytkownika. Równolegle research technik
+   (brief niżej) oraz rozmiar 100 i miara miotania w poligonie. Potem notatka projektowa, design review i ADR-0013.
+   Na koniec wpis odstępstwa do `deviations.md` i lista wycinków implementacji w roadmapie. Start: ten raport
+   (Decyzje użytkownika), [ADR-0012](../decisions/0012-alternative-movement-mode.md) (co v1 już ma, np. zapis, pasy,
+   tryb w `World`), [proving-ground.md](../design/movement-recon/reports/proving-ground.md).
+2. **Tryb alternatywny v2, implementacja** (sesja 35): według ADR-0013.
+3. **Walka, część 2**: po v2 albo równolegle, jeśli wycinki walki nie dotykają ruchu. Według [roadmapy](../roadmap.md).
 
 ## Następne briefy
 
-### Research ruchu nowszy niż r16397
+### Research technik ruchu oddziału
 
 ```
 Agent: stack:researcher, model sonnet
-Goal: sprawdzić, czy research ruchu oddziałów opisuje kod Remake'a nowszy niż wzorzec r16397. Jeśli tak, nasz tryb
-  standard odtwarza zachowanie, którego w grze r16397 nie ma.
-Read: D:\Projekty\kam_remake_ref\Changelog.txt (tylko sekcja `KaM Remake Beta r_____` na początku);
-  docs/research/kam-remake/pathfinding.md; docs/research/kam-remake/group-orders.md; nagłówki raportów w
-  docs/research/kam-remake/README.md (tylko wiersze o ruchu, przepychaniu, wymianach i końcu rozkazu).
-Constraints: read-only; jeden raport ≤ ~8 KB w docs/research/kam-remake/movement-post-r16397.md; dla każdego wpisu
-  changelogu dotyczącego ruchu: czy research go opisuje (path:line raportu), co było w r16397 (o ile wpis albo kod na
-  to pozwala), znacznik Observable/Internal.
-Done when: tabela wpisów ruchu z changelogu z werdyktem „dotyka researchu / nie dotyka”.
+Goal: zebrać techniki do modelu ruchu oddziału v2 (jedna logika dla marszu, obrotu i przegrupowania, bez
+  przepychania wewnątrz grupy, deterministyczna, siatka kafli 8-kierunkowa, oddziały do ~100+, mapy 1024×1024).
+Read: docs/sessions/2026-10-24-std-movement-fidelity.md (Decyzje użytkownika); źródła w sieci.
+Constraints: raport ≤ ~10 KB w docs/research/tech-stack/group-movement-algorithms.md, tabele. Tematy: przydział
+  slotów (Hungarian, aukcja, zachłanny; koszt dla n=100), planowanie wieloagentowe na siatce (Cooperative A*, WHCA*,
+  priorytety, rezerwacje kafli i krawędzi, zamiany miejsc, deadlocki), ruch szyku po trasie (kotwica, formation
+  following), zachowanie wobec obcych jednostek. Dla każdej techniki: koszt CPU (ticki, n, dystans), determinizm na
+  liczbach całkowitych, ryzyka, źródła. Bez kodu i bez rekomendowania struktur klas.
+Done when: tabela technik z kosztem i ryzykiem oraz krótka rekomendacja kombinacji spełniającej wymagania 1–5.
+```
+
+### Poligon: rozmiar 100 i miara miotania
+
+```
+Agent: stack:implementer, model sonnet
+Goal: poligon ma mierzyć to, co użytkownik widzi w grze: oddział 10×10 i miotanie się jednostek.
+Read: docs/design/movement-recon/harness/harness.cpp:686-760 (rozmiary, rodzina B) i miejsce liczenia kolumn CSV
+  (grep `pushbackCount`); docs/design/movement-recon/reports/proving-ground.md:1-40.
+Constraints: tylko harness i jego raport; rozmiar 100 (rzędy 10) w `sizes`. Nowe kolumny: `reversals` (krok
+  w kierunku przeciwnym do poprzedniego kroku tej jednostki), `backSteps` (krok zwiększający odległość od slotu),
+  `idleTicks` w trakcie rozkazu. Kolumny dopisane na końcu CSV, `analyze.py` je podsumowuje. Opis w
+  proving-ground.md.
+Done when: harness się buduje, przebieg standard i alternative z liczbami nowych kolumn dla B/C n100 w odpowiedzi.
 ```
 
 ## Stan
