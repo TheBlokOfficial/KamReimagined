@@ -2,7 +2,12 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (29): implementacja walki
+## Następna sesja (30): implementacja walki, część 2
+
+Stan po sesji 29 ([raport](sessions/2026-10-24-combat-impl-1.md)): R1–R4, C0a, C0b na `main`. Start od C1a i C2a od
+nowa; briefy z wąskimi zakresami czytania (cel ≤ ~80k tokenów na wycinek). C11b: bez paska HP jednostki (R4).
+
+## Plan walki (z sesji 28)
 
 Sektor walki według [ADR-0011](decisions/0011-combat.md) (punkty „pkt N” niżej), notatki
 [combat.md](design/combat.md) (testy C1–C78, elementy E1–E16) i przyjętych odstępstw #17–#24
