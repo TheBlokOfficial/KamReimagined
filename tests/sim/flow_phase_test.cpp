@@ -235,6 +235,47 @@ TEST_CASE("Flow phase: a member cut off from its target by water does not hold b
     }
 }
 
+// F7: a wall through the formation whose gap lies beyond the margin. The members start west of it, some
+// with targets east of it, which their slot maps reach only by a path out of the arrival zone. Each follows
+// its own target's map out of the zone, round the wall and back, so the order ends with every member on its
+// target, not by the stall rule.
+TEST_CASE("Flow phase: members cut off by a wall in the formation walk round it beyond the margin",
+          "[sim][group][flow]") {
+    constexpr std::int32_t kPerRow = 8;
+    constexpr std::int32_t kMapSize = 48;
+    Terrain terrain(kMapSize, kMapSize);
+    // Tiles 25 and 26 of rows 0..20; the arrival zone ends at row 16, the route passes below row 20.
+    for (std::int32_t y = 0; y <= 20; ++y) {
+        terrain.setVertexKind(26, y, kr::sim::TerrainKind::Abyss);
+    }
+    World world = makeWorld(std::move(terrain));
+    const EntityId<Group> id = insertBlock(world, {20, 14}, 8, kPerRow);
+    REQUIRE(world.orderGroupWalk(id, {28, 14}, Direction::N, OrderSource::Player));
+    const Group& group = *world.groups().get(id);
+    REQUIRE_FALSE(world.passability().passable(25, 20, kr::sim::Passability::Walk));
+    REQUIRE(world.passability().passable(25, 21, kr::sim::Passability::Walk));
+
+    std::vector<TilePos> targets; // per slot: an exchange of targets keeps each slot's target
+    bool crosses = false;
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        const Unit& unit = *world.units().get(group.members[i]);
+        targets.push_back(std::get<kr::sim::MemberOrderTask>(unit.task).orderTile);
+        crosses = crosses || (unit.tile.x < 25 && targets.back().x > 26);
+    }
+    REQUIRE(crosses);
+
+    for (int tick = 1; tick <= 1500 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+    }
+    REQUIRE(group.order == GroupOrder::None);
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        INFO("slot " << i);
+        const Unit& unit = *world.units().get(group.members[i]);
+        CHECK(unit.tile == targets[i]);
+        CHECK_FALSE(unit.isStepping());
+    }
+}
+
 // Strangers are F6's; here only robustness: a unit outside the group standing in the corridor leaves the
 // vertex counts equal to a rebuild, and the group still walks into its formation around it.
 TEST_CASE("Flow phase: a stranger standing in the corridor does not stop the march", "[sim][group][flow]") {

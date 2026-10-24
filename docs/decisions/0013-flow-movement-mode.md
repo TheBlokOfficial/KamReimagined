@@ -54,7 +54,9 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
    - Pole marszu jest wieloźródłowe: wartość 0 mają wszystkie cele szyku. Obejmuje korytarz.
    - Mapa slotu to odległość do jednego celu, liczona tylko w strefie dojścia. W strefie członek idzie po mapie swojego
      celu, poza nią po polu. Granica strefy jest jedna dla całej grupy i nie zależy od celu, więc zejście po mapie
-     slotu nie wychodzi ze strefy.
+     slotu nie wychodzi ze strefy. Wyjątek: cel, do którego jakiś kafel strefy dochodzi tylko drogą poza nią (np.
+     ściana w szyku z przejściem za marginesem), ma mapę na cały korytarz, w blokach 8×8 jak pole, i jego członek
+     idzie po niej także poza strefą (F7).
    - Pole i mapy są pamięcią podręczną poza stanem i czystą funkcją: trasy, celów, rezerwacji, parametrów i bieżącej
      przechodności. Globalna epoka przechodności, też poza stanem, rośnie przy każdej zmianie przechodności. Odczyt przy
      innej epoce przebudowuje strukturę. Po wczytaniu zapisu pamięć jest pusta i daje te same wartości.
