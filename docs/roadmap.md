@@ -10,6 +10,8 @@ Ruch wojska: na końcu sesji 37 dodany tryb `standard2` (`standard` + zamiana sl
 na slocie), bez testów i review. Według gracza najlepszy ze wszystkich trybów i lepszy od Remake'a. Gracz używa go na
 co dzień; utwardzenie (testy, review, pomiar, deviations.md) i los pozostałych trybów (archiwum za opcją albo
 usunięcie) dopiero po jego potwierdzeniu: [raport sesji 37](sessions/2026-10-24-flow-finish.md), Następne sesje, 0b.
+Tam też dwie usterki `standard2` z gry: grupa rozdziela się przy omijaniu przeszkody i dowódca zostaje w tyle, a potem
+przepycha się na front.
 
 ### Historia: test `Flow` w grze, strojenie T1
 

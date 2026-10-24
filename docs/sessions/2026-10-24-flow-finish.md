@@ -174,6 +174,13 @@
    i pomiar wobec `standard`, wpis do [deviations.md](../design/deviations.md); potem decyzja użytkownika o trybie
    domyślnym i archiwizacji albo usunięciu `alternative`, `flow`, `flow2`. Punkty 1–2 niżej mają sens tylko, jeśli Flow
    zostaje.
+   Usterki `standard2` zgłoszone przez gracza (do tego samego wycinka):
+   - **Rozdzielanie się grupy przy omijaniu przeszkody** (np. góry): część idzie lewą stroną, część prawą. W `alternative`
+     i `Flow` załatane wspólną trasą grupy (ADR-0012, ADR-0013 pkt 5–6); `standard2` liczy trasę każdemu osobno.
+     Kandydat: członkowie trzymają się korytarza trasy dowódcy, jak w `alternative`.
+   - **Dowódca psuje płynność:** w walce o kolejny kafel zostaje w tyle, potem przepycha się przez grupę na front.
+     Kandydat: pierwszeństwo dowódcy (swoi zawsze ustępują mu kafla i wymiany, dowódca nie czeka na swoich), może też
+     start dowódcy przed resztą.
 
 1. **Test gracza `flow` wobec `flow2`** (`--movement-mode flow` / `flow2`, build `main`): czy znikły kaskady pchnięć,
    przepychanie dowódcy przy obrocie 180° i zbaczanie do ostatniego rzędu. Wynik decyduje o wyborze jednego trybu
