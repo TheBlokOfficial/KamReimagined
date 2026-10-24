@@ -30,6 +30,13 @@
   `stallTicks`, obrót `turnStay` w trakcie rozkazu) idą do implementera sonnet.
 - Testy z review F7 (`ecd8854`, +2 przypadki); pełny zestaw 708/708 na gałęzi. Scalenie `feat/sim-flow-done`
   (`36de898`) do gałęzi sesji; `main` dostanie je pushem na końcu.
+- F5 (`3a57988` na `feat/sim-flow-swap`): zamiana kafli i celów w `flow_phase.cpp`, `World::beginExchange` wydzielone
+  z `updateExchange`, `flowGroupmates` w `tryPush`/`getOutOfTheWay`. Rozstrzygnięcia implementera: zamienia się tylko
+  korzeń, zamiana kafli przed pchnięciem PIBT, partner na swoim celu → zamiana celów albo pchnięcie, „najlepszy kafel”
+  = pierwszy kandydat, jedna zamiana celów na członka na fazę, `exact` idzie z `orderTile`. Test-writer pominięty jak
+  dla F7 (227 linii testów implementera, luki ocenia review).
+- Scalenie gałęzi sesji (F7) do `feat/sim-flow-swap` (`c2c8556`, konflikt tylko w `tests/CMakeLists.txt`): build bez
+  ostrzeżeń, 711/711.
 
 ## Odłożone
 
@@ -37,3 +44,6 @@
   dziś członkowie grupy nie giną — do wycinków walki.
 - Potencjał skacze na granicy strefy dojścia (pole → mapa slotu); recenzent szacuje, że nie daje fałszywego stopu
   w 200 tickach. Sprawdzić w pomiarze F8.
+- `opposite()` ma trzecią lokalną kopię (`flow_phase.cpp`, obok `unit_interaction.cpp` i `pathfinder.cpp`) —
+  kandydat do `direction.hpp`.
+- Brak testu „swoi się nie pchają” (wymaga pchnięcia przez obcego) — do F6.
