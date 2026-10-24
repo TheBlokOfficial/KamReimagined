@@ -1,3 +1,4 @@
+#include <kr/sim/flow_field.hpp>
 #include <kr/sim/formation_assignment.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
@@ -562,7 +563,11 @@ namespace kr::sim {
             }
             // A fighting group keeps its formation where the fight put it.
             if (every != 0 && age % every == 0 && !groupInFight(group)) {
-                checkOrderDone(group);
+                if (takeOrders) {
+                    checkOrderDone(group);
+                } else {
+                    checkFlowOrderDone(id, group);
+                }
             }
             if (!takeOrders) {
                 return;
@@ -641,6 +646,70 @@ namespace kr::sim {
             }
         }
         group.order = GroupOrder::None;
+    }
+
+    // ADR-0013 pkt 12. The step phase brings back a member pushed off its target, so there are no
+    // corrections. A member turning on its target is an obstacle to the phase only until its stay ends.
+    void World::checkFlowOrderDone(EntityId<Group> id, Group& group) {
+        if (group.order != GroupOrder::WalkTo) {
+            return;
+        }
+        const FlowField* field = flowField(id);
+        if (field == nullptr) {
+            return;
+        }
+        const EffectiveGroupRules rules = groupRules();
+        bool executed = true;
+        std::uint64_t potential = 0;
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            Unit* unit = m_units.get(group.members[i]);
+            const auto* task = unit != nullptr ? std::get_if<MemberOrderTask>(&unit->task) : nullptr;
+            if (task == nullptr) {
+                continue;
+            }
+            // On the phase's scale, from the node the member walks to: the field where its slot map does
+            // not reach. A member off the corridor adds kFlowUnreachable, so leaving it is no progress.
+            std::uint32_t value = field->value(i, unit->next);
+            if (value == kFlowUnreachable) {
+                value = field->fieldValue(unit->next);
+            }
+            potential += value;
+            const auto* stay = std::get_if<StayAction>(&unit->action);
+            const bool done =
+                stay != nullptr && !stay->locked && !unit->isStepping() && unit->tile == task->orderTile;
+            executed = executed && done;
+            if (done && unit->direction != task->faceDir) {
+                unit->direction = task->faceDir;
+                unit->action = StayAction{.ticksLeft = rules.group.turnStay, .locked = false};
+                stand(*unit);
+            }
+        }
+        if (!executed) {
+            // Zero potential and tick: no measurement yet in this order.
+            const bool measured = group.flowBestPotential != 0 || group.flowBestTick != 0;
+            if (!measured || potential < group.flowBestPotential) {
+                group.flowBestPotential = potential;
+                group.flowBestTick = m_tick;
+                return;
+            }
+            if (m_tick - group.flowBestTick < rules.flow.stallTicks) {
+                return;
+            }
+        }
+        // Stalled members stay where they stand; one still stepping finishes its step and stands there.
+        for (const EntityId<Unit> member : group.members) {
+            if (Unit* unit = m_units.get(member); unit != nullptr) {
+                if (!unit->isStepping() && unit->direction != group.direction) {
+                    unit->direction = group.direction;
+                    stand(*unit);
+                }
+                unit->task = NoTask{};
+            }
+        }
+        group.order = GroupOrder::None;
+        group.flowRoute.clear();
+        group.flowBestPotential = 0;
+        group.flowBestTick = 0;
     }
 
 }

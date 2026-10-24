@@ -205,7 +205,9 @@ TEST_CASE("Flow phase: a member cut off from its target by water does not hold b
     std::vector<std::size_t> west;
     std::vector<std::size_t> east;
     std::vector<TilePos> starts;
+    std::vector<TilePos> targets; // the stall rule (F7) may end the order, and the tasks with it
     for (std::size_t i = 0; i < group.members.size(); ++i) {
+        targets.push_back(targetOf(i));
         (targetOf(i).x < 31 ? west : east).push_back(i);
         starts.push_back(world.units().get(group.members[i])->tile);
         REQUIRE(world.units().get(group.members[i])->tile.x < 31);
@@ -224,7 +226,7 @@ TEST_CASE("Flow phase: a member cut off from its target by water does not hold b
     for (const std::size_t i : west) {
         INFO("west member " << i);
         const Unit& unit = *world.units().get(group.members[i]);
-        CHECK(unit.tile == targetOf(i));
+        CHECK(unit.tile == targets[i]);
         CHECK_FALSE(unit.isStepping());
     }
     for (const std::size_t i : east) {
