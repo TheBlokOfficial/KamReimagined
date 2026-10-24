@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -182,6 +183,85 @@ TEST_CASE("Flow stranger: a member pushed by a stranger pushes no groupmate", "[
     CHECK(unitOf(world, stranger).tile == TilePos{16, 18});
 }
 
+// The back of a column plans its front as pushed; the front faces the stranger all the same, so two Flow
+// groups head-on in a corridor one tile wide exchange their way through each other (ADR-0013 pkt 8, 10).
+TEST_CASE("Flow stranger: two Flow groups head-on pass through each other", "[sim][group][flow]") {
+    World world = makeWorld(channel(0, kMapSize - 1));
+    const EntityId<Group> northId = placeColumn(world, {{16, 20}, {16, 21}, {16, 22}, {16, 23}});
+    const std::vector<World::MemberPlacement> placements{{kSoldier, {16, 8}, 100},
+                                                         {kSoldier, {16, 7}, 100},
+                                                         {kSoldier, {16, 6}, 100},
+                                                         {kSoldier, {16, 5}, 100}};
+    const EntityId<Group> southId = world.insertGroup(1, Direction::S, 1, placements);
+    const Group& north = *world.groups().get(northId);
+    const Group& south = *world.groups().get(southId);
+    REQUIRE(world.orderGroupWalk(northId, {16, 4}, Direction::N, OrderSource::Player));
+    REQUIRE(world.orderGroupWalk(southId, {16, 24}, Direction::S, OrderSource::Player));
+    for (int tick = 1; tick <= 1000 && (north.order != GroupOrder::None || south.order != GroupOrder::None);
+         ++tick) {
+        world.tick();
+    }
+    for (std::size_t i = 0; i < 4; ++i) {
+        CHECK(unitOf(world, north.members[i]).tile.y <= 7);
+        CHECK(unitOf(world, south.members[i]).tile.y >= 21); // its column ends behind the leader on 24
+    }
+}
+
+// A stranger that comes onto the detour's next tile ends the detour after detourCommitTicks, and the member
+// looks for another way instead of standing until stallTicks. Three channels (tile rows 10 to 12) at x = 12,
+// 16 and 20: the detour round the animal in the middle one takes a side one, which a second animal closes.
+TEST_CASE("Flow stranger: a stranger on the detour ends it", "[sim][group][flow]") {
+    Terrain terrain(kMapSize, kMapSize);
+    for (std::int32_t x = 8; x <= 24; ++x) {
+        if (x % 4 != 0 && x % 4 != 1) {
+            terrain.setVertexKind(x, 11, TerrainKind::Abyss);
+            terrain.setVertexKind(x, 12, TerrainKind::Abyss);
+        }
+    }
+    World world = makeWorld(std::move(terrain));
+    EntityId<Unit> animal;
+    const Group& group = *world.groups().get(orderPastAnimal(world, animal));
+    const auto route = [&] {
+        const auto* task = std::get_if<MemberOrderTask>(&unitOf(world, group.members[0]).task);
+        return task != nullptr ? task->detourRoute : std::vector<TilePos>{};
+    };
+    for (int tick = 1; tick <= 200 && route().empty(); ++tick) {
+        world.tick();
+    }
+    const std::vector<TilePos> first = route();
+    const auto top = std::ranges::find_if(first, [](TilePos tile) { return tile.y == 10; });
+    REQUIRE(top != first.end());
+    REQUIRE_FALSE(world.insertUnit(kSoldier, kr::sim::kNatureOwner, *top, Direction::S, 100).empty());
+    bool rerouted = false;
+    for (int tick = 1; tick <= 200 && !rerouted && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+        rerouted = !route().empty() && route() != first;
+    }
+    CHECK(rerouted);
+}
+
+// ADR-0013 pkt 6: a member on a corridor tile walled off from the rest of the corridor, which its field
+// does not reach, goes round into the corridor at once.
+TEST_CASE("Flow stranger: a member off the corridor detours into it at once", "[sim][group][flow]") {
+    Terrain terrain(kMapSize, kMapSize);
+    for (const std::int32_t x : {26, 27}) {
+        terrain.setVertexKind(x, 20, TerrainKind::Abyss);
+        terrain.setVertexKind(x, 21, TerrainKind::Abyss);
+    }
+    World world = makeWorld(std::move(terrain));
+    const EntityId<Group> id = placeColumn(world, {{16, 20}, {28, 20}});
+    const Group& group = *world.groups().get(id);
+    const EntityId<Unit> member = group.members[1];
+    REQUIRE(world.orderGroupWalk(id, {16, 4}, Direction::N, OrderSource::Player));
+    world.tick();
+    CHECK(unitOf(world, member).isStepping());
+    CHECK_FALSE(std::get<MemberOrderTask>(unitOf(world, member).task).detourRoute.empty());
+    for (int tick = 1; tick <= 600 && group.order != GroupOrder::None; ++tick) {
+        world.tick();
+    }
+    CHECK(unitOf(world, member).tile == TilePos{16, 5});
+}
+
 TEST_CASE("Flow stranger: a save during a detour replays to the same hashes", "[sim][group][flow][save]") {
     World world = makeWorld(channel(11, 12));
     EntityId<Unit> animal;
@@ -197,6 +277,7 @@ TEST_CASE("Flow stranger: a save during a detour replays to the same hashes", "[
     for (int tick = 0; tick < 15; ++tick) {
         world.tick(); // into the second step of the detour
     }
+    REQUIRE(detouring());
     World loaded = makeWorld(Terrain(kMapSize, kMapSize));
     REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == kr::core::ReadError::None);
     for (int tick = 0; tick < 200; ++tick) {

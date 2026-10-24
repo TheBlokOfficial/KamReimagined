@@ -119,7 +119,7 @@ namespace kr::data {
         std::uint16_t noReturnTicks = 0;     // 0..10000: a member does not step back onto a tile this soon
         std::uint16_t strangerWaitTicks = 0; // 1..10000 ticks blocked by a stranger before a detour
         std::uint16_t detourCommitTicks = 0; // 1..10000 ticks a detour stays in force
-        std::uint16_t detourNodeLimit = 0;   // 1..65535 nodes an A* detour may expand
+        std::uint16_t detourNodeLimit = 0;   // 1..65535 nodes a detour's Dijkstra search may expand
         std::uint16_t stallTicks = 0;        // 1..60000 ticks without progress that end an order
     };
 

@@ -46,8 +46,9 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
      powiększonego o `formationMargin` (strefa dojścia) i prostokąta pozycji (`next`) członków z chwili przydziału.
      Prostokąt jest stały do następnego przydziału: przy pozycjach bieżących każdy członek byłby zawsze w korytarzu,
      a pole przebudowywałoby się po każdym kroku (sesja 35, review F3).
-   - Członek poza korytarzem dochodzi do jego najbliższego kafla trasą A* z limitem `detourNodeLimit` węzłów. Kroki po
-     tej trasie też przechodzą przez fazę (pkt 8), a kandydat z trasy jest w niej pierwszy.
+   - Członek poza korytarzem dochodzi do jego najbliższego kafla trasą z limitem `detourNodeLimit` węzłów, liczoną
+     wielocelową Dijkstrą jak ominięcie z pkt 10 (A* nie celuje w najbliższy z wielu celów). Kroki po tej trasie też
+     przechodzą przez fazę (pkt 8), a kandydat z trasy jest w niej pierwszy.
 7. **Pole i mapy slotów.** Obie struktury liczy Dijkstra w liczbach całkowitych, z kosztem 10 za krok prosty i 14 za
    ukośny. Sąsiedzi i przekątne są te same co w pathfinderze (`canStepDiagonal`). Kafle zastępcze z pkt 4 są celami
    na równi ze slotami.
@@ -100,8 +101,16 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
       `smoothDiagSideStep` i `checkForObstacle`. Wobec obcego obowiązują reguły trybu `standard`: wymiana czołem w czoło
       (`interaction.exchange` 0), pchnięcie bezczynnego i czekanie.
     - Członek, któremu kafel blokuje obcy bez wymiany przez `strangerWaitTicks`, uznaje ten kafel za zablokowany. Omija
-      go trasą A* z limitem `detourNodeLimit` do najbliższego kafla korytarza o mniejszej wartości pola. Ominięcie
-      obowiązuje przez `detourCommitTicks`, a kroki po nim przechodzą przez fazę.
+      go trasą z wielocelowej Dijkstry z limitem `detourNodeLimit` do najbliższego kafla o mniejszej wartości w skali
+      `value()` członka (członek odcięty z pkt 8: w skali pola). Ominięcie obowiązuje przez `detourCommitTicks`, a kroki
+      po nim przechodzą przez fazę. Nieudane wyszukiwanie też czeka `detourCommitTicks` przed następnym. Po tym czasie
+      ominięcie gaśnie, gdy trasa nie prowadzi dalej albo jej następny kafel trzyma obcy.
+    - Zegar czekania liczy od najpóźniejszego z ticków: ostatniego postępu, wejścia członka na kafel i wejścia obcego
+      na blokowany kafel, gdy obcy jest członkiem innej grupy `Flow`. To przyjęte uproszczenie bez nowego stanu: mierzy
+      czas od ostatniego postępu, nie od początku blokady przez obcego. Tick obcego chroni wymianę czołem w kolumnie,
+      której tył długo czekał na swoich i bez niego od razu omijałby obcego.
+    - Czeka na obcego i omija go także członek planowany jako popychany (pkt 8): tył kolumny planuje przód jako
+      popychanego, a przód, który nie stanąłby twarzą do obcego, nie wymieniłby się z nim.
 11. **Zmiana składu grupy.** Przy śmierci, podziale lub dołączeniu przydział z pkt 5 liczy się od nowa dla bieżących
     `next`. Trasa zostaje, jeśli cel dowódcy się nie zmienił. Rezerwacje czyści się jak w ADR-0012 pkt 6.
 12. **Zakończenie.** Kontrola odbywa się co `orderDoneEvery` ticków.

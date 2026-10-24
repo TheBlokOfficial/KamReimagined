@@ -109,12 +109,15 @@ namespace kr::sim {
                 if (task->progressTick == 0 || onTarget) {
                     task->progressTick = world.m_tick;
                 }
-                // A detour holds for its commit time and as long as its route leads on from the member.
-                if (task->detourEndTick != 0 && world.m_tick >= task->detourEndTick &&
-                    !detourStep(*task, unit->tile)) {
-                    task->detourBlock = {};
-                    task->detourRoute.clear();
-                    task->detourEndTick = 0;
+                // A detour holds for its commit time and as long as its route leads on from the member, to a
+                // tile no stranger holds: else a stranger on it would hold the member until stallTicks.
+                if (task->detourEndTick != 0 && world.m_tick >= task->detourEndTick) {
+                    const std::optional<TilePos> next = detourStep(*task, unit->tile);
+                    if (!next || strangerAt(member, *next)) {
+                        task->detourBlock = {};
+                        task->detourRoute.clear();
+                        task->detourEndTick = 0;
+                    }
                 }
                 if (!unit->isStepping() && hasFlowAction(*unit)) {
                     member.state = State::Unplanned;
@@ -208,12 +211,14 @@ namespace kr::sim {
                           }
                           return a.value != b.value ? a.value < b.value : a.index < b.index;
                       });
-            std::optional<Direction> waitOn; // the best tile a stranger holds
+            std::optional<Direction> waitOn; // the best tile a stranger holds, better than the own one
             for (std::size_t c = 0; c < count; ++c) {
                 const TilePos to = neighbour(from, candidates[c].direction);
                 std::optional<std::size_t> occupant;
                 if (!isFree(from, to, occupant)) {
-                    if (!waitOn && !candidates[c].back && strangerAt(member, to)) {
+                    if (!waitOn && !candidates[c].back &&
+                        (candidates[c].route || candidates[c].value < member.value) &&
+                        strangerAt(member, to)) {
                         waitOn = candidates[c].direction;
                     }
                     continue;
@@ -259,20 +264,21 @@ namespace kr::sim {
                     diagonals.pop_back();
                 }
             }
-            if (!parent) {
-                // A root goes round a stranger blocking it since it came here or last made progress, and
-                // into the corridor from off it at once (ADR-0013 pkt 6, 10).
-                const bool off =
-                    field.value(i, from) == kFlowUnreachable && field.fieldValue(from) == kFlowUnreachable;
-                const std::uint32_t since = std::max(task.progressTick, task.lastEnteredTick);
-                if (task.detourEndTick == 0 &&
-                    (off || (waitOn && world.m_tick - since >= rules.strangerWaitTicks)) &&
-                    startDetour(i, waitOn ? neighbour(from, *waitOn) : from)) {
-                    return plan(i, parent);
-                }
-                member.waitOn = waitOn;
+            // A member left standing goes round a stranger blocking it since it came here, last made progress
+            // or the stranger came, and into the corridor from off it at once (ADR-0013 pkt 6, 10). A pushed
+            // one too: the back of a column plans its front as pushed, and a front that never faced its
+            // stranger would neither exchange with it nor go round it, so two groups head-on would stand.
+            const bool off =
+                field.value(i, from) == kFlowUnreachable && field.fieldValue(from) == kFlowUnreachable;
+            const std::uint32_t since = std::max({task.progressTick, task.lastEnteredTick,
+                                                  waitOn ? strangerSince(neighbour(from, *waitOn)) : 0});
+            member.plan = from; // not the tile tried last, which the second pass would find taken
+            if (task.detourEndTick == 0 &&
+                (off || (waitOn && world.m_tick - since >= rules.strangerWaitTicks)) &&
+                startDetour(i, waitOn ? neighbour(from, *waitOn) : from)) {
+                return plan(i, parent);
             }
-            member.plan = from;
+            member.waitOn = waitOn;
             member.state = State::Planned;
             executed.push_back(i);
             return !parent.has_value();
@@ -368,6 +374,16 @@ namespace kr::sim {
             return holder != nullptr && !world.flowGroupmates(*member.unit, *holder);
         }
 
+        // Since when the stranger on `tile` holds it, as far as known: a member of another Flow group since
+        // its last step. Head-on in a column, the member waited for its groupmates long before, and would
+        // go round a stranger that has just come and is about to exchange with it.
+        [[nodiscard]] std::uint32_t strangerSince(TilePos tile) const {
+            const Unit* holder =
+                world.m_units.get(world.m_units.idAt(world.m_occupancy.occupantAt(tile) - 1));
+            const auto* task = std::get_if<MemberOrderTask>(&holder->task);
+            return task != nullptr ? task->lastEnteredTick : 0;
+        }
+
         // ADR-0013 pkt 6, 10: a route round the strangers' tiles and `blocked` to the nearest tile with a
         // smaller value on the member's own scale (value(), not the field: an approach map lifts it), by
         // integer Dijkstra over at most detourNodeLimit expanded nodes, as A* cannot aim at the nearest of
@@ -376,7 +392,10 @@ namespace kr::sim {
             const Member& member = members[i];
             MemberOrderTask& task = *member.task;
             const TilePos from = member.unit->tile;
-            const std::uint32_t start = field.value(i, from);
+            // A cut off member rates its tile on the field (rate), so its goal is a tile lower on the field.
+            const auto valueOf = [&](TilePos tile) {
+                return member.cutOff ? field.fieldValue(tile) : field.value(i, tile);
+            };
             const std::int64_t width = world.m_terrain.width();
             const Passability passability = world.passabilityOf(member.unit->type);
             const data::StepTicks ticks = world.m_unitDefinitions.stepTicksOf(member.unit->type);
@@ -406,7 +425,7 @@ namespace kr::sim {
                 node.closed = true;
                 ++expanded;
                 const TilePos tile = tileOf(at);
-                if (tile != from && field.value(i, tile) < start) {
+                if (tile != from && valueOf(tile) < member.value) {
                     for (std::int64_t k = at; k != -1; k = seen.at(k).parent) {
                         task.detourRoute.push_back(tileOf(k));
                     }
