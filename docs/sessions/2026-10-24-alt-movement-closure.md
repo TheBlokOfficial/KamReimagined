@@ -56,6 +56,12 @@
   665/665. `kr_core_tests` nie kompiluje się pod GCC/Linux (`state_hasher_test.cpp:25`, `archive_test.cpp:50`).
 - Zator pasów F6 × zamiany W2 przy n=60 za przeszkodą (mechanizm: hipoteza z klatki `D-n60r12-lakepast2`,
   [alt-mode.md](../design/movement-recon/reports/alt-mode.md)).
+- Pasy F6, rozsiane małe przeszkody (uwaga użytkownika, analiza kodu): korytarz dowódcy jest darmowy dla członka, gdy
+  jego pas przecina choć jeden kafel nieprzechodni (`group_lanes.cpp:109-114`), a kara `laneOffPenalty` jest płacona
+  za każdy kafel poza pasem (`pathfinder.cpp:158-161`). Przy wielu małych górkach obejście każdej kosztuje osobno,
+  zjazd na trasę dowódcy raz, więc członkowie bliscy dowódcy idą wężykiem za nim mimo równie szerokiego przejścia
+  obok. Warunek powrotu pasów oprócz 0 timeoutów: scenariusz rozsianych górek bez wężyka. Kandydaci: korytarz dopiero
+  przy pasie zablokowanym na dłuższym odcinku albo kara rosnąca z odległością od pasa.
 - R4 liczy szeregi według starego kierunku (`group_order.cpp:91-121`), ADR pkt 9 mówi o szeregach nowego szyku; przy
   180° to samo, przy 90° niesprawdzone.
 - Oba tryby: obcy, który nie umie chodzić, stojący na dokładnym celu dowódcy blokuje rozkaz bez końca — porównać
