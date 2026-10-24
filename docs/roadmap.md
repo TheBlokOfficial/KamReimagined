@@ -2,14 +2,29 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (34): tryb alternatywny v2, projekt
+## Następna sesja (35): tryb `Flow` (v2), implementacja
 
-Stan po sesji 33 ([raport](sessions/2026-10-24-std-movement-fidelity.md)): kara A* za jednostkę z rozkazem w kolejce
-jak w Remake'u; test w grze i poligon 10×10 pokazały, że standard jest chaotyczny. Decyzja użytkownika: zamiast
-dopracowywać standard powstaje tryb alternatywny v2, nowy model ruchu oddziału (jedna logika dla każdego rozkazu,
-bez miotania, oddział jak jeden organizm). Gdy v2 się sprawdzi, standard i v1 znikają, a v2 zostaje nowym standardem.
-Plan: reguły od użytkownika, research technik i poligon (briefy w raporcie), notatka projektowa, design review,
-ADR-0013, wycinki. Gałąź `claude/eager-euler-h76b8j` do scalenia z `main` (fast-forward) i `check` na Windows.
+Stan po sesji 34 ([raport](sessions/2026-10-24-alt-movement-v2-design.md)): [ADR-0013](decisions/0013-flow-movement-mode.md)
+przyjęty po [design review](design/reviews/alt-movement-v2.md), odstępstwo [#26](design/deviations.md). Poligon mierzy
+oddział 10×10 i miotanie (`reversals`, `backSteps`, `idleTicks`). Gałąź z sesji 33–34 do scalenia z `main`
+(fast-forward) i `check` na Windows.
+
+Wycinki (implementer `sim`: opus; każdy ≤ ~300 linii produkcyjnych; numery punktów z ADR-0013):
+
+| W | Zakres | Pkt | Zależy | Linie |
+|---|---|---|---|---|
+| F1 | `Flow` w enum, CLI, sekcja `flow` w `movement.json` z parserem, `groupRules()` dla `Flow`, nowe pola stanu z `visit`, wersja zapisu | 1–3, 13 | — | ~150 |
+| F2 | Wejście rozkazu `Flow`: jedna procedura, przydział węgierski dla każdego n, trasa grupy, zmiana składu, pominięcie `takeMemberOrder` | 4, 5, 11 | F1 | ~120 |
+| F3 | Korytarz, pole Dijkstry, mapy slotów, bloki 8×8, epoka przechodności | 6, 7 | F2 | ~280 |
+| F4 | Faza kroków: domknięcie przybyłych kroków, zbiór N, priorytet, PIBT rekurencyjny bez zamian, start kroku bez wierzchołka, histereza | 8 | F3 | ~250 |
+| F5 | Zamiana kafli i zamiana celów przez permutację `members` | 9 | F4 | ~150 |
+| F6 | Obcy: `kFlow`, `interact` tylko wobec obcych, adopcja, ominięcie z limitem, dojście do korytarza | 6, 10 | F4 | ~220 |
+| F7 | Zakończenie: potencjał grupy, stop po `stallTicks`, obrót `turnStay` | 12 | F4 | ~100 |
+| F8 | Harness `--movement-mode flow` i scenariusze pomiaru (narzędzie) | 14 | F4–F7 | ~80 |
+
+Kolejność: F1 → F2 → F3 → F4, potem F5, F6, F7 (rozłączne pliki równolegle, inaczej po kolei), na końcu F8 i pomiar
+względem v1. Każdy wycinek przechodzi review i testy `test-writer`a według pipeline'u kontraktu. Gdy F4 przekroczy
+limit, histereza przechodzi do F5.
 
 ## Walka, część 2
 
