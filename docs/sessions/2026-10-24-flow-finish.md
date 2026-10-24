@@ -144,6 +144,10 @@
     płynnie, bez zatrzymania. Kandydat na poprawkę: start rozłożony po głębokości w kierunku marszu (przód pierwszy)
     albo wejście za swoim na kafel zwalniany w tym samym kierunku (dziś T1b zajmuje go tick później — stop-and-go).
     Przed implementacją sprawdzić w researchu Remake'a, skąd bierze się to opóźnienie i ile wynosi (Observable).
+  - Pytanie gracza: czy zamiany celów nie nałożyć na `standard` zamiast budować na `Flow`. Kwadratowy koszt przydziału
+    `standard` już ma (Remake). Brakuje tylko reguły: zamiast pchnąć swojego stojącego na slocie, zamienić z nim cele
+    (obaj liczą trasę od nowa). Tani eksperyment: tryb `standard2` = `standard` + ta reguła w `interact`, ~50 linii,
+    porównanie w grze z `flow2`. Ryzyko z sesji 33: zmiany reguł lokalnych `standard` dawały wyniki niestabilne.
 
 ## Następne sesje
 
