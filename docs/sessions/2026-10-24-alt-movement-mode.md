@@ -15,6 +15,12 @@
 - deviation: commit na gałąź sesji `claude/ecstatic-ramanujan-bxk364` zamiast na `main` i gałęzi funkcji — chmura
   pozwala pushować tylko na gałąź sesji; gałąź sesji 30 (`claude/cool-newton-gs4i9a`) scalona do niej.
 - Rozmiar wycinków (użytkownik, sesja 31): każdy wycinek agenta do ~120k tokenów kontekstu; większe dzielić.
+- ADR-0012 Accepted po design review; przyjęte wszystkie poprawki przeglądu (E1 niezmiennik jako trajektoria, bez
+  wczytywania v2; E3 akcesor i flagi elementów; E5 rezerwacje w korektach; E7 ochrona tylko przed własną grupą; E8
+  tick wymarszu odporny na korekty, tylko grupa stojąca; E9 offsety w stanie; E10 definicje, start 10) — wszystkie
+  rankowalne obiektywnie (poprawność, determinizm), bez zmiany zakresu.
+- deviation: Pipeline „wycinek z nowym ADR-em to dwie sesje” — ADR i implementacja w jednej rozmowie; kontekst
+  orkiestratora mały, użytkownik chce testu w grze; implementacja po commicie ADR-u.
 
 ## Odłożone
 - Linux: `tests/core/state_hasher_test.cpp:25` i `archive_test.cpp:50` — `static_assert` z `long` nie przechodzi pod GCC/Linux (`int64_t` = `long`); MinGW OK. Build z `-k 0`.
