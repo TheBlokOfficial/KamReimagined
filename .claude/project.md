@@ -57,8 +57,11 @@ techniczna w ADR-ze, status i plan w roadmapie. Pamięć Claude zawiera tylko to
 - Wycinek z nowym ADR-em zajmuje dwie sesje. Pierwsza kończy się commitem ADR-u po design review i listą wycinków
   implementacji (cel, pliki, szacunek linii) w roadmapie; wolno w niej zlecać implementacje niezależne od tego ADR-u.
   Druga implementuje według ADR-u i roadmapy, a research czytają implementerzy według briefu.
-- Rozmiar briefów: research to jeden moduł źródłowy Remake'a albo jeden plik danych; implementacja to najwyżej ~500
-  nowych linii kodu produkcyjnego; testy `test-writer`a to najwyżej ~0,5 linii testów na linię kodu wycinka.
+- Rozmiar briefów (decyzja użytkownika, sesja 28: wycinki po 150–250k tokenów są za duże): research to jeden obszar
+  pytań w ~300–500 liniach źródła Remake'a albo jeden plik danych, raport ≤ ~10 KB; notatka, przegląd lub ADR
+  z wejściem ponad ~50k tokenów dzielone tematycznie (przegląd: każdy recenzent czyta tylko swoje zakresy linii);
+  implementacja to najwyżej ~300 nowych linii kodu produkcyjnego; testy `test-writer`a to najwyżej ~0,5 linii testów
+  na linię kodu wycinka.
 - Bramki: design review przed ADR-em lub implementacją opartą na researchu Remake'a; code review przed merge gałęzi
   funkcji; poprawki z review orkiestrator ogląda w diffie przed merge.
 
