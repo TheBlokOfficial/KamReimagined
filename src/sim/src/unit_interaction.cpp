@@ -265,7 +265,14 @@ namespace kr::sim {
             .highest = decidingCount(walk, opponentWalk),
             .random = random,
         };
+        // ADR-0013 pkt 10: a Flow member only exchanges head-on, pushes or waits. Rows 5-7 would take it off
+        // the tiles its phase plans with the group (a dodge even swaps with a groupmate); its way round a
+        // stranger is the phase's detour.
+        const bool flow = (walk.flags & WalkAction::kFlow) != 0;
         for (const auto row : kRows) {
+            if (flow && (row == &World::tryDodge || row == &World::tryAvoid || row == &World::trySideStep)) {
+                continue;
+            }
             if ((this->*row)(context) == InteractionResult::Wait) {
                 return;
             }

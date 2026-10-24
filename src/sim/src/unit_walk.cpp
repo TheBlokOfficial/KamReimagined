@@ -237,12 +237,15 @@ namespace kr::sim {
             walkGoalReached(unit.tile, {.target = walk.target, .distance100 = walk.distance100})) {
             return false;
         }
-        if (walk.routeIndex >= walk.route.size()) {
+        // A Flow member's walk is the phase's: it outlives no order (a stalled one leaves it standing).
+        const bool flow = (walk.flags & WalkAction::kFlow) != 0;
+        if (walk.routeIndex >= walk.route.size() ||
+            (flow && !std::holds_alternative<MemberOrderTask>(unit.task))) {
             return false;
         }
         // Also in every tick of a wait, so a side step is undone as soon as the unit it went around is gone.
         core::RandomStream random = moveRandom(id);
-        if ((walk.flags & WalkAction::kDoExchange) == 0) {
+        if ((walk.flags & WalkAction::kDoExchange) == 0 && !flow) {
             smoothDiagSideStep(unit, walk);
             // Not during an agreed exchange, as in KaM Remake.
             switch (checkForObstacle(unit, walk, random)) {
@@ -266,9 +269,21 @@ namespace kr::sim {
         }
         // A held tile or a crossed vertex makes the unit wait, facing the way it came and keeping its frame,
         // until an interaction resolves it.
+        // A Flow member faces a tile it waits for (ADR-0013 pkt 10): it interacts with a stranger only, its
+        // group's units and its steps are the phase's.
         if (!m_occupancy.isFree(target) ||
             (isDiagonal(direction) && !m_vertexOccupancy.canCross(unit.tile, target))) {
-            interact(id, unit, walk, direction, random);
+            const auto stranger = [&] {
+                const std::uint32_t held = m_occupancy.occupantAt(target);
+                const Unit* holder = held == 0 ? nullptr : m_units.get(m_units.idAt(held - 1));
+                return holder != nullptr && !flowGroupmates(unit, *holder);
+            };
+            if (!flow || stranger()) {
+                interact(id, unit, walk, direction, random);
+            }
+            return true;
+        }
+        if (flow) {
             return true;
         }
         startStep(id, unit, direction, total);

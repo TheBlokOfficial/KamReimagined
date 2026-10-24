@@ -663,7 +663,9 @@ namespace kr::sim {
         std::uint64_t potential = 0;
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             Unit* unit = m_units.get(group.members[i]);
-            const auto* task = unit != nullptr ? std::get_if<MemberOrderTask>(&unit->task) : nullptr;
+            const auto* task = unit != nullptr && m_units.isAlive(group.members[i])
+                                   ? std::get_if<MemberOrderTask>(&unit->task)
+                                   : nullptr;
             if (task == nullptr) {
                 continue;
             }
