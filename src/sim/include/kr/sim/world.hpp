@@ -95,6 +95,10 @@ namespace kr::sim {
         [[nodiscard]] std::uint32_t tickCount() const noexcept { return m_tick; }
         [[nodiscard]] std::uint64_t seed() const noexcept { return m_seed; }
         [[nodiscard]] MovementMode movementMode() const noexcept { return m_movementMode; }
+        // The group rules in force (ADR-0012 pkt 4): every reader of group rules goes through here, never
+        // through UnitDefinitions::group or ::alternative. Derived from the mode on each call, as a load
+        // replaces the mode after construction.
+        [[nodiscard]] EffectiveGroupRules groupRules() const noexcept;
 
         [[nodiscard]] const Terrain& terrain() const noexcept { return m_terrain; }
         [[nodiscard]] TerrainView terrainView() const noexcept { return m_terrain.view(); }
@@ -163,7 +167,7 @@ namespace kr::sim {
         // on `tile`; the others are reassigned to the slots nearest them (assignMembersToSlots). A member
         // takes its order in the group phase of the next tick() (or this one's, before it) and walks in the
         // same tick; a slot off the map, impassable or in another WalkConnect area sends the member to the
-        // closest free tile around it (closestTile). Every UnitDefinitions::group.orderDoneEvery ticks from
+        // closest free tile around it (closestTile). Every groupRules().group.orderDoneEvery ticks from
         // bornTick the group turns arrived members to the direction, sends idle stragglers back to their
         // slots (at most pushbackLimit() times per order) and ends the order once all are idle and done.
         // Returns false and changes nothing for a group that is not alive or a `tile` that is not a vertex of
@@ -259,8 +263,11 @@ namespace kr::sim {
         void checkForEnemy(EntityId<Unit> id, Unit& unit);
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind);
-        // Gives member `index` the walk to its formation slot.
+        // Gives member `index` the walk to its formation slot, or to the tile reserved for the slot when it
+        // is not exact for the member.
         void orderMember(const Group& group, std::size_t index);
+        // ADR-0012 pkt 6: fills group.reservations for `slots`, the slots of the order by index.
+        void reserveSlotTiles(Group& group, std::span<const TilePos> slots) const;
         void takeMemberOrder(EntityId<Unit> id, Unit& unit);
 
         // Unit phase of tick() (unit_walk.cpp).

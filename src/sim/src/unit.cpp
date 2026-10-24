@@ -15,7 +15,8 @@ namespace kr::sim {
                                     .group = {},
                                     .interaction = {},
                                     .outOfTheWay = {},
-                                    .jam = {}};
+                                    .jam = {},
+                                    .alternative = {}};
         definitions.stats.reserve(definitions.types.types.size());
         for (const data::UnitTypeDefinition& type : definitions.types.types) {
             definitions.stats.push_back(

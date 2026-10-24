@@ -147,6 +147,34 @@ namespace kr::data {
             return true;
         }
 
+        bool readFlagMember(const JsonValue& object, std::string_view key, bool& out, JsonError& error) {
+            JsonValue value;
+            return requireMember(object, key, value, error) && readBool(value, inQuotes(key), out, error);
+        }
+
+        bool readAlternative(const JsonValue& root, AlternativeRules& rules, JsonError& error) {
+            JsonValue s;
+            return readSection(root, "alternative",
+                               {"orderDoneEvery", "laneOffPenalty", "laneWidth", "leaderSwapAfter",
+                                "rowDepartGap", "leaderExtraCorrections", "swapStanding", "shieldLeader",
+                                "rowDepart", "lanes", "inexactTargets", "leaderFinish"},
+                               s, error) &&
+                   readIntegerMember(s, "orderDoneEvery", rules.orderDoneEvery, error, std::uint8_t{1}) &&
+                   readIntegerMember(s, "laneOffPenalty", rules.laneOffPenalty, error, std::uint16_t{0},
+                                     kMaxPathCost) &&
+                   readIntegerMember(s, "laneWidth", rules.laneWidth, error) &&
+                   readIntegerMember(s, "leaderSwapAfter", rules.leaderSwapAfter, error, std::uint16_t{0},
+                                     kMaxWait) &&
+                   readIntegerMember(s, "rowDepartGap", rules.rowDepartGap, error, std::uint8_t{1}) &&
+                   readIntegerMember(s, "leaderExtraCorrections", rules.leaderExtraCorrections, error) &&
+                   readFlagMember(s, "swapStanding", rules.swapStanding, error) &&
+                   readFlagMember(s, "shieldLeader", rules.shieldLeader, error) &&
+                   readFlagMember(s, "rowDepart", rules.rowDepart, error) &&
+                   readFlagMember(s, "lanes", rules.lanes, error) &&
+                   readFlagMember(s, "inexactTargets", rules.inexactTargets, error) &&
+                   readFlagMember(s, "leaderFinish", rules.leaderFinish, error);
+        }
+
         MovementRulesResult failure(JsonError error) {
             MovementRulesResult result;
             result.error = std::move(error);
@@ -183,13 +211,14 @@ namespace kr::data {
         MovementRules& rules = result.rules;
         if (!expectObject(root, "the file", error) ||
             !checkKeys(root,
-                       {"speed", "pathCost", "interaction", "outOfTheWay", "jam", "walk", "group", "animal"},
+                       {"speed", "pathCost", "interaction", "outOfTheWay", "jam", "walk", "group", "animal",
+                        "alternative"},
                        error) ||
             !readSpeed(root, rules.speed, error) || !readPathCost(root, rules.pathCost, error) ||
             !readInteraction(root, rules.interaction, error) ||
             !readOutOfTheWay(root, rules.outOfTheWay, error) || !readJam(root, rules.jam, error) ||
             !readWalk(root, rules.walk, error) || !readGroup(root, rules.group, error) ||
-            !readAnimal(root, rules.animal, error)) {
+            !readAnimal(root, rules.animal, error) || !readAlternative(root, rules.alternative, error)) {
             return failure(std::move(error));
         }
         return result;

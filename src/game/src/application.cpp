@@ -356,6 +356,7 @@ namespace kr::game {
             assets.unitDefinitions->interaction = rules.interaction;
             assets.unitDefinitions->outOfTheWay = rules.outOfTheWay;
             assets.unitDefinitions->jam = rules.jam;
+            assets.unitDefinitions->alternative = rules.alternative;
             return true;
         }
 

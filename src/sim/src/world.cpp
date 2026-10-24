@@ -114,7 +114,10 @@ namespace kr::sim {
             std::vector<std::uint8_t> listed(units.slotCount(), 0);
             groups.forEach([&](EntityId<Group> id, const Group& group) {
                 valid = valid && group.owner < kMaxPlayers && !group.members.empty() &&
-                        terrain.containsVertex(group.orderTile.x, group.orderTile.y);
+                        terrain.containsVertex(group.orderTile.x, group.orderTile.y) &&
+                        std::ranges::all_of(group.reservations, [&](const SlotReservation& reservation) {
+                            return terrain.containsTile(reservation.tile.x, reservation.tile.y);
+                        });
                 for (const EntityId<Unit> member : group.members) {
                     const Unit* unit = units.get(member);
                     if (!valid || unit == nullptr || unit->group != id || unit->owner != group.owner ||
@@ -250,7 +253,9 @@ namespace kr::sim {
                                                          .orderTile = members[0].tile,
                                                          .orderKind = GroupOrderKind::None,
                                                          .pushbackCount = 0,
-                                                         .manualFormation = false});
+                                                         .manualFormation = false,
+                                                         .reservations = {},
+                                                         .leaderCorrections = 0});
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {

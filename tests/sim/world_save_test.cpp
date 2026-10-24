@@ -73,6 +73,18 @@ namespace {
                              .greedySwapPasses = 4};
         definitions.animal = {
             .initialStay = 10, .turnRange = 10, .sideWeight = 6, .otherWeight = 1, .stuckTicks = 200};
+        definitions.alternative = {.orderDoneEvery = 3,
+                                   .laneOffPenalty = 40,
+                                   .laneWidth = 0,
+                                   .leaderSwapAfter = 20,
+                                   .rowDepartGap = 4,
+                                   .leaderExtraCorrections = 10,
+                                   .swapStanding = true,
+                                   .shieldLeader = true,
+                                   .rowDepart = true,
+                                   .lanes = true,
+                                   .inexactTargets = true,
+                                   .leaderFinish = true};
         return definitions;
     }
 
@@ -96,15 +108,19 @@ namespace {
         }
     }
 
-    // Never ticked, so what it holds does not follow simulation behaviour: a house, a group with members, a
-    // unit and a hand controller. worldSchemaFingerprint() adds the unit variants and free slots itself.
+    // Never ticked, so what it holds does not follow simulation behaviour: a house, a group with members and
+    // slot reservations (an order past the map edge), a unit and a hand controller.
+    // worldSchemaFingerprint() adds the unit variants and free slots itself.
     World schemaWorld() {
-        World world = makeWorld();
+        World world = makeWorld(MovementMode::Alternative);
         world.setHandController(1, kr::sim::HandController::Ai);
         REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
         const std::vector<World::MemberPlacement> members{
             {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
-        REQUIRE_FALSE(world.insertGroup(0, Direction::N, 3, members).empty());
+        const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
+        REQUIRE_FALSE(group.empty());
+        REQUIRE(world.orderGroupWalk(group, {16, 12}, Direction::N, OrderSource::Player));
+        REQUIRE_FALSE(world.groups().get(group)->reservations.empty());
         REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {3, 3}, Direction::S, 0).empty());
         return world;
     }
@@ -150,7 +166,7 @@ namespace {
     constexpr std::array kSaveVersions{
         SaveVersion{1, 0x1591'47CE'6F24'4665ULL},
         SaveVersion{2, 0xB1AC'F6F1'8EBD'FE9BULL}, // alliances (ADR-0011 pkt 3)
-        SaveVersion{3, 0x2DF6'CD87'197A'C0B1ULL}, // movement mode (deviation #25)
+        SaveVersion{3, 0xDFC0'959D'5962'DC64ULL}, // movement mode, slot reservations (ADR-0012)
     };
 
 }

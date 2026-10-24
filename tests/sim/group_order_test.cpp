@@ -34,8 +34,10 @@ using kr::sim::GroupOrderKind;
 using kr::sim::HandController;
 using kr::sim::InteractionStatus;
 using kr::sim::MemberOrderTask;
+using kr::sim::MovementMode;
 using kr::sim::NoTask;
 using kr::sim::OrderSource;
+using kr::sim::PendingOrder;
 using kr::sim::StayAction;
 using kr::sim::Terrain;
 using kr::sim::TilePos;
@@ -62,6 +64,19 @@ namespace {
                                                  .turnStay = 50,
                                                  .exactAssignmentMax = 25,
                                                  .greedySwapPasses = 4};
+    // movement.json's alternative section (ADR-0012 pkt 4).
+    constexpr kr::data::AlternativeRules kShippedAlternative{.orderDoneEvery = 3,
+                                                             .laneOffPenalty = 40,
+                                                             .laneWidth = 0,
+                                                             .leaderSwapAfter = 20,
+                                                             .rowDepartGap = 4,
+                                                             .leaderExtraCorrections = 10,
+                                                             .swapStanding = true,
+                                                             .shieldLeader = true,
+                                                             .rowDepart = true,
+                                                             .lanes = true,
+                                                             .inexactTargets = true,
+                                                             .leaderFinish = true};
 
     const kr::sim::PassabilityRules& passabilityRules() {
         static const kr::sim::PassabilityRules rules = [] {
@@ -75,7 +90,8 @@ namespace {
     }
 
     // `ranged` makes kSoldier a ranged group type (units.json groupType); the others have none.
-    World makeWorld(std::uint16_t closestTileDepth = 256, bool ranged = false) {
+    World makeWorld(std::uint16_t closestTileDepth = 256, bool ranged = false,
+                    MovementMode mode = MovementMode::Standard) {
         kr::sim::UnitDefinitions definitions;
         for (std::uint8_t id = 0; id < 2; ++id) {
             kr::data::UnitTypeDefinition type;
@@ -92,7 +108,8 @@ namespace {
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         definitions.walk.closestTileDepth = closestTileDepth;
         definitions.group = kShippedGroup;
-        return World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules());
+        definitions.alternative = kShippedAlternative;
+        return World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules(), mode);
     }
 
     EntityId<Group> placeGroup(World& world, Direction direction, std::uint8_t unitsPerRow,
@@ -964,4 +981,120 @@ TEST_CASE("Commands replay identically and the lower hand index gets no advantag
     const auto mismatch = std::ranges::mismatch(first.positions, swapped.positions);
     INFO("first differing position entry: " << (mismatch.in1 - first.positions.begin()));
     CHECK(first.positions == swapped.positions);
+}
+
+namespace {
+
+    World alternativeWorld() {
+        return makeWorld(256, false, MovementMode::Alternative);
+    }
+
+    TilePos slotOf(const Group& group, std::size_t index) {
+        const TilePos offset =
+            kr::sim::groupOffset(group.direction, static_cast<std::int32_t>(index), group.unitsPerRow);
+        return {group.orderTile.x + offset.x, group.orderTile.y + offset.y};
+    }
+
+    // A row of seven facing north whose slots east of x = 9 lie in a lake.
+    EntityId<Group> orderIntoLake(World& world) {
+        abyss(world, 10, 2, 15, 14);
+        const EntityId<Group> id = placeGroup(
+            world, Direction::N, 7, {{4, 13}, {3, 13}, {5, 13}, {2, 13}, {6, 13}, {1, 13}, {7, 13}});
+        REQUIRE(world.orderGroupWalk(id, {7, 8}, Direction::N, OrderSource::Player));
+        return id;
+    }
+
+}
+
+// ADR-0012 pkt 6 (P2): each slot in the lake gets a shore tile of its own, its member walks there and stays.
+TEST_CASE("Alternative: slots in water get distinct reserved tiles", "[sim][group][alternative]") {
+    World standard = makeWorld();
+    CHECK(groupOf(standard, orderIntoLake(standard)).reservations.empty());
+
+    World world = alternativeWorld();
+    const EntityId<Group> id = orderIntoLake(world);
+    const Group& group = groupOf(world, id);
+    std::vector<std::pair<EntityId<Unit>, TilePos>> reserved;
+    std::vector<TilePos> exactSlots;
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        const TilePos slot = slotOf(group, i);
+        const auto& order = std::get<MemberOrderTask>(unitOf(world, group.members[i]).task);
+        if (world.passability().passable(slot.x, slot.y, kr::sim::Passability::Walk)) {
+            CHECK(order.exact);
+            exactSlots.push_back(slot);
+            continue;
+        }
+        CHECK_FALSE(order.exact);
+        CHECK(world.passability().passable(order.orderTile.x, order.orderTile.y, kr::sim::Passability::Walk));
+        reserved.emplace_back(group.members[i], order.orderTile);
+    }
+    REQUIRE(reserved.size() >= 2);
+    CHECK(group.reservations.size() == reserved.size());
+    for (std::size_t a = 0; a < reserved.size(); ++a) {
+        CHECK(std::ranges::find(exactSlots, reserved[a].second) == exactSlots.end());
+        for (std::size_t b = a + 1; b < reserved.size(); ++b) {
+            CHECK(reserved[a].second != reserved[b].second);
+        }
+    }
+    tickUntilDone(world, id);
+    for (const auto& [member, tile] : reserved) {
+        CHECK(unitOf(world, member).tile == tile);
+    }
+}
+
+// ADR-0012 pkt 6 and 11: a stranger on the leader's reserved tile stops the leader beside it; corrections,
+// past the limit too, send it back to the reserved tile, where it ends the order once the tile is free.
+TEST_CASE("Alternative: the leader's corrections return to its reserved tile", "[sim][group][alternative]") {
+    World world = alternativeWorld();
+    abyss(world, 10, 2, 15, 14);
+    const EntityId<Group> id = placeGroup(world, Direction::N, 1, {{4, 8}});
+    const EntityId<Unit> leader = groupOf(world, id).members[0];
+    REQUIRE(world.orderGroupWalk(id, {12, 8}, Direction::N, OrderSource::Player));
+    REQUIRE(groupOf(world, id).reservations.size() == 1);
+    const TilePos reserved = groupOf(world, id).reservations[0].tile;
+    CHECK(std::get<MemberOrderTask>(unitOf(world, leader).task).orderTile == reserved);
+    const EntityId<Unit> stranger = world.insertUnit(kSoldier, 1, reserved, Direction::S, 100);
+    REQUIRE_FALSE(stranger.empty());
+
+    const auto settled = [&] {
+        const Unit& unit = unitOf(world, leader);
+        const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+        return order != nullptr && order->pending == PendingOrder::None &&
+               std::holds_alternative<StayAction>(unit.action) && !unit.isStepping();
+    };
+    for (std::uint32_t i = 0; i < 200 && !settled(); ++i) {
+        world.tick();
+    }
+    REQUIRE(settled());
+    for (std::uint32_t i = 0; i < 15; ++i) {
+        world.tick();
+    }
+    CHECK(unitOf(world, leader).tile != reserved);
+    CHECK(groupOf(world, id).order == GroupOrder::WalkTo);
+    CHECK(groupOf(world, id).leaderCorrections > 0);
+
+    REQUIRE(world.walkUnitTo(stranger, {.target = {2, 2}, .distance100 = 0}));
+    tickUntilDone(world, id);
+    CHECK(unitOf(world, leader).tile == reserved);
+    CHECK(groupOf(world, id).leaderCorrections <= kShippedAlternative.leaderExtraCorrections);
+}
+
+// ADR-0012 pkt 12: the reservations are saved, so a load mid-march plays on to the same state hash.
+TEST_CASE("Alternative: a march with reservations replays after a load", "[sim][group][alternative]") {
+    World world = alternativeWorld();
+    const EntityId<Group> id = orderIntoLake(world);
+    for (std::uint32_t i = 0; i < 10; ++i) {
+        world.tick();
+    }
+    REQUIRE_FALSE(groupOf(world, id).reservations.empty());
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    CHECK(loaded.movementMode() == MovementMode::Alternative);
+    CHECK(groupOf(loaded, id) == groupOf(world, id));
+    for (std::uint32_t i = 0; i < 200; ++i) {
+        world.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(world));
+    }
+    CHECK(groupOf(loaded, id).order == GroupOrder::None);
 }

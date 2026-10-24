@@ -47,6 +47,9 @@ namespace kr::sim {
         data::OutOfTheWayRules outOfTheWay;
         // movement.json `jam` (ADR-0009 pkt 3). The zero default (no data) keeps every JamMeter at 0.
         data::JamRules jam;
+        // movement.json `alternative` (ADR-0012 pkt 4), read through World::groupRules() only. The zero
+        // default (no data) checks no order in MovementMode::Alternative.
+        data::AlternativeRules alternative;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);

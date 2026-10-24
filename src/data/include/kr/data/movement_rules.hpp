@@ -92,6 +92,24 @@ namespace kr::data {
         std::uint16_t stuckTicks = 0;  // 1..60000: blocked longer than this, the animal dies
     };
 
+    // The alternative movement mode (ADR-0012 pkt 4, deviation #25): its numbers and one switch per element,
+    // so a measurement can leave an element out and a regression can switch it off without a build. The
+    // simulation reads it only through sim::World::groupRules().
+    struct AlternativeRules {
+        std::uint8_t orderDoneEvery = 0;         // 1..255 ticks between order-done checks
+        std::uint16_t laneOffPenalty = 0;        // 0..10000: path cost of entering a tile off the lane
+        std::uint8_t laneWidth = 0;              // 0..255 tiles (Chebyshev) around the lane without it
+        std::uint16_t leaderSwapAfter = 0;       // 0..1000: wait count before a member swaps with its leader
+        std::uint8_t rowDepartGap = 0;           // 1..255 ticks between the departures of two rows
+        std::uint8_t leaderExtraCorrections = 0; // 0..255 corrections of the leader past the limit
+        bool swapStanding = false;               // pkt 7: swap with a standing member instead of pushing
+        bool shieldLeader = false;               // pkt 8: own members do not push the leader on its slot
+        bool rowDepart = false;                  // pkt 9: rows depart one by one on a turn
+        bool lanes = false;                      // pkt 10: members follow lanes along the leader's route
+        bool inexactTargets = false;             // pkt 6: a tile of its own for each unreachable slot
+        bool leaderFinish = false;               // pkt 11: the leader ends the order on its target
+    };
+
     struct MovementRules {
         SpeedRules speed;
         PathCostRules pathCost;
@@ -101,6 +119,7 @@ namespace kr::data {
         WalkRules walk;
         GroupRules group;
         AnimalRules animal;
+        AlternativeRules alternative;
     };
 
     struct MovementRulesResult {
