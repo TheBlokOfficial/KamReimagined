@@ -42,6 +42,11 @@
   później opcja hosta lub świata; wejdzie, jeśli w grze wygląda naturalnie i daje same korzyści. Użytkownik chce go
   przetestować w grze w następnej sesji.
 - Lockstep zostaje (pytanie ogólne, bez zmiany planu).
+- Tryb alternatywny obejmuje wszystkich kandydatów, także R4 (wymarsz szeregami co 4 ticki, jedyne sztuczne
+  czekanie): zostaje do oceny w grze.
+- Implementacja w chmurze (sim i testy na Linuksie, odczucie i pełny `check` u użytkownika na Windowsie); dwie sesje
+  według kontraktu, jeśli pracy jest dużo.
+- Replay z przewijaniem (snapshoty co 30–60 s + rozkazy, bufor stanów do cofania): pomysł na później.
 
 ## Otwarte
 
