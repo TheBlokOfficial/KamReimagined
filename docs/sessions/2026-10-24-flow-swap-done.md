@@ -41,6 +41,10 @@
   członek nie wchodzi na nowy cel, partner zostaje bez planu w tej fazie; poprawka: krok na przejęty cel jest zamianą
   i zwalnia z zakazu) i cztery luki testów (swoi się nie pchają, zamiana po przekątnej, dowódca bez zamiany celu,
   zapis-odczyt w trakcie zamiany). Wszystko do jednego implementera poprawek (sonnet).
+- Poprawki F5 (`4062c6d`, `a685edc`): krok na przejęty cel zwalnia z zakazu powrotu, wyparty członek bez planu stoi;
+  testy przekątnej, dowódcy i zapisu-odczytu. Test „swoi się nie pchają” pominięty: przed F6 obcy nie pcha członka
+  `Flow` (kroki fazy nie idą przez `tryPush`). Diff poprawki obejrzany; 714/714. Scalenie `feat/sim-flow-swap`
+  (`18d4bf3`).
 
 ## Odłożone
 
@@ -51,3 +55,5 @@
 - `opposite()` ma trzecią lokalną kopię (`flow_phase.cpp`, obok `unit_interaction.cpp` i `pathfinder.cpp`) —
   kandydat do `direction.hpp`.
 - Brak testu „swoi się nie pchają” (wymaga pchnięcia przez obcego) — do F6.
+- 3 z 3000 losowych startów w ślepym zaułku (jednostki na zachód od ściany) bez końca po 400 tickach, także przed
+  poprawką F5 — sprawdzić przy F8 albo po F7b.
