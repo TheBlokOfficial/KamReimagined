@@ -87,13 +87,13 @@ TEST_CASE("readMovementRules rejects bad files with a located error", "[data][mo
     CHECK(errorOf(R"(, "stuckTicks": 200)", "") == "missing key 'stuckTicks'");
 
     // ADR-0012 pkt 4: every key of `alternative` is required, flags are booleans.
-    CHECK(errorOf(R"("lanes": true,)", "") == "missing key 'lanes'");
+    CHECK(errorOf(R"("rowDepart": true,)", "") == "missing key 'rowDepart'");
     CHECK(errorOf(R"("rowDepartGap": 4,)", "") == "missing key 'rowDepartGap'");
     CHECK(errorOf(R"("leaderFinish": true)", R"("leaderFinish": 1)") ==
           "'leaderFinish' must be true or false");
     CHECK(errorOf(R"("orderDoneEvery": 3)", R"("orderDoneEvery": 0)") ==
           "'orderDoneEvery' must be an integer in 1..255");
-    CHECK(errorOf(R"("lanes": true,)", R"("lanes": true, "extra": true,)") == "unknown key 'extra'");
+    CHECK(errorOf(R"("rowDepart": true,)", R"("rowDepart": true, "extra": true,)") == "unknown key 'extra'");
 
     const auto missing = kr::data::readMovementRules("no/such/movement.json");
     CHECK(missing.error.toString() == "no/such/movement.json: cannot read the file");

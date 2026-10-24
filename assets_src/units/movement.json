@@ -33,7 +33,7 @@
     "swapStanding": true,
     "shieldLeader": true,
     "rowDepart": true,
-    "lanes": true,
+    "lanes": false,
     "inexactTargets": true,
     "leaderFinish": true
   }
