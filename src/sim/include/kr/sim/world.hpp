@@ -266,6 +266,9 @@ namespace kr::sim {
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
         void updateGroups();
         void checkOrderDone(Group& group);
+        // ADR-0013 pkt 12: checkOrderDone of a Flow group, without corrections; ends the order when every
+        // member stands on its target or when the group's potential has not improved for stallTicks.
+        void checkFlowOrderDone(EntityId<Group> id, Group& group);
         // Combat hooks (movement review §8.2 points 3-4), empty before the fight ADR: KaM Remake's
         // CheckForFight of a group every UnitDefinitions::group.fightCheckEvery ticks, and CheckForEnemy of a
         // member whose action can be interrupted.
