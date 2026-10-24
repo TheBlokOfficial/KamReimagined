@@ -2,6 +2,7 @@
 
 #include <kr/core/archive.hpp>
 #include <kr/data/map_elements.hpp>
+#include <kr/data/movement_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/command.hpp>
@@ -1377,4 +1378,282 @@ TEST_CASE("Alternative: a march along lanes replays after a load", "[sim][group]
         REQUIRE(hashOfState(loaded) == hashOfState(world));
     }
     CHECK(groupOf(loaded, id).order == GroupOrder::None);
+}
+
+namespace {
+
+    // Plays `world` until `when` holds, saves it there, loads the save into `loaded` and plays both on to the
+    // end of the group's order with the same state hash in every tick (ADR-0012 pkt 8, 12).
+    void replayFrom(World& world, World loaded, EntityId<Group> id, const std::function<bool()>& when) {
+        bool reached = false;
+        for (std::uint32_t i = 0; i < 400 && !reached; ++i) {
+            world.tick();
+            reached = when();
+        }
+        REQUIRE(reached);
+        REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+        for (std::uint32_t i = 0; i < 400 && groupOf(world, id).order != GroupOrder::None; ++i) {
+            world.tick();
+            loaded.tick();
+            REQUIRE(hashOfState(loaded) == hashOfState(world));
+        }
+        CHECK(groupOf(loaded, id).order == GroupOrder::None);
+    }
+
+}
+
+// ADR-0012 pkt 7, 8, 12: the swap and the wait at the leader live in the saved walk, with no state of their
+// own, so a save in the middle of either plays on to the same state hash.
+TEST_CASE("Alternative: a save during a swap or a wait at the leader replays", "[sim][group][alternative]") {
+    SECTION("a standing member agreed to swap (W2)") {
+        World world = alternativeWorld();
+        abyss(world, 6, 7, 6, 10);
+        const EntityId<Group> id = placeGroup(world, Direction::S, 2, {{8, 8}, {7, 8}, {7, 9}});
+        REQUIRE(world.orderGroupWalk(id, {8, 8}, Direction::N, OrderSource::Player));
+        world.tick();
+        const EntityId<Unit> standing = groupOf(world, id).members[1];
+        REQUIRE(world.walkUnitTo(groupOf(world, id).members[2], {.target = {7, 4}, .distance100 = 0}));
+        replayFrom(world, makeWorld(), id, [&] {
+            const auto* walk = std::get_if<WalkAction>(&unitOf(world, standing).action);
+            return walk != nullptr && (walk->flags & WalkAction::kDoExchange) != 0;
+        });
+    }
+    // Members of the turned column wait in front of the leader for leaderSwapAfter (20) ticks, then swap.
+    World world = makeWorld(256, false, MovementMode::Alternative, kShippedInteraction);
+    const EntityId<Group> id = columnInCorridor(world);
+    const EntityId<Unit> leader = groupOf(world, id).members[0];
+    REQUIRE(world.orderGroupFormation(id, 4, 0));
+    SECTION("a member waits in front of the leader (W1b)") {
+        replayFrom(world, makeWorld(256, false, MovementMode::Standard, kShippedInteraction), id, [&] {
+            return std::ranges::any_of(groupOf(world, id).members, [&](EntityId<Unit> member) {
+                const auto* walk = std::get_if<WalkAction>(&unitOf(world, member).action);
+                return member != leader && walk != nullptr && walk->interactionCount == 10;
+            });
+        });
+    }
+    SECTION("a member swaps with the leader (W1b)") {
+        replayFrom(world, makeWorld(256, false, MovementMode::Standard, kShippedInteraction), id,
+                   [&] { return unitOf(world, leader).exchanging; });
+    }
+}
+
+// ADR-0012 pkt 8: a member without an exact slot whose closest tile is the leader's ends its walk where it
+// is; in Standard it pushes the leader off.
+TEST_CASE("Alternative: a member sent to the leader's tile stops instead of pushing it",
+          "[sim][group][alternative]") {
+    kr::data::AlternativeRules noReservations = kShippedAlternative;
+    noReservations.inexactTargets = false; // reserved tiles are never the leader's
+    for (const MovementMode mode : {MovementMode::Standard, MovementMode::Alternative}) {
+        World world = makeWorld(256, false, mode, kShippedInteraction, noReservations);
+        // A dead end one tile wide: x = 8, y = 4..8, with the leader ahead of the member.
+        abyss(world, 7, 3, 7, 13);
+        abyss(world, 10, 3, 10, 13);
+        abyss(world, 8, 10, 9, 13);
+        REQUIRE(world.passability().passable(8, 8, kr::sim::Passability::Walk));
+        REQUIRE_FALSE(world.passability().passable(8, 9, kr::sim::Passability::Walk));
+        const EntityId<Group> id = placeGroup(world, Direction::S, 2, {{8, 6}, {8, 4}});
+        const EntityId<Unit> leader = groupOf(world, id).members[0];
+        const EntityId<Unit> member = groupOf(world, id).members[1];
+        REQUIRE(world.orderGroupWalk(id, {8, 8}, Direction::S, OrderSource::Player));
+        const auto& order = std::get<MemberOrderTask>(unitOf(world, member).task);
+        REQUIRE_FALSE(order.exact);
+        REQUIRE(world.closestTile(member, order.orderTile) == TilePos{8, 8});
+        bool wasPushed = false;
+        bool swapped = false; // the leader swapped with the member, as after leaderSwapAfter
+        for (std::uint32_t i = 0; i < 400 && groupOf(world, id).order != GroupOrder::None; ++i) {
+            world.tick();
+            wasPushed = wasPushed || pushed(world, leader);
+            swapped = swapped || unitOf(world, leader).exchanging;
+        }
+        INFO("mode " << static_cast<int>(mode));
+        CHECK(wasPushed == (mode == MovementMode::Standard));
+        if (mode == MovementMode::Alternative) {
+            CHECK_FALSE(swapped);
+            REQUIRE(groupOf(world, id).order == GroupOrder::None);
+            CHECK(unitOf(world, leader).tile == TilePos{8, 8});
+            CHECK(unitOf(world, member).tile != TilePos{8, 8});
+        }
+    }
+}
+
+// ADR-0012 pkt 11 (review I1): a stranger never leaves the leader's reserved tile. Past pushbackLimit the
+// leader gets one correction per check, at most leaderExtraCorrections, and then the order ends anyway.
+TEST_CASE("Alternative: the order ends after the leader's extra corrections when its tile stays taken",
+          "[sim][group][alternative]") {
+    World world = alternativeWorld();
+    abyss(world, 10, 2, 15, 14);
+    const EntityId<Group> id = placeGroup(world, Direction::N, 1, {{4, 8}});
+    REQUIRE(world.orderGroupWalk(id, {12, 8}, Direction::N, OrderSource::Player));
+    REQUIRE(groupOf(world, id).reservations.size() == 1);
+    const TilePos reserved = groupOf(world, id).reservations[0].tile;
+    const EntityId<Unit> stranger = world.insertUnit(kSoldier, 1, reserved, Direction::S, 100);
+    REQUIRE_FALSE(stranger.empty());
+    const std::uint16_t limit = kr::sim::pushbackLimit(1, kShippedGroup);
+    std::optional<std::uint32_t> exhausted; // the check that ends the order in Standard
+    for (std::uint32_t i = 0; i < 400 && groupOf(world, id).order != GroupOrder::None; ++i) {
+        world.tick();
+        if (!exhausted && groupOf(world, id).pushbackCount > limit) {
+            exhausted = world.tickCount();
+        }
+    }
+    REQUIRE(groupOf(world, id).order == GroupOrder::None);
+    REQUIRE(exhausted);
+    const std::uint32_t every = kShippedAlternative.orderDoneEvery;
+    CHECK(world.tickCount() - *exhausted <= (kShippedAlternative.leaderExtraCorrections + 1U) * every);
+    CHECK(groupOf(world, id).leaderCorrections == kShippedAlternative.leaderExtraCorrections);
+    CHECK(unitOf(world, groupOf(world, id).members[0]).tile != reserved);
+    CHECK(unitOf(world, stranger).tile == reserved);
+}
+
+// ADR-0012 pkt 8, 11: a stranger's order pushes the leader off its exact slot after a member that cannot
+// walk used up pushbackLimit. With leaderFinish the order waits for the leader to get back; without it the
+// order ends with the leader elsewhere.
+TEST_CASE("Alternative: a leader pushed off its slot ends the order back on it",
+          "[sim][group][alternative]") {
+    for (const bool finish : {false, true}) {
+        kr::data::AlternativeRules rules = kShippedAlternative;
+        rules.leaderFinish = finish;
+        World world = makeWorld(256, false, MovementMode::Alternative, {}, rules);
+        const std::array<World::MemberPlacement, 2> members{
+            {{.type = kSoldier, .tile = {8, 8}, .condition = 100},
+             {.type = kStill, .tile = {2, 13}, .condition = 100}}};
+        const EntityId<Group> id = world.insertGroup(0, Direction::N, 1, members);
+        REQUIRE_FALSE(id.empty());
+        REQUIRE(world.orderGroupWalk(id, {8, 8}, Direction::N, OrderSource::Player));
+        const EntityId<Group> other = placeGroup(world, Direction::N, 1, {{8, 9}}, 1);
+        REQUIRE(world.orderGroupWalk(other, {8, 8}, Direction::N, OrderSource::Player));
+        bool sentAway = false;
+        for (std::uint32_t i = 0; i < 400 && groupOf(world, id).order != GroupOrder::None; ++i) {
+            world.tick();
+            if (!sentAway && groupOf(world, other).order == GroupOrder::None) {
+                CHECK(unitOf(world, groupOf(world, other).members[0]).tile == TilePos{8, 8});
+                REQUIRE(world.orderGroupWalk(other, {3, 3}, Direction::N, OrderSource::Player));
+                sentAway = true;
+            }
+        }
+        INFO("leaderFinish " << finish);
+        REQUIRE(sentAway);
+        REQUIRE(groupOf(world, id).order == GroupOrder::None);
+        CHECK(groupOf(world, id).pushbackCount > kr::sim::pushbackLimit(2, kShippedGroup));
+        CHECK((unitOf(world, groupOf(world, id).members[0]).tile == TilePos{8, 8}) == finish);
+        CHECK(groupOf(world, id).leaderCorrections <= kShippedAlternative.leaderExtraCorrections);
+    }
+}
+
+// ADR-0012 pkt 6 (review I1): a load rejects reservations the orders cannot produce.
+TEST_CASE("A load rejects slot reservations out of order, past the members or off the map",
+          "[sim][group][alternative]") {
+    World world = alternativeWorld();
+    const EntityId<Group> id = orderIntoLake(world);
+    const auto bytes = saveState(world);
+    Group group = groupOf(world, id);
+    REQUIRE(group.reservations.size() >= 2);
+    const auto record = saveState(group);
+    auto& reservations = group.reservations;
+    SECTION("a slot repeated") {
+        reservations[1].slot = reservations[0].slot;
+    }
+    SECTION("slots descending") {
+        std::swap(reservations[0], reservations[1]);
+    }
+    SECTION("a slot past the members") {
+        reservations.back().slot = static_cast<std::uint16_t>(group.members.size());
+    }
+    SECTION("a tile left of the map") {
+        reservations[0].tile.x = -1;
+    }
+    SECTION("a tile below the map") {
+        reservations[0].tile.y = 1000;
+    }
+    const auto broken = saveState(group);
+    REQUIRE(broken.size() == record.size());
+    auto changed = bytes;
+    std::ranges::copy(broken, changed.begin() + static_cast<std::ptrdiff_t>(uniqueOffset(bytes, record)));
+    World target = makeWorld();
+    CHECK(loadState(changed, target) == ReadError::InvalidValue);
+}
+
+namespace {
+
+    struct TurnResult {
+        std::uint32_t formedTick = 0; // ticks after the order from which every member stays formed
+        std::uint16_t pushbackCount = 0;
+        std::uint16_t pushbackLimit = 0;
+    };
+
+    // Harness case B-n<n>r<ceil(sqrt n)>-turn180-formation: a formed block facing north turned around in
+    // place, movement.json as shipped, unit.dat Speed 24 (10 ticks straight, 14 diagonal).
+    TurnResult turnAround(MovementMode mode, std::int32_t n) {
+        const auto movement =
+            kr::data::readMovementRules(std::string(KR_UNITS_ASSETS_DIR) + "/movement.json");
+        REQUIRE(movement.ok());
+        kr::sim::UnitDefinitions definitions;
+        kr::data::UnitTypeDefinition soldier;
+        soldier.key = "soldier";
+        definitions.types.types.push_back(soldier);
+        definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.stats.resize(1);
+        definitions.stepTicks = {{10, 14, 7, 9}};
+        definitions.pathCost = movement.rules.pathCost;
+        definitions.walk = movement.rules.walk;
+        definitions.group = movement.rules.group;
+        definitions.interaction = movement.rules.interaction;
+        definitions.outOfTheWay = movement.rules.outOfTheWay;
+        definitions.jam = movement.rules.jam;
+        definitions.alternative = movement.rules.alternative;
+        World world(Terrain(40, 40), kSeed, {}, std::move(definitions), passabilityRules(), mode);
+        const auto row = static_cast<std::uint8_t>(std::ceil(std::sqrt(static_cast<double>(n))));
+        std::vector<World::MemberPlacement> members; // the harness's condition, far from hunger
+        for (std::int32_t i = 0; i < n; ++i) {
+            const TilePos offset = kr::sim::groupOffset(Direction::N, i, row);
+            members.push_back({.type = kSoldier, .tile = {20 + offset.x, 20 + offset.y}, .condition = 2700});
+        }
+        const EntityId<Group> id = world.insertGroup(0, Direction::N, row, members);
+        REQUIRE_FALSE(id.empty());
+        REQUIRE(world.orderGroupFormation(id, 4, 0));
+        const std::uint32_t start = world.tickCount();
+        // The harness's formed: every member stands on its slot facing the order direction.
+        const auto formed = [&] {
+            const Group& group = groupOf(world, id);
+            for (std::size_t i = 0; i < group.members.size(); ++i) {
+                const Unit& unit = unitOf(world, group.members[i]);
+                if (unit.tile != slotOf(group, i) || unit.direction != group.direction ||
+                    !std::holds_alternative<StayAction>(unit.action)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        std::optional<std::uint32_t> formedTick;
+        for (std::uint32_t i = 0; i < 2000 && groupOf(world, id).order != GroupOrder::None; ++i) {
+            world.tick();
+            formedTick =
+                formed() ? formedTick.value_or(world.tickCount() - start) : std::optional<std::uint32_t>{};
+        }
+        REQUIRE(groupOf(world, id).order == GroupOrder::None);
+        REQUIRE(formedTick);
+        checkFormed(world, id); // every slot is exact on open ground: no member off its slot
+        return {.formedTick = *formedTick,
+                .pushbackCount = groupOf(world, id).pushbackCount,
+                .pushbackLimit = kr::sim::pushbackLimit(static_cast<std::uint32_t>(n), movement.rules.group)};
+    }
+
+}
+
+// ADR-0012 pkt 5, 9, review test 4: the harness's 180-degree turns of exp-turn.md:19 form in 144 ticks on
+// average in Standard (R0). In Alternative they form sooner on average, and sixty members sooner than in
+// Standard, always within pushbackLimit and with every slot filled.
+TEST_CASE("Alternative: blocks turned around form sooner, in full and within the limit",
+          "[sim][group][alternative]") {
+    std::uint32_t sum = 0;
+    const std::array sizes{1, 4, 9, 10, 16, 20, 25, 36, 60}; // the harness's group sizes
+    for (const std::int32_t n : sizes) {
+        INFO("members " << n);
+        const TurnResult turned = turnAround(MovementMode::Alternative, n);
+        CHECK(turned.pushbackCount < turned.pushbackLimit);
+        sum += turned.formedTick;
+    }
+    CHECK(sum < 144U * sizes.size());
+    CHECK(turnAround(MovementMode::Alternative, 60).formedTick <
+          turnAround(MovementMode::Standard, 60).formedTick);
 }

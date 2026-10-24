@@ -269,7 +269,8 @@ TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[s
     setU32(badMagic, 0, kr::sim::kWorldSaveMagic ^ 1U);
     rejects(badMagic, ReadError::BadMagic);
 
-    for (const std::uint32_t version : {0U, kr::sim::kWorldSaveVersion + 1, 0xFFFF'FFFFU}) {
+    // v2, without the movement mode, is not migrated (ADR-0012 pkt 1).
+    for (const std::uint32_t version : {0U, 2U, kr::sim::kWorldSaveVersion + 1, 0xFFFF'FFFFU}) {
         INFO("version " << version);
         Bytes bytes = good;
         setU32(bytes, 4, version);
