@@ -1308,6 +1308,26 @@ TEST_CASE("Alternative: rows of a standing group turned around depart in turn", 
     }
 }
 
+// pathfinding.md, PathfindingShouldAvoid, with ADR-0012 pkt 9: a member whose row still waits to depart
+// stands, so a route through it pays the unit penalty (+15) although its order is pending; without the row
+// departure the same pending members count as walking and a stranger's route runs straight through them.
+TEST_CASE("Alternative: members whose row waits to depart still cost the unit penalty in a route",
+          "[sim][group][pathfinder][alternative]") {
+    const bool rowDepart = GENERATE(true, false);
+    kr::data::AlternativeRules alternative = kShippedAlternative;
+    alternative.rowDepart = rowDepart;
+    World world = makeWorld(256, false, MovementMode::Alternative, {}, alternative);
+    const EntityId<Group> id = formedBlock(world); // columns x 7..9, rows y 8..10
+    const EntityId<Group> stranger = placeGroup(world, Direction::N, 1, {{9, 5}});
+    REQUIRE(world.orderGroupFormation(id, 4, 0)); // no tick yet: every row departs after this tick
+    const EntityId<Unit> walker = groupOf(world, stranger).members[0];
+    REQUIRE(world.walkUnitTo(walker, {.target = {9, 13}, .distance100 = 0}));
+    const auto* walk = std::get_if<WalkAction>(&unitOf(world, walker).action);
+    REQUIRE(walk != nullptr);
+    const std::vector<std::uint8_t> straight(8, static_cast<std::uint8_t>(Direction::S));
+    CHECK((walk->route == straight) == !rowDepart);
+}
+
 // ADR-0012 pkt 9, 12: the departure tick is saved with the member's order, so a save while a row waits
 // plays on to the same state hash.
 TEST_CASE("Alternative: a turn saved while rows wait replays after a load", "[sim][group][alternative]") {
