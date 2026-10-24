@@ -200,7 +200,7 @@ TEST_CASE("Flow phase: a 4x4 block turning 90 degrees on the spot ends on its ta
 }
 
 // ADR-0013 pkt 8 (no-return), pkt 12: n = 100, 20 tiles away. A member never begins a step back onto the tile
-// it arrived from within noReturnTicks, unless that tile is its target.
+// it arrived from within noReturnTicks, unless that tile is its target or the step is an exchange (pkt 9).
 TEST_CASE("Flow phase: a 10x10 block walks 20 tiles into formation without turning back",
           "[sim][group][flow]") {
     constexpr TilePos kStart{30, 50};
@@ -234,7 +234,7 @@ TEST_CASE("Flow phase: a 10x10 block walks 20 tiles into formation without turni
                 w.tile = unit.tile;
                 w.arrival = tick;
             }
-            const bool back = unit.isStepping() && unit.next == w.left &&
+            const bool back = unit.isStepping() && !unit.exchanging && unit.next == w.left &&
                               static_cast<std::uint32_t>(tick - w.arrival) < noReturn &&
                               w.left != slotTile(kTarget, group.direction, i, kPerRow);
             if (back) {
