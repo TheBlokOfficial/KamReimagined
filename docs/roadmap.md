@@ -2,12 +2,12 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (36): tryb `Flow` (v2), F5–F7
+## Następna sesja (37): tryb `Flow` (v2), F6, potem F8
 
-Stan po sesji 35 ([raport](sessions/2026-10-24-flow-impl.md)): F1–F4 na `main` według
-[ADR-0013](decisions/0013-flow-movement-mode.md). Oddział `Flow` dochodzi do szyku (faza kroków PIBT), ale jeszcze
-bez zamian, obsługi obcych i zatrzymania po `stallTicks`. Raport ma gotowe briefy F5 i F7 oraz otwarty problem mapy
-slotu poza strefą.
+Stan po sesji 36 ([raport](sessions/2026-10-24-flow-swap-done.md)): F1–F5 i F7 na `main` według
+[ADR-0013](decisions/0013-flow-movement-mode.md), z mapą podejścia dla celów odciętych w strefie dojścia (F7b, pkt 7).
+Oddział `Flow` dochodzi do szyku z zamianami i kończy rozkaz (na celach albo po `stallTicks`), ale jeszcze bez obsługi
+obcych. Raport ma gotowy brief F6.
 
 Wycinki (implementer `sim`: opus; każdy ≤ ~300 linii produkcyjnych; numery punktów z ADR-0013):
 
@@ -17,12 +17,12 @@ Wycinki (implementer `sim`: opus; każdy ≤ ~300 linii produkcyjnych; numery pu
 | F2 | Wejście rozkazu `Flow`: jedna procedura, przydział węgierski dla każdego n, trasa grupy, zmiana składu, pominięcie `takeMemberOrder` | 4, 5, 11 | F1 | ~120 | zrobione (s35) |
 | F3 | Korytarz, pole Dijkstry, mapy slotów, bloki 8×8, epoka przechodności | 6, 7 | F2 | ~280 | zrobione (s35) |
 | F4 | Faza kroków: domknięcie przybyłych kroków, zbiór N, priorytet, PIBT rekurencyjny bez zamian, start kroku bez wierzchołka, histereza | 8 | F3 | ~250 | zrobione (s35) |
-| F5 | Zamiana kafli i zamiana celów przez permutację `members`, swoi się nie pchają | 9 | F4 | ~150 | |
+| F5 | Zamiana kafli i zamiana celów przez permutację `members`, swoi się nie pchają | 9 | F4 | ~150 | zrobione (s36) |
 | F6 | Obcy: `kFlow`, `interact` tylko wobec obcych, adopcja, ominięcie z limitem, dojście do korytarza | 6, 10 | F4 | ~220 | |
-| F7 | Zakończenie: potencjał grupy, stop po `stallTicks`, obrót `turnStay`; mapa slotu po korytarzu dla celów z drogą poza strefą | 12 | F4 | ~100 | |
+| F7 | Zakończenie: potencjał grupy, stop po `stallTicks`, obrót `turnStay`; mapa slotu po korytarzu dla celów z drogą poza strefą | 12 | F4 | ~100 | zrobione (s36; mapa podejścia na składową strefy) |
 | F8 | Harness `--movement-mode flow` i scenariusze pomiaru (narzędzie) | 14 | F5–F7 | ~80 | |
 
-Kolejność: F5 i F7 (równolegle, jeśli F7 nie dotyka `flow_phase.cpp`), potem F6, na końcu F8 i pomiar względem v1.
+Kolejność: F6, na końcu F8 i pomiar względem v1.
 Każdy wycinek przechodzi review i testy `test-writer`a według pipeline'u kontraktu.
 
 ## Walka, część 2
