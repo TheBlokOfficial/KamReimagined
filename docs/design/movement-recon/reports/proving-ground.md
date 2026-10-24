@@ -154,3 +154,77 @@ porównuje jego wiersz z pierwszym i wypisuje `NONDETERMINISTIC` przy różnicy 
   `Order`/`extraGroups` w scenariuszu albo nowy `Order::Kind` w `issue()` w `runScenario`. Niezmiennik: dowódca
   (`members[0]`, ta sama jednostka) sam dochodzi na środek przodu nowego szyku; `leaderFinalOnSlot`/`leaderKept`
   i `fail` to sprawdzają. Bez zamiany roli dowódcy.
+
+## Flow (F1–F7, sesja 37)
+
+Pomiar ADR-0013 pkt 14 (pomiar, nie bramka merge): tryb `Flow` względem v1 (`alternative`, ADR-0012) na gałęzi
+`feat/sim-flow-stranger` (HEAD `1007e2a`: F1–F7, w tym obcy F6; harness z F8). Dwa przebiegi po 1307 wierszy
+(macierz 1302 + 5 scenariuszy `X`), seed 1, ten sam `id` w obu CSV, 3,5 s i 1,8 s:
+
+```powershell
+build.ps1 -Out <S>\harness.exe
+<S>\harness.exe --repo <W> --out <S>\flow --movement-mode flow --flow-scenarios          # + test zapisu na stderr
+<S>\harness.exe --repo <W> --out <S>\alt  --movement-mode alternative --flow-scenarios   # te same kolumny (stalls)
+```
+
+### Kryteria pkt 14 (B+C, n = 100: 8 przebiegów B + 45 przebiegów C)
+
+| Miara | Flow | alternative | Zmiana | Cel pkt 14 | Werdykt |
+|---|---:|---:|---:|---|:--:|
+| suma `orderDoneTick` | 14403 | 14349 | +0,4% (+54) | nie większa | **nie** (o włos) |
+| `reversals` | 1297 | 2113 | −38,6% | co najmniej −50% | **nie** |
+| `backSteps` | 3565 | 1415 | +152% | co najmniej −50% | **nie** (2,5× gorzej) |
+| timeouty | 0 | 0 | | zero | tak |
+| zatrzymania rozkazu (pkt 12, `stalls`) | 0 | 0 | | zero | tak |
+| `idleTicks` (bez kryterium) | 63591 | 188443 | −66% | | |
+
+Rozbicie (flow / alternative):
+
+| Rodzina, n = 100 | `orderDoneTick` | `reversals` | `backSteps` | `idleTicks` |
+|---|---:|---:|---:|---:|
+| B (8) | 1506 / 1833 (−18%) | 86 / 242 (−64%) | 282 / 167 (+69%) | 5542 / 27994 |
+| C (45) | 12897 / 12516 (+3,0%) | 1211 / 1871 (−35%) | 3283 / 1248 (+163%) | 58049 / 160449 |
+| B+C, wszystkie n (530) | 84252 / 81663 (+3,2%) | 2232 / 3632 (−38,5%) | 5935 / 2453 (+142%) | 119240 / 337785 |
+
+- `backSteps` we flow rosną z n (C: n = 25 194/108, n = 60 1375/463, n = 100 3283/1248); `reversals` flow są niższe
+  we wszystkich n. Flow jest szybszy w B (każde n > 1) i w obrotach w miejscu (X-rot), wolniejszy w C dla n ≥ 4
+  (przestawienie z marszem 8–20 kafli).
+- B i C: 0 timeoutów, 0 zatrzymań, 0 naruszeń niezmiennika dowódcy, 0 `offslot`, 0 `facing` w obu trybach.
+- Zatrzymania poza B/C: 24 w obu trybach, wszystkie to sloty nieosiągalne (D `slotsblocked`, `cliffslots`, `lakefar`,
+  `mountainfar`, H `lakeslots`, `goalonrock`), więc nie dowód zablokowania ruchu; jedyny własny zator flow to X-headon.
+- Poza kryteriami, ale regresja: w D i H flow kończy rozkaz z członkiem o osiągalnym slocie poza slotem w 14 przebiegach (D 11, H 3; alternative: 0)
+  i ze złym kierunkiem w 2 (D `mountainfar` n100, H `twogroups-gap1`).
+
+### Scenariusze dodatkowe (flow / alternative)
+
+| Scenariusz | Flow | alternative | Wynik |
+|---|---|---|:--:|
+| X-lone10: 1 członek, 10 kafli prosto | dowódca na slocie w ticku 101, rozkaz skończony 102 | identycznie | tak (100 ticków kroków) |
+| zapis w marszu, dom w korytarzu, wczytanie (16 członków, dom w ticku 100, zapis 150, koniec 700) | hash równy przebiegowi bez zapisu | (test tylko dla flow) | tak |
+| X-headon: 2 oddziały po 4 czołem w korytarzu 1 kafla | **zator**: stop rozkazu w ticku 453, 8/8 nie doszło, dowódcy poza slotem, `stalls` 2, `idleTicks` 1528 | przejście, gotowe w 540, `idleTicks` 132 | **nie** |
+| X-narrow: 36 przez przerwę 2 kafle | gotowe 834, rev 11, back 50 | 765, rev 36, back 20 | tak (wolniej o 9%) |
+| X-rot90-n100 | gotowe 153, rev 8, back 24 | 186, rev 15, back 10 | tak (szybciej o 18%) |
+| X-rot180-n100 | gotowe 288, rev 28, back 94 | 351, rev 46, back 33 | tak (szybciej o 18%) |
+
+Nie ma osobnego progu liczbowego dla narrow i rot w ADR-ie; „tak” = rozkaz kończy się na slotach, z poprawnym
+kierunkiem, bez timeoutu i zatrzymania.
+
+### Najgorsze przypadki flow
+
+| # | Id | Flow vs alternative | Opis |
+|---|---|---|---|
+| 1 | X-headon | stop w 453 vs gotowe w 540 | dwa oddziały `Flow` zablokowały się w korytarzu 1 kafla; `stalls` 2, żaden członek nie doszedł |
+| 2 | H-n30r10-twogroups-gap1 | timeout (3000) vs 1296 | dwa oddziały (30+) przez jedną przerwę 1 kafla: 15 poza slotem, dowódca poza slotem, back 2108, rev 129, idle 25506; regresja poza pkt 14 |
+| 3 | C-n100r10-fwd20-turn90 | gotowe 765 vs 495; back 390 vs 40; rev 123 vs 60 | przestawienie do przodu o 20 z obrotem E: członkowie cofają się z oddzielonych slotów |
+| 4 | C-n100r10-side20-turn0 | gotowe 576 vs 213; rev 91 vs 0; back 167 vs 0 | przesunięcie w bok o 20 bez obrotu: alternative jedzie prosto, flow tasuje blok |
+| 5 | D-n100r10-mountainfar | `facing` + 25 poza slotem vs 0 | cel 2 kafle za górą 21×15: kończy rozkaz z 25 osiągalnymi slotami nieobsadzonymi i złym kierunkiem |
+
+Następne w kolejności `backSteps`: C-n100r10-side20-turn180 (388 vs 105), C-n100r10-fwd20-turn180 (245 vs 45).
+
+### Ocena (pkt 14: gra obok Remake'a r16397)
+
+Flow spełnia 2 z 5 liczbowych kryteriów (timeouty, zatrzymania na B/C). Nie spełnia sumy `orderDoneTick` (+0,4%, w B
+−18%, w C +3%), `reversals` (−38,6% zamiast −50%) ani `backSteps` (+152% zamiast −50%), a dwa scenariusze dodatkowe
+z obcymi (X-headon, H-twogroups-gap1) kończą się zatorem lub timeoutem, gdzie v1 przechodzi. Za to `idleTicks` −66%,
+szybsze B i obroty w miejscu. Wniosek: Flow nie jest gotowy do gry obok Remake'a; priorytety poprawek to `backSteps`
+w C przy n ≥ 25 (cofanie się członków przy przestawieniu z marszem) i zator czołowy w korytarzu 1 kafla.
