@@ -48,6 +48,11 @@
 - F7b (`b853acb` na `feat/sim-flow-slot-corridor`): cel osiągalny z części strefy tylko drogą przez korytarz trzyma
   mapę po korytarzu (bloki 8×8, tylko dla takich celów), `value()` i `towards()` ją czytają; ADR-0013 pkt 7 +1 zdanie.
   Mapy są pochodne (pamięć podręczna pól), bez zapisu. 715/715. W review: skalowanie pamięci przy wielu odciętych celach.
+- Review F7b: poprawne, ale koszt rośnie z liczbą celów × długością korytarza (ściana lub rzeka w strefie odcina
+  zwykle wszystkie cele: n = 1000 to ~166 MB i ~1000 Dijkstr w jednym ticku). Decyzja: jedna mapa podejścia na
+  składową spójności strefy z przesunięciem K_C (wejście do składowej zawsze obniża wartość, potencjał F7 monotoniczny)
+  — ten sam implementer opus (kontekst < 100k, przeprojektowanie zamiast drobnej poprawki); plus odrzucenie mapy,
+  która nie dociera do odciętej części, i test zapisu-odczytu.
 
 ## Odłożone
 
