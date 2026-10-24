@@ -35,10 +35,11 @@ namespace kr::sim {
     };
 
     // ADR-0013 pkt 6-7: the corridor, the multi-source march field over it and one distance map per target
-    // inside the arrival zone (over the corridor for a target the zone's tiles reach only by a path out of
-    // it), by integer Dijkstra with the Pathfinder's neighbours and diagonal rule. A
-    // cache and a pure function of its inputs: never saved or hashed, rebuilt whenever an input differs. The
-    // field is kept in the 8x8 blocks the corridor touches, so a diagonal route costs no dense rectangle.
+    // inside the arrival zone, plus an approach map over the corridor for each part of the zone a wall cuts
+    // off from zone tiles the field reaches, by integer Dijkstra with the Pathfinder's neighbours and
+    // diagonal rule. A cache and a pure function of its inputs: never saved or hashed, rebuilt whenever an
+    // input differs. The field is kept in the 8x8 blocks the corridor touches, so a diagonal route costs no
+    // dense rectangle.
     class FlowField {
     public:
         // Rebuilds everything when `inputs` (its targets taken from `slotTargets`) differ from the last
@@ -49,9 +50,9 @@ namespace kr::sim {
 
         // The slot map of `slot`'s target where it covers `tile`, the field elsewhere in the corridor.
         [[nodiscard]] std::uint32_t value(std::size_t slot, TilePos tile) const noexcept;
-        // Whether the slot map of `slot`'s target covers `tile`: the arrival zone, or the whole corridor for
-        // a target some tile of the zone reaches only by a path out of it (a wall in the formation whose way
-        // round lies beyond the margin).
+        // Whether the slot map of `slot`'s target covers `tile`: the arrival zone, or the whole corridor when
+        // the target's part of the zone has an approach map (a wall in the formation whose way round lies
+        // beyond the margin). Off that part the value is the approach lifted above the slot map.
         [[nodiscard]] bool slotMapCovers(std::size_t slot, TilePos tile) const noexcept;
         // The march field: the distance to the nearest target within the corridor.
         [[nodiscard]] std::uint32_t fieldValue(TilePos tile) const noexcept;
@@ -80,10 +81,14 @@ namespace kr::sim {
         std::vector<Block> m_field;
         std::vector<std::uint32_t> m_slotMaps;   // per target, its zone-sized map, row-major
         std::vector<std::uint32_t> m_slotTarget; // per slot, index into m_inputs.targets or kNone
-        std::vector<std::uint32_t> m_wideOf;     // per target, its corridor-wide map's index or kNone
-        // The corridor-wide maps, each m_field.size() blocks in m_field's order: only cut off targets have
-        // one.
-        std::vector<std::array<std::uint32_t, 64>> m_wideMaps;
+        struct Approach {
+            std::uint32_t map = kNone; // the approach map of the target's zone component, or kNone
+            std::uint32_t offset = 0;  // the largest finite value of the target's slot map
+        };
+        std::vector<Approach> m_approach; // per target
+        // Per zone component with an approach map, the distance to it over the corridor: m_field.size()
+        // blocks in m_field's order.
+        std::vector<std::array<std::uint32_t, 64>> m_approachMaps;
     };
 
 }
