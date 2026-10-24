@@ -37,5 +37,6 @@ zmiany: predykat `mayAutoEngage` i bramka rozkazów ([ADR-0011](../decisions/001
 Zachowane jak w r16397, bez numeru odstępstwa:
 
 - Friendly fire: pociski ranią własne i sojusznicze jednostki oraz domy, także przy ostrzale własnego zwarcia
-  (`projectiles.friendlyFire`). Pomysł na później: wzmocnienie tej mechaniki.
+  (`projectiles.friendlyFire`). Pomysł na później: wzmocnienie tej mechaniki, propozycja w
+  [friendly-fire.md](friendly-fire.md).
 - Szturm nieprzerywalny: rozkazy wydane w trakcie biegu czekają do jego końca (zamierzona mechanika).
