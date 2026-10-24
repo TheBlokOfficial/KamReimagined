@@ -7,6 +7,10 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/command.hpp>
+#if __has_include(<kr/sim/movement_mode.hpp>)
+#include <kr/sim/movement_mode.hpp>
+#define KR_HAS_MOVEMENT_MODE 1
+#endif
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
@@ -46,6 +50,7 @@ namespace {
         std::optional<std::uint8_t> exactOverride; // --exact-max: beyond the 0..64 the movement.json parser accepts
         std::int16_t fastSpeed = 40;    // unit.dat Speed of the fast type (knight, Remake-patched 40)
         std::uint8_t fastType = 22;     // units.json "knight" (datRecord 22)
+        bool alternative = false;       // --movement-mode alternative (needs the movement mode switch in sim)
     };
 
     std::optional<Rules> loadRules(const std::filesystem::path& repo, const std::filesystem::path& movementPath,
@@ -377,7 +382,12 @@ namespace {
 
     Metrics runScenario(const Scenario& s, const Rules& rules, FrameSink* frames = nullptr) {
         Metrics m;
+#ifdef KR_HAS_MOVEMENT_MODE
+        const sim::MovementMode mode = rules.alternative ? sim::MovementMode::Alternative : sim::MovementMode::Standard;
+        sim::World world(buildTerrain(s), 1, {}, makeDefinitions(rules, s.exactAssignmentMax), rules.passability, mode);
+#else
         sim::World world(buildTerrain(s), 1, {}, makeDefinitions(rules, s.exactAssignmentMax), rules.passability);
+#endif
         std::vector<GroupRun> runs;
         std::map<std::uint64_t, MemberTrack> tracks;
         auto key = [](EntityId<sim::Unit> id) { return (std::uint64_t{id.slot} << 32) | id.generation; };
@@ -1092,6 +1102,7 @@ int main(int argc, char** argv) {
     std::string filter;
     std::string rulesName = "shipped";
     std::int16_t speed = 24;
+    std::string movementMode = "standard";
     std::vector<std::string> frameIds;
     bool autoFrames = true;
     bool strategies = false;
@@ -1105,20 +1116,33 @@ int main(int argc, char** argv) {
         else if (a == "--filter") filter = next();
         else if (a == "--speed") speed = static_cast<std::int16_t>(std::stoi(next()));
         else if (a == "--rules-name") rulesName = next();
+        else if (a == "--movement-mode") movementMode = next();
         else if (a == "--frames") frameIds.push_back(next());
         else if (a == "--no-auto-frames") autoFrames = false;
         else if (a == "--strategies") strategies = true;
         else if (a == "--exact-max") exactMaxFlag = static_cast<std::uint8_t>(std::stoi(next()));
         else {
             std::fprintf(stderr, "usage: harness [--repo DIR] [--out DIR] [--movement movement.json] [--speed S] "
-                                 "[--rules-name NAME] [--filter SUBSTR] [--frames ID]... [--no-auto-frames]\n");
+                                 "[--rules-name NAME] [--movement-mode standard|alternative] [--filter SUBSTR] [--frames ID]... [--no-auto-frames]\n");
             return 2;
         }
     }
     if (movement.empty()) movement = repo / "assets_src/units/movement.json";
     auto rules = loadRules(repo, movement, speed);
     if (!rules) return 1;
-    rules->name = rulesName;
+    if (movementMode != "standard" && movementMode != "alternative") {
+        std::fprintf(stderr, "--movement-mode must be standard or alternative\n");
+        return 2;
+    }
+    rules->alternative = movementMode == "alternative";
+#ifndef KR_HAS_MOVEMENT_MODE
+    if (rules->alternative) {
+        std::fprintf(stderr, "this source tree has no movement mode (kr/sim/movement_mode.hpp)\n");
+        return 2;
+    }
+#endif
+    // The mode goes into the `rules` column only for Alternative, so Standard rows stay identical to older CSVs.
+    rules->name = rules->alternative ? rulesName + "+alternative" : rulesName;
     rules->exactOverride = exactMaxFlag;
     g_strategyCol = strategies;
     std::filesystem::create_directories(out / "frames");

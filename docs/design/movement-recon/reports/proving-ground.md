@@ -7,16 +7,32 @@ Kod: `../harness/harness.cpp` (scenariusze, przebieg, CSV, klatki), `../harness/
 ## Budowanie i uruchomienie
 
 ```sh
-S=/tmp/claude-0/-home-user-KamReimagined/b60538a6-ffb3-5bd7-94ff-ab6d5ddcb043/scratchpad
-cmake --build /home/user/KamReimagined/build/linux-rel --target kr_sim kr_data kr_core -j 4  # po zmianie src/
-$S/harness/build.sh                         # KR_BUILD=<katalog builda> dla innego builda (np. build/linux, Debug)
-$S/harness/harness --out $S/results         # cała macierz (1187 przebiegów, ~3 s w Release) + klatki
-python3 -I $S/harness/analyze.py $S/results/baseline.csv > $S/results/summary.txt
+# W = katalog checkoutu lub worktree (źródła + build), S = dowolny katalog roboczy; nic nie jest związane z sesją
+W=/home/user/KamReimagined          # np. worktree: git worktree add --detach $S/wt-x <commit>
+H=$W/docs/design/movement-recon/harness
+cmake --build $W/build/linux-rel --target kr_sim kr_data kr_core -j 4   # po zmianie src/; worktree: patrz niżej
+KR_ROOT=$W KR_BUILD=$W/build/linux-rel KR_OUT=$S/harness-bin $H/build.sh
+mkdir -p $S/results && $S/harness-bin --repo $W --out $S/results   # cała macierz (1187 przebiegów, ~3 s) + klatki
+python3 -I $H/analyze.py $S/results/baseline.csv > $S/results/summary.txt
+```
+
+Nowy worktree bez pobierania zależności (źródła `deps` z głównego checkoutu lub scratchpadu):
+
+```sh
+git worktree add --detach $S/wt-x <commit>
+cmake -S $S/wt-x -B $S/wt-x/build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DKR_BUILD_TESTS=OFF \
+  -DKR_WARNINGS_AS_ERRORS=OFF -DGLFW_BUILD_X11=OFF -DGLFW_BUILD_WAYLAND=OFF \
+  -DFETCHCONTENT_SOURCE_DIR_{ZLIB,YYJSON,GLFW,CATCH2,STB}=<katalog źródeł zależności>/<nazwa>-src   # każda zmienna osobno
+cmake --build $S/wt-x/build/rel --target kr_sim kr_data kr_core -j 4
+KR_ROOT=$S/wt-x KR_BUILD=$S/wt-x/build/rel KR_OUT=$S/harness-bin $H/build.sh   # harness.cpp z dowolnego checkoutu
 ```
 
 Opcje: `--movement <movement.json>` (wariant reguł), `--rules-name <nazwa>` (kolumna `rules`), `--speed <S>`
 (Speed z unit.dat dla wszystkich typów, domyślnie 24), `--filter <podciąg id>`, `--frames <id>` (powtarzalne),
-`--no-auto-frames`, `--repo <dir>`. Build Release: `build/linux-rel` (preset `release`, bez pobierania zależności).
+`--no-auto-frames`, `--repo <dir>` (źródło danych `assets_src/units`), `--movement-mode standard|alternative`
+(tryb ruchu świata, domyślnie `standard`; dla `alternative` kolumna `rules` dostaje sufiks `+alternative`, `standard` daje
+CSV bajt w bajt jak przed przełącznikiem; drzewo bez `kr/sim/movement_mode.hpp` przyjmuje tylko `standard`).
+Build Release: `build/linux-rel` (preset `release`, bez pobierania zależności).
 
 ## Dane
 
