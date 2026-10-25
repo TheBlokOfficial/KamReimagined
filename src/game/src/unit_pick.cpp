@@ -40,7 +40,9 @@ namespace kr::game {
 
     bool isPickableUnit(const sim::World& world, sim::EntityId<sim::Unit> id) {
         const sim::Unit* unit = world.units().get(id);
-        return unit != nullptr && world.units().isAlive(id) && unit->owner != sim::kNatureOwner;
+        // A corpse is alive in the pool until it closes, but the original skips dying units when it picks.
+        return unit != nullptr && world.units().isAlive(id) && unit->owner != sim::kNatureOwner &&
+               !sim::isDeadOrDying(*unit);
     }
 
     std::optional<GroupSelection> selectionFor(const sim::World& world, std::uint8_t hand,
