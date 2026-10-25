@@ -4,6 +4,7 @@
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -52,6 +53,8 @@ namespace kr::sim {
         static constexpr std::int32_t kMaxLaneOffset = 65535;
         // Bound for the saved flow route: a WalkAction's route length, plus its start.
         static constexpr std::uint32_t kMaxFlowRoute = 65536;
+        // Bound for the offender list; each enemy warrior is on it at most once.
+        static constexpr std::uint32_t kMaxOffenders = 65535;
 
         std::uint8_t owner = 0; // player index, below kMaxPlayers
         // The facing of the formation: the order direction (KaM Remake fOrderLoc.Dir).
@@ -92,6 +95,11 @@ namespace kr::sim {
         // included, one of the corridor's three parts. Kept as state, as the nodes move on.
         TilePos flowStartMin;
         TilePos flowStartMax;
+        // ADR-0011 pkt 11 (KaM Remake fOffenders): the enemy warriors a member picked a fight with, in the
+        // order picked, without duplicates; a dead one stays until the next prune (World::checkForFight).
+        std::vector<EntityId<Unit>> offenders;
+        // Deviation #22: the last prune found no member in a fight and kept the offenders it would forget.
+        bool pruneGrace = false;
 
         friend bool operator==(const Group&, const Group&) = default;
 
@@ -169,6 +177,26 @@ namespace kr::sim {
             ar.value(self.flowStartMax.y);
             ar.check(self.flowStartMin.x <= self.flowStartMax.x &&
                      self.flowStartMin.y <= self.flowStartMax.y);
+            // ADR-0011 pkt 1: a duplicate is rejected; a dead or freed offender is not, as the prune drops it.
+            auto offenders = static_cast<std::uint32_t>(self.offenders.size());
+            ar.count(offenders, kMaxOffenders);
+            if constexpr (Ar::kLoading) {
+                self.offenders.resize(offenders);
+            }
+            for (auto& offender : self.offenders) {
+                EntityId<Unit>::visit(ar, offender);
+                ar.check(!offender.empty());
+            }
+            if constexpr (Ar::kLoading) {
+                std::vector<std::uint64_t> keys;
+                keys.reserve(self.offenders.size());
+                for (const auto& offender : self.offenders) {
+                    keys.push_back((std::uint64_t{offender.slot} << 32U) | offender.generation);
+                }
+                std::ranges::sort(keys);
+                ar.check(std::ranges::adjacent_find(keys) == keys.end());
+            }
+            ar.value(self.pruneGrace);
         }
     };
 

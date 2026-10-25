@@ -283,9 +283,12 @@ namespace kr::sim {
         // ADR-0013 pkt 12: checkOrderDone of a Flow group, without corrections; ends the order when every
         // member stands on its target or when the group's potential has not improved for stallTicks.
         void checkFlowOrderDone(EntityId<Group> id, Group& group);
-        // Combat hook (movement review §8.2 point 3), empty before C4a: KaM Remake's CheckForFight of a group
-        // every UnitDefinitions::group.fightCheckEvery ticks.
+        // KaM Remake's CheckForFight of a group every UnitDefinitions::group.fightCheckEvery ticks
+        // (group_combat.cpp, ADR-0011 pkt 11): the prune of the offenders (deviation #22).
         void checkForFight(Group& group);
+        // KaM Remake Member_PickedFight: an enemy warrior `unit` picked a fight with joins the offenders of
+        // `unit`'s group, once.
+        void notePickedFight(const Unit& unit, EntityId<Unit> enemyId);
         // ADR-0011 pkt 4: a warrior (a unit in a group) whose action can be interrupted looks for an enemy
         // (findEnemy; a ranged one only under rangedMaySearch) and engages it. True when it found one, with
         // or without a fight (S10). `combat` is the Combat stream of the unit being updated, which may be

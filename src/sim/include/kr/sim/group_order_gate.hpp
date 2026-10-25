@@ -17,7 +17,7 @@ namespace kr::sim {
     // What the order gate knows of a group (World::groupOrderContext).
     struct GroupOrderContext {
         bool ranged = false;            // the group's units shoot, so they may leave a fight
-        bool inFight = false;           // always false before the fight ADR
+        bool inFight = false;           // groupInFight (group_combat.hpp): a member fights a warrior
         bool blockPlayerOrders = false; // set by scripts, once they exist
     };
 
