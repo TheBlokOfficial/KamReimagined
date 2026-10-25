@@ -90,6 +90,11 @@ namespace kr::core {
             return fromRaw(divideRaw(std::int64_t{a.m_raw}, b));
         }
 
+        // a * b / c with one rounding (floor): the product is kept whole in int64.
+        friend constexpr Fixed mulDiv(Fixed a, Fixed b, Fixed c) noexcept {
+            return fromRaw(divideRaw(std::int64_t{a.m_raw} * b.m_raw, c.m_raw));
+        }
+
         constexpr Fixed& operator+=(Fixed other) noexcept { return *this = *this + other; }
         constexpr Fixed& operator-=(Fixed other) noexcept { return *this = *this - other; }
         constexpr Fixed& operator*=(Fixed other) noexcept { return *this = *this * other; }
@@ -106,7 +111,7 @@ namespace kr::core {
             return static_cast<std::int32_t>(value);
         }
 
-        // floor(num / den) narrowed to raw; |num| < 2^47 at every call site, so the quotient never traps.
+        // floor(num / den) narrowed to raw; |num| <= 2^62 at every call site, so the quotient never traps.
         static constexpr std::int32_t divideRaw(std::int64_t num, std::int64_t den) noexcept {
             assert(den != 0 && "Fixed: division by zero");
             if (den == 0) {

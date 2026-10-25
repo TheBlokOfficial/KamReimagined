@@ -2,6 +2,9 @@
 #include <kr/sim/snapshot.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
 
 namespace kr::sim {
 
@@ -56,6 +59,32 @@ namespace kr::sim {
         // Freed slots must not keep the generation of their last unit.
         std::fill(generation.begin(), generation.end(), 0U);
         units.forEach([&](EntityId<Unit> id, const Unit& unit) { write(id, unit, entryFlags); });
+    }
+
+    void ProjectileSnapshot::capture(const Pool<Projectile>& projectiles, std::uint32_t tick) {
+        const std::size_t slots = projectiles.slotCount();
+        generation.assign(slots, 0);
+        type.resize(slots, data::ProjectileKind::Arrow);
+        for (auto* values : {&startX, &startY, &endX, &endY, &arc, &progress}) {
+            values->resize(slots, 0);
+        }
+        projectiles.forEach([&](EntityId<Projectile> id, const Projectile& projectile) {
+            const std::size_t slot = id.slot;
+            generation[slot] = id.generation;
+            type[slot] = projectile.type;
+            startX[slot] = projectile.screenStart.x.raw();
+            startY[slot] = projectile.screenStart.y.raw();
+            endX[slot] = projectile.screenEnd.x.raw();
+            endY[slot] = projectile.screenEnd.y.raw();
+            arc[slot] = projectile.arc.raw();
+            // int64: elapsed * speed overflows Fixed on a long flight. A flight without a length is done.
+            const std::int64_t elapsed = tick - std::min(tick, projectile.fireTick);
+            const std::int64_t length = projectile.length.raw();
+            progress[slot] = length <= 0 ? core::Fixed::kOneRaw
+                                         : static_cast<std::int32_t>(std::min<std::int64_t>(
+                                               elapsed * projectile.speed.raw() * core::Fixed::kOneRaw / length,
+                                               core::Fixed::kOneRaw));
+        });
     }
 
 }

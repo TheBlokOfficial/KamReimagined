@@ -115,6 +115,12 @@ namespace kr::sim {
             return static_cast<std::uint32_t>(m_freeSlots.size()) + (m_maxSlots - slotCount());
         }
 
+        // The slot the next create() takes, while capacityLeft() > 0; lets a random stream keyed by the new
+        // entity's slot decide whether to create it.
+        [[nodiscard]] std::uint32_t nextSlot() const noexcept {
+            return m_freeSlots.empty() ? slotCount() : m_freeSlots.back();
+        }
+
         // Id of the entity in `slot` (Alive or Dying); the empty id for a free or unallocated slot.
         [[nodiscard]] Id idAt(std::uint32_t slot) const noexcept {
             if (slot >= m_slots.size() || m_slots[slot].state == SlotState::Free) {
