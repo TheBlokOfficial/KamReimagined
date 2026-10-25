@@ -2,9 +2,11 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (38): walka, część 2
+## Następna sesja (39): walka, część 2
 
-Sesja 38 wraca do walki (sekcja „Walka, część 2” niżej).
+Sesja 39 kontynuuje walkę: gotowe briefy C1a i C2a są w [raporcie sesji 38](sessions/2026-10-25-combat-impl-2.md),
+sekcja „Następne briefy”. Trzeba je wysłać bez ponownego rozpoznania kodu. Podział C1a/C1b przesunięty (log decyzji
+raportu): C1a = stan śmierci w `sim`, C1b = prezentacja i zdarzenia.
 
 Ruch wojska: na końcu sesji 37 dodany tryb `standard2` (`standard` + zamiana slotu zamiast pchnięcia swojego stojącego
 na slocie), bez testów i review. Według gracza najlepszy ze wszystkich trybów i lepszy od Remake'a. Gracz używa go na
