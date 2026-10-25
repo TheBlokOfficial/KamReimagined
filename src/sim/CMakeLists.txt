@@ -2,6 +2,7 @@ kr_add_module(sim
         DEPS core data
         SOURCES
         src/animal_steer.cpp
+        src/combat_detect.cpp
         src/combat_policy.cpp
         src/flow_field.cpp
         src/flow_phase.cpp

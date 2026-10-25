@@ -31,4 +31,29 @@ namespace kr::sim {
     // KaM Remake r16397; the forced-fight deviation candidate changes only this and acceptsGroupOrder().
     [[nodiscard]] bool mayAutoEngage(const Unit& unit) noexcept;
 
+    // Whether `unit`'s type shoots (UnitGroupType::Ranged), for the rules that treat archers apart.
+    [[nodiscard]] bool isRangedUnit(const World& world, const Unit& unit) noexcept;
+
+    // S4, S5, S18: whether `unit` may leave its action for a fight or an order. A locked action (today
+    // Unit::isBusy) holds a melee unit until the fight ends by itself; a ranged one also leaves it for a
+    // forced order. The storm's run stays locked throughout (S18), so it needs no case of its own.
+    [[nodiscard]] bool canInterruptAction(const World& world, const Unit& unit, bool forced) noexcept;
+
+    // S9: a ranged unit searches only while idle (an unlocked stay) and facing its order's direction. A unit
+    // without a member order has KaM Remake's dirNA there and may face anywhere.
+    [[nodiscard]] bool rangedMaySearch(const Unit& unit) noexcept;
+
+    // S14: no fight across a diagonal a unit could not step: from `from` to `target`'s next tile and, when
+    // that differs, to its logicalTile(), each checked only when it is a diagonal neighbour of `from`
+    // (canStepDiagonal and a vertex free of the other diagonal).
+    [[nodiscard]] bool canFightDiagonal(const World& world, TilePos from, const Unit& target) noexcept;
+
+    // S8: the target is drawn at random among the candidates, never the nearest one. A constant, not a
+    // combat.json parameter: findEnemy has no nearest-target branch.
+    inline constexpr bool kRandomTargets = true;
+
+    // S11: radius x100 within which an AI's idle melee units attack enemies passing by. 0 (off) until the
+    // AI ADR, which gives AI hands DetectRules::passingByRange100.
+    [[nodiscard]] std::uint16_t passingByRange100(const World& world, std::uint8_t hand) noexcept;
+
 }
