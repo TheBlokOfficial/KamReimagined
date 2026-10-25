@@ -29,4 +29,38 @@ namespace kr::sim {
         return !context.inFight;
     }
 
+    bool isRangedUnit(const World& world, const Unit& unit) noexcept {
+        const auto& types = world.unitDefinitions().types.types;
+        const auto index = static_cast<std::size_t>(unit.type);
+        return index < types.size() && types[index].groupType == data::UnitGroupType::Ranged;
+    }
+
+    bool canInterruptAction(const World& world, const Unit& unit, bool forced) noexcept {
+        return !unit.isBusy() || (forced && isRangedUnit(world, unit));
+    }
+
+    bool rangedMaySearch(const Unit& unit) noexcept {
+        const auto* stay = std::get_if<StayAction>(&unit.action);
+        if (stay == nullptr || stay->locked) {
+            return false;
+        }
+        const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+        return order == nullptr || order->faceDir == unit.direction;
+    }
+
+    bool canFightDiagonal(const World& world, TilePos from, const Unit& target) noexcept {
+        const auto passes = [&world, from](TilePos to) {
+            if (!areNeighbours(from, to) || from.x == to.x || from.y == to.y) {
+                return true;
+            }
+            return world.passability().canStepDiagonal(from, to) &&
+                   world.vertexOccupancy().canCross(from, to);
+        };
+        return passes(target.next) && passes(target.logicalTile());
+    }
+
+    std::uint16_t passingByRange100(const World& /*world*/, std::uint8_t /*hand*/) noexcept {
+        return 0;
+    }
+
 }

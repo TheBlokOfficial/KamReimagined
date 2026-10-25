@@ -177,3 +177,5 @@ kr_copy_mingw_runtime(kr_game_gpu_tests)
 catch_discover_tests(kr_game_gpu_tests
     TEST_PREFIX "game.gpu."
     PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)
+
+target_sources(kr_sim_tests PRIVATE sim/combat_detect_test.cpp)
