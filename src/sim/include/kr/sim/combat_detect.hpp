@@ -2,10 +2,10 @@
 
 #include <kr/core/fixed.hpp>
 #include <kr/core/random.hpp>
-#include <kr/data/combat_rules.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/unit.hpp>
 
+#include <cstdint>
 #include <optional>
 
 namespace kr::sim {
@@ -30,9 +30,13 @@ namespace kr::sim {
     // seeker's tile (the diagonal range when that tile is a diagonal neighbour). Ranged: the target's tile
     // within the ranged range and inside the sector the seeker faces. Every candidate passes the
     // combat_policy filters. Warriors are chosen before civilians, always with one below(n) draw from `rng`
-    // (S8), so a scan without candidates draws nothing.
+    // (S8), so a scan without candidates draws nothing. The ranges are the world's
+    // UnitDefinitions::combat.
     [[nodiscard]] std::optional<EntityId<Unit>> findEnemy(const World& world, EntityId<Unit> seeker,
-                                                          const data::CombatRules& rules,
                                                           core::RandomStream& rng);
+
+    // ADR-0011 pkt 4 (Q2): a standing unit looks for an enemy in the ticks where (tick + slot) mod `every`
+    // is 0, so units placed together react in different ticks. Never with `every` 0 (no data).
+    [[nodiscard]] bool enemyCheckDue(std::uint32_t tick, EntityId<Unit> id, std::uint32_t every) noexcept;
 
 }

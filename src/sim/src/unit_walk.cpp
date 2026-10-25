@@ -1,4 +1,6 @@
 #include <kr/core/random.hpp>
+#include <kr/sim/combat_detect.hpp>
+#include <kr/sim/combat_policy.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
@@ -18,18 +20,16 @@ namespace kr::sim {
 
     namespace {
 
-        // KaM Remake's warrior CheckForEnemy period (movement review §8.2 point 4). It stays here only while
-        // the check is an empty hook; the fight ADR moves it into movement.json with the check itself.
-        constexpr std::uint32_t kEnemyCheckEvery = 6;
-
-        // KaM Remake's CanBeInterrupted for a walk: on a node and without an agreed exchange. A locked stay
-        // is not interruptible; other actions count as interruptible here, the fight ADR adds its own.
+        // KaM Remake's CanBeInterrupted for a walk: on a node, not pushed and without an agreed exchange. A
+        // locked stay is not interruptible; other actions count as interruptible here, the fight adds its
+        // own.
         [[nodiscard]] bool canBeInterrupted(const Unit& unit) noexcept {
             if (const auto* stay = std::get_if<StayAction>(&unit.action)) {
                 return !stay->locked;
             }
             const auto* walk = std::get_if<WalkAction>(&unit.action);
-            return walk == nullptr || (!unit.isStepping() && (walk->flags & WalkAction::kDoExchange) == 0);
+            return walk == nullptr || (!unit.isStepping() && walk->status != InteractionStatus::Pushed &&
+                                       (walk->flags & WalkAction::kDoExchange) == 0);
         }
 
     }
@@ -158,10 +158,19 @@ namespace kr::sim {
         // A VanishTask given by this update's action did its first phase on creation, like TKMTaskDie.Create;
         // its kill waits for the next tick.
         const bool vanishing = std::holds_alternative<VanishTask>(unit.task);
+        // ADR-0011 pkt 2, 4: the phase check comes before the arrival, so a unit arriving now (still
+        // stepping) is checked on its node only. Not in a fight: that gate comes with the fight (C3a).
+        core::RandomStream combat = combatRandom(id);
+        if (enemyCheckDue(m_tick, id, m_unitDefinitions.combat.detect.enemyCheckEvery)) {
+            checkForEnemy(id, unit, combat);
+        }
         const bool arrived = unit.stepTotal > 0 && unit.step == unit.stepTotal;
         if (arrived) {
             completeStep(unit);
         }
+        // On the node, without the phase; an enemy seen holds the walk for this tick, fight or not (S10).
+        const bool held =
+            arrived && std::holds_alternative<WalkAction>(unit.action) && checkForEnemy(id, unit, combat);
 
         // Step 0 here is an animal's U-turn that only reserved its tile (Unit). It takes the crossed vertex
         // whatever action it has by now, so the vertex count stays matched to completeStep's leave, and waits
@@ -176,10 +185,6 @@ namespace kr::sim {
             }
         }
 
-        if (!unit.group.empty() && m_tick % kEnemyCheckEvery == 0 && canBeInterrupted(unit)) {
-            checkForEnemy(id, unit);
-        }
-
         if (auto* stay = std::get_if<StayAction>(&unit.action)) {
             // A limited stay ends in the tick its count reaches 0, since 0 means no limit.
             if (stay->ticksLeft > 0 && --stay->ticksLeft == 0) {
@@ -189,7 +194,7 @@ namespace kr::sim {
                 }
             }
         } else if (auto* walk = std::get_if<WalkAction>(&unit.action)) {
-            if (!updateWalk(id, unit, *walk)) {
+            if (!held && !updateWalk(id, unit, *walk, combat)) {
                 unit.action = StayAction{};
                 stand(unit);
             }
@@ -210,8 +215,30 @@ namespace kr::sim {
         }
     }
 
-    // Combat hook: the fight ADR lets a member that sees an enemy leave its order and attack here.
-    void World::checkForEnemy(EntityId<Unit> /*id*/, Unit& /*unit*/) {
+    bool World::checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat, bool answering) {
+        if (unit.group.empty() || !canBeInterrupted(unit) || !mayAutoEngage(unit) ||
+            (isRangedUnit(*this, unit) && !rangedMaySearch(unit))) {
+            return false;
+        }
+        const std::optional<EntityId<Unit>> enemy = findEnemy(*this, id, combat);
+        if (!enemy) {
+            return false;
+        }
+        fightEnemy(id, unit, *enemy, combat, answering);
+        return true;
+    }
+
+    // C3a adds the rest of KaM Remake's FightEnemy here: Group::offenders, the fight that replaces the walk
+    // in this very update, and S10's enemy out of reach. Until then the attacker never becomes busy, so a
+    // victim's answer would call it back without end; `answering` stops it, as the fight will.
+    void World::fightEnemy(EntityId<Unit> /*id*/, Unit& /*unit*/, EntityId<Unit> enemyId,
+                           core::RandomStream& combat, bool answering) {
+        if (answering) {
+            return;
+        }
+        if (Unit* victim = m_units.get(enemyId); victim != nullptr) {
+            checkForEnemy(enemyId, *victim, combat, true);
+        }
     }
 
     void World::completeStep(Unit& unit) noexcept {
@@ -225,7 +252,7 @@ namespace kr::sim {
         unit.exchanging = false;
     }
 
-    bool World::updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk) {
+    bool World::updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk, core::RandomStream& combat) {
         if (unit.isStepping()) {
             return true; // decisions are taken on nodes only
         }
@@ -282,7 +309,7 @@ namespace kr::sim {
                 return holder != nullptr && !flowGroupmates(unit, *holder);
             };
             if (!flow || stranger()) {
-                interact(id, unit, walk, direction, random);
+                interact(id, unit, walk, direction, random, combat);
             }
             return true;
         }

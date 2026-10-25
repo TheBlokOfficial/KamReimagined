@@ -278,11 +278,18 @@ namespace kr::sim {
         // ADR-0013 pkt 12: checkOrderDone of a Flow group, without corrections; ends the order when every
         // member stands on its target or when the group's potential has not improved for stallTicks.
         void checkFlowOrderDone(EntityId<Group> id, Group& group);
-        // Combat hooks (movement review §8.2 points 3-4), empty before the fight ADR: KaM Remake's
-        // CheckForFight of a group every UnitDefinitions::group.fightCheckEvery ticks, and CheckForEnemy of a
-        // member whose action can be interrupted.
+        // Combat hook (movement review §8.2 point 3), empty before C4a: KaM Remake's CheckForFight of a group
+        // every UnitDefinitions::group.fightCheckEvery ticks.
         void checkForFight(Group& group);
-        void checkForEnemy(EntityId<Unit> id, Unit& unit);
+        // ADR-0011 pkt 4: a warrior (a unit in a group) whose action can be interrupted looks for an enemy
+        // (findEnemy; a ranged one only under rangedMaySearch) and engages it. True when it found one, with
+        // or without a fight (S10). `combat` is the Combat stream of the unit being updated, which may be
+        // another one (ADR-0011 pkt 2). An `answering` victim does not call its own enemy in turn.
+        bool checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat, bool answering = false);
+        // KaM Remake FightEnemy at detection: the victim answers at once (checkForEnemy). C3a fills the
+        // fight.
+        void fightEnemy(EntityId<Unit> id, Unit& unit, EntityId<Unit> enemyId, core::RandomStream& combat,
+                        bool answering);
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind);
         // Reorders group.members onto the slots of the order and returns the target of each slot, the
@@ -325,8 +332,10 @@ namespace kr::sim {
         void updateUnits();
         void updateUnit(EntityId<Unit> id, Unit& unit);
         void completeStep(Unit& unit) noexcept;
-        // False when the walk is over: the route is done or its next step cannot be taken at all.
-        [[nodiscard]] bool updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk);
+        // False when the walk is over: the route is done or its next step cannot be taken at all. `combat`
+        // is the update's Combat stream, for the interactions.
+        [[nodiscard]] bool updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk,
+                                      core::RandomStream& combat);
         // Without `enterVertex` a diagonal step leaves its vertex to updateUnit's step-0 branch (ADR-0013 pkt
         // 8).
         void startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks,
@@ -347,9 +356,11 @@ namespace kr::sim {
         // A walker on a node whose next tile or crossed vertex is held: the rows in their fixed order
         // (kInteractionRows), until one decides.
         void interact(EntityId<Unit> id, Unit& unit, WalkAction& walk, Direction direction,
-                      core::RandomStream& random);
+                      core::RandomStream& random, core::RandomStream& combat);
         // The one UnitMove stream of a walker's update (movement review §5.4).
         [[nodiscard]] core::RandomStream moveRandom(EntityId<Unit> id) const noexcept;
+        // The one Combat stream of a unit's update (ADR-0011 pkt 2).
+        [[nodiscard]] core::RandomStream combatRandom(EntityId<Unit> id) const noexcept;
         // KaM Remake CheckForObstacle, on a node before its step: the next tile became impassable for the
         // unit's type, or the diagonal step blocked. A side step around it, else a new route from the
         // unit's tile to the same goal (a fresh walk, from the next tick), else the walk ends.
@@ -390,12 +401,13 @@ namespace kr::sim {
                            std::uint16_t partnerTicks, Direction direction) noexcept;
         // ADR-0013 pkt 9: members of one Flow group never push each other.
         [[nodiscard]] bool flowGroupmates(const Unit& unit, const Unit& other) const noexcept;
-        // Combat hook (movement review §8.2), false before the fight ADR: an enemy in a fight is not
-        // exchanged with.
+        // Combat hook (ADR-0011 pkt 4, combat.md E4): an opponent fighting an enemy is not exchanged with.
+        // False until C3a brings the fight it asks about.
         [[nodiscard]] bool fightBlocksExchange(const Unit& unit, const Unit& opponent) const noexcept;
-        // Combat hook (movement review §8.2), false before the fight ADR: a warrior that sees an enemy is
-        // not pushed.
-        [[nodiscard]] bool enemyBlocksPush(const Unit& opponent) const noexcept;
+        // ADR-0011 pkt 4 (combat.md E4): an enemy warrior that sees an enemy (its checkForEnemy, drawing from
+        // the walker's `combat` stream) is not pushed.
+        [[nodiscard]] bool enemyBlocksPush(const Unit& unit, EntityId<Unit> opponentId, Unit& opponent,
+                                           core::RandomStream& combat);
 
         // Animals (animal_steer.cpp, ADR-0009 pkt 9).
         // A finished Stay or an aborted Steer: the stuck test, then a new Steer or the VanishTask.

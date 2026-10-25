@@ -1,4 +1,5 @@
 #include <kr/core/random.hpp>
+#include <kr/sim/combat_policy.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
@@ -41,6 +42,8 @@ namespace kr::sim {
         std::uint32_t highest;
         // The one UnitMove stream of the walker's update (movement review §5.4).
         core::RandomStream& random;
+        // The one Combat stream of the walker's update, also for its opponent's check (ADR-0011 pkt 2).
+        core::RandomStream& combat;
     };
 
     namespace {
@@ -260,8 +263,16 @@ namespace kr::sim {
                                                .nonce = m_tick});
     }
 
+    core::RandomStream World::combatRandom(EntityId<Unit> id) const noexcept {
+        return core::RandomStream(core::RngKey{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::Combat),
+                                               .salt = 0,
+                                               .subject = id.slot,
+                                               .nonce = m_tick});
+    }
+
     void World::interact(EntityId<Unit> id, Unit& unit, WalkAction& walk, Direction direction,
-                         core::RandomStream& random) {
+                         core::RandomStream& random, core::RandomStream& combat) {
         // Movement review §5.1.
         static constexpr std::array kRows{
             &World::waitVertex,   // 0a
@@ -293,6 +304,7 @@ namespace kr::sim {
             .opponentWalk = opponentWalk,
             .highest = decidingCount(walk, opponentWalk),
             .random = random,
+            .combat = combat,
         };
         // ADR-0013 pkt 10: a Flow member only exchanges head-on, pushes or waits. Rows 5-7 would take it off
         // the tiles its phase plans with the group (a dodge even swaps with a groupmate); its way round a
@@ -384,7 +396,8 @@ namespace kr::sim {
     World::InteractionResult World::tryPush(InteractionContext& context) {
         Unit& opponent = *context.opponent;
         if (context.highest < m_unitDefinitions.interaction.push || !isPushable(opponent) ||
-            enemyBlocksPush(opponent) || flowGroupmates(context.unit, opponent)) {
+            enemyBlocksPush(context.unit, context.opponentId, opponent, context.combat) ||
+            flowGroupmates(context.unit, opponent)) {
             return InteractionResult::Pass;
         }
         if (m_movementMode == MovementMode::Standard2 &&
@@ -777,8 +790,9 @@ namespace kr::sim {
         return false;
     }
 
-    bool World::enemyBlocksPush(const Unit& /*opponent*/) const noexcept {
-        return false;
+    bool World::enemyBlocksPush(const Unit& unit, EntityId<Unit> opponentId, Unit& opponent,
+                                core::RandomStream& combat) {
+        return isEnemy(*this, unit.owner, opponent.owner) && checkForEnemy(opponentId, opponent, combat);
     }
 
     World::OutOfTheWay World::getOutOfTheWay(const Unit& unit, std::optional<TilePos> pusher,
