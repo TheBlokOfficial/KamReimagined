@@ -99,6 +99,9 @@ o rozłącznych plikach: C2a–C2b obok C1a–C1b, C5a i C12a po C1b, C8a po C0b
 
 Faza 0 („pierwszy obraz z gry”: teren z oryginalnej mapy z naszych paczek zasobów) spełniona w sesji 6.
 
+Ostatni przegląd kodu: `b418680` (sesja 37, przed trybem `standard2`). Sesja przeglądowa obejmuje `b418680..main`
+i na końcu przesuwa ten znacznik (kontrakt, Pipeline).
+
 | Obszar | Co działa | Dokumenty |
 |---|---|---|
 | Fundamenty | `core` (Fixed, RNG, hash, archiwa), `data` (czytniki `.rxx`, JSON), `sim` (szkielet encji) | [ADR-0001](decisions/0001-tech-stack.md), [ADR-0002](decisions/0002-simulation-core.md), [ADR-0003](decisions/0003-asset-pipeline.md), [ADR-0005](decisions/0005-json.md); [przegląd rdzenia](design/reviews/simulation-core.md) |

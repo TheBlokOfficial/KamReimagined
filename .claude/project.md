@@ -45,12 +45,17 @@ techniczna w ADR-ze, status i plan w roadmapie. Pamięć Claude zawiera tylko to
 ## Pipeline
 
 - **Mechanika:** `researcher` (research Remake'a) → notatka projektowa (orkiestrator) → `reviewer` (design review,
-  raport w `docs/design/reviews/`) → ADR → `implementer` (kod; build i szybki zestaw testów, tylko testy wskazane
-  w briefie) → równolegle `reviewer` (code review) i `test-writer` (testy z ADR-u i liczb z researchu) →
-  `implementer` poprawek (ustalenia review i defekty wykryte przez testy, jeden na gałąź) → merge → `doc-writer`,
-  jeśli zmieniło się API lub decyzja.
-- Pełny `check` przed merge uruchamia ostatni agent zmieniający gałąź, na gałęzi ze scalonym `main`. `verifier` tylko
-  wtedy, gdy takiego przebiegu nie ma (np. po konflikcie scalenia rozwiązanym przez orkiestratora).
+  raport w `docs/design/reviews/`) → ADR → `implementer` (kod, testy krytyczne z Rules → Testy, build, na końcu jeden
+  przebieg szybkiego zestawu) → merge → `doc-writer`, jeśli zmieniło się API lub decyzja. Bez code review,
+  `test-writer`a i poprawek w tej sesji (decyzja użytkownika, sesja agent-stack 2026-10-25): zachowanie widoczne
+  w grze sprawdza użytkownik, błędy z gry idą do sesji poprawek.
+- Szybki zestaw (`ctest --preset debug -LE slow`) implementer uruchamia raz, po buildzie; czerwony test naprawia tylko
+  wtedy, gdy zepsuła go jego zmiana, i nie iteruje dalej nad testami. Pełny `check` biegnie w sesji przeglądowej.
+  `verifier` tylko po konflikcie scalenia rozwiązanym przez orkiestratora.
+- **Sesja przeglądowa** (gdy użytkownik ją zleci; raport sesji podaje rozmiar zakresu bez przeglądu): zakres od
+  znacznika „Ostatni przegląd kodu” w roadmapie (sekcja „Stan gry”) do `main`. `reviewer` po modułach lub obszarach,
+  `test-writer` dla logiki `sim` z ADR-u i liczb z researchu, poprawki jednym `implementer`em na obszar, pełny
+  `check`, na końcu przesunięcie znacznika.
 - **Technologia:** `researcher` (porównanie w `docs/research/tech-stack/`) → ADR.
 - **Build i infrastruktura** (CMake, presety, FetchContent, CI): `implementer` → `verifier` (czysty configure, build
   i ctest).
@@ -60,10 +65,11 @@ techniczna w ADR-ze, status i plan w roadmapie. Pamięć Claude zawiera tylko to
 - Rozmiar briefów (decyzja użytkownika, sesja 28: wycinki po 150–250k tokenów są za duże): research to jeden obszar
   pytań w ~300–500 liniach źródła Remake'a albo jeden plik danych, raport ≤ ~10 KB; notatka, przegląd lub ADR
   z wejściem ponad ~50k tokenów dzielone tematycznie (przegląd: każdy recenzent czyta tylko swoje zakresy linii);
-  implementacja to najwyżej ~300 nowych linii kodu produkcyjnego; testy `test-writer`a to najwyżej ~0,5 linii testów
-  na linię kodu wycinka.
-- Bramki: design review przed ADR-em lub implementacją opartą na researchu Remake'a; code review przed merge gałęzi
-  funkcji; poprawki z review orkiestrator ogląda w diffie przed merge.
+  implementacja to jedna funkcja lub zmiana i najwyżej ~300 nowych linii kodu produkcyjnego; testy `test-writer`a to
+  najwyżej ~0,5 linii testów na linię kodu wycinka. Research: najwyżej ~3 pytania z tych samych źródeł w jednym
+  briefie; pytania z różnych plików Remake'a to osobne wycinki.
+- Bramki: design review przed ADR-em lub implementacją opartą na researchu Remake'a; zielony build i szybki zestaw
+  przed merge.
 
 ## Verification
 
@@ -99,7 +105,7 @@ checklist: none
 ## Definition of done
 
 1. Build bez ostrzeżeń (ostrzeżenia są błędami); każdy zmieniony `.cpp`/`.hpp` przeszedł `clang-format -i`.
-2. Testy przechodzą; nowa logika symulacji ma testy.
+2. Szybki zestaw testów przechodzi; zmiana z kategorii krytycznych (Rules → Testy) ma testy.
 3. Granice modułów zgodne z [overview.md](../docs/architecture/overview.md).
 4. Spełnione reguły determinizmu (Rules → Kod).
 5. Dokumentacja zaktualizowana, jeśli zmieniło się API lub decyzja.
@@ -190,9 +196,11 @@ i fragmenty researchu, nie kod Remake'a.
 - Testujemy zachowanie obserwowalne przez publiczne nagłówki, nie wnętrze.
 - Symulacja: test determinizmu (ten sam seed i te same komendy → identyczny hash stanu), gdy dotyczy.
 - Liczby z researchu oryginału są oczekiwaniami testu, z odsyłaczem do raportu.
-- Co testujemy: nową logikę symulacji (Definition of done 2); poza `sim` tylko parsery i formaty danych, zapis
-  i odczyt oraz liczby z oryginału. Kolejność: zachowanie i liczby z ADR-u i researchu, determinizm i zapis-odczyt-hash,
-  przypadki brzegowe wynikające ze specyfikacji.
+- Testy krytyczne, pisane w wycinku implementacji: błędy, których nie widać od razu w grze, a które bolą później.
+  Determinizm (ten sam seed i komendy → ten sam hash), zapis i odczyt, parsery i formaty danych, przekształcenia
+  danych gry. Tylko to, co zmiana dotyka; zwykle kilka przypadków, nie zestaw.
+- Pozostałe testy pisze `test-writer` w sesji przeglądowej: logika `sim` z ADR-u i liczb z researchu, przypadki
+  brzegowe wynikające ze specyfikacji. Zachowanie widoczne w grze sprawdza użytkownik.
 - Czego nie piszemy: testów stałych i tabel przepisanych z plików danych, trywialnych akcesorów, powtórzeń
   implementacji krok po kroku, testów pikseli dla decyzji wizualnych przed akceptacją użytkownika.
 - Przypadek trwający ponad ~1 s dostaje tag `[slow]`.
@@ -225,5 +233,5 @@ Orkiestrator decyduje sam, z wpisem w logu decyzji i wzmianką w raporcie końco
   kroku, nie zbiorczo na końcu sesji; gdy pracuje kilku agentów, każdy commituje tylko jawnie wymienione pliki
   (bez `git add -A`).
 - branches: `feat/<obszar>-<krótko>`, `fix/...`, `docs/...`, `chore/...`; zmiany tylko w dokumentacji albo typu
-  `chore` prosto na `main`; gałąź funkcji scalana po code review; `main` zawsze się buduje.
+  `chore` prosto na `main`; gałąź funkcji scalana po zielonym buildzie i szybkim zestawie; `main` zawsze się buduje.
 - nigdy: force-push na `main`, commit zasobów gry, commit sekretów.
