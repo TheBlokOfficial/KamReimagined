@@ -555,6 +555,32 @@ TEST_CASE("Fish draw the action of their fish count stage", "[game][unit_sprites
     CHECK(kr::game::drawnAction(noFish, kFish, UnitAction::Walk, 10) == UnitAction::Walk);
 }
 
+// ADR-0011 pkt 15: the corpse plays Die one step per tick, steps 0..Count-1, and the renderer reads the
+// frame straight from the loop (no clamp, no held last frame).
+TEST_CASE("A dying unit draws the Die frame of its animation step", "[game][unit_sprites]") {
+    const kr::data::UnitDatFile dat = syntheticDat();
+    const std::vector<SpriteGeometry> sprites = syntheticSprites();
+    const kr::data::UnitTypeTable types = unitTypes();
+    World world = makeWorld(dat);
+    const auto serf = world.insertUnit(kSerf, 0, {4, 4}, Direction::S, 0);
+    REQUIRE_FALSE(serf.empty());
+    world.kill(serf, 1);
+    world.tick();
+    world.tick();
+
+    const kr::sim::Unit* unit = world.units().get(serf);
+    REQUIRE(unit != nullptr);
+    REQUIRE(kr::sim::animationOf(unit->action) == UnitAction::Die);
+    REQUIRE(unit->animStep == 2);
+    const kr::data::AnimLoop& loop = dat.records[types.types[static_cast<std::size_t>(kSerf)].datRecord].anim(
+        UnitAction::Die, UnitDirection::S);
+    REQUIRE(loop.count > unit->animStep);
+
+    const WorldDrawList list = build(world, dat, sprites);
+    REQUIRE(list.sprites.size() == 1);
+    CHECK(slotOf(list.sprites[0]) == static_cast<std::uint32_t>(loop.steps[unit->animStep]));
+}
+
 TEST_CASE("T13: units stand at the bilinear terrain height of their feet", "[game][unit_sprites]") {
     // KaM Remake heights 10, 30 / 20, 30 around tile (3, 4): gentle enough to walk.
     constexpr std::array<std::int32_t, 4> kRemake{10, 30, 20, 30}; // (3,4) (4,4) (3,5) (4,5)
@@ -705,6 +731,23 @@ TEST_CASE("A click selects the group of a living warrior of the local hand and n
 
     CHECK(kr::game::selectionHolds(world, {own, second}));
     CHECK_FALSE(kr::game::selectionHolds(world, {}));
+}
+
+// unit-render.md:27: the original skips units in the Die action when it picks, so a corpse is no target.
+TEST_CASE("A unit in its death task can no longer be picked", "[game][selection]") {
+    const kr::data::UnitDatFile dat = syntheticDat();
+    World world = makeWorld(dat);
+    const auto serf = world.insertUnit(kSerf, 0, {4, 4}, Direction::S, 0);
+    REQUIRE_FALSE(serf.empty());
+    REQUIRE(kr::game::isPickableUnit(world, serf));
+    REQUIRE(kr::game::isOwnUnit(world, 0, serf));
+
+    world.kill(serf, 1);
+    world.tick();
+    REQUIRE(world.units().isAlive(serf)); // the corpse is still in the pool, on its tile
+    CHECK_FALSE(kr::game::isPickableUnit(world, serf));
+    CHECK_FALSE(kr::game::isOwnUnit(world, 0, serf));
+    CHECK_FALSE(kr::game::selectionFor(world, 0, serf).has_value());
 }
 
 TEST_CASE("The selected group's flag takes the selection colour, every unit maps back to its sprite",
