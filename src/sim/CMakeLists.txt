@@ -3,6 +3,7 @@ kr_add_module(sim
         SOURCES
         src/animal_steer.cpp
         src/combat_detect.cpp
+        src/combat_fight.cpp
         src/combat_policy.cpp
         src/flow_field.cpp
         src/flow_phase.cpp

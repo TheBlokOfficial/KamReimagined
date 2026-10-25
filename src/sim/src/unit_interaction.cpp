@@ -395,9 +395,16 @@ namespace kr::sim {
     // waits as Pushing, uncounted, and the blocker keeps standing, unjammed.
     World::InteractionResult World::tryPush(InteractionContext& context) {
         Unit& opponent = *context.opponent;
-        if (context.highest < m_unitDefinitions.interaction.push || !isPushable(opponent) ||
-            enemyBlocksPush(context.unit, context.opponentId, opponent, context.combat) ||
-            flowGroupmates(context.unit, opponent)) {
+        if (context.highest < m_unitDefinitions.interaction.push || !isPushable(opponent)) {
+            return InteractionResult::Pass;
+        }
+        if (enemyBlocksPush(context.unit, context.opponentId, opponent, context.combat)) {
+            // The opponent's fight may have replaced its walk, which the later rows must not read.
+            context.opponentWalk = std::get_if<WalkAction>(&opponent.action);
+            context.highest = decidingCount(context.walk, context.opponentWalk);
+            return InteractionResult::Pass;
+        }
+        if (flowGroupmates(context.unit, opponent)) {
             return InteractionResult::Pass;
         }
         if (m_movementMode == MovementMode::Standard2 &&

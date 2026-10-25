@@ -289,12 +289,15 @@ namespace kr::sim {
         // ADR-0011 pkt 4: a warrior (a unit in a group) whose action can be interrupted looks for an enemy
         // (findEnemy; a ranged one only under rangedMaySearch) and engages it. True when it found one, with
         // or without a fight (S10). `combat` is the Combat stream of the unit being updated, which may be
-        // another one (ADR-0011 pkt 2). An `answering` victim does not call its own enemy in turn.
-        bool checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat, bool answering = false);
-        // KaM Remake FightEnemy at detection: the victim answers at once (checkForEnemy). C3a fills the
-        // fight.
-        void fightEnemy(EntityId<Unit> id, Unit& unit, EntityId<Unit> enemyId, core::RandomStream& combat,
-                        bool answering);
+        // another one (ADR-0011 pkt 2).
+        bool checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat);
+        // KaM Remake FightEnemy at detection (combat_fight.cpp, ADR-0011 pkt 5): the unit turns to the
+        // enemy and starts a locked FightAction, then the victim answers at once (checkForEnemy), unless it
+        // is the unit being updated, whose walk may be in use: that one answers at its next check.
+        void fightEnemy(EntityId<Unit> id, Unit& unit, EntityId<Unit> enemyId, core::RandomStream& combat);
+        // A FightAction's part of the unit's update: validation, the turn on step 0, the pause and the
+        // strike, then the next step of the Work loop. Ends the fight with an idle stay.
+        void updateFight(EntityId<Unit> id, Unit& unit, FightAction& fight, core::RandomStream& combat);
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind);
         // Reorders group.members onto the slots of the order and returns the target of each slot, the
@@ -463,6 +466,8 @@ namespace kr::sim {
         std::vector<IssuedCommand> m_pending;
         TerrainDirty m_lastTerrainDirty;
         std::vector<WorldEvent> m_events; // of the current or last tick(); output, never saved or hashed
+        // The unit updateUnits() is updating, empty outside it; never saved or hashed.
+        EntityId<Unit> m_updating;
 
         // Derived from the state above, never saved or hashed.
         PassabilityCache m_passability;

@@ -210,7 +210,37 @@ namespace kr::sim {
         }
     };
 
-    using UnitAction = std::variant<StayAction, WalkAction, SteerAction>;
+    struct Unit;
+
+    // A fight with one opponent (KaM Remake TKMUnitActionFight, ADR-0011 pkt 1, 5). Locked from its start, so
+    // neither an enemy check nor a walker takes the unit out of it; it ends by itself.
+    struct FightAction {
+        static constexpr std::int8_t kNoDelay = -1; // not drawn yet on this visit of the step
+        static constexpr std::int8_t kMaxDelay = 15;
+        static constexpr std::uint8_t kMaxVertexKind = 2;
+
+        EntityId<Unit> opponent = {};
+        // Melee: pause ticks left on a pause step of the Work loop, kNoDelay until the step's draw.
+        std::int8_t delay = kNoDelay;
+        bool locked = true;
+        // The diagonal vertex towards the opponent a melee fighter holds, and how (0: none); C3b fills them.
+        TilePos vertex = {};
+        std::uint8_t vertexKind = 0;
+
+        friend bool operator==(const FightAction&, const FightAction&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            EntityId<Unit>::visit(ar, self.opponent);
+            ar.value(self.delay);
+            ar.check(self.delay >= kNoDelay && self.delay <= kMaxDelay);
+            ar.value(self.locked);
+            ar.value(self.vertex.x);
+            ar.value(self.vertex.y);
+            ar.value(self.vertexKind);
+            ar.check(self.vertexKind <= kMaxVertexKind);
+        }
+    };
+
+    using UnitAction = std::variant<StayAction, WalkAction, SteerAction, FightAction>;
 
     struct NoTask {
         friend bool operator==(const NoTask&, const NoTask&) = default;
@@ -304,6 +334,9 @@ namespace kr::sim {
     [[nodiscard]] constexpr data::UnitAction animationOf(const SteerAction& /*action*/) noexcept {
         return data::UnitAction::Walk;
     }
+    [[nodiscard]] constexpr data::UnitAction animationOf(const FightAction& /*action*/) noexcept {
+        return data::UnitAction::Work;
+    }
     [[nodiscard]] inline data::UnitAction animationOf(const UnitAction& action) noexcept {
         return std::visit([](const auto& a) { return animationOf(a); }, action);
     }
@@ -374,9 +407,11 @@ namespace kr::sim {
         [[nodiscard]] bool isStepping() const noexcept { return next != tile; }
 
         // KaM Remake Action.Locked: busy at its spot, so walkers go around it instead of waiting for it to
-        // move (interaction row 6, the pathfinder's avoid mode). Today only a locked stay; the fight ADR
-        // adds its actions here.
+        // move (interaction row 6, the pathfinder's avoid mode): a locked stay or fight.
         [[nodiscard]] bool isBusy() const noexcept {
+            if (const auto* fight = std::get_if<FightAction>(&action)) {
+                return fight->locked;
+            }
             const auto* stay = std::get_if<StayAction>(&action);
             return stay != nullptr && stay->locked;
         }
