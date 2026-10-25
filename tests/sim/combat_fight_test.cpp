@@ -71,7 +71,8 @@ namespace {
         return stats;
     }
 
-    // Count(Work) 12 in every direction, as for every melee type in unit.dat (session 2026-10-24).
+    // Count(Work) 12 in every direction, as for every melee type in unit.dat (session 2026-10-24). The
+    // champion, a melee type that hits every strike and is hardly ever hit, outlives two militia.
     World makeWorld() {
         kr::sim::UnitDefinitions definitions;
         kr::data::UnitTypeDefinition type;
@@ -80,20 +81,27 @@ namespace {
         type.kind = kr::data::UnitKind::Warrior;
         type.groupType = kr::data::UnitGroupType::Melee;
         definitions.types.types.push_back(type);
+        type.id = 1;
+        type.key = "champion";
+        definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
-        definitions.stats = {militiaStats()};
-        definitions.stepTicks = {{10, 14, 7, 9}};
+        kr::data::UnitStats champion = militiaStats(10);
+        champion.hitPoints = 30;
+        champion.attack = 100;
+        definitions.stats = {militiaStats(), champion};
+        definitions.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}};
         definitions.combat.detect.enemyCheckEvery = 6;
         definitions.combat.melee = meleeRules();
+        definitions.combat.fight.afterFightStay = 50;
         kr::data::UnitCombatTraits traits;
         traits.workCount.fill(12);
         traits.dieCount.fill(4);
-        definitions.combatTraits = {traits};
+        definitions.combatTraits = {traits, traits};
         return World(kr::sim::Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules());
     }
 
-    void placeMember(World& world, std::uint8_t owner, TilePos tile) {
-        const std::array members{World::MemberPlacement{.type = kMilitia, .tile = tile, .condition = 100}};
+    void placeMember(World& world, std::uint8_t owner, TilePos tile, UnitType type = kMilitia) {
+        const std::array members{World::MemberPlacement{.type = type, .tile = tile, .condition = 100}};
         REQUIRE_FALSE(world.insertGroup(owner, Direction::S, 1, members).empty());
     }
 
@@ -155,6 +163,55 @@ TEST_CASE("World save during a melee fight continues like the original run", "[s
         loaded.tick();
         REQUIRE(hashOfState(loaded) == hashOfState(original));
     }
+}
+
+// ADR-0011 pkt 5, combat-fight.md §9: the vertex a diagonal fighter holds is rebuilt from the save, so
+// the loaded world blocks the other diagonal and runs on like the original.
+TEST_CASE("World save during a diagonal melee fight restores the held vertex", "[sim][combat][save]") {
+    World original = battle();
+    bool holding = false;
+    for (int i = 0; i < 60 && !holding; ++i) {
+        original.tick();
+        const FightAction* fight = fightOf(original, {5, 10});
+        holding = fight != nullptr && fight->vertexKind != 0;
+    }
+    REQUIRE(holding);
+    CHECK_FALSE(original.vertexOccupancy().canCross({6, 10}, {5, 11}));
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(original), loaded) == kr::core::ReadError::None);
+    REQUIRE(hashOfState(loaded) == hashOfState(original));
+    CHECK(loaded.vertexOccupancy() == original.vertexOccupancy());
+    CHECK_FALSE(loaded.vertexOccupancy().canCross({6, 10}, {5, 11}));
+    for (int i = 0; i < 150; ++i) {
+        original.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(original));
+    }
+}
+
+// Rules → Testy, combat.md E5 C17: a champion that kills one of two militia attacking it turns on the other
+// within the same fight; the same seed gives the same run.
+TEST_CASE("World melee fight changes its target deterministically", "[sim][combat]") {
+    const auto skirmish = [] {
+        World world = makeWorld();
+        placeMember(world, 0, {5, 5}, UnitType{1});
+        placeMember(world, 1, {6, 5});
+        placeMember(world, 1, {5, 6});
+        return world;
+    };
+    World first = skirmish();
+    World second = skirmish();
+    EntityId<Unit> opponent;
+    bool switched = false;
+    for (int i = 0; i < 400; ++i) {
+        first.tick();
+        second.tick();
+        REQUIRE(hashOfState(first) == hashOfState(second));
+        const FightAction* fight = fightOf(first, {5, 5});
+        switched = switched || (fight != nullptr && !opponent.empty() && fight->opponent != opponent);
+        opponent = fight != nullptr ? fight->opponent : EntityId<Unit>{};
+    }
+    CHECK(switched);
 }
 
 // ADR-0011 pkt 1: a load rejects a delay outside [-1, 15] and a vertex kind above 2.

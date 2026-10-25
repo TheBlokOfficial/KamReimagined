@@ -72,6 +72,7 @@ namespace kr::sim {
     void World::startDying(EntityId<Unit> id, Unit& unit) {
         // Closed by the task, not by the stay's count. The Die loop starts at its first frame and advances
         // from the next tick (ADR-0011 pkt 10).
+        releaseFightVertex(unit);
         unit.action =
             StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Die, .animate = true};
         unit.task = DieTask{.phase = DiePhase::Animating, .startTick = m_tick};

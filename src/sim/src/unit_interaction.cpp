@@ -793,8 +793,10 @@ namespace kr::sim {
         return isFlowMode(m_movementMode) && !unit.group.empty() && unit.group == other.group;
     }
 
-    bool World::fightBlocksExchange(const Unit& /*unit*/, const Unit& /*opponent*/) const noexcept {
-        return false;
+    // combat.md E4: a fighter does not swap tiles. Its FightAction is no walk, so tryExchange passes on it
+    // before asking; the rule stays here, where the design keeps it, should a fight ever walk.
+    bool World::fightBlocksExchange(const Unit& /*unit*/, const Unit& opponent) const noexcept {
+        return std::holds_alternative<FightAction>(opponent.action);
     }
 
     bool World::enemyBlocksPush(const Unit& unit, EntityId<Unit> opponentId, Unit& opponent,
