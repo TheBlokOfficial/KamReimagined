@@ -17,13 +17,16 @@ namespace kr::sim {
                                     .outOfTheWay = {},
                                     .jam = {},
                                     .alternative = {},
-                                    .flow = {}};
+                                    .flow = {},
+                                    .combat = {},
+                                    .combatTraits = {}};
         definitions.stats.reserve(definitions.types.types.size());
         for (const data::UnitTypeDefinition& type : definitions.types.types) {
             definitions.stats.push_back(
                 type.datRecord < dat.records.size() ? dat.records[type.datRecord].stats : data::UnitStats{});
         }
         definitions.stepTicks = data::stepTicksTable(speed, definitions.stats);
+        definitions.combatTraits = data::unitCombatTraitsTable(definitions.types, dat);
         return definitions;
     }
 

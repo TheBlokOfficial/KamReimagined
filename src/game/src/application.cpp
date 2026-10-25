@@ -4,6 +4,7 @@
 #include "map_view.hpp"
 
 #include <kr/core/version.hpp>
+#include <kr/data/combat_rules.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
@@ -367,6 +368,14 @@ namespace kr::game {
             assets.unitDefinitions->jam = rules.jam;
             assets.unitDefinitions->alternative = rules.alternative;
             assets.unitDefinitions->flow = rules.flow;
+            const auto combatPath = options.dataDir / "units" / "combat.json";
+            const auto combat = data::readCombatRules(combatPath, assets.unitTypes);
+            if (!acceptDataFile(combatPath, combat, "hit points do not regenerate", error)) {
+                return false;
+            }
+            if (combat.ok()) {
+                assets.unitDefinitions->combat = combat.rules;
+            }
             return true;
         }
 

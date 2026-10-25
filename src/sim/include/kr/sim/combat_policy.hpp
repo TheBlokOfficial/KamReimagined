@@ -31,4 +31,9 @@ namespace kr::sim {
     // KaM Remake r16397; the forced-fight deviation candidate changes only this and acceptsGroupOrder().
     [[nodiscard]] bool mayAutoEngage(const Unit& unit) noexcept;
 
+    struct GroupOrderContext;
+    // S21: whether a group that lost a member repeats its order to close the gap (KaM Remake
+    // OrderRepeat(False)); only outside a fight, which keeps the formation where the fight put it.
+    [[nodiscard]] bool repeatAfterMemberDied(const GroupOrderContext& context) noexcept;
+
 }

@@ -436,9 +436,9 @@ TEST_CASE("Stay action fields are saved and hashed with the unit", "[sim][unit][
     unit.tile = {3, 4};
     unit.action = kr::sim::StayAction{.ticksLeft = 0x1234, .locked = true};
     const auto bytes = saveState(unit);
-    // Last in the record: action index 0, ticksLeft (u16), locked, then task index 0.
-    REQUIRE(bytes.size() >= 5);
-    CHECK(std::vector<std::byte>(bytes.end() - 5, bytes.end()) == u8s({0, 0x34, 0x12, 1, 0}));
+    // Last in the record: action index 0, ticksLeft (u16), locked, task index 0, then hpRegenFrom (u32).
+    REQUIRE(bytes.size() >= 9);
+    CHECK(std::vector<std::byte>(bytes.end() - 9, bytes.end()) == u8s({0, 0x34, 0x12, 1, 0, 0, 0, 0, 0}));
 
     Unit loaded;
     REQUIRE(loadState(bytes, loaded) == ReadError::None);

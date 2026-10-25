@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/combat_rules.hpp>
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
@@ -53,6 +54,11 @@ namespace kr::sim {
         // movement.json `flow` (ADR-0013 pkt 3), read through World::groupRules() only. The zero default (no
         // data) checks no order in MovementMode::Flow.
         data::FlowRules flow;
+        // combat.json (ADR-0011 pkt 17). The zero default (no data) regenerates no hit points.
+        data::CombatRules combat;
+        // unit.dat work and die animation lengths by type id (ADR-0011 pkt 10). A type without an entry, or
+        // with a zero count, leaves no corpse: it is removed in the tick of its death.
+        std::vector<data::UnitCombatTraits> combatTraits;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);
@@ -66,8 +72,8 @@ namespace kr::sim {
         }
     };
 
-    // Pairs every type with its unit.dat record; a record missing from `dat` gives zero stats. Step ticks
-    // come from `speed` (movement.json); empty rules give none, so no type can walk.
+    // Pairs every type with its unit.dat record; a record missing from `dat` gives zero stats and combat
+    // traits. Step ticks come from `speed` (movement.json); empty rules give none, so no type can walk.
     [[nodiscard]] UnitDefinitions makeUnitDefinitions(data::UnitTypeTable types, const data::UnitDatFile& dat,
                                                       const data::SpeedRules& speed);
 
@@ -262,7 +268,24 @@ namespace kr::sim {
             ar.value(self.detourEndTick);
         }
     };
-    using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask>;
+    // The death of a person (KaM Remake TKMTaskDie, ADR-0011 pkt 10). Saved, so values are only ever
+    // appended.
+    enum class DiePhase : std::uint8_t {
+        PendingExchange, // killed while swapping tiles: dies once the exchange step ends
+        Animating,       // the corpse lies locked on its tile until startTick + Count(Die, direction)
+    };
+    struct DieTask {
+        DiePhase phase = DiePhase::Animating;
+        std::uint32_t startTick = 0; // Animating: the tick the death started, in which nothing happens
+
+        friend bool operator==(const DieTask&, const DieTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.phase);
+            ar.check(self.phase <= DiePhase::Animating);
+            ar.value(self.startTick);
+        }
+    };
+    using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask>;
 
     // Animation loop (data::UnitAction) an action draws from.
     [[nodiscard]] constexpr data::UnitAction animationOf(const StayAction& /*action*/) noexcept {
@@ -335,6 +358,9 @@ namespace kr::sim {
         EntityId<Group> group; // empty, or the group whose members list this unit
         UnitAction action;
         UnitTask task;
+        // Base tick of the regeneration phase (ADR-0011 pkt 9): set by insertion and by a hit at full hit
+        // points, so a later hit does not shift the phase.
+        std::uint32_t hpRegenFrom = 0;
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
@@ -375,7 +401,13 @@ namespace kr::sim {
             ar.value(self.exchanging);
             detail::visitVariant(ar, self.action);
             detail::visitVariant(ar, self.task);
+            ar.value(self.hpRegenFrom);
         }
     };
+
+    // Whether the unit is dying or dead (ADR-0011 pkt 1): it has left its group and takes no part in fights.
+    [[nodiscard]] inline bool isDeadOrDying(const Unit& unit) noexcept {
+        return std::holds_alternative<DieTask>(unit.task) || std::holds_alternative<VanishTask>(unit.task);
+    }
 
 }

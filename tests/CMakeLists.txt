@@ -85,7 +85,8 @@ kr_add_tests(sim
         sim/flow_swap_test.cpp
         sim/flow2_tswap_test.cpp
         sim/flow_done_test.cpp
-        sim/flow_stranger_test.cpp)
+        sim/flow_stranger_test.cpp
+        sim/combat_hp_test.cpp)
 target_compile_definitions(kr_sim_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units")

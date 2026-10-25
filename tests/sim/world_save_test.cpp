@@ -170,6 +170,7 @@ namespace {
         SaveVersion{
             3, 0xDE4A'63CC'BA46'1317ULL}, // movement mode, slot reservations, depart tick, lanes (ADR-0012)
         SaveVersion{4, 0xDC46'7E98'4BBA'AA83ULL}, // flow route, start, potential, progress, detour (ADR-0013)
+        SaveVersion{5, 0x8596'AD78'7381'2FB3ULL}, // hpRegenFrom, DieTask (ADR-0011 pkt 9-10)
     };
 }
 
@@ -269,9 +270,9 @@ TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[s
     setU32(badMagic, 0, kr::sim::kWorldSaveMagic ^ 1U);
     rejects(badMagic, ReadError::BadMagic);
 
-    // v2, without the movement mode, and v3, without the flow state, are not migrated (ADR-0012 pkt 1,
-    // ADR-0013 pkt 1).
-    for (const std::uint32_t version : {0U, 2U, 3U, kr::sim::kWorldSaveVersion + 1, 0xFFFF'FFFFU}) {
+    // v2, without the movement mode, v3, without the flow state, and v4, without hit point regeneration
+    // and deaths, are not migrated (ADR-0012 pkt 1, ADR-0013 pkt 1, ADR-0011 pkt 1).
+    for (const std::uint32_t version : {0U, 2U, 3U, 4U, kr::sim::kWorldSaveVersion + 1, 0xFFFF'FFFFU}) {
         INFO("version " << version);
         Bytes bytes = good;
         setU32(bytes, 4, version);

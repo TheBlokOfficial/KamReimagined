@@ -1,4 +1,5 @@
 #include <kr/sim/combat_policy.hpp>
+#include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
 
@@ -22,6 +23,10 @@ namespace kr::sim {
 
     bool mayAutoEngage(const Unit& /*unit*/) noexcept {
         return true;
+    }
+
+    bool repeatAfterMemberDied(const GroupOrderContext& context) noexcept {
+        return !context.inFight;
     }
 
 }

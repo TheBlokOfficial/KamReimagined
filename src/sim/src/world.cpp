@@ -141,7 +141,9 @@ namespace kr::sim {
             bool valid = true;
             std::vector<std::uint8_t> listed(units.slotCount(), 0);
             groups.forEach([&](EntityId<Group> id, const Group& group) {
-                valid = valid && group.owner < kMaxPlayers && !group.members.empty() &&
+                // A group that died this tick has no members until the sweep.
+                valid = valid && group.owner < kMaxPlayers &&
+                        (!group.members.empty() || !groups.isAlive(id)) &&
                         terrain.containsVertex(group.orderTile.x, group.orderTile.y) &&
                         std::ranges::all_of(
                             group.reservations,
@@ -163,10 +165,13 @@ namespace kr::sim {
             });
             units.forEach([&](EntityId<Unit> id, const Unit& unit) {
                 // Only a member takes group orders.
+                // A dying unit has left its group.
                 valid = valid && definitions.knows(unit.type) && isUnitOwner(unit.owner) &&
+                        unit.hitPoints >= 0 &&
+                        unit.hitPoints <= definitions.stats[static_cast<std::size_t>(unit.type)].hitPoints &&
                         unit.group.empty() == (listed[id.slot] == 0) &&
                         (!unit.group.empty() || !std::holds_alternative<MemberOrderTask>(unit.task)) &&
-                        memberFlowOnMap(terrain, unit);
+                        (unit.group.empty() || !isDeadOrDying(unit)) && memberFlowOnMap(terrain, unit);
             });
             return valid;
         }
@@ -242,6 +247,7 @@ namespace kr::sim {
             .group = group,
             .action = StayAction{.ticksLeft = initialStay, .locked = initialStay > 0},
             .task = NoTask{},
+            .hpRegenFrom = m_tick,
         };
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());
@@ -369,6 +375,8 @@ namespace kr::sim {
     void World::tick() {
         ++m_tick;
 
+        // Before everything else (ADR-0011 pkt 2), so a hit's outcome in this tick does not depend on slots.
+        regenerateHitPoints();
         // Groups, then units (ADR-0002 point 2, phases 4-5, ADR-0009 pkt 4), then commands last (phase 8).
         updateGroups();
         updateUnits();

@@ -219,6 +219,15 @@ namespace kr::sim {
         EntityId<Group> insertGroup(std::uint8_t owner, Direction direction, std::uint8_t unitsPerRow,
                                     std::span<const MemberPlacement> members);
 
+        // ADR-0011 pkt 9: takes `amount` hit points from a living unit, down to 0, which kills it. A hit at
+        // full hit points restarts the regeneration phase. `hand` is the attacker's.
+        void hit(EntityId<Unit> id, std::uint16_t amount, std::uint8_t hand);
+        // ADR-0011 pkt 10: starts the death of a unit that is alive and not dying yet; nothing otherwise. A
+        // member leaves its group at once. A person's corpse holds its tile Count(Die, direction) ticks
+        // after the death starts, after the exchange step it may be in; an animal vanishes in its next
+        // update. `hand` is the killer's.
+        void kill(EntityId<Unit> id, std::uint8_t hand);
+
         // Units before (previous) and after (current) the last tick(), for interpolation (ADR-0002 point 8).
         [[nodiscard]] UnitSnapshotView unitSnapshot() const noexcept {
             return {m_previousSnapshot, m_currentSnapshot};
@@ -399,8 +408,22 @@ namespace kr::sim {
         [[nodiscard]] bool canSteer(UnitType type) const noexcept;
         // Kills the unit and frees its tiles at once, so a unit updated later in the same tick may take them.
         void vanish(EntityId<Unit> id, const Unit& unit) noexcept;
-        // Frees the slots of the units killed this tick (ADR-0002 point 6).
+        // Frees the slots of the units and groups killed this tick (ADR-0002 point 6).
         void sweepUnits();
+
+        // Hit points and death (unit_death.cpp, ADR-0011 pkt 9-10).
+        // Step 0 of the tick: +1 hit point on the regeneration phase, for every unit not dying.
+        void regenerateHitPoints() noexcept;
+        // Count(Die, direction) of the unit; 0 without data.
+        [[nodiscard]] std::uint32_t dieTicks(const Unit& unit) const noexcept;
+        // The locked stay and the Animating DieTask from this tick; with no die animation the corpse is
+        // removed at once.
+        void startDying(EntityId<Unit> id, Unit& unit);
+        // A DieTask's part of the unit's update; false when the update ends here.
+        [[nodiscard]] bool updateDying(EntityId<Unit> id, Unit& unit);
+        // Takes the unit out of its group: a new flag bearer, the units per row, the slots, the repeat of
+        // the order (S21); an empty group dies.
+        void leaveGroup(EntityId<Unit> id, Unit& unit);
 
         Terrain m_terrain;
         // Definitions, not state: neither saved nor hashed.

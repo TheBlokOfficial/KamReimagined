@@ -144,7 +144,7 @@ namespace kr::sim {
     // CloseUnit of KaM Remake releases the tile in the update that kills the unit, not at the end of the
     // tick.
     void World::vanish(EntityId<Unit> id, const Unit& unit) noexcept {
-        // Only animals die so far, and they belong to no group.
+        // kill() takes a member out of its group at once.
         assert(unit.group.empty() && "World: a dying unit still listed by its group");
         if (unit.step > 0 && unit.tile.x != unit.next.x && unit.tile.y != unit.next.y) {
             m_vertexOccupancy.leave(unit.tile, unit.next);
@@ -155,6 +155,7 @@ namespace kr::sim {
 
     void World::sweepUnits() {
         m_units.sweep();
+        m_groups.sweep();
     }
 
 }
