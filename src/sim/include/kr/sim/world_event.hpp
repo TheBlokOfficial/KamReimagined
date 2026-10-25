@@ -40,6 +40,14 @@ namespace kr::sim {
 
         friend bool operator==(const GroupDied&, const GroupDied&) = default;
     };
-    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied>;
+    // A melee strike, hit or miss (ADR-0011 pkt 5); `tile` is the attacker's.
+    struct MeleeStrike {
+        EntityId<Unit> attacker;
+        bool hit = false;
+        TilePos tile;
+
+        friend bool operator==(const MeleeStrike&, const MeleeStrike&) = default;
+    };
+    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike>;
 
 }

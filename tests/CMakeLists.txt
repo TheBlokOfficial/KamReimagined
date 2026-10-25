@@ -178,4 +178,4 @@ catch_discover_tests(kr_game_gpu_tests
     TEST_PREFIX "game.gpu."
     PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)
 
-target_sources(kr_sim_tests PRIVATE sim/combat_detect_test.cpp)
+target_sources(kr_sim_tests PRIVATE sim/combat_detect_test.cpp sim/combat_fight_test.cpp)

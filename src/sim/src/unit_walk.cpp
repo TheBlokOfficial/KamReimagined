@@ -21,9 +21,12 @@ namespace kr::sim {
     namespace {
 
         // KaM Remake's CanBeInterrupted for a walk: on a node, not pushed and without an agreed exchange. A
-        // locked stay is not interruptible; other actions count as interruptible here, the fight adds its
-        // own.
+        // locked stay is not interruptible, nor a fight, which also ends the victim's call back to its
+        // attacker; a steer is.
         [[nodiscard]] bool canBeInterrupted(const Unit& unit) noexcept {
+            if (std::holds_alternative<FightAction>(unit.action)) {
+                return false;
+            }
             if (const auto* stay = std::get_if<StayAction>(&unit.action)) {
                 return !stay->locked;
             }
@@ -143,10 +146,12 @@ namespace kr::sim {
         for (const bool animals : {false, true}) {
             m_units.forEachAlive([&](EntityId<Unit> id, Unit& unit) {
                 if ((unit.owner == kNatureOwner) == animals) {
+                    m_updating = id;
                     updateUnit(id, unit);
                 }
             });
         }
+        m_updating = {};
     }
 
     // Arrival, action, new step, move, task (ADR-0009 pkt 1). The action runs before the task, so a walk a
@@ -159,7 +164,8 @@ namespace kr::sim {
         // its kill waits for the next tick.
         const bool vanishing = std::holds_alternative<VanishTask>(unit.task);
         // ADR-0011 pkt 2, 4: the phase check comes before the arrival, so a unit arriving now (still
-        // stepping) is checked on its node only. Not in a fight: that gate comes with the fight (C3a).
+        // stepping) is checked on its node only. A fighter is not interruptible, so it is not checked. A
+        // fight found here or on the node replaces the action before it runs, so it starts in this update.
         core::RandomStream combat = combatRandom(id);
         if (enemyCheckDue(m_tick, id, m_unitDefinitions.combat.detect.enemyCheckEvery)) {
             checkForEnemy(id, unit, combat);
@@ -202,15 +208,18 @@ namespace kr::sim {
             if (!updateSteer(id, unit, *steer, arrived)) {
                 advance = false;
             }
+        } else if (auto* fight = std::get_if<FightAction>(&unit.action)) {
+            updateFight(id, unit, *fight, combat);
         }
 
         // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame. An
-        // animated stay (a corpse ending its step) advances its own loop once per tick instead.
+        // animated stay (a corpse ending its step) advances its own loop once per tick instead, and a fight
+        // its Work loop in updateFight.
         const auto* stay = std::get_if<StayAction>(&unit.action);
         const bool animated = stay != nullptr && stay->animate;
         if (advance && unit.isStepping()) {
             ++unit.step;
-            if (!animated) {
+            if (!animated && !std::holds_alternative<FightAction>(unit.action)) {
                 ++unit.animStep;
             }
         }
@@ -223,7 +232,7 @@ namespace kr::sim {
         }
     }
 
-    bool World::checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat, bool answering) {
+    bool World::checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {
         if (unit.group.empty() || !canBeInterrupted(unit) || !mayAutoEngage(unit) ||
             (isRangedUnit(*this, unit) && !rangedMaySearch(unit))) {
             return false;
@@ -232,21 +241,8 @@ namespace kr::sim {
         if (!enemy) {
             return false;
         }
-        fightEnemy(id, unit, *enemy, combat, answering);
+        fightEnemy(id, unit, *enemy, combat);
         return true;
-    }
-
-    // C3a adds the rest of KaM Remake's FightEnemy here: Group::offenders, the fight that replaces the walk
-    // in this very update, and S10's enemy out of reach. Until then the attacker never becomes busy, so a
-    // victim's answer would call it back without end; `answering` stops it, as the fight will.
-    void World::fightEnemy(EntityId<Unit> /*id*/, Unit& /*unit*/, EntityId<Unit> enemyId,
-                           core::RandomStream& combat, bool answering) {
-        if (answering) {
-            return;
-        }
-        if (Unit* victim = m_units.get(enemyId); victim != nullptr) {
-            checkForEnemy(enemyId, *victim, combat, true);
-        }
     }
 
     void World::completeStep(Unit& unit) noexcept {
