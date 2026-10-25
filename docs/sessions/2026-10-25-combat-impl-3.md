@@ -23,6 +23,10 @@
   zwolnienie przy śmierci, `walkUnit*` i Flow; koniec walki `Stay(afterFightStay)`; `fightBlocksExchange` sprawdza
   `FightAction`. Zapis bez zmian (v7). Pliki: `combat_fight.cpp`, `occupancy.*`, `unit_death.cpp`, `unit_walk.cpp`,
   `flow_phase.cpp`, `unit_interaction.cpp`.
+- Poprawka po teście gracza (TSK20, wojsko obok wroga nie walczyło): `src/app/CMakeLists.txt` nie kopiował
+  `units/combat.json` do `data/` obok exe, więc `UnitDefinitions::combat` było wyzerowane (`enemyCheckEvery = 0`,
+  zasięgi 0) i wykrywanie wroga nie działało. Plik dopisany do `KR_GAME_DATA_OUTPUTS`; build kopiuje go do
+  `build/debug/src/app/data/units/`.
 - Scalenia na `main`: `060a28f` (C12a), `acaeace` (C3a), `d10c12f` (C3b). Build bez ostrzeżeń, szybki zestaw
   788/788 z danymi gry.
 
@@ -45,6 +49,8 @@
   walidacji przyjęto `next` walczącego i `logicalTile()` celu.
 - Worktree agentów startowały z `acc937a`, nie z `main`. Do tego mapy kodu nie były śledzone, więc agenci dostawali
   ścieżkę bezwzględną i polecenie gałęzi od `main`. Mapy commitować przed briefem implementacji.
+- deviation: gałąź funkcji przed merge — jednoliniowa poprawka listy kopiowania w CMake prosto na `main`, po buildzie
+  (bez zmian kodu, szybki zestaw nie dotyczy).
 
 ## Decyzje użytkownika
 
@@ -53,6 +59,9 @@
 ## Otwarte
 
 - Rozkazy grupy mogą nadpisać walkę (`memberInFight` = false) — C4a.
+- Brak testu pełnej ścieżki walki na danych jak w grze (dwie grupy → `FightAction` przez `tick()` z wczytanym
+  `combat.json`) i testu, że lista kopiowania w `src/app/CMakeLists.txt` zawiera każdy plik czytany przez
+  `application.cpp`; brak `combat.json` daje tylko ostrzeżenie na stderr. Do sesji przeglądowej.
 - Po zmianie celu nowy cel nie jest wzywany (`checkForEnemy`); źródło `offenders` to C4a.
 - `isVisible` zawsze zwraca prawdę, więc warunek widoczności w walidacji jest pusty do czasu mgły.
 - `fightBlocksExchange` nieosiągalne: `tryExchange` odpada wcześniej na `theirs == nullptr` (E4).
