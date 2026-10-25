@@ -2,11 +2,11 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (40): walka, część 4
+## Następna sesja (41): walka, część 5
 
-C1a–C3b i C12a są na `main` ([raport sesji 39](sessions/2026-10-25-combat-impl-3.md)). Sesja 40: C4a, potem C4b;
-równolegle C5a, jeśli brief przydzieli `world.hpp` jednemu wycinkowi. Każdy od mapy kodu `researcher`a; gotowe briefy
-map w raporcie, sekcja „Następne briefy”. Otwarte punkty po C3b są w sekcji „Otwarte” raportu.
+Sesja 40 przerwana z braku budżetu ([raport](sessions/2026-10-25-combat-impl-4.md)). Mapy kodu C4a i C5a są na
+`main`, a niedokończone C4a i C5a leżą jako niezbudowane WIP na `feat/combat-group-fight` i `feat/combat-projectiles`.
+Sesja 41: dokończyć C4a (zapis v8) i C5a (v9), scalić, potem C4b. Briefy są w raporcie, sekcja „Następne briefy”.
 
 Ruch wojska: na końcu sesji 37 dodany tryb `standard2` (`standard` + zamiana slotu zamiast pchnięcia swojego stojącego
 na slocie), bez testów i review. Według gracza najlepszy ze wszystkich trybów i lepszy od Remake'a. Gracz używa go na
