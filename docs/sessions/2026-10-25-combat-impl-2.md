@@ -2,131 +2,124 @@
 
 ## Zakres
 
-- W zakresie: według [roadmapy](../roadmap.md), sekcja „Walka, część 2”, i [ADR-0011](../decisions/0011-combat.md):
+- W zakresie: według [roadmapy](../roadmap.md), sekcja „Plan walki”, i [ADR-0011](../decisions/0011-combat.md):
   C1a (HP, regeneracja, `kill`, `DieTask`, zamknięcie zwłok, usunięcie z grupy) i C2a (`findEnemy`, reguły
-  `combat_policy` potrzebne do wykrywania) od nowa, równolegle; potem C1b i C2b, jeśli starczy sesji.
+  `combat_policy` potrzebne do wykrywania), równolegle; potem C1b i C2b.
 - Poza zakresem: C3a i dalej, `standard2` (czeka na potwierdzenie gracza), sesja przeglądowa.
-- Stare gałęzie `feat/combat-hp` i `feat/combat-detect` z sesji 29: bez commitów i bez zmian w worktree, porzucone.
-
-## Log decyzji
-
-- Podział C1a/C1b przesunięty: C1a = stan `sim` śmierci (`DieTask`, zamknięcie zwłok po `Count(Die)`, zwolnienie
-  kafla, usunięcie z grupy, wersja zapisu); C1b = prezentacja (`StayAction::anim/animate`, `animId` w snapshocie,
-  zdarzenia `lastEvents()`: `UnitDied`, `UnitRemoved`, `GroupDied`). Powód: `kill` bez `DieTask` nie ma czego ustawić,
-  a zmiana stanu i wersja zapisu powinny iść w jednym wycinku.
-- `CombatRules` i `UnitCombatTraits` nie są jeszcze podpięte do `World`: C1a dodaje je do `UnitDefinitions`
-  i wczytuje `combat.json` w `game`. C2a przyjmuje `data::CombatRules` jawnym parametrem (bez `world.hpp`
-  i `unit.hpp`, które należą do C1a); C2b przełącza na `UnitDefinitions`.
-- C2a: tymczasowy `isDeadOrDying` na `VanishTask` w `combat_detect.cpp`, podmieniany przy scaleniu po C1a.
-- Konflikt w `combat_policy.*` i `tests/CMakeLists.txt` (dopiski obu wycinków) rozwiązuje orkiestrator przy scaleniu.
-
-- deviation (błąd orkiestratora, nie decyzja): mapowanie kodu zrobione samemu zamiast slice'u `researcher` z mapą
-  kodu (reguła Slice size 6) — kontekst urósł do ~150k przed pierwszym agentem. Sesja przerwana przez użytkownika
-  przed wysłaniem agentów; wynik rozpoznania zapisany niżej jako gotowe briefy.
 
 ## Zrobione
 
-- Rozpoznanie kodu pod C1a i C2a (niżej). Bez zmian w kodzie, bez agentów.
+- C1a, `d093341`: HP i regeneracja w kroku 0 ticku, `World::hit`/`kill`, `DieTask` (`PendingExchange`/`Animating`),
+  zamknięcie zwłok po `Count(Die)`, usunięcie z grupy (nowy chorąży, szyk, ponowienie rozkazu S21, pusta grupa);
+  `UnitDefinitions::combat`/`combatTraits`, `game` wczytuje `combat.json`; zapis v5. Pliki: `src/sim/src/unit_death.cpp`,
+  `unit.hpp`, `world.hpp`, `world.cpp`, `tests/sim/combat_hp_test.cpp`.
+- C2a, `fef2018`: `findEnemy` (prostokąt skanu, zasięgi int64, sektor łucznika, wojownicy przed cywilami, losowanie
+  `below(n)`), `PositionF`; reguły `canInterruptAction`, `rangedMaySearch`, `canFightDiagonal`, `passingByRange100`,
+  `kRandomTargets`. Pliki: `src/sim/{include/kr/sim,src}/combat_detect.*`, `combat_policy.*`,
+  `tests/sim/combat_detect_test.cpp` (C10, C11, C12, C15).
+- C1b, `1231f4b`: `StayAction::anim/animate`, animacja śmierci w `animId`, `World::lastEvents()` z `UnitDied`,
+  `UnitRemoved`, `GroupDied` (`src/sim/include/kr/sim/world_event.hpp`); zapis v6.
+- C2b, `ebbb13f`: `checkForEnemy` w ticku: faza `enemyCheckDue` (`(tick + slot) mod 6`), sprawdzenie w węźle marszu
+  (czekanie ticku, S10), odpowiedź ofiary, bramka łucznika, `enemyBlocksPush`; strumień RNG walki `combatRandom`;
+  `findEnemy` czyta `unitDefinitions().combat`. Znaleziony wróg trafia do zaślepki `fightEnemy` (C3a).
+- Mapy kodu: [c1b-code-map.md](../design/combat-recon/c1b-code-map.md),
+  [c2b-code-map.md](../design/combat-recon/c2b-code-map.md).
+- Scalenia na `main`: `cf67771` (C2a), potem C1b i C2b. Build bez ostrzeżeń, szybki zestaw 780/780 z danymi gry.
 
-## Ustalenia z rozpoznania (stan `main` = `acc937a`)
+## Log decyzji
 
-- `combat_policy.hpp/.cpp`: tylko `isEnemy`, `fullyRevealed`, `isVisible`, `mayAutoEngage` (C0b).
-- `data::CombatRules` (`src/data/include/kr/data/combat_rules.hpp`, `readCombatRules`) i `data::UnitCombatTraits`
-  (`unit_types.hpp:139-151`, `workCount`/`dieCount` per kierunek, `unitCombatTraitsTable`) istnieją, ale nikt ich nie
-  wczytuje do `sim`: `UnitDefinitions` (`unit.hpp:27-67`) nie ma pól walki; `game` składa definicje przez
-  `makeUnitDefinitions` (`application.cpp:571` bierze `assets.unitDefinitions`).
-- `Unit` (`unit.hpp:320-379`): `hitPoints` (`i16`) jest, brak `hpRegenFrom`. `UnitTask` = `NoTask | VanishTask |
-  MemberOrderTask` (`unit.hpp:202-265`), warianty dopisywane na koniec. `isBusy()` = zablokowany `StayAction`.
-- Śmierć zwierzęcia: `VanishTask` (`animal_steer.cpp:39-52` nadaje, `:146-175` `vanish`, `sweepUnits`),
-  obsługa w `unit_walk.cpp:150-160`. `Pool::kill` dwuetapowy (`pool.hpp:18-26, 75`).
-- `World` (`world.hpp`): publiczne `occupancy()`, `vertexOccupancy()`, `unitAt()`, `terrain()`, `passability()`,
-  `units()`, `groups()` (`:106-129, 196`); `tick()` w `world.cpp:369-410`; `insertUnit`/`createUnit` `world.cpp:254-330`;
-  haki walki puste: `checkForFight` (`group_order.cpp:584`), hak w `unit_walk.cpp:210`, `world.hpp:272, 384-390`.
-- Grupa: `group.hpp:45-100` (`members`, `unitsPerRow`, `bornTick`, `order`); `groupMembersChanged`
-  (`group_order.cpp:395-428`), `issueGroupWalk` (`:285`), `orderGroupFormation` powtarza rozkaz (`:216-243`),
-  `updateGroups` (`:545-583`).
-- `canStepDiagonal`: `walk_connect.hpp:25, 85`; `VertexOccupancy`: `occupancy.hpp:56`. W `sim` nie ma `PositionF`
-  (pozycja `Fixed` z kroku) — C2a ją dodaje.
-- `kWorldSaveVersion = 4` (`world_save.hpp:20`).
+- Podział C1a/C1b przesunięty: C1a = stan śmierci w `sim` z wersją zapisu, C1b = prezentacja i zdarzenia. Powód:
+  `kill` bez `DieTask` nie ma czego ustawić.
+- C2a przyjmował `data::CombatRules` jawnym parametrem (`world.hpp` i `unit.hpp` należały do C1a); C2b przełączył na
+  `UnitDefinitions::combat`.
+- deviation (błąd orkiestratora w pierwszej części sesji): mapowanie kodu zrobione samemu zamiast slice'u `researcher`
+  z mapą kodu (reguła Slice size 6), kontekst ~150k przed pierwszym agentem; sesja przerwana i wznowiona z gotowymi
+  briefami. W drugiej części mapy C1b i C2b robił `researcher` sonnet.
+- Stare worktree `feat/combat-hp` i `feat/combat-detect` (czyste, przodkowie `main`) przesunięte fast-forwardem
+  i użyte ponownie, potem z gałęziami `feat/combat-death-view` i `feat/combat-checks`.
+- C2a: `canInterruptAction(const World&, const Unit&, bool forced)` z `World`, bo strzelca rozpoznaje `groupType`.
+- C1a: `combatTraits` wypełnia `sim::makeUnitDefinitions` (ma już typy i dane), `game` wczytuje tylko `combat.json`.
+  Zamknięcie zwłok przy `tick − startTick >= Count` (równoważne `==` z ADR-u).
+- Scalenie C2a: konflikt w `combat_policy.*` = oba dopiski; tymczasowy test śmierci → `goneOrDying` (`isAlive` puli
+  ∨ `isDeadOrDying`).
+- C1b: `kill` emituje `UnitDied` zawsze (także zwierzę); każde zwolnienie slotu jednostki (zwłoki, `vanish`, także
+  zwierzę z zakleszczenia) emituje `UnitRemoved`, z wywołującego, nie z `noexcept vanish()`; kafel w zdarzeniach =
+  kafel zwłok (`next`); `animStep = 0` w T, rośnie od T+1; `Count(Die) = 0` → `UnitDied`, potem `UnitRemoved` w T;
+  krok dokańczany przez zwłoki nie podbija `animStep`. Zdarzenia nie są zapisywane ani haszowane.
+- C1b: `killerHand` tylko w zdarzeniu `UnitDied`, nie w `DieTask` jak w tabeli E1 — nikt go nie czyta po T.
+- C2b: bez `MemberOrderTask::forced` (zmiana zapisu, nikt go nie ustawia przed C4a), `forced = false`; faza według
+  ADR-u zamiast dawnego `m_tick % 6`; kolejność w ticku według ADR-u pkt 4 (co 6 → przybycie → węzeł), inaczej niż
+  w mapie; szukają jednostki z grupą; bez blokady podwójnego sprawdzenia w jednym ticku. Flaga `answering`
+  w zaślepce `fightEnemy` zapobiega wzajemnemu wołaniu.
+- deviation: `verifier` tylko po konflikcie — uruchomiony też po automatycznym scaleniu C1b i C2b, bo obie gałęzie
+  zmieniały te same funkcje w `unit_walk.cpp` i `world.hpp`.
 
-## Odłożone
+## Decyzje użytkownika
+
+- Brak nowych w tej sesji.
+
+## Otwarte
+
+- Widoczne do C3a: jednostka idąca, która w węźle znajdzie wroga, czeka ten tick (S10), a zaślepka nie zaczyna walki
+  — przy wrogu w pobliżu marsz może się zacinać. Do sprawdzenia w grze; znika z C3a.
+- Jednostka zabita w pół kroku (bez wymiany) dokańcza krok jako zwłoki; E11 zakłada zamianę akcji na `StayAction`
+  od razu. Do oceny w grze po C12a; `AbandonWalkAction` to C8a.
+- `fightBlocksExchange` zwraca false i brak bramki fazy `¬inFight` — czekają na `FightAction` (C3a).
+- `findEnemy` liczy od `tile` szukającego (założenie: stoi na węźle) — sprawdzić z E4 przy C3a.
+- `passingByRange100` zwraca stałe 0 (S11, do ADR-u AI); bramki S17 i zasięg szturmu czekają na swoje zadania.
+- S21: `repeatAfterMemberDied` = tylko `!inFight`, bez sprawdzania źródła rozkazu.
+- Flow: członkowie kończą krok w `completeFlowSteps`, więc nie mają sprawdzenia w węźle, tylko fazę.
+- Sesja przeglądowa: brak testów odrzucenia przy odczycie złej fazy `DieTask` i HP poza zakresem. Zakres bez przeglądu
+  `b418680..main`: 22 pliki `src`/`tests`, +1259/−60 linii (w tym ta sesja: 16 plików `src`, +699/−45).
+- Pełny `ctest` (testy `[slow]`) nie był uruchamiany w tej sesji.
 
 ## Następne sesje
 
-1. **Walka, część 2:** wysłać od razu briefy C1a i C2a niżej (równolegle, osobne worktree, implementer opus), bez
-   ponownego rozpoznania. Potem scalenie (C1a pierwszy; w C2a podmiana tymczasowego `isDeadOrDying`, konflikty
-   w `combat_policy.*` i `tests/CMakeLists.txt`), C1b, C2b.
+1. **Walka, część 3**: C3a (`FightAction` wręcz, ADR-0011 pkt 5; najpierw pomiar `Count(Work)` per kierunek na
+   danych gry), równolegle C12a (render klatek `Work`/`Die` i zwłok, pkt 15) — rozłączne moduły. Oba zaczynają od mapy
+   kodu `researcher`a (briefy niżej). Potem C3b. Start: ten raport, [roadmapa](../roadmap.md) „Plan walki”.
+2. **`standard2`**: utwardzenie po potwierdzeniu gracza, [raport sesji 37](2026-10-24-flow-finish.md), 0b.
+3. **Sesja przeglądowa** `b418680..main`, gdy użytkownik ją zleci.
 
 ## Następne briefy
 
-Zakresy linii z rozpoznania na `acc937a`; tam, gdzie oznaczone „ok.”, potwierdzić Grepem.
-
-### C1a: HP, regeneracja, śmierć w `sim` (implementer opus, worktree `feat/combat-hp`)
+### Mapa kodu C3a
 
 ```
-Goal: ADR-0011 pkt 9 i stanowa część pkt 10: HP i regeneracja, kill z DieTask, zamknięcie zwłok po Count(Die),
-  usunięcie z grupy. Prezentacja (StayAction anim/animate, animId w snapshocie, zdarzenia UnitDied/UnitRemoved/
-  GroupDied w lastEvents()) to C1b, nie tu.
-Read: docs/decisions/0011-combat.md:22-46, 98-108, 144-153; docs/design/combat.md:54-88 (tylko wiersze Unit/DieTask),
-  311-342; docs/research/kam-remake/combat-tiebreaks.md (tylko część o nowym chorążym);
-  src/sim/include/kr/sim/unit.hpp:20-75, 200-265, 311-379; src/data/include/kr/data/combat_rules.hpp:94-96;
-  src/data/include/kr/data/unit_types.hpp:139-151; src/sim/include/kr/sim/world.hpp:205-221 i ok. 266-410
-  (prywatne hooki, sweep); src/sim/src/world.cpp:254-330, 369-410; src/sim/src/animal_steer.cpp:39-52, 146-175;
-  src/sim/src/unit_walk.cpp:140-215; src/sim/include/kr/sim/group.hpp:45-100;
-  src/sim/src/group_order.cpp:216-243, 285-300, 395-428, 545-583; src/sim/include/kr/sim/world_save.hpp;
-  w src/game miejsce wywołania makeUnitDefinitions (Grep).
-Constraints:
-  - UnitDefinitions dostaje data::CombatRules combat i std::vector<data::UnitCombatTraits> combatTraits (po id typu);
-    game wczytuje assets_src/units/combat.json (readCombatRules) i unitCombatTraitsTable tam, gdzie składa definicje.
-    Zerowe domyślne = brak regeneracji, zwłoki zamykane od razu.
-  - Unit::hpRegenFrom (u32, w visit), insertUnit ustawia tickCount(). Publiczne World::hit(id, amount, hand)
-    i World::kill(id, hand). isDeadOrDying(const Unit&) w unit.hpp = DieTask lub VanishTask.
-  - DieTask {faza PendingExchange|Animating, startTick} dopisany na koniec UnitTask. Wymiana w toku → PendingExchange,
-    właściwa śmierć po końcu kroku wymiany. W ticku startTick akcja i zadanie nic nie robią; zamknięcie, gdy
-    tick − startTick == Count(Die, direction): zwolnienie kafla, slot w sweepie. Akcja śmierci: zablokowany
-    StayAction. kill zwierzęcia może iść istniejącą ścieżką VanishTask.
-  - Regeneracja jako krok 0 ticku przed resztą (pkt 2), pętla po slotach bez isDeadOrDying.
-  - Grupa w ticku T: usunięcie z members, nowy chorąży według pkt 10 i researchu, przycięcie unitsPerRow,
-    ponowny przydział, powtórzenie rozkazu według S21 (repeatAfterMemberDied w combat_policy; dziś grupa nigdy nie
-    walczy), pusta grupa → nieżywa, slot w sweepie.
-  - kWorldSaveVersion +1 z nowym odciskiem schematu; odczyt odrzuca złą fazę DieTask i HP poza [0, max].
-  - Nie dotykać combat_detect.* (C2a). ≤ ~300 linii produkcyjnych, kontekst ≤ ~80k.
-  - Testy tylko krytyczne: zapis–odczyt–hash w trakcie umierania i regeneracji = przebieg ciągły; determinizm
-    (ten sam seed → ten sam hash ze śmiercią w grupie). Plus dowód działania: C47 (kafel zwolniony dokładnie po
-    Count(Die)), C48 (śmierć chorążego → flaga u najbliższego).
-Done when: build bez ostrzeżeń, clang-format, szybki zestaw raz po buildzie, commit na feat/combat-hp.
-Return: format protokołu.
+Agent: stack:researcher, model sonnet
+Goal: mapa kodu pod C3a (FightAction wręcz: cykl, pauzy, cios na kroku 5, obrażenia, atak od tyłu, obrót;
+  ADR-0011 pkt 5), żeby implementer pracował bez szukania. Plus pomiar Count(Work) per kierunek dla typów wojowników
+  z danych gry (assets przez data::unitCombatTraitsTable albo test na KR_KAM_REMAKE_DIR) — tylko liczby, w mapie.
+Read: docs/decisions/0011-combat.md pkt 5 (Grep nagłówka punktu); docs/design/combat.md E5 (Grep „### E5”);
+  src/sim/src/unit_walk.cpp (Grep: fightEnemy, checkForEnemy, answering); src/sim/include/kr/sim/world.hpp (Grep:
+  fightEnemy, combatRandom, enemyBlocksPush, fightBlocksExchange); src/sim/src/unit_death.cpp (hit, kill);
+  src/sim/include/kr/sim/unit.hpp (Grep: UnitAction variant, StayAction, isBusy); src/sim/src/combat_policy.cpp;
+  src/data/include/kr/data/unit_types.hpp:139-151; src/sim/src/unit_interaction.cpp (Grep: fightBlocksExchange).
+Constraints: budżet czytania ~40k tokenów; plików > ~200 linii nie czytać w całości. Bez kodu poza pojedynczymi
+  liniami. Mapa w docs/design/combat-recon/c3a-code-map.md: `path:start-end — symbol — rola — co się zmienia`, potem
+  przypisy (niezmienniki, ryzyka, wersja zapisu dla nowej akcji, gdzie zdjąć flagę `answering`). ≤ ~6 KB.
+Done when: mapa zapisana; zwrot ≤ ~150 słów z niejasnościami specyfikacji.
 ```
 
-### C2a: wykrywanie wroga (implementer opus, worktree `feat/combat-detect`)
+### Mapa kodu C12a
 
 ```
-Goal: ADR-0011 pkt 4 (część wyboru) i pkt 16: findEnemy oraz reguły combat_policy, których potrzebuje wykrywanie.
-  checkForEnemy, faza co 6 ticków, haki ruchu i wezwanie ofiary to C2b, nie tu.
-Read: docs/decisions/0011-combat.md:52-63, 144-153; docs/design/combat.md:147-182, 463-496;
-  src/sim/include/kr/sim/combat_policy.hpp, src/sim/src/combat_policy.cpp;
-  src/data/include/kr/data/combat_rules.hpp:22-59; src/sim/include/kr/sim/unit.hpp:320-355 (Unit, isBusy,
-  logicalTile); src/sim/include/kr/sim/world.hpp:106-129; src/sim/include/kr/sim/walk_connect.hpp:20-30, 80-90;
-  src/sim/include/kr/sim/occupancy.hpp:1-90; src/sim/include/kr/sim/rng_domain.hpp.
-Constraints:
-  - Nowe pliki src/sim/include/kr/sim/combat_detect.hpp i src/sim/src/combat_detect.cpp; wolna funkcja
-    findEnemy(const World&, EntityId<Unit> seeker, const data::CombatRules&, core::RandomStream&) →
-    std::optional<EntityId<Unit>>. Reguły walki jawnym parametrem: world.hpp i unit.hpp należą do C1a.
-  - Pozycja Fixed jednostki z kroku (PositionF, E4) w combat_detect.hpp.
-  - Tymczasowy isDeadOrDying na VanishTask w combat_detect.cpp, z komentarzem, że C1a go zastępuje.
-  - Reguły w combat_policy: canInterruptAction(unit, forced) (S4, S5, S18; dziś „locked” = isBusy()),
-    rangedMaySearch (S9 z wyjątkiem dirNA), canFightDiagonal (S14, filtr przekątnej do next i do logicalTile celu),
-    passingByRange = 0 (S11). Wybór losowy jest stałą (S8), nie parametrem.
-  - Skan: prostokąt Round(r + 1) przycięty do mapy, Y potem X; kafel celu = next; zasięgi w kwadratach int64 według
-    E4; sektor łucznika według E4; wojownicy przed cywilami, zawsze below(n), brak kandydatów = 0 losowań.
-  - ≤ ~300 linii produkcyjnych, kontekst ≤ ~80k.
-  - Testy: C10 (liczby sektora łucznika z combat.md:176-177), C11 (wojownik przed cywilem), C12 (liczba losowań),
-    C15 (drzewo na przekątnej). Bez testu 10 000 seedów.
-Done when: build bez ostrzeżeń, clang-format, szybki zestaw raz po buildzie, commit na feat/combat-detect.
-Return: format protokołu.
+Agent: stack:researcher, model sonnet
+Goal: mapa kodu pod C12a (render: klatki Work/Die jednostek i zwłoki, ADR-0011 pkt 15) w modułach render i game:
+  skąd renderer bierze klatkę jednostki z UnitSnapshot::animId/animStep i kierunku, gdzie dodać akcje Work i Die,
+  jak zwłoki znikają po UnitRemoved.
+Read: docs/decisions/0011-combat.md pkt 15 (Grep); docs/design/combat.md, element o renderze walki (Grep „pkt 15”
+  albo „C12a”); src/sim/include/kr/sim/world_event.hpp; src/sim/src/snapshot.cpp:40-60 (animId); w src/render
+  i src/game Grep: animId, animStep, UnitSnapshot, UnitAction.
+Constraints: budżet czytania ~40k tokenów; plików > ~200 linii nie czytać w całości; bez kodu poza pojedynczymi
+  liniami. Mapa w docs/design/combat-recon/c12a-code-map.md (format jak c1b-code-map.md). ≤ ~5 KB.
+Done when: mapa zapisana; zwrot ≤ ~150 słów z niejasnościami.
 ```
 
 ## Stan
 
-- gałąź: `main` = `acc937a` + ten raport; niewypchnięte. Stare worktree `feat/combat-hp`, `feat/combat-detect`
-  (sesja 29, `8887e0b`, bez zmian) do usunięcia przy nowym starcie albo ponownego użycia.
+- gałąź: `main` ze scaleniami C1a, C2a, C1b, C2b i mapami kodu; niewypchnięte. Gałęzie `feat/combat-hp`,
+  `feat/combat-detect`, `feat/combat-death-view`, `feat/combat-checks` scalone; worktree `agent-a71a5c3e714df5ba0`
+  i `agent-adba923f28bd54f37` do ponownego użycia albo usunięcia.
+- niezacommitowane: brak poza tym raportem i roadmapą (commit końcowy).
+- testy: build bez ostrzeżeń, `ctest --preset debug -LE slow` 780/780 (z `KR_KAM_REMAKE_DIR`).
