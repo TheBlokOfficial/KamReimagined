@@ -20,6 +20,7 @@
 #include <kr/sim/terrain_dirty.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/walk_connect.hpp>
+#include <kr/sim/world_event.hpp>
 
 #include <array>
 #include <cstddef>
@@ -237,6 +238,10 @@ namespace kr::sim {
         // nothing.
         [[nodiscard]] const TerrainDirty& lastTerrainDirty() const noexcept { return m_lastTerrainDirty; }
 
+        // Events of the last tick() in the order they happened (ADR-0011 pkt 15), for the presentation only;
+        // a reader takes them after every tick, catch-up ticks included. Not state: neither saved nor hashed.
+        [[nodiscard]] std::span<const WorldEvent> lastEvents() const noexcept { return m_events; }
+
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the alliances, the
         // terrain, the JamMeter, the houses, the units and the groups. Queued commands, the last dirty report
@@ -421,6 +426,8 @@ namespace kr::sim {
         void startDying(EntityId<Unit> id, Unit& unit);
         // A DieTask's part of the unit's update; false when the update ends here.
         [[nodiscard]] bool updateDying(EntityId<Unit> id, Unit& unit);
+        // vanish() with the UnitRemoved event, for a corpse closing or an animal vanishing.
+        void removeUnit(EntityId<Unit> id, const Unit& unit);
         // Takes the unit out of its group: a new flag bearer, the units per row, the slots, the repeat of
         // the order (S21); an empty group dies.
         void leaveGroup(EntityId<Unit> id, Unit& unit);
@@ -443,6 +450,7 @@ namespace kr::sim {
         JamMeter m_jam; // per tile of m_terrain
         std::vector<IssuedCommand> m_pending;
         TerrainDirty m_lastTerrainDirty;
+        std::vector<WorldEvent> m_events; // of the current or last tick(); output, never saved or hashed
 
         // Derived from the state above, never saved or hashed.
         PassabilityCache m_passability;

@@ -374,6 +374,7 @@ namespace kr::sim {
 
     void World::tick() {
         ++m_tick;
+        m_events.clear();
 
         // Before everything else (ADR-0011 pkt 2), so a hit's outcome in this tick does not depend on slots.
         regenerateHitPoints();

@@ -171,6 +171,7 @@ namespace {
             3, 0xDE4A'63CC'BA46'1317ULL}, // movement mode, slot reservations, depart tick, lanes (ADR-0012)
         SaveVersion{4, 0xDC46'7E98'4BBA'AA83ULL}, // flow route, start, potential, progress, detour (ADR-0013)
         SaveVersion{5, 0x8596'AD78'7381'2FB3ULL}, // hpRegenFrom, DieTask (ADR-0011 pkt 9-10)
+        SaveVersion{6, 0xF5EC'D67F'C9DA'C48FULL}, // StayAction anim, animate (ADR-0011 pkt 1, 15)
     };
 }
 

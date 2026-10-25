@@ -85,11 +85,18 @@ namespace kr::sim {
         // A locked stay cannot be interrupted, so walkers wait instead of pushing the unit (an animal's first
         // ticks, a worker busy at its spot).
         bool locked = false;
+        // The loop drawn while staying, and whether animStep advances through it (ADR-0011 pkt 1): a corpse
+        // plays Die; any other stay holds its walk frame.
+        data::UnitAction anim = data::UnitAction::Walk;
+        bool animate = false;
 
         friend bool operator==(const StayAction&, const StayAction&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.ticksLeft);
             ar.value(self.locked);
+            ar.value(self.anim);
+            ar.check(self.anim <= data::UnitAction::Unknown);
+            ar.value(self.animate);
         }
     };
     // Where a walker stands in the interactions at a held tile (KaM Remake TKMInteractionStatus, movement
@@ -288,8 +295,8 @@ namespace kr::sim {
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask>;
 
     // Animation loop (data::UnitAction) an action draws from.
-    [[nodiscard]] constexpr data::UnitAction animationOf(const StayAction& /*action*/) noexcept {
-        return data::UnitAction::Walk;
+    [[nodiscard]] constexpr data::UnitAction animationOf(const StayAction& action) noexcept {
+        return action.anim;
     }
     [[nodiscard]] constexpr data::UnitAction animationOf(const WalkAction& /*action*/) noexcept {
         return data::UnitAction::Walk;

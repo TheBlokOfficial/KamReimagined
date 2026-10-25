@@ -199,14 +199,22 @@ namespace kr::sim {
             }
         }
 
-        // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame.
+        // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame. An
+        // animated stay (a corpse ending its step) advances its own loop once per tick instead.
+        const auto* stay = std::get_if<StayAction>(&unit.action);
+        const bool animated = stay != nullptr && stay->animate;
         if (advance && unit.isStepping()) {
             ++unit.step;
+            if (!animated) {
+                ++unit.animStep;
+            }
+        }
+        if (animated) {
             ++unit.animStep;
         }
 
         if (vanishing) {
-            vanish(id, unit);
+            removeUnit(id, unit);
         }
     }
 
