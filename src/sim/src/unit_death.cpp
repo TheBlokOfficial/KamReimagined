@@ -25,12 +25,14 @@ namespace kr::sim {
         }
     }
 
-    // The killer's hand is for the death event of the presentation slice.
-    void World::kill(EntityId<Unit> id, std::uint8_t /*hand*/) {
+    void World::kill(EntityId<Unit> id, std::uint8_t hand) {
         Unit* unit = m_units.get(id);
         if (unit == nullptr || !m_units.isAlive(id) || isDeadOrDying(*unit)) {
             return;
         }
+        // Before the group's GroupDied, and on the tile the corpse will hold.
+        m_events.emplace_back(UnitDied{
+            .unit = id, .type = unit->type, .owner = unit->owner, .killerHand = hand, .tile = unit->next});
         if (!unit->group.empty()) {
             leaveGroup(id, *unit);
         }
@@ -68,11 +70,14 @@ namespace kr::sim {
     }
 
     void World::startDying(EntityId<Unit> id, Unit& unit) {
-        // Closed by the task, not by the stay's count.
-        unit.action = StayAction{.ticksLeft = 0, .locked = true};
+        // Closed by the task, not by the stay's count. The Die loop starts at its first frame and advances
+        // from the next tick (ADR-0011 pkt 10).
+        unit.action =
+            StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Die, .animate = true};
         unit.task = DieTask{.phase = DiePhase::Animating, .startTick = m_tick};
+        unit.animStep = 0;
         if (dieTicks(unit) == 0) {
-            vanish(id, unit);
+            removeUnit(id, unit);
         }
     }
 
@@ -94,10 +99,16 @@ namespace kr::sim {
         }
         // The corpse frees its tile in its own update, like vanish().
         if (m_tick - die.startTick >= dieTicks(unit)) {
-            vanish(id, unit);
+            removeUnit(id, unit);
             return false;
         }
         return true;
+    }
+
+    void World::removeUnit(EntityId<Unit> id, const Unit& unit) {
+        m_events.emplace_back(
+            UnitRemoved{.unit = id, .type = unit.type, .owner = unit.owner, .tile = unit.next});
+        vanish(id, unit);
     }
 
     void World::leaveGroup(EntityId<Unit> id, Unit& unit) {
@@ -115,6 +126,7 @@ namespace kr::sim {
         const bool bearer = found == members.begin();
         members.erase(found);
         if (members.empty()) {
+            m_events.emplace_back(GroupDied{.group = groupId, .owner = group->owner});
             static_cast<void>(m_groups.kill(groupId));
             return;
         }

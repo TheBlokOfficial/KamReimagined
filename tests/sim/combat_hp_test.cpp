@@ -17,11 +17,15 @@
 using kr::sim::Direction;
 using kr::sim::EntityId;
 using kr::sim::Group;
+using kr::sim::GroupDied;
 using kr::sim::OrderSource;
 using kr::sim::TilePos;
 using kr::sim::Unit;
+using kr::sim::UnitDied;
+using kr::sim::UnitRemoved;
 using kr::sim::UnitType;
 using kr::sim::World;
+using kr::sim::WorldEvent;
 using kr::sim::test::hashOfState;
 using kr::sim::test::loadState;
 using kr::sim::test::saveState;
@@ -42,9 +46,9 @@ namespace {
         return rules;
     }
 
-    // Count(Die, direction) = 3 + direction index, so the facing at the death matters; regeneration every
-    // 10 ticks.
-    World makeWorld() {
+    // Count(Die, direction) = 3 + direction index, so the facing at the death matters (none without
+    // `corpses`); regeneration every 10 ticks.
+    World makeWorld(bool corpses = true) {
         kr::sim::UnitDefinitions definitions;
         kr::data::UnitTypeDefinition type;
         type.id = 0;
@@ -68,7 +72,9 @@ namespace {
         for (std::uint8_t d = 0; d < traits.dieCount.size(); ++d) {
             traits.dieCount[d] = static_cast<std::uint8_t>(3 + d);
         }
-        definitions.combatTraits = {traits};
+        if (corpses) {
+            definitions.combatTraits = {traits};
+        }
         return World(kr::sim::Terrain(16, 16), 1, {}, std::move(definitions), passabilityRules());
     }
 
@@ -161,4 +167,57 @@ TEST_CASE("World gives a dead flag bearer's flag to the nearest member", "[sim][
     REQUIRE(group.members.size() == 3);
     CHECK(group.members[0] == before[2]);
     CHECK(world.units().get(before[0])->group.empty());
+}
+
+// ADR-0011 pkt 10, 15: UnitDied on the corpse's tile before the GroupDied of the emptied group, both in
+// the tick of the kill; the next tick starts with no events.
+TEST_CASE("World reports UnitDied before GroupDied when a group's last member dies", "[sim][combat]") {
+    World world = makeWorld();
+    const EntityId<Group> group = placeGroup(world, {{5, 5}});
+    const EntityId<Unit> id = world.groups().get(group)->members[0];
+    world.kill(id, 1);
+    const auto events = world.lastEvents();
+    REQUIRE(events.size() == 2);
+    CHECK(events[0] ==
+          WorldEvent{UnitDied{.unit = id, .type = kSoldier, .owner = 0, .killerHand = 1, .tile = {5, 5}}});
+    CHECK(events[1] == WorldEvent{GroupDied{.group = group, .owner = 0}});
+    world.tick();
+    CHECK(world.lastEvents().empty());
+}
+
+// ADR-0011 pkt 1, 10, 15: the corpse plays Die from step 0, one step per tick from the tick after the
+// kill, and its closure Count(Die) ticks later reports UnitRemoved on its tile.
+TEST_CASE("World animates a corpse and reports UnitRemoved when it closes", "[sim][combat]") {
+    World world = makeWorld();
+    const TilePos tile{5, 5};
+    const EntityId<Unit> id = world.insertUnit(kSoldier, 0, tile, Direction::S, 100);
+    world.tick();
+    world.kill(id, 1);
+    REQUIRE(kr::sim::animationOf(world.units().get(id)->action) == kr::data::UnitAction::Die);
+    REQUIRE(world.units().get(id)->animStep == 0);
+    const std::uint32_t dieTicks = 3 + static_cast<std::uint32_t>(Direction::S);
+    for (std::uint32_t i = 1; i < dieTicks; ++i) {
+        world.tick();
+        INFO("tick " << i << " after the kill");
+        REQUIRE(world.units().get(id)->animStep == i);
+        REQUIRE(world.lastEvents().empty());
+    }
+    world.tick();
+    const auto events = world.lastEvents();
+    REQUIRE(events.size() == 1);
+    CHECK(events[0] == WorldEvent{UnitRemoved{.unit = id, .type = kSoldier, .owner = 0, .tile = tile}});
+}
+
+// ADR-0011 pkt 10: with no die animation the unit is removed in the tick of its death, after UnitDied.
+TEST_CASE("World reports UnitDied then UnitRemoved for a death without a corpse", "[sim][combat]") {
+    World world = makeWorld(false);
+    const TilePos tile{5, 5};
+    const EntityId<Unit> id = world.insertUnit(kSoldier, 0, tile, Direction::S, 100);
+    world.kill(id, 2);
+    const auto events = world.lastEvents();
+    REQUIRE(events.size() == 2);
+    CHECK(events[0] ==
+          WorldEvent{UnitDied{.unit = id, .type = kSoldier, .owner = 0, .killerHand = 2, .tile = tile}});
+    CHECK(events[1] == WorldEvent{UnitRemoved{.unit = id, .type = kSoldier, .owner = 0, .tile = tile}});
+    CHECK(world.unitAt(tile).empty());
 }
