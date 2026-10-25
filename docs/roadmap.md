@@ -2,11 +2,11 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (39): walka, część 3
+## Następna sesja (40): walka, część 4
 
-C1a–C2b są na `main` ([raport sesji 38](sessions/2026-10-25-combat-impl-2.md)). Sesja 39: C3a i równolegle C12a,
-każdy od mapy kodu `researcher`a; gotowe briefy map w raporcie, sekcja „Następne briefy”. Otwarte punkty po C2b
-(zaślepka `fightEnemy`, `fightBlocksExchange`) są w sekcji „Otwarte” raportu.
+C1a–C3b i C12a są na `main` ([raport sesji 39](sessions/2026-10-25-combat-impl-3.md)). Sesja 40: C4a, potem C4b;
+równolegle C5a, jeśli brief przydzieli `world.hpp` jednemu wycinkowi. Każdy od mapy kodu `researcher`a; gotowe briefy
+map w raporcie, sekcja „Następne briefy”. Otwarte punkty po C3b są w sekcji „Otwarte” raportu.
 
 Ruch wojska: na końcu sesji 37 dodany tryb `standard2` (`standard` + zamiana slotu zamiast pchnięcia swojego stojącego
 na slocie), bez testów i review. Według gracza najlepszy ze wszystkich trybów i lepszy od Remake'a. Gracz używa go na
@@ -41,8 +41,8 @@ Każdy wycinek przechodzi review i testy `test-writer`a według pipeline'u kontr
 
 ## Walka, część 2
 
-Stan po sesji 38 ([raport](sessions/2026-10-25-combat-impl-2.md)): R1–R4, C0a, C0b, C1a, C1b, C2a, C2b na `main`
-(zapis v6). Następne: C3a, obok C12a; potem C3b. Briefy z wąskimi zakresami czytania (cel ≤ ~80k tokenów na wycinek),
+Stan po sesji 39 ([raport](sessions/2026-10-25-combat-impl-3.md)): R1–R4, C0a, C0b, C1a–C3b, C12a na `main`
+(zapis v7). Następne: C4a, obok C5a; potem C4b. Briefy z wąskimi zakresami czytania (cel ≤ ~80k tokenów na wycinek),
 mapy kodu w `docs/design/combat-recon/`. C11b: bez paska HP jednostki (R4).
 
 ## Plan walki (z sesji 28)
