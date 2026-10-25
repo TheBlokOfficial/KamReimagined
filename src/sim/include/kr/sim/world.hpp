@@ -296,8 +296,16 @@ namespace kr::sim {
         // is the unit being updated, whose walk may be in use: that one answers at its next check.
         void fightEnemy(EntityId<Unit> id, Unit& unit, EntityId<Unit> enemyId, core::RandomStream& combat);
         // A FightAction's part of the unit's update: validation, the turn on step 0, the pause and the
-        // strike, then the next step of the Work loop. Ends the fight with an idle stay.
+        // strike, then the next step of the Work loop. An opponent gone out of the fight is replaced by
+        // findEnemy's; without one, or on a vertex used along the other diagonal, the fight ends.
         void updateFight(EntityId<Unit> id, Unit& unit, FightAction& fight, core::RandomStream& combat);
+        // Combat research §9: a melee fighter holds the vertex towards a diagonal `target` and lets go of it
+        // otherwise. False, holding nothing new, when the vertex is in use along the other diagonal.
+        [[nodiscard]] bool holdFightVertex(TilePos from, FightAction& fight, TilePos target) noexcept;
+        // Before every replacement of a FightAction: frees the vertex the fighter holds.
+        void releaseFightVertex(Unit& unit) noexcept;
+        // ADR-0011 pkt 5: the unlocked Stay(afterFightStay) a fight ends with, on the still frame.
+        void endFight(Unit& unit) noexcept;
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind);
         // Reorders group.members onto the slots of the order and returns the target of each slot, the

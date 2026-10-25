@@ -51,8 +51,9 @@ namespace kr::sim {
     // Map vertices crossed by diagonal steps (ADR-0009 pkt 1): a step between two diagonal tiles crosses
     // their shared corner, and a step along the other diagonal of that corner must wait, or the two units
     // would pass through each other. In use from the start of the step until its arrival is processed
-    // (tile != next), except while an animal's U-turn has only reserved its tile (step == 0, Unit). Derived
-    // like UnitOccupancy: never saved or hashed.
+    // (tile != next), except while an animal's U-turn has only reserved its tile (step == 0, Unit). A melee
+    // fighter holds the vertex towards a diagonal opponent the same way (ADR-0011 pkt 5), from its
+    // FightAction's vertex fields. Derived like UnitOccupancy: never saved or hashed.
     class VertexOccupancy {
     public:
         // The two diagonals through a vertex.
@@ -65,8 +66,9 @@ namespace kr::sim {
         // Vertices of a width x height tile map.
         VertexOccupancy(std::int32_t width, std::int32_t height);
 
-        // Fills the grid from every stepping unit of `units` (Alive and Dying). Returns false when a step
-        // leaves the grid or two steps cross one vertex along different diagonals.
+        // Fills the grid from every stepping unit and every melee fighter holding a vertex of `units` (Alive
+        // and Dying). Returns false when a step or a hold leaves the grid or two of them use one vertex along
+        // different diagonals.
         bool rebuild(const Pool<Unit>& units);
 
         // Precondition for the members below: `from` and `to` are diagonal neighbours inside the map.
@@ -74,6 +76,15 @@ namespace kr::sim {
         [[nodiscard]] bool canCross(TilePos from, TilePos to) const noexcept;
         void enter(TilePos from, TilePos to) noexcept;
         void leave(TilePos from, TilePos to) noexcept;
+
+        // The shared corner of two diagonal tiles: vertex (x, y) is the top-left corner of tile (x, y).
+        [[nodiscard]] static TilePos vertexOf(TilePos from, TilePos to) noexcept;
+        [[nodiscard]] static Diagonal diagonalOf(TilePos from, TilePos to) noexcept;
+        // A use of `vertex` without a step, a fighter's (precondition: a vertex of the map). False when the
+        // vertex is in use along the other diagonal.
+        [[nodiscard]] bool canHold(TilePos vertex, Diagonal diagonal) const noexcept;
+        void hold(TilePos vertex, Diagonal diagonal) noexcept;
+        void release(TilePos vertex, Diagonal diagonal) noexcept;
 
         friend bool operator==(const VertexOccupancy&, const VertexOccupancy&) = default;
 
@@ -87,9 +98,10 @@ namespace kr::sim {
             friend bool operator==(const Uses&, const Uses&) = default;
         };
 
-        // The shared corner of two diagonal tiles, as a vertex index, and the diagonal the step follows.
-        [[nodiscard]] std::size_t vertexIndex(TilePos from, TilePos to) const noexcept;
-        [[nodiscard]] static Diagonal diagonalOf(TilePos from, TilePos to) noexcept;
+        [[nodiscard]] std::size_t indexOf(TilePos vertex) const noexcept {
+            return static_cast<std::size_t>(vertex.y) * static_cast<std::size_t>(m_vertexWidth) +
+                   static_cast<std::size_t>(vertex.x);
+        }
 
         std::int32_t m_vertexWidth = 0;
         std::vector<Uses> m_uses;

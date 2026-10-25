@@ -1,10 +1,13 @@
 #include <kr/sim/combat_fight.hpp>
+#include <kr/sim/combat_policy.hpp>
+#include <kr/sim/occupancy.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -29,6 +32,14 @@ namespace kr::sim {
         // A zero bound (no data) draws as 1, so the stream still advances by one draw.
         std::int32_t draw(core::RandomStream& random, std::int32_t bound) noexcept {
             return random.below(std::max(bound, 1));
+        }
+
+        void releaseVertex(VertexOccupancy& vertices, FightAction& fight) noexcept {
+            if (fight.vertexKind != 0) {
+                vertices.release(fight.vertex, static_cast<VertexOccupancy::Diagonal>(fight.vertexKind - 1));
+                fight.vertex = {};
+                fight.vertexKind = 0;
+            }
         }
 
     }
@@ -79,31 +90,93 @@ namespace kr::sim {
             return;
         }
         unit.direction = directionTowards(positionF(unit), positionF(*victim), unit.direction);
+        releaseFightVertex(unit);
         unit.action = FightAction{.opponent = enemyId};
         unit.animStep = 0;
+        // A vertex in use along the other diagonal ends the fight in its first update instead.
+        static_cast<void>(
+            holdFightVertex(unit.next, std::get<FightAction>(unit.action), victim->logicalTile()));
         // The attacker is busy by now, so the victim's answer does not call it back.
         if (enemyId != m_updating) {
             checkForEnemy(enemyId, *victim, combat);
         }
     }
 
-    void World::updateFight(EntityId<Unit> id, Unit& unit, FightAction& fight, core::RandomStream& combat) {
-        const Unit* opponent = m_units.get(fight.opponent);
-        if (opponent == nullptr || !m_units.isAlive(fight.opponent) || isDeadOrDying(*opponent) ||
-            !inMeleeReach(unit.next, opponent->logicalTile())) {
-            unit.action = StayAction{};
-            stand(unit);
-            return;
+    bool World::holdFightVertex(TilePos from, FightAction& fight, TilePos target) noexcept {
+        const bool diagonal = inMeleeReach(from, target) && from.x != target.x && from.y != target.y;
+        const TilePos vertex = diagonal ? VertexOccupancy::vertexOf(from, target) : TilePos{};
+        const VertexOccupancy::Diagonal way = VertexOccupancy::diagonalOf(from, target);
+        const auto kind = static_cast<std::uint8_t>(diagonal ? static_cast<std::uint8_t>(way) + 1 : 0);
+        if (fight.vertexKind == kind && (kind == 0 || fight.vertex == vertex)) {
+            return true;
         }
+        if (kind != 0 && !m_vertexOccupancy.canHold(vertex, way)) {
+            return false;
+        }
+        releaseVertex(m_vertexOccupancy, fight);
+        if (kind != 0) {
+            m_vertexOccupancy.hold(vertex, way);
+            fight.vertex = vertex;
+            fight.vertexKind = kind;
+        }
+        return true;
+    }
+
+    void World::releaseFightVertex(Unit& unit) noexcept {
+        if (auto* fight = std::get_if<FightAction>(&unit.action)) {
+            releaseVertex(m_vertexOccupancy, *fight);
+        }
+    }
+
+    void World::endFight(Unit& unit) noexcept {
+        releaseFightVertex(unit);
+        // Unlocked, like KaM Remake's SetActionStay, so the unit may engage again at its next check.
+        unit.action = StayAction{.ticksLeft = m_unitDefinitions.combat.fight.afterFightStay, .locked = false};
+        stand(unit);
+    }
+
+    void World::updateFight(EntityId<Unit> id, Unit& unit, FightAction& fight, core::RandomStream& combat) {
         const data::MeleeRules& melee = m_unitDefinitions.combat.melee;
         const auto index = static_cast<std::size_t>(unit.type);
         const std::vector<data::UnitCombatTraits>& traits = m_unitDefinitions.combatTraits;
         const std::uint32_t workCount =
             index < traits.size() ? traits[index].workCount[static_cast<std::size_t>(unit.direction)] : 0U;
-        const std::uint32_t step = unit.animStep % std::max(workCount, 1U);
+        const std::uint32_t cycle = std::max(workCount, 1U);
+
+        // Research §5 conditions 1-4 and 6; the fighter stands on its node, so next is its position.
+        const auto engaged = [&](EntityId<Unit> opponentId, const Unit* opponent) {
+            return opponent != nullptr && m_units.isAlive(opponentId) && !isDeadOrDying(*opponent) &&
+                   isVisible(*opponent) && isEnemy(*this, unit.owner, opponent->owner) &&
+                   inMeleeReach(unit.next, opponent->logicalTile()) &&
+                   m_passability.canStepDiagonal(unit.next, opponent->logicalTile());
+        };
+        const Unit* opponent = m_units.get(fight.opponent);
+        if (!engaged(fight.opponent, opponent)) {
+            // Unlocked for the search only, or findEnemy would pass over the busy fighter.
+            fight.locked = false;
+            const std::optional<EntityId<Unit>> enemy = findEnemy(*this, id, combat);
+            if (!enemy) {
+                endFight(unit);
+                return;
+            }
+            fight.locked = true;
+            fight.opponent = *enemy;
+            fight.delay = FightAction::kNoDelay;
+            // A strike not dealt yet starts over against the new enemy; after it the cycle ends as it was.
+            if (unit.animStep % cycle <= melee.strikeStep) {
+                unit.animStep = 0;
+            }
+            opponent = m_units.get(*enemy);
+        }
+        const std::uint32_t step = unit.animStep % cycle;
         // Only between strikes, so the swing does not turn halfway.
         if (step == 0) {
             unit.direction = directionTowards(positionF(unit), positionF(*opponent), unit.direction);
+        }
+        // An incompatible vertex ends the fight without a search (research §9).
+        if (!holdFightVertex(unit.next, fight, opponent->logicalTile())) {
+            endFight(unit);
+            return;
         }
         // One draw per visit of a pause step; the frame holds while the drawn ticks last.
         if (step != melee.strikeStep && isPauseStep(melee, step)) {

@@ -223,7 +223,8 @@ namespace kr::sim {
         // Melee: pause ticks left on a pause step of the Work loop, kNoDelay until the step's draw.
         std::int8_t delay = kNoDelay;
         bool locked = true;
-        // The diagonal vertex towards the opponent a melee fighter holds, and how (0: none); C3b fills them.
+        // The diagonal vertex towards the opponent a melee fighter holds (VertexOccupancy::vertexOf), and
+        // along which diagonal: 0 none, else VertexOccupancy::Diagonal + 1.
         TilePos vertex = {};
         std::uint8_t vertexKind = 0;
 

@@ -50,6 +50,7 @@ namespace kr::sim {
             }
             walk.route.push_back(static_cast<std::uint8_t>(direction));
         }
+        releaseFightVertex(*unit);
         unit->action = std::move(walk);
         return true;
     }
@@ -64,6 +65,7 @@ namespace kr::sim {
         if (!route) {
             return false;
         }
+        releaseFightVertex(*unit);
         unit->action = WalkAction{.route = std::move(*route),
                                   .routeIndex = 0,
                                   .target = goal.target,

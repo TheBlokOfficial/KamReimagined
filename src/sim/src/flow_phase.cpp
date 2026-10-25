@@ -614,6 +614,7 @@ namespace kr::sim {
                     const auto code = static_cast<std::uint8_t>(*member.waitOn);
                     if (walk == nullptr || walk->routeIndex >= walk->route.size() ||
                         walk->route[walk->routeIndex] != code) {
+                        world.releaseFightVertex(unit);
                         unit.action = flowWalk(*member.waitOn);
                         world.stand(unit);
                     }
@@ -624,11 +625,13 @@ namespace kr::sim {
                 return;
             }
             noteProgress(i);
+            world.releaseFightVertex(unit);
             unit.action = flowWalk(member.direction);
             auto& walk = std::get<WalkAction>(unit.action);
             if (member.partner) {
                 const Member& partner = members[*member.partner];
                 noteProgress(*member.partner);
+                world.releaseFightVertex(*partner.unit);
                 partner.unit->action = flowWalk(partner.direction);
                 world.beginExchange(group.members[i], unit, walk, ticksOf(member),
                                     group.members[*member.partner], *partner.unit,
