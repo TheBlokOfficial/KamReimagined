@@ -1,6 +1,9 @@
+#include "archive_helpers.hpp"
+
 #include <kr/core/random.hpp>
 #include <kr/data/combat_rules.hpp>
 #include <kr/data/map_elements.hpp>
+#include <kr/data/movement_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/combat_detect.hpp>
@@ -11,9 +14,12 @@
 
 #include <array>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
+#include <vector>
 
 using kr::sim::Direction;
 using kr::sim::EntityId;
@@ -44,8 +50,38 @@ namespace {
         return rules;
     }
 
+    const kr::data::MovementRules& shippedMovement() {
+        static const kr::data::MovementRules rules = [] {
+            const auto movement =
+                kr::data::readMovementRules(std::string(KR_UNITS_ASSETS_DIR) + "/movement.json");
+            REQUIRE(movement.ok());
+            return movement.rules;
+        }();
+        return rules;
+    }
+
+    // The shipped combat.json ranges (combat.md §4 S3, E4): melee 1 / 1.42 from 0.5, ranged 4..10.99; a
+    // check every 6 ticks.
+    kr::data::CombatRules rules() {
+        kr::data::CombatRules combat;
+        combat.detect.enemyCheckEvery = 6;
+        combat.melee.searchRange100 = 100;
+        combat.melee.diagonalSearchRange100 = 142;
+        combat.melee.keepRange100 = 142;
+        combat.melee.minRange100 = 50;
+        combat.melee.stormSearchRange100 = 142;
+        combat.ranged.minRange100 = 400;
+        combat.ranged.maxRange100 = 1099;
+        return combat;
+    }
+
     World makeWorld(Terrain terrain = Terrain(24, 24)) {
         kr::sim::UnitDefinitions definitions;
+        definitions.combat = rules();
+        definitions.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}, {10, 14, 7, 9}};
+        definitions.interaction = shippedMovement().interaction;
+        definitions.outOfTheWay = shippedMovement().outOfTheWay;
+        definitions.jam = shippedMovement().jam;
         const auto addType = [&definitions](const char* key, kr::data::UnitKind kind,
                                             std::optional<kr::data::UnitGroupType> groupType) {
             kr::data::UnitTypeDefinition type;
@@ -63,19 +99,6 @@ namespace {
         return World(std::move(terrain), kSeed, {}, std::move(definitions), passabilityRules());
     }
 
-    // The shipped combat.json ranges (combat.md §4 S3, E4): melee 1 / 1.42 from 0.5, ranged 4..10.99.
-    kr::data::CombatRules rules() {
-        kr::data::CombatRules combat;
-        combat.melee.searchRange100 = 100;
-        combat.melee.diagonalSearchRange100 = 142;
-        combat.melee.keepRange100 = 142;
-        combat.melee.minRange100 = 50;
-        combat.melee.stormSearchRange100 = 142;
-        combat.ranged.minRange100 = 400;
-        combat.ranged.maxRange100 = 1099;
-        return combat;
-    }
-
     kr::core::RandomStream stream(std::uint32_t nonce) {
         return kr::core::RandomStream({.seed = kSeed,
                                        .domain = static_cast<std::uint16_t>(kr::sim::RngDomain::Combat),
@@ -91,7 +114,15 @@ namespace {
 
     std::optional<EntityId<Unit>> find(const World& world, EntityId<Unit> seeker, std::uint32_t nonce = 0) {
         auto rng = stream(nonce);
-        return findEnemy(world, seeker, rules(), rng);
+        return findEnemy(world, seeker, rng);
+    }
+
+    // A one-member group of `type`: only units in a group look for enemies.
+    EntityId<Unit> placeMember(World& world, UnitType type, std::uint8_t owner, TilePos tile) {
+        const std::array members{World::MemberPlacement{.type = type, .tile = tile, .condition = 100}};
+        const EntityId<kr::sim::Group> group = world.insertGroup(owner, Direction::S, 1, members);
+        REQUIRE_FALSE(group.empty());
+        return world.unitAt(tile);
     }
 
 }
@@ -146,12 +177,12 @@ TEST_CASE("findEnemy draws once per choice and never without candidates", "[sim]
     const std::uint32_t second = fresh.nextU32();
 
     auto rng = stream(7);
-    CHECK_FALSE(findEnemy(world, seeker, rules(), rng).has_value());
+    CHECK_FALSE(findEnemy(world, seeker, rng).has_value());
     CHECK(rng.nextU32() == first);
 
     const EntityId<Unit> enemy = place(world, kSerf, 1, {4, 5});
     rng = stream(7);
-    CHECK(findEnemy(world, seeker, rules(), rng) == enemy);
+    CHECK(findEnemy(world, seeker, rng) == enemy);
     CHECK(rng.nextU32() == second);
 }
 
@@ -171,4 +202,68 @@ TEST_CASE("No fight across a diagonal blocked by a tree", "[sim][combat]") {
     CHECK_FALSE(find(world, seeker).has_value());
     const EntityId<Unit> straight = place(world, kMilitia, 1, {2, 6});
     CHECK(find(world, seeker) == straight);
+}
+
+// ADR-0011 pkt 4 (Q2, combat.md E4 C13): slot s is checked in ticks 6 - s and 12 - s of the first 12.
+TEST_CASE("A standing unit's enemy check falls on (tick + slot) mod 6", "[sim][combat]") {
+    for (std::uint32_t slot = 0; slot < 8; ++slot) {
+        const EntityId<Unit> id{.slot = slot, .generation = 1};
+        const std::uint32_t first = 6 - slot % 6;
+        for (std::uint32_t tick = 1; tick <= 12; ++tick) {
+            INFO("slot " << slot << " tick " << tick);
+            CHECK(kr::sim::enemyCheckDue(tick, id, 6) == (tick == first || tick == first + 6));
+        }
+    }
+    CHECK_FALSE(kr::sim::enemyCheckDue(6, {}, 0)); // no combat data, no check
+}
+
+// combat.md E4 (enemyBlocksPush): an idle enemy warrior that sees the walker is not pushed; an ally is.
+TEST_CASE("A walker does not push an enemy warrior that sees it", "[sim][combat]") {
+    for (const bool enemies : {true, false}) {
+        INFO("enemies " << enemies);
+        World world = makeWorld();
+        if (!enemies) {
+            world.setAlliance(0, 1, kr::sim::Alliance::Ally);
+            world.setAlliance(1, 0, kr::sim::Alliance::Ally);
+        }
+        const EntityId<Unit> walker = placeMember(world, kMilitia, 0, {2, 5});
+        const EntityId<Unit> blocker = placeMember(world, kMilitia, 1, {3, 5});
+        const std::array toEast{Direction::E, Direction::E};
+        REQUIRE(world.walkUnit(walker, toEast));
+        world.tick(); // the walker's wait count reaches the push threshold, 1
+        world.tick();
+        const Unit* unit = world.units().get(blocker);
+        REQUIRE(unit != nullptr);
+        CHECK(std::holds_alternative<kr::sim::WalkAction>(unit->action) == !enemies);
+    }
+}
+
+// ADR-0011 pkt 2: the same seed and commands with two hostile groups in range give the same state.
+TEST_CASE("Enemy checks between hostile groups are deterministic", "[sim][combat]") {
+    const auto run = [](bool enemies) {
+        World world = makeWorld();
+        if (!enemies) {
+            world.setAlliance(0, 1, kr::sim::Alliance::Ally);
+            world.setAlliance(1, 0, kr::sim::Alliance::Ally);
+        }
+        const std::array marching{World::MemberPlacement{kMilitia, {2, 4}, 100},
+                                  World::MemberPlacement{kMilitia, {2, 5}, 100},
+                                  World::MemberPlacement{kMilitia, {2, 6}, 100}};
+        const std::array standing{World::MemberPlacement{kMilitia, {7, 5}, 100},
+                                  World::MemberPlacement{kMilitia, {9, 3}, 100},
+                                  World::MemberPlacement{kArcher, {12, 7}, 100}};
+        REQUIRE_FALSE(world.insertGroup(0, Direction::E, 3, marching).empty());
+        REQUIRE_FALSE(world.insertGroup(1, Direction::W, 3, standing).empty());
+        const std::vector<Direction> route(12, Direction::E);
+        for (const World::MemberPlacement& member : marching) {
+            REQUIRE(world.walkUnit(world.unitAt(member.tile), route));
+        }
+        for (int tick = 0; tick < 200; ++tick) {
+            world.tick();
+        }
+        return kr::sim::test::hashOfState(world);
+    };
+    const std::uint64_t hash = run(true);
+    CHECK(run(true) == hash);
+    CHECK(run(false) != hash); // the checks took effect: the walkers held on their nodes
 }

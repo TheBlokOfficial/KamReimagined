@@ -88,7 +88,7 @@ namespace kr::sim {
     }
 
     std::optional<EntityId<Unit>> findEnemy(const World& world, EntityId<Unit> seekerId,
-                                            const data::CombatRules& rules, core::RandomStream& rng) {
+                                            core::RandomStream& rng) {
         static_assert(kRandomTargets, "findEnemy has no nearest-target branch (S8)");
         const Unit* seeker = world.units().get(seekerId);
         if (seeker == nullptr || goneOrDying(world, seekerId, *seeker) ||
@@ -101,8 +101,8 @@ namespace kr::sim {
             return std::nullopt;
         }
 
-        const data::MeleeRules& melee = rules.melee;
-        const data::RangedRules& shot = rules.ranged;
+        const data::MeleeRules& melee = world.unitDefinitions().combat.melee;
+        const data::RangedRules& shot = world.unitDefinitions().combat.ranged;
         const std::int32_t reach100 =
             ranged ? shot.maxRange100 : std::max(melee.searchRange100, melee.diagonalSearchRange100);
         const std::int32_t reach = roundRange(reach100 + 100);
@@ -156,6 +156,10 @@ namespace kr::sim {
             return std::nullopt;
         }
         return pool[static_cast<std::size_t>(rng.below(static_cast<std::int32_t>(pool.size())))];
+    }
+
+    bool enemyCheckDue(std::uint32_t tick, EntityId<Unit> id, std::uint32_t every) noexcept {
+        return every != 0 && (tick + id.slot) % every == 0;
     }
 
 }
