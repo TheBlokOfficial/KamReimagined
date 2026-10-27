@@ -465,6 +465,8 @@ namespace kr::sim {
         void vanish(EntityId<Unit> id, const Unit& unit) noexcept;
         // Frees the slots of the units, groups and projectiles killed this tick (ADR-0002 point 6).
         void sweepUnits();
+        // Projectile phase of tick() (projectile.cpp, ADR-0011 pkt 2, 8).
+        void updateProjectiles();
 
         // Hit points and death (unit_death.cpp, ADR-0011 pkt 9-10).
         // Step 0 of the tick: +1 hit point on the regeneration phase, for every unit not dying.

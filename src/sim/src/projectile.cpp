@@ -87,6 +87,57 @@ namespace kr::sim {
             return core::max(first, second);
         }
 
+        // p clamped to [0, width - 0.01] x [0, height - 0.01] (P §5): its tile is in the map, so the four
+        // vertices around it are too.
+        PositionF clampToMap(const Terrain& terrain, PositionF p) noexcept {
+            const Fixed margin = Fixed::fromRatio(1, 100);
+            return {std::clamp(p.x, Fixed{}, Fixed::fromInt(terrain.width()) - margin),
+                    std::clamp(p.y, Fixed{}, Fixed::fromInt(terrain.height()) - margin)};
+        }
+
+        // The terrain height at a point in the map, bilinear between the vertices of its tile (P §5).
+        Fixed heightAt(const Terrain& terrain, PositionF p) noexcept {
+            const std::int32_t x = p.x.toInt();
+            const std::int32_t y = p.y.toInt();
+            const Fixed fx = p.x - p.x.floor();
+            const Fixed fy = p.y - p.y.floor();
+            const auto vertex = [&terrain](std::int32_t vx, std::int32_t vy) {
+                return Fixed::fromInt(terrain.heightAt(vx, vy));
+            };
+            const auto lerp = [](Fixed a, Fixed b, Fixed t) { return a + (b - a) * t; };
+            return lerp(lerp(vertex(x, y), vertex(x + 1, y), fx),
+                        lerp(vertex(x, y + 1), vertex(x + 1, y + 1), fx), fy);
+        }
+
+        // P §5 hY: a point on screen, in tiles, with the terrain height taken off y.
+        PositionF screenPoint(const Terrain& terrain, PositionF p, std::int32_t heightScale1e4) noexcept {
+            const Fixed lift =
+                mulDiv(heightAt(terrain, p), Fixed::fromInt(heightScale1e4), Fixed::fromInt(10000));
+            return {p.x, p.y - lift};
+        }
+
+        // The flight fields (ADR-0011 pkt 8, P §5): the screen points, their distance L and
+        // flightTicks = max(ceil(L / s), 1). The start is offset by the shooter's direction (index 0 is
+        // the Remake's dirNA, which a unit never faces); the end point is clamped for the screen only, so
+        // the landing point stays as aimed.
+        void startFlight(Projectile& shot, Direction direction, const Terrain& terrain,
+                         const data::ProjectileRules& rules) noexcept {
+            const data::ProjectileStartOffset& offset =
+                rules.types[static_cast<std::size_t>(shot.type)]
+                    .startOffset[static_cast<std::size_t>(direction) + 1];
+            const PositionF start =
+                screenPoint(terrain, clampToMap(terrain, shot.from), rules.heightScale1e4);
+            const PositionF end =
+                screenPoint(terrain, clampToMap(terrain, shot.target), rules.heightScale1e4);
+            shot.screenStart = {start.x + fromData1e4(offset.x1e4), start.y + fromData1e4(offset.y1e4)};
+            shot.screenEnd = {end.x + Fixed::fromRatio(1, 2), end.y + Fixed::fromRatio(1, 2)};
+            shot.length =
+                length(shot.screenEnd.x - shot.screenStart.x, shot.screenEnd.y - shot.screenStart.y);
+            const std::int64_t speed = std::max(shot.speed.raw(), 1);
+            const std::int64_t ticks = (std::int64_t{shot.length.raw()} + speed - 1) / speed;
+            shot.flightTicks = static_cast<std::uint16_t>(std::clamp<std::int64_t>(ticks, 1, UINT16_MAX));
+        }
+
     }
 
     EntityId<Projectile> World::fireProjectile(EntityId<Unit> shooterId, EntityId<Unit> targetId,
@@ -143,14 +194,16 @@ namespace kr::sim {
                 landing = at;
             }
         }
-        return m_projectiles.create(Projectile{.type = type,
-                                               .shooter = shooterId,
-                                               .shooterHand = shooter->owner,
-                                               .from = from,
-                                               .target = landing,
-                                               .speed = speed,
-                                               .fireTick = m_tick,
-                                               .arc = arc});
+        Projectile shot{.type = type,
+                        .shooter = shooterId,
+                        .shooterHand = shooter->owner,
+                        .from = from,
+                        .target = landing,
+                        .speed = speed,
+                        .fireTick = m_tick,
+                        .arc = arc};
+        startFlight(shot, shooter->direction, m_terrain, rules);
+        return m_projectiles.create(shot);
     }
 
     EntityId<Projectile> World::fireProjectile(EntityId<Unit> shooterId, EntityId<House> targetId,
@@ -200,14 +253,27 @@ namespace kr::sim {
         const Fixed arc = core::max(rangeShare(clamped, minRange, maxRange, fromData1e4(kind.arcBase1e4)) +
                                         random.signedFixed(fromData1e4(kind.arcRandom1e4)),
                                     Fixed{});
-        return m_projectiles.create(Projectile{.type = type,
-                                               .shooter = shooterId,
-                                               .shooterHand = shooter->owner,
-                                               .from = from,
-                                               .target = landing,
-                                               .speed = speed,
-                                               .fireTick = m_tick,
-                                               .arc = arc});
+        Projectile shot{.type = type,
+                        .shooter = shooterId,
+                        .shooterHand = shooter->owner,
+                        .from = from,
+                        .target = landing,
+                        .speed = speed,
+                        .fireTick = m_tick,
+                        .arc = arc};
+        startFlight(shot, shooter->direction, m_terrain, m_unitDefinitions.combat.projectiles);
+        return m_projectiles.create(shot);
+    }
+
+    // Phase 7 (ADR-0011 pkt 2, 8), by increasing slot: a shot lands in tick fireTick + flightTicks - 1, as
+    // its first flight step is the tick it was fired in. The landing has no effect yet; the sweep frees the
+    // slot. `<=`, not `==`: a shot fired outside tick() lands in the next tick rather than never.
+    void World::updateProjectiles() {
+        m_projectiles.forEachAlive([this](EntityId<Projectile> id, const Projectile& projectile) {
+            if (std::uint64_t{projectile.fireTick} + projectile.flightTicks <= std::uint64_t{m_tick} + 1) {
+                m_projectiles.kill(id);
+            }
+        });
     }
 
 }

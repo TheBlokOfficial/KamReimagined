@@ -381,9 +381,11 @@ namespace kr::sim {
 
         // Before everything else (ADR-0011 pkt 2), so a hit's outcome in this tick does not depend on slots.
         regenerateHitPoints();
-        // Groups, then units (ADR-0002 point 2, phases 4-5, ADR-0009 pkt 4), then commands last (phase 8).
+        // Groups, then units (ADR-0002 point 2, phases 4-5, ADR-0009 pkt 4), projectiles after the units
+        // fired this tick (ADR-0011 pkt 2, phase 7), then commands last (phase 8).
         updateGroups();
         updateUnits();
+        updateProjectiles();
         TerrainDirty dirty;
         for (const IssuedCommand& issued : m_pending) {
             std::visit(
