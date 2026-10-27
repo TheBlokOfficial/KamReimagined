@@ -101,8 +101,8 @@ o rozłącznych plikach: C2a–C2b obok C1a–C1b, C5a i C12a po C1b, C8a po C0b
 
 Faza 0 („pierwszy obraz z gry”: teren z oryginalnej mapy z naszych paczek zasobów) spełniona w sesji 6.
 
-Ostatni przegląd kodu: `b418680` (sesja 37, przed trybem `standard2`; po sesji 38 bez przeglądu: +1259/−60 linii
-w `src` i `tests`). Sesja przeglądowa obejmuje `b418680..main`
+Ostatni przegląd kodu: `c45fb84` (sesja 45; walka C0a–C8a, C12a–C12b; poprawki z przeglądu częściowo otwarte, lista
+w [raporcie sesji 45](sessions/2026-10-27-combat-review.md)). Sesja przeglądowa obejmuje `c45fb84..main`
 i na końcu przesuwa ten znacznik (kontrakt, Pipeline).
 
 | Obszar | Co działa | Dokumenty |
