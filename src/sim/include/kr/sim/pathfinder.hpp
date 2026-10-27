@@ -2,6 +2,7 @@
 
 #include <kr/data/movement_rules.hpp>
 #include <kr/sim/direction.hpp>
+#include <kr/sim/house_cells.hpp>
 #include <kr/sim/occupancy.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/pool.hpp>
@@ -19,11 +20,20 @@ namespace kr::sim {
 
     // Where a route may end: the tiles whose KaM Remake GetLengthDiag to `target` (max + 0.41 min of the
     // axis distances) is at most distance100 / 100. 0 is the target alone, 100 adds its straight neighbours,
-    // 141 and above its diagonal ones too.
+    // 141 and above its diagonal ones too. A house goal (ADR-0011 pkt 13, combat.md E14) has the house's
+    // cells and its position as `target`: its tiles are those within distance100 / 100 of the nearest cell,
+    // by Euclid.
     struct RouteGoal {
         TilePos target;
         std::int32_t distance100 = 0;
+        HouseCells house = {}; // none for a goal at `target`
     };
+
+    // A house goal's test, for the route and the walk alike: exact, in squares, no rounding.
+    [[nodiscard]] constexpr bool houseGoalReached(TilePos tile, const RouteGoal& goal) noexcept {
+        const std::int64_t distance = goal.distance100;
+        return 10000 * nearestCellDistance2(tile, goal.house) <= distance * distance;
+    }
 
     // GetLengthDiag(a, b) x 100, exact in integers.
     [[nodiscard]] constexpr std::int32_t diagLength100(TilePos a, TilePos b) noexcept {
@@ -35,6 +45,9 @@ namespace kr::sim {
     // The A* goal test (KaM Remake DestinationReached): no rounding, so at distance 1 a route ends on a
     // straight neighbour of the target.
     [[nodiscard]] constexpr bool routeGoalReached(TilePos tile, const RouteGoal& goal) noexcept {
+        if (goal.house.count != 0) {
+            return houseGoalReached(tile, goal);
+        }
         return diagLength100(tile, goal.target) <= goal.distance100;
     }
 
@@ -42,6 +55,9 @@ namespace kr::sim {
     // first, so at distance 1 a walk also ends on a diagonal neighbour (Round(1.41) = 1). Both tests are kept
     // on purpose (movement review H5).
     [[nodiscard]] constexpr bool walkGoalReached(TilePos tile, const RouteGoal& goal) noexcept {
+        if (goal.house.count != 0) {
+            return houseGoalReached(tile, goal);
+        }
         const std::int32_t length = diagLength100(tile, goal.target);
         std::int32_t rounded = length / 100;
         const std::int32_t rest = length % 100;
@@ -120,7 +136,8 @@ namespace kr::sim {
         // empty. Steps cost pathCost straight / diagonal, +unit for entering a tile held by a unit that is
         // not walking, +locked more with `avoidLocked` when that unit is busy; the target tile itself never
         // gets a penalty. Of the goal tiles the route ends on the
-        // one with the least cost plus octile estimate to the target, as KaM Remake's A* does. Ties: straight
+        // one with the least cost plus octile estimate to the target (to the nearest cell for a house goal),
+        // as KaM Remake's A* does. Ties: straight
         // steps first, diagonals at the end of the route (ADR-0009 pkt 8).
         [[nodiscard]] std::optional<Route> findRoute(const PathView& view, const RouteQuery& query);
 

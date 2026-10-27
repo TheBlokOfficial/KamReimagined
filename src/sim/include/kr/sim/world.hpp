@@ -147,7 +147,19 @@ namespace kr::sim {
         // update. Returns false and changes nothing for an id that is not alive, a distance outside
         // [0, WalkAction::kMaxDistance100], a target outside WalkAction::targetInBounds() or a goal with no
         // route (no path costs, another WalkConnect area).
+        // A goal with house cells only through the house overload, which keeps the house in the walk.
         bool walkUnitTo(EntityId<Unit> id, RouteGoal goal);
+        // walkUnitTo() the house goal of houseGoal(); false also for a house that does not resolve.
+        bool walkUnitTo(EntityId<Unit> id, EntityId<House> house, std::int32_t distance100);
+        // KaM Remake's AbandonWalk (ADR-0011 pkt 13): replaces a living unit's walk with an
+        // AbandonWalkAction, which finishes the current step and stands on its tile, at once when on a node.
+        // Returns false and changes nothing for a unit that does not walk, is pushed or has an agreed
+        // exchange.
+        bool abandonWalk(EntityId<Unit> id);
+        // The route goal of a walk to `house` within distance100 / 100 of its nearest cell (ADR-0011 pkt
+        // 13); none for an id that does not resolve.
+        [[nodiscard]] std::optional<RouteGoal> houseGoal(EntityId<House> house,
+                                                         std::int32_t distance100) const;
         // KaM Remake GetClosestTile, where an order to an unwalkable or taken tile leads (ADR-0009 pkt 6):
         // the first of UnitDefinitions::walk.closestTileDepth spiral tiles around `target` that is passable
         // for the unit's type, in the WalkConnect area of the tile walkUnitTo() starts from and free of other
@@ -397,6 +409,11 @@ namespace kr::sim {
         planRoute(const Unit& unit, TilePos from, RouteGoal goal, bool avoidLocked = false);
         // Replaces the walk's route with one from the unit's tile to its new goal; false without a route.
         [[nodiscard]] bool takeNewGoal(const Unit& unit, WalkAction& walk);
+        // walkUnitTo() without the goal checks; `house` is the walk's house, empty for a tile goal.
+        [[nodiscard]] bool startWalkTo(EntityId<Unit> id, const RouteGoal& goal, EntityId<House> house);
+        // The walk's goal for a new route or the end test: the house's cells for a walk to a house that
+        // still resolves, else the target, or the route's end for a walk without a goal.
+        [[nodiscard]] RouteGoal routeGoalOf(const Unit& unit, const WalkAction& walk) const;
 
         // Interactions at a held tile (unit_interaction.cpp, ADR-0009 pkt 3, movement review §5.1).
         struct InteractionContext;

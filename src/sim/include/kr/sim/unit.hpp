@@ -18,6 +18,7 @@
 namespace kr::sim {
 
     struct Group;
+    struct House;
 
     // Id of a data::UnitTypeDefinition (units.json); saved in game state, so ids never change.
     enum class UnitType : std::uint8_t {};
@@ -142,6 +143,9 @@ namespace kr::sim {
         // left of the route (KaM Remake CheckWalkComplete).
         TilePos target;
         std::int32_t distance100 = kNoGoal;
+        // A walk to a house (ADR-0011 pkt 13): the goal is the house's cells, `target` its position, so a
+        // new route on the way keeps them (World::routeGoalOf). World checks on load that the house exists.
+        EntityId<House> house = {};
         // A goal ordered during the walk (KaM Remake fNewWalkTo): the route to it is planned on the next node
         // (World::takeNewGoal). newDistance100 is kNoGoal, and newTarget zero, when none is pending.
         TilePos newTarget = {};
@@ -171,6 +175,7 @@ namespace kr::sim {
             ar.value(self.target.x);
             ar.value(self.target.y);
             ar.value(self.distance100);
+            EntityId<House>::visit(ar, self.house);
             ar.value(self.newTarget.x);
             ar.value(self.newTarget.y);
             ar.value(self.newDistance100);
@@ -181,6 +186,7 @@ namespace kr::sim {
             if constexpr (Ar::kLoading) {
                 ar.check(self.distance100 >= kNoGoal && self.distance100 <= kMaxDistance100);
                 ar.check(self.distance100 == kNoGoal || targetInBounds(self.target));
+                ar.check(self.house.empty() || self.distance100 != kNoGoal);
                 ar.check(self.newDistance100 >= kNoGoal && self.newDistance100 <= kMaxDistance100);
                 ar.check(self.newDistance100 == kNoGoal ? self.newTarget == TilePos{}
                                                         : targetInBounds(self.newTarget));
@@ -241,7 +247,15 @@ namespace kr::sim {
         }
     };
 
-    using UnitAction = std::variant<StayAction, WalkAction, SteerAction, FightAction>;
+    // A walk given up (KaM Remake TKMUnitActionAbandonWalk, ADR-0011 pkt 13): the unit finishes the step it
+    // is on and ends standing on its next tile. The step itself lives in Unit, so the action holds nothing.
+    struct AbandonWalkAction {
+        friend bool operator==(const AbandonWalkAction&, const AbandonWalkAction&) = default;
+        template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
+    };
+
+    // Saved by alternative index, so alternatives are only ever appended.
+    using UnitAction = std::variant<StayAction, WalkAction, SteerAction, FightAction, AbandonWalkAction>;
 
     struct NoTask {
         friend bool operator==(const NoTask&, const NoTask&) = default;
@@ -346,6 +360,9 @@ namespace kr::sim {
     }
     [[nodiscard]] constexpr data::UnitAction animationOf(const FightAction& /*action*/) noexcept {
         return data::UnitAction::Work;
+    }
+    [[nodiscard]] constexpr data::UnitAction animationOf(const AbandonWalkAction& /*action*/) noexcept {
+        return data::UnitAction::Walk;
     }
     [[nodiscard]] inline data::UnitAction animationOf(const UnitAction& action) noexcept {
         return std::visit([](const auto& a) { return animationOf(a); }, action);

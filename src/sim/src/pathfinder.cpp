@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <span>
 #include <variant>
 
 namespace kr::sim {
@@ -130,17 +133,34 @@ namespace kr::sim {
         if (area == kNoArea) {
             return std::nullopt;
         }
+        // A house goal needs no heuristic of its own (ADR-0011 pkt 13 gives one for a forward search): h is
+        // the estimate to the start whatever the goal, so only the seeds and their keys change. Its seeds
+        // are the squares round its cells in plan order; a tile in two squares seeds once, by the stamp.
         const TilePos target = query.goal.target;
+        const HouseCells& cells = query.goal.house;
+        const auto seedOf = [&](TilePos tile) {
+            std::int64_t seed = cells.count == 0 ? estimate(view.costs, tile, target)
+                                                 : std::numeric_limits<std::int64_t>::max();
+            for (std::size_t i = 0; i < cells.count; ++i) {
+                seed = std::min(seed, estimate(view.costs, tile, cells.tiles[i]));
+            }
+            return seed;
+        };
+        const std::span<const TilePos> centres =
+            cells.count == 0 ? std::span<const TilePos>(&target, 1)
+                             : std::span<const TilePos>(cells.tiles.data(), cells.count);
         const std::int32_t radius = query.goal.distance100 / 100;
-        for (std::int32_t y = std::max(target.y - radius, 0);
-             y <= std::min(target.y + radius, grid.height - 1); ++y) {
-            for (std::int32_t x = std::max(target.x - radius, 0);
-                 x <= std::min(target.x + radius, grid.width - 1); ++x) {
-                const TilePos tile{x, y};
-                if (routeGoalReached(tile, query.goal) &&
-                    map.walkConnectAt(x, y, query.passability) == area) {
-                    push(grid.index(tile), estimate(view.costs, tile, target),
-                         estimate(view.costs, tile, query.from), kGoalTile);
+        for (const TilePos centre : centres) {
+            for (std::int32_t y = std::max(centre.y - radius, 0);
+                 y <= std::min(centre.y + radius, grid.height - 1); ++y) {
+                for (std::int32_t x = std::max(centre.x - radius, 0);
+                     x <= std::min(centre.x + radius, grid.width - 1); ++x) {
+                    const TilePos tile{x, y};
+                    const std::uint32_t index = grid.index(tile);
+                    if (m_stamp[index] != m_generation && routeGoalReached(tile, query.goal) &&
+                        map.walkConnectAt(x, y, query.passability) == area) {
+                        push(index, seedOf(tile), estimate(view.costs, tile, query.from), kGoalTile);
+                    }
                 }
             }
         }
@@ -194,7 +214,7 @@ namespace kr::sim {
             tile = neighbour(tile, direction);
         }
         // The end tile's seed is not walked.
-        route.cost = m_cost[start] - estimate(view.costs, tile, target);
+        route.cost = m_cost[start] - seedOf(tile);
         return route;
     }
 

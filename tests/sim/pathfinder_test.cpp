@@ -3,6 +3,7 @@
 
 #include "archive_helpers.hpp"
 
+#include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -248,6 +249,40 @@ TEST_CASE("A goal with a distance ends A* on a straight neighbour at d = 1 (T7)"
     CHECK_FALSE(fixture.find({2, 2}, near).has_value());
     CHECK(fixture.pathfinder.lastExpanded() == 0);
     CHECK(fixture.find({8, 7}, near).has_value());
+}
+
+TEST_CASE("A house goal ends A* within its distance of the nearest cell (ADR-0011 pkt 13)",
+          "[sim][pathfinder]") {
+    // A 3 x 3 house at (10, 10): cells x 8..10, y 8..10, walled as a house's tiles are.
+    kr::data::HousePlan plan{};
+    for (std::size_t row = 1; row < 4; ++row) {
+        for (std::size_t column = 0; column < 3; ++column) {
+            plan[row][column] = kr::data::HousePlanTile::House;
+        }
+    }
+    const RouteGoal house{
+        .target = {10, 10}, .distance100 = 100, .house = kr::sim::houseCells(plan, {10, 10})};
+    REQUIRE(house.house.count == 9);
+    // Euclid, no rounding: 1 straight from a cell reaches it, 1.41 diagonal does not.
+    CHECK(kr::sim::routeGoalReached({7, 9}, house));
+    CHECK_FALSE(kr::sim::routeGoalReached({7, 7}, house));
+    CHECK_FALSE(kr::sim::walkGoalReached({7, 7}, house));
+
+    Fixture fixture;
+    for (std::int32_t y = 8; y <= 10; ++y) {
+        for (std::int32_t x = 8; x <= 10; ++x) {
+            fixture.terrain.setTileObject(x, y, kWall);
+        }
+    }
+    const auto straight = fixture.find({2, 9}, house);
+    REQUIRE(straight.has_value());
+    CHECK(endOf(*straight) == TilePos{7, 9});
+    CHECK(straight->cost == 50);
+
+    const auto corner = fixture.find({2, 2}, house);
+    REQUIRE(corner.has_value());
+    CHECK(kr::sim::nearestCellDistance2(endOf(*corner), house.house) == 1);
+    CHECK(corner->cost == 80);
 }
 
 namespace {

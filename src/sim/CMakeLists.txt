@@ -1,6 +1,7 @@
 kr_add_module(sim
         DEPS core data
         SOURCES
+        src/abandon_walk.cpp
         src/animal_steer.cpp
         src/combat_detect.cpp
         src/combat_fight.cpp
