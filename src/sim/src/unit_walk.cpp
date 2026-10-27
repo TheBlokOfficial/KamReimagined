@@ -243,6 +243,7 @@ namespace kr::sim {
         if (!enemy) {
             return false;
         }
+        notePickedFight(unit, *enemy);
         fightEnemy(id, unit, *enemy, combat);
         return true;
     }

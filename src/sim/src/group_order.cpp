@@ -1,5 +1,6 @@
 #include <kr/sim/flow_field.hpp>
 #include <kr/sim/formation_assignment.hpp>
+#include <kr/sim/group_combat.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
@@ -119,11 +120,6 @@ namespace kr::sim {
                         firstTick + gap * static_cast<std::uint32_t>(rows[i] - first);
                 }
             }
-        }
-
-        // Combat hook (ADR-0009 pkt 7): no group fights before the fight ADR.
-        [[nodiscard]] bool groupInFight(const Group& /*group*/) noexcept {
-            return false;
         }
 
     }
@@ -254,7 +250,7 @@ namespace kr::sim {
                 m_unitDefinitions.types.types[static_cast<std::size_t>(leader->type)].groupType;
             ranged = groupType == data::UnitGroupType::Ranged;
         }
-        return {.ranged = ranged, .inFight = groupInFight(*group), .blockPlayerOrders = false};
+        return {.ranged = ranged, .inFight = groupInFight(*this, *group), .blockPlayerOrders = false};
     }
 
     bool World::mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept {
@@ -561,8 +557,13 @@ namespace kr::sim {
             if (!takeOrders) {
                 updateFlowGroup(id, group, flowDiagonals);
             }
-            // A fighting group keeps its formation where the fight put it.
-            if (every != 0 && age % every == 0 && !groupInFight(group)) {
+            // A fighting group keeps its formation where the fight put it; a ranged one only while every
+            // member fights (combat.md E12).
+            const auto fighting = [&] {
+                return isRangedGroup(*this, group) ? allMembersInFight(*this, group)
+                                                   : groupInFight(*this, group);
+            };
+            if (every != 0 && age % every == 0 && !fighting()) {
                 if (takeOrders) {
                     checkOrderDone(group);
                 } else {
@@ -578,10 +579,6 @@ namespace kr::sim {
                 }
             }
         });
-    }
-
-    // Combat hook: the fight ADR finds attackers and enemies in reach here.
-    void World::checkForFight(Group& /*group*/) {
     }
 
     void World::checkOrderDone(Group& group) {

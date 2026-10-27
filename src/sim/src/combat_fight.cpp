@@ -159,6 +159,7 @@ namespace kr::sim {
                 endFight(unit);
                 return;
             }
+            notePickedFight(unit, *enemy);
             fight.locked = true;
             fight.opponent = *enemy;
             fight.delay = FightAction::kNoDelay;

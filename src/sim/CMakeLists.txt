@@ -9,6 +9,7 @@ kr_add_module(sim
         src/flow_phase.cpp
         src/command_codec.cpp
         src/formation_assignment.cpp
+        src/group_combat.cpp
         src/group_lanes.cpp
         src/group_order.cpp
         src/group_order_gate.cpp

@@ -227,6 +227,52 @@ TEST_CASE("FightAction load rejects a delay or vertex kind out of range", "[sim]
     CHECK(loads(FightAction{.vertexKind = 3}) == kr::core::ReadError::InvalidValue);
 }
 
+// ADR-0011 pkt 1 and 11, deviation #22: the offenders and the grace of the prune are saved; a load rejects
+// a duplicate offender.
+TEST_CASE("Group offenders and pruneGrace survive a save; a duplicate is rejected", "[sim][combat][save]") {
+    kr::sim::Group saved;
+    saved.offenders = {EntityId<Unit>{.slot = 4, .generation = 2},
+                       EntityId<Unit>{.slot = 3, .generation = 1}};
+    saved.pruneGrace = true;
+    kr::sim::Group loaded;
+    REQUIRE(loadState(saveState(saved), loaded) == kr::core::ReadError::None);
+    CHECK(loaded == saved);
+    CHECK(hashOfState(loaded) == hashOfState(saved));
+
+    saved.offenders.push_back(EntityId<Unit>{.slot = 4, .generation = 2});
+    kr::sim::Group duplicate;
+    CHECK(loadState(saveState(saved), duplicate) == kr::core::ReadError::InvalidValue);
+}
+
+// ADR-0011 pkt 11 (G §4.2): each side of a fight puts the enemy it picked on its group's offenders, and a
+// save in the fight runs on like the original.
+TEST_CASE("World groups in a melee fight note their offenders and keep them through a save",
+          "[sim][combat][save]") {
+    World original = battle();
+    const auto offendersOf = [](const World& world, TilePos tile) {
+        const Unit* unit = world.units().get(world.unitAt(tile));
+        REQUIRE(unit != nullptr);
+        return world.groups().get(unit->group)->offenders;
+    };
+    bool fighting = false;
+    for (int i = 0; i < 60 && !fighting; ++i) {
+        original.tick();
+        fighting = fightOf(original, {5, 5}) != nullptr && fightOf(original, {6, 5}) != nullptr;
+    }
+    REQUIRE(fighting);
+    CHECK(offendersOf(original, {5, 5}) == std::vector{original.unitAt({6, 5})});
+    CHECK(offendersOf(original, {6, 5}) == std::vector{original.unitAt({5, 5})});
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(original), loaded) == kr::core::ReadError::None);
+    REQUIRE(hashOfState(loaded) == hashOfState(original));
+    CHECK(offendersOf(loaded, {5, 5}) == offendersOf(original, {5, 5}));
+    for (int i = 0; i < 150; ++i) {
+        original.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(original));
+    }
+}
+
 // combat.md E6 C22, C24, combat-fight.md §6: Militia against defence 1/2/3, face to face (x1), from the side
 // (x3) and from behind (x5, both facing the same way).
 TEST_CASE("meleeDamage multiplies a strike from behind by five", "[sim][combat]") {
