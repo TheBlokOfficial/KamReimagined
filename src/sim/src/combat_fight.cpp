@@ -89,6 +89,10 @@ namespace kr::sim {
         if (victim == nullptr) {
             return;
         }
+        // KaM Remake DoSetAttackingUnit: the group's help keeps a member on the enemy it fought.
+        if (auto* order = std::get_if<MemberOrderTask>(&unit.task)) {
+            order->attackingUnit = enemyId;
+        }
         unit.direction = directionTowards(positionF(unit), positionF(*victim), unit.direction);
         releaseFightVertex(unit);
         unit.action = FightAction{.opponent = enemyId};

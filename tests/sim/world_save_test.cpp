@@ -174,6 +174,9 @@ namespace {
         SaveVersion{6, 0xF5EC'D67F'C9DA'C48FULL}, // StayAction anim, animate (ADR-0011 pkt 1, 15)
         SaveVersion{7, 0x8537'FB9E'2208'3DBEULL}, // FightAction (ADR-0011 pkt 1, 5)
         SaveVersion{8, 0xA679'D6AE'139E'61CEULL}, // Group offenders, pruneGrace (ADR-0011 pkt 11)
+        // Version 9 comes with the attack orders (C5a), merged before this row.
+        SaveVersion{
+            10, 0x2D73'C375'E4DF'02B2ULL}, // MemberOrderTask Fight, forced, attackingUnit (ADR-0011 pkt 11)
     };
 }
 

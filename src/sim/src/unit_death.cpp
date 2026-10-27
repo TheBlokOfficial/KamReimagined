@@ -159,11 +159,8 @@ namespace kr::sim {
         group->unitsPerRow =
             static_cast<std::uint8_t>(std::clamp<std::size_t>(group->unitsPerRow, std::size_t{1}, rows));
         if (repeatAfterMemberDied(groupOrderContext(groupId))) {
-            // KaM Remake OrderRepeat(False): a standing group halts on its last order tile, a walking one
-            // repeats its walk; both reassign the slots.
-            const GroupOrderKind kind =
-                group->order == GroupOrder::None ? GroupOrderKind::Halt : group->orderKind;
-            issueGroupWalk(*group, group->orderTile, std::nullopt, kind);
+            // KaM Remake OrderRepeat(False) (S21): both orders reassign the slots.
+            orderRepeat(*group, false);
         } else {
             groupMembersChanged(*group);
             if (!isFlowMode(m_movementMode)) {

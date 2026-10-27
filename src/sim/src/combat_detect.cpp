@@ -91,8 +91,9 @@ namespace kr::sim {
                                             core::RandomStream& rng) {
         static_assert(kRandomTargets, "findEnemy has no nearest-target branch (S8)");
         const Unit* seeker = world.units().get(seekerId);
+        const auto* order = seeker == nullptr ? nullptr : std::get_if<MemberOrderTask>(&seeker->task);
         if (seeker == nullptr || goneOrDying(world, seekerId, *seeker) ||
-            !canInterruptAction(world, *seeker, false)) {
+            !canInterruptAction(world, *seeker, order != nullptr && order->forced)) {
             return std::nullopt;
         }
         const bool ranged = isRangedUnit(world, *seeker);
@@ -156,6 +157,13 @@ namespace kr::sim {
             return std::nullopt;
         }
         return pool[static_cast<std::size_t>(rng.below(static_cast<std::int32_t>(pool.size())))];
+    }
+
+    bool withinRangedRange(const World& world, const Unit& unit, TilePos tile) noexcept {
+        const data::RangedRules& shot = world.unitDefinitions().combat.ranged;
+        const std::int64_t squared =
+            distanceSquared(Fixed::fromInt(tile.x - unit.next.x), Fixed::fromInt(tile.y - unit.next.y));
+        return atLeastRange(squared, shot.minRange100) && withinRange(squared, shot.maxRange100);
     }
 
     bool enemyCheckDue(std::uint32_t tick, EntityId<Unit> id, std::uint32_t every) noexcept {
