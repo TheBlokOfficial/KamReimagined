@@ -157,6 +157,7 @@ kr_add_tests(game
         game/group_panel_test.cpp
         game/group_panel_spec_test.cpp
         game/unit_pick_test.cpp
+        game/projectile_sprites_test.cpp
         game/unit_sprites_test.cpp)
 target_compile_definitions(kr_game_tests PRIVATE
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"

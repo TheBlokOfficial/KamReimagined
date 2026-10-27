@@ -65,7 +65,8 @@ namespace kr::sim {
         const std::size_t slots = projectiles.slotCount();
         generation.assign(slots, 0);
         type.resize(slots, data::ProjectileKind::Arrow);
-        for (auto* values : {&startX, &startY, &endX, &endY, &arc, &progress}) {
+        for (auto* values : {&startX, &startY, &endX, &endY, &arc, &progress, &fromX, &fromY, &targetX,
+                             &targetY, &travelled}) {
             values->resize(slots, 0);
         }
         projectiles.forEach([&](EntityId<Projectile> id, const Projectile& projectile) {
@@ -85,6 +86,12 @@ namespace kr::sim {
                                  : static_cast<std::int32_t>(std::min<std::int64_t>(
                                        elapsed * projectile.speed.raw() * core::Fixed::kOneRaw / length,
                                        core::Fixed::kOneRaw));
+            fromX[slot] = projectile.from.x.raw();
+            fromY[slot] = projectile.from.y.raw();
+            targetX[slot] = projectile.target.x.raw();
+            targetY[slot] = projectile.target.y.raw();
+            travelled[slot] = static_cast<std::int32_t>(std::clamp<std::int64_t>(
+                elapsed * projectile.speed.raw(), 0, std::max(length, std::int64_t{0})));
         });
     }
 

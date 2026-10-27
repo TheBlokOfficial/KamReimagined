@@ -65,6 +65,12 @@ namespace kr::sim {
         std::vector<std::int32_t> endY;
         std::vector<std::int32_t> arc;      // raw core::Fixed
         std::vector<std::int32_t> progress; // raw core::Fixed: elapsed * speed / length, at most 1
+        // The shot's own tile positions (no terrain height, no start offset): the sort key of the drawing.
+        std::vector<std::int32_t> fromX; // raw core::Fixed, tiles
+        std::vector<std::int32_t> fromY;
+        std::vector<std::int32_t> targetX;
+        std::vector<std::int32_t> targetY;
+        std::vector<std::int32_t> travelled; // raw core::Fixed, screen tiles: elapsed * speed, at most length
 
         [[nodiscard]] std::size_t size() const noexcept { return generation.size(); }
 
