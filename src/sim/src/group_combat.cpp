@@ -40,7 +40,9 @@ namespace kr::sim {
                 const Unit* unit = units.get(id);
                 return unit != nullptr && !isRangedUnit(world, *unit);
             };
-            bool forgetMinors = !isRangedGroup(world, group) && std::ranges::any_of(group.offenders, meleeOffender);
+            // Decided on the whole list, the dying included, as in KaM Remake.
+            bool forgetMinors =
+                !isRangedGroup(world, group) && std::ranges::any_of(group.offenders, meleeOffender);
             // In member order, so the result never depends on where the units lie in memory.
             std::vector<EntityId<Unit>> keptRanged;
             std::vector<EntityId<Group>> keptGroups;
@@ -57,28 +59,29 @@ namespace kr::sim {
                     keptGroups.push_back(units.get(opponent)->group);
                 }
             }
-            if (forgetMinors && keptGroups.empty()) {
+            const bool hadOffenders = !group.offenders.empty();
+            // Stable, as the order of the offenders decides the ranged help (C4b).
+            std::erase_if(group.offenders, [&](EntityId<Unit> id) {
+                const Unit* offender = units.get(id);
+                return offender == nullptr || !units.isAlive(id) || isDeadOrDying(*offender) ||
+                       !isEnemy(world, group.owner, offender->owner);
+            });
+            if (forgetMinors && keptGroups.empty() && !group.offenders.empty()) {
                 // #22: the first check without a fighting member keeps the minors; the second forgets them.
                 group.pruneGrace = !group.pruneGrace;
                 forgetMinors = !group.pruneGrace;
             } else {
                 group.pruneGrace = false;
             }
-            const bool hadOffenders = !group.offenders.empty();
-            std::erase_if(group.offenders, [&](EntityId<Unit> id) {
-                const Unit* offender = units.get(id);
-                if (offender == nullptr || !units.isAlive(id) || isDeadOrDying(*offender) ||
-                    !isEnemy(world, group.owner, offender->owner)) {
-                    return true;
-                }
-                if (!forgetMinors) {
-                    return false;
-                }
-                if (isRangedUnit(world, *offender)) {
-                    return std::ranges::find(keptRanged, id) == keptRanged.end();
-                }
-                return std::ranges::find(keptGroups, offender->group) == keptGroups.end();
-            });
+            if (forgetMinors) {
+                std::erase_if(group.offenders, [&](EntityId<Unit> id) {
+                    const Unit& offender = *units.get(id);
+                    if (isRangedUnit(world, offender)) {
+                        return std::ranges::find(keptRanged, id) == keptRanged.end();
+                    }
+                    return std::ranges::find(keptGroups, offender.group) == keptGroups.end();
+                });
+            }
             return hadOffenders && group.offenders.empty();
         }
 
@@ -113,8 +116,8 @@ namespace kr::sim {
         Group* group = m_groups.get(unit.group);
         const Unit* enemy = m_units.get(enemyId);
         if (group == nullptr || enemy == nullptr || !isWarrior(*this, *enemy) ||
-            group->offenders.size() >= Group::kMaxOffenders || std::ranges::find(group->offenders, enemyId) !=
-                                                                    group->offenders.end()) {
+            group->offenders.size() >= Group::kMaxOffenders ||
+            std::ranges::find(group->offenders, enemyId) != group->offenders.end()) {
             return;
         }
         group->offenders.push_back(enemyId);

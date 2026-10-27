@@ -560,7 +560,8 @@ namespace kr::sim {
             // A fighting group keeps its formation where the fight put it; a ranged one only while every
             // member fights (combat.md E12).
             const auto fighting = [&] {
-                return isRangedGroup(*this, group) ? allMembersInFight(*this, group) : groupInFight(*this, group);
+                return isRangedGroup(*this, group) ? allMembersInFight(*this, group)
+                                                   : groupInFight(*this, group);
             };
             if (every != 0 && age % every == 0 && !fighting()) {
                 if (takeOrders) {

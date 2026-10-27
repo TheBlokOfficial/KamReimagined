@@ -305,7 +305,9 @@ namespace kr::sim {
                                                          .flowBestPotential = 0,
                                                          .flowBestTick = 0,
                                                          .flowStartMin = {},
-                                                         .flowStartMax = {}});
+                                                         .flowStartMax = {},
+                                                         .offenders = {},
+                                                         .pruneGrace = false});
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {

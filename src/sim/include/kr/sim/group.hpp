@@ -177,7 +177,8 @@ namespace kr::sim {
             ar.value(self.flowStartMax.y);
             ar.check(self.flowStartMin.x <= self.flowStartMax.x &&
                      self.flowStartMin.y <= self.flowStartMax.y);
-            // ADR-0011 pkt 1: a duplicate is rejected; a dead or freed offender is not, as the prune drops it.
+            // ADR-0011 pkt 1: a duplicate is rejected; a dead or freed offender is not, as the prune drops
+            // it.
             auto offenders = static_cast<std::uint32_t>(self.offenders.size());
             ar.count(offenders, kMaxOffenders);
             if constexpr (Ar::kLoading) {

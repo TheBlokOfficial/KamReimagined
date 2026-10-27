@@ -173,6 +173,7 @@ namespace {
         SaveVersion{5, 0x8596'AD78'7381'2FB3ULL}, // hpRegenFrom, DieTask (ADR-0011 pkt 9-10)
         SaveVersion{6, 0xF5EC'D67F'C9DA'C48FULL}, // StayAction anim, animate (ADR-0011 pkt 1, 15)
         SaveVersion{7, 0x8537'FB9E'2208'3DBEULL}, // FightAction (ADR-0011 pkt 1, 5)
+        SaveVersion{8, 0xA679'D6AE'139E'61CEULL}, // Group offenders, pruneGrace (ADR-0011 pkt 11)
     };
 }
 
