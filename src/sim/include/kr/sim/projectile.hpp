@@ -15,8 +15,8 @@ namespace kr::sim {
 
     // A shot in flight (ADR-0011 pkt 1, 7-8, combat.md E1). Enters the world only through
     // World::fireProjectile. Positions are in tiles; the screen points are tiles with the terrain height
-    // taken off y. The aim sets `from`, `target`, `speed` and `arc`; the flight fields (`length`,
-    // `flightTicks`, the screen points) belong to the flight (ADR-0011 pkt 8) and stay 0 until it comes.
+    // taken off y. The aim sets `from`, `target`, `speed` and `arc`, the flight (ADR-0011 pkt 8) `length`,
+    // `flightTicks` and the screen points; the shot lands in tick fireTick + flightTicks - 1.
     struct Projectile {
         data::ProjectileKind type = data::ProjectileKind::Arrow;
         EntityId<Unit> shooter; // may be gone by the landing

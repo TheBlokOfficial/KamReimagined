@@ -121,6 +121,15 @@ namespace {
         return battle;
     }
 
+    // Ticks until the shot is gone and returns the tick it went in, its landing tick (ADR-0011 pkt 8).
+    std::uint32_t landingTick(World& world, EntityId<Projectile> id) {
+        for (int tick = 0; tick < 100 && world.projectiles().get(id) != nullptr; ++tick) {
+            world.tick();
+        }
+        REQUIRE(world.projectiles().get(id) == nullptr);
+        return world.tickCount();
+    }
+
 }
 
 // combat.md E8 C33, C34: a standing target is hit within the +-0.26 jitter square; a nearer one gets the
@@ -191,4 +200,35 @@ TEST_CASE("The same seed and shots give the same projectiles and hash", "[sim][p
     const std::uint64_t before = stateHash(world);
     REQUIRE_FALSE(world.fireProjectile(shooter, target, kArrow).empty());
     CHECK(stateHash(world) != before);
+}
+
+// ADR-0011 pkt 8: the flight is state, so a loaded world lands the shot in the tick the saved one does.
+TEST_CASE("A shot in flight lands in the same tick after saveWorld and loadWorld",
+          "[sim][projectile][save]") {
+    Battle state = battle();
+    const Projectile shot = fired(state.world, state.atUnit);
+    REQUIRE(shot.flightTicks > 2);
+    const std::uint32_t landing = shot.fireTick + shot.flightTicks - 1;
+    REQUIRE(landing > state.world.tickCount());
+
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(state.world), loaded) == ReadError::None);
+    CHECK(landingTick(state.world, state.atUnit) == landing);
+    CHECK(landingTick(loaded, state.atUnit) == landing);
+    CHECK(stateHash(loaded) == stateHash(state.world));
+}
+
+TEST_CASE("The same seed and shots give the same hash in every tick of the flight",
+          "[sim][projectile][determinism]") {
+    Battle first = battle();
+    Battle second = battle();
+    REQUIRE(fired(first.world, first.atUnit).flightTicks > 2);
+    for (int tick = 0; tick < 100 && first.world.projectiles().size() > 0; ++tick) {
+        first.world.tick();
+        second.world.tick();
+        INFO("tick " << first.world.tickCount());
+        CHECK(stateHash(first.world) == stateHash(second.world));
+        CHECK(first.world.projectiles().size() == second.world.projectiles().size());
+    }
+    CHECK(first.world.projectiles().size() == 0);
 }
