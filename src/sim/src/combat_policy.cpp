@@ -36,6 +36,10 @@ namespace kr::sim {
     }
 
     bool canInterruptAction(const World& world, const Unit& unit, bool forced) noexcept {
+        // An abandoned walk is not locked, but holds its step until it ends (combat.md E14).
+        if (std::holds_alternative<AbandonWalkAction>(unit.action)) {
+            return !unit.isStepping();
+        }
         return !unit.isBusy() || (forced && isRangedUnit(world, unit));
     }
 

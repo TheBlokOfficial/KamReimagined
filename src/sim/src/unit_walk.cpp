@@ -233,6 +233,10 @@ namespace kr::sim {
             }
         } else if (auto* fight = std::get_if<FightAction>(&unit.action)) {
             updateFight(id, unit, *fight, combat);
+        } else if (std::holds_alternative<AbandonWalkAction>(unit.action) && !unit.isStepping()) {
+            // The arrival above has made the step's tile the unit's, so it stands in the tick it gets there.
+            unit.action = StayAction{};
+            stand(unit);
         }
 
         // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame. An

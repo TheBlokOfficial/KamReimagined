@@ -178,6 +178,7 @@ namespace {
         SaveVersion{9, 0x4D48'B4D6'DA99'C99AULL}, // projectile pool (ADR-0011 pkt 7)
         SaveVersion{
             10, 0x08E3'B5AD'1E8D'71EEULL}, // MemberOrderTask Fight, forced, attackingUnit (ADR-0011 pkt 11)
+        SaveVersion{12, 0xB99F'B705'98B2'8ED4ULL}, // WalkAction house, AbandonWalkAction (ADR-0011 pkt 13)
     };
 }
 
@@ -348,6 +349,47 @@ TEST_CASE("A walk to a house is saved, loaded and checked against the houses (AD
     const std::uint64_t before = stateHash(target);
     CHECK(kr::sim::loadWorld(noHouse, target) == ReadError::InvalidValue);
     CHECK(stateHash(target) == before);
+}
+
+TEST_CASE("A unit abandoning its walk mid-step is saved and loaded, and stands in the same tick",
+          "[sim][save]") {
+    World original = makeWorld();
+    const EntityId<kr::sim::Unit> soldier = original.insertUnit(kSoldier, 0, {8, 13}, Direction::S, 0);
+    REQUIRE_FALSE(soldier.empty());
+    const std::array route{Direction::E, Direction::E, Direction::E};
+    REQUIRE(original.walkUnit(soldier, route));
+    original.tick();
+    original.tick();
+    const kr::sim::Unit* walker = original.units().get(soldier);
+    REQUIRE(walker != nullptr);
+    REQUIRE(walker->isStepping());
+    const TilePos stepTile = walker->next;
+    REQUIRE(original.abandonWalk(soldier));
+    CHECK_FALSE(original.abandonWalk(soldier)); // no longer a walk
+
+    const auto bytes = kr::sim::saveWorld(original);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+
+    const auto standing = [soldier](const World& world) {
+        const kr::sim::Unit* unit = world.units().get(soldier);
+        REQUIRE(unit != nullptr);
+        return std::holds_alternative<kr::sim::StayAction>(unit->action);
+    };
+    bool stood = false;
+    for (int tick = 0; tick < 30 && !stood; ++tick) {
+        original.tick();
+        loaded.tick();
+        REQUIRE(stateHash(loaded) == stateHash(original));
+        stood = standing(original);
+        CHECK(standing(loaded) == stood);
+    }
+    REQUIRE(stood);
+    const kr::sim::Unit* stopped = loaded.units().get(soldier);
+    CHECK(stopped->tile == stepTile);
+    CHECK_FALSE(stopped->isStepping());
 }
 
 TEST_CASE("The world save layout matches its version", "[sim][save]") {

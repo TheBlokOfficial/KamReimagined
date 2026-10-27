@@ -247,7 +247,15 @@ namespace kr::sim {
         }
     };
 
-    using UnitAction = std::variant<StayAction, WalkAction, SteerAction, FightAction>;
+    // A walk given up (KaM Remake TKMUnitActionAbandonWalk, ADR-0011 pkt 13): the unit finishes the step it
+    // is on and ends standing on its next tile. The step itself lives in Unit, so the action holds nothing.
+    struct AbandonWalkAction {
+        friend bool operator==(const AbandonWalkAction&, const AbandonWalkAction&) = default;
+        template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
+    };
+
+    // Saved by alternative index, so alternatives are only ever appended.
+    using UnitAction = std::variant<StayAction, WalkAction, SteerAction, FightAction, AbandonWalkAction>;
 
     struct NoTask {
         friend bool operator==(const NoTask&, const NoTask&) = default;
@@ -352,6 +360,9 @@ namespace kr::sim {
     }
     [[nodiscard]] constexpr data::UnitAction animationOf(const FightAction& /*action*/) noexcept {
         return data::UnitAction::Work;
+    }
+    [[nodiscard]] constexpr data::UnitAction animationOf(const AbandonWalkAction& /*action*/) noexcept {
+        return data::UnitAction::Walk;
     }
     [[nodiscard]] inline data::UnitAction animationOf(const UnitAction& action) noexcept {
         return std::visit([](const auto& a) { return animationOf(a); }, action);
