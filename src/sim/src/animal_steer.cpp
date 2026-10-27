@@ -156,6 +156,7 @@ namespace kr::sim {
     void World::sweepUnits() {
         m_units.sweep();
         m_groups.sweep();
+        m_projectiles.sweep();
     }
 
 }

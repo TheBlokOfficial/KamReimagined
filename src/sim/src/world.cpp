@@ -206,6 +206,7 @@ namespace kr::sim {
         m_previousSnapshot = {};
         m_currentSnapshot.capture(m_units, kNoInterpolate);
         matchSnapshotSizes();
+        m_projectileSnapshot.capture(m_projectiles, m_tick);
     }
 
     bool World::occupancyMatchesUnits() const {
@@ -413,6 +414,7 @@ namespace kr::sim {
         std::swap(m_previousSnapshot, m_currentSnapshot);
         m_currentSnapshot.capture(m_units, 0);
         matchSnapshotSizes();
+        m_projectileSnapshot.capture(m_projectiles, m_tick);
     }
 
     // The current snapshot only grows (the unit pool never shrinks), so growing the previous one with free
@@ -503,6 +505,16 @@ namespace kr::sim {
                 ar.check(
                     unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_unitDefinitions));
             }
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        Pool<Projectile>::visit(ar, self.m_projectiles);
+        if constexpr (Ar::kLoading) {
+            // elapsed = tick - fireTick is never negative.
+            self.m_projectiles.forEach([&ar, &self](EntityId<Projectile>, const Projectile& projectile) {
+                ar.check(projectile.fireTick <= self.m_tick);
+            });
         }
     }
 

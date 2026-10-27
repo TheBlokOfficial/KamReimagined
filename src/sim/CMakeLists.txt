@@ -17,6 +17,7 @@ kr_add_module(sim
         src/passability.cpp
         src/pathfinder.cpp
         src/placement.cpp
+        src/projectile.cpp
         src/snapshot.cpp
         src/terrain.cpp
         src/terrain_generator.cpp

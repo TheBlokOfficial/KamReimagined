@@ -4,6 +4,7 @@
 #include <kr/data/combat_rules.hpp>
 #include <kr/sim/combat_detect.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/house.hpp>
 #include <kr/sim/unit.hpp>
 
 #include <cstddef>
@@ -23,13 +24,13 @@ namespace kr::sim {
         PositionF from;   // the shooter's PositionF when it fired
         PositionF target; // the landing point
         core::Fixed speed;
-        core::Fixed length;
+        core::Fixed length{};
         // elapsed = tick - fireTick is derived, so the state does not change until the landing (ADR pkt 1).
         std::uint32_t fireTick = 0;
         std::uint16_t flightTicks = 0;
         core::Fixed arc; // drawing only, but drawn from the shot's stream, so it is state
-        PositionF screenStart;
-        PositionF screenEnd;
+        PositionF screenStart{};
+        PositionF screenEnd{};
 
         friend bool operator==(const Projectile&, const Projectile&) = default;
 
@@ -38,6 +39,7 @@ namespace kr::sim {
             ar.check(static_cast<std::size_t>(self.type) < data::kProjectileKindCount);
             EntityId<Unit>::visit(ar, self.shooter);
             ar.value(self.shooterHand);
+            ar.check(self.shooterHand < kMaxPlayers);
             for (auto* point : {&self.from, &self.target, &self.screenStart, &self.screenEnd}) {
                 ar.value(point->x);
                 ar.value(point->y);

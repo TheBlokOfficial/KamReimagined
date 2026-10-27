@@ -15,6 +15,7 @@
 #include <kr/sim/passability.hpp>
 #include <kr/sim/pathfinder.hpp>
 #include <kr/sim/pool.hpp>
+#include <kr/sim/projectile.hpp>
 #include <kr/sim/snapshot.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
@@ -48,6 +49,8 @@ namespace kr::sim {
         // Above one unit per tile of the largest map.
         static constexpr std::uint32_t kMaxUnits = 1U << 18U;
         static constexpr std::uint32_t kMaxGroups = 65535;
+        // Far above the shots in flight at once: a shot lands within seconds (ADR-0011 pkt 1).
+        static constexpr std::uint32_t kMaxProjectiles = 65535;
 
         // One unit of a group for insertGroup(); members face the group's direction.
         struct MemberPlacement {
@@ -123,6 +126,7 @@ namespace kr::sim {
         // Iterated by slot, like houses().
         [[nodiscard]] const Pool<Unit>& units() const noexcept { return m_units; }
         [[nodiscard]] const Pool<Group>& groups() const noexcept { return m_groups; }
+        [[nodiscard]] const Pool<Projectile>& projectiles() const noexcept { return m_projectiles; }
         [[nodiscard]] const UnitOccupancy& occupancy() const noexcept { return m_occupancy; }
         [[nodiscard]] const VertexOccupancy& vertexOccupancy() const noexcept { return m_vertexOccupancy; }
         // The unit holding `tile` (standing on it or stepping onto it); empty for a free tile or one outside
@@ -229,9 +233,24 @@ namespace kr::sim {
         // update. `hand` is the killer's.
         void kill(EntityId<Unit> id, std::uint8_t hand);
 
+        // ADR-0011 pkt 7 (combat.md E8): the only ways a projectile enters the world. Aims a `type` shot from
+        // the shooter's PositionF and adds it as fired this tick, drawing from the new projectile's own
+        // stream: 4 draws at a unit, 5 at a house. At a unit: the predicted, jittered point clamped to the
+        // ranged range, or the target's PositionF when an ally of the shooter holds that tile. At a house: a
+        // random plan tile, jittered, not clamped. The empty id and no projectile for a shooter or target
+        // that does not resolve, a full pool, or no interception time.
+        EntityId<Projectile> fireProjectile(EntityId<Unit> shooter, EntityId<Unit> target,
+                                            data::ProjectileKind type);
+        EntityId<Projectile> fireProjectile(EntityId<Unit> shooter, EntityId<House> target,
+                                            data::ProjectileKind type);
+
         // Units before (previous) and after (current) the last tick(), for interpolation (ADR-0002 point 8).
         [[nodiscard]] UnitSnapshotView unitSnapshot() const noexcept {
             return {m_previousSnapshot, m_currentSnapshot};
+        }
+        // Projectiles after the last tick() (combat.md E16); drawn from their progress, not interpolated.
+        [[nodiscard]] const ProjectileSnapshot& projectileSnapshot() const noexcept {
+            return m_projectileSnapshot;
         }
 
         // Terrain changes of the last tick(); empty before the first tick and after a tick that changed
@@ -244,11 +263,11 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the alliances, the
-        // terrain, the JamMeter, the houses, the units and the groups. Queued commands, the last dirty report
-        // and the caches are not state: a successful load drops the queue, rebuilds the caches, starts a
-        // snapshot of kNoInterpolate units and reports the whole map dirty (every vertex, every mask bit), so
-        // consumers rebuild through the usual dirty path. A load whose units or groups break the insert
-        // invariants is rejected. A failed load leaves `self` unchanged.
+        // terrain, the JamMeter, the houses, the units, the groups and the projectiles. Queued commands, the
+        // last dirty report and the caches are not state: a successful load drops the queue, rebuilds the
+        // caches, starts a snapshot of kNoInterpolate units and reports the whole map dirty (every vertex,
+        // every mask bit), so consumers rebuild through the usual dirty path. A load whose units or groups
+        // break the insert invariants is rejected. A failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -436,7 +455,7 @@ namespace kr::sim {
         [[nodiscard]] bool canSteer(UnitType type) const noexcept;
         // Kills the unit and frees its tiles at once, so a unit updated later in the same tick may take them.
         void vanish(EntityId<Unit> id, const Unit& unit) noexcept;
-        // Frees the slots of the units and groups killed this tick (ADR-0002 point 6).
+        // Frees the slots of the units, groups and projectiles killed this tick (ADR-0002 point 6).
         void sweepUnits();
 
         // Hit points and death (unit_death.cpp, ADR-0011 pkt 9-10).
@@ -464,6 +483,7 @@ namespace kr::sim {
         Pool<House> m_houses{kMaxHouses};
         Pool<Unit> m_units{kMaxUnits};
         Pool<Group> m_groups{kMaxGroups};
+        Pool<Projectile> m_projectiles{kMaxProjectiles};
         std::uint32_t m_tick = 0;
         std::uint64_t m_seed = 0;
         MovementMode m_movementMode = MovementMode::Standard;
@@ -487,6 +507,7 @@ namespace kr::sim {
         VertexOccupancy m_vertexOccupancy;
         UnitSnapshot m_previousSnapshot;
         UnitSnapshot m_currentSnapshot;
+        ProjectileSnapshot m_projectileSnapshot;
         // Work buffers only: a route never depends on an earlier search.
         Pathfinder m_pathfinder;
         LaneMask m_laneMask;

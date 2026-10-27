@@ -1,0 +1,194 @@
+#include <kr/core/fixed.hpp>
+#include <kr/core/isqrt.hpp>
+#include <kr/core/state_hasher.hpp>
+#include <kr/data/combat_rules.hpp>
+#include <kr/data/house_types.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/sim/projectile.hpp>
+#include <kr/sim/world.hpp>
+#include <kr/sim/world_save.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <utility>
+
+using kr::core::Fixed;
+using kr::core::ReadError;
+using kr::sim::Direction;
+using kr::sim::EntityId;
+using kr::sim::Projectile;
+using kr::sim::Terrain;
+using kr::sim::TilePos;
+using kr::sim::Unit;
+using kr::sim::UnitType;
+using kr::sim::World;
+
+namespace {
+
+    constexpr UnitType kBowman{0};
+    constexpr std::uint64_t kSeed = 5; // a fixed match seed
+    constexpr auto kArrow = kr::data::ProjectileKind::Arrow;
+
+    // Storehouse plan: position (x, y) covers x-2..x, y-2..y.
+    kr::data::HouseTypeTable houseTypes() {
+        kr::data::HouseTypeTable table;
+        kr::data::HousePlan plan{};
+        for (std::size_t row = 1; row < kr::data::kHousePlanSize; ++row) {
+            for (std::size_t column = 0; column < 3; ++column) {
+                plan[row][column] = kr::data::HousePlanTile::House;
+            }
+        }
+        table.types.push_back({.id = 0, .key = "storehouse", .scriptId = 0, .plan = plan});
+        return table;
+    }
+
+    // The arrow of the shipped combat.json (combat-projectiles.md §1, §2): speed 0.75 +- 0.05, jitter 0.26,
+    // house jitter 0.6, x2 for a moving target; ranged range 4..10.99.
+    kr::sim::UnitDefinitions definitions() {
+        kr::sim::UnitDefinitions definitions;
+        definitions.combat.ranged.minRange100 = 400;
+        definitions.combat.ranged.maxRange100 = 1099;
+        definitions.combat.projectiles.predictDiagonal100 = 100;
+        definitions.combat.projectiles.types[static_cast<std::size_t>(kArrow)] = {.speed1e4 = 7500,
+                                                                                  .speedJitter1e4 = 500,
+                                                                                  .arcBase1e4 = 16000,
+                                                                                  .arcRandom1e4 = 5000,
+                                                                                  .jitter1e4 = 2600,
+                                                                                  .houseJitter1e4 = 6000,
+                                                                                  .predictJitter100 = 200};
+        kr::data::UnitTypeDefinition bowman;
+        bowman.key = "bowman";
+        bowman.kind = kr::data::UnitKind::Warrior;
+        bowman.groupType = kr::data::UnitGroupType::Ranged;
+        definitions.types.types.push_back(bowman);
+        definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.stats.resize(1);
+        return definitions;
+    }
+
+    World makeWorld() {
+        return World(Terrain(32, 32), kSeed, houseTypes(), definitions());
+    }
+
+    EntityId<Unit> place(World& world, std::uint8_t owner, TilePos tile) {
+        const EntityId<Unit> id = world.insertUnit(kBowman, owner, tile, Direction::E, 100);
+        REQUIRE_FALSE(id.empty());
+        return id;
+    }
+
+    const Projectile& fired(const World& world, EntityId<Projectile> id) {
+        const Projectile* projectile = world.projectiles().get(id);
+        REQUIRE(projectile != nullptr);
+        return *projectile;
+    }
+
+    std::uint64_t stateHash(const World& world) {
+        kr::core::StateHasher hasher;
+        world.hashState(hasher);
+        return hasher.value();
+    }
+
+    // |a - b| in raw Fixed units, floor.
+    std::int64_t rawDistance(kr::sim::PositionF a, kr::sim::PositionF b) {
+        const std::int64_t dx = std::int64_t{a.x.raw()} - b.x.raw();
+        const std::int64_t dy = std::int64_t{a.y.raw()} - b.y.raw();
+        return kr::core::isqrt(static_cast<std::uint64_t>(dx * dx + dy * dy));
+    }
+
+    // A world with one shot in flight at a unit and one at a house, fired in different ticks.
+    struct Battle {
+        World world = makeWorld();
+        EntityId<Projectile> atUnit;
+        EntityId<Projectile> atHouse;
+    };
+
+    Battle battle() {
+        Battle battle;
+        World& world = battle.world;
+        const EntityId<Unit> shooter = place(world, 0, {5, 10});
+        const EntityId<Unit> target = place(world, 1, {14, 10});
+        const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 1, 10, 20);
+        REQUIRE_FALSE(house.empty());
+        world.tick();
+        battle.atUnit = world.fireProjectile(shooter, target, kArrow);
+        world.tick();
+        battle.atHouse = world.fireProjectile(shooter, house, kArrow);
+        REQUIRE_FALSE(battle.atUnit.empty());
+        REQUIRE_FALSE(battle.atHouse.empty());
+        return battle;
+    }
+
+}
+
+// combat.md E8 C33, C34: a standing target is hit within the +-0.26 jitter square; a nearer one gets the
+// shot at the minimum range, on the line to it.
+TEST_CASE("A shot at a standing unit lands in the jitter square or at the minimum range",
+          "[sim][projectile]") {
+    World world = makeWorld();
+    const EntityId<Unit> shooter = place(world, 0, {5, 10});
+    const EntityId<Unit> far = place(world, 1, {15, 10});
+    const EntityId<Unit> near = place(world, 1, {5, 13});
+    const Fixed jitter = Fixed::fromRatio(2600, 10000) + Fixed::fromRaw(4); // floor roundings of the aim
+    const kr::sim::PositionF from{Fixed::fromInt(5), Fixed::fromInt(10)};
+    for (int shot = 0; shot < 50; ++shot) {
+        world.tick(); // a new tick, a new stream
+        INFO("shot " << shot);
+        const Projectile& atFar = fired(world, world.fireProjectile(shooter, far, kArrow));
+        CHECK(atFar.from == from);
+        CHECK((atFar.target.x - Fixed::fromInt(15)).abs() <= jitter);
+        CHECK((atFar.target.y - Fixed::fromInt(10)).abs() <= jitter);
+        CHECK(atFar.fireTick == world.tickCount());
+
+        const Projectile& atNear = fired(world, world.fireProjectile(shooter, near, kArrow));
+        CHECK(std::abs(rawDistance(atNear.target, from) - 4 * Fixed::kOneRaw) <= 4);
+        CHECK(atNear.target.y > Fixed::fromInt(13)); // beyond the target, not beside the shooter
+    }
+}
+
+TEST_CASE("A shot at a house lands within the house jitter of one of its plan tiles", "[sim][projectile]") {
+    const Battle state = battle();
+    const Projectile& shot = fired(state.world, state.atHouse);
+    // Plan tiles x 8..10, y 18..20, each +-0.6.
+    const Fixed jitter = Fixed::fromRatio(6000, 10000);
+    CHECK(shot.target.x >= Fixed::fromInt(8) - jitter);
+    CHECK(shot.target.x <= Fixed::fromInt(10) + jitter);
+    CHECK(shot.target.y >= Fixed::fromInt(18) - jitter);
+    CHECK(shot.target.y <= Fixed::fromInt(20) + jitter);
+    CHECK(shot.arc >= Fixed{});
+}
+
+// ADR-0011 pkt 1: the projectile pool is state, so a shot in flight survives a save and enters the hash.
+TEST_CASE("Projectiles in flight survive saveWorld and loadWorld", "[sim][projectile][save]") {
+    const Battle state = battle();
+    const auto bytes = kr::sim::saveWorld(state.world);
+
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(state.world));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+    for (const EntityId<Projectile> id : {state.atUnit, state.atHouse}) {
+        CHECK(fired(loaded, id) == fired(state.world, id));
+        REQUIRE(id.slot < loaded.projectileSnapshot().size());
+        CHECK(loaded.projectileSnapshot().generation[id.slot] == id.generation);
+    }
+}
+
+TEST_CASE("The same seed and shots give the same projectiles and hash", "[sim][projectile][determinism]") {
+    const Battle first = battle();
+    const Battle second = battle();
+    CHECK(fired(first.world, first.atUnit) == fired(second.world, second.atUnit));
+    CHECK(fired(first.world, first.atHouse) == fired(second.world, second.atHouse));
+    CHECK(stateHash(first.world) == stateHash(second.world));
+
+    // Firing changes nothing but the projectile pool, so the shot itself is hashed.
+    World world = makeWorld();
+    const EntityId<Unit> shooter = place(world, 0, {5, 10});
+    const EntityId<Unit> target = place(world, 1, {14, 10});
+    world.tick();
+    const std::uint64_t before = stateHash(world);
+    REQUIRE_FALSE(world.fireProjectile(shooter, target, kArrow).empty());
+    CHECK(stateHash(world) != before);
+}

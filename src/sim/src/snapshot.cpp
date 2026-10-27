@@ -80,10 +80,11 @@ namespace kr::sim {
             // int64: elapsed * speed overflows Fixed on a long flight. A flight without a length is done.
             const std::int64_t elapsed = tick - std::min(tick, projectile.fireTick);
             const std::int64_t length = projectile.length.raw();
-            progress[slot] = length <= 0 ? core::Fixed::kOneRaw
-                                         : static_cast<std::int32_t>(std::min<std::int64_t>(
-                                               elapsed * projectile.speed.raw() * core::Fixed::kOneRaw / length,
-                                               core::Fixed::kOneRaw));
+            progress[slot] = length <= 0
+                                 ? core::Fixed::kOneRaw
+                                 : static_cast<std::int32_t>(std::min<std::int64_t>(
+                                       elapsed * projectile.speed.raw() * core::Fixed::kOneRaw / length,
+                                       core::Fixed::kOneRaw));
         });
     }
 

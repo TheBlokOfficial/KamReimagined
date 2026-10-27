@@ -1,6 +1,5 @@
 #pragma once
 
-#include <kr/data/combat_rules.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/unit.hpp>
@@ -11,7 +10,6 @@
 namespace kr::sim {
 
     struct Group;
-    struct Projectile;
 
     // Events of one tick for the presentation (ADR-0011 pkt 15): output, not state, so never saved or hashed.
     // Alternatives are only appended, so consumers keep their indices.
@@ -50,13 +48,6 @@ namespace kr::sim {
 
         friend bool operator==(const MeleeStrike&, const MeleeStrike&) = default;
     };
-    // A shot left its shooter (ADR-0011 pkt 7); the id resolves until the projectile lands.
-    struct ProjectileFired {
-        EntityId<Projectile> projectile;
-        data::ProjectileKind type = data::ProjectileKind::Arrow;
-
-        friend bool operator==(const ProjectileFired&, const ProjectileFired&) = default;
-    };
-    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, ProjectileFired>;
+    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike>;
 
 }

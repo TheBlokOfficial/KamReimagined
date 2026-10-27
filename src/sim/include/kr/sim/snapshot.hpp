@@ -53,8 +53,9 @@ namespace kr::sim {
         const UnitSnapshot& current;
     };
 
-    // Presentation copy of every projectile (combat.md E16), dense by Pool<Projectile> slot (SoA), one buffer:
-    // a projectile is drawn from its progress, not interpolated. Not state. A free slot has generation 0.
+    // Presentation copy of every projectile (combat.md E16), dense by Pool<Projectile> slot (SoA), one
+    // buffer: a projectile is drawn from its progress, not interpolated. Not state. A free slot has
+    // generation 0.
     struct ProjectileSnapshot {
         std::vector<std::uint32_t> generation;
         std::vector<data::ProjectileKind> type;

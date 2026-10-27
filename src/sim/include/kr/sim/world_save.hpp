@@ -17,7 +17,8 @@ namespace kr::sim {
     inline constexpr std::uint32_t kWorldSaveMagic = 0x5357'524BU;
     // Bumped whenever the layout World::visit writes changes (worldSchemaFingerprint() differs); the version
     // test in tests/sim/world_save_test.cpp keeps the history.
-    inline constexpr std::uint32_t kWorldSaveVersion = 7;
+    // 9: the projectile pool (ADR-0011 pkt 7); 8 (Group::offenders) comes with C4a's branch.
+    inline constexpr std::uint32_t kWorldSaveVersion = 9;
 
     [[nodiscard]] std::vector<std::byte> saveWorld(const World& world);
 
