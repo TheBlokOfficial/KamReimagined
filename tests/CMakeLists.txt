@@ -182,3 +182,7 @@ catch_discover_tests(kr_game_gpu_tests
     PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)
 
 target_sources(kr_sim_tests PRIVATE sim/combat_detect_test.cpp sim/combat_fight_test.cpp)
+target_sources(kr_sim_tests PRIVATE
+    sim/combat_melee_anchor_test.cpp
+    sim/combat_life_anchor_test.cpp
+    sim/projectile_anchor_test.cpp)
