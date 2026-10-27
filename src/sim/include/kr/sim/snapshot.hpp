@@ -3,6 +3,7 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/pool.hpp>
+#include <kr/sim/projectile.hpp>
 #include <kr/sim/unit.hpp>
 
 #include <cstddef>
@@ -50,6 +51,25 @@ namespace kr::sim {
     struct UnitSnapshotView {
         const UnitSnapshot& previous;
         const UnitSnapshot& current;
+    };
+
+    // Presentation copy of every projectile (combat.md E16), dense by Pool<Projectile> slot (SoA), one
+    // buffer: a projectile is drawn from its progress, not interpolated. Not state. A free slot has
+    // generation 0.
+    struct ProjectileSnapshot {
+        std::vector<std::uint32_t> generation;
+        std::vector<data::ProjectileKind> type;
+        std::vector<std::int32_t> startX; // raw core::Fixed, screen tiles; the start offset included
+        std::vector<std::int32_t> startY;
+        std::vector<std::int32_t> endX;
+        std::vector<std::int32_t> endY;
+        std::vector<std::int32_t> arc;      // raw core::Fixed
+        std::vector<std::int32_t> progress; // raw core::Fixed: elapsed * speed / length, at most 1
+
+        [[nodiscard]] std::size_t size() const noexcept { return generation.size(); }
+
+        // Rewrites every slot from `projectiles` as of `tick`, the last completed one.
+        void capture(const Pool<Projectile>& projectiles, std::uint32_t tick);
     };
 
 }

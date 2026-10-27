@@ -9,7 +9,8 @@ kr_add_tests(core
         core/random_test.cpp
         core/state_hasher_test.cpp
         core/binary_stream_test.cpp
-        core/archive_test.cpp)
+        core/archive_test.cpp
+        core/isqrt_test.cpp)
 
 kr_add_tests(data
     SOURCES
@@ -86,7 +87,8 @@ kr_add_tests(sim
         sim/flow2_tswap_test.cpp
         sim/flow_done_test.cpp
         sim/flow_stranger_test.cpp
-        sim/combat_hp_test.cpp)
+        sim/combat_hp_test.cpp
+        sim/projectile_test.cpp)
 target_compile_definitions(kr_sim_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units")
