@@ -27,6 +27,10 @@ namespace kr::sim {
     // (Q11). Called only from this policy.
     [[nodiscard]] bool isVisible(const Unit& unit) noexcept;
 
+    // #23: a landing shot passes over animals and the dead or dying, so they never take it from a unit
+    // nearby; KaM Remake's hit-test counts them and then wastes the shot.
+    [[nodiscard]] bool projectileHitTestSkips(const Unit& unit) noexcept;
+
     // Whether `unit` may start a fight on its own (S1, S2, a victim's call for help, S13). Always true, as in
     // KaM Remake r16397; the forced-fight deviation candidate changes only this and acceptsGroupOrder().
     [[nodiscard]] bool mayAutoEngage(const Unit& unit) noexcept;

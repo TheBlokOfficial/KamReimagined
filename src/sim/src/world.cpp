@@ -338,6 +338,30 @@ namespace kr::sim {
         return id;
     }
 
+    EntityId<House> World::houseAt(TilePos tile) const noexcept {
+        EntityId<House> found;
+        // A House lock means exactly that a house's plan covers the tile (insertBuiltHouse).
+        if (!m_terrain.containsTile(tile.x, tile.y) || m_terrain.lockAt(tile.x, tile.y) != TileLock::House) {
+            return found;
+        }
+        m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
+            forEachPlanTile(m_terrain, m_houseTypes.types[house.type].plan, house.x, house.y,
+                            [&](std::int32_t x, std::int32_t y) {
+                                if (x == tile.x && y == tile.y) {
+                                    found = id;
+                                }
+                            });
+        });
+        return found;
+    }
+
+    void World::damageHouse(EntityId<House> id, std::uint16_t amount, std::uint8_t /*hand*/) {
+        House* house = m_houses.get(id);
+        if (house != nullptr && m_houses.isAlive(id)) {
+            house->damage += amount;
+        }
+    }
+
     void World::enqueue(const Command& command) {
         m_pending.push_back({.hand = kNoHand, .command = command});
     }

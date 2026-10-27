@@ -177,6 +177,7 @@ namespace {
         SaveVersion{9, 0x4D48'B4D6'DA99'C99AULL}, // projectile pool (ADR-0011 pkt 7)
         SaveVersion{
             10, 0x08E3'B5AD'1E8D'71EEULL}, // MemberOrderTask Fight, forced, attackingUnit (ADR-0011 pkt 11)
+        SaveVersion{11, 0xB53C'C27C'3C06'3E8FULL}, // House damage (ADR-0011 pkt 8)
     };
 }
 
@@ -250,6 +251,22 @@ TEST_CASE("The alliances are hashed and a hand's own enemy bit is rejected", "[s
     const std::uint64_t before2 = stateHash(target2);
     CHECK(kr::sim::loadWorld(unknownHand, target2) == ReadError::InvalidValue);
     CHECK(stateHash(target2) == before2);
+}
+
+TEST_CASE("A house's damage is saved, loaded and hashed", "[sim][save]") {
+    World damaged = makeWorld();
+    const EntityId<kr::sim::House> house = damaged.insertBuiltHouse(0, 0, 14, 14);
+    REQUIRE_FALSE(house.empty());
+    World intact = makeWorld();
+    REQUIRE_FALSE(intact.insertBuiltHouse(0, 0, 14, 14).empty());
+    damaged.damageHouse(house, 3, 1);
+    CHECK(damaged.houses().get(house)->damage == 3);
+    CHECK(stateHash(damaged) != stateHash(intact));
+
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(damaged), loaded) == ReadError::None);
+    CHECK(loaded.houses().get(house)->damage == 3);
+    CHECK(stateHash(loaded) == stateHash(damaged));
 }
 
 TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {

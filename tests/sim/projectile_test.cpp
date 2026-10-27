@@ -232,3 +232,36 @@ TEST_CASE("The same seed and shots give the same hash in every tick of the fligh
     }
     CHECK(first.world.projectiles().size() == 0);
 }
+
+// ADR-0011 pkt 8: the landing's hit-test, proximity roll and damage draw only from the shot's own stream, so
+// two worlds with the same shots hash the same in every tick and the target loses the same hit points.
+TEST_CASE("The same seed and shots give the same hash in every tick when the shots hit a unit",
+          "[sim][projectile][determinism]") {
+    kr::sim::UnitDefinitions rules = definitions();
+    rules.combat.projectiles.maxHitRadius100 = 100;
+    rules.combat.projectiles.friendlyFire = true;
+    rules.combat.ranged.types = {{.unitType = 0, .projectile = kArrow}};
+    rules.stats[0].hitPoints = 100;
+    rules.stats[0].attack = 100;
+    World first(Terrain(32, 32), kSeed, houseTypes(), rules);
+    World second(Terrain(32, 32), kSeed, houseTypes(), rules);
+    const EntityId<Unit> shooter = place(first, 0, {5, 10});
+    const EntityId<Unit> target = place(first, 1, {14, 10});
+    REQUIRE(place(second, 0, {5, 10}) == shooter);
+    REQUIRE(place(second, 1, {14, 10}) == target);
+    REQUIRE(first.units().get(target)->hitPoints == 100);
+
+    for (int tick = 0; tick < 30; ++tick) {
+        first.tick();
+        second.tick();
+        if (tick < 5) {
+            REQUIRE_FALSE(first.fireProjectile(shooter, target, kArrow).empty());
+            REQUIRE_FALSE(second.fireProjectile(shooter, target, kArrow).empty());
+        }
+        INFO("tick " << first.tickCount());
+        CHECK(stateHash(first) == stateHash(second));
+    }
+    CHECK(first.projectiles().size() == 0);
+    CHECK(first.units().get(target)->hitPoints < 100);
+    CHECK(first.units().get(target)->hitPoints == second.units().get(target)->hitPoints);
+}
