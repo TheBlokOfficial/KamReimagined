@@ -1,5 +1,6 @@
 #include <kr/core/isqrt.hpp>
 #include <kr/core/random.hpp>
+#include <kr/sim/combat_policy.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
@@ -18,14 +19,36 @@ namespace kr::sim {
 
         // The new projectile's one stream (ADR-0011 pkt 2), keyed by the slot it will take and never the
         // shooter's, so a shot draws from no unit's stream. Its first draw is always the speed (P §3).
-        core::RandomStream projectileRandom(std::uint64_t seed, std::uint32_t slot,
-                                            std::uint32_t tick) noexcept {
+        // The landing draws with salt 1: a shot with flightTicks 1 lands in the tick it was fired, where salt
+        // 0 would replay the aim's draws.
+        core::RandomStream projectileRandom(std::uint64_t seed, std::uint32_t slot, std::uint32_t tick,
+                                            std::uint16_t salt = 0) noexcept {
             return core::RandomStream(
                 core::RngKey{.seed = seed,
                              .domain = static_cast<std::uint16_t>(RngDomain::Projectile),
-                             .salt = 0,
+                             .salt = salt,
                              .subject = slot,
                              .nonce = tick});
+        }
+
+        // numerator / denominator to the nearest integer, ties to even (Delphi Round); denominator > 0.
+        std::int64_t divideRoundHalfEven(std::int64_t numerator, std::int64_t denominator) noexcept {
+            std::int64_t quotient = numerator / denominator;
+            std::int64_t remainder = numerator % denominator;
+            if (remainder < 0) {
+                --quotient;
+                remainder += denominator;
+            }
+            if (2 * remainder > denominator || (2 * remainder == denominator && quotient % 2 != 0)) {
+                ++quotient;
+            }
+            return quotient;
+        }
+
+        std::int64_t distanceSquared(PositionF a, PositionF b) noexcept {
+            const std::int64_t dx = std::int64_t{a.x.raw()} - b.x.raw();
+            const std::int64_t dy = std::int64_t{a.y.raw()} - b.y.raw();
+            return dx * dx + dy * dy;
         }
 
         // Data fields x10000 (combat.json projectiles) as Fixed.
@@ -266,14 +289,87 @@ namespace kr::sim {
     }
 
     // Phase 7 (ADR-0011 pkt 2, 8), by increasing slot: a shot lands in tick fireTick + flightTicks - 1, as
-    // its first flight step is the tick it was fired in. The landing has no effect yet; the sweep frees the
-    // slot. `<=`, not `==`: a shot fired outside tick() lands in the next tick rather than never.
+    // its first flight step is the tick it was fired in. The sweep frees the slot. `<=`, not `==`: a shot
+    // fired outside tick() lands in the next tick rather than never.
     void World::updateProjectiles() {
         m_projectiles.forEachAlive([this](EntityId<Projectile> id, const Projectile& projectile) {
             if (std::uint64_t{projectile.fireTick} + projectile.flightTicks <= std::uint64_t{m_tick} + 1) {
+                landProjectile(id, projectile);
                 m_projectiles.kill(id);
             }
         });
+    }
+
+    // combat.md E9. The shooter may be gone, so only the shot's own fields count: its hand, `from` and
+    // the attack of the ranged type that fires its kind.
+    void World::landProjectile(EntityId<Projectile> id, const Projectile& projectile) {
+        const data::CombatRules& combat = m_unitDefinitions.combat;
+        const data::ProjectileRules& rules = combat.projectiles;
+        const PositionF point = projectile.target;
+        // The nearest unit within the hit radius on the 4x4 tiles around the point, by y, then x; the first
+        // one scanned wins a tie.
+        const Fixed radius = Fixed::fromRatio(rules.maxHitRadius100, 100);
+        std::int64_t nearest = std::int64_t{radius.raw()} * radius.raw() + 1;
+        EntityId<Unit> victim;
+        for (std::int32_t y = point.y.toInt() - 1; y <= point.y.toInt() + 2; ++y) {
+            for (std::int32_t x = point.x.toInt() - 1; x <= point.x.toInt() + 2; ++x) {
+                const EntityId<Unit> candidate = unitAt({x, y});
+                const Unit* unit = m_units.get(candidate);
+                if (unit == nullptr || !m_units.isAlive(candidate) || projectileHitTestSkips(*unit)) {
+                    continue;
+                }
+                const std::int64_t squared = distanceSquared(positionF(*unit), point);
+                if (squared < nearest) {
+                    nearest = squared;
+                    victim = candidate;
+                }
+            }
+        }
+
+        core::RandomStream random = projectileRandom(m_seed, id.slot, m_tick, 1);
+        const Unit* unit = m_units.get(victim);
+        if (unit != nullptr) {
+            const PositionF at = positionF(*unit);
+            const Fixed distance = core::min(length(at.x - point.x, at.y - point.y), Fixed::fromInt(1));
+            if (!(Fixed::fromInt(1) - distance > random.unit())) {
+                return;
+            }
+            const Fixed maxRange = Fixed::fromRatio(combat.ranged.maxRange100, 100);
+            if (isVisible(*unit) &&
+                distanceSquared(projectile.from, at) <= std::int64_t{maxRange.raw()} * maxRange.raw()) {
+                if (rules.friendlyFire || isEnemy(*this, projectile.shooterHand, unit->owner)) {
+                    std::int64_t attack = 0;
+                    const auto shooterType = std::ranges::find(combat.ranged.types, projectile.type,
+                                                               &data::RangedUnitRules::projectile);
+                    if (shooterType != combat.ranged.types.end() &&
+                        shooterType->unitType < m_unitDefinitions.stats.size()) {
+                        attack = m_unitDefinitions.stats[shooterType->unitType].attack;
+                    }
+                    const auto kind = static_cast<std::size_t>(projectile.type);
+                    const bool shielded =
+                        std::ranges::find(rules.shield.unitTypes, static_cast<std::uint8_t>(unit->type)) !=
+                        rules.shield.unitTypes.end();
+                    const std::int64_t defence =
+                        std::int64_t{m_unitDefinitions.stats[static_cast<std::size_t>(unit->type)].defence} *
+                            10000 +
+                        (shielded ? rules.shield.factor1e4[kind] : 0);
+                    const std::int64_t damage =
+                        divideRoundHalfEven(attack * 10000, std::max<std::int64_t>(defence, 10000));
+                    if (damage >= random.below(101)) {
+                        hit(victim, 1, projectile.shooterHand);
+                    }
+                }
+                return;
+            }
+        }
+
+        // No valid unit: the house on the point's tile takes the shot.
+        const EntityId<House> house = houseAt({point.x.roundToInt(), point.y.roundToInt()});
+        const House* target = m_houses.get(house);
+        if (target != nullptr &&
+            (rules.friendlyFire || isEnemy(*this, projectile.shooterHand, target->owner))) {
+            damageHouse(house, 1, projectile.shooterHand);
+        }
     }
 
 }

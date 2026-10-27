@@ -113,6 +113,8 @@ namespace kr::sim {
         [[nodiscard]] const data::HouseTypeTable& houseTypes() const noexcept { return m_houseTypes; }
         // Iterated by slot (Pool::forEach), so the order never depends on addresses.
         [[nodiscard]] const Pool<House>& houses() const noexcept { return m_houses; }
+        // The living house whose plan covers `tile`; empty for any other tile, including one off the map.
+        [[nodiscard]] EntityId<House> houseAt(TilePos tile) const noexcept;
 
         // The only way a finished house enters the world (ADR-0007 point 2): locks its plan tiles inside the
         // map as House and adds it, keeping "tile locked House <=> a house covers it". Does not check the
@@ -232,6 +234,9 @@ namespace kr::sim {
         // after the death starts, after the exchange step it may be in; an animal vanishes in its next
         // update. `hand` is the killer's.
         void kill(EntityId<Unit> id, std::uint8_t hand);
+        // ADR-0011 pkt 8, 13: adds `amount` to a living house's damage. Destruction at the type's maxHealth
+        // joins with the house attack (C8b). `hand` is the attacker's.
+        void damageHouse(EntityId<House> id, std::uint16_t amount, std::uint8_t hand);
 
         // ADR-0011 pkt 7 (combat.md E8): the only ways a projectile enters the world. Aims a `type` shot from
         // the shooter's PositionF and adds it as fired this tick, drawing from the new projectile's own
@@ -467,6 +472,8 @@ namespace kr::sim {
         void sweepUnits();
         // Projectile phase of tick() (projectile.cpp, ADR-0011 pkt 2, 8).
         void updateProjectiles();
+        // The landing's effect (ADR-0011 pkt 8): hit-test, proximity roll, a unit's damage or a house's.
+        void landProjectile(EntityId<Projectile> id, const Projectile& projectile);
 
         // Hit points and death (unit_death.cpp, ADR-0011 pkt 9-10).
         // Step 0 of the tick: +1 hit point on the regeneration phase, for every unit not dying.
