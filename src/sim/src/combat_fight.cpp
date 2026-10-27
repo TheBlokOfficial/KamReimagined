@@ -140,6 +140,12 @@ namespace kr::sim {
     }
 
     void World::updateFight(EntityId<Unit> id, Unit& unit, FightAction& fight, core::RandomStream& combat) {
+        // The ranged cycle is not implemented yet (ADR-0011 point 6); without this a ranged unit would deal
+        // melee damage to a target several tiles away.
+        if (isRangedUnit(*this, unit)) {
+            endFight(unit);
+            return;
+        }
         const data::MeleeRules& melee = m_unitDefinitions.combat.melee;
         const auto index = static_cast<std::size_t>(unit.type);
         const std::vector<data::UnitCombatTraits>& traits = m_unitDefinitions.combatTraits;
