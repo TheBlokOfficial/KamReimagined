@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 using kr::core::ReadError;
@@ -294,6 +295,59 @@ TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[s
         INFO("truncated to " << size);
         rejects(Bytes(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(size)), ReadError::None);
     }
+}
+
+TEST_CASE("A walk to a house is saved, loaded and checked against the houses (ADR-0011 pkt 13)",
+          "[sim][save]") {
+    // Storehouse at (14, 14): cells x 12..14, y 12..14. The soldier walks 3 tiles to (11, 13).
+    const auto walking = [](std::int32_t distance100) {
+        World world = makeWorld();
+        const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 0, 14, 14);
+        REQUIRE_FALSE(house.empty());
+        const EntityId<kr::sim::Unit> soldier = world.insertUnit(kSoldier, 0, {8, 13}, Direction::S, 0);
+        REQUIRE_FALSE(soldier.empty());
+        REQUIRE(world.walkUnitTo(soldier, house, distance100));
+        return std::pair{std::move(world), std::pair{house, soldier}};
+    };
+    const auto walkOf = [](const World& world, EntityId<kr::sim::Unit> id) {
+        const kr::sim::Unit* unit = world.units().get(id);
+        REQUIRE(unit != nullptr);
+        const auto* walk = std::get_if<kr::sim::WalkAction>(&unit->action);
+        REQUIRE(walk != nullptr);
+        return *walk;
+    };
+
+    const auto [original, ids] = walking(100);
+    const auto [house, soldier] = ids;
+    CHECK(walkOf(original, soldier).house == house);
+    CHECK(walkOf(original, soldier).route.size() == 3);
+    const auto bytes = kr::sim::saveWorld(original);
+
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+    CHECK(walkOf(loaded, soldier).house == house);
+
+    // 101 has the goal tiles of 100, so the distance's low byte is the only difference; the house's id
+    // follows the i32 distance as slot, then generation (u32 each).
+    const auto otherBytes = kr::sim::saveWorld(walking(101).first);
+    REQUIRE(bytes.size() == otherBytes.size());
+    std::size_t distance = 0;
+    while (distance < bytes.size() && bytes[distance] == otherBytes[distance]) {
+        ++distance;
+    }
+    REQUIRE(distance + 12 <= bytes.size());
+    REQUIRE(bytes[distance] == std::byte{100});
+    const std::size_t generation = distance + 8;
+    REQUIRE(bytes[generation] == static_cast<std::byte>(house.generation));
+
+    auto noHouse = bytes;
+    noHouse[generation] = static_cast<std::byte>(house.generation + 1);
+    World target = makeWorld();
+    const std::uint64_t before = stateHash(target);
+    CHECK(kr::sim::loadWorld(noHouse, target) == ReadError::InvalidValue);
+    CHECK(stateHash(target) == before);
 }
 
 TEST_CASE("The world save layout matches its version", "[sim][save]") {

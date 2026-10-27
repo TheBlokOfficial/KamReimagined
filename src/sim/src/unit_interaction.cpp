@@ -556,6 +556,15 @@ namespace kr::sim {
     // new route still starting on a busy unit's tile, blocks the goal: the walker waits at lowest priority,
     // and re-plans at these counts whatever blocks it until a route is free. A new route replaces the old
     // one with the interaction state from scratch, and the walker steps in the next tick.
+    RouteGoal World::routeGoalOf(const Unit& unit, const WalkAction& walk) const {
+        if (!walk.house.empty()) {
+            if (const std::optional<RouteGoal> goal = houseGoal(walk.house, walk.distance100)) {
+                return *goal;
+            }
+        }
+        return walkGoal(unit, walk);
+    }
+
     World::InteractionResult World::tryAvoid(InteractionContext& context) {
         WalkAction& walk = context.walk;
         const Unit& unit = context.unit;
@@ -563,9 +572,9 @@ namespace kr::sim {
             return InteractionResult::Pass;
         }
         const bool busy = context.opponent->isBusy();
-        const RouteGoal goal = walkGoal(unit, walk);
-        // KaM Remake still goes around a busy unit on its goal when the goal is a house's; no walk has one
-        // before the houses' entrance ADR.
+        const RouteGoal goal = routeGoalOf(unit, walk);
+        // KaM Remake still goes around a busy unit on its goal when the goal is a house's; a house goal's
+        // target is a house cell, which no unit stands on.
         if (busy && context.opponent->tile == goal.target) {
             blockGoal(walk);
             return InteractionResult::Pass;
@@ -673,7 +682,7 @@ namespace kr::sim {
         if (sideStep(unit, walk, next, random)) {
             return ObstacleCheck::Clear;
         }
-        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, walkGoal(unit, walk));
+        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, routeGoalOf(unit, walk));
         if (!route) {
             return ObstacleCheck::NoRoute;
         }

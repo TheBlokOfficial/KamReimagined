@@ -506,6 +506,12 @@ namespace kr::sim {
             if (ar.ok()) {
                 ar.check(
                     unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_unitDefinitions));
+                // A walk to a house names one of the world's (ADR-0011 pkt 13).
+                self.m_units.forEach([&ar, &self](EntityId<Unit>, const Unit& unit) {
+                    const auto* walk = std::get_if<WalkAction>(&unit.action);
+                    ar.check(walk == nullptr || walk->house.empty() ||
+                             self.m_houses.get(walk->house) != nullptr);
+                });
             }
         }
         if (!ar.ok()) {

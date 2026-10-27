@@ -18,6 +18,7 @@
 namespace kr::sim {
 
     struct Group;
+    struct House;
 
     // Id of a data::UnitTypeDefinition (units.json); saved in game state, so ids never change.
     enum class UnitType : std::uint8_t {};
@@ -142,6 +143,9 @@ namespace kr::sim {
         // left of the route (KaM Remake CheckWalkComplete).
         TilePos target;
         std::int32_t distance100 = kNoGoal;
+        // A walk to a house (ADR-0011 pkt 13): the goal is the house's cells, `target` its position, so a
+        // new route on the way keeps them (World::routeGoalOf). World checks on load that the house exists.
+        EntityId<House> house = {};
         // A goal ordered during the walk (KaM Remake fNewWalkTo): the route to it is planned on the next node
         // (World::takeNewGoal). newDistance100 is kNoGoal, and newTarget zero, when none is pending.
         TilePos newTarget = {};
@@ -171,6 +175,7 @@ namespace kr::sim {
             ar.value(self.target.x);
             ar.value(self.target.y);
             ar.value(self.distance100);
+            EntityId<House>::visit(ar, self.house);
             ar.value(self.newTarget.x);
             ar.value(self.newTarget.y);
             ar.value(self.newDistance100);
@@ -181,6 +186,7 @@ namespace kr::sim {
             if constexpr (Ar::kLoading) {
                 ar.check(self.distance100 >= kNoGoal && self.distance100 <= kMaxDistance100);
                 ar.check(self.distance100 == kNoGoal || targetInBounds(self.target));
+                ar.check(self.house.empty() || self.distance100 != kNoGoal);
                 ar.check(self.newDistance100 >= kNoGoal && self.newDistance100 <= kMaxDistance100);
                 ar.check(self.newDistance100 == kNoGoal ? self.newTarget == TilePos{}
                                                         : targetInBounds(self.newTarget));

@@ -55,6 +55,26 @@ namespace kr::sim {
     }
 
     bool World::walkUnitTo(EntityId<Unit> id, RouteGoal goal) {
+        return goal.house.count == 0 && startWalkTo(id, goal, {});
+    }
+
+    bool World::walkUnitTo(EntityId<Unit> id, EntityId<House> house, std::int32_t distance100) {
+        const std::optional<RouteGoal> goal = houseGoal(house, distance100);
+        return goal && startWalkTo(id, *goal, house);
+    }
+
+    std::optional<RouteGoal> World::houseGoal(EntityId<House> id, std::int32_t distance100) const {
+        const House* house = m_houses.get(id);
+        if (house == nullptr) {
+            return std::nullopt;
+        }
+        const TilePos position{house->x, house->y};
+        return RouteGoal{.target = position,
+                         .distance100 = distance100,
+                         .house = houseCells(m_houseTypes.types[house->type].plan, position)};
+    }
+
+    bool World::startWalkTo(EntityId<Unit> id, const RouteGoal& goal, EntityId<House> house) {
         Unit* unit = m_units.get(id);
         if (unit == nullptr || !m_units.isAlive(id) || goal.distance100 < 0 ||
             goal.distance100 > WalkAction::kMaxDistance100 || !WalkAction::targetInBounds(goal.target)) {
@@ -68,7 +88,8 @@ namespace kr::sim {
         unit->action = WalkAction{.route = std::move(*route),
                                   .routeIndex = 0,
                                   .target = goal.target,
-                                  .distance100 = goal.distance100};
+                                  .distance100 = goal.distance100,
+                                  .house = house};
         return true;
     }
 
@@ -114,6 +135,7 @@ namespace kr::sim {
         walk.routeIndex = 0;
         walk.target = goal.target;
         walk.distance100 = goal.distance100;
+        walk.house = {};
         return true;
     }
 
@@ -269,8 +291,7 @@ namespace kr::sim {
             return false;
         }
         // Checked on every node, so the walk may stop short of its route (movement review H5).
-        if (walk.distance100 != WalkAction::kNoGoal &&
-            walkGoalReached(unit.tile, {.target = walk.target, .distance100 = walk.distance100})) {
+        if (walk.distance100 != WalkAction::kNoGoal && walkGoalReached(unit.tile, routeGoalOf(unit, walk))) {
             return false;
         }
         // A Flow member's walk is the phase's: it outlives no order (a stalled one leaves it standing).
