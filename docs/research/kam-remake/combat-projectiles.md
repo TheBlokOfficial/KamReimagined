@@ -255,6 +255,30 @@ Wynik symulacji zależy od tych wartości przez: tik przylotu (`ceil(L/s)`), kaf
 Wygląd (`sin`/`cos`, łuk) nie wpływa na stan. Implementacja bez `float` w stanie (kontrakt) może odtworzyć rozkład, nie
 bitową sekwencję losowań Remake'a (kolejność slotów i `Extended` są nieodtwarzalne i nie są obserwowalne).
 
+## 11. Render pocisku (kierunek, klatka, kolejność, łuk)
+
+Skróty: `RP` = `render/KM_RenderPool.pas`, `RI` = `res/KM_ResInterpolation.pas`. Changelog po r16397
+(`Changelog.txt:17-21`): nic nie dotyka rysowania pocisków.
+
+| Pytanie | Reguła | Znacznik | Źródło |
+|---|---|---|---|
+| Kierunek klatki (strzała, bełt, kamień procarza) | Jeden kierunek na cały lot: wektor `screenEnd − screenStart` (przestrzeń ekranu, z wysokością terenu i przesunięciem startu, bez łuku). Kąt `atan2(dy,dx)` + 90°, +22,5°, `Round` do stopnia, `mod 360 div 45`: N, NE, E, SE, S, SW, W, NW (zgodnie z ruchem wskazówek, N = w górę ekranu). Wektor zerowy daje `dirNA`. Kamień z wieży: zawsze N, kierunek ignorowany | Observable | `PR:389, 398`; `PT:826-849` |
+| Klatka | Pętla `Special` (`uaSpec`) jednostki: strzała = łucznik, bełt = kusznik, procarz = łotrzyk (kamień z wieży: rekrut). Indeks = `Trunc(min(p,1)·(liczba_klatek−1))`. `p` strzały/bełtu/kamienia procarza = `pos / maxRange` strzelca (zasięg broni, nie długość trasy, więc krótki strzał pokazuje tylko początek animacji); `p` kamienia z wieży = `pos / długość trasy` | Observable | `RP:1014-1018`; `RI:101-108`; `PR:380, 390, 398` |
+| Pozycja sprite'a | `lerp(screenStart, screenEnd, pos/L)`, potem `y −= arc·łuk − 0,4`; sprite zakotwiczony pivotem klatki w jednostkach kafla (`pivot/40 − 1`) | Observable | `PR:379-388`; `RP:1025-1026, 1035` |
+| Łuk, jednostka | `arc` jest w kaflach ekranu (odejmowany od `P.Y`, który jest w kaflach), bez żadnej stałej skali przy rysowaniu. Szczyt = `arc` (+0,4 stałego uniesienia, także na starcie i w celu). Wartość `arc` z celowania: `ułamek zasięgu · (PROJECTILE_ARC[typ,1] + losowe)`; bazy 1,6 / 1,4 / 2,5 / 1,2 (strzała, bełt, procarz, wieża) | Observable | `PR:71, 175, 211, 388, 397` |
+| Kolejność rysowania | Jedna lista sprite'ów, sortowanie rosnąco po `Feet.Y` (X ignorowane), stabilny merge sort, więc remis rozstrzyga kolejność dodania: teren/obiekty, potem jednostki i domy (`gHands.Paint`), potem pociski. Pocisk NIE jest rysowany nad wszystkim: strzała z `Feet.Y` mniejszym niż stopy jednostki lub dom jest za nimi | Observable | `RP:337-349, 2076-2084, 2100-2101` |
+| Klucz sortowania pocisku | W przestrzeni kafli, bez wysokości terenu i bez łuku: `Y = lerp(shotFrom, target, pos/L).Y` (położenie strzelca→cel w kaflach) plus człon: strzała/bełt/procarz `(0,5 − \|min(p,1) − 0,5\|) − 0,5`, czyli od −0,5 (start, cel) do 0 (środek lotu), `p` jak w klatce; kamień z wieży `min(p,1)/5 − 0,4` | Observable | `PR:382`; `RP:1029-1030` |
+| Klucz jednostki (do porównania) | `pY + (pivotY + sizeY klatki stojącej)/40`, `pY` = pozycja w kaflach bez wysokości | Internal | `RP:1054, 1060` |
+| Pominięcie rysowania | Poza mapą (`Round(pos)` poza kafelkami); przy dynamicznej mgle odsłonięcie ≤128; `pos − tickLag·speed < 0` (jeszcze nie widoczny); kamień z wieży lecący za wieżę do `pos ≥ 0,2` | Observable | `RP:1006-1012`; `PR:352-359, 374-377` |
+
+- **Internal.** `Frac(...)` z `UnitActionByPercent` trafia do klatki interpolowanej tylko przy włączonych płynnych animacjach
+  Remake'a (`RI:108`); oryginał: sama `Trunc`.
+- **Niezweryfikowane.** Liczbowe porównanie klucza strzały z kluczem jednostki wymaga rozmiarów klatek z `Units_a.rxx`
+  (binarne, nie czytane). Klucz domu: `RP:792` (`aLoc.Y + max(drewno,kamień)/40 − 1,5`), nie rozwijane.
+- **Wniosek dla projektu.** Snapshot ma tylko `screenStart/End` (z wysokością); klucz sortowania potrzebuje pozycji w
+  kaflach bez wysokości (`shotFrom`/`target`) oraz `maxRange` do klatki. Propozycja z mapy kodu (klucz = y punktu na
+  torze) nie odpowiada Remake'owi.
+
 ## Niezweryfikowane / otwarte
 
 - Wartości `Attack`, obrona, `HitPoints`, prędkość i długość animacji walki pochodzą z `unit.dat` (binarny): nie odczytane.
