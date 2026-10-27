@@ -2,10 +2,10 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (42): walka, część 6
+## Następna sesja (45): walka, część 7
 
-Sesja 41 ([raport](sessions/2026-10-27-combat-impl-5.md)): C4a, C5a i C4b na `main` (zapis v10). Sesja 42: mapy kodu
-C5b i C8a, potem C5b i C8a równolegle, obok C12b; dalej C7a. Briefy map są w raporcie, sekcja „Następne briefy”.
+Sesja 44 ([raport](sessions/2026-10-27-combat-impl-6.md)): C5b, C8a i C12b na `main` (zapis v12). Sesja 45: mapy kodu
+C6 i C7a, potem C6 i C7a równolegle; dalej C8b. Briefy map są w raporcie, sekcja „Następne briefy”.
 
 Ruch wojska: na końcu sesji 37 dodany tryb `standard2` (`standard` + zamiana slotu zamiast pchnięcia swojego stojącego
 na slocie), bez testów i review. Według gracza najlepszy ze wszystkich trybów i lepszy od Remake'a. Gracz używa go na
@@ -40,9 +40,9 @@ Każdy wycinek przechodzi review i testy `test-writer`a według pipeline'u kontr
 
 ## Walka, część 2
 
-Stan po sesji 41 ([raport](sessions/2026-10-27-combat-impl-5.md)): R1–R4, C0a, C0b, C1a–C5a, C12a na `main`
-(zapis v10). Następne: C5b i C8a, obok C12b; potem C7a. Briefy z wąskimi zakresami czytania (cel ≤ ~80k tokenów na wycinek),
-mapy kodu w `docs/design/combat-recon/`. C11b: bez paska HP jednostki (R4).
+Stan po sesji 44 ([raport](sessions/2026-10-27-combat-impl-6.md)): R1–R4, C0a, C0b, C1a–C5b, C8a, C12a, C12b na
+`main` (zapis v12). Następne: C6 i C7a, potem C8b. Wycinek implementera ≤ ~150 linii produkcyjnych (decyzja z sesji
+41), mapy kodu w `docs/design/combat-recon/`. C11b: bez paska HP jednostki (R4).
 
 ## Plan walki (z sesji 28)
 
@@ -85,7 +85,7 @@ Konsekwencje):
 | C7a | komenda `AttackUnit` + kodek, atak wręcz (śledzenie, łańcuch celu), `Halt` w ataku (pkt 12) | `sim` | ~220 | C4b |
 | C7b | atak łuczników: stanowisko, przydział Hungarian, porzucenie ze zdarzeniem (#17) (pkt 12) | `sim` | ~160 | C6, C7a |
 | C8a | `AbandonWalkAction`, `RouteGoal` „dom” w A* (pkt 13, ADR-0009 pkt 2) | `sim` | ~200 | C0b |
-| C8b | atak domu wręcz: komenda + kodek, fazy, zablokowane postoje, `damageHouse`, `destroyHouse`, ponowienie (#18) (pkt 13) | `sim` | ~280 | C4b, C8a |
+| C8b | atak domu wręcz: komenda + kodek, fazy, zablokowane postoje, `destroyHouse`, ponowienie (#18) (pkt 13; `damageHouse` już w C5b) | `sim` | ~250 | C4b, C8a |
 | C9 | atak domu strzelców: fazy 0–4, strzał w dom, cofnięcie na zasięg (#19) (pkt 13) | `sim` | ~200 | C6, C8b, R3 |
 | C10 | szturm: komenda + kodek, bramka `Storm`, opóźnienie rzędów, `StormAction`, bieg, test 1,42, koniec (pkt 14) | `sim` | ~300 | C4b, C8a |
 | C11a | PPM atak na jednostkę i dom, kursor `Attack`, przycisk i skrót szturmu (pkt 15, ADR-0010) | `game`, `ui` | ~180 | C7a, C8b, C10 |
