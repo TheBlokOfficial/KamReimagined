@@ -1,14 +1,19 @@
+#include <kr/core/random.hpp>
+#include <kr/sim/combat_detect.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/group_combat.hpp>
+#include <kr/sim/movement_mode.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <utility>
 #include <variant>
 #include <vector>
 
 // The group in a fight (ADR-0011 pkt 11, combat.md E12, research combat-group.md §4): the offenders, their
-// prune and the fight predicates.
+// prune, the members' help and the fight predicates.
 
 namespace kr::sim {
 
@@ -60,7 +65,7 @@ namespace kr::sim {
                 }
             }
             const bool hadOffenders = !group.offenders.empty();
-            // Stable, as the order of the offenders decides the ranged help (C4b).
+            // Stable, as the order of the offenders decides the ranged help.
             std::erase_if(group.offenders, [&](EntityId<Unit> id) {
                 const Unit* offender = units.get(id);
                 return offender == nullptr || !units.isAlive(id) || isDeadOrDying(*offender) ||
@@ -123,10 +128,63 @@ namespace kr::sim {
         group->offenders.push_back(enemyId);
     }
 
-    void World::checkForFight(Group& group) {
-        // C4b: OrderRepeat(forced) when the prune removed the last offender (G §4.3), otherwise the
-        // members' help against the offenders left (G §4.5).
-        static_cast<void>(pruneOffenders(*this, group));
+    void World::checkForFight(Group& group, core::RandomStream& combat) {
+        if (pruneOffenders(*this, group)) {
+            orderRepeat(group, true);
+        }
+        // ADR-0013 pkt 8: a Flow member takes no member order, so the help has none to give.
+        if (group.offenders.empty() || isFlowMode(m_movementMode)) {
+            return;
+        }
+        // KaM Remake CheckForFight (G §4.5), member by member, each not in a fight. Ranged: a Fight with
+        // every offender in range in turn, so the last one in the list wins; none ordered while no member
+        // fights forgets the offenders. Melee: a walk next to the offender it already attacks, else to a
+        // random one.
+        const bool ranged = isRangedGroup(*this, group);
+        bool ordered = false;
+        for (const EntityId<Unit> member : group.members) {
+            Unit* unit = m_units.get(member);
+            if (unit == nullptr || memberInFight(*this, *unit)) {
+                continue;
+            }
+            const auto* previous = std::get_if<MemberOrderTask>(&unit->task);
+            EntityId<Unit> offender = previous != nullptr ? previous->attackingUnit : EntityId<Unit>{};
+            if (ranged) {
+                offender = {};
+                for (const EntityId<Unit> candidate : group.offenders) {
+                    if (withinRangedRange(*this, *unit, m_units.get(candidate)->logicalTile())) {
+                        offender = candidate;
+                    }
+                }
+                if (offender.empty()) {
+                    continue;
+                }
+                ordered = true;
+            } else if (std::ranges::find(group.offenders, offender) == group.offenders.end()) {
+                const auto count = static_cast<std::int32_t>(group.offenders.size());
+                offender = group.offenders[static_cast<std::size_t>(combat.below(count))];
+            }
+            if (previous == nullptr) {
+                // A member that never had an order: it stands where it was placed, facing the group's way.
+                MemberOrderTask placed;
+                placed.orderTile = unit->next;
+                placed.faceDir = group.direction;
+                unit->task = std::move(placed);
+            }
+            auto& order = std::get<MemberOrderTask>(unit->task);
+            order.pending = ranged ? PendingOrder::Fight : PendingOrder::Walk;
+            order.attackingUnit = offender;
+            order.departTick = 0;
+            if (!ranged) {
+                order.orderTile = m_units.get(offender)->next;
+                order.exact = false;
+                order.forced = true;
+            }
+        }
+        if (ranged && !ordered && !groupInFight(*this, group)) {
+            group.offenders.clear();
+            orderRepeat(group, true);
+        }
     }
 
 }

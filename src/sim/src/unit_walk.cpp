@@ -20,19 +20,18 @@ namespace kr::sim {
 
     namespace {
 
-        // KaM Remake's CanBeInterrupted for a walk: on a node, not pushed and without an agreed exchange. A
-        // locked stay is not interruptible, nor a fight, which also ends the victim's call back to its
-        // attacker; a steer is.
-        [[nodiscard]] bool canBeInterrupted(const Unit& unit) noexcept {
-            if (std::holds_alternative<FightAction>(unit.action)) {
-                return false;
-            }
-            if (const auto* stay = std::get_if<StayAction>(&unit.action)) {
-                return !stay->locked;
-            }
+        // KaM Remake's CanBeInterrupted for a walk: on a node, not pushed and without an agreed exchange.
+        // Any other action by canInterruptAction with the member order's `forced`: a locked stay is not
+        // interruptible, nor a locked fight, which also ends the victim's call back to its attacker (a
+        // ranged fighter passes it, but never searches outside a stay); a steer is.
+        [[nodiscard]] bool canBeInterrupted(const World& world, const Unit& unit) noexcept {
             const auto* walk = std::get_if<WalkAction>(&unit.action);
-            return walk == nullptr || (!unit.isStepping() && walk->status != InteractionStatus::Pushed &&
-                                       (walk->flags & WalkAction::kDoExchange) == 0);
+            if (walk == nullptr) {
+                const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+                return canInterruptAction(world, unit, order != nullptr && order->forced);
+            }
+            return !unit.isStepping() && walk->status != InteractionStatus::Pushed &&
+                   (walk->flags & WalkAction::kDoExchange) == 0;
         }
 
     }
@@ -235,7 +234,7 @@ namespace kr::sim {
     }
 
     bool World::checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {
-        if (unit.group.empty() || !canBeInterrupted(unit) || !mayAutoEngage(unit) ||
+        if (unit.group.empty() || !canBeInterrupted(*this, unit) || !mayAutoEngage(unit) ||
             (isRangedUnit(*this, unit) && !rangedMaySearch(unit))) {
             return false;
         }

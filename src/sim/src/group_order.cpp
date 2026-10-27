@@ -1,7 +1,10 @@
+#include <kr/core/random.hpp>
+#include <kr/sim/combat_policy.hpp>
 #include <kr/sim/flow_field.hpp>
 #include <kr/sim/formation_assignment.hpp>
 #include <kr/sim/group_combat.hpp>
 #include <kr/sim/placement.hpp>
+#include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -279,7 +282,7 @@ namespace kr::sim {
     }
 
     void World::issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
-                               GroupOrderKind kind) {
+                               GroupOrderKind kind, bool forced) {
         group.orderKind = kind;
         group.direction = direction.value_or(group.direction);
         group.orderTile = tile;
@@ -309,7 +312,7 @@ namespace kr::sim {
             planGroupLanes(group, slots.front());
         }
         for (std::size_t i = 0; i < group.members.size(); ++i) {
-            orderMember(group, i);
+            orderMember(group, i, false, forced);
         }
         if (isFlowMode(m_movementMode)) {
             planFlowRoute(group);
@@ -473,7 +476,7 @@ namespace kr::sim {
     // KaM Remake GetMemberLocExact: the slot is exact when it is on the map, passable for the member and in
     // the WalkConnect area the member walks from; a unit on it does not matter. An inexact slot with a
     // reservation sends the member to the reserved tile, still inexact.
-    void World::orderMember(const Group& group, std::size_t index, bool correction) {
+    void World::orderMember(const Group& group, std::size_t index, bool correction, bool forced) {
         Unit* unit = m_units.get(group.members[index]);
         if (unit == nullptr) {
             return;
@@ -497,28 +500,43 @@ namespace kr::sim {
                                      .lastEnteredTick = 0,
                                      .detourBlock = {},
                                      .detourRoute = {},
-                                     .detourEndTick = 0};
+                                     .detourEndTick = 0,
+                                     .forced = forced,
+                                     .attackingUnit = {}};
     }
 
-    // KaM Remake TakeNextOrder: a walk is redirected without stopping, an unlocked stay is interrupted;
-    // any other action keeps the order waiting. A walk that has agreed to an exchange keeps it: the order
-    // waits for the swap. A member whose row departs later (ADR-0012 pkt 9) waits for its tick too.
-    void World::takeMemberOrder(EntityId<Unit> id, Unit& unit) {
+    // KaM Remake TakeNextOrder: a walk is redirected without stopping, any other action that
+    // canInterruptAction lets go of (with the order's `forced`) is replaced. A walk that has agreed to an
+    // exchange keeps it: the order waits for the swap. A member whose row departs later (ADR-0012 pkt 9)
+    // waits for its tick too. A Fight starts only from a node, with no range check: the fight validates
+    // its target (combat.md E12).
+    void World::takeMemberOrder(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {
         auto* order = std::get_if<MemberOrderTask>(&unit.task);
         if (order == nullptr || order->pending == PendingOrder::None || order->departTick > m_tick) {
             return;
         }
-        const auto* stay = std::get_if<StayAction>(&unit.action);
+        if (order->pending == PendingOrder::Fight && !m_units.isAlive(order->attackingUnit)) {
+            order->pending = PendingOrder::None;
+            return;
+        }
         auto* walk = std::get_if<WalkAction>(&unit.action);
         const bool walking = walk != nullptr && (walk->flags & WalkAction::kDoExchange) == 0;
-        if (!walking && (stay == nullptr || stay->locked)) {
+        const bool onNode = walking && !unit.isStepping() && walk->status != InteractionStatus::Pushed;
+        const bool fight = order->pending == PendingOrder::Fight;
+        if (walk != nullptr ? !walking || (fight && !onNode)
+                            : !canInterruptAction(*this, unit, order->forced)) {
             return;
         }
         order->pending = PendingOrder::None;
+        if (fight) {
+            fightEnemy(id, unit, order->attackingUnit, combat);
+            return;
+        }
         const TilePos target =
             order->exact ? order->orderTile : closestTile(id, order->orderTile).value_or(unit.next);
         if (!walking) {
-            if (target != unit.next) {
+            // A fight left needs a new action even on the unit's own node.
+            if (target != unit.next || std::holds_alternative<FightAction>(unit.action)) {
                 static_cast<void>(walkUnitTo(id, {.target = target, .distance100 = 0}));
             }
             return;
@@ -550,8 +568,14 @@ namespace kr::sim {
         }
         m_groups.forEachAlive([&](EntityId<Group> id, Group& group) {
             const std::uint32_t age = m_tick - group.bornTick;
+            core::RandomStream combat(
+                core::RngKey{.seed = m_seed,
+                             .domain = static_cast<std::uint16_t>(RngDomain::GroupCombat),
+                             .salt = 0,
+                             .subject = id.slot,
+                             .nonce = m_tick});
             if (fightEvery != 0 && age % fightEvery == 0) {
-                checkForFight(group);
+                checkForFight(group, combat);
             }
             // Before the order check, so it sees the members that arrived in this tick.
             if (!takeOrders) {
@@ -575,10 +599,23 @@ namespace kr::sim {
             }
             for (const EntityId<Unit> member : group.members) {
                 if (Unit* unit = m_units.get(member); unit != nullptr && m_units.isAlive(member)) {
-                    takeMemberOrder(member, *unit);
+                    takeMemberOrder(member, *unit, combat);
                 }
             }
         });
+    }
+
+    // KaM Remake OrderRepeat (combat-group.md §4.3): a standing group halts on its order tile, a walking one
+    // walks there again. The attack orders and the storm repeat here once they exist.
+    void World::orderRepeat(Group& group, bool forced) {
+        switch (group.order) {
+        case GroupOrder::None:
+            issueGroupWalk(group, group.orderTile, std::nullopt, GroupOrderKind::Halt, forced);
+            return;
+        case GroupOrder::WalkTo:
+            issueGroupWalk(group, group.orderTile, std::nullopt, group.orderKind, forced);
+            return;
+        }
     }
 
     void World::checkOrderDone(Group& group) {

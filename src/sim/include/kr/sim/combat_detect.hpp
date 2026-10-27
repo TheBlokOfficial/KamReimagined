@@ -35,6 +35,10 @@ namespace kr::sim {
     [[nodiscard]] std::optional<EntityId<Unit>> findEnemy(const World& world, EntityId<Unit> seeker,
                                                           core::RandomStream& rng);
 
+    // KaM Remake WithinFightRange of a ranged unit: `tile` within the ranged ranges of the unit's next tile,
+    // in any direction.
+    [[nodiscard]] bool withinRangedRange(const World& world, const Unit& unit, TilePos tile) noexcept;
+
     // ADR-0011 pkt 4 (Q2): a standing unit looks for an enemy in the ticks where (tick + slot) mod `every`
     // is 0, so units placed together react in different ticks. Never with `every` 0 (no data).
     [[nodiscard]] bool enemyCheckDue(std::uint32_t tick, EntityId<Unit> id, std::uint32_t every) noexcept;

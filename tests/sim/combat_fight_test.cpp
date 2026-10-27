@@ -2,6 +2,7 @@
 
 #include <kr/data/combat_rules.hpp>
 #include <kr/data/map_elements.hpp>
+#include <kr/data/movement_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
@@ -72,8 +73,9 @@ namespace {
     }
 
     // Count(Work) 12 in every direction, as for every melee type in unit.dat (session 2026-10-24). The
-    // champion, a melee type that hits every strike and is hardly ever hit, outlives two militia.
-    World makeWorld() {
+    // champion, a melee type that hits every strike and is hardly ever hit, outlives two militia. With
+    // `groupRules`, movement.json as shipped: groups check for a fight and members walk.
+    World makeWorld(bool groupRules = false) {
         kr::sim::UnitDefinitions definitions;
         kr::data::UnitTypeDefinition type;
         type.id = 0;
@@ -97,6 +99,18 @@ namespace {
         traits.workCount.fill(12);
         traits.dieCount.fill(4);
         definitions.combatTraits = {traits, traits};
+        if (groupRules) {
+            const auto movement =
+                kr::data::readMovementRules(std::string(KR_UNITS_ASSETS_DIR) + "/movement.json");
+            REQUIRE(movement.ok());
+            definitions.pathCost = movement.rules.pathCost;
+            definitions.walk = movement.rules.walk;
+            definitions.group = movement.rules.group;
+            definitions.interaction = movement.rules.interaction;
+            definitions.outOfTheWay = movement.rules.outOfTheWay;
+            definitions.jam = movement.rules.jam;
+            definitions.alternative = movement.rules.alternative;
+        }
         return World(kr::sim::Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules());
     }
 
@@ -271,6 +285,64 @@ TEST_CASE("World groups in a melee fight note their offenders and keep them thro
         loaded.tick();
         REQUIRE(hashOfState(loaded) == hashOfState(original));
     }
+}
+
+// ADR-0011 pkt 11: a member's pending Fight, forced and attackingUnit are saved; a load rejects an unknown
+// pending order and a Fight without a target.
+TEST_CASE("MemberOrderTask fight fields survive a save; a bad pending order is rejected",
+          "[sim][combat][save]") {
+    kr::sim::MemberOrderTask saved;
+    saved.pending = kr::sim::PendingOrder::Fight;
+    saved.forced = false;
+    saved.attackingUnit = EntityId<Unit>{.slot = 4, .generation = 2};
+    kr::sim::MemberOrderTask loaded;
+    REQUIRE(loadState(saveState(saved), loaded) == kr::core::ReadError::None);
+    CHECK(loaded == saved);
+    CHECK(hashOfState(loaded) == hashOfState(saved));
+
+    auto unknown = saveState(saved);
+    unknown.front() = std::byte{3}; // pending, the record's first byte, past Fight
+    kr::sim::MemberOrderTask rejected;
+    CHECK(loadState(unknown, rejected) == kr::core::ReadError::InvalidValue);
+    saved.attackingUnit = {};
+    CHECK(loadState(saveState(saved), rejected) == kr::core::ReadError::InvalidValue);
+}
+
+// ADR-0011 pkt 11 (G §4.5): the members of a group one of which is attacked walk to the offender and fight
+// it; a save while a helper walks runs on like the original.
+TEST_CASE("World group help walks to the offender and keeps it through a save", "[sim][combat][save]") {
+    World original = makeWorld(true);
+    placeMember(original, 1, {8, 5}, UnitType{1});
+    const std::array members{World::MemberPlacement{.type = kMilitia, .tile = {7, 5}, .condition = 100},
+                             World::MemberPlacement{.type = kMilitia, .tile = {5, 9}, .condition = 100},
+                             World::MemberPlacement{.type = kMilitia, .tile = {4, 9}, .condition = 100}};
+    REQUIRE_FALSE(original.insertGroup(0, Direction::S, 3, members).empty());
+    const EntityId<Unit> champion = original.unitAt({8, 5});
+    const EntityId<Unit> helper = original.unitAt({5, 9});
+    const auto helping = [&](const World& world) {
+        const Unit* unit = world.units().get(helper);
+        const auto* order = std::get_if<kr::sim::MemberOrderTask>(&unit->task);
+        return order != nullptr && order->attackingUnit == champion &&
+               std::holds_alternative<kr::sim::WalkAction>(unit->action);
+    };
+    bool walking = false;
+    for (int i = 0; i < 60 && !walking; ++i) {
+        original.tick();
+        walking = helping(original);
+    }
+    REQUIRE(walking);
+    World loaded = makeWorld(true);
+    REQUIRE(loadState(saveState(original), loaded) == kr::core::ReadError::None);
+    REQUIRE(hashOfState(loaded) == hashOfState(original));
+    bool fought = false;
+    for (int i = 0; i < 200; ++i) {
+        original.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(original));
+        const Unit* unit = original.units().get(helper);
+        fought = fought || (unit != nullptr && std::holds_alternative<FightAction>(unit->action));
+    }
+    CHECK(fought);
 }
 
 // combat.md E6 C22, C24, combat-fight.md §6: Militia against defence 1/2/3, face to face (x1), from the side

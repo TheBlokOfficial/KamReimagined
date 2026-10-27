@@ -175,6 +175,8 @@ namespace {
         SaveVersion{7, 0x8537'FB9E'2208'3DBEULL}, // FightAction (ADR-0011 pkt 1, 5)
         SaveVersion{8, 0xA679'D6AE'139E'61CEULL}, // Group offenders, pruneGrace (ADR-0011 pkt 11)
         SaveVersion{9, 0x4D48'B4D6'DA99'C99AULL}, // projectile pool (ADR-0011 pkt 7)
+        SaveVersion{
+            10, 0x08E3'B5AD'1E8D'71EEULL}, // MemberOrderTask Fight, forced, attackingUnit (ADR-0011 pkt 11)
     };
 }
 

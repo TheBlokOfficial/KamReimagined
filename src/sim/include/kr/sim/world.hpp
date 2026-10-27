@@ -302,9 +302,13 @@ namespace kr::sim {
         // ADR-0013 pkt 12: checkOrderDone of a Flow group, without corrections; ends the order when every
         // member stands on its target or when the group's potential has not improved for stallTicks.
         void checkFlowOrderDone(EntityId<Group> id, Group& group);
+        // KaM Remake OrderRepeat: the group's current order once more, from where the members stand; a
+        // `forced` one also takes ranged members out of a locked fight.
+        void orderRepeat(Group& group, bool forced);
         // KaM Remake's CheckForFight of a group every UnitDefinitions::group.fightCheckEvery ticks
-        // (group_combat.cpp, ADR-0011 pkt 11): the prune of the offenders (deviation #22).
-        void checkForFight(Group& group);
+        // (group_combat.cpp, ADR-0011 pkt 11): the prune of the offenders (deviation #22), OrderRepeat once
+        // the last is gone, else the members' help. `combat` is the group's GroupCombat stream of the tick.
+        void checkForFight(Group& group, core::RandomStream& combat);
         // KaM Remake Member_PickedFight: an enemy warrior `unit` picked a fight with joins the offenders of
         // `unit`'s group, once.
         void notePickedFight(const Unit& unit, EntityId<Unit> enemyId);
@@ -329,7 +333,7 @@ namespace kr::sim {
         // ADR-0011 pkt 5: the unlocked Stay(afterFightStay) a fight ends with, on the still frame.
         void endFight(Unit& unit) noexcept;
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
-                            GroupOrderKind kind);
+                            GroupOrderKind kind, bool forced = true);
         // Reorders group.members onto the slots of the order and returns the target of each slot, the
         // reserved tile where there is one. Standard and Alternative weigh each member's logicalTile();
         // Flow (ADR-0013 pkt 5) its node `next`, solves every group exactly and reserves tiles for the
@@ -346,7 +350,7 @@ namespace kr::sim {
         // Gives member `index` the walk to its formation slot, or to the tile reserved for the slot when it
         // is not exact for the member. A `correction` keeps the departure tick of the member's previous
         // order (ADR-0012 pkt 9); a new order starts without one.
-        void orderMember(const Group& group, std::size_t index, bool correction = false);
+        void orderMember(const Group& group, std::size_t index, bool correction = false, bool forced = true);
         // ADR-0012 pkt 6: fills group.reservations for `slots`, the slots of the order by index.
         void reserveSlotTiles(Group& group, std::span<const TilePos> slots) const;
         // ADR-0012 pkt 10 (group_lanes.cpp): fills the group's lanes from the leader's route to
@@ -355,7 +359,8 @@ namespace kr::sim {
         // The tiles free of the off-lane cost for a route of `unit`, in m_laneMask over m_laneCache; none
         // when the unit has no lane: not in a group walking with a lane route.
         [[nodiscard]] const LaneMask* laneMaskFor(const Unit& unit);
-        void takeMemberOrder(EntityId<Unit> id, Unit& unit);
+        // `combat` is the group's GroupCombat stream of the tick, for the victim's answer to a Fight taken.
+        void takeMemberOrder(EntityId<Unit> id, Unit& unit, core::RandomStream& combat);
         // ADR-0013 pkt 8 (flow_phase.cpp): the step phase of a Flow group walking to its order, before the
         // units. `diagonals` holds the diagonal steps started by the phases of this tick, whose vertices
         // the units' update enters only later.

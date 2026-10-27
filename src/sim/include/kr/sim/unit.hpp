@@ -255,10 +255,11 @@ namespace kr::sim {
         friend bool operator==(const VanishTask&, const VanishTask&) = default;
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
-    // An order the member has not taken yet.
-    enum class PendingOrder : std::uint8_t { None, Walk };
-    // A group member's walk order (KaM Remake TKMUnitWarrior fNextOrder, fOrderLoc, fUseExactTarget and
-    // FaceDir, ADR-0009 pkt 6). The group gives it; the member takes it once its action can be interrupted.
+    // An order the member has not taken yet: a walk to orderTile or a fight with attackingUnit. Saved, so
+    // values are only ever appended.
+    enum class PendingOrder : std::uint8_t { None, Walk, Fight };
+    // A group member's order (KaM Remake TKMUnitWarrior fNextOrder, fOrderLoc, fUseExactTarget and FaceDir,
+    // ADR-0009 pkt 6). The group gives it; the member takes it once its action can be interrupted.
     struct MemberOrderTask {
         // Bound of |orderTile.x| and |orderTile.y|: beyond every formation slot of a Group::kMaxMembers
         // group.
@@ -282,11 +283,16 @@ namespace kr::sim {
         TilePos detourBlock;
         std::vector<TilePos> detourRoute;
         std::uint32_t detourEndTick = 0;
+        // ADR-0011 pkt 11 (KaM Remake fNextOrderForced, fAttackingUnit): a forced order also takes a ranged
+        // member out of a locked fight (canInterruptAction); the enemy the member fights or walks to help
+        // against, the target of a pending Fight.
+        bool forced = true;
+        EntityId<Unit> attackingUnit = {};
 
         friend bool operator==(const MemberOrderTask&, const MemberOrderTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.pending);
-            ar.check(self.pending <= PendingOrder::Walk);
+            ar.check(self.pending <= PendingOrder::Fight);
             ar.value(self.orderTile.x);
             ar.value(self.orderTile.y);
             ar.check(self.orderTile.x >= -kMaxCoordinate && self.orderTile.x <= kMaxCoordinate &&
@@ -304,6 +310,9 @@ namespace kr::sim {
             ar.value(self.detourBlock.y);
             visitTiles(ar, self.detourRoute, WalkAction::kMaxRouteLength);
             ar.value(self.detourEndTick);
+            ar.value(self.forced);
+            EntityId<Unit>::visit(ar, self.attackingUnit);
+            ar.check(self.pending != PendingOrder::Fight || !self.attackingUnit.empty());
         }
     };
     // The death of a person (KaM Remake TKMTaskDie, ADR-0011 pkt 10). Saved, so values are only ever
