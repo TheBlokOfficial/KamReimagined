@@ -1,3 +1,4 @@
+#include <kr/game/projectile_sprites.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/render/map_object_layer.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -6,6 +7,7 @@
 #include <kr/sim/snapshot.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <optional>
@@ -265,6 +267,45 @@ namespace kr::game {
             }
         };
 
+        // The frames of a shot are the Special loop of the shooter type that fires its kind (arrow: bowman,
+        // bolt: crossbowman, sling rock: rogue), so the rules name the type, not a table here.
+        void addProjectiles(const Context& context, const WorldDrawFilter& filter) {
+            const sim::ProjectileSnapshot& snapshot = context.world.projectileSnapshot();
+            const data::RangedRules& ranged = context.world.unitDefinitions().combat.ranged;
+            for (std::size_t slot = 0; slot < snapshot.size(); ++slot) {
+                if (snapshot.generation[slot] == 0) {
+                    continue;
+                }
+                const auto rule = std::find_if(ranged.types.begin(), ranged.types.end(),
+                                               [&](const data::RangedUnitRules& candidate) {
+                                                   return candidate.projectile == snapshot.type[slot];
+                                               });
+                const data::UnitDatRecord* record =
+                    rule == ranged.types.end()
+                        ? nullptr
+                        : recordOf(context, static_cast<sim::UnitType>(rule->unitType));
+                const std::optional<ProjectilePlacement> place =
+                    record == nullptr ? std::nullopt : placeProjectile(snapshot, slot, ranged.maxRange100);
+                if (!place) {
+                    continue;
+                }
+                const sim::TilePos tile{static_cast<std::int32_t>(std::floor(place->tileX)),
+                                        static_cast<std::int32_t>(std::floor(place->tileY))};
+                if (!inClip(filter.unitClip, tile) || !isVisible(filter, context.view, tile)) {
+                    continue;
+                }
+                const data::AnimLoop& loop = record->anim(data::UnitAction::Special, place->direction);
+                const std::int16_t step =
+                    loopStep(loop, static_cast<std::uint32_t>(projectileFrame(place->phase, loop.count)));
+                const render::SpriteGeometry* sprite = geometryOf(context.archive.sprites, step);
+                if (sprite != nullptr) {
+                    push(context, static_cast<std::int32_t>(std::lround(place->x * kTile)) + sprite->pivotX,
+                         static_cast<std::int32_t>(std::lround(place->y * kTile)) + sprite->pivotY, step,
+                         kNoTeam, static_cast<std::int32_t>(std::lround(place->sortY * kTileFifths)), {});
+                }
+            }
+        }
+
     }
 
     void buildWorldDrawList(const sim::World& world, const data::UnitDatFile& unitDat,
@@ -331,6 +372,10 @@ namespace kr::game {
             addHouses(owner);
         }
         addUnits(sim::kNatureOwner);
+        // Shots come last, so a tie of the stable sort goes to the shot (combat-projectiles.md §11).
+        const auto shotsBegin = static_cast<std::uint32_t>(out.sprites.size());
+        addProjectiles(context, filter);
+        closeRun(out, WorldDrawBatch::Kind::Sprites, shotsBegin);
     }
 
     data::UnitAction drawnAction(const data::UnitTypeTable& types, sim::UnitType type,
