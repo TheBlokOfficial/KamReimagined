@@ -206,8 +206,9 @@ namespace kr::sim {
             return false;
         }
         const Unit* leader = m_units.get(group->members.front());
-        const TilePos tile =
-            group->order == GroupOrder::WalkTo && leader != nullptr ? leader->next : group->orderTile;
+        // ADR-0011 pkt 12: an attack, like a walk, halts where the leader is.
+        const bool here = group->order != GroupOrder::None || !group->orderTileSet;
+        const TilePos tile = here && leader != nullptr ? leader->next : group->orderTile;
         issueGroupWalk(*group, tile, std::nullopt, GroupOrderKind::Halt);
         return true;
     }
@@ -239,6 +240,47 @@ namespace kr::sim {
             planRowDeparture(*group, m_units, before, m_tick + 1, alternative.rowDepartGap);
         }
         return true;
+    }
+
+    bool World::orderGroupAttackUnit(EntityId<Group> id, EntityId<Unit> target, OrderSource source) {
+        Group* group = m_groups.get(id);
+        const Unit* victim = m_units.get(target);
+        // Ranged groups take the attack with their own approach, until C7b.
+        if (group == nullptr || !m_groups.isAlive(id) || isRangedGroup(*this, *group) || victim == nullptr ||
+            !m_units.isAlive(target) || isDeadOrDying(*victim) ||
+            !isEnemy(*this, group->owner, victim->owner)) {
+            return false;
+        }
+        // ADR-0011 pkt 12: only the command clears the offenders, never its repeat.
+        group->offenders.clear();
+        group->pruneGrace = false;
+        group->pushbackCount = 0;
+        issueGroupAttack(*group, target, static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1),
+                         true);
+        return true;
+    }
+
+    // KaM Remake OrderAttackUnit, melee: a walk in formation to the target's next tile.
+    void World::issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced) {
+        const Unit* victim = m_units.get(target);
+        const Unit* leader = group.members.empty() ? nullptr : m_units.get(group.members.front());
+        const Direction direction =
+            group.orderFacing || leader == nullptr ? group.direction : leader->direction;
+        issueGroupWalk(group, victim->next, direction, kind, forced);
+        // After the walk, as it sets the walk's order and may leave early for a formation in place.
+        group.order = GroupOrder::AttackUnit;
+        group.orderFacing = false;
+        group.targetUnit = target;
+        group.targetGroup = victim->group;
+        for (const EntityId<Unit> member : group.members) {
+            if (Unit* unit = m_units.get(member); unit != nullptr) {
+                if (auto* order = std::get_if<MemberOrderTask>(&unit->task)) {
+                    order->attackingUnit = target;
+                    // The target moves, so no member has an exact slot to wait on (as in the members' help).
+                    order->exact = false;
+                }
+            }
+        }
     }
 
     GroupOrderContext World::groupOrderContext(EntityId<Group> id) const noexcept {
@@ -281,12 +323,23 @@ namespace kr::sim {
         }
     }
 
+    void World::apply(std::uint8_t hand, const OrderGroupAttackUnit& command) {
+        if (mayOrderGroup(hand, command.group)) {
+            static_cast<void>(
+                orderGroupAttackUnit(command.group, command.target, orderSourceOf(m_handControllers[hand])));
+        }
+    }
+
     void World::issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                                GroupOrderKind kind, bool forced) {
         group.orderKind = kind;
         group.direction = direction.value_or(group.direction);
         group.orderTile = tile;
-        // Reservations and lanes belong to one order.
+        group.orderFacing = true;
+        group.orderTileSet = true;
+        // Reservations, lanes and targets belong to one order.
+        group.targetUnit = {};
+        group.targetGroup = {};
         group.reservations.clear();
         group.laneStart = {};
         group.laneRoute.clear();
@@ -403,8 +456,11 @@ namespace kr::sim {
         const auto* before = leader != nullptr ? std::get_if<MemberOrderTask>(&leader->task) : nullptr;
         const std::optional<TilePos> leaderTarget =
             before != nullptr ? std::optional{before->orderTile} : std::nullopt;
-        // The slots shifted: the formation forms anew around the same order tile, walking or standing.
-        group.order = GroupOrder::WalkTo;
+        // The slots shifted: the formation forms anew around the same order tile, walking or standing; an
+        // attack keeps its order.
+        if (!isMarchOrder(group.order)) {
+            group.order = GroupOrder::WalkTo;
+        }
         group.flowBestPotential = 0;
         group.flowBestTick = 0;
         group.pushbackCount = 0;
@@ -606,7 +662,8 @@ namespace kr::sim {
     }
 
     // KaM Remake OrderRepeat (combat-group.md §4.3): a standing group halts on its order tile, a walking one
-    // walks there again. The attack orders and the storm repeat here once they exist.
+    // walks there again, an attacking one attacks again while its target lives (without clearing the
+    // offenders, ADR-0011 pkt 12). The other attacks and the storm repeat here once they exist.
     void World::orderRepeat(Group& group, bool forced) {
         switch (group.order) {
         case GroupOrder::None:
@@ -614,6 +671,14 @@ namespace kr::sim {
             return;
         case GroupOrder::WalkTo:
             issueGroupWalk(group, group.orderTile, std::nullopt, group.orderKind, forced);
+            return;
+        case GroupOrder::AttackUnit:
+            if (const Unit* victim = m_units.get(group.targetUnit);
+                victim != nullptr && m_units.isAlive(group.targetUnit) && !isDeadOrDying(*victim)) {
+                issueGroupAttack(group, group.targetUnit, group.orderKind, forced);
+            } else {
+                issueGroupWalk(group, group.orderTile, std::nullopt, GroupOrderKind::Halt, forced);
+            }
             return;
         }
     }

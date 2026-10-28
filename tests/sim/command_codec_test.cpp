@@ -30,6 +30,10 @@ namespace {
             {.hand = 2, .command = kr::sim::OrderGroupHalt{.group = EntityId<Group>{}}},
             {.hand = 26,
              .command = kr::sim::OrderGroupFormation{.group = group, .turnSteps = -3, .rowDelta = -300}},
+            {.hand = 3,
+             .command =
+                 kr::sim::OrderGroupAttackUnit{
+                     .group = group, .target = EntityId<kr::sim::Unit>{.slot = 70000, .generation = 9}}},
         };
     }
 
@@ -51,6 +55,9 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     CHECK(walk.direction == Direction::SW);
     CHECK_FALSE(std::get<kr::sim::OrderGroupWalk>(decoded->at(4).command).direction.has_value());
     CHECK(std::get<kr::sim::OrderGroupFormation>(decoded->at(6).command).rowDelta == -300);
+    const auto& attack = std::get<kr::sim::OrderGroupAttackUnit>(decoded->at(7).command);
+    CHECK(attack.group == EntityId<Group>{.slot = 7, .generation = 3});
+    CHECK(attack.target == EntityId<kr::sim::Unit>{.slot = 70000, .generation = 9});
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 
@@ -74,7 +81,7 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
 
     // u32 count, then the first command's hand and alternative index.
     auto unknown = bytes;
-    unknown[5] = std::byte{6};
+    unknown[5] = std::byte{7};
     CHECK_FALSE(kr::sim::decodeCommands(unknown).has_value());
 
     auto hugeCount = bytes;

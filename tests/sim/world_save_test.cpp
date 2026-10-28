@@ -180,6 +180,7 @@ namespace {
             10, 0x08E3'B5AD'1E8D'71EEULL}, // MemberOrderTask Fight, forced, attackingUnit (ADR-0011 pkt 11)
         SaveVersion{11, 0xB53C'C27C'3C06'3E8FULL}, // House damage (ADR-0011 pkt 8)
         SaveVersion{12, 0x1EA6'BB66'443E'A6EDULL}, // WalkAction house, AbandonWalkAction (ADR-0011 pkt 13)
+        SaveVersion{13, 0x9D8D'C8BA'ABF5'EAB1ULL}, // Group AttackUnit, targets, followTicker, facing (pkt 12)
     };
 }
 
@@ -193,6 +194,41 @@ TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]"
     CHECK(kr::sim::saveWorld(loaded) == bytes);
     CHECK(loaded.alliance(1, 0) == kr::sim::Alliance::Ally);
     CHECK(loaded.alliance(0, 1) == kr::sim::Alliance::Enemy);
+}
+
+TEST_CASE("An attack order marches on the target's next tile and survives a round trip (ADR-0011 pkt 12)",
+          "[sim][save]") {
+    World world = makeWorld();
+    const std::vector<World::MemberPlacement> members{
+        {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
+    const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
+    const EntityId<kr::sim::Unit> enemy = world.insertUnit(kSoldier, 1, {8, 4}, Direction::S, 0);
+    REQUIRE_FALSE(enemy.empty());
+    world.tick();
+    REQUIRE(world.orderGroupAttackUnit(group, enemy, OrderSource::Player));
+    const kr::sim::Group& attacking = *world.groups().get(group);
+    const TilePos next = world.units().get(enemy)->next;
+    CHECK(attacking.order == kr::sim::GroupOrder::AttackUnit);
+    CHECK(attacking.orderTile == next);
+    CHECK(attacking.targetUnit == enemy);
+    CHECK_FALSE(attacking.orderFacing);
+    const auto& leaderOrder =
+        std::get<kr::sim::MemberOrderTask>(world.units().get(attacking.members[0])->task);
+    CHECK(leaderOrder.orderTile == next);
+    CHECK(leaderOrder.attackingUnit == enemy);
+    world.tick();
+
+    const auto bytes = kr::sim::saveWorld(world);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+    CHECK(loaded.groups().get(group)->targetUnit == enemy);
+    // The targets are part of the hash.
+    World other = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, other) == ReadError::None);
+    REQUIRE(other.orderGroupHalt(group));
+    CHECK(stateHash(other) != stateHash(loaded));
 }
 
 TEST_CASE("The movement mode is saved, loaded, hashed and range-checked", "[sim][save]") {

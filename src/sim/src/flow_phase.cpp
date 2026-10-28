@@ -657,7 +657,7 @@ namespace kr::sim {
     };
 
     void World::completeFlowSteps(Group& group) {
-        if (group.order != GroupOrder::WalkTo) {
+        if (!isMarchOrder(group.order)) {
             return;
         }
         // A step that arrived ends before the phases read the nodes, so each lasts exactly its ticks.
@@ -678,7 +678,7 @@ namespace kr::sim {
 
     void World::updateFlowGroup(EntityId<Group> id, Group& group,
                                 std::vector<std::pair<TilePos, TilePos>>& diagonals) {
-        if (group.order != GroupOrder::WalkTo) {
+        if (!isMarchOrder(group.order)) {
             return;
         }
         const FlowField* field = flowField(id);

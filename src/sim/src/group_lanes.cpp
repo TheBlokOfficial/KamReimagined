@@ -93,7 +93,7 @@ namespace kr::sim {
     // member; the masks are the group's, built once for all members of the order (m_laneCache).
     const LaneMask* World::laneMaskFor(const Unit& unit) {
         const Group* group = unit.group.empty() ? nullptr : m_groups.get(unit.group);
-        if (group == nullptr || group->order != GroupOrder::WalkTo || group->laneRoute.empty()) {
+        if (group == nullptr || !isMarchOrder(group->order) || group->laneRoute.empty()) {
             return nullptr;
         }
         std::size_t slot = 0;
