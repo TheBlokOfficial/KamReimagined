@@ -48,6 +48,13 @@ namespace kr::sim {
 
         friend bool operator==(const MeleeStrike&, const MeleeStrike&) = default;
     };
-    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike>;
+    // A ranged unit reached the aim sound step of its cycle (ADR-0011 pkt 6).
+    struct RangedAim {
+        EntityId<Unit> unit;
+        UnitType type{};
+
+        friend bool operator==(const RangedAim&, const RangedAim&) = default;
+    };
+    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim>;
 
 }
