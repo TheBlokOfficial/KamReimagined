@@ -22,7 +22,8 @@ namespace kr::sim {
         template <class T>
         constexpr bool kIsGroupOrder =
             std::is_same_v<T, OrderGroupWalk> || std::is_same_v<T, OrderGroupHalt> ||
-            std::is_same_v<T, OrderGroupFormation> || std::is_same_v<T, OrderGroupAttackUnit>;
+            std::is_same_v<T, OrderGroupFormation> || std::is_same_v<T, OrderGroupAttackUnit> ||
+            std::is_same_v<T, OrderGroupAttackHouse>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -129,7 +130,7 @@ namespace kr::sim {
         // with its order tile on a vertex of the map, its attack targets in existing slots and listing
         // exactly the units whose `group` names it, owned by the group's owner.
         bool unitsMatchGroups(const Terrain& terrain, const Pool<Unit>& units, const Pool<Group>& groups,
-                              const UnitDefinitions& definitions) {
+                              const Pool<House>& houses, const UnitDefinitions& definitions) {
             bool steps = true;
             units.forEach(
                 [&](EntityId<Unit>, const Unit& unit) { steps = steps && isValidStep(terrain, unit); });
@@ -155,7 +156,8 @@ namespace kr::sim {
                         terrain.containsTile(group.flowStartMax.x, group.flowStartMax.y) &&
                         // A target may have died since; its slot still exists.
                         (group.targetUnit.empty() || group.targetUnit.slot < units.slotCount()) &&
-                        (group.targetGroup.empty() || group.targetGroup.slot < groups.slotCount());
+                        (group.targetGroup.empty() || group.targetGroup.slot < groups.slotCount()) &&
+                        (group.targetHouse.empty() || group.targetHouse.slot < houses.slotCount());
                 for (const EntityId<Unit> member : group.members) {
                     const Unit* unit = units.get(member);
                     if (!valid || unit == nullptr || unit->group != id || unit->owner != group.owner ||
@@ -317,7 +319,8 @@ namespace kr::sim {
                                                          .targetGroup = {},
                                                          .followTicker = 0,
                                                          .orderFacing = true,
-                                                         .orderTileSet = true});
+                                                         .orderTileSet = true,
+                                                         .targetHouse = {}});
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {
@@ -583,8 +586,8 @@ namespace kr::sim {
         Pool<Group>::visit(ar, self.m_groups);
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
-                ar.check(
-                    unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_unitDefinitions));
+                ar.check(unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_houses,
+                                          self.m_unitDefinitions));
                 // A walk to a house names one of the world's (ADR-0011 pkt 13); tick - lastShotTick is
                 // never negative (ADR-0011 pkt 6).
                 self.m_units.forEach([&ar, &self](EntityId<Unit>, const Unit& unit) {
