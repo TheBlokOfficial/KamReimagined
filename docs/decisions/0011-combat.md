@@ -206,8 +206,9 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
 | Skan wroga po liście jednostek | Kolejność losowania zależna od slotów. |
 | Regeneracja na początku aktualizacji jednostki | Przeżycie przy HP 1 zależy od slotu napastnika (RF E10). |
 | Animacja śmierci od T albo T+1 zależnie od slotu | Kolejność inna niż w Remake'u, więc i tak nie odda jego par; różnica ≤ 1 tick. |
-| Osobne zadanie `AttackHouseTask` | Zastąpiłoby `MemberOrderTask` i zgubiło `pending`, `forced`, `attackingUnit`, `lastShotTick`. |
-| `DieAction`, pole `inFight`, `lastShotTick` w `Unit` | `StayAction` z `anim` wystarcza; stan pochodny w zapisie; 4 B na każdą jednostkę. |
+| Osobne zadanie `AttackHouseTask` | Zastąpiłoby `MemberOrderTask` i zgubiło `pending`, `forced`, `attackingUnit`. |
+| `DieAction`, pole `inFight` | `StayAction` z `anim` wystarcza; stan pochodny w zapisie. |
+| `lastShotTick` w `MemberOrderTask` | Zadanie znika po zakończeniu rozkazu, a nowy rozkaz tworzy je od zera, więc ochrona przeładowania by nie działała; pole jest w `Unit` (sesja 46). |
 | Rezolucja ciosów na końcu fazy | Obustronne zabójstwa, których Remake nie ma. |
 | Licznik cyklu zerowany przy obrocie | Zmienia fazę przy różnych `Count` per kierunek. |
 | `roundHalfEven(2·attack, 2·(def + shield))` | 2× za duży wynik przy `def + shield < 1`; tylko tarcze wielokrotności 0,5. |
