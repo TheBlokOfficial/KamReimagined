@@ -120,11 +120,10 @@ namespace kr::sim {
         unit.animStep = 0;
         // ADR-0011 pkt 6: a shooter back in a fight within a cycle of its last shot reloads on from where
         // that shot left it, so leaving and entering fights does not shoot faster.
-        const auto* order = std::get_if<MemberOrderTask>(&unit.task);
-        if (order != nullptr && order->lastShotTick != 0 && isRangedUnit(*this, unit)) {
+        if (unit.lastShotTick != 0 && isRangedUnit(*this, unit)) {
             const data::RangedUnitRules* rules = rangedRulesOf(m_unitDefinitions, unit.type);
             const std::uint32_t cycle = fightCycle(m_unitDefinitions, unit);
-            const std::uint32_t sinceShot = m_tick - order->lastShotTick;
+            const std::uint32_t sinceShot = m_tick - unit.lastShotTick;
             if (rules != nullptr && sinceShot < cycle) {
                 unit.animStep = (rules->firingStep + sinceShot) % cycle;
             }
@@ -287,9 +286,7 @@ namespace kr::sim {
             // A shot that cannot fly (no intercept, a full pool) still ends the cycle's aim (ADR-0011 pkt 1).
             static_cast<void>(fireProjectile(id, fight.opponent, rules->projectile));
             fight.delay = FightAction::kNoDelay;
-            if (auto* order = std::get_if<MemberOrderTask>(&unit.task)) {
-                order->lastShotTick = m_tick;
-            }
+            unit.lastShotTick = m_tick;
         }
         ++unit.animStep;
     }

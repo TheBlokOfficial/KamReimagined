@@ -223,6 +223,37 @@ TEST_CASE("World save during a melee fight continues like the original run", "[s
     }
 }
 
+// ADR-0011 pkt 6: the tick of a shooter's last shot is on the unit, so it is saved, hashed and kept for the
+// reload of its next fight.
+TEST_CASE("World keeps a shooter's lastShotTick through a save", "[sim][combat][save]") {
+    World original = makeWorld();
+    placeMember(original, 0, {7, 3}, kBowman);
+    placeMember(original, 1, {7, 10}, kChampion);
+    const auto shotTick = [](const World& world) {
+        const Unit* bowman = world.units().get(world.unitAt({7, 3}));
+        return bowman == nullptr ? 0U : bowman->lastShotTick;
+    };
+    for (int i = 0; i < 120 && shotTick(original) == 0; ++i) {
+        original.tick();
+    }
+    REQUIRE(shotTick(original) != 0);
+
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(original), loaded) == kr::core::ReadError::None);
+    CHECK(shotTick(loaded) == shotTick(original));
+    CHECK(hashOfState(loaded) == hashOfState(original));
+    for (int i = 0; i < 60; ++i) {
+        original.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(original));
+    }
+
+    Unit unit;
+    Unit later = unit;
+    later.lastShotTick = 1;
+    CHECK(hashOfState(later) != hashOfState(unit));
+}
+
 // ADR-0011 pkt 5, combat-fight.md §9: the vertex a diagonal fighter holds is rebuilt from the save, so
 // the loaded world blocks the other diagonal and runs on like the original.
 TEST_CASE("World save during a diagonal melee fight restores the held vertex", "[sim][combat][save]") {
@@ -331,8 +362,7 @@ TEST_CASE("World groups in a melee fight note their offenders and keep them thro
     }
 }
 
-// ADR-0011 pkt 6 and 11: a member's pending Fight, forced, attackingUnit and lastShotTick are saved and
-// hashed; a load rejects an unknown
+// ADR-0011 pkt 11: a member's pending Fight, forced and attackingUnit are saved; a load rejects an unknown
 // pending order and a Fight without a target.
 TEST_CASE("MemberOrderTask fight fields survive a save; a bad pending order is rejected",
           "[sim][combat][save]") {
@@ -340,14 +370,10 @@ TEST_CASE("MemberOrderTask fight fields survive a save; a bad pending order is r
     saved.pending = kr::sim::PendingOrder::Fight;
     saved.forced = false;
     saved.attackingUnit = EntityId<Unit>{.slot = 4, .generation = 2};
-    saved.lastShotTick = 77;
     kr::sim::MemberOrderTask loaded;
     REQUIRE(loadState(saveState(saved), loaded) == kr::core::ReadError::None);
     CHECK(loaded == saved);
     CHECK(hashOfState(loaded) == hashOfState(saved));
-    kr::sim::MemberOrderTask earlierShot = saved;
-    earlierShot.lastShotTick = 76;
-    CHECK(hashOfState(earlierShot) != hashOfState(saved));
 
     auto unknown = saveState(saved);
     unknown.front() = std::byte{3}; // pending, the record's first byte, past Fight
