@@ -374,6 +374,9 @@ namespace kr::sim {
         // next tile when the target is within its ranged range, else the last node of the leader's route
         // to within maxRange100 of the target's next tile. None without a route.
         [[nodiscard]] std::optional<TilePos> rangedAttackStation(const Group& group, const Unit& target);
+        // Whether `target`'s next tile is still within maxRange100 of `station` by either measure a station
+        // is chosen with, so a target that did not move never makes the group re-station.
+        [[nodiscard]] bool rangedStationReaches(TilePos station, const Unit& target) const noexcept;
         // Reorders group.members onto the slots of the order and returns the target of each slot, the
         // reserved tile where there is one. Standard and Alternative weigh each member's logicalTile();
         // Flow (ADR-0013 pkt 5) its node `next`, solves every group exactly and reserves tiles for the

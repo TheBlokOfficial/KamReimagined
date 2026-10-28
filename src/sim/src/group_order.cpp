@@ -707,7 +707,7 @@ namespace kr::sim {
         }
     }
 
-    // KaM Remake CheckOrderDone, goAttackUnit melee (combat-group.md §1.3, ADR-0011 pkt 12).
+    // KaM Remake CheckOrderDone, goAttackUnit (combat-group.md §1.3, ADR-0011 pkt 12).
     void World::followTarget(Group& group) {
         const Unit* leader = group.members.empty() ? nullptr : m_units.get(group.members.front());
         const Unit* target = m_units.get(group.targetUnit);
@@ -715,7 +715,14 @@ namespace kr::sim {
             target = nullptr;
         }
         if (target != nullptr && leader != nullptr) {
-            if (target->next != group.orderTile) {
+            if (isRangedGroup(*this, group)) {
+                // orderTile is the station (ADR-0011 pkt 12): only a target out of its range is followed,
+                // at once. Without a new station the order has ended and the members keep their walks.
+                if (!rangedStationReaches(group.orderTile, *target) &&
+                    !issueGroupAttack(group, group.targetUnit, group.orderKind, true)) {
+                    return;
+                }
+            } else if (target->next != group.orderTile) {
                 ++group.followTicker;
                 // The farther the target, the fewer of its moves are followed: GetLengthDiag(leader, target)
                 // x 100 in integers, rounded half to even, divided by followDistanceDivisor.
