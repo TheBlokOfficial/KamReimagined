@@ -302,6 +302,9 @@ namespace kr::sim {
         // against, the target of a pending Fight.
         bool forced = true;
         EntityId<Unit> attackingUnit = {};
+        // ADR-0011 pkt 6: the tick of the member's last shot, 0 before any; a
+        // shooter entering a fight reloads on from it.
+        std::uint32_t lastShotTick = 0;
 
         friend bool operator==(const MemberOrderTask&, const MemberOrderTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -327,6 +330,7 @@ namespace kr::sim {
             ar.value(self.forced);
             EntityId<Unit>::visit(ar, self.attackingUnit);
             ar.check(self.pending != PendingOrder::Fight || !self.attackingUnit.empty());
+            ar.value(self.lastShotTick);
         }
     };
     // The death of a person (KaM Remake TKMTaskDie, ADR-0011 pkt 10). Saved, so values are only ever

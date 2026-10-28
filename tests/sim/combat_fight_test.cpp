@@ -331,7 +331,8 @@ TEST_CASE("World groups in a melee fight note their offenders and keep them thro
     }
 }
 
-// ADR-0011 pkt 11: a member's pending Fight, forced and attackingUnit are saved; a load rejects an unknown
+// ADR-0011 pkt 6 and 11: a member's pending Fight, forced, attackingUnit and lastShotTick are saved and
+// hashed; a load rejects an unknown
 // pending order and a Fight without a target.
 TEST_CASE("MemberOrderTask fight fields survive a save; a bad pending order is rejected",
           "[sim][combat][save]") {
@@ -339,10 +340,14 @@ TEST_CASE("MemberOrderTask fight fields survive a save; a bad pending order is r
     saved.pending = kr::sim::PendingOrder::Fight;
     saved.forced = false;
     saved.attackingUnit = EntityId<Unit>{.slot = 4, .generation = 2};
+    saved.lastShotTick = 77;
     kr::sim::MemberOrderTask loaded;
     REQUIRE(loadState(saveState(saved), loaded) == kr::core::ReadError::None);
     CHECK(loaded == saved);
     CHECK(hashOfState(loaded) == hashOfState(saved));
+    kr::sim::MemberOrderTask earlierShot = saved;
+    earlierShot.lastShotTick = 76;
+    CHECK(hashOfState(earlierShot) != hashOfState(saved));
 
     auto unknown = saveState(saved);
     unknown.front() = std::byte{3}; // pending, the record's first byte, past Fight

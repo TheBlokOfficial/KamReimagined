@@ -44,6 +44,25 @@ namespace kr::sim {
             }
         }
 
+        // A ranged type without ranged data has nothing to shoot.
+        const data::RangedUnitRules* rangedRulesOf(const UnitDefinitions& definitions,
+                                                   UnitType type) noexcept {
+            const std::vector<data::RangedUnitRules>& types = definitions.combat.ranged.types;
+            const auto rules =
+                std::ranges::find(types, static_cast<std::uint8_t>(type), &data::RangedUnitRules::unitType);
+            return rules == types.end() ? nullptr : &*rules;
+        }
+
+        // The Work loop by the current facing: a ranged unit turning to a new enemy may change it.
+        std::uint32_t fightCycle(const UnitDefinitions& definitions, const Unit& unit) noexcept {
+            const auto index = static_cast<std::size_t>(unit.type);
+            const std::vector<data::UnitCombatTraits>& traits = definitions.combatTraits;
+            const std::uint32_t workCount =
+                index < traits.size() ? traits[index].workCount[static_cast<std::size_t>(unit.direction)]
+                                      : 0U;
+            return std::max(workCount, 1U);
+        }
+
     }
 
     std::int32_t meleeDamage(const data::UnitStats& attacker, const data::UnitStats& target,
@@ -99,6 +118,17 @@ namespace kr::sim {
         releaseFightVertex(unit);
         unit.action = FightAction{.opponent = enemyId};
         unit.animStep = 0;
+        // ADR-0011 pkt 6: a shooter back in a fight within a cycle of its last shot reloads on from where
+        // that shot left it, so leaving and entering fights does not shoot faster.
+        const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+        if (order != nullptr && order->lastShotTick != 0 && isRangedUnit(*this, unit)) {
+            const data::RangedUnitRules* rules = rangedRulesOf(m_unitDefinitions, unit.type);
+            const std::uint32_t cycle = fightCycle(m_unitDefinitions, unit);
+            const std::uint32_t sinceShot = m_tick - order->lastShotTick;
+            if (rules != nullptr && sinceShot < cycle) {
+                unit.animStep = (rules->firingStep + sinceShot) % cycle;
+            }
+        }
         // A vertex in use along the other diagonal ends the fight in its first update instead.
         static_cast<void>(
             holdFightVertex(unit.next, std::get<FightAction>(unit.action), victim->logicalTile()));
@@ -136,6 +166,12 @@ namespace kr::sim {
 
     void World::endFight(Unit& unit) noexcept {
         releaseFightVertex(unit);
+        // Research §2, the end of a fight: a member's shooter turns back to its order's facing, which also
+        // lets it search again (rangedMaySearch).
+        if (const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+            order != nullptr && isRangedUnit(*this, unit)) {
+            unit.direction = order->faceDir;
+        }
         // Unlocked, like KaM Remake's SetActionStay, so the unit may engage again at its next check.
         unit.action = StayAction{.ticksLeft = m_unitDefinitions.combat.fight.afterFightStay, .locked = false};
         stand(unit);
@@ -145,14 +181,7 @@ namespace kr::sim {
         const bool ranged = isRangedUnit(*this, unit);
         const data::MeleeRules& melee = m_unitDefinitions.combat.melee;
         const auto index = static_cast<std::size_t>(unit.type);
-        const std::vector<data::UnitCombatTraits>& traits = m_unitDefinitions.combatTraits;
-        // By the current facing: a ranged unit turning to a new enemy may change it.
-        const auto cycleLength = [&] {
-            const std::uint32_t workCount =
-                index < traits.size() ? traits[index].workCount[static_cast<std::size_t>(unit.direction)]
-                                      : 0U;
-            return std::max(workCount, 1U);
-        };
+        const auto cycleLength = [&] { return fightCycle(m_unitDefinitions, unit); };
 
         // Research §5 conditions 1-6; the fighter stands on its node, so next is its position. A ranged
         // enemy is never a neighbour, so condition 6 holds for it at once.
@@ -236,11 +265,9 @@ namespace kr::sim {
 
     void World::updateRangedFight(EntityId<Unit> id, Unit& unit, FightAction& fight, std::uint32_t step,
                                   core::RandomStream& combat) {
-        const std::vector<data::RangedUnitRules>& types = m_unitDefinitions.combat.ranged.types;
-        const auto rules =
-            std::ranges::find(types, static_cast<std::uint8_t>(unit.type), &data::RangedUnitRules::unitType);
-        // A ranged type without ranged data has nothing to shoot, and no melee strike at its range.
-        if (rules == types.end()) {
+        const data::RangedUnitRules* rules = rangedRulesOf(m_unitDefinitions, unit.type);
+        // No melee strike at its range either.
+        if (rules == nullptr) {
             endFight(unit);
             return;
         }
@@ -260,6 +287,9 @@ namespace kr::sim {
             // A shot that cannot fly (no intercept, a full pool) still ends the cycle's aim (ADR-0011 pkt 1).
             static_cast<void>(fireProjectile(id, fight.opponent, rules->projectile));
             fight.delay = FightAction::kNoDelay;
+            if (auto* order = std::get_if<MemberOrderTask>(&unit.task)) {
+                order->lastShotTick = m_tick;
+            }
         }
         ++unit.animStep;
     }

@@ -181,6 +181,7 @@ namespace {
         SaveVersion{11, 0xB53C'C27C'3C06'3E8FULL}, // House damage (ADR-0011 pkt 8)
         SaveVersion{12, 0x1EA6'BB66'443E'A6EDULL}, // WalkAction house, AbandonWalkAction (ADR-0011 pkt 13)
         SaveVersion{13, 0x9D8D'C8BA'ABF5'EAB1ULL}, // Group AttackUnit, targets, followTicker, facing (pkt 12)
+        SaveVersion{14, 0xF68E'C564'1CD9'FA1DULL}, // MemberOrderTask lastShotTick (ADR-0011 pkt 6)
     };
 }
 
