@@ -60,6 +60,9 @@ namespace kr::sim {
         // unit.dat work and die animation lengths by type id (ADR-0011 pkt 10). A type without an entry, or
         // with a zero count, leaves no corpse: it is removed in the tick of its death.
         std::vector<data::UnitCombatTraits> combatTraits;
+        // maxHealth of each house type (data::houseMaxHealthTable, ADR-0011 pkt 13), indexed by house type
+        // id. A type without an entry takes damage without limit and is never destroyed.
+        std::vector<std::int32_t> houseMaxHealth;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);

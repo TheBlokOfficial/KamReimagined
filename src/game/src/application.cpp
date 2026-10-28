@@ -375,6 +375,14 @@ namespace kr::game {
             }
             if (combat.ok()) {
                 assets.unitDefinitions->combat = combat.rules;
+                // Needs houses.dat, which is optional like the other KaM assets, so a failure only warns.
+                auto health = data::houseMaxHealthTable(assets.houseTypes, assets.houseDat,
+                                                        combat.rules.houseAttack.healthPerResource);
+                if (health.ok()) {
+                    assets.unitDefinitions->houseMaxHealth = std::move(health.maxHealth);
+                } else {
+                    std::fprintf(stderr, "warning: %s; houses are never destroyed\n", health.error.c_str());
+                }
             }
             return true;
         }

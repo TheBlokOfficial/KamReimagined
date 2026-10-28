@@ -251,9 +251,15 @@ namespace kr::sim {
         // after the death starts, after the exchange step it may be in; an animal vanishes in its next
         // update. `hand` is the killer's.
         void kill(EntityId<Unit> id, std::uint8_t hand);
-        // ADR-0011 pkt 8, 13: adds `amount` to a living house's damage. Destruction at the type's maxHealth
-        // joins with the house attack (C8b). `hand` is the attacker's.
+        // ADR-0011 pkt 8, 13: adds `amount` to a living house's damage, up to the type's
+        // UnitDefinitions::houseMaxHealth, and reports HouseDamaged; reaching it destroys the house. Nothing
+        // for a house that is not alive. `hand` is the attacker's.
         void damageHouse(EntityId<House> id, std::uint16_t amount, std::uint8_t hand);
+        // ADR-0011 pkt 13 (combat.md E14): a living house disappears without a ruin. Its tiles are unlocked
+        // and passable at once, walks to it end at once (the unit finishes the step it is on), HouseDestroyed
+        // is reported and the slot is freed at the end of the tick. Nothing for a house that is not alive.
+        // `hand` is the destroyer's.
+        void destroyHouse(EntityId<House> id, std::uint8_t hand);
 
         // ADR-0011 pkt 7 (combat.md E8): the only ways a projectile enters the world. Aims a `type` shot from
         // the shooter's PositionF and adds it as fired this tick, drawing from the new projectile's own
@@ -501,7 +507,7 @@ namespace kr::sim {
         [[nodiscard]] bool canSteer(UnitType type) const noexcept;
         // Kills the unit and frees its tiles at once, so a unit updated later in the same tick may take them.
         void vanish(EntityId<Unit> id, const Unit& unit) noexcept;
-        // Frees the slots of the units, groups and projectiles killed this tick (ADR-0002 point 6).
+        // Frees the slots of the units, groups, projectiles and houses killed this tick (ADR-0002 point 6).
         void sweepUnits();
         // Projectile phase of tick() (projectile.cpp, ADR-0011 pkt 2, 8).
         void updateProjectiles();
