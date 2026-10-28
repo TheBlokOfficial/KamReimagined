@@ -89,6 +89,21 @@ namespace {
         return definitions;
     }
 
+    // A storehouse of health 10 and the house attack of the shipped combat.json (combat.md E14): 2 a
+    // strike, a 6-tick swing and recovery from frame 6, reach 1 and its check 1.42.
+    kr::sim::UnitDefinitions houseAttackDefinitions() {
+        kr::sim::UnitDefinitions definitions = unitDefinitions();
+        definitions.houseMaxHealth = {10};
+        definitions.combat.houseAttack = {.meleeDamage = 2,
+                                          .swingTicks = 6,
+                                          .recoverTicks = 6,
+                                          .recoverStartStep = 6,
+                                          .meleeReach100 = 100,
+                                          .meleeCheck100 = 142};
+        definitions.walk.attackHouseRetry = 10;
+        return definitions;
+    }
+
     kr::sim::PassabilityRules passabilityRules() {
         const auto kinds =
             kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
@@ -523,9 +538,8 @@ TEST_CASE("A destroyed house frees its tiles, ends the walks to it and the save 
 TEST_CASE("A house attack order is saved, hashed and ends once its house is destroyed (ADR-0011 pkt 13)",
           "[sim][save][combat]") {
     const auto makeLimited = [](MovementMode mode = MovementMode::Standard) {
-        kr::sim::UnitDefinitions definitions = unitDefinitions();
-        definitions.houseMaxHealth = {10};
-        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules(), mode);
+        return World(Terrain(16, 16), kSeed, houseTypes(), houseAttackDefinitions(), passabilityRules(),
+                     mode);
     };
     // Every member has taken the attack on `house` and waits in phase 0, or has none of it.
     const auto membersAttack = [](const World& world, EntityId<Group> group, EntityId<kr::sim::House> house) {
@@ -614,6 +628,71 @@ TEST_CASE("A house attack order is saved, hashed and ends once its house is dest
     World flowLoaded = makeLimited(MovementMode::Flow);
     REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(flow), flowLoaded) == ReadError::None);
     CHECK(stateHash(flowLoaded) == stateHash(flow));
+}
+
+TEST_CASE("A melee group destroys a house phase by phase, the same after a save (ADR-0011 pkt 13)",
+          "[sim][save][combat]") {
+    const auto makeAttacking = [] {
+        kr::sim::UnitDefinitions definitions = houseAttackDefinitions();
+        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules(),
+                     MovementMode::Standard);
+    };
+    const std::vector<World::MemberPlacement> members{
+        {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
+    const auto attacked = [&](World& world) {
+        const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 1, 14, 14);
+        const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
+        world.tick();
+        world.enqueue(0, kr::sim::OrderGroupAttackHouse{.group = group, .house = house});
+        world.tick();
+        return std::pair{group, house};
+    };
+    // Some member stands in a phase past the march.
+    const auto striking = [](const World& world, EntityId<Group> group) {
+        for (const EntityId<kr::sim::Unit> member : world.groups().get(group)->members) {
+            const auto& order = std::get<kr::sim::MemberOrderTask>(world.units().get(member)->task);
+            if (order.current == kr::sim::MemberOrder::AttackHouse && order.houseAttackPhase >= 1 &&
+                order.houseAttackPhase <= 4) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    World world = makeAttacking();
+    const auto [group, house] = attacked(world);
+    World same = makeAttacking();
+    static_cast<void>(attacked(same));
+    while (!striking(world, group) && world.tickCount() < 300) {
+        world.tick();
+        same.tick();
+    }
+    REQUIRE(striking(world, group));
+    CHECK(stateHash(same) == stateHash(world));
+
+    // Saved in a phase, the attack goes on as it would have.
+    World loaded = makeAttacking();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    for (int tick = 0; tick < 40; ++tick) {
+        world.tick();
+        loaded.tick();
+        same.tick();
+    }
+    CHECK(stateHash(loaded) == stateHash(world));
+
+    // The house falls in a bounded time, then the group's order ends in its next check.
+    while (world.houses().isAlive(house) && world.tickCount() < 1000) {
+        world.tick();
+        same.tick();
+    }
+    REQUIRE_FALSE(world.houses().isAlive(house));
+    for (int tick = 0; tick < 8; ++tick) {
+        world.tick();
+        same.tick();
+    }
+    CHECK(world.groups().get(group)->order == kr::sim::GroupOrder::None);
+    CHECK(stateHash(same) == stateHash(world));
 }
 
 TEST_CASE("A house type without maxHealth takes damage without limit and stands", "[sim][combat]") {

@@ -1,4 +1,5 @@
 #include <kr/sim/combat_policy.hpp>
+#include <kr/sim/group_combat.hpp>
 #include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
@@ -33,6 +34,10 @@ namespace kr::sim {
         return !context.inFight;
     }
 
+    bool houseAttackRetry(const World& world, const Unit& unit) noexcept {
+        return !memberInFight(world, unit);
+    }
+
     bool isRangedUnit(const World& world, const Unit& unit) noexcept {
         const auto& types = world.unitDefinitions().types.types;
         const auto index = static_cast<std::size_t>(unit.type);
@@ -43,6 +48,14 @@ namespace kr::sim {
         // An abandoned walk is not locked, but holds its step until it ends (combat.md E14).
         if (std::holds_alternative<AbandonWalkAction>(unit.action)) {
             return !unit.isStepping();
+        }
+        // A house attack's stays are locked for passers only; an enemy or a new order still ends them
+        // (ADR-0011 pkt 13).
+        if (std::holds_alternative<StayAction>(unit.action)) {
+            const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+            if (order != nullptr && order->current == MemberOrder::AttackHouse) {
+                return true;
+            }
         }
         return !unit.isBusy() || (forced && isRangedUnit(world, unit));
     }

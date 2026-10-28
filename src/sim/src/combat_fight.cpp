@@ -113,6 +113,19 @@ namespace kr::sim {
         // KaM Remake DoSetAttackingUnit: the group's help keeps a member on the enemy it fought.
         if (auto* order = std::get_if<MemberOrderTask>(&unit.task)) {
             order->attackingUnit = enemyId;
+            // combat.md E14: a warrior ends a house attack (the group gives it again); after a civilian the
+            // attack resumes with its march, due at once.
+            if (order->current == MemberOrder::AttackHouse) {
+                const auto index = static_cast<std::size_t>(victim->type);
+                const auto& types = m_unitDefinitions.types.types;
+                if (index < types.size() && types[index].kind == data::UnitKind::Warrior) {
+                    order->endHouseAttack();
+                } else {
+                    order->houseAttackPhase = 0;
+                    order->houseAttackTick =
+                        m_tick - std::min<std::uint32_t>(m_tick, m_unitDefinitions.walk.attackHouseRetry);
+                }
+            }
         }
         unit.direction = directionTowards(positionF(unit), positionF(*victim), unit.direction);
         releaseFightVertex(unit);
