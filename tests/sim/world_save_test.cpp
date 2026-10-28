@@ -180,7 +180,7 @@ namespace {
             10, 0x08E3'B5AD'1E8D'71EEULL}, // MemberOrderTask Fight, forced, attackingUnit (ADR-0011 pkt 11)
         SaveVersion{11, 0xB53C'C27C'3C06'3E8FULL}, // House damage (ADR-0011 pkt 8)
         SaveVersion{12, 0x1EA6'BB66'443E'A6EDULL}, // WalkAction house, AbandonWalkAction (ADR-0011 pkt 13)
-        SaveVersion{13, 0x0000'0000'0000'0000ULL}, // Group AttackUnit, targets, followTicker, facing (pkt 12)
+        SaveVersion{13, 0x9D8D'C8BA'ABF5'EAB1ULL}, // Group AttackUnit, targets, followTicker, facing (pkt 12)
     };
 }
 
@@ -212,7 +212,8 @@ TEST_CASE("An attack order marches on the target's next tile and survives a roun
     CHECK(attacking.orderTile == next);
     CHECK(attacking.targetUnit == enemy);
     CHECK_FALSE(attacking.orderFacing);
-    const auto& leaderOrder = std::get<kr::sim::MemberOrderTask>(world.units().get(attacking.members[0])->task);
+    const auto& leaderOrder =
+        std::get<kr::sim::MemberOrderTask>(world.units().get(attacking.members[0])->task);
     CHECK(leaderOrder.orderTile == next);
     CHECK(leaderOrder.attackingUnit == enemy);
     world.tick();

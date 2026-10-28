@@ -31,8 +31,9 @@ namespace {
             {.hand = 26,
              .command = kr::sim::OrderGroupFormation{.group = group, .turnSteps = -3, .rowDelta = -300}},
             {.hand = 3,
-             .command = kr::sim::OrderGroupAttackUnit{
-                 .group = group, .target = EntityId<kr::sim::Unit>{.slot = 70000, .generation = 9}}},
+             .command =
+                 kr::sim::OrderGroupAttackUnit{
+                     .group = group, .target = EntityId<kr::sim::Unit>{.slot = 70000, .generation = 9}}},
         };
     }
 

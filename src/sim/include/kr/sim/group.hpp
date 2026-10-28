@@ -112,7 +112,8 @@ namespace kr::sim {
         // KaM Remake fOrderLoc.Dir != dirNA: `direction` is an order's facing. An attack clears it, so its
         // repeat faces the leader's way.
         bool orderFacing = true;
-        // KaM Remake fOrderLoc != (0, 0): orderTile holds an order point; a house attack and a storm clear it.
+        // KaM Remake fOrderLoc != (0, 0): orderTile holds an order point; a house attack and a storm clear
+        // it.
         bool orderTileSet = true;
 
         friend bool operator==(const Group&, const Group&) = default;

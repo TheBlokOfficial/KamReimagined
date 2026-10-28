@@ -247,14 +247,16 @@ namespace kr::sim {
         const Unit* victim = m_units.get(target);
         // Ranged groups take the attack with their own approach, until C7b.
         if (group == nullptr || !m_groups.isAlive(id) || isRangedGroup(*this, *group) || victim == nullptr ||
-            !m_units.isAlive(target) || isDeadOrDying(*victim) || !isEnemy(*this, group->owner, victim->owner)) {
+            !m_units.isAlive(target) || isDeadOrDying(*victim) ||
+            !isEnemy(*this, group->owner, victim->owner)) {
             return false;
         }
         // ADR-0011 pkt 12: only the command clears the offenders, never its repeat.
         group->offenders.clear();
         group->pruneGrace = false;
         group->pushbackCount = 0;
-        issueGroupAttack(*group, target, static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1), true);
+        issueGroupAttack(*group, target, static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1),
+                         true);
         return true;
     }
 
@@ -274,6 +276,8 @@ namespace kr::sim {
             if (Unit* unit = m_units.get(member); unit != nullptr) {
                 if (auto* order = std::get_if<MemberOrderTask>(&unit->task)) {
                     order->attackingUnit = target;
+                    // The target moves, so no member has an exact slot to wait on (as in the members' help).
+                    order->exact = false;
                 }
             }
         }

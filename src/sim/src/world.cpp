@@ -126,8 +126,8 @@ namespace kr::sim {
 
         // The invariants insertUnit, insertGroup and the unit phase keep, for a loaded world: known types,
         // valid owners, valid steps, at most one unit per tile and per crossed vertex, every group non-empty,
-        // with its order tile on a vertex of the map, its attack targets in existing slots and listing exactly
-        // the units whose `group` names it, owned by the group's owner.
+        // with its order tile on a vertex of the map, its attack targets in existing slots and listing
+        // exactly the units whose `group` names it, owned by the group's owner.
         bool unitsMatchGroups(const Terrain& terrain, const Pool<Unit>& units, const Pool<Group>& groups,
                               const UnitDefinitions& definitions) {
             bool steps = true;
