@@ -1762,3 +1762,27 @@ TEST_CASE("Alternative: a member swapped off its slot waits for it to clear", "[
     tickUntilDone(world, id);
     checkFormed(world, id);
 }
+
+TEST_CASE("A group following a walking target gives the same state for the same commands (ADR-0011 pkt 12)",
+          "[sim][group]") {
+    const auto run = [] {
+        World world = makeWorld();
+        const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{2, 13}, {3, 13}, {4, 13}});
+        const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {2, 2}, Direction::E, 0);
+        REQUIRE_FALSE(enemy.empty());
+        REQUIRE(world.walkUnitTo(enemy, {.target = {14, 2}, .distance100 = 0}));
+        world.tick();
+        REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
+        for (int i = 0; i < 100; ++i) {
+            world.tick();
+        }
+        const Group& group = groupOf(world, id);
+        CHECK(group.order == GroupOrder::AttackUnit);
+        CHECK(group.targetUnit == enemy);
+        // The target moved off the order tile at some checks, and each repeat aimed at its new tile.
+        CHECK(group.followTicker > 0);
+        CHECK(group.orderTile != TilePos{2, 2});
+        return hashOfState(world);
+    };
+    CHECK(run() == run());
+}

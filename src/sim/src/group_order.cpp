@@ -623,6 +623,16 @@ namespace kr::sim {
             m_groups.forEachAlive([&](EntityId<Group> /*id*/, Group& group) { completeFlowSteps(group); });
         }
         m_groups.forEachAlive([&](EntityId<Group> id, Group& group) {
+            // ADR-0011 pkt 2, phase 4a (KaM Remake UpdateOrderTargets): a dead or dying target is forgotten
+            // every tick; the order check turns to its group or ends the order.
+            if (const Unit* target = m_units.get(group.targetUnit);
+                !group.targetUnit.empty() &&
+                (target == nullptr || !m_units.isAlive(group.targetUnit) || isDeadOrDying(*target))) {
+                group.targetUnit = {};
+            }
+            if (!group.targetGroup.empty() && !m_groups.isAlive(group.targetGroup)) {
+                group.targetGroup = {};
+            }
             const std::uint32_t age = m_tick - group.bornTick;
             core::RandomStream combat(
                 core::RngKey{.seed = m_seed,
@@ -644,7 +654,9 @@ namespace kr::sim {
                                                    : groupInFight(*this, group);
             };
             if (every != 0 && age % every == 0 && !fighting()) {
-                if (takeOrders) {
+                if (group.order == GroupOrder::AttackUnit) {
+                    followTarget(group);
+                } else if (takeOrders) {
                     checkOrderDone(group);
                 } else {
                     checkFlowOrderDone(id, group);
@@ -663,7 +675,8 @@ namespace kr::sim {
 
     // KaM Remake OrderRepeat (combat-group.md §4.3): a standing group halts on its order tile, a walking one
     // walks there again, an attacking one attacks again while its target lives (without clearing the
-    // offenders, ADR-0011 pkt 12). The other attacks and the storm repeat here once they exist.
+    // offenders, ADR-0011 pkt 12) and otherwise waits for followTarget to pick the target's group mate or
+    // end the order. The other attacks and the storm repeat here once they exist.
     void World::orderRepeat(Group& group, bool forced) {
         switch (group.order) {
         case GroupOrder::None:
@@ -676,11 +689,93 @@ namespace kr::sim {
             if (const Unit* victim = m_units.get(group.targetUnit);
                 victim != nullptr && m_units.isAlive(group.targetUnit) && !isDeadOrDying(*victim)) {
                 issueGroupAttack(group, group.targetUnit, group.orderKind, forced);
-            } else {
-                issueGroupWalk(group, group.orderTile, std::nullopt, GroupOrderKind::Halt, forced);
             }
             return;
         }
+    }
+
+    // KaM Remake CheckOrderDone, goAttackUnit melee (combat-group.md §1.3, ADR-0011 pkt 12).
+    void World::followTarget(Group& group) {
+        const Unit* leader = group.members.empty() ? nullptr : m_units.get(group.members.front());
+        const Unit* target = m_units.get(group.targetUnit);
+        if (target != nullptr && !isEnemy(*this, group.owner, target->owner)) {
+            target = nullptr;
+        }
+        if (target != nullptr && leader != nullptr) {
+            if (target->next != group.orderTile) {
+                ++group.followTicker;
+                // The farther the target, the fewer of its moves are followed: GetLengthDiag(leader, target)
+                // x 100 in integers, rounded half to even, divided by followDistanceDivisor.
+                const data::FightRules& fight = m_unitDefinitions.combat.fight;
+                std::int64_t dx = std::int64_t{leader->tile.x} - target->tile.x;
+                std::int64_t dy = std::int64_t{leader->tile.y} - target->tile.y;
+                dx = dx < 0 ? -dx : dx;
+                dy = dy < 0 ? -dy : dy;
+                const std::int64_t length100 =
+                    100 * std::max(dx, dy) + std::int64_t{fight.followOctileMinor100} * std::min(dx, dy);
+                std::int64_t length = length100 / 100;
+                const std::int64_t rest = length100 % 100;
+                if (rest > 50 || (rest == 50 && length % 2 != 0)) {
+                    ++length;
+                }
+                // combat.json validates the divisor; definitions built in code may leave it 0.
+                const std::int64_t divisor = std::max<std::int64_t>(fight.followDistanceDivisor, 1);
+                const std::int64_t period = std::max<std::int64_t>(length / divisor, 1);
+                if (group.followTicker % period == 0) {
+                    issueGroupAttack(group, group.targetUnit, group.orderKind, true);
+                }
+            }
+            // Idle members go back to their places around the order tile, still heading for the target. In
+            // Flow the step phase does it (ADR-0013 pkt 8).
+            if (isFlowMode(m_movementMode)) {
+                return;
+            }
+            for (std::size_t i = 0; i < group.members.size(); ++i) {
+                Unit* unit = m_units.get(group.members[i]);
+                if (unit == nullptr || !isIdle(*unit)) {
+                    continue;
+                }
+                const auto* before = std::get_if<MemberOrderTask>(&unit->task);
+                const EntityId<Unit> attacking = before != nullptr ? before->attackingUnit : EntityId<Unit>{};
+                orderMember(group, i);
+                if (auto* order = std::get_if<MemberOrderTask>(&unit->task)) {
+                    order->attackingUnit = attacking;
+                }
+            }
+            return;
+        }
+        // The target is gone: the member of its group nearest the leader, the lower index on a tie, or the
+        // end of the order without a turn (the attack has no order direction).
+        const Group* targets = m_groups.get(group.targetGroup);
+        EntityId<Unit> nearest;
+        if (leader != nullptr && targets != nullptr && m_groups.isAlive(group.targetGroup) &&
+            isEnemy(*this, group.owner, targets->owner)) {
+            std::int64_t best = 0;
+            for (const EntityId<Unit> id : targets->members) {
+                const Unit* member = m_units.get(id);
+                if (member == nullptr || !m_units.isAlive(id) || isDeadOrDying(*member)) {
+                    continue;
+                }
+                const std::int64_t dx = std::int64_t{member->tile.x} - leader->tile.x;
+                const std::int64_t dy = std::int64_t{member->tile.y} - leader->tile.y;
+                if (nearest.empty() || dx * dx + dy * dy < best) {
+                    nearest = id;
+                    best = dx * dx + dy * dy;
+                }
+            }
+        }
+        if (!nearest.empty()) {
+            issueGroupAttack(group, nearest, group.orderKind, true);
+            return;
+        }
+        for (const EntityId<Unit> member : group.members) {
+            if (Unit* unit = m_units.get(member); unit != nullptr) {
+                unit->task = NoTask{};
+            }
+        }
+        group.order = GroupOrder::None;
+        group.targetUnit = {};
+        group.targetGroup = {};
     }
 
     void World::checkOrderDone(Group& group) {
