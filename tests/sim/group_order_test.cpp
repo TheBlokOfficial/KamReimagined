@@ -1862,6 +1862,48 @@ TEST_CASE("A ranged group's attack without a route ends the order with RangedAtt
     CHECK(*event == kr::sim::RangedAttackNoRoute{.group = id, .owner = 0});
 }
 
+// ADR-0011 pkt 12: a ranged group follows its target only once the target leaves the range of the station.
+TEST_CASE("A ranged group keeps its station while its target moves within range", "[sim][group]") {
+    World world = makeWorld(256, true);
+    const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{3, 14}, {4, 14}, {5, 14}});
+    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 5}, Direction::S, 0);
+    REQUIRE_FALSE(enemy.empty());
+    REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
+    REQUIRE(groupOf(world, id).orderTile == TilePos{3, 14});
+    // diagLength100 from the station: 923, within 1099.
+    REQUIRE(world.walkUnitTo(enemy, {.target = {6, 6}, .distance100 = 0}));
+    for (std::uint32_t i = 0; i < 200; ++i) {
+        world.tick();
+    }
+    REQUIRE(unitOf(world, enemy).tile == TilePos{6, 6});
+    const Group& group = groupOf(world, id);
+    CHECK(group.order == GroupOrder::AttackUnit);
+    CHECK(group.targetUnit == enemy);
+    CHECK(group.orderTile == TilePos{3, 14});
+    // The melee follow counts the checks the target was off the order tile; a ranged group never does.
+    CHECK(group.followTicker == 0);
+}
+
+TEST_CASE("A ranged group re-stations once its target leaves the range", "[sim][group]") {
+    World world = makeWorld(256, true);
+    const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{3, 14}, {4, 14}, {5, 14}});
+    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 5}, Direction::S, 0);
+    REQUIRE_FALSE(enemy.empty());
+    REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
+    REQUIRE(groupOf(world, id).orderTile == TilePos{3, 14});
+    // 13 tiles from the station: the new one is 10 tiles from {3, 1}, straight up the column.
+    REQUIRE(world.walkUnitTo(enemy, {.target = {3, 1}, .distance100 = 0}));
+    for (std::uint32_t i = 0; i < 300; ++i) {
+        world.tick();
+    }
+    REQUIRE(unitOf(world, enemy).tile == TilePos{3, 1});
+    const Group& group = groupOf(world, id);
+    CHECK(group.order == GroupOrder::AttackUnit);
+    CHECK(group.targetUnit == enemy);
+    CHECK(group.orderTile == TilePos{3, 11});
+    CHECK(unitOf(world, group.members.front()).tile == TilePos{3, 11});
+}
+
 TEST_CASE("A ranged group's attack replays to the same state hash", "[sim][group]") {
     const auto run = [] {
         World world = makeWorld(256, true);
