@@ -272,9 +272,12 @@ namespace kr::sim {
         friend bool operator==(const VanishTask&, const VanishTask&) = default;
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
-    // An order the member has not taken yet: a walk to orderTile or a fight with attackingUnit. Saved, so
-    // values are only ever appended.
-    enum class PendingOrder : std::uint8_t { None, Walk, Fight };
+    // An order the member has not taken yet: a walk to orderTile, a fight with attackingUnit or an attack on
+    // targetHouse. Saved, so values are only ever appended.
+    enum class PendingOrder : std::uint8_t { None, Walk, Fight, AttackHouse };
+    // The order a member carries out once taken: its walk (with the fights its group gives it) or an attack
+    // on targetHouse (KaM Remake TKMTaskAttackHouse). Saved, so values are only ever appended.
+    enum class MemberOrder : std::uint8_t { Walk, AttackHouse };
     // A group member's order (KaM Remake TKMUnitWarrior fNextOrder, fOrderLoc, fUseExactTarget and FaceDir,
     // ADR-0009 pkt 6). The group gives it; the member takes it once its action can be interrupted.
     struct MemberOrderTask {
@@ -305,11 +308,28 @@ namespace kr::sim {
         // against, the target of a pending Fight.
         bool forced = true;
         EntityId<Unit> attackingUnit = {};
+        // ADR-0011 pkt 13 (combat.md E14): the house a pending or current AttackHouse names; the attack's
+        // phase, kNoHousePhase outside one; the tick the phase began (in phase 0 also of the last route to
+        // the house, planned again every walk.attackHouseRetry ticks), 0 outside an attack.
+        static constexpr std::uint8_t kNoHousePhase = 0xFF;
+        static constexpr std::uint8_t kMaxHousePhase = 4;
+        MemberOrder current = MemberOrder::Walk;
+        EntityId<House> targetHouse = {};
+        std::uint8_t houseAttackPhase = kNoHousePhase;
+        std::uint32_t houseAttackTick = 0;
+
+        // Every end of a house attack goes through here, so the phase never outlives its order.
+        void endHouseAttack() noexcept {
+            current = MemberOrder::Walk;
+            targetHouse = {};
+            houseAttackPhase = kNoHousePhase;
+            houseAttackTick = 0;
+        }
 
         friend bool operator==(const MemberOrderTask&, const MemberOrderTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.pending);
-            ar.check(self.pending <= PendingOrder::Fight);
+            ar.check(self.pending <= PendingOrder::AttackHouse);
             ar.value(self.orderTile.x);
             ar.value(self.orderTile.y);
             ar.check(self.orderTile.x >= -kMaxCoordinate && self.orderTile.x <= kMaxCoordinate &&
@@ -330,6 +350,16 @@ namespace kr::sim {
             ar.value(self.forced);
             EntityId<Unit>::visit(ar, self.attackingUnit);
             ar.check(self.pending != PendingOrder::Fight || !self.attackingUnit.empty());
+            // World checks that targetHouse is one of its houses and houseAttackTick is not ahead.
+            ar.value(self.current);
+            ar.check(self.current <= MemberOrder::AttackHouse);
+            EntityId<House>::visit(ar, self.targetHouse);
+            ar.value(self.houseAttackPhase);
+            ar.value(self.houseAttackTick);
+            const bool attacking = self.current == MemberOrder::AttackHouse;
+            ar.check(attacking ? self.houseAttackPhase <= kMaxHousePhase
+                               : self.houseAttackPhase == kNoHousePhase && self.houseAttackTick == 0);
+            ar.check(self.targetHouse.empty() == (!attacking && self.pending != PendingOrder::AttackHouse));
         }
     };
     // The death of a person (KaM Remake TKMTaskDie, ADR-0011 pkt 10). Saved, so values are only ever

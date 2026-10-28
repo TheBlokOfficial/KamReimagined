@@ -402,7 +402,15 @@ namespace kr::sim {
         }
         // At once, not at the next walk update: the slot's generation changes in the sweep, and a save
         // naming a freed house in a walk does not load.
+        // The same for a member's attack on it: the member stands; the group's order ends in its check.
         m_units.forEach([this, id](EntityId<Unit>, Unit& unit) {
+            if (auto* order = std::get_if<MemberOrderTask>(&unit.task);
+                order != nullptr && order->targetHouse == id) {
+                if (order->pending == PendingOrder::AttackHouse) {
+                    order->pending = PendingOrder::None;
+                }
+                order->endHouseAttack();
+            }
             const auto* walk = std::get_if<WalkAction>(&unit.action);
             if (walk == nullptr || walk->house != id) {
                 return;
@@ -588,12 +596,16 @@ namespace kr::sim {
             if (ar.ok()) {
                 ar.check(unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_houses,
                                           self.m_unitDefinitions));
-                // A walk to a house names one of the world's (ADR-0011 pkt 13); tick - lastShotTick is
-                // never negative (ADR-0011 pkt 6).
+                // A walk to a house and a member's attack on one name one of the world's (ADR-0011 pkt
+                // 13); tick - lastShotTick and tick - houseAttackTick are never negative (ADR-0011 pkt 6).
                 self.m_units.forEach([&ar, &self](EntityId<Unit>, const Unit& unit) {
                     const auto* walk = std::get_if<WalkAction>(&unit.action);
                     ar.check(walk == nullptr || walk->house.empty() ||
                              self.m_houses.get(walk->house) != nullptr);
+                    const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+                    ar.check(order == nullptr || order->targetHouse.empty() ||
+                             self.m_houses.get(order->targetHouse) != nullptr);
+                    ar.check(order == nullptr || order->houseAttackTick <= self.m_tick);
                     ar.check(unit.lastShotTick <= self.m_tick);
                 });
             }

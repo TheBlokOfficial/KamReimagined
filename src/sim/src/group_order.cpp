@@ -328,6 +328,36 @@ namespace kr::sim {
         group.flowRoute.clear();
         group.flowBestPotential = 0;
         group.flowBestTick = 0;
+        // The attack on this house goes on (takeMemberOrder); any other order ends at once, as for a walk.
+        for (const EntityId<Unit> member : group.members) {
+            Unit* unit = m_units.get(member);
+            if (unit == nullptr) {
+                continue;
+            }
+            if (auto* order = std::get_if<MemberOrderTask>(&unit->task);
+                order != nullptr && order->current == MemberOrder::AttackHouse &&
+                order->targetHouse == house) {
+                order->pending = PendingOrder::AttackHouse;
+                continue;
+            }
+            unit->task = MemberOrderTask{.pending = PendingOrder::AttackHouse,
+                                         .orderTile = unit->next,
+                                         .exact = false,
+                                         .faceDir = unit->direction,
+                                         .departTick = 0,
+                                         .progressTick = 0,
+                                         .lastEnteredTile = {},
+                                         .lastEnteredTick = 0,
+                                         .detourBlock = {},
+                                         .detourRoute = {},
+                                         .detourEndTick = 0,
+                                         .forced = true,
+                                         .attackingUnit = {},
+                                         .current = MemberOrder::Walk,
+                                         .targetHouse = house,
+                                         .houseAttackPhase = MemberOrderTask::kNoHousePhase,
+                                         .houseAttackTick = 0};
+        }
     }
 
     void World::checkHouseAttack(Group& group) {
@@ -629,7 +659,11 @@ namespace kr::sim {
                                      .detourRoute = {},
                                      .detourEndTick = 0,
                                      .forced = forced,
-                                     .attackingUnit = {}};
+                                     .attackingUnit = {},
+                                     .current = MemberOrder::Walk,
+                                     .targetHouse = {},
+                                     .houseAttackPhase = MemberOrderTask::kNoHousePhase,
+                                     .houseAttackTick = 0};
     }
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, any other action that
@@ -646,6 +680,27 @@ namespace kr::sim {
             order->pending = PendingOrder::None;
             return;
         }
+        // combat.md E14: an attack on the house already attacked changes nothing; else a walk is given up
+        // (it finishes its step; not while pushed or exchanging, so the order waits) and the attack starts
+        // in phase 0 once the action lets go.
+        if (order->pending == PendingOrder::AttackHouse) {
+            if (order->current == MemberOrder::AttackHouse) {
+                order->pending = PendingOrder::None;
+                return;
+            }
+            if (std::holds_alternative<WalkAction>(unit.action) && !abandonWalk(id)) {
+                return;
+            }
+            if (!canInterruptAction(*this, unit, order->forced)) {
+                return;
+            }
+            order->pending = PendingOrder::None;
+            order->current = MemberOrder::AttackHouse;
+            order->houseAttackPhase = 0;
+            order->houseAttackTick = m_tick;
+            order->orderTile = unit.tile;
+            return;
+        }
         auto* walk = std::get_if<WalkAction>(&unit.action);
         const bool walking = walk != nullptr && (walk->flags & WalkAction::kDoExchange) == 0;
         const bool onNode = walking && !unit.isStepping() && walk->status != InteractionStatus::Pushed;
@@ -655,6 +710,8 @@ namespace kr::sim {
             return;
         }
         order->pending = PendingOrder::None;
+        // A walk or a fight taken ends a house attack (combat.md E14, Przerwanie).
+        order->endHouseAttack();
         if (fight) {
             fightEnemy(id, unit, order->attackingUnit, combat);
             return;
@@ -735,7 +792,8 @@ namespace kr::sim {
                     checkFlowOrderDone(id, group);
                 }
             }
-            if (!takeOrders) {
+            // A house attack is no march in formation, so Flow members take it as in the standard mode.
+            if (!takeOrders && group.order != GroupOrder::AttackHouse) {
                 return;
             }
             for (const EntityId<Unit> member : group.members) {
