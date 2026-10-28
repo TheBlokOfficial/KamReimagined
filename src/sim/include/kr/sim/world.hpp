@@ -345,9 +345,14 @@ namespace kr::sim {
         // is the unit being updated, whose walk may be in use: that one answers at its next check.
         void fightEnemy(EntityId<Unit> id, Unit& unit, EntityId<Unit> enemyId, core::RandomStream& combat);
         // A FightAction's part of the unit's update: validation, the turn on step 0, the pause and the
-        // strike, then the next step of the Work loop. An opponent gone out of the fight is replaced by
-        // findEnemy's; without one, or on a vertex used along the other diagonal, the fight ends.
+        // strike (a ranged unit: updateRangedFight), then the next step of the Work loop. An opponent gone
+        // out of the fight is replaced by findEnemy's, a ranged unit turning to it at once; without one, or
+        // on a vertex used along the other diagonal, the fight ends.
         void updateFight(EntityId<Unit> id, Unit& unit, FightAction& fight, core::RandomStream& combat);
+        // ADR-0011 pkt 6 on Work step `step`: the aim drawn on step 0, RangedAim on aimSoundStep and the
+        // shot (fireProjectile) on firingStep.
+        void updateRangedFight(EntityId<Unit> id, Unit& unit, FightAction& fight, std::uint32_t step,
+                               core::RandomStream& combat);
         // Combat research §9: a melee fighter holds the vertex towards a diagonal `target` and lets go of it
         // otherwise. False, holding nothing new, when the vertex is in use along the other diagonal.
         [[nodiscard]] bool holdFightVertex(TilePos from, FightAction& fight, TilePos target) noexcept;

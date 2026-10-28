@@ -1,3 +1,4 @@
+#include <kr/sim/combat_detect.hpp>
 #include <kr/sim/combat_fight.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/occupancy.hpp>
@@ -11,7 +12,8 @@
 #include <variant>
 #include <vector>
 
-// The melee FightAction (ADR-0011 pkt 5, combat.md E5, research combat-fight.md §2-§6).
+// The FightAction, melee (ADR-0011 pkt 5, combat.md E5) and ranged (pkt 6, E7); research combat-fight.md
+// §2-§6.
 
 namespace kr::sim {
 
@@ -140,24 +142,30 @@ namespace kr::sim {
     }
 
     void World::updateFight(EntityId<Unit> id, Unit& unit, FightAction& fight, core::RandomStream& combat) {
-        // The ranged cycle is not implemented yet (ADR-0011 point 6); without this a ranged unit would deal
-        // melee damage to a target several tiles away.
-        if (isRangedUnit(*this, unit)) {
-            endFight(unit);
-            return;
-        }
+        const bool ranged = isRangedUnit(*this, unit);
         const data::MeleeRules& melee = m_unitDefinitions.combat.melee;
         const auto index = static_cast<std::size_t>(unit.type);
         const std::vector<data::UnitCombatTraits>& traits = m_unitDefinitions.combatTraits;
-        const std::uint32_t workCount =
-            index < traits.size() ? traits[index].workCount[static_cast<std::size_t>(unit.direction)] : 0U;
-        const std::uint32_t cycle = std::max(workCount, 1U);
+        // By the current facing: a ranged unit turning to a new enemy may change it.
+        const auto cycleLength = [&] {
+            const std::uint32_t workCount =
+                index < traits.size() ? traits[index].workCount[static_cast<std::size_t>(unit.direction)]
+                                      : 0U;
+            return std::max(workCount, 1U);
+        };
 
-        // Research §5 conditions 1-4 and 6; the fighter stands on its node, so next is its position.
+        // Research §5 conditions 1-6; the fighter stands on its node, so next is its position. A ranged
+        // enemy is never a neighbour, so condition 6 holds for it at once.
         const auto engaged = [&](EntityId<Unit> opponentId, const Unit* opponent) {
-            return opponent != nullptr && m_units.isAlive(opponentId) && !isDeadOrDying(*opponent) &&
-                   isVisible(*opponent) && isEnemy(*this, unit.owner, opponent->owner) &&
-                   inMeleeReach(unit.next, opponent->logicalTile()) &&
+            if (opponent == nullptr || !m_units.isAlive(opponentId) || isDeadOrDying(*opponent) ||
+                !isVisible(*opponent) || !isEnemy(*this, unit.owner, opponent->owner)) {
+                return false;
+            }
+            if (ranged) {
+                return withinRangedRange(*this, unit, opponent->logicalTile()) &&
+                       fullyRevealed(*this, unit.owner, opponent->next);
+            }
+            return inMeleeReach(unit.next, opponent->logicalTile()) &&
                    m_passability.canStepDiagonal(unit.next, opponent->logicalTile());
         };
         const Unit* opponent = m_units.get(fight.opponent);
@@ -173,16 +181,25 @@ namespace kr::sim {
             fight.locked = true;
             fight.opponent = *enemy;
             fight.delay = FightAction::kNoDelay;
-            // A strike not dealt yet starts over against the new enemy; after it the cycle ends as it was.
-            if (unit.animStep % cycle <= melee.strikeStep) {
+            opponent = m_units.get(*enemy);
+            if (ranged) {
+                // Research §4: the shooter turns at once and aims anew from its next step 0; the cycle runs
+                // on.
+                unit.direction = directionTowards(positionF(unit), positionF(*opponent), unit.direction);
+            } else if (unit.animStep % cycleLength() <= melee.strikeStep) {
+                // A strike not dealt yet starts over against the new enemy; after it the cycle ends as it
+                // was.
                 unit.animStep = 0;
             }
-            opponent = m_units.get(*enemy);
         }
-        const std::uint32_t step = unit.animStep % cycle;
+        const std::uint32_t step = unit.animStep % cycleLength();
         // Only between strikes, so the swing does not turn halfway.
         if (step == 0) {
             unit.direction = directionTowards(positionF(unit), positionF(*opponent), unit.direction);
+        }
+        if (ranged) {
+            updateRangedFight(id, unit, fight, step, combat);
+            return;
         }
         // An incompatible vertex ends the fight without a search (research §9).
         if (!holdFightVertex(unit.next, fight, opponent->logicalTile())) {
@@ -215,6 +232,36 @@ namespace kr::sim {
         if (hit) {
             this->hit(fight.opponent, melee.damagePerHit, unit.owner);
         }
+    }
+
+    void World::updateRangedFight(EntityId<Unit> id, Unit& unit, FightAction& fight, std::uint32_t step,
+                                  core::RandomStream& combat) {
+        const std::vector<data::RangedUnitRules>& types = m_unitDefinitions.combat.ranged.types;
+        const auto rules =
+            std::ranges::find(types, static_cast<std::uint8_t>(unit.type), &data::RangedUnitRules::unitType);
+        // A ranged type without ranged data has nothing to shoot, and no melee strike at its range.
+        if (rules == types.end()) {
+            endFight(unit);
+            return;
+        }
+        // One draw per cycle: a zero draw stays 0 until the shot, so a later step 0 of the same cycle does
+        // not draw again (research §3.2). The aiming ticks hold frame 0.
+        if (step == 0 && fight.delay == FightAction::kNoDelay) {
+            fight.delay = static_cast<std::int8_t>(rules->aimMin + draw(combat, rules->aimRandom));
+        }
+        if (fight.delay > 0) {
+            --fight.delay;
+            return;
+        }
+        if (step == rules->aimSoundStep) {
+            m_events.emplace_back(RangedAim{.unit = id, .type = unit.type});
+        }
+        if (step == rules->firingStep) {
+            // A shot that cannot fly (no intercept, a full pool) still ends the cycle's aim (ADR-0011 pkt 1).
+            static_cast<void>(fireProjectile(id, fight.opponent, rules->projectile));
+            fight.delay = FightAction::kNoDelay;
+        }
+        ++unit.animStep;
     }
 
 }
