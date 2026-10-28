@@ -1,6 +1,7 @@
 #include <kr/core/random.hpp>
 #include <kr/sim/combat_detect.hpp>
 #include <kr/sim/combat_policy.hpp>
+#include <kr/sim/group_combat.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
@@ -260,8 +261,9 @@ namespace kr::sim {
     }
 
     bool World::checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {
-        if (unit.group.empty() || !canBeInterrupted(*this, unit) || !mayAutoEngage(unit) ||
-            (isRangedUnit(*this, unit) && !rangedMaySearch(unit))) {
+        // ADR-0011 pkt 4: a fight with a warrior keeps the unit from searching; one with a civilian does not.
+        if (unit.group.empty() || memberInFight(*this, unit) || !canBeInterrupted(*this, unit) ||
+            !mayAutoEngage(unit) || (isRangedUnit(*this, unit) && !rangedMaySearch(unit))) {
             return false;
         }
         const std::optional<EntityId<Unit>> enemy = findEnemy(*this, id, combat);
