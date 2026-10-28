@@ -34,6 +34,8 @@ using kr::sim::test::saveState;
 namespace {
 
     constexpr UnitType kMilitia{0};
+    constexpr UnitType kChampion{1};
+    constexpr UnitType kBowman{2};
     constexpr std::uint64_t kSeed = 7; // a fixed match seed
 
     const kr::sim::PassabilityRules& passabilityRules() {
@@ -86,19 +88,36 @@ namespace {
         type.id = 1;
         type.key = "champion";
         definitions.types.types.push_back(type);
+        type.id = 2;
+        type.key = "bowman";
+        type.groupType = kr::data::UnitGroupType::Ranged;
+        definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
         kr::data::UnitStats champion = militiaStats(10);
         champion.hitPoints = 30;
         champion.attack = 100;
-        definitions.stats = {militiaStats(), champion};
-        definitions.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}};
+        definitions.stats = {militiaStats(), champion, militiaStats()};
+        definitions.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}, {10, 14, 7, 9}};
         definitions.combat.detect.enemyCheckEvery = 6;
         definitions.combat.melee = meleeRules();
         definitions.combat.fight.afterFightStay = 50;
+        // The shipped Bowman and arrow (combat.md E7, combat-projectiles.md §1): aim 6 + below(6), range
+        // 4..10.99, speed 0.75 +- 0.05.
+        definitions.combat.ranged.minRange100 = 400;
+        definitions.combat.ranged.maxRange100 = 1099;
+        definitions.combat.ranged.types = {{.unitType = 2, .aimMin = 6, .aimRandom = 6}};
+        definitions.combat.projectiles.predictDiagonal100 = 100;
+        definitions.combat.projectiles.types[0] = {.speed1e4 = 7500,
+                                                   .speedJitter1e4 = 500,
+                                                   .arcBase1e4 = 16000,
+                                                   .arcRandom1e4 = 5000,
+                                                   .jitter1e4 = 2600,
+                                                   .houseJitter1e4 = 6000,
+                                                   .predictJitter100 = 200};
         kr::data::UnitCombatTraits traits;
         traits.workCount.fill(12);
         traits.dieCount.fill(4);
-        definitions.combatTraits = {traits, traits};
+        definitions.combatTraits = {traits, traits, traits};
         if (groupRules) {
             const auto movement =
                 kr::data::readMovementRules(std::string(KR_UNITS_ASSETS_DIR) + "/movement.json");
@@ -157,6 +176,31 @@ TEST_CASE("World with two melee fights is deterministic", "[sim][combat]") {
         struck = struck || anyStrike(first);
     }
     CHECK(struck);
+}
+
+// Rules → Testy, ADR-0011 pkt 6: the same seed gives the same aim draws and shots of a ranged fight.
+TEST_CASE("World with a ranged fight is deterministic", "[sim][combat]") {
+    const auto archery = [] {
+        World world = makeWorld();
+        placeMember(world, 0, {7, 3}, kBowman);    // faces south, the group's direction
+        placeMember(world, 1, {7, 10}, kChampion); // 7 tiles south: in range, out of melee reach
+        return world;
+    };
+    World first = archery();
+    World second = archery();
+    bool aimed = false;
+    bool shot = false;
+    for (int i = 0; i < 120; ++i) {
+        first.tick();
+        second.tick();
+        REQUIRE(hashOfState(first) == hashOfState(second));
+        for (const auto& event : first.lastEvents()) {
+            aimed = aimed || std::holds_alternative<kr::sim::RangedAim>(event);
+        }
+        shot = shot || first.projectiles().size() > 0;
+    }
+    CHECK(aimed);
+    CHECK(shot);
 }
 
 // ADR-0011 pkt 1: a save in the middle of a fight pause runs on like the original.
