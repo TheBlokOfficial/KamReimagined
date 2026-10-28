@@ -122,6 +122,9 @@ namespace {
         definitions.group = kShippedGroup;
         definitions.alternative = alternative;
         definitions.interaction = interaction;
+        // combat.json's ranged ranges, for the station of a ranged group's attack.
+        definitions.combat.ranged.minRange100 = 400;
+        definitions.combat.ranged.maxRange100 = 1099;
         return World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules(), mode);
     }
 
@@ -1782,6 +1785,92 @@ TEST_CASE("A group following a walking target gives the same state for the same 
         // The target moved off the order tile at some checks, and each repeat aimed at its new tile.
         CHECK(group.followTicker > 0);
         CHECK(group.orderTile != TilePos{2, 2});
+        return hashOfState(world);
+    };
+    CHECK(run() == run());
+}
+// ADR-0011 pkt 12: a ranged group shoots from its station, the leader's tile within range.
+TEST_CASE("A ranged group's attack stations it on its leader's tile when the target is in range",
+          "[sim][group]") {
+    World world = makeWorld(256, true);
+    const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{3, 10}, {4, 10}, {5, 10}});
+    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 3}, Direction::S, 0);
+    REQUIRE_FALSE(enemy.empty());
+    const TilePos leaderTile = unitOf(world, groupOf(world, id).members.front()).tile;
+    REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
+    const Group& group = groupOf(world, id);
+    CHECK(group.order == GroupOrder::AttackUnit);
+    CHECK(group.targetUnit == enemy);
+    CHECK(group.orderTile == leaderTile);
+    CHECK(world.lastEvents().empty());
+}
+
+namespace {
+
+    // A ranged group 13 tiles south of an enemy, out of its 10.99 range; returns the group.
+    EntityId<Group> archersFarFrom(World& world, EntityId<Unit>& enemy) {
+        const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{3, 14}, {4, 14}, {5, 14}});
+        enemy = world.insertUnit(kSoldier, 1, {3, 1}, Direction::S, 0);
+        REQUIRE_FALSE(enemy.empty());
+        return id;
+    }
+
+}
+
+// ADR-0011 pkt 12: out of range, the station is the end of the leader's route to within maxRange100 of the
+// target's next tile, and the members form around it.
+TEST_CASE("A ranged group out of range marches its formation to a station within range", "[sim][group]") {
+    World world = makeWorld(256, true);
+    EntityId<Unit> enemy;
+    const EntityId<Group> id = archersFarFrom(world, enemy);
+    REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
+    // Straight up the column: diagLength100 <= 1099 first at 10 tiles from {3, 1}.
+    CHECK(groupOf(world, id).orderTile == TilePos{3, 11});
+    for (std::uint32_t i = 0; i < 200; ++i) {
+        world.tick();
+    }
+    const Group& group = groupOf(world, id);
+    CHECK(group.order == GroupOrder::AttackUnit);
+    CHECK(group.targetUnit == enemy);
+    CHECK(group.orderTile == TilePos{3, 11});
+    for (std::size_t i = 0; i < group.members.size(); ++i) {
+        const Unit& unit = unitOf(world, group.members[i]);
+        const TilePos offset =
+            kr::sim::groupOffset(group.direction, static_cast<std::int32_t>(i), group.unitsPerRow);
+        CHECK(unit.tile == TilePos{group.orderTile.x + offset.x, group.orderTile.y + offset.y});
+        CHECK_FALSE(unit.isStepping());
+    }
+}
+
+// ADR-0011 pkt 12, deviation #17: without a route to the range the order ends with an event.
+TEST_CASE("A ranged group's attack without a route ends the order with RangedAttackNoRoute", "[sim][group]") {
+    World world = makeWorld(256, true);
+    EntityId<Unit> enemy;
+    const EntityId<Group> id = archersFarFrom(world, enemy);
+    // Tiles 10..12 fall into the abyss: the archers' side ends 12 tiles from the enemy.
+    abyss(world, 0, 11, 16, 12);
+    const TilePos before = groupOf(world, id).orderTile;
+    CHECK_FALSE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
+    const Group& group = groupOf(world, id);
+    CHECK(group.order == GroupOrder::None);
+    CHECK(group.targetUnit.empty());
+    CHECK(group.targetGroup.empty());
+    CHECK(group.orderTile == before);
+    REQUIRE(world.lastEvents().size() == 1);
+    const auto* event = std::get_if<kr::sim::RangedAttackNoRoute>(&world.lastEvents().front());
+    REQUIRE(event != nullptr);
+    CHECK(*event == kr::sim::RangedAttackNoRoute{.group = id, .owner = 0});
+}
+
+TEST_CASE("A ranged group's attack replays to the same state hash", "[sim][group]") {
+    const auto run = [] {
+        World world = makeWorld(256, true);
+        EntityId<Unit> enemy;
+        const EntityId<Group> id = archersFarFrom(world, enemy);
+        REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
+        for (std::uint32_t i = 0; i < 120; ++i) {
+            world.tick();
+        }
         return hashOfState(world);
     };
     CHECK(run() == run());

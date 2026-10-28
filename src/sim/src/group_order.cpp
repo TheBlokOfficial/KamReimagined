@@ -245,28 +245,40 @@ namespace kr::sim {
     bool World::orderGroupAttackUnit(EntityId<Group> id, EntityId<Unit> target, OrderSource source) {
         Group* group = m_groups.get(id);
         const Unit* victim = m_units.get(target);
-        // Ranged groups take the attack with their own approach, until C7b.
-        if (group == nullptr || !m_groups.isAlive(id) || isRangedGroup(*this, *group) || victim == nullptr ||
-            !m_units.isAlive(target) || isDeadOrDying(*victim) ||
-            !isEnemy(*this, group->owner, victim->owner)) {
+        if (group == nullptr || !m_groups.isAlive(id) || victim == nullptr || !m_units.isAlive(target) ||
+            isDeadOrDying(*victim) || !isEnemy(*this, group->owner, victim->owner)) {
             return false;
         }
         // ADR-0011 pkt 12: only the command clears the offenders, never its repeat.
         group->offenders.clear();
         group->pruneGrace = false;
         group->pushbackCount = 0;
-        issueGroupAttack(*group, target, static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1),
-                         true);
-        return true;
+        return issueGroupAttack(*group, target,
+                                static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1), true);
     }
 
-    // KaM Remake OrderAttackUnit, melee: a walk in formation to the target's next tile.
-    void World::issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced) {
+    // KaM Remake OrderAttackUnit: a walk in formation to the target's next tile, for a ranged group to its
+    // station (ADR-0011 pkt 12).
+    bool World::issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced) {
         const Unit* victim = m_units.get(target);
         const Unit* leader = group.members.empty() ? nullptr : m_units.get(group.members.front());
+        TilePos tile = victim->next;
+        if (isRangedGroup(*this, group)) {
+            const std::optional<TilePos> station = rangedAttackStation(group, *victim);
+            if (!station) {
+                // Deviation #17: the order ends as in KaM Remake, but with an event the player can be told
+                // by.
+                group.order = GroupOrder::None;
+                group.targetUnit = {};
+                group.targetGroup = {};
+                m_events.emplace_back(RangedAttackNoRoute{.group = leader->group, .owner = group.owner});
+                return false;
+            }
+            tile = *station;
+        }
         const Direction direction =
             group.orderFacing || leader == nullptr ? group.direction : leader->direction;
-        issueGroupWalk(group, victim->next, direction, kind, forced);
+        issueGroupWalk(group, tile, direction, kind, forced);
         // After the walk, as it sets the walk's order and may leave early for a formation in place.
         group.order = GroupOrder::AttackUnit;
         group.orderFacing = false;
@@ -281,6 +293,7 @@ namespace kr::sim {
                 }
             }
         }
+        return true;
     }
 
     GroupOrderContext World::groupOrderContext(EntityId<Group> id) const noexcept {
