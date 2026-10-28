@@ -157,7 +157,7 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
 
     | # | Reguła | r16397 | Reimagined |
     |---|---|---|---|
-    | 17 | `onRangedAttackNoRoute()` (S15) | łucznicy bez trasy porzucają rozkaz po cichu | to samo plus zdarzenie `RangedAttackNoRoute`; `game` gra dla własnej ręki dźwięk odmowy (`sfxCantPlace`) |
+    | 17 | gałąź braku trasy w `issueGroupAttack` (S15; zdarzenie, nie predykat polityki) | łucznicy bez trasy porzucają rozkaz po cichu | to samo plus zdarzenie `RangedAttackNoRoute`; `game` gra dla własnej ręki dźwięk odmowy (`sfxCantPlace`) |
     | 18 | `houseAttackRetry()` (S16) | nic nie odnawia zakończonego zadania | co 7 ticków przy `AttackHouse`, domu żywym i wrogim: członek niewalczący z `current ≠ AttackHouse` dostaje rozkaz ataku domu ponownie, bez czyszczenia napastników |
     | 19 | `rangedTooCloseToHouse()` | faza 0, `d < 4`: `Stay(20)` i koniec zadania | marsz na najbliższy kafel z `4 ≤ d ≤ 10,99` (`RouteGoal` dom z przedziałem), potem faza 1; brak trasy → jak r16397 |
     | 20 | `switchFromCivilian()` | melee walczący z cywilem nie zmienia celu | w fazie testu co 6 ticków `findEnemy` tylko wśród wojowników; znaleziony → zmiana celu jak w walidacji i dopisanie do `offenders` |

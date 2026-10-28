@@ -2,10 +2,11 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (47): walka, część 8
+## Następna sesja (48): walka, część 9
 
-Sesja 46 ([raport](sessions/2026-10-28-combat-impl-7.md)): C6 i C7a na `main` (zapis v14). Sesja 47: mapy kodu C8b
-i C7b równolegle, potem implementacja. Briefy map są w raporcie, sekcja „Następne briefy”.
+Sesja 47 ([raport](sessions/2026-10-28-combat-impl-8.md)): C7b i C8b na `main` (zapis v16). Sesja 48: mapy kodu C10
+i C9 równolegle, potem implementacja. Briefy map są w raporcie, sekcja „Następne briefy”. Przed C10 warto sesję
+przeglądową (`c45fb84..main`, ~2100 linii).
 
 Ruch wojska: na końcu sesji 37 dodany tryb `standard2` (`standard` + zamiana slotu zamiast pchnięcia swojego stojącego
 na slocie), bez testów i review. Według gracza najlepszy ze wszystkich trybów i lepszy od Remake'a. Gracz używa go na
@@ -40,8 +41,8 @@ Każdy wycinek przechodzi review i testy `test-writer`a według pipeline'u kontr
 
 ## Walka, część 2
 
-Stan po sesji 46 ([raport](sessions/2026-10-28-combat-impl-7.md)): R1–R4, C0a, C0b, C1a–C8a, C12a, C12b na
-`main` (zapis v14). Następne: C8b i C7b, potem C9 i C10. Wycinek implementera ≤ ~150 linii produkcyjnych (decyzja z sesji
+Stan po sesji 47 ([raport](sessions/2026-10-28-combat-impl-8.md)): R1–R4, C0a, C0b, C1a–C8b, C12a, C12b na
+`main` (zapis v16). Następne: C10 i C9, potem C11a. Wycinek implementera ≤ ~150 linii produkcyjnych (decyzja z sesji
 41), mapy kodu w `docs/design/combat-recon/`. C11b: bez paska HP jednostki (R4).
 
 ## Plan walki (z sesji 28)
