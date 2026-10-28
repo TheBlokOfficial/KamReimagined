@@ -210,6 +210,11 @@ namespace kr::sim {
         // units per row by `rowChange` (clamped to 1..min(members, 255)), marks it manual and repeats the
         // order around the same tile. False for a group that is not alive.
         bool orderGroupFormation(EntityId<Group> id, std::int32_t turnSteps, std::int32_t rowChange);
+        // ADR-0011 pkt 12 (KaM Remake OrderAttackUnit): a melee group clears its offenders and marches in
+        // formation to the target's next tile, facing its order direction or, after an attack, the leader's.
+        // False and no change for a group that is not alive, a ranged group (until C7b) or a target that is
+        // not a living, not dying enemy of the group's owner.
+        bool orderGroupAttackUnit(EntityId<Group> id, EntityId<Unit> target, OrderSource source);
 
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
         [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
@@ -300,6 +305,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const OrderGroupWalk& command);
         void apply(std::uint8_t hand, const OrderGroupHalt& command);
         void apply(std::uint8_t hand, const OrderGroupFormation& command);
+        void apply(std::uint8_t hand, const OrderGroupAttackUnit& command);
         // The group is alive, owned by `hand` and the gate takes the order from the hand's controller.
         [[nodiscard]] bool mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept;
 
@@ -351,6 +357,8 @@ namespace kr::sim {
         void endFight(Unit& unit) noexcept;
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind, bool forced = true);
+        // The march of an AttackUnit order on the living `target`, for the command and its repeat.
+        void issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced);
         // Reorders group.members onto the slots of the order and returns the target of each slot, the
         // reserved tile where there is one. Standard and Alternative weigh each member's logicalTile();
         // Flow (ADR-0013 pkt 5) its node `next`, solves every group exactly and reserves tiles for the

@@ -22,7 +22,7 @@ namespace kr::sim {
         template <class T>
         constexpr bool kIsGroupOrder =
             std::is_same_v<T, OrderGroupWalk> || std::is_same_v<T, OrderGroupHalt> ||
-            std::is_same_v<T, OrderGroupFormation>;
+            std::is_same_v<T, OrderGroupFormation> || std::is_same_v<T, OrderGroupAttackUnit>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -126,8 +126,8 @@ namespace kr::sim {
 
         // The invariants insertUnit, insertGroup and the unit phase keep, for a loaded world: known types,
         // valid owners, valid steps, at most one unit per tile and per crossed vertex, every group non-empty,
-        // with its order tile on a vertex of the map and listing exactly the units whose `group` names it,
-        // owned by the group's owner.
+        // with its order tile on a vertex of the map, its attack targets in existing slots and listing exactly
+        // the units whose `group` names it, owned by the group's owner.
         bool unitsMatchGroups(const Terrain& terrain, const Pool<Unit>& units, const Pool<Group>& groups,
                               const UnitDefinitions& definitions) {
             bool steps = true;
@@ -152,7 +152,10 @@ namespace kr::sim {
                             }) &&
                         laneOnMap(terrain, group) && tilesOnMap(terrain, group.flowRoute) &&
                         terrain.containsTile(group.flowStartMin.x, group.flowStartMin.y) &&
-                        terrain.containsTile(group.flowStartMax.x, group.flowStartMax.y);
+                        terrain.containsTile(group.flowStartMax.x, group.flowStartMax.y) &&
+                        // A target may have died since; its slot still exists.
+                        (group.targetUnit.empty() || group.targetUnit.slot < units.slotCount()) &&
+                        (group.targetGroup.empty() || group.targetGroup.slot < groups.slotCount());
                 for (const EntityId<Unit> member : group.members) {
                     const Unit* unit = units.get(member);
                     if (!valid || unit == nullptr || unit->group != id || unit->owner != group.owner ||
@@ -308,7 +311,12 @@ namespace kr::sim {
                                                          .flowStartMin = {},
                                                          .flowStartMax = {},
                                                          .offenders = {},
-                                                         .pruneGrace = false});
+                                                         .pruneGrace = false,
+                                                         .targetUnit = {},
+                                                         .targetGroup = {},
+                                                         .followTicker = 0,
+                                                         .orderFacing = true,
+                                                         .orderTileSet = true});
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {

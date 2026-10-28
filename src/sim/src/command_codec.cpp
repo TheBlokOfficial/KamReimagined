@@ -56,6 +56,9 @@ namespace kr::sim {
                 EntityId<Group>::visit(ar, command.group);
                 ar.value(command.turnSteps);
                 ar.value(command.rowDelta);
+            } else if constexpr (std::is_same_v<T, OrderGroupAttackUnit>) {
+                EntityId<Group>::visit(ar, command.group);
+                EntityId<Unit>::visit(ar, command.target);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

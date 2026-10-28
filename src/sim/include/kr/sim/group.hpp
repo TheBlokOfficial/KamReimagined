@@ -15,8 +15,12 @@ namespace kr::sim {
 
     // Who gives a group order (ADR-0009 pkt 7). Player and Ai come from the hand's controller.
     enum class OrderSource : std::uint8_t { Player, Ai, Script, Mission };
-    // The group's order (KaM Remake fOrder); attacks join with the fight ADR.
-    enum class GroupOrder : std::uint8_t { None, WalkTo };
+    // The group's order (KaM Remake fOrder). Saved, so values are only ever appended.
+    enum class GroupOrder : std::uint8_t { None, WalkTo, AttackUnit };
+    // An order the group marches in formation for: a melee attack walks to its target like a walk order.
+    [[nodiscard]] constexpr bool isMarchOrder(GroupOrder order) noexcept {
+        return order == GroupOrder::WalkTo || order == GroupOrder::AttackUnit;
+    }
     // What the current or last order came from (KaM Remake fOrderWalkKind); Halt is the Stop button.
     enum class GroupOrderKind : std::uint8_t { None, Player, Ai, Script, Mission, Halt };
 
@@ -80,7 +84,7 @@ namespace kr::sim {
         // ADR-0012 pkt 10, with `lanes`: the leader's route at the walk order, from laneStart (its node then)
         // as WalkAction::route codes, and for each slot the offset of its member's node from the leader's
         // then. A member's lane is the route moved by its slot's offset. Cleared by every order; empty for a
-        // turn on the spot, without a route and in Standard; ignored once the order is not WalkTo. A future
+        // turn on the spot, without a route and in Standard; ignored once isMarchOrder() is false. A future
         // change of the members must clear it too, as the slots shift.
         TilePos laneStart;
         std::vector<std::uint8_t> laneRoute;
@@ -100,6 +104,16 @@ namespace kr::sim {
         std::vector<EntityId<Unit>> offenders;
         // Deviation #22: the last prune found no member in a fight and kept the offenders it would forget.
         bool pruneGrace = false;
+        // ADR-0011 pkt 12 (KaM Remake fOrderTargetUnit, fOrderTargetGroup): the unit an AttackUnit order
+        // attacks and the group it belonged to at the order; either may be dead until the next clean-up.
+        EntityId<Unit> targetUnit;
+        EntityId<Group> targetGroup;
+        std::uint16_t followTicker = 0; // ticks the target was off orderTile while followed
+        // KaM Remake fOrderLoc.Dir != dirNA: `direction` is an order's facing. An attack clears it, so its
+        // repeat faces the leader's way.
+        bool orderFacing = true;
+        // KaM Remake fOrderLoc != (0, 0): orderTile holds an order point; a house attack and a storm clear it.
+        bool orderTileSet = true;
 
         friend bool operator==(const Group&, const Group&) = default;
 
@@ -125,7 +139,7 @@ namespace kr::sim {
                 EntityId<Unit>::visit(ar, member);
             }
             ar.value(self.order);
-            ar.check(self.order <= GroupOrder::WalkTo);
+            ar.check(self.order <= GroupOrder::AttackUnit);
             ar.value(self.orderTile.x);
             ar.value(self.orderTile.y);
             ar.value(self.orderKind);
@@ -198,6 +212,14 @@ namespace kr::sim {
                 ar.check(std::ranges::adjacent_find(keys) == keys.end());
             }
             ar.value(self.pruneGrace);
+            // World checks the targets' slots; a target set only with an AttackUnit order.
+            EntityId<Unit>::visit(ar, self.targetUnit);
+            EntityId<Group>::visit(ar, self.targetGroup);
+            ar.check(self.order == GroupOrder::AttackUnit ||
+                     (self.targetUnit.empty() && self.targetGroup.empty()));
+            ar.value(self.followTicker);
+            ar.value(self.orderFacing);
+            ar.value(self.orderTileSet);
         }
     };
 

@@ -129,7 +129,7 @@ namespace kr::sim {
         [[nodiscard]] const Group* groupOnSlot(const Pool<Group>& groups, const Unit& unit) noexcept {
             const auto* order = std::get_if<MemberOrderTask>(&unit.task);
             const Group* group = unit.group.empty() ? nullptr : groups.get(unit.group);
-            if (group == nullptr || group->order != GroupOrder::WalkTo || order == nullptr ||
+            if (group == nullptr || !isMarchOrder(group->order) || order == nullptr ||
                 order->pending != PendingOrder::None || !order->exact || unit.tile != order->orderTile) {
                 return nullptr;
             }

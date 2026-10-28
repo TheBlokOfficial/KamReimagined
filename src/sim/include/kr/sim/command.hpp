@@ -11,6 +11,7 @@
 namespace kr::sim {
 
     struct Group;
+    struct Unit;
 
     // Terrain-edit commands (ADR-0002, point 3: the only way to change sim state from outside). Coordinates
     // are vertex coordinates. A command with a vertex outside the map or a value outside its range is
@@ -54,10 +55,16 @@ namespace kr::sim {
         std::int16_t rowDelta = 0; // change of units per row
     };
 
+    // Attack of an enemy unit (ADR-0011 pkt 12, 15), run as World::orderGroupAttackUnit.
+    struct OrderGroupAttackUnit {
+        EntityId<Group> group;
+        EntityId<Unit> target;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command = std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk,
-                                 OrderGroupHalt, OrderGroupFormation>;
+                                 OrderGroupHalt, OrderGroupFormation, OrderGroupAttackUnit>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;
