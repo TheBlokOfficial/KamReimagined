@@ -328,6 +328,9 @@ namespace kr::sim {
         // KaM Remake OrderRepeat: the group's current order once more, from where the members stand; a
         // `forced` one also takes ranged members out of a locked fight.
         void orderRepeat(Group& group, bool forced);
+        // ADR-0011 pkt 12, every orderDoneEvery ticks outside a fight: an AttackUnit order follows its moving
+        // target, turns to the nearest member of the target's group once the target is gone, or ends.
+        void followTarget(Group& group);
         // KaM Remake's CheckForFight of a group every UnitDefinitions::group.fightCheckEvery ticks
         // (group_combat.cpp, ADR-0011 pkt 11): the prune of the offenders (deviation #22), OrderRepeat once
         // the last is gone, else the members' help. `combat` is the group's GroupCombat stream of the tick.
