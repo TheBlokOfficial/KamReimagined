@@ -364,6 +364,17 @@ namespace kr::sim {
         if (const House* house = m_houses.get(group.targetHouse); house != nullptr &&
                                                                   m_houses.isAlive(group.targetHouse) &&
                                                                   isEnemy(*this, group.owner, house->owner)) {
+            // A member whose attack has ended (out of reach, a warrior met) takes it again (#18). A pending
+            // order is left to be taken first.
+            for (const EntityId<Unit> member : group.members) {
+                Unit* unit = m_units.get(member);
+                auto* order = unit == nullptr ? nullptr : std::get_if<MemberOrderTask>(&unit->task);
+                if (order != nullptr && order->current != MemberOrder::AttackHouse &&
+                    order->pending == PendingOrder::None && houseAttackRetry(*this, *unit)) {
+                    order->pending = PendingOrder::AttackHouse;
+                    order->targetHouse = group.targetHouse;
+                }
+            }
             return;
         }
         for (const EntityId<Unit> member : group.members) {

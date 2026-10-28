@@ -83,7 +83,15 @@ namespace kr::sim {
 
         friend bool operator==(const HouseDestroyed&, const HouseDestroyed&) = default;
     };
+    // A melee warrior struck a house (ADR-0011 pkt 13, the strike's sound); `tile` is the attacker's.
+    struct HouseStruck {
+        EntityId<Unit> attacker;
+        EntityId<House> house;
+        TilePos tile;
+
+        friend bool operator==(const HouseStruck&, const HouseStruck&) = default;
+    };
     using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim,
-                                    RangedAttackNoRoute, HouseDamaged, HouseDestroyed>;
+                                    RangedAttackNoRoute, HouseDamaged, HouseDestroyed, HouseStruck>;
 
 }

@@ -152,7 +152,10 @@ namespace kr::sim {
             }
         }
 
-        const std::vector<EntityId<Unit>>& pool = warriors.empty() ? civilians : warriors;
+        // Only a warrior stops a stay of a house attack (combat.md E14); a civilian met on the march does.
+        const bool attackingHouse = order != nullptr && order->current == MemberOrder::AttackHouse &&
+                                    std::holds_alternative<StayAction>(seeker->action);
+        const std::vector<EntityId<Unit>>& pool = warriors.empty() && !attackingHouse ? civilians : warriors;
         if (pool.empty()) {
             return std::nullopt;
         }
