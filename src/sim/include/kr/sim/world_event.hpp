@@ -55,6 +55,14 @@ namespace kr::sim {
 
         friend bool operator==(const RangedAim&, const RangedAim&) = default;
     };
-    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim>;
+    // A ranged group's attack order found no route to its station and ended (deviation #17).
+    struct RangedAttackNoRoute {
+        EntityId<Group> group;
+        std::uint8_t owner = 0;
+
+        friend bool operator==(const RangedAttackNoRoute&, const RangedAttackNoRoute&) = default;
+    };
+    using WorldEvent =
+        std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute>;
 
 }

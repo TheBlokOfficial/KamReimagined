@@ -210,10 +210,12 @@ namespace kr::sim {
         // units per row by `rowChange` (clamped to 1..min(members, 255)), marks it manual and repeats the
         // order around the same tile. False for a group that is not alive.
         bool orderGroupFormation(EntityId<Group> id, std::int32_t turnSteps, std::int32_t rowChange);
-        // ADR-0011 pkt 12 (KaM Remake OrderAttackUnit): a melee group clears its offenders and marches in
-        // formation to the target's next tile, facing its order direction or, after an attack, the leader's.
-        // False and no change for a group that is not alive, a ranged group (until C7b) or a target that is
-        // not a living, not dying enemy of the group's owner.
+        // ADR-0011 pkt 12 (KaM Remake OrderAttackUnit): the group clears its offenders and marches in
+        // formation, facing its order direction or, after an attack, the leader's: a melee group to the
+        // target's next tile, a ranged one around its station (rangedAttackStation()). False and no change
+        // for a group that is not alive or a target that is not a living, not dying enemy of the group's
+        // owner. False for a ranged group without a route to its station, whose order ends with
+        // RangedAttackNoRoute (deviation #17).
         bool orderGroupAttackUnit(EntityId<Group> id, EntityId<Unit> target, OrderSource source);
 
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
@@ -365,8 +367,13 @@ namespace kr::sim {
         void endFight(Unit& unit) noexcept;
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind, bool forced = true);
-        // The march of an AttackUnit order on the living `target`, for the command and its repeat.
-        void issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced);
+        // The march of an AttackUnit order on the living `target`, for the command and its repeat. False
+        // when a ranged group finds no station: its order ends (None) with RangedAttackNoRoute.
+        bool issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced);
+        // ADR-0011 pkt 12 (group_ranged.cpp): the tile a ranged group shoots `target` from, the leader's
+        // next tile when the target is within its ranged range, else the last node of the leader's route
+        // to within maxRange100 of the target's next tile. None without a route.
+        [[nodiscard]] std::optional<TilePos> rangedAttackStation(const Group& group, const Unit& target);
         // Reorders group.members onto the slots of the order and returns the target of each slot, the
         // reserved tile where there is one. Standard and Alternative weigh each member's logicalTile();
         // Flow (ADR-0013 pkt 5) its node `next`, solves every group exactly and reserves tiles for the
