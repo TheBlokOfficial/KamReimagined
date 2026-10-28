@@ -3,6 +3,7 @@
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/unit.hpp>
+#include <kr/sim/walk_connect.hpp>
 
 #include <cstdint>
 #include <variant>
@@ -62,7 +63,27 @@ namespace kr::sim {
 
         friend bool operator==(const RangedAttackNoRoute&, const RangedAttackNoRoute&) = default;
     };
-    using WorldEvent =
-        std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute>;
+    // A living house took damage (ADR-0011 pkt 13); `damage` is its total after the hit.
+    struct HouseDamaged {
+        EntityId<House> house;
+        std::uint8_t owner = 0;
+        std::uint8_t byHand = 0;
+        std::int32_t damage = 0;
+
+        friend bool operator==(const HouseDamaged&, const HouseDamaged&) = default;
+    };
+    // A house was destroyed and left no ruin (ADR-0011 pkt 13); the id still resolves until the end of the
+    // tick. `tiles` is its plan rectangle, x1 and y1 exclusive, possibly reaching past the map.
+    struct HouseDestroyed {
+        EntityId<House> house;
+        std::uint8_t type = 0;
+        std::uint8_t owner = 0;
+        std::uint8_t byHand = 0;
+        TileRect tiles;
+
+        friend bool operator==(const HouseDestroyed&, const HouseDestroyed&) = default;
+    };
+    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim,
+                                    RangedAttackNoRoute, HouseDamaged, HouseDestroyed>;
 
 }

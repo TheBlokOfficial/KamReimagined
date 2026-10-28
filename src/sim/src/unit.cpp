@@ -19,7 +19,8 @@ namespace kr::sim {
                                     .alternative = {},
                                     .flow = {},
                                     .combat = {},
-                                    .combatTraits = {}};
+                                    .combatTraits = {},
+                                    .houseMaxHealth = {}};
         definitions.stats.reserve(definitions.types.types.size());
         for (const data::UnitTypeDefinition& type : definitions.types.types) {
             definitions.stats.push_back(

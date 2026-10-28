@@ -45,6 +45,8 @@ namespace kr::sim {
         std::int32_t y0 = 0;
         std::int32_t x1 = 0;
         std::int32_t y1 = 0;
+
+        friend bool operator==(const TileRect&, const TileRect&) = default;
     };
 
     // Passabilities of every tile and the WalkConnect ids of each passability (ADR-0008 point 2). Derived

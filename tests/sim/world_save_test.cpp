@@ -463,3 +463,67 @@ TEST_CASE("The world save layout matches its version", "[sim][save]") {
         }
     }
 }
+
+TEST_CASE("A destroyed house frees its tiles, ends the walks to it and the save loads (ADR-0011 pkt 13)",
+          "[sim][save][combat]") {
+    // Storehouse at (14, 14): cells x 12..14, y 12..14, plan rectangle x 12..15, y 11..14.
+    const auto makeLimited = [] {
+        kr::sim::UnitDefinitions definitions = unitDefinitions();
+        definitions.houseMaxHealth = {10};
+        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules());
+    };
+    World world = makeLimited();
+    const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 0, 14, 14);
+    REQUIRE_FALSE(house.empty());
+    const EntityId<kr::sim::Unit> soldier = world.insertUnit(kSoldier, 0, {8, 13}, Direction::S, 0);
+    REQUIRE(world.walkUnitTo(soldier, house, 100));
+    world.tick();
+    REQUIRE(world.units().get(soldier)->isStepping());
+    CHECK_FALSE(world.passability().passable(13, 13, kr::sim::Passability::Walk));
+
+    world.damageHouse(house, 4, 1);
+    CHECK(world.houses().isAlive(house));
+    CHECK(world.houses().get(house)->damage == 4);
+    // Clamped to maxHealth, which destroys the house.
+    world.damageHouse(house, 9, 1);
+    CHECK_FALSE(world.houses().isAlive(house));
+    CHECK(world.houses().get(house)->damage == 10);
+    const auto events = world.lastEvents();
+    REQUIRE(events.size() >= 3);
+    CHECK(events[events.size() - 3] ==
+          kr::sim::WorldEvent{kr::sim::HouseDamaged{.house = house, .owner = 0, .byHand = 1, .damage = 4}});
+    CHECK(events[events.size() - 2] ==
+          kr::sim::WorldEvent{kr::sim::HouseDamaged{.house = house, .owner = 0, .byHand = 1, .damage = 10}});
+    CHECK(events.back() ==
+          kr::sim::WorldEvent{kr::sim::HouseDestroyed{
+              .house = house, .type = 0, .owner = 0, .byHand = 1, .tiles = {12, 11, 16, 15}}});
+    CHECK(std::holds_alternative<kr::sim::AbandonWalkAction>(world.units().get(soldier)->action));
+    for (std::int32_t y = 12; y <= 14; ++y) {
+        for (std::int32_t x = 12; x <= 14; ++x) {
+            CHECK(world.passability().passable(x, y, kr::sim::Passability::Walk));
+        }
+    }
+    // A destroyed house takes no more damage.
+    world.damageHouse(house, 1, 1);
+    CHECK(world.houses().get(house)->damage == 10);
+
+    world.tick();
+    CHECK(world.houses().get(house) == nullptr);
+    CHECK_FALSE(std::holds_alternative<kr::sim::WalkAction>(world.units().get(soldier)->action));
+    const auto bytes = kr::sim::saveWorld(world);
+    World loaded = makeLimited();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(loaded.houses().size() == 0);
+    CHECK(loaded.passability().passable(13, 13, kr::sim::Passability::Walk));
+}
+
+TEST_CASE("A house type without maxHealth takes damage without limit and stands", "[sim][combat]") {
+    World world = makeWorld();
+    const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 0, 14, 14);
+    REQUIRE_FALSE(house.empty());
+    world.damageHouse(house, 60'000, 1);
+    world.damageHouse(house, 60'000, 1);
+    CHECK(world.houses().isAlive(house));
+    CHECK(world.houses().get(house)->damage == 120'000);
+}

@@ -364,11 +364,55 @@ namespace kr::sim {
         return found;
     }
 
-    void World::damageHouse(EntityId<House> id, std::uint16_t amount, std::uint8_t /*hand*/) {
+    void World::damageHouse(EntityId<House> id, std::uint16_t amount, std::uint8_t hand) {
         House* house = m_houses.get(id);
-        if (house != nullptr && m_houses.isAlive(id)) {
-            house->damage += amount;
+        if (house == nullptr || !m_houses.isAlive(id)) {
+            return;
         }
+        const std::vector<std::int32_t>& maxHealth = m_unitDefinitions.houseMaxHealth;
+        const bool limited = house->type < maxHealth.size();
+        house->damage += amount;
+        if (limited) {
+            house->damage = std::min(house->damage, maxHealth[house->type]);
+        }
+        m_events.emplace_back(
+            HouseDamaged{.house = id, .owner = house->owner, .byHand = hand, .damage = house->damage});
+        if (limited && house->damage >= maxHealth[house->type]) {
+            destroyHouse(id, hand);
+        }
+    }
+
+    void World::destroyHouse(EntityId<House> id, std::uint8_t hand) {
+        const House* house = m_houses.get(id);
+        if (house == nullptr || !m_houses.isAlive(id)) {
+            return;
+        }
+        const House destroyed = *house;
+        static_cast<void>(m_houses.kill(id));
+        forEachPlanTile(m_terrain, m_houseTypes.types[destroyed.type].plan, destroyed.x, destroyed.y,
+                        [this](std::int32_t tileX, std::int32_t tileY) {
+                            m_terrain.setTileLock(tileX, tileY, TileLock::None);
+                        });
+        const TileRect tiles = planRect(destroyed.x, destroyed.y);
+        if (m_passability.update(m_terrain, m_passabilityRules, tiles)) {
+            ++m_passabilityEpoch;
+        }
+        // At once, not at the next walk update: the slot's generation changes in the sweep, and a save
+        // naming a freed house in a walk does not load.
+        m_units.forEach([this, id](EntityId<Unit>, Unit& unit) {
+            const auto* walk = std::get_if<WalkAction>(&unit.action);
+            if (walk == nullptr || walk->house != id) {
+                return;
+            }
+            if (unit.isStepping()) {
+                unit.action = AbandonWalkAction{};
+            } else {
+                unit.action = StayAction{};
+                stand(unit);
+            }
+        });
+        m_events.emplace_back(HouseDestroyed{
+            .house = id, .type = destroyed.type, .owner = destroyed.owner, .byHand = hand, .tiles = tiles});
     }
 
     void World::enqueue(const Command& command) {
