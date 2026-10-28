@@ -217,6 +217,10 @@ namespace kr::sim {
         // owner. False for a ranged group without a route to its station, whose order ends with
         // RangedAttackNoRoute (deviation #17).
         bool orderGroupAttackUnit(EntityId<Group> id, EntityId<Unit> target, OrderSource source);
+        // ADR-0011 pkt 13 (KaM Remake OrderAttackHouse): the group clears its offenders and attacks `house`
+        // without a formation (combat.md E14). False and no change for a group that is not alive, a ranged
+        // group (until its house attack exists) or a house that is not a living enemy of the group's owner.
+        bool orderGroupAttackHouse(EntityId<Group> id, EntityId<House> house, OrderSource source);
 
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
         [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
@@ -314,6 +318,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const OrderGroupHalt& command);
         void apply(std::uint8_t hand, const OrderGroupFormation& command);
         void apply(std::uint8_t hand, const OrderGroupAttackUnit& command);
+        void apply(std::uint8_t hand, const OrderGroupAttackHouse& command);
         // The group is alive, owned by `hand` and the gate takes the order from the hand's controller.
         [[nodiscard]] bool mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept;
 
@@ -339,6 +344,9 @@ namespace kr::sim {
         // ADR-0011 pkt 12, every orderDoneEvery ticks outside a fight: an AttackUnit order follows its moving
         // target, turns to the nearest member of the target's group once the target is gone, or ends.
         void followTarget(Group& group);
+        // ADR-0011 pkt 13, every orderDoneEvery ticks outside a fight: an AttackHouse order ends (None, the
+        // members stand) once its house is destroyed or no longer an enemy's (combat.md E14).
+        void checkHouseAttack(Group& group);
         // KaM Remake's CheckForFight of a group every UnitDefinitions::group.fightCheckEvery ticks
         // (group_combat.cpp, ADR-0011 pkt 11): the prune of the offenders (deviation #22), OrderRepeat once
         // the last is gone, else the members' help. `combat` is the group's GroupCombat stream of the tick.
@@ -376,6 +384,9 @@ namespace kr::sim {
         // The march of an AttackUnit order on the living `target`, for the command and its repeat. False
         // when a ranged group finds no station: its order ends (None) with RangedAttackNoRoute.
         bool issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced);
+        // The AttackHouse order on the living enemy `house`, for the command and its repeat: no walk, no
+        // formation, the order tile unset.
+        void issueGroupAttackHouse(Group& group, EntityId<House> house, GroupOrderKind kind);
         // ADR-0011 pkt 12 (group_ranged.cpp): the tile a ranged group shoots `target` from, the leader's
         // next tile when the target is within its ranged range, else the last node of the leader's route
         // to within maxRange100 of the target's next tile. None without a route.

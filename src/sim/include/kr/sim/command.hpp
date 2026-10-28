@@ -11,6 +11,7 @@
 namespace kr::sim {
 
     struct Group;
+    struct House;
     struct Unit;
 
     // Terrain-edit commands (ADR-0002, point 3: the only way to change sim state from outside). Coordinates
@@ -61,10 +62,17 @@ namespace kr::sim {
         EntityId<Unit> target;
     };
 
+    // Attack of an enemy house (ADR-0011 pkt 13), run as World::orderGroupAttackHouse.
+    struct OrderGroupAttackHouse {
+        EntityId<Group> group;
+        EntityId<House> house;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
-    using Command = std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk,
-                                 OrderGroupHalt, OrderGroupFormation, OrderGroupAttackUnit>;
+    using Command =
+        std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
+                     OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

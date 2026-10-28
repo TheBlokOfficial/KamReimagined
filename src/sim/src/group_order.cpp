@@ -296,6 +296,55 @@ namespace kr::sim {
         return true;
     }
 
+    bool World::orderGroupAttackHouse(EntityId<Group> id, EntityId<House> house, OrderSource source) {
+        Group* group = m_groups.get(id);
+        const House* target = m_houses.get(house);
+        // A ranged group shoots at a house only once its cycle exists (C9).
+        if (group == nullptr || !m_groups.isAlive(id) || target == nullptr || !m_houses.isAlive(house) ||
+            !isEnemy(*this, group->owner, target->owner) || isRangedGroup(*this, *group)) {
+            return false;
+        }
+        // As for an attack on a unit, only the command clears the offenders.
+        group->offenders.clear();
+        group->pruneGrace = false;
+        group->pushbackCount = 0;
+        issueGroupAttackHouse(*group, house,
+                              static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1));
+        return true;
+    }
+
+    void World::issueGroupAttackHouse(Group& group, EntityId<House> house, GroupOrderKind kind) {
+        group.order = GroupOrder::AttackHouse;
+        group.orderKind = kind;
+        group.orderTileSet = false;
+        group.targetHouse = house;
+        // Reservations, lanes and targets belong to one order; every member makes for the house on its own.
+        group.targetUnit = {};
+        group.targetGroup = {};
+        group.reservations.clear();
+        group.laneStart = {};
+        group.laneRoute.clear();
+        group.laneOffsets.clear();
+        group.flowRoute.clear();
+        group.flowBestPotential = 0;
+        group.flowBestTick = 0;
+    }
+
+    void World::checkHouseAttack(Group& group) {
+        if (const House* house = m_houses.get(group.targetHouse); house != nullptr &&
+                                                                  m_houses.isAlive(group.targetHouse) &&
+                                                                  isEnemy(*this, group.owner, house->owner)) {
+            return;
+        }
+        for (const EntityId<Unit> member : group.members) {
+            if (Unit* unit = m_units.get(member); unit != nullptr) {
+                unit->task = NoTask{};
+            }
+        }
+        group.order = GroupOrder::None;
+        group.targetHouse = {};
+    }
+
     GroupOrderContext World::groupOrderContext(EntityId<Group> id) const noexcept {
         const Group* group = m_groups.get(id);
         if (group == nullptr || !m_groups.isAlive(id)) {
@@ -343,6 +392,13 @@ namespace kr::sim {
         }
     }
 
+    void World::apply(std::uint8_t hand, const OrderGroupAttackHouse& command) {
+        if (mayOrderGroup(hand, command.group)) {
+            static_cast<void>(
+                orderGroupAttackHouse(command.group, command.house, orderSourceOf(m_handControllers[hand])));
+        }
+    }
+
     void World::issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                                GroupOrderKind kind, bool forced) {
         group.orderKind = kind;
@@ -353,6 +409,7 @@ namespace kr::sim {
         // Reservations, lanes and targets belong to one order.
         group.targetUnit = {};
         group.targetGroup = {};
+        group.targetHouse = {};
         group.reservations.clear();
         group.laneStart = {};
         group.laneRoute.clear();
@@ -462,7 +519,8 @@ namespace kr::sim {
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
-        if (!isFlowMode(m_movementMode) || group.members.empty()) {
+        // A house attack has no formation to form anew.
+        if (!isFlowMode(m_movementMode) || group.members.empty() || group.order == GroupOrder::AttackHouse) {
             return;
         }
         const Unit* leader = m_units.get(group.members.front());
@@ -669,6 +727,8 @@ namespace kr::sim {
             if (every != 0 && age % every == 0 && !fighting()) {
                 if (group.order == GroupOrder::AttackUnit) {
                     followTarget(group);
+                } else if (group.order == GroupOrder::AttackHouse) {
+                    checkHouseAttack(group);
                 } else if (takeOrders) {
                     checkOrderDone(group);
                 } else {
@@ -702,6 +762,13 @@ namespace kr::sim {
             if (const Unit* victim = m_units.get(group.targetUnit);
                 victim != nullptr && m_units.isAlive(group.targetUnit) && !isDeadOrDying(*victim)) {
                 issueGroupAttack(group, group.targetUnit, group.orderKind, forced);
+            }
+            return;
+        case GroupOrder::AttackHouse:
+            if (const House* house = m_houses.get(group.targetHouse);
+                house != nullptr && m_houses.isAlive(group.targetHouse) &&
+                isEnemy(*this, group.owner, house->owner)) {
+                issueGroupAttackHouse(group, group.targetHouse, group.orderKind);
             }
             return;
         }

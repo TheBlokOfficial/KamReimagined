@@ -11,13 +11,15 @@
 
 namespace kr::sim {
 
+    struct House;
     struct Unit;
 
     // Who gives a group order (ADR-0009 pkt 7). Player and Ai come from the hand's controller.
     enum class OrderSource : std::uint8_t { Player, Ai, Script, Mission };
     // The group's order (KaM Remake fOrder). Saved, so values are only ever appended.
-    enum class GroupOrder : std::uint8_t { None, WalkTo, AttackUnit };
+    enum class GroupOrder : std::uint8_t { None, WalkTo, AttackUnit, AttackHouse };
     // An order the group marches in formation for: a melee attack walks to its target like a walk order.
+    // AttackHouse is not one: every member walks to the house on its own.
     [[nodiscard]] constexpr bool isMarchOrder(GroupOrder order) noexcept {
         return order == GroupOrder::WalkTo || order == GroupOrder::AttackUnit;
     }
@@ -115,6 +117,9 @@ namespace kr::sim {
         // KaM Remake fOrderLoc != (0, 0): orderTile holds an order point; a house attack and a storm clear
         // it.
         bool orderTileSet = true;
+        // ADR-0011 pkt 13 (KaM Remake fOrderTargetHouse): the house an AttackHouse order attacks; it may be
+        // destroyed until the next order check.
+        EntityId<House> targetHouse;
 
         friend bool operator==(const Group&, const Group&) = default;
 
@@ -140,7 +145,7 @@ namespace kr::sim {
                 EntityId<Unit>::visit(ar, member);
             }
             ar.value(self.order);
-            ar.check(self.order <= GroupOrder::AttackUnit);
+            ar.check(self.order <= GroupOrder::AttackHouse);
             ar.value(self.orderTile.x);
             ar.value(self.orderTile.y);
             ar.value(self.orderKind);
@@ -221,6 +226,9 @@ namespace kr::sim {
             ar.value(self.followTicker);
             ar.value(self.orderFacing);
             ar.value(self.orderTileSet);
+            // World checks the slot; a house set only with an AttackHouse order.
+            EntityId<House>::visit(ar, self.targetHouse);
+            ar.check(self.order == GroupOrder::AttackHouse || self.targetHouse.empty());
         }
     };
 

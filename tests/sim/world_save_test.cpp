@@ -182,6 +182,7 @@ namespace {
         SaveVersion{12, 0x1EA6'BB66'443E'A6EDULL}, // WalkAction house, AbandonWalkAction (ADR-0011 pkt 13)
         SaveVersion{13, 0x9D8D'C8BA'ABF5'EAB1ULL}, // Group AttackUnit, targets, followTicker, facing (pkt 12)
         SaveVersion{14, 0x6C3F'079D'6F5F'F341ULL}, // Unit lastShotTick (ADR-0011 pkt 6)
+        SaveVersion{15, 0xEDE3'4944'F687'CB39ULL}, // Group AttackHouse, targetHouse (ADR-0011 pkt 13)
     };
 }
 
@@ -516,6 +517,59 @@ TEST_CASE("A destroyed house frees its tiles, ends the walks to it and the save 
     CHECK(stateHash(loaded) == stateHash(world));
     CHECK(loaded.houses().size() == 0);
     CHECK(loaded.passability().passable(13, 13, kr::sim::Passability::Walk));
+}
+
+TEST_CASE("A house attack order is saved, hashed and ends once its house is destroyed (ADR-0011 pkt 13)",
+          "[sim][save][combat]") {
+    const auto makeLimited = [] {
+        kr::sim::UnitDefinitions definitions = unitDefinitions();
+        definitions.houseMaxHealth = {10};
+        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules());
+    };
+    const std::vector<World::MemberPlacement> members{
+        {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
+    const auto attacked = [&](World& world) {
+        const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 1, 14, 14);
+        const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
+        world.tick();
+        world.enqueue(0, kr::sim::OrderGroupAttackHouse{.group = group, .house = house});
+        world.tick();
+        return std::pair{group, house};
+    };
+    World world = makeLimited();
+    const auto [group, house] = attacked(world);
+    const kr::sim::Group& attacking = *world.groups().get(group);
+    CHECK(attacking.order == kr::sim::GroupOrder::AttackHouse);
+    CHECK(attacking.targetHouse == house);
+    CHECK_FALSE(attacking.orderTileSet);
+    // The same command gives the same state.
+    World same = makeLimited();
+    static_cast<void>(attacked(same));
+    CHECK(stateHash(same) == stateHash(world));
+
+    const auto bytes = kr::sim::saveWorld(world);
+    World loaded = makeLimited();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+    CHECK(loaded.groups().get(group)->targetHouse == house);
+    // The house is part of the hash.
+    World other = makeLimited();
+    REQUIRE(kr::sim::loadWorld(bytes, other) == ReadError::None);
+    REQUIRE(other.orderGroupHalt(group));
+    CHECK(stateHash(other) != stateHash(loaded));
+
+    world.damageHouse(house, 10, 0);
+    REQUIRE_FALSE(world.houses().isAlive(house));
+    world.tick();
+    // Swept, the house may still be the order's target until the order check; the save loads.
+    World swept = makeLimited();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), swept) == ReadError::None);
+    for (int tick = 0; tick < 7; ++tick) {
+        world.tick();
+    }
+    CHECK(world.groups().get(group)->order == kr::sim::GroupOrder::None);
+    CHECK(world.groups().get(group)->targetHouse.empty());
 }
 
 TEST_CASE("A house type without maxHealth takes damage without limit and stands", "[sim][combat]") {
