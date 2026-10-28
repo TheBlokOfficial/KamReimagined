@@ -183,6 +183,7 @@ namespace {
         SaveVersion{13, 0x9D8D'C8BA'ABF5'EAB1ULL}, // Group AttackUnit, targets, followTicker, facing (pkt 12)
         SaveVersion{14, 0x6C3F'079D'6F5F'F341ULL}, // Unit lastShotTick (ADR-0011 pkt 6)
         SaveVersion{15, 0xEDE3'4944'F687'CB39ULL}, // Group AttackHouse, targetHouse (ADR-0011 pkt 13)
+        SaveVersion{16, 0x3B8C'9CF6'A271'4E25ULL}, // member's house attack: current, targetHouse, phase, tick
     };
 }
 
@@ -521,10 +522,27 @@ TEST_CASE("A destroyed house frees its tiles, ends the walks to it and the save 
 
 TEST_CASE("A house attack order is saved, hashed and ends once its house is destroyed (ADR-0011 pkt 13)",
           "[sim][save][combat]") {
-    const auto makeLimited = [] {
+    const auto makeLimited = [](MovementMode mode = MovementMode::Standard) {
         kr::sim::UnitDefinitions definitions = unitDefinitions();
         definitions.houseMaxHealth = {10};
-        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules());
+        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules(), mode);
+    };
+    // Every member has taken the attack on `house` and waits in phase 0, or has none of it.
+    const auto membersAttack = [](const World& world, EntityId<Group> group, EntityId<kr::sim::House> house) {
+        for (const EntityId<kr::sim::Unit> member : world.groups().get(group)->members) {
+            const auto* order = std::get_if<kr::sim::MemberOrderTask>(&world.units().get(member)->task);
+            REQUIRE(order != nullptr);
+            if (house.empty()) {
+                CHECK(order->current == kr::sim::MemberOrder::Walk);
+                CHECK(order->targetHouse.empty());
+                CHECK(order->houseAttackPhase == kr::sim::MemberOrderTask::kNoHousePhase);
+            } else {
+                CHECK(order->pending == kr::sim::PendingOrder::None);
+                CHECK(order->current == kr::sim::MemberOrder::AttackHouse);
+                CHECK(order->targetHouse == house);
+                CHECK(order->houseAttackPhase == 0);
+            }
+        }
     };
     const std::vector<World::MemberPlacement> members{
         {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
@@ -534,6 +552,8 @@ TEST_CASE("A house attack order is saved, hashed and ends once its house is dest
         world.tick();
         world.enqueue(0, kr::sim::OrderGroupAttackHouse{.group = group, .house = house});
         world.tick();
+        // Commands come last in a tick, so the members take the order in the next one.
+        world.tick();
         return std::pair{group, house};
     };
     World world = makeLimited();
@@ -542,6 +562,7 @@ TEST_CASE("A house attack order is saved, hashed and ends once its house is dest
     CHECK(attacking.order == kr::sim::GroupOrder::AttackHouse);
     CHECK(attacking.targetHouse == house);
     CHECK_FALSE(attacking.orderTileSet);
+    membersAttack(world, group, house);
     // The same command gives the same state.
     World same = makeLimited();
     static_cast<void>(attacked(same));
@@ -553,14 +574,29 @@ TEST_CASE("A house attack order is saved, hashed and ends once its house is dest
     CHECK(stateHash(loaded) == stateHash(world));
     CHECK(kr::sim::saveWorld(loaded) == bytes);
     CHECK(loaded.groups().get(group)->targetHouse == house);
+    membersAttack(loaded, group, house);
     // The house is part of the hash.
     World other = makeLimited();
     REQUIRE(kr::sim::loadWorld(bytes, other) == ReadError::None);
     REQUIRE(other.orderGroupHalt(group));
     CHECK(stateHash(other) != stateHash(loaded));
 
+    // A second order on the same house leaves the attack as it is: no new phase 0.
+    const auto startTick = [&] {
+        const EntityId<kr::sim::Unit> leader = world.groups().get(group)->members.front();
+        return std::get<kr::sim::MemberOrderTask>(world.units().get(leader)->task).houseAttackTick;
+    };
+    const std::uint32_t started = startTick();
+    world.enqueue(0, kr::sim::OrderGroupAttackHouse{.group = group, .house = house});
+    world.tick();
+    world.tick();
+    membersAttack(world, group, house);
+    CHECK(startTick() == started);
+
     world.damageHouse(house, 10, 0);
     REQUIRE_FALSE(world.houses().isAlive(house));
+    // The members' attacks end with the house.
+    membersAttack(world, group, {});
     world.tick();
     // Swept, the house may still be the order's target until the order check; the save loads.
     World swept = makeLimited();
@@ -570,6 +606,14 @@ TEST_CASE("A house attack order is saved, hashed and ends once its house is dest
     }
     CHECK(world.groups().get(group)->order == kr::sim::GroupOrder::None);
     CHECK(world.groups().get(group)->targetHouse.empty());
+
+    // A house attack is no march in formation: Flow members take it too.
+    World flow = makeLimited(MovementMode::Flow);
+    const auto [flowGroup, flowHouse] = attacked(flow);
+    membersAttack(flow, flowGroup, flowHouse);
+    World flowLoaded = makeLimited(MovementMode::Flow);
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(flow), flowLoaded) == ReadError::None);
+    CHECK(stateHash(flowLoaded) == stateHash(flow));
 }
 
 TEST_CASE("A house type without maxHealth takes damage without limit and stands", "[sim][combat]") {
