@@ -58,13 +58,13 @@ Akcje i zadania jako warianty POD dopisywane na koniec (ADR-0002 pkt 7). Wszystk
 
 | Encja | Pole / wariant | Typ | Snapshot / widok |
 |---|---|---|---|
-| `Unit` | `hpRegenFrom` (tick bazowy regeneracji, E10) | `u32` | — |
+| `Unit` | `hpRegenFrom` (tick bazowy regeneracji, E10); `lastShotTick` (0 = nie strzelał; przeżywa rozkaz, jak w oryginale) | `u32`, `u32` | — |
 | `StayAction` | `anim` (pętla `data::UnitAction`), `animate` (czy `animStep` rośnie) | `u8`, `bool` | `animId` |
 | `UnitAction` += `FightAction` | `opponent`, `delay` (−1 nowy cykl; wręcz: pauza 0/1; dystans: ticki celowania), `locked`, `vertex` + `vertexKind` (0 brak, 1 NW–SE, 2 NE–SW) | `EntityId<Unit>`, `i8`, `bool`, `TilePos`, `u8` | `animId = Work` |
 | `UnitAction` += `StormAction` | `delayLeft`, `stamina`, `tilesDone` | `u16`, `u8`, `u8` | `animId = Walk` |
 | `UnitAction` += `AbandonWalkAction` | bez pól (dokańcza krok na polach `step` jednostki) | — | `Walk` |
 | `UnitTask` += `DieTask` | `phase` (`PendingExchange`, `Animating`), `killerHand`, `startTick` | `u8`, `u8`, `u32` | `animId = Die` |
-| `MemberOrderTask` | `PendingOrder` += `AttackUnit`, `Fight`, `AttackHouse`, `Storm`; `forced`; `current` (`Walk`/`AttackHouse`/`Storm`, odpowiednik `fOrder`); `targetUnit`; `targetHouse`; `stormDelay`; `attackingUnit`; `lastShotTick` (0 = nie strzelał); `houseAttackPhase` (0xFF = brak) | `u8`, `bool`, `u8`, `EntityId<Unit>`, `EntityId<House>`, `u16`, `EntityId<Unit>`, `u32`, `u8` | aktywność (E16) |
+| `MemberOrderTask` | `PendingOrder` += `AttackUnit`, `Fight`, `AttackHouse`, `Storm`; `forced`; `current` (`Walk`/`AttackHouse`/`Storm`, odpowiednik `fOrder`); `targetUnit`; `targetHouse`; `stormDelay`; `attackingUnit`; `houseAttackPhase` (0xFF = brak) | `u8`, `bool`, `u8`, `EntityId<Unit>`, `EntityId<House>`, `u16`, `EntityId<Unit>`, `u8` | aktywność (E16) |
 | `Group` | `GroupOrder` += `AttackUnit`, `AttackHouse`, `Storm`; `targetUnit`, `targetGroup`, `targetHouse`; `offenders` (lista, bez duplikatów, ≤ 65535); `followTicker`; `orderTileSet` (Remake `fOrderLoc = (0,0)`); `orderFacing` (fałsz = `dirNA`) | `EntityId`×3, `vector<EntityId<Unit>>`, `u16`, `bool`, `bool` | — |
 | `House` | `damage` | `u16` | widok `const` |
 | `Pool<Projectile>` (nowa, ≤ 65535) | `type`, `shooter`, `shooterHand`, `from` (pozycja strzelca), `target` (punkt lądowania), `speed`, `length`, `elapsed`, `flightTicks`, `arc`, `screenStart`, `screenEnd` | `u8`, `EntityId<Unit>`, `u8`, `Fixed`×2, `Fixed`×2, `Fixed`, `Fixed`, `u16`, `u16`, `Fixed`, `Fixed`×2, `Fixed`×2 | `ProjectileSnapshot` (E16) |
@@ -77,7 +77,11 @@ Akcje i zadania jako warianty POD dopisywane na koniec (ADR-0002 pkt 7). Wszystk
 - `inFight` członka i grupy są predykatami pochodnymi (akcja `Fight`, przeciwnik żywy wojownik), bez pola.
 - `kWorldSaveVersion` +1, dopisany odcisk schematu; kodek komend +3 warianty (E16).
 
-**Odrzucone:** `lastShotTick` w `Unit` (4 B na każdą jednostkę, także cywila i zwierzę); osobne zadanie
+**Zmiana (C6b):** `lastShotTick` leży w `Unit` (4 B na jednostkę), nie w `MemberOrderTask`: zadanie znika z końcem
+rozkazu, a nowy rozkaz tworzy je od zera, więc ochrona przed nadużyciem szybkostrzelności prawie by nie działała.
+Odczyt zapisu odrzuca `lastShotTick > tick`.
+
+**Odrzucone:** osobne zadanie
 `AttackHouseTask` (zastąpiłoby `MemberOrderTask` i zgubiło miejsce w szyku, `faceDir` i oczekujący rozkaz); `DieAction`
 jako nowa akcja (`StayAction` z `anim` obsłuży też zamach przy domu, jak `LockedStay(…, uaWork)` Remake'a); pole
 `inFight` w `Group` (stan pochodny w zapisie).

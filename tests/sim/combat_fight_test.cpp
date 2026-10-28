@@ -223,6 +223,37 @@ TEST_CASE("World save during a melee fight continues like the original run", "[s
     }
 }
 
+// ADR-0011 pkt 6: the tick of a shooter's last shot is on the unit, so it is saved, hashed and kept for the
+// reload of its next fight.
+TEST_CASE("World keeps a shooter's lastShotTick through a save", "[sim][combat][save]") {
+    World original = makeWorld();
+    placeMember(original, 0, {7, 3}, kBowman);
+    placeMember(original, 1, {7, 10}, kChampion);
+    const auto shotTick = [](const World& world) {
+        const Unit* bowman = world.units().get(world.unitAt({7, 3}));
+        return bowman == nullptr ? 0U : bowman->lastShotTick;
+    };
+    for (int i = 0; i < 120 && shotTick(original) == 0; ++i) {
+        original.tick();
+    }
+    REQUIRE(shotTick(original) != 0);
+
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(original), loaded) == kr::core::ReadError::None);
+    CHECK(shotTick(loaded) == shotTick(original));
+    CHECK(hashOfState(loaded) == hashOfState(original));
+    for (int i = 0; i < 60; ++i) {
+        original.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(original));
+    }
+
+    Unit unit;
+    Unit later = unit;
+    later.lastShotTick = 1;
+    CHECK(hashOfState(later) != hashOfState(unit));
+}
+
 // ADR-0011 pkt 5, combat-fight.md §9: the vertex a diagonal fighter holds is rebuilt from the save, so
 // the loaded world blocks the other diagonal and runs on like the original.
 TEST_CASE("World save during a diagonal melee fight restores the held vertex", "[sim][combat][save]") {

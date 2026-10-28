@@ -252,6 +252,7 @@ namespace kr::sim {
             .action = StayAction{.ticksLeft = initialStay, .locked = initialStay > 0},
             .task = NoTask{},
             .hpRegenFrom = m_tick,
+            .lastShotTick = 0,
         };
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());
@@ -540,11 +541,13 @@ namespace kr::sim {
             if (ar.ok()) {
                 ar.check(
                     unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_unitDefinitions));
-                // A walk to a house names one of the world's (ADR-0011 pkt 13).
+                // A walk to a house names one of the world's (ADR-0011 pkt 13); tick - lastShotTick is
+                // never negative (ADR-0011 pkt 6).
                 self.m_units.forEach([&ar, &self](EntityId<Unit>, const Unit& unit) {
                     const auto* walk = std::get_if<WalkAction>(&unit.action);
                     ar.check(walk == nullptr || walk->house.empty() ||
                              self.m_houses.get(walk->house) != nullptr);
+                    ar.check(unit.lastShotTick <= self.m_tick);
                 });
             }
         }

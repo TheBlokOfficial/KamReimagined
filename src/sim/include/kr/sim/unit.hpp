@@ -428,6 +428,9 @@ namespace kr::sim {
         // Base tick of the regeneration phase (ADR-0011 pkt 9): set by insertion and by a hit at full hit
         // points, so a later hit does not shift the phase.
         std::uint32_t hpRegenFrom = 0;
+        // ADR-0011 pkt 6: the tick of the unit's last shot, 0 before any. On the unit, not its order task,
+        // so it outlives the order: a shooter entering a fight reloads on from it.
+        std::uint32_t lastShotTick = 0;
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
@@ -471,6 +474,7 @@ namespace kr::sim {
             detail::visitVariant(ar, self.action);
             detail::visitVariant(ar, self.task);
             ar.value(self.hpRegenFrom);
+            ar.value(self.lastShotTick);
         }
     };
 
