@@ -8,16 +8,29 @@
 #include <variant>
 
 using kr::game::armyCommand;
+using kr::game::warriorActivityText;
 using kr::platform::Modifiers;
 using kr::platform::MouseButton;
+using kr::sim::FightAction;
+using kr::sim::MemberOrder;
+using kr::sim::MemberOrderTask;
 using kr::sim::OrderGroupFormation;
 using kr::sim::OrderGroupHalt;
+using kr::sim::StormAction;
+using kr::sim::Unit;
+using kr::sim::WalkAction;
 using kr::ui::ArmyAction;
 using kr::ui::ArmyButton;
 
 namespace {
 
     constexpr Modifiers kShift{true, false, false};
+
+    MemberOrderTask houseAttack() {
+        MemberOrderTask order;
+        order.current = MemberOrder::AttackHouse;
+        return order;
+    }
 
     OrderGroupFormation formationOf(ArmyButton kind, MouseButton button, const Modifiers& modifiers) {
         const auto command = armyCommand({}, ArmyAction{kind, button, modifiers});
@@ -27,6 +40,35 @@ namespace {
         return *formation;
     }
 
+}
+
+TEST_CASE("warriorActivityText: a fight shows Firing for a ranged member, else Fighting", "[game][army]") {
+    Unit fighting;
+    fighting.action = FightAction{};
+    fighting.task = houseAttack();
+    CHECK(warriorActivityText(fighting, true, true) == kr::game::kActivityFiringText);
+    // The fight wins over the house attack and the group's attack on a unit.
+    CHECK(warriorActivityText(fighting, false, true) == kr::game::kActivityFightingText);
+}
+
+TEST_CASE("warriorActivityText: a storm run, then a house attack, before a walk", "[game][army]") {
+    Unit storming;
+    storming.action = StormAction{};
+    CHECK(warriorActivityText(storming, false, false) == kr::game::kActivityStormText);
+
+    Unit attackingHouse;
+    attackingHouse.action = WalkAction{};
+    attackingHouse.task = houseAttack();
+    CHECK(warriorActivityText(attackingHouse, true, true) == kr::game::kActivityAttackingHouseText);
+}
+
+TEST_CASE("warriorActivityText: a walk is Attacking while the group attacks a unit, else Moving",
+          "[game][army]") {
+    Unit walking;
+    walking.action = WalkAction{};
+    CHECK(warriorActivityText(walking, false, true) == kr::game::kActivityAttackingText);
+    CHECK(warriorActivityText(walking, false, false) == kr::game::kActivityMovingText);
+    CHECK(warriorActivityText(Unit{}, false, true) == kr::game::kActivityIdleText);
 }
 
 TEST_CASE("armyCommand: Stop halts the group", "[game][army]") {

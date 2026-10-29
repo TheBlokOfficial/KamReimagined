@@ -18,10 +18,20 @@ namespace kr::game {
     // (UnitTypeDefinition::datRecord): the name is text 58 + record, the scroll sprite 521 + record.
     inline constexpr std::uint32_t kUnitNameFirstText = 58;
     inline constexpr std::int32_t kUnitScrollFirstSprite = 521;
-    // The activity of a warrior: TX_UNIT_TASK_MOVING while it walks, else TX_UNIT_TASK_IDLE. The fight,
-    // storm and house attack texts join with those orders.
+    // The TX_UNIT_TASK_* texts of a warrior's activity (docs/research/kam-remake/gui-texts.md).
+    inline constexpr std::uint32_t kActivityAttackingHouseText = 191;
+    inline constexpr std::uint32_t kActivityFiringText = 192;
+    inline constexpr std::uint32_t kActivityFightingText = 193;
+    inline constexpr std::uint32_t kActivityStormText = 194;
+    inline constexpr std::uint32_t kActivityAttackingText = 195;
     inline constexpr std::uint32_t kActivityMovingText = 196;
     inline constexpr std::uint32_t kActivityIdleText = 197;
+
+    // What one member does, in Remake's order (GetWarriorActivityText, gui-unit-panel.md Q3): a fight (Firing
+    // for a ranged member), a storm run, an attack on a house, a walk (Attacking while the group attacks a
+    // unit, else Moving), else Idle. Entering or leaving a building has no warrior action here.
+    [[nodiscard]] std::uint32_t warriorActivityText(const sim::Unit& member, bool ranged,
+                                                    bool groupAttacksUnit);
 
     // The member the page shows: `selection.member` while it lives and belongs to the group, else the
     // leader.
