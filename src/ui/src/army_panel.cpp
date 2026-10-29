@@ -19,7 +19,8 @@ namespace kr::ui {
         constexpr Box kStackBox{62, kArmyPanelY + 92, 56, 40};
         constexpr Box kCountBox{62, kArmyPanelY + 106, 56, 20};
 
-        constexpr std::uint32_t kConditionText = 157; // TX_UNIT_CONDITION
+        constexpr std::uint32_t kConditionText = 157;       // TX_UNIT_CONDITION
+        constexpr std::uint32_t kPlayerFlagHintText = 1113; // TX_PLAYER_FLAG_HINT, "Owner: %s"
         constexpr std::int32_t kStackSprite = 43;
         constexpr std::int32_t kStackHighlightedSprite = 50;
 
@@ -132,6 +133,11 @@ namespace kr::ui {
         Control& flag = tree.control(m_flag);
         flag.sprite = tree.assets().atlas.flag(flagFrame);
         flag.teamColor = model->teamColor;
+        flag.interactive = true; // the hint needs the pointer
+        flag.hint = texts.text(kPlayerFlagHintText);
+        if (const std::size_t at = flag.hint.find("%s"); at != std::string::npos) {
+            flag.hint.replace(at, 2, model->ownerName);
+        }
 
         const std::string name = texts.text(model->unitNameText);
         Control& nameLabel = tree.control(m_name);

@@ -11,6 +11,7 @@ kr_add_module(game
         src/group_attack.cpp
         src/group_march.cpp
         src/group_panel.cpp
+        src/hand_name.cpp
         src/mission_terrain.cpp
         src/mission_units.cpp
         src/original_map.cpp

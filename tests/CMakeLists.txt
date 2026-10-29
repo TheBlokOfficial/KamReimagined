@@ -159,6 +159,7 @@ kr_add_tests(game
         game/mission_units_test.cpp
         game/group_panel_test.cpp
         game/group_panel_spec_test.cpp
+        game/hand_name_test.cpp
         game/game_input_test.cpp
         game/unit_pick_test.cpp
         game/projectile_sprites_test.cpp
