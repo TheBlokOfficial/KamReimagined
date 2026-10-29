@@ -1,7 +1,5 @@
 #pragma once
 
-#include <kr/sim/movement_mode.hpp>
-
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -53,9 +51,6 @@ namespace kr::game {
         // --hand N: the hand the player commands. Taken only for a hand a human controls; otherwise the first
         // such hand (0 if none) with a warning.
         std::optional<std::uint8_t> hand;
-        // --movement-mode standard|alternative|flow: the group movement rules of the match (deviations #25,
-        // #26).
-        sim::MovementMode movementMode = sim::MovementMode::Standard;
         // --terrain-editor: the terrain editor reacts to the mouse and keys (H / K, Q / E, buttons). Off, the
         // mouse and keys are free for the player's own UI.
         bool terrainEditor = false;
@@ -76,8 +71,7 @@ namespace kr::game {
     inline constexpr std::string_view kCommandLineUsage =
         "usage: kam_reimagined [--frames N] [--seed N] "
         "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir>] "
-        "[--kam-dir <KaM Remake dir>] [--smooth-units] [--lang <code>] [--hand N] "
-        "[--movement-mode standard|alternative|flow] [--terrain-editor]";
+        "[--kam-dir <KaM Remake dir>] [--smooth-units] [--lang <code>] [--hand N] [--terrain-editor]";
 
     struct MapPathResult {
         std::filesystem::path path; // the .map file to load

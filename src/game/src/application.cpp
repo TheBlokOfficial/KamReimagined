@@ -112,12 +112,11 @@ namespace kr::game {
         public:
             explicit TitleStats(std::string baseTitle) : m_baseTitle(std::move(baseTitle)) {}
 
-            void onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount,
-                         sim::MovementMode movementMode, std::string status) {
+            void onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount, std::string status) {
                 ++m_framesSinceRefresh;
                 const std::int64_t spanNs = nowNs - m_refreshStartNs;
                 const bool statsDue = spanNs >= kTitleRefreshNs;
-                if (!statsDue && status == m_status && movementMode == m_movementMode) {
+                if (!statsDue && status == m_status) {
                     return;
                 }
                 if (statsDue) {
@@ -127,22 +126,13 @@ namespace kr::game {
                     m_refreshStartNs = nowNs;
                 }
                 m_status = std::move(status);
-                m_movementMode = movementMode;
-                // The mode is shown so a tester can confirm which rule set a match runs without trusting the
-                // command line (deviation #25).
-                const char* modeName = movementMode == sim::MovementMode::Alternative ? "alternative"
-                                       : movementMode == sim::MovementMode::Flow      ? "flow"
-                                       : movementMode == sim::MovementMode::Flow2     ? "flow2"
-                                       : movementMode == sim::MovementMode::Standard2 ? "standard2"
-                                                                                      : "standard";
                 window.setTitle(m_baseTitle + " | " + std::to_string(m_fps) + " FPS | tick " +
-                                std::to_string(m_tickCount) + " | movement " + modeName + " | " + m_status);
+                                std::to_string(m_tickCount) + " | " + m_status);
             }
 
         private:
             std::string m_baseTitle;
             std::string m_status;
-            sim::MovementMode m_movementMode = sim::MovementMode::Standard;
             std::int64_t m_fps = 0;
             std::int64_t m_tickCount = 0;
             std::int64_t m_framesSinceRefresh = 0;
@@ -367,7 +357,6 @@ namespace kr::game {
             assets.unitDefinitions->outOfTheWay = rules.outOfTheWay;
             assets.unitDefinitions->jam = rules.jam;
             assets.unitDefinitions->alternative = rules.alternative;
-            assets.unitDefinitions->flow = rules.flow;
             const auto combatPath = options.dataDir / "units" / "combat.json";
             const auto combat = data::readCombatRules(combatPath, assets.unitTypes);
             if (!acceptDataFile(combatPath, combat, "hit points do not regenerate", error)) {
@@ -578,15 +567,14 @@ namespace kr::game {
         // Houses first, then units and groups in mission order (ADR-0008 point 4). The mission import
         // already checked every place, so anything that does not go in is a bug.
         // Takes the map's terrain.
-        sim::World buildWorld(OriginalMap& map, const StartupAssets& assets, std::uint64_t matchSeed,
-                              sim::MovementMode movementMode) {
+        sim::World buildWorld(OriginalMap& map, const StartupAssets& assets, std::uint64_t matchSeed) {
             sim::PassabilityRules passabilityRules;
             if (assets.mapElementsLoaded) {
                 passabilityRules = sim::PassabilityRules(assets.terrainKinds, assets.mapElements);
             }
             sim::World world(std::move(map.terrain), matchSeed, assets.houseTypes,
                              assets.unitDefinitions.value_or(sim::UnitDefinitions{}),
-                             std::move(passabilityRules), movementMode);
+                             std::move(passabilityRules));
             const PopulateFailures failures = populateWorld(world, map);
             if (failures != PopulateFailures{}) {
                 std::fprintf(stderr,
@@ -674,7 +662,6 @@ namespace kr::game {
 
                     ++frames;
                     m_title.onFrame(m_window, nowNs, m_session.world().tickCount(),
-                                    m_session.world().movementMode(),
                                     editStatus(m_input, m_session.world().terrainView()));
                     if (m_options.maxFrames && frames >= *m_options.maxFrames) {
                         break;
@@ -911,27 +898,6 @@ namespace kr::game {
                 result.options.hand = static_cast<std::uint8_t>(*hand);
                 continue;
             }
-            if (arg == "--movement-mode") {
-                const std::string_view mode = hasValue ? args[++i] : std::string_view{};
-                if (mode == "standard") {
-                    result.options.movementMode = sim::MovementMode::Standard;
-                } else if (mode == "alternative") {
-                    result.options.movementMode = sim::MovementMode::Alternative;
-                } else if (mode == "flow") {
-                    result.options.movementMode = sim::MovementMode::Flow;
-                } else if (mode == "flow2") {
-                    result.options.movementMode = sim::MovementMode::Flow2;
-                } else if (mode == "standard2") {
-                    result.options.movementMode = sim::MovementMode::Standard2;
-                } else {
-                    result.error = "--movement-mode needs standard, alternative, flow, flow2 or standard2";
-                    if (hasValue) {
-                        result.error += ", got '" + std::string(args[i]) + "'";
-                    }
-                    return result;
-                }
-                continue;
-            }
             result.error = "unknown argument '" + std::string(arg) + "'";
             return result;
         }
@@ -987,7 +953,7 @@ namespace kr::game {
         std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
-        sim::World world = buildWorld(*start, *assets, matchSeed, options.movementMode);
+        sim::World world = buildWorld(*start, *assets, matchSeed);
         const std::uint8_t localHand = chooseLocalHand(world, options.hand);
         data::UnitDatFile unitDat = std::move(assets->unitDat);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU

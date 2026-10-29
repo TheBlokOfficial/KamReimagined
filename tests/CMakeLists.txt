@@ -77,17 +77,6 @@ kr_add_tests(sim
         sim/combat_policy_test.cpp
         sim/world_save_test.cpp
         sim/storm_state_test.cpp
-        sim/flow_mode_test.cpp
-        sim/flow_order_test.cpp
-        sim/flow_field_test.cpp
-        sim/flow_order_spec_test.cpp
-        sim/flow_phase_test.cpp
-        sim/flow_phase_spec_test.cpp
-        sim/flow_field_spec_test.cpp
-        sim/flow_swap_test.cpp
-        sim/flow2_tswap_test.cpp
-        sim/flow_done_test.cpp
-        sim/flow_stranger_test.cpp
         sim/combat_hp_test.cpp
         sim/projectile_test.cpp)
 target_compile_definitions(kr_sim_tests PRIVATE
