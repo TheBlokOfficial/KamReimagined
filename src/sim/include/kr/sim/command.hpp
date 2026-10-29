@@ -68,11 +68,16 @@ namespace kr::sim {
         EntityId<House> house;
     };
 
+    // Storm of a melee group straight ahead (ADR-0011 pkt 14), run as World::orderGroupStorm.
+    struct OrderGroupStorm {
+        EntityId<Group> group;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command =
         std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
-                     OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse>;
+                     OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

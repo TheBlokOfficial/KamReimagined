@@ -62,6 +62,8 @@ namespace kr::sim {
             } else if constexpr (std::is_same_v<T, OrderGroupAttackHouse>) {
                 EntityId<Group>::visit(ar, command.group);
                 EntityId<House>::visit(ar, command.house);
+            } else if constexpr (std::is_same_v<T, OrderGroupStorm>) {
+                EntityId<Group>::visit(ar, command.group);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

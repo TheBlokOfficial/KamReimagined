@@ -16,4 +16,8 @@ namespace kr::sim {
         return false;
     }
 
+    bool acceptsStorm(const GroupOrderContext& context) noexcept {
+        return context.stormGroup && !context.inFight;
+    }
+
 }

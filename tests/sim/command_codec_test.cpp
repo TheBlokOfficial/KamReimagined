@@ -38,6 +38,7 @@ namespace {
              .command =
                  kr::sim::OrderGroupAttackHouse{
                      .group = group, .house = EntityId<kr::sim::House>{.slot = 513, .generation = 2}}},
+            {.hand = 5, .command = kr::sim::OrderGroupStorm{.group = group}},
         };
     }
 
@@ -65,6 +66,8 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     const auto& house = std::get<kr::sim::OrderGroupAttackHouse>(decoded->at(8).command);
     CHECK(house.group == EntityId<Group>{.slot = 7, .generation = 3});
     CHECK(house.house == EntityId<kr::sim::House>{.slot = 513, .generation = 2});
+    CHECK(std::get<kr::sim::OrderGroupStorm>(decoded->at(9).command).group ==
+          EntityId<Group>{.slot = 7, .generation = 3});
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 
@@ -88,7 +91,7 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
 
     // u32 count, then the first command's hand and alternative index.
     auto unknown = bytes;
-    unknown[5] = std::byte{7};
+    unknown[5] = std::byte{std::variant_size_v<kr::sim::Command>};
     CHECK_FALSE(kr::sim::decodeCommands(unknown).has_value());
 
     auto hugeCount = bytes;

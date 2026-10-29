@@ -1917,3 +1917,93 @@ TEST_CASE("A ranged group's attack replays to the same state hash", "[sim][group
     };
     CHECK(run() == run());
 }
+
+TEST_CASE("The storm gate takes only a storming group type outside a fight", "[sim][group][gate]") {
+    CHECK(kr::sim::acceptsStorm({.stormGroup = true}));
+    CHECK_FALSE(kr::sim::acceptsStorm({.inFight = true, .stormGroup = true}));
+    CHECK_FALSE(kr::sim::acceptsStorm({.stormGroup = false}));
+}
+
+namespace {
+
+    // combat.json's storm section (combat.md E15): only melee storms.
+    World makeStormWorld(kr::data::UnitGroupType groupType) {
+        kr::sim::UnitDefinitions definitions;
+        kr::data::UnitTypeDefinition type;
+        type.id = 0;
+        type.key = "type_0";
+        type.groupType = groupType;
+        definitions.types.types.push_back(type);
+        definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.stats.resize(1);
+        definitions.stepTicks = {{10, 14, 7, 9}};
+        definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
+        definitions.walk.closestTileDepth = 256;
+        definitions.group = kShippedGroup;
+        definitions.combat.storm = {.staminaMin = 12, .staminaRandom = 2, .rowDelay = 5, .groupTypes = {}};
+        definitions.combat.storm.groupTypes[static_cast<std::size_t>(kr::data::UnitGroupType::Melee)] = true;
+        return World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules(),
+                     MovementMode::Standard);
+    }
+
+    // Two rows of 10 facing north.
+    std::vector<TilePos> twoRows() {
+        std::vector<TilePos> tiles;
+        for (std::int32_t row = 0; row < 2; ++row) {
+            for (std::int32_t x = 2; x < 12; ++x) {
+                tiles.push_back({x, 6 + row});
+            }
+        }
+        return tiles;
+    }
+
+}
+
+TEST_CASE("A storm command is refused for pikemen, cavalry and archers (combat.md E15, C74)",
+          "[sim][group][command]") {
+    const kr::data::UnitGroupType groupType =
+        GENERATE(kr::data::UnitGroupType::AntiHorse, kr::data::UnitGroupType::Mounted,
+                 kr::data::UnitGroupType::Ranged);
+    World world = makeStormWorld(groupType);
+    const EntityId<Group> id = placeGroup(world, Direction::N, 10, twoRows());
+    CHECK_FALSE(world.groupOrderContext(id).stormGroup);
+    world.enqueue(0, kr::sim::OrderGroupStorm{.group = id});
+    world.tick();
+    CHECK(groupOf(world, id).order == GroupOrder::None);
+    for (const EntityId<Unit> member : groupOf(world, id).members) {
+        CHECK_FALSE(std::holds_alternative<kr::sim::StormAction>(unitOf(world, member).action));
+    }
+    CHECK_FALSE(world.orderGroupStorm(id, OrderSource::Mission));
+}
+
+TEST_CASE("A storm command gives every member the same delay and stamina for the same seed (combat.md E15)",
+          "[sim][group][command]") {
+    const auto run = [] {
+        World world = makeStormWorld(kr::data::UnitGroupType::Melee);
+        const EntityId<Group> id = placeGroup(world, Direction::N, 10, twoRows());
+        world.enqueue(0, kr::sim::OrderGroupStorm{.group = id});
+        world.tick();
+        // The members take the order in the group phase of the next tick.
+        world.tick();
+        const Group& group = groupOf(world, id);
+        CHECK(group.order == GroupOrder::Storm);
+        CHECK_FALSE(group.orderTileSet);
+        CHECK_FALSE(group.orderFacing);
+        std::vector<std::pair<std::uint8_t, std::uint8_t>> runs;
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            const Unit& unit = unitOf(world, group.members[i]);
+            const auto* storm = std::get_if<kr::sim::StormAction>(&unit.action);
+            REQUIRE(storm != nullptr);
+            // C69: the second row starts 5 ticks after the first.
+            CHECK(storm->delayLeft == (i < 10 ? 0 : 5));
+            CHECK((storm->stamina == 12 || storm->stamina == 13));
+            const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+            REQUIRE(order != nullptr);
+            CHECK(order->pending == PendingOrder::None);
+            CHECK(order->faceAny);
+            runs.emplace_back(storm->delayLeft, storm->stamina);
+        }
+        return std::pair{runs, hashOfState(world)};
+    };
+    CHECK(run() == run());
+}
