@@ -454,6 +454,13 @@ namespace kr::sim {
         // A shooter's phases of it, the house alive and the previous action over.
         void updateRangedHouseAttack(EntityId<Unit> id, Unit& unit, MemberOrderTask& order,
                                      const House& house, core::RandomStream& combat);
+
+        // ADR-0011 pkt 14 (combat.md E15, storm.cpp): the row's wait, then a step straight on in the unit's
+        // direction on every node, the last tile of the stamina walked. On a node after a step an enemy
+        // within the storm's range starts a fight; the run's end, a tile it cannot step to or the stamina
+        // spent, leaves the unit idle. `combat` is the update's Combat stream.
+        void updateStorm(EntityId<Unit> id, Unit& unit, StormAction& storm, core::RandomStream& combat);
+
         void completeStep(Unit& unit) noexcept;
         // False when the walk is over: the route is done or its next step cannot be taken at all. `combat`
         // is the update's Combat stream, for the interactions.

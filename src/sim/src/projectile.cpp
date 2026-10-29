@@ -71,11 +71,13 @@ namespace kr::sim {
             return maxRange > minRange ? mulDiv(clamped - minRange, value, maxRange - minRange) : Fixed{};
         }
 
-        // V (combat.md E8): a target stepping along a walk moves one tile per stepTotal ticks; the diagonal
-        // components times predictDiagonal100 / 100 (ADR-0011 pkt 16, #21). Zero for any other target.
+        // V (combat.md E8): a target stepping along a walk or a storm run moves one tile per stepTotal ticks;
+        // the diagonal components times predictDiagonal100 / 100 (ADR-0011 pkt 16, #21). Zero for any other
+        // target.
         PositionF movement(const Unit& unit, std::int32_t predictDiagonal100) noexcept {
-            if (!std::holds_alternative<WalkAction>(unit.action) || !unit.isStepping() ||
-                unit.stepTotal == 0) {
+            const bool moving = std::holds_alternative<WalkAction>(unit.action) ||
+                                std::holds_alternative<StormAction>(unit.action);
+            if (!moving || !unit.isStepping() || unit.stepTotal == 0) {
                 return {};
             }
             const TilePos to = neighbour({0, 0}, unit.direction);

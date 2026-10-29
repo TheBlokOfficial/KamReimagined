@@ -1927,7 +1927,7 @@ TEST_CASE("The storm gate takes only a storming group type outside a fight", "[s
 namespace {
 
     // combat.json's storm section (combat.md E15): only melee storms.
-    World makeStormWorld(kr::data::UnitGroupType groupType) {
+    World makeStormWorld(kr::data::UnitGroupType groupType, std::int32_t size = 16) {
         kr::sim::UnitDefinitions definitions;
         kr::data::UnitTypeDefinition type;
         type.id = 0;
@@ -1942,7 +1942,7 @@ namespace {
         definitions.group = kShippedGroup;
         definitions.combat.storm = {.staminaMin = 12, .staminaRandom = 2, .rowDelay = 5, .groupTypes = {}};
         definitions.combat.storm.groupTypes[static_cast<std::size_t>(kr::data::UnitGroupType::Melee)] = true;
-        return World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules(),
+        return World(Terrain(size, size), kSeed, {}, std::move(definitions), passabilityRules(),
                      MovementMode::Standard);
     }
 
@@ -1994,8 +1994,8 @@ TEST_CASE("A storm command gives every member the same delay and stamina for the
             const Unit& unit = unitOf(world, group.members[i]);
             const auto* storm = std::get_if<kr::sim::StormAction>(&unit.action);
             REQUIRE(storm != nullptr);
-            // C69: the second row starts 5 ticks after the first.
-            CHECK(storm->delayLeft == (i < 10 ? 0 : 5));
+            // C69: the second row waits 5 ticks, the first of them already in this tick's unit phase.
+            CHECK(storm->delayLeft == (i < 10 ? 0 : 4));
             CHECK((storm->stamina == 12 || storm->stamina == 13));
             const auto* order = std::get_if<MemberOrderTask>(&unit.task);
             REQUIRE(order != nullptr);
@@ -2004,6 +2004,54 @@ TEST_CASE("A storm command gives every member the same delay and stamina for the
             runs.emplace_back(storm->delayLeft, storm->stamina);
         }
         return std::pair{runs, hashOfState(world)};
+    };
+    CHECK(run() == run());
+}
+
+TEST_CASE("A storm run takes 87 ticks for 12 tiles and 94 for 13, row by row, the same for the same seed "
+          "(combat.md E15, C69, C70, C73)",
+          "[sim][group][storm]") {
+    // Steps of 10/14 ticks walked and 7/9 stormed: v = 0.1 of combat-group.md §3.2.
+    const auto run = [] {
+        World world = makeStormWorld(kr::data::UnitGroupType::Melee, 32);
+        const std::vector<TilePos> tiles{{4, 20}, {5, 20}, {4, 21}, {5, 21}};
+        const EntityId<Group> id = placeGroup(world, Direction::N, 2, tiles);
+        world.enqueue(0, kr::sim::OrderGroupStorm{.group = id});
+        const std::vector<EntityId<Unit>> members = groupOf(world, id).members;
+        std::vector<std::uint32_t> start(members.size(), 0);
+        std::vector<std::uint32_t> end(members.size(), 0);
+        std::vector<std::uint8_t> stamina(members.size(), 0);
+        std::vector<std::uint64_t> hashes;
+        for (std::uint32_t tick = 1; tick <= 140; ++tick) {
+            world.tick();
+            hashes.push_back(hashOfState(world));
+            for (std::size_t i = 0; i < members.size(); ++i) {
+                const Unit& unit = unitOf(world, members[i]);
+                if (const auto* storm = std::get_if<kr::sim::StormAction>(&unit.action)) {
+                    stamina[i] = storm->stamina;
+                    if (start[i] == 0 && unit.isStepping()) {
+                        start[i] = tick;
+                    }
+                } else if (start[i] != 0 && end[i] == 0) {
+                    end[i] = tick;
+                }
+            }
+        }
+        for (std::size_t i = 0; i < members.size(); ++i) {
+            const Unit& unit = unitOf(world, members[i]);
+            REQUIRE(end[i] != 0);
+            CHECK(std::holds_alternative<StayAction>(unit.action));
+            if (i < 2) {
+                // The first row runs free: the stamina's tiles, the last one walked.
+                CHECK(end[i] - start[i] == (stamina[i] == 12 ? 87U : 94U));
+                CHECK(unit.tile == TilePos{tiles[i].x, tiles[i].y - stamina[i]});
+            } else {
+                CHECK(start[i] == start[i - 2] + 5);
+            }
+        }
+        // C73: the order stays, nothing repeats it.
+        CHECK(groupOf(world, id).order == GroupOrder::Storm);
+        return hashes;
     };
     CHECK(run() == run());
 }
