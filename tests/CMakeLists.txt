@@ -76,6 +76,7 @@ kr_add_tests(sim
         sim/command_codec_test.cpp
         sim/combat_policy_test.cpp
         sim/world_save_test.cpp
+        sim/storm_state_test.cpp
         sim/flow_mode_test.cpp
         sim/flow_order_test.cpp
         sim/flow_field_test.cpp

@@ -17,9 +17,10 @@ namespace kr::sim {
     // Who gives a group order (ADR-0009 pkt 7). Player and Ai come from the hand's controller.
     enum class OrderSource : std::uint8_t { Player, Ai, Script, Mission };
     // The group's order (KaM Remake fOrder). Saved, so values are only ever appended.
-    enum class GroupOrder : std::uint8_t { None, WalkTo, AttackUnit, AttackHouse };
+    enum class GroupOrder : std::uint8_t { None, WalkTo, AttackUnit, AttackHouse, Storm };
     // An order the group marches in formation for: a melee attack walks to its target like a walk order.
-    // AttackHouse is not one: every member walks to the house on its own.
+    // AttackHouse is not one: every member walks to the house on its own; nor is Storm: every member runs
+    // straight on from where it stands.
     [[nodiscard]] constexpr bool isMarchOrder(GroupOrder order) noexcept {
         return order == GroupOrder::WalkTo || order == GroupOrder::AttackUnit;
     }
@@ -145,7 +146,7 @@ namespace kr::sim {
                 EntityId<Unit>::visit(ar, member);
             }
             ar.value(self.order);
-            ar.check(self.order <= GroupOrder::AttackHouse);
+            ar.check(self.order <= GroupOrder::Storm);
             ar.value(self.orderTile.x);
             ar.value(self.orderTile.y);
             ar.value(self.orderKind);

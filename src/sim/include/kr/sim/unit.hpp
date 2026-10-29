@@ -257,8 +257,26 @@ namespace kr::sim {
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
 
+    // A member's storm run (ADR-0011 pkt 14, combat.md E15): it waits delayLeft ticks for its row, then runs
+    // straight on in its direction for up to stamina tiles, tilesRun of them so far. Locked for the whole
+    // run, the wait included, so orders wait in `pending` until it ends.
+    struct StormAction {
+        std::uint8_t delayLeft = 0;
+        std::uint8_t stamina = 1;
+        std::uint8_t tilesRun = 0;
+
+        friend bool operator==(const StormAction&, const StormAction&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.delayLeft);
+            ar.value(self.stamina);
+            ar.check(self.stamina >= 1);
+            ar.value(self.tilesRun);
+        }
+    };
+
     // Saved by alternative index, so alternatives are only ever appended.
-    using UnitAction = std::variant<StayAction, WalkAction, SteerAction, FightAction, AbandonWalkAction>;
+    using UnitAction =
+        std::variant<StayAction, WalkAction, SteerAction, FightAction, AbandonWalkAction, StormAction>;
 
     struct NoTask {
         friend bool operator==(const NoTask&, const NoTask&) = default;
@@ -272,9 +290,9 @@ namespace kr::sim {
         friend bool operator==(const VanishTask&, const VanishTask&) = default;
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
-    // An order the member has not taken yet: a walk to orderTile, a fight with attackingUnit or an attack on
-    // targetHouse. Saved, so values are only ever appended.
-    enum class PendingOrder : std::uint8_t { None, Walk, Fight, AttackHouse };
+    // An order the member has not taken yet: a walk to orderTile, a fight with attackingUnit, an attack on
+    // targetHouse or a storm run after stormDelay. Saved, so values are only ever appended.
+    enum class PendingOrder : std::uint8_t { None, Walk, Fight, AttackHouse, Storm };
     // The order a member carries out once taken: its walk (with the fights its group gives it) or an attack
     // on targetHouse (KaM Remake TKMTaskAttackHouse). Saved, so values are only ever appended.
     enum class MemberOrder : std::uint8_t { Walk, AttackHouse };
@@ -317,6 +335,11 @@ namespace kr::sim {
         EntityId<House> targetHouse = {};
         std::uint8_t houseAttackPhase = kNoHousePhase;
         std::uint32_t houseAttackTick = 0;
+        // ADR-0011 pkt 14 (combat.md E15): the ticks a pending Storm waits for the member's row.
+        std::uint8_t stormDelay = 0;
+        // ADR-0011 pkt 4, S9 (KaM Remake FaceDir = dirNA): the order names no facing, as after an attack or a
+        // storm, so a ranged member searches for enemies whichever way it faces and faceDir is not turned to.
+        bool faceAny = false;
 
         // Every end of a house attack goes through here, so the phase never outlives its order.
         void endHouseAttack() noexcept {
@@ -329,7 +352,7 @@ namespace kr::sim {
         friend bool operator==(const MemberOrderTask&, const MemberOrderTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.pending);
-            ar.check(self.pending <= PendingOrder::AttackHouse);
+            ar.check(self.pending <= PendingOrder::Storm);
             ar.value(self.orderTile.x);
             ar.value(self.orderTile.y);
             ar.check(self.orderTile.x >= -kMaxCoordinate && self.orderTile.x <= kMaxCoordinate &&
@@ -360,6 +383,8 @@ namespace kr::sim {
             ar.check(attacking ? self.houseAttackPhase <= kMaxHousePhase
                                : self.houseAttackPhase == kNoHousePhase && self.houseAttackTick == 0);
             ar.check(self.targetHouse.empty() == (!attacking && self.pending != PendingOrder::AttackHouse));
+            ar.value(self.stormDelay);
+            ar.value(self.faceAny);
         }
     };
     // The death of a person (KaM Remake TKMTaskDie, ADR-0011 pkt 10). Saved, so values are only ever
@@ -395,6 +420,9 @@ namespace kr::sim {
         return data::UnitAction::Work;
     }
     [[nodiscard]] constexpr data::UnitAction animationOf(const AbandonWalkAction& /*action*/) noexcept {
+        return data::UnitAction::Walk;
+    }
+    [[nodiscard]] constexpr data::UnitAction animationOf(const StormAction& /*action*/) noexcept {
         return data::UnitAction::Walk;
     }
     [[nodiscard]] inline data::UnitAction animationOf(const UnitAction& action) noexcept {
@@ -470,8 +498,11 @@ namespace kr::sim {
         [[nodiscard]] bool isStepping() const noexcept { return next != tile; }
 
         // KaM Remake Action.Locked: busy at its spot, so walkers go around it instead of waiting for it to
-        // move (interaction row 6, the pathfinder's avoid mode): a locked stay or fight.
+        // move (interaction row 6, the pathfinder's avoid mode): a locked stay or fight, or a storm run.
         [[nodiscard]] bool isBusy() const noexcept {
+            if (std::holds_alternative<StormAction>(action)) {
+                return true;
+            }
             if (const auto* fight = std::get_if<FightAction>(&action)) {
                 return fight->locked;
             }

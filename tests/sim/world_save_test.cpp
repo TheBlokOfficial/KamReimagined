@@ -199,6 +199,7 @@ namespace {
         SaveVersion{14, 0x6C3F'079D'6F5F'F341ULL}, // Unit lastShotTick (ADR-0011 pkt 6)
         SaveVersion{15, 0xEDE3'4944'F687'CB39ULL}, // Group AttackHouse, targetHouse (ADR-0011 pkt 13)
         SaveVersion{16, 0x3B8C'9CF6'A271'4E25ULL}, // member's house attack: current, targetHouse, phase, tick
+        SaveVersion{17, 0xCE24'06F3'37EC'48F4ULL}, // StormAction, Storm orders, stormDelay, faceAny (pkt 14)
     };
 }
 
