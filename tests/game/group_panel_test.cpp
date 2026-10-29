@@ -51,8 +51,14 @@ TEST_CASE("armyCommand: more rows add and fewer remove the multiplier, no comman
     CHECK_FALSE(armyCommand({}, ArmyAction{ArmyButton::MoreRows, MouseButton::Middle, {}}));
 }
 
-TEST_CASE("armyCommand: storm, split, join and feed have no order yet", "[game][army]") {
-    for (const ArmyButton kind : {ArmyButton::Storm, ArmyButton::Split, ArmyButton::Join, ArmyButton::Feed}) {
+TEST_CASE("armyCommand: Storm orders the group to storm", "[game][army]") {
+    const auto command = armyCommand({}, ArmyAction{ArmyButton::Storm, MouseButton::Left, {}});
+    REQUIRE(command);
+    CHECK(std::holds_alternative<kr::sim::OrderGroupStorm>(*command));
+}
+
+TEST_CASE("armyCommand: split, join and feed have no order yet", "[game][army]") {
+    for (const ArmyButton kind : {ArmyButton::Split, ArmyButton::Join, ArmyButton::Feed}) {
         CHECK_FALSE(armyCommand({}, ArmyAction{kind, MouseButton::Left, {}}));
     }
 }

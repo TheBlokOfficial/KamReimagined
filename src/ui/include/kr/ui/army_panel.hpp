@@ -49,6 +49,8 @@ namespace kr::ui {
         std::int32_t unitsPerRow = 1;
         // The group belongs to the local hand and takes the player's orders (acceptsGroupOrder).
         bool acceptsOrders = false;
+        // acceptsOrders and the group may storm now (acceptsStorm: a type that may storm, not in a fight).
+        bool acceptsStorm = false;
     };
 
     // Where a button sits on the page (relative to the page's origin), its icon, hint text and key.
@@ -105,7 +107,7 @@ namespace kr::ui {
     [[nodiscard]] int armyRotationSteps(platform::MouseButton button,
                                         const platform::Modifiers& modifiers) noexcept;
 
-    // Storm, split, join and feed are shown disabled until the simulation has those orders.
+    // Split, join and feed are shown disabled until the simulation has those orders.
     [[nodiscard]] bool armyButtonEnabled(ArmyButton button, const GroupPanelModel& model) noexcept;
 
     // The shortcut pressed this frame whose button is enabled, as a left-button action with the modifiers
