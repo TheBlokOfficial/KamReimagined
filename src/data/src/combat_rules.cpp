@@ -306,10 +306,12 @@ namespace kr::data {
                                s, error) &&
                    requireMember(s, "friendlyFire", friendlyFire, error) &&
                    readBool(friendlyFire, "'friendlyFire'", rules.friendlyFire, error) &&
-                   readInts(s, error, field("predictDiagonal100", rules.predictDiagonal100, 1, 200),
-                            field("hitSoundLead", rules.hitSoundLead, 0, 60),
-                            field("maxHitRadius100", rules.maxHitRadius100, 0, kMaxRange),
-                            field("heightScale1e4", rules.heightScale1e4, 0, kMaxFraction)) &&
+                   readInts(
+                       s, error, field("predictDiagonal100", rules.predictDiagonal100, 1, 200),
+                       field("hitSoundLead", rules.hitSoundLead, 0, 60),
+                       field("maxHitRadius100", rules.maxHitRadius100, 0, kMaxRange),
+                       // The simulation builds a Q16.16 Fixed from it, which holds integers only up to 32767.
+                       field("heightScale1e4", rules.heightScale1e4, 0, 10000)) &&
                    readProjectileTypes(s, rules, error) && readStartOffsets(s, rules, error) &&
                    readShield(s, units, rules.shield, error);
         }

@@ -86,7 +86,7 @@ namespace kr::data {
         std::uint16_t predictDiagonal100 = 0;                          // 1..200
         std::uint8_t hitSoundLead = 0;                                 // 0..60 ticks
         std::uint16_t maxHitRadius100 = 0;                             // 0..2000
-        std::uint16_t heightScale1e4 = 0;                              // 0..50000
+        std::uint16_t heightScale1e4 = 0;                              // 0..10000
         std::array<ProjectileTypeRules, kProjectileKindCount> types{}; // by ProjectileKind
         ShieldRules shield;
     };
