@@ -364,6 +364,61 @@ namespace kr::sim {
         }
     }
 
+    bool World::orderGroupStorm(EntityId<Group> id, OrderSource source) {
+        Group* group = m_groups.get(id);
+        if (group == nullptr || !m_groups.isAlive(id) || !acceptsStorm(groupOrderContext(id))) {
+            return false;
+        }
+        group->offenders.clear();
+        group->pruneGrace = false;
+        group->pushbackCount = 0;
+        group->order = GroupOrder::Storm;
+        group->orderKind = static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1);
+        // Straight ahead from where each member stands: no order tile, no facing, no target.
+        group->orderTileSet = false;
+        group->orderFacing = false;
+        group->targetUnit = {};
+        group->targetGroup = {};
+        group->targetHouse = {};
+        group->reservations.clear();
+        group->laneStart = {};
+        group->laneRoute.clear();
+        group->laneOffsets.clear();
+        group->flowRoute.clear();
+        group->flowBestPotential = 0;
+        group->flowBestTick = 0;
+        // combat.md E15 (C69): row r of the formation starts r * rowDelay ticks after the front row.
+        const std::uint32_t rowDelay = m_unitDefinitions.combat.storm.rowDelay;
+        for (std::size_t i = 0; i < group->members.size(); ++i) {
+            Unit* unit = m_units.get(group->members[i]);
+            if (unit == nullptr) {
+                continue;
+            }
+            const std::uint32_t delay = static_cast<std::uint32_t>(i / group->unitsPerRow) * rowDelay;
+            unit->task =
+                MemberOrderTask{.pending = PendingOrder::Storm,
+                                .orderTile = unit->next,
+                                .exact = false,
+                                .faceDir = unit->direction,
+                                .departTick = 0,
+                                .progressTick = 0,
+                                .lastEnteredTile = {},
+                                .lastEnteredTick = 0,
+                                .detourBlock = {},
+                                .detourRoute = {},
+                                .detourEndTick = 0,
+                                .forced = true,
+                                .attackingUnit = {},
+                                .current = MemberOrder::Walk,
+                                .targetHouse = {},
+                                .houseAttackPhase = MemberOrderTask::kNoHousePhase,
+                                .houseAttackTick = 0,
+                                .stormDelay = static_cast<std::uint8_t>(std::min<std::uint32_t>(delay, 255)),
+                                .faceAny = true};
+        }
+        return true;
+    }
+
     void World::checkHouseAttack(Group& group) {
         if (const House* house = m_houses.get(group.targetHouse); house != nullptr &&
                                                                   m_houses.isAlive(group.targetHouse) &&
@@ -397,12 +452,17 @@ namespace kr::sim {
         }
         const Unit* leader = m_units.get(group->members.front());
         bool ranged = false;
+        bool storm = false;
         if (leader != nullptr && m_unitDefinitions.knows(leader->type)) {
             const auto& groupType =
                 m_unitDefinitions.types.types[static_cast<std::size_t>(leader->type)].groupType;
             ranged = groupType == data::UnitGroupType::Ranged;
+            storm = groupType.has_value() && m_unitDefinitions.combat.storm.allows(*groupType);
         }
-        return {.ranged = ranged, .inFight = groupInFight(*this, *group), .blockPlayerOrders = false};
+        return {.ranged = ranged,
+                .inFight = groupInFight(*this, *group),
+                .blockPlayerOrders = false,
+                .stormGroup = storm};
     }
 
     bool World::mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept {
@@ -441,6 +501,12 @@ namespace kr::sim {
         if (mayOrderGroup(hand, command.group)) {
             static_cast<void>(
                 orderGroupAttackHouse(command.group, command.house, orderSourceOf(m_handControllers[hand])));
+        }
+    }
+
+    void World::apply(std::uint8_t hand, const OrderGroupStorm& command) {
+        if (mayOrderGroup(hand, command.group)) {
+            static_cast<void>(orderGroupStorm(command.group, orderSourceOf(m_handControllers[hand])));
         }
     }
 
@@ -564,8 +630,9 @@ namespace kr::sim {
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
-        // A house attack has no formation to form anew.
-        if (!isFlowMode(m_movementMode) || group.members.empty() || group.order == GroupOrder::AttackHouse) {
+        // A house attack and a storm have no formation to form anew.
+        if (!isFlowMode(m_movementMode) || group.members.empty() || group.order == GroupOrder::AttackHouse ||
+            group.order == GroupOrder::Storm) {
             return;
         }
         const Unit* leader = m_units.get(group.members.front());
@@ -718,6 +785,28 @@ namespace kr::sim {
             order->orderTile = unit.tile;
             return;
         }
+        // combat.md E15: a member already storming ignores the new storm; else a walk is given up as for a
+        // house attack and the run starts, with its stamina drawn once the action lets go.
+        if (order->pending == PendingOrder::Storm) {
+            if (std::holds_alternative<StormAction>(unit.action)) {
+                order->pending = PendingOrder::None;
+                return;
+            }
+            if (std::holds_alternative<WalkAction>(unit.action) && !abandonWalk(id)) {
+                return;
+            }
+            if (!canInterruptAction(*this, unit, order->forced)) {
+                return;
+            }
+            order->pending = PendingOrder::None;
+            order->endHouseAttack();
+            const data::StormRules& storm = m_unitDefinitions.combat.storm;
+            const std::int32_t stamina = storm.staminaMin + combat.below(storm.staminaRandom);
+            unit.action = StormAction{.delayLeft = order->stormDelay,
+                                      .stamina = static_cast<std::uint8_t>(std::min(stamina, 255)),
+                                      .tilesRun = 0};
+            return;
+        }
         auto* walk = std::get_if<WalkAction>(&unit.action);
         const bool walking = walk != nullptr && (walk->flags & WalkAction::kDoExchange) == 0;
         const bool onNode = walking && !unit.isStepping() && walk->status != InteractionStatus::Pushed;
@@ -809,8 +898,9 @@ namespace kr::sim {
                     checkFlowOrderDone(id, group);
                 }
             }
-            // A house attack is no march in formation, so Flow members take it as in the standard mode.
-            if (!takeOrders && group.order != GroupOrder::AttackHouse) {
+            // A house attack or a storm is no march in formation, so Flow members take it as in the
+            // standard mode.
+            if (!takeOrders && group.order != GroupOrder::AttackHouse && group.order != GroupOrder::Storm) {
                 return;
             }
             for (const EntityId<Unit> member : group.members) {

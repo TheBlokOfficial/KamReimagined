@@ -23,7 +23,7 @@ namespace kr::sim {
         constexpr bool kIsGroupOrder =
             std::is_same_v<T, OrderGroupWalk> || std::is_same_v<T, OrderGroupHalt> ||
             std::is_same_v<T, OrderGroupFormation> || std::is_same_v<T, OrderGroupAttackUnit> ||
-            std::is_same_v<T, OrderGroupAttackHouse>;
+            std::is_same_v<T, OrderGroupAttackHouse> || std::is_same_v<T, OrderGroupStorm>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>

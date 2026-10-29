@@ -229,6 +229,11 @@ namespace kr::sim {
         // group (until its house attack exists) or a house that is not a living enemy of the group's owner.
         bool orderGroupAttackHouse(EntityId<Group> id, EntityId<House> house, OrderSource source);
 
+        // ADR-0011 pkt 14 (KaM Remake OrderStorm): the group clears its offenders and targets and every
+        // member runs straight on in its direction, row by row (combat.md E15). False and no change for a
+        // group that is not alive or that acceptsStorm refuses (a type that may not storm, a fight).
+        bool orderGroupStorm(EntityId<Group> id, OrderSource source);
+
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
         [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
 
@@ -326,6 +331,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const OrderGroupFormation& command);
         void apply(std::uint8_t hand, const OrderGroupAttackUnit& command);
         void apply(std::uint8_t hand, const OrderGroupAttackHouse& command);
+        void apply(std::uint8_t hand, const OrderGroupStorm& command);
         // The group is alive, owned by `hand` and the gate takes the order from the hand's controller.
         [[nodiscard]] bool mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept;
 
