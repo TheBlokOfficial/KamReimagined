@@ -185,8 +185,8 @@ namespace {
         SaveVersion{15, 0xEDE3'4944'F687'CB39ULL}, // Group AttackHouse, targetHouse (ADR-0011 pkt 13)
         SaveVersion{16, 0x3B8C'9CF6'A271'4E25ULL}, // member's house attack: current, targetHouse, phase, tick
         SaveVersion{17, 0xCE24'06F3'37EC'48F4ULL}, // StormAction, Storm orders, stormDelay, faceAny (pkt 14)
-        SaveVersion{18,
-                    0x78EA'683A'3CAA'EE13ULL}, // Standard2 only: no movement mode, flow state, reservations
+        SaveVersion{18, 0x4638'7B4D'9D3F'6B0BULL}, // Standard2 only: no movement mode, flow state,
+                                                   // reservations, MemberOrderTask traded (deviation #28)
     };
 }
 

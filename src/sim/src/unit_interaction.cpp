@@ -1,5 +1,6 @@
 #include <kr/core/random.hpp>
 #include <kr/sim/combat_policy.hpp>
+#include <kr/sim/formation_assignment.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
@@ -180,10 +181,16 @@ namespace kr::sim {
         // its slot. Only an idle member on its slot trades, and the walker, now going there, is no such
         // member, so the pair never trades straight back. False when the trade does not apply.
         bool tradeTargetsWithStanding(Pool<Group>& groups, EntityId<Unit> walkerId, Unit& walker,
-                                      const WalkAction& walk, EntityId<Unit> standingId, Unit& standing) {
+                                      WalkAction& walk, EntityId<Unit> standingId, Unit& standing) {
             auto* walkerOrder = std::get_if<MemberOrderTask>(&walker.task);
-            if (walk.status == InteractionStatus::Pushed || walkerOrder == nullptr ||
-                walker.group != standing.group || groupOnSlot(groups, standing) == nullptr) {
+            // Deviation #28: a member that already traded on this way trades no more, else one trade hands
+            // its old target to a member that trades it on again and the chain sends members back or aside.
+            // A trade only where the standing member is closer to the walker's target than the walker: with
+            // the target past it the walker would take a slot behind itself, and pushing past is better.
+            if (walk.status == InteractionStatus::Pushed || walkerOrder == nullptr || walkerOrder->traded ||
+                walker.group != standing.group || groupOnSlot(groups, standing) == nullptr ||
+                assignmentCost(standing.tile, walkerOrder->orderTile) >=
+                    assignmentCost(walker.tile, walkerOrder->orderTile)) {
                 return false;
             }
             std::vector<EntityId<Unit>>& members = groups.get(standing.group)->members;
@@ -199,6 +206,11 @@ namespace kr::sim {
             std::swap(walkerOrder->exact, standingOrder.exact);
             walkerOrder->pending = PendingOrder::Walk;
             standingOrder.pending = PendingOrder::Walk;
+            walkerOrder->traded = true;
+            standingOrder.traded = true;
+            // The status stays, as after a step taken; the count starts again, so a later trade or push
+            // waits out the push threshold anew instead of firing at once on the next blocker.
+            walk.interactionCount = 0;
             return true;
         }
 
