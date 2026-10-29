@@ -263,7 +263,7 @@ namespace kr::sim {
             stand(unit);
         }
         // After the action, so a phase starts in the tick the previous one's stay ended (KaM Remake).
-        updateHouseAttack(id, unit);
+        updateHouseAttack(id, unit, combat);
 
         // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame. An
         // animated stay (a corpse ending its step) advances its own loop once per tick instead, and a fight

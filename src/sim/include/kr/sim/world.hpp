@@ -441,9 +441,13 @@ namespace kr::sim {
         // Unit phase of tick() (unit_walk.cpp).
         void updateUnits();
         void updateUnit(EntityId<Unit> id, Unit& unit);
-        // ADR-0011 pkt 13 (combat.md E14, house_attack.cpp): the next phase of a member's melee attack on a
-        // house, once its action is over; in phase 0 the march to the house and its retry.
-        void updateHouseAttack(EntityId<Unit> id, Unit& unit);
+        // ADR-0011 pkt 13 (combat.md E14, house_attack.cpp): the next phase of a member's attack on a house,
+        // once its action is over; in phase 0 the march to the house and its retry. `combat` is the update's
+        // Combat stream, for a shooter's aim.
+        void updateHouseAttack(EntityId<Unit> id, Unit& unit, core::RandomStream& combat);
+        // A shooter's phases of it, the house alive and the previous action over.
+        void updateRangedHouseAttack(EntityId<Unit> id, Unit& unit, MemberOrderTask& order,
+                                     const House& house, core::RandomStream& combat);
         void completeStep(Unit& unit) noexcept;
         // False when the walk is over: the route is done or its next step cannot be taken at all. `combat`
         // is the update's Combat stream, for the interactions.
