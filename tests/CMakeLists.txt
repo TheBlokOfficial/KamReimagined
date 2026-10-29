@@ -1,4 +1,4 @@
-﻿# Unit tests (Catch2 v3). Layout: tests/<module>/<feature>_test.cpp.
+# Unit tests (Catch2 v3). Layout: tests/<module>/<feature>_test.cpp.
 # One executable per module; adding a test file = add it to the module's SOURCES list.
 # Add a new module with: kr_add_tests(<module> SOURCES <module>/<feature>_test.cpp ...)
 
@@ -160,6 +160,7 @@ kr_add_tests(game
         game/group_panel_test.cpp
         game/group_panel_spec_test.cpp
         game/hand_name_test.cpp
+        game/house_panel_test.cpp
         game/game_input_test.cpp
         game/unit_pick_test.cpp
         game/projectile_sprites_test.cpp

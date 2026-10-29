@@ -21,6 +21,7 @@ namespace kr::game {
             m_tabs[static_cast<std::size_t>(i)] = tab;
         }
         m_army = ui::ArmyPanel(m_tree, m_texts); // above the background, so created after it
+        m_house = ui::HousePanel(m_tree);
         relayout(0);
     }
 
@@ -38,6 +39,7 @@ namespace kr::game {
             m_tree.control(tab(i)).box = tabBox(i, windowHeight);
         }
         m_army.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
+        m_house.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
     }
 
     void PanelUi::showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds) {
@@ -49,6 +51,17 @@ namespace kr::game {
             m_flagFrame = (m_flagFrame + steps) % render::kUiFlagCount;
         }
         m_army.apply(m_tree, m_texts, m_group ? &*m_group : nullptr, m_flagFrame);
+        if (m_group) {
+            m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
+        }
+    }
+
+    void PanelUi::showHouse(const ui::HousePanelModel* model) {
+        if (model != nullptr) {
+            m_group.reset();
+            m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
+        }
+        m_house.apply(m_tree, m_texts, model, m_flagFrame);
     }
 
     PanelUpdate PanelUi::update(const platform::Input& input, bool armyKeys) {

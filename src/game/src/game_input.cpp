@@ -3,6 +3,7 @@
 #include <kr/game/group_attack.hpp>
 #include <kr/game/group_panel.hpp>
 #include <kr/game/hand_name.hpp>
+#include <kr/game/house_panel.hpp>
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
@@ -31,11 +32,12 @@ namespace kr::game {
                            const MapRect& map, GameSession& session, PanelUi* panel,
                            const std::optional<ScreenPointer>& screen) {
         const std::optional<GroupSelection> before = m_selection;
+        const sim::EntityId<sim::House> houseBefore = m_house;
         const bool mouseCaptured = updateUi(input, seconds, panel, session);
         updateWorld(input, terrain, map, mouseCaptured, session);
         // A tab click or a click in the map changed the selection after the page was shown: the page drawn
         // this frame shows the new one.
-        if (panel != nullptr && m_selection != before) {
+        if (panel != nullptr && (m_selection != before || m_house != houseBefore)) {
             showSelection(*panel, session, 0.0F);
         }
         updateCameraStep(input, seconds, map, mouseCaptured, screen);
@@ -57,10 +59,19 @@ namespace kr::game {
         if (m_selection && !selectionHolds(world, *m_selection)) {
             m_selection.reset();
         }
+        if (!m_house.empty() && !world.houses().isAlive(m_house)) {
+            m_house = {};
+        }
     }
 
     void GameInput::onEvents(const sim::World& world, std::span<const sim::WorldEvent> events) {
         for (const sim::WorldEvent& event : events) {
+            if (const auto* destroyed = std::get_if<sim::HouseDestroyed>(&event)) {
+                if (destroyed->house == m_house) {
+                    m_house = {};
+                }
+                continue;
+            }
             const auto* died = std::get_if<sim::UnitDied>(&event);
             if (died == nullptr || !m_selection || died->unit != m_selection->member ||
                 !world.groups().isAlive(m_selection->group)) {
@@ -98,6 +109,7 @@ namespace kr::game {
         const PanelUpdate update = panel->update(input, !m_march.active());
         if (update.tabClicked) {
             m_selection.reset();
+            m_house = {};
         }
         if (m_selection) {
             for (const ui::ArmyAction& action : update.army) {
@@ -121,6 +133,12 @@ namespace kr::game {
             }
         }
         panel.showGroup(model, seconds);
+        std::optional<ui::HousePanelModel> houseModel;
+        if (const sim::House* house = session.world().houses().get(m_house)) {
+            houseModel = housePanelModel(session.world(), m_house, m_options.localHand, panel.texts(),
+                                         session.playerColor(house->owner));
+        }
+        panel.showHouse(houseModel ? &*houseModel : nullptr);
     }
 
     void GameInput::updateWorld(const platform::Input& input, const sim::TerrainView& terrain,
@@ -158,7 +176,14 @@ namespace kr::game {
                           .has_value();
         if (input.wasReleased(platform::MouseButton::Left)) {
             if (const auto selected = selectionFor(world, m_options.localHand, unit)) {
-                m_selection = selected;
+                select(*selected);
+            } else if (unit.empty()) {
+                const sim::EntityId<sim::House> house =
+                    world.houseAt(marchTargetTile(m_hover, at, terrain.width, terrain.height));
+                const sim::House* placed = world.houses().get(house);
+                if (placed != nullptr && placed->owner == m_options.localHand) {
+                    selectHouse(house);
+                }
             }
         }
     }
