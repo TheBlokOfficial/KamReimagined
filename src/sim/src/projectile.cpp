@@ -136,8 +136,12 @@ namespace kr::sim {
 
         // P §5 hY: a point on screen, in tiles, with the terrain height taken off y.
         PositionF screenPoint(const Terrain& terrain, PositionF p, std::int32_t heightScale1e4) noexcept {
+            // heightScale is the Remake's, per unit of its height; our terrain stores round(h_Remake * 17/10)
+            // (ADR-0004 pkt 10), so the height goes back by 10/17 first. 0.03 * 10/17 = 3/170 tile, the lift
+            // the terrain and the units are drawn with. One mulDiv, one rounding; 10000 * 17/10 still fits
+            // Q16.16.
             const Fixed lift =
-                mulDiv(heightAt(terrain, p), Fixed::fromInt(heightScale1e4), Fixed::fromInt(10000));
+                mulDiv(heightAt(terrain, p), Fixed::fromInt(heightScale1e4), Fixed::fromInt(17000));
             return {p.x, p.y - lift};
         }
 

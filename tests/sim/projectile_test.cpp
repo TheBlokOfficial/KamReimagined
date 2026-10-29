@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -167,6 +168,39 @@ TEST_CASE("A shot at a house lands within the house jitter of one of its plan ti
     CHECK(shot.target.y >= Fixed::fromInt(18) - jitter);
     CHECK(shot.target.y <= Fixed::fromInt(20) + jitter);
     CHECK(shot.arc >= Fixed{});
+}
+
+// ADR-0011 pkt 8, projectile-launch-offset.md §2: heightScale 0.03 is per Remake height unit and our terrain
+// stores them x1.7, so a shot over height 85 (Remake 50) lifts 85 * 3/170 = 1.5 tiles, as the terrain and its
+// units do, not 85 * 0.03 = 2.55.
+TEST_CASE("A shot over raised terrain is lifted on screen by the terrain's height scale",
+          "[sim][projectile]") {
+    kr::sim::UnitDefinitions rules = definitions();
+    rules.combat.projectiles.heightScale1e4 = 300;
+    Terrain raised(32, 32);
+    for (std::int32_t y = 0; y < raised.vertexHeight(); ++y) {
+        for (std::int32_t x = 0; x < raised.vertexWidth(); ++x) {
+            raised.setVertexHeight(x, y, 85);
+        }
+    }
+    World flat(Terrain(32, 32), kSeed, houseTypes(), rules);
+    World high(std::move(raised), kSeed, houseTypes(), rules);
+    std::array<const Projectile*, 2> shots{};
+    std::size_t index = 0;
+    for (World* world : {&flat, &high}) {
+        const EntityId<Unit> shooter = place(*world, 0, {5, 10});
+        const EntityId<Unit> target = place(*world, 1, {14, 10});
+        world->tick();
+        shots[index++] = &fired(*world, world->fireProjectile(shooter, target, kArrow));
+    }
+    const Projectile& low = *shots[0];
+    const Projectile& lifted = *shots[1];
+    REQUIRE(lifted.target == low.target);
+    const std::int64_t lift = Fixed::fromRatio(3, 2).raw();
+    CHECK(lifted.screenStart.x == low.screenStart.x);
+    CHECK(std::abs(std::int64_t{low.screenStart.y.raw()} - lifted.screenStart.y.raw() - lift) <= 1);
+    CHECK(lifted.screenEnd.x == low.screenEnd.x);
+    CHECK(std::abs(std::int64_t{low.screenEnd.y.raw()} - lifted.screenEnd.y.raw() - lift) <= 1);
 }
 
 // ADR-0011 pkt 1: the projectile pool is state, so a shot in flight survives a save and enters the hash.
