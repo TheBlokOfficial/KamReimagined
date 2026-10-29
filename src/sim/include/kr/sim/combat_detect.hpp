@@ -35,6 +35,11 @@ namespace kr::sim {
     [[nodiscard]] std::optional<EntityId<Unit>> findEnemy(const World& world, EntityId<Unit> seeker,
                                                           core::RandomStream& rng);
 
+    // findEnemy of a storm run on a node (ADR-0011 pkt 14, combat.md E15): a melee scan with the storm's
+    // range (melee stormSearchRange100) in every direction, past the run's lock. None with range 0.
+    [[nodiscard]] std::optional<EntityId<Unit>> findStormEnemy(const World& world, EntityId<Unit> seeker,
+                                                               core::RandomStream& rng);
+
     // KaM Remake WithinFightRange of a ranged unit: `tile` within the ranged ranges of the unit's next tile,
     // in any direction.
     [[nodiscard]] bool withinRangedRange(const World& world, const Unit& unit, TilePos tile) noexcept;

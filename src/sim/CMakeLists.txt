@@ -23,6 +23,7 @@ kr_add_module(sim
         src/placement.cpp
         src/projectile.cpp
         src/snapshot.cpp
+        src/storm.cpp
         src/terrain.cpp
         src/terrain_generator.cpp
         src/unit.cpp
