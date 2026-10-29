@@ -357,7 +357,6 @@ namespace kr::game {
             assets.unitDefinitions->interaction = rules.interaction;
             assets.unitDefinitions->outOfTheWay = rules.outOfTheWay;
             assets.unitDefinitions->jam = rules.jam;
-            assets.unitDefinitions->alternative = rules.alternative;
             const auto combatPath = options.dataDir / "units" / "combat.json";
             const auto combat = data::readCombatRules(combatPath, assets.unitTypes);
             if (!acceptDataFile(combatPath, combat, "hit points do not regenerate", error)) {

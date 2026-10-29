@@ -103,7 +103,6 @@ namespace {
             definitions.interaction = shipped.rules.interaction;
             definitions.outOfTheWay = shipped.rules.outOfTheWay;
             definitions.jam = shipped.rules.jam;
-            definitions.alternative = shipped.rules.alternative;
         }
         return World(kr::sim::Terrain(16, 16), seed, {}, std::move(definitions), passabilityRules());
     }

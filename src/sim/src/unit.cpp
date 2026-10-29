@@ -16,7 +16,6 @@ namespace kr::sim {
                                     .interaction = {},
                                     .outOfTheWay = {},
                                     .jam = {},
-                                    .alternative = {},
                                     .combat = {},
                                     .combatTraits = {},
                                     .houseMaxHealth = {}};

@@ -402,9 +402,9 @@ namespace kr::sim {
                                      opponent)) {
             return InteractionResult::Wait;
         }
-        const data::AlternativeRules alternative = groupRules().alternative;
-        if (alternative.shieldLeader && shieldedLeader(m_groups, m_units, opponent, context.unit)) {
-            if (context.highest < alternative.leaderSwapAfter) {
+        const data::GroupRules& rules = m_unitDefinitions.group;
+        if (rules.shieldLeader && shieldedLeader(m_groups, m_units, opponent, context.unit)) {
+            if (context.highest < rules.leaderSwapAfter) {
                 return InteractionResult::Pass;
             }
             // Blocked long enough: a short swap through the leader, or a member sent to the closest tile
@@ -792,7 +792,7 @@ namespace kr::sim {
         const Passability passability = passabilityOf(unit.type);
         OutOfTheWay best{.tile = unit.tile, .badExchange = false};
         std::int64_t bestWeight = std::numeric_limits<std::int64_t>::min();
-        const bool shield = groupRules().alternative.shieldLeader;
+        const bool shield = m_unitDefinitions.group.shieldLeader;
         for (const Direction direction : kAsideOrder) {
             const TilePos tile = neighbour(unit.tile, direction);
             if (!m_terrain.containsTile(tile.x, tile.y) ||

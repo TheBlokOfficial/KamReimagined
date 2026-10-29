@@ -123,7 +123,6 @@ namespace {
         definitions.interaction = movement.rules.interaction;
         definitions.outOfTheWay = movement.rules.outOfTheWay;
         definitions.jam = movement.rules.jam;
-        definitions.alternative = movement.rules.alternative;
 
         kr::data::HousePlan plan{};
         for (std::size_t row = 1; row < 4; ++row) {

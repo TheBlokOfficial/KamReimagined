@@ -128,7 +128,6 @@ namespace {
             definitions.interaction = movement.rules.interaction;
             definitions.outOfTheWay = movement.rules.outOfTheWay;
             definitions.jam = movement.rules.jam;
-            definitions.alternative = movement.rules.alternative;
         }
         return World(kr::sim::Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules());
     }

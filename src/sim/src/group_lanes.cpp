@@ -104,7 +104,7 @@ namespace kr::sim {
             return nullptr;
         }
         const TilePos offset = group->laneOffsets[slot];
-        const std::int32_t width = groupRules().alternative.laneWidth;
+        const std::int32_t width = m_unitDefinitions.group.laneWidth;
         const Passability passability = passabilityOf(unit.type);
         bool corridor = false;
         forEachRouteTile(*group, [&](TilePos tile) {

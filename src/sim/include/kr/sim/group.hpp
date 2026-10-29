@@ -32,13 +32,6 @@ namespace kr::sim {
     // Round. Capped at 65535, which the saturating correction count never exceeds.
     [[nodiscard]] std::uint16_t pushbackLimit(std::uint32_t members, const data::GroupRules& rules) noexcept;
 
-    // The group rules in force, from World::groupRules(): movement.json `group`; the alternative elements
-    // (ADR-0012 pkt 4), all zero and switched off.
-    struct EffectiveGroupRules {
-        data::GroupRules group;
-        data::AlternativeRules alternative;
-    };
-
     // A troop of warriors under one flag (ADR-0008 point 2). Enters the world only through
     // World::insertGroup, which keeps every member's Unit::group pointing back here.
     struct Group {
@@ -64,10 +57,10 @@ namespace kr::sim {
         GroupOrderKind orderKind = GroupOrderKind::None;
         std::uint16_t pushbackCount = 0; // formation corrections of the current order, saturating
         bool manualFormation = false;    // the player changed the formation
-        // ADR-0012 pkt 10, with `lanes`: the leader's route at the walk order, from laneStart (its node then)
+        // With the group rule `lanes`: the leader's route at the walk order, from laneStart (its node then)
         // as WalkAction::route codes, and for each slot the offset of its member's node from the leader's
         // then. A member's lane is the route moved by its slot's offset. Cleared by every order; empty for a
-        // turn on the spot, without a route and in Standard; ignored once isMarchOrder() is false. A future
+        // turn on the spot, without a route or `lanes`; ignored once isMarchOrder() is false. A future
         // change of the members must clear it too, as the slots shift.
         TilePos laneStart;
         std::vector<std::uint8_t> laneRoute;
