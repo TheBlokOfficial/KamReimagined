@@ -1,6 +1,6 @@
 # ADR-0013: Tryb ruchu oddziałów `Flow` (v2)
 
-- **Status:** Accepted
+- **Status:** Superseded: tryb usunięty w sesji 52 (2026-10-29), kod w historii gita.
 - **Data:** 2026-10-24
 - **Decyduje:** orkiestrator (projekt wewnętrzny), na podstawie decyzji użytkownika z sesji 33 i 34 (kierunek v2,
   wymagania 1–9, odstępstwo #26)

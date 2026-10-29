@@ -1,5 +1,7 @@
 # Ruch oddziałów v2: notatka projektowa
 
+Historyczne: tryb usunięty w sesji 52 (2026-10-29), kod w historii gita.
+
 Nowy model ruchu oddziału, trzeci tryb obok `standard` i `alternative` (v1, [ADR-0012](../decisions/0012-alternative-movement-mode.md)).
 Gdy v2 się sprawdzi na poligonie i w grze, zastąpi oba tryby. Do tego czasu `standard` i v1 są zamrożone jako punkty
 odniesienia. Wejścia: wymagania w [raporcie sesji 33](../sessions/2026-10-24-std-movement-fidelity.md) (Decyzje

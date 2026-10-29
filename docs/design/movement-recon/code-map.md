@@ -1,5 +1,7 @@
 # Mapa kodu: tryb ruchu alternatywnego (odstępstwo #25)
 
+Historyczne: tryb usunięty w sesji 52 (2026-10-29), kod w historii gita.
+
 Format: `path:start-end — symbol — rola — co się zmienia`. Linie z `main`. Łaty z `movement-recon/patches/`:
 `dW` = exp-walk.diff, `dA` = exp-assign.diff, `dF` = exp-follow.diff. Ścieżki `sim` bez `src/sim/src/`.
 

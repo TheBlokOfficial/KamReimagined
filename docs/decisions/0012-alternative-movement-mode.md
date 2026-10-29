@@ -1,6 +1,6 @@
 # ADR-0012: Tryb ruchu alternatywnego
 
-- **Status:** Accepted
+- **Status:** Superseded: tryb usunięty w sesji 52 (2026-10-29), kod w historii gita; jako wyłączone reguły sekcji `group` w `movement.json` zachowano pasy (pkt 10), shieldLeader (pkt 8) i rowDepart (pkt 9).
 - **Data:** 2026-10-24
 - **Decyduje:** orkiestrator (projekt wewnętrzny), na podstawie decyzji użytkownika z sesji 30 (odstępstwo #25)
 

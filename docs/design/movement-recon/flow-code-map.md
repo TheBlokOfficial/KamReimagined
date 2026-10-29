@@ -1,5 +1,7 @@
 # Flow: mapa kodu dla F4-F7 (ADR-0013 pkt 8, 9, 10, 12)
 
+Historyczne: tryb usunięty w sesji 52 (2026-10-29), kod w historii gita.
+
 Robocza, tylko do czytania kodu. Ścieżki względem `src/sim/`. Numery linii z chwili pisania (stan z F1 już w drzewie:
 `FlowRules`, pola stanu, `groupRules().flow`); przy edycji szukać symbolu. F2 (wejście rozkazu, pomiń `takeMemberOrder`)
 i F3 (pole, mapy slotów) w kodzie jeszcze NIE ma: zob. Ryzyka.
