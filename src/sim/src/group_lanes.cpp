@@ -89,7 +89,7 @@ namespace kr::sim {
 
     // Free of the cost: the member's lane widened by laneWidth (Chebyshev), the leader's route as wide too
     // when the lane crosses a tile off the map or impassable for the member, the square of the formation
-    // radius + 1 around the order tile and the reserved tiles (pkt 6). Only the corridor test depends on the
+    // radius + 1 around the order tile. Only the corridor test depends on the
     // member; the masks are the group's, built once for all members of the order (m_laneCache).
     const LaneMask* World::laneMaskFor(const Unit& unit) {
         const Group* group = unit.group.empty() ? nullptr : m_groups.get(unit.group);
@@ -117,7 +117,7 @@ namespace kr::sim {
         if (!cache.built || cache.laneStart != group->laneStart || cache.laneRoute != group->laneRoute ||
             cache.width != width || cache.orderTile != group->orderTile ||
             cache.direction != group->direction || cache.unitsPerRow != group->unitsPerRow ||
-            cache.memberCount != group->members.size() || cache.reservations != group->reservations) {
+            cache.memberCount != group->members.size()) {
             cache.built = true;
             cache.laneStart = group->laneStart;
             cache.laneRoute = group->laneRoute;
@@ -126,7 +126,6 @@ namespace kr::sim {
             cache.direction = group->direction;
             cache.unitsPerRow = group->unitsPerRow;
             cache.memberCount = group->members.size();
-            cache.reservations = group->reservations;
 
             // Not clipped to the map: a member's lane is this route moved by its offset.
             Bounds route;
@@ -143,16 +142,10 @@ namespace kr::sim {
             const std::int32_t zone = radius + 1;
             Bounds fixed;
             fixed.add(group->orderTile, zone);
-            for (const SlotReservation& reservation : group->reservations) {
-                fixed.add(reservation.tile, 0);
-            }
             resetMask(cache.fixed, {std::max(fixed.min.x, 0), std::max(fixed.min.y, 0)},
                       {std::min(fixed.max.x, m_terrain.width() - 1),
                        std::min(fixed.max.y, m_terrain.height() - 1)});
             markSquare(cache.fixed, group->orderTile, zone);
-            for (const SlotReservation& reservation : group->reservations) {
-                markSquare(cache.fixed, reservation.tile, 0);
-            }
         }
         m_laneMask = {.route = &cache.route, .fixed = &cache.fixed, .offset = offset, .corridor = corridor};
         return &m_laneMask;

@@ -145,13 +145,13 @@ namespace kr::sim {
                    units.get(group->members.front()) == &standing;
         }
 
-        // ADR-0012 pkt 7 (W2): a walker of the standing member's group, not pushed itself and not going to
-        // that tile, swaps tiles with it. The standing member walks two steps, onto the walker's tile and
-        // straight back, as an agreed exchange, so the group order does not correct it. `standingPassability`
-        // must allow the walker's tile. False when the swap does not apply.
-        bool swapWithStanding(const Pool<Group>& groups, const PassabilityCache& passability,
-                              Passability standingPassability, const Unit& walker, WalkAction& walk,
-                              Direction direction, Unit& standing) {
+        // ADR-0012 pkt 8 (W1b), past leaderSwapAfter: a walker of the standing leader's group, not pushed
+        // itself and not going to that tile, swaps tiles with it. The leader walks two steps, onto the
+        // walker's tile and straight back, as an agreed exchange, so the group order does not correct it.
+        // `standingPassability` must allow the walker's tile. False when the swap does not apply.
+        bool swapWithLeader(const Pool<Group>& groups, const PassabilityCache& passability,
+                            Passability standingPassability, const Unit& walker, WalkAction& walk,
+                            Direction direction, Unit& standing) {
             if (walk.status == InteractionStatus::Pushed || walker.group.empty() ||
                 walker.group != standing.group || groupOnSlot(groups, standing) == nullptr ||
                 walkGoal(walker, walk).target == standing.tile ||
@@ -403,17 +403,14 @@ namespace kr::sim {
             return InteractionResult::Wait;
         }
         const data::AlternativeRules alternative = groupRules().alternative;
-        const auto swap = [&] {
-            return swapWithStanding(m_groups, m_passability, passabilityOf(opponent.type), context.unit,
-                                    context.walk, context.direction, opponent);
-        };
         if (alternative.shieldLeader && shieldedLeader(m_groups, m_units, opponent, context.unit)) {
             if (context.highest < alternative.leaderSwapAfter) {
                 return InteractionResult::Pass;
             }
             // Blocked long enough: a short swap through the leader, or a member sent to the closest tile
             // that turned out to be the leader's ends its walk where it is (done, as inexact).
-            if (swap()) {
+            if (swapWithLeader(m_groups, m_passability, passabilityOf(opponent.type), context.unit,
+                               context.walk, context.direction, opponent)) {
                 return InteractionResult::Wait;
             }
             const auto* order = std::get_if<MemberOrderTask>(&context.unit.task);
@@ -424,9 +421,6 @@ namespace kr::sim {
                 return InteractionResult::Wait;
             }
             return InteractionResult::Pass;
-        }
-        if (alternative.swapStanding && swap()) {
-            return InteractionResult::Wait;
         }
         const bool pusherWasPushed = context.walk.status == InteractionStatus::Pushed;
         const OutOfTheWay aside =
@@ -462,14 +456,7 @@ namespace kr::sim {
         }
         const bool headOn =
             neighbour(opponent.tile, static_cast<Direction>(theirs->route[theirs->routeIndex])) == unit.tile;
-        // ADR-0012 pkt 7 (W2): a member does not force a member of its group, Waiting on the member's goal,
-        // off it. Sent back, that walker would swap with it again (its count restarted by every step), in a
-        // loop that never ends while the walker's way on is blocked; the member waits for the tile instead.
-        const auto waitForGoal = [&] {
-            return groupRules().alternative.swapStanding && !unit.group.empty() &&
-                   unit.group == opponent.group && walkGoal(unit, context.walk).target == opponent.tile;
-        };
-        if (!headOn && (theirs->status != InteractionStatus::Waiting || waitForGoal() ||
+        if (!headOn && (theirs->status != InteractionStatus::Waiting ||
                         !routeThrough(m_passability, opponent, *theirs, unit.tile))) {
             return InteractionResult::Pass;
         }

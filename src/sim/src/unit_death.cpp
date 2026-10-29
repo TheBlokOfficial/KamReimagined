@@ -164,7 +164,6 @@ namespace kr::sim {
         } else {
             groupMembersChanged(*group);
             static_cast<void>(assignGroupSlots(*group, groupRules()));
-            group->reservations.clear();
         }
     }
 

@@ -155,24 +155,18 @@ namespace kr::data {
         bool readAlternative(const JsonValue& root, AlternativeRules& rules, JsonError& error) {
             JsonValue s;
             return readSection(root, "alternative",
-                               {"orderDoneEvery", "laneOffPenalty", "laneWidth", "leaderSwapAfter",
-                                "rowDepartGap", "leaderExtraCorrections", "swapStanding", "shieldLeader",
-                                "rowDepart", "lanes", "inexactTargets", "leaderFinish"},
+                               {"laneOffPenalty", "laneWidth", "leaderSwapAfter", "rowDepartGap",
+                                "shieldLeader", "rowDepart", "lanes"},
                                s, error) &&
-                   readIntegerMember(s, "orderDoneEvery", rules.orderDoneEvery, error, std::uint8_t{1}) &&
                    readIntegerMember(s, "laneOffPenalty", rules.laneOffPenalty, error, std::uint16_t{0},
                                      kMaxPathCost) &&
                    readIntegerMember(s, "laneWidth", rules.laneWidth, error) &&
                    readIntegerMember(s, "leaderSwapAfter", rules.leaderSwapAfter, error, std::uint16_t{0},
                                      kMaxWait) &&
                    readIntegerMember(s, "rowDepartGap", rules.rowDepartGap, error, std::uint8_t{1}) &&
-                   readIntegerMember(s, "leaderExtraCorrections", rules.leaderExtraCorrections, error) &&
-                   readFlagMember(s, "swapStanding", rules.swapStanding, error) &&
                    readFlagMember(s, "shieldLeader", rules.shieldLeader, error) &&
                    readFlagMember(s, "rowDepart", rules.rowDepart, error) &&
-                   readFlagMember(s, "lanes", rules.lanes, error) &&
-                   readFlagMember(s, "inexactTargets", rules.inexactTargets, error) &&
-                   readFlagMember(s, "leaderFinish", rules.leaderFinish, error);
+                   readFlagMember(s, "lanes", rules.lanes, error);
         }
 
         MovementRulesResult failure(JsonError error) {

@@ -390,18 +390,15 @@ namespace kr::sim {
         // Whether `target`'s next tile is still within maxRange100 of `station` by either measure a station
         // is chosen with, so a target that did not move never makes the group re-station.
         [[nodiscard]] bool rangedStationReaches(TilePos station, const Unit& target) const noexcept;
-        // Reorders group.members onto the slots of the order and returns the target of each slot, the
-        // reserved tile where there is one, weighing each member's logicalTile(). The leader keeps slot 0.
+        // Reorders group.members onto the slots of the order and returns the target of each slot, weighing
+        // each member's logicalTile(). The leader keeps slot 0.
         std::vector<TilePos> assignGroupSlots(Group& group, const EffectiveGroupRules& rules);
-        // ADR-0012 pkt 6: to be called by every change of group.members (death, split, join) once
-        // members[0] is the leader. Clears the reservations and the lanes, as the slots shift.
+        // To be called by every change of group.members (death, split, join) once members[0] is the leader.
+        // Clears the lanes, as the slots shift.
         void groupMembersChanged(Group& group);
-        // Gives member `index` the walk to its formation slot, or to the tile reserved for the slot when it
-        // is not exact for the member. A `correction` keeps the departure tick of the member's previous
-        // order (ADR-0012 pkt 9); a new order starts without one.
+        // Gives member `index` the walk to its formation slot. A `correction` keeps the departure tick of
+        // the member's previous order (ADR-0012 pkt 9); a new order starts without one.
         void orderMember(const Group& group, std::size_t index, bool correction = false, bool forced = true);
-        // ADR-0012 pkt 6: fills group.reservations for `slots`, the slots of the order by index.
-        void reserveSlotTiles(Group& group, std::span<const TilePos> slots) const;
         // ADR-0012 pkt 10 (group_lanes.cpp): fills the group's lanes from the leader's route to
         // `leaderTarget`, the target of slot 0. Called after the members are assigned to slots.
         void planGroupLanes(Group& group, TilePos leaderTarget);
@@ -587,7 +584,6 @@ namespace kr::sim {
             Direction direction = Direction::N;
             std::uint8_t unitsPerRow = 0;
             std::size_t memberCount = 0;
-            std::vector<SlotReservation> reservations;
             TileMask route;
             TileMask fixed;
         };
