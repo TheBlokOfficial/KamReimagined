@@ -1,4 +1,5 @@
 #include <kr/game/group_panel.hpp>
+#include <kr/sim/combat_policy.hpp>
 #include <kr/sim/group_order_gate.hpp>
 
 #include <algorithm>
@@ -20,6 +21,24 @@ namespace kr::game {
         return group->members.front();
     }
 
+    std::uint32_t warriorActivityText(const sim::World& world, const sim::Unit& member,
+                                      const sim::Group& group) {
+        if (std::holds_alternative<sim::FightAction>(member.action)) {
+            return sim::isRangedUnit(world, member) ? kActivityFiringText : kActivityFightingText;
+        }
+        if (std::holds_alternative<sim::StormAction>(member.action)) {
+            return kActivityStormText;
+        }
+        const auto* order = std::get_if<sim::MemberOrderTask>(&member.task);
+        if (order != nullptr && order->current == sim::MemberOrder::AttackHouse) {
+            return kActivityAttackingHouseText;
+        }
+        if (std::holds_alternative<sim::WalkAction>(member.action)) {
+            return group.order == sim::GroupOrder::AttackUnit ? kActivityAttackingText : kActivityMovingText;
+        }
+        return kActivityIdleText;
+    }
+
     std::optional<ui::GroupPanelModel> groupPanelModel(const sim::World& world,
                                                        const GroupSelection& selection,
                                                        std::uint8_t localHand,
@@ -37,8 +56,7 @@ namespace kr::game {
         model.teamColor = teamColor;
         model.unitNameText = kUnitNameFirstText + record;
         model.scrollSprite = kUnitScrollFirstSprite + record;
-        model.activityText =
-            std::holds_alternative<sim::WalkAction>(member->action) ? kActivityMovingText : kActivityIdleText;
+        model.activityText = warriorActivityText(world, *member, *group);
         const std::int32_t maxCondition = types.rules.maxCondition;
         model.condition =
             maxCondition > 0

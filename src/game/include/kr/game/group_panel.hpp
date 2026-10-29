@@ -18,10 +18,21 @@ namespace kr::game {
     // (UnitTypeDefinition::datRecord): the name is text 58 + record, the scroll sprite 521 + record.
     inline constexpr std::uint32_t kUnitNameFirstText = 58;
     inline constexpr std::int32_t kUnitScrollFirstSprite = 521;
-    // The activity of a warrior: TX_UNIT_TASK_MOVING while it walks, else TX_UNIT_TASK_IDLE. The fight,
-    // storm and house attack texts join with those orders.
+    // The warrior activity texts, TX_UNIT_TASK_* (docs/research/kam-remake/gui-texts.md, "Aktywnosc").
+    inline constexpr std::uint32_t kActivityAttackingHouseText = 191;
+    inline constexpr std::uint32_t kActivityFiringText = 192;
+    inline constexpr std::uint32_t kActivityFightingText = 193;
+    inline constexpr std::uint32_t kActivityStormText = 194;
+    inline constexpr std::uint32_t kActivityAttackingText = 195;
     inline constexpr std::uint32_t kActivityMovingText = 196;
     inline constexpr std::uint32_t kActivityIdleText = 197;
+
+    // The activity text of one warrior (gui-unit-panel.md Q3, KaM Remake GetWarriorActivityText), checked in
+    // this order: a fight is Firing for a ranged type, else Fighting; a storm run; a house attack; a walk is
+    // Attacking while its group's order is an attack on a unit, else Moving; otherwise Idle. Entering and
+    // leaving a building (Moving in the original) does not exist for a warrior here.
+    [[nodiscard]] std::uint32_t warriorActivityText(const sim::World& world, const sim::Unit& member,
+                                                    const sim::Group& group);
 
     // The member the page shows: `selection.member` while it lives and belongs to the group, else the
     // leader.
