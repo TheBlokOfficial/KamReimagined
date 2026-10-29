@@ -29,14 +29,14 @@ Plan i gotowe briefy są w raporcie sesji 53, w sekcjach „Następne sesje” i
 
 ## Fazy
 
-Kolejność faz to decyzja użytkownika (sesja 53). Faza jest zakończona, gdy jej zakres działa w grze i przeszedł sesję
-przeglądową.
+Kolejność faz to decyzja użytkownika (sesja 53). Fazę kończy i otwiera następną tylko użytkownik, ręcznie; architekt
+nie zmienia stanu fazy sam.
 
 | Faza | Cel | Stan |
 |---|---|---|
 | 0 | Pierwszy obraz z gry: teren z oryginalnej mapy z naszych paczek zasobów | zakończona (sesja 6) |
 | 1 | Świat z misji: teren, obiekty mapy, domy, jednostki, zwierzęta, kamera | zakończona (ok. sesje 7–21) |
-| 2 | Wojsko: ruch oddziałów, UI w grze i panel oddziału, walka | w toku: poprawki ruchu i strzelców (Kolejka 1–4), sesja przeglądowa |
+| 2 | Wojsko: ruch oddziałów, UI w grze i panel oddziału, walka | w toku: poprawki ruchu i strzelców (Kolejka 1–4) |
 | 3 | Gospodarka: budowa domów, robotnicy, drogi cywilów, towary i produkcja, magazyn, głód, rynek | nie zaczęta |
 | 4 | Grywalna misja: warunki zwycięstwa, skrypty misji, AI przeciwnika ([#10](design/deviations.md)), mgła wojny | nie zaczęta |
 | 5 | Pełna gra: menu, zapis i wczytanie z UI, dźwięk, kampania | nie zaczęta |
