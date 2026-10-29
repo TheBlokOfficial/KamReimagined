@@ -2,11 +2,11 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (50): walka, część 11
+## Następna sesja (51): przegląd walki
 
-Sesja 49 ([raport](sessions/2026-10-29-combat-impl-10.md)): C11a na `main` — gracz może sprawdzić walkę C7–C11a
-w grze. Sesja 50: mapa kodu C11b (brief w raporcie, „Następne briefy”), potem implementacja. Sesja przeglądowa
-(`c45fb84..main`, ~3430 linii) czeka — zakres rośnie.
+Sesja 50 ([raport](sessions/2026-10-29-combat-impl-11.md)): C11b na `main` — plan walki zamknięty, gracz może
+sprawdzić C7–C11b w grze. Sesja 51: sesja przeglądowa `c45fb84..main` (~4160 linii, C6–C11b), potem poprawki po
+przeglądzie (sesja 45).
 
 Ruch wojska: na końcu sesji 37 dodany tryb `standard2` (`standard` + zamiana slotu zamiast pchnięcia swojego stojącego
 na slocie), bez testów i review. Według gracza najlepszy ze wszystkich trybów i lepszy od Remake'a. Gracz używa go na
@@ -41,9 +41,10 @@ Każdy wycinek przechodzi review i testy `test-writer`a według pipeline'u kontr
 
 ## Walka, część 2
 
-Stan po sesji 49 ([raport](sessions/2026-10-29-combat-impl-10.md)): R1–R4, C0a, C0b, C1a–C11a, C12a, C12b na
-`main` (zapis v17). Następne: C11b. Wycinek implementera ≤ ~150 linii produkcyjnych (decyzja z sesji
-41), mapy kodu w `docs/design/combat-recon/`. C11b: bez paska HP jednostki (R4).
+Stan po sesji 50 ([raport](sessions/2026-10-29-combat-impl-11.md)): R1–R4 i wszystkie wycinki C0a–C12b na `main`
+(zapis v17). Następne: przegląd `c45fb84..main` i poprawki. Wycinek implementera ≤ ~150 linii produkcyjnych (decyzja
+z sesji 41), mapy kodu w `docs/design/combat-recon/`. Panel domu z C11b jest minimalny (nazwa, Owner, pasek HP);
+pełny panel domu to osobna pozycja.
 
 ## Plan walki (z sesji 28)
 
@@ -90,7 +91,7 @@ Konsekwencje):
 | C9 | atak domu strzelców: fazy 0–4, strzał w dom, cofnięcie na zasięg (#19) (pkt 13) | `sim` | ~200 | C6, C8b, R3 |
 | C10 | szturm: komenda + kodek, bramka `Storm`, opóźnienie rzędów, `StormAction`, bieg, test 1,42, koniec (pkt 14) | `sim` | ~300 | C4b, C8a |
 | C11a | PPM atak na jednostkę i dom, kursor `Attack`, przycisk i skrót szturmu (pkt 15, ADR-0010) | `game`, `ui` | ~180 | C7a, C8b, C10 |
-| C11b | pasek HP, teksty aktywności, podpowiedź „Owner”, zaznaczenie po śmierci (pkt 15) | `game`, `ui` | ~170 | C1b, R4 |
+| C11b | pasek HP, teksty aktywności, podpowiedź „Owner”, zaznaczenie po śmierci (pkt 15) — zrobione (s50, ~730 z testami) | `game`, `ui` | ~170 | C1b, R4 |
 | C12a | render: klatki `Work`/`Die`, zwłoki (pkt 15) | `render`, `game` | ~150 | C1b |
 | C12b | render: pociski (tor, przesunięcia) (pkt 15) | `render`, `game` | ~150 | C5a |
 
