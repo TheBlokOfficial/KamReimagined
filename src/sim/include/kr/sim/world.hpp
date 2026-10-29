@@ -24,7 +24,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <span>
 #include <utility>
@@ -502,8 +501,6 @@ namespace kr::sim {
         void beginExchange(EntityId<Unit> id, Unit& unit, WalkAction& walk, std::uint16_t ticks,
                            EntityId<Unit> partnerId, Unit& partner, WalkAction& theirs,
                            std::uint16_t partnerTicks, Direction direction) noexcept;
-        // ADR-0013 pkt 9: members of one Flow group never push each other.
-        [[nodiscard]] bool flowGroupmates(const Unit& unit, const Unit& other) const noexcept;
         // Combat hook (ADR-0011 pkt 4, combat.md E4): an opponent fighting an enemy is not exchanged with.
         // False until C3a brings the fight it asks about.
         [[nodiscard]] bool fightBlocksExchange(const Unit& unit, const Unit& opponent) const noexcept;
@@ -558,7 +555,6 @@ namespace kr::sim {
         Pool<Projectile> m_projectiles{kMaxProjectiles};
         std::uint32_t m_tick = 0;
         std::uint64_t m_seed = 0;
-        MovementMode m_movementMode = MovementMode::Standard;
         std::array<HandController, kMaxPlayers> m_handControllers{};
         // Per hand, bit `other` set when the hand sees hand `other` as an enemy; never its own bit.
         std::array<std::uint32_t, kMaxPlayers> m_enemies;
@@ -571,10 +567,6 @@ namespace kr::sim {
 
         // Derived from the state above, never saved or hashed.
         PassabilityCache m_passability;
-        // Grows with every change of m_passability, so a FlowField built before it is stale.
-        std::uint64_t m_passabilityEpoch = 0;
-        // By group slot; an ordered map, so no hash order exists to leak into a decision.
-        mutable std::map<std::uint32_t, FlowField> m_flowFields;
         UnitOccupancy m_occupancy;
         VertexOccupancy m_vertexOccupancy;
         UnitSnapshot m_previousSnapshot;

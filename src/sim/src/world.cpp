@@ -111,20 +111,6 @@ namespace kr::sim {
             return onMap;
         }
 
-        bool tilesOnMap(const Terrain& terrain, const std::vector<TilePos>& tiles) {
-            return std::ranges::all_of(tiles,
-                                       [&](TilePos tile) { return terrain.containsTile(tile.x, tile.y); });
-        }
-
-        // ADR-0013 pkt 13: the tiles a member's flow state names are on the map.
-        bool memberFlowOnMap(const Terrain& terrain, const Unit& unit) {
-            const auto* order = std::get_if<MemberOrderTask>(&unit.task);
-            return order == nullptr ||
-                   (terrain.containsTile(order->lastEnteredTile.x, order->lastEnteredTile.y) &&
-                    terrain.containsTile(order->detourBlock.x, order->detourBlock.y) &&
-                    tilesOnMap(terrain, order->detourRoute));
-        }
-
         // The invariants insertUnit, insertGroup and the unit phase keep, for a loaded world: known types,
         // valid owners, valid steps, at most one unit per tile and per crossed vertex, every group non-empty,
         // with its order tile on a vertex of the map, its attack targets in existing slots and listing
@@ -151,9 +137,7 @@ namespace kr::sim {
                             [&](const SlotReservation& reservation) {
                                 return terrain.containsTile(reservation.tile.x, reservation.tile.y);
                             }) &&
-                        laneOnMap(terrain, group) && tilesOnMap(terrain, group.flowRoute) &&
-                        terrain.containsTile(group.flowStartMin.x, group.flowStartMin.y) &&
-                        terrain.containsTile(group.flowStartMax.x, group.flowStartMax.y) &&
+                        laneOnMap(terrain, group) &&
                         // A target may have died since; its slot still exists.
                         (group.targetUnit.empty() || group.targetUnit.slot < units.slotCount()) &&
                         (group.targetGroup.empty() || group.targetGroup.slot < groups.slotCount()) &&
@@ -176,7 +160,7 @@ namespace kr::sim {
                         unit.hitPoints <= definitions.stats[static_cast<std::size_t>(unit.type)].hitPoints &&
                         unit.group.empty() == (listed[id.slot] == 0) &&
                         (!unit.group.empty() || !std::holds_alternative<MemberOrderTask>(unit.task)) &&
-                        (unit.group.empty() || !isDeadOrDying(unit)) && memberFlowOnMap(terrain, unit);
+                        (unit.group.empty() || !isDeadOrDying(unit));
             });
             return valid;
         }
@@ -192,17 +176,15 @@ namespace kr::sim {
     }
 
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
-                 PassabilityRules passabilityRules, MovementMode movementMode)
+                 PassabilityRules passabilityRules)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed),
-          m_movementMode(movementMode), m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
+          m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
         rebuildCaches();
     }
 
     void World::rebuildCaches() {
         m_passability.rebuild(m_terrain, m_passabilityRules);
-        ++m_passabilityEpoch;
-        m_flowFields.clear();
         m_occupancy = UnitOccupancy(m_terrain.width(), m_terrain.height());
         m_vertexOccupancy = VertexOccupancy(m_terrain.width(), m_terrain.height());
         [[maybe_unused]] const bool valid =
@@ -308,11 +290,6 @@ namespace kr::sim {
                                                          .laneStart = {},
                                                          .laneRoute = {},
                                                          .laneOffsets = {},
-                                                         .flowRoute = {},
-                                                         .flowBestPotential = 0,
-                                                         .flowBestTick = 0,
-                                                         .flowStartMin = {},
-                                                         .flowStartMax = {},
                                                          .offenders = {},
                                                          .pruneGrace = false,
                                                          .targetUnit = {},
@@ -344,9 +321,7 @@ namespace kr::sim {
                         [this](std::int32_t tileX, std::int32_t tileY) {
                             m_terrain.setTileLock(tileX, tileY, TileLock::House);
                         });
-        if (m_passability.update(m_terrain, m_passabilityRules, planRect(x, y))) {
-            ++m_passabilityEpoch;
-        }
+        m_passability.update(m_terrain, m_passabilityRules, planRect(x, y));
         return id;
     }
 
@@ -397,9 +372,7 @@ namespace kr::sim {
                             m_terrain.setTileLock(tileX, tileY, TileLock::None);
                         });
         const TileRect tiles = planRect(destroyed.x, destroyed.y);
-        if (m_passability.update(m_terrain, m_passabilityRules, tiles)) {
-            ++m_passabilityEpoch;
-        }
+        m_passability.update(m_terrain, m_passabilityRules, tiles);
         // At once, not at the next walk update: the slot's generation changes in the sweep, and a save
         // naming a freed house in a walk does not load.
         // The same for a member's attack on it: the member stands; the group's order ends in its check.
@@ -491,11 +464,9 @@ namespace kr::sim {
         sweepUnits();
         if (!dirty.empty()) {
             // A vertex is a corner of the four tiles around it.
-            if (m_passability.update(
-                    m_terrain, m_passabilityRules,
-                    TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1})) {
-                ++m_passabilityEpoch;
-            }
+            m_passability.update(
+                m_terrain, m_passabilityRules,
+                TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
         }
 
         // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is
@@ -560,8 +531,6 @@ namespace kr::sim {
         ar.marker("world");
         ar.value(self.m_tick);
         ar.value(self.m_seed);
-        ar.value(self.m_movementMode);
-        ar.check(self.m_movementMode <= MovementMode::Standard2);
         for (auto& controller : self.m_handControllers) {
             ar.value(controller);
             ar.check(controller <= HandController::Ai);

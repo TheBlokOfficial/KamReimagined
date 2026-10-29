@@ -163,10 +163,8 @@ namespace kr::sim {
             orderRepeat(*group, false);
         } else {
             groupMembersChanged(*group);
-            if (!isFlowMode(m_movementMode)) {
-                static_cast<void>(assignGroupSlots(*group, groupRules()));
-                group->reservations.clear();
-            }
+            static_cast<void>(assignGroupSlots(*group, groupRules()));
+            group->reservations.clear();
         }
     }
 
