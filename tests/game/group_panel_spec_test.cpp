@@ -233,6 +233,7 @@ TEST_CASE("the flag turns one frame per 100 ms of real time and wraps", "[game][
 namespace {
 
     constexpr kr::sim::UnitType kMilitia{14};
+    constexpr kr::sim::UnitType kBowman{17};
     constexpr kr::sim::UnitType kWolf{28}; // type 28, unit.dat record 30
     constexpr std::int32_t kMaxCondition = 2700;
 
@@ -356,4 +357,35 @@ TEST_CASE("groupPanelModel: a walking member shows another activity than a stand
     REQUIRE(standing);
     REQUIRE(walking);
     CHECK(walking->activityText != standing->activityText);
+}
+
+TEST_CASE("warriorActivityText: fight, storm, house attack, walk and idle in the original's order",
+          "[game][army][spec]") {
+    // gui-unit-panel.md Q3: fight (Firing for a ranged type) > storm > house attack > walk > Idle.
+    using namespace kr::game;
+    Scene scene;
+    kr::sim::Unit unit;
+    unit.type = kMilitia;
+    kr::sim::Group group;
+    const auto text = [&] { return warriorActivityText(scene.world, unit, group); };
+    CHECK(text() == kActivityIdleText);
+
+    unit.action = kr::sim::WalkAction{};
+    CHECK(text() == kActivityMovingText);
+    group.order = kr::sim::GroupOrder::AttackUnit;
+    CHECK(text() == kActivityAttackingText);
+    group.order = kr::sim::GroupOrder::AttackHouse;
+    CHECK(text() == kActivityMovingText);
+
+    kr::sim::MemberOrderTask order;
+    order.current = kr::sim::MemberOrder::AttackHouse;
+    unit.task = order;
+    CHECK(text() == kActivityAttackingHouseText); // before the walk it comes with
+
+    unit.action = kr::sim::StormAction{};
+    CHECK(text() == kActivityStormText);
+    unit.action = kr::sim::FightAction{};
+    CHECK(text() == kActivityFightingText);
+    unit.type = kBowman;
+    CHECK(text() == kActivityFiringText);
 }
