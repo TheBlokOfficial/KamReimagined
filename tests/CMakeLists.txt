@@ -136,7 +136,8 @@ kr_add_tests(ui
         ui/widgets_test.cpp
         ui/widgets_spec_test.cpp
         ui/army_panel_test.cpp
-        ui/army_panel_spec_test.cpp)
+        ui/army_panel_spec_test.cpp
+        ui/house_panel_test.cpp)
 
 add_test(NAME ui.boundary.no_sim_include
     COMMAND ${CMAKE_COMMAND} -DUI_DIR=${PROJECT_SOURCE_DIR}/src/ui -P ${CMAKE_CURRENT_SOURCE_DIR}/ui/no_sim_include.cmake)

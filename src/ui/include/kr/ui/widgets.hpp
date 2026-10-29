@@ -116,7 +116,7 @@ namespace kr::ui {
         float edgeAlpha = 0.75F;
         float backAlpha = 0.4F;
 
-        float percent = 0.0F; // PercentBar, 0..1
+        float percent = 0.0F; // PercentBar, 0..1; its `text` is the caption over the bar, none when empty
 
         // ImageStack: `count` icons in `columns` columns, icon `highlight` drawn with sprite2.
         int count = 0;
@@ -198,6 +198,7 @@ namespace kr::ui {
         void drawImage(render::UiDrawList& list, const Control& c, Box abs, bool hover) const;
         void drawButton(render::UiDrawList& list, const Control& c, Box abs, bool hover, bool down) const;
         void drawImageStack(render::UiDrawList& list, const Control& c, Box abs) const;
+        void drawBarCaption(render::UiDrawList& list, const Control& c, Box abs) const;
         void drawText(render::UiDrawList& list, FontId font, std::string_view text, int x, int y,
                       const TextOptions& options, int clipWidth = 0) const;
 

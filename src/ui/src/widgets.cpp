@@ -15,6 +15,7 @@ namespace kr::ui {
         constexpr int kStoneBackground = 402;   // GUI.rxx background of the bsGame button
         constexpr std::uint32_t kGray = 0xFF808080U;          // icGray, the caption of a disabled button
         constexpr std::uint32_t kLabelDisabled = 0xFF888888U; // a disabled label
+        constexpr std::uint32_t kBlack = 0xFF000000U;         // the shadow of a bar caption
         constexpr int kNoClipY = 1 << 14;                     // half the vertical extent of an X-only scissor
         constexpr UiColor kBarGreen{38.0F / 255.0F, 170.0F / 255.0F, 0.0F, 1.0F}; // $FF00AA26
 
@@ -416,6 +417,22 @@ namespace kr::ui {
         }
     }
 
+    // TKMPercentBar's caption (combat-ui-hp-owner.md 2): fntMini, centred in the width less 4 px, white over
+    // a black shadow one pixel right and down. An empty caption draws nothing.
+    void UiTree::drawBarCaption(render::UiDrawList& list, const Control& c, Box abs) const {
+        if (c.text.empty()) {
+            return;
+        }
+        TextOptions options;
+        options.align = TextAlign::Center;
+        options.boxWidth = abs.width - 4;
+        const int y = abs.y + abs.height / 2 - 5;
+        options.defaultColor = kBlack;
+        drawText(list, FontId::Mini, c.text, abs.x + 2, y + 1, options);
+        options.defaultColor = kWhite;
+        drawText(list, FontId::Mini, c.text, abs.x + 1, y, options);
+    }
+
     void UiTree::drawControl(render::UiDrawList& list, ControlId id) const {
         const Control& c = m_controls[id];
         const Box abs = absoluteBox(id);
@@ -444,6 +461,7 @@ namespace kr::ui {
         }
         case ControlKind::PercentBar:
             drawPercentBar(list, abs, c.percent);
+            drawBarCaption(list, c, abs);
             break;
         case ControlKind::ImageStack:
             drawImageStack(list, c, abs);
