@@ -39,10 +39,44 @@ namespace kr::game {
         return kActivityIdleText;
     }
 
-    std::optional<ui::GroupPanelModel> groupPanelModel(const sim::World& world,
-                                                       const GroupSelection& selection,
-                                                       std::uint8_t localHand,
-                                                       std::optional<data::Rgb8> teamColor) {
+    std::uint32_t stormRunTicks(const sim::World& world, const sim::Group& group) {
+        const data::StormRules& storm = world.unitDefinitions().combat.storm;
+        if (group.members.empty() || group.unitsPerRow == 0) {
+            return 0;
+        }
+        // The stamina is staminaMin + below(staminaRandom): at most staminaMin + staminaRandom - 1 tiles, the
+        // last one walked, not stormed. A diagonal step is the slower of the two.
+        const std::uint32_t tiles = static_cast<std::uint32_t>(storm.staminaMin) + storm.staminaRandom - 1;
+        std::uint32_t slowestRun = 0;
+        for (const sim::EntityId<sim::Unit> id : group.members) {
+            const sim::Unit* member = world.units().get(id);
+            if (member == nullptr) {
+                continue;
+            }
+            const data::StepTicks ticks = world.unitDefinitions().stepTicksOf(member->type);
+            const std::uint32_t run = (tiles - 1) * std::max(ticks.stormStraight, ticks.stormDiagonal) +
+                                      std::max(ticks.straight, ticks.diagonal);
+            slowestRun = std::max(slowestRun, run);
+        }
+        const std::uint32_t lastRow =
+            static_cast<std::uint32_t>((group.members.size() - 1) / group.unitsPerRow);
+        return lastRow * storm.rowDelay + slowestRun;
+    }
+
+    void StormCooldowns::start(sim::EntityId<sim::Group> group, std::uint32_t now, std::uint32_t runTicks) {
+        std::erase_if(m_ready,
+                      [&](const Entry& entry) { return entry.group == group || entry.readyTick <= now; });
+        m_ready.push_back({group, now + runTicks});
+    }
+
+    bool StormCooldowns::active(sim::EntityId<sim::Group> group, std::uint32_t now) const {
+        return std::ranges::any_of(
+            m_ready, [&](const Entry& entry) { return entry.group == group && now < entry.readyTick; });
+    }
+
+    std::optional<ui::GroupPanelModel>
+    groupPanelModel(const sim::World& world, const GroupSelection& selection, std::uint8_t localHand,
+                    std::optional<data::Rgb8> teamColor, bool stormCooling) {
         const sim::EntityId<sim::Unit> memberId = shownMember(world, selection);
         const sim::Group* group = world.groups().get(selection.group);
         const sim::Unit* member = world.units().get(memberId);
@@ -68,8 +102,9 @@ namespace kr::game {
         model.acceptsOrders =
             group->owner == localHand &&
             sim::acceptsGroupOrder(world.groupOrderContext(selection.group), sim::OrderSource::Player);
-        model.acceptsStorm =
-            model.acceptsOrders && sim::acceptsStorm(world.groupOrderContext(selection.group));
+        // Deviation #27: greyed for the longest run a storm order can take.
+        model.acceptsStorm = model.acceptsOrders && !stormCooling &&
+                             sim::acceptsStorm(world.groupOrderContext(selection.group));
         return model;
     }
 

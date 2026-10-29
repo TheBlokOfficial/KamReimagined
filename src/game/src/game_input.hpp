@@ -5,6 +5,7 @@
 
 #include <kr/game/camera.hpp>
 #include <kr/game/group_march.hpp>
+#include <kr/game/group_panel.hpp>
 #include <kr/game/terrain_editor.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/platform/input.hpp>
@@ -133,6 +134,8 @@ namespace kr::game {
         // attack; one that went down on the panel and comes up over an enemy may not.
         bool m_rightDownInMap = false;
         GroupMarch m_march;
+        // The groups whose storm button waits out the run of their last storm order (deviation #27).
+        StormCooldowns m_stormCooldowns;
     };
 
 }
