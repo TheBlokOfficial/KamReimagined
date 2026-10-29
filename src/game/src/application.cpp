@@ -112,7 +112,8 @@ namespace kr::game {
         public:
             explicit TitleStats(std::string baseTitle) : m_baseTitle(std::move(baseTitle)) {}
 
-            void onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount, std::string status) {
+            void onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount,
+                         std::string status) {
                 ++m_framesSinceRefresh;
                 const std::int64_t spanNs = nowNs - m_refreshStartNs;
                 const bool statsDue = spanNs >= kTitleRefreshNs;

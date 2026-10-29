@@ -173,11 +173,12 @@ namespace kr::sim {
         }
 
         // Instead of a push, a walker of the standing member's group, not pushed itself, trades order
-        // targets with it, the target swap of ADR-0013 pkt 9: the index in the group stays the
-        // slot, so the two trade their entries. Both take the new order in the next tick, the standing member
-        // with a route of its own. The leader keeps its slot. Only an idle member on its slot trades, and the
-        // walker, now going there, is no such member, so the pair never trades straight back. False when the
-        // trade does not apply.
+        // targets with it: a pushed member would leave its slot only to walk back, while the trade lets the
+        // walker stop on the slot it already reached and sends the idle one on, so the formation fills
+        // without push chains. The index in the group stays the slot, so the two trade their entries. Both
+        // take the new order in the next tick, the standing member with a route of its own. The leader keeps
+        // its slot. Only an idle member on its slot trades, and the walker, now going there, is no such
+        // member, so the pair never trades straight back. False when the trade does not apply.
         bool tradeTargetsWithStanding(Pool<Group>& groups, EntityId<Unit> walkerId, Unit& walker,
                                       const WalkAction& walk, EntityId<Unit> standingId, Unit& standing) {
             auto* walkerOrder = std::get_if<MemberOrderTask>(&walker.task);
