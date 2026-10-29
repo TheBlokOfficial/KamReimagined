@@ -4,6 +4,11 @@
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
 namespace kr::sim {
 
     bool isEnemy(const World& world, std::uint8_t owner, std::uint8_t other) noexcept {
@@ -42,6 +47,27 @@ namespace kr::sim {
         const auto& types = world.unitDefinitions().types.types;
         const auto index = static_cast<std::size_t>(unit.type);
         return index < types.size() && types[index].groupType == data::UnitGroupType::Ranged;
+    }
+
+    const data::RangedUnitRules* rangedRulesOf(const World& world, const Unit& unit) noexcept {
+        const std::vector<data::RangedUnitRules>& types = world.unitDefinitions().combat.ranged.types;
+        const auto rules =
+            std::ranges::find(types, static_cast<std::uint8_t>(unit.type), &data::RangedUnitRules::unitType);
+        return rules == types.end() ? nullptr : &*rules;
+    }
+
+    std::uint32_t fightCycle(const World& world, const Unit& unit) noexcept {
+        const auto index = static_cast<std::size_t>(unit.type);
+        const std::vector<data::UnitCombatTraits>& traits = world.unitDefinitions().combatTraits;
+        const std::uint32_t workCount =
+            index < traits.size() ? traits[index].workCount[static_cast<std::size_t>(unit.direction)] : 0U;
+        return std::max(workCount, 1U);
+    }
+
+    std::uint32_t rangedHouseCycle(const World& world, const Unit& unit,
+                                   const data::RangedUnitRules& rules) noexcept {
+        const std::uint32_t cycle = fightCycle(world, unit);
+        return cycle > rules.firingStep ? cycle - rules.firingStep : 0U;
     }
 
     bool canInterruptAction(const World& world, const Unit& unit, bool forced) noexcept {

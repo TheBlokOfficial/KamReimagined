@@ -4,6 +4,10 @@
 
 #include <cstdint>
 
+namespace kr::data {
+    struct RangedUnitRules;
+}
+
 namespace kr::sim {
 
     class World;
@@ -47,6 +51,19 @@ namespace kr::sim {
 
     // Whether `unit`'s type shoots (UnitGroupType::Ranged), for the rules that treat archers apart.
     [[nodiscard]] bool isRangedUnit(const World& world, const Unit& unit) noexcept;
+
+    // The ranged data of `unit`'s type, shared by the fight and the house attack; null for a type without
+    // it, which has nothing to shoot.
+    [[nodiscard]] const data::RangedUnitRules* rangedRulesOf(const World& world, const Unit& unit) noexcept;
+
+    // The Work loop of `unit` by its current facing, at least 1: a ranged unit turning to a new target may
+    // change it.
+    [[nodiscard]] std::uint32_t fightCycle(const World& world, const Unit& unit) noexcept;
+
+    // #24: the reload of a house attack's shot, fightCycle() - firingStep, floored at 0; KaM Remake keeps it
+    // in a byte, which wraps when the Work loop is shorter than the firing step.
+    [[nodiscard]] std::uint32_t rangedHouseCycle(const World& world, const Unit& unit,
+                                                 const data::RangedUnitRules& rules) noexcept;
 
     // S4, S5, S18: whether `unit` may leave its action for a fight or an order. A locked action (today
     // Unit::isBusy) holds a melee unit until the fight ends by itself; a ranged one also leaves it for a
