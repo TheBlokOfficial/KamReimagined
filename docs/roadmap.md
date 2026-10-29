@@ -2,16 +2,19 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (52): `standard2` jedynym trybem
+## Następna sesja (53): test w grze, potem M4
 
-Sesja 51 ([raport](sessions/2026-10-29-std2-movement.md)) dała:
+Sesja 52 ([raport](sessions/2026-10-29-std2-only-projectiles.md)) dała na `main`:
 
-- animację szturmu i czasomierz przycisku szturmu (oba na `main`);
-- decyzję użytkownika: `standard2` jedynym trybem ruchu, pozostałe tryby usunięte;
-- część `sim` usunięcia na gałęzi `feat/movement-std2-only`.
+- `standard2` jako jedyny tryb ruchu: Flow, Alternative i flaga zniknęły; pasy, `shieldLeader` i `rowDepart` są
+  wyłączonymi regułami sekcji `group`;
+- bez kaskady zamian slotów (M3);
+- poprawkę wysokości wylotu pocisków;
+- porzucanie marszu pchniętego przy szturmie;
+- diagnozę zderzeń w szturmie: zgodne z Remake'iem.
 
-Sesja 52 wykonuje kolejno wycinki M1c, M2, M3, M4 i S1b z tego raportu: brief M1c jest gotowy, pozostałe wycinki są
-w „Następnych sesjach”. Przegląd walki `c45fb84..main` czeka na później.
+Najpierw test użytkownika w grze (lista „Otwarte” w raporcie) i decyzja o dwóch propozycjach szturmu. Potem M4
+(pomiar w harnessie). Przegląd `c45fb84..main` czeka na później.
 
 ### Historia: test `Flow` w grze, strojenie T1
 
