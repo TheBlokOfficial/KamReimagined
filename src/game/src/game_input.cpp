@@ -2,6 +2,7 @@
 
 #include <kr/game/group_attack.hpp>
 #include <kr/game/group_panel.hpp>
+#include <kr/game/hand_name.hpp>
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
@@ -112,9 +113,12 @@ namespace kr::game {
         validateSelection(session.world());
         std::optional<ui::GroupPanelModel> model;
         if (m_selection) {
-            model =
-                groupPanelModel(session.world(), *m_selection, m_options.localHand,
-                                session.playerColor(session.world().groups().get(m_selection->group)->owner));
+            const std::uint8_t owner = session.world().groups().get(m_selection->group)->owner;
+            model = groupPanelModel(session.world(), *m_selection, m_options.localHand,
+                                    session.playerColor(owner));
+            if (model) {
+                model->ownerName = handOwnerName(owner, m_options.localHand, panel.texts());
+            }
         }
         panel.showGroup(model, seconds);
     }

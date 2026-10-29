@@ -159,6 +159,19 @@ TEST_CASE("the page's hints: the key in place of the text's %s, else as a (' ') 
           "Separate troop (S). Separate one unit from troop (Ctrl + S)");
 }
 
+TEST_CASE("the page: the flag's hint is the Owner text with the owner's name, and it is clickable",
+          "[ui][army]") {
+    const kr::data::LocalizedTexts texts(
+        std::vector<kr::data::TextLibrary>{kr::data::parseLibx("1113:Owner: %s\n")});
+    kr::ui::UiTree tree{kr::ui::UiAssets{}};
+    const kr::ui::ArmyPanel page(tree, texts);
+    GroupPanelModel shown = model(true, 5);
+    shown.ownerName = "Classic AI 2";
+    page.apply(tree, texts, &shown, 0);
+    CHECK(tree.control(page.flag()).hint == "Owner: Classic AI 2");
+    CHECK(tree.control(page.flag()).interactive);
+}
+
 TEST_CASE("the page: an enabled button clicks, a disabled one ignores the mouse", "[ui][army]") {
     kr::ui::UiTree tree{kr::ui::UiAssets{}};
     const kr::data::LocalizedTexts texts;

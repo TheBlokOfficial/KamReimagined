@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 
 namespace kr::ui {
 
@@ -44,6 +45,7 @@ namespace kr::ui {
         std::uint32_t unitNameText = 0;      // type of the shown member
         std::int32_t scrollSprite = 0;       // GUI.rxx number of that type's scroll
         std::uint32_t activityText = 0;
+        std::string ownerName;  // composed by the caller; the flag's hint is "Owner: <ownerName>"
         float condition = 0.0F; // 0..1 of the shown member
         std::int32_t memberCount = 0;
         std::int32_t unitsPerRow = 1;
@@ -139,6 +141,7 @@ namespace kr::ui {
             return m_buttons[static_cast<std::size_t>(kind)];
         }
         [[nodiscard]] ControlId unitName() const noexcept { return m_name; }
+        [[nodiscard]] ControlId flag() const noexcept { return m_flag; }
 
     private:
         ControlId m_page = kNoControl;
