@@ -324,7 +324,8 @@ namespace kr::sim {
                                          .houseAttackPhase = MemberOrderTask::kNoHousePhase,
                                          .houseAttackTick = 0,
                                          .stormDelay = 0,
-                                         .faceAny = true};
+                                         .faceAny = true,
+                                         .traded = false};
         }
     }
 
@@ -368,7 +369,8 @@ namespace kr::sim {
                                 .houseAttackPhase = MemberOrderTask::kNoHousePhase,
                                 .houseAttackTick = 0,
                                 .stormDelay = static_cast<std::uint8_t>(std::min<std::uint32_t>(delay, 255)),
-                                .faceAny = true};
+                                .faceAny = true,
+                                .traded = false};
         }
         return true;
     }
@@ -537,6 +539,8 @@ namespace kr::sim {
         }
         const auto* previous = std::get_if<MemberOrderTask>(&unit->task);
         const std::uint32_t departTick = correction && previous != nullptr ? previous->departTick : 0;
+        // A correction resends the same slot, so the member that traded on the way still trades no more.
+        const bool traded = correction && previous != nullptr && previous->traded;
         const TilePos slot = slotOf(group, index);
         const Passability passability = passabilityOf(unit->type);
         const bool exact = m_terrain.containsTile(slot.x, slot.y) &&
@@ -555,7 +559,8 @@ namespace kr::sim {
                                      .houseAttackPhase = MemberOrderTask::kNoHousePhase,
                                      .houseAttackTick = 0,
                                      .stormDelay = 0,
-                                     .faceAny = !group.orderFacing};
+                                     .faceAny = !group.orderFacing,
+                                     .traded = traded};
     }
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, any other action that
@@ -565,6 +570,12 @@ namespace kr::sim {
     // its target (combat.md E12).
     void World::takeMemberOrder(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {
         auto* order = std::get_if<MemberOrderTask>(&unit.task);
+        // Deviation #28: standing on its own slot ends the member's trade, so it may trade again on the way
+        // to a later slot.
+        if (order != nullptr && order->exact && unit.tile == order->orderTile &&
+            order->pending == PendingOrder::None) {
+            order->traded = false;
+        }
         if (order == nullptr || order->pending == PendingOrder::None || order->departTick > m_tick) {
             return;
         }
