@@ -2,7 +2,14 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (53): test w grze, potem M4
+## Następna sesja (54): kształt trasy A* jak w Remake'u, kierunek szyku strzelców
+
+Sesja 53 ([raport](sessions/2026-10-29-group-rope-detour.md)): test w grze i weryfikacja z kodem Remake'a, bez zmian
+w kodzie. Sznurki, czekanie za kolegami i rozłam przy górze wynikają z błędu researchu w kształcie trasy A* (ADR-0009
+pkt 8, `pathfinding.md` L1); strzelcy podchodzą do wroga przez błąd portu w kierunku szyku przy ataku. Plan i gotowe
+briefy w raporcie. M4 odłożone.
+
+### Sesja 52
 
 Sesja 52 ([raport](sessions/2026-10-29-std2-only-projectiles.md)) dała na `main`:
 
