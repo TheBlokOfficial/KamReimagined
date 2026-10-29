@@ -64,6 +64,28 @@ namespace kr::sim {
         return goal && startWalkTo(id, *goal, house);
     }
 
+    // The band is planned once and walked as a plain tile goal, so the walk keeps no lower bound: its end
+    // test would stop a start inside the bound at once (c9 code map, note 1).
+    bool World::walkUnitToHouseBand(EntityId<Unit> id, EntityId<House> house, std::int32_t min100,
+                                    std::int32_t max100) {
+        std::optional<RouteGoal> goal = houseGoal(house, max100);
+        const Unit* unit = m_units.get(id);
+        if (!goal || unit == nullptr || !m_units.isAlive(id) || min100 < 0 || min100 > max100 ||
+            max100 > WalkAction::kMaxDistance100) {
+            return false;
+        }
+        goal->minDistance100 = min100;
+        const std::optional<std::vector<std::uint8_t>> route = planRoute(*unit, unit->next, *goal);
+        if (!route) {
+            return false;
+        }
+        TilePos end = unit->next;
+        for (const std::uint8_t code : *route) {
+            end = neighbour(end, static_cast<Direction>(code));
+        }
+        return walkUnitTo(id, RouteGoal{.target = end});
+    }
+
     std::optional<RouteGoal> World::houseGoal(EntityId<House> id, std::int32_t distance100) const {
         const House* house = m_houses.get(id);
         if (house == nullptr) {
@@ -97,7 +119,8 @@ namespace kr::sim {
     std::optional<std::vector<std::uint8_t>> World::planRoute(const Unit& unit, TilePos from, RouteGoal goal,
                                                               bool avoidLocked) {
         std::vector<std::uint8_t> codes;
-        if (walkGoalReached(from, goal)) {
+        // A band goal's start nearer than its lower bound meets the walk's test but still needs a route.
+        if (walkGoalReached(from, goal) && (goal.minDistance100 == 0 || routeGoalReached(from, goal))) {
             return codes;
         }
         const PathView view{.passability = m_passability,
