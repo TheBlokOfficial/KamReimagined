@@ -401,7 +401,7 @@ Zachowanie: G §2, H §1–§5; W Q3 (`AbandonWalk`), [chód](../research/kam-re
 
 **Testy:** C63 jeden melee, zdrowie `M`: ciosy w `t_a + 7 + 12·(k − 1)`, dom pada w ciosie `⌈M/2⌉` (`M` z `houses.dat`;
 rynek 550); C64 łucznik w zasięgu: pierwszy strzał `D + 1` ticków od fazy 1 (7..12), kusznik 9..16, procarz
-`max(D,1) + 15`; C65 strzelec 3 kafle od domu stoi 20 ticków i kończy zadanie; C66 po zniszczeniu członkowie stoją, rozkaz
+`max(D,1) + 15`; C65 strzelec 3 kafle od domu odchodzi na `d >= 4` i strzela (ADR-0011 #19; r16397 stoi 20 ticków i kończy zadanie, K3); C66 po zniszczeniu członkowie stoją, rozkaz
 grupy `None` w ≤ 7 tickach, kafle stopy przechodnie; C67 wróg-wojownik przerywa bijących, po walce atak wraca; cywil nie
 przerywa; łucznicy strzelają mimo wroga; C68 drugi rozkaz ataku tego samego domu nie zmienia faz.
 
