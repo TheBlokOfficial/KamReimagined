@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace kr::game {
 
@@ -39,13 +40,33 @@ namespace kr::game {
     [[nodiscard]] sim::EntityId<sim::Unit> shownMember(const sim::World& world,
                                                        const GroupSelection& selection);
 
+    // The most ticks a storm order can keep a soldier of the group running (deviation #27): the last row's
+    // start delay plus the longest stamina in tiles at the slowest storm step, all from the rules data.
+    [[nodiscard]] std::uint32_t stormRunTicks(const sim::World& world, const sim::Group& group);
+
+    // The groups whose storm button is greyed, each until a sim tick. UI-side state, not saved: after a load
+    // every button is enabled. Counted in sim ticks, so a pause holds it.
+    class StormCooldowns {
+    public:
+        // Greys `group` from tick `now` for `runTicks` ticks; forgets the expired and replaced entries.
+        void start(sim::EntityId<sim::Group> group, std::uint32_t now, std::uint32_t runTicks);
+        [[nodiscard]] bool active(sim::EntityId<sim::Group> group, std::uint32_t now) const;
+
+    private:
+        struct Entry {
+            sim::EntityId<sim::Group> group;
+            std::uint32_t readyTick = 0;
+        };
+        std::vector<Entry> m_ready;
+    };
+
     // What the page shows for the selected group, or nothing when the group or its member is gone.
     // `localHand` decides whether the buttons work: the group must be its own and take the player's orders
-    // (acceptsGroupOrder); `teamColor` is the owner's flag colour.
-    [[nodiscard]] std::optional<ui::GroupPanelModel> groupPanelModel(const sim::World& world,
-                                                                     const GroupSelection& selection,
-                                                                     std::uint8_t localHand,
-                                                                     std::optional<data::Rgb8> teamColor);
+    // (acceptsGroupOrder); `teamColor` is the owner's flag colour. `stormCooling` greys the storm button
+    // (StormCooldowns::active).
+    [[nodiscard]] std::optional<ui::GroupPanelModel>
+    groupPanelModel(const sim::World& world, const GroupSelection& selection, std::uint8_t localHand,
+                    std::optional<data::Rgb8> teamColor, bool stormCooling = false);
 
     // The command of a button asked for: Stop halts; a rotation turns by armyRotationSteps (left minus,
     // right plus); the row buttons change the units per row by armyMultiplier (MoreRows, Remake's "Add

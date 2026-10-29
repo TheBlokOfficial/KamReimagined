@@ -115,6 +115,12 @@ namespace kr::game {
             for (const ui::ArmyAction& action : update.army) {
                 if (const auto command = armyCommand(m_selection->group, action)) {
                     session.enqueue(m_options.localHand, *command);
+                    const sim::World& world = session.world();
+                    const sim::Group* group = world.groups().get(m_selection->group);
+                    if (action.kind == ui::ArmyButton::Storm && group != nullptr) {
+                        m_stormCooldowns.start(m_selection->group, world.tickCount(),
+                                               stormRunTicks(world, *group));
+                    }
                 }
             }
         }
@@ -127,7 +133,8 @@ namespace kr::game {
         if (m_selection) {
             const std::uint8_t owner = session.world().groups().get(m_selection->group)->owner;
             model = groupPanelModel(session.world(), *m_selection, m_options.localHand,
-                                    session.playerColor(owner));
+                                    session.playerColor(owner),
+                                    m_stormCooldowns.active(m_selection->group, session.world().tickCount()));
             if (model) {
                 model->ownerName = handOwnerName(owner, m_options.localHand, panel.texts());
             }

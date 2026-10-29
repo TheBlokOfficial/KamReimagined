@@ -51,7 +51,8 @@ namespace kr::ui {
         std::int32_t unitsPerRow = 1;
         // The group belongs to the local hand and takes the player's orders (acceptsGroupOrder).
         bool acceptsOrders = false;
-        // acceptsOrders and the group may storm now (acceptsStorm: a type that may storm, not in a fight).
+        // acceptsOrders and the group may storm now (acceptsStorm: a type that may storm, not in a fight, not
+        // within the run time of the last storm order).
         bool acceptsStorm = false;
     };
 
