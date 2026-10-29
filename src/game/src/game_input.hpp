@@ -44,8 +44,9 @@ namespace kr::game {
         // A raised or lowered vertex near the top edge changes how far the view may go above it.
         void onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept;
 
-        // Drops the selection when its group is gone. Called after the ticks of a frame, so a group that died
-        // in one is not selected while that frame is drawn; update() checks again before it hit-tests.
+        // Drops the selection when its group or house is gone. Called after the ticks of a frame, so a group
+        // that died in one is not selected while that frame is drawn; update() checks again before it
+        // hit-tests.
         void validateSelection(const sim::World& world);
 
         // Reads the events of the frame's ticks (GameSession::frameEvents()), before validateSelection().
@@ -54,7 +55,15 @@ namespace kr::game {
         void onEvents(const sim::World& world, std::span<const sim::WorldEvent> events);
 
         // Selects `selection` as a click would; for a selection that does not come from the map.
-        void select(const GroupSelection& selection) noexcept { m_selection = selection; }
+        void select(const GroupSelection& selection) noexcept {
+            m_selection = selection;
+            m_house = {};
+        }
+        // Selects a house; a house and a group are never selected together.
+        void selectHouse(sim::EntityId<sim::House> house) noexcept {
+            m_house = house;
+            m_selection.reset();
+        }
 
         // Once per simulated tick, before World::tick(): the command the world's input yields, if any.
         [[nodiscard]] std::optional<sim::Command> commandForTick() noexcept {
@@ -70,6 +79,9 @@ namespace kr::game {
         // when none, and again once the group dies. Presentation state outside World, read by the panel and
         // the march orders (ADR-0010 pkt 2).
         [[nodiscard]] const std::optional<GroupSelection>& selection() const noexcept { return m_selection; }
+        // The house the player selected (a left click on one of the local hand's houses with no unit under
+        // the pointer), shown on the house page; empty when none, and again once the house is destroyed.
+        [[nodiscard]] sim::EntityId<sim::House> houseSelection() const noexcept { return m_house; }
         // The pointer is over a unit of the local hand in the map and nothing holds the mouse: the Info
         // cursor.
         [[nodiscard]] bool overOwnUnit() const noexcept { return m_overOwnUnit; }
@@ -92,7 +104,8 @@ namespace kr::game {
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
                               bool mouseCaptured, const std::optional<ScreenPointer>& screen);
 
-        // Clicking: select the group of a hit warrior of the local hand; the hover cursor follows the hit.
+        // Clicking: select the group of a hit warrior of the local hand, else the local hand's house on the
+        // tile under the pointer; the hover cursor follows the hit.
         void updateSelection(const platform::Input& input, const MapRect& map, const GameSession& session);
         // Right button: the march of the selected group with the choice of its direction; the order it ends
         // with is enqueued at once (ADR-0010 pkt 2). Released over an enemy unit or house instead, the group
@@ -113,6 +126,7 @@ namespace kr::game {
         TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
+        sim::EntityId<sim::House> m_house;
         bool m_overOwnUnit = false;
         bool m_overEnemy = false;
         // The right button went down in the map with nothing holding the mouse, so its release may order an

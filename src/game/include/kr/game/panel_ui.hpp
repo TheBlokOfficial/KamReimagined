@@ -5,6 +5,7 @@
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/ui/army_panel.hpp>
+#include <kr/ui/house_panel.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
@@ -52,6 +53,10 @@ namespace kr::game {
         // against.
         void showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds);
 
+        // Shows the house page for `model`, or hides it for none. A model hides the group page: at most one
+        // of the two is shown. Call after showGroup(), which keeps the flag's clock.
+        void showHouse(const ui::HousePanelModel* model);
+
         // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing and
         // the hint bar stays empty (the hover highlight stays).
         [[nodiscard]] PanelUpdate update(const platform::Input& input, bool armyKeys = true);
@@ -73,6 +78,7 @@ namespace kr::game {
         ui::UiTree m_tree;
         data::LocalizedTexts m_texts;
         ui::ArmyPanel m_army;
+        ui::HousePanel m_house;
         std::optional<ui::GroupPanelModel> m_group;
         float m_flagClock = 0.0F; // seconds since the last flag frame
         std::int32_t m_flagFrame = 0;
