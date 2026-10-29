@@ -95,8 +95,8 @@ namespace kr::sim {
         if (auto* order = std::get_if<MemberOrderTask>(&unit.task)) {
             order->attackingUnit = enemyId;
             // combat.md E14: a warrior ends a house attack (the group gives it again); after a civilian the
-            // attack resumes with its march, due at once.
-            if (order->current == MemberOrder::AttackHouse) {
+            // attack resumes with its march, due at once. Shooters ignore enemies during the attack.
+            if (order->current == MemberOrder::AttackHouse && !isRangedUnit(*this, unit)) {
                 const auto index = static_cast<std::size_t>(victim->type);
                 const auto& types = m_unitDefinitions.types.types;
                 if (index < types.size() && types[index].kind == data::UnitKind::Warrior) {
