@@ -39,14 +39,6 @@ namespace kr::sim {
         data::AlternativeRules alternative;
     };
 
-    // The tile reserved for a formation slot no member can reach (ADR-0012 pkt 6).
-    struct SlotReservation {
-        std::uint16_t slot = 0; // index into Group::members
-        TilePos tile;           // a tile of the map
-
-        friend bool operator==(const SlotReservation&, const SlotReservation&) = default;
-    };
-
     // A troop of warriors under one flag (ADR-0008 point 2). Enters the world only through
     // World::insertGroup, which keeps every member's Unit::group pointing back here.
     struct Group {
@@ -72,13 +64,6 @@ namespace kr::sim {
         GroupOrderKind orderKind = GroupOrderKind::None;
         std::uint16_t pushbackCount = 0; // formation corrections of the current order, saturating
         bool manualFormation = false;    // the player changed the formation
-        // ADR-0012 pkt 6, with `inexactTargets`: the tile reserved at the order for each slot off the map,
-        // impassable or outside the leader's WalkConnect area, by ascending slot. The member of such a slot
-        // walks there, corrections included. Cleared by every order; empty in Standard. A future change of
-        // the members (death, split, join) must clear it too, as the slots shift.
-        std::vector<SlotReservation> reservations;
-        // ADR-0012 pkt 11: corrections the leader got past pushbackLimit() in the current order.
-        std::uint8_t leaderCorrections = 0;
         // ADR-0012 pkt 10, with `lanes`: the leader's route at the walk order, from laneStart (its node then)
         // as WalkAction::route codes, and for each slot the offset of its member's node from the leader's
         // then. A member's lane is the route moved by its slot's offset. Cleared by every order; empty for a
@@ -138,21 +123,6 @@ namespace kr::sim {
             ar.check(self.orderKind <= GroupOrderKind::Halt);
             ar.value(self.pushbackCount);
             ar.value(self.manualFormation);
-            // World checks that each reserved tile is on the map.
-            auto reserved = static_cast<std::uint32_t>(self.reservations.size());
-            ar.count(reserved, kMaxMembers);
-            if constexpr (Ar::kLoading) {
-                self.reservations.resize(reserved);
-            }
-            std::uint32_t nextSlot = 0;
-            for (auto& reservation : self.reservations) {
-                ar.value(reservation.slot);
-                ar.value(reservation.tile.x);
-                ar.value(reservation.tile.y);
-                ar.check(reservation.slot >= nextSlot && reservation.slot < self.members.size());
-                nextSlot = std::uint32_t{reservation.slot} + 1;
-            }
-            ar.value(self.leaderCorrections);
             // World checks that the route stays on the map.
             ar.value(self.laneStart.x);
             ar.value(self.laneStart.y);

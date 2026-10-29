@@ -93,7 +93,7 @@ namespace kr::sim {
     // `route` moved by its offset.
     struct LaneMask {
         const TileMask* route = nullptr; // the leader's route widened by the lane width
-        const TileMask* fixed = nullptr; // free for every member: around the order tile, reserved tiles
+        const TileMask* fixed = nullptr; // free for every member: around the order tile
         TilePos offset;                  // of the member's lane from the leader's route
         bool corridor = false;           // the leader's route as wide is free too
 

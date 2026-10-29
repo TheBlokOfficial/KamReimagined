@@ -81,17 +81,6 @@ namespace kr::sim {
             return {group.orderTile.x + offset.x, group.orderTile.y + offset.y};
         }
 
-        // The tile reserved for slot `index` (ADR-0012 pkt 6); none without a reservation.
-        [[nodiscard]] std::optional<TilePos> reservedTile(const Group& group, std::size_t index) noexcept {
-            const auto found = std::ranges::lower_bound(
-                group.reservations, index, {},
-                [](const SlotReservation& reservation) { return std::size_t{reservation.slot}; });
-            if (found == group.reservations.end() || found->slot != index) {
-                return std::nullopt;
-            }
-            return found->tile;
-        }
-
         // ADR-0012 pkt 9 (R4): after a turn of a standing group its members walk off row by row, from the
         // leader's row back, `gap` ticks apart from `firstTick`, the tick the group phase first takes the
         // order. A member's row is its depth behind the order tile along the old direction `before`, a
@@ -310,10 +299,9 @@ namespace kr::sim {
         group.orderKind = kind;
         group.orderTileSet = false;
         group.targetHouse = house;
-        // Reservations, lanes and targets belong to one order; every member makes for the house on its own.
+        // Lanes and targets belong to one order; every member makes for the house on its own.
         group.targetUnit = {};
         group.targetGroup = {};
-        group.reservations.clear();
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
@@ -361,7 +349,6 @@ namespace kr::sim {
         group->targetUnit = {};
         group->targetGroup = {};
         group->targetHouse = {};
-        group->reservations.clear();
         group->laneStart = {};
         group->laneRoute.clear();
         group->laneOffsets.clear();
@@ -489,11 +476,10 @@ namespace kr::sim {
         group.orderTile = tile;
         group.orderFacing = true;
         group.orderTileSet = true;
-        // Reservations, lanes and targets belong to one order.
+        // Lanes and targets belong to one order.
         group.targetUnit = {};
         group.targetGroup = {};
         group.targetHouse = {};
-        group.reservations.clear();
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
@@ -508,7 +494,6 @@ namespace kr::sim {
         }
         group.order = GroupOrder::WalkTo;
         group.pushbackCount = 0;
-        group.leaderCorrections = 0;
         const EffectiveGroupRules rules = groupRules();
         const std::vector<TilePos> slots = assignGroupSlots(group, rules);
         if (rules.alternative.lanes) {
@@ -531,13 +516,6 @@ namespace kr::sim {
             positions.push_back(unit == nullptr ? TilePos{} : unit->logicalTile());
             slots.push_back(slotOf(group, i));
         }
-        if (rules.alternative.inexactTargets) {
-            // The assignment weighs the walk to the reserved tile, where the member of the slot goes.
-            reserveSlotTiles(group, slots);
-            for (const SlotReservation& reservation : group.reservations) {
-                slots[reservation.slot] = reservation.tile;
-            }
-        }
         const std::vector<std::int32_t> assigned = assignMembersToSlots(
             positions, slots, std::int32_t{rules.group.exactAssignmentMax}, rules.group.greedySwapPasses);
         std::vector<EntityId<Unit>> reordered;
@@ -550,68 +528,13 @@ namespace kr::sim {
     }
 
     void World::groupMembersChanged(Group& group) {
-        group.reservations.clear();
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
     }
 
-    // ADR-0012 pkt 6 (P2): slot by slot, a slot the leader cannot reach (off the map, impassable or outside
-    // the leader's WalkConnect area) gets the first tile of the closestTile spiral around it that is
-    // passable, in the leader's area, free of units from outside the group, not a slot the leader can reach
-    // and not reserved before. The leader's area, not the member's as in orderMember: the reservation is
-    // made before the members are assigned to slots.
-    void World::reserveSlotTiles(Group& group, std::span<const TilePos> slots) const {
-        const Unit* leader = m_units.get(group.members.front());
-        if (leader == nullptr) {
-            return;
-        }
-        const Passability passability = passabilityOf(leader->type);
-        const auto area = m_passability.walkConnectAt(leader->next.x, leader->next.y, passability);
-        const auto reachable = [&](TilePos tile) {
-            return m_terrain.containsTile(tile.x, tile.y) &&
-                   m_passability.passable(tile.x, tile.y, passability) &&
-                   m_passability.walkConnectAt(tile.x, tile.y, passability) == area;
-        };
-        const auto indexOf = [&](TilePos tile) {
-            return static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y));
-        };
-        // Sorted tile indices no reservation may take, and the occupancy codes of the members.
-        std::vector<std::uint32_t> taken;
-        for (const TilePos slot : slots) {
-            if (reachable(slot)) {
-                taken.push_back(indexOf(slot));
-            }
-        }
-        std::ranges::sort(taken);
-        std::vector<std::uint32_t> ours;
-        ours.reserve(group.members.size());
-        for (const EntityId<Unit> member : group.members) {
-            ours.push_back(member.slot + 1);
-        }
-        std::ranges::sort(ours);
-        for (std::size_t i = 0; i < slots.size(); ++i) {
-            if (reachable(slots[i])) {
-                continue;
-            }
-            const auto suits = [&](TilePos tile) {
-                const std::uint32_t occupant = m_occupancy.occupantAt(tile);
-                return reachable(tile) && !std::ranges::binary_search(taken, indexOf(tile)) &&
-                       (occupant == 0 || std::ranges::binary_search(ours, occupant));
-            };
-            const std::optional<TilePos> place = findPlace(slots[i], m_terrain.width(), m_terrain.height(),
-                                                           suits, m_unitDefinitions.walk.closestTileDepth);
-            if (place) {
-                const std::uint32_t index = indexOf(*place);
-                taken.insert(std::ranges::upper_bound(taken, index), index);
-                group.reservations.push_back({.slot = static_cast<std::uint16_t>(i), .tile = *place});
-            }
-        }
-    }
-
     // KaM Remake GetMemberLocExact: the slot is exact when it is on the map, passable for the member and in
-    // the WalkConnect area the member walks from; a unit on it does not matter. An inexact slot with a
-    // reservation sends the member to the reserved tile, still inexact.
+    // the WalkConnect area the member walks from; a unit on it does not matter.
     void World::orderMember(const Group& group, std::size_t index, bool correction, bool forced) {
         Unit* unit = m_units.get(group.members[index]);
         if (unit == nullptr) {
@@ -625,9 +548,8 @@ namespace kr::sim {
                            m_passability.passable(slot.x, slot.y, passability) &&
                            m_passability.walkConnectAt(slot.x, slot.y, passability) ==
                                m_passability.walkConnectAt(unit->next.x, unit->next.y, passability);
-        const TilePos target = exact ? slot : reservedTile(group, index).value_or(slot);
         unit->task = MemberOrderTask{.pending = PendingOrder::Walk,
-                                     .orderTile = target,
+                                     .orderTile = slot,
                                      .exact = exact,
                                      .faceDir = group.direction,
                                      .departTick = departTick,
@@ -918,16 +840,8 @@ namespace kr::sim {
             // Per member, as in KaM Remake: a correction earlier in this check can already exhaust the limit.
             const bool limitReached = group.pushbackCount > limit;
             const bool idle = isIdle(*unit);
-            bool done = isOrderDone(*unit);
-            // ADR-0012 pkt 11: a leader with a target it can reach, its exact slot or the tile reserved for
-            // it, is done only there, and past the limit gets up to leaderExtraCorrections more corrections.
-            const auto* task = std::get_if<MemberOrderTask>(&unit->task);
-            const bool finishing = i == 0 && effective.alternative.leaderFinish && task != nullptr &&
-                                   (task->exact || reservedTile(group, 0) == task->orderTile);
-            done = done && (!finishing || unit->tile == task->orderTile);
-            const bool extra = finishing && !done && limitReached &&
-                               group.leaderCorrections < effective.alternative.leaderExtraCorrections;
-            executed = executed && idle && (done || (limitReached && !extra));
+            const bool done = isOrderDone(*unit);
+            executed = executed && idle && (done || limitReached);
             if (done) {
                 // Each member turns as soon as it stands on its slot, without waiting for the rest.
                 const auto* order = std::get_if<MemberOrderTask>(&unit->task);
@@ -945,9 +859,6 @@ namespace kr::sim {
                 if (group.pushbackCount < std::numeric_limits<std::uint16_t>::max()) {
                     ++group.pushbackCount;
                 }
-            } else if (extra && idle) {
-                orderMember(group, i, true);
-                ++group.leaderCorrections;
             }
         }
         if (!executed) {

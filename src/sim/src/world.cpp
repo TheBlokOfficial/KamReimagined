@@ -132,11 +132,6 @@ namespace kr::sim {
                 valid = valid && group.owner < kMaxPlayers &&
                         (!group.members.empty() || !groups.isAlive(id)) &&
                         terrain.containsVertex(group.orderTile.x, group.orderTile.y) &&
-                        std::ranges::all_of(
-                            group.reservations,
-                            [&](const SlotReservation& reservation) {
-                                return terrain.containsTile(reservation.tile.x, reservation.tile.y);
-                            }) &&
                         laneOnMap(terrain, group) &&
                         // A target may have died since; its slot still exists.
                         (group.targetUnit.empty() || group.targetUnit.slot < units.slotCount()) &&
@@ -285,8 +280,6 @@ namespace kr::sim {
                                                          .orderKind = GroupOrderKind::None,
                                                          .pushbackCount = 0,
                                                          .manualFormation = false,
-                                                         .reservations = {},
-                                                         .leaderCorrections = 0,
                                                          .laneStart = {},
                                                          .laneRoute = {},
                                                          .laneOffsets = {},

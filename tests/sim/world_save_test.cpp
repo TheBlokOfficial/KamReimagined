@@ -73,18 +73,13 @@ namespace {
                              .greedySwapPasses = 4};
         definitions.animal = {
             .initialStay = 10, .turnRange = 10, .sideWeight = 6, .otherWeight = 1, .stuckTicks = 200};
-        definitions.alternative = {.orderDoneEvery = 3,
-                                   .laneOffPenalty = 40,
+        definitions.alternative = {.laneOffPenalty = 40,
                                    .laneWidth = 0,
                                    .leaderSwapAfter = 20,
                                    .rowDepartGap = 4,
-                                   .leaderExtraCorrections = 10,
-                                   .swapStanding = true,
                                    .shieldLeader = true,
                                    .rowDepart = true,
-                                   .lanes = true,
-                                   .inexactTargets = true,
-                                   .leaderFinish = true};
+                                   .lanes = true};
         return definitions;
     }
 
@@ -197,7 +192,8 @@ namespace {
         SaveVersion{15, 0xEDE3'4944'F687'CB39ULL}, // Group AttackHouse, targetHouse (ADR-0011 pkt 13)
         SaveVersion{16, 0x3B8C'9CF6'A271'4E25ULL}, // member's house attack: current, targetHouse, phase, tick
         SaveVersion{17, 0xCE24'06F3'37EC'48F4ULL}, // StormAction, Storm orders, stormDelay, faceAny (pkt 14)
-        SaveVersion{18, 0xF0E1'B0B9'5205'1A86ULL}, // Standard2 only: no movement mode, no flow state
+        SaveVersion{18,
+                    0x78EA'683A'3CAA'EE13ULL}, // Standard2 only: no movement mode, flow state, reservations
     };
 }
 
