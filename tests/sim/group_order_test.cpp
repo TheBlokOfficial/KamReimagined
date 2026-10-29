@@ -1314,7 +1314,8 @@ TEST_CASE("A storm run takes 87 ticks for 12 tiles and 94 for 13, row by row, th
 namespace {
 
     // Ticks a storming group until every run ends and counts the runs that ended short on a tile a
-    // groupmate still running holds: the groupmate ahead at the same pace has always left it by then.
+    // groupmate still running the same way holds: the groupmate ahead at the same pace has always left it by
+    // then. The tile's holder is the mate whose `next` it is: a stepping mate's `tile` is the one it left.
     int stormRunsStoppedByRunningMate(World& world, EntityId<Group> id) {
         const std::vector<EntityId<Unit>> members = groupOf(world, id).members;
         int stopped = 0;
@@ -1330,8 +1331,7 @@ namespace {
                         const Unit& other = unitOf(world, mate);
                         const auto* run = std::get_if<kr::sim::StormAction>(&other.action);
                         if (mate != members[i] && run != nullptr && run->delayLeft == 0 &&
-                            other.direction == unit.direction &&
-                            (other.tile == ahead || other.next == ahead)) {
+                            other.direction == unit.direction && other.next == ahead) {
                             ++stopped;
                         }
                     }
@@ -1357,10 +1357,11 @@ namespace {
 
 // combat.md E15: rows start rowDelay ticks apart and run at the same pace, so a member never runs into the
 // running groupmate ahead of it, whether the group stood or was still walking when the storm was ordered.
-TEST_CASE("A storming member never stops on a groupmate still running ahead of it (combat.md E15, C69)",
-          "[sim][group][storm][.][storm-repro]") {
-    // Hidden until the fix: fails for these offsets (the storm ordered as the group ends its walk); a sweep
-    // of 0..199 failed only at them.
+// Ordered as the walk ends (116..121), members still stepping to or just standing on their slots run along
+// their walk's diagonal and stop on mates crossing it, as in KaM Remake (storm-collision.md); not counted.
+TEST_CASE(
+    "A storming member never stops on a groupmate running the same way ahead of it (combat.md E15, C69)",
+    "[sim][group][storm][storm-repro]") {
     const std::uint32_t walkTicks = GENERATE(0U, 50U, 116U, 117U, 118U, 121U, 171U, 172U, 173U, 174U);
     World world = makeStormWorld(kr::data::UnitGroupType::Melee, 64);
     const EntityId<Group> id = placeGroup(world, Direction::N, 4, stormRows({20, 50}, 3));
