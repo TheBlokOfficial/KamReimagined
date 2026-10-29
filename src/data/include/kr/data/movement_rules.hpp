@@ -82,6 +82,18 @@ namespace kr::data {
         std::uint16_t turnStay = 0;             // 1..10000 ticks of Stay after the turn at the target
         std::uint8_t exactAssignmentMax = 0;    // 0..64 members solved exactly; above, greedily
         std::uint8_t greedySwapPasses = 0;      // 0..255
+        // Members follow lanes along the leader's route: entering a tile off the member's lane costs
+        // laneOffPenalty more, except within laneWidth tiles of the lane.
+        bool lanes = false;
+        std::uint16_t laneOffPenalty = 0; // 0..10000
+        std::uint8_t laneWidth = 0;       // 0..255 tiles (Chebyshev)
+        // Members of its own group do not push the leader standing on its slot; one blocked by it for
+        // leaderSwapAfter ticks swaps with it instead.
+        bool shieldLeader = false;
+        std::uint16_t leaderSwapAfter = 0; // 0..1000 wait count
+        // A standing group turned by 90..270 degrees departs row by row, rowDepartGap ticks apart.
+        bool rowDepart = false;
+        std::uint8_t rowDepartGap = 0; // 1..255 ticks
     };
 
     struct AnimalRules {
@@ -90,19 +102,6 @@ namespace kr::data {
         std::uint8_t sideWeight = 0;   // 0..255: weight of a +-45 degree turn
         std::uint8_t otherWeight = 0;  // 0..255: weight of every other direction; side + other > 0
         std::uint16_t stuckTicks = 0;  // 1..60000: blocked longer than this, the animal dies
-    };
-
-    // The alternative movement mode (ADR-0012 pkt 4, deviation #25): its numbers and one switch per element,
-    // so a measurement can leave an element out and a regression can switch it off without a build. The
-    // simulation reads it only through sim::World::groupRules().
-    struct AlternativeRules {
-        std::uint16_t laneOffPenalty = 0;  // 0..10000: path cost of entering a tile off the lane
-        std::uint8_t laneWidth = 0;        // 0..255 tiles (Chebyshev) around the lane without it
-        std::uint16_t leaderSwapAfter = 0; // 0..1000: wait count before a member swaps with its leader
-        std::uint8_t rowDepartGap = 0;     // 1..255 ticks between the departures of two rows
-        bool shieldLeader = false;         // pkt 8: own members do not push the leader on its slot
-        bool rowDepart = false;            // pkt 9: rows depart one by one on a turn
-        bool lanes = false;                // pkt 10: members follow lanes along the leader's route
     };
 
     struct MovementRules {
@@ -114,7 +113,6 @@ namespace kr::data {
         WalkRules walk;
         GroupRules group;
         AnimalRules animal;
-        AlternativeRules alternative;
     };
 
     struct MovementRulesResult {

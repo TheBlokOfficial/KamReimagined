@@ -73,13 +73,6 @@ namespace {
                              .greedySwapPasses = 4};
         definitions.animal = {
             .initialStay = 10, .turnRange = 10, .sideWeight = 6, .otherWeight = 1, .stuckTicks = 200};
-        definitions.alternative = {.laneOffPenalty = 40,
-                                   .laneWidth = 0,
-                                   .leaderSwapAfter = 20,
-                                   .rowDepartGap = 4,
-                                   .shieldLeader = true,
-                                   .rowDepart = true,
-                                   .lanes = true};
         return definitions;
     }
 

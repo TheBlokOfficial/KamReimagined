@@ -20,16 +20,14 @@
     "pushbackExponent100": 107,
     "turnStay": 50,
     "exactAssignmentMax": 25,
-    "greedySwapPasses": 4
-  },
-  "animal": {"initialStay": 10, "turnRange": 10, "sideWeight": 6, "otherWeight": 1, "stuckTicks": 200},
-  "alternative": {
+    "greedySwapPasses": 4,
+    "lanes": false,
     "laneOffPenalty": 40,
     "laneWidth": 0,
+    "shieldLeader": false,
     "leaderSwapAfter": 20,
-    "rowDepartGap": 4,
-    "shieldLeader": true,
-    "rowDepart": true,
-    "lanes": false
-  }
+    "rowDepart": false,
+    "rowDepartGap": 4
+  },
+  "animal": {"initialStay": 10, "turnRange": 10, "sideWeight": 6, "otherWeight": 1, "stuckTicks": 200}
 }

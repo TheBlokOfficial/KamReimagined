@@ -134,7 +134,7 @@ namespace kr::sim {
                                           .passability = passabilityOf(unit.type),
                                           .avoidLocked = avoidLocked,
                                           .lane = laneMaskFor(unit),
-                                          .offLane = groupRules().alternative.laneOffPenalty});
+                                          .offLane = m_unitDefinitions.group.laneOffPenalty});
         if (!route || route->steps.size() > WalkAction::kMaxRouteLength) {
             return std::nullopt;
         }

@@ -96,9 +96,6 @@ namespace kr::sim {
         // Number of completed ticks; ticks are numbered from 1, so this is also the number of the last tick.
         [[nodiscard]] std::uint32_t tickCount() const noexcept { return m_tick; }
         [[nodiscard]] std::uint64_t seed() const noexcept { return m_seed; }
-        // The group rules in force (ADR-0012 pkt 4): every reader of group rules goes through here, never
-        // through UnitDefinitions::group or ::alternative.
-        [[nodiscard]] EffectiveGroupRules groupRules() const noexcept;
 
         [[nodiscard]] const Terrain& terrain() const noexcept { return m_terrain; }
         [[nodiscard]] TerrainView terrainView() const noexcept { return m_terrain.view(); }
@@ -189,7 +186,7 @@ namespace kr::sim {
         // on `tile`; the others are reassigned to the slots nearest them (assignMembersToSlots). A member
         // takes its order in the group phase of the next tick() (or this one's, before it) and walks in the
         // same tick; a slot off the map, impassable or in another WalkConnect area sends the member to the
-        // closest free tile around it (closestTile). Every groupRules().group.orderDoneEvery ticks from
+        // closest free tile around it (closestTile). Every UnitDefinitions::group.orderDoneEvery ticks from
         // bornTick the group turns arrived members to the direction, sends idle stragglers back to their
         // slots (at most pushbackLimit() times per order) and ends the order once all are idle and done.
         // Returns false and changes nothing for a group that is not alive or a `tile` that is not a vertex of
@@ -392,14 +389,14 @@ namespace kr::sim {
         [[nodiscard]] bool rangedStationReaches(TilePos station, const Unit& target) const noexcept;
         // Reorders group.members onto the slots of the order and returns the target of each slot, weighing
         // each member's logicalTile(). The leader keeps slot 0.
-        std::vector<TilePos> assignGroupSlots(Group& group, const EffectiveGroupRules& rules);
+        std::vector<TilePos> assignGroupSlots(Group& group, const data::GroupRules& rules);
         // To be called by every change of group.members (death, split, join) once members[0] is the leader.
         // Clears the lanes, as the slots shift.
         void groupMembersChanged(Group& group);
         // Gives member `index` the walk to its formation slot. A `correction` keeps the departure tick of
-        // the member's previous order (ADR-0012 pkt 9); a new order starts without one.
+        // the member's previous order (group rule rowDepart); a new order starts without one.
         void orderMember(const Group& group, std::size_t index, bool correction = false, bool forced = true);
-        // ADR-0012 pkt 10 (group_lanes.cpp): fills the group's lanes from the leader's route to
+        // Group rule `lanes` (group_lanes.cpp): fills the group's lanes from the leader's route to
         // `leaderTarget`, the target of slot 0. Called after the members are assigned to slots.
         void planGroupLanes(Group& group, TilePos leaderTarget);
         // The tiles free of the off-lane cost for a route of `unit`, in m_laneMask over m_laneCache; none
@@ -430,8 +427,7 @@ namespace kr::sim {
         // is the update's Combat stream, for the interactions.
         [[nodiscard]] bool updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk,
                                       core::RandomStream& combat);
-        // Without `enterVertex` a diagonal step leaves its vertex to updateUnit's step-0 branch (ADR-0013 pkt
-        // 8).
+        // Without `enterVertex` a diagonal step leaves its vertex to updateUnit's step-0 branch.
         void startStep(EntityId<Unit> id, Unit& unit, Direction direction, std::uint16_t ticks,
                        bool enterVertex = true) noexcept;
         void stand(Unit& unit) const noexcept;
@@ -572,9 +568,10 @@ namespace kr::sim {
         // Work buffers only: a route never depends on an earlier search.
         Pathfinder m_pathfinder;
         LaneMask m_laneMask;
-        // ADR-0012 pkt 10: the group-wide lane masks with the group state they were built from. laneMaskFor()
-        // rebuilds them whenever that state differs, so the members of one order share one build and a route
-        // is the same whether they are warm or not (after a load, or with another group's order between).
+        // Group rule `lanes`: the group-wide lane masks with the group state they were built from.
+        // laneMaskFor() rebuilds them whenever that state differs, so the members of one order share one
+        // build and a route is the same whether they are warm or not (after a load, or with another group's
+        // order between).
         struct LaneCache {
             bool built = false;
             TilePos laneStart;

@@ -39,7 +39,8 @@ namespace kr::sim {
         data::PathCostRules pathCost;
         // movement.json `walk` (ADR-0009 pkt 6). The zero default (no data) finds no closest tile.
         data::WalkRules walk;
-        // movement.json `group` (ADR-0009 pkt 6). The zero default (no data) never ends a group order.
+        // movement.json `group` (ADR-0009 pkt 6). The zero default (no data) never ends a group order and
+        // switches every optional group rule off.
         data::GroupRules group;
         // movement.json `interaction` (ADR-0009 pkt 3). The zero default (no data) tries every solution at
         // once.
@@ -49,8 +50,6 @@ namespace kr::sim {
         data::OutOfTheWayRules outOfTheWay;
         // movement.json `jam` (ADR-0009 pkt 3). The zero default (no data) keeps every JamMeter at 0.
         data::JamRules jam;
-        // movement.json `alternative` (ADR-0012 pkt 4); World::groupRules() switches it off.
-        data::AlternativeRules alternative;
         // combat.json (ADR-0011 pkt 17). The zero default (no data) regenerates no hit points.
         data::CombatRules combat;
         // unit.dat work and die animation lengths by type id (ADR-0011 pkt 10). A type without an entry, or

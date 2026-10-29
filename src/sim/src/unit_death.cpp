@@ -163,7 +163,7 @@ namespace kr::sim {
             orderRepeat(*group, false);
         } else {
             groupMembersChanged(*group);
-            static_cast<void>(assignGroupSlots(*group, groupRules()));
+            static_cast<void>(assignGroupSlots(*group, m_unitDefinitions.group));
         }
     }
 

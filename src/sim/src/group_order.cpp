@@ -139,10 +139,6 @@ namespace kr::sim {
         return static_cast<std::uint16_t>(std::min(rounded, kCap));
     }
 
-    EffectiveGroupRules World::groupRules() const noexcept {
-        return EffectiveGroupRules{.group = m_unitDefinitions.group, .alternative = {}};
-    }
-
     bool World::orderGroupWalk(EntityId<Group> id, TilePos tile, std::optional<Direction> direction,
                                OrderSource source) {
         Group* group = m_groups.get(id);
@@ -213,11 +209,10 @@ namespace kr::sim {
         const GroupOrderKind kind =
             group->order == GroupOrder::None ? GroupOrderKind::Halt : group->orderKind;
         issueGroupWalk(*group, group->orderTile, std::nullopt, kind);
-        // ADR-0012 pkt 9 (R4): only a standing group turned by 90..270 degrees; a walking one turns as is.
-        const data::AlternativeRules alternative = groupRules().alternative;
-        if (alternative.rowDepart && standing && steps >= 2 && steps <= 6 &&
-            group->order == GroupOrder::WalkTo) {
-            planRowDeparture(*group, m_units, before, m_tick + 1, alternative.rowDepartGap);
+        // Group rule rowDepart: only a standing group turned by 90..270 degrees; a walking one turns as is.
+        const data::GroupRules& rules = m_unitDefinitions.group;
+        if (rules.rowDepart && standing && steps >= 2 && steps <= 6 && group->order == GroupOrder::WalkTo) {
+            planRowDeparture(*group, m_units, before, m_tick + 1, rules.rowDepartGap);
         }
         return true;
     }
@@ -494,9 +489,9 @@ namespace kr::sim {
         }
         group.order = GroupOrder::WalkTo;
         group.pushbackCount = 0;
-        const EffectiveGroupRules rules = groupRules();
+        const data::GroupRules& rules = m_unitDefinitions.group;
         const std::vector<TilePos> slots = assignGroupSlots(group, rules);
-        if (rules.alternative.lanes) {
+        if (rules.lanes) {
             planGroupLanes(group, slots.front());
         }
         for (std::size_t i = 0; i < group.members.size(); ++i) {
@@ -504,7 +499,7 @@ namespace kr::sim {
         }
     }
 
-    std::vector<TilePos> World::assignGroupSlots(Group& group, const EffectiveGroupRules& rules) {
+    std::vector<TilePos> World::assignGroupSlots(Group& group, const data::GroupRules& rules) {
         // Members from the tile they count as standing on (KaM Remake's Position, not the route's start) to
         // the slots nearest them.
         std::vector<TilePos> positions;
@@ -517,7 +512,7 @@ namespace kr::sim {
             slots.push_back(slotOf(group, i));
         }
         const std::vector<std::int32_t> assigned = assignMembersToSlots(
-            positions, slots, std::int32_t{rules.group.exactAssignmentMax}, rules.group.greedySwapPasses);
+            positions, slots, std::int32_t{rules.exactAssignmentMax}, rules.greedySwapPasses);
         std::vector<EntityId<Unit>> reordered;
         reordered.reserve(group.members.size());
         for (const std::int32_t member : assigned) {
@@ -660,9 +655,8 @@ namespace kr::sim {
 
     // Before the units (ADR-0009 pkt 4), so a member takes an order and walks in the same tick.
     void World::updateGroups() {
-        const EffectiveGroupRules rules = groupRules();
-        const std::uint32_t every = rules.group.orderDoneEvery;
-        const std::uint32_t fightEvery = rules.group.fightCheckEvery;
+        const std::uint32_t every = m_unitDefinitions.group.orderDoneEvery;
+        const std::uint32_t fightEvery = m_unitDefinitions.group.fightCheckEvery;
         m_groups.forEachAlive([&](EntityId<Group> id, Group& group) {
             // ADR-0011 pkt 2, phase 4a (KaM Remake UpdateOrderTargets): a dead or dying target is forgotten
             // every tick; the order check turns to its group or ends the order.
@@ -828,8 +822,7 @@ namespace kr::sim {
         if (group.order != GroupOrder::WalkTo) {
             return;
         }
-        const EffectiveGroupRules effective = groupRules();
-        const data::GroupRules& rules = effective.group;
+        const data::GroupRules& rules = m_unitDefinitions.group;
         const std::uint16_t limit = pushbackLimit(static_cast<std::uint32_t>(group.members.size()), rules);
         bool executed = true;
         for (std::size_t i = 0; i < group.members.size(); ++i) {

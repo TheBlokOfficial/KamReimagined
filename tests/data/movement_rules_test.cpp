@@ -86,11 +86,15 @@ TEST_CASE("readMovementRules rejects bad files with a located error", "[data][mo
     CHECK(errorOf(R"("waiting": 40)", R"("waiting": 40.5)") == "'waiting' must be an integer in 0..1000");
     CHECK(errorOf(R"(, "stuckTicks": 200)", "") == "missing key 'stuckTicks'");
 
-    // ADR-0012 pkt 4: every key of `alternative` is required, flags are booleans.
-    CHECK(errorOf(R"("rowDepart": true,)", "") == "missing key 'rowDepart'");
-    CHECK(errorOf(R"("rowDepartGap": 4,)", "") == "missing key 'rowDepartGap'");
+    // The group rule switches are required booleans next to their numbers.
+    CHECK(errorOf(R"("rowDepart": false,)", "") == "missing key 'rowDepart'");
     CHECK(errorOf(R"("lanes": false)", R"("lanes": 0)") == "'lanes' must be true or false");
-    CHECK(errorOf(R"("rowDepart": true,)", R"("rowDepart": true, "extra": true,)") == "unknown key 'extra'");
+    CHECK(errorOf(R"("rowDepartGap": 4)", R"("rowDepartGap": 0)") ==
+          "'rowDepartGap' must be an integer in 1..255");
+    CHECK(errorOf(R"("leaderSwapAfter": 20)", R"("leaderSwapAfter": 1001)") ==
+          "'leaderSwapAfter' must be an integer in 0..1000");
+    CHECK(errorOf(R"("shieldLeader": false,)", R"("shieldLeader": false, "extra": true,)") ==
+          "unknown key 'extra'");
 
     const auto missing = kr::data::readMovementRules("no/such/movement.json");
     CHECK(missing.error.toString() == "no/such/movement.json: cannot read the file");
