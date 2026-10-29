@@ -594,13 +594,14 @@ namespace kr::sim {
             return;
         }
         // combat.md E15: a member already storming ignores the new storm; else a walk is given up as for a
-        // house attack and the run starts, with its stamina drawn once the action lets go.
+        // house attack, but a pushed one too (KaM Remake), and the run starts, with its stamina drawn once
+        // the action lets go.
         if (order->pending == PendingOrder::Storm) {
             if (std::holds_alternative<StormAction>(unit.action)) {
                 order->pending = PendingOrder::None;
                 return;
             }
-            if (std::holds_alternative<WalkAction>(unit.action) && !abandonWalk(id)) {
+            if (std::holds_alternative<WalkAction>(unit.action) && !abandonWalk(id, true)) {
                 return;
             }
             if (!canInterruptAction(*this, unit, order->forced)) {

@@ -7,15 +7,16 @@
 
 namespace kr::sim {
 
-    bool World::abandonWalk(EntityId<Unit> id) {
+    bool World::abandonWalk(EntityId<Unit> id, bool evenIfPushed) {
         Unit* unit = m_units.get(id);
         if (unit == nullptr || !m_units.isAlive(id)) {
             return false;
         }
-        // Not while pushed or exchanging, as KaM Remake's CanAbandonInternal; the step it is on stays in
-        // Unit, so the tile reservation and the vertex are released by completeStep as after any step.
+        // Not while exchanging, nor while pushed unless the caller allows it: KaM Remake's house attack
+        // checks both, its storm only the exchange. The step it is on stays in Unit, so the tile reservation
+        // and the vertex are released by completeStep as after any step.
         const auto* walk = std::get_if<WalkAction>(&unit->action);
-        if (walk == nullptr || walk->status == InteractionStatus::Pushed ||
+        if (walk == nullptr || (walk->status == InteractionStatus::Pushed && !evenIfPushed) ||
             (walk->flags & WalkAction::kDoExchange) != 0) {
             return false;
         }

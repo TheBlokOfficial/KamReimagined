@@ -1374,3 +1374,52 @@ TEST_CASE(
     REQUIRE(world.orderGroupStorm(id, OrderSource::Player));
     CHECK(stormRunsStoppedByRunningMate(world, id) == 0);
 }
+
+// KaM Remake gives up a pushed walk for a storm (storm-collision.md, unlike a house attack): the member
+// finishes its pushed step as an abandoned walk, stands on the tile it was pushed to and starts its run there
+// with its row's delay, the same for the same seed.
+TEST_CASE("A pushed member gives up its walk for a storm and runs with its row's delay (combat.md E15)",
+          "[sim][group][storm]") {
+    const auto run = [] {
+        World world = makeStormWorld(kr::data::UnitGroupType::Melee);
+        const EntityId<Group> id = placeGroup(world, Direction::N, 1, {{5, 8}, {5, 9}});
+        const EntityId<Unit> member = groupOf(world, id).members[1];
+        REQUIRE(unitOf(world, member).tile == TilePos{5, 9});
+        const EntityId<Unit> pusher = world.insertUnit(kSoldier, 0, {4, 9}, Direction::E, 100);
+        REQUIRE_FALSE(pusher.empty());
+        const std::array east{Direction::E};
+        REQUIRE(world.walkUnit(pusher, east));
+        std::vector<std::uint64_t> hashes;
+        for (std::uint32_t i = 0; i < 10 && !unitOf(world, member).isStepping(); ++i) {
+            world.tick();
+            hashes.push_back(hashOfState(world));
+        }
+        REQUIRE(unitOf(world, member).isStepping());
+        REQUIRE(std::get<WalkAction>(unitOf(world, member).action).status == InteractionStatus::Pushed);
+        const TilePos aside = unitOf(world, member).next;
+
+        REQUIRE(world.orderGroupStorm(id, OrderSource::Player));
+        REQUIRE(std::get<MemberOrderTask>(unitOf(world, member).task).stormDelay == 5);
+        world.tick();
+        hashes.push_back(hashOfState(world));
+        CHECK(std::holds_alternative<kr::sim::AbandonWalkAction>(unitOf(world, member).action));
+        CHECK(std::get<MemberOrderTask>(unitOf(world, member).task).pending == PendingOrder::Storm);
+        while (unitOf(world, member).tile != aside) {
+            REQUIRE(world.tickCount() < 40);
+            world.tick();
+            hashes.push_back(hashOfState(world));
+        }
+        // The abandoned walk stands in the tick it gets there; the run is taken in the next one, whose unit
+        // phase already counts the first tick of the row's wait.
+        CHECK(std::holds_alternative<StayAction>(unitOf(world, member).action));
+        world.tick();
+        hashes.push_back(hashOfState(world));
+        const auto* storm = std::get_if<kr::sim::StormAction>(&unitOf(world, member).action);
+        REQUIRE(storm != nullptr);
+        CHECK(storm->delayLeft == 4);
+        CHECK(unitOf(world, member).tile == aside);
+        CHECK(std::get<MemberOrderTask>(unitOf(world, member).task).pending == PendingOrder::None);
+        return hashes;
+    };
+    CHECK(run() == run());
+}
