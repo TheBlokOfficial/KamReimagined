@@ -57,7 +57,8 @@ namespace kr::game {
         Scroll6,
         Scroll7,
         Drag,
-        Info, // over a unit of the local hand
+        Info,   // over a unit of the local hand
+        Attack, // over an enemy the selected group can attack
         Count
     };
     inline constexpr std::size_t kCursorKindCount = static_cast<std::size_t>(CursorKind::Count);

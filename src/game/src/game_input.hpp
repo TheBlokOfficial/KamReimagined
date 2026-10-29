@@ -64,6 +64,9 @@ namespace kr::game {
         // The pointer is over a unit of the local hand in the map and nothing holds the mouse: the Info
         // cursor.
         [[nodiscard]] bool overOwnUnit() const noexcept { return m_overOwnUnit; }
+        // The pointer is over an enemy the selected group can attack and nothing holds the mouse: the Attack
+        // cursor.
+        [[nodiscard]] bool overEnemy() const noexcept { return m_overEnemy; }
         [[nodiscard]] GroupMarch& march() noexcept { return m_march; }
         [[nodiscard]] const GroupMarch& march() const noexcept { return m_march; }
 
@@ -83,7 +86,8 @@ namespace kr::game {
         // Clicking: select the group of a hit warrior of the local hand; the hover cursor follows the hit.
         void updateSelection(const platform::Input& input, const MapRect& map, const GameSession& session);
         // Right button: the march of the selected group with the choice of its direction; the order it ends
-        // with is enqueued at once (ADR-0010 pkt 2).
+        // with is enqueued at once (ADR-0010 pkt 2). Released over an enemy unit or house instead, the group
+        // attacks it (ADR-0011 pkt 15).
         void updateMarch(const platform::Input& input, const MapRect& map, bool mouseCaptured,
                          GameSession& session);
 
@@ -101,6 +105,10 @@ namespace kr::game {
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
         bool m_overOwnUnit = false;
+        bool m_overEnemy = false;
+        // The right button went down in the map with nothing holding the mouse, so its release may order an
+        // attack; one that went down on the panel and comes up over an enemy may not.
+        bool m_rightDownInMap = false;
         GroupMarch m_march;
     };
 

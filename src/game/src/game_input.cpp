@@ -1,5 +1,6 @@
 #include "game_input.hpp"
 
+#include <kr/game/group_attack.hpp>
 #include <kr/game/group_panel.hpp>
 #include <kr/game/panel_ui.hpp>
 
@@ -92,6 +93,7 @@ namespace kr::game {
                                 const MapRect& map, bool mouseCaptured, GameSession& session) {
         m_hover = mouseCaptured ? std::nullopt : pickUnderPointer(input.pointer(), terrain, map);
         m_overOwnUnit = false;
+        m_overEnemy = false;
         if (m_options.terrainEditor) {
             m_editor.onFrame(input, m_hover);
             return; // selection is off with the editor (ADR-0010 pkt 5)
@@ -113,9 +115,13 @@ namespace kr::game {
             return;
         }
         const sim::World& world = session.world();
-        const sim::EntityId<sim::Unit> unit =
-            session.unitAt(render::screenToPickPoint(m_camera.terrainCamera(), map.size, *point));
+        const render::PickPoint at = render::screenToPickPoint(m_camera.terrainCamera(), map.size, *point);
+        const sim::EntityId<sim::Unit> unit = session.unitAt(at);
         m_overOwnUnit = isOwnUnit(world, m_options.localHand, unit);
+        const sim::TerrainView terrain = world.terrainView();
+        m_overEnemy = attackTargetAt(world, m_options.localHand, m_selection, unit,
+                                     marchTargetTile(m_hover, at, terrain.width, terrain.height))
+                          .has_value();
         if (input.wasReleased(platform::MouseButton::Left)) {
             if (const auto selected = selectionFor(world, m_options.localHand, unit)) {
                 m_selection = selected;
@@ -127,16 +133,33 @@ namespace kr::game {
                                 GameSession& session) {
         std::optional<MarchPress> press;
         const std::optional<render::ScreenPoint> point = mapPoint(input.pointer(), map);
-        if (point && !mouseCaptured && input.wasPressed(platform::MouseButton::Right)) {
-            const render::PickPoint at =
-                render::screenToPickPoint(m_camera.terrainCamera(), map.size, *point);
-            const sim::TerrainView terrain = session.world().terrainView();
-            press = MarchPress{marchTargetTile(m_hover, at, terrain.width, terrain.height), m_hover,
-                               session.unitAt(at)};
+        const sim::TerrainView terrain = session.world().terrainView();
+        const std::optional<render::PickPoint> at =
+            point ? std::optional(render::screenToPickPoint(m_camera.terrainCamera(), map.size, *point))
+                  : std::nullopt;
+        if (at && !mouseCaptured && input.wasPressed(platform::MouseButton::Right)) {
+            press = MarchPress{marchTargetTile(m_hover, *at, terrain.width, terrain.height), m_hover,
+                               session.unitAt(*at)};
+            m_rightDownInMap = true;
         }
         if (const auto order =
                 m_march.update(input, session.world(), m_options.localHand, m_selection, press)) {
             session.enqueue(m_options.localHand, *order);
+        }
+        // A press that started a direction choice is that march's, to its release, not an attack.
+        if (m_march.active()) {
+            m_rightDownInMap = false;
+        }
+        if (input.wasReleased(platform::MouseButton::Right)) {
+            const bool armed = m_rightDownInMap;
+            m_rightDownInMap = false;
+            if (armed && at && !mouseCaptured) {
+                if (const auto attack =
+                        attackTargetAt(session.world(), m_options.localHand, m_selection, session.unitAt(*at),
+                                       marchTargetTile(m_hover, *at, terrain.width, terrain.height))) {
+                    session.enqueue(m_options.localHand, *attack);
+                }
+            }
         }
     }
 
