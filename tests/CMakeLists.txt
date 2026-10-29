@@ -158,9 +158,12 @@ kr_add_tests(game
         game/mission_units_test.cpp
         game/group_panel_test.cpp
         game/group_panel_spec_test.cpp
+        game/game_input_test.cpp
         game/unit_pick_test.cpp
         game/projectile_sprites_test.cpp
         game/unit_sprites_test.cpp)
+# game_input_test.cpp drives GameInput, which has no public header.
+target_include_directories(kr_game_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/game/src)
 target_compile_definitions(kr_game_tests PRIVATE
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"

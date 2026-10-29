@@ -21,6 +21,7 @@ namespace kr::game {
         const FrameSteps steps = m_loop.advance(elapsedNs);
         m_alpha = steps.alpha;
         bool heightChanged = false;
+        m_frameEvents.clear();
         for (int i = 0; i < steps.ticks; ++i) {
             heightChanged = simulateTick(commandForTick) || heightChanged;
         }
@@ -32,6 +33,8 @@ namespace kr::game {
             m_world.enqueue(*command);
         }
         m_world.tick();
+        const std::span<const sim::WorldEvent> events = m_world.lastEvents();
+        m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
         const sim::TerrainDirty& dirty = m_world.lastTerrainDirty();
         m_terrainRenderer.update(m_world.terrainView(), dirty);
         return sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height);

@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace kr::game {
 
@@ -46,6 +47,14 @@ namespace kr::game {
         // Drops the selection when its group is gone. Called after the ticks of a frame, so a group that died
         // in one is not selected while that frame is drawn; update() checks again before it hit-tests.
         void validateSelection(const sim::World& world);
+
+        // Reads the events of the frame's ticks (GameSession::frameEvents()), before validateSelection().
+        // When the selected warrior of a living group dies, the selection moves to the living member nearest
+        // to where it died (docs/design/combat.md E16), the first of them on a tie.
+        void onEvents(const sim::World& world, std::span<const sim::WorldEvent> events);
+
+        // Selects `selection` as a click would; for a selection that does not come from the map.
+        void select(const GroupSelection& selection) noexcept { m_selection = selection; }
 
         // Once per simulated tick, before World::tick(): the command the world's input yields, if any.
         [[nodiscard]] std::optional<sim::Command> commandForTick() noexcept {

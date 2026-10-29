@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <variant>
 
 namespace kr::game {
 
@@ -53,6 +55,34 @@ namespace kr::game {
     void GameInput::validateSelection(const sim::World& world) {
         if (m_selection && !selectionHolds(world, *m_selection)) {
             m_selection.reset();
+        }
+    }
+
+    void GameInput::onEvents(const sim::World& world, std::span<const sim::WorldEvent> events) {
+        for (const sim::WorldEvent& event : events) {
+            const auto* died = std::get_if<sim::UnitDied>(&event);
+            if (died == nullptr || !m_selection || died->unit != m_selection->member ||
+                !world.groups().isAlive(m_selection->group)) {
+                continue;
+            }
+            const sim::Group* group = world.groups().get(m_selection->group);
+            std::int32_t nearest = 0;
+            sim::EntityId<sim::Unit> best;
+            for (const sim::EntityId<sim::Unit> id : group->members) {
+                const sim::Unit* member = world.units().get(id);
+                if (id == died->unit || member == nullptr || !world.units().isAlive(id)) {
+                    continue;
+                }
+                const std::int32_t dx = member->next.x - died->tile.x;
+                const std::int32_t dy = member->next.y - died->tile.y;
+                if (best.empty() || dx * dx + dy * dy < nearest) {
+                    best = id;
+                    nearest = dx * dx + dy * dy;
+                }
+            }
+            if (!best.empty()) {
+                m_selection->member = best;
+            }
         }
     }
 
