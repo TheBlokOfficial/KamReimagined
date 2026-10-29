@@ -289,7 +289,8 @@ namespace {
 
     constexpr kr::sim::UnitType kWalker{0};
 
-    World makeWorld(Terrain terrain, kr::data::PathCostRules costs = kCosts) {
+    World makeWorld(Terrain terrain, kr::data::PathCostRules costs = kCosts,
+                    kr::data::HouseTypeTable houses = {}) {
         kr::sim::UnitDefinitions definitions;
         kr::data::UnitTypeDefinition type;
         type.key = "walker";
@@ -299,7 +300,7 @@ namespace {
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.pathCost = costs;
         definitions.walk.closestTileDepth = 256; // movement.json, GetClosestTile (pathfinding.md Q3)
-        return World(std::move(terrain), 1, {}, std::move(definitions), passabilityRules());
+        return World(std::move(terrain), 1, std::move(houses), std::move(definitions), passabilityRules());
     }
 
     const Unit& unitOf(const World& world, EntityId<Unit> id) {
@@ -369,6 +370,62 @@ TEST_CASE("A walk to a distance ends on a diagonal neighbour A* would not stop o
     world.tick();
     CHECK(unitOf(world, close).tile == TilePos{7, 9});
     CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, close).action));
+}
+
+TEST_CASE("A ranged unit too close to a house walks out into its band (ADR-0011 pkt 13, #19)",
+          "[sim][pathfinder][walk]") {
+    // A 3 x 3 house at (12, 12): cells x 10..12, y 10..12; the band is 4..10.99 tiles from the nearest cell.
+    kr::data::HousePlan plan{};
+    for (std::size_t row = 1; row < 4; ++row) {
+        for (std::size_t column = 0; column < 3; ++column) {
+            plan[row][column] = kr::data::HousePlanTile::House;
+        }
+    }
+    kr::data::HouseTypeTable houses;
+    houses.types.push_back({.id = 0, .key = "house", .plan = plan});
+    World world = makeWorld(Terrain(24, 24), kCosts, std::move(houses));
+    const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 0, 12, 12);
+    REQUIRE_FALSE(house.empty());
+    const std::optional<RouteGoal> goal = world.houseGoal(house, 1099);
+    REQUIRE(goal.has_value());
+    const auto inBand = [&](TilePos tile) {
+        const std::int64_t d2 = 10000 * kr::sim::nearestCellDistance2(tile, goal->house);
+        return d2 >= 400 * 400 && d2 <= 1099 * 1099;
+    };
+
+    // The lower bound counts for the route only: the walk's test still takes a tile nearer than it.
+    RouteGoal band = *goal;
+    band.minDistance100 = 400;
+    CHECK_FALSE(kr::sim::routeGoalReached({7, 11}, band)); // 3 tiles
+    CHECK(kr::sim::routeGoalReached({6, 11}, band));       // 4 tiles
+    CHECK_FALSE(kr::sim::routeGoalReached({0, 0}, band));  // 10 and 10: over 10.99
+    CHECK(kr::sim::walkGoalReached({7, 11}, band));
+
+    // One tile from the house: the walk ends on a tile of the band, a plain tile goal.
+    const EntityId<Unit> close = world.insertUnit(kWalker, 0, {9, 11}, Direction::S, 100);
+    REQUIRE(world.walkUnitToHouseBand(close, house, 400, 1099));
+    const auto walk = std::get<WalkAction>(unitOf(world, close).action);
+    CHECK_FALSE(walk.route.empty());
+    CHECK(inBand(walk.target));
+    CHECK(walk.distance100 == 0);
+    CHECK(walk.house.empty());
+    for (std::int32_t i = 0; i < 200; ++i) {
+        world.tick();
+    }
+    CHECK(unitOf(world, close).tile == walk.target);
+    CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, close).action));
+
+    // Already in the band: the walk ends at once, without a step.
+    const EntityId<Unit> placed = world.insertUnit(kWalker, 0, {5, 11}, Direction::S, 100);
+    REQUIRE(world.walkUnitToHouseBand(placed, house, 400, 1099));
+    CHECK(std::get<WalkAction>(unitOf(world, placed).action).route.empty());
+    CHECK(std::get<WalkAction>(unitOf(world, placed).action).target == TilePos{5, 11});
+
+    // A band upside down or a house that does not resolve leaves the unit as it is.
+    const EntityId<Unit> idle = world.insertUnit(kWalker, 0, {9, 13}, Direction::S, 100);
+    CHECK_FALSE(world.walkUnitToHouseBand(idle, house, 500, 400));
+    CHECK_FALSE(world.walkUnitToHouseBand(idle, EntityId<kr::sim::House>{}, 400, 1099));
+    CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, idle).action));
 }
 
 TEST_CASE("walkUnitTo is deterministic: the same orders give the same state hash every tick",

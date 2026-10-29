@@ -151,6 +151,13 @@ namespace kr::sim {
         bool walkUnitTo(EntityId<Unit> id, RouteGoal goal);
         // walkUnitTo() the house goal of houseGoal(); false also for a house that does not resolve.
         bool walkUnitTo(EntityId<Unit> id, EntityId<House> house, std::int32_t distance100);
+        // A ranged unit's way into its band round `house` (ADR-0011 pkt 13, #19): plans a route to the
+        // tiles within [min100, max100] / 100 of the house's nearest cell, then walkUnitTo() its end tile
+        // (a tile goal at distance 0, no house in the walk); a unit already in the band gets a walk that
+        // ends at once. False and no change for a house that does not resolve, a band outside
+        // [0, WalkAction::kMaxDistance100] or with min100 > max100, or no route, as for walkUnitTo().
+        bool walkUnitToHouseBand(EntityId<Unit> id, EntityId<House> house, std::int32_t min100,
+                                 std::int32_t max100);
         // KaM Remake's AbandonWalk (ADR-0011 pkt 13): replaces a living unit's walk with an
         // AbandonWalkAction, which finishes the current step and stands on its tile, at once when on a node.
         // Returns false and changes nothing for a unit that does not walk, is pushed or has an agreed
