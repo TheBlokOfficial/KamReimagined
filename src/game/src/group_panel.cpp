@@ -50,6 +50,8 @@ namespace kr::game {
         model.acceptsOrders =
             group->owner == localHand &&
             sim::acceptsGroupOrder(world.groupOrderContext(selection.group), sim::OrderSource::Player);
+        model.acceptsStorm =
+            model.acceptsOrders && sim::acceptsStorm(world.groupOrderContext(selection.group));
         return model;
     }
 
@@ -74,6 +76,7 @@ namespace kr::game {
                 group, 0, static_cast<std::int16_t>(action.kind == ArmyButton::FewerRows ? -rows : rows)};
         }
         case ArmyButton::Storm:
+            return sim::OrderGroupStorm{group};
         case ArmyButton::Split:
         case ArmyButton::Join:
         case ArmyButton::Feed:

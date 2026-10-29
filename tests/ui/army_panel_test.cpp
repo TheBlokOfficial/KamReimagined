@@ -24,9 +24,10 @@ namespace {
     constexpr Modifiers kCtrl{false, true, false};
     constexpr Modifiers kAlt{false, false, true};
 
-    GroupPanelModel model(bool accepts, int members) {
+    GroupPanelModel model(bool accepts, int members, bool storm = false) {
         GroupPanelModel result;
         result.acceptsOrders = accepts;
+        result.acceptsStorm = storm;
         result.memberCount = members;
         return result;
     }
@@ -90,9 +91,10 @@ TEST_CASE("armyButtonEnabled: orders need a group that takes them, rows also mor
     for (std::size_t i = 0; i < kr::ui::kArmyButtonCount; ++i) {
         CHECK_FALSE(armyButtonEnabled(static_cast<ArmyButton>(i), model(false, 9)));
     }
-    for (const ArmyButton button :
-         {ArmyButton::Storm, ArmyButton::Split, ArmyButton::Join, ArmyButton::Feed}) {
-        CHECK_FALSE(armyButtonEnabled(button, model(true, 9)));
+    CHECK_FALSE(armyButtonEnabled(ArmyButton::Storm, model(true, 9)));
+    CHECK(armyButtonEnabled(ArmyButton::Storm, model(true, 9, true)));
+    for (const ArmyButton button : {ArmyButton::Split, ArmyButton::Join, ArmyButton::Feed}) {
+        CHECK_FALSE(armyButtonEnabled(button, model(true, 9, true)));
     }
 }
 
@@ -134,8 +136,16 @@ TEST_CASE("armyKeyAction: a disabled button's key and the keypad's plus and minu
     CHECK_FALSE(armyKeyAction(input, model(true, 5)));
     tap(input, Key::KeypadMinus, kNone);
     CHECK_FALSE(armyKeyAction(input, model(true, 5)));
-    tap(input, Key::X, kNone); // storm: no order yet
+    tap(input, Key::X, kNone); // storm refused by the group
     CHECK_FALSE(armyKeyAction(input, model(true, 5)));
+}
+
+TEST_CASE("armyKeyAction: X is the storm button when the group may storm", "[ui][army]") {
+    Input input;
+    tap(input, Key::X, kNone);
+    const auto action = kr::ui::armyKeyAction(input, model(true, 5, true));
+    REQUIRE(action);
+    CHECK(action->kind == ArmyButton::Storm);
 }
 
 TEST_CASE("the page's hints: the key in place of the text's %s, else as a (' ') suffix", "[ui][army]") {
