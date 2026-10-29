@@ -27,9 +27,22 @@ Plan i gotowe briefy są w raporcie sesji 53, w sekcjach „Następne sesje” i
 7. Porządki: komentarze odsyłające do ADR-0012 (lista w [raporcie sesji 52](sessions/2026-10-29-std2-only-projectiles.md)),
    stare worktree w `.claude/worktrees`, scalone gałęzie lokalne.
 
-## Stan gry
+## Fazy
 
-Faza 0 („pierwszy obraz z gry”: teren z oryginalnej mapy z naszych paczek zasobów) spełniona w sesji 6.
+Kolejność faz to decyzja użytkownika (sesja 53). Faza jest zakończona, gdy jej zakres działa w grze i przeszedł sesję
+przeglądową.
+
+| Faza | Cel | Stan |
+|---|---|---|
+| 0 | Pierwszy obraz z gry: teren z oryginalnej mapy z naszych paczek zasobów | zakończona (sesja 6) |
+| 1 | Świat z misji: teren, obiekty mapy, domy, jednostki, zwierzęta, kamera | zakończona (ok. sesje 7–21) |
+| 2 | Wojsko: ruch oddziałów, UI w grze i panel oddziału, walka | w toku: poprawki ruchu i strzelców (Kolejka 1–4), sesja przeglądowa |
+| 3 | Gospodarka: budowa domów, robotnicy, drogi cywilów, towary i produkcja, magazyn, głód, rynek | nie zaczęta |
+| 4 | Grywalna misja: warunki zwycięstwa, skrypty misji, AI przeciwnika ([#10](design/deviations.md)), mgła wojny | nie zaczęta |
+| 5 | Pełna gra: menu, zapis i wczytanie z UI, dźwięk, kampania | nie zaczęta |
+| później | Edytor map ([#11](design/deviations.md)), multiplayer | — |
+
+## Stan gry
 
 Ostatni przegląd kodu: `c45fb84` (sesja 45; walka C0a–C8a, C12a–C12b; poprawki z przeglądu częściowo otwarte, lista
 w [raporcie sesji 45](sessions/2026-10-27-combat-review.md)). Sesja przeglądowa obejmuje `c45fb84..main`
