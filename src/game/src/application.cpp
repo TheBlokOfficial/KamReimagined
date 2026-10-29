@@ -661,6 +661,7 @@ namespace kr::game {
                     if (m_session.advance(elapsedNs, [this] { return m_input.commandForTick(); })) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
+                    m_input.onEvents(m_session.world(), m_session.frameEvents());
                     m_input.validateSelection(m_session.world());
                     m_input.march().syncCursor(m_window, m_ui.has_value());
                     m_window.setCursorConfined(cursorConfinement());

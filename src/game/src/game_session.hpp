@@ -62,6 +62,10 @@ namespace kr::game {
 
         [[nodiscard]] const sim::World& world() const noexcept { return m_world; }
 
+        // The world events of every tick the last advance() ran, in order, catch-up ticks included; World
+        // keeps only the last tick's. Presentation output, not state: neither saved nor hashed.
+        [[nodiscard]] std::span<const sim::WorldEvent> frameEvents() const noexcept { return m_frameEvents; }
+
     private:
         // True when the tick changed the terrain's heights.
         [[nodiscard]] bool simulateTick(const TickCommandSource& commandForTick);
@@ -82,6 +86,7 @@ namespace kr::game {
         WorldDrawList m_drawList;                          // reused every frame
         std::vector<std::int32_t> m_frameSprites;          // frame index -> m_drawList.sprites, see unitAt
         std::vector<data::Rgb8> m_playerColors;
+        std::vector<sim::WorldEvent> m_frameEvents; // cleared at the start of advance()
     };
 
 }
