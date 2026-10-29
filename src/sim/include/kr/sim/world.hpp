@@ -153,9 +153,9 @@ namespace kr::sim {
                                  std::int32_t max100);
         // KaM Remake's AbandonWalk (ADR-0011 pkt 13): replaces a living unit's walk with an
         // AbandonWalkAction, which finishes the current step and stands on its tile, at once when on a node.
-        // Returns false and changes nothing for a unit that does not walk, is pushed or has an agreed
-        // exchange.
-        bool abandonWalk(EntityId<Unit> id);
+        // Returns false and changes nothing for a unit that does not walk, has an agreed exchange or is
+        // pushed, the last unless `evenIfPushed` (a storm order, KaM Remake).
+        bool abandonWalk(EntityId<Unit> id, bool evenIfPushed = false);
         // The route goal of a walk to `house` within distance100 / 100 of its nearest cell (ADR-0011 pkt
         // 13); none for an id that does not resolve.
         [[nodiscard]] std::optional<RouteGoal> houseGoal(EntityId<House> house,
