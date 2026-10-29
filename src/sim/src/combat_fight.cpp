@@ -179,9 +179,9 @@ namespace kr::sim {
     void World::endFight(Unit& unit) noexcept {
         releaseFightVertex(unit);
         // Research §2, the end of a fight: a member's shooter turns back to its order's facing, which also
-        // lets it search again (rangedMaySearch).
+        // lets it search again (rangedMaySearch); an order with no facing (S9) leaves it facing as it is.
         if (const auto* order = std::get_if<MemberOrderTask>(&unit.task);
-            order != nullptr && isRangedUnit(*this, unit)) {
+            order != nullptr && !order->faceAny && isRangedUnit(*this, unit)) {
             unit.direction = order->faceDir;
         }
         // Unlocked, like KaM Remake's SetActionStay, so the unit may engage again at its next check.

@@ -54,7 +54,8 @@ namespace kr::sim {
     [[nodiscard]] bool canInterruptAction(const World& world, const Unit& unit, bool forced) noexcept;
 
     // S9: a ranged unit searches only while idle (an unlocked stay) and facing its order's direction. A unit
-    // without a member order has KaM Remake's dirNA there and may face anywhere.
+    // without a member order, or with one that names no facing (faceAny, after an attack or a storm), has
+    // KaM Remake's dirNA there and may face anywhere.
     [[nodiscard]] bool rangedMaySearch(const Unit& unit) noexcept;
 
     // S14: no fight across a diagonal a unit could not step: from `from` to `target`'s next tile and, when

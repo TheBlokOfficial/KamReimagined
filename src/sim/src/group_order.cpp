@@ -290,6 +290,8 @@ namespace kr::sim {
                     order->attackingUnit = target;
                     // The target moves, so no member has an exact slot to wait on (as in the members' help).
                     order->exact = false;
+                    // S9: the attack names no facing (orderFacing above), so a shooter searches any way.
+                    order->faceAny = true;
                 }
             }
         }
@@ -356,7 +358,9 @@ namespace kr::sim {
                                          .current = MemberOrder::Walk,
                                          .targetHouse = house,
                                          .houseAttackPhase = MemberOrderTask::kNoHousePhase,
-                                         .houseAttackTick = 0};
+                                         .houseAttackTick = 0,
+                                         .stormDelay = 0,
+                                         .faceAny = true};
         }
     }
 
@@ -674,7 +678,9 @@ namespace kr::sim {
                                      .current = MemberOrder::Walk,
                                      .targetHouse = {},
                                      .houseAttackPhase = MemberOrderTask::kNoHousePhase,
-                                     .houseAttackTick = 0};
+                                     .houseAttackTick = 0,
+                                     .stormDelay = 0,
+                                     .faceAny = !group.orderFacing};
     }
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, any other action that
@@ -818,7 +824,7 @@ namespace kr::sim {
     // KaM Remake OrderRepeat (combat-group.md §4.3): a standing group halts on its order tile, a walking one
     // walks there again, an attacking one attacks again while its target lives (without clearing the
     // offenders, ADR-0011 pkt 12) and otherwise waits for followTarget to pick the target's group mate or
-    // end the order. The other attacks and the storm repeat here once they exist.
+    // end the order. A storm is not repeated: its members stand where their run ended (combat.md E15, C73).
     void World::orderRepeat(Group& group, bool forced) {
         switch (group.order) {
         case GroupOrder::None:
@@ -839,6 +845,8 @@ namespace kr::sim {
                 isEnemy(*this, group.owner, house->owner)) {
                 issueGroupAttackHouse(group, group.targetHouse, group.orderKind);
             }
+            return;
+        case GroupOrder::Storm:
             return;
         }
     }

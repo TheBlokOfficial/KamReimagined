@@ -66,7 +66,7 @@ namespace kr::sim {
             return false;
         }
         const auto* order = std::get_if<MemberOrderTask>(&unit.task);
-        return order == nullptr || order->faceDir == unit.direction;
+        return order == nullptr || order->faceAny || order->faceDir == unit.direction;
     }
 
     bool canFightDiagonal(const World& world, TilePos from, const Unit& target) noexcept {
