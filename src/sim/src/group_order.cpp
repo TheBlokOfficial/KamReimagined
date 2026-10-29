@@ -301,9 +301,8 @@ namespace kr::sim {
     bool World::orderGroupAttackHouse(EntityId<Group> id, EntityId<House> house, OrderSource source) {
         Group* group = m_groups.get(id);
         const House* target = m_houses.get(house);
-        // A ranged group shoots at a house only once its cycle exists (C9).
         if (group == nullptr || !m_groups.isAlive(id) || target == nullptr || !m_houses.isAlive(house) ||
-            !isEnemy(*this, group->owner, target->owner) || isRangedGroup(*this, *group)) {
+            !isEnemy(*this, group->owner, target->owner)) {
             return false;
         }
         // As for an attack on a unit, only the command clears the offenders.
