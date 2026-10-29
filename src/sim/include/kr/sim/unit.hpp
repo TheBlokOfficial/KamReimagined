@@ -422,8 +422,11 @@ namespace kr::sim {
     [[nodiscard]] constexpr data::UnitAction animationOf(const AbandonWalkAction& /*action*/) noexcept {
         return data::UnitAction::Walk;
     }
-    [[nodiscard]] constexpr data::UnitAction animationOf(const StormAction& /*action*/) noexcept {
-        return data::UnitAction::Walk;
+    // KaM Remake: the row's wait stands in Walk's still frame, the run uses Special and the last tile, walked
+    // (tilesRun == stamina once its step started), Walk again.
+    [[nodiscard]] constexpr data::UnitAction animationOf(const StormAction& action) noexcept {
+        return action.delayLeft == 0 && action.tilesRun < action.stamina ? data::UnitAction::Special
+                                                                         : data::UnitAction::Walk;
     }
     [[nodiscard]] inline data::UnitAction animationOf(const UnitAction& action) noexcept {
         return std::visit([](const auto& a) { return animationOf(a); }, action);
