@@ -16,7 +16,6 @@ namespace kr::data {
     namespace {
 
         constexpr std::uint16_t kMaxTicks = 10000;
-        constexpr std::uint16_t kMaxStallTicks = 60000;
         constexpr std::uint16_t kMaxWait = 1000;
         constexpr std::uint16_t kMaxPathCost = 10000;
         constexpr std::int32_t kMaxWeight = 1000000;
@@ -176,26 +175,6 @@ namespace kr::data {
                    readFlagMember(s, "leaderFinish", rules.leaderFinish, error);
         }
 
-        bool readFlow(const JsonValue& root, FlowRules& rules, JsonError& error) {
-            JsonValue s;
-            constexpr auto kOne = std::uint16_t{1};
-            return readSection(root, "flow",
-                               {"orderDoneEvery", "corridorHalfWidth", "formationMargin", "noReturnTicks",
-                                "strangerWaitTicks", "detourCommitTicks", "detourNodeLimit", "stallTicks"},
-                               s, error) &&
-                   readIntegerMember(s, "orderDoneEvery", rules.orderDoneEvery, error, std::uint8_t{1}) &&
-                   readIntegerMember(s, "corridorHalfWidth", rules.corridorHalfWidth, error) &&
-                   readIntegerMember(s, "formationMargin", rules.formationMargin, error) &&
-                   readIntegerMember(s, "noReturnTicks", rules.noReturnTicks, error, std::uint16_t{0},
-                                     kMaxTicks) &&
-                   readIntegerMember(s, "strangerWaitTicks", rules.strangerWaitTicks, error, kOne,
-                                     kMaxTicks) &&
-                   readIntegerMember(s, "detourCommitTicks", rules.detourCommitTicks, error, kOne,
-                                     kMaxTicks) &&
-                   readIntegerMember(s, "detourNodeLimit", rules.detourNodeLimit, error, kOne) &&
-                   readIntegerMember(s, "stallTicks", rules.stallTicks, error, kOne, kMaxStallTicks);
-        }
-
         MovementRulesResult failure(JsonError error) {
             MovementRulesResult result;
             result.error = std::move(error);
@@ -233,14 +212,13 @@ namespace kr::data {
         if (!expectObject(root, "the file", error) ||
             !checkKeys(root,
                        {"speed", "pathCost", "interaction", "outOfTheWay", "jam", "walk", "group", "animal",
-                        "alternative", "flow"},
+                        "alternative"},
                        error) ||
             !readSpeed(root, rules.speed, error) || !readPathCost(root, rules.pathCost, error) ||
             !readInteraction(root, rules.interaction, error) ||
             !readOutOfTheWay(root, rules.outOfTheWay, error) || !readJam(root, rules.jam, error) ||
             !readWalk(root, rules.walk, error) || !readGroup(root, rules.group, error) ||
-            !readAnimal(root, rules.animal, error) || !readAlternative(root, rules.alternative, error) ||
-            !readFlow(root, rules.flow, error)) {
+            !readAnimal(root, rules.animal, error) || !readAlternative(root, rules.alternative, error)) {
             return failure(std::move(error));
         }
         return result;

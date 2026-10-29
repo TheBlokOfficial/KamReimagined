@@ -32,14 +32,11 @@ namespace kr::sim {
     // Round. Capped at 65535, which the saturating correction count never exceeds.
     [[nodiscard]] std::uint16_t pushbackLimit(std::uint32_t members, const data::GroupRules& rules) noexcept;
 
-    // The group rules in force for the world's MovementMode (ADR-0012 pkt 4, ADR-0013 pkt 3), from
-    // World::groupRules(): movement.json `group`, with the orderDoneEvery of `alternative` in Alternative
-    // and of `flow` in Flow; the alternative elements, all zero and switched off outside Alternative; the
-    // flow numbers, all zero outside Flow.
+    // The group rules in force, from World::groupRules(): movement.json `group`; the alternative elements
+    // (ADR-0012 pkt 4), all zero and switched off.
     struct EffectiveGroupRules {
         data::GroupRules group;
         data::AlternativeRules alternative;
-        data::FlowRules flow;
     };
 
     // The tile reserved for a formation slot no member can reach (ADR-0012 pkt 6).
@@ -58,8 +55,6 @@ namespace kr::sim {
         // Bounds for the saved lane: the route as long as a WalkAction's, the offsets wider than any map.
         static constexpr std::size_t kMaxLaneRoute = 65535;
         static constexpr std::int32_t kMaxLaneOffset = 65535;
-        // Bound for the saved flow route: a WalkAction's route length, plus its start.
-        static constexpr std::uint32_t kMaxFlowRoute = 65536;
         // Bound for the offender list; each enemy warrior is on it at most once.
         static constexpr std::uint32_t kMaxOffenders = 65535;
 
@@ -92,16 +87,6 @@ namespace kr::sim {
         TilePos laneStart;
         std::vector<std::uint8_t> laneRoute;
         std::vector<TilePos> laneOffsets; // by slot; empty exactly when laneRoute is
-        // ADR-0013 pkt 6 and 12, in Flow only (empty and zero otherwise): the group route of the current
-        // order, the tiles of one A* route from the leader's node to its target; the lowest potential (sum
-        // of the members' distances) the order reached so far and the tick it was reached.
-        std::vector<TilePos> flowRoute;
-        std::uint64_t flowBestPotential = 0;
-        std::uint32_t flowBestTick = 0;
-        // ADR-0013 pkt 6, in Flow only: the rectangle of the members' nodes at the assignment, corners
-        // included, one of the corridor's three parts. Kept as state, as the nodes move on.
-        TilePos flowStartMin;
-        TilePos flowStartMax;
         // ADR-0011 pkt 11 (KaM Remake fOffenders): the enemy warriors a member picked a fight with, in the
         // order picked, without duplicates; a dead one stays until the next prune (World::checkForFight).
         std::vector<EntityId<Unit>> offenders;
@@ -188,16 +173,6 @@ namespace kr::sim {
             }
             ar.check(self.laneRoute.empty() ? self.laneOffsets.empty()
                                             : self.laneOffsets.size() == self.members.size());
-            // World checks that the route is on the map.
-            visitTiles(ar, self.flowRoute, kMaxFlowRoute);
-            ar.value(self.flowBestPotential);
-            ar.value(self.flowBestTick);
-            ar.value(self.flowStartMin.x);
-            ar.value(self.flowStartMin.y);
-            ar.value(self.flowStartMax.x);
-            ar.value(self.flowStartMax.y);
-            ar.check(self.flowStartMin.x <= self.flowStartMax.x &&
-                     self.flowStartMin.y <= self.flowStartMax.y);
             // ADR-0011 pkt 1: a duplicate is rejected; a dead or freed offender is not, as the prune drops
             // it.
             auto offenders = static_cast<std::uint32_t>(self.offenders.size());

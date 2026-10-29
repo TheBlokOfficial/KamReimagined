@@ -110,19 +110,6 @@ namespace kr::data {
         bool leaderFinish = false;               // pkt 11: the leader ends the order on its target
     };
 
-    // The flow movement mode (ADR-0013 pkt 3, deviation #26). The simulation reads it only through
-    // sim::World::groupRules().
-    struct FlowRules {
-        std::uint8_t orderDoneEvery = 0;     // 1..255 ticks between order-done checks
-        std::uint8_t corridorHalfWidth = 0;  // 0..255 tiles (Chebyshev) of the corridor around the route
-        std::uint8_t formationMargin = 0;    // 0..255 tiles around the target formation (arrival zone)
-        std::uint16_t noReturnTicks = 0;     // 0..10000: a member does not step back onto a tile this soon
-        std::uint16_t strangerWaitTicks = 0; // 1..10000 ticks blocked by a stranger before a detour
-        std::uint16_t detourCommitTicks = 0; // 1..10000 ticks a detour stays in force
-        std::uint16_t detourNodeLimit = 0;   // 1..65535 nodes a detour's Dijkstra search may expand
-        std::uint16_t stallTicks = 0;        // 1..60000 ticks without progress that end an order
-    };
-
     struct MovementRules {
         SpeedRules speed;
         PathCostRules pathCost;
@@ -133,7 +120,6 @@ namespace kr::data {
         GroupRules group;
         AnimalRules animal;
         AlternativeRules alternative;
-        FlowRules flow;
     };
 
     struct MovementRulesResult {

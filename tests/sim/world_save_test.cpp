@@ -22,7 +22,6 @@ using kr::core::ReadError;
 using kr::sim::Direction;
 using kr::sim::EntityId;
 using kr::sim::Group;
-using kr::sim::MovementMode;
 using kr::sim::OrderSource;
 using kr::sim::Terrain;
 using kr::sim::TilePos;
@@ -112,8 +111,8 @@ namespace {
         return {kinds.table, objects};
     }
 
-    World makeWorld(MovementMode mode = MovementMode::Standard) {
-        return World(Terrain(16, 16), kSeed, houseTypes(), unitDefinitions(), passabilityRules(), mode);
+    World makeWorld() {
+        return World(Terrain(16, 16), kSeed, houseTypes(), unitDefinitions(), passabilityRules());
     }
 
     // Idle soldiers outside any group on every neighbour of `tile`, so a wolf there vanishes after its stay.
@@ -124,11 +123,11 @@ namespace {
         }
     }
 
-    // Never ticked, so what it holds does not follow simulation behaviour: a house, a group with members,
-    // slot reservations and lanes (an order past the map edge), a unit and a hand controller.
+    // Never ticked, so what it holds does not follow simulation behaviour: a house, a group with members
+    // and an order past the map edge, a unit and a hand controller.
     // worldSchemaFingerprint() adds the unit variants and free slots itself.
     World schemaWorld() {
-        World world = makeWorld(MovementMode::Alternative);
+        World world = makeWorld();
         world.setHandController(1, kr::sim::HandController::Ai);
         REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
         const std::vector<World::MemberPlacement> members{
@@ -136,16 +135,14 @@ namespace {
         const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
         REQUIRE_FALSE(group.empty());
         REQUIRE(world.orderGroupWalk(group, {16, 12}, Direction::N, OrderSource::Player));
-        REQUIRE_FALSE(world.groups().get(group)->reservations.empty());
-        REQUIRE_FALSE(world.groups().get(group)->laneRoute.empty());
         REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {3, 3}, Direction::S, 0).empty());
         return world;
     }
 
     // A world the simulation ran in, for the round trip: a marching group, idle soldiers, steering wolves, a
     // wolf about to vanish and the freed slot of one that vanished in tick 11.
-    World fixtureWorld(MovementMode mode = MovementMode::Standard) {
-        World world = makeWorld(mode);
+    World fixtureWorld() {
+        World world = makeWorld();
         world.setHandController(1, kr::sim::HandController::Ai);
         world.setAlliance(1, 0, kr::sim::Alliance::Ally); // one side only
         REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
@@ -200,6 +197,7 @@ namespace {
         SaveVersion{15, 0xEDE3'4944'F687'CB39ULL}, // Group AttackHouse, targetHouse (ADR-0011 pkt 13)
         SaveVersion{16, 0x3B8C'9CF6'A271'4E25ULL}, // member's house attack: current, targetHouse, phase, tick
         SaveVersion{17, 0xCE24'06F3'37EC'48F4ULL}, // StormAction, Storm orders, stormDelay, faceAny (pkt 14)
+        SaveVersion{18, 0xF0E1'B0B9'5205'1A86ULL}, // Standard2 only: no movement mode, no flow state
     };
 }
 
@@ -248,33 +246,6 @@ TEST_CASE("An attack order marches on the target's next tile and survives a roun
     REQUIRE(kr::sim::loadWorld(bytes, other) == ReadError::None);
     REQUIRE(other.orderGroupHalt(group));
     CHECK(stateHash(other) != stateHash(loaded));
-}
-
-TEST_CASE("The movement mode is saved, loaded, hashed and range-checked", "[sim][save]") {
-    const World alternative = fixtureWorld(MovementMode::Alternative);
-    CHECK(alternative.movementMode() == MovementMode::Alternative);
-    CHECK(stateHash(alternative) != stateHash(fixtureWorld()));
-
-    const auto bytes = kr::sim::saveWorld(alternative);
-    World loaded = makeWorld();
-    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
-    CHECK(loaded.movementMode() == MovementMode::Alternative);
-    CHECK(stateHash(loaded) == stateHash(alternative));
-
-    // The mode is the only difference, so the first differing byte is the mode itself.
-    const auto standardBytes = kr::sim::saveWorld(makeWorld());
-    const auto alternativeBytes = kr::sim::saveWorld(makeWorld(MovementMode::Alternative));
-    REQUIRE(standardBytes.size() == alternativeBytes.size());
-    std::size_t mode = 0;
-    while (mode < standardBytes.size() && standardBytes[mode] == alternativeBytes[mode]) {
-        ++mode;
-    }
-    REQUIRE(mode < standardBytes.size());
-    auto unknownMode = standardBytes;
-    unknownMode[mode] = std::byte{5}; // past Standard2
-    World target = makeWorld();
-    CHECK(kr::sim::loadWorld(unknownMode, target) == ReadError::InvalidValue);
-    CHECK(target.movementMode() == MovementMode::Standard);
 }
 
 TEST_CASE("The alliances are hashed and a hand's own enemy bit is rejected", "[sim][save]") {
@@ -538,9 +509,8 @@ TEST_CASE("A destroyed house frees its tiles, ends the walks to it and the save 
 
 TEST_CASE("A house attack order is saved, hashed and ends once its house is destroyed (ADR-0011 pkt 13)",
           "[sim][save][combat]") {
-    const auto makeLimited = [](MovementMode mode = MovementMode::Standard) {
-        return World(Terrain(16, 16), kSeed, houseTypes(), houseAttackDefinitions(), passabilityRules(),
-                     mode);
+    const auto makeLimited = [] {
+        return World(Terrain(16, 16), kSeed, houseTypes(), houseAttackDefinitions(), passabilityRules());
     };
     // Every member has taken the attack on `house` and waits in phase 0, or has none of it.
     const auto membersAttack = [](const World& world, EntityId<Group> group, EntityId<kr::sim::House> house) {
@@ -621,22 +591,13 @@ TEST_CASE("A house attack order is saved, hashed and ends once its house is dest
     }
     CHECK(world.groups().get(group)->order == kr::sim::GroupOrder::None);
     CHECK(world.groups().get(group)->targetHouse.empty());
-
-    // A house attack is no march in formation: Flow members take it too.
-    World flow = makeLimited(MovementMode::Flow);
-    const auto [flowGroup, flowHouse] = attacked(flow);
-    membersAttack(flow, flowGroup, flowHouse);
-    World flowLoaded = makeLimited(MovementMode::Flow);
-    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(flow), flowLoaded) == ReadError::None);
-    CHECK(stateHash(flowLoaded) == stateHash(flow));
 }
 
 TEST_CASE("A melee group destroys a house phase by phase, the same after a save (ADR-0011 pkt 13)",
           "[sim][save][combat]") {
     const auto makeAttacking = [] {
         kr::sim::UnitDefinitions definitions = houseAttackDefinitions();
-        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules(),
-                     MovementMode::Standard);
+        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules());
     };
     const std::vector<World::MemberPlacement> members{
         {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};

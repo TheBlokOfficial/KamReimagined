@@ -1,6 +1,5 @@
 #include <kr/core/random.hpp>
 #include <kr/sim/combat_policy.hpp>
-#include <kr/sim/flow_field.hpp>
 #include <kr/sim/formation_assignment.hpp>
 #include <kr/sim/group_combat.hpp>
 #include <kr/sim/placement.hpp>
@@ -152,15 +151,7 @@ namespace kr::sim {
     }
 
     EffectiveGroupRules World::groupRules() const noexcept {
-        EffectiveGroupRules rules{.group = m_unitDefinitions.group, .alternative = {}, .flow = {}};
-        if (m_movementMode == MovementMode::Alternative) {
-            rules.alternative = m_unitDefinitions.alternative;
-            rules.group.orderDoneEvery = rules.alternative.orderDoneEvery;
-        } else if (isFlowMode(m_movementMode)) {
-            rules.flow = m_unitDefinitions.flow;
-            rules.group.orderDoneEvery = rules.flow.orderDoneEvery;
-        }
-        return rules;
+        return EffectiveGroupRules{.group = m_unitDefinitions.group, .alternative = {}};
     }
 
     bool World::orderGroupWalk(EntityId<Group> id, TilePos tile, std::optional<Direction> direction,
@@ -326,9 +317,6 @@ namespace kr::sim {
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
-        group.flowRoute.clear();
-        group.flowBestPotential = 0;
-        group.flowBestTick = 0;
         // The attack on this house goes on (takeMemberOrder); any other order ends at once, as for a walk.
         for (const EntityId<Unit> member : group.members) {
             Unit* unit = m_units.get(member);
@@ -346,12 +334,6 @@ namespace kr::sim {
                                          .exact = false,
                                          .faceDir = unit->direction,
                                          .departTick = 0,
-                                         .progressTick = 0,
-                                         .lastEnteredTile = {},
-                                         .lastEnteredTick = 0,
-                                         .detourBlock = {},
-                                         .detourRoute = {},
-                                         .detourEndTick = 0,
                                          .forced = true,
                                          .attackingUnit = {},
                                          .current = MemberOrder::Walk,
@@ -383,9 +365,6 @@ namespace kr::sim {
         group->laneStart = {};
         group->laneRoute.clear();
         group->laneOffsets.clear();
-        group->flowRoute.clear();
-        group->flowBestPotential = 0;
-        group->flowBestTick = 0;
         // combat.md E15 (C69): row r of the formation starts r * rowDelay ticks after the front row.
         const std::uint32_t rowDelay = m_unitDefinitions.combat.storm.rowDelay;
         for (std::size_t i = 0; i < group->members.size(); ++i) {
@@ -400,12 +379,6 @@ namespace kr::sim {
                                 .exact = false,
                                 .faceDir = unit->direction,
                                 .departTick = 0,
-                                .progressTick = 0,
-                                .lastEnteredTile = {},
-                                .lastEnteredTick = 0,
-                                .detourBlock = {},
-                                .detourRoute = {},
-                                .detourEndTick = 0,
                                 .forced = true,
                                 .attackingUnit = {},
                                 .current = MemberOrder::Walk,
@@ -524,9 +497,6 @@ namespace kr::sim {
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
-        group.flowRoute.clear();
-        group.flowBestPotential = 0;
-        group.flowBestTick = 0;
         bool positioned = true;
         for (std::size_t i = 0; i < group.members.size() && positioned; ++i) {
             const Unit* unit = m_units.get(group.members[i]);
@@ -547,41 +517,29 @@ namespace kr::sim {
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             orderMember(group, i, false, forced);
         }
-        if (isFlowMode(m_movementMode)) {
-            planFlowRoute(group);
-        }
     }
 
     std::vector<TilePos> World::assignGroupSlots(Group& group, const EffectiveGroupRules& rules) {
-        const bool flow = isFlowMode(m_movementMode);
         // Members from the tile they count as standing on (KaM Remake's Position, not the route's start) to
-        // the slots nearest them; in Flow from the node they walk to, as the order takes effect there.
+        // the slots nearest them.
         std::vector<TilePos> positions;
         std::vector<TilePos> slots;
         positions.reserve(group.members.size());
         slots.reserve(group.members.size());
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             const Unit* unit = m_units.get(group.members[i]);
-            positions.push_back(unit == nullptr ? TilePos{} : flow ? unit->next : unit->logicalTile());
+            positions.push_back(unit == nullptr ? TilePos{} : unit->logicalTile());
             slots.push_back(slotOf(group, i));
         }
-        if (flow && !positions.empty()) {
-            const auto xs = std::ranges::minmax(positions, {}, &TilePos::x);
-            const auto ys = std::ranges::minmax(positions, {}, &TilePos::y);
-            group.flowStartMin = {xs.min.x, ys.min.y};
-            group.flowStartMax = {xs.max.x, ys.max.y};
-        }
-        if (rules.alternative.inexactTargets || flow) {
+        if (rules.alternative.inexactTargets) {
             // The assignment weighs the walk to the reserved tile, where the member of the slot goes.
             reserveSlotTiles(group, slots);
             for (const SlotReservation& reservation : group.reservations) {
                 slots[reservation.slot] = reservation.tile;
             }
         }
-        const std::int32_t exactLimit =
-            flow ? std::int32_t{Group::kMaxMembers} : std::int32_t{rules.group.exactAssignmentMax};
-        const std::vector<std::int32_t> assigned =
-            assignMembersToSlots(positions, slots, exactLimit, rules.group.greedySwapPasses);
+        const std::vector<std::int32_t> assigned = assignMembersToSlots(
+            positions, slots, std::int32_t{rules.group.exactAssignmentMax}, rules.group.greedySwapPasses);
         std::vector<EntityId<Unit>> reordered;
         reordered.reserve(group.members.size());
         for (const std::int32_t member : assigned) {
@@ -591,71 +549,11 @@ namespace kr::sim {
         return slots;
     }
 
-    void World::planFlowRoute(Group& group) {
-        group.flowRoute.clear();
-        const Unit* leader = m_units.get(group.members.front());
-        const auto* task = leader != nullptr ? std::get_if<MemberOrderTask>(&leader->task) : nullptr;
-        if (task == nullptr) {
-            return;
-        }
-        // The route of the formation, not of the leader: the units of the moment do not bend it.
-        data::PathCostRules costs = m_unitDefinitions.pathCost;
-        costs.unit = 0;
-        costs.locked = 0;
-        const PathView view{.passability = m_passability,
-                            .occupancy = m_occupancy,
-                            .units = m_units,
-                            .costs = costs,
-                            .tick = m_tick};
-        const std::optional<Route> route =
-            m_pathfinder.findRoute(view, {.from = leader->next,
-                                          .goal = {.target = task->orderTile, .distance100 = 0},
-                                          .passability = passabilityOf(leader->type),
-                                          .avoidLocked = false,
-                                          .lane = nullptr,
-                                          .offLane = 0});
-        if (!route || route->steps.size() >= Group::kMaxFlowRoute) {
-            return;
-        }
-        group.flowRoute.reserve(route->steps.size() + 1);
-        group.flowRoute.push_back(route->origin);
-        for (const Direction step : route->steps) {
-            group.flowRoute.push_back(neighbour(group.flowRoute.back(), step));
-        }
-    }
-
     void World::groupMembersChanged(Group& group) {
         group.reservations.clear();
         group.laneStart = {};
         group.laneRoute.clear();
         group.laneOffsets.clear();
-        // A house attack and a storm have no formation to form anew.
-        if (!isFlowMode(m_movementMode) || group.members.empty() || group.order == GroupOrder::AttackHouse ||
-            group.order == GroupOrder::Storm) {
-            return;
-        }
-        const Unit* leader = m_units.get(group.members.front());
-        const auto* before = leader != nullptr ? std::get_if<MemberOrderTask>(&leader->task) : nullptr;
-        const std::optional<TilePos> leaderTarget =
-            before != nullptr ? std::optional{before->orderTile} : std::nullopt;
-        // The slots shifted: the formation forms anew around the same order tile, walking or standing; an
-        // attack keeps its order.
-        if (!isMarchOrder(group.order)) {
-            group.order = GroupOrder::WalkTo;
-        }
-        group.flowBestPotential = 0;
-        group.flowBestTick = 0;
-        group.pushbackCount = 0;
-        group.leaderCorrections = 0;
-        static_cast<void>(assignGroupSlots(group, groupRules()));
-        for (std::size_t i = 0; i < group.members.size(); ++i) {
-            orderMember(group, i);
-        }
-        const Unit* moved = m_units.get(group.members.front());
-        const auto* after = moved != nullptr ? std::get_if<MemberOrderTask>(&moved->task) : nullptr;
-        if (after == nullptr || leaderTarget != after->orderTile) {
-            planFlowRoute(group);
-        }
     }
 
     // ADR-0012 pkt 6 (P2): slot by slot, a slot the leader cannot reach (off the map, impassable or outside
@@ -733,12 +631,6 @@ namespace kr::sim {
                                      .exact = exact,
                                      .faceDir = group.direction,
                                      .departTick = departTick,
-                                     .progressTick = 0,
-                                     .lastEnteredTile = {},
-                                     .lastEnteredTick = 0,
-                                     .detourBlock = {},
-                                     .detourRoute = {},
-                                     .detourEndTick = 0,
                                      .forced = forced,
                                      .attackingUnit = {},
                                      .current = MemberOrder::Walk,
@@ -849,12 +741,6 @@ namespace kr::sim {
         const EffectiveGroupRules rules = groupRules();
         const std::uint32_t every = rules.group.orderDoneEvery;
         const std::uint32_t fightEvery = rules.group.fightCheckEvery;
-        // ADR-0013 pkt 8: Flow members take no order; the group's step phase moves them.
-        const bool takeOrders = !isFlowMode(m_movementMode);
-        std::vector<std::pair<TilePos, TilePos>> flowDiagonals;
-        if (!takeOrders) {
-            m_groups.forEachAlive([&](EntityId<Group> /*id*/, Group& group) { completeFlowSteps(group); });
-        }
         m_groups.forEachAlive([&](EntityId<Group> id, Group& group) {
             // ADR-0011 pkt 2, phase 4a (KaM Remake UpdateOrderTargets): a dead or dying target is forgotten
             // every tick; the order check turns to its group or ends the order.
@@ -876,10 +762,6 @@ namespace kr::sim {
             if (fightEvery != 0 && age % fightEvery == 0) {
                 checkForFight(group, combat);
             }
-            // Before the order check, so it sees the members that arrived in this tick.
-            if (!takeOrders) {
-                updateFlowGroup(id, group, flowDiagonals);
-            }
             // A fighting group keeps its formation where the fight put it; a ranged one only while every
             // member fights (combat.md E12).
             const auto fighting = [&] {
@@ -891,16 +773,9 @@ namespace kr::sim {
                     followTarget(group);
                 } else if (group.order == GroupOrder::AttackHouse) {
                     checkHouseAttack(group);
-                } else if (takeOrders) {
-                    checkOrderDone(group);
                 } else {
-                    checkFlowOrderDone(id, group);
+                    checkOrderDone(group);
                 }
-            }
-            // A house attack or a storm is no march in formation, so Flow members take it as in the
-            // standard mode.
-            if (!takeOrders && group.order != GroupOrder::AttackHouse && group.order != GroupOrder::Storm) {
-                return;
             }
             for (const EntityId<Unit> member : group.members) {
                 if (Unit* unit = m_units.get(member); unit != nullptr && m_units.isAlive(member)) {
@@ -978,11 +853,7 @@ namespace kr::sim {
                     issueGroupAttack(group, group.targetUnit, group.orderKind, true);
                 }
             }
-            // Idle members go back to their places around the order tile, still heading for the target. In
-            // Flow the step phase does it (ADR-0013 pkt 8).
-            if (isFlowMode(m_movementMode)) {
-                return;
-            }
+            // Idle members go back to their places around the order tile, still heading for the target.
             for (std::size_t i = 0; i < group.members.size(); ++i) {
                 Unit* unit = m_units.get(group.members[i]);
                 if (unit == nullptr || !isIdle(*unit)) {
@@ -1093,72 +964,6 @@ namespace kr::sim {
             }
         }
         group.order = GroupOrder::None;
-    }
-
-    // ADR-0013 pkt 12. The step phase brings back a member pushed off its target, so there are no
-    // corrections. A member turning on its target is an obstacle to the phase only until its stay ends.
-    void World::checkFlowOrderDone(EntityId<Group> id, Group& group) {
-        if (group.order != GroupOrder::WalkTo) {
-            return;
-        }
-        const FlowField* field = flowField(id);
-        if (field == nullptr) {
-            return;
-        }
-        const EffectiveGroupRules rules = groupRules();
-        bool executed = true;
-        std::uint64_t potential = 0;
-        for (std::size_t i = 0; i < group.members.size(); ++i) {
-            Unit* unit = m_units.get(group.members[i]);
-            const auto* task = unit != nullptr && m_units.isAlive(group.members[i])
-                                   ? std::get_if<MemberOrderTask>(&unit->task)
-                                   : nullptr;
-            if (task == nullptr) {
-                continue;
-            }
-            // On the phase's scale, from the node the member walks to: the field where its slot map does
-            // not reach. A member off the corridor adds kFlowUnreachable, so leaving it is no progress.
-            std::uint32_t value = field->value(i, unit->next);
-            if (value == kFlowUnreachable) {
-                value = field->fieldValue(unit->next);
-            }
-            potential += value;
-            const auto* stay = std::get_if<StayAction>(&unit->action);
-            const bool done =
-                stay != nullptr && !stay->locked && !unit->isStepping() && unit->tile == task->orderTile;
-            executed = executed && done;
-            if (done && unit->direction != task->faceDir) {
-                unit->direction = task->faceDir;
-                unit->action = StayAction{.ticksLeft = rules.group.turnStay, .locked = false};
-                stand(*unit);
-            }
-        }
-        if (!executed) {
-            // Zero potential and tick: no measurement yet in this order.
-            const bool measured = group.flowBestPotential != 0 || group.flowBestTick != 0;
-            if (!measured || potential < group.flowBestPotential) {
-                group.flowBestPotential = potential;
-                group.flowBestTick = m_tick;
-                return;
-            }
-            if (m_tick - group.flowBestTick < rules.flow.stallTicks) {
-                return;
-            }
-        }
-        // Stalled members stay where they stand; one still stepping finishes its step and stands there.
-        for (const EntityId<Unit> member : group.members) {
-            if (Unit* unit = m_units.get(member); unit != nullptr) {
-                if (!unit->isStepping() && unit->direction != group.direction) {
-                    unit->direction = group.direction;
-                    stand(*unit);
-                }
-                unit->task = NoTask{};
-            }
-        }
-        group.order = GroupOrder::None;
-        group.flowRoute.clear();
-        group.flowBestPotential = 0;
-        group.flowBestTick = 0;
     }
 
 }

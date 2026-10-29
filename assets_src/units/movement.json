@@ -36,15 +36,5 @@
     "lanes": false,
     "inexactTargets": true,
     "leaderFinish": true
-  },
-  "flow": {
-    "orderDoneEvery": 3,
-    "corridorHalfWidth": 8,
-    "formationMargin": 2,
-    "noReturnTicks": 20,
-    "strangerWaitTicks": 20,
-    "detourCommitTicks": 30,
-    "detourNodeLimit": 4096,
-    "stallTicks": 200
   }
 }

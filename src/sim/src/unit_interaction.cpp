@@ -137,7 +137,7 @@ namespace kr::sim {
         }
 
         // ADR-0012 pkt 8 (W1b): the leader standing on its slot is not pushed by a member of its own group.
-        // Units of other groups push it as in MovementMode::Standard, so they never wait out its order.
+        // Units of other groups push it as usual, so they never wait out its order.
         [[nodiscard]] bool shieldedLeader(const Pool<Group>& groups, const Pool<Unit>& units,
                                           const Unit& standing, const Unit& walker) noexcept {
             const Group* group = groupOnSlot(groups, standing);
@@ -172,12 +172,13 @@ namespace kr::sim {
             return true;
         }
 
-        // Standard2: instead of a push, a walker of the standing member's group, not pushed itself, trades
-        // order targets with it, as Flow2's target swap (ADR-0013 pkt 9): the index in the group stays the
-        // slot, so the two trade their entries. Both take the new order in the next tick, the standing member
-        // with a route of its own. The leader keeps its slot. Only an idle member on its slot trades, and the
-        // walker, now going there, is no such member, so the pair never trades straight back. False when the
-        // trade does not apply.
+        // Instead of a push, a walker of the standing member's group, not pushed itself, trades order
+        // targets with it: a pushed member would leave its slot only to walk back, while the trade lets the
+        // walker stop on the slot it already reached and sends the idle one on, so the formation fills
+        // without push chains. The index in the group stays the slot, so the two trade their entries. Both
+        // take the new order in the next tick, the standing member with a route of its own. The leader keeps
+        // its slot. Only an idle member on its slot trades, and the walker, now going there, is no such
+        // member, so the pair never trades straight back. False when the trade does not apply.
         bool tradeTargetsWithStanding(Pool<Group>& groups, EntityId<Unit> walkerId, Unit& walker,
                                       const WalkAction& walk, EntityId<Unit> standingId, Unit& standing) {
             auto* walkerOrder = std::get_if<MemberOrderTask>(&walker.task);
@@ -306,14 +307,7 @@ namespace kr::sim {
             .random = random,
             .combat = combat,
         };
-        // ADR-0013 pkt 10: a Flow member only exchanges head-on, pushes or waits. Rows 5-7 would take it off
-        // the tiles its phase plans with the group (a dodge even swaps with a groupmate); its way round a
-        // stranger is the phase's detour.
-        const bool flow = (walk.flags & WalkAction::kFlow) != 0;
         for (const auto row : kRows) {
-            if (flow && (row == &World::tryDodge || row == &World::tryAvoid || row == &World::trySideStep)) {
-                continue;
-            }
             if ((this->*row)(context) == InteractionResult::Wait) {
                 return;
             }
@@ -404,11 +398,7 @@ namespace kr::sim {
             context.highest = decidingCount(context.walk, context.opponentWalk);
             return InteractionResult::Pass;
         }
-        if (flowGroupmates(context.unit, opponent)) {
-            return InteractionResult::Pass;
-        }
-        if (m_movementMode == MovementMode::Standard2 &&
-            tradeTargetsWithStanding(m_groups, context.id, context.unit, context.walk, context.opponentId,
+        if (tradeTargetsWithStanding(m_groups, context.id, context.unit, context.walk, context.opponentId,
                                      opponent)) {
             return InteractionResult::Wait;
         }
@@ -798,10 +788,6 @@ namespace kr::sim {
         }
     }
 
-    bool World::flowGroupmates(const Unit& unit, const Unit& other) const noexcept {
-        return isFlowMode(m_movementMode) && !unit.group.empty() && unit.group == other.group;
-    }
-
     // combat.md E4: a fighter does not swap tiles. Its FightAction is no walk, so tryExchange passes on it
     // before asking; the rule stays here, where the design keeps it, should a fight ever walk.
     bool World::fightBlocksExchange(const Unit& /*unit*/, const Unit& opponent) const noexcept {
@@ -835,8 +821,7 @@ namespace kr::sim {
             const bool pushable =
                 isPusher ? !pusherWasPushed
                          : occupant != nullptr && occupant->tile == tile && isPushable(*occupant) &&
-                               !(shield && shieldedLeader(m_groups, m_units, *occupant, unit)) &&
-                               !flowGroupmates(unit, *occupant);
+                               !(shield && shieldedLeader(m_groups, m_units, *occupant, unit));
             const std::int64_t weight =
                 std::int64_t{vacant ? rules.free : 0} + (pushable ? rules.pushable : 0) -
                 std::int64_t{rules.jam} * jamAt(tile) + (rules.random > 0 ? random.below(rules.random) : 0);

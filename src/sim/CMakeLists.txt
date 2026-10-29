@@ -6,8 +6,6 @@ kr_add_module(sim
         src/combat_detect.cpp
         src/combat_fight.cpp
         src/combat_policy.cpp
-        src/flow_field.cpp
-        src/flow_phase.cpp
         src/command_codec.cpp
         src/formation_assignment.cpp
         src/group_combat.cpp

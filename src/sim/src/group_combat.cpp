@@ -2,7 +2,6 @@
 #include <kr/sim/combat_detect.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/group_combat.hpp>
-#include <kr/sim/movement_mode.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -132,8 +131,7 @@ namespace kr::sim {
         if (pruneOffenders(*this, group)) {
             orderRepeat(group, true);
         }
-        // ADR-0013 pkt 8: a Flow member takes no member order, so the help has none to give.
-        if (group.offenders.empty() || isFlowMode(m_movementMode)) {
+        if (group.offenders.empty()) {
             return;
         }
         // KaM Remake CheckForFight (G §4.5), member by member, each not in a fight. Ranged: a Fight with
