@@ -58,17 +58,18 @@ TEST_CASE("cursor hotspots on the real GUI.rxx", "[game][ui][kam-remake]") {
         std::int32_t hotspotY;
     };
     constexpr Row kRows[] = {
-        {1, 0, 0, 0, 0},     // Default
-        {452, 0, 9, 11, 9},  // Info, pivot -11,0
-        {4, 8, 0, 8, 0},     // Scroll0
-        {7, 17, 0, 17, 0},   // Scroll1
-        {3, 17, 8, 17, 8},   // Scroll2
-        {9, 17, 17, 17, 17}, // Scroll3
-        {5, 8, 17, 8, 17},   // Scroll4
-        {8, 0, 17, 0, 17},   // Scroll5
-        {2, 0, 8, 0, 8},     // Scroll6
-        {6, 0, 0, 0, 0},     // Scroll7
-        {451, 0, 0, 0, 0},   // Drag
+        {1, 0, 0, 0, 0},       // Default
+        {452, 0, 9, 11, 9},    // Info, pivot -11,0
+        {4, 8, 0, 8, 0},       // Scroll0
+        {7, 17, 0, 17, 0},     // Scroll1
+        {3, 17, 8, 17, 8},     // Scroll2
+        {9, 17, 17, 17, 17},   // Scroll3
+        {5, 8, 17, 8, 17},     // Scroll4
+        {8, 0, 17, 0, 17},     // Scroll5
+        {2, 0, 8, 0, 8},       // Scroll6
+        {6, 0, 0, 0, 0},       // Scroll7
+        {451, 0, 0, 0, 0},     // Drag
+        {457, 20, 10, 20, 10}, // Attack
     };
     for (const Row& row : kRows) {
         INFO("sprite " << row.sprite);
