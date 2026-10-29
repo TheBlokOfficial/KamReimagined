@@ -89,7 +89,9 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
    - Liczby z danych `×100`/`×10000` zamienia na `Fixed` jedna funkcja `Fixed::fromRatio` (half-even).
 8. **Pocisk: lot i lądowanie** (notatka E9, RS E9):
    - `L` w przestrzeni ekranu jak E9, `hY(p) = p.y − h(p)·heightScale`, `heightScale = 0,03` z danych (Remake
-     `1/33,333`; różnica < 10⁻⁵ kafla). `flightTicks = max(⌈L/s⌉, 1)`, lądowanie w ticku `fireTick + flightTicks − 1`.
+     `1/33,333`; różnica < 10⁻⁵ kafla). `heightScale` dotyczy wysokości w jednostkach Remake'a; sim przelicza
+     naszą wysokość terenu (`round(h_R·17/10)`) przez `×10/17`, więc uniesienie to `h·3/170` kafla jak teren.
+     `flightTicks = max(⌈L/s⌉, 1)`, lądowanie w ticku `fireTick + flightTicks − 1`.
    - Hit-test: najbliższa jednostka z `|PositionF − punkt|² ≤ 1` w kaflach 4×4 według `UnitOccupancy`, z pominięciem
      zwierząt i umierających (#23); remis: pierwsza w skanie Y, X. Bliskość, ważność, dom bez ważnej jednostki:
      jak E9.
