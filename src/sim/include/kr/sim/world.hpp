@@ -5,12 +5,10 @@
 #include <kr/sim/command.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
-#include <kr/sim/flow_field.hpp>
 #include <kr/sim/group.hpp>
 #include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/jam_meter.hpp>
-#include <kr/sim/movement_mode.hpp>
 #include <kr/sim/occupancy.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/pathfinder.hpp>
@@ -64,10 +62,8 @@ namespace kr::sim {
         // passability cache. Without them the world holds no houses or units and no tile is passable.
         // `seed` is the match seed of every random stream (ADR-0002 point 5); it is state, saved and hashed.
         // It has no default, so no caller plays every match with the same seed by omission.
-        // `movementMode` is a match setting, fixed for the world's life; it is state, saved and hashed.
         World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
-              UnitDefinitions units = {}, PassabilityRules passabilityRules = {},
-              MovementMode movementMode = MovementMode::Standard);
+              UnitDefinitions units = {}, PassabilityRules passabilityRules = {});
 
         // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
         // enqueued this way is rejected.
@@ -101,10 +97,8 @@ namespace kr::sim {
         // Number of completed ticks; ticks are numbered from 1, so this is also the number of the last tick.
         [[nodiscard]] std::uint32_t tickCount() const noexcept { return m_tick; }
         [[nodiscard]] std::uint64_t seed() const noexcept { return m_seed; }
-        [[nodiscard]] MovementMode movementMode() const noexcept { return m_movementMode; }
         // The group rules in force (ADR-0012 pkt 4): every reader of group rules goes through here, never
-        // through UnitDefinitions::group or ::alternative. Derived from the mode on each call, as a load
-        // replaces the mode after construction.
+        // through UnitDefinitions::group or ::alternative.
         [[nodiscard]] EffectiveGroupRules groupRules() const noexcept;
 
         [[nodiscard]] const Terrain& terrain() const noexcept { return m_terrain; }
@@ -237,13 +231,6 @@ namespace kr::sim {
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
         [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
 
-        // ADR-0013 pkt 6-7: the corridor, march field and slot maps of a Flow group, from its route, its
-        // members' order tiles by slot, flowStartMin/Max, groupRules().flow and the current passability.
-        // A cache, not state: built on the first read and again on any read that sees an input or the
-        // passability changed, so a loaded world reads the same values. Valid until the next call for the
-        // same group. Null for a group that is not alive and outside Flow.
-        [[nodiscard]] const FlowField* flowField(EntityId<Group> id) const;
-
         // The only ways units enter the world (ADR-0008 point 2). They keep "occupancy <=> unit pool" and
         // "unit.group <=> group.members" and do not judge the place: a known type, an owner below kMaxPlayers
         // (or kNatureOwner for a single unit), a tile inside the map and free of units, else the empty id
@@ -348,9 +335,6 @@ namespace kr::sim {
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
         void updateGroups();
         void checkOrderDone(Group& group);
-        // ADR-0013 pkt 12: checkOrderDone of a Flow group, without corrections; ends the order when every
-        // member stands on its target or when the group's potential has not improved for stallTicks.
-        void checkFlowOrderDone(EntityId<Group> id, Group& group);
         // KaM Remake OrderRepeat: the group's current order once more, from where the members stand; a
         // `forced` one also takes ranged members out of a locked fight.
         void orderRepeat(Group& group, bool forced);
@@ -408,17 +392,10 @@ namespace kr::sim {
         // is chosen with, so a target that did not move never makes the group re-station.
         [[nodiscard]] bool rangedStationReaches(TilePos station, const Unit& target) const noexcept;
         // Reorders group.members onto the slots of the order and returns the target of each slot, the
-        // reserved tile where there is one. Standard and Alternative weigh each member's logicalTile();
-        // Flow (ADR-0013 pkt 5) its node `next`, solves every group exactly and reserves tiles for the
-        // slots no member can reach (ADR-0012 pkt 6). The leader keeps slot 0.
+        // reserved tile where there is one, weighing each member's logicalTile(). The leader keeps slot 0.
         std::vector<TilePos> assignGroupSlots(Group& group, const EffectiveGroupRules& rules);
-        // ADR-0013 pkt 6: group.flowRoute from the leader's node to its order tile, one A* over the static
-        // passability with no unit costs; empty without a route or for one longer than kMaxFlowRoute.
-        void planFlowRoute(Group& group);
-        // ADR-0013 pkt 11, ADR-0012 pkt 6: to be called by every change of group.members (death, split,
-        // join; none exists yet) once members[0] is the leader. Clears the reservations and the lanes, as
-        // the slots shift; in Flow, reassigns the members from their nodes, gives each its new target and
-        // replans the route only when the leader's target changed.
+        // ADR-0012 pkt 6: to be called by every change of group.members (death, split, join) once
+        // members[0] is the leader. Clears the reservations and the lanes, as the slots shift.
         void groupMembersChanged(Group& group);
         // Gives member `index` the walk to its formation slot, or to the tile reserved for the slot when it
         // is not exact for the member. A `correction` keeps the departure tick of the member's previous
@@ -434,15 +411,6 @@ namespace kr::sim {
         [[nodiscard]] const LaneMask* laneMaskFor(const Unit& unit);
         // `combat` is the group's GroupCombat stream of the tick, for the victim's answer to a Fight taken.
         void takeMemberOrder(EntityId<Unit> id, Unit& unit, core::RandomStream& combat);
-        // ADR-0013 pkt 8 (flow_phase.cpp): the step phase of a Flow group walking to its order, before the
-        // units. `diagonals` holds the diagonal steps started by the phases of this tick, whose vertices
-        // the units' update enters only later.
-        struct FlowPhase;
-        // R1: ends the steps of the group's members that arrived. Runs for every Flow group before any
-        // phase, so no phase sees a vertex that another group's arrived step still holds.
-        void completeFlowSteps(Group& group);
-        void updateFlowGroup(EntityId<Group> id, Group& group,
-                             std::vector<std::pair<TilePos, TilePos>>& diagonals);
 
         // Unit phase of tick() (unit_walk.cpp).
         void updateUnits();

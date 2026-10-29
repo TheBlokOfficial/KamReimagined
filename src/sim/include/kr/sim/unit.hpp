@@ -49,12 +49,8 @@ namespace kr::sim {
         data::OutOfTheWayRules outOfTheWay;
         // movement.json `jam` (ADR-0009 pkt 3). The zero default (no data) keeps every JamMeter at 0.
         data::JamRules jam;
-        // movement.json `alternative` (ADR-0012 pkt 4), read through World::groupRules() only. The zero
-        // default (no data) checks no order in MovementMode::Alternative.
+        // movement.json `alternative` (ADR-0012 pkt 4); World::groupRules() switches it off.
         data::AlternativeRules alternative;
-        // movement.json `flow` (ADR-0013 pkt 3), read through World::groupRules() only. The zero default (no
-        // data) checks no order in MovementMode::Flow.
-        data::FlowRules flow;
         // combat.json (ADR-0011 pkt 17). The zero default (no data) regenerates no hit points.
         data::CombatRules combat;
         // unit.dat work and die animation lengths by type id (ADR-0011 pkt 10). A type without an entry, or
@@ -127,8 +123,7 @@ namespace kr::sim {
         // `flags` bits; the others are reserved for the later interactions (movement review §5.2).
         static constexpr std::uint8_t kDestBlocked = 1U << 0; // a busy unit holds the goal: lowest priority
         static constexpr std::uint8_t kDoExchange = 1U << 1; // agreed to swap tiles with the next tile's unit
-        static constexpr std::uint8_t kFlow = 1U << 2;       // a step the Flow phase started (ADR-0013 pkt 8)
-        static constexpr std::uint8_t kKnownFlags = kDestBlocked | kDoExchange | kFlow;
+        static constexpr std::uint8_t kKnownFlags = kDestBlocked | kDoExchange;
         // lastSideStep of a walk without a side step yet: at least 2 below any routeIndex, so the first one
         // may take any tile (KaM Remake starts fLastSideStepNodePos at -3).
         static constexpr std::int32_t kNoSideStep = -2;
@@ -311,16 +306,6 @@ namespace kr::sim {
         Direction faceDir = Direction::N; // faced once the slot is reached
         // ADR-0012 pkt 9 (R4): the order waits to be taken until this tick; 0 outside a row departure.
         std::uint32_t departTick = 0;
-        // ADR-0013 pkt 8, 10 and 12, in Flow only (zero and empty otherwise): the tick of the member's last
-        // progress; the node its last step left and the tick that step ended, for the no-return rule; its
-        // detour around a tile a stranger blocks: that tile, the route of tiles around it and the tick the
-        // detour ends.
-        std::uint32_t progressTick = 0;
-        TilePos lastEnteredTile;
-        std::uint32_t lastEnteredTick = 0;
-        TilePos detourBlock;
-        std::vector<TilePos> detourRoute;
-        std::uint32_t detourEndTick = 0;
         // ADR-0011 pkt 11 (KaM Remake fNextOrderForced, fAttackingUnit): a forced order also takes a ranged
         // member out of a locked fight (canInterruptAction); the enemy the member fights or walks to help
         // against, the target of a pending Fight.
@@ -361,15 +346,6 @@ namespace kr::sim {
             ar.value(self.faceDir);
             ar.check(static_cast<std::int32_t>(self.faceDir) < kDirectionCount);
             ar.value(self.departTick);
-            // World checks that the tiles are on the map.
-            ar.value(self.progressTick);
-            ar.value(self.lastEnteredTile.x);
-            ar.value(self.lastEnteredTile.y);
-            ar.value(self.lastEnteredTick);
-            ar.value(self.detourBlock.x);
-            ar.value(self.detourBlock.y);
-            visitTiles(ar, self.detourRoute, WalkAction::kMaxRouteLength);
-            ar.value(self.detourEndTick);
             ar.value(self.forced);
             EntityId<Unit>::visit(ar, self.attackingUnit);
             ar.check(self.pending != PendingOrder::Fight || !self.attackingUnit.empty());
