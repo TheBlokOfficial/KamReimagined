@@ -48,6 +48,19 @@ TEST_CASE("Storm state survives a save and is hashed", "[sim][combat][save]") {
     CHECK(loadedGroup == group);
 }
 
+// storm-issues.md pkt 1 (KaM Remake): the row's wait in Walk, the run in Special, the last tile walked.
+TEST_CASE("A storm run draws from Special on its running tiles only", "[sim][combat]") {
+    using kr::data::UnitAction;
+    CHECK(kr::sim::animationOf(StormAction{.delayLeft = 5, .stamina = 12, .tilesRun = 0}) ==
+          UnitAction::Walk);
+    CHECK(kr::sim::animationOf(StormAction{.delayLeft = 0, .stamina = 12, .tilesRun = 0}) ==
+          UnitAction::Special);
+    CHECK(kr::sim::animationOf(StormAction{.delayLeft = 0, .stamina = 12, .tilesRun = 11}) ==
+          UnitAction::Special);
+    CHECK(kr::sim::animationOf(StormAction{.delayLeft = 0, .stamina = 12, .tilesRun = 12}) ==
+          UnitAction::Walk);
+}
+
 // A load rejects a run without stamina and a pending order past Storm.
 TEST_CASE("Storm state load rejects a run without stamina and an unknown pending order",
           "[sim][combat][save]") {

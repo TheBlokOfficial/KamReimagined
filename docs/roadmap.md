@@ -2,18 +2,16 @@
 
 Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/).
 
-## Następna sesja (51): przegląd walki
+## Następna sesja (52): `standard2` jedynym trybem
 
-Sesja 50 ([raport](sessions/2026-10-29-combat-impl-11.md)): C11b na `main` — plan walki zamknięty, gracz może
-sprawdzić C7–C11b w grze. Sesja 51: sesja przeglądowa `c45fb84..main` (~4160 linii, C6–C11b), potem poprawki po
-przeglądzie (sesja 45).
+Sesja 51 ([raport](sessions/2026-10-29-std2-movement.md)) dała:
 
-Ruch wojska: na końcu sesji 37 dodany tryb `standard2` (`standard` + zamiana slotu zamiast pchnięcia swojego stojącego
-na slocie), bez testów i review. Według gracza najlepszy ze wszystkich trybów i lepszy od Remake'a. Gracz używa go na
-co dzień; utwardzenie (testy, review, pomiar, deviations.md) i los pozostałych trybów (archiwum za opcją albo
-usunięcie) dopiero po jego potwierdzeniu: [raport sesji 37](sessions/2026-10-24-flow-finish.md), Następne sesje, 0b.
-Tam też dwie usterki `standard2` z gry: grupa rozdziela się przy omijaniu przeszkody i dowódca zostaje w tyle, a potem
-przepycha się na front.
+- animację szturmu i czasomierz przycisku szturmu (oba na `main`);
+- decyzję użytkownika: `standard2` jedynym trybem ruchu, pozostałe tryby usunięte;
+- część `sim` usunięcia na gałęzi `feat/movement-std2-only`.
+
+Sesja 52 wykonuje kolejno wycinki M1c, M2, M3, M4 i S1b z tego raportu: brief M1c jest gotowy, pozostałe wycinki są
+w „Następnych sesjach”. Przegląd walki `c45fb84..main` czeka na później.
 
 ### Historia: test `Flow` w grze, strojenie T1
 

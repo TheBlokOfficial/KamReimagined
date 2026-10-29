@@ -1,4 +1,4 @@
-// The group page of the side panel against the specification (ADR-0010 points 4 and 8, docs/design/reviews/
+﻿// The group page of the side panel against the specification (ADR-0010 points 4 and 8, docs/design/reviews/
 // ui.md "Co przypiac testami": "Uklad panelu", "Mnozniki"): its place under the tabs, the actions it hands
 // to the game, and the model the world gives it.
 
@@ -248,8 +248,11 @@ namespace {
             record.stats.hitPoints = 5;
         }
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
-        return kr::sim::World(kr::sim::Terrain(16, 16), 1, {},
-                              kr::sim::makeUnitDefinitions(types.table, dat, {}),
+        kr::sim::UnitDefinitions definitions = kr::sim::makeUnitDefinitions(types.table, dat, {});
+        definitions.stepTicks.assign(definitions.stats.size(), kr::data::StepTicks{10, 14, 7, 9});
+        definitions.combat.storm = {.staminaMin = 12, .staminaRandom = 2, .rowDelay = 5, .groupTypes = {}};
+        definitions.combat.storm.groupTypes[static_cast<std::size_t>(kr::data::UnitGroupType::Melee)] = true;
+        return kr::sim::World(kr::sim::Terrain(16, 16), 1, {}, std::move(definitions),
                               kr::sim::PassabilityRules(kinds.table, objects));
     }
 
@@ -357,6 +360,72 @@ TEST_CASE("groupPanelModel: a walking member shows another activity than a stand
     REQUIRE(standing);
     REQUIRE(walking);
     CHECK(walking->activityText != standing->activityText);
+}
+
+TEST_CASE("stormRunTicks: last row's delay plus the longest run at the slowest step, from the rules data",
+          "[game][army][spec]") {
+    // Deviation #27. Stamina 12 + below(2) is at most 13 tiles: 12 stormed at the slower of 7 and 9, the last
+    // walked at the slower of 10 and 14; rows start 5 ticks apart.
+    Scene scene;
+    CHECK(kr::game::stormRunTicks(scene.world, *scene.world.groups().get(scene.group)) == 12 * 9 + 14);
+
+    const std::vector<kr::sim::World::MemberPlacement> five{
+        {.type = kMilitia, .tile = {2, 5}, .condition = 1},
+        {.type = kMilitia, .tile = {3, 5}, .condition = 1},
+        {.type = kMilitia, .tile = {2, 6}, .condition = 1},
+        {.type = kMilitia, .tile = {3, 6}, .condition = 1},
+        {.type = kMilitia, .tile = {2, 7}, .condition = 1}};
+    const auto rows = scene.world.insertGroup(0, Direction::N, 2, five);
+    REQUIRE_FALSE(rows.empty());
+    CHECK(kr::game::stormRunTicks(scene.world, *scene.world.groups().get(rows)) == 2 * 5 + 12 * 9 + 14);
+}
+
+TEST_CASE("StormCooldowns: greyed from the order tick until the run time has passed, per group",
+          "[game][army][spec]") {
+    Scene scene;
+    kr::game::StormCooldowns cooldowns;
+    CHECK_FALSE(cooldowns.active(scene.group, 100));
+
+    cooldowns.start(scene.group, 100, 122);
+    CHECK(cooldowns.active(scene.group, 100)); // right after the order
+    CHECK(cooldowns.active(scene.group, 221)); // one tick before it expires
+    CHECK_FALSE(cooldowns.active(scene.group, 222));
+    CHECK_FALSE(cooldowns.active(scene.other, 150));
+
+    // The model carries it to the button and the shortcut.
+    const GroupSelection selection{scene.group, scene.member(0)};
+    const auto cooling = kr::game::groupPanelModel(scene.world, selection, 0, std::nullopt, true);
+    REQUIRE(cooling);
+    CHECK(cooling->acceptsOrders);
+    CHECK_FALSE(cooling->acceptsStorm);
+    CHECK_FALSE(kr::ui::armyButtonEnabled(ArmyButton::Storm, *cooling));
+    const auto ready = kr::game::groupPanelModel(scene.world, selection, 0, std::nullopt, false);
+    REQUIRE(ready);
+    CHECK(ready->acceptsStorm);
+}
+
+TEST_CASE("the storm shortcut gives no action while the model refuses storm", "[game][panel][spec]") {
+    PanelUi panel = makePanel();
+    panel.relayout(kTall);
+    Input input;
+
+    GroupPanelModel model = shown(true);
+    model.acceptsStorm = false;
+    panel.showGroup(model, 0.0F);
+    frame(input, 500, 300);
+    input.onKey(Key::X, true);
+    CHECK(panel.update(input).army.empty());
+
+    model.acceptsStorm = true;
+    panel.showGroup(model, 0.0F);
+    frame(input, 500, 300);
+    input.onKey(Key::X, false);
+    static_cast<void>(panel.update(input));
+    frame(input, 500, 300);
+    input.onKey(Key::X, true);
+    const auto update = panel.update(input);
+    REQUIRE(update.army.size() == 1);
+    CHECK(update.army[0].kind == ArmyButton::Storm);
 }
 
 TEST_CASE("warriorActivityText: fight, storm, house attack, walk and idle in the original's order",
