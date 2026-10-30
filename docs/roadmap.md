@@ -4,22 +4,19 @@ Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. 
 „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/). Historia sektorów jest
 w raportach sesji, nie tutaj.
 
-## Następna sesja (56): notatki projektowe G1 i design review
+## Następna sesja (57): G1, mapa kodu i lista wycinków implementacji
 
-Stan po sesji 55 ([raport](sessions/2026-10-30-economy-phase-open.md)): faza 2 zamknięta, faza 3 otwarta; ADR-0014
-(kształt trasy A*) zapisany; research pierwszej pętli G1 gotowy (13 raportów `economy-*.md`, ~125 KB). Notatka G1
-dzielona tematycznie na dwie (wejście ~40k tokenów): produkcja (dom, pracownik, cykl pracy, drzewa) i logistyka
-(towary, oferty i popyt, koszt, przydział, dostawa, magazyn). Pytania do rozstrzygnięcia w notatkach: lista
-„Odłożone” w raporcie sesji 55.
+Stan po sesji 56 ([raport](sessions/2026-10-30-economy-g1-design.md)): notatki G1 (produkcja, logistyka) po design
+review, [ADR-0015](decisions/0015-economy-g1.md) Accepted. Sesja 57: dwie mapy kodu (briefy w raporcie sesji 56),
+potem lista wycinków implementacji G1 w tej roadmapie (cel, pliki, szacunek linii, kolejność zależności).
 
 ## Kolejka
 
-1. G1: notatki projektowe produkcji i logistyki → design review (`reviewer` per notatka) → ADR gospodarki G1.
-2. G1: mapa kodu (`researcher`, punkty z [code-inventory.md](design/economy-recon/code-inventory.md)) i lista wycinków
+1. G1: mapa kodu (`researcher`, punkty z [code-inventory.md](design/economy-recon/code-inventory.md)) i lista wycinków
    implementacji w roadmapie (towary i dane domów, stan domu z towarami, pracownik i `FindHome`, cykl pracy drwala
    i tartaku, wycinka drzew, logistyka, zadanie dostawy, magazyn, drogi w trasach cywilów, panel domu).
-3. G1: implementacja według ADR-u (sesja po ADR-ze, pipeline mechaniki).
-4. Research G2 (budowa, E12–E15), gdy G1 jest w implementacji.
+2. G1: implementacja według ADR-0015 (pipeline mechaniki).
+3. Research G2 (budowa, E12–E15), gdy G1 jest w implementacji.
 
 ## Fazy
 
@@ -44,7 +41,7 @@ mechaniki: research → notatka → design review → ADR → implementacja.
 
 | Sektor | Zakres | Research | Stan |
 |---|---|---|---|
-| G1 | Pierwsza pętla: towary, dom z wejściami i wyjściami, pracownik zajmuje dom, cykl drwala i tartaku, wycinka i sadzenie drzew, tragarze (oferty, popyt, koszt, przydział, dostawa), magazyn, drogi w trasach cywilów; domy gotowe z misji; minimalny panel domu z towarami | E1–E11, E17, E18 | research gotowy (sesja 55); następnie notatki |
+| G1 | Pierwsza pętla: towary, dom z wejściami i wyjściami, pracownik zajmuje dom, cykl drwala i tartaku, wycinka i sadzenie drzew, tragarze (oferty, popyt, koszt, przydział, dostawa), magazyn, drogi w trasach cywilów; domy gotowe z misji; minimalny panel domu z towarami | E1–E11, E17, E18 | [ADR-0015](decisions/0015-economy-g1.md) (sesja 56); następnie mapa kodu i wycinki |
 | G2 | Budowa: plan domu, walidacja miejsca, robotnicy, plac budowy, drogi i pola, menu budowy | E12–E15 | — |
 | G3 | Pozostałe łańcuchy: pola i winnice, młyn, piekarnia, rzeźnia, kopalnie, kamieniołom, rybak, zbrojownie, domy specjalne | E16, E23 | — |
 | G4 | Ludzie: szkoła, głód i karczma, myśli | E19–E21 | — |
