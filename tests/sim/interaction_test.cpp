@@ -166,17 +166,8 @@ namespace {
         EntityId<Unit> blocked;
     };
 
-    World makeWorldWithoutAvoid() {
-        kr::data::InteractionRules rules = shippedRules();
-        rules.push = 1000;
-        rules.dodge.after = 1000;
-        rules.avoid.after = 1000; // row 6 would go round a stalled blocker instead of the exchange
-        rules.sideStep.after = 1000;
-        return makeWorld(rules);
-    }
-
     ForcedScenario forcedScenario() {
-        World world = makeWorldWithoutAvoid();
+        World world = makeWorldWithoutSolutions();
         const EntityId<Unit> blocked = place(world, {3, 2});
         place(world, {3, 1});
         const EntityId<Unit> walker = place(world, {2, 2});
@@ -479,7 +470,7 @@ TEST_CASE("Interaction state survives a save and load mid-escalation", "[sim][un
     World& world = scenario.world;
     const auto checkpoint = [&world] {
         const auto bytes = saveState(world);
-        World loaded = makeWorldWithoutAvoid();
+        World loaded = makeWorldWithoutSolutions();
         REQUIRE(loadState(bytes, loaded) == kr::core::ReadError::None);
         CHECK(saveState(loaded) == bytes);
         REQUIRE(hashOfState(loaded) == hashOfState(world));

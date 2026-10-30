@@ -88,7 +88,7 @@ TEST_CASE("readMovementRules rejects bad files with a located error", "[data][mo
 
     // The group rule switches are required booleans next to their numbers.
     CHECK(errorOf(R"("rowDepart": false,)", "") == "missing key 'rowDepart'");
-    CHECK(errorOf(R"("lanes": true)", R"("lanes": 0)") == "'lanes' must be true or false");
+    CHECK(errorOf(R"("lanes": false)", R"("lanes": 0)") == "'lanes' must be true or false");
     CHECK(errorOf(R"("rowDepartGap": 4)", R"("rowDepartGap": 0)") ==
           "'rowDepartGap' must be an integer in 1..255");
     CHECK(errorOf(R"("leaderSwapAfter": 20)", R"("leaderSwapAfter": 1001)") ==
