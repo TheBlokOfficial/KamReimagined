@@ -227,6 +227,8 @@ Start musi być przechodni dla `fPass`, inaczej `MakeRoute` zwraca `False` od ra
 
 ### L1 Kształt tras A* New przy remisach
 
+> **Zastąpione przez [L1b](#l1b-kształt-trasy-a-wersja-zweryfikowana-z-kodem)**: reguła „najpierw prosto, ukosy na końcu” jest fałszywa w ogólności (np. cel (-5,-2) daje NW,NW,W,W,W).
+
 Skróty: `BH` = `utils\algorithms\BinaryHeap.pas`, `AN`, `PF` jak wyżej. Współrzędne: x w prawo, y w dół (jak kafle), start A = (0,0), cel B = przesunięcie. Prześledzenie wykonane **ręcznie** (bez uruchamiania kodu), na pustej, otwartej mapie, `fDistance=0`, bez kar, bez cache (cache tylko dla `GetLengthDiag - dystans > PATH_CACHE_MIN_DIST_TO_USE`, `PF:162`; na pierwszym zapytaniu pusty).
 
 **Dokładne reguły (pewne, z kodu):**
@@ -254,3 +256,63 @@ Skróty: `BH` = `utils\algorithms\BinaryHeap.pas`, `AN`, `PF` jak wyżej. Wspó�
 **Wniosek [Observable, z zastrzeżeniem]:** w śladach (5,2) i (2,5) trasa idzie **najpierw prosto po dłuższej osi, a przekątne są na końcu** (dwie ostatnie). Reguła mechaniczna: przy remisie `f` węzeł wstawiony wcześniej nie jest wyprzedzany (ściśle `<`), a prosty sąsiad (E=5., S=7.) jest wstawiany przed przekątnym (SE=8.). Nie jest to "przeplatanie". Dla celów w górę (NE=3. wstawiany przed E=5.) reguła ta działałaby odwrotnie (przekątne najpierw), ale w śladzie (5,-2) wygrywa przecież prosta gałąź przez stale-klucze; **kształt trasy dla celów w górę nie jest ustalony z pewnością**. **Pewne:** koszt trasy jest zawsze optymalny (58 w każdym śladzie), liczba kroków przekątnych = `min(|dx|,|dy|)`, a kształt jest deterministyczny (zależy tylko od kolejności sąsiadów i kopca, nie od RNG).
 
 **Rekomendacja dla testu:** kształt = funkcja repliki kopca (`BH`) + kolejności sąsiadów; jeśli silnik nie replikuje kopca, test powinien przypinać tylko koszt i liczbę przekątnych, a kształt zostawić jako decyzję projektową (C1). Dokładne potwierdzenie (5,-2) i (-5,2) wymaga uruchomienia repliki kopca w C++ (czytnik/test), nie ręcznego śladu.
+
+### L1b Kształt trasy A*: wersja zweryfikowana z kodem
+
+Skróty: `AN` = `pathfinding\KM_PathFindingAStarNew.pas`, `BH` = `utils\algorithms\BinaryHeap.pas`, `PF` = `pathfinding\KM_PathFinding.pas`, `UW` = `units\actions\KM_UnitActionWalkTo.pas`. Współrzędne: x w prawo, y w dół.
+
+**Algorytm krokami**
+
+| # | Zachowanie | Tag | Źródło |
+|---|---|---|---|
+| 1 | **Szuka od jednostki do celu**: `fLocA` = pozycja jednostki, `fLocB` = cel (`Route_Make(fWalkFrom, fWalkTo, ...)`); brak zamiany stron. Trasę składa się od węzła końcowego przez `Parent` i odwraca. Trasa zawiera kafel startu i końca | Internal | `UW:483`, `AN:116, 181-189` |
+| 2 | Start musi być przechodni dla `fPass` (komentarz mówi „destination”, kod sprawdza `fLocA`); inaczej brak trasy | Observable | `AN:91-92` |
+| 3 | Start nie trafia do kopca; jest pierwszym rozwijanym węzłem, g=0 | Internal | `AN:106-114` |
+| 4 | Pętla: jeśli rozwijany węzeł spełnia `DestinationReached`, koniec (test na węźle zdjętym, więc start też może być celem: trasa 1-kaflowa). Cel to kafel `GetLengthDiag(kafel, B) <= dystans` / dowolny kafel domu w zasięgu / kafel sieci | Observable | `AN:116`, `PF:325-334` |
+| 5 | Rozwijany węzeł zamykany (`Estim := High(Cardinal)`); zamknięty nigdy nie jest otwierany ponownie ani aktualizowany | Internal | `AN:118, 145` |
+| 6 | Sąsiedzi: Y -1..+1 (zewn.), X -1..+1 (wewn.), indeksy obcięte do 1..MapX-1 / 1..MapY-1: **NW, N, NE, W, (pomija siebie), E, SW, S, SE** | Internal | `AN:121-122` |
+| 7 | Sąsiad nowy i `CanWalkTo` (tylko blokada przekątnej obiektem): ustaw `Parent`; jeśli przechodni: g = g(rozw.) + koszt, h, **wstaw do kopca od razu**; jeśli nieprzechodni: oznacz zamknięty (nie rozwijany). Nowy sąsiad z `CanWalkTo=false` zostaje nieodwiedzony i inny węzeł może go jeszcze odkryć | Internal | `AN:125-140` |
+| 8 | Sąsiad otwarty: jeśli `CanWalkTo` i g(rozw.)+koszt kroku **ściśle <** g sąsiada: zmień `Parent` i g. **Pozycja w kopcu nie jest poprawiana** (`UpdateItem` zakomentowane): klucz węzła staje się nieaktualny (patrz kopiec) | Internal | `AN:145-157` |
+| 9 | Po rozwinięciu: pusty kopiec = brak trasy; inaczej `fMinN := Pop` | Internal | `AN:161-164` |
+| 10 | Wynik = `DestinationReached(fMinN)`; przy braku trasy kopiec czyszczony | Internal | `AN:168-170` |
+
+**Koszt i heurystyka** (`PF:274-322`, Observable): krok = `10*max(dx,dy) + 4*min(dx,dy)` czyli 10 prosto, 14 po przekątnej; h identyczna wzorem do celu `fLocB` (dokładna na pustym terenie, więc każdy węzeł na jakiejś optymalnej trasie ma f = h(start)). Kary dolicza się za **wchodzony kafel, poza kaflem celu**: jednostka na kaflu +15 (gdy `tpWalkRoad` w `fPass` albo jednostka nie idzie, `KM_Units.pas:2399-2402`), tryb Avoid: +25 kafel poza najlepszą przechodniością, +200 kafel zablokowany (tryb `palAvoidByMovementCost`). Kary są w g, nie w h.
+
+**Kopiec** (`BH`, binarny kopiec min w tablicy; komparator `less(A,B) = f(A) < f(B)`, f liczone **na żywo** z `CostTo + Estim`, **bez drugiego klucza**; `AN:77-80`):
+
+| Operacja | Dokładna semantyka |
+|---|---|
+| Wstawienie | element na koniec (indeks n); dopóki poz>0: rodzic = `(poz-1) div 2`; jeśli `less(nowy, rodzic)` (ściśle) rodzic schodzi na poz, poz = rodzic; inaczej stop. Remis nie wyprzedza starszego (`BH:55-61, 102-120`) |
+| Zdjęcie | zwracany jest korzeń; ostatni element idzie na korzeń; potem **bez porównania z elementem schodzi do liścia**: w każdym kroku wybór dziecka `lewe`, chyba że prawe istnieje i `not less(lewe, prawe)` (**przy remisie wygrywa prawe**); wybrane dziecko wchodzi na poz; na końcu element wstawiony na liść i **przesiany w górę** jak przy wstawieniu (ściśle `<`). Dla n=1 po zdjęciu zwraca się ten element (`BH:65-84, 123-144`) |
+| Poprawa kosztu węzła otwartego | brak: zmieniają się tylko pola węzła; kopiec nie jest ruszany. Węzeł z obniżonym g ma żywy klucz niższy niż jego miejsce, więc inne węzły z f wyższym mogą być zdjęte przed nim (w śladach: zdjęcia węzłów f=64/66 przed f=58) |
+
+Zweryfikowane z kodem: wszystkie trzy wnioski z sesji 53 (ścisłe `<` na żywym f, przesiewanie w górę przy wstawieniu, prawe dziecko wygrywa remis przy zdejmowaniu, brak ponownego przesiewania przy poprawie) są zgodne z `BH`/`AN`. Uściślenie: przy zdejmowaniu element jest najpierw sprowadzany do liścia bez porównań, a dopiero potem przesiewany w górę.
+
+**Ślady ręczne** (pusta mapa, bez kar i cache, start (0,0), pełna symulacja kopca; „aktualizacje” = węzły otwarte z obniżonym g bez przesiewania). Koszt trasy: 58 dla czterech celów ukośnych, 60 dla (0,6) i (6,0).
+
+| Cel | Trasa od startu | Kroki | Zdjęć | Pewność |
+|---|---|---|---|---|
+| (5,2) | (0,0),(1,0),(2,0),(3,0),(4,1),(5,2) | E,E,E,SE,SE | 11 | wysoka: brak aktualizacji |
+| (5,-2) | (0,0),(1,0),(2,0),(3,0),(4,-1),(5,-2) | E,E,E,NE,NE | 14 | średnio-wysoka: 6 aktualizacji ((2,0),(3,-1),(0,-2),(1,-3),(3,0),(4,-1)), liczone dwa razy. Wynik zależy od nich: (4,-1) zdjęty przed (4,-2) |
+| (-5,2) | (0,0),(-1,0),(-2,0),(-3,0),(-4,1),(-5,2) | W,W,W,SW,SW | 10 | wysoka: aktualizacje tylko poza trasą |
+| (-5,-2) | (0,0),(-1,-1),(-2,-2),(-3,-2),(-4,-2),(-5,-2) | NW,NW,W,W,W | 10 | średnio-wysoka: liczone dwa razy; 6 aktualizacji; cel odkryty przez (-4,-2), zanim zdjęto (-4,-1) |
+| (0,6) | (0,0)...(0,6) | S×6 | 7 | wysoka: jedyna trasa optymalna (60), ślad niepotrzebny |
+| (6,0) | (0,0)...(6,0) | E×6 | 7 | wysoka: jak wyżej |
+
+**Wniosek [Observable]:** kształt zależy od pozycji celu względem **kolejności sąsiadów** (NW,N,NE,W,E,SW,S,SE) i od kopca; „najpierw prosto, ukosy na końcu” zachodzi dla (5,2), (5,-2), (-5,2), ale **nie** dla (-5,-2) (ukosy najpierw). Pewne: koszt optymalny we wszystkich śladach, liczba ukosów = `min(|dx|,|dy|)`, brak losowości.
+
+**Dwie jednostki z sąsiednich kafli (start A=(0,0), B=(0,1), ten sam cel):** każda szuka od swojego startu, trasy nie są współdzielone, kształt zależy od startu (to inny offset celu).
+
+| Cel (absolutny) | Offset B | Trasa B | Relacja z A |
+|---|---|---|---|
+| (0,6) | (0,5) | S×5 po tej samej kolumnie | **wspólna** (B stoi na trasie A): gęsiego. Wysoka |
+| (5,2) | (5,1) | hipoteza: E,E,E,E,SE | **równoległe** (wiersze 0 i 1), zbiegają w (4,1) i (5,2). Niesprawdzone, analogia do (5,2) |
+| (-5,2) | (-5,1) | hipoteza: W×4,SW | równoległe, zbieg w (-4,1) i (-5,2). Niesprawdzone |
+| (5,-2) | (5,-3) | nieustalone (zależy od aktualizacji kopca) | nieustalone |
+| (-5,-2) | (-5,-3) | nieustalone | nieustalone |
+| (6,0) | (6,-1) | nieustalone | A idzie wierszem 0; B na pewno kończy w (6,0) |
+
+Nie śledzono ręcznie śladów B (pracochłonne); do potwierdzenia przez replikę kopca w C++.
+
+**Dla repliki:** (a) szukać **od jednostki**, nie od celu: kształt zależy od startu; (b) dokładny kształt wymaga repliki kopca z tabeli wyżej łącznie z brakiem przesiewania po poprawie kosztu (wynik (5,-2) i (-5,-2) od tego zależy); (c) test przypiąć do 6 tras wyżej, z (5,2) i (-5,2) jako pewnymi; (d) kolejność (f,h,seq) naszego A* od celu da jedną wspólną formę dla całej grupy, czyli efekt „gęsiego”, którego oryginał w tej postaci nie ma.
+
