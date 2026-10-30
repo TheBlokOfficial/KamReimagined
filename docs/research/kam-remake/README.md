@@ -34,3 +34,16 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [combat-ui-hp-owner.md](combat-ui-hp-owner.md) | UI walki: brak paska HP jednostki (pasek w panelu to Condition, HP ma tylko dom), podpowiedź flagi „Owner: %s” (tekst 1113) w panelu, kolejność wyboru nazwy ręki |
 | [group-walk-start.md](group-walk-start.md) | Start marszu grupy: cel i trasa każdego członka (własne A\* do własnego miejsca, Hungarian), brak opóźnień i losowości w rozkazie, kształt pierwszych kroków A\*, kolizje na kaflach (zwolnienie kafla przy starcie kroku), brak szyku względem dowódcy w marszu, co zapobiega kolumnie |
 | [gui-texts.md](gui-texts.md) | Teksty `.libx` (format, języki, język zastępczy), id nazw jednostek i zwojów, id tekstów panelu oddziału |
+| [economy-house-data.md](economy-house-data.md) | Dane domów (E1): wejścia i wyjścia po slotach, pracownik, koszty, parametry pracy, drzewo odblokowań |
+| [economy-wares.md](economy-wares.md) | Towary (E2): 28 towarów, grupy i aliasy, ceny rynkowe, koszty uzbrojenia, ikony i teksty |
+| [economy-work-plan.md](economy-work-plan.md) | Plan pracy (E3): cykl drwala i tartaku w tickach, brak pracy, wybór drzewa; skrót pozostałych domów |
+| [economy-work-task.md](economy-work-task.md) | Zadanie pracy (E4): automat faz z czasami, odłożenie wyniku i odpoczynek, przerwania |
+| [economy-citizen-home.md](economy-citizen-home.md) | Obywatel i dom (E5): `FindHome`, komunikat „nieobsadzony”, dom zamknięty dla pracownika, zniszczenie domu |
+| [economy-house-wares.md](economy-house-wares.md) | Towary w domu (E6): sloty wejścia i wyjścia, oferta, `WareOrder`, tryby dostawy |
+| [economy-house-demand.md](economy-house-demand.md) | Popyt domu (E7): zapas docelowy z proporcji, zużycie wejść, `UpdateState`, kolejność zdarzeń tartaku |
+| [economy-logistics-offers.md](economy-logistics-offers.md) | Logistyka (E8): cykl życia oferty i popytu, warunki `ValidDelivery`, rodzaje i ważność popytu |
+| [economy-logistics-cost.md](economy-logistics-cost.md) | Logistyka (E9): wzór kosztu pary, kary i preferencje, szum, zamiana na lepszy popyt |
+| [economy-logistics-assign.md](economy-logistics-assign.md) | Logistyka (E10): przydział tragarzy, takt logistyki ręki, porzucanie dostaw, kolejność zdarzeń |
+| [economy-delivery-task.md](economy-delivery-task.md) | Dostawa (E11): fazy zadania tragarza, dostawa do jednostki i budowy, porzucenie w każdej fazie |
+| [economy-trees.md](economy-trees.md) | Drzewa i ryby (E17): wybór drzewa i miejsca sadzenia, wycinka i pień, łowiska |
+| [economy-store.md](economy-store.md) | Magazyn (E18): liczniki bez limitu, flagi „nie przyjmuj/nie wydawaj”, zniszczenie, wiele magazynów |
