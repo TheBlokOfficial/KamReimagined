@@ -91,7 +91,7 @@ Przepisy cyklu (Observable, plany pracy `WP`; ticki liczone z `count` z CSV):
 | Bakery | 1 Flour | 2 Bread | 7 x (Work2+Work3) (`WP:461-466`) |
 | Smithy/Workshop | 1 lub 2 surowce na sztukę (Axe/Lance/Bow: 2 Timber; reszta po 1 + 1 Coal) | 1 sztuka | zlecenie: `PickOrder`, `KM_Units.pas:717-721` |
 
-Warunek startu cyklu (**O**): są wszystkie wejścia z planu i w składzie wyjściowym jest miejsce (`CheckWareOut < 5` dla każdego produktu); rybak, kamieniołom, winnica dodatkowo nie startują przy pełnym wyjściu (`KM_Units.pas:723-750`). Drwal przy `wmChopAndPlant` przestaje, gdy wyjście pełne (`KM_UnitTaskMining.pas:98`).
+Warunek startu cyklu (**O**): są wszystkie wejścia z planu i w składzie wyjściowym jest miejsce (`CheckWareOut < 5` dla każdego produktu); rybak, kamieniołom, winnica dodatkowo nie startują przy pełnym wyjściu (`KM_Units.pas:723-750`). Drwal przy `wmChopAndPlant` przy pełnym wyjściu sadzi zamiast ścinać (`KM_UnitTaskMining.pas:98`).
 
 ## 3. Drzewo odblokowań i ustawienia domyślne
 

@@ -27,7 +27,7 @@ z ref-countingiem, render czytający żywe obiekty, kontrola desynców tylko prz
    | 1 | skrypty | zdarzenia skryptów: Q-T7 |
    | 2 | teren | harmonogram per kafel, [ADR-0004](0004-terrain.md) |
    | 3 | AIFields | pozycja wg przeglądu T2; TODO potwierdzić w researchu |
-   | 4 | encje: grupy → jednostki → budynki → FOW → konstrukcje i logistyka → AI | kadencja logistyki otwarta: Q-T4 |
+   | 4 | encje: grupy → jednostki → budynki → FOW → konstrukcje i logistyka → AI | logistyka: kadencja i miejsce w ticku w [ADR-0015](0015-economy-g1.md) pkt 10 (po kroku 9, przed 10) |
    | 5 | zwierzęta | |
    | 6 | pathfinding | pozycja wg przeglądu T2; TODO potwierdzić w researchu |
    | 7 | pociski | |
@@ -171,7 +171,7 @@ Szczegóły: [przegląd §2–6](../design/reviews/simulation-core.md).
 
 | ID | Pytanie | Adresat / wejście |
 |---|---|---|
-| Q-T4 | Czy liczba rąk w `tick mod liczbaRąk == h` obejmuje ręce zwierząt i nieaktywne? Jaka kadencja `K` konstrukcji i logistyki daje odczucie 2–6 rąk? | Research: `KM_Hand.pas:2099-2135`, `KM_HandLogistics`. Decyzja i wpis w deviations.md. Blokuje pkt 2 (krok 4) |
+| Q-T4 | ~~Kadencja logistyki~~ Rozstrzygnięte dla logistyki: [odstępstwo #31](../design/deviations.md), [ADR-0015](0015-economy-g1.md) pkt 9–10. Kadencja konstrukcji otwarta (G2) | Research: `KM_Hand.pas:2099-2135` | — |
 | Q-T5 | Jaka jest dokładna `f(tileIndex)` (`TERRAIN_PACE`) i co dzieje się poza skanem (np. padające drzewa co tick)? | Research: `KM_Terrain.pas:5410+`. Test przypinający. [ADR-0004](0004-terrain.md) |
 | Q-T7 | Czy zdarzenia skryptów mogą iść do kolejki opróżnianej na końcu fazy encji (ten sam tick) bez łamania skryptów, np. `ProcUnitDied` czytającego stan martwej jednostki? | ADR skryptów: przegląd użyć w kampaniach i mapach Remake'a |
 | Q-C5 | Czy Remake w MP pokazuje potwierdzenie rozkazu w chwili kliknięcia, czy dopiero po wykonaniu komendy? | Research: GIP i UI. Jeśli po wykonaniu, natychmiastowe potwierdzenie jako odstępstwo w deviations.md |
