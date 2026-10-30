@@ -4,23 +4,22 @@ Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. 
 „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/). Historia sektorów jest
 w raportach sesji, nie tutaj.
 
-## Następna sesja (55): test odstępstw 29-30, ADR kształtu trasy A*
+## Następna sesja (56): notatki projektowe G1 i design review
 
-Stan po sesji 54 ([raport](sessions/2026-10-30-astar-shape-ranged-facing.md)): replika A* Remake'a i atak strzelców
-zatwierdzone w grze; na próbę włączone odstępstwa 29 (pasy wzdłuż trasy dowódcy) i 30 (omijanie utkniętego kolegi).
-Test w grze: 30 nie działa (wojsko nadal czeka za kolegami); 29 obchodzi górę jedną stroną, ale część żołnierzy
-chwilę stoi przed ruszeniem. Oba cofnięte (`9626f8f`, decyzja użytkownika); problem czekania za kolegami otwarty. Gotowy brief ADR-u w raporcie, „Następne briefy”.
+Stan po sesji 55 ([raport](sessions/2026-10-30-economy-phase-open.md)): faza 2 zamknięta, faza 3 otwarta; ADR-0014
+(kształt trasy A*) zapisany; research pierwszej pętli G1 gotowy (13 raportów `economy-*.md`, ~125 KB). Notatka G1
+dzielona tematycznie na dwie (wejście ~40k tokenów): produkcja (dom, pracownik, cykl pracy, drzewa) i logistyka
+(towary, oferty i popyt, koszt, przydział, dostawa, magazyn). Pytania do rozstrzygnięcia w notatkach: lista
+„Odłożone” w raporcie sesji 55.
 
 ## Kolejka
 
-1. Test w grze odstępstw 29-30 (zostają, strojenie albo revert); ADR kształtu trasy A* zastępujący ADR-0009 pkt 8.
-2. Strzelanie przy odwrocie (raport sesji 53, „Otwarte” pkt 3), jeśli problem został.
-3. Decyzja użytkownika o dwóch propozycjach odstępstw szturmu
-   ([storm-collision](design/combat-recon/storm-collision.md)).
-4. M4: pomiar ruchu w harnessie `docs/design/movement-recon/harness/` (szacunek w raporcie sesji 53).
-5. Sesja przeglądowa `c45fb84..main` (walka z sesji 45–50, ruch i szturm z sesji 51–54, luki testów M3).
-6. Porządki: komentarze odsyłające do ADR-0012 (lista w [raporcie sesji 52](sessions/2026-10-29-std2-only-projectiles.md)),
-   stare worktree w `.claude/worktrees`, scalone gałęzie lokalne.
+1. G1: notatki projektowe produkcji i logistyki → design review (`reviewer` per notatka) → ADR gospodarki G1.
+2. G1: mapa kodu (`researcher`, punkty z [code-inventory.md](design/economy-recon/code-inventory.md)) i lista wycinków
+   implementacji w roadmapie (towary i dane domów, stan domu z towarami, pracownik i `FindHome`, cykl pracy drwala
+   i tartaku, wycinka drzew, logistyka, zadanie dostawy, magazyn, drogi w trasach cywilów, panel domu).
+3. G1: implementacja według ADR-u (sesja po ADR-ze, pipeline mechaniki).
+4. Research G2 (budowa, E12–E15), gdy G1 jest w implementacji.
 
 ## Fazy
 
@@ -31,11 +30,27 @@ nie zmienia stanu fazy sam.
 |---|---|---|
 | 0 | Pierwszy obraz z gry: teren z oryginalnej mapy z naszych paczek zasobów | zakończona (sesja 6) |
 | 1 | Świat z misji: teren, obiekty mapy, domy, jednostki, zwierzęta, kamera | zakończona (ok. sesje 7–21) |
-| 2 | Wojsko: ruch oddziałów, UI w grze i panel oddziału, walka | w toku: poprawki ruchu i strzelców (Kolejka 1–4) |
-| 3 | Gospodarka: budowa domów, robotnicy, drogi cywilów, towary i produkcja, magazyn, głód, rynek | nie zaczęta |
+| 2 | Wojsko: ruch oddziałów, UI w grze i panel oddziału, walka | zakończona (sesja 55); otwarte sprawy w Backlogu → Wojsko |
+| 3 | Gospodarka: budowa domów, robotnicy, drogi cywilów, towary i produkcja, magazyn, głód, rynek | w toku (od sesji 55) |
 | 4 | Grywalna misja: warunki zwycięstwa, skrypty misji, AI przeciwnika ([#10](design/deviations.md)), mgła wojny | nie zaczęta |
 | 5 | Pełna gra: menu, zapis i wczytanie z UI, dźwięk, kampania | nie zaczęta |
 | później | Edytor map ([#11](design/deviations.md)), multiplayer | — |
+
+### Faza 3: sektory
+
+Podstawa: inwentaryzacja Remake'a ([remake-inventory.md](design/economy-recon/remake-inventory.md), wycinki E1–E25)
+i naszego kodu ([code-inventory.md](design/economy-recon/code-inventory.md)). Każdy sektor idzie pipeline'em
+mechaniki: research → notatka → design review → ADR → implementacja.
+
+| Sektor | Zakres | Research | Stan |
+|---|---|---|---|
+| G1 | Pierwsza pętla: towary, dom z wejściami i wyjściami, pracownik zajmuje dom, cykl drwala i tartaku, wycinka i sadzenie drzew, tragarze (oferty, popyt, koszt, przydział, dostawa), magazyn, drogi w trasach cywilów; domy gotowe z misji; minimalny panel domu z towarami | E1–E11, E17, E18 | research gotowy (sesja 55); następnie notatki |
+| G2 | Budowa: plan domu, walidacja miejsca, robotnicy, plac budowy, drogi i pola, menu budowy | E12–E15 | — |
+| G3 | Pozostałe łańcuchy: pola i winnice, młyn, piekarnia, rzeźnia, kopalnie, kamieniołom, rybak, zbrojownie, domy specjalne | E16, E23 | — |
+| G4 | Ludzie: szkoła, głód i karczma, myśli | E19–E21 | — |
+| G5 | Rynek, proporcje dystrybucji, statystyki, pełny panel domu | E22, E24, E25 | — |
+
+Kolejność G2–G5 to propozycja architekta według zależności; zmienia ją użytkownik.
 
 ## Stan gry
 
@@ -50,7 +65,7 @@ i na końcu przesuwa ten znacznik (kontrakt, Pipeline). Zapis: wersja 18.
 | Obiekty mapy i skrypt misji | obiekty mapy, nakładki, drogi, pola, czytnik `.dat` misji | research: [obiekty mapy](research/kam-remake/map-objects-render.md), [nakładki](research/kam-remake/tile-overlays.md), [sprite'y obiektów](research/kam-remake/sprites-mapelem.md) |
 | Domy | domy z misji (blokady kafli, kolory graczy) | [ADR-0007](decisions/0007-houses.md); [przegląd](design/reviews/houses.md); research: [umieszczenie](research/kam-remake/house-placement.md), [render](research/kam-remake/house-render.md) |
 | Jednostki | jednostki, oddziały i zwierzęta z misji | [ADR-0008](decisions/0008-units.md); [przegląd](design/reviews/units.md); research: [rozstawienie](research/kam-remake/unit-placement.md), [render](research/kam-remake/unit-render.md) |
-| Ruch | chód, A* z kształtem tras Remake'a (sesja 54; ADR do zapisania), zwierzęta, marsz oddziałów, mijanie, zatory; jedyny tryb `standard2` z zamianą slotów (odstępstwo #28); na próbę pasy (#29) i omijanie utkniętego kolegi (#30); `shieldLeader` i `rowDepart` jako wyłączone reguły sekcji `group` w `movement.json` | [ADR-0009](decisions/0009-movement.md); ADR-0012 i ADR-0013 `Superseded`; [przegląd](design/reviews/movement.md); research: [chód](research/kam-remake/unit-walk.md), [ścieżki](research/kam-remake/pathfinding.md), [rozkazy grupy](research/kam-remake/group-orders.md), [zwierzęta](research/kam-remake/animal-movement.md); zwiad: [std2-recon](design/std2-recon/), [movement-recon](design/movement-recon/README.md) |
+| Ruch | chód, A* z kształtem tras Remake'a (sesja 54), zwierzęta, marsz oddziałów, mijanie, zatory; jedyny tryb `standard2` z zamianą slotów (odstępstwo #28); próby #29-30 cofnięte (sesja 54); `shieldLeader` i `rowDepart` jako wyłączone reguły sekcji `group` w `movement.json` | [ADR-0009](decisions/0009-movement.md), [ADR-0014](decisions/0014-astar-route-shape.md); ADR-0012 i ADR-0013 `Superseded`; [przegląd](design/reviews/movement.md); research: [chód](research/kam-remake/unit-walk.md), [ścieżki](research/kam-remake/pathfinding.md), [rozkazy grupy](research/kam-remake/group-orders.md), [zwierzęta](research/kam-remake/animal-movement.md); zwiad: [std2-recon](design/std2-recon/), [movement-recon](design/movement-recon/README.md) |
 | Walka | C0a–C12b (sesje 29–50): HP i śmierć, wręcz, strzelcy i pociski, oddział w walce, atak na jednostkę i dom, szturm, UI i render walki | [ADR-0011](decisions/0011-combat.md); [notatka](design/combat.md); mapy kodu [combat-recon](design/combat-recon/); odstępstwa #17–#24 |
 | UI w grze | U0–U7 (sesje 22–27): panel, zakładki, zaznaczanie, panel oddziału, marsz myszą; pasek HP, teksty aktywności i „Owner” z walki | [ADR-0010](decisions/0010-in-game-ui.md); [notatka](design/ui.md); [przegląd](design/reviews/ui.md); research `gui-*` w [kam-remake](research/kam-remake/README.md) |
 
@@ -73,6 +88,22 @@ Ustalenia przekrojowe architekta: [overview.md](architecture/overview.md).
   Projekt prywatny, bez publikacji. [ADR-0003](decisions/0003-asset-pipeline.md).
 
 ## Backlog
+
+### Wojsko: otwarte po fazie 2
+
+Zamknięcie fazy 2 w sesji 55 (decyzja użytkownika); szczegóły w [raporcie sesji 54](sessions/2026-10-30-astar-shape-ranged-facing.md),
+„Otwarte”.
+
+- Ruch: wojsko czeka w marszu za kolegami; część żołnierzy stoi chwilę przed ruszeniem przy obchodzeniu góry (próby
+  #29-30 cofnięte, `9626f8f`).
+- Strzelcy: strzelanie przy odwrocie (raport sesji 53, „Otwarte” pkt 3); koniec rozkazu po śmierci celu
+  (`followTarget`) niesprawdzony dla strzelców.
+- Decyzja użytkownika o dwóch propozycjach odstępstw szturmu ([storm-collision](design/combat-recon/storm-collision.md)).
+- M4: pomiar ruchu w harnessie `docs/design/movement-recon/harness/` (szacunek w raporcie sesji 53).
+- Sesja przeglądowa `c45fb84..main` (walka z sesji 45–50, ruch i szturm z sesji 51–54, luki testów M3), gdy
+  użytkownik ją zleci.
+- Porządki: komentarze odsyłające do ADR-0012 (lista w [raporcie sesji 52](sessions/2026-10-29-std2-only-projectiles.md)),
+  stare worktree w `.claude/worktrees`, scalone gałęzie lokalne.
 
 ### Rozgrywka (`sim`)
 
