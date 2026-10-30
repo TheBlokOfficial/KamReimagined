@@ -7,8 +7,9 @@ w raportach sesji, nie tutaj.
 ## Następna sesja (55): test odstępstw 29-30, ADR kształtu trasy A*
 
 Stan po sesji 54 ([raport](sessions/2026-10-30-astar-shape-ranged-facing.md)): replika A* Remake'a i atak strzelców
-zatwierdzone w grze; na próbę włączone odstępstwa 29 (pasy wzdłuż trasy dowódcy) i 30 (omijanie utkniętego kolegi),
-jeszcze nieprzetestowane. Gotowy brief ADR-u w raporcie, „Następne briefy”.
+zatwierdzone w grze; na próbę włączone odstępstwa 29 (pasy wzdłuż trasy dowódcy) i 30 (omijanie utkniętego kolegi).
+Test w grze: 30 nie działa (wojsko nadal czeka za kolegami); 29 obchodzi górę jedną stroną, ale część żołnierzy
+chwilę stoi przed ruszeniem. Oba do diagnozy albo revert. Gotowy brief ADR-u w raporcie, „Następne briefy”.
 
 ## Kolejka
 

@@ -51,8 +51,9 @@
 
 - ADR A* niezapisany: ADR-0009 pkt 8 („najpierw prosto, ukosy na końcu”, „nie odtwarzamy artefaktów kopca”) jest
   nieaktualny.
-- Odstępstwa 29 i 30 nieprzetestowane w grze. Ryzyka: pasy (kara 40) mogą wydłużać trasy członków przy wąskich
-  przejściach; reguła 30 może powodować masowe przeliczanie tras w dużym korku.
+- Test w grze (użytkownik, po zamknięciu sesji): odstępstwo 30 nie działa (wojsko nadal czeka za kolegami);
+  odstępstwo 29 obchodzi górę jedną stroną, ale część żołnierzy chwilę stoi w miejscu przed ruszeniem (przyczyna
+  nieznana). Oba do diagnozy albo revert.
 - Strzelcy: koniec rozkazu po śmierci celu (`followTarget`) niesprawdzony pod kątem strzelców.
 - Liczba rozwiniętych węzłów repliki (11/16/11/16/6/6) różni się od liczby zdjęć w ręcznych śladach L1b; trasy się
   zgadzają.
