@@ -9,7 +9,7 @@ w raportach sesji, nie tutaj.
 Stan po sesji 54 ([raport](sessions/2026-10-30-astar-shape-ranged-facing.md)): replika A* Remake'a i atak strzelców
 zatwierdzone w grze; na próbę włączone odstępstwa 29 (pasy wzdłuż trasy dowódcy) i 30 (omijanie utkniętego kolegi).
 Test w grze: 30 nie działa (wojsko nadal czeka za kolegami); 29 obchodzi górę jedną stroną, ale część żołnierzy
-chwilę stoi przed ruszeniem. Oba do diagnozy albo revert. Gotowy brief ADR-u w raporcie, „Następne briefy”.
+chwilę stoi przed ruszeniem. Oba cofnięte (`9626f8f`, decyzja użytkownika); problem czekania za kolegami otwarty. Gotowy brief ADR-u w raporcie, „Następne briefy”.
 
 ## Kolejka
 

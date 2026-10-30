@@ -53,7 +53,8 @@
   nieaktualny.
 - Test w grze (użytkownik, po zamknięciu sesji): odstępstwo 30 nie działa (wojsko nadal czeka za kolegami);
   odstępstwo 29 obchodzi górę jedną stroną, ale część żołnierzy chwilę stoi w miejscu przed ruszeniem (przyczyna
-  nieznana). Oba do diagnozy albo revert.
+  nieznana). Oba cofnięte revertem `9626f8f` (decyzja użytkownika); czekanie za kolegami i rozłam przy górze
+  pozostają otwarte.
 - Strzelcy: koniec rozkazu po śmierci celu (`followTarget`) niesprawdzony pod kątem strzelców.
 - Liczba rozwiniętych węzłów repliki (11/16/11/16/6/6) różni się od liczby zdjęć w ręcznych śladach L1b; trasy się
   zgadzają.
