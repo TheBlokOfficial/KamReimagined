@@ -377,6 +377,13 @@ namespace kr::sim {
         // The march of an AttackUnit order on the living `target`, for the command and its repeat. False
         // when a ranged group finds no station: its order ends (None) with RangedAttackNoRoute.
         bool issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced);
+        // KaM Remake OrderAttackUnit and CheckOrderDone, ranged: member `index` on its slot or in range of
+        // `target` does not walk (false: it should). Its order is its own node; standing, it turns to the
+        // target and its order faces there, so it searches there (rangedMaySearch); busy, it gives up its
+        // action for a stay facing the formation's way, unless `aiming`. The attack tests the shot's
+        // `minimum` range too, its repeat only the maximum.
+        bool holdForShot(const Group& group, std::size_t index, const Unit& target, bool minimum, bool aiming,
+                         bool forced = true);
         // The AttackHouse order on the living enemy `house`, for the command and its repeat: no walk, no
         // formation, the order tile unset.
         void issueGroupAttackHouse(Group& group, EntityId<House> house, GroupOrderKind kind);

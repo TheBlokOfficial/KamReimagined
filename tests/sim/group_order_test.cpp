@@ -1140,6 +1140,34 @@ TEST_CASE("A ranged group keeps its station while its target moves within range"
     CHECK(group.followTicker == 0);
 }
 
+// KaM Remake OrderAttackUnit: the formation faces from the station to the target, and members in range stay
+// put and turn to the target instead of walking to their slots.
+TEST_CASE("A ranged group turned away from its target faces it and its members in range hold their tiles",
+          "[sim][group]") {
+    World world = makeWorld(256, true);
+    const EntityId<Group> id = placeGroup(world, Direction::S, 3, {{3, 14}, {4, 14}, {5, 14}});
+    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 5}, Direction::S, 0);
+    REQUIRE_FALSE(enemy.empty());
+    std::vector<TilePos> before;
+    for (const EntityId<Unit> member : groupOf(world, id).members) {
+        before.push_back(unitOf(world, member).tile);
+    }
+    REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
+    CHECK(groupOf(world, id).direction == Direction::N);
+    for (std::uint32_t i = 0; i < 40; ++i) {
+        world.tick();
+    }
+    const Group& group = groupOf(world, id);
+    CHECK(group.order == GroupOrder::AttackUnit);
+    CHECK(group.direction == Direction::N);
+    for (const EntityId<Unit> member : group.members) {
+        const Unit& unit = unitOf(world, member);
+        CHECK(std::find(before.begin(), before.end(), unit.tile) != before.end());
+        CHECK_FALSE(unit.isStepping());
+        CHECK(unit.direction == Direction::N);
+    }
+}
+
 TEST_CASE("A ranged group re-stations once its target leaves the range", "[sim][group]") {
     World world = makeWorld(256, true);
     const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{3, 14}, {4, 14}, {5, 14}});
