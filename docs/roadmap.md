@@ -123,9 +123,10 @@ jest w magazynie. Zastępuje harness ruchu `docs/design/movement-recon/harness/`
   kolejkę komend gry (`enqueue` → `apply` → `mayOrderGroup`), nie bezpośrednie `orderGroupWalk`; testy w CMake
   i `ctest`, żeby nie rozjeżdżały się z kodem po cichu; asercje zamiast wydruków.
 - Z harnessu odtworzyć: zapis i wczytanie w połowie scenariusza daje ten sam hash; powtórka daje ten sam wynik.
+- Zakres: ogólne środowisko testów gry. Pierwsze scenariusze dotyczą wojska z fazy 2 (ruch oddziałów, walka:
+  wręcz, strzelcy, szturm), gospodarka dochodzi po implementacji logistyki G1.
 - Pierwszy wycinek: funkcja w `game` składająca `World` ze scenariusza jak `application.cpp`, bez GL, i na niej jeden
-  test ruchu oddziału na małej mapie (M4). Ta sama funkcja może potem obsłużyć tryb bez okna w grze. Scenariusze
-  gospodarki po implementacji logistyki G1.
+  test ruchu oddziału na małej mapie. Ta sama funkcja może potem obsłużyć tryb bez okna w grze.
 - Do decyzji na starcie sesji: format scenariusza. Oryginalne `.map` + `.dat` działają od razu, ale wymagają danych
   Remake'a (`KR_KAM_REMAKE_DIR`). Własny mały format tekstowy wiąże się z własnym formatem mapy pod edytor
   ([#11](design/deviations.md)).
