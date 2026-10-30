@@ -65,8 +65,11 @@ namespace kr::sim {
                 return 0;
             }
             const auto* order = std::get_if<MemberOrderTask>(&unit->task);
+            // Deviation from the Remake (deviations.md): a walker blocked on its node counts as standing, so
+            // routes go round a stalled column instead of queueing behind it.
+            const auto* walk = std::get_if<WalkAction>(&unit->action);
             const bool moving =
-                std::holds_alternative<WalkAction>(unit->action) ||
+                (walk != nullptr && walk->interactionCount == 0) ||
                 (order != nullptr && order->pending != PendingOrder::None && order->departTick <= view.tick);
             const std::int64_t standing = moving ? 0 : view.costs.unit;
             return standing + (avoidLocked && unit->isBusy() ? view.costs.locked : 0);
