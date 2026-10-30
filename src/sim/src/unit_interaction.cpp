@@ -568,11 +568,19 @@ namespace kr::sim {
             blockGoal(walk);
             return InteractionResult::Pass;
         }
-        if (!busy && (walk.flags & WalkAction::kDestBlocked) == 0) {
+        // Deviation from the Remake (deviations.md): a blocker that is itself blocked on its node is gone
+        // round as well, which the route's cost of such a walker (pathfinder unitPenalty) makes possible.
+        const bool stalled = context.opponentWalk != nullptr && context.opponentWalk->interactionCount > 0;
+        if (!busy && !stalled && (walk.flags & WalkAction::kDestBlocked) == 0) {
             return InteractionResult::Pass;
         }
         std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, goal, true);
         if (!route) {
+            return InteractionResult::Pass;
+        }
+        // A route still through the stalled blocker would only reset the count the exchange rows wait for.
+        if (!busy && (walk.flags & WalkAction::kDestBlocked) == 0 &&
+            (route->empty() || static_cast<Direction>(route->front()) == context.direction)) {
             return InteractionResult::Pass;
         }
         if (!route->empty()) {
