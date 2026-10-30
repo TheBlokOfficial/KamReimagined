@@ -4,27 +4,21 @@ Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. 
 „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/). Historia sektorów jest
 w raportach sesji, nie tutaj.
 
-## Następna sesja (54): kształt trasy A* jak w Remake'u, kierunek szyku strzelców
+## Następna sesja (55): test odstępstw 29-30, ADR kształtu trasy A*
 
-Stan po sesji 53 ([raport](sessions/2026-10-29-group-rope-detour.md)), która zrobiła test w grze i weryfikację
-z kodem Remake'a, bez zmian w kodzie:
-
-- sznurki, czekanie za kolegami i rozłam przy górze to błąd researchu w kształcie trasy A* (ADR-0009 pkt 8,
-  [pathfinding.md](research/kam-remake/pathfinding.md) L1);
-- strzelcy podchodzą do wroga przez błąd portu w kierunku szyku przy ataku.
-
-Plan i gotowe briefy są w raporcie sesji 53, w sekcjach „Następne sesje” i „Następne briefy”.
+Stan po sesji 54 ([raport](sessions/2026-10-30-astar-shape-ranged-facing.md)): replika A* Remake'a i atak strzelców
+zatwierdzone w grze; na próbę włączone odstępstwa 29 (pasy wzdłuż trasy dowódcy) i 30 (omijanie utkniętego kolegi),
+jeszcze nieprzetestowane. Gotowy brief ADR-u w raporcie, „Następne briefy”.
 
 ## Kolejka
 
-1. Kształt trasy A* jak w Remake'u: specyfikacja kopca, replika, poprawka `pathfinder.cpp`, nowy ADR; test w grze.
-2. Kierunek szyku i zasięg strzelców przy ataku (równolegle z pkt 1).
-3. Strzelanie przy odwrocie (wierne Remake'owi; wrócić po pkt 1).
-4. Decyzja użytkownika o dwóch propozycjach odstępstw szturmu
+1. Test w grze odstępstw 29-30 (zostają, strojenie albo revert); ADR kształtu trasy A* zastępujący ADR-0009 pkt 8.
+2. Strzelanie przy odwrocie (raport sesji 53, „Otwarte” pkt 3), jeśli problem został.
+3. Decyzja użytkownika o dwóch propozycjach odstępstw szturmu
    ([storm-collision](design/combat-recon/storm-collision.md)).
-5. M4: pomiar ruchu w harnessie `docs/design/movement-recon/harness/` (szacunek w raporcie sesji 53).
-6. Sesja przeglądowa `c45fb84..main` (walka z sesji 45–50, ruch i szturm z sesji 51–52, luki testów M3).
-7. Porządki: komentarze odsyłające do ADR-0012 (lista w [raporcie sesji 52](sessions/2026-10-29-std2-only-projectiles.md)),
+4. M4: pomiar ruchu w harnessie `docs/design/movement-recon/harness/` (szacunek w raporcie sesji 53).
+5. Sesja przeglądowa `c45fb84..main` (walka z sesji 45–50, ruch i szturm z sesji 51–54, luki testów M3).
+6. Porządki: komentarze odsyłające do ADR-0012 (lista w [raporcie sesji 52](sessions/2026-10-29-std2-only-projectiles.md)),
    stare worktree w `.claude/worktrees`, scalone gałęzie lokalne.
 
 ## Fazy
@@ -55,7 +49,7 @@ i na końcu przesuwa ten znacznik (kontrakt, Pipeline). Zapis: wersja 18.
 | Obiekty mapy i skrypt misji | obiekty mapy, nakładki, drogi, pola, czytnik `.dat` misji | research: [obiekty mapy](research/kam-remake/map-objects-render.md), [nakładki](research/kam-remake/tile-overlays.md), [sprite'y obiektów](research/kam-remake/sprites-mapelem.md) |
 | Domy | domy z misji (blokady kafli, kolory graczy) | [ADR-0007](decisions/0007-houses.md); [przegląd](design/reviews/houses.md); research: [umieszczenie](research/kam-remake/house-placement.md), [render](research/kam-remake/house-render.md) |
 | Jednostki | jednostki, oddziały i zwierzęta z misji | [ADR-0008](decisions/0008-units.md); [przegląd](design/reviews/units.md); research: [rozstawienie](research/kam-remake/unit-placement.md), [render](research/kam-remake/unit-render.md) |
-| Ruch | chód, A*, zwierzęta, marsz oddziałów, mijanie, zatory; jedyny tryb `standard2` z zamianą slotów (odstępstwo #28); pasy, `shieldLeader` i `rowDepart` jako wyłączone reguły sekcji `group` w `movement.json` | [ADR-0009](decisions/0009-movement.md); ADR-0012 i ADR-0013 `Superseded`; [przegląd](design/reviews/movement.md); research: [chód](research/kam-remake/unit-walk.md), [ścieżki](research/kam-remake/pathfinding.md), [rozkazy grupy](research/kam-remake/group-orders.md), [zwierzęta](research/kam-remake/animal-movement.md); zwiad: [std2-recon](design/std2-recon/), [movement-recon](design/movement-recon/README.md) |
+| Ruch | chód, A* z kształtem tras Remake'a (sesja 54; ADR do zapisania), zwierzęta, marsz oddziałów, mijanie, zatory; jedyny tryb `standard2` z zamianą slotów (odstępstwo #28); na próbę pasy (#29) i omijanie utkniętego kolegi (#30); `shieldLeader` i `rowDepart` jako wyłączone reguły sekcji `group` w `movement.json` | [ADR-0009](decisions/0009-movement.md); ADR-0012 i ADR-0013 `Superseded`; [przegląd](design/reviews/movement.md); research: [chód](research/kam-remake/unit-walk.md), [ścieżki](research/kam-remake/pathfinding.md), [rozkazy grupy](research/kam-remake/group-orders.md), [zwierzęta](research/kam-remake/animal-movement.md); zwiad: [std2-recon](design/std2-recon/), [movement-recon](design/movement-recon/README.md) |
 | Walka | C0a–C12b (sesje 29–50): HP i śmierć, wręcz, strzelcy i pociski, oddział w walce, atak na jednostkę i dom, szturm, UI i render walki | [ADR-0011](decisions/0011-combat.md); [notatka](design/combat.md); mapy kodu [combat-recon](design/combat-recon/); odstępstwa #17–#24 |
 | UI w grze | U0–U7 (sesje 22–27): panel, zakładki, zaznaczanie, panel oddziału, marsz myszą; pasek HP, teksty aktywności i „Owner” z walki | [ADR-0010](decisions/0010-in-game-ui.md); [notatka](design/ui.md); [przegląd](design/reviews/ui.md); research `gui-*` w [kam-remake](research/kam-remake/README.md) |
 
@@ -72,7 +66,8 @@ Ustalenia przekrojowe architekta: [overview.md](architecture/overview.md).
   w oryginale, ale każda taka reguła to jedna wymienna funkcja lub parametr danych, bez rozproszenia po kodzie ruchu
   i walki. Kandydat na odstępstwo: wyjście z wymuszonej walki ([deviations.md](design/deviations.md), kandydaci).
 - **Ruch jak w Remake'u:** poprawki ruchu szukają najpierw błędu portu lub researchu; żadnych nowych mechanik (pasy,
-  mapy kosztów) bez wyraźnej potrzeby (sesja 53).
+  mapy kosztów) bez wyraźnej potrzeby (sesja 53). Wyjątek na próbę: #29-30 (sesja 54), bo Remake nie zatrzymuje
+  wojska za kolegami tak jak my.
 - **Zasoby:** jedyne źródło to instalacja KaM Remake (wersja zamrożona); importer buduje z niej paczki przy buildzie.
   Projekt prywatny, bez publikacji. [ADR-0003](decisions/0003-asset-pipeline.md).
 
