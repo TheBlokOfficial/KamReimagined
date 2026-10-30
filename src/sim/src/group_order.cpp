@@ -1,4 +1,6 @@
 #include <kr/core/random.hpp>
+#include <kr/sim/combat_detect.hpp>
+#include <kr/sim/combat_fight.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/formation_assignment.hpp>
 #include <kr/sim/group_combat.hpp>
@@ -72,6 +74,13 @@ namespace kr::sim {
             const auto* order = std::get_if<MemberOrderTask>(&unit.task);
             return order == nullptr ||
                    (order->pending == PendingOrder::None && (!order->exact || unit.tile == order->orderTile));
+        }
+
+        // KaM Remake KMGetDirection between tile centres; `unchanged` for the same tile.
+        [[nodiscard]] Direction tileDirection(TilePos from, TilePos to, Direction unchanged) noexcept {
+            return directionTowards({.x = core::Fixed::fromInt(from.x), .y = core::Fixed::fromInt(from.y)},
+                                    {.x = core::Fixed::fromInt(to.x), .y = core::Fixed::fromInt(to.y)},
+                                    unchanged);
         }
 
         // KaM Remake GetMemberLoc: may lie off the map.
@@ -238,7 +247,10 @@ namespace kr::sim {
         const Unit* victim = m_units.get(target);
         const Unit* leader = group.members.empty() ? nullptr : m_units.get(group.members.front());
         TilePos tile = victim->next;
-        if (isRangedGroup(*this, group)) {
+        const bool ranged = isRangedGroup(*this, group);
+        Direction direction = group.orderFacing || leader == nullptr ? group.direction : leader->direction;
+        std::vector<EntityId<Unit>> aiming;
+        if (ranged) {
             const std::optional<TilePos> station = rangedAttackStation(group, *victim);
             if (!station) {
                 // Deviation #17: the order ends as in KaM Remake, but with an event the player can be told
@@ -250,22 +262,39 @@ namespace kr::sim {
                 return false;
             }
             tile = *station;
+            // KaM Remake: the formation faces from the station to the target, whatever it faced before.
+            direction = tileDirection(tile, victim->next, group.direction);
+            // KaM Remake: a member already shooting with this facing is not restarted, so a repeated order
+            // does not twitch its bow.
+            for (const EntityId<Unit> member : group.members) {
+                const Unit* unit = m_units.get(member);
+                const auto* order = unit == nullptr ? nullptr : std::get_if<MemberOrderTask>(&unit->task);
+                if (order != nullptr && !order->faceAny && order->faceDir == direction &&
+                    std::holds_alternative<FightAction>(unit->action)) {
+                    aiming.push_back(member);
+                }
+            }
         }
-        const Direction direction =
-            group.orderFacing || leader == nullptr ? group.direction : leader->direction;
         issueGroupWalk(group, tile, direction, kind, forced);
         // After the walk, as it sets the walk's order and may leave early for a formation in place.
         group.order = GroupOrder::AttackUnit;
-        group.orderFacing = false;
+        // Only a melee attack names no facing (S9); a ranged one faces the target.
+        group.orderFacing = ranged;
         group.targetUnit = target;
         group.targetGroup = victim->group;
-        for (const EntityId<Unit> member : group.members) {
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            const EntityId<Unit> member = group.members[i];
+            if (ranged) {
+                const bool keep = std::find(aiming.begin(), aiming.end(), member) != aiming.end();
+                static_cast<void>(holdForShot(group, i, *victim, true, keep, forced));
+                continue;
+            }
             if (Unit* unit = m_units.get(member); unit != nullptr) {
                 if (auto* order = std::get_if<MemberOrderTask>(&unit->task)) {
                     order->attackingUnit = target;
                     // The target moves, so no member has an exact slot to wait on (as in the members' help).
                     order->exact = false;
-                    // S9: the attack names no facing (orderFacing above), so a shooter searches any way.
+                    // S9: the attack names no facing (orderFacing above).
                     order->faceAny = true;
                 }
             }
@@ -782,9 +811,11 @@ namespace kr::sim {
                 }
             }
             // Idle members go back to their places around the order tile, still heading for the target.
+            const bool ranged = isRangedGroup(*this, group);
             for (std::size_t i = 0; i < group.members.size(); ++i) {
                 Unit* unit = m_units.get(group.members[i]);
-                if (unit == nullptr || !isIdle(*unit)) {
+                if (unit == nullptr || !isIdle(*unit) ||
+                    (ranged && holdForShot(group, i, *target, false, false))) {
                     continue;
                 }
                 const auto* before = std::get_if<MemberOrderTask>(&unit->task);
@@ -828,6 +859,47 @@ namespace kr::sim {
         group.order = GroupOrder::None;
         group.targetUnit = {};
         group.targetGroup = {};
+    }
+
+    bool World::holdForShot(const Group& group, std::size_t index, const Unit& target, bool minimum,
+                            bool aiming, bool forced) {
+        Unit* unit = m_units.get(group.members[index]);
+        if (unit == nullptr) {
+            return false;
+        }
+        const TilePos at = target.logicalTile();
+        const std::int64_t dx = std::int64_t{at.x} - unit->next.x;
+        const std::int64_t dy = std::int64_t{at.y} - unit->next.y;
+        const std::int64_t max100 = m_unitDefinitions.combat.ranged.maxRange100;
+        const bool inRange =
+            minimum ? withinRangedRange(*this, *unit, at) : 10000 * (dx * dx + dy * dy) <= max100 * max100;
+        if (unit->logicalTile() != slotOf(group, index) && !inRange) {
+            return false;
+        }
+        const auto* stay = std::get_if<StayAction>(&unit->action);
+        const bool standing = stay != nullptr && !stay->locked;
+        const Direction face =
+            standing ? tileDirection(unit->next, target.next, unit->direction) : group.direction;
+        unit->task = MemberOrderTask{.pending = standing || aiming ? PendingOrder::None : PendingOrder::Walk,
+                                     .orderTile = unit->next,
+                                     .exact = true,
+                                     .faceDir = face,
+                                     .departTick = 0,
+                                     .forced = forced,
+                                     .attackingUnit = {},
+                                     .current = MemberOrder::Walk,
+                                     .targetHouse = {},
+                                     .houseAttackPhase = MemberOrderTask::kNoHousePhase,
+                                     .houseAttackTick = 0,
+                                     .stormDelay = 0,
+                                     .faceAny = false,
+                                     .traded = false};
+        if (standing && unit->direction != face) {
+            unit->direction = face;
+            unit->action = StayAction{.ticksLeft = m_unitDefinitions.group.turnStay, .locked = false};
+            stand(*unit);
+        }
+        return true;
     }
 
     void World::checkOrderDone(Group& group) {
