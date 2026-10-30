@@ -14,8 +14,13 @@ z wariantami, które poruszają wojsko lepiej. Kod produkcyjny bez zmian; eksper
 | [reports/exp-walk.md](reports/exp-walk.md) | W1, W1b, W2, W4: dowódca niepchalny, zamiana zamiast pchania, budżet korekt |
 | [reports/exp-follow.md](reports/exp-follow.md) | F0–F6: rozłam oddziału przy górze, warianty „za dowódcą”, metryka rozłamu |
 | [reports/exp-turn.md](reports/exp-turn.md) | R0–R4: kolejność wymarszu przy obrocie wokół dowódcy |
-| [harness/](harness/) | źródło poligonu (`harness.cpp`, `build.sh`) i skrypty analizy |
-| [patches/](patches/) | łaty eksperymentów na `sim` (`exp-*.diff`, względem `ddf101c`, przełączniki `KR_EXP_*` w zmiennych środowiskowych) i łaty kopii poligonu (`harness-exp-*.diff`, względem `harness/harness.cpp`) |
+| [patches/](patches/) | łaty eksperymentów na `sim` (`exp-*.diff`, względem `ddf101c`, przełączniki `KR_EXP_*` w zmiennych środowiskowych) |
+
+Poligon (`harness/`) i łaty jego kopii (`patches/harness-exp-*.diff`) usunięto 2026-10-30 (po sesji 56): był poza buildem,
+budował świat i rozkazy z pominięciem ścieżki gry, miał syntetyczne statystyki jednostek i po wycofaniu
+`MovementMode` po cichu liczył tryb Standard. Ostatnia wersja w historii Gita: `f9f3e7d`. Liczby w raportach poniżej
+pochodzą z tego poligonu, więc opisują jego model, nie grę. Zastępstwo: testy scenariuszowe (roadmapa, Backlog →
+Testy scenariuszowe).
 
 Łaty są eksperymentalne: przełączniki przez zmienne środowiskowe, stan poza zapisem i hashem. Nie nadają się do
 scalenia; są wzorcem dla implementacji.

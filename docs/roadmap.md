@@ -18,6 +18,8 @@ potem lista wycinków implementacji G1 w tej roadmapie (cel, pliki, szacunek lin
 2. G1: implementacja według ADR-0015 (pipeline mechaniki).
 3. Research G2 (budowa, E12–E15), gdy G1 jest w implementacji.
 
+Sesja poboczna, do wstawienia między pozycje kolejki: testy scenariuszowe (Backlog → Testy scenariuszowe).
+
 ## Fazy
 
 Kolejność faz to decyzja użytkownika (sesja 53). Fazę kończy i otwiera następną tylko użytkownik, ręcznie; architekt
@@ -96,11 +98,35 @@ Zamknięcie fazy 2 w sesji 55 (decyzja użytkownika); szczegóły w [raporcie se
 - Strzelcy: strzelanie przy odwrocie (raport sesji 53, „Otwarte” pkt 3); koniec rozkazu po śmierci celu
   (`followTarget`) niesprawdzony dla strzelców.
 - Decyzja użytkownika o dwóch propozycjach odstępstw szturmu ([storm-collision](design/combat-recon/storm-collision.md)).
-- M4: pomiar ruchu w harnessie `docs/design/movement-recon/harness/` (szacunek w raporcie sesji 53).
+- M4: pomiar ruchu; czeka na testy scenariuszowe (Backlog → Testy scenariuszowe), bo harness ruchu usunięto.
 - Sesja przeglądowa `c45fb84..main` (walka z sesji 45–50, ruch i szturm z sesji 51–54, luki testów M3), gdy
   użytkownik ją zleci.
 - Porządki: komentarze odsyłające do ADR-0012 (lista w [raporcie sesji 52](sessions/2026-10-29-std2-only-projectiles.md)),
   stare worktree w `.claude/worktrees`, scalone gałęzie lokalne.
+
+### Testy scenariuszowe
+
+Cel: test zachowania na ścieżce gry. Scenariusz to mała mapa z misją (albo zapis), świat składa się tak samo jak
+w grze, potem N ticków bez okna i asercje wyniku, np. tragarz przenosi towar między dwoma domami, a po X tickach towar
+jest w magazynie. Zastępuje harness ruchu `docs/design/movement-recon/harness/`, usunięty 2026-10-30 (ostatnia wersja:
+`f9f3e7d`).
+
+- Jest: wczytanie mapy i misji (`readMap` w `kr/data/map_file.hpp`, `loadOriginalMap` i `loadMapFile`
+  w `kr/game/original_map.hpp`, `kr/data/mission_script.hpp`); zapis i odczyt `sim::saveWorld`/`loadWorld`
+  (`kr/sim/world_save.hpp`); `World::tick()` bez zegara ściennego; Catch2 z testami `sim` w `tests/sim/`
+  i `tests/game/group_march_test.cpp`.
+- Brak: składania `World` z mapy i misji bez okna (dziś robi to `application.cpp`, `buildWorld`/`populateWorld`;
+  `GameSession::simulateTick` aktualizuje też renderer terenu), trybu bez okna w grze i formatu scenariusza.
+- Wierność, której harness nie miał: prawdziwe `unit.dat` z łatkami i obiekty mapy (`mapelem.dat`); rozkazy przez
+  kolejkę komend gry (`enqueue` → `apply` → `mayOrderGroup`), nie bezpośrednie `orderGroupWalk`; testy w CMake
+  i `ctest`, żeby nie rozjeżdżały się z kodem po cichu; asercje zamiast wydruków.
+- Z harnessu odtworzyć: zapis i wczytanie w połowie scenariusza daje ten sam hash; powtórka daje ten sam wynik.
+- Pierwszy wycinek: funkcja w `game` składająca `World` ze scenariusza jak `application.cpp`, bez GL, i na niej jeden
+  test ruchu oddziału na małej mapie (M4). Ta sama funkcja może potem obsłużyć tryb bez okna w grze. Scenariusze
+  gospodarki po implementacji logistyki G1.
+- Do decyzji na starcie sesji: format scenariusza. Oryginalne `.map` + `.dat` działają od razu, ale wymagają danych
+  Remake'a (`KR_KAM_REMAKE_DIR`). Własny mały format tekstowy wiąże się z własnym formatem mapy pod edytor
+  ([#11](design/deviations.md)).
 
 ### Rozgrywka (`sim`)
 
@@ -137,7 +163,6 @@ Z [raportu sesji 26](sessions/2026-10-23-ui-u6b.md), „Otwarte” (pozostałe z
 
 - Kamera: szerokość paska bocznego w widoku kamery w U5 ([ADR-0010](decisions/0010-in-game-ui.md) pkt 5); blokada
   przewijania w pauzie, gdy pojawi się pauza.
-- Harness ruchu poza buildem CMake; dalej używa usuniętego `MovementMode` (naprawa w M4).
 - Odłożone do czasu, aż będą potrzebne: importer `tools/asset_import` i `assets_src/` w pełnym zakresie, własny format
   mapy, hash hierarchiczny z chunkami `terrainRoot`, research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG,
   `GenerateAddnData` (edytor i mapy bez ADDN).
