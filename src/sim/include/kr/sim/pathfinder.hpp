@@ -131,9 +131,9 @@ namespace kr::sim {
         std::int64_t cost = 0;        // in pathCost units, penalties included
     };
 
-    // The A* with its work buffers (per tile cost, next step and a generation stamp, so a search clears them
-    // by one increment). The route is a function of the view and the query alone: the buffers carry nothing
-    // between searches, so World keeps them outside its saved and hashed state.
+    // The A* with its work buffers (per tile cost, estimate, step and a generation stamp, so a search clears
+    // them by one increment). The route is a function of the view and the query alone: the buffers carry
+    // nothing between searches, so World keeps them outside its saved and hashed state.
     class Pathfinder {
     public:
         // The cheapest route from `query.from` to a tile of `query.goal`, or none when WalkConnect shows that
@@ -142,35 +142,29 @@ namespace kr::sim {
         // not walking, +locked more with `avoidLocked` when that unit is busy; the target tile itself never
         // gets a penalty. Of the goal tiles the route ends on the
         // one with the least cost plus octile estimate to the target (to the nearest cell for a house goal),
-        // as KaM Remake's A* does. Ties: straight
-        // steps first, diagonals at the end of the route (ADR-0009 pkt 8).
+        // as KaM Remake's A* does. Ties: the search runs from the start
+        // with KaM Remake's neighbour order and heap (pathfinding.md L1b), so the shape depends on the start.
         [[nodiscard]] std::optional<Route> findRoute(const PathView& view, const RouteQuery& query);
 
         // Nodes the last findRoute() expanded; a test and profiling aid.
         [[nodiscard]] std::uint32_t lastExpanded() const noexcept { return m_expanded; }
 
     private:
-        // 64-bit costs: movement.json allows penalties that would overflow 32 bits on a 1024 x 1024 map.
-        struct OpenNode {
-            std::int64_t f;
-            std::int64_t h;
-            std::uint32_t seq;
-            std::uint32_t tile;
-            std::int64_t g;
-        };
-
-        // The heap order: whether `a` is taken after `b`.
-        [[nodiscard]] static bool takenAfter(const OpenNode& a, const OpenNode& b) noexcept;
+        // The heap order on the tiles' live keys g + h, strict and with no second key, as KaM Remake's heap.
+        [[nodiscard]] bool less(std::uint32_t a, std::uint32_t b) const noexcept;
 
         void startSearch(std::size_t tiles);
-        void push(std::uint32_t tile, std::int64_t g, std::int64_t h, std::uint8_t next);
+        void siftUp(std::size_t pos);
+        void open(std::uint32_t tile, std::int64_t g, std::int64_t h, std::uint8_t step);
+        [[nodiscard]] std::uint32_t pop();
 
-        std::vector<std::uint32_t> m_stamp; // == m_generation: the tile's cost and next belong to this search
-        std::vector<std::int64_t> m_cost;   // cheapest known cost to the goal, the end tile's seed included
-        std::vector<std::uint8_t> m_next;   // direction of the step towards the goal or kGoalTile, + kClosed
-        std::vector<OpenNode> m_open;
+        // 64-bit costs: movement.json allows penalties that would overflow 32 bits on a 1024 x 1024 map.
+        std::vector<std::uint32_t> m_stamp;   // == m_generation: the tile's fields belong to this search
+        std::vector<std::int64_t> m_cost;     // cheapest known cost from the start
+        std::vector<std::int64_t> m_estimate; // to the goal
+        std::vector<std::uint8_t> m_step;     // direction of the step into the tile or kStartTile, + kClosed
+        std::vector<std::uint32_t> m_open;    // binary heap of tile indices
         std::uint32_t m_generation = 0;
-        std::uint32_t m_seq = 0;
         std::uint32_t m_expanded = 0;
     };
 

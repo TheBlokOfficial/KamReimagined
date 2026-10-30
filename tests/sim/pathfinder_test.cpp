@@ -1,5 +1,5 @@
 // Tests T6 and T7 of docs/design/reviews/movement.md §12; the numbers are KaM Remake's from
-// docs/research/kam-remake/pathfinding.md (Q2 costs, Q3 goals, Q4 corners and WalkConnect, L1 route shape).
+// docs/research/kam-remake/pathfinding.md (Q2 costs, Q3 goals, Q4 corners and WalkConnect, L1b route shape).
 
 #include "archive_helpers.hpp"
 
@@ -111,29 +111,30 @@ namespace {
 
 }
 
-TEST_CASE("Routes on open ground go straight first, diagonals last (T6, ADR-0009 pkt 8)",
-          "[sim][pathfinder]") {
+TEST_CASE("Routes on open ground take KaM Remake's shapes (T6, pathfinding.md L1b)", "[sim][pathfinder]") {
     using enum Direction;
     struct Case {
         TilePos offset;
         std::vector<Direction> steps;
+        std::int64_t cost;
     };
-    // Remake's traces (5,2) and (2,5) and their mirror images.
+    // L1b's hand traces of the Remake's heap: diagonals last for three goals, first for (-5, -2).
     const std::vector<Case> cases{
-        {{5, 2}, {E, E, E, SE, SE}},   {{2, 5}, {S, S, S, SE, SE}},   {{-5, 2}, {W, W, W, SW, SW}},
-        {{-2, 5}, {S, S, S, SW, SW}},  {{5, -2}, {E, E, E, NE, NE}},  {{2, -5}, {N, N, N, NE, NE}},
-        {{-5, -2}, {W, W, W, NW, NW}}, {{-2, -5}, {N, N, N, NW, NW}},
+        {{5, 2}, {E, E, E, SE, SE}, 58},
+        {{5, -2}, {E, E, E, NE, NE}, 58},
+        {{-5, 2}, {W, W, W, SW, SW}, 58},
+        {{-5, -2}, {NW, NW, W, W, W}, 58},
+        {{0, 6}, std::vector<Direction>(6, S), 60},
+        {{6, 0}, std::vector<Direction>(6, E), 60},
     };
-    Fixture fixture;
-    const TilePos from{8, 8};
+    Fixture fixture(32);
+    const TilePos from{16, 16};
     for (const Case& c : cases) {
         INFO("offset " << c.offset.x << "," << c.offset.y);
         const auto route = fixture.find(from, {.target = {from.x + c.offset.x, from.y + c.offset.y}});
         REQUIRE(route.has_value());
         CHECK(route->steps == c.steps);
-        CHECK(route->cost == 58);
-        // The search dives straight at the start: one node per tile of the route.
-        CHECK(fixture.pathfinder.lastExpanded() == c.steps.size());
+        CHECK(route->cost == c.cost);
     }
     const auto here = fixture.find(from, {.target = from});
     REQUIRE(here.has_value());
