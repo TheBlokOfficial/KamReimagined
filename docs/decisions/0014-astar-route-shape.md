@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Data:** 2026-10-30
-- **Decyduje:** orkiestrator (zob. [kontrakt](../../.claude/project.md), sekcja User decisions)
+- **Decyduje:** orkiestrator (zob. [kontrakt](../../.claude/contract.md), sekcja User decisions)
 
 ## Kontekst
 Trasa z A* ma widoczny kształt: które kafle idą najpierw proste, a które ukosy. Przy remisach kosztu wybór zależy od

@@ -1,0 +1,37 @@
+# Rejestr decyzji
+
+Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR zaczyna się od szablonu
+[0000-template.md](0000-template.md) i nazywa się `NNNN-<temat>.md`, np. `0015-economy-g1.md`.
+
+## Obszary i ADR-y
+
+| Obszar | ADR |
+|---|---|
+| Fundamenty: `core`, `data`, szkielet `sim` | [0001](0001-tech-stack.md), [0002](0002-simulation-core.md), [0003](0003-asset-pipeline.md), [0005](0005-json.md) |
+| Teren i kamera | [0004](0004-terrain.md), [0006](0006-terrain-appearance.md) |
+| Obiekty mapy, drogi, pola, skrypt misji | — |
+| Domy z misji | [0007](0007-houses.md) |
+| Jednostki, oddziały, zwierzęta | [0008](0008-units.md) |
+| Ruch: A*, marsz, mijanie, `standard2` (#28); wyłączone `shieldLeader`, `rowDepart` | [0009](0009-movement.md), [0014](0014-astar-route-shape.md) |
+| Walka C0a–C12b | [0011](0011-combat.md) |
+| UI w grze U0–U7 | [0010](0010-in-game-ui.md) |
+
+## Pliki ADR
+
+| ADR | Tytuł | Status |
+|---|---|---|
+| [0001](0001-tech-stack.md) | Stos technologiczny | Accepted (2026-10-18, rewizja 2) |
+| [0002](0002-simulation-core.md) | Fundamenty symulacji | Accepted (2026-10-18, rewizja 2) |
+| [0003](0003-asset-pipeline.md) | Pipeline zasobów i własny format | Accepted (2026-10-18, rewizja 4: 2026-10-20) |
+| [0004](0004-terrain.md) | Teren: siatka, rodzaje, blendowanie i konwersja map | Accepted (2026-10-18) |
+| [0005](0005-json.md) | Biblioteka JSON | Accepted (2026-10-18) |
+| [0006](0006-terrain-appearance.md) | Wygląd terenu: warstwy przejść, animacje, mapy oryginału | Accepted (2026-10-18) |
+| [0007](0007-houses.md) | Domy: dane, stan w symulacji, wstawienie z misji, render | Accepted (2026-10-20) |
+| [0008](0008-units.md) | Jednostki: dane, stan w symulacji, wstawienie z misji, render | Accepted (2026-10-20) |
+| [0009](0009-movement.md) | Ruch jednostek: krok, szukanie ścieżki, interakcje, rozkazy grupy, zwierzęta | Accepted (2026-10-21) |
+| [0010](0010-in-game-ui.md) | UI w grze: panel boczny, zaznaczanie oddziału, rozkazy myszą | Accepted |
+| [0011](0011-combat.md) | Walka: starcie, pociski, śmierć, oddział w walce, atak jednostki i domu, szturm | Accepted (2026-10-24) |
+| [0012](0012-alternative-movement-mode.md) | Tryb ruchu alternatywnego | Superseded (wycofany): tryb usunięty w sesji 52 (2026-10-29), kod w historii gita |
+| [0013](0013-flow-movement-mode.md) | Tryb ruchu oddziałów `Flow` (v2) | Superseded (wycofany): tryb usunięty w sesji 52 (2026-10-29), kod w historii gita |
+| [0014](0014-astar-route-shape.md) | Kształt trasy A*: szukanie od jednostki i kopiec jak w Remake'u | Accepted |
+| [0015](0015-economy-g1.md) | Gospodarka G1: dom z towarami, cykl pracy, drzewa i logistyka tragarzy | Accepted |

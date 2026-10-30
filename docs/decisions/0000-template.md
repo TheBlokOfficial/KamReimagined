@@ -2,7 +2,7 @@
 
 - **Status:** Proposed | Accepted | Superseded by ADR-XXXX | Rejected
 - **Data:** RRRR-MM-DD
-- **Decyduje:** orkiestrator | użytkownik (zob. [kontrakt](../../.claude/project.md), sekcja User decisions)
+- **Decyduje:** orkiestrator | użytkownik (zob. [kontrakt](../../.claude/contract.md), sekcja User decisions)
 
 ## Kontekst
 Jaki problem rozwiązujemy i jakie mamy ograniczenia.

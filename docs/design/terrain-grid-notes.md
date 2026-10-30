@@ -47,6 +47,6 @@ Dziś gracz nie widzi współrzędnych nigdzie.
 
 Opcje:
 1. **Odwrócenie wewnętrzne** (Y od dołu): koszt w każdym imporcie map i skryptów oraz w każdym wzorze z researchu, ryzyko błędów, zero wartości dla gracza.
-2. **Tylko wyświetlanie** (edytor, debug): tanie, ale to odstępstwo widoczne dla gracza (D3, [kontrakt, sekcja User decisions](../../.claude/project.md)) i niezgodność ze skryptami i narzędziami Remake'a.
+2. **Tylko wyświetlanie** (edytor, debug): tanie, ale to odstępstwo widoczne dla gracza (D3, [kontrakt, sekcja User decisions](../../.claude/contract.md)) i niezgodność ze skryptami i narzędziami Remake'a.
 
 **Decyzja:** zostaje lewy górny róg, także w wyświetlaniu. Temat zamknięty (decyzja użytkownika).
