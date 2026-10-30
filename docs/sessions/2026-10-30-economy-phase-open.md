@@ -36,13 +36,14 @@
 ## Decyzje użytkownika
 
 - Faza 2 zakończona, faza 3 (Gospodarka) otwarta.
+- Takt logistyki tragarzy niezależny od liczby graczy: odstępstwo #31, przyjęte bez przeglądu (wariant architekta).
 
 ## Otwarte
 
 Pytania do notatek projektowych G1 (z researchu):
 
-- Takt logistyki: ręka przydziela dostawy, gdy `tick mod liczba_rąk = id_ręki` (E10), więc opóźnienie rośnie z liczbą
-  graczy — zachować czy ujednolicić (zmiana widoczna = odstępstwo).
+- Takt logistyki: rozstrzygnięty, [odstępstwo #31](../design/deviations.md) (logistyka w każdym ticku, przeliczana
+  po zmianie; budżet na tick dopiero po pomiarze).
 - Dane domów: Remake bierze wejścia/wyjścia i odblokowania z tabeli w kodzie `HOUSE_DAT_X` (E1), nie z `houses.dat`,
   który czyta nasz importer — sprawdzić zgodność albo przenieść tabelę do `assets_src`. Liczby kosztów, `ResProductionX`
   i `WorkerRest`: tekstowy eksport `D:\Gry\KaM Remake Beta r16397\Export\houses.dat.csv`.
