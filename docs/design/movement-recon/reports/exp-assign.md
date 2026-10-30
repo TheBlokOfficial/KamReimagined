@@ -1,6 +1,6 @@
 # Eksperyment: przydział do slotów i cele oddziału
 
-Worktree `exp-assign` (detached, bez commitów), patch: `exp-assign-harness/exp-assign.diff`. Wariant:
+Worktree `exp-assign` (detached, bez commitów), patch: [`exp-assign.diff`](../patches/exp-assign.diff). Wariant:
 `KR_EXP_ASSIGN=<tokeny+>` czytany w `World::World`; bez zmiennej wynik = `baseline.csv` (sprawdzone bajt w bajt).
 CSV: `results/exp-assign/<wariant>.csv`. Każdy wariant: pełna macierz 1187 przebiegów, dwa przebiegi identyczne
 (determinizm). Dowódca zawsze `members[0]` na slocie 0; jedyny błąd `leader;` to H-n20r5-goalonrock, jak w baseline.

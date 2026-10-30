@@ -1,7 +1,7 @@
 # Biblioteka JSON dla KaM Reimagined
 
 - **Data researchu:** 2026-10-18. **Poziom decyzji:** D2 (zależność zewnętrzna, wpływa na ADR-0003 i format `assets_src/`).
-- **Status:** rekomendacja do przeglądu; ADR dopiero po akceptacji.
+- **Status:** przyjęte w ADR-0005 (2026-10-18).
 - **Limit researchu:** 15 pobrań stron. Wszystko, czego nie zweryfikowano w źródle, jest oznaczone `unverified`.
 
 ## 1. Wymagania (z ADR-0003 i CLAUDE.md)

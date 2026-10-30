@@ -1,11 +1,11 @@
 # tools
 
-Narzędzia pomocnicze, każde w swoim podkatalogu (`tools/<name>/`), budowane jako osobne pliki wykonywalne.
+Narzędzia pomocnicze projektu. Obecnie `tools/` nie zawiera żadnego narzędzia.
 
-Pomiar sesji agentowych nie jest narzędziem projektu: metryki i diagnozy prowadzi repozytorium silnika
-(`D:\Projekty\agent-stack`, `tools/session-metrics/` i `diagnostics/`). Dawny dziennik procesu jest archiwum
-w [docs/process/optimizer/](../docs/process/optimizer/).
+## Narzędzia
 
-Planowane:
-- `asset_inspector`: podgląd archiwów sprite'ów, palet i map KaM (weryfikacja loaderów z `data`).
-- `sim_runner`: headless uruchamianie symulacji (replaye, testy determinizmu, benchmarki).
+Brak. Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
+
+## Archiwum
+
+Dawny dziennik optymalizatora starego silnika agentów: [docs/process/](../docs/process/). Nie jest aktualizowany.

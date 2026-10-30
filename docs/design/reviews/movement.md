@@ -1,4 +1,4 @@
-# Przegląd: ruch jednostek (przed ADR-0009)
+# Design review: ruch jednostek (przed ADR-0009, przyjętym 2026-10-21)
 
 Źródła: [unit-walk.md](../../research/kam-remake/unit-walk.md), [pathfinding.md](../../research/kam-remake/pathfinding.md),
 [group-orders.md](../../research/kam-remake/group-orders.md), [animal-movement.md](../../research/kam-remake/animal-movement.md),

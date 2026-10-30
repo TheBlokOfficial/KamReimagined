@@ -1,5 +1,7 @@
 # Notatka projektowa: gospodarka G1, produkcja
 
+Status: wejście do ADR-0015 (przyjęty 2026-10-30); decyzje są w ADR-ze.
+
 Sektor G1 fazy 3 ([roadmapa](../roadmap.md), „Faza 3: sektory”): pierwsza pętla drwal → tartak → magazyn, domy gotowe
 z misji. Ta notatka: dane domów, stan domu z towarami, pracownik zajmuje dom, cykl pracy drwala i tartaku, wycinka
 i sadzenie drzew, minimalny panel domu. Towary, oferty, popyt w logistyce, tragarz, magazyn i trasy cywilów:

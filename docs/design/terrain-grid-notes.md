@@ -1,6 +1,6 @@
 # Siatka terenu: przekątna kafla, rogi mapy, układ współrzędnych
 
-Notatka do decyzji. Odstępstwa widoczne dla gracza: [deviations.md](deviations.md). Wygląd i wyliczanie z rogów: [ADR-0006](../decisions/0006-terrain-appearance.md).
+Status: decyzje a)–c) podjęte (a) wdrożone, b) i c) bez zmian w kodzie); notatka zostaje jako tło. Odstępstwa widoczne dla gracza: [deviations.md](deviations.md). Wygląd i wyliczanie z rogów: [ADR-0006](../decisions/0006-terrain-appearance.md).
 „Remake” = KaM Remake (ścieżki `src/...` w jego repozytorium), „u nas” = `src/` tego repozytorium.
 
 ## a) Przekątna kafla

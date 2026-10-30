@@ -1,6 +1,6 @@
 # Roadmapa
 
-Plan pracy na poziomie sesji. Architekt aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji
+Plan pracy na poziomie sesji. Orkiestrator aktualizuje go na koniec każdej sesji. Następna sesja zaczyna się od sekcji
 „Następna sesja”. Przebieg prac: raporty w [sessions](sessions/) i [ADR-y](decisions/). Historia sektorów jest
 w raportach sesji, nie tutaj.
 
@@ -28,7 +28,7 @@ sesji 56 (nie czytać briefów G1). Sesja bierze kolejny wolny numer, a „Nast�
 **Cel.** Testy zachowania na ścieżce gry: scenariusz to mała mapa z misją, świat składa się tak samo jak w grze, potem
 N ticków `World` bez okna i asercje wyniku. To ogólne środowisko testów gry. Pierwsze scenariusze dotyczą wojska
 z fazy 2 (ruch oddziałów, walka: wręcz, strzelcy, szturm), gospodarka dochodzi po implementacji logistyki G1.
-Zastępuje harness ruchu `docs/design/movement-recon/harness/`, usunięty 2026-10-30 (ostatnia wersja: `f9f3e7d`),
+Zastępuje harness ruchu (usunięty 2026-10-30 w `09b13d8`; ostatnia wersja w `f9f3e7d`),
 który był poza buildem, omijał ścieżkę gry i miał syntetyczne dane.
 
 **Decyzje (użytkownik, 2026-10-30).**
@@ -101,7 +101,7 @@ Koniec sesji: wycinki 1–2 scalone, lista z wycinka 3 w tej sekcji, raport sesj
 
 ## Fazy
 
-Kolejność faz to decyzja użytkownika (sesja 53). Fazę kończy i otwiera następną tylko użytkownik, ręcznie; architekt
+Kolejność faz to decyzja użytkownika (sesja 53). Fazę kończy i otwiera następną tylko użytkownik, ręcznie; orkiestrator
 nie zmienia stanu fazy sam.
 
 | Faza | Cel | Stan |
@@ -128,7 +128,7 @@ mechaniki: research → notatka → design review → ADR → implementacja.
 | G4 | Ludzie: szkoła, głód i karczma, myśli | E19–E21 | — |
 | G5 | Rynek, proporcje dystrybucji, statystyki, pełny panel domu | E22, E24, E25 | — |
 
-Kolejność G2–G5 to propozycja architekta według zależności; zmienia ją użytkownik.
+Kolejność G2–G5 to propozycja orkiestratora według zależności; zmienia ją użytkownik.
 
 ## Stan gry
 
@@ -147,7 +147,7 @@ i na końcu przesuwa ten znacznik (kontrakt, Pipeline). Zapis: wersja 18.
 | Walka | C0a–C12b (sesje 29–50): HP i śmierć, wręcz, strzelcy i pociski, oddział w walce, atak na jednostkę i dom, szturm, UI i render walki | [ADR-0011](decisions/0011-combat.md); [notatka](design/combat.md); mapy kodu [combat-recon](design/combat-recon/); odstępstwa #17–#24 |
 | UI w grze | U0–U7 (sesje 22–27): panel, zakładki, zaznaczanie, panel oddziału, marsz myszą; pasek HP, teksty aktywności i „Owner” z walki | [ADR-0010](decisions/0010-in-game-ui.md); [notatka](design/ui.md); [przegląd](design/reviews/ui.md); research `gui-*` w [kam-remake](research/kam-remake/README.md) |
 
-Ustalenia przekrojowe architekta: [overview.md](architecture/overview.md).
+Ustalenia przekrojowe orkiestratora: [overview.md](architecture/overview.md).
 
 ## Kierunki produktu (decyzje użytkownika)
 
@@ -164,6 +164,9 @@ Ustalenia przekrojowe architekta: [overview.md](architecture/overview.md).
   wojska za kolegami tak jak my.
 - **Zasoby:** jedyne źródło to instalacja KaM Remake (wersja zamrożona); importer buduje z niej paczki przy buildzie.
   Projekt prywatny, bez publikacji. [ADR-0003](decisions/0003-asset-pipeline.md).
+- **Funkcje spoza oryginału:** dom zamknięty dla pracownika, tryby drwala, tryb „zabierz”, flagi magazynu: decyzja
+  użytkownika, czy wejdą później i czy są odstępstwem ([ADR-0015](decisions/0015-economy-g1.md), Konsekwencje; Otwarte w
+  [raporcie sesji 56](sessions/2026-10-30-economy-g1-design.md)).
 
 ## Backlog
 
@@ -196,6 +199,10 @@ Zamknięcie fazy 2 w sesji 55 (decyzja użytkownika); szczegóły w [raporcie se
   kafli, dom jako źródło widzenia ([ADR-0007](decisions/0007-houses.md), Konsekwencje).
 - Z sesji 8: bit nakładki w `TerrainDirtyMask`, gdy `sim` zacznie zmieniać nakładki; padające drzewa ze ścinaniem
   ([research](research/kam-remake/map-objects-render.md)).
+- Z G1 ([raport sesji 56](sessions/2026-10-30-economy-g1-design.md)): remisy slotów puli (wybór domu W2, pierwszy
+  magazyn L25) mogą różnić się od Remake'a — sprawdzić przy G2; kolejność listy tragarzy i remisy kosztu
+  niezweryfikowane. Z [raportu sesji 55](sessions/2026-10-30-economy-phase-open.md): liczby z `unit.dat` (E4, E11)
+  niepotwierdzone.
 
 ### Wygląd
 
@@ -215,6 +222,7 @@ Z [raportu sesji 26](sessions/2026-10-23-ui-u6b.md), „Otwarte” (pozostałe z
 - `UiSprite` z `tiled`; `addSprites` na pustej klatce;
 - `FewerRows`/`MoreRows` w `ui::ArmyButton` to liczba jednostek w rzędzie, nie rzędów (komentarze poprawione, nazwy
   zostały).
+- import ikon towarów 351–378 (panel domu G1, [raport sesji 55](sessions/2026-10-30-economy-phase-open.md)).
 
 ### Kamera, infrastruktura, proces
 
@@ -223,5 +231,8 @@ Z [raportu sesji 26](sessions/2026-10-23-ui-u6b.md), „Otwarte” (pozostałe z
 - Odłożone do czasu, aż będą potrzebne: importer `tools/asset_import` i `assets_src/` w pełnym zakresie, własny format
   mapy, hash hierarchiczny z chunkami `terrainRoot`, research Q-T4/Q-T5/Q6/Q-C5, nity z review RNG,
   `GenerateAddnData` (edytor i mapy bez ADDN).
-- Proces, do decyzji architekta: brief recenzenta podaje, że testy przeszły; bez przeglądu małych diffów renderu lub
-  danych ([przegląd sesji 12–13](process/optimizer/reviews/2026-10-21-a74a6657.md)).
+- Research `docs/research/kam-remake/`: ujednolicić znaczniki **Observable**/**Internal** i linię wzorca „r16397, checkout
+  c24539f” (ok. 30 plików bez linii wzorca albo tylko ze skrótami tagów); `simulation.md:3` i `unit-walk-animation.md:3,79`
+  cytują rewizję 16413 — zweryfikować względem r16397.
+- Proces, do decyzji orkiestratora: brief recenzenta podaje, że testy przeszły; bez przeglądu małych diffów renderu
+  lub danych.

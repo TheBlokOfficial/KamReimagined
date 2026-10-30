@@ -1,5 +1,7 @@
 # Notatka projektowa: UI w grze — panel boczny, zaznaczanie oddziału, rozkazy myszą
 
+Status: wejście do ADR-0010 (przyjęty 2026-10-22); decyzje są w ADR-ze, ta notatka zostaje jako tło.
+
 Wejście do ADR-u UI. Zakres: ramka panelu bocznego, panel oddziału, zaznaczanie oddziału klikiem, rozkazy marszu,
 szyku i postoju myszą i klawiszami. Poza zakresem: minimapa (tylko jej miejsce), zakładki Budowa/Rozdział/Statystyki/
 Menu (widoczne, bez działania), panele domu i cywila, menu główne, dźwięk, walka, mgła.
@@ -7,7 +9,7 @@ Menu (widoczne, bez działania), panele domu i cywila, menu główne, dźwięk, 
 Research: [czcionki](../research/kam-remake/gui-fonts.md), [widgety i kursory](../research/kam-remake/gui-widgets.md),
 [układ panelu](../research/kam-remake/gui-gameplay-layout.md), [panel oddziału](../research/kam-remake/gui-unit-panel.md),
 [zaznaczanie i rozkazy](../research/kam-remake/gui-selection-orders.md), [teksty](../research/kam-remake/gui-texts.md),
-[rozkazy grupy](../research/kam-remake/group-orders.md). Stan naszego kodu: moduł `ui` nie istnieje; brak ekranowego
+[rozkazy grupy](../research/kam-remake/group-orders.md). Stan przed ADR-0010: moduł `ui` nie istniał; brak ekranowego
 przebiegu renderu, czytnika czcionek i tekstów, stanu zaznaczenia, lokalnej ręki i bramki przechwytywania myszy.
 
 Oznaczenia: **O** = obserwowalne (specyfikacja z researchu), **I** = wybór wewnętrzny (do oceny w design review).
@@ -30,13 +32,15 @@ Oznaczenia: **O** = obserwowalne (specyfikacja z researchu), **I** = wybór wewn
 - Zaznaczenie, hover, tryb wyboru kierunku i skala UI to stan prezentacji w `game`/`ui`. Nie trafiają do `World`,
   zapisu ani hasha. Do symulacji idą tylko komendy z liczbami całkowitymi (`EntityId`, wierzchołek, `Direction`).
 
-### E2. Skala UI (O, odstępstwo #15)
+### E2. Skala UI (O, odstępstwo #15 — wycofane)
+
+**Wycofane w sesji 24:** odstępstwo #15 wycofane; ADR-0010 bez skalowania. Treść poniżej zostaje jako tło.
 
 - Współczynnik całkowity `S = max(1, min(floor(H / 768), floor(W / 1024)))` dla okna `W × H` pikseli bufora ramki;
   opcja `--ui-scale N` (N ≥ 1) nadpisuje wartość automatyczną. Przeliczany co klatkę (brak zdarzenia zmiany rozmiaru).
 - Cały układ i wszystkie progi UI są w pikselach logicznych; piksel logiczny = blok `S × S` pikseli ekranu, nearest.
   Okno logiczne ma `W/S × H/S` (dzielenie całkowite).
-- Przy `S = 1` wygląd identyczny z Remake'iem. Wpis do [deviations.md](deviations.md) #15.
+- Przy `S = 1` wygląd identyczny z Remake'iem. Odstępstwo #15 w [deviations.md](deviations.md) wycofane (sesja 24).
 
 ### E3. Układ panelu bocznego (O)
 

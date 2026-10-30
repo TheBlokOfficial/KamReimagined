@@ -1,6 +1,6 @@
 # Architektura: przegląd
 
-> Status: **szkic (faza 0).** Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
+> Status: **obowiązuje** (faza 3, gospodarka), opis układu modułów na dzień 2026-10-30. Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
 
 ## Cele architektoniczne
 1. **Wierność obserwowalna:** rozgrywka i UI mają być tą samą grą w odczuciu (zasady, liczby, czasy, wygląd), a wnętrze zaprojektowane od zera, nowocześnie. Odstępstwa widoczne dla gracza: [deviations.md](../design/deviations.md).
@@ -67,7 +67,7 @@ Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza 
 - Zapisy bez wersjonowania: u nas wersjonowany schemat.
 
 ## Ustalenia przekrojowe
-Decyzje architekta (D1) bez własnego ADR-u; decyzje techniczne mają ADR-y w [decisions](../decisions/).
+Decyzje orkiestratora (D1) bez własnego ADR-u; decyzje techniczne mają ADR-y w [decisions](../decisions/).
 - **Format map i misji.** Gra czyta w runtime formaty Remake'a (`.map`, `.dat` misji, `.rxx`, `mapelem.dat`,
   `tiles.json`) jako skrót prototypu ([ADR-0003](../decisions/0003-asset-pipeline.md) pkt 7). Docelowo: własny
   wersjonowany format mapy i misji (ta sama serializacja co zapisy gry), a `.map` + `.dat` stają się wejściem importera;

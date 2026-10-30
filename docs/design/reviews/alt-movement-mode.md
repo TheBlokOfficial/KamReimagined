@@ -1,4 +1,4 @@
-# Przegląd: tryb ruchu alternatywnego (przed ADR-em)
+# Design review: tryb ruchu alternatywny (przed ADR-0012, Superseded: tryb usunięty w sesji 52, 2026-10-29)
 
 Przedmiot: [alt-movement-mode.md](../alt-movement-mode.md) E1–E10. Źródła: mapa kodu, README zwiadu, `exp-walk`,
 `exp-turn`, `exp-follow`, `exp-assign` (P2), raport sesji 30; kod tylko w zakresach mapy. Sens odstępstwa #25 poza

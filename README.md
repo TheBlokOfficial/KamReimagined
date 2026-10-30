@@ -76,7 +76,7 @@ Opcje wiersza poleceń `kam_reimagined.exe`:
 | `docs/decisions/` | Rejestr decyzji (ADR) |
 | `docs/design/` | Notatki projektowe, rejestr odstępstw, przeglądy projektów |
 | `docs/research/` | Wiedza o oryginalnej grze, KaM Remake i bibliotekach |
-| `.claude/project.md` | Kontrakt projektu: zasady, pipeline, weryfikacja, decyzje; silnik agentowy to plugin `stack` |
+| `.claude/project.md` | Kontrakt projektu: zasady, pipeline, weryfikacja, decyzje; proces pracy agentów opisuje ten plik |
 
 ## Dokumentacja
 - [Roadmapa](docs/roadmap.md)

@@ -1,4 +1,4 @@
-# Przegląd: ADR-0007 Domy (Proposed)
+# Design review: domy (przed ADR-0007, przyjętym 2026-10-20)
 
 Źródła: [ADR-0007](../../decisions/0007-houses.md), [house-placement.md](../../research/kam-remake/house-placement.md),
 [house-render.md](../../research/kam-remake/house-render.md), [sprites-houses.md](../../research/kam-remake/sprites-houses.md) §1–2,

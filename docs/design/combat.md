@@ -1,5 +1,7 @@
 # Notatka projektowa: walka
 
+Status: wejście do ADR-0011 (przyjęty 2026-10-24); wycinki C0a–C12b zrealizowane (sesje 29–50); decyzje są w ADR-ze.
+
 Decyzje: [ADR-0011](../decisions/0011-combat.md); werdykty przeglądu: [reviews/combat-state.md](reviews/combat-state.md),
 [reviews/combat-fighter.md](reviews/combat-fighter.md), [reviews/combat-group.md](reviews/combat-group.md).
 

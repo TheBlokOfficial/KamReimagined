@@ -16,8 +16,24 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 |---|---|
 | [architecture.md](architecture.md) | Struktura kodu, moduły, globalny stan, sprzężenia, czego unikać i co warto zachować |
 | [data-formats.md](data-formats.md) | Formaty zasobów: sprite'y, palety, teren, mapy, misje, definicje, dźwięki, zapisy |
+| [asset-inventory.md](asset-inventory.md) | Inwentarz zasobów: co jest na dysku i skąd czytać (dla ADR-0003) |
+| [original-assets.md](original-assets.md) | Zasoby z samej oryginalnej instalacji KaM: co da się odtworzyć, a czego nie |
 | [simulation.md](simulation.md) | Tick, determinizm, multiplayer, encje, ekonomia, pathfinding, walka, render, skrypty |
 | [terrain-pace.md](terrain-pace.md) | Faza skanu terenu (`TERRAIN_PACE=200`, `f(idx) = idx mod 200`), zanik, wzrost i odczyty `JamMeter`, co jeszcze robi skan |
+| [terrain.md](terrain.md) | Teren (odpowiedzi do ADR-0004): komórka logiczna (kafel, nie wierzchołek), wysokości rogów, przechodniość |
+| [terrain-addn-conversion.md](terrain-addn-conversion.md) | Konwersja kafli na rodzaje wierzchołków: `GenerateAddnData` i chunk `ADDN/TILE` |
+| [terrain-mask-selection.md](terrain-mask-selection.md) | Wybór wyglądu kafla z czterech rodzajów rogów: Combo kontra warstwy masek |
+| [terrain-mask-sprites.md](terrain-mask-sprites.md) | Sprite'y przejść terenu: kafel bazowy AND maska, mapowanie `genInfo` |
+| [terrain-render-layers.md](terrain-render-layers.md) | Rysowanie kafla terenu: warstwy, blending, animacje, światło wody |
+| [terrain-resources.md](terrain-resources.md) | Złoża, pola i spłaszczanie terenu pod domem (Q1, Q2, Q7) |
+| [tile-overlays.md](tile-overlays.md) | Nakładki kafli (overlay): drogi, etapy kopania, pola |
+| [map-file.md](map-file.md) | Plik `.map`: odczyt bajt po bajcie (nagłówek, kafle, stopka, wymiary) |
+| [sprites-mapelem.md](sprites-mapelem.md) | Sprite'y obiektów mapy (`Trees.rxx`) i `mapelem.dat`: nazwy semantyczne |
+| [map-objects-render.md](map-objects-render.md) | Rysowanie obiektów mapy: drzewa, kamienie, krzewy, zboże, winorośl |
+| [camera.md](camera.md) | Kamera: zoom, granice, klawisze, przewijanie |
+| [sprites-houses.md](sprites-houses.md) | Sprite'y domów (`Houses.rxx`): nazwy semantyczne dla importera |
+| [house-placement.md](house-placement.md) | Gotowy dom z misji (`SET_HOUSE`): parametry, obrys, efekty na terenie |
+| [house-render.md](house-render.md) | Rysowanie gotowego domu na mapie (bez UI, budowy, śniegu, ognia) |
 | [gui-fonts.md](gui-fonts.md) | Czcionki: formaty `.fnt`/`.fntx`, metryki, reguły rysowania tekstu (wyrównanie, `\|`, tagi koloru, zawijanie) |
 | [gui-widgets.md](gui-widgets.md) | Rysowanie przycisków, bevelu, obrazów, paska procentowego i podpowiedzi; kursory (sprite'y `GUI.rxx`, hotspoty, selektor kierunku) |
 | [gui-gameplay-layout.md](gui-gameplay-layout.md) | Panel boczny w grze (sprite'y, pozycje, zakładki, strony), rozdzielczość bez skali UI, znaczniki zaznaczenia w świecie |
@@ -32,6 +48,15 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [combat-tiebreaks.md](combat-tiebreaks.md) | Remisy walki: następca chorążego i `GetNearestMember` (ścisłe `<`, kwadrat odległości kafli, najniższy indeks), hit-test lądowania pocisku (okno 4×4, umierający jest kandydatem), środek i bramki szukania wroga przez łucznika |
 | [combat-archer-house-route.md](combat-archer-house-route.md) | Cel marszu strzelca atakującego dom: parametry `Route_Make` (d = 10,99, najbliższa komórka jako estymata), warunek końca A* (Euklides po komórkach domu, `<=`, pierwszy węzeł w zasięgu), strzelec za blisko (`Stay(20)`) |
 | [combat-ui-hp-owner.md](combat-ui-hp-owner.md) | UI walki: brak paska HP jednostki (pasek w panelu to Condition, HP ma tylko dom), podpowiedź flagi „Owner: %s” (tekst 1113) w panelu, kolejność wyboru nazwy ręki |
+| [sprites-units.md](sprites-units.md) | Sprite'y jednostek (`Units.rxx`): nazwy semantyczne z `unit.dat` |
+| [unit-placement.md](unit-placement.md) | Jednostki i grupy z komend misji (`SET_UNIT`, `SET_GROUP`): rozstawienie, stan początkowy |
+| [unit-render.md](unit-render.md) | Rysowanie jednostek stojących i idących (flaga grupy, zwierzęta) |
+| [group-orders.md](group-orders.md) | Rozkazy ruchu oddziału: rozkaz ruchu grupy (Q1) |
+| [unit-walk.md](unit-walk.md) | Chód jednostki (WalkTo): krok między kaflami i prędkość |
+| [unit-walk-animation.md](unit-walk-animation.md) | Animacja chodu: pozycja tick po ticku, Remake kontra nasz kod |
+| [animation-interpolation.md](animation-interpolation.md) | Wygładzanie animacji (interpolated animations): opcja „HD animations”, odczyt |
+| [animal-movement.md](animal-movement.md) | Ruch zwierząt: błądzenie kafel po kaflu, bez celu i postoju |
+| [pathfinding.md](pathfinding.md) | Pathfinding jednostek: algorytm i przełącznik (A*, JPS, droga) |
 | [group-walk-start.md](group-walk-start.md) | Start marszu grupy: cel i trasa każdego członka (własne A\* do własnego miejsca, Hungarian), brak opóźnień i losowości w rozkazie, kształt pierwszych kroków A\*, kolizje na kaflach (zwolnienie kafla przy starcie kroku), brak szyku względem dowódcy w marszu, co zapobiega kolumnie |
 | [gui-texts.md](gui-texts.md) | Teksty `.libx` (format, języki, język zastępczy), id nazw jednostek i zwojów, id tekstów panelu oddziału |
 | [economy-house-data.md](economy-house-data.md) | Dane domów (E1): wejścia i wyjścia po slotach, pracownik, koszty, parametry pracy, drzewo odblokowań |

@@ -12,7 +12,7 @@
   - GLFW zamiast SDL
   - gra samowystarczalna: wszystkie zależności dostarczane razem z grą, nic nie instaluje się osobno
 
-## Decyzja (proponowana)
+## Decyzja
 
 | Obszar | Wybór | Uzasadnienie |
 |---|---|---|

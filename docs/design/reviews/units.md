@@ -1,4 +1,4 @@
-# Przegląd: jednostki z misji (przed ADR-0008)
+# Design review: jednostki z misji (przed ADR-0008, przyjętym 2026-10-20)
 
 Źródła: [unit-placement.md](../../research/kam-remake/unit-placement.md), [unit-render.md](../../research/kam-remake/unit-render.md),
 [terrain.md](../../research/kam-remake/terrain.md) §1 (przechodniość), [ADR-0002](../../decisions/0002-simulation-core.md) pkt 4–9,

@@ -1,10 +1,10 @@
 # Project contract
 
-<!-- Kontrakt silnika stack. Nagłówki sekcji są interfejsem silnika: nie zmieniać ich nazw. Treść po polsku. -->
+<!-- Kontrakt Heliotropa: czyta go silnik na starcie każdej sesji i każdy agent. Nagłówki sekcji i linie `klucz:` są
+interfejsem silnika (czytają je hooki): nie zmieniać ich nazw. Treść po polsku. -->
 
 ## Project
 
-type: mixed
 KaM Reimagined: odtworzenie RTS-a Knights and Merchants (2000) w C++20 + OpenGL 4.6 na własnej, modułowej architekturze.
 Kod: `src/<module>/`, testy: `tests/`, dane gry: `assets_src/`, dokumentacja: `docs/`. Moduły i graf zależności:
 [docs/architecture/overview.md](../docs/architecture/overview.md). Repo prywatne na GitHubie.
@@ -12,32 +12,45 @@ Kod: `src/<module>/`, testy: `tests/`, dane gry: `assets_src/`, dokumentacja: `d
 ## Language
 
 - conversation: polski, niezależnie od języka wiadomości użytkownika
+- user documents: polski (roadmapa)
 - documents: polski (CLAUDE.md, ten kontrakt, `docs/`, README, raporty sesji)
 - code, commits: angielski (kod, komentarze, identyfikatory, commity); identyfikatory, ścieżki i komendy zostają
   w oryginale
+- guidance: explain
 
 ## Sessions
 
-- dir: docs/sessions/
 - start reading: none. Szczegółowy plan wycinków jest w [docs/roadmap.md](../docs/roadmap.md), sekcja
   „Następna sesja”; raport sesji wskazuje, które jej punkty czytać.
 - end steps: zaktualizować w roadmapie status pozycji i plan wycinków, jeśli się zmieniły; commit raportu (i roadmapy)
   prosto na `main`, `docs(sessions): ...`.
 
-## Document types
+## Documents
 
-| Typ | Ścieżka | Szablon / zasady | Kiedy |
-|---|---|---|---|
-| ADR | `docs/decisions/NNNN-<temat>.md` | `docs/decisions/0000-template.md`; status zmienia tylko brief; `Proposed` nie wiąże | decyzja architektoniczna |
-| research KaM Remake | `docs/research/kam-remake/<temat>.md` | indeks: `README.md` w tym katalogu; Rules → Research Remake'a | ustalenia o zachowaniu oryginału |
-| research technologii | `docs/research/tech-stack/<temat>.md` | Rules → Research technologii | przed wyborem biblioteki lub narzędzia |
-| notatka projektowa | `docs/design/<temat>.md` | — | projekt mechaniki przed ADR-em |
-| design review | `docs/design/reviews/<temat>.md` | Rules → Design review | przed ADR-em lub implementacją opartą na researchu |
-| rejestr odstępstw | `docs/design/deviations.md` | — | propozycja odstępstwa widocznego dla gracza |
-| architektura | `docs/architecture/overview.md` | — | zmiana modułów lub grafu zależności |
-| plan i status | `docs/roadmap.md` | — | koniec sesji, zmiana planu |
-| raport sesji | `docs/sessions/RRRR-MM-DD-<temat>.md` | skill `end` silnika | każda sesja robocza |
-| opis dla człowieka | `README.md` | — | zmiana sposobu budowania lub uruchamiania |
+- sessions: docs/sessions/, committed
+- decisions: docs/decisions/, committed. ADR `NNNN-<temat>.md` z szablonu `docs/decisions/0000-template.md`; status
+  zmienia tylko brief; `Proposed` nie wiąże.
+- roadmap: docs/roadmap.md, committed. Własny format (Następna sesja, Kolejka, Fazy, Stan gry, Kierunki produktu,
+  Backlog).
+- research: docs/research/, committed. Research KaM Remake w `docs/research/kam-remake/<temat>.md` (indeks:
+  `README.md` w tym katalogu; Rules → Research Remake'a); research technologii w `docs/research/tech-stack/<temat>.md`
+  (Rules → Research technologii).
+- reviews: docs/design/reviews/, committed. Design review (Rules → Design review) przed ADR-em lub implementacją opartą
+  na researchu.
+- code-maps: docs/code-maps/, temporary
+- optional: notatka projektowa: `docs/design/<temat>.md`, template: none, when: projekt mechaniki przed ADR-em
+- optional: architektura: `docs/architecture/overview.md`, template: none, when: zmiana modułów lub grafu zależności
+- existing:
+  - `README.md` — opis dla człowieka: budowanie, sterowanie, CLI, struktura — przy zmianie sposobu budowania lub
+    uruchamiania — orkiestrator (doc-writer)
+  - `CLAUDE.md` — kilka faktów o projekcie i wskaźnik na ten kontrakt — rzadko, przy zmianie silnika — orkiestrator
+  - `tools/README.md` — indeks narzędzi w `tools/` — przy dodaniu lub usunięciu narzędzia — orkiestrator
+  - `docs/design/deviations.md` — rejestr odstępstw widocznych dla gracza (Rules → Zakres gry) — przy propozycji
+    odstępstwa i decyzji użytkownika — orkiestrator
+  - `docs/design/combat-recon/`, `docs/design/movement-recon/`, `docs/design/std2-recon/`,
+    `docs/design/economy-recon/` — historyczne mapy kodu i diagnozy z wcześniejszych sesji, przypięte do commitów —
+    nie aktualizowane; nowe mapy kodu idą do `code-maps:` — nikt
+  - `docs/process/` — archiwum optymalizatora starego silnika agentów (sesje 1–13) — nie aktualizowane — nikt
 
 Jedno miejsce na treść: zasady projektu (zakres gry, reguły kodu, budowanie, proces) w tym kontrakcie, decyzja
 techniczna w ADR-ze, status i plan w roadmapie. Pamięć Claude zawiera tylko to, czego nie ma w repo.
@@ -47,8 +60,8 @@ techniczna w ADR-ze, status i plan w roadmapie. Pamięć Claude zawiera tylko to
 - **Mechanika:** `researcher` (research Remake'a) → notatka projektowa (orkiestrator) → `reviewer` (design review,
   raport w `docs/design/reviews/`) → ADR → `implementer` (kod, testy krytyczne z Rules → Testy, build, na końcu jeden
   przebieg szybkiego zestawu) → merge → `doc-writer`, jeśli zmieniło się API lub decyzja. Bez code review,
-  `test-writer`a i poprawek w tej sesji (decyzja użytkownika, sesja agent-stack 2026-10-25): zachowanie widoczne
-  w grze sprawdza użytkownik, błędy z gry idą do sesji poprawek.
+  `test-writer`a i poprawek w tej sesji (decyzja użytkownika, 2026-10-25): zachowanie widoczne w grze sprawdza
+  użytkownik, błędy z gry idą do sesji poprawek.
 - Szybki zestaw (`ctest --preset debug -LE slow`) implementer uruchamia raz, po buildzie; czerwony test naprawia tylko
   wtedy, gdy zepsuła go jego zmiana, i nie iteruje dalej nad testami. Pełny `check` biegnie w sesji przeglądowej.
   `verifier` tylko po konflikcie scalenia rozwiązanym przez orkiestratora.
@@ -217,13 +230,18 @@ Orkiestrator decyduje sam, z wpisem w logu decyzji i wzmianką w raporcie końco
   `Accepted`;
 - commit, push i merge.
 
+## Budgets
+
+context-budget: 100k
+main-context: 150k / 200k
+
 ## Agents
 
 - model overrides: implementer dla wycinków `sim`: opus (determinizm, zgodność z Remake'iem); implementer dla
   pozostałych modułów i infrastruktury oraz poprawek po review: sonnet; test-writer: sonnet; researcher: sonnet;
   doc-writer: haiku
 - Obniżenie do sonnet to próba od sesji 17: wycinek danego rodzaju wraca na opus, gdy review lub gra pokażą w nim
-  więcej błędów niż przedtem (porównanie w raportach doktora agent-stack).
+  więcej błędów niż przedtem.
 - project agents: none
 
 ## Conventions
@@ -231,7 +249,7 @@ Orkiestrator decyduje sam, z wpisem w logu decyzji i wzmianką w raporcie końco
 - commits: [Conventional Commits](https://www.conventionalcommits.org/) po angielsku, zakres = moduł
   (`feat(sim): add deterministic RNG`, `fix(assets): handle empty rxx entries`); commit po każdym zweryfikowanym
   kroku, nie zbiorczo na końcu sesji; gdy pracuje kilku agentów, każdy commituje tylko jawnie wymienione pliki
-  (bez `git add -A`).
+  (bez `git add -A`); committed by: orchestrator when a slice is done
 - branches: `feat/<obszar>-<krótko>`, `fix/...`, `docs/...`, `chore/...`; zmiany tylko w dokumentacji albo typu
   `chore` prosto na `main`; gałąź funkcji scalana po zielonym buildzie i szybkim zestawie; `main` zawsze się buduje.
 - nigdy: force-push na `main`, commit zasobów gry, commit sekretów.

@@ -1,8 +1,7 @@
 # Poligon ruchu oddziałów: baseline
 
 Bezgłowy harness na publicznych nagłówkach `kr/sim/*.hpp` i `kr/data/*.hpp`; repo bez zmian.
-Kod: `../harness/harness.cpp` (scenariusze, przebieg, CSV, klatki), `../harness/analyze.py` (podsumowanie),
-`../harness/build.sh`.
+Kod: harness usunięty 2026-10-30 w 09b13d8; ostatnia wersja w commicie f9f3e7d (`harness.cpp`, `analyze.py`, `build.sh`).
 
 ## Budowanie i uruchomienie
 

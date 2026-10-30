@@ -1,6 +1,6 @@
-# Przegląd projektu: wygląd terenu (ADR-0006, przed implementacją)
+# Design review: wygląd terenu (przed ADR-0006, przyjętym 2026-10-18)
 
-Przedmiot: [ADR-0006](../../decisions/0006-terrain-appearance.md) (Proposed), realizacja ADR-0004 pkt 6–11.
+Przedmiot: [ADR-0006](../../decisions/0006-terrain-appearance.md) (Accepted), realizacja ADR-0004 pkt 6–11.
 Sprawdzone twierdzenia: [terrain-render-layers](../../research/kam-remake/terrain-render-layers.md),
 [terrain-mask-sprites](../../research/kam-remake/terrain-mask-sprites.md),
 [terrain-mask-selection](../../research/kam-remake/terrain-mask-selection.md),
