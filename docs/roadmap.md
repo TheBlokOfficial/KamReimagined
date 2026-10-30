@@ -98,7 +98,9 @@ Zamknięcie fazy 2 w sesji 55 (decyzja użytkownika); szczegóły w [raporcie se
 - Strzelcy: strzelanie przy odwrocie (raport sesji 53, „Otwarte” pkt 3); koniec rozkazu po śmierci celu
   (`followTarget`) niesprawdzony dla strzelców.
 - Decyzja użytkownika o dwóch propozycjach odstępstw szturmu ([storm-collision](design/combat-recon/storm-collision.md)).
-- M4: pomiar ruchu; czeka na testy scenariuszowe (Backlog → Testy scenariuszowe), bo harness ruchu usunięto.
+- M4: czy włączyć wyłączone reguły `shieldLeader` i `rowDepart` (sekcja `group` w `movement.json`): użytkownik
+  włącza po jednej i ocenia w grze, bez pomiaru narzędziem (harness ruchu usunięty 2026-10-30). Wybrane zachowanie
+  przypinają później testy scenariuszowe.
 - Sesja przeglądowa `c45fb84..main` (walka z sesji 45–50, ruch i szturm z sesji 51–54, luki testów M3), gdy
   użytkownik ją zleci.
 - Porządki: komentarze odsyłające do ADR-0012 (lista w [raporcie sesji 52](sessions/2026-10-29-std2-only-projectiles.md)),
