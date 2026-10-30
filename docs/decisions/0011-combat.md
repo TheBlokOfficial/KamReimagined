@@ -129,9 +129,9 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
     - Faza 1 melee: bez obrotu, gdy jednostka stoi na komórce domu (H §2.1).
     - `maxHealth = (woodCost + stoneCost)·healthPerResource` z `houses.dat`; rynek nie ma tam rekordu, więc jego koszty
       (5 + 6) są w `houses.json`; walidacja `maxHealth > 0`.
-    - `RouteGoal` „dom”: zasiew A* ze wszystkich kafli w promieniu od komórek domu, z deduplikacją; heurystyka bez
-      zmian, bo nasz A* idzie od celu do startu i `h` mierzy odległość do startu (korekta z sesji 44; pierwotnie
-      `max(0, octile − ⌈10,8·r⌉)` dla A* w przód).
+    - `RouteGoal` „dom”: cel to wszystkie kafle w promieniu od komórek domu, z deduplikacją. Od sesji 54 A* szuka od
+      jednostki, a `h` mierzy odległość do najbliższej komórki celu ([ADR-0014](0014-astar-route-shape.md)); wcześniej
+      zasiew od celu i `h` do startu (korekta z sesji 44).
     - Strzelec za blisko (#19), ponowienie zadań (#18), `Cycle` procarza (#24): pkt 16.
     - `destroyHouse` jak E14: dom znika bez ruiny i ognia (Konsekwencje).
 14. **Szturm** (notatka E15, RG E15): jak E15. Reguła walki dla `Storm` działa dla każdego źródła, także `Mission`.

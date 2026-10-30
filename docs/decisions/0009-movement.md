@@ -77,7 +77,7 @@ i testami T1–T16: [reviews/movement.md](../design/reviews/movement.md) (dalej 
    trasy, na przykład (5,2) → E, E, E, SE, SE i (2,5) → S, S, S, SE, SE
    ([pathfinding.md](../research/kam-remake/pathfinding.md), uzupełnienie L1). Mechanizm (komparator, reguła rodzica
    przy równym `g`, kierunek przeszukiwania) wybiera implementacja; test przypina te trasy i ich odbicia. Artefaktów
-   kopca Remake'a bez decrease-key nie odtwarzamy: nasze trasy są zawsze optymalne.
+   kopca Remake'a bez decrease-key nie odtwarzamy: nasze trasy są zawsze optymalne. Zastąpione przez [ADR-0014](0014-astar-route-shape.md).
 9. **Zwierzęta** (przegląd §7): `Stay` 10 ticków zablokowany, potem `Steer` bez celu: skręt z P = `min(k,10)/10`,
    wagi 6 (±45°) i 1, wymuszony przy zablokowanym kaflu; krok wspólny z chodem. Wejście na przekątną bez dodatkowego
    ticku, jak w r16397; tick bez ruchu tylko przy zawróceniu po przekątnej właśnie przebytej
