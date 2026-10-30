@@ -502,7 +502,7 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("Routes on a KaM Remake campaign map are walkable and as cheap as Dijkstra's (T6)",
+TEST_CASE("Routes on a KaM Remake campaign map are walkable and within 10% of Dijkstra's cost (T6)",
           "[sim][pathfinder][kam-remake]") {
     const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
     if (dir == nullptr) {
@@ -587,7 +587,10 @@ TEST_CASE("Routes on a KaM Remake campaign map are walkable and as cheap as Dijk
                 CHECK(pathfinder.lastExpanded() == 0);
                 continue;
             }
-            CHECK(route->cost == best[indexOf(to)]);
+            // The Remake's heap does not sift a node again when its cost drops, so a route may cost a few
+            // percent more than the cheapest (pathfinding.md L1b).
+            CHECK(route->cost >= best[indexOf(to)]);
+            CHECK(route->cost <= best[indexOf(to)] * 110 / 100);
             TilePos at = from;
             std::int64_t cost = 0;
             bool walkableSteps = true;
