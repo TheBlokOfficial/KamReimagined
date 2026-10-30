@@ -19,8 +19,8 @@ z wariantami, które poruszają wojsko lepiej. Kod produkcyjny bez zmian; eksper
 Poligon (`harness/`) i łaty jego kopii (`patches/harness-exp-*.diff`) usunięto 2026-10-30 (po sesji 56): był poza buildem,
 budował świat i rozkazy z pominięciem ścieżki gry, miał syntetyczne statystyki jednostek i po wycofaniu
 `MovementMode` po cichu liczył tryb Standard. Ostatnia wersja w historii Gita: `f9f3e7d`. Liczby w raportach poniżej
-pochodzą z tego poligonu, więc opisują jego model, nie grę. Zastępstwo: testy scenariuszowe (roadmapa, Backlog →
-Testy scenariuszowe).
+pochodzą z tego poligonu, więc opisują jego model, nie grę. Zastępstwo: testy scenariuszowe (roadmapa, „Sesja poboczna:
+testy scenariuszowe”).
 
 Łaty są eksperymentalne: przełączniki przez zmienne środowiskowe, stan poza zapisem i hashem. Nie nadają się do
 scalenia; są wzorcem dla implementacji.

@@ -18,7 +18,86 @@ potem lista wycinków implementacji G1 w tej roadmapie (cel, pliki, szacunek lin
 2. G1: implementacja według ADR-0015 (pipeline mechaniki).
 3. Research G2 (budowa, E12–E15), gdy G1 jest w implementacji.
 
-Sesja poboczna, do wstawienia między pozycje kolejki: testy scenariuszowe (Backlog → Testy scenariuszowe).
+Sesja poboczna, do wstawienia między pozycje kolejki: testy scenariuszowe (sekcja niżej, gotowa do startu).
+
+## Sesja poboczna: testy scenariuszowe
+
+Start: użytkownik mówi „sesja poboczna: testy scenariuszowe”. Wtedy ta sekcja zastępuje „Następną sesję” i raport
+sesji 56 (nie czytać briefów G1). Sesja bierze kolejny wolny numer, a „Następna sesja” przesuwa się o jeden.
+
+**Cel.** Testy zachowania na ścieżce gry: scenariusz to mała mapa z misją, świat składa się tak samo jak w grze, potem
+N ticków `World` bez okna i asercje wyniku. To ogólne środowisko testów gry. Pierwsze scenariusze dotyczą wojska
+z fazy 2 (ruch oddziałów, walka: wręcz, strzelcy, szturm), gospodarka dochodzi po implementacji logistyki G1.
+Zastępuje harness ruchu `docs/design/movement-recon/harness/`, usunięty 2026-10-30 (ostatnia wersja: `f9f3e7d`),
+który był poza buildem, omijał ścieżkę gry i miał syntetyczne dane.
+
+**Decyzje (użytkownik, 2026-10-30).**
+
+- Format scenariusza: oryginalne `.map` + `.dat` KaM Remake'a, bo wczytywanie już działa, a mapy testowe robi się
+  w edytorze Remake'a. Własny format mapy dopiero razem z edytorem ([#11](design/deviations.md)).
+- Granica, która trzyma koszt późniejszej zmiany formatu: środowisko składa `World` ze struktur w pamięci
+  (`OriginalMap` z `loadOriginalMap`), nie z plików. Własny format to później drugi loader do tych samych struktur
+  i jednorazowa konwersja map testowych; testy zostają.
+- Mapy testowe to nasze pliki, nie zasoby Remake'a: trafiają do repo, `tests/data/scenarios/<nazwa>.map` + `.dat`.
+- Testy potrzebują danych Remake'a i bez `KR_KAM_REMAKE_DIR` robią `SKIP`, jak `tests/ui/text_layout_test.cpp:128`.
+
+**Wymogi wierności** (harness ich nie spełniał):
+
+- Jedna ścieżka składania świata dla gry i testów: `application.cpp` po zmianie woła tę samą funkcję co testy.
+- Prawdziwe `unit.dat` z łatkami i `units.json` (`sim::makeUnitDefinitions`), obiekty mapy z `mapelem.dat`, reguły
+  ruchu z `movement.json`.
+- Brak danych w teście to błąd lub `SKIP`, nigdy cicha degradacja. Gra dziś po cichu pomija misję bez `mapelem.dat`
+  albo reguł obiektów (`application.cpp:505`), a test w takim stanie kłamałby.
+- Rozkazy przez kolejkę komend, `World::enqueue(hand, command)` (`kr/sim/world.hpp:74`), nie bezpośrednie
+  `orderGroupWalk`.
+- Testy w CMake i `ctest`, z asercjami.
+
+**Stan kodu.**
+
+- `application.cpp:162-193` `StartupAssets` miesza dane symulacji (`terrainKinds`, `objectRules`, `houseTypes`,
+  `unitTypes`, `unitDat`, `unitDefinitions`, `mapElements`, `transitions`, `tileDefinitions`) z grafiką (sprite'y,
+  `render::MapElementTable`). Ładowanie to funkcje `load*Assets` w tym samym pliku do ok. linii 520, a mapa i misja
+  to `loadMapFile` z regułami (`application.cpp:500-516`).
+- `application.cpp:570-590` `buildWorld`: `PassabilityRules`, konstruktor `World`, `populateWorld`.
+- `kr/game/original_map.hpp:130-191`: `loadOriginalMap`, `MissionTerrainRules`, `populateWorld`, `loadMapFile`.
+- `game_session.cpp:31-41` `simulateTick`: `enqueue`, `tick`, a potem renderer terenu. Testy go nie używają.
+- Zapis i odczyt: `sim::saveWorld`/`loadWorld` (`kr/sim/world_save.hpp:22,27`); hash `World::hashState`.
+
+**Krok użytkownika przed wycinkiem 2.** W edytorze Remake'a r16397 mapa `march_obstacle`: najmniejszy rozmiar
+z edytora, płaska trawa, pośrodku blok gór z jednym wąskim przejściem. Jeden oddział gracza 0 (np. 9 mieczników,
+3 szeregi) po zachodniej stronie. Zapisać `.map` i `.dat` i podać ścieżkę w sesji. Agent kopiuje je do
+`tests/data/scenarios/`. Jeśli mapa z edytora się nie wczyta (np. brak chunka ADDN, `original_map.hpp:125-126`),
+zatrzymać się i zapytać użytkownika.
+
+**Wycinki** (pipeline: Build i infrastruktura, `implementer` sonnet → `verifier`):
+
+1. **Składanie świata bez okna.** Publiczne API w `game`, np. `kr/game/scenario.hpp`:
+   - ładowanie samych danych symulacji z katalogu Remake'a i `dataDir`, z błędem przy brakach zamiast ostrzeżenia;
+   - złożenie `World` z `OriginalMap`: przeniesiony `buildWorld`, z wynikiem `PopulateFailures` i statystykami misji;
+   - wygodna funkcja „ścieżka `.map` → `World`”.
+
+   `application.cpp` przechodzi na to API, a grafika ładuje się dalej osobno. Bez wywołań GL.
+   - Read: `application.cpp:162-600`, `original_map.hpp:100-193`, `world.hpp:60-80`.
+   - Size: ok. 600 linii czytania, peak ok. 60k, do ok. 250 linii zmian.
+   - Done: gra z `--map` startuje jak przedtem, build bez ostrzeżeń, szybki zestaw zielony.
+2. **Pierwszy test i pomocnicy.**
+   - `tests/game/scenario_support.hpp`: wczytanie scenariusza (`SKIP` bez danych), N ticków, porównanie hasha po
+     zapisie i wczytaniu w połowie przebiegu oraz przy powtórce.
+   - `tests/game/scenario_march_test.cpp` na `march_obstacle`: rozkaz marszu przez przejście kolejką komend; po
+     limicie ticków wszyscy członkowie stoją na slotach szyku, rozkaz zakończony, nikt nie utknął; determinizm
+     i zapis z wczytaniem w połowie. Limit ticków z pierwszego przebiegu z zapasem, z komentarzem, że to regresja,
+     nie liczba z oryginału.
+   - Tag `[slow]` powyżej ok. 1 s.
+3. **Lista następnych scenariuszy** (orkiestrator z użytkownikiem, do tej sekcji). Kandydaci z Backlogu → Wojsko:
+   - czekanie w marszu za kolegami i postoje przy obchodzeniu góry;
+   - strzelanie przy odwrocie;
+   - koniec rozkazu strzelców po śmierci celu (`followTarget`);
+   - szturm i propozycje odstępstw (storm-collision);
+   - starcie wręcz dwóch oddziałów.
+
+   Dla każdego: mapa (użytkownik w edytorze), oczekiwany wynik i źródło liczby (research Remake'a albo regresja).
+
+Koniec sesji: wycinki 1–2 scalone, lista z wycinka 3 w tej sekcji, raport sesji.
 
 ## Fazy
 
@@ -105,31 +184,6 @@ Zamknięcie fazy 2 w sesji 55 (decyzja użytkownika); szczegóły w [raporcie se
   użytkownik ją zleci.
 - Porządki: komentarze odsyłające do ADR-0012 (lista w [raporcie sesji 52](sessions/2026-10-29-std2-only-projectiles.md)),
   stare worktree w `.claude/worktrees`, scalone gałęzie lokalne.
-
-### Testy scenariuszowe
-
-Cel: test zachowania na ścieżce gry. Scenariusz to mała mapa z misją (albo zapis), świat składa się tak samo jak
-w grze, potem N ticków bez okna i asercje wyniku, np. tragarz przenosi towar między dwoma domami, a po X tickach towar
-jest w magazynie. Zastępuje harness ruchu `docs/design/movement-recon/harness/`, usunięty 2026-10-30 (ostatnia wersja:
-`f9f3e7d`).
-
-- Jest: wczytanie mapy i misji (`readMap` w `kr/data/map_file.hpp`, `loadOriginalMap` i `loadMapFile`
-  w `kr/game/original_map.hpp`, `kr/data/mission_script.hpp`); zapis i odczyt `sim::saveWorld`/`loadWorld`
-  (`kr/sim/world_save.hpp`); `World::tick()` bez zegara ściennego; Catch2 z testami `sim` w `tests/sim/`
-  i `tests/game/group_march_test.cpp`.
-- Brak: składania `World` z mapy i misji bez okna (dziś robi to `application.cpp`, `buildWorld`/`populateWorld`;
-  `GameSession::simulateTick` aktualizuje też renderer terenu), trybu bez okna w grze i formatu scenariusza.
-- Wierność, której harness nie miał: prawdziwe `unit.dat` z łatkami i obiekty mapy (`mapelem.dat`); rozkazy przez
-  kolejkę komend gry (`enqueue` → `apply` → `mayOrderGroup`), nie bezpośrednie `orderGroupWalk`; testy w CMake
-  i `ctest`, żeby nie rozjeżdżały się z kodem po cichu; asercje zamiast wydruków.
-- Z harnessu odtworzyć: zapis i wczytanie w połowie scenariusza daje ten sam hash; powtórka daje ten sam wynik.
-- Zakres: ogólne środowisko testów gry. Pierwsze scenariusze dotyczą wojska z fazy 2 (ruch oddziałów, walka:
-  wręcz, strzelcy, szturm), gospodarka dochodzi po implementacji logistyki G1.
-- Pierwszy wycinek: funkcja w `game` składająca `World` ze scenariusza jak `application.cpp`, bez GL, i na niej jeden
-  test ruchu oddziału na małej mapie. Ta sama funkcja może potem obsłużyć tryb bez okna w grze.
-- Do decyzji na starcie sesji: format scenariusza. Oryginalne `.map` + `.dat` działają od razu, ale wymagają danych
-  Remake'a (`KR_KAM_REMAKE_DIR`). Własny mały format tekstowy wiąże się z własnym formatem mapy pod edytor
-  ([#11](design/deviations.md)).
 
 ### Rozgrywka (`sim`)
 
