@@ -19,6 +19,7 @@ kr_add_module(game
         src/panel_layout.cpp
         src/panel_ui.cpp
         src/scenario.cpp
+        src/scenario_expect.cpp
         src/terrain_editor.cpp
         src/unit_pick.cpp
         src/projectile_sprites.cpp

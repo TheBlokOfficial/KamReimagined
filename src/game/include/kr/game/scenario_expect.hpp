@@ -1,0 +1,59 @@
+#pragma once
+
+#include <kr/data/scenario_file.hpp>
+#include <kr/game/scenario.hpp>
+#include <kr/sim/world.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace kr::game {
+
+    // Evaluates a scenario's `expect` entries (ADR-0017, docs/design/scenario-tests.md E7) against a world
+    // that is run tick by tick. Read-only on the world and integer-only, so a test and the game can both use
+    // it.
+
+    // One entry that did not hold, e.g. "expect[1] at 120: group west alive = 7, expected 9".
+    struct ScenarioFailure {
+        std::size_t entryIndex = 0;
+        std::uint32_t tick = 0; // the world tick at which the entry was decided
+        std::string message;
+    };
+
+    // Timing: `at` is checked only at its tick; `by` passes at the first tick it holds and fails at its tick
+    // when it never did; `during` fails at the first tick of its interval where it does not hold and passes
+    // at its last tick. An entry whose ticks went by without an observation fails as missed.
+    class ScenarioEvaluator {
+    public:
+        // `expect` and `ids` must outlive the evaluator (both live in the Scenario).
+        ScenarioEvaluator(std::span<const data::ScenarioExpect> expect, const ScenarioIds& ids);
+
+        // Call at tick 0 before the first tick and after every World::tick(); the tick is world.tickCount().
+        void observe(const sim::World& world);
+
+        // Every entry has passed or failed.
+        [[nodiscard]] bool decided() const noexcept { return m_undecided == 0; }
+        [[nodiscard]] std::size_t undecided() const noexcept { return m_undecided; }
+        // Decided and nothing failed.
+        [[nodiscard]] bool passed() const noexcept { return m_undecided == 0 && m_failures.empty(); }
+        [[nodiscard]] const std::vector<ScenarioFailure>& failures() const noexcept { return m_failures; }
+
+        // The last tick at which an entry can still be decided: the largest `at`, `by` or `during` end;
+        // 0 without entries. A run to this tick (observed on it) decides every entry.
+        [[nodiscard]] std::uint32_t lastTick() const noexcept { return m_lastTick; }
+
+    private:
+        enum class State : std::uint8_t { Pending, Satisfied, Failed };
+
+        std::span<const data::ScenarioExpect> m_expect;
+        const ScenarioIds& m_ids;
+        std::vector<State> m_state;
+        std::vector<ScenarioFailure> m_failures;
+        std::size_t m_undecided = 0;
+        std::uint32_t m_lastTick = 0;
+    };
+
+}

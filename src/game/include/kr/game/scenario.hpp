@@ -37,6 +37,12 @@ namespace kr::game {
         std::uint8_t localHand = 0;
         std::vector<data::ScenarioOrder> orders; // in file order, ticks never decrease
         ScenarioIds ids;                         // every house, unit and group that has an id
+        // Kept from the file so it is parsed once: the pass conditions (ScenarioEvaluator), the overrides
+        // of the shared checks, and the scenario's test flags.
+        std::vector<data::ScenarioExpect> expect;
+        data::ScenarioChecks checks;
+        bool slow = false;
+        std::string knownBug;
     };
 
     struct ScenarioLoadResult {
