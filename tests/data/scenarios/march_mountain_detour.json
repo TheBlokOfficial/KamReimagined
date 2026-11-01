@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "Nine swordsmen are ordered to the far side of a mountain. Within 30 ticks of the order's effect every one must have left the 3-tile start block (3 steps at ~6 ticks plus ~10 ticks slack), none may stand longer than 30 ticks (5 steps), and the group must keep to the southern, shorter side (5 rows round vs 7).",
+  "seed": 3,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "M": "mountain" },
+    "rows": [
+      "..............................",
+      "..............................",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............MMMMM...........",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [ { "id": "west", "type": "sword_fighter", "owner": 0, "at": [6, 8], "count": 9, "columns": 3, "facing": "E" } ],
+  "orders": [
+    { "tick": 10, "group": "west", "walk": [24, 8], "facing": "E" }
+  ],
+  "checks": { "stallTicks": 30 },
+  "expect": [
+    { "at": 41, "group": "west", "inside": [7, 6, 29, 15] },
+    { "during": [11, 600], "group": "west", "inside": [0, 6, 29, 15] },
+    { "by": 600, "group": "west", "alive": 9, "orderDone": true, "onSlots": true, "inside": [20, 0, 29, 15] }
+  ],
+  "knownBug": "the rows of the block set off one after another: the first row has not left its tile at tick 21, the last row is still inside the 3-tile start block at tick 41 (expect[0]), about 45-60 ticks after the order instead of ~20 (roadmap: Odłożone, Wojsko, standing before setting off round a mountain)"
+}

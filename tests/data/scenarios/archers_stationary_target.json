@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "description": "Six bowmen at 8 tiles (range 4..10.99, combat-fight.md) shoot a standing enemy serf; he dies with arrows still in flight, and the attack order must end with every bowman alive. Deadlines are generous guesses: the serf dies by tick 100 (measured 41-80), the order ends within 20 ticks after.",
+  "seed": 4,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "units": [ { "id": "target", "type": "serf", "owner": 1, "at": [14, 6] } ],
+  "groups": [ { "id": "archers", "type": "bowman", "owner": 0, "at": [6, 6], "count": 6, "columns": 3, "facing": "E" } ],
+  "orders": [
+    { "tick": 0, "group": "archers", "attackUnit": "target" }
+  ],
+  "expect": [
+    { "by": 100, "unit": "target", "alive": false },
+    { "by": 120, "group": "archers", "orderDone": true },
+    { "at": 300, "group": "archers", "alive": 6, "orderDone": true }
+  ]
+}
