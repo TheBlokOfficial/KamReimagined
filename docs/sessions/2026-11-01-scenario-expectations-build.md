@@ -25,4 +25,5 @@ Kontynuacja [planu](2026-11-01-scenario-expectations-plan.md).
 ## Next steps
 
 1. Scenariusze po 2–3 na wycinek (`implementer` sonnet, tylko JSON): E = #11, #13, #14; F = #15–#17; G = #18–#20. Budżet wystarcza na ok. 2–3 scenariusze; każdy plik doprowadzić do zaliczenia lub `knownBug` przed czytaniem źródeł następnego. Wskazówki dla agentów: szybkie uruchomienie `build\debug\tests\kr_game_tests.exe "every scenario file meets its expect entries and the shared checks"`, sztuczka z celowo błędnym wpisem `at` do odczytu wartości, pliki bez BOM.
-2. Wynik w grze do oceny przez użytkownika: `kam_reimagined --scenario tests/data/scenarios/<plik>.json`.
+2. Wariant `archer_retreat` z mostem i wrogimi strzelcami według obserwacji z gry w roadmapie (Odłożone → Wojsko, strzelcy przy odwrocie); oczekiwany `knownBug`.
+3. Wynik w grze do oceny przez użytkownika: `kam_reimagined --scenario tests/data/scenarios/<plik>.json`.
