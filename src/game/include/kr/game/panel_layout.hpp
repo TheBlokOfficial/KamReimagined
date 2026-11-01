@@ -45,6 +45,20 @@ namespace kr::game {
     inline constexpr std::int32_t kTabWidth = 42;
     inline constexpr std::int32_t kTabHeight = 36;
 
+    // The speed indicator (gui-gameplay-layout.md 1.3, game-speed.md 2): the clock image (GUI.rxx 556 +
+    // frame), then the speed and the game-time labels, centred on x 265. Window-absolute: they sit right of
+    // the panel column, over the map.
+    inline constexpr std::int32_t kSpeedClockFirstSprite = 556;
+    inline constexpr std::int32_t kSpeedClockX = 232;
+    inline constexpr std::int32_t kSpeedClockY = 8;
+    inline constexpr std::int32_t kSpeedClockWidth = 67;
+    inline constexpr std::int32_t kSpeedClockHeight = 65;
+    inline constexpr std::int32_t kSpeedLabelCenterX = 265;
+    inline constexpr std::int32_t kSpeedLabelY = 48;
+    inline constexpr std::int32_t kGameTimeLabelY = 80;
+    inline constexpr std::int32_t kSpeedLabelWidth = 80; // wide enough for "72:12:34"; centred on the x above
+    inline constexpr std::int32_t kSpeedLabelHeight = 20;
+
     // System cursors drawn from GUI.rxx (gui-widgets.md 3.2) that the game uses.
     enum class CursorKind : std::uint8_t {
         Default,

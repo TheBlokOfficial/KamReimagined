@@ -57,6 +57,11 @@ namespace kr::game {
         // of the two is shown. Call after showGroup(), which keeps the flag's clock.
         void showHouse(const ui::HousePanelModel* model);
 
+        // The speed indicator: the clock, the speed label and the game time, shown while `speed` is not x1.
+        // `realNs` is a monotonic real-time clock (not scaled by the speed) that turns the clock and paces
+        // the time label.
+        void showSpeed(int speed, std::int64_t tickCount, std::int64_t realNs);
+
         // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing and
         // the hint bar stays empty (the hover highlight stays).
         [[nodiscard]] PanelUpdate update(const platform::Input& input, bool armyKeys = true);
@@ -84,6 +89,11 @@ namespace kr::game {
         std::int32_t m_flagFrame = 0;
         ui::ControlId m_swords = ui::kNoControl;
         ui::ControlId m_bottom = ui::kNoControl;
+        ui::ControlId m_speedClock = ui::kNoControl;
+        ui::ControlId m_speedLabel = ui::kNoControl;
+        ui::ControlId m_timeLabel = ui::kNoControl;
+        std::int64_t m_timeStep = -1; // real-time step of the last game-time text, -1 for none
+        int m_shownSpeed = 0;
         std::array<ui::ControlId, kTabCount> m_tabs{};
         std::int32_t m_height = -1;
     };
