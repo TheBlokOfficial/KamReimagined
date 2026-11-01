@@ -1,0 +1,534 @@
+#include "json_fields.hpp"
+
+#include <kr/data/scenario_file.hpp>
+
+#include <array>
+#include <concepts>
+#include <map>
+#include <utility>
+
+namespace kr::data {
+
+    namespace {
+
+        using namespace json_fields;
+
+        constexpr std::array<std::string_view, 8> kFacingNames{"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+
+        enum class IdKind : std::uint8_t { House, Unit, Group };
+
+        std::string memberPath(const std::string& base, std::string_view key) {
+            return base.empty() ? std::string(key) : base + "." + std::string(key);
+        }
+
+        std::string indexPath(const std::string& base, std::size_t index) {
+            return base + "[" + std::to_string(index) + "]";
+        }
+
+        // One parse of one document; every method returns false with m_error set.
+        class Parser {
+        public:
+            explicit Parser(ScenarioFile& file) : m_file(file) {}
+
+            bool run(const JsonValue& root);
+
+            JsonError takeError() { return std::move(m_error); }
+
+        private:
+            bool fail(const JsonValue& at, const std::string& path, const std::string& message) {
+                m_error = at.error(path + ": " + message);
+                return false;
+            }
+
+            // Failures of the json_fields helpers do not name the place; the path goes in front.
+            bool located(const std::string& path) {
+                if (!path.empty()) {
+                    m_error.message = path + ": " + m_error.message;
+                }
+                return false;
+            }
+
+            bool keys(const JsonValue& object, const std::string& path,
+                      std::initializer_list<std::string_view> allowed) {
+                return checkKeys(object, allowed, m_error) || located(path);
+            }
+
+            // Keys the format reserves but the simulation cannot hold yet are errors, never ignored.
+            bool unsupported(const JsonValue& object, const std::string& path,
+                             std::initializer_list<std::string_view> names) {
+                for (const std::string_view name : names) {
+                    if (const JsonValue value = object.find(name); value.valid()) {
+                        return fail(value, memberPath(path, name),
+                                    "unsupported, the simulation has no such state yet");
+                    }
+                }
+                return true;
+            }
+
+            bool required(const JsonValue& object, std::string_view key, const std::string& path,
+                          JsonValue& out) {
+                return requireMember(object, key, out, m_error) || located(path);
+            }
+
+            template <std::integral T>
+            bool integer(const JsonValue& value, const std::string& path, T& out, T lo, T hi) {
+                return readInteger(value, path, out, m_error, lo, hi);
+            }
+
+            template <std::integral T>
+            bool integerMember(const JsonValue& object, std::string_view key, const std::string& path, T& out,
+                               T lo = std::numeric_limits<T>::min(), T hi = std::numeric_limits<T>::max()) {
+                JsonValue value;
+                return required(object, key, path, value) &&
+                       integer(value, memberPath(path, key), out, lo, hi);
+            }
+
+            bool stringMember(const JsonValue& object, std::string_view key, const std::string& path,
+                              std::string& out) {
+                JsonValue value;
+                std::string_view text;
+                if (!required(object, key, path, value) ||
+                    !readString(value, memberPath(path, key), text, m_error)) {
+                    return false;
+                }
+                out = std::string(text);
+                return true;
+            }
+
+            bool list(const JsonValue& root, std::string_view key, std::vector<JsonValue>& out) {
+                const JsonValue value = root.find(key);
+                return !value.valid() || readArray(value, std::string(key), out, m_error);
+            }
+
+            // Calls `parseOne(entry, "key[i]")` for every element of the optional array `key`.
+            template <typename Fn> bool each(const JsonValue& root, std::string_view key, Fn&& parseOne) {
+                std::vector<JsonValue> entries;
+                if (!list(root, key, entries)) {
+                    return false;
+                }
+                for (std::size_t i = 0; i < entries.size(); ++i) {
+                    if (!parseOne(entries[i], indexPath(std::string(key), i))) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            bool isObject(const JsonValue& value, const std::string& path) {
+                return expectObject(value, path, m_error);
+            }
+
+            bool ref(const JsonValue& value, const std::string& path, ScenarioRef& out);
+            bool point(const JsonValue& value, const std::string& path, ScenarioPoint& out);
+            bool claimId(const JsonValue& object, const std::string& path, IdKind kind, std::string& out);
+            bool checkId(const JsonValue& value, const std::string& path, const std::string& id,
+                         std::initializer_list<IdKind> allowed);
+            bool readTerrain(const JsonValue& value);
+            bool legendEntry(const JsonValue& value, const std::string& path, ScenarioLegendEntry& out);
+            bool readPlayer(const JsonValue& value, const std::string& path);
+            bool placement(const JsonValue& value, const std::string& path, IdKind kind,
+                           ScenarioPlacement& out);
+            bool readPlacementEntry(const JsonValue& value, const std::string& path, IdKind kind);
+            bool readGroup(const JsonValue& value, const std::string& path);
+            bool readOrder(const JsonValue& value, const std::string& path);
+
+            ScenarioFile& m_file;
+            JsonError m_error;
+            std::map<std::string, IdKind, std::less<>> m_ids; // houses, units and groups share one namespace
+        };
+
+        bool Parser::ref(const JsonValue& value, const std::string& path, ScenarioRef& out) {
+            if (value.asString()) {
+                std::string_view name;
+                out.isNumber = false;
+                if (!readString(value, path, name, m_error)) {
+                    return false;
+                }
+                out.name = std::string(name);
+                return true;
+            }
+            out.isNumber = true;
+            return integer(value, path, out.number, std::uint8_t{0}, std::uint8_t{255});
+        }
+
+        bool Parser::point(const JsonValue& value, const std::string& path, ScenarioPoint& out) {
+            std::vector<JsonValue> parts;
+            if (!readArray(value, path, parts, m_error)) {
+                return false;
+            }
+            if (parts.size() != 2) {
+                return fail(value, path, "must be [x, y]");
+            }
+            // Not checked against the grid: the E2 example places things beyond its three rows, and the
+            // importer rejects what does not fit the map.
+            return integer(parts[0], indexPath(path, 0), out.x, std::uint16_t{0}, std::uint16_t{65535}) &&
+                   integer(parts[1], indexPath(path, 1), out.y, std::uint16_t{0}, std::uint16_t{65535});
+        }
+
+        bool Parser::claimId(const JsonValue& object, const std::string& path, IdKind kind,
+                             std::string& out) {
+            const JsonValue value = object.find("id");
+            if (!value.valid()) {
+                return true;
+            }
+            std::string_view id;
+            if (!readString(value, memberPath(path, "id"), id, m_error)) {
+                return false;
+            }
+            if (!m_ids.emplace(std::string(id), kind).second) {
+                return fail(value, memberPath(path, "id"), "duplicate id '" + std::string(id) + "'");
+            }
+            out = std::string(id);
+            return true;
+        }
+
+        bool Parser::checkId(const JsonValue& value, const std::string& path, const std::string& id,
+                             std::initializer_list<IdKind> allowed) {
+            const auto found = m_ids.find(id);
+            if (found == m_ids.end()) {
+                return fail(value, path, "unknown id '" + id + "'");
+            }
+            if (std::ranges::find(allowed, found->second) == allowed.end()) {
+                return fail(value, path,
+                            "id '" + id + "' is a " +
+                                (found->second == IdKind::House  ? "house"
+                                 : found->second == IdKind::Unit ? "unit"
+                                                                 : "group") +
+                                ", which does not fit here");
+            }
+            return true;
+        }
+
+        bool Parser::legendEntry(const JsonValue& value, const std::string& path, ScenarioLegendEntry& out) {
+            if (!value.isObject()) {
+                return ref(value, path, out.tile); // a bare name or number: only the tile
+            }
+            JsonValue tile;
+            if (!keys(value, path, {"tile", "height", "object"}) || !required(value, "tile", path, tile) ||
+                !ref(tile, memberPath(path, "tile"), out.tile)) {
+                return false;
+            }
+            if (const JsonValue height = value.find("height"); height.valid()) {
+                std::uint8_t number = 0;
+                if (!integer(height, memberPath(path, "height"), number, std::uint8_t{0},
+                             std::uint8_t{255})) {
+                    return false;
+                }
+                out.height = number;
+            }
+            if (const JsonValue object = value.find("object"); object.valid()) {
+                if (!ref(object, memberPath(path, "object"), out.object.emplace())) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool Parser::readTerrain(const JsonValue& value) {
+            const std::string path = "terrain";
+            JsonValue legend;
+            JsonValue rowsValue;
+            std::vector<JsonValue> rows;
+            if (!isObject(value, path) || !keys(value, path, {"legend", "rows"}) ||
+                !required(value, "legend", path, legend) || !isObject(legend, "terrain.legend") ||
+                !required(value, "rows", path, rowsValue) ||
+                !readArray(rowsValue, "terrain.rows", rows, m_error)) {
+                return false;
+            }
+            ScenarioTerrain& grid = m_file.terrain;
+            for (const JsonMember& member : legend.members()) {
+                const std::string entryPath = memberPath("terrain.legend", member.key);
+                if (member.key.size() != 1 || member.key.front() <= ' ' || member.key.front() > '~') {
+                    return fail(member.value, entryPath,
+                                "a legend symbol must be one visible ASCII character");
+                }
+                if (grid.find(member.key.front()) != nullptr) {
+                    return fail(member.value, entryPath, "duplicate legend symbol");
+                }
+                ScenarioLegendEntry entry;
+                entry.symbol = member.key.front();
+                if (!legendEntry(member.value, entryPath, entry)) {
+                    return false;
+                }
+                grid.legend.push_back(std::move(entry));
+            }
+            if (rows.empty()) {
+                return fail(rowsValue, "terrain.rows", "must not be empty");
+            }
+            for (std::size_t y = 0; y < rows.size(); ++y) {
+                const std::string rowPath = indexPath("terrain.rows", y);
+                std::string_view row;
+                if (!readString(rows[y], rowPath, row, m_error)) {
+                    return false;
+                }
+                if (!grid.rows.empty() && row.size() != grid.width()) {
+                    return fail(rows[y], rowPath,
+                                "row " + std::to_string(y) + " has " + std::to_string(row.size()) +
+                                    " tiles, the first row has " + std::to_string(grid.width()));
+                }
+                for (std::size_t x = 0; x < row.size(); ++x) {
+                    if (grid.find(row[x]) == nullptr) {
+                        return fail(rows[y], rowPath,
+                                    "character '" + std::string(1, row[x]) + "' at row " + std::to_string(y) +
+                                        ", column " + std::to_string(x) + " is not in the legend");
+                    }
+                }
+                grid.rows.emplace_back(row);
+            }
+            if (grid.width() > 65535 || grid.height() > 65535) {
+                return fail(rowsValue, "terrain.rows", "the map is larger than 65535 tiles on a side");
+            }
+            return true;
+        }
+
+        bool Parser::readPlayer(const JsonValue& value, const std::string& path) {
+            ScenarioPlayer player;
+            if (!isObject(value, path) || !unsupported(value, path, {"controller"}) ||
+                !keys(value, path, {"hand", "allyOf"}) || !integerMember(value, "hand", path, player.hand)) {
+                return false;
+            }
+            for (const ScenarioPlayer& other : m_file.players) {
+                if (other.hand == player.hand) {
+                    return fail(value.find("hand"), memberPath(path, "hand"), "duplicate hand");
+                }
+            }
+            if (const JsonValue allies = value.find("allyOf"); allies.valid()) {
+                std::vector<JsonValue> items;
+                if (!readArray(allies, memberPath(path, "allyOf"), items, m_error)) {
+                    return false;
+                }
+                for (std::size_t i = 0; i < items.size(); ++i) {
+                    std::uint8_t ally = 0;
+                    if (!integer(items[i], indexPath(memberPath(path, "allyOf"), i), ally, std::uint8_t{0},
+                                 std::uint8_t{255})) {
+                        return false;
+                    }
+                    player.allyOf.push_back(ally);
+                }
+            }
+            m_file.players.push_back(std::move(player));
+            return true;
+        }
+
+        bool Parser::placement(const JsonValue& value, const std::string& path, IdKind kind,
+                               ScenarioPlacement& out) {
+            JsonValue at;
+            return claimId(value, path, kind, out.id) && stringMember(value, "type", path, out.type) &&
+                   integerMember(value, "owner", path, out.owner) && required(value, "at", path, at) &&
+                   point(at, memberPath(path, "at"), out.at);
+        }
+
+        bool Parser::readGroup(const JsonValue& value, const std::string& path) {
+            ScenarioGroup group;
+            JsonValue facing;
+            if (!isObject(value, path) ||
+                !keys(value, path, {"id", "type", "owner", "at", "count", "columns", "facing"}) ||
+                !placement(value, path, IdKind::Group, group) ||
+                !integerMember(value, "count", path, group.count, std::uint16_t{1}) ||
+                !integerMember(value, "columns", path, group.columns, std::uint16_t{1}) ||
+                !required(value, "facing", path, facing) ||
+                !readName(facing, memberPath(path, "facing"), kFacingNames, group.facing, m_error)) {
+                return false;
+            }
+            m_file.groups.push_back(std::move(group));
+            return true;
+        }
+
+        bool Parser::readOrder(const JsonValue& value, const std::string& path) {
+            static constexpr std::array<std::string_view, 6> kKindKeys{
+                "walk", "halt", "formation", "attackUnit", "attackHouse", "storm"};
+            if (!isObject(value, path) || !keys(value, path,
+                                                {"tick", "group", "facing", "walk", "halt", "formation",
+                                                 "attackUnit", "attackHouse", "storm"})) {
+                return false;
+            }
+            ScenarioOrder order;
+            JsonValue groupValue;
+            if (!integerMember(value, "tick", path, order.tick) ||
+                !stringMember(value, "group", path, order.group) ||
+                !required(value, "group", path, groupValue) ||
+                !checkId(groupValue, memberPath(path, "group"), order.group, {IdKind::Group})) {
+                return false;
+            }
+            if (!m_file.orders.empty() && order.tick < m_file.orders.back().tick) {
+                return fail(value.find("tick"), memberPath(path, "tick"),
+                            "ticks must not decrease (the previous order is at tick " +
+                                std::to_string(m_file.orders.back().tick) + ")");
+            }
+            std::size_t kindIndex = kKindKeys.size();
+            std::size_t kindCount = 0;
+            for (std::size_t i = 0; i < kKindKeys.size(); ++i) {
+                if (value.find(kKindKeys[i]).valid()) {
+                    kindIndex = i;
+                    ++kindCount;
+                }
+            }
+            if (kindCount != 1) {
+                return fail(
+                    value, path,
+                    "needs exactly one of walk, halt, formation, attackUnit, attackHouse, storm (found " +
+                        std::to_string(kindCount) + ")");
+            }
+            const JsonValue body = value.find(kKindKeys[kindIndex]);
+            const std::string bodyPath = memberPath(path, kKindKeys[kindIndex]);
+            order.kind = static_cast<ScenarioOrderKind>(kindIndex);
+            if (const JsonValue facing = value.find("facing"); facing.valid()) {
+                UnitDirection direction = UnitDirection::N;
+                if (order.kind != ScenarioOrderKind::Walk) {
+                    return fail(facing, memberPath(path, "facing"), "only a walk order has a facing");
+                }
+                if (!readName(facing, memberPath(path, "facing"), kFacingNames, direction, m_error)) {
+                    return false;
+                }
+                order.facing = direction;
+            }
+            switch (order.kind) {
+            case ScenarioOrderKind::Walk:
+                if (!point(body, bodyPath, order.walkTo)) {
+                    return false;
+                }
+                break;
+            case ScenarioOrderKind::Halt:
+            case ScenarioOrderKind::Storm: {
+                bool flag = false;
+                if (!readBool(body, bodyPath, flag, m_error)) {
+                    return false;
+                }
+                if (!flag) {
+                    return fail(body, bodyPath, "must be true; leave the order out instead");
+                }
+                break;
+            }
+            case ScenarioOrderKind::Formation:
+                if (!isObject(body, bodyPath) || !keys(body, bodyPath, {"turn", "rows"})) {
+                    return false;
+                }
+                if (const JsonValue turn = body.find("turn");
+                    turn.valid() && !integer(turn, memberPath(bodyPath, "turn"), order.turn,
+                                             std::int8_t{-127}, std::int8_t{127})) {
+                    return false;
+                }
+                if (const JsonValue rows = body.find("rows");
+                    rows.valid() && !integer(rows, memberPath(bodyPath, "rows"), order.rows,
+                                             std::int16_t{-32767}, std::int16_t{32767})) {
+                    return false;
+                }
+                break;
+            case ScenarioOrderKind::AttackUnit:
+            case ScenarioOrderKind::AttackHouse: {
+                std::string_view target;
+                const bool house = order.kind == ScenarioOrderKind::AttackHouse;
+                if (!readString(body, bodyPath, target, m_error)) {
+                    return false;
+                }
+                order.target = std::string(target);
+                if (!checkId(body, bodyPath, order.target,
+                             house ? std::initializer_list<IdKind>{IdKind::House}
+                                   : std::initializer_list<IdKind>{IdKind::Unit, IdKind::Group})) {
+                    return false;
+                }
+                break;
+            }
+            }
+            m_file.orders.push_back(std::move(order));
+            return true;
+        }
+
+        bool Parser::readPlacementEntry(const JsonValue& value, const std::string& path, IdKind kind) {
+            ScenarioPlacement item;
+            if (!isObject(value, path) ||
+                (kind == IdKind::House && !unsupported(value, path, {"stock", "construction"})) ||
+                !keys(value, path, {"id", "type", "owner", "at"}) || !placement(value, path, kind, item)) {
+                return false;
+            }
+            (kind == IdKind::House ? m_file.houses : m_file.units).push_back(std::move(item));
+            return true;
+        }
+
+        bool Parser::run(const JsonValue& root) {
+            JsonValue terrainValue;
+            int format = 0;
+            if (!isObject(root, "the file") ||
+                !keys(root, "",
+                      {"format", "description", "seed", "localHand", "terrain", "players", "houses", "units",
+                       "groups", "orders"}) ||
+                !integerMember(root, "format", "", format)) {
+                return false;
+            }
+            if (format != kScenarioFormat) {
+                return fail(root.find("format"), "format",
+                            "unsupported format " + std::to_string(format) + ", only 1");
+            }
+            if (const JsonValue description = root.find("description"); description.valid()) {
+                const auto text = description.asString();
+                if (!text) {
+                    return fail(description, "description", "must be a string");
+                }
+                m_file.description = std::string(*text);
+            }
+            if (!integerMember(root, "seed", "", m_file.seed) ||
+                (root.find("localHand").valid() && !integerMember(root, "localHand", "", m_file.localHand)) ||
+                !required(root, "terrain", "", terrainValue) || !readTerrain(terrainValue)) {
+                return false;
+            }
+            // Houses, units and groups are all read before the orders that refer to their ids.
+            return each(root, "players",
+                        [&](const JsonValue& v, const std::string& p) { return readPlayer(v, p); }) &&
+                   each(root, "houses",
+                        [&](const JsonValue& v, const std::string& p) {
+                            return readPlacementEntry(v, p, IdKind::House);
+                        }) &&
+                   each(root, "units",
+                        [&](const JsonValue& v, const std::string& p) {
+                            return readPlacementEntry(v, p, IdKind::Unit);
+                        }) &&
+                   each(root, "groups",
+                        [&](const JsonValue& v, const std::string& p) { return readGroup(v, p); }) &&
+                   each(root, "orders",
+                        [&](const JsonValue& v, const std::string& p) { return readOrder(v, p); });
+        }
+
+        ScenarioResult failure(JsonError error) {
+            ScenarioResult result;
+            result.error = std::move(error);
+            return result;
+        }
+
+    }
+
+    const ScenarioLegendEntry* ScenarioTerrain::find(char symbol) const noexcept {
+        for (const ScenarioLegendEntry& entry : legend) {
+            if (entry.symbol == symbol) {
+                return &entry;
+            }
+        }
+        return nullptr;
+    }
+
+    ScenarioResult parseScenario(std::string_view json) {
+        const JsonParseResult parsed = parseJson(json);
+        if (!parsed.ok()) {
+            return failure(parsed.error);
+        }
+        ScenarioResult result;
+        Parser parser(result.scenario);
+        if (!parser.run(parsed.document.root())) {
+            return failure(parser.takeError());
+        }
+        return result;
+    }
+
+    ScenarioResult readScenario(const std::filesystem::path& path) {
+        ScenarioResult result;
+        if (const auto text = readTextFile(path)) {
+            result = parseScenario(*text);
+        } else {
+            result.error.message = "cannot read the file";
+        }
+        if (!result.ok()) {
+            result.error.file = path.string();
+        }
+        return result;
+    }
+
+}
