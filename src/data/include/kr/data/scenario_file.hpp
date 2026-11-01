@@ -118,6 +118,11 @@ namespace kr::data {
         std::optional<bool> onSlots;   // every member stands on its formation slot and is idle
         std::optional<ScenarioRect> inside;
         std::optional<ScenarioDistance> distance;
+        // Every living member has changed tile at least once since this tick (tracked from it on; at most
+        // the entry's last tick).
+        std::optional<std::uint32_t> movedSince;
+        // At least n projectiles shot by members of the group (living or dead) are in flight.
+        std::optional<std::uint16_t> projectilesMin;
     };
 
     struct ScenarioUnitExpect {
@@ -129,6 +134,7 @@ namespace kr::data {
     struct ScenarioHouseExpect {
         std::optional<bool> destroyed;
         std::optional<std::int32_t> damageAtLeast; // damage >= n
+        std::optional<std::int32_t> damageAtMost;  // damage <= n; with damageAtLeast: min <= max
     };
 
     enum class ScenarioTimeKind : std::uint8_t {

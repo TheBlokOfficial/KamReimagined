@@ -591,18 +591,22 @@ namespace kr::data {
         bool Parser::readExpect(const JsonValue& value, const std::string& path) {
             static constexpr std::array<std::string_view, 3> kSubjectKeys{"group", "unit", "house"};
             // The conditions of each subject kind; every other condition key is an error for it.
-            static constexpr std::array<std::string_view, 7> kGroupConditions{
-                "alive", "aliveMin", "aliveMax", "orderDone", "onSlots", "inside", "distance"};
+            static constexpr std::array<std::string_view, 9> kGroupConditions{
+                "alive",  "aliveMin", "aliveMax",   "orderDone",     "onSlots",
+                "inside", "distance", "movedSince", "projectilesMin"};
             static constexpr std::array<std::string_view, 3> kUnitConditions{"alive", "onTile", "inside"};
-            static constexpr std::array<std::string_view, 2> kHouseConditions{"destroyed", "damageAtLeast"};
-            static constexpr std::array<std::string_view, 10> kAllConditions{
-                "alive",  "aliveMin", "aliveMax", "orderDone", "onSlots",
-                "inside", "distance", "onTile",   "destroyed", "damageAtLeast"};
+            static constexpr std::array<std::string_view, 3> kHouseConditions{"destroyed", "damageAtLeast",
+                                                                              "damageAtMost"};
+            static constexpr std::array<std::string_view, 13> kAllConditions{
+                "alive",     "aliveMin",      "aliveMax",    "orderDone",      "onSlots",
+                "inside",    "distance",      "movedSince",  "projectilesMin", "onTile",
+                "destroyed", "damageAtLeast", "damageAtMost"};
 
-            if (!isObject(value, path) || !keys(value, path,
-                                                {"at", "by", "during", "group", "unit", "house", "alive",
-                                                 "aliveMin", "aliveMax", "orderDone", "onSlots", "inside",
-                                                 "distance", "onTile", "destroyed", "damageAtLeast"})) {
+            if (!isObject(value, path) ||
+                !keys(value, path,
+                      {"at", "by", "during", "group", "unit", "house", "alive", "aliveMin", "aliveMax",
+                       "orderDone", "onSlots", "inside", "distance", "movedSince", "projectilesMin", "onTile",
+                       "destroyed", "damageAtLeast", "damageAtMost"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -655,7 +659,14 @@ namespace kr::data {
                      optionalInteger(value, "aliveMin", path, g.aliveMin, std::uint16_t{0}, kMax) &&
                      optionalInteger(value, "aliveMax", path, g.aliveMax, std::uint16_t{0}, kMax) &&
                      optionalBool(value, "orderDone", path, g.orderDone) &&
-                     optionalBool(value, "onSlots", path, g.onSlots);
+                     optionalBool(value, "onSlots", path, g.onSlots) &&
+                     optionalInteger(value, "movedSince", path, g.movedSince, std::uint32_t{0},
+                                     std::numeric_limits<std::uint32_t>::max()) &&
+                     optionalInteger(value, "projectilesMin", path, g.projectilesMin, std::uint16_t{1}, kMax);
+                if (ok && g.movedSince && *g.movedSince > entry.lastTick) {
+                    return fail(value.find("movedSince"), memberPath(path, "movedSince"),
+                                "must not be after the last tick of the entry");
+                }
                 if (ok && g.alive && (g.aliveMin || g.aliveMax)) {
                     return fail(value.find("alive"), memberPath(path, "alive"),
                                 "is the exact count; aliveMin and aliveMax cannot go with it");
@@ -691,11 +702,19 @@ namespace kr::data {
                 }
                 break;
             }
-            case ScenarioSubjectKind::House:
-                ok = optionalBool(value, "destroyed", path, entry.house.destroyed) &&
-                     optionalInteger(value, "damageAtLeast", path, entry.house.damageAtLeast, std::int32_t{0},
+            case ScenarioSubjectKind::House: {
+                ScenarioHouseExpect& h = entry.house;
+                ok = optionalBool(value, "destroyed", path, h.destroyed) &&
+                     optionalInteger(value, "damageAtLeast", path, h.damageAtLeast, std::int32_t{0},
+                                     std::numeric_limits<std::int32_t>::max()) &&
+                     optionalInteger(value, "damageAtMost", path, h.damageAtMost, std::int32_t{0},
                                      std::numeric_limits<std::int32_t>::max());
+                if (ok && h.damageAtLeast && h.damageAtMost && *h.damageAtLeast > *h.damageAtMost) {
+                    return fail(value.find("damageAtLeast"), memberPath(path, "damageAtLeast"),
+                                "must not exceed damageAtMost");
+                }
                 break;
+            }
             }
             if (!ok) {
                 return false;

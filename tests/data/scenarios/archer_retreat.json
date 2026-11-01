@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "Six bowmen face west with four enemy swordsmen sent at them (attackUnit); the swordsmen close in and fight from tick ~70, then the bowmen are ordered to walk 14 tiles east. Research: an archer accepts a forced walk and leaves the fight (combat-warrior.md Q4/M5, AF:390; group-orders.md Q4 section Czy gracz moze wycofac grupe), a walking archer does not scan for enemies (M9), CheckForFight re-orders a fight every 5 ticks only for idle members (4..10.99). Measured: 3 of 6 bowmen are already dead at the order, the other three outrun the swordsmen (all alive from tick 90 to 200, x >= 27 at tick 150) and are cornered at the destination around tick 230-260. No expectation on the bowmen dying there (swordsmen cannot be shot at under 4 tiles).",
+  "seed": 5,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "archers", "type": "bowman", "owner": 0, "at": [20, 10], "count": 6, "columns": 3, "facing": "W" },
+    { "id": "raiders", "type": "sword_fighter", "owner": 1, "at": [13, 10], "count": 4, "columns": 2, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "raiders", "attackUnit": "archers" },
+    { "tick": 72, "group": "archers", "walk": [34, 10], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 70, "group": "archers", "aliveMin": 4, "orderDone": true },
+    { "during": [90, 200], "group": "archers", "aliveMin": 3 },
+    { "at": 150, "group": "archers", "inside": [26, 0, 39, 19] },
+    { "at": 200, "group": "raiders", "alive": 4 },
+    { "by": 230, "group": "archers", "aliveMin": 2, "inside": [31, 0, 39, 19] }
+  ]
+}

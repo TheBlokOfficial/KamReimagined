@@ -23,6 +23,18 @@ namespace kr::game {
         std::string message;
     };
 
+    // What the evaluator remembers of one entry's group between ticks (movedSince, projectilesMin).
+    struct ScenarioTrack {
+        struct Mover {
+            sim::EntityId<sim::Unit> unit;
+            sim::TilePos start; // the tile at the first observation from `movedSince` on
+            bool moved = false;
+        };
+        std::vector<Mover> movers; // living members seen from `movedSince` on
+        // Every member ever seen: a dead member leaves the group's list but its shots still count.
+        std::vector<sim::EntityId<sim::Unit>> shooters;
+    };
+
     // Timing: `at` is checked only at its tick; `by` passes at the first tick it holds and fails at its tick
     // when it never did; `during` fails at the first tick of its interval where it does not hold and passes
     // at its last tick. An entry whose ticks went by without an observation fails as missed.
@@ -51,6 +63,7 @@ namespace kr::game {
         std::span<const data::ScenarioExpect> m_expect;
         const ScenarioIds& m_ids;
         std::vector<State> m_state;
+        std::vector<ScenarioTrack> m_track; // per entry
         std::vector<ScenarioFailure> m_failures;
         std::size_t m_undecided = 0;
         std::uint32_t m_lastTick = 0;
