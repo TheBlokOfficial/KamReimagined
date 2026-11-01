@@ -35,3 +35,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0013](0013-flow-movement-mode.md) | Tryb ruchu oddziałów `Flow` (v2) | Superseded (wycofany): tryb usunięty w sesji 52 (2026-10-29), kod w historii gita |
 | [0014](0014-astar-route-shape.md) | Kształt trasy A*: szukanie od jednostki i kopiec jak w Remake'u | Accepted |
 | [0015](0015-economy-g1.md) | Gospodarka G1: dom z towarami, cykl pracy, drzewa i logistyka tragarzy | Accepted |
+| [0016](0016-scenario-tests-game-speed.md) | Testy scenariuszowe (format, przekład, wykonawca, `--scenario`) i prędkość gry F5–F8 | Accepted (2026-11-01) |
