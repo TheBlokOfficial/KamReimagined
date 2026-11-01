@@ -55,7 +55,7 @@ tylko nazwy i liczby, bez typów `sim`), przekład na świat w `game`.
 | Pole | Znaczenie |
 |---|---|
 | `rows` | wiersze kafli, od góry; wymiar mapy = liczba wierszy × długość wiersza (równe długości). Wierzchołki: loader dokłada ostatni wiersz i kolumnę |
-| `at`, `walk` | `[x, y]` kafla, od 0 (loader przelicza na 1-bazowe argumenty misji) |
+| `at`, `walk` | `[x, y]` kafla, od 0; trafiają bez zmian do argumentów misji (importer liczy kafle od 0) |
 | `at` domu | argument `SET_HOUSE` (kafel wejścia) |
 | `at` oddziału | kafel flagi (lider), argument `SET_GROUP` |
 | `height` | jednostki wysokości Remake'a, jak w `.map` |
