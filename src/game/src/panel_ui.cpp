@@ -1,3 +1,4 @@
+#include <kr/game/game_speed.hpp>
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
@@ -19,6 +20,20 @@ namespace kr::game {
             const ui::ControlId tab = m_tree.addButton(tabBox(i, 0), m_tree.gui(kTabIconSprite + i));
             m_tree.control(tab).hint = m_texts.text(static_cast<std::uint32_t>(kTabHintText + i));
             m_tabs[static_cast<std::size_t>(i)] = tab;
+        }
+        m_speedClock = m_tree.addImage({kSpeedClockX, kSpeedClockY, kSpeedClockWidth, kSpeedClockHeight},
+                                       m_tree.gui(kSpeedClockFirstSprite));
+        const auto addCentered = [this](std::int32_t y, ui::FontId font) {
+            const ui::ControlId label = m_tree.addLabel(
+                {kSpeedLabelCenterX - kSpeedLabelWidth / 2, y, kSpeedLabelWidth, kSpeedLabelHeight}, {},
+                font);
+            m_tree.control(label).align = ui::TextAlign::Center;
+            return label;
+        };
+        m_speedLabel = addCentered(kSpeedLabelY, ui::FontId::Metal);
+        m_timeLabel = addCentered(kGameTimeLabelY, ui::FontId::Outline);
+        for (const ui::ControlId id : {m_speedClock, m_speedLabel, m_timeLabel}) {
+            m_tree.control(id).visible = false; // shown from x3 up
         }
         m_army = ui::ArmyPanel(m_tree, m_texts); // above the background, so created after it
         m_house = ui::HousePanel(m_tree);
@@ -62,6 +77,28 @@ namespace kr::game {
             m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
         }
         m_house.apply(m_tree, m_texts, model, m_flagFrame);
+    }
+
+    void PanelUi::showSpeed(int speed, std::int64_t tickCount, std::int64_t realNs) {
+        const bool shown = speed != kNormalSpeed;
+        for (const ui::ControlId id : {m_speedClock, m_speedLabel, m_timeLabel}) {
+            m_tree.control(id).visible = shown;
+        }
+        if (!shown) {
+            m_timeStep = -1; // the time is current again when the indicator comes back
+            return;
+        }
+        m_tree.control(m_speedClock).sprite = m_tree.gui(kSpeedClockFirstSprite + speedClockFrame(realNs));
+        if (speed != m_shownSpeed) {
+            m_shownSpeed = speed;
+            m_tree.control(m_speedLabel).text = speedLabel(speed);
+        }
+        // Remake refreshes the time every 100 ms of real time, not on every frame.
+        const std::int64_t step = realNs / kSpeedClockStepNs;
+        if (step != m_timeStep) {
+            m_timeStep = step;
+            m_tree.control(m_timeLabel).text = formatGameTime(tickCount);
+        }
     }
 
     PanelUpdate PanelUi::update(const platform::Input& input, bool armyKeys) {
