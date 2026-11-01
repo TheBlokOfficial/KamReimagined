@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "description": "Range edge of a bowman, RangeMax 10.99 tiles (combat-fight.md section 5: 16 <= dx^2+dy^2 <= 120; (10,4) is in range, (10,5) is not). The north bowman is ordered to attack a serf at (10,4), 10.77 tiles: it shoots from its own tile. The south bowman is ordered to attack a serf at (10,5), 11.18 tiles: it must first walk closer, to a tile within 10.99 (combat-archer-house-route.md section 1, the same RangeMax walk applies to a unit target, group-orders.md Q3), then shoots.",
+  "seed": 9,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "units": [
+    { "id": "targetIn", "type": "serf", "owner": 1, "at": [14, 6] },
+    { "id": "targetOut", "type": "serf", "owner": 1, "at": [14, 21] }
+  ],
+  "groups": [
+    { "id": "archerIn", "type": "bowman", "owner": 0, "at": [4, 2], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "archerOut", "type": "bowman", "owner": 0, "at": [4, 16], "count": 1, "columns": 1, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "archerIn", "attackUnit": "targetIn" },
+    { "tick": 0, "group": "archerOut", "attackUnit": "targetOut" }
+  ],
+  "expect": [
+    { "at": 0, "group": "archerIn", "distance": { "tile": [14, 6], "min100": 1000, "max100": 1099 } },
+    { "at": 0, "group": "archerOut", "distance": { "tile": [14, 21], "min100": 1100 } },
+    { "during": [0, 100], "group": "archerIn", "inside": [4, 2, 4, 2] },
+    { "by": 150, "unit": "targetIn", "alive": false },
+    { "by": 40, "group": "archerOut", "distance": { "tile": [14, 21], "max100": 1099 } },
+    { "by": 200, "unit": "targetOut", "alive": false },
+    { "at": 300, "group": "archerIn", "alive": 1, "orderDone": true },
+    { "at": 300, "group": "archerOut", "alive": 1, "orderDone": true, "distance": { "tile": [14, 21], "min100": 400 } }
+  ]
+}
+
