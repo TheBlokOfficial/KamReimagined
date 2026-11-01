@@ -12,16 +12,19 @@ domy, jednostki, oddziały i rozkazy w zadanych tickach. Ten sam plik służy te
 | `assets_src/scenarios/palette.json` | nazwy kafli i obiektów, które scenariusz może użyć |
 | `src/data/include/kr/data/scenario_file.hpp`, `src/data/src/scenario_file.cpp` | parser: kształt, typy, zakresy, odwołania między id |
 | `src/game/include/kr/game/scenario.hpp`, `src/game/src/scenario.cpp` | przekład na świat i wykonawca rozkazów |
+| `src/game/include/kr/game/scenario_expect.hpp`, `src/game/src/scenario_expect.cpp` | `ScenarioEvaluator`: ocena `expect` |
+| `tests/game/scenario_files_test.cpp` | ogólny test: każdy plik z tego katalogu |
+| `tests/game/scenario_checks.hpp` | wspólne kontrole terenu i postoju, próg postoju |
 | `tests/game/scenario_support.hpp` | pomocnicze funkcje testów scenariuszowych |
-| `tests/game/scenario_march_test.cpp` | przykładowy test |
-| `docs/design/scenario-tests.md` (E2–E4) | motywacja i decyzje; ten README jest specyfikacją |
+| `docs/design/scenario-tests.md` (E2–E8) | motywacja i decyzje; ten README jest specyfikacją |
 
 Parser nie zna nazw z gry: sprawdza tylko kształt i odwołania w pliku. Nazwy typów, kafli i obiektów rozstrzyga
 przekład, który zgłasza błąd przy pierwszej nieznanej nazwie.
 
 ## Kompletny przykład: `march_obstacle.json`
 
-Działający plik (test `tests/game/scenario_march_test.cpp` go ładuje). Nowy scenariusz zacznij od kopii tego pliku.
+Działający plik, identyczny z `tests/data/scenarios/march_obstacle.json`; ogólny test
+`tests/game/scenario_files_test.cpp` go uruchamia. Nowy scenariusz zacznij od kopii tego pliku.
 
 ```json
 {
@@ -55,6 +58,9 @@ Działający plik (test `tests/game/scenario_march_test.cpp` go ładuje). Nowy s
   "orders": [
     { "tick": 0, "group": "west", "walk": [20, 8], "facing": "E" },
     { "tick": 400, "group": "west", "walk": [25, 5], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 900, "group": "west", "alive": 9, "orderDone": true, "onSlots": true, "inside": [15, 0, 29, 15] }
   ]
 }
 ```
@@ -88,6 +94,10 @@ przekład.
 | `groups[].columns` | liczba 1–65535 | wymagane | członków w rzędzie | `SET_GROUP` …`unitsPerRow` |
 | `groups[].facing` | `N NE E SE S SW W NW` | wymagane | kierunek; indeks na liście (N = 0) jest wartością `direction` | `SET_GROUP` …`direction` |
 | `orders[]` | tablica | opcjonalne | patrz „Rozkazy” | `SEND_GROUP` (tylko `walk`, inny czas) |
+| `expect[]` | tablica | opcjonalne | warunki zaliczenia; patrz „Oczekiwania” | — |
+| `checks` | obiekt | opcjonalne | nadpisania wspólnych kontroli; patrz „Wspólne kontrole” | — |
+| `slow` | `true` / `false` | opcjonalne, `false` | scenariusz dłuższy niż ok. 1 s: biegnie w przypadku z tagiem `[slow]` | — |
+| `knownBug` | tekst | opcjonalne, brak | scenariusz odtwarza otwarty błąd; patrz „`knownBug`” | — |
 
 Kolejność w przekładzie: sojusze, potem domy, jednostki i oddziały (domy przed jednostkami, jak w `.dat`). Przed każdym
 wpisem idzie `SET_CURR_PLAYER` jego właściciela.
@@ -160,6 +170,137 @@ bez śladu.
 
 Przekład nie sprawdza celu `walk` względem mapy: rozkaz idzie do bramki świata jak klik gracza. Cel stawiaj w mapie.
 
+## Oczekiwania (`expect`)
+
+Scenariusz niesie własne warunki zaliczenia (ADR-0017). `expect` to lista wpisów; każdy ma dokładnie jeden **czas**,
+dokładnie jeden **podmiot** i co najmniej jeden **warunek** tego podmiotu. Warunki jednego wpisu łączy „i”.
+
+```json
+{ "during": [100, 300], "group": "west", "aliveMin": 8 }
+{ "by": 500, "unit": "scout", "inside": [20, 0, 29, 15] }
+{ "at": 900, "house": "tower", "destroyed": true }
+```
+
+### Czas
+
+| Forma | Znaczenie |
+|---|---|
+| `"at": t` | warunek ma być prawdziwy w ticku `t` |
+| `"by": t` | warunek ma być prawdziwy w którymś ticku `0…t` (termin) |
+| `"during": [t0, t1]` | warunek ma być prawdziwy w każdym ticku `t0…t1`; `t0 <= t1` |
+
+**Kiedy świat jest oceniany.** Wpisy są oceniane w ticku 0 (przed pierwszym `World::tick()`) i po każdym
+`World::tick()`; „tick `t`” to stan, w którym `World::tickCount() == t`. Rozkaz z `tick: t` jest kolejkowany właśnie
+w tym stanie, a działa w ticku `t+1`, więc `at: t` widzi jeszcze świat sprzed jego skutku.
+
+| Czas | Rozstrzygnięcie |
+|---|---|
+| `at` | oceniany tylko w ticku `t`; prawdziwy = zaliczony, inaczej błąd |
+| `by` | oceniany od ticku 0; zaliczony w pierwszym ticku, w którym warunek zachodzi; błąd w ticku `t`, jeśli nie zaszedł |
+| `during` | oceniany w `t0…t1`; błąd w pierwszym ticku, w którym warunek nie zachodzi; zaliczony po ocenie w `t1` |
+
+Wpis, którego ticki minęły bez oceny, jest błędem („was not observed in its ticks”). Bieg trwa do ostatniego ticku, w
+którym wpis może jeszcze zostać rozstrzygnięty.
+
+### Podmioty i warunki
+
+`id` w polu podmiotu musi nazywać element tego rodzaju (parser to sprawdza).
+
+**`"group": "<id>"`.** Warunki dotyczą członków oddziału, którzy żyją (umierający i martwi nie liczą się).
+
+| Warunek | Wartość | Znaczenie |
+|---|---|---|
+| `alive` | liczba 0–65535 | dokładna liczba żywych członków; nie łączy się z `aliveMin` / `aliveMax` |
+| `aliveMin`, `aliveMax` | liczba 0–65535 | co najmniej / co najwyżej żywych; `aliveMin <= aliveMax` |
+| `orderDone` | `true` / `false` | oddział nie ma rozkazu w toku (`true`) albo ma (`false`) |
+| `onSlots` | `true` / `false` | każdy żywy członek stoi na swoim slocie szyku (kafel rozkazu oddziału + przesunięcie slotu), nie jest w kroku, nie ma zadania i patrzy w kierunku oddziału; `false`: żaden nie spełnia wszystkiego naraz |
+| `inside` | `[x0, y0, x1, y1]` | kafel każdego żywego członka leży w prostokącie; brzegi włącznie, `x0 <= x1`, `y0 <= y1` |
+| `distance` | obiekt, patrz niżej | odległość każdego żywego członka od celu leży w przedziale |
+
+`distance`: dokładnie jeden cel, `"house": "<id>"` albo `"tile": [x, y]`, oraz `min100`, `max100` albo oba.
+
+| Pole | Jednostka | Znaczenie |
+|---|---|---|
+| `min100`, `max100` | setne części kafla (100 = 1 kafel), 0–1000000 | dolna i górna granica, włącznie; `min100 <= max100` |
+| odległość | euklidesowa, mierzona od kafla członka | do kafla `tile`; do domu: do najbliższej komórki domu (nie wejścia) |
+
+Porównanie jest dokładne, na kwadratach (jak `houseGoalReached` w `sim`): `10000 · d² ≥ min100²` oraz
+`10000 · d² ≤ max100²`, gdzie `d²` to kwadrat odległości w kaflach. Zniszczony dom daje błąd („is gone”).
+
+**`"unit": "<id>"`.** Pojedyncza jednostka.
+
+| Warunek | Wartość | Znaczenie |
+|---|---|---|
+| `alive` | `true` / `false` | żyje (`false`: martwa, umierająca albo usunięta) |
+| `onTile` | `[x, y]` | stoi na kaflu `tile` (ostatni przetworzony węzeł, nie kafel docelowy kroku) |
+| `inside` | `[x0, y0, x1, y1]` | kafel w prostokącie, brzegi włącznie |
+
+Jednostka niebędąca żywą nie jest na żadnym kaflu, więc `onTile` i `inside` dla niej są błędem.
+
+**`"house": "<id>"`.**
+
+| Warunek | Wartość | Znaczenie |
+|---|---|---|
+| `destroyed` | `true` / `false` | dom już nie istnieje (`true`) albo stoi (`false`) |
+| `damageAtLeast` | liczba ≥ 0 | uszkodzenia domu `>= n`; zniszczony dom jest błędem |
+
+Słownik rośnie z potrzebami scenariuszy; każdy nowy warunek dostaje wiersz w tym README.
+
+## `checks`, `slow`, `knownBug`
+
+**`checks`** nadpisuje wspólne kontrole (następna sekcja); oba pola opcjonalne.
+
+| Pole | Wartość | Znaczenie |
+|---|---|---|
+| `stallTicks` | liczba ≥ 1 | próg postoju w tickach zamiast domyślnego |
+| `stall` | `false` | wyłącza kontrolę postoju (postój zamierzony); nie łączy się z `stallTicks` |
+
+**`slow: true`** wskazuje scenariusz dłuższy niż ok. 1 s. Ogólny test wykonuje go w osobnym przypadku z tagiem
+`[slow]`, który szybki zestaw (`ctest -LE slow`) pomija.
+
+**`knownBug: "<opis>"`** oznacza scenariusz, który odtwarza otwarty błąd (wpis w roadmapie). Dopóki scenariusz nie
+przechodzi, test tylko ostrzega: wynik z listą niezaliczonych kontroli trafia do wyjścia, a `ctest` zostaje zielony.
+Gdy scenariusz zacznie przechodzić, test zgłasza błąd („passes now: remove knownBug”). `knownBug` dotyczy wyniku
+całego pliku: `expect` razem ze wspólnymi kontrolami.
+
+## Wspólne kontrole
+
+Ogólny test robi je dla każdego pliku, także bez `expect` (`docs/design/scenario-tests.md` E8).
+
+| Kontrola | Warunek |
+|---|---|
+| powtórka | drugi bieg z pliku daje ten sam hash stanu co pierwszy po każdych 10 tickach (10, 20, …) |
+| zapis i wczytanie | świat zapisany w połowie biegu i wczytany do świeżo wczytanego scenariusza kończy bieg hashem biegu ciągłego |
+| teren | żadna żywa jednostka nie stoi na kaflu nieprzechodnim dla swojej klasy przechodniości (sprawdzane w każdym ticku) |
+| postój | jednostka z akcją marszu nie stoi bez zmiany kafla, kafla docelowego kroku i postępu kroku dłużej niż próg |
+
+**Zapis w połowie biegu.** Punkt zapisu to połowa ticku ostatniego rozkazu, a więc przed nim: po wczytaniu został do
+wydania co najmniej jeden rozkaz i sprawdza się mapa `id`. Gdy wszystkie rozkazy są w ticku 0 albo ich nie ma: połowa
+biegu.
+
+**Próg postoju: 100 ticków (10 s).** Dziewięciu mieczników `march_obstacle` czeka przed jednokaflowym przejściem
+najwyżej 46–60 ticków (zmierzone: próg 45 zgłasza postój, 60 nie), więc 100 to ok. dwukrotny zapas ponad najdłuższe
+czekanie w uczciwym tłoku, a jednostka naprawdę uwięziona przekracza każdy próg. Scenariusz z dłuższym, uzasadnionym
+czekaniem podaje `checks.stallTicks`; z postojem zamierzonym `checks.stall: false`.
+
+**Długość biegu.** Do największego z: ostatnich ticków `expect` (dla `during` ostatni tick przedziału) i ticków
+rozkazów, plus próg postoju, gdy kontrola postoju działa (marsz zaczęty w ostatnim ticku może jeszcze utknąć).
+
+**Zgłaszanie błędów.** Ogólny test wypisuje jeden wiersz na błąd, w postaci `<plik>: <treść>`, a przy `knownBug` w
+ostrzeżeniu. Każdy wiersz nazywa kontrolę, tick i jednostkę albo wartość:
+
+| Źródło | Przykład |
+|---|---|
+| `expect` | `march_obstacle.json: expect[1] at 120: group west alive = 7, expected 9` |
+| `expect`, `by` / `during` | `expect[0] at 500 (by 500): unit scout at (12,3), expected inside [20,0,29,15]` |
+| teren | `terrain at tick 87: unit #4 (sword_fighter) at (13,8) stands on a tile it cannot pass` |
+| postój | `stall at tick 143: unit #5 (sword_fighter) at (11,10) has not stepped for 101 ticks (limit 100)` |
+| powtórka | `replay at tick 120: hash <a> differs from the first run's <b>` |
+| zapis i wczytanie | `save/load: saved at tick 200, the hash at tick 1000 is <a>, the continuous run's is <b>` |
+
+Na kontrolę idzie najwyżej pięć wierszy; reszta jest ucięta wierszem „more failures of this check are not listed”.
+Błąd terenu jest zgłaszany raz na jednostkę, błąd postoju raz na postój.
+
 ## Ścisłość
 
 Każdy błąd ma plik i miejsce: w JSON wiersz, kolumnę i ścieżkę (`groups[2].type`); w siatce wiersz i kolumnę.
@@ -199,10 +340,22 @@ Ostrzeżenie importu nigdy nie jest cichą stratą: zawsze błąd scenariusza.
 
 ## Jak napisać test
 
-1. Zapisz scenariusz w `tests/data/scenarios/<nazwa>.json` (kopia przykładu powyżej).
-2. Napisz `tests/game/scenario_<temat>_test.cpp` i dopisz go do listy testów `game` w `tests/CMakeLists.txt`,
-   obok `game/scenario_march_test.cpp`.
-3. Szkielet:
+Nowy scenariusz to nowy plik JSON, bez kodu i bez zmian w `tests/CMakeLists.txt`: ogólny test
+`tests/game/scenario_files_test.cpp` czyta w czasie działania każdy `*.json` z tego katalogu.
+
+1. Zapisz scenariusz w `tests/data/scenarios/<nazwa>.json` (kopia przykładu powyżej) z sekcją `expect`.
+2. Uruchom `ctest --preset debug -L scenario` (etykieta z tagu `[scenario]`). Szybki zestaw `-LE slow` obejmuje
+   scenariusze bez `slow`.
+3. Scenariusz, który ujawnia błąd, dostaje `knownBug` i wpis w roadmapie.
+
+Test wymaga `KR_KAM_REMAKE_DIR` (dane gry); bez niego przypadki ogólnego testu są pomijane (`SKIP`), nie
+nieudane.
+
+Zasady:
+
+- Oczekiwania liczbowe z researchu Remake'a podaj w `description` albo w `knownBug` z odsyłaczem do raportu.
+- Warunek, którego słownik `expect` nie opisze, zostaje testem w C++ w `tests/game/scenario_<temat>_test.cpp`
+  (wpis do listy testów `game` w `tests/CMakeLists.txt`). Szkielet z narzędziami z `scenario_support.hpp`:
 
 ```cpp
 #include "scenario_support.hpp"
@@ -212,7 +365,6 @@ Ostrzeżenie importu nigdy nie jest cichą stratą: zawsze błąd scenariusza.
 using kr::game::ScenarioRun;
 using kr::game::testing::loadTestScenario;
 using kr::game::testing::runToTick;
-using kr::game::testing::stateHash;
 
 TEST_CASE("opis oczekiwania", "[game][scenario]") {
     auto scenario = loadTestScenario("march_obstacle");
@@ -230,15 +382,6 @@ TEST_CASE("opis oczekiwania", "[game][scenario]") {
 | `scenario.ids` | `id` → `EntityId` domu, jednostki albo oddziału |
 | `stateHash(world)` | hash stanu do porównań |
 | `saveToMemory(world)` / `loadFromMemory(bytes, scenario)` | zapis i wczytanie; po wczytaniu nowy `ScenarioRun` |
-
-Zasady:
-
-- Zapis w połowie: punkt przed co najmniej jednym rozkazem, żeby sprawdzić mapę `id`. Wynik ma być hashem biegu
-  ciągłego.
-- Powtórka: ten sam scenariusz i ten sam ciąg hashów co poprzednio.
-- Test dłuższy niż ~1 s dostaje tag `[slow]`.
-- Oczekiwania liczbowe z researchu Remake'a podaj z odsyłaczem do raportu.
-
 ## Podgląd w grze
 
 ```

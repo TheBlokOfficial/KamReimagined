@@ -161,7 +161,6 @@ kr_add_tests(game
         game/unit_sprites_test.cpp
         game/scenario_load_test.cpp
         game/scenario_run_test.cpp
-        game/scenario_march_test.cpp
         game/scenario_files_test.cpp
         game/world_assembly_test.cpp)
 # game_input_test.cpp drives GameInput, which has no public header.
