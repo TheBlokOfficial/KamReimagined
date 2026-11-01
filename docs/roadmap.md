@@ -13,10 +13,10 @@ Trwa faza 3 (gospodarka); [ADR-0015](decisions/0015-economy-g1.md) dla G1 jest A
 
 ## Czeka na Ciebie
 
-- Odstępstwo [#32](design/deviations.md) (prędkość gry: brak nadrabiania ticków po przycięciu): przyjęcie albo odrzucenie przed wycinkiem 4a testów scenariuszowych.
+- Ocena w grze scenariusza i prędkości: `kam_reimagined --scenario tests/data/scenarios/march_obstacle.json` (marsz przez przejście, tytuł okna), F5–F8 i wskaźnik prędkości (zegar, `xN`, czas `HH:mm:ss`). [Raport sesji](sessions/2026-11-01-scenario-tests-build.md).
 - Ocena w grze `shieldLeader` i `rowDepart` (M4). [Raport sesji 54](sessions/2026-10-30-astar-shape-ranged-facing.md).
 - Zlecenie sesji przeglądowej `c45fb84..main`: decyzja, kiedy ją uruchomić. [Raport sesji 45](sessions/2026-10-27-combat-review.md).
-- Lista następnych scenariuszy z Odłożone → Wojsko, razem z właścicielem, w wycinku 6 testów scenariuszowych. [Notatka przekazania](sessions/2026-11-01-scenario-tests-design.md).
+- Lista następnych scenariuszy z Odłożone → Wojsko, razem z właścicielem (wycinek 6 testów scenariuszowych, rozmowa). Format: [tests/data/scenarios/README.md](../tests/data/scenarios/README.md).
 - Funkcje spoza oryginału z G1 (tryby drwala, „zabierz”, flagi magazynu itp.): decyzja później. [Kierunki produktu](design/product-directions.md).
 
 ## Bieżący etap
@@ -35,7 +35,7 @@ Faza 3, gospodarka: budowa, robotnicy, drogi, towary i produkcja, magazyn, głó
 - Faza 4, grywalna misja: warunki zwycięstwa, skrypty, AI ([#10](design/deviations.md)), mgła wojny.
 - Faza 5, pełna gra: menu, zapis z UI, dźwięk, kampania.
 - Później: edytor map ([#11](design/deviations.md)), multiplayer.
-- Testy scenariuszowe i prędkość gry F5–F8 (sesja poboczna, start na hasło „sesja poboczna: testy scenariuszowe”, wtedy zastępuje następną sesję): [ADR-0016](decisions/0016-scenario-tests-game-speed.md) Accepted, wycinek 1 scalony; dalej wycinki 2a i 4a równolegle, potem 2b, 3, 4b, 5 ([wycinki](design/scenario-tests.md), [notatka przekazania](sessions/2026-11-01-scenario-tests-design.md)).
+- Testy scenariuszowe i prędkość gry F5–F8 ([ADR-0016](decisions/0016-scenario-tests-game-speed.md)): wycinki 1–5 scalone ([raport sesji](sessions/2026-11-01-scenario-tests-build.md)); został wycinek 6 (lista scenariuszy, „Czeka na Ciebie”).
 
 ## Odłożone
 
