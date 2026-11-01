@@ -1,0 +1,11 @@
+{
+  "tiles": {
+    "grass": { "tile": 0, "kind": "tkGrass" },
+    "sand": { "tile": 29, "kind": "tkSand" },
+    "mountain": { "tile": 132, "kind": "tkStone" },
+    "water": { "tile": 192, "kind": "tkWater" }
+  },
+  "objects": {
+    "tree": { "object": 88 }
+  }
+}
