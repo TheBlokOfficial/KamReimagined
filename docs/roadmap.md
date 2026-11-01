@@ -34,14 +34,17 @@ Faza 3, gospodarka: budowa, robotnicy, drogi, towary i produkcja, magazyn, głó
 - Faza 4, grywalna misja: warunki zwycięstwa, skrypty, AI ([#10](design/deviations.md)), mgła wojny.
 - Faza 5, pełna gra: menu, zapis z UI, dźwięk, kampania.
 - Później: edytor map ([#11](design/deviations.md)), multiplayer.
-- Testy scenariuszowe ([ADR-0016](decisions/0016-scenario-tests-game-speed.md), [ADR-0017](decisions/0017-scenario-expectations.md)): wycinki 1–6 zrobione; następna sesja implementuje oczekiwania `expect` i wspólne kontrole (wycinki 7a–7c), potem scenariusze z [listy](design/scenario-tests.md#lista-scenariuszy). [Notatka przekazania](sessions/2026-11-01-scenario-expectations-plan.md).
+- Testy scenariuszowe ([ADR-0016](decisions/0016-scenario-tests-game-speed.md), [ADR-0017](decisions/0017-scenario-expectations.md)): wycinki 1–7c zrobione, scenariusze z [listy](design/scenario-tests.md#lista-scenariuszy) #1–#10 i #12 są; zostały #11, #13–#20. [Notatka przekazania](sessions/2026-11-01-scenario-expectations-build.md).
 
 ## Odłożone
 
 **Wojsko** ([raport sesji 54](sessions/2026-10-30-astar-shape-ranged-facing.md), „Otwarte”):
 
-- Postój w marszu: wojsko czeka za kolegami i stoi przed ruszeniem przy obchodzeniu góry.
-- Strzelcy: strzelanie przy odwrocie i `followTarget` po śmierci celu.
+- Postój w marszu: wojsko czeka za kolegami i stoi przed ruszeniem przy obchodzeniu góry. Odtwarzają: `march_column_pass`, `march_mountain_detour` (`knownBug`).
+- Strzelcy: strzelanie przy odwrocie (w otwartym polu `archer_retreat` błędu nie odtwarza; potrzebny wariant z przejściem). `followTarget` po śmierci celu działa (`archers_stationary_target`).
+- Strzelcy przy domu w tłoku: przy 6 łucznikach lider utyka 3 kafle od domu, choć pas 4–10,99 jest wolny (`archers_house_crowd`, `knownBug`).
+- Strzelcy zamknięci bez kafla w zasięgu domu: oddział nie kończy rozkazu (członkowie ponawiają atak co 7 ticków); research mówi o 20 tickach postoju i końcu zadania, ale nie ustala, co odtwarza zadanie. Pytanie otwarte (`archers_house_blocked`).
+- Przełączenie wojownika z cywila na wojownika ([#20](design/deviations.md), przyjęte) niezaimplementowane (`warrior_civilian_switch`, `knownBug`).
 - Odstępstwa szturmu: wymagają decyzji. [storm-collision](design/combat-recon/storm-collision.md).
 - Porządki: odsyłacze do [ADR-0012](decisions/0012-alternative-movement-mode.md) ([raport sesji 52](sessions/2026-10-29-std2-only-projectiles.md)) i scalone gałęzie.
 
