@@ -52,10 +52,12 @@ namespace kr::game {
                                                    const SimData& sim, const ImportData& importData,
                                                    const data::ScenarioPalette& palette);
 
-    // Reads and parses `path`, then buildScenario().
+    // Reads and parses `path`, then buildScenario(). `seed`, if given, replaces the file's seed (the game's
+    // --seed); the seed is world state, so it has to be known when the world is built.
     [[nodiscard]] ScenarioLoadResult loadScenario(const std::filesystem::path& path, const SimData& sim,
                                                   const ImportData& importData,
-                                                  const data::ScenarioPalette& palette);
+                                                  const data::ScenarioPalette& palette,
+                                                  std::optional<std::uint64_t> seed = std::nullopt);
 
     // Queues every order from `cursor` on whose tick is the world's tickCount(), in file order, each as
     // World::enqueue(owner hand of its group, ...): the same source and gate as a player's click. `cursor` is

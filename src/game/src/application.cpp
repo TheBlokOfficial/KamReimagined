@@ -13,6 +13,7 @@
 #include <kr/data/palette.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/rxx_file.hpp>
+#include <kr/data/scenario_palette.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look_conversion.hpp>
@@ -24,6 +25,7 @@
 #include <kr/game/game_speed.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/game/panel_layout.hpp>
+#include <kr/game/scenario.hpp>
 #include <kr/game/terrain_editor.hpp>
 #include <kr/game/world_assembly.hpp>
 #include <kr/platform/clock.hpp>
@@ -400,6 +402,25 @@ namespace kr::game {
             return std::move(loaded.map);
         }
 
+        // The --scenario file as a world, with the palette that sits next to the game's other data files. The
+        // error names the file and the JSON path, as loadScenario() reports it.
+        std::optional<Scenario> loadStartingScenario(const ApplicationOptions& options,
+                                                     const StartupAssets& assets, std::string& error) {
+            const std::filesystem::path palettePath = options.dataDir / "scenarios" / "palette.json";
+            const data::ScenarioPaletteResult palette = data::readScenarioPalette(palettePath);
+            if (!palette.ok()) {
+                error = palette.error.toString();
+                return std::nullopt;
+            }
+            ScenarioLoadResult loaded = loadScenario(options.scenarioPath, assets.sim, assets.importData,
+                                                     palette.palette, options.matchSeed);
+            if (!loaded.ok()) {
+                error = "cannot load scenario: " + loaded.error;
+                return std::nullopt;
+            }
+            return std::move(loaded.scenario);
+        }
+
         // The match seed is an input of the match like the map, not simulation state, so it may come from the
         // platform's entropy; the simulation only ever sees the number (ADR-0002 point 5).
         std::uint64_t drawMatchSeed() {
@@ -442,8 +463,9 @@ namespace kr::game {
         class Application {
         public:
             Application(platform::Window window, const ApplicationOptions& options, GameSession session,
-                        std::optional<GameUi> ui, const GameInput::Options& inputOptions)
-                : m_window(std::move(window)), m_options(options), m_title(baseTitle()),
+                        std::optional<GameUi> ui, const GameInput::Options& inputOptions,
+                        const std::string& scenarioDescription)
+                : m_window(std::move(window)), m_options(options), m_title(baseTitle(scenarioDescription)),
                   m_session(std::move(session)), m_ui(std::move(ui)),
                   m_map(makeMapRect(m_window.framebufferSize(), m_ui.has_value())),
                   m_input(m_session.world().terrainView(), m_map, inputOptions) {}
@@ -476,7 +498,12 @@ namespace kr::game {
                             m_speed = nextSpeed(m_speed, key);
                         }
                     }
-                    if (m_session.advance(elapsedNs, m_speed, [this] { return m_input.commandForTick(); })) {
+                    const auto queueEdit = [this](sim::World& world) {
+                        if (const auto command = m_input.commandForTick()) {
+                            world.enqueue(*command);
+                        }
+                    };
+                    if (m_session.advance(elapsedNs, m_speed, queueEdit)) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
                     if (m_ui) {
@@ -504,10 +531,11 @@ namespace kr::game {
             }
 
         private:
-            static std::string baseTitle() {
+            static std::string baseTitle(const std::string& scenarioDescription) {
                 const auto version = core::engineVersion();
-                return std::string(core::engineName()) + " " + std::to_string(version.major) + "." +
-                       std::to_string(version.minor) + "." + std::to_string(version.patch);
+                std::string title = std::string(core::engineName()) + " " + std::to_string(version.major) +
+                                    "." + std::to_string(version.minor) + "." + std::to_string(version.patch);
+                return scenarioDescription.empty() ? title : title + " | " + scenarioDescription;
             }
 
             // The map view of this frame, from the framebuffer as it is after polling the events.
@@ -697,6 +725,14 @@ namespace kr::game {
                 result.options.mapPath = resolved.path;
                 continue;
             }
+            if (arg == "--scenario") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--scenario needs the path of a scenario file";
+                    return result;
+                }
+                result.options.scenarioPath = std::filesystem::path(args[++i]);
+                continue;
+            }
             if (arg == "--kam-dir") {
                 if (!hasValue || args[i + 1].empty()) {
                     result.error = "--kam-dir needs the KaM Remake directory";
@@ -736,7 +772,17 @@ namespace kr::game {
             result.error = "unknown argument '" + std::string(arg) + "'";
             return result;
         }
-        if (mapSeedGiven && !result.options.mapPath.empty()) {
+        if (!result.options.scenarioPath.empty()) {
+            const char* excluded = !result.options.mapPath.empty() ? "--map"
+                                   : mapSeedGiven                  ? "--map-seed"
+                                   : mapSizeGiven                  ? "--map-size"
+                                   : result.options.terrainEditor  ? "--terrain-editor"
+                                                                   : nullptr;
+            if (excluded != nullptr) {
+                result.error = std::string("--scenario and ") + excluded +
+                               " exclude each other: a scenario brings its own world";
+            }
+        } else if (mapSeedGiven && !result.options.mapPath.empty()) {
             result.error =
                 "--map-seed and --map exclude each other: the map seed only shapes a generated map";
         } else if (mapSizeGiven && !result.options.mapPath.empty()) {
@@ -753,11 +799,21 @@ namespace kr::game {
             std::fprintf(stderr, "error: %s\n", error.c_str());
             return 1;
         }
-        auto start = loadStartingMap(options, *assets, error);
-        if (!start) {
+        // Either the scenario's world or the map to build one from (--scenario excludes --map).
+        std::optional<Scenario> scenario;
+        std::optional<OriginalMap> start;
+        if (!options.scenarioPath.empty()) {
+            scenario = loadStartingScenario(options, *assets, error);
+        } else {
+            start = loadStartingMap(options, *assets, error);
+        }
+        if (!scenario && !start) {
             std::fprintf(stderr, "error: %s\n", error.c_str());
             return 1;
         }
+        // A scenario has no mission colours of its own: player_colors.json's.
+        const std::array<data::Rgb8, kMaxPlayers> playerColors =
+            start ? start->playerColors : defaultPlayerColors(*assets);
         auto uiAssets = loadUiAssets(resolveKamDir(options), options.language);
         auto created =
             platform::Window::create(kInitialWidth, kInitialHeight, std::string(core::engineName()));
@@ -778,26 +834,38 @@ namespace kr::game {
         auto sprites = createWorldSpriteLayer(*assets);
         if (sprites) {
             // The two selection flag colours behind the players' (ADR-0010 point 9).
-            sprites->setTeamColors(render::withSelectionColors(start->playerColors));
+            sprites->setTeamColors(render::withSelectionColors(playerColors));
         }
         std::optional<GameUi> ui;
         if (uiAssets) {
             ui = GameUi::create(std::move(*uiAssets), assets->houses);
         }
-        const std::uint64_t matchSeed = options.matchSeed ? *options.matchSeed : drawMatchSeed();
+        // The scenario's world is built with its seed already (--seed replaced the file's in loadScenario).
+        const std::uint64_t matchSeed =
+            scenario ? scenario->seed : (options.matchSeed ? *options.matchSeed : drawMatchSeed());
         std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
-        sim::World world = buildWorld(*start, assets->sim, matchSeed);
-        const std::uint8_t localHand = chooseLocalHand(world, options.hand);
+        sim::World world = scenario ? std::move(scenario->world) : buildWorld(*start, assets->sim, matchSeed);
+        std::optional<std::uint8_t> requestedHand = options.hand;
+        if (!requestedHand && scenario) {
+            requestedHand = scenario->localHand;
+        }
+        const std::uint8_t localHand = chooseLocalHand(world, requestedHand);
+        render::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(start->look);
         data::UnitDatFile unitDat = std::move(assets->sim.unitDat);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU
         GameSession session(std::move(*terrainRenderer.renderer), std::move(sprites), options,
-                            std::move(world), std::move(start->look), std::move(unitDat));
-        session.setPlayerColors(start->playerColors);
+                            std::move(world), std::move(look), std::move(unitDat));
+        session.setPlayerColors(playerColors);
+        std::string description;
+        if (scenario) {
+            description = std::move(scenario->description);
+            session.setScenario(std::move(scenario->orders), std::move(scenario->ids));
+        }
         const GameInput::Options inputOptions{.localHand = localHand, .terrainEditor = options.terrainEditor};
         Application application(std::move(*created.window), options, std::move(session), std::move(ui),
-                                inputOptions);
+                                inputOptions, description);
         return application.run();
     }
 

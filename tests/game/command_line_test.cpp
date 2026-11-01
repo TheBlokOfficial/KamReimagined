@@ -226,6 +226,33 @@ TEST_CASE("parseCommandLine rejects a bad --lang and --hand", "[game][cli]") {
     CHECK_FALSE(parse({"--hand"}).ok());
 }
 
+TEST_CASE("parseCommandLine reads --scenario, with --seed and --hand beside it", "[game][cli]") {
+    CHECK(parse({}).options.scenarioPath.empty());
+    const auto result = parse({"--seed", "9", "--scenario", "walk.json", "--hand", "3"});
+    REQUIRE(result.ok());
+    CHECK(result.options.scenarioPath == std::filesystem::path("walk.json"));
+    CHECK(*result.options.matchSeed == 9);
+    CHECK(result.options.hand == 3);
+}
+
+TEST_CASE("parseCommandLine rejects --scenario without a path or with a map option", "[game][cli]") {
+    CHECK_FALSE(parse({"--scenario"}).ok());
+    CHECK_FALSE(parse({"--scenario", ""}).ok());
+    // The order of the arguments does not matter.
+    for (const std::vector<std::string_view>& args :
+         std::vector<std::vector<std::string_view>>{{"--scenario", "a.json", "--map", "a.map"},
+                                                    {"--map", "a.map", "--scenario", "a.json"},
+                                                    {"--scenario", "a.json", "--terrain-editor"},
+                                                    {"--terrain-editor", "--scenario", "a.json"},
+                                                    {"--scenario", "a.json", "--map-seed", "1"},
+                                                    {"--map-size", "64", "--scenario", "a.json"}}) {
+        const auto result = parse(args);
+        INFO("first argument '" << args.front() << "'");
+        CHECK_FALSE(result.ok());
+        CHECK(result.error.find("--scenario") != std::string::npos);
+    }
+}
+
 TEST_CASE("parseCommandLine rejects bad input", "[game][cli]") {
     CHECK_FALSE(parse({"--frames"}).ok());
     CHECK_FALSE(parse({"--frames", "0"}).ok());

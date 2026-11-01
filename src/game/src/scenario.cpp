@@ -324,12 +324,16 @@ namespace kr::game {
     }
 
     ScenarioLoadResult loadScenario(const std::filesystem::path& path, const SimData& sim,
-                                    const ImportData& importData, const data::ScenarioPalette& palette) {
-        const data::ScenarioResult parsed = data::readScenario(path);
+                                    const ImportData& importData, const data::ScenarioPalette& palette,
+                                    std::optional<std::uint64_t> seed) {
+        data::ScenarioResult parsed = data::readScenario(path);
         if (!parsed.ok()) {
             ScenarioLoadResult result;
             result.error = parsed.error.toString();
             return result;
+        }
+        if (seed) {
+            parsed.scenario.seed = *seed;
         }
         return buildScenario(parsed.scenario, path.string(), sim, importData, palette);
     }

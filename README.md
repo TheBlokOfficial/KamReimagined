@@ -57,6 +57,9 @@ Opcje wiersza poleceń `kam_reimagined.exe`:
 - `--map <plik.map | katalog>`: start na mapie oryginału lub KaM Remake'a (np. `Campaigns\The Shattered Kingdom\TSK01\TSK01.map`)
   zamiast wygenerowanej; wyklucza `--map-seed` i `--map-size`. Dla katalogu mapy (np. `Maps\TSK01`) gra bierze
   `<nazwa katalogu>.map`, a gdy go nie ma, jedyny plik `.map` w katalogu; przy kilku plikach `.map` podaje się plik
+- `--scenario <plik.json>`: start na scenariuszu testowym (mały świat opisany tekstem, z rozkazami w tickach, patrz
+  `docs/design/scenario-tests.md`) zamiast mapy; ziarno i ręka gracza ze scenariusza, `--seed` i `--hand` je nadpisują;
+  wyklucza `--map`, `--map-seed`, `--map-size` i `--terrain-editor`
 - `--seed <liczba>`: ziarno meczu (losowość symulacji); bez opcji losowane przy starcie i wypisywane na stdout
 - `--frames <liczba>`: zamyka grę po podanej liczbie klatek (testy)
 - `--smooth-units`: rysuje jednostki z interpolacją pozycji między tickami (domyślnie wyłączone)
