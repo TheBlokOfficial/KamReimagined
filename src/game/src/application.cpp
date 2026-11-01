@@ -129,14 +129,16 @@ namespace kr::game {
                     m_refreshStartNs = nowNs;
                 }
                 m_status = std::move(status);
-                window.setTitle(m_baseTitle + " | " + std::to_string(m_fps) + " FPS | tick " +
+                window.setTitle(m_lead + m_baseTitle + " | " + std::to_string(m_fps) + " FPS | tick " +
                                 std::to_string(m_tickCount) + " | " + m_status);
             }
 
-            // Text that stays in the title from now on, shown with the next refresh.
-            void appendToBase(const std::string& text) { m_baseTitle += " | " + text; }
+            // Text that leads the title from now on, shown with the next refresh. It goes first because a
+            // long scenario description gets cut off at the end of the title bar.
+            void setLead(const std::string& text) { m_lead = text + " | "; }
 
         private:
+            std::string m_lead;
             std::string m_baseTitle;
             std::string m_status;
             std::int64_t m_fps = 0;
@@ -510,7 +512,7 @@ namespace kr::game {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
                     if (!m_verdictTitled && !m_session.expectVerdict().empty()) {
-                        m_title.appendToBase(m_session.expectVerdict());
+                        m_title.setLead(m_session.expectVerdict());
                         m_verdictTitled = true;
                     }
                     if (m_ui) {
