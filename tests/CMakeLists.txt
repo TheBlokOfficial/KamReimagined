@@ -135,6 +135,7 @@ add_test(NAME ui.boundary.no_sim_include
 kr_add_tests(game
     SOURCES
         game/fixed_step_loop_test.cpp
+        game/game_speed_test.cpp
         game/command_line_test.cpp
         game/camera_test.cpp
         game/data_file_policy_test.cpp
