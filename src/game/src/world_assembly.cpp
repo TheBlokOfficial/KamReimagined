@@ -109,6 +109,63 @@ namespace kr::game {
         return out;
     }
 
+    ImportDataResult loadImportData(const std::filesystem::path& dataDir, const std::filesystem::path& kamDir,
+                                    const SimData& sim) {
+        ImportDataResult out;
+        ImportData data;
+
+        auto transitions =
+            data::readTerrainTransitions(dataDir / "terrain" / "terrain_transitions.json", sim.terrainKinds);
+        if (!transitions.ok()) {
+            out.error = transitions.error.toString();
+            return out;
+        }
+        data.transitions = std::move(transitions.transitions);
+
+        auto tiles = data::readKamTiles(kamDir / "data" / "defines" / "tiles.json", sim.terrainKinds);
+        if (!tiles.ok()) {
+            out.error = tiles.error.toString();
+            return out;
+        }
+        data.tileDefinitions = std::move(tiles.tiles);
+
+        auto objectRules = data::readMapObjectRules(dataDir / "objects" / "map_objects.json");
+        if (!objectRules.ok()) {
+            out.error = objectRules.error.toString();
+            return out;
+        }
+        data.objectRules = std::move(objectRules.table);
+
+        auto playerColors = data::readPlayerColors(dataDir / "players" / "player_colors.json");
+        if (!playerColors.ok()) {
+            out.error = playerColors.error.toString();
+            return out;
+        }
+        data.playerColors = std::move(playerColors.colors);
+
+        const auto palettePath = kamDir / "data" / "gfx" / "pal0.bbm";
+        const auto palette = data::readPalette(palettePath);
+        if (palette.ok()) {
+            data.palette = palette.colors;
+        } else {
+            out.warnings.push_back(datFailure(palettePath, palette) + "; SET_MAP_COLOR is ignored");
+        }
+
+        out.data = std::move(data);
+        return out;
+    }
+
+    MissionTerrainRules makeMissionRules(const SimData& sim, const ImportData& importData) {
+        return MissionTerrainRules{importData.objectRules,
+                                   sim.terrainKinds,
+                                   importData.tileDefinitions,
+                                   sim.mapElements,
+                                   sim.houseTypes,
+                                   importData.playerColors,
+                                   importData.palette ? &*importData.palette : nullptr,
+                                   &sim.unitDefinitions};
+    }
+
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed) {
         sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
                          sim::PassabilityRules(data.terrainKinds, data.mapElements));

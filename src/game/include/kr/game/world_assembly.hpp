@@ -2,8 +2,13 @@
 
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
+#include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
+#include <kr/data/map_object_rules.hpp>
+#include <kr/data/palette.hpp>
+#include <kr/data/player_colors.hpp>
 #include <kr/data/terrain_kinds.hpp>
+#include <kr/data/terrain_transitions.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/sim/unit.hpp>
@@ -42,6 +47,30 @@ namespace kr::game {
     // (the KaM Remake installation: data/defines/{unit,houses,mapelem}.dat).
     [[nodiscard]] SimDataResult loadSimData(const std::filesystem::path& dataDir,
                                             const std::filesystem::path& kamDir);
+
+    // What the map import needs besides SimData: the look of the terrain (transitions, KaM tile definitions)
+    // and the rules a mission applies to it. Required, except the palette, which only serves SET_MAP_COLOR.
+    struct ImportData {
+        data::TerrainTransitions transitions;              // terrain_transitions.json
+        std::vector<data::TileDefinition> tileDefinitions; // data/defines/tiles.json of the KaM Remake
+        data::MapObjectRuleTable objectRules;              // map_objects.json
+        std::vector<data::Rgb8> playerColors;              // player_colors.json
+        std::optional<data::Palette> palette; // data/gfx/pal0.bbm; none = SET_MAP_COLOR is ignored
+    };
+
+    struct ImportDataResult {
+        std::optional<ImportData> data;
+        std::string error;                 // empty on success: the file and the reason
+        std::vector<std::string> warnings; // the optional palette that could not be read
+
+        [[nodiscard]] bool ok() const noexcept { return data.has_value(); }
+    };
+
+    [[nodiscard]] ImportDataResult loadImportData(const std::filesystem::path& dataDir,
+                                                  const std::filesystem::path& kamDir, const SimData& sim);
+
+    // The rules loadOriginalMap() applies a mission with. Points into both arguments, which must outlive it.
+    [[nodiscard]] MissionTerrainRules makeMissionRules(const SimData& sim, const ImportData& importData);
 
     // Houses first, then units and groups in mission order (ADR-0008 point 4). The mission import already
     // checked every place, so anything populateWorld() cannot insert is a bug and is reported on stderr.

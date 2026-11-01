@@ -68,6 +68,49 @@ TEST_CASE("sim data loads from our data files and the KaM Remake installation", 
     CHECK_FALSE(result.data->houseTypes.types.empty());
 }
 
+TEST_CASE("import data loads without a window and feeds the mission rules", "[game][world_assembly]") {
+    const fs::path kam = kamDir();
+    if (kam.empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const auto sim = kr::game::loadSimData(KR_ASSETS_DIR, kam);
+    INFO(sim.error);
+    REQUIRE(sim.ok());
+    const auto result = kr::game::loadImportData(KR_ASSETS_DIR, kam, *sim.data);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    const kr::game::ImportData& imported = *result.data;
+    CHECK_FALSE(imported.tileDefinitions.empty());
+    CHECK_FALSE(imported.playerColors.empty());
+    CHECK(imported.palette.has_value());
+    const kr::game::MissionTerrainRules rules = kr::game::makeMissionRules(*sim.data, imported);
+    CHECK(rules.tiles.size() == imported.tileDefinitions.size());
+    CHECK(rules.playerColors.size() == imported.playerColors.size());
+    CHECK(rules.palette == &*imported.palette);
+    CHECK(rules.units == &sim.data->unitDefinitions);
+}
+
+TEST_CASE("missing import files are an error naming the file", "[game][world_assembly]") {
+    const fs::path nowhere = fs::temp_directory_path() / "kr_world_assembly_no_such_dir";
+    // Only the terrain kinds, so the test needs no KaM Remake installation.
+    auto kinds = kr::data::readTerrainKinds(fs::path(KR_TERRAIN_KINDS_PATH));
+    INFO(kinds.error.toString());
+    REQUIRE(kinds.ok());
+    kr::game::SimData sim;
+    sim.terrainKinds = std::move(kinds.table);
+    SECTION("no data directory") {
+        const auto result = kr::game::loadImportData(nowhere, nowhere, sim);
+        CHECK_FALSE(result.ok());
+        CHECK(result.error.find("terrain_transitions.json") != std::string::npos);
+    }
+    SECTION("no KaM Remake installation") {
+        // Our own transitions are there, the game's tiles.json is not.
+        const auto result = kr::game::loadImportData(KR_ASSETS_DIR, nowhere, sim);
+        CHECK_FALSE(result.ok());
+        CHECK(result.error.find("tiles.json") != std::string::npos);
+    }
+}
+
 TEST_CASE("a world assembled from sim data holds the map's entities", "[game][world_assembly]") {
     const fs::path kam = kamDir();
     if (kam.empty()) {

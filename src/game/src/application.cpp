@@ -164,10 +164,10 @@ namespace kr::game {
             // What the simulation needs; required, so the game does not start without it.
             SimData sim;
             std::vector<data::TerrainBaseTile> baseTiles;
-            data::TerrainTransitions transitions;
+            // The map import's data: terrain transitions, tile definitions, mission rules, player colours.
+            ImportData importData;
             // Backing storage of render::TerrainTileInputs, alive until TerrainRenderer::create() returns.
             std::vector<std::uint16_t> maskTiles;
-            std::vector<data::TileDefinition> tileDefinitions;
             std::vector<data::RxxSprite> tileset;
             // Road and dig stage pictures; none = overlays are not drawn.
             std::optional<data::TileOverlayRules> overlays;
@@ -178,11 +178,6 @@ namespace kr::game {
             data::HouseDatFile houseDat;
             // Unit and group flag sprites; empty = units are not drawn.
             std::vector<data::RxxSprite> units;
-            // Rules a --map's mission needs besides the above; without object rules the mission is left out.
-            std::optional<data::MapObjectRuleTable> objectRules;
-            // No colours = all black until the mission sets them.
-            std::vector<data::Rgb8> playerColors;
-            std::optional<data::Palette> palette; // pal0.bbm for SET_MAP_COLOR
         };
 
         // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
@@ -246,8 +241,8 @@ namespace kr::game {
             return false;
         }
 
-        // Our own data files the game can run without: their absence only leaves roads or missions out. A
-        // file that is there but broken stops the game.
+        // Our own data files the game can run without: their absence only leaves roads out. A file that is
+        // there but broken stops the game.
         bool loadOptionalGameData(const ApplicationOptions& options, StartupAssets& assets,
                                   std::string& error) {
             const auto overlaysPath = options.dataDir / "terrain" / "overlays.json";
@@ -258,37 +253,7 @@ namespace kr::game {
             if (overlays.ok()) {
                 assets.overlays = overlays.rules;
             }
-            const auto objectRulesPath = options.dataDir / "objects" / "map_objects.json";
-            auto objectRules = data::readMapObjectRules(objectRulesPath);
-            if (!acceptDataFile(objectRulesPath, objectRules, "map missions are not loaded", error)) {
-                return false;
-            }
-            if (objectRules.ok()) {
-                assets.objectRules = std::move(objectRules.table);
-            }
-            const auto playerColorsPath = options.dataDir / "players" / "player_colors.json";
-            auto playerColors = data::readPlayerColors(playerColorsPath);
-            if (!acceptDataFile(playerColorsPath, playerColors, "players have no default colours", error)) {
-                return false;
-            }
-            if (playerColors.ok()) {
-                assets.playerColors = std::move(playerColors.colors);
-            }
             return true;
-        }
-
-        void loadPalette(const std::filesystem::path& kamDir, StartupAssets& assets) {
-            const std::filesystem::path path = kamDir / "data" / "gfx" / "pal0.bbm";
-            auto palette = data::readPalette(path);
-            if (palette.ok()) {
-                assets.palette = palette.colors;
-            } else {
-                std::fprintf(
-                    stderr, "warning: cannot load '%s': %s; SET_MAP_COLOR is ignored\n",
-                    path.string().c_str(),
-                    (palette.message.empty() ? std::string(data::toString(palette.error)) : palette.message)
-                        .c_str());
-            }
         }
 
         std::filesystem::path resolveKamDir(const ApplicationOptions& options) {
@@ -315,23 +280,18 @@ namespace kr::game {
             for (const std::string& warning : simData.warnings) {
                 std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
             }
-            const data::TerrainKindTable& terrainKinds = simData.data->terrainKinds;
-            auto transitions = data::readTerrainTransitions(
-                options.dataDir / "terrain" / "terrain_transitions.json", terrainKinds);
-            if (!transitions.ok()) {
-                error = transitions.error.toString();
+            auto importData = loadImportData(options.dataDir, kamDir, *simData.data);
+            if (!importData.ok()) {
+                error = std::move(importData.error);
                 return std::nullopt;
             }
-            auto maskTiles = data::maskImageTiles(transitions.transitions);
+            for (const std::string& warning : importData.warnings) {
+                std::fprintf(stderr, "warning: %s\n", warning.c_str());
+            }
+            auto maskTiles = data::maskImageTiles(importData.data->transitions);
             if (!maskTiles.ok()) {
                 error = "terrain_transitions.json: " + std::string(data::toString(maskTiles.error)) + ": " +
                         maskTiles.message;
-                return std::nullopt;
-            }
-            auto tileDefinitions =
-                data::readKamTiles(kamDir / "data" / "defines" / "tiles.json", terrainKinds);
-            if (!tileDefinitions.ok()) {
-                error = tileDefinitions.error.toString();
                 return std::nullopt;
             }
             // Reading the .rxx directly is a temporary shortcut ADR-0003 allows until the asset importer
@@ -343,29 +303,24 @@ namespace kr::game {
                         "': " + std::string(data::toString(tileset.error));
                 return std::nullopt;
             }
-            // Taken before `terrainKinds` moves into the assets.
-            auto baseTiles = terrainKinds.baseTiles();
+            // Taken before the terrain kinds move into the assets.
+            auto baseTiles = simData.data->terrainKinds.baseTiles();
             StartupAssets assets{.sim = std::move(*simData.data),
                                  .baseTiles = std::move(baseTiles),
-                                 .transitions = std::move(transitions.transitions),
+                                 .importData = std::move(*importData.data),
                                  .maskTiles = std::move(maskTiles.tileIds),
-                                 .tileDefinitions = std::move(tileDefinitions.tiles),
                                  .tileset = std::move(tileset.file.sprites),
                                  .overlays = std::nullopt,
                                  .trees = {},
                                  .houses = {},
                                  .houseDat = {},
-                                 .units = {},
-                                 .objectRules = std::nullopt,
-                                 .playerColors = {},
-                                 .palette = std::nullopt};
+                                 .units = {}};
             loadMapObjectAssets(kamDir, assets);
             loadHouseAssets(kamDir, assets);
             loadUnitSprites(kamDir, assets);
             if (!loadOptionalGameData(options, assets, error)) {
                 return std::nullopt;
             }
-            loadPalette(kamDir, assets);
             return assets;
         }
 
@@ -394,25 +349,15 @@ namespace kr::game {
         // player_colors.json's colours, for a world without a mission to set them; black past its list.
         std::array<data::Rgb8, kMaxPlayers> defaultPlayerColors(const StartupAssets& assets) {
             std::array<data::Rgb8, kMaxPlayers> colors{};
-            std::copy_n(assets.playerColors.begin(), std::min(assets.playerColors.size(), kMaxPlayers),
-                        colors.begin());
+            const std::vector<data::Rgb8>& defaults = assets.importData.playerColors;
+            std::copy_n(defaults.begin(), std::min(defaults.size(), kMaxPlayers), colors.begin());
             return colors;
         }
 
         OriginalMapResult loadMapWithMission(const std::filesystem::path& mapPath,
                                              const StartupAssets& assets, std::string& missionNote) {
-            if (!assets.objectRules) {
-                return loadMapFile(mapPath, assets.transitions, nullptr, missionNote);
-            }
-            const MissionTerrainRules rules{*assets.objectRules,
-                                            assets.sim.terrainKinds,
-                                            assets.tileDefinitions,
-                                            assets.sim.mapElements,
-                                            assets.sim.houseTypes,
-                                            assets.playerColors,
-                                            assets.palette ? &*assets.palette : nullptr,
-                                            &assets.sim.unitDefinitions};
-            return loadMapFile(mapPath, assets.transitions, &rules, missionNote);
+            const MissionTerrainRules rules = makeMissionRules(assets.sim, assets.importData);
+            return loadMapFile(mapPath, assets.importData.transitions, &rules, missionNote);
         }
 
         // The world the game starts on: the --map file with its saved look and its mission, or a generated
@@ -819,9 +764,9 @@ namespace kr::game {
         }
         auto terrainRenderer = render::TerrainRenderer::create(
             assets->tileset,
-            render::TerrainStyle(std::move(assets->baseTiles), std::move(assets->transitions)),
+            render::TerrainStyle(std::move(assets->baseTiles), std::move(assets->importData.transitions)),
             render::TerrainTileInputs{.maskTiles = assets->maskTiles,
-                                      .tiles = assets->tileDefinitions,
+                                      .tiles = assets->importData.tileDefinitions,
                                       .overlays = assets->overlays ? &*assets->overlays : nullptr});
         if (!terrainRenderer.ok()) {
             std::fprintf(stderr, "error: %s\n", terrainRenderer.error.c_str());
