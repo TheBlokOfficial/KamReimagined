@@ -166,10 +166,10 @@ namespace kr::game {
                                    &sim.unitDefinitions};
     }
 
-    sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed) {
+    sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
         sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
                          sim::PassabilityRules(data.terrainKinds, data.mapElements));
-        const PopulateFailures failures = populateWorld(world, map);
+        const PopulateFailures failures = populateWorld(world, map, ids);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
                          "warning: %zu houses, %zu units and %zu groups were not inserted, %zu group "

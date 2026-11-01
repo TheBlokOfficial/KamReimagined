@@ -1,0 +1,140 @@
+#include <kr/data/scenario_file.hpp>
+#include <kr/data/scenario_palette.hpp>
+#include <kr/game/scenario.hpp>
+#include <kr/game/world_assembly.hpp>
+#include <kr/sim/passability.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+    // Grass with a mountain column at x = 8; a barracks, a serf and nine swordsmen in three columns.
+    const std::string kScenario = R"({
+  "format": 1,
+  "seed": 5,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "M": "mountain" },
+    "rows": [
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M.......",
+      "........M......."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "barracks", "type": "barracks", "owner": 0, "at": [3, 11] } ],
+  "units": [ { "id": "serf1", "type": "serf", "owner": 0, "at": [12, 3] } ],
+  "groups": [ { "id": "west", "type": "sword_fighter", "owner": 0, "at": [3, 3], "count": 9, "columns": 3, "facing": "E" } ],
+  "orders": [ { "tick": 4, "group": "west", "halt": true } ]
+})";
+
+    struct Data {
+        kr::game::SimData sim;
+        kr::game::ImportData import;
+        kr::data::ScenarioPalette palette;
+    };
+
+    // Everything the translation needs, or nullptr when there is no KaM Remake installation.
+    const Data* data() {
+        static const std::optional<Data> loaded = []() -> std::optional<Data> {
+            const char* kam = std::getenv("KR_KAM_REMAKE_DIR");
+            if (kam == nullptr) {
+                return std::nullopt;
+            }
+            auto sim = kr::game::loadSimData(KR_ASSETS_DIR, kam);
+            REQUIRE(sim.ok());
+            auto imported = kr::game::loadImportData(KR_ASSETS_DIR, kam, *sim.data);
+            REQUIRE(imported.ok());
+            auto palette = kr::data::readScenarioPalette(fs::path(KR_SCENARIOS_ASSETS_DIR) / "palette.json");
+            REQUIRE(palette.ok());
+            return Data{std::move(*sim.data), std::move(*imported.data), std::move(palette.palette)};
+        }();
+        return loaded ? &*loaded : nullptr;
+    }
+
+    kr::game::ScenarioLoadResult build(const std::string& text) {
+        const Data* loaded = data();
+        if (loaded == nullptr) {
+            SKIP("KR_KAM_REMAKE_DIR is not set");
+        }
+        const auto parsed = kr::data::parseScenario(text);
+        INFO(parsed.error.toString());
+        REQUIRE(parsed.ok());
+        return kr::game::buildScenario(parsed.scenario, "test.json", loaded->sim, loaded->import,
+                                       loaded->palette);
+    }
+
+    std::string replaced(std::string text, const std::string& from, const std::string& to) {
+        const std::size_t at = text.find(from);
+        REQUIRE(at != std::string::npos);
+        return text.replace(at, from.size(), to);
+    }
+
+    void expectError(const std::string& from, const std::string& to, const std::string& expected) {
+        const auto result = build(replaced(kScenario, from, to));
+        INFO(result.error);
+        REQUIRE_FALSE(result.ok());
+        CHECK(result.error.find("test.json") != std::string::npos);
+        CHECK(result.error.find(expected) != std::string::npos);
+    }
+
+}
+
+TEST_CASE("a scenario becomes a world with its entities under their ids", "[game][scenario]") {
+    const auto result = build(kScenario);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    const kr::game::Scenario& scenario = *result.scenario;
+    CHECK(scenario.seed == 5);
+    CHECK(scenario.orders.size() == 1);
+    REQUIRE(scenario.ids.size() == 3);
+
+    const auto group = std::get<kr::sim::EntityId<kr::sim::Group>>(scenario.ids.find("west")->second);
+    const kr::sim::Group* members = scenario.world.groups().get(group);
+    REQUIRE(members != nullptr);
+    CHECK(members->members.size() == 9);
+    CHECK(members->owner == 0);
+
+    const auto house = std::get<kr::sim::EntityId<kr::sim::House>>(scenario.ids.find("barracks")->second);
+    CHECK_FALSE(house.empty());
+    CHECK(scenario.world.houses().get(house)->owner == 0);
+    const auto serf = std::get<kr::sim::EntityId<kr::sim::Unit>>(scenario.ids.find("serf1")->second);
+    CHECK(scenario.world.units().get(serf)->tile == kr::sim::TilePos{12, 3});
+
+    // The mountain is not walkable, the grass beside it is.
+    CHECK_FALSE(scenario.world.passability().passable(8, 5, kr::sim::Passability::Walk));
+    CHECK(scenario.world.passability().passable(6, 5, kr::sim::Passability::Walk));
+}
+
+TEST_CASE("a scenario with a name the palette does not know is an error naming the path",
+          "[game][scenario]") {
+    expectError(R"("M": "mountain")", R"("M": "lava_rock")", "terrain.legend.M.tile");
+}
+
+TEST_CASE("a scenario with a place outside the map is an error naming the path", "[game][scenario]") {
+    expectError(R"("at": [12, 3])", R"("at": [12, 30])", "units[0].at");
+}
+
+TEST_CASE("a house the importer rejects is an error, not a missing house", "[game][scenario]") {
+    // The barracks' plan lies on the mountain column.
+    expectError(R"("at": [3, 11])", R"("at": [9, 11])", "house");
+}

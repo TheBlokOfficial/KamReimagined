@@ -1,0 +1,336 @@
+#include <kr/data/map_file.hpp>
+#include <kr/data/mission_script.hpp>
+#include <kr/game/original_map.hpp>
+#include <kr/game/scenario.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <initializer_list>
+#include <set>
+#include <string_view>
+#include <utility>
+
+namespace kr::game {
+
+    namespace {
+
+        // The scenario has no heights unless a legend entry gives one: flat ground.
+        constexpr std::uint8_t kDefaultHeight = 0;
+
+        struct Cell {
+            std::uint16_t tile = 0;
+            std::uint8_t kind = 0;
+            std::uint8_t height = kDefaultHeight;
+            std::uint16_t object = data::kMapObjectNone;
+        };
+
+        // One failed translation: "<file>: <where>: <what>".
+        struct Failure {
+            std::string text;
+        };
+
+        Failure fail(const std::string& source, const std::string& where, const std::string& what) {
+            return Failure{source + ": " + where + ": " + what};
+        }
+
+        std::string indexed(std::string_view list, std::size_t index, std::string_view field) {
+            return std::string(list) + "[" + std::to_string(index) + "]." + std::string(field);
+        }
+
+        data::MissionCommand command(std::string name, std::initializer_list<std::int32_t> params) {
+            data::MissionCommand result;
+            result.name = std::move(name);
+            for (const std::int32_t value : params) {
+                result.params.emplace_back(value);
+            }
+            return result;
+        }
+
+        // Fills `cell` from a legend entry; the error names the legend path.
+        std::optional<Failure> resolveCell(const data::ScenarioLegendEntry& entry, const std::string& source,
+                                           const SimData& sim, const ImportData& importData,
+                                           const data::ScenarioPalette& palette, Cell& cell) {
+            const std::string where = std::string("terrain.legend.") + entry.symbol;
+            if (entry.tile.isNumber) {
+                cell.tile = entry.tile.number;
+                if (cell.tile >= importData.tileDefinitions.size()) {
+                    return fail(source, where + ".tile",
+                                "tile " + std::to_string(cell.tile) + " is not defined");
+                }
+                cell.kind = importData.tileDefinitions[cell.tile].cornerKinds[0];
+            } else {
+                const auto found = palette.tiles.find(entry.tile.name);
+                if (found == palette.tiles.end()) {
+                    return fail(source, where + ".tile", "unknown tile '" + entry.tile.name + "'");
+                }
+                const auto kind = sim.terrainKinds.findByName(found->second.kind);
+                if (!kind) {
+                    return fail(source, where + ".tile",
+                                "tile '" + entry.tile.name + "' has unknown terrain kind '" +
+                                    found->second.kind + "'");
+                }
+                cell.tile = found->second.tile;
+                cell.kind = *kind;
+            }
+            if (entry.height) {
+                cell.height = *entry.height;
+            }
+            if (entry.object) {
+                if (entry.object->isNumber) {
+                    cell.object = entry.object->number;
+                } else {
+                    const auto found = palette.objects.find(entry.object->name);
+                    if (found == palette.objects.end()) {
+                        return fail(source, where + ".object", "unknown object '" + entry.object->name + "'");
+                    }
+                    cell.object = found->second.object;
+                }
+            }
+            return std::nullopt;
+        }
+
+        // The grid as a .map: vertex (x, y) holds the tile it is the top-left corner of and, like
+        // the file format's spare last row and column, copies its neighbour on the far edge.
+        std::optional<Failure> buildMapFile(const data::ScenarioFile& file, const std::string& source,
+                                            const SimData& sim, const ImportData& importData,
+                                            const data::ScenarioPalette& palette, data::MapFile& map) {
+            const data::ScenarioTerrain& terrain = file.terrain;
+            std::array<std::optional<Cell>, 256> cells;
+            for (const data::ScenarioLegendEntry& entry : terrain.legend) {
+                Cell cell;
+                if (auto failure = resolveCell(entry, source, sim, importData, palette, cell)) {
+                    return failure;
+                }
+                cells[static_cast<unsigned char>(entry.symbol)] = cell;
+            }
+            const std::size_t width = terrain.width();
+            const std::size_t height = terrain.height();
+            if (width == 0 || height == 0) {
+                return fail(source, "terrain.rows", "the grid is empty");
+            }
+            map.format = data::MapFormat::Remake;
+            map.revision = 16000;
+            map.verticesX = static_cast<std::int32_t>(width + 1);
+            map.verticesY = static_cast<std::int32_t>(height + 1);
+            for (std::size_t y = 0; y <= height; ++y) {
+                for (std::size_t x = 0; x <= width; ++x) {
+                    const char symbol = terrain.rows[std::min(y, height - 1)][std::min(x, width - 1)];
+                    const Cell& cell = *cells[static_cast<unsigned char>(symbol)]; // the parser checked it
+                    data::MapTile tile;
+                    tile.terrain = cell.tile;
+                    tile.height = cell.height;
+                    tile.object = cell.object;
+                    map.tiles.push_back(tile);
+                    map.vertexKinds.push_back(cell.kind);
+                }
+            }
+            return std::nullopt;
+        }
+
+        const data::HouseTypeDefinition* findHouse(const SimData& sim, std::string_view key) {
+            const auto& types = sim.houseTypes.types;
+            const auto found = std::ranges::find(types, key, &data::HouseTypeDefinition::key);
+            return found == types.end() ? nullptr : &*found;
+        }
+
+        const data::UnitTypeDefinition* findUnit(const SimData& sim, std::string_view key) {
+            const auto& types = sim.unitDefinitions.types.types;
+            const auto found = std::ranges::find(types, key, &data::UnitTypeDefinition::key);
+            return found == types.end() ? nullptr : &*found;
+        }
+
+        // The mission script of the scenario's alliances, houses, units and groups, in that order: houses
+        // first, as in a .dat, so units step aside from them (ADR-0008 point 4). Every placement is
+        // preceded by its owner's SET_CURR_PLAYER.
+        std::optional<Failure> buildScript(const data::ScenarioFile& file, const std::string& source,
+                                           const SimData& sim, data::MissionScript& script) {
+            std::set<std::uint8_t> hands;
+            for (std::size_t i = 0; i < file.players.size(); ++i) {
+                if (file.players[i].hand >= kMaxPlayers) {
+                    return fail(source, indexed("players", i, "hand"),
+                                "the hand must be below " + std::to_string(kMaxPlayers));
+                }
+                hands.insert(file.players[i].hand);
+            }
+            const auto width = file.terrain.width();
+            const auto height = file.terrain.height();
+            const auto owner = [&](std::string_view list, std::size_t i,
+                                   const data::ScenarioPlacement& placement) -> std::optional<Failure> {
+                if (!hands.contains(placement.owner)) {
+                    return fail(source, indexed(list, i, "owner"),
+                                "no player has the hand " + std::to_string(placement.owner));
+                }
+                if (placement.at.x >= width || placement.at.y >= height) {
+                    return fail(source, indexed(list, i, "at"), "the place is outside the map");
+                }
+                script.commands.push_back(command("SET_CURR_PLAYER", {placement.owner}));
+                return std::nullopt;
+            };
+
+            for (std::size_t i = 0; i < file.players.size(); ++i) {
+                const data::ScenarioPlayer& player = file.players[i];
+                for (std::size_t j = 0; j < player.allyOf.size(); ++j) {
+                    if (!hands.contains(player.allyOf[j])) {
+                        return fail(source,
+                                    "players[" + std::to_string(i) + "].allyOf[" + std::to_string(j) + "]",
+                                    "no player has the hand " + std::to_string(player.allyOf[j]));
+                    }
+                    script.commands.push_back(command("SET_CURR_PLAYER", {player.hand}));
+                    script.commands.push_back(command("SET_ALLIANCE", {player.allyOf[j], 1}));
+                }
+            }
+            for (std::size_t i = 0; i < file.houses.size(); ++i) {
+                const data::ScenarioPlacement& house = file.houses[i];
+                const data::HouseTypeDefinition* type = findHouse(sim, house.type);
+                if (type == nullptr) {
+                    return fail(source, indexed("houses", i, "type"),
+                                "unknown house type '" + house.type + "'");
+                }
+                if (auto failure = owner("houses", i, house)) {
+                    return failure;
+                }
+                script.commands.push_back(command("SET_HOUSE", {type->scriptId, house.at.x, house.at.y}));
+            }
+            for (std::size_t i = 0; i < file.units.size(); ++i) {
+                const data::ScenarioPlacement& unit = file.units[i];
+                const data::UnitTypeDefinition* type = findUnit(sim, unit.type);
+                if (type == nullptr) {
+                    return fail(source, indexed("units", i, "type"), "unknown unit type '" + unit.type + "'");
+                }
+                if (!type->scriptUnitId || type->kind == data::UnitKind::Warrior) {
+                    return fail(source, indexed("units", i, "type"),
+                                "'" + unit.type +
+                                    "' cannot be placed as a single unit (warriors go in groups)");
+                }
+                if (auto failure = owner("units", i, unit)) {
+                    return failure;
+                }
+                script.commands.push_back(command("SET_UNIT", {*type->scriptUnitId, unit.at.x, unit.at.y}));
+            }
+            for (std::size_t i = 0; i < file.groups.size(); ++i) {
+                const data::ScenarioGroup& group = file.groups[i];
+                const data::UnitTypeDefinition* type = findUnit(sim, group.type);
+                if (type == nullptr) {
+                    return fail(source, indexed("groups", i, "type"),
+                                "unknown unit type '" + group.type + "'");
+                }
+                if (!type->scriptGroupId || type->kind != data::UnitKind::Warrior) {
+                    return fail(source, indexed("groups", i, "type"),
+                                "'" + group.type + "' is not a warrior");
+                }
+                if (group.count == 0 || group.columns == 0) {
+                    return fail(source, indexed("groups", i, group.count == 0 ? "count" : "columns"),
+                                "must be at least 1");
+                }
+                if (auto failure = owner("groups", i, group)) {
+                    return failure;
+                }
+                script.commands.push_back(command("SET_GROUP", {*type->scriptGroupId, group.at.x, group.at.y,
+                                                                static_cast<std::int32_t>(group.facing),
+                                                                group.columns, group.count}));
+            }
+            return std::nullopt;
+        }
+
+        // The importer's warnings and rejections are mistakes in a scenario, never a quiet loss.
+        std::optional<Failure> checkImport(const OriginalMapResult& imported, const data::ScenarioFile& file,
+                                           const std::string& source) {
+            if (!imported.ok()) {
+                return fail(source, "import", imported.error);
+            }
+            const MissionTerrainStats& stats = imported.mission;
+            if (!stats.warnings.empty()) {
+                return fail(source, "import", stats.warnings.front());
+            }
+            if (stats.housesRejected != 0) {
+                return fail(source, "houses", "the importer rejects a house (the place is not buildable)");
+            }
+            if (stats.unitsRejected != 0) {
+                return fail(source, "units", "the importer found no free tile for a unit");
+            }
+            const OriginalMap& map = *imported.map;
+            if (map.houses.size() != file.houses.size() || map.units.size() != file.units.size() ||
+                map.groups.size() != file.groups.size()) {
+                return fail(source, "import",
+                            "the importer placed another number of houses, units or groups");
+            }
+            for (std::size_t i = 0; i < file.groups.size(); ++i) {
+                if (map.groups[i].members.size() != file.groups[i].count) {
+                    return fail(source, indexed("groups", i, "count"),
+                                "the group did not get all its members");
+                }
+            }
+            return std::nullopt;
+        }
+
+    }
+
+    ScenarioLoadResult buildScenario(const data::ScenarioFile& file, const std::string& source,
+                                     const SimData& sim, const ImportData& importData,
+                                     const data::ScenarioPalette& palette) {
+        ScenarioLoadResult result;
+        data::MapFile mapFile;
+        data::MissionScript script;
+        std::optional<Failure> failure = buildMapFile(file, source, sim, importData, palette, mapFile);
+        if (!failure) {
+            failure = buildScript(file, source, sim, script);
+        }
+        if (failure) {
+            result.error = std::move(failure->text);
+            return result;
+        }
+        const MissionTerrainRules rules = makeMissionRules(sim, importData);
+        OriginalMapResult imported = loadOriginalMap(mapFile, importData.transitions, script, rules);
+        if ((failure = checkImport(imported, file, source))) {
+            result.error = std::move(failure->text);
+            return result;
+        }
+
+        PopulatedIds placed;
+        sim::World world = buildWorld(*imported.map, sim, file.seed, &placed);
+        const auto missing = [](const auto& list) {
+            return std::ranges::any_of(list, [](const auto& id) { return id.empty(); });
+        };
+        if (missing(placed.houses) || missing(placed.units) || missing(placed.groups)) {
+            result.error = fail(source, "world", "a house, unit or group could not be inserted").text;
+            return result;
+        }
+
+        Scenario scenario{file.description,
+                          std::move(world),
+                          std::move(imported.map->look),
+                          file.seed,
+                          file.localHand,
+                          file.orders,
+                          {}};
+        const auto name = [&](const std::string& id, ScenarioEntity entity) {
+            if (!id.empty()) {
+                scenario.ids.emplace(id, entity);
+            }
+        };
+        for (std::size_t i = 0; i < file.houses.size(); ++i) {
+            name(file.houses[i].id, placed.houses[i]);
+        }
+        for (std::size_t i = 0; i < file.units.size(); ++i) {
+            name(file.units[i].id, placed.units[i]);
+        }
+        for (std::size_t i = 0; i < file.groups.size(); ++i) {
+            name(file.groups[i].id, placed.groups[i]);
+        }
+        result.scenario.emplace(std::move(scenario));
+        return result;
+    }
+
+    ScenarioLoadResult loadScenario(const std::filesystem::path& path, const SimData& sim,
+                                    const ImportData& importData, const data::ScenarioPalette& palette) {
+        const data::ScenarioResult parsed = data::readScenario(path);
+        if (!parsed.ok()) {
+            ScenarioLoadResult result;
+            result.error = parsed.error.toString();
+            return result;
+        }
+        return buildScenario(parsed.scenario, path.string(), sim, importData, palette);
+    }
+
+}
