@@ -1,0 +1,43 @@
+﻿{
+  "format": 1,
+  "description": "Three bowmen stand 1-3 tiles from an enemy store (below RangeMin 4) and are ordered to attack it: each walks to the nearest tile at distance 4..10.99 and shoots (deviations #19; combat-archer-house-route.md section 3). Original r16397 would stand 20 ticks and drop the task. Max 4.99 at tick 300 = nearest tile, not a far detour.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [20, 12] } ],
+  "groups": [ { "id": "archers", "type": "bowman", "owner": 0, "at": [17, 11], "count": 3, "columns": 3, "facing": "E" } ],
+  "orders": [
+    { "tick": 0, "group": "archers", "attackHouse": "store" }
+  ],
+  "expect": [
+    { "at": 0, "group": "archers", "alive": 3, "distance": { "house": "store", "min100": 0, "max100": 399 } },
+    { "by": 300, "group": "archers", "distance": { "house": "store", "min100": 400, "max100": 1099 } },
+    { "at": 300, "group": "archers", "distance": { "house": "store", "min100": 400, "max100": 499 } },
+    { "by": 300, "house": "store", "damageAtLeast": 1 }
+  ]
+}

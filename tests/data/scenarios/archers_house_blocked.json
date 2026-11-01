@@ -1,0 +1,39 @@
+﻿{
+  "format": 1,
+  "description": "Three bowmen stand inside a mountain pocket next to an enemy store (below RangeMin 4); every reachable tile is closer than 4 tiles to the house, so no tile at range can be walked to. Order attackHouse: the original r16397 stands the task's 20 ticks and ends it without a shot (combat-house-attack.md phase 0; deviations #19: no route, so the original behaviour). The house stays unharmed.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { "M": "mountain", ".": "grass" },
+    "rows": [
+      "MMMMMMMMMMMMMMMM",
+      "MMMMMMMMMMMMMMMM",
+      "MMMMMMMMMMMMMMMM",
+      "MMMMMMMMMMMMMMMM",
+      "MMMMMMMMMMMMMMMM",
+      "MMMMM......MMMMM",
+      "MMMMM......MMMMM",
+      "MMMMM......MMMMM",
+      "MMMMM......MMMMM",
+      "MMMMM......MMMMM",
+      "MMMMM......MMMMM",
+      "MMMMMMMMMMMMMMMM",
+      "MMMMMMMMMMMMMMMM",
+      "MMMMMMMMMMMMMMMM",
+      "MMMMMMMMMMMMMMMM",
+      "MMMMMMMMMMMMMMMM"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [8, 8] } ],
+  "groups": [ { "id": "archers", "type": "bowman", "owner": 0, "at": [8, 10], "count": 3, "columns": 3, "facing": "N" } ],
+  "orders": [
+    { "tick": 0, "group": "archers", "attackHouse": "store" }
+  ],
+  "expect": [
+    { "at": 0, "group": "archers", "alive": 3, "distance": { "house": "store", "min100": 0, "max100": 399 } },
+    { "during": [0, 300], "group": "archers", "inside": [7, 10, 9, 10] },
+    { "at": 300, "group": "archers", "alive": 3, "distance": { "house": "store", "min100": 0, "max100": 399 } },
+    { "at": 300, "house": "store", "destroyed": false }
+  ]
+}
