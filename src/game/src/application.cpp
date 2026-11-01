@@ -4,14 +4,12 @@
 #include "map_view.hpp"
 
 #include <kr/core/version.hpp>
-#include <kr/data/combat_rules.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/map_object_rules.hpp>
-#include <kr/data/movement_rules.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/rxx_file.hpp>
@@ -26,6 +24,7 @@
 #include <kr/game/original_map.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/terrain_editor.hpp>
+#include <kr/game/world_assembly.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
@@ -161,6 +160,8 @@ namespace kr::game {
 
         // Game files loaded before the window opens, so a bad installation fails fast with a clear message.
         struct StartupAssets {
+            // What the simulation needs; required, so the game does not start without it.
+            SimData sim;
             std::vector<data::TerrainBaseTile> baseTiles;
             data::TerrainTransitions transitions;
             // Backing storage of render::TerrainTileInputs, alive until TerrainRenderer::create() returns.
@@ -171,43 +172,23 @@ namespace kr::game {
             std::optional<data::TileOverlayRules> overlays;
             // Map object sprites and definitions; empty trees = objects are not drawn.
             std::vector<data::RxxSprite> trees;
-            render::MapElementTable mapElements{};
-            bool mapElementsLoaded = false;
             // House sprites and animations; empty houses = houses are not drawn.
             std::vector<data::RxxSprite> houses;
             data::HouseDatFile houseDat;
             // Unit and group flag sprites; empty = units are not drawn.
             std::vector<data::RxxSprite> units;
-            // Rules a --map's mission needs besides the above; without object rules or map elements the
-            // mission is left out.
-            data::TerrainKindTable terrainKinds;
+            // Rules a --map's mission needs besides the above; without object rules the mission is left out.
             std::optional<data::MapObjectRuleTable> objectRules;
-            // Empty = missions place no houses; no colours = all black until the mission sets them.
-            data::HouseTypeTable houseTypes;
+            // No colours = all black until the mission sets them.
             std::vector<data::Rgb8> playerColors;
             std::optional<data::Palette> palette; // pal0.bbm for SET_MAP_COLOR
-            // units.json and unit.dat with its stat patches; without either, missions place no units.
-            data::UnitTypeTable unitTypes;
-            data::UnitDatFile unitDat;
-            std::optional<sim::UnitDefinitions> unitDefinitions;
         };
 
         // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
-        // without their files the game still runs, only without them. mapelem.dat also serves missions.
+        // without their sprites the game still runs, only without them. mapelem.dat is part of the
+        // simulation data.
         void loadMapObjectAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
             const std::filesystem::path treesPath = kamDir / "data" / "Sprites" / "Trees_a.rxx";
-            const std::filesystem::path elementsPath = kamDir / "data" / "defines" / "mapelem.dat";
-            const auto elements = data::readMapElements(elementsPath);
-            if (!elements.ok()) {
-                std::fprintf(stderr, "warning: cannot load '%s': %s; map objects are not drawn\n",
-                             elementsPath.string().c_str(),
-                             (elements.message.empty() ? std::string(data::toString(elements.error))
-                                                       : elements.message)
-                                 .c_str());
-                return;
-            }
-            assets.mapElements = elements.elements;
-            assets.mapElementsLoaded = true;
             auto trees = data::readRxx(treesPath, data::RxxLayout::Standard);
             if (!trees.ok()) {
                 std::fprintf(stderr, "warning: cannot load '%s': %s; map objects are not drawn\n",
@@ -217,25 +198,17 @@ namespace kr::game {
             assets.trees = std::move(trees.file.sprites);
         }
 
-        // Houses_a.rxx is Houses.rxx with soft shadows, like the trees. Optional too: without the sprites or
-        // houses.dat the houses stay in the world but are not drawn.
+        // Houses_a.rxx is Houses.rxx with soft shadows, like the trees. Optional too: without the sprites
+        // the houses stay in the world but are not drawn. houses.dat is required by the simulation data.
         void loadHouseAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
-            const std::filesystem::path datPath = kamDir / "data" / "defines" / "houses.dat";
             const std::filesystem::path spritesPath = kamDir / "data" / "Sprites" / "Houses_a.rxx";
-            auto dat = data::readHouseDat(datPath);
-            if (!dat.ok()) {
-                std::fprintf(
-                    stderr, "warning: cannot load '%s': %s; houses are not drawn\n", datPath.string().c_str(),
-                    (dat.message.empty() ? std::string(data::toString(dat.error)) : dat.message).c_str());
-                return;
-            }
             auto houses = data::readRxx(spritesPath, data::RxxLayout::Standard);
             if (!houses.ok()) {
                 std::fprintf(stderr, "warning: cannot load '%s': %s; houses are not drawn\n",
                              spritesPath.string().c_str(), std::string(data::toString(houses.error)).c_str());
                 return;
             }
-            assets.houseDat = std::move(dat.file);
+            assets.houseDat = assets.sim.houseDat;
             assets.houses = std::move(houses.file.sprites);
         }
 
@@ -292,14 +265,6 @@ namespace kr::game {
             if (objectRules.ok()) {
                 assets.objectRules = std::move(objectRules.table);
             }
-            const auto houseTypesPath = options.dataDir / "houses" / "houses.json";
-            auto houseTypes = data::readHouseTypes(houseTypesPath);
-            if (!acceptDataFile(houseTypesPath, houseTypes, "missions place no houses", error)) {
-                return false;
-            }
-            if (houseTypes.ok()) {
-                assets.houseTypes = std::move(houseTypes.table);
-            }
             const auto playerColorsPath = options.dataDir / "players" / "player_colors.json";
             auto playerColors = data::readPlayerColors(playerColorsPath);
             if (!acceptDataFile(playerColorsPath, playerColors, "players have no default colours", error)) {
@@ -307,71 +272,6 @@ namespace kr::game {
             }
             if (playerColors.ok()) {
                 assets.playerColors = std::move(playerColors.colors);
-            }
-            return true;
-        }
-
-        // Unit types (our units.json) and their stats and animations (KaM Remake unit.dat, patched as the
-        // Remake patches it). Optional: without them missions place no units. Broken units.json or
-        // movement.json stop the game; false means `error` is set.
-        bool loadUnitData(const ApplicationOptions& options, const std::filesystem::path& kamDir,
-                          StartupAssets& assets, std::string& error) {
-            // Read first so a broken movement.json is caught even when units cannot be loaded anyway.
-            // Absent: the units are placed but cannot walk.
-            data::MovementRules rules;
-            const auto movementPath = options.dataDir / "units" / "movement.json";
-            const auto movement = data::readMovementRules(movementPath);
-            if (!acceptDataFile(movementPath, movement, "units do not walk", error)) {
-                return false;
-            }
-            if (movement.ok()) {
-                rules = movement.rules;
-            }
-            const auto typesPath = options.dataDir / "units" / "units.json";
-            auto types = data::readUnitTypes(typesPath);
-            if (!acceptDataFile(typesPath, types, "missions place no units", error)) {
-                return false;
-            }
-            if (!types.ok()) {
-                return true;
-            }
-            const std::filesystem::path datPath = kamDir / "data" / "defines" / "unit.dat";
-            auto dat = data::readUnitDat(datPath);
-            if (!dat.ok()) {
-                std::fprintf(
-                    stderr, "warning: cannot load '%s': %s; missions place no units\n",
-                    datPath.string().c_str(),
-                    (dat.message.empty() ? std::string(data::toString(dat.error)) : dat.message).c_str());
-                return true;
-            }
-            for (const std::string& warning : data::applyStatPatches(types.table, dat.file)) {
-                std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
-            }
-            assets.unitTypes = std::move(types.table);
-            assets.unitDat = std::move(dat.file);
-            assets.unitDefinitions = sim::makeUnitDefinitions(assets.unitTypes, assets.unitDat, rules.speed);
-            assets.unitDefinitions->animal = rules.animal;
-            assets.unitDefinitions->pathCost = rules.pathCost;
-            assets.unitDefinitions->walk = rules.walk;
-            assets.unitDefinitions->group = rules.group;
-            assets.unitDefinitions->interaction = rules.interaction;
-            assets.unitDefinitions->outOfTheWay = rules.outOfTheWay;
-            assets.unitDefinitions->jam = rules.jam;
-            const auto combatPath = options.dataDir / "units" / "combat.json";
-            const auto combat = data::readCombatRules(combatPath, assets.unitTypes);
-            if (!acceptDataFile(combatPath, combat, "hit points do not regenerate", error)) {
-                return false;
-            }
-            if (combat.ok()) {
-                assets.unitDefinitions->combat = combat.rules;
-                // Needs houses.dat, which is optional like the other KaM assets, so a failure only warns.
-                auto health = data::houseMaxHealthTable(assets.houseTypes, assets.houseDat,
-                                                        combat.rules.houseAttack.healthPerResource);
-                if (health.ok()) {
-                    assets.unitDefinitions->houseMaxHealth = std::move(health.maxHealth);
-                } else {
-                    std::fprintf(stderr, "warning: %s; houses are never destroyed\n", health.error.c_str());
-                }
             }
             return true;
         }
@@ -406,14 +306,17 @@ namespace kr::game {
                 error = "no KaM Remake directory: pass --kam-dir <path> or set KR_KAM_REMAKE_DIR";
                 return std::nullopt;
             }
-            const auto terrainKinds =
-                data::readTerrainKinds(options.dataDir / "terrain" / "terrain_kinds.json");
-            if (!terrainKinds.ok()) {
-                error = terrainKinds.error.toString();
+            auto simData = loadSimData(options.dataDir, kamDir);
+            if (!simData.ok()) {
+                error = std::move(simData.error);
                 return std::nullopt;
             }
+            for (const std::string& warning : simData.warnings) {
+                std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
+            }
+            const data::TerrainKindTable& terrainKinds = simData.data->terrainKinds;
             auto transitions = data::readTerrainTransitions(
-                options.dataDir / "terrain" / "terrain_transitions.json", terrainKinds.table);
+                options.dataDir / "terrain" / "terrain_transitions.json", terrainKinds);
             if (!transitions.ok()) {
                 error = transitions.error.toString();
                 return std::nullopt;
@@ -425,7 +328,7 @@ namespace kr::game {
                 return std::nullopt;
             }
             auto tileDefinitions =
-                data::readKamTiles(kamDir / "data" / "defines" / "tiles.json", terrainKinds.table);
+                data::readKamTiles(kamDir / "data" / "defines" / "tiles.json", terrainKinds);
             if (!tileDefinitions.ok()) {
                 error = tileDefinitions.error.toString();
                 return std::nullopt;
@@ -439,31 +342,26 @@ namespace kr::game {
                         "': " + std::string(data::toString(tileset.error));
                 return std::nullopt;
             }
-            StartupAssets assets{.baseTiles = terrainKinds.table.baseTiles(),
+            // Taken before `terrainKinds` moves into the assets.
+            auto baseTiles = terrainKinds.baseTiles();
+            StartupAssets assets{.sim = std::move(*simData.data),
+                                 .baseTiles = std::move(baseTiles),
                                  .transitions = std::move(transitions.transitions),
                                  .maskTiles = std::move(maskTiles.tileIds),
                                  .tileDefinitions = std::move(tileDefinitions.tiles),
                                  .tileset = std::move(tileset.file.sprites),
                                  .overlays = std::nullopt,
                                  .trees = {},
-                                 .mapElements = {},
-                                 .mapElementsLoaded = false,
                                  .houses = {},
                                  .houseDat = {},
                                  .units = {},
-                                 .terrainKinds = terrainKinds.table,
                                  .objectRules = std::nullopt,
-                                 .houseTypes = {},
                                  .playerColors = {},
-                                 .palette = std::nullopt,
-                                 .unitTypes = {},
-                                 .unitDat = {},
-                                 .unitDefinitions = std::nullopt};
+                                 .palette = std::nullopt};
             loadMapObjectAssets(kamDir, assets);
             loadHouseAssets(kamDir, assets);
             loadUnitSprites(kamDir, assets);
-            if (!loadOptionalGameData(options, assets, error) ||
-                !loadUnitData(options, kamDir, assets, error)) {
+            if (!loadOptionalGameData(options, assets, error)) {
                 return std::nullopt;
             }
             loadPalette(kamDir, assets);
@@ -489,7 +387,7 @@ namespace kr::game {
                                             {render::spriteGeometry(assets.trees),
                                              render::spriteGeometry(assets.houses),
                                              render::spriteGeometry(assets.units)},
-                                            assets.mapElements, assets.houseDat, assets.houseTypes);
+                                            assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes);
         }
 
         // player_colors.json's colours, for a world without a mission to set them; black past its list.
@@ -502,17 +400,17 @@ namespace kr::game {
 
         OriginalMapResult loadMapWithMission(const std::filesystem::path& mapPath,
                                              const StartupAssets& assets, std::string& missionNote) {
-            if (!assets.objectRules || !assets.mapElementsLoaded) {
+            if (!assets.objectRules) {
                 return loadMapFile(mapPath, assets.transitions, nullptr, missionNote);
             }
             const MissionTerrainRules rules{*assets.objectRules,
-                                            assets.terrainKinds,
+                                            assets.sim.terrainKinds,
                                             assets.tileDefinitions,
-                                            assets.mapElements,
-                                            assets.houseTypes,
+                                            assets.sim.mapElements,
+                                            assets.sim.houseTypes,
                                             assets.playerColors,
                                             assets.palette ? &*assets.palette : nullptr,
-                                            assets.unitDefinitions ? &*assets.unitDefinitions : nullptr};
+                                            &assets.sim.unitDefinitions};
             return loadMapFile(mapPath, assets.transitions, &rules, missionNote);
         }
 
@@ -562,27 +460,6 @@ namespace kr::game {
             std::random_device device;
             const std::uint64_t high = device();
             return (high << 32U) | device();
-        }
-
-        // Houses first, then units and groups in mission order (ADR-0008 point 4). The mission import
-        // already checked every place, so anything that does not go in is a bug.
-        // Takes the map's terrain.
-        sim::World buildWorld(OriginalMap& map, const StartupAssets& assets, std::uint64_t matchSeed) {
-            sim::PassabilityRules passabilityRules;
-            if (assets.mapElementsLoaded) {
-                passabilityRules = sim::PassabilityRules(assets.terrainKinds, assets.mapElements);
-            }
-            sim::World world(std::move(map.terrain), matchSeed, assets.houseTypes,
-                             assets.unitDefinitions.value_or(sim::UnitDefinitions{}),
-                             std::move(passabilityRules));
-            const PopulateFailures failures = populateWorld(world, map);
-            if (failures != PopulateFailures{}) {
-                std::fprintf(stderr,
-                             "warning: %zu houses, %zu units and %zu groups were not inserted, %zu group "
-                             "orders not given\n",
-                             failures.houses, failures.units, failures.groups, failures.groupOrders);
-            }
-            return world;
         }
 
         // The hand the player commands (ADR-0010 point 5): --hand N when a human controls it, else the first
@@ -953,9 +830,9 @@ namespace kr::game {
         std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
-        sim::World world = buildWorld(*start, *assets, matchSeed);
+        sim::World world = buildWorld(*start, assets->sim, matchSeed);
         const std::uint8_t localHand = chooseLocalHand(world, options.hand);
-        data::UnitDatFile unitDat = std::move(assets->unitDat);
+        data::UnitDatFile unitDat = std::move(assets->sim.unitDat);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU
         GameSession session(std::move(*terrainRenderer.renderer), std::move(sprites), options,
                             std::move(world), std::move(start->look), std::move(unitDat));
