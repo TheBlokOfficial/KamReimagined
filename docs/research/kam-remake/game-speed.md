@@ -55,7 +55,7 @@ tryby specjalne. Źródło: `D:\Projekty\kam_remake_ref` (c24539f). Wpisy `KaM R
 
 | Element | Zachowanie | Źródło |
 |---|---|---|
-| Wskaźnik | grupa w panelu głównym: obraz zegara (232,8, 67x65, sprite `GUI.rxx` 556), napis prędkości aktualnej `x` + `FormatFloat('##0.##', v)` (265,48, czcionka `fntMetal`, wyśrodkowany), napis czasu `mm:ss` (265,80, `fntOutline`); w powtórce dodatkowo napis prędkości nagranej (265,65, `fntGrey`) | `gui/KM_InterfaceGamePlay.pas:855-870,2547-2552` |
+| Wskaźnik | grupa w panelu głównym: obraz zegara (232,8, 67x65, sprite `GUI.rxx` 556), napis prędkości aktualnej `x` + `FormatFloat('##0.##', v)` (265,48, czcionka `fntMetal`, wyśrodkowany), napis czasu `HH:mm:ss` (265,80, `fntOutline`); w powtórce dodatkowo napis prędkości nagranej (265,65, `fntGrey`) | `gui/KM_InterfaceGamePlay.pas:855-870,2547-2552` |
 | Widoczność | zegar + napis: ustawienie `ShowGameSpeed` (domyślnie `False`) LUB powtórka LUB prędkość aktualna różna od normalnej (SP: x1) LUB w powtórce nagrana różna od normalnej. Gdy zegara brak, a czas widoczny, napis czasu przesuwa się na `Top = 8` | `gui/KM_InterfaceGamePlay.pas:2538-2560`; `settings/KM_GameSettings.pas:482` |
 | Animacja zegara | 16 klatek (tekstury 556-571), przesunięcie co wywołanie `UpdateState` (co 100 ms czasu rzeczywistego, niezależnie od prędkości gry) | `gui/KM_InterfaceGamePlay.pas:4279-4281`; `KM_Main.pas:573,601-605` |
 | Podpowiedzi | teksty 1513 "Current game speed" / 1514 "Current replay speed" / 1515 "Recorded game speed" | `KM_TextIDs.inc` (1639-1641); `gui/KM_InterfaceGamePlay.pas:864-869` |
@@ -80,6 +80,58 @@ tryby specjalne. Źródło: `D:\Projekty\kam_remake_ref` (c24539f). Wpisy `KaM R
   (`game/KM_Game.pas:3209-3210`).
 - Komentarz `KM_Main.pas:916` ("Could be nil in Runner") wskazuje na osobne narzędzie testowe (Runner) liczące tiki bez
   `gMain`; nie badano.
+
+## 4. Widoczność wskaźnika
+
+Wszystko w `TKMGamePlayInterface.UpdateClock` (`gui/KM_InterfaceGamePlay.pas:2532-2566`). Wpisy `Beta r_____` nie
+dotyczą tych ustawień; `ShowGameSpeed` dodano w wydaniu starszym niż r16397 (`Changelog.txt:771`), `ShowGameTime` też
+(`Changelog.txt:1694`). Zmienne: `clock` = `ShowGameSpeed` LUB powtórka LUB `aktualna <> normalna` LUB (powtórka I
+`nagrana <> normalna`); normalna = `GetNormalSpeed` (SP/kampania: x1; MP/obserwator: prędkość z lobby, przed/po czasie
+pokoju; `game/KM_Game.pas:1812-1823`).
+
+| Element | Widoczny, gdy | Typ | Źródło |
+|---|---|---|---|
+| Obraz zegara (GUI.rxx 556-571) | `clock` | Obs | `:2539-2544` |
+| Etykieta prędkości aktualnej `x<v>` | `clock`; format `'x' + FormatFloat('##0.##', v)` (x1, x3, x6, x10, x2.5) | Obs | `:2546-2547` |
+| Etykieta prędkości nagranej (szara) | tylko powtórka (i `clock`, a w powtórce `clock` jest zawsze) | Obs | `:2549-2555` |
+| Etykieta czasu gry | `clock` LUB `ShowGameTime` (domyślnie `False`) LUB `SHOW_GAME_TICK` (debug, w release `False`; `common/KM_Defaults.pas:164`) | Obs | `:2545` |
+| Pozycja etykiety czasu | pod zegarem (`Top = 80`), a gdy zegara brak, a czas widoczny (tylko `ShowGameTime`): `Top = 8`, czyli na miejscu zegara | Obs | `:2557-2560` |
+| Tryb gry | brak innego warunku poza powtórką (`IsReplay` = `gmReplaySingle`/`gmReplayMulti`; `game/KM_GameParams.pas:339-342`); misja SP, kampania, MP, obserwator: te same reguły. Edytor map: x1 zawsze (`game/KM_Game.pas:1874-1879`) | Obs | `:2538-2542` |
+
+Wnioski:
+
+- **Czas przy x1**: widoczny tylko gdy `ShowGameTime = True` albo `ShowGameSpeed = True` (wtedy z zegarem i `x1`), albo w
+  powtórce (zawsze, razem z zegarem). W zwykłej misji SP z ustawieniami domyślnymi przy x1 nie ma ani zegara, ani
+  czasu; pojawiają się przy pierwszej prędkości różnej od normalnej i znikają po powrocie do x1 (F5).
+- **Nie ma opcji w UI gry** dla `ShowGameSpeed`/`ShowGameTime`: występują tylko w `settings.xml` (atrybuty węzła
+  `GameMisc`, `settings/KM_GameSettings.pas:481-482,675-676`) i w opisie `KaM_Remake_Settings_ini_readme.txt:30`
+  (zaznaczono tylko `ShowGameTime`); żadna strona Opcji ich nie używa (grep po `src/`). Obs.
+- **Kiedy przeliczana jest widoczność**: nie co klatkę, tylko przy wywołaniu `UpdateClockUI`: zmiana prędkości
+  (`SetSpeedActualValue`, `SetSpeedGIP`; `game/KM_Game.pas:1863,1915`), wczytanie powtórki (`:2564`), zmiana ustawienia
+  graczy MP (`KM_InterfaceGamePlay.pas:3071`) i ręczne "Reload settings" w debugowym oknie (`forms/KM_FormMain.pas:663`).
+  Zmiana `ShowGameSpeed` w pliku w trakcie gry nie działa bez jednego z tych zdarzeń. Czy start nowej gry SP wywołuje
+  `UpdateClockUI` (a więc czy `ShowGameSpeed`/`ShowGameTime` działają od pierwszej klatki): niezweryfikowane, ale
+  `SetSpeedActualValue` jest wywoływane przy tworzeniu gry (Int).
+- **Wpływ na układ**: nakładka skryptowa przesuwa się poniżej zegara/czasu (`:2771`). Int.
+
+### Czas pokazywany w etykiecie
+
+| Aspekt | Ustalenie | Typ | Źródło |
+|---|---|---|---|
+| Źródło | `gGame.MissionTime` = `gGameParams.Tick / 24 / 60 / 60 / 10`, czyli tiki od startu misji; 10 tików = 1 s niezależnie od `Pace` | Obs | `game/KM_Game.pas:1612-1618` |
+| Format | `HH:mm:ss`, godziny co najmniej 2 cyfry, bez górnego limitu: `00:05:03`, `01:00:00`, `72:12:34`. **Nie `mm:ss`** (napis `'mm:ss'` w `:858` to tylko tekst zastępczy przed pierwszą aktualizacją) | Obs | `utils/KM_CommonUtils.pas:1211-1219`; `gui/KM_InterfaceGamePlay.pas:858` |
+| Zaokrąglanie | liczone przez `HoursBetween` + `FormatDateTime(':nn:ss')`, a nie przez `Trunc(t*86400)`, bo ten dawał błędy zaokrągleń (komentarz w kodzie: 3599 = "59:58"); dokładny tryb (obcięcie vs zaokrąglenie sekundy) niezweryfikowany; sekunda zmienia się co 10 tików | Int | `utils/KM_CommonUtils.pas:1215-1218` |
+| Start | tik 0 = `00:00:00`; czas obejmuje czas pokoju (peacetime), nie jest od niego odejmowany | Obs | `game/KM_Game.pas:1617` |
+| Odświeżanie | `UpdateState` interfejsu: co 100 ms czasu rzeczywistego (`UI_UPDATE_INTERVAL`), a więc nie zależy od prędkości; przy x10 sekunda gry zmienia się ok. 10 razy na sekundę rzeczywistą, a odczyt nie jest "poklatkowy" względem tików. Przy pauzie `UpdateState` wychodzi przed aktualizacją (`if gGame.IsPaused then Exit`), więc czas stoi. Dodatkowo natychmiastowe odświeżenie w `UpdateClock` (tylko gdy `clock`) | Obs | `gui/KM_InterfaceGamePlay.pas:4267,4283-4284,2562-2565`; `KM_Main.pas:573,601-605` |
+| Inne miejsca z tym czasem | menu gry (`Label_GameTime`, odświeżane przy otwarciu menu), pasek powtórki (`mm:ss / łączny czas`), ekran wyników, pasek stanu | Obs | `:2228,4259-4263`; `gui/pages_game/KM_GUIGameResultsSP.pas:238` |
+
+### Domyślna wartość `ShowGameSpeed`
+
+`False` w r16397: `Attributes['ShowGameSpeed'].AsBoolean(False)` (`settings/KM_GameSettings.pas:482`), zapisywane przy
+każdym zapisie ustawień (`:676`); analogicznie `ShowGameTime = False` (`:481`). Brak wpisu w pliku (świeża instalacja)
+daje `False`. Wpis `Changelog.txt:771` ("add ShowGameSpeed into the settings.xml to always show game speed") jest
+starszy niż sekcja `Beta r_____`, więc dotyczy też r16397.
+
 
 ## Niepewne / do sprawdzenia
 

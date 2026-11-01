@@ -38,7 +38,7 @@ w grze, w tempie x1–x10 jak w Remake'u (F5–F8). Specyfikacja elementów E1�
    (liczba całkowita) skaluje tylko czas podany pętli symulacji, nie kamery ani wejścia. Limit 0,5 s czasu gry na
    klatkę (5 ticków × mnożnik), nadwyżka przepada ([#32](../design/deviations.md), przyjęte przez użytkownika). Symulacja
    nie zna prędkości (E5).
-8. **Wskaźnik prędkości:** zegar GUI.rxx 556–571 i etykiety `x3` oraz `mm:ss` jak w Remake'u, widoczne przy
+8. **Wskaźnik prędkości:** zegar GUI.rxx 556–571 i etykiety `x3` oraz czas gry `HH:mm:ss` jak w Remake'u, widoczne przy
    prędkości ≠ x1 (E6).
 
 ## Rozważone alternatywy
@@ -55,6 +55,6 @@ w grze, w tempie x1–x10 jak w Remake'u (F5–F8). Specyfikacja elementów E1�
 - Zawartość domu (`stock`) i stan budowy dochodzą do formatu z G1 i G2; kontroler ręki (`controller`) z AI. Do tego
   czasu loader zwraca błąd „nieobsługiwane”.
 - Odłożone: prędkość w zapisie gry, zmiana klawiszy i mnożników, `ShowGameSpeed` (menu opcji, faza 5); zapis gry przy
-  `--scenario` niesie ścieżkę i hash scenariusza; pauza; widoczność samego czasu `mm:ss` przy x1 (pytanie do
-  researchu w wycinku wskaźnika).
+  `--scenario` niesie ścieżkę i hash scenariusza; pauza; opcja `ShowGameTime` (sam czas gry przy x1, domyślnie
+  wyłączona, [game-speed.md](../research/kam-remake/game-speed.md) §4).
 - Wycinki implementacji i kolejność: [scenario-tests.md](../design/scenario-tests.md), sekcja Wycinki.

@@ -145,11 +145,11 @@ stanu się nie zmieniają. Ułamkowe mnożniki z fazy 5 jako ułamek całkowity,
 ### E6. Wskaźnik prędkości — Observable
 
 Zegar GUI.rxx 556–571 (16 klatek, jedna na 100 ms czasu rzeczywistego, z czasu niezeskalowanego) w (232, 8),
-etykieta `x3` (`fntMetal`, format `##0.##`) w (265, 48), czas gry `mm:ss` (`fntOutline`) w (265, 80). Widoczny, gdy
-prędkość ≠ x1 (opcja `ShowGameSpeed` dochodzi z menu opcji). Etykiety w `ui::UiTree` przez `PanelUi`.
-
-Otwarte: kiedy Remake pokazuje sam czas gry przy x1 i `ShowGameSpeed = false`. Pytanie do researchera w wycinku 5;
-do tego czasu wszystkie trzy elementy razem przy prędkości ≠ x1.
+etykieta `x3` (`fntMetal`, format `##0.##`) w (265, 48), czas gry `HH:mm:ss` (`fntOutline`, tick/10 s od startu
+misji, godziny co najmniej dwie cyfry, odświeżany co 100 ms czasu rzeczywistego) w (265, 80). Wszystkie trzy widoczne,
+gdy prędkość ≠ x1; przy x1 ukryte. Opcje `ShowGameSpeed` i `ShowGameTime` (w Remake'u domyślnie wyłączone, sam czas
+przy x1 na `Top = 8`) dochodzą z menu opcji; [game-speed.md](../research/kam-remake/game-speed.md) §4. Etykiety
+w `ui::UiTree` przez `PanelUi`.
 
 ## Wycinki
 

@@ -143,7 +143,7 @@ Wniosek (Obs): **brak** osobnego przycisku zamknięcia strony jednostki ani odzn
 | Zegar prędkości (`Image_Clock`, obracany co tik: 556..571) | **232, 8**, 67 × 65 | 556 (+animacja `((id−556)+1) mod 16 + 556`) | lewo-góra | `:855,4280-4281` |
 | Prędkość rzeczywista (`Label_ClockSpeedActual`) | 265, 48 (środek) | `fntMetal`, "x1" | lewo-góra | `:861` |
 | Prędkość nagrana (`Label_ClockSpeedRecorded`, tylko replay) | 265, 65 | `fntGrey` | lewo-góra | `:868` |
-| Czas gry (`Label_Time`) | 265, **80** gdy zegar widoczny; **8** gdy sam czas (np. opcja "pokaż czas") | `fntOutline`, "mm:ss" | lewo-góra | `:858,2557-2560` |
+| Czas gry (`Label_Time`) | 265, **80** gdy zegar widoczny; **8** gdy sam czas (np. opcja "pokaż czas") | `fntOutline`, `HH:mm:ss` | lewo-góra | `:858,2557-2560` |
 | Widoczność zegara | gdy opcja `ShowGameSpeed`, albo replay, albo prędkość ≠ domyślnej; czas także gdy `ShowGameTime` | - | - | `:2538-2545` |
 | Nakładka skryptowa (tekst) | etykieta `x=263`, `y = overlayTop + 19`, szerokość `okno − 260 − 5`; przycisk zwijania 15×15 przy (258, overlayTop+1); `overlayTop` = max(12, pod zegarem + 5, pod paskiem FOW replay) | `fntMetal` | góra + prawo (rozciąga się) | `:1238-1256,2761-2786` |
 | Pasek replay (`Panel_ReplayBar`) | **320, 5**, szer. `REPLAYBAR_DEFAULT_WIDTH` (stała nie sprawdzona), 25 | - | lewo-góra | `:1165` |
