@@ -198,27 +198,28 @@ namespace kr::game {
         return loadOriginalMap(file.file, transitions, mission.script, *rules);
     }
 
-    PopulateFailures populateWorld(sim::World& world, const OriginalMap& map) {
+    PopulateFailures populateWorld(sim::World& world, const OriginalMap& map, PopulatedIds* ids) {
         PopulateFailures failures;
+        PopulatedIds placed;
         for (const MissionAlliance& alliance : map.alliances) {
             world.setAlliance(alliance.hand, alliance.other, alliance.alliance);
         }
         for (const MissionHouse& house : map.houses) {
-            if (world.insertBuiltHouse(house.type, house.owner, house.x, house.y).empty()) {
+            placed.houses.push_back(world.insertBuiltHouse(house.type, house.owner, house.x, house.y));
+            if (placed.houses.back().empty()) {
                 ++failures.houses;
             }
         }
         // Units and groups never share a command, so merging by command restores the file order.
         auto unit = map.units.begin();
         auto group = map.groups.begin();
-        std::vector<sim::EntityId<sim::Group>> groupIds; // per map.groups entry, empty if not inserted
+        std::vector<sim::EntityId<sim::Group>>& groupIds = placed.groups; // empty where not inserted
         groupIds.reserve(map.groups.size());
         while (unit != map.units.end() || group != map.groups.end()) {
             if (group == map.groups.end() || (unit != map.units.end() && unit->command < group->command)) {
-                if (world
-                        .insertUnit(unit->type, unit->owner, unit->tile, unit->direction, unit->condition,
-                                    unit->fishCount)
-                        .empty()) {
+                placed.units.push_back(world.insertUnit(unit->type, unit->owner, unit->tile, unit->direction,
+                                                        unit->condition, unit->fishCount));
+                if (placed.units.back().empty()) {
                     ++failures.units;
                 }
                 ++unit;
@@ -239,6 +240,9 @@ namespace kr::game {
                                       sim::OrderSource::Mission)) {
                 ++failures.groupOrders;
             }
+        }
+        if (ids != nullptr) {
+            *ids = std::move(placed);
         }
         return failures;
     }

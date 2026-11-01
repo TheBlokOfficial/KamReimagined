@@ -176,11 +176,20 @@ namespace kr::game {
         friend bool operator==(const PopulateFailures&, const PopulateFailures&) = default;
     };
 
+    // The entities populateWorld() made, one per entry of the map's list of the same name and in its order;
+    // an id is empty where the insertion failed. For callers that must find a placed entity again.
+    struct PopulatedIds {
+        std::vector<sim::EntityId<sim::House>> houses;
+        std::vector<sim::EntityId<sim::Unit>> units;
+        std::vector<sim::EntityId<sim::Group>> groups;
+    };
+
     // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses, then its units and
     // groups interleaved in mission order, so unit slots follow the order KaM Remake creates them in. Then
     // gives the SEND_GROUP orders in mission order (World::orderGroupWalk, OrderSource::Mission) as KaM
     // Remake's PostLoadMission does: before the first tick, so the members start marching in tick 1.
-    PopulateFailures populateWorld(sim::World& world, const OriginalMap& map);
+    // `ids`, if given, is overwritten with what was inserted.
+    PopulateFailures populateWorld(sim::World& world, const OriginalMap& map, PopulatedIds* ids = nullptr);
 
     // The map file at `mapPath` with its mission, as the game starts it (--map): the mission script is the
     // .dat of the same name next to the map, laid on with `rules`. Without that file, with one that cannot be
