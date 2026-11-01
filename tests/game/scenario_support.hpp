@@ -1,0 +1,84 @@
+#pragma once
+
+#include <kr/core/state_hasher.hpp>
+#include <kr/data/scenario_palette.hpp>
+#include <kr/game/scenario.hpp>
+#include <kr/game/world_assembly.hpp>
+#include <kr/sim/world_save.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+// Helpers for the scenario tests (docs/design/scenario-tests.md E3): load tests/data/scenarios/<name>.json
+// with the real game data, run to a tick, hash the state, save and load the world in memory.
+namespace kr::game::testing {
+
+    struct ScenarioData {
+        SimData sim;
+        ImportData import;
+        data::ScenarioPalette palette;
+    };
+
+    // The game data every scenario needs, read once per process; nullptr without KR_KAM_REMAKE_DIR.
+    inline const ScenarioData* scenarioData() {
+        static const std::optional<ScenarioData> loaded = []() -> std::optional<ScenarioData> {
+            const char* kam = std::getenv("KR_KAM_REMAKE_DIR");
+            if (kam == nullptr) {
+                return std::nullopt;
+            }
+            auto sim = loadSimData(KR_ASSETS_DIR, kam);
+            REQUIRE(sim.ok());
+            auto imported = loadImportData(KR_ASSETS_DIR, kam, *sim.data);
+            REQUIRE(imported.ok());
+            auto palette =
+                data::readScenarioPalette(std::filesystem::path(KR_SCENARIOS_ASSETS_DIR) / "palette.json");
+            REQUIRE(palette.ok());
+            return ScenarioData{std::move(*sim.data), std::move(*imported.data), std::move(palette.palette)};
+        }();
+        return loaded ? &*loaded : nullptr;
+    }
+
+    // A fresh scenario from tests/data/scenarios; skips the test without the game data.
+    inline Scenario loadTestScenario(const std::string& name) {
+        const ScenarioData* loaded = scenarioData();
+        if (loaded == nullptr) {
+            SKIP("KR_KAM_REMAKE_DIR is not set");
+        }
+        auto result = loadScenario(std::filesystem::path(KR_TEST_SCENARIOS_DIR) / (name + ".json"),
+                                   loaded->sim, loaded->import, loaded->palette);
+        INFO(result.error);
+        REQUIRE(result.ok());
+        return std::move(*result.scenario);
+    }
+
+    // Runs until the world's tickCount() is `tick`.
+    inline void runToTick(ScenarioRun& run, const Scenario& scenario, std::uint32_t tick) {
+        REQUIRE(scenario.world.tickCount() <= tick);
+        run.advance(tick - scenario.world.tickCount());
+    }
+
+    inline std::uint64_t stateHash(const sim::World& world) {
+        core::StateHasher hasher;
+        world.hashState(hasher);
+        return hasher.value();
+    }
+
+    inline std::vector<std::byte> saveToMemory(const sim::World& world) {
+        return sim::saveWorld(world);
+    }
+
+    // Loads into `scenario.world`; make a new ScenarioRun afterwards.
+    inline void loadFromMemory(const std::vector<std::byte>& bytes, Scenario& scenario) {
+        const core::ReadError error = sim::loadWorld(bytes, scenario.world);
+        REQUIRE(error == core::ReadError::None);
+    }
+
+}

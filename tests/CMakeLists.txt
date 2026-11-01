@@ -161,6 +161,7 @@ kr_add_tests(game
         game/unit_sprites_test.cpp
         game/scenario_load_test.cpp
         game/scenario_run_test.cpp
+        game/scenario_march_test.cpp
         game/world_assembly_test.cpp)
 # game_input_test.cpp drives GameInput, which has no public header.
 target_include_directories(kr_game_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/game/src)
@@ -172,7 +173,8 @@ target_compile_definitions(kr_game_tests PRIVATE
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
     KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
     KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
-    KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios")
+    KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
+    KR_TEST_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/tests/data/scenarios")
 
 # A real campaign map through game and render; same GPU rules as kr_render_gpu_tests.
 add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp)
