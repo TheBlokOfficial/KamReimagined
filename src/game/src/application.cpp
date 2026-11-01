@@ -133,6 +133,9 @@ namespace kr::game {
                                 std::to_string(m_tickCount) + " | " + m_status);
             }
 
+            // Text that stays in the title from now on, shown with the next refresh.
+            void appendToBase(const std::string& text) { m_baseTitle += " | " + text; }
+
         private:
             std::string m_baseTitle;
             std::string m_status;
@@ -506,6 +509,10 @@ namespace kr::game {
                     if (m_session.advance(elapsedNs, m_speed, queueEdit)) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
+                    if (!m_verdictTitled && !m_session.expectVerdict().empty()) {
+                        m_title.appendToBase(m_session.expectVerdict());
+                        m_verdictTitled = true;
+                    }
                     if (m_ui) {
                         m_ui->panel().showSpeed(m_speed, m_session.world().tickCount(), nowNs);
                     }
@@ -607,6 +614,7 @@ namespace kr::game {
             GameInput m_input;
             int m_speed =
                 kNormalSpeed; // game speed multiplier, x1 at every start; the speed indicator reads it
+            bool m_verdictTitled = false; // the scenario's expectation verdict is in the title
         };
 
     }
@@ -861,7 +869,8 @@ namespace kr::game {
         std::string description;
         if (scenario) {
             description = std::move(scenario->description);
-            session.setScenario(std::move(scenario->orders), std::move(scenario->ids));
+            session.setScenario(std::move(scenario->orders), std::move(scenario->ids),
+                                std::move(scenario->expect), std::move(scenario->knownBug));
         }
         const GameInput::Options inputOptions{.localHand = localHand, .terrainEditor = options.terrainEditor};
         Application application(std::move(*created.window), options, std::move(session), std::move(ui),

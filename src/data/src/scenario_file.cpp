@@ -2,9 +2,13 @@
 
 #include <kr/data/scenario_file.hpp>
 
+#include <algorithm>
 #include <array>
 #include <concepts>
+#include <limits>
 #include <map>
+#include <optional>
+#include <span>
 #include <utility>
 
 namespace kr::data {
@@ -131,6 +135,29 @@ namespace kr::data {
             bool readPlacementEntry(const JsonValue& value, const std::string& path, IdKind kind);
             bool readGroup(const JsonValue& value, const std::string& path);
             bool readOrder(const JsonValue& value, const std::string& path);
+            bool oneOf(const JsonValue& object, const std::string& path,
+                       std::span<const std::string_view> names, std::size_t& index);
+            template <std::integral T>
+            bool optionalInteger(const JsonValue& object, std::string_view key, const std::string& path,
+                                 std::optional<T>& out, T lo, T hi) {
+                const JsonValue value = object.find(key);
+                if (!value.valid()) {
+                    return true;
+                }
+                T number{};
+                if (!integer(value, memberPath(path, key), number, lo, hi)) {
+                    return false;
+                }
+                out = number;
+                return true;
+            }
+            bool optionalBool(const JsonValue& object, std::string_view key, const std::string& path,
+                              std::optional<bool>& out);
+            bool rect(const JsonValue& value, const std::string& path, ScenarioRect& out);
+            bool distance(const JsonValue& value, const std::string& path, ScenarioDistance& out);
+            bool readTime(const JsonValue& value, const std::string& path, ScenarioExpect& out);
+            bool readExpect(const JsonValue& value, const std::string& path);
+            bool readChecks(const JsonValue& value);
 
             ScenarioFile& m_file;
             JsonError m_error;
@@ -434,6 +461,267 @@ namespace kr::data {
             return true;
         }
 
+        // Exactly one of `names` is a key of `object`; `index` is which.
+        bool Parser::oneOf(const JsonValue& object, const std::string& path,
+                           std::span<const std::string_view> names, std::size_t& index) {
+            std::size_t count = 0;
+            for (std::size_t i = 0; i < names.size(); ++i) {
+                if (object.find(names[i]).valid()) {
+                    index = i;
+                    ++count;
+                }
+            }
+            if (count == 1) {
+                return true;
+            }
+            std::string list;
+            for (const std::string_view name : names) {
+                list += (list.empty() ? "" : ", ") + std::string(name);
+            }
+            return fail(object, path,
+                        "needs exactly one of " + list + " (found " + std::to_string(count) + ")");
+        }
+
+        bool Parser::optionalBool(const JsonValue& object, std::string_view key, const std::string& path,
+                                  std::optional<bool>& out) {
+            const JsonValue value = object.find(key);
+            if (!value.valid()) {
+                return true;
+            }
+            bool flag = false;
+            if (!readBool(value, memberPath(path, key), flag, m_error)) {
+                return false;
+            }
+            out = flag;
+            return true;
+        }
+
+        bool Parser::rect(const JsonValue& value, const std::string& path, ScenarioRect& out) {
+            std::vector<JsonValue> parts;
+            if (!readArray(value, path, parts, m_error)) {
+                return false;
+            }
+            if (parts.size() != 4) {
+                return fail(value, path, "must be [x0, y0, x1, y1]");
+            }
+            constexpr std::uint16_t kMax = 65535;
+            if (!integer(parts[0], indexPath(path, 0), out.x0, std::uint16_t{0}, kMax) ||
+                !integer(parts[1], indexPath(path, 1), out.y0, std::uint16_t{0}, kMax) ||
+                !integer(parts[2], indexPath(path, 2), out.x1, std::uint16_t{0}, kMax) ||
+                !integer(parts[3], indexPath(path, 3), out.y1, std::uint16_t{0}, kMax)) {
+                return false;
+            }
+            if (out.x0 > out.x1 || out.y0 > out.y1) {
+                return fail(value, path, "must have x0 <= x1 and y0 <= y1");
+            }
+            return true;
+        }
+
+        bool Parser::distance(const JsonValue& value, const std::string& path, ScenarioDistance& out) {
+            static constexpr std::array<std::string_view, 2> kTargetKeys{"house", "tile"};
+            constexpr std::uint32_t kMax = 1'000'000; // 10000 tiles; far above any map, squares fit 64 bits
+            std::size_t target = 0;
+            if (!isObject(value, path) || !keys(value, path, {"house", "tile", "min100", "max100"}) ||
+                !oneOf(value, path, kTargetKeys, target)) {
+                return false;
+            }
+            const JsonValue body = value.find(kTargetKeys[target]);
+            const std::string bodyPath = memberPath(path, kTargetKeys[target]);
+            if (target == 0) {
+                std::string_view id;
+                if (!readString(body, bodyPath, id, m_error)) {
+                    return false;
+                }
+                out.house = std::string(id);
+                if (!checkId(body, bodyPath, out.house, {IdKind::House})) {
+                    return false;
+                }
+            } else if (!point(body, bodyPath, out.tile)) {
+                return false;
+            }
+            if (!optionalInteger(value, "min100", path, out.min100, std::uint32_t{0}, kMax) ||
+                !optionalInteger(value, "max100", path, out.max100, std::uint32_t{0}, kMax)) {
+                return false;
+            }
+            if (!out.min100 && !out.max100) {
+                return fail(value, path, "needs min100, max100 or both");
+            }
+            if (out.min100 && out.max100 && *out.min100 > *out.max100) {
+                return fail(value, path, "min100 must not exceed max100");
+            }
+            return true;
+        }
+
+        bool Parser::readTime(const JsonValue& value, const std::string& path, ScenarioExpect& out) {
+            static constexpr std::array<std::string_view, 3> kTimeKeys{"at", "by", "during"};
+            std::size_t kind = 0;
+            if (!oneOf(value, path, kTimeKeys, kind)) {
+                return false;
+            }
+            const JsonValue body = value.find(kTimeKeys[kind]);
+            const std::string bodyPath = memberPath(path, kTimeKeys[kind]);
+            out.time = static_cast<ScenarioTimeKind>(kind);
+            if (out.time != ScenarioTimeKind::During) {
+                if (!integer(body, bodyPath, out.tick, std::uint32_t{0},
+                             std::numeric_limits<std::uint32_t>::max())) {
+                    return false;
+                }
+                out.lastTick = out.tick;
+                return true;
+            }
+            std::vector<JsonValue> parts;
+            if (!readArray(body, bodyPath, parts, m_error)) {
+                return false;
+            }
+            if (parts.size() != 2) {
+                return fail(body, bodyPath, "must be [first tick, last tick]");
+            }
+            if (!integer(parts[0], indexPath(bodyPath, 0), out.tick, std::uint32_t{0},
+                         std::numeric_limits<std::uint32_t>::max()) ||
+                !integer(parts[1], indexPath(bodyPath, 1), out.lastTick, std::uint32_t{0},
+                         std::numeric_limits<std::uint32_t>::max())) {
+                return false;
+            }
+            if (out.tick > out.lastTick) {
+                return fail(body, bodyPath, "the first tick must not be after the last tick");
+            }
+            return true;
+        }
+
+        bool Parser::readExpect(const JsonValue& value, const std::string& path) {
+            static constexpr std::array<std::string_view, 3> kSubjectKeys{"group", "unit", "house"};
+            // The conditions of each subject kind; every other condition key is an error for it.
+            static constexpr std::array<std::string_view, 7> kGroupConditions{
+                "alive", "aliveMin", "aliveMax", "orderDone", "onSlots", "inside", "distance"};
+            static constexpr std::array<std::string_view, 3> kUnitConditions{"alive", "onTile", "inside"};
+            static constexpr std::array<std::string_view, 2> kHouseConditions{"destroyed", "damageAtLeast"};
+            static constexpr std::array<std::string_view, 10> kAllConditions{
+                "alive",  "aliveMin", "aliveMax", "orderDone", "onSlots",
+                "inside", "distance", "onTile",   "destroyed", "damageAtLeast"};
+
+            if (!isObject(value, path) || !keys(value, path,
+                                                {"at", "by", "during", "group", "unit", "house", "alive",
+                                                 "aliveMin", "aliveMax", "orderDone", "onSlots", "inside",
+                                                 "distance", "onTile", "destroyed", "damageAtLeast"})) {
+                return false;
+            }
+            ScenarioExpect entry;
+            std::size_t subject = 0;
+            if (!readTime(value, path, entry) || !oneOf(value, path, kSubjectKeys, subject)) {
+                return false;
+            }
+            entry.subject = static_cast<ScenarioSubjectKind>(subject);
+            const std::string_view subjectKey = kSubjectKeys[subject];
+            const JsonValue idValue = value.find(subjectKey);
+            const std::string idPath = memberPath(path, subjectKey);
+            std::string_view id;
+            if (!readString(idValue, idPath, id, m_error)) {
+                return false;
+            }
+            entry.id = std::string(id);
+            if (!checkId(idValue, idPath, entry.id,
+                         {subject == 0   ? IdKind::Group
+                          : subject == 1 ? IdKind::Unit
+                                         : IdKind::House})) {
+                return false;
+            }
+
+            const std::span<const std::string_view> allowed =
+                subject == 0   ? std::span<const std::string_view>(kGroupConditions)
+                : subject == 1 ? std::span<const std::string_view>(kUnitConditions)
+                               : std::span<const std::string_view>(kHouseConditions);
+            std::size_t conditions = 0;
+            for (const std::string_view key : kAllConditions) {
+                const JsonValue condition = value.find(key);
+                if (!condition.valid()) {
+                    continue;
+                }
+                if (std::ranges::find(allowed, key) == allowed.end()) {
+                    return fail(condition, memberPath(path, key),
+                                std::string("is not a condition of a ") + std::string(subjectKey));
+                }
+                ++conditions;
+            }
+            if (conditions == 0) {
+                return fail(value, path, "needs at least one condition");
+            }
+
+            constexpr std::uint16_t kMax = 65535;
+            bool ok = true;
+            switch (entry.subject) {
+            case ScenarioSubjectKind::Group: {
+                ScenarioGroupExpect& g = entry.group;
+                ok = optionalInteger(value, "alive", path, g.alive, std::uint16_t{0}, kMax) &&
+                     optionalInteger(value, "aliveMin", path, g.aliveMin, std::uint16_t{0}, kMax) &&
+                     optionalInteger(value, "aliveMax", path, g.aliveMax, std::uint16_t{0}, kMax) &&
+                     optionalBool(value, "orderDone", path, g.orderDone) &&
+                     optionalBool(value, "onSlots", path, g.onSlots);
+                if (ok && g.alive && (g.aliveMin || g.aliveMax)) {
+                    return fail(value.find("alive"), memberPath(path, "alive"),
+                                "is the exact count; aliveMin and aliveMax cannot go with it");
+                }
+                if (ok && g.aliveMin && g.aliveMax && *g.aliveMin > *g.aliveMax) {
+                    return fail(value.find("aliveMin"), memberPath(path, "aliveMin"),
+                                "must not exceed aliveMax");
+                }
+                if (ok) {
+                    if (const JsonValue inside = value.find("inside"); inside.valid()) {
+                        ok = rect(inside, memberPath(path, "inside"), g.inside.emplace());
+                    }
+                }
+                if (ok) {
+                    if (const JsonValue dist = value.find("distance"); dist.valid()) {
+                        ok = distance(dist, memberPath(path, "distance"), g.distance.emplace());
+                    }
+                }
+                break;
+            }
+            case ScenarioSubjectKind::Unit: {
+                ScenarioUnitExpect& u = entry.unit;
+                ok = optionalBool(value, "alive", path, u.alive);
+                if (ok) {
+                    if (const JsonValue tile = value.find("onTile"); tile.valid()) {
+                        ok = point(tile, memberPath(path, "onTile"), u.onTile.emplace());
+                    }
+                }
+                if (ok) {
+                    if (const JsonValue inside = value.find("inside"); inside.valid()) {
+                        ok = rect(inside, memberPath(path, "inside"), u.inside.emplace());
+                    }
+                }
+                break;
+            }
+            case ScenarioSubjectKind::House:
+                ok = optionalBool(value, "destroyed", path, entry.house.destroyed) &&
+                     optionalInteger(value, "damageAtLeast", path, entry.house.damageAtLeast, std::int32_t{0},
+                                     std::numeric_limits<std::int32_t>::max());
+                break;
+            }
+            if (!ok) {
+                return false;
+            }
+            m_file.expect.push_back(std::move(entry));
+            return true;
+        }
+
+        bool Parser::readChecks(const JsonValue& value) {
+            const std::string path = "checks";
+            ScenarioChecks& checks = m_file.checks;
+            std::optional<bool> stall;
+            if (!isObject(value, path) || !keys(value, path, {"stallTicks", "stall"}) ||
+                !optionalInteger(value, "stallTicks", path, checks.stallTicks, std::uint32_t{1},
+                                 std::numeric_limits<std::uint32_t>::max()) ||
+                !optionalBool(value, "stall", path, stall)) {
+                return false;
+            }
+            checks.stall = stall.value_or(true);
+            if (!checks.stall && checks.stallTicks) {
+                return fail(value.find("stallTicks"), memberPath(path, "stallTicks"),
+                            "has no effect with stall false");
+            }
+            return true;
+        }
+
         bool Parser::readPlacementEntry(const JsonValue& value, const std::string& path, IdKind kind) {
             ScenarioPlacement item;
             if (!isObject(value, path) ||
@@ -451,7 +739,7 @@ namespace kr::data {
             if (!isObject(root, "the file") ||
                 !keys(root, "",
                       {"format", "description", "seed", "localHand", "terrain", "players", "houses", "units",
-                       "groups", "orders"}) ||
+                       "groups", "orders", "expect", "checks", "slow", "knownBug"}) ||
                 !integerMember(root, "format", "", format)) {
                 return false;
             }
@@ -471,7 +759,22 @@ namespace kr::data {
                 !required(root, "terrain", "", terrainValue) || !readTerrain(terrainValue)) {
                 return false;
             }
-            // Houses, units and groups are all read before the orders that refer to their ids.
+            if (const JsonValue slow = root.find("slow");
+                slow.valid() && !readBool(slow, "slow", m_file.slow, m_error)) {
+                return false;
+            }
+            if (const JsonValue known = root.find("knownBug"); known.valid()) {
+                std::string_view text;
+                if (!readString(known, "knownBug", text, m_error)) {
+                    return false;
+                }
+                m_file.knownBug = std::string(text);
+            }
+            if (const JsonValue checks = root.find("checks"); checks.valid() && !readChecks(checks)) {
+                return false;
+            }
+            // Houses, units and groups are all read before the orders and expectations that refer to
+            // their ids.
             return each(root, "players",
                         [&](const JsonValue& v, const std::string& p) { return readPlayer(v, p); }) &&
                    each(root, "houses",
@@ -485,7 +788,9 @@ namespace kr::data {
                    each(root, "groups",
                         [&](const JsonValue& v, const std::string& p) { return readGroup(v, p); }) &&
                    each(root, "orders",
-                        [&](const JsonValue& v, const std::string& p) { return readOrder(v, p); });
+                        [&](const JsonValue& v, const std::string& p) { return readOrder(v, p); }) &&
+                   each(root, "expect",
+                        [&](const JsonValue& v, const std::string& p) { return readExpect(v, p); });
         }
 
         ScenarioResult failure(JsonError error) {

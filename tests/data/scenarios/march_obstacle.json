@@ -29,5 +29,8 @@
   "orders": [
     { "tick": 0, "group": "west", "walk": [20, 8], "facing": "E" },
     { "tick": 400, "group": "west", "walk": [25, 5], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 900, "group": "west", "alive": 9, "orderDone": true, "onSlots": true, "inside": [15, 0, 29, 15] }
   ]
 }

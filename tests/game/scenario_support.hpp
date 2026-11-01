@@ -46,17 +46,21 @@ namespace kr::game::testing {
         return loaded ? &*loaded : nullptr;
     }
 
-    // A fresh scenario from tests/data/scenarios; skips the test without the game data.
-    inline Scenario loadTestScenario(const std::string& name) {
+    // A fresh scenario from a file; skips the test without the game data.
+    inline Scenario loadScenarioFile(const std::filesystem::path& path) {
         const ScenarioData* loaded = scenarioData();
         if (loaded == nullptr) {
             SKIP("KR_KAM_REMAKE_DIR is not set");
         }
-        auto result = loadScenario(std::filesystem::path(KR_TEST_SCENARIOS_DIR) / (name + ".json"),
-                                   loaded->sim, loaded->import, loaded->palette);
+        auto result = loadScenario(path, loaded->sim, loaded->import, loaded->palette);
         INFO(result.error);
         REQUIRE(result.ok());
         return std::move(*result.scenario);
+    }
+
+    // A fresh scenario from tests/data/scenarios/<name>.json.
+    inline Scenario loadTestScenario(const std::string& name) {
+        return loadScenarioFile(std::filesystem::path(KR_TEST_SCENARIOS_DIR) / (name + ".json"));
     }
 
     // Runs until the world's tickCount() is `tick`.

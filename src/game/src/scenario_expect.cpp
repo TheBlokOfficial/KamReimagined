@@ -1,0 +1,290 @@
+#include <kr/game/scenario_expect.hpp>
+#include <kr/sim/house_cells.hpp>
+#include <kr/sim/placement.hpp>
+
+#include <algorithm>
+#include <string>
+#include <utility>
+#include <variant>
+
+namespace kr::game {
+
+    namespace {
+
+        std::string tileText(sim::TilePos tile) {
+            return "(" + std::to_string(tile.x) + "," + std::to_string(tile.y) + ")";
+        }
+
+        bool inRect(sim::TilePos tile, const data::ScenarioRect& rect) {
+            return tile.x >= rect.x0 && tile.x <= rect.x1 && tile.y >= rect.y0 && tile.y <= rect.y1;
+        }
+
+        std::string rectText(const data::ScenarioRect& rect) {
+            return "[" + std::to_string(rect.x0) + "," + std::to_string(rect.y0) + "," +
+                   std::to_string(rect.x1) + "," + std::to_string(rect.y1) + "]";
+        }
+
+        // The failures of one entry are joined with "; ".
+        void add(std::string& out, const std::string& text) {
+            if (!out.empty()) {
+                out += "; ";
+            }
+            out += text;
+        }
+
+        const sim::Unit* livingUnit(const sim::World& world, sim::EntityId<sim::Unit> id) {
+            const sim::Unit* unit = world.units().get(id);
+            return unit != nullptr && !sim::isDeadOrDying(*unit) ? unit : nullptr;
+        }
+
+        // Squared distance from `tile` to the target of `distance`, or -1 when its house is gone.
+        std::int64_t distance2(const sim::World& world, const ScenarioIds& ids,
+                               const data::ScenarioDistance& distance, sim::TilePos tile) {
+            if (distance.house.empty()) {
+                const std::int64_t dx = tile.x - distance.tile.x;
+                const std::int64_t dy = tile.y - distance.tile.y;
+                return dx * dx + dy * dy;
+            }
+            const auto found = ids.find(distance.house);
+            const auto* id =
+                found == ids.end() ? nullptr : std::get_if<sim::EntityId<sim::House>>(&found->second);
+            const sim::House* house = id != nullptr ? world.houses().get(*id) : nullptr;
+            if (house == nullptr) {
+                return -1;
+            }
+            return sim::nearestCellDistance2(
+                tile, sim::houseCells(world.houseTypes().types[house->type].plan, {house->x, house->y}));
+        }
+
+        // The failures of a group's conditions, empty when they hold.
+        std::string checkGroup(const sim::World& world, const ScenarioIds& ids, const std::string& name,
+                               sim::EntityId<sim::Group> id, const data::ScenarioGroupExpect& want) {
+            std::string out;
+            const std::string subject = "group " + name + " ";
+            const sim::Group* group = world.groups().get(id);
+            std::vector<std::pair<std::size_t, const sim::Unit*>> living; // slot, unit
+            if (group != nullptr) {
+                for (std::size_t i = 0; i < group->members.size(); ++i) {
+                    if (const sim::Unit* unit = livingUnit(world, group->members[i])) {
+                        living.emplace_back(i, unit);
+                    }
+                }
+            }
+            const std::size_t alive = living.size();
+            const auto count = [&](const char* what, std::size_t expected) {
+                add(out, subject + "alive = " + std::to_string(alive) + ", expected " + what +
+                             std::to_string(expected));
+            };
+            if (want.alive && alive != *want.alive) {
+                count("", *want.alive);
+            }
+            if (want.aliveMin && alive < *want.aliveMin) {
+                count("at least ", *want.aliveMin);
+            }
+            if (want.aliveMax && alive > *want.aliveMax) {
+                count("at most ", *want.aliveMax);
+            }
+            if (want.orderDone) {
+                const bool done = group == nullptr || group->order == sim::GroupOrder::None;
+                if (done != *want.orderDone) {
+                    add(out, subject + "orderDone = " + (done ? "true" : "false") + ", expected " +
+                                 (*want.orderDone ? "true" : "false"));
+                }
+            }
+            if (want.onSlots && group != nullptr) {
+                for (const auto& [slot, unit] : living) {
+                    const sim::TilePos offset = sim::groupOffset(
+                        group->direction, static_cast<std::int32_t>(slot), group->unitsPerRow);
+                    const sim::TilePos slotTile{group->orderTile.x + offset.x, group->orderTile.y + offset.y};
+                    const bool on = unit->tile == slotTile && !unit->isStepping() &&
+                                    std::holds_alternative<sim::NoTask>(unit->task) &&
+                                    unit->direction == group->direction;
+                    if (on != *want.onSlots) {
+                        add(out, subject + "member " + std::to_string(slot) + " at " + tileText(unit->tile) +
+                                     (unit->isStepping() ? " (stepping)" : "") + ", slot " +
+                                     tileText(slotTile) + ", onSlots expected " +
+                                     (*want.onSlots ? "true" : "false"));
+                    }
+                }
+            }
+            if (want.inside) {
+                for (const auto& [slot, unit] : living) {
+                    if (!inRect(unit->tile, *want.inside)) {
+                        add(out, subject + "member " + std::to_string(slot) + " at " + tileText(unit->tile) +
+                                     ", expected inside " + rectText(*want.inside));
+                    }
+                }
+            }
+            if (want.distance) {
+                const data::ScenarioDistance& d = *want.distance;
+                for (const auto& [slot, unit] : living) {
+                    const std::int64_t d2 = distance2(world, ids, d, unit->tile);
+                    if (d2 < 0) {
+                        add(out, subject + "distance: house " + d.house + " is gone");
+                        break;
+                    }
+                    // Exact, in squares, like the sim's houseGoalReached.
+                    const std::uint64_t scaled = 10000 * static_cast<std::uint64_t>(d2);
+                    const bool tooFar = d.max100 && scaled > std::uint64_t{*d.max100} * *d.max100;
+                    const bool tooNear = d.min100 && scaled < std::uint64_t{*d.min100} * *d.min100;
+                    if (tooFar || tooNear) {
+                        add(out, subject + "member " + std::to_string(slot) + " at " + tileText(unit->tile) +
+                                     " distance^2 x10000 = " + std::to_string(scaled) +
+                                     ", expected between " + (d.min100 ? std::to_string(*d.min100) : "0") +
+                                     " and " + (d.max100 ? std::to_string(*d.max100) : "any") + " (x100)");
+                    }
+                }
+            }
+            return out;
+        }
+
+        std::string checkUnit(const sim::World& world, const std::string& name, sim::EntityId<sim::Unit> id,
+                              const data::ScenarioUnitExpect& want) {
+            std::string out;
+            const std::string subject = "unit " + name + " ";
+            const sim::Unit* unit = livingUnit(world, id);
+            if (want.alive && (unit != nullptr) != *want.alive) {
+                add(out, subject + "alive = " + (unit != nullptr ? "true" : "false") + ", expected " +
+                             (*want.alive ? "true" : "false"));
+            }
+            if (unit == nullptr) {
+                if (want.onTile || want.inside) {
+                    add(out, subject + "is not alive, so it is on no tile");
+                }
+                return out;
+            }
+            if (want.onTile && unit->tile != sim::TilePos{want.onTile->x, want.onTile->y}) {
+                add(out, subject + "at " + tileText(unit->tile) + ", expected " +
+                             tileText({want.onTile->x, want.onTile->y}));
+            }
+            if (want.inside && !inRect(unit->tile, *want.inside)) {
+                add(out,
+                    subject + "at " + tileText(unit->tile) + ", expected inside " + rectText(*want.inside));
+            }
+            return out;
+        }
+
+        std::string checkHouse(const sim::World& world, const std::string& name, sim::EntityId<sim::House> id,
+                               const data::ScenarioHouseExpect& want) {
+            std::string out;
+            const std::string subject = "house " + name + " ";
+            const sim::House* house = world.houses().get(id);
+            if (want.destroyed && (house == nullptr) != *want.destroyed) {
+                add(out, subject + "destroyed = " + (house == nullptr ? "true" : "false") + ", expected " +
+                             (*want.destroyed ? "true" : "false"));
+            }
+            if (want.damageAtLeast) {
+                if (house == nullptr) {
+                    add(out, subject + "is destroyed, damage unknown, expected at least " +
+                                 std::to_string(*want.damageAtLeast));
+                } else if (house->damage < *want.damageAtLeast) {
+                    add(out, subject + "damage = " + std::to_string(house->damage) + ", expected at least " +
+                                 std::to_string(*want.damageAtLeast));
+                }
+            }
+            return out;
+        }
+
+        // The failures of one entry at the world's current tick, empty when it holds.
+        std::string check(const sim::World& world, const ScenarioIds& ids,
+                          const data::ScenarioExpect& entry) {
+            const auto found = ids.find(entry.id);
+            if (found == ids.end()) {
+                return "no scenario id '" + entry.id + "'";
+            }
+            switch (entry.subject) {
+            case data::ScenarioSubjectKind::Group:
+                if (const auto* id = std::get_if<sim::EntityId<sim::Group>>(&found->second)) {
+                    return checkGroup(world, ids, entry.id, *id, entry.group);
+                }
+                break;
+            case data::ScenarioSubjectKind::Unit:
+                if (const auto* id = std::get_if<sim::EntityId<sim::Unit>>(&found->second)) {
+                    return checkUnit(world, entry.id, *id, entry.unit);
+                }
+                break;
+            case data::ScenarioSubjectKind::House:
+                if (const auto* id = std::get_if<sim::EntityId<sim::House>>(&found->second)) {
+                    return checkHouse(world, entry.id, *id, entry.house);
+                }
+                break;
+            }
+            return "scenario id '" + entry.id + "' is not of the kind the entry names";
+        }
+
+        std::string timeText(const data::ScenarioExpect& entry) {
+            switch (entry.time) {
+            case data::ScenarioTimeKind::By:
+                return " (by " + std::to_string(entry.tick) + ")";
+            case data::ScenarioTimeKind::During:
+                return " (during " + std::to_string(entry.tick) + ".." + std::to_string(entry.lastTick) + ")";
+            case data::ScenarioTimeKind::At:
+                break;
+            }
+            return {};
+        }
+
+    }
+
+    ScenarioEvaluator::ScenarioEvaluator(std::span<const data::ScenarioExpect> expect, const ScenarioIds& ids)
+        : m_expect(expect), m_ids(ids), m_state(expect.size(), State::Pending), m_undecided(expect.size()) {
+        for (const data::ScenarioExpect& entry : expect) {
+            m_lastTick = std::max(m_lastTick, entry.lastTick);
+        }
+    }
+
+    void ScenarioEvaluator::observe(const sim::World& world) {
+        const std::uint32_t now = world.tickCount();
+        for (std::size_t i = 0; i < m_expect.size(); ++i) {
+            if (m_state[i] != State::Pending) {
+                continue;
+            }
+            const data::ScenarioExpect& entry = m_expect[i];
+            const auto fail = [&](const std::string& text) {
+                m_state[i] = State::Failed;
+                --m_undecided;
+                m_failures.push_back(ScenarioFailure{i, now,
+                                                     "expect[" + std::to_string(i) + "] at " +
+                                                         std::to_string(now) + timeText(entry) + ": " +
+                                                         text});
+            };
+            const auto pass = [&] {
+                m_state[i] = State::Satisfied;
+                --m_undecided;
+            };
+            // A deadline is watched from the start; the other kinds wait for their first tick.
+            if (now < entry.tick && entry.time != data::ScenarioTimeKind::By) {
+                continue;
+            }
+            if (now > entry.lastTick) {
+                fail("the entry was not observed in its ticks");
+                continue;
+            }
+            const std::string text = check(world, m_ids, entry);
+            switch (entry.time) {
+            case data::ScenarioTimeKind::At:
+                if (text.empty()) {
+                    pass();
+                } else {
+                    fail(text);
+                }
+                break;
+            case data::ScenarioTimeKind::By:
+                if (text.empty()) {
+                    pass();
+                } else if (now == entry.tick) {
+                    fail(text);
+                }
+                break;
+            case data::ScenarioTimeKind::During:
+                if (!text.empty()) {
+                    fail(text);
+                } else if (now == entry.lastTick) {
+                    pass();
+                }
+                break;
+            }
+        }
+    }
+
+}

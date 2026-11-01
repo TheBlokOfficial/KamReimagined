@@ -304,7 +304,11 @@ namespace kr::game {
                           file.seed,
                           file.localHand,
                           file.orders,
-                          {}};
+                          {},
+                          file.expect,
+                          file.checks,
+                          file.slow,
+                          file.knownBug};
         const auto name = [&](const std::string& id, ScenarioEntity entity) {
             if (!id.empty()) {
                 scenario.ids.emplace(id, entity);

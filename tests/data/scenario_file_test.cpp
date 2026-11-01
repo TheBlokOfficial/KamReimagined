@@ -6,6 +6,8 @@
 
 using kr::data::parseScenario;
 using kr::data::ScenarioOrderKind;
+using kr::data::ScenarioSubjectKind;
+using kr::data::ScenarioTimeKind;
 using kr::data::UnitDirection;
 
 namespace {
@@ -98,6 +100,157 @@ TEST_CASE("scenario file: the design note example parses into names and numbers"
     CHECK(s.orders[3].kind == ScenarioOrderKind::AttackHouse);
     CHECK(s.orders[5].kind == ScenarioOrderKind::Storm);
     CHECK(s.orders[5].tick == 40);
+}
+
+namespace {
+
+    // The example with pass conditions, checks and the file flags added before the orders.
+    // A function, not a constant: `replaced` uses REQUIRE, which needs a running test.
+    std::string withExpect() {
+        return replaced(kExample, R"("orders": [)", R"(
+  "slow": true,
+  "knownBug": "the group stalls at the pass",
+  "checks": { "stallTicks": 300 },
+  "expect": [
+    { "at": 5, "group": "west", "alive": 9, "orderDone": true, "onSlots": true, "inside": [0, 0, 5, 5] },
+    { "by": 50, "group": "west", "aliveMin": 1, "aliveMax": 8,
+      "distance": { "house": "barracks", "min100": 100, "max100": 800 } },
+    { "during": [10, 20], "unit": "serf1", "alive": true, "onTile": [2, 2] },
+    { "at": 60, "unit": "serf1", "alive": false, "inside": [1, 1, 3, 3] },
+    { "by": 70, "house": "barracks", "destroyed": true, "damageAtLeast": 40 },
+    { "at": 1, "group": "west", "alive": 0, "distance": { "tile": [3, 4], "max100": 250 } }
+  ],
+  "orders": [)");
+    }
+
+    void expectExpectError(const std::string& from, const std::string& to, const std::string& expected) {
+        const auto result = parseScenario(replaced(withExpect(), from, to));
+        INFO(result.error.toString());
+        REQUIRE_FALSE(result.ok());
+        CHECK(result.error.message.find(expected) != std::string::npos);
+        CHECK(result.error.line > 0);
+    }
+
+}
+
+TEST_CASE("scenario file: expectations, checks and flags parse into the structs", "[data][scenario]") {
+    const auto result = parseScenario(withExpect());
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& s = result.scenario;
+
+    CHECK(s.slow);
+    CHECK(s.knownBug == "the group stalls at the pass");
+    CHECK(s.checks.stallTicks == 300);
+    CHECK(s.checks.stall);
+
+    REQUIRE(s.expect.size() == 6);
+    const auto& at = s.expect[0];
+    CHECK(at.time == ScenarioTimeKind::At);
+    CHECK(at.tick == 5);
+    CHECK(at.lastTick == 5);
+    CHECK(at.subject == ScenarioSubjectKind::Group);
+    CHECK(at.id == "west");
+    CHECK(at.group.alive == 9);
+    CHECK_FALSE(at.group.aliveMin);
+    CHECK(at.group.orderDone == true);
+    CHECK(at.group.onSlots == true);
+    REQUIRE(at.group.inside);
+    CHECK(at.group.inside->x1 == 5);
+    CHECK_FALSE(at.group.distance);
+
+    const auto& by = s.expect[1];
+    CHECK(by.time == ScenarioTimeKind::By);
+    CHECK(by.tick == 50);
+    CHECK(by.group.aliveMin == 1);
+    CHECK(by.group.aliveMax == 8);
+    REQUIRE(by.group.distance);
+    CHECK(by.group.distance->house == "barracks");
+    CHECK(by.group.distance->min100 == 100);
+    CHECK(by.group.distance->max100 == 800);
+
+    const auto& during = s.expect[2];
+    CHECK(during.time == ScenarioTimeKind::During);
+    CHECK(during.tick == 10);
+    CHECK(during.lastTick == 20);
+    CHECK(during.subject == ScenarioSubjectKind::Unit);
+    CHECK(during.unit.alive == true);
+    REQUIRE(during.unit.onTile);
+    CHECK(during.unit.onTile->y == 2);
+
+    CHECK(s.expect[3].unit.alive == false);
+    CHECK(s.expect[3].unit.inside->y0 == 1);
+
+    const auto& house = s.expect[4];
+    CHECK(house.subject == ScenarioSubjectKind::House);
+    CHECK(house.house.destroyed == true);
+    CHECK(house.house.damageAtLeast == 40);
+
+    const auto& tile = s.expect[5].group.distance;
+    REQUIRE(tile);
+    CHECK(tile->house.empty());
+    CHECK(tile->tile.x == 3);
+    CHECK_FALSE(tile->min100);
+
+    // A file without the sections keeps the defaults.
+    const auto plain = parseScenario(kExample);
+    REQUIRE(plain.ok());
+    CHECK(plain.scenario.expect.empty());
+    CHECK_FALSE(plain.scenario.checks.stallTicks);
+    CHECK(plain.scenario.checks.stall);
+    CHECK_FALSE(plain.scenario.slow);
+    CHECK(plain.scenario.knownBug.empty());
+}
+
+TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenario]") {
+    SECTION("unknown key") {
+        expectExpectError(R"("alive": 9,)", R"("alive": 9, "colour": 1,)", "expect[0]: unknown key 'colour'");
+    }
+    SECTION("two subjects or two time keys") {
+        expectExpectError(R"({ "at": 5, "group": "west",)", R"({ "at": 5, "group": "west", "unit": "serf1",)",
+                          "expect[0]: needs exactly one of group, unit, house (found 2)");
+        expectExpectError(R"({ "at": 5, "group": "west",)", R"({ "at": 5, "by": 6, "group": "west",)",
+                          "expect[0]: needs exactly one of at, by, during (found 2)");
+    }
+    SECTION("condition not valid for the subject kind") {
+        expectExpectError(R"("destroyed": true,)", R"("destroyed": true, "onSlots": true,)",
+                          "expect[4].onSlots: is not a condition of a house");
+        expectExpectError(R"("onTile": [2, 2])", R"("onTile": [2, 2], "orderDone": true)",
+                          "expect[2].orderDone: is not a condition of a unit");
+    }
+    SECTION("an entry without a condition") {
+        expectExpectError(R"({ "by": 70, "house": "barracks", "destroyed": true, "damageAtLeast": 40 })",
+                          R"({ "by": 70, "house": "barracks" })", "expect[4]: needs at least one condition");
+    }
+    SECTION("unknown id or an id of another kind") {
+        expectExpectError(R"("unit": "serf1", "alive": true)", R"("unit": "ghost", "alive": true)",
+                          "expect[2].unit: unknown id 'ghost'");
+        expectExpectError(R"("house": "barracks", "destroyed")", R"("house": "serf1", "destroyed")",
+                          "expect[4].house: id 'serf1' is a unit");
+        expectExpectError(R"("house": "barracks", "min100")", R"("house": "serf1", "min100")",
+                          "expect[1].distance.house: id 'serf1' is a unit");
+    }
+    SECTION("bad ranges and values") {
+        expectExpectError(R"("during": [10, 20])", R"("during": [20, 10])",
+                          "expect[2].during: the first tick");
+        expectExpectError(R"("at": 5,)", R"("at": -5,)", "expect[0].at");
+        expectExpectError(R"("inside": [0, 0, 5, 5])", R"("inside": [6, 0, 5, 5])",
+                          "expect[0].inside: must have x0");
+        expectExpectError(R"("aliveMin": 1, "aliveMax": 8)", R"("aliveMin": 9, "aliveMax": 8)",
+                          "expect[1].aliveMin: must not exceed aliveMax");
+        expectExpectError(R"("alive": 9,)", R"("alive": 9, "aliveMax": 9,)",
+                          "expect[0].alive: is the exact count");
+        expectExpectError(R"("tile": [3, 4], "max100": 250)", R"("tile": [3, 4])",
+                          "expect[5].distance: needs min100, max100 or both");
+    }
+    SECTION("checks and flags") {
+        expectExpectError(R"("stallTicks": 300)", R"("stallTicks": 0)", "checks.stallTicks");
+        expectExpectError(R"("stallTicks": 300)", R"("stallTicks": 300, "stall": false)",
+                          "checks.stallTicks: has no effect");
+        expectExpectError(R"("knownBug": "the group stalls at the pass")", R"("knownBug": "")",
+                          "knownBug must be a non-empty string");
+        expectExpectError(R"("slow": true)", R"("slow": 1)", "slow");
+    }
 }
 
 TEST_CASE("scenario file: a minimal file has defaults and no entities", "[data][scenario]") {
