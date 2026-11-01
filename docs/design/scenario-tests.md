@@ -151,6 +151,85 @@ gdy prędkość ≠ x1; przy x1 ukryte. Opcje `ShowGameSpeed` i `ShowGameTime` (
 przy x1 na `Top = 8`) dochodzą z menu opcji; [game-speed.md](../research/kam-remake/game-speed.md) §4. Etykiety
 w `ui::UiTree` przez `PanelUi`.
 
+### E7. Oczekiwania w pliku scenariusza — Internal
+
+Decyzja: [ADR-0017](../decisions/0017-scenario-expectations.md). Scenariusz niesie własne warunki zaliczenia; jeden
+ogólny test w `ctest` wczytuje każdy plik z `tests/data/scenarios/`, więc nowy test to nowy plik JSON. Test w C++
+zostaje dla warunków, których słownik nie opisze.
+
+Sekcja `expect`: lista wpisów `{ <czas>, <podmiot>, <warunki> }`. Nazwy pól ustala implementer według odczytu `World`;
+poniżej zakres, który słownik musi pokryć.
+
+| Część | Wartości | Znaczenie |
+|---|---|---|
+| czas | `at: t` | warunek prawdziwy w ticku `t` |
+| | `by: t` | warunek prawdziwy w którymś ticku `≤ t` (termin) |
+| | `during: [t0, t1]` | warunek prawdziwy w każdym ticku przedziału |
+| podmiot | `group`, `unit`, `house` (id z pliku) | — |
+| oddział | liczba żywych (dokładnie albo `min`/`max`), rozkaz zakończony, wszyscy na slotach szyku i bezczynni, wszyscy w prostokącie, odległość każdego członka od domu albo kafla w `[min, max]` | — |
+| jednostka | żywa / martwa, kafel, w prostokącie | — |
+| dom | zniszczony, uszkodzenia `≥ n` | — |
+
+Błąd wskazuje plik, indeks wpisu, tick i wartość rzeczywistą. Słownik rośnie z potrzebami scenariuszy (gospodarka:
+zawartość domu, towary w magazynie) — każdy nowy warunek z wpisem w README formatu.
+
+Pola sterujące plikiem: `slow: true` (scenariusz dłuższy niż ~1 s idzie do przypadku z tagiem `[slow]`),
+`knownBug: "<opis>"` (odtworzenie zgłoszonego błędu: wynik widoczny w wyjściu testu, szybki zestaw nie robi się
+czerwony; gdy scenariusz zacznie przechodzić, test każe usunąć `knownBug`).
+
+W grze `--scenario` po ticku ostatniego oczekiwania wynik (zaliczony / które wpisy nie) trafia do logu i tytułu okna.
+
+### E8. Wspólne kontrole każdego scenariusza — Internal
+
+Ogólny test robi je dla każdego pliku, bez wpisów w `expect`:
+
+| Kontrola | Warunek |
+|---|---|
+| powtórka | dwa biegi dają ten sam ciąg hashów (co 10 ticków) |
+| zapis i wczytanie | zapis w połowie biegu (przed ostatnim rozkazem, jeśli jest) i wczytanie kończą się hashem biegu ciągłego |
+| teren | żadna jednostka nie stoi na kaflu nieprzechodnim |
+| postój | jednostka z rozkazem marszu nie stoi bez kroku dłużej niż próg (`checks.stallTicks`, domyślnie ustala implementer; scenariusz może kontrolę wyłączyć, gdy postój jest zamierzony) |
+
+Progi bez liczby z researchu ustala orkiestrator lub implementer i zapisuje w scenariuszu (decyzja właściciela,
+2026-11-01).
+
+### E9. Seria seedów — odłożone
+
+Ten sam scenariusz na wielu seedach (np. 100) i statystyka wyników (np. odsetek zwycięstw oddziału) zamiast hasha.
+Hash jednego biegu nadal sprawdza E8. Do zrobienia po liście wojska.
+
+## Lista scenariuszy
+
+Kolejność według decyzji właściciela (2026-11-01). „Błąd” = odtworzenie otwartego problemu z `knownBug`, dopóki nie
+zostanie naprawiony. Oczekiwania liczbowe z odsyłaczem do researchu.
+
+| # | Scenariusz | Oczekiwanie | Źródło |
+|---|---|---|---|
+| 1 | `march_obstacle` | szyk za przejściem (jest; po E7 oczekiwania w JSON) | — |
+| 2 | marsz kolumną przez przejście | nikt nie stoi za kolegami ponad próg postoju | błąd, roadmapa Odłożone → Wojsko |
+| 3 | obejście góry | każdy żołnierz rusza w ciągu progu od rozkazu; oddział nie dzieli się na dwie strony | błąd, [raport 54](../sessions/2026-10-30-astar-shape-ranged-facing.md) |
+| 4 | łucznicy na stojący cel; cel ginie z pociskami w locie | strzały, koniec rozkazu (`followTarget`) | błąd (niesprawdzone), raport 54 |
+| 5 | łucznicy przy odwrocie | strzelanie w czasie wycofania według researchu | błąd, raport sesji 53 |
+| 6 | strzelcy tuż przy wrogim domu, rozkaz ataku na dom | odchodzą na najbliższy kafel w odległości 4–10,99 i strzelają | [#19](deviations.md), [combat-archer-house-route.md](../research/kam-remake/combat-archer-house-route.md) §3 |
+| 7 | jak 6, ale bez trasy na odległość (zamknięci górami) | stoją 20 ticków i kończą zadanie, jak w oryginale | #19, [combat-house-attack.md](../research/kam-remake/combat-house-attack.md) |
+| 8 | wróg bliżej niż 4 kafle od łucznika | łucznik do niego nie strzela | [combat-fight.md](../research/kam-remake/combat-fight.md) |
+| 9 | cel na granicy zasięgu (10,99 i tuż poza) | strzela / podchodzi | combat-archer-house-route.md |
+| 10 | wręcz 9 na 9, różne typy | walka się kończy, zwycięzca, czas z researchu | combat-fight.md |
+| 11 | atak na oddział: cel odchodzi; rozkaz w trakcie walki | luki C20, C21 | [raport 45](../sessions/2026-10-27-combat-review.md) |
+| 12 | wojownik walczący z cywilem, nadchodzi wrogi wojownik | przełącza się na wojownika | [#20](deviations.md) |
+| 13 | dom niszczony w trakcie ataku | rozkaz się kończy, oddział stoi | combat-house-attack.md |
+| 14 | zapis w trakcie walki, z pociskami w locie | hash po wczytaniu jak bieg ciągły (E8 w scenariuszu walki) | determinizm |
+| 15 | zmiana szyku (obrót, rzędy), zatrzymanie w marszu, oddział jednoosobowy | sloty i kierunek | ADR-0009 |
+| 16 | sojusz `allyOf`: sojusznik nie jest atakowany; rozkaz ataku na własny dom odrzucony | brak walki | ADR-0011 |
+| 17 | marsz na kafel nieprzechodni | zachowanie według researchu ruchu | [group-orders.md](../research/kam-remake/group-orders.md) |
+| 18 | dwa oddziały mijają się w przejściu | obaj dochodzą, nikt nie utyka | — |
+| 19 | atak na dom wręcz | dom zniszczony, czas | combat-house-attack.md |
+| 20 | duża bitwa 4×20 na 4×20 (`slow`) | koniec walki, E8 | — |
+| — | szturm | czeka na decyzję o odstępstwach szturmu | [storm-collision](combat-recon/storm-collision.md) |
+
+Gospodarka: scenariusze z G1 (drwal → tartak → magazyn z tragarzami), potem G2 (budowa, drogi); format dostaje
+`stock` i `construction` razem z `sim`.
+
 ## Wycinki
 
 | # | Cel | Pliki | Szacunek | Po |
@@ -162,4 +241,8 @@ w `ui::UiTree` przez `PanelUi`.
 | 4a | E5: F5–F8, `nextSpeed`, skalowanie czasu i limitu | `application.*`, `fixed_step_loop.*`, test `nextSpeed` | ~100 | ADR, decyzja #32 |
 | 4b | E4: `--scenario`, hook ticka z `issueDueOrders` | `application.*`, `game_session.*`, `tests/game/command_line_test.cpp` | ~120 | 2b |
 | 5 | E6: wskaźnik prędkości | `panel_ui.*` lub `game_ui.*` | ~100 | 4a |
-| 6 | lista następnych scenariuszy z Odłożone → Wojsko, z właścicielem projektu | roadmapa | — | 3 |
+| 6 | lista następnych scenariuszy z Odłożone → Wojsko, z właścicielem projektu | ta notatka, „Lista scenariuszy” | zrobione | 3 |
+| 7a | E7 w parserze: `expect`, `checks`, `slow`, `knownBug`; testy parsera | `src/data/…/scenario_file.*`, `tests/data/scenario_file_test.cpp` | ~150 | ADR-0017 |
+| 7b | E7 i E8: ocena oczekiwań, ogólny test po wszystkich plikach, wspólne kontrole, oczekiwania `march_obstacle` w JSON (bez dublowania w C++), README formatu | `src/game/…/scenario.*` (lub nowy `scenario_expect.*`), `tests/game/scenario_*`, `tests/data/scenarios/README.md` | ~250 | 7a |
+| 7c | wynik oczekiwań w grze `--scenario` (log, tytuł okna) | `game_session.*` / `application.*` | ~60 | 7b |
+| 8+ | scenariusze z listy, po kilka na wycinek, w kolejności listy; scenariusz, który ujawni błąd, dostaje `knownBug` i wpis w roadmapie | `tests/data/scenarios/*.json` | — | 7b |
