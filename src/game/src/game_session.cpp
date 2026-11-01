@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <string>
 
 namespace kr::game {
 
@@ -17,10 +19,36 @@ namespace kr::game {
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
     }
 
-    void GameSession::setScenario(std::vector<data::ScenarioOrder> orders, ScenarioIds ids) {
+    void GameSession::setScenario(std::vector<data::ScenarioOrder> orders, ScenarioIds ids,
+                                  std::vector<data::ScenarioExpect> expect, std::string knownBug) {
         m_scenarioOrders = std::move(orders);
-        m_scenarioIds = std::move(ids);
+        *m_scenarioIds = std::move(ids);
         m_scenarioCursor = firstDueOrder(m_scenarioOrders, static_cast<std::uint32_t>(m_world.tickCount()));
+        m_scenarioExpect = std::move(expect);
+        m_knownBug = std::move(knownBug);
+        if (!m_scenarioExpect.empty()) {
+            m_evaluator = std::make_unique<ScenarioEvaluator>(m_scenarioExpect, *m_scenarioIds);
+            observeExpectations();
+        }
+    }
+
+    void GameSession::observeExpectations() {
+        if (!m_evaluator || !m_verdict.empty()) {
+            return;
+        }
+        m_evaluator->observe(m_world);
+        if (!m_evaluator->decided()) {
+            return;
+        }
+        const std::vector<ScenarioFailure>& failures = m_evaluator->failures();
+        m_verdict = failures.empty() ? "expectations passed"
+                                     : "expectations failed: " + std::to_string(failures.size());
+        std::printf("scenario: %s%s%s\n", m_verdict.c_str(),
+                    m_knownBug.empty() ? "" : ", known bug: ", m_knownBug.c_str());
+        for (const ScenarioFailure& failure : failures) {
+            std::printf("scenario: %s\n", failure.message.c_str());
+        }
+        std::fflush(stdout);
     }
 
     bool GameSession::advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick) {
@@ -35,9 +63,10 @@ namespace kr::game {
     }
 
     bool GameSession::simulateTick(const BeforeTick& beforeTick) {
-        issueDueOrders(m_world, m_scenarioOrders, m_scenarioIds, m_scenarioCursor);
+        issueDueOrders(m_world, m_scenarioOrders, *m_scenarioIds, m_scenarioCursor);
         beforeTick(m_world);
         m_world.tick();
+        observeExpectations();
         const std::span<const sim::WorldEvent> events = m_world.lastEvents();
         m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
         const sim::TerrainDirty& dirty = m_world.lastTerrainDirty();
