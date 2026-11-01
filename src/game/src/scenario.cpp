@@ -10,6 +10,7 @@
 #include <set>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 namespace kr::game {
 
@@ -331,6 +332,106 @@ namespace kr::game {
             return result;
         }
         return buildScenario(parsed.scenario, path.string(), sim, importData, palette);
+    }
+
+    namespace {
+
+        template <typename Id> std::optional<Id> idOf(const ScenarioIds& ids, const std::string& name) {
+            const auto found = ids.find(name);
+            if (found == ids.end() || !std::holds_alternative<Id>(found->second)) {
+                return std::nullopt;
+            }
+            return std::get<Id>(found->second);
+        }
+
+        // The command for one order, or nothing when its group or target is gone (or is of the wrong kind).
+        std::optional<sim::Command> commandFor(const sim::World& world, const data::ScenarioOrder& order,
+                                               sim::EntityId<sim::Group> group, const ScenarioIds& ids) {
+            switch (order.kind) {
+            case data::ScenarioOrderKind::Walk: {
+                sim::OrderGroupWalk walk{group, {order.walkTo.x, order.walkTo.y}, std::nullopt};
+                if (order.facing) {
+                    walk.direction = static_cast<sim::Direction>(*order.facing);
+                }
+                return walk;
+            }
+            case data::ScenarioOrderKind::Halt:
+                return sim::OrderGroupHalt{group};
+            case data::ScenarioOrderKind::Formation:
+                return sim::OrderGroupFormation{group, order.turn, order.rows};
+            case data::ScenarioOrderKind::Storm:
+                return sim::OrderGroupStorm{group};
+            case data::ScenarioOrderKind::AttackUnit: {
+                const auto found = ids.find(order.target);
+                if (found == ids.end()) {
+                    return std::nullopt;
+                }
+                sim::EntityId<sim::Unit> target;
+                if (const auto* unit = std::get_if<sim::EntityId<sim::Unit>>(&found->second)) {
+                    target = *unit;
+                } else if (const auto* other = std::get_if<sim::EntityId<sim::Group>>(&found->second)) {
+                    // A group is attacked through its leader as of now, like a click on the group's flag.
+                    const sim::Group* targetGroup = world.groups().get(*other);
+                    if (targetGroup == nullptr || targetGroup->members.empty()) {
+                        return std::nullopt;
+                    }
+                    target = targetGroup->members.front();
+                } else {
+                    return std::nullopt;
+                }
+                if (world.units().get(target) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::OrderGroupAttackUnit{group, target};
+            }
+            case data::ScenarioOrderKind::AttackHouse: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::OrderGroupAttackHouse{group, *house};
+            }
+            }
+            return std::nullopt;
+        }
+
+    }
+
+    void issueDueOrders(sim::World& world, std::span<const data::ScenarioOrder> orders,
+                        const ScenarioIds& ids, std::size_t& cursor) {
+        for (; cursor < orders.size() && orders[cursor].tick <= world.tickCount(); ++cursor) {
+            const data::ScenarioOrder& order = orders[cursor];
+            if (order.tick < world.tickCount()) {
+                continue;
+            }
+            const auto group = idOf<sim::EntityId<sim::Group>>(ids, order.group);
+            const sim::Group* state = group ? world.groups().get(*group) : nullptr;
+            if (state == nullptr) {
+                continue; // the group is gone (an empty pool slot), like a click on nothing
+            }
+            if (const auto command = commandFor(world, order, *group, ids)) {
+                world.enqueue(state->owner, *command);
+            }
+        }
+    }
+
+    std::size_t firstDueOrder(std::span<const data::ScenarioOrder> orders, std::uint32_t tickCount) noexcept {
+        std::size_t index = 0;
+        while (index < orders.size() && orders[index].tick < tickCount) {
+            ++index;
+        }
+        return index;
+    }
+
+    ScenarioRun::ScenarioRun(Scenario& scenario)
+        : m_scenario(scenario), m_cursor(firstDueOrder(scenario.orders, scenario.world.tickCount())) {
+    }
+
+    void ScenarioRun::advance(std::uint32_t ticks) {
+        for (std::uint32_t i = 0; i < ticks; ++i) {
+            issueDueOrders(m_scenario.world, m_scenario.orders, m_scenario.ids, m_cursor);
+            m_scenario.world.tick();
+        }
     }
 
 }

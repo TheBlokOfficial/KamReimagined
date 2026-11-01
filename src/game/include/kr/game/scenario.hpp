@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <variant>
 #include <vector>
@@ -26,14 +27,16 @@ namespace kr::game {
     using ScenarioEntity =
         std::variant<sim::EntityId<sim::House>, sim::EntityId<sim::Unit>, sim::EntityId<sim::Group>>;
 
+    using ScenarioIds = std::map<std::string, ScenarioEntity, std::less<>>;
+
     struct Scenario {
         std::string description;
         sim::World world;
         render::SavedTerrainLook look; // the terrain's saved look, for drawing
         std::uint64_t seed = 0;
         std::uint8_t localHand = 0;
-        std::vector<data::ScenarioOrder> orders;                // in file order, ticks never decrease
-        std::map<std::string, ScenarioEntity, std::less<>> ids; // every house, unit and group that has an id
+        std::vector<data::ScenarioOrder> orders; // in file order, ticks never decrease
+        ScenarioIds ids;                         // every house, unit and group that has an id
     };
 
     struct ScenarioLoadResult {
@@ -53,5 +56,35 @@ namespace kr::game {
     [[nodiscard]] ScenarioLoadResult loadScenario(const std::filesystem::path& path, const SimData& sim,
                                                   const ImportData& importData,
                                                   const data::ScenarioPalette& palette);
+
+    // Queues every order from `cursor` on whose tick is the world's tickCount(), in file order, each as
+    // World::enqueue(owner hand of its group, ...): the same source and gate as a player's click. `cursor` is
+    // the index of the next order and moves past the queued ones. An order whose group is gone, or whose
+    // target is gone or of the wrong kind, is skipped without an error, like a click on a target that no
+    // longer exists. An order already past (tick < tickCount()) is skipped too; resuming with
+    // firstDueOrder() keeps that from happening.
+    void issueDueOrders(sim::World& world, std::span<const data::ScenarioOrder> orders,
+                        const ScenarioIds& ids, std::size_t& cursor);
+
+    // The cursor for a world that is already at `tickCount` (after loadWorld): the index of the first order
+    // with tick >= tickCount. The schedule is scenario data, not world state, so it is not saved.
+    [[nodiscard]] std::size_t firstDueOrder(std::span<const data::ScenarioOrder> orders,
+                                            std::uint32_t tickCount) noexcept;
+
+    // Runs a scenario tick by tick without a clock. Holds the cursor; the scenario must outlive it. After a
+    // loadWorld into scenario.world, make a new ScenarioRun.
+    class ScenarioRun {
+    public:
+        explicit ScenarioRun(Scenario& scenario);
+
+        // `ticks` times: issueDueOrders(), then World::tick().
+        void advance(std::uint32_t ticks);
+
+        [[nodiscard]] std::size_t cursor() const noexcept { return m_cursor; }
+
+    private:
+        Scenario& m_scenario;
+        std::size_t m_cursor = 0;
+    };
 
 }
