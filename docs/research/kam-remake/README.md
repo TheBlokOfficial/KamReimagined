@@ -71,4 +71,5 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [economy-logistics-assign.md](economy-logistics-assign.md) | Logistyka (E10): przydział tragarzy, takt logistyki ręki, porzucanie dostaw, kolejność zdarzeń |
 | [economy-delivery-task.md](economy-delivery-task.md) | Dostawa (E11): fazy zadania tragarza, dostawa do jednostki i budowy, porzucenie w każdej fazie |
 | [economy-trees.md](economy-trees.md) | Drzewa i ryby (E17): wybór drzewa i miejsca sadzenia, wycinka i pień, łowiska |
+| [game-speed.md](game-speed.md) | Prędkość gry (F5-F8 = x1/x3/x6/x10): konfiguracja, interwał tiku 100 ms, nadrabianie opóźnienia (do 101 tików na wywołanie), wskaźnik w UI, pauza, MP/powtórka, zapis, tryby "jak najszybciej" |
 | [economy-store.md](economy-store.md) | Magazyn (E18): liczniki bez limitu, flagi „nie przyjmuj/nie wydawaj”, zniszczenie, wiele magazynów |
