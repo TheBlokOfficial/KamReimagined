@@ -85,6 +85,78 @@ namespace kr::data {
         std::string target;                  // AttackUnit: id of a unit or group; AttackHouse: id of a house
     };
 
+    // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the
+    // ids exist and have the kind their key names; it does not evaluate anything. A condition left as
+    // none (or an empty string) was not given in the file.
+
+    // Tiles x0..x1, y0..y1, both ends included; x0 <= x1 and y0 <= y1.
+    struct ScenarioRect {
+        std::uint16_t x0 = 0;
+        std::uint16_t y0 = 0;
+        std::uint16_t x1 = 0;
+        std::uint16_t y1 = 0;
+    };
+
+    // Distance in hundredths of a tile (the sim's `*100` unit, as in combat_rules.hpp), always Euclidean
+    // and compared exactly in squares, like the sim's houseGoalReached: from a house the distance of the
+    // nearest of its cells, from a tile the distance to that tile. Member passes when
+    // min100 <= distance <= max100; at least one bound is given.
+    struct ScenarioDistance {
+        std::string house; // id of a house; empty: the distance is to `tile`
+        ScenarioPoint tile;
+        std::optional<std::uint32_t> min100;
+        std::optional<std::uint32_t> max100;
+    };
+
+    // Conditions on every living member of a group. `alive` is the exact count of living members;
+    // aliveMin / aliveMax bound it (not together with `alive`; min <= max).
+    struct ScenarioGroupExpect {
+        std::optional<std::uint16_t> alive;
+        std::optional<std::uint16_t> aliveMin;
+        std::optional<std::uint16_t> aliveMax;
+        std::optional<bool> orderDone; // the group has no order running
+        std::optional<bool> onSlots;   // every member stands on its formation slot and is idle
+        std::optional<ScenarioRect> inside;
+        std::optional<ScenarioDistance> distance;
+    };
+
+    struct ScenarioUnitExpect {
+        std::optional<bool> alive; // false: dead or removed
+        std::optional<ScenarioPoint> onTile;
+        std::optional<ScenarioRect> inside;
+    };
+
+    struct ScenarioHouseExpect {
+        std::optional<bool> destroyed;
+        std::optional<std::int32_t> damageAtLeast; // damage >= n
+    };
+
+    enum class ScenarioTimeKind : std::uint8_t {
+        At,    // the condition holds at tick `tick`
+        By,    // it holds at some tick <= `tick` (a deadline)
+        During // it holds at every tick of [tick, lastTick]
+    };
+
+    enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House };
+
+    // One `expect` entry; only the conditions of its subject kind are meaningful.
+    struct ScenarioExpect {
+        ScenarioTimeKind time = ScenarioTimeKind::At;
+        std::uint32_t tick = 0;
+        std::uint32_t lastTick = 0; // During: end of the interval, tick <= lastTick; otherwise equal to tick
+        ScenarioSubjectKind subject = ScenarioSubjectKind::Group;
+        std::string id; // of a group, unit or house, matching `subject`
+        ScenarioGroupExpect group;
+        ScenarioUnitExpect unit;
+        ScenarioHouseExpect house;
+    };
+
+    // Overrides for the checks every scenario passes (E8); the defaults belong to the evaluator.
+    struct ScenarioChecks {
+        std::optional<std::uint32_t> stallTicks; // > 0; none: the evaluator's default
+        bool stall = true;                       // false: the stall check is off (excludes stallTicks)
+    };
+
     struct ScenarioFile {
         std::string description;
         std::uint64_t seed = 0;
@@ -94,7 +166,11 @@ namespace kr::data {
         std::vector<ScenarioPlacement> houses;
         std::vector<ScenarioPlacement> units;
         std::vector<ScenarioGroup> groups;
-        std::vector<ScenarioOrder> orders; // in file order, ticks never decrease
+        std::vector<ScenarioOrder> orders;  // in file order, ticks never decrease
+        std::vector<ScenarioExpect> expect; // in file order
+        ScenarioChecks checks;
+        bool slow = false;    // runs longer than about a second: the evaluator tags it [slow]
+        std::string knownBug; // non-empty: the scenario reproduces this open bug
     };
 
     struct ScenarioResult {
