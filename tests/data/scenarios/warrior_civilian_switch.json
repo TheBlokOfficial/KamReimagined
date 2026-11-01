@@ -1,0 +1,39 @@
+﻿{
+  "format": 1,
+  "description": "A militia fights an enemy serf from (7,3); an enemy sword fighter arrives next to him at tick 40. Original (combat-warrior.md Q4): a melee unit fighting a civilian never changes opponent, the warrior hits him unanswered. Deviation #20 (docs/design/deviations.md) is ACCEPTED: every 6 ticks the militia looks for a warrior in range and switches to him, so the serf is left alone. The serf has HP 2 and is hit from behind (x5, certain hit, combat-fight.md sek. 6), so without the switch he dies at the second blow, tick 52-56 (measured, seeds 1-8); with the switch the militia leaves him by tick ~46 (the guard stands next to him from tick 40, measured) and the serf lives as long as the militia fights the guard: a sword fighter needs 3 hits at 55% per blow, ~60-70 ticks, so the serf is alive during ticks 58-90 (a blow cycle is ~10 ticks, measured).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 1, "at": [8, 4] } ],
+  "groups": [
+    { "id": "militia", "type": "militia", "owner": 0, "at": [4, 4], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "guard", "type": "sword_fighter", "owner": 1, "at": [8, 6], "count": 1, "columns": 1, "facing": "N" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "militia", "attackUnit": "serf" },
+    { "tick": 14, "group": "guard", "attackUnit": "militia" }
+  ],
+  "expect": [
+    { "by": 46, "group": "guard", "inside": [6, 2, 8, 4] },
+    { "during": [58, 90], "unit": "serf", "alive": true }
+  ],
+  "knownBug": "Deviation #20 (ADR-0011 pkt 16, accepted): sim has no switchFromCivilian, a melee unit fighting a civilian never changes opponent; serf dies at tick ~54 (alive at 50, dead at 58) with the guard adjacent from tick 40"
+}
+

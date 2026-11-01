@@ -1,0 +1,40 @@
+﻿{
+  "format": 1,
+  "description": "Nine pikemen against nine scouts (mounted) on open grass, both groups ordered to attack (combat-fight.md sek. 6, 12). Against a mounted target the pikeman adds AttackHorse: (35 + 80) div 2 = 57, 58/101 = 57.4% per blow on a scout (Def 2, 4 HP), so ~7 blows per kill; a scout hits a pikeman (Def 3, 3 HP) with 35 div 3 = 11, 12/101 = 11.9%, so ~25 blows per kill. The pikemen win clearly. A blow cycle is ~10-13 ticks, a duel ~90 ticks, the slowest of nine about twice that, plus ~60 ticks of approach: the scouts are all dead by tick 600 (measured: ~300). At least 3 pikemen survive (measured 6; a pikeman falls to 3 hits at 11.9% per blow, and duels break up so several scouts can hit one pikeman).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "west", "type": "pikeman", "owner": 0, "at": [4, 7], "count": 9, "columns": 3, "facing": "E" },
+    { "id": "east", "type": "scout", "owner": 1, "at": [16, 7], "count": 9, "columns": 3, "facing": "W" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "west", "attackUnit": "east" },
+    { "tick": 0, "group": "east", "attackUnit": "west" }
+  ],
+  "expect": [
+    { "during": [0, 20], "group": "east", "alive": 9 },
+    { "by": 600, "group": "east", "alive": 0 },
+    { "at": 700, "group": "west", "aliveMin": 3, "orderDone": true }
+  ]
+}
