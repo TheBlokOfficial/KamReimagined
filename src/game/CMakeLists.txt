@@ -21,4 +21,5 @@ kr_add_module(game
         src/terrain_editor.cpp
         src/unit_pick.cpp
         src/projectile_sprites.cpp
-        src/unit_sprites.cpp)
+        src/unit_sprites.cpp
+        src/world_assembly.cpp)

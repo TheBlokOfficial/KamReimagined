@@ -1,0 +1,125 @@
+#include <kr/data/combat_rules.hpp>
+#include <kr/data/movement_rules.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/game/world_assembly.hpp>
+#include <kr/sim/passability.hpp>
+
+#include <cstdio>
+#include <string>
+#include <utility>
+
+namespace kr::game {
+
+    namespace {
+
+        // The binary readers say what went wrong in `message` (when they have more to say than the code).
+        template <typename Result>
+        std::string datFailure(const std::filesystem::path& path, const Result& result) {
+            return "cannot load '" + path.string() +
+                   "': " + (result.message.empty() ? std::string(toString(result.error)) : result.message);
+        }
+
+    }
+
+    SimDataResult loadSimData(const std::filesystem::path& dataDir, const std::filesystem::path& kamDir) {
+        SimDataResult out;
+        SimData data;
+
+        const auto kindsPath = dataDir / "terrain" / "terrain_kinds.json";
+        auto kinds = data::readTerrainKinds(kindsPath);
+        if (!kinds.ok()) {
+            out.error = kinds.error.toString();
+            return out;
+        }
+        data.terrainKinds = std::move(kinds.table);
+
+        const auto elementsPath = kamDir / "data" / "defines" / "mapelem.dat";
+        auto elements = data::readMapElements(elementsPath);
+        if (!elements.ok()) {
+            out.error = datFailure(elementsPath, elements);
+            return out;
+        }
+        data.mapElements = elements.elements;
+
+        const auto houseTypesPath = dataDir / "houses" / "houses.json";
+        auto houseTypes = data::readHouseTypes(houseTypesPath);
+        if (!houseTypes.ok()) {
+            out.error = houseTypes.error.toString();
+            return out;
+        }
+        data.houseTypes = std::move(houseTypes.table);
+
+        const auto houseDatPath = kamDir / "data" / "defines" / "houses.dat";
+        auto houseDat = data::readHouseDat(houseDatPath);
+        if (!houseDat.ok()) {
+            out.error = datFailure(houseDatPath, houseDat);
+            return out;
+        }
+        data.houseDat = std::move(houseDat.file);
+
+        const auto movementPath = dataDir / "units" / "movement.json";
+        const auto movement = data::readMovementRules(movementPath);
+        if (!movement.ok()) {
+            out.error = movement.error.toString();
+            return out;
+        }
+        const data::MovementRules& rules = movement.rules;
+
+        const auto typesPath = dataDir / "units" / "units.json";
+        auto types = data::readUnitTypes(typesPath);
+        if (!types.ok()) {
+            out.error = types.error.toString();
+            return out;
+        }
+        const auto unitDatPath = kamDir / "data" / "defines" / "unit.dat";
+        auto unitDat = data::readUnitDat(unitDatPath);
+        if (!unitDat.ok()) {
+            out.error = datFailure(unitDatPath, unitDat);
+            return out;
+        }
+        data.unitDat = std::move(unitDat.file);
+        out.warnings = data::applyStatPatches(types.table, data.unitDat);
+
+        data.unitDefinitions = sim::makeUnitDefinitions(types.table, data.unitDat, rules.speed);
+        sim::UnitDefinitions& units = data.unitDefinitions;
+        units.animal = rules.animal;
+        units.pathCost = rules.pathCost;
+        units.walk = rules.walk;
+        units.group = rules.group;
+        units.interaction = rules.interaction;
+        units.outOfTheWay = rules.outOfTheWay;
+        units.jam = rules.jam;
+
+        const auto combatPath = dataDir / "units" / "combat.json";
+        const auto combat = data::readCombatRules(combatPath, types.table);
+        if (!combat.ok()) {
+            out.error = combat.error.toString();
+            return out;
+        }
+        units.combat = combat.rules;
+        auto health = data::houseMaxHealthTable(data.houseTypes, data.houseDat,
+                                                combat.rules.houseAttack.healthPerResource);
+        if (!health.ok()) {
+            out.error = health.error;
+            return out;
+        }
+        units.houseMaxHealth = std::move(health.maxHealth);
+
+        out.data = std::move(data);
+        return out;
+    }
+
+    sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed) {
+        sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
+                         sim::PassabilityRules(data.terrainKinds, data.mapElements));
+        const PopulateFailures failures = populateWorld(world, map);
+        if (failures != PopulateFailures{}) {
+            std::fprintf(stderr,
+                         "warning: %zu houses, %zu units and %zu groups were not inserted, %zu group "
+                         "orders not given\n",
+                         failures.houses, failures.units, failures.groups, failures.groupOrders);
+        }
+        return world;
+    }
+
+}
