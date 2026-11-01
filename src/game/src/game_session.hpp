@@ -6,6 +6,7 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/fixed_step_loop.hpp>
+#include <kr/game/scenario.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/render/terrain_picking.hpp>
@@ -26,17 +27,22 @@ namespace kr::game {
     // knows nothing of the window or of how input arrives; commands come in through advance().
     class GameSession {
     public:
-        // The command the player's input yields for one tick, if any.
-        using TickCommandSource = std::function<std::optional<sim::Command>()>;
+        // Called before every tick, after the scenario's due orders: where the player's input queues what it
+        // yields for that tick (a held terrain edit). One seam for the scenario script and the player, so the
+        // player can give orders next to the script.
+        using BeforeTick = std::function<void(sim::World&)>;
 
         GameSession(render::TerrainRenderer terrainRenderer, std::optional<render::WorldSpriteLayer> sprites,
                     const ApplicationOptions& options, sim::World world, render::SavedTerrainLook look,
                     data::UnitDatFile unitDat);
 
-        // Runs the ticks that `elapsedNs` of real time adds up to, asking `commandForTick` before each. True
+        // Runs a scenario's script alongside the match: before each tick its orders due at that tick are
+        // queued by issueDueOrders(). Call before the first advance().
+        void setScenario(std::vector<data::ScenarioOrder> orders, ScenarioIds ids);
+
+        // Runs the ticks that `elapsedNs` of real time adds up to, calling `beforeTick` before each. True
         // when one of them changed the terrain's heights. `speed` is the game speed multiplier (x1, x3, ...).
-        [[nodiscard]] bool advance(std::int64_t elapsedNs, int speed,
-                                   const TickCommandSource& commandForTick);
+        [[nodiscard]] bool advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick);
 
         // Gives `command` to the world as issued by `hand`, for the player's actions right after they happen
         // (ADR-0010 pkt 2); it runs at the end of the next tick.
@@ -69,7 +75,7 @@ namespace kr::game {
 
     private:
         // True when the tick changed the terrain's heights.
-        [[nodiscard]] bool simulateTick(const TickCommandSource& commandForTick);
+        [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick);
 
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
                               sim::EntityId<sim::Group> selectedGroup);
@@ -80,6 +86,10 @@ namespace kr::game {
         // is static between ticks.
         float m_alpha = 0.0F;
         sim::World m_world;
+        // The scenario's script, scenario data and not world state; empty orders for a match without one.
+        std::vector<data::ScenarioOrder> m_scenarioOrders;
+        ScenarioIds m_scenarioIds;
+        std::size_t m_scenarioCursor = 0;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;
         render::TerrainRenderer m_terrainRenderer;

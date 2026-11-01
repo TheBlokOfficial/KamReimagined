@@ -17,21 +17,26 @@ namespace kr::game {
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
     }
 
-    bool GameSession::advance(std::int64_t elapsedNs, int speed, const TickCommandSource& commandForTick) {
+    void GameSession::setScenario(std::vector<data::ScenarioOrder> orders, ScenarioIds ids) {
+        m_scenarioOrders = std::move(orders);
+        m_scenarioIds = std::move(ids);
+        m_scenarioCursor = firstDueOrder(m_scenarioOrders, static_cast<std::uint32_t>(m_world.tickCount()));
+    }
+
+    bool GameSession::advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick) {
         const FrameSteps steps = m_loop.advance(elapsedNs, speed);
         m_alpha = steps.alpha;
         bool heightChanged = false;
         m_frameEvents.clear();
         for (int i = 0; i < steps.ticks; ++i) {
-            heightChanged = simulateTick(commandForTick) || heightChanged;
+            heightChanged = simulateTick(beforeTick) || heightChanged;
         }
         return heightChanged;
     }
 
-    bool GameSession::simulateTick(const TickCommandSource& commandForTick) {
-        if (const auto command = commandForTick()) {
-            m_world.enqueue(*command);
-        }
+    bool GameSession::simulateTick(const BeforeTick& beforeTick) {
+        issueDueOrders(m_world, m_scenarioOrders, m_scenarioIds, m_scenarioCursor);
+        beforeTick(m_world);
         m_world.tick();
         const std::span<const sim::WorldEvent> events = m_world.lastEvents();
         m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
