@@ -216,6 +216,8 @@ którym wpis może jeszcze zostać rozstrzygnięty.
 | `onSlots` | `true` / `false` | każdy żywy członek stoi na swoim slocie szyku (kafel rozkazu oddziału + przesunięcie slotu), nie jest w kroku, nie ma zadania i patrzy w kierunku oddziału; `false`: żaden nie spełnia wszystkiego naraz |
 | `inside` | `[x0, y0, x1, y1]` | kafel każdego żywego członka leży w prostokącie; brzegi włącznie, `x0 <= x1`, `y0 <= y1` |
 | `distance` | obiekt, patrz niżej | odległość każdego żywego członka od celu leży w przedziale |
+| `movedSince` | liczba ticków `t` | każdy żywy członek zmienił kafel co najmniej raz po ticku `t`; ruch śledzony od ticku `t` (kafel z obserwacji w `t` jest punktem wyjścia, członek, który dołączył później, liczy się od pierwszej obserwacji); `t` nie później niż ostatni tick wpisu; przed tickiem `t` warunek nie zachodzi; oddział bez żywych członków spełnia go trywialnie. Użycie: „każdy żołnierz rusza w ciągu N ticków od rozkazu”, czyli `"by": t+N, "movedSince": t` dla rozkazu z `tick: t` |
+| `projectilesMin` | liczba 1–65535 | w locie jest co najmniej tyle pocisków wystrzelonych przez członków oddziału, także tych, którzy już nie żyją; członkowie są zapamiętywani od pierwszej obserwacji wpisu, więc pocisk strzelca martwego przed nią się nie liczy |
 
 `distance`: dokładnie jeden cel, `"house": "<id>"` albo `"tile": [x, y]`, oraz `min100`, `max100` albo oba.
 
@@ -243,6 +245,12 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, więc `onTile` i `inside
 |---|---|---|
 | `destroyed` | `true` / `false` | dom już nie istnieje (`true`) albo stoi (`false`) |
 | `damageAtLeast` | liczba ≥ 0 | uszkodzenia domu `>= n`; zniszczony dom jest błędem |
+| `damageAtMost` | liczba ≥ 0 | uszkodzenia domu `<= n`; zniszczony dom jest błędem; razem z `damageAtLeast` musi być `damageAtLeast <= damageAtMost` |
+
+**Pułapka: `by` z `orderDone: true`.** Rozkaz z `tick: t` działa dopiero w ticku `t+1`, a w ticku 0 oddział nie ma
+jeszcze żadnego rozkazu, więc `{ "by": N, "group": …, "orderDone": true }` zalicza się już w ticku 0, zanim rozkaz
+zostanie zastosowany. Używaj `at` albo `during`, terminu `by` liczonego po rozkazie, albo łącz `orderDone` z innym
+warunkiem (np. `inside`, `onSlots`).
 
 Słownik rośnie z potrzebami scenariuszy; każdy nowy warunek dostaje wiersz w tym README.
 

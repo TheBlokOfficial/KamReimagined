@@ -56,9 +56,43 @@ namespace kr::game {
                 tile, sim::houseCells(world.houseTypes().types[house->type].plan, {house->x, house->y}));
         }
 
+        // Updates the memory of one entry whose subject is a group; called at every observation.
+        void trackGroup(const sim::World& world, const ScenarioIds& ids, const data::ScenarioExpect& entry,
+                        ScenarioTrack& track) {
+            if (entry.subject != data::ScenarioSubjectKind::Group ||
+                (!entry.group.movedSince && !entry.group.projectilesMin)) {
+                return;
+            }
+            const auto found = ids.find(entry.id);
+            const auto* id =
+                found == ids.end() ? nullptr : std::get_if<sim::EntityId<sim::Group>>(&found->second);
+            const sim::Group* group = id != nullptr ? world.groups().get(*id) : nullptr;
+            if (group == nullptr) {
+                return;
+            }
+            const bool moves = entry.group.movedSince && world.tickCount() >= *entry.group.movedSince;
+            for (const sim::EntityId<sim::Unit> member : group->members) {
+                if (entry.group.projectilesMin &&
+                    std::ranges::find(track.shooters, member) == track.shooters.end()) {
+                    track.shooters.push_back(member);
+                }
+                const sim::Unit* unit = moves ? livingUnit(world, member) : nullptr;
+                if (unit == nullptr) {
+                    continue;
+                }
+                const auto mover = std::ranges::find(track.movers, member, &ScenarioTrack::Mover::unit);
+                if (mover == track.movers.end()) {
+                    track.movers.push_back({member, unit->tile, false});
+                } else if (unit->tile != mover->start) {
+                    mover->moved = true;
+                }
+            }
+        }
+
         // The failures of a group's conditions, empty when they hold.
         std::string checkGroup(const sim::World& world, const ScenarioIds& ids, const std::string& name,
-                               sim::EntityId<sim::Group> id, const data::ScenarioGroupExpect& want) {
+                               sim::EntityId<sim::Group> id, const data::ScenarioGroupExpect& want,
+                               const ScenarioTrack& track) {
             std::string out;
             const std::string subject = "group " + name + " ";
             const sim::Group* group = world.groups().get(id);
@@ -135,6 +169,37 @@ namespace kr::game {
                     }
                 }
             }
+            if (want.movedSince) {
+                const std::string since = "movedSince " + std::to_string(*want.movedSince);
+                if (world.tickCount() < *want.movedSince) {
+                    add(out, subject + since + ": tracking starts at that tick");
+                }
+                for (const auto& [slot, unit] : living) {
+                    if (world.tickCount() < *want.movedSince) {
+                        break;
+                    }
+                    const auto mover =
+                        std::ranges::find(track.movers, group->members[slot], &ScenarioTrack::Mover::unit);
+                    if (mover != track.movers.end() && mover->moved) {
+                        continue;
+                    }
+                    add(out, subject + "member " + std::to_string(slot) + " at " + tileText(unit->tile) +
+                                 " has not changed tile since tick " + std::to_string(*want.movedSince));
+                }
+            }
+            if (want.projectilesMin) {
+                std::size_t flying = 0;
+                world.projectiles().forEachAlive(
+                    [&](sim::EntityId<sim::Projectile>, const sim::Projectile& projectile) {
+                        if (std::ranges::find(track.shooters, projectile.shooter) != track.shooters.end()) {
+                            ++flying;
+                        }
+                    });
+                if (flying < *want.projectilesMin) {
+                    add(out, subject + "projectiles in flight = " + std::to_string(flying) +
+                                 ", expected at least " + std::to_string(*want.projectilesMin));
+                }
+            }
             return out;
         }
 
@@ -173,21 +238,29 @@ namespace kr::game {
                 add(out, subject + "destroyed = " + (house == nullptr ? "true" : "false") + ", expected " +
                              (*want.destroyed ? "true" : "false"));
             }
-            if (want.damageAtLeast) {
+            const auto damage = [&](const char* what, std::int32_t bound, bool broken) {
                 if (house == nullptr) {
-                    add(out, subject + "is destroyed, damage unknown, expected at least " +
-                                 std::to_string(*want.damageAtLeast));
-                } else if (house->damage < *want.damageAtLeast) {
-                    add(out, subject + "damage = " + std::to_string(house->damage) + ", expected at least " +
-                                 std::to_string(*want.damageAtLeast));
+                    add(out,
+                        subject + "is destroyed, damage unknown, expected " + what + std::to_string(bound));
+                } else if (broken) {
+                    add(out, subject + "damage = " + std::to_string(house->damage) + ", expected " + what +
+                                 std::to_string(bound));
                 }
+            };
+            if (want.damageAtLeast) {
+                damage("at least ", *want.damageAtLeast,
+                       house != nullptr && house->damage < *want.damageAtLeast);
+            }
+            if (want.damageAtMost) {
+                damage("at most ", *want.damageAtMost,
+                       house != nullptr && house->damage > *want.damageAtMost);
             }
             return out;
         }
 
         // The failures of one entry at the world's current tick, empty when it holds.
-        std::string check(const sim::World& world, const ScenarioIds& ids,
-                          const data::ScenarioExpect& entry) {
+        std::string check(const sim::World& world, const ScenarioIds& ids, const data::ScenarioExpect& entry,
+                          const ScenarioTrack& track) {
             const auto found = ids.find(entry.id);
             if (found == ids.end()) {
                 return "no scenario id '" + entry.id + "'";
@@ -195,7 +268,7 @@ namespace kr::game {
             switch (entry.subject) {
             case data::ScenarioSubjectKind::Group:
                 if (const auto* id = std::get_if<sim::EntityId<sim::Group>>(&found->second)) {
-                    return checkGroup(world, ids, entry.id, *id, entry.group);
+                    return checkGroup(world, ids, entry.id, *id, entry.group, track);
                 }
                 break;
             case data::ScenarioSubjectKind::Unit:
@@ -227,7 +300,8 @@ namespace kr::game {
     }
 
     ScenarioEvaluator::ScenarioEvaluator(std::span<const data::ScenarioExpect> expect, const ScenarioIds& ids)
-        : m_expect(expect), m_ids(ids), m_state(expect.size(), State::Pending), m_undecided(expect.size()) {
+        : m_expect(expect), m_ids(ids), m_state(expect.size(), State::Pending), m_track(expect.size()),
+          m_undecided(expect.size()) {
         for (const data::ScenarioExpect& entry : expect) {
             m_lastTick = std::max(m_lastTick, entry.lastTick);
         }
@@ -252,6 +326,7 @@ namespace kr::game {
                 m_state[i] = State::Satisfied;
                 --m_undecided;
             };
+            trackGroup(world, m_ids, entry, m_track[i]);
             // A deadline is watched from the start; the other kinds wait for their first tick.
             if (now < entry.tick && entry.time != data::ScenarioTimeKind::By) {
                 continue;
@@ -260,7 +335,7 @@ namespace kr::game {
                 fail("the entry was not observed in its ticks");
                 continue;
             }
-            const std::string text = check(world, m_ids, entry);
+            const std::string text = check(world, m_ids, entry, m_track[i]);
             switch (entry.time) {
             case data::ScenarioTimeKind::At:
                 if (text.empty()) {

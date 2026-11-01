@@ -117,8 +117,9 @@ namespace {
       "distance": { "house": "barracks", "min100": 100, "max100": 800 } },
     { "during": [10, 20], "unit": "serf1", "alive": true, "onTile": [2, 2] },
     { "at": 60, "unit": "serf1", "alive": false, "inside": [1, 1, 3, 3] },
-    { "by": 70, "house": "barracks", "destroyed": true, "damageAtLeast": 40 },
-    { "at": 1, "group": "west", "alive": 0, "distance": { "tile": [3, 4], "max100": 250 } }
+    { "by": 70, "house": "barracks", "destroyed": true, "damageAtLeast": 40, "damageAtMost": 90 },
+    { "at": 1, "group": "west", "alive": 0, "distance": { "tile": [3, 4], "max100": 250 } },
+    { "by": 30, "group": "west", "movedSince": 10, "projectilesMin": 2 }
   ],
   "orders": [)");
     }
@@ -144,7 +145,7 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(s.checks.stallTicks == 300);
     CHECK(s.checks.stall);
 
-    REQUIRE(s.expect.size() == 6);
+    REQUIRE(s.expect.size() == 7);
     const auto& at = s.expect[0];
     CHECK(at.time == ScenarioTimeKind::At);
     CHECK(at.tick == 5);
@@ -185,6 +186,11 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(house.subject == ScenarioSubjectKind::House);
     CHECK(house.house.destroyed == true);
     CHECK(house.house.damageAtLeast == 40);
+    CHECK(house.house.damageAtMost == 90);
+
+    CHECK(s.expect[6].group.movedSince == 10);
+    CHECK(s.expect[6].group.projectilesMin == 2);
+    CHECK_FALSE(s.expect[0].group.movedSince);
 
     const auto& tile = s.expect[5].group.distance;
     REQUIRE(tile);
@@ -219,8 +225,9 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
                           "expect[2].orderDone: is not a condition of a unit");
     }
     SECTION("an entry without a condition") {
-        expectExpectError(R"({ "by": 70, "house": "barracks", "destroyed": true, "damageAtLeast": 40 })",
-                          R"({ "by": 70, "house": "barracks" })", "expect[4]: needs at least one condition");
+        expectExpectError(
+            R"({ "by": 70, "house": "barracks", "destroyed": true, "damageAtLeast": 40, "damageAtMost": 90 })",
+            R"({ "by": 70, "house": "barracks" })", "expect[4]: needs at least one condition");
     }
     SECTION("unknown id or an id of another kind") {
         expectExpectError(R"("unit": "serf1", "alive": true)", R"("unit": "ghost", "alive": true)",
@@ -242,6 +249,13 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
                           "expect[0].alive: is the exact count");
         expectExpectError(R"("tile": [3, 4], "max100": 250)", R"("tile": [3, 4])",
                           "expect[5].distance: needs min100, max100 or both");
+        expectExpectError(R"("damageAtMost": 90)", R"("damageAtMost": 30)",
+                          "expect[4].damageAtLeast: must not exceed damageAtMost");
+        expectExpectError(R"("movedSince": 10)", R"("movedSince": 31)",
+                          "expect[6].movedSince: must not be after the last tick");
+        expectExpectError(R"("projectilesMin": 2)", R"("projectilesMin": 0)", "expect[6].projectilesMin");
+        expectExpectError(R"("damageAtMost": 90)", R"("damageAtMost": 90, "movedSince": 1)",
+                          "expect[4].movedSince: is not a condition of a house");
     }
     SECTION("checks and flags") {
         expectExpectError(R"("stallTicks": 300)", R"("stallTicks": 0)", "checks.stallTicks");
