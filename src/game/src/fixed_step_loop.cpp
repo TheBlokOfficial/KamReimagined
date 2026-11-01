@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <limits>
 
 namespace kr::game {
 
@@ -19,8 +20,11 @@ namespace kr::game {
         assert(maxTicksPerFrame > 0);
     }
 
-    FrameSteps FixedStepLoop::advance(std::int64_t elapsedNs) noexcept {
-        elapsedNs = std::max<std::int64_t>(elapsedNs, 0);
+    FrameSteps FixedStepLoop::advance(std::int64_t elapsedNs, int speed) noexcept {
+        speed = std::max(speed, 1);
+        // Clamped before scaling so that an absurd elapsed time cannot overflow.
+        elapsedNs =
+            std::clamp<std::int64_t>(elapsedNs, 0, std::numeric_limits<std::int64_t>::max() / speed) * speed;
 
         // Split before adding so that even an absurd elapsed time cannot overflow: m_accumulatedNs <
         // m_tickNs.
@@ -29,7 +33,8 @@ namespace kr::game {
         m_accumulatedNs = remainder % m_tickNs;
 
         FrameSteps steps;
-        steps.ticks = static_cast<int>(std::min<std::int64_t>(dueTicks, m_maxTicksPerFrame));
+        steps.ticks =
+            static_cast<int>(std::min<std::int64_t>(dueTicks, std::int64_t{m_maxTicksPerFrame} * speed));
         steps.alpha =
             std::min(static_cast<float>(static_cast<double>(m_accumulatedNs) / static_cast<double>(m_tickNs)),
                      kMaxAlpha);

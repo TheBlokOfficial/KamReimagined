@@ -21,6 +21,7 @@
 #include <kr/data/unit_types.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/data_file_policy.hpp>
+#include <kr/game/game_speed.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/terrain_editor.hpp>
@@ -523,7 +524,14 @@ namespace kr::game {
                     m_input.update(input, static_cast<float>(elapsedNs) * 1.0e-9F,
                                    m_session.world().terrainView(), m_map, m_session,
                                    m_ui ? &m_ui->panel() : nullptr, screen);
-                    if (m_session.advance(elapsedNs, [this] { return m_input.commandForTick(); })) {
+                    // Only the game clock is scaled; the camera above keeps real time.
+                    for (const platform::Key key :
+                         {platform::Key::F5, platform::Key::F6, platform::Key::F7, platform::Key::F8}) {
+                        if (input.wasPressed(key)) {
+                            m_speed = nextSpeed(m_speed, key);
+                        }
+                    }
+                    if (m_session.advance(elapsedNs, m_speed, [this] { return m_input.commandForTick(); })) {
                         m_input.onTerrainHeightChanged(m_session.world().terrainView());
                     }
                     m_input.onEvents(m_session.world(), m_session.frameEvents());
@@ -621,6 +629,8 @@ namespace kr::game {
             std::optional<GameUi> m_ui; // empty: a UI file is missing, the world has the whole window
             MapRect m_map;              // the map view, set every frame
             GameInput m_input;
+            int m_speed =
+                kNormalSpeed; // game speed multiplier, x1 at every start; the speed indicator reads it
         };
 
     }

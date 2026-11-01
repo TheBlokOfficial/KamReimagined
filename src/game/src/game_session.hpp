@@ -34,8 +34,9 @@ namespace kr::game {
                     data::UnitDatFile unitDat);
 
         // Runs the ticks that `elapsedNs` of real time adds up to, asking `commandForTick` before each. True
-        // when one of them changed the terrain's heights.
-        [[nodiscard]] bool advance(std::int64_t elapsedNs, const TickCommandSource& commandForTick);
+        // when one of them changed the terrain's heights. `speed` is the game speed multiplier (x1, x3, ...).
+        [[nodiscard]] bool advance(std::int64_t elapsedNs, int speed,
+                                   const TickCommandSource& commandForTick);
 
         // Gives `command` to the world as issued by `hand`, for the player's actions right after they happen
         // (ADR-0010 pkt 2); it runs at the end of the next tick.

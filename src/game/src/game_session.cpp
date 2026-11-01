@@ -17,8 +17,8 @@ namespace kr::game {
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
     }
 
-    bool GameSession::advance(std::int64_t elapsedNs, const TickCommandSource& commandForTick) {
-        const FrameSteps steps = m_loop.advance(elapsedNs);
+    bool GameSession::advance(std::int64_t elapsedNs, int speed, const TickCommandSource& commandForTick) {
+        const FrameSteps steps = m_loop.advance(elapsedNs, speed);
         m_alpha = steps.alpha;
         bool heightChanged = false;
         m_frameEvents.clear();

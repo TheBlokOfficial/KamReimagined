@@ -31,6 +31,17 @@ TEST_CASE("FixedStepLoop defaults to 10 Hz ticks and a cap of 5", "[game][loop]"
     CHECK(loop.accumulatedNs() == 0);
 }
 
+TEST_CASE("FixedStepLoop scales time and the per-frame cap by the game speed", "[game][loop]") {
+    FixedStepLoop loop;
+
+    // x3: 100 ms of real time are 3 ticks of game time.
+    CHECK(loop.advance(100 * kMs, 3).ticks == 3);
+    // The limit is 5 ticks x speed = 15; the rest of a 2 s stall is dropped, not owed.
+    CHECK(loop.advance(2000 * kMs, 3).ticks == 15);
+    CHECK(loop.accumulatedNs() == 0);
+    CHECK(loop.advance(0, 3).ticks == 0);
+}
+
 TEST_CASE("FixedStepLoop runs a tick each time a full tick length has accumulated", "[game][loop]") {
     FixedStepLoop loop;
 
