@@ -36,7 +36,7 @@ w grze, w tempie x1–x10 jak w Remake'u (F5–F8). Specyfikacja elementów E1�
    i `--hand` je nadpisują; wyklucza się z `--map` i opcjami generatora (E4).
 7. **Prędkość gry:** F5–F8 = x1, x3, x6, x10; klawisz bieżącej prędkości wraca do x1; start zawsze x1. Mnożnik
    (liczba całkowita) skaluje tylko czas podany pętli symulacji, nie kamery ani wejścia. Limit 0,5 s czasu gry na
-   klatkę (5 ticków × mnożnik), nadwyżka przepada ([#32](../design/deviations.md), do decyzji użytkownika). Symulacja
+   klatkę (5 ticków × mnożnik), nadwyżka przepada ([#32](../design/deviations.md), przyjęte przez użytkownika). Symulacja
    nie zna prędkości (E5).
 8. **Wskaźnik prędkości:** zegar GUI.rxx 556–571 i etykiety `x3` oraz `mm:ss` jak w Remake'u, widoczne przy
    prędkości ≠ x1 (E6).
