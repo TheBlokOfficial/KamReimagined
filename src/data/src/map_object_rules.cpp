@@ -79,6 +79,38 @@ namespace kr::data {
                    readStages(fields, "corn", out.corn, error) && readStages(fields, "wine", out.wine, error);
         }
 
+        bool readTreeObject(const JsonValue& entry, std::string_view key, std::uint8_t& out,
+                            JsonError& error) {
+            JsonValue value;
+            return requireMember(entry, key, value, error) &&
+                   readInteger(value, inQuotes(key), out, error, std::uint8_t{0}, std::uint8_t{254});
+        }
+
+        bool readTrees(const JsonValue& root, std::vector<TreeSpecies>& out, JsonError& error) {
+            const JsonValue list = root.find("trees");
+            std::vector<JsonValue> entries;
+            if (!list.valid()) {
+                return true;
+            }
+            if (!readArray(list, "'trees'", entries, error)) {
+                return false;
+            }
+            for (const JsonValue& entry : entries) {
+                TreeSpecies& species = out.emplace_back();
+                if (!expectObject(entry, "a tree species", error) ||
+                    !checkKeys(entry, {"age1", "age2", "age3", "full", "fall", "stump"}, error) ||
+                    !readTreeObject(entry, "age1", species.age1, error) ||
+                    !readTreeObject(entry, "age2", species.age2, error) ||
+                    !readTreeObject(entry, "age3", species.age3, error) ||
+                    !readTreeObject(entry, "full", species.full, error) ||
+                    !readTreeObject(entry, "fall", species.fall, error) ||
+                    !readTreeObject(entry, "stump", species.stump, error)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         MapObjectRulesResult failure(JsonError error) {
             MapObjectRulesResult result;
             result.error = std::move(error);
@@ -97,10 +129,11 @@ namespace kr::data {
         JsonValue objectsValue;
         std::vector<JsonValue> entries;
         MapObjectRulesResult result;
-        if (!expectObject(root, "the file", error) || !checkKeys(root, {"objects", "fields"}, error) ||
+        if (!expectObject(root, "the file", error) ||
+            !checkKeys(root, {"objects", "fields", "trees"}, error) ||
             !requireMember(root, "objects", objectsValue, error) ||
             !readArray(objectsValue, "'objects'", entries, error) ||
-            !readFields(root, result.table.fields, error)) {
+            !readFields(root, result.table.fields, error) || !readTrees(root, result.table.trees, error)) {
             return failure(std::move(error));
         }
 

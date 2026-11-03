@@ -77,5 +77,20 @@
       {"tile": 55, "object": 56},
       {"tile": 55, "object": 57}
     ]
-  }
+  },
+  "trees": [
+    {"age1": 88, "age2": 89, "age3": 90, "full": 90, "fall": 91, "stump": 37},
+    {"age1": 97, "age2": 98, "age3": 99, "full": 100, "fall": 101, "stump": 41},
+    {"age1": 102, "age2": 103, "age3": 104, "full": 105, "fall": 106, "stump": 45},
+    {"age1": 107, "age2": 108, "age3": 109, "full": 110, "fall": 111, "stump": 41},
+    {"age1": 112, "age2": 113, "age3": 114, "full": 114, "fall": 115, "stump": 25},
+    {"age1": 116, "age2": 117, "age3": 118, "full": 119, "fall": 120, "stump": 25},
+    {"age1": 92, "age2": 93, "age3": 94, "full": 95, "fall": 96, "stump": 49},
+    {"age1": 121, "age2": 122, "age3": 123, "full": 124, "fall": 125, "stump": 64},
+    {"age1": 149, "age2": 150, "age3": 151, "full": 151, "fall": 152, "stump": 29},
+    {"age1": 153, "age2": 154, "age3": 155, "full": 155, "fall": 156, "stump": 29},
+    {"age1": 157, "age2": 158, "age3": 159, "full": 160, "fall": 161, "stump": 33},
+    {"age1": 162, "age2": 163, "age3": 164, "full": 165, "fall": 166, "stump": 33},
+    {"age1": 167, "age2": 168, "age3": 169, "full": 170, "fall": 171, "stump": 33}
+  ]
 }

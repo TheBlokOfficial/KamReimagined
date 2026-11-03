@@ -17,9 +17,11 @@ namespace kr::data {
     // File format, one object per line; objects that are not listed keep every default:
     //   {"objects": [{"id": 0, "killByRoad": "nwCorner"}, ...],
     //    "fields": {"corn": [{"tile": 62, "object": "keep"}, {"tile": 59}, {"tile": 60, "object": 58}, ...],
-    //               "wine": [...]}}
+    //               "wine": [...]},
+    //    "trees": [{"age1": 88, "age2": 89, "age3": 90, "full": 90, "fall": 91, "stump": 37}, ...]}
     // Each id appears at most once. New per-object rules become new optional keys of an entry. "fields" is
-    // optional; a field type without stages makes field commands change nothing.
+    // optional; a field type without stages makes field commands change nothing. "trees" is optional; every
+    // species names all six objects (ids 0..254).
 
     // When a road laid on the map removes the object (KaM Remake TKMKillByRoad, sprites-mapelem.md §6).
     enum class KillByRoad : std::uint8_t {
@@ -50,9 +52,23 @@ namespace kr::data {
         std::vector<FieldStage> wine;
     };
 
+    // The objects of one tree species through its life (KaM Remake CHOPABLE_TREES row,
+    // sprites-mapelem.md §3.1). Age3 and full may be the same object.
+    struct TreeSpecies {
+        std::uint8_t age1 = 255; // the sapling
+        std::uint8_t age2 = 255;
+        std::uint8_t age3 = 255;
+        std::uint8_t full = 255; // the woodcutter fells only this one
+        std::uint8_t fall = 255; // the falling animation, drawn over the stump
+        std::uint8_t stump = 255;
+
+        friend bool operator==(const TreeSpecies&, const TreeSpecies&) = default;
+    };
+
     struct MapObjectRuleTable {
         std::array<MapObjectRules, 256> objects{}; // indexed by object id
         FieldStages fields;
+        std::vector<TreeSpecies> trees; // indexed by species; the order of the KaM Remake rows
 
         [[nodiscard]] const MapObjectRules& at(std::uint8_t id) const noexcept { return objects[id]; }
     };
