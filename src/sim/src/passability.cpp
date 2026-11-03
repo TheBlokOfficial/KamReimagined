@@ -123,6 +123,9 @@ namespace kr::sim {
         PassabilityMask mask = 0;
         if (open && gentle && tileHas(tile, base, kKindWalkable, true, rules)) {
             mask = static_cast<PassabilityMask>(mask | passabilityBit(Passability::Walk));
+            if (tile.overlay == TileOverlay::Road) {
+                mask = static_cast<PassabilityMask>(mask | passabilityBit(Passability::WalkRoad));
+            }
         }
         if (open && gentle && !tile.cropField && tileHas(tile, base, kKindSoil, false, rules)) {
             mask = static_cast<PassabilityMask>(mask | passabilityBit(Passability::Wolf));

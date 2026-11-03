@@ -108,6 +108,15 @@ namespace kr::sim {
         Waiting, // blocked long: others may force an exchange with it
     };
 
+    // Where a walk's routes may go (ADR-0015 pkt 11, economy-g1-logistics.md §8). The task chooses it, not
+    // the unit type. A road mode whose goal target has no road network walks Free (R3). Saved, so values are
+    // only ever appended.
+    enum class RouteMode : std::uint8_t {
+        Free,       // the type's own passability: soldiers, animals, groups, a civilian on foot (R2)
+        Road,       // road tiles of the target's network only (R1); no route from off that network
+        RoadLeadIn, // off the target's network, first on foot to its tile of lowest A* f, then by road (R4)
+    };
+
     // Walking a given route node by node (KaM Remake TKMUnitActionWalkTo, ADR-0009 pkt 2, 3).
     struct WalkAction {
         // Bound for the saved route; a route crosses at most a few largest maps.
@@ -155,6 +164,7 @@ namespace kr::sim {
         // routeIndex of the last side step (row 7): one taken less than 2 nodes ago leaves only the tiles
         // next to the node after next (KaM Remake fLastSideStepNodePos).
         std::int32_t lastSideStep = kNoSideStep;
+        RouteMode mode = RouteMode::Free; // kept by every new route on the way
 
         // The step at routeIndex has started: the wait on the node is over. The status stays, as in KaM
         // Remake: only an exchange and a new walk reset it, so a Waiting walker that waits without counting
@@ -180,7 +190,9 @@ namespace kr::sim {
             ar.value(self.status);
             ar.value(self.flags);
             ar.value(self.lastSideStep);
+            ar.value(self.mode);
             if constexpr (Ar::kLoading) {
+                ar.check(self.mode <= RouteMode::RoadLeadIn);
                 ar.check(self.distance100 >= kNoGoal && self.distance100 <= kMaxDistance100);
                 ar.check(self.distance100 == kNoGoal || targetInBounds(self.target));
                 ar.check(self.house.empty() || self.distance100 != kNoGoal);

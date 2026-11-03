@@ -55,13 +55,22 @@ namespace kr::sim {
         return true;
     }
 
-    bool World::walkUnitTo(EntityId<Unit> id, RouteGoal goal) {
-        return goal.house.count == 0 && startWalkTo(id, goal, {});
+    bool World::walkUnitTo(EntityId<Unit> id, RouteGoal goal, RouteMode mode) {
+        return goal.house.count == 0 && startWalkTo(id, goal, {}, mode);
     }
 
-    bool World::walkUnitTo(EntityId<Unit> id, EntityId<House> house, std::int32_t distance100) {
+    bool World::walkUnitTo(EntityId<Unit> id, EntityId<House> house, std::int32_t distance100,
+                           RouteMode mode) {
         const std::optional<RouteGoal> goal = houseGoal(house, distance100);
-        return goal && startWalkTo(id, *goal, house);
+        return goal && startWalkTo(id, *goal, house, mode);
+    }
+
+    bool World::roadConnected(TilePos a, TilePos b) const noexcept {
+        if (!m_terrain.containsTile(a.x, a.y) || !m_terrain.containsTile(b.x, b.y)) {
+            return false;
+        }
+        const AreaId area = m_passability.walkConnectAt(a.x, a.y, Passability::WalkRoad);
+        return area != kNoArea && area == m_passability.walkConnectAt(b.x, b.y, Passability::WalkRoad);
     }
 
     // The band is planned once and walked as a plain tile goal, so the walk keeps no lower bound: its end
@@ -97,13 +106,13 @@ namespace kr::sim {
                          .house = houseCells(m_houseTypes.types[house->type].plan, position)};
     }
 
-    bool World::startWalkTo(EntityId<Unit> id, const RouteGoal& goal, EntityId<House> house) {
+    bool World::startWalkTo(EntityId<Unit> id, const RouteGoal& goal, EntityId<House> house, RouteMode mode) {
         Unit* unit = m_units.get(id);
         if (unit == nullptr || !m_units.isAlive(id) || goal.distance100 < 0 ||
             goal.distance100 > WalkAction::kMaxDistance100 || !WalkAction::targetInBounds(goal.target)) {
             return false;
         }
-        std::optional<std::vector<std::uint8_t>> route = planRoute(*unit, unit->next, goal);
+        std::optional<std::vector<std::uint8_t>> route = planRoute(*unit, unit->next, goal, false, mode);
         if (!route) {
             return false;
         }
@@ -112,12 +121,13 @@ namespace kr::sim {
                                   .routeIndex = 0,
                                   .target = goal.target,
                                   .distance100 = goal.distance100,
-                                  .house = house};
+                                  .house = house,
+                                  .mode = mode};
         return true;
     }
 
     std::optional<std::vector<std::uint8_t>> World::planRoute(const Unit& unit, TilePos from, RouteGoal goal,
-                                                              bool avoidLocked) {
+                                                              bool avoidLocked, RouteMode mode) {
         std::vector<std::uint8_t> codes;
         // A band goal's start nearer than its lower bound meets the walk's test but still needs a route.
         if (walkGoalReached(from, goal) && (goal.minDistance100 == 0 || routeGoalReached(from, goal))) {
@@ -128,17 +138,41 @@ namespace kr::sim {
                             .units = m_units,
                             .costs = m_unitDefinitions.pathCost,
                             .tick = m_tick};
-        const std::optional<Route> route =
-            m_pathfinder.findRoute(view, {.from = from,
-                                          .goal = goal,
-                                          .passability = passabilityOf(unit.type),
-                                          .avoidLocked = avoidLocked,
-                                          .lane = laneMaskFor(unit),
-                                          .offLane = m_unitDefinitions.group.laneOffPenalty});
-        if (!route || route->steps.size() > WalkAction::kMaxRouteLength) {
+        RouteQuery query{.from = from,
+                         .goal = goal,
+                         .passability = passabilityOf(unit.type),
+                         .avoidLocked = avoidLocked,
+                         .lane = laneMaskFor(unit),
+                         .offLane = m_unitDefinitions.group.laneOffPenalty};
+        // R3: a target off any road network takes the whole route on foot.
+        const AreaId roadArea =
+            m_terrain.containsTile(goal.target.x, goal.target.y)
+                ? m_passability.walkConnectAt(goal.target.x, goal.target.y, Passability::WalkRoad)
+                : kNoArea;
+        if (mode != RouteMode::Free && roadArea != kNoArea) {
+            // R5: going around a busy unit may leave the road, at a cost (KaM Remake Route_MakeAvoid).
+            query.passability = avoidLocked ? Passability::Walk : Passability::WalkRoad;
+            query.offRoadCosts = avoidLocked;
+            if (mode == RouteMode::RoadLeadIn && !avoidLocked &&
+                m_passability.walkConnectAt(from.x, from.y, Passability::WalkRoad) != roadArea) {
+                RouteQuery leadIn = query;
+                leadIn.passability = Passability::Walk;
+                leadIn.toRoadArea = roadArea;
+                const std::optional<Route> lead = m_pathfinder.findRoute(view, leadIn);
+                if (!lead) {
+                    return std::nullopt;
+                }
+                for (const Direction direction : lead->steps) {
+                    codes.push_back(static_cast<std::uint8_t>(direction));
+                    query.from = neighbour(query.from, direction);
+                }
+            }
+        }
+        const std::optional<Route> route = m_pathfinder.findRoute(view, query);
+        if (!route || codes.size() + route->steps.size() > WalkAction::kMaxRouteLength) {
             return std::nullopt;
         }
-        codes.reserve(route->steps.size());
+        codes.reserve(codes.size() + route->steps.size());
         for (const Direction direction : route->steps) {
             codes.push_back(static_cast<std::uint8_t>(direction));
         }
@@ -151,7 +185,7 @@ namespace kr::sim {
         const RouteGoal goal{.target = walk.newTarget, .distance100 = walk.newDistance100};
         walk.newTarget = {};
         walk.newDistance100 = WalkAction::kNoGoal;
-        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, goal);
+        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, goal, false, walk.mode);
         if (!route) {
             return false;
         }

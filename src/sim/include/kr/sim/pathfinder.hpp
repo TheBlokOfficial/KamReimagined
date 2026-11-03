@@ -113,10 +113,16 @@ namespace kr::sim {
         // ADR-0012 pkt 10: a tile off the member's lane costs offLane more to enter; none without a lane.
         const LaneMask* lane = nullptr;
         std::int32_t offLane = 0;
+        // KaM Remake Route_MakeAvoid with best passability tpWalkRoad (R5): a tile without WalkRoad costs
+        // pathCost.offRoad more to enter.
+        bool offRoadCosts = false;
+        // KaM Remake Route_ReturnToWalkable (R4): not kNoArea, the route ends on the first tile taken of this
+        // WalkRoad area instead of a goal tile, still estimated towards the goal. Precondition: `passability`
+        // is Walk and goal.target lies in the area.
+        AreaId toRoadArea = kNoArea;
     };
 
-    // Everything a route depends on. Costs are movement.json `pathCost`; `offRoad` waits for road-only
-    // queries.
+    // Everything a route depends on. Costs are movement.json `pathCost`.
     struct PathView {
         const PassabilityCache& passability;
         const UnitOccupancy& occupancy;
@@ -139,7 +145,8 @@ namespace kr::sim {
         // The cheapest route from `query.from` to a tile of `query.goal`, or none when WalkConnect shows that
         // no such tile is reachable (then no node is expanded), the start is outside the map or the costs are
         // empty. Steps cost pathCost straight / diagonal, +unit for entering a tile held by a unit that is
-        // not walking, +locked more with `avoidLocked` when that unit is busy; the target tile itself never
+        // not walking (any unit on a road route, R6), +locked more with `avoidLocked` when that unit is busy,
+        // +offRoad with `offRoadCosts`; the target tile itself never
         // gets a penalty. Of the goal tiles the route ends on the
         // one with the least cost plus octile estimate to the target (to the nearest cell for a house goal),
         // as KaM Remake's A* does. Ties: the search runs from the start

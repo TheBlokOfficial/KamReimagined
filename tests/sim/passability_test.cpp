@@ -108,16 +108,16 @@ TEST_CASE("computePassability: roads stop crabs, fields stop crabs and wolves", 
     const auto rules = testRules();
     auto sand = uniform(TerrainKind::CoastSand);
     sand.overlay = kr::sim::TileOverlay::Road;
-    CHECK(computePassability(sand, rules) == bits({Passability::Walk}));
+    CHECK(computePassability(sand, rules) == bits({Passability::Walk, Passability::WalkRoad}));
     sand.overlay = kr::sim::TileOverlay::Dig4;
     CHECK(computePassability(sand, rules) == bits({Passability::Walk}));
     sand.overlay = kr::sim::TileOverlay::Dig3;
     CHECK(computePassability(sand, rules) == bits({Passability::Walk, Passability::Crab}));
     auto grass = uniform(TerrainKind::Grass);
     grass.overlay = kr::sim::TileOverlay::Road;
-    CHECK(computePassability(grass, rules) == kWalkWolf);
+    CHECK(computePassability(grass, rules) == (kWalkWolf | bits({Passability::WalkRoad})));
     grass.cropField = true;
-    CHECK(computePassability(grass, rules) == bits({Passability::Walk}));
+    CHECK(computePassability(grass, rules) == bits({Passability::Walk, Passability::WalkRoad}));
 }
 
 TEST_CASE("computePassability: a house lock takes every flag", "[sim][passability]") {

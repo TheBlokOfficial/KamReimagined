@@ -53,9 +53,10 @@ namespace kr::sim {
         // KaM Remake PathfindingShouldAvoid: a walking unit will have moved on, a standing one will not. A
         // group member with an order still to take counts as walking, as it is about to (the Remake's warrior
         // override, fNextOrder <> woNone), unless its row still waits to depart (ADR-0012 pkt 9), as it then
-        // stands. In avoid mode a busy one adds its own penalty on top, as in the Remake's MovementCost.
-        [[nodiscard]] std::int64_t unitPenalty(const PathView& view, TilePos tile,
-                                               bool avoidLocked) noexcept {
+        // stands. In avoid mode a busy one adds its own penalty on top, as in the Remake's MovementCost. A
+        // road route avoids walking units too (R6).
+        [[nodiscard]] std::int64_t unitPenalty(const PathView& view, TilePos tile, bool avoidLocked,
+                                               bool avoidWalking) noexcept {
             const std::uint32_t occupant = view.occupancy.occupantAt(tile);
             if (occupant == 0) {
                 return 0;
@@ -68,7 +69,7 @@ namespace kr::sim {
             const bool moving =
                 std::holds_alternative<WalkAction>(unit->action) ||
                 (order != nullptr && order->pending != PendingOrder::None && order->departTick <= view.tick);
-            const std::int64_t standing = moving ? 0 : view.costs.unit;
+            const std::int64_t standing = moving && !avoidWalking ? 0 : view.costs.unit;
             return standing + (avoidLocked && unit->isBusy() ? view.costs.locked : 0);
         }
 
@@ -148,7 +149,12 @@ namespace kr::sim {
         if (!grid.contains(query.from) || view.costs.straight == 0 || query.goal.distance100 < 0) {
             return std::nullopt;
         }
-        if (routeGoalReached(query.from, query.goal)) {
+        const auto reached = [&](TilePos tile) {
+            return query.toRoadArea != kNoArea
+                       ? map.walkConnectAt(tile.x, tile.y, Passability::WalkRoad) == query.toRoadArea
+                       : routeGoalReached(tile, query.goal);
+        };
+        if (reached(query.from)) {
             return Route{.origin = query.from, .steps = {}, .cost = 0};
         }
 
@@ -163,7 +169,11 @@ namespace kr::sim {
             cells.count == 0 ? std::span<const TilePos>(&target, 1)
                              : std::span<const TilePos>(cells.tiles.data(), cells.count);
         const std::int32_t radius = query.goal.distance100 / 100;
+        // A WalkRoad area lies inside one Walk area, the target's.
         const auto goalInArea = [&] {
+            if (query.toRoadArea != kNoArea) {
+                return map.walkConnectAt(target.x, target.y, query.passability) == area;
+            }
             for (const TilePos centre : centres) {
                 for (std::int32_t y = std::max(centre.y - radius, 0);
                      y <= std::min(centre.y + radius, grid.height - 1); ++y) {
@@ -197,7 +207,8 @@ namespace kr::sim {
         m_cost[node] = 0;
         m_estimate[node] = estimateOf(query.from);
         m_step[node] = kStartTile;
-        while (!routeGoalReached(grid.tile(node), query.goal)) {
+        const bool roadRoute = query.passability == Passability::WalkRoad || query.offRoadCosts;
+        while (!reached(grid.tile(node))) {
             m_step[node] = static_cast<std::uint8_t>(m_step[node] | kClosed);
             ++m_expanded;
             const TilePos tile = grid.tile(node);
@@ -216,8 +227,11 @@ namespace kr::sim {
                 const std::int64_t entry =
                     next == target
                         ? 0
-                        : unitPenalty(view, next, query.avoidLocked) +
-                              (query.lane != nullptr && !query.lane->isFree(next) ? query.offLane : 0);
+                        : unitPenalty(view, next, query.avoidLocked, roadRoute) +
+                              (query.lane != nullptr && !query.lane->isFree(next) ? query.offLane : 0) +
+                              (query.offRoadCosts && !map.passable(next.x, next.y, Passability::WalkRoad)
+                                   ? view.costs.offRoad
+                                   : 0);
                 const std::int64_t g = m_cost[node] + entry +
                                        (isDiagonal(direction) ? view.costs.diagonal : view.costs.straight);
                 if (!known) {

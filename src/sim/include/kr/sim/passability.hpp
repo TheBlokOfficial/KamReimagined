@@ -19,9 +19,10 @@ namespace kr::sim {
         Wolf = 1,
         Fish = 2,
         Crab = 3,
+        WalkRoad = 4, // Walk with a road (KaM Remake tpWalkRoad): a civilian's road route (R1, R7)
     };
 
-    inline constexpr std::size_t kPassabilityCount = 4;
+    inline constexpr std::size_t kPassabilityCount = 5;
 
     // Set of Passability values, bit p for Passability p.
     using PassabilityMask = std::uint8_t;

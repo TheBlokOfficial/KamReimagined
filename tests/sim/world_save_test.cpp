@@ -187,6 +187,7 @@ namespace {
         SaveVersion{17, 0xCE24'06F3'37EC'48F4ULL}, // StormAction, Storm orders, stormDelay, faceAny (pkt 14)
         SaveVersion{18, 0x4638'7B4D'9D3F'6B0BULL}, // Standard2 only: no movement mode, flow state,
                                                    // reservations, MemberOrderTask traded (deviation #28)
+        SaveVersion{19, 0xE744'BDCA'38E7'D69DULL}, // WalkAction route mode (ADR-0015 pkt 11)
     };
 }
 

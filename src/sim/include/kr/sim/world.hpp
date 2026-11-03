@@ -138,9 +138,14 @@ namespace kr::sim {
         // [0, WalkAction::kMaxDistance100], a target outside WalkAction::targetInBounds() or a goal with no
         // route (no path costs, another WalkConnect area).
         // A goal with house cells only through the house overload, which keeps the house in the walk.
-        bool walkUnitTo(EntityId<Unit> id, RouteGoal goal);
+        // `mode` is the task's choice for a civilian (RouteMode); the walk keeps it for its new routes.
+        bool walkUnitTo(EntityId<Unit> id, RouteGoal goal, RouteMode mode = RouteMode::Free);
         // walkUnitTo() the house goal of houseGoal(); false also for a house that does not resolve.
-        bool walkUnitTo(EntityId<Unit> id, EntityId<House> house, std::int32_t distance100);
+        bool walkUnitTo(EntityId<Unit> id, EntityId<House> house, std::int32_t distance100,
+                        RouteMode mode = RouteMode::Free);
+        // Whether two tiles of the map lie in one road network (WalkRoad area), in O(1) (R7). False for a
+        // tile without road or off the map.
+        [[nodiscard]] bool roadConnected(TilePos a, TilePos b) const noexcept;
         // A ranged unit's way into its band round `house` (ADR-0011 pkt 13, #19): plans a route to the
         // tiles within [min100, max100] / 100 of the house's nearest cell, then walkUnitTo() its end tile
         // (a tile goal at distance 0, no house in the walk); a unit already in the band gets a walk that
@@ -441,13 +446,17 @@ namespace kr::sim {
         [[nodiscard]] Passability passabilityOf(UnitType type) const noexcept;
         // The Pathfinder's route from `from` to `goal` for the unit's type, as WalkAction::route codes; empty
         // when `from` meets the goal, none without a route or for one too long to save. `avoidLocked` is
-        // RouteQuery's avoid mode. A member of a group walking with lanes pays for leaving its lane.
-        [[nodiscard]] std::optional<std::vector<std::uint8_t>>
-        planRoute(const Unit& unit, TilePos from, RouteGoal goal, bool avoidLocked = false);
+        // RouteQuery's avoid mode, which takes a road walk off the road at a cost (R5). A member of a group
+        // walking with lanes pays for leaving its lane.
+        [[nodiscard]] std::optional<std::vector<std::uint8_t>> planRoute(const Unit& unit, TilePos from,
+                                                                         RouteGoal goal,
+                                                                         bool avoidLocked = false,
+                                                                         RouteMode mode = RouteMode::Free);
         // Replaces the walk's route with one from the unit's tile to its new goal; false without a route.
         [[nodiscard]] bool takeNewGoal(const Unit& unit, WalkAction& walk);
         // walkUnitTo() without the goal checks; `house` is the walk's house, empty for a tile goal.
-        [[nodiscard]] bool startWalkTo(EntityId<Unit> id, const RouteGoal& goal, EntityId<House> house);
+        [[nodiscard]] bool startWalkTo(EntityId<Unit> id, const RouteGoal& goal, EntityId<House> house,
+                                       RouteMode mode);
         // The walk's goal for a new route or the end test: the house's cells for a walk to a house that
         // still resolves, else the target, or the route's end for a walk without a goal.
         [[nodiscard]] RouteGoal routeGoalOf(const Unit& unit, const WalkAction& walk) const;

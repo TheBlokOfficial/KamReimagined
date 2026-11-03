@@ -571,7 +571,7 @@ namespace kr::sim {
         if (!busy && (walk.flags & WalkAction::kDestBlocked) == 0) {
             return InteractionResult::Pass;
         }
-        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, goal, true);
+        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, goal, true, walk.mode);
         if (!route) {
             return InteractionResult::Pass;
         }
@@ -671,7 +671,8 @@ namespace kr::sim {
         if (sideStep(unit, walk, next, random)) {
             return ObstacleCheck::Clear;
         }
-        std::optional<std::vector<std::uint8_t>> route = planRoute(unit, unit.tile, routeGoalOf(unit, walk));
+        std::optional<std::vector<std::uint8_t>> route =
+            planRoute(unit, unit.tile, routeGoalOf(unit, walk), false, walk.mode);
         if (!route) {
             return ObstacleCheck::NoRoute;
         }
@@ -679,7 +680,8 @@ namespace kr::sim {
         walk = WalkAction{.route = std::move(*route),
                           .routeIndex = 0,
                           .target = walk.target,
-                          .distance100 = walk.distance100};
+                          .distance100 = walk.distance100,
+                          .mode = walk.mode};
         return ObstacleCheck::ReRouted;
     }
 
