@@ -300,6 +300,38 @@ TEST_CASE("SET_STOCK places a storehouse at (x, y) without checks, roads below t
     CHECK(std::ranges::count(terrain.overlays(), std::uint8_t{5}) == 2 + 3 + 2); // (-1, 2) is outside
 }
 
+TEST_CASE("ADD_WARE and ADD_WARE_TO_SECOND fill the current player's first and second storehouse",
+          "[game][mission][house]") {
+    // economy-store.md 1.9: the amount is EnsureRange(n, -1, 65535), -1 meaning 65535; stock saturates.
+    const auto result =
+        load(flatMap(), "!ADD_WARE 0 5 !SET_CURR_PLAYER 0 !ADD_WARE 0 7 "        // no store yet
+                        "!SET_STOCK 4 3 !ADD_WARE_TO_SECOND 1 9 !SET_STOCK 8 7 " // no second yet
+                        "!ADD_WARE 0 10 !ADD_WARE 0 -1 !ADD_WARE 2 70000 !ADD_WARE 27 4 "
+                        "!ADD_WARE 28 4 !ADD_WARE -1 4 "
+                        "!ADD_WARE_TO_SECOND 1 3 !ADD_WARE_TO_SECOND 1 2 "
+                        "!SET_CURR_PLAYER 1 !SET_STOCK 4 8 !ADD_WARE 5 6");
+    REQUIRE(result.map->houses.size() == 3);
+    std::array<std::array<std::uint16_t, kr::sim::kWareCount>, 3> expected{};
+    expected[0][0] = 65535;
+    expected[0][2] = 65535;
+    expected[0][27] = 4;
+    expected[1][1] = 5;
+    expected[2][5] = 6;
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        CHECK(result.map->houses[i].stock == expected[i]);
+    }
+
+    kr::sim::World world(result.map->terrain, kSeed, houseTypes());
+    kr::game::PopulatedIds ids;
+    REQUIRE(kr::game::populateWorld(world, *result.map, &ids) == kr::game::PopulateFailures{});
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        CHECK(world.houses().get(ids.houses[i])->stock == expected[i]);
+    }
+    CHECK(world.addStoreWares(ids.houses[1], 1, 65535));
+    CHECK(world.houses().get(ids.houses[1])->stock[1] == 65535);
+    CHECK_FALSE(world.addStoreWares(ids.houses[1], kr::sim::kWareCount, 1));
+}
+
 TEST_CASE("Player colours: defaults, SET_MAP_COLOR from pal0, SET_RGB_COLOR as BBGGRR, last wins",
           "[game][mission][house]") {
     kr::data::Palette palette{};
@@ -369,6 +401,7 @@ TEST_CASE("Campaign houses: placed, rejected and tiles made too steep without En
     std::size_t houses = 0;
     std::size_t rejected = 0;
     std::size_t steeper = 0;
+    std::size_t storedWares = 0;                // ADD_WARE stock over all storehouses
     std::map<std::string, std::size_t> reasons; // rejection reason -> count
     for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
         if (!entry.is_regular_file() || entry.path().extension() != ".dat") {
@@ -411,13 +444,21 @@ TEST_CASE("Campaign houses: placed, rejected and tiles made too steep without En
             }
         }
 
-        // Every placed house goes into the world.
+        // Every placed house goes into the world, with the wares ADD_WARE gave it.
         kr::sim::World world(terrain, kSeed, houseTypes());
         for (const MissionHouse& house : result.map->houses) {
-            CHECK_FALSE(world.insertBuiltHouse(house.type, house.owner, house.x, house.y).empty());
+            const auto id = world.insertBuiltHouse(house.type, house.owner, house.x, house.y);
+            CHECK_FALSE(id.empty());
+            for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
+                storedWares += house.stock[ware];
+                if (house.stock[ware] != 0) {
+                    CHECK(world.addStoreWares(id, ware, house.stock[ware]));
+                }
+            }
         }
     }
     CHECK(houses > 0);
+    CHECK(storedWares > 0);
     WARN(std::to_string(missions) + " missions: " + std::to_string(houses) + " houses placed, " +
          std::to_string(rejected) + " rejected; " + std::to_string(steeper) +
          " tiles lost hpWalking (EnsureWalkable is not modelled)");

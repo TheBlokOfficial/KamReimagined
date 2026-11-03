@@ -184,6 +184,10 @@ namespace kr::game::detail {
                     addAlliance(command);
                     return;
                 }
+                if (name == "ADD_WARE" || name == "ADD_WARE_TO_SECOND") {
+                    addStoreWare(command, name == "ADD_WARE" ? 0 : 1);
+                    return;
+                }
                 const auto x = command.param(0);
                 const auto y = command.param(1);
                 if (!x || !y || !isPointInMap(*x, *y)) {
@@ -247,6 +251,30 @@ namespace kr::game::detail {
                     }
                 }
                 return std::nullopt;
+            }
+
+            // KaM Remake ADD_WARE (FindHouse(htStore, 1)) / ADD_WARE_TO_SECOND (2): the current player's
+            // storehouse number `ordinal` (0-based) among those placed so far. Remake turns the amount into
+            // EnsureRange(n, -1, 65535) with -1 meaning 65535; a missing parameter reads as -1.
+            void addStoreWare(const data::MissionCommand& command, std::size_t ordinal) {
+                constexpr std::int32_t kMaxStock = 0xFFFF;
+                const auto ware = command.param(0);
+                const auto store = m_rules.houses.typeOfScriptId(kStoreScriptId);
+                if (!ware || *ware < 0 || static_cast<std::size_t>(*ware) >= sim::kWareCount || !store) {
+                    return;
+                }
+                const std::int32_t amount = command.param(1).value_or(-1);
+                const std::int32_t count = amount < 0 ? kMaxStock : std::min(amount, kMaxStock);
+                for (MissionHouse& house : m_result.houses) {
+                    if (house.type != *store || house.owner != *m_hand) {
+                        continue;
+                    }
+                    if (ordinal-- == 0) {
+                        std::uint16_t& stock = house.stock[static_cast<std::size_t>(*ware)];
+                        stock = static_cast<std::uint16_t>(std::min(stock + count, kMaxStock));
+                        return;
+                    }
+                }
             }
 
             void warn(const data::MissionCommand& command, std::string_view problem) {

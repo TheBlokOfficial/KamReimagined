@@ -208,6 +208,12 @@ namespace kr::game {
             placed.houses.push_back(world.insertBuiltHouse(house.type, house.owner, house.x, house.y));
             if (placed.houses.back().empty()) {
                 ++failures.houses;
+                continue;
+            }
+            for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
+                if (house.stock[ware] != 0) {
+                    world.addStoreWares(placed.houses.back(), ware, house.stock[ware]);
+                }
             }
         }
         // Units and groups never share a command, so merging by command restores the file order.

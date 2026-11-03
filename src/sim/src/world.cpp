@@ -352,6 +352,18 @@ namespace kr::sim {
         return id;
     }
 
+    bool World::addStoreWares(EntityId<House> id, std::size_t ware, std::uint16_t count) {
+        House* house = m_houses.get(id);
+        if (house == nullptr || !m_houses.isAlive(id) || ware >= kWareCount ||
+            m_houseTypes.types[house->type].accepts != data::HouseAccepts::Any) {
+            return false;
+        }
+        constexpr std::uint32_t kMaxStock = 0xFFFF;
+        house->stock[ware] =
+            static_cast<std::uint16_t>(std::min<std::uint32_t>(house->stock[ware] + count, kMaxStock));
+        return true;
+    }
+
     EntityId<House> World::houseAt(TilePos tile) const noexcept {
         EntityId<House> found;
         // A House lock means exactly that a house's plan covers the tile (insertBuiltHouse).

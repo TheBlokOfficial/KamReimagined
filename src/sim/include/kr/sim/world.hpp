@@ -131,6 +131,10 @@ namespace kr::sim {
         // and empty: no wares, demand or worker, the unstaffed counter at kHouseUnstaffedTicks (H5).
         EntityId<House> insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
                                          std::int32_t y);
+        // Adds `count` of ware id `ware` to the stock of a living house whose type accepts any ware (a
+        // store), saturating at 65535 as KaM Remake's Word counter; false and no change for another house or
+        // ware. For mission start (ADD_WARE); later deliveries go through logistics.
+        bool addStoreWares(EntityId<House> house, std::size_t ware, std::uint16_t count);
 
         // The only writers of the worker link (economy-g1-production.md W6), which keep house.worker == u
         // <=> u.home == house. assignWorker links a living, not dying unit without a home to a living house

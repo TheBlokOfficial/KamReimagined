@@ -36,6 +36,8 @@ namespace kr::game {
         std::uint8_t owner = 0; // player
         std::int32_t x = 0;     // house position in 0-based tiles (sim::House)
         std::int32_t y = 0;
+        // By ware id: what ADD_WARE / ADD_WARE_TO_SECOND gave this storehouse, for World::addStoreWares.
+        std::array<std::uint16_t, sim::kWareCount> stock{};
 
         friend bool operator==(const MissionHouse&, const MissionHouse&) = default;
     };
@@ -160,7 +162,10 @@ namespace kr::game {
     // tile (x, y), which populateWorld() gives; it is skipped with a warning without such a group, on the
     // vertex row or column past the last tile, or with another dir. SET_ALLIANCE p v sets how the current
     // player sees player p, one side only: Ally for v 1, Enemy for any other or no v (combat-alliances.md
-    // §1); it is skipped for p the current player itself or out of 0..kMaxPlayers - 1.
+    // §1); it is skipped for p the current player itself or out of 0..kMaxPlayers - 1. ADD_WARE w n and
+    // ADD_WARE_TO_SECOND w n add n of ware id w to the current player's first / second storehouse placed so
+    // far (economy-store.md 1.9): a negative or missing n, or one over 65535, is 65535, and the stock
+    // saturates at 65535; without that storehouse or with w outside the wares the command is skipped.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions,
                                                     const data::MissionScript& mission,
@@ -184,7 +189,8 @@ namespace kr::game {
         std::vector<sim::EntityId<sim::Group>> groups;
     };
 
-    // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses, then its units and
+    // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses with their stock
+    // (World::addStoreWares), then its units and
     // groups interleaved in mission order, so unit slots follow the order KaM Remake creates them in. Then
     // gives the SEND_GROUP orders in mission order (World::orderGroupWalk, OrderSource::Mission) as KaM
     // Remake's PostLoadMission does: before the first tick, so the members start marching in tick 1.
