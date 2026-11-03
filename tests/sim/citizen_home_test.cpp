@@ -59,6 +59,7 @@ namespace {
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         definitions.walk.closestTileDepth = 256;
+        definitions.houseMaxHealth = {10};
         return definitions;
     }
 
@@ -145,4 +146,58 @@ TEST_CASE("A save during the walk home continues as the uninterrupted run (econo
     run(original, 300);
     run(loaded, 300);
     CHECK(stateHash(loaded) == stateHash(original));
+}
+
+TEST_CASE("A destroyed house puts its inside worker on its entrance, homeless; a save there loads (P1, P2)",
+          "[sim][economy][save]") {
+    World original = populatedWorld();
+    run(original, 400);
+    EntityId<Unit> worker;
+    original.units().forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
+        if (unit.insideHouse && original.houses().get(unit.home)->x == 6) {
+            worker = id;
+        }
+    });
+    REQUIRE_FALSE(worker.empty());
+    const EntityId<House> home = original.units().get(worker)->home;
+
+    original.damageHouse(home, 10, 1);
+    REQUIRE_FALSE(original.houses().isAlive(home));
+    const Unit& unit = *original.units().get(worker);
+    CHECK_FALSE(unit.insideHouse);
+    CHECK(unit.home.empty());
+    CHECK(std::holds_alternative<kr::sim::NoTask>(unit.task));
+    // Spiral index 0: the freed entrance tile of the house at (6, 6).
+    CHECK(unit.tile == TilePos{5, 6});
+
+    // Saves are taken between ticks, after the sweep frees the house's slot.
+    original.tick();
+    const auto bytes = kr::sim::saveWorld(original);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    run(original, 200);
+    run(loaded, 200);
+    CHECK(stateHash(loaded) == stateHash(original));
+}
+
+TEST_CASE("An unstaffed house reports at tick 2400 and again 2400 later, a staffed one never (H5)",
+          "[sim][economy]") {
+    World world = makeWorld();
+    const EntityId<House> vacant = world.insertBuiltHouse(0, 0, 6, 6);
+    const EntityId<House> staffed = world.insertBuiltHouse(0, 0, 18, 6);
+    // Next to the staffed house, so the vacant one is never the nearer.
+    REQUIRE_FALSE(world.insertUnit(kCitizen, 0, {17, 9}, Direction::S, 0).empty());
+    std::vector<std::uint32_t> reports;
+    for (std::uint32_t tick = 1; tick <= 4800; ++tick) {
+        world.tick();
+        for (const kr::sim::WorldEvent& event : world.lastEvents()) {
+            if (const auto* report = std::get_if<kr::sim::HouseUnstaffed>(&event)) {
+                CHECK(report->house != staffed);
+                CHECK(report->house == vacant);
+                reports.push_back(tick);
+            }
+        }
+    }
+    CHECK(reports == std::vector<std::uint32_t>{2400, 4800});
 }

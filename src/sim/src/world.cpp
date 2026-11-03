@@ -1,4 +1,5 @@
 #include <kr/core/archive.hpp>
+#include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -6,6 +7,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -433,15 +435,45 @@ namespace kr::sim {
             !m_passability.passable(below.x, below.y, passabilityOf(unit->type))) {
             return false;
         }
-        m_occupancy.place(below, id.slot);
-        unit->insideHouse = false;
-        unit->tile = below;
-        unit->next = below;
-        unit->step = 0;
-        unit->stepTotal = 0;
-        unit->action = StayAction{};
-        stand(*unit);
+        standOutside(id, *unit, below);
         return true;
+    }
+
+    void World::standOutside(EntityId<Unit> id, Unit& unit, TilePos tile) {
+        m_occupancy.place(tile, id.slot);
+        unit.insideHouse = false;
+        unit.tile = tile;
+        unit.next = tile;
+        unit.step = 0;
+        unit.stepTotal = 0;
+        unit.action = StayAction{};
+        stand(unit);
+    }
+
+    // KaM Remake places the unit in its own next update; here at once, so no saved unit is inside a house
+    // that no longer exists.
+    void World::evictWorker(EntityId<Unit> id, TilePos entrance) {
+        Unit& unit = *m_units.get(id);
+        const Passability passability = passabilityOf(unit.type);
+        // No area at the entrance: any area will do, as in KaM Remake's FindPlaceForUnit.
+        const AreaId area = m_terrain.containsTile(entrance.x, entrance.y)
+                                ? m_passability.walkConnectAt(entrance.x, entrance.y, passability)
+                                : kNoArea;
+        const auto suits = [&](TilePos tile) {
+            return canPlaceUnit(unit.type, tile) && m_passability.passable(tile.x, tile.y, passability) &&
+                   (area == kNoArea || m_passability.walkConnectAt(tile.x, tile.y, passability) == area);
+        };
+        // The entry, the rest and the cycle end here; the inputs taken are lost (C6).
+        unit.task = NoTask{};
+        unit.thought = UnitThought::None;
+        if (const std::optional<TilePos> tile =
+                findPlace(entrance, m_terrain.width(), m_terrain.height(), suits)) {
+            standOutside(id, unit, *tile);
+            return;
+        }
+        m_events.emplace_back(UnitDied{
+            .unit = id, .type = unit.type, .owner = unit.owner, .killerHand = kNoHand, .tile = unit.next});
+        removeUnit(id, unit);
     }
 
     void World::damageHouse(EntityId<House> id, std::uint16_t amount, std::uint8_t hand) {
@@ -467,14 +499,9 @@ namespace kr::sim {
         if (house == nullptr || !m_houses.isAlive(id)) {
             return;
         }
-        if (const EntityId<Unit> worker = house->worker; !worker.empty()) {
-            // TODO(G1-4b): the full exit rule (P2); until then a worker that cannot leave stays inside.
-            if (m_units.get(worker)->insideHouse) {
-                static_cast<void>(leaveHouse(worker));
-            }
-            releaseWorker(worker);
-        }
         const House destroyed = *house;
+        // P1: the link goes now; a worker outside ends its walk and task in its update (citizen_home.cpp).
+        releaseWorker(destroyed.worker);
         static_cast<void>(m_houses.kill(id));
         forEachPlanTile(m_terrain, m_houseTypes.types[destroyed.type].plan, destroyed.x, destroyed.y,
                         [this](std::int32_t tileX, std::int32_t tileY) {
@@ -506,6 +533,12 @@ namespace kr::sim {
         });
         m_events.emplace_back(HouseDestroyed{
             .house = id, .type = destroyed.type, .owner = destroyed.owner, .byHand = hand, .tiles = tiles});
+        // P2: on the freed tiles, so the entrance itself comes first.
+        if (const Unit* worker = m_units.get(destroyed.worker); worker != nullptr && worker->insideHouse) {
+            evictWorker(destroyed.worker,
+                        TilePos{.x = destroyed.x + m_houseTypes.types[destroyed.type].entranceOffsetX(),
+                                .y = destroyed.y});
+        }
     }
 
     void World::enqueue(const Command& command) {
@@ -561,6 +594,7 @@ namespace kr::sim {
         // fired this tick (ADR-0011 pkt 2, phase 7), then commands last (phase 8).
         updateGroups();
         updateUnits();
+        updateHouses();
         updateProjectiles();
         for (const IssuedCommand& issued : m_pending) {
             std::visit(
@@ -720,11 +754,11 @@ namespace kr::sim {
                     // The worker link holds both ways (W6), and an inside unit stands.
                     const House* home = self.m_houses.get(unit.home);
                     ar.check(unit.home.empty() || (home != nullptr && home->worker == id));
-                    ar.check(!unit.insideHouse || !unit.isStepping());
-                    // Entering and resting happen inside (W6, W7), until destroyHouse releases the unit.
+                    // destroyHouse puts its inside worker out at once (P2).
+                    ar.check(!unit.insideHouse || (!unit.isStepping() && !unit.home.empty()));
+                    // Entering and resting happen inside (W6, W7).
                     const auto* goHome = std::get_if<GoHomeTask>(&unit.task);
-                    ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse ||
-                             unit.home.empty());
+                    ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse);
                     const auto* walk = std::get_if<WalkAction>(&unit.action);
                     ar.check(walk == nullptr || walk->house.empty() ||
                              self.m_houses.get(walk->house) != nullptr);

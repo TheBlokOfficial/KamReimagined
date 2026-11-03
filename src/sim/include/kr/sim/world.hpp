@@ -305,7 +305,9 @@ namespace kr::sim {
         // ADR-0011 pkt 13 (combat.md E14): a living house disappears without a ruin. Its tiles are unlocked
         // and passable at once, walks to it end at once (the unit finishes the step it is on), HouseDestroyed
         // is reported and the slot is freed at the end of the tick. Nothing for a house that is not alive.
-        // `hand` is the destroyer's.
+        // `hand` is the destroyer's. The worker loses its home at once (P1); one inside comes out on the
+        // first free tile of the house spiral around the entrance, homeless and without a task, or dies with
+        // no animation and no killer when there is none (P2).
         void destroyHouse(EntityId<House> id, std::uint8_t hand);
 
         // ADR-0011 pkt 7 (combat.md E8): the only ways a projectile enters the world. Aims a `type` shot from
@@ -480,6 +482,13 @@ namespace kr::sim {
         // economy-g1-production.md W1-W8 (citizen_home.cpp): a citizen some house type employs, outside a
         // group, finds a vacant house, walks to it and goes in, once its action is over.
         void updateGoHome(EntityId<Unit> id, Unit& unit);
+        // H5 (citizen_home.cpp): the house phase of tick(), after the units, counts down the unstaffed
+        // houses with a worker post and reports HouseUnstaffed.
+        void updateHouses();
+        // W6, P2: a unit inside a house stands, idle, on the free tile `tile`, which it then holds.
+        void standOutside(EntityId<Unit> id, Unit& unit, TilePos tile);
+        // P2: the inside worker of a house destroyed this tick, with its entrance tile.
+        void evictWorker(EntityId<Unit> id, TilePos entrance);
         // W1-W3: the nearest vacant house the unit can walk to becomes its home, then walkHome().
         void seekHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task);
         // W4, W6: enters on the tile below the entrance, else walks there or waits for a route.

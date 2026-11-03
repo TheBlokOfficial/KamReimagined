@@ -99,8 +99,17 @@ namespace kr::sim {
 
         friend bool operator==(const TreeFelled&, const TreeFelled&) = default;
     };
+    // A house with a worker post had no worker for kHouseUnstaffedTicks ticks in a row
+    // (economy-g1-production.md H5); repeats every kHouseUnstaffedTicks while it stays so.
+    struct HouseUnstaffed {
+        EntityId<House> house;
+        std::uint8_t type = 0;
+        std::uint8_t owner = 0;
+
+        friend bool operator==(const HouseUnstaffed&, const HouseUnstaffed&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute,
-                     HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled>;
+                     HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed>;
 
 }

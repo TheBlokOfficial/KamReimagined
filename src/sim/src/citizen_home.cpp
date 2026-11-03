@@ -44,12 +44,10 @@ namespace kr::sim {
         if (task->ticksLeft > 0) {
             --task->ticksLeft;
         }
-        // The home destroyed (E5 §3.8): the walk stops and the search starts over. A unit that could not
-        // leave the destroyed house stays inside (G1-4b).
+        // The home destroyed (E5 §3.8, P1): the walk stops and the search starts over. A unit inside is
+        // put out by destroyHouse (P2).
         if (task->phase != HomePhase::Seek && unit.home.empty()) {
-            if (unit.insideHouse) {
-                unit.task = NoTask{};
-            } else if (!std::holds_alternative<WalkAction>(unit.action) || abandonWalk(id)) {
+            if (!std::holds_alternative<WalkAction>(unit.action) || abandonWalk(id)) {
                 *task = GoHomeTask{};
             }
             unit.thought = UnitThought::None;
@@ -79,6 +77,23 @@ namespace kr::sim {
             unit.task = NoTask{};
             break;
         }
+    }
+
+    // E5 §2.2: after the units, so a home taken in this tick (W3) counts as staffed.
+    void World::updateHouses() {
+        m_houses.forEachAlive([this](EntityId<House> id, House& house) {
+            if (house.type >= m_houseEconomy.size() || !m_houseEconomy[house.type].worker.has_value()) {
+                return;
+            }
+            if (!house.worker.empty()) {
+                house.unstaffedTicks = kHouseUnstaffedTicks;
+            } else if (house.unstaffedTicks > 1) {
+                --house.unstaffedTicks;
+            } else {
+                m_events.emplace_back(HouseUnstaffed{.house = id, .type = house.type, .owner = house.owner});
+                house.unstaffedTicks = kHouseUnstaffedTicks;
+            }
+        });
     }
 
     // W1, W2, W5: a full scan of the houses by slot, so a tie goes to the lower slot.
