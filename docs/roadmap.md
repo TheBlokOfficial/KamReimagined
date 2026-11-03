@@ -14,8 +14,11 @@ Wycinki piszą tylko testy krytyczne (dane, zapis, determinizm); testy logiki z 
 przeglądowej, a pętlę drwal → tartak → magazyn właściciel sprawdza w grze po wycinku G1-10. Research etapu G2 rusza,
 gdy G1 będzie w implementacji. Funkcje spoza oryginału, które wyszły przy G1 (tryby drwala, „zabierz”, flagi
 magazynu), czekają na późniejszą decyzję właściciela i są opisane w [kierunkach produktu](design/product-directions.md).
-Stan po [sesji 58](sessions/2026-11-03-economy-g1-impl-2.md): drzewa rosną i dają się ścinać, pracownik sam znajduje
-dom i do niego wchodzi, tartak przerabia pień na deski; następny jest drwal (G1-7a).
+Stan po [sesji 59](sessions/2026-11-03-economy-g1-impl-3.md): drwal planuje, wychodzi, ścina lub sadzi i przynosi
+kłodę, radzi sobie z utratą celu i zgłasza brak drzew. Testy zachowania `sim` są od teraz scenariuszami (cztery
+scenariusze drwala). Właściciel zauważył w grze trzy braki, które idą przed logistyką: drwal znika przed drzwiami
+zamiast wejść na kafel wejścia, cywilom brakuje warstwy ręki przy chodzie, a drzewo nie upada i praca przy pniu się
+nie kończy. Następny jest krok przez drzwi (G1-4c).
 
 | Wycinek | Cel | Główne pliki | Linie | |
 |---|---|---|---|---|
@@ -29,18 +32,19 @@ dom i do niego wchodzi, tartak przerabia pień na deski; następny jest drwal (G
 | G1-4a | Pracownik szuka domu, idzie do niego i wchodzi; koszary bez etatu (`workerPost` w danych) | `sim/citizen_home` | — | ✓ |
 | G1-4b | Licznik „nieobsadzony”, wyjście pracownika ze zniszczonego domu | `sim/world`, `sim/citizen_home` | — | ✓ |
 | G1-6 | Cykl pracy w domu (tartak): bramka startu, podkroki, odpoczynek | `sim/house_work` | — | ✓ |
-| G1-7a | Drwal: zasięg, ścinać czy sadzić, wybór drzewa i miejsca, gatunek sadzonki z danych | `sim` (zadanie pracy) | ~150 | ▶ |
-| G1-7b | Drwal: automat pracy w terenie, utrata celu, flaga „wyczerpany” | `sim` (zadanie pracy) | ~150 | · |
+| G1-7a | Drwal: zasięg, ścinać czy sadzić, wybór drzewa i miejsca, gatunek sadzonki z danych (odstępstwo #33) | `sim/house_work`, `sim/tree_growth` | — | ✓ |
+| G1-7b | Drwal: automat pracy w terenie, utrata celu, blokady kafli, flaga „wyczerpany”; scenariusze | `sim/house_work`, `tests/data/scenarios` | — | ✓ |
+| G1-4c | Krok przez drzwi: widoczne wejście na kafel wejścia i wyjście z niego, zajętość kafla wejścia, krok w bok przy zajętym kaflu | `sim/citizen_home`, `sim/house_work`, `sim/world`, `game` | ~120 | ▶ |
 | G1-8a | Logistyka: oferty i popyt z liczników, `Pool<Delivery>`, kontrola zgodności | `sim` (logistyka), `sim/world` | ~150 | · |
 | G1-8b | Logistyka: koszt pary, przebieg przydziału, faza w ticku | `sim` (logistyka) | ~150 | · |
 | G1-9a | Dostawa: fazy dom → dom, niesienie towaru | `sim` (zadanie dostawy) | ~150 | · |
 | G1-9b | Dostawa: lepszy cel, porzucenie, zlecenie z miejsca, zniszczenie domu, test determinizmu pętli | `sim` (zadanie dostawy) | ~150 | · |
 | G1-10a | Panel domu i panel magazynu | `ui/house_panel`, `game` | ~150 | · |
-| G1-10b | Render: jednostki w domu niewidoczne, dym, upadek drzewa, drwal z kłodą | `game`, `render` | ~120 | · |
+| G1-10b | Render: warstwa ręki cywili według fazy, pełna praca drwala przy drzewie, upadek drzewa, dym | `game`, `render` | ~150 | · |
 
-Kolejność jak w tabeli, wycinek po wycinku, bo większość dzieli `world.cpp` i `unit.hpp`; G1-10a może iść
-równolegle do wycinków `sim`. Do czasu logistyki tartak dostaje pnie tylko przez `World::addInputWares` w testach. Gatunek sadzonki zależy w Remake'u od id kafla, a `sim` zna tylko rodzaje narożników,
-więc G1-7a potrzebuje mapowania w danych. Spójność sieci dróg liczymy po 8 sąsiadach, a Remake po 4 (dwie drogi
+Kolejność jak w tabeli, wycinek po wycinku, bo większość dzieli `world.cpp` i `unit.hpp`; G1-10a i G1-10b mogą iść
+równolegle do wycinków `sim`. Do czasu logistyki tartak dostaje pnie tylko przez `houses[].wares` w scenariuszu.
+Spójność sieci dróg liczymy po 8 sąsiadach, a Remake po 4 (dwie drogi
 stykające się rogiem to u niego osobne sieci; niesprawdzone w grze) — do decyzji, gdy pętla ruszy w grze.
 
 | Etap | Zakres | Research | |
@@ -65,6 +69,8 @@ Na właściciela czekają dwie sprawy: ocena w grze `shieldLeader` i `rowDepart`
 
 Silnik scenariuszy, prędkość gry i oczekiwania są gotowe ([ADR-0017](decisions/0017-scenario-expectations.md)), tak
 samo scenariusze #1–#10 i #12 z [listy](design/scenario-tests.md#lista-scenariuszy). Zostały #11 i #13–#20.
+Od sesji 59 scenariusze opisują też gospodarkę (towary w domu, drzewa i sadzonki w obszarze, jednostka w domu, flaga
+„wyczerpany”) i są domyślnym miejscem testów zachowania `sim`.
 Właściciel ocenia w grze scenariusz marszu przez przejście z werdyktem w tytule okna oraz prędkość gry F5–F8 ze
 wskaźnikiem (zegar, `xN`, czas gry). Uruchomienie: `kam_reimagined --scenario tests/data/scenarios/march_obstacle.json`.
 
