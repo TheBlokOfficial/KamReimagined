@@ -33,6 +33,10 @@ full check, then the marker moves. Every end report states the size of the unrev
 **Slice size.** Research: one question area (~300–500 lines of Remake source or one data file, ≤ 3 questions,
 report ≤ 10 KB). Implementation: one change, ≤ ~300 new production lines. Tests: ≤ ~0.5 test lines per code line.
 Input over ~50k tokens is split by topic.
+An implementation slice touches at most ~3–4 production files in one subsystem; scenarios whose ticks must be
+measured are a slice of their own. Before each `sim` implementation slice a cheap mapping slice returns the exact
+places in the current code and an extract of the spec rows, and the brief carries both (user, session 59: 5 of 11
+slices ran out of budget reading).
 
 **Models.** Opus for `sim` implementers; sonnet for other implementers, `test-writer` and `researcher`; haiku for
 `doc-writer`. A slice kind goes back to opus when it starts producing more bugs.
