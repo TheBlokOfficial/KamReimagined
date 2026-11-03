@@ -17,18 +17,29 @@ magazynu), czekają na późniejszą decyzję właściciela i są opisane w [kie
 
 | Wycinek | Cel | Główne pliki | Linie | |
 |---|---|---|---|---|
-| G1-1 | Dane: `wares.json`, wejścia, wyjścia i pracownik w `houses.json`, plik receptur, loadery, test zgodności z `houses.dat` | `data`, `game/world_assembly` | ~250 | · |
-| G1-2 | Stan domu i jednostki: sloty towarów, pracownik, stan pracy, zapas magazynu, `home`/`insideHouse`, domeny RNG, `ADD_WARE` z misji, zapis | `sim/house`, `sim/unit`, `sim/world`, `game/mission_terrain` | ~250 | · |
-| G1-3 | Drogi: `Passability::WalkRoad`, tryb trasy cywila (tylko droga, pieszo, dwa odcinki) | `sim/passability`, `sim/unit_walk`, `sim/pathfinder` | ~250 | · |
-| G1-4 | Pracownik zajmuje dom: szukanie domu, wejście i wyjście, licznik „nieobsadzony”, sprzątanie przy zniszczeniu i śmierci | `sim/unit_walk`, `sim/world`, `sim/unit_death` | ~300 | · |
-| G1-5 | Drzewa: wiek, koło wzrostu, wiek z mapy, ścięcie na pień i zdarzenie | `sim/terrain`, `sim/world` | ~250 | · |
-| G1-6 | Cykl tartaku: zadanie pracy, bramka startu, podkroki, odpoczynek | `sim` (nowy plik zadania pracy) | ~200 | · |
-| G1-7 | Cykl drwala: zasięg, ścinać czy sadzić, wybór drzewa i miejsca, utrata celu, flaga „wyczerpany” | `sim` (zadanie pracy) | ~300 | · |
-| G1-8 | Logistyka: oferty i popyt z liczników, `Pool<Delivery>`, koszt pary, przebieg przydziału, faza w ticku | `sim` (nowy plik logistyki), `sim/world` | ~300 | · |
-| G1-9 | Zadanie dostawy: fazy, lepszy cel, porzucenie, zlecenie z miejsca, zniszczenie domu, test determinizmu pętli | `sim` (zadanie dostawy) | ~300 | · |
-| G1-10 | Panel domu i magazynu, render: jednostki w domu niewidoczne, dym, upadek drzewa | `ui/house_panel`, `game`, `render` | ~250 | · |
+| G1-1 | Dane: `wares.json`, wejścia, wyjścia i pracownik w `houses.json`, `work_plans.json`, tabela ekonomii domu w `SimData`, test zgodności z `houses.dat` | `data`, `game/world_assembly` | — | ✓ |
+| G1-3 | Drogi: `Passability::WalkRoad`, `RouteMode` (droga, pieszo, droga z dojściem), `roadConnected` | `sim/passability`, `sim/unit_walk`, `sim/pathfinder` | — | ✓ |
+| G1-5a | Drzewa: stadia gatunków w `map_objects.json` (zrobione); wiek w rzadkiej mapie, koło wzrostu z własnym `TerrainDirty`, wiek z mapy, progi 12/25/40 w danych, zapis | `game/world_assembly`, `sim/terrain`, `sim/world` | ~150 | ▶ |
+| G1-5b | Drzewa: `fellTree`/`plantTree`, zdarzenie upadku, samoczynne znikanie pnia pod wejściem | `sim/terrain`, `sim/world` | ~120 | · |
+| G1-2a | Tabela ekonomii domu do `World` (definicje, bez zapisu); pola `House`: sloty towarów, pracownik, stan pracy, licznik, flaga, zapas magazynu; zapis | `sim/house`, `sim/world`, `game/world_assembly` | ~150 | · |
+| G1-2b | `Unit::home`/`insideHouse` z inwariantem, zajętość, widoczność w walce i snapshot, domeny RNG Work i Logistics | `sim/unit`, `sim/occupancy`, `sim/world` | ~150 | · |
+| G1-2c | `ADD_WARE` i `ADD_WARE_TO_SECOND` z misji do magazynu | `game/mission_terrain`, `game/original_map` | ~80 | · |
+| G1-4a | Pracownik szuka domu, idzie do niego i wchodzi lub wychodzi (krok marszu) | `sim/unit_walk`, `sim/world` | ~150 | · |
+| G1-4b | Licznik „nieobsadzony”, sprzątanie przy zniszczeniu domu i śmierci pracownika | `sim/world`, `sim/unit_death` | ~120 | · |
+| G1-6 | Cykl tartaku: zadanie pracy, bramka startu, podkroki, odpoczynek | `sim` (zadanie pracy) | ~150 | · |
+| G1-7a | Drwal: zasięg, ścinać czy sadzić, wybór drzewa i miejsca, gatunek sadzonki z danych | `sim` (zadanie pracy) | ~150 | · |
+| G1-7b | Drwal: automat pracy w terenie, utrata celu, flaga „wyczerpany” | `sim` (zadanie pracy) | ~150 | · |
+| G1-8a | Logistyka: oferty i popyt z liczników, `Pool<Delivery>`, kontrola zgodności | `sim` (logistyka), `sim/world` | ~150 | · |
+| G1-8b | Logistyka: koszt pary, przebieg przydziału, faza w ticku | `sim` (logistyka) | ~150 | · |
+| G1-9a | Dostawa: fazy dom → dom, niesienie towaru | `sim` (zadanie dostawy) | ~150 | · |
+| G1-9b | Dostawa: lepszy cel, porzucenie, zlecenie z miejsca, zniszczenie domu, test determinizmu pętli | `sim` (zadanie dostawy) | ~150 | · |
+| G1-10a | Panel domu i panel magazynu | `ui/house_panel`, `game` | ~150 | · |
+| G1-10b | Render: jednostki w domu niewidoczne, dym, upadek drzewa, drwal z kłodą | `game`, `render` | ~120 | · |
 
-G1-1 i G1-3 mogą iść równolegle; reszta po kolei, bo dzieli `world.cpp` i `unit.hpp`.
+Kolejność jak w tabeli, wycinek po wycinku, bo większość dzieli `world.cpp` i `unit.hpp`; G1-2c i G1-10a mogą iść
+równolegle do wycinków `sim`. Gatunek sadzonki zależy w Remake'u od id kafla, a `sim` zna tylko rodzaje narożników,
+więc G1-7a potrzebuje mapowania w danych. Spójność sieci dróg liczymy po 8 sąsiadach, a Remake po 4 (dwie drogi
+stykające się rogiem to u niego osobne sieci; niesprawdzone w grze) — do decyzji, gdy pętla ruszy w grze.
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
