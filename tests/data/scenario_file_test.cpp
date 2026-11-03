@@ -119,7 +119,10 @@ namespace {
     { "at": 60, "unit": "serf1", "alive": false, "inside": [1, 1, 3, 3] },
     { "by": 70, "house": "barracks", "destroyed": true, "damageAtLeast": 40, "damageAtMost": 90 },
     { "at": 1, "group": "west", "alive": 0, "distance": { "tile": [3, 4], "max100": 250 } },
-    { "by": 30, "group": "west", "movedSince": 10, "projectilesMin": 2 }
+    { "by": 30, "group": "west", "movedSince": 10, "projectilesMin": 2 },
+    { "at": 80, "house": "barracks", "outputMin": { "sword": 1, "axe": 0 }, "inputMax": { "leather": 3 } },
+    { "at": 90, "area": [1, 1, 5, 5], "treesMin": 1, "treesMax": 4, "saplingsMax": 2 },
+    { "at": 95, "unit": "serf1", "insideHouse": true }
   ],
   "orders": [)");
     }
@@ -145,7 +148,7 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(s.checks.stallTicks == 300);
     CHECK(s.checks.stall);
 
-    REQUIRE(s.expect.size() == 7);
+    REQUIRE(s.expect.size() == 10);
     const auto& at = s.expect[0];
     CHECK(at.time == ScenarioTimeKind::At);
     CHECK(at.tick == 5);
@@ -208,13 +211,51 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(plain.scenario.knownBug.empty());
 }
 
+TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data][scenario]") {
+    const auto result =
+        parseScenario(replaced(withExpect(), R"("owner": 0, "at": [4, 10] })",
+                               R"("owner": 0, "at": [4, 10], "wares": { "wood": 5, "stone": 2 } })"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& s = result.scenario;
+
+    REQUIRE(s.houses[0].wares.size() == 2);
+    CHECK(s.houses[0].wares[0].ware == "wood");
+    CHECK(s.houses[0].wares[0].count == 5);
+    CHECK(s.houses[0].wares[1].ware == "stone");
+    CHECK(s.houses[0].wares[1].count == 2);
+
+    REQUIRE(s.expect.size() == 10);
+    const auto& wares = s.expect[7];
+    CHECK(wares.subject == ScenarioSubjectKind::House);
+    REQUIRE(wares.house.outputMin.size() == 2);
+    CHECK(wares.house.outputMin[0].ware == "sword");
+    CHECK(wares.house.outputMin[1].count == 0); // a condition may name a count of 0, a house ware may not
+    REQUIRE(wares.house.inputMax.size() == 1);
+    CHECK(wares.house.inputMax[0].count == 3);
+    CHECK(wares.house.outputMax.empty());
+    CHECK(wares.house.inputMin.empty());
+
+    const auto& area = s.expect[8];
+    CHECK(area.subject == ScenarioSubjectKind::Area);
+    CHECK(area.id.empty());
+    CHECK(area.area.rect.x0 == 1);
+    CHECK(area.area.rect.y1 == 5);
+    CHECK(area.area.treesMin == 1);
+    CHECK(area.area.treesMax == 4);
+    CHECK_FALSE(area.area.saplingsMin);
+    CHECK(area.area.saplingsMax == 2);
+
+    CHECK(s.expect[9].unit.insideHouse == true);
+}
+
 TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenario]") {
     SECTION("unknown key") {
         expectExpectError(R"("alive": 9,)", R"("alive": 9, "colour": 1,)", "expect[0]: unknown key 'colour'");
     }
     SECTION("two subjects or two time keys") {
         expectExpectError(R"({ "at": 5, "group": "west",)", R"({ "at": 5, "group": "west", "unit": "serf1",)",
-                          "expect[0]: needs exactly one of group, unit, house (found 2)");
+                          "expect[0]: needs exactly one of group, unit, house, area (found 2)");
         expectExpectError(R"({ "at": 5, "group": "west",)", R"({ "at": 5, "by": 6, "group": "west",)",
                           "expect[0]: needs exactly one of at, by, during (found 2)");
     }
@@ -256,6 +297,29 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
         expectExpectError(R"("projectilesMin": 2)", R"("projectilesMin": 0)", "expect[6].projectilesMin");
         expectExpectError(R"("damageAtMost": 90)", R"("damageAtMost": 90, "movedSince": 1)",
                           "expect[4].movedSince: is not a condition of a house");
+    }
+    SECTION("economy conditions") {
+        expectExpectError(R"("outputMin": { "sword": 1, "axe": 0 })", R"("outputMin": {})",
+                          "expect[7].outputMin: must not be empty");
+        expectExpectError(R"("inputMax": { "leather": 3 })", R"("inputMax": { "leather": 3, "leather": 4 })",
+                          "expect[7].inputMax.leather: duplicate ware");
+        expectExpectError(R"("inputMax": { "leather": 3 })", R"("inputMax": { "leather": -1 })",
+                          "expect[7].inputMax.leather");
+        expectExpectError(R"("alive": 9,)", R"("alive": 9, "outputMin": { "sword": 1 },)",
+                          "expect[0].outputMin: is not a condition of a group");
+        expectExpectError(R"("treesMin": 1, "treesMax": 4)", R"("treesMin": 5, "treesMax": 4)",
+                          "expect[8].treesMin: must not exceed treesMax");
+        expectExpectError(R"("saplingsMax": 2)", R"("saplingsMin": 3, "saplingsMax": 2)",
+                          "expect[8].saplingsMin: must not exceed saplingsMax");
+        expectExpectError(R"("area": [1, 1, 5, 5])", R"("area": [1, 1, 5])",
+                          "expect[8].area: must be [x0, y0, x1, y1]");
+        expectExpectError(R"("treesMin": 1,)", R"("treesMin": 1, "alive": 1,)",
+                          "expect[8].alive: is not a condition of an area");
+        expectExpectError(R"("area": [1, 1, 5, 5], "treesMin": 1, "treesMax": 4, "saplingsMax": 2)",
+                          R"("area": [1, 1, 5, 5])", "expect[8]: needs at least one condition");
+        expectExpectError(R"("insideHouse": true)", R"("insideHouse": 1)", "expect[9].insideHouse");
+        expectExpectError(R"("insideHouse": true)", R"("insideHouse": true, "treesMin": 1)",
+                          "expect[9].treesMin: is not a condition of a unit");
     }
     SECTION("checks and flags") {
         expectExpectError(R"("stallTicks": 300)", R"("stallTicks": 0)", "checks.stallTicks");
@@ -327,9 +391,20 @@ TEST_CASE("scenario file: errors name the JSON path", "[data][scenario]") {
         expectError(R"("attackHouse": "barracks")", R"("attackHouse": "serf1")",
                     "orders[3].attackHouse: id 'serf1' is a unit");
     }
+    SECTION("house wares: shape errors") {
+        const std::string from = R"("owner": 0, "at": [4, 10] })";
+        expectError(from, R"("owner": 0, "at": [4, 10], "wares": {} })",
+                    "houses[0].wares: must not be empty");
+        expectError(from, R"("owner": 0, "at": [4, 10], "wares": {"sword": 0} })", "houses[0].wares.sword");
+        expectError(from, R"("owner": 0, "at": [4, 10], "wares": {"sword": 1, "sword": 2} })",
+                    "houses[0].wares.sword: duplicate ware");
+        expectError(from, R"("owner": 0, "at": [4, 10], "wares": [1] })", "houses[0].wares");
+        expectError(from, R"("owner": 0, "at": [4, 10], "stock": {"wood": 3} })",
+                    "houses[0]: unknown key 'stock'");
+    }
     SECTION("fields the simulation cannot hold yet are unsupported, not ignored") {
-        expectError(R"("owner": 0, "at": [4, 10] })", R"("owner": 0, "at": [4, 10], "stock": {"wood": 3} })",
-                    "houses[0].stock: unsupported");
+        expectError(R"("owner": 0, "at": [4, 10] })", R"("owner": 0, "at": [4, 10], "construction": 2 })",
+                    "houses[0].construction: unsupported");
         expectError(R"({ "hand": 0 })", R"({ "hand": 0, "controller": "ai" })",
                     "players[0].controller: unsupported");
     }

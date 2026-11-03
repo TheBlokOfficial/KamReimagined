@@ -234,6 +234,101 @@ namespace kr::game {
             return std::nullopt;
         }
 
+        // Gives each ware its id from wares.json; an unknown key names `where`.
+        std::optional<Failure> resolveWares(std::vector<data::ScenarioWareCount>& wares,
+                                            const std::string& source, const SimData& sim,
+                                            const std::string& where) {
+            for (std::size_t i = 0; i < wares.size(); ++i) {
+                const auto id = sim.wares.idOfKey(wares[i].ware);
+                if (!id) {
+                    return fail(source, where + "." + wares[i].ware, "unknown ware '" + wares[i].ware + "'");
+                }
+                wares[i].id = static_cast<std::uint8_t>(*id);
+            }
+            return std::nullopt;
+        }
+
+        // `expect` is a copy of the file's; the house conditions get their ware ids, and every ware must be
+        // one the house type holds in that place (a store holds any).
+        std::optional<Failure> resolveExpect(const data::ScenarioFile& file, const std::string& source,
+                                             const SimData& sim, std::vector<data::ScenarioExpect>& expect) {
+            for (std::size_t i = 0; i < expect.size(); ++i) {
+                data::ScenarioExpect& entry = expect[i];
+                if (entry.subject != data::ScenarioSubjectKind::House) {
+                    continue;
+                }
+                const auto house = std::ranges::find(file.houses, entry.id, &data::ScenarioHouse::id);
+                const data::HouseTypeDefinition* type =
+                    house == file.houses.end() ? nullptr : findHouse(sim, house->type);
+                if (type == nullptr) {
+                    continue; // the parser checked the id; an unknown type was reported with the houses
+                }
+                const bool store = type->accepts == data::HouseAccepts::Any;
+                const std::size_t typeIndex = static_cast<std::size_t>(type - sim.houseTypes.types.data());
+                const data::HouseEconomy* economy =
+                    typeIndex < sim.houseEconomy.size() ? &sim.houseEconomy[typeIndex] : nullptr;
+                const auto resolve = [&](std::string_view key, std::vector<data::ScenarioWareCount>& wares,
+                                         bool output) -> std::optional<Failure> {
+                    const std::string where = indexed("expect", i, key);
+                    if (auto failure = resolveWares(wares, source, sim, where)) {
+                        return failure;
+                    }
+                    if (store) {
+                        return std::nullopt;
+                    }
+                    const std::vector<std::uint8_t> empty;
+                    const std::vector<std::uint8_t>& slots =
+                        economy == nullptr ? empty : (output ? economy->outputs : economy->inputs);
+                    for (const data::ScenarioWareCount& ware : wares) {
+                        if (std::ranges::find(slots, ware.id) == slots.end()) {
+                            return fail(source, where + "." + ware.ware,
+                                        "'" + ware.ware + "' is not an " + (output ? "output" : "input") +
+                                            " slot of '" + type->key + "'");
+                        }
+                    }
+                    return std::nullopt;
+                };
+                if (auto failure = resolve("outputMin", entry.house.outputMin, true)) {
+                    return failure;
+                }
+                if (auto failure = resolve("outputMax", entry.house.outputMax, true)) {
+                    return failure;
+                }
+                if (auto failure = resolve("inputMin", entry.house.inputMin, false)) {
+                    return failure;
+                }
+                if (auto failure = resolve("inputMax", entry.house.inputMax, false)) {
+                    return failure;
+                }
+            }
+            return std::nullopt;
+        }
+
+        // Puts the wares of the file's houses into the built ones; false from the world means the house
+        // does not take that ware.
+        std::optional<Failure> addHouseWares(const data::ScenarioFile& file, const std::string& source,
+                                             const SimData& sim, sim::World& world,
+                                             const std::vector<sim::EntityId<sim::House>>& houses) {
+            for (std::size_t i = 0; i < file.houses.size(); ++i) {
+                const data::HouseTypeDefinition* type = findHouse(sim, file.houses[i].type);
+                const bool store = type != nullptr && type->accepts == data::HouseAccepts::Any;
+                for (const data::ScenarioWareCount& ware : file.houses[i].wares) {
+                    const auto id = sim.wares.idOfKey(ware.ware);
+                    if (!id) {
+                        return fail(source, indexed("houses", i, "wares") + "." + ware.ware,
+                                    "unknown ware '" + ware.ware + "'");
+                    }
+                    const bool added = store ? world.addStoreWares(houses[i], *id, ware.count)
+                                             : world.addInputWares(houses[i], *id, ware.count);
+                    if (!added) {
+                        return fail(source, indexed("houses", i, "wares") + "." + ware.ware,
+                                    "house does not accept " + ware.ware);
+                    }
+                }
+            }
+            return std::nullopt;
+        }
+
         // The importer's warnings and rejections are mistakes in a scenario, never a quiet loss.
         std::optional<Failure> checkImport(const OriginalMapResult& imported, const data::ScenarioFile& file,
                                            const std::string& source) {
@@ -277,6 +372,10 @@ namespace kr::game {
         if (!failure) {
             failure = buildScript(file, source, sim, script);
         }
+        std::vector<data::ScenarioExpect> expect = file.expect;
+        if (!failure) {
+            failure = resolveExpect(file, source, sim, expect);
+        }
         if (failure) {
             result.error = std::move(failure->text);
             return result;
@@ -297,6 +396,10 @@ namespace kr::game {
             result.error = fail(source, "world", "a house, unit or group could not be inserted").text;
             return result;
         }
+        if ((failure = addHouseWares(file, source, sim, world, placed.houses))) {
+            result.error = std::move(failure->text);
+            return result;
+        }
 
         Scenario scenario{file.description,
                           std::move(world),
@@ -305,7 +408,7 @@ namespace kr::game {
                           file.localHand,
                           file.orders,
                           {},
-                          file.expect,
+                          std::move(expect),
                           file.checks,
                           file.slow,
                           file.knownBug};

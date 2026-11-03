@@ -154,6 +154,13 @@ namespace kr::data {
             bool optionalBool(const JsonValue& object, std::string_view key, const std::string& path,
                               std::optional<bool>& out);
             bool rect(const JsonValue& value, const std::string& path, ScenarioRect& out);
+            bool wareCounts(const JsonValue& value, const std::string& path, std::uint16_t lowest,
+                            std::vector<ScenarioWareCount>& out);
+            bool optionalWareCounts(const JsonValue& object, std::string_view key, const std::string& path,
+                                    std::uint16_t lowest, std::vector<ScenarioWareCount>& out) {
+                const JsonValue value = object.find(key);
+                return !value.valid() || wareCounts(value, memberPath(path, key), lowest, out);
+            }
             bool distance(const JsonValue& value, const std::string& path, ScenarioDistance& out);
             bool readTime(const JsonValue& value, const std::string& path, ScenarioExpect& out);
             bool readExpect(const JsonValue& value, const std::string& path);
@@ -517,6 +524,31 @@ namespace kr::data {
             return true;
         }
 
+        // An object ware key -> count. The keys are not checked against wares.json here.
+        bool Parser::wareCounts(const JsonValue& value, const std::string& path, std::uint16_t lowest,
+                                std::vector<ScenarioWareCount>& out) {
+            if (!isObject(value, path)) {
+                return false;
+            }
+            for (const JsonMember& member : value.members()) {
+                const std::string memberText = memberPath(path, member.key);
+                const auto same = [&](const ScenarioWareCount& other) { return other.ware == member.key; };
+                if (std::ranges::any_of(out, same)) {
+                    return fail(member.value, memberText, "duplicate ware");
+                }
+                ScenarioWareCount entry;
+                entry.ware = std::string(member.key);
+                if (!integer(member.value, memberText, entry.count, lowest, std::uint16_t{65535})) {
+                    return false;
+                }
+                out.push_back(std::move(entry));
+            }
+            if (out.empty()) {
+                return fail(value, path, "must not be empty");
+            }
+            return true;
+        }
+
         bool Parser::distance(const JsonValue& value, const std::string& path, ScenarioDistance& out) {
             static constexpr std::array<std::string_view, 2> kTargetKeys{"house", "tile"};
             constexpr std::uint32_t kMax = 1'000'000; // 10000 tiles; far above any map, squares fit 64 bits
@@ -589,24 +621,33 @@ namespace kr::data {
         }
 
         bool Parser::readExpect(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 3> kSubjectKeys{"group", "unit", "house"};
+            static constexpr std::array<std::string_view, 4> kSubjectKeys{"group", "unit", "house", "area"};
             // The conditions of each subject kind; every other condition key is an error for it.
             static constexpr std::array<std::string_view, 9> kGroupConditions{
                 "alive",  "aliveMin", "aliveMax",   "orderDone",     "onSlots",
                 "inside", "distance", "movedSince", "projectilesMin"};
-            static constexpr std::array<std::string_view, 3> kUnitConditions{"alive", "onTile", "inside"};
-            static constexpr std::array<std::string_view, 3> kHouseConditions{"destroyed", "damageAtLeast",
-                                                                              "damageAtMost"};
-            static constexpr std::array<std::string_view, 13> kAllConditions{
-                "alive",     "aliveMin",      "aliveMax",    "orderDone",      "onSlots",
-                "inside",    "distance",      "movedSince",  "projectilesMin", "onTile",
-                "destroyed", "damageAtLeast", "damageAtMost"};
+            static constexpr std::array<std::string_view, 4> kUnitConditions{"alive", "onTile", "inside",
+                                                                             "insideHouse"};
+            static constexpr std::array<std::string_view, 7> kHouseConditions{
+                "destroyed", "damageAtLeast", "damageAtMost", "outputMin",
+                "outputMax", "inputMin",      "inputMax"};
+            static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
+                                                                             "saplingsMin", "saplingsMax"};
+            static constexpr std::array<std::string_view, 22> kAllConditions{
+                "alive",         "aliveMin",     "aliveMax",       "orderDone",  "onSlots",     "inside",
+                "distance",      "movedSince",   "projectilesMin", "onTile",     "insideHouse", "destroyed",
+                "damageAtLeast", "damageAtMost", "outputMin",      "outputMax",  "inputMin",    "inputMax",
+                "treesMin",      "treesMax",     "saplingsMin",    "saplingsMax"};
 
             if (!isObject(value, path) ||
-                !keys(value, path,
-                      {"at", "by", "during", "group", "unit", "house", "alive", "aliveMin", "aliveMax",
-                       "orderDone", "onSlots", "inside", "distance", "movedSince", "projectilesMin", "onTile",
-                       "destroyed", "damageAtLeast", "damageAtMost"})) {
+                !keys(value, path, {"at",           "by",          "during",     "group",
+                                    "unit",         "house",       "area",       "alive",
+                                    "aliveMin",     "aliveMax",    "orderDone",  "onSlots",
+                                    "inside",       "distance",    "movedSince", "projectilesMin",
+                                    "onTile",       "insideHouse", "destroyed",  "damageAtLeast",
+                                    "damageAtMost", "outputMin",   "outputMax",  "inputMin",
+                                    "inputMax",     "treesMin",    "treesMax",   "saplingsMin",
+                                    "saplingsMax"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -618,22 +659,30 @@ namespace kr::data {
             const std::string_view subjectKey = kSubjectKeys[subject];
             const JsonValue idValue = value.find(subjectKey);
             const std::string idPath = memberPath(path, subjectKey);
-            std::string_view id;
-            if (!readString(idValue, idPath, id, m_error)) {
-                return false;
-            }
-            entry.id = std::string(id);
-            if (!checkId(idValue, idPath, entry.id,
-                         {subject == 0   ? IdKind::Group
-                          : subject == 1 ? IdKind::Unit
-                                         : IdKind::House})) {
-                return false;
+            if (entry.subject == ScenarioSubjectKind::Area) {
+                // An area is named by its rectangle, not by an id.
+                if (!rect(idValue, idPath, entry.area.rect)) {
+                    return false;
+                }
+            } else {
+                std::string_view id;
+                if (!readString(idValue, idPath, id, m_error)) {
+                    return false;
+                }
+                entry.id = std::string(id);
+                if (!checkId(idValue, idPath, entry.id,
+                             {subject == 0   ? IdKind::Group
+                              : subject == 1 ? IdKind::Unit
+                                             : IdKind::House})) {
+                    return false;
+                }
             }
 
             const std::span<const std::string_view> allowed =
                 subject == 0   ? std::span<const std::string_view>(kGroupConditions)
                 : subject == 1 ? std::span<const std::string_view>(kUnitConditions)
-                               : std::span<const std::string_view>(kHouseConditions);
+                : subject == 2 ? std::span<const std::string_view>(kHouseConditions)
+                               : std::span<const std::string_view>(kAreaConditions);
             std::size_t conditions = 0;
             for (const std::string_view key : kAllConditions) {
                 const JsonValue condition = value.find(key);
@@ -642,7 +691,8 @@ namespace kr::data {
                 }
                 if (std::ranges::find(allowed, key) == allowed.end()) {
                     return fail(condition, memberPath(path, key),
-                                std::string("is not a condition of a ") + std::string(subjectKey));
+                                std::string("is not a condition of ") + (subject == 3 ? "an " : "a ") +
+                                    std::string(subjectKey));
                 }
                 ++conditions;
             }
@@ -689,7 +739,8 @@ namespace kr::data {
             }
             case ScenarioSubjectKind::Unit: {
                 ScenarioUnitExpect& u = entry.unit;
-                ok = optionalBool(value, "alive", path, u.alive);
+                ok = optionalBool(value, "alive", path, u.alive) &&
+                     optionalBool(value, "insideHouse", path, u.insideHouse);
                 if (ok) {
                     if (const JsonValue tile = value.find("onTile"); tile.valid()) {
                         ok = point(tile, memberPath(path, "onTile"), u.onTile.emplace());
@@ -708,10 +759,32 @@ namespace kr::data {
                      optionalInteger(value, "damageAtLeast", path, h.damageAtLeast, std::int32_t{0},
                                      std::numeric_limits<std::int32_t>::max()) &&
                      optionalInteger(value, "damageAtMost", path, h.damageAtMost, std::int32_t{0},
-                                     std::numeric_limits<std::int32_t>::max());
+                                     std::numeric_limits<std::int32_t>::max()) &&
+                     optionalWareCounts(value, "outputMin", path, 0, h.outputMin) &&
+                     optionalWareCounts(value, "outputMax", path, 0, h.outputMax) &&
+                     optionalWareCounts(value, "inputMin", path, 0, h.inputMin) &&
+                     optionalWareCounts(value, "inputMax", path, 0, h.inputMax);
                 if (ok && h.damageAtLeast && h.damageAtMost && *h.damageAtLeast > *h.damageAtMost) {
                     return fail(value.find("damageAtLeast"), memberPath(path, "damageAtLeast"),
                                 "must not exceed damageAtMost");
+                }
+                break;
+            }
+            case ScenarioSubjectKind::Area: {
+                ScenarioAreaExpect& a = entry.area;
+                constexpr std::uint32_t kMaxCount = std::numeric_limits<std::uint32_t>::max();
+                ok =
+                    optionalInteger(value, "treesMin", path, a.treesMin, std::uint32_t{0}, kMaxCount) &&
+                    optionalInteger(value, "treesMax", path, a.treesMax, std::uint32_t{0}, kMaxCount) &&
+                    optionalInteger(value, "saplingsMin", path, a.saplingsMin, std::uint32_t{0}, kMaxCount) &&
+                    optionalInteger(value, "saplingsMax", path, a.saplingsMax, std::uint32_t{0}, kMaxCount);
+                if (ok && a.treesMin && a.treesMax && *a.treesMin > *a.treesMax) {
+                    return fail(value.find("treesMin"), memberPath(path, "treesMin"),
+                                "must not exceed treesMax");
+                }
+                if (ok && a.saplingsMin && a.saplingsMax && *a.saplingsMin > *a.saplingsMax) {
+                    return fail(value.find("saplingsMin"), memberPath(path, "saplingsMin"),
+                                "must not exceed saplingsMax");
                 }
                 break;
             }
@@ -742,13 +815,25 @@ namespace kr::data {
         }
 
         bool Parser::readPlacementEntry(const JsonValue& value, const std::string& path, IdKind kind) {
-            ScenarioPlacement item;
-            if (!isObject(value, path) ||
-                (kind == IdKind::House && !unsupported(value, path, {"stock", "construction"})) ||
-                !keys(value, path, {"id", "type", "owner", "at"}) || !placement(value, path, kind, item)) {
+            if (!isObject(value, path)) {
                 return false;
             }
-            (kind == IdKind::House ? m_file.houses : m_file.units).push_back(std::move(item));
+            if (kind == IdKind::House) {
+                ScenarioHouse house;
+                if (!unsupported(value, path, {"construction"}) ||
+                    !keys(value, path, {"id", "type", "owner", "at", "wares"}) ||
+                    !placement(value, path, kind, house) ||
+                    !optionalWareCounts(value, "wares", path, 1, house.wares)) {
+                    return false;
+                }
+                m_file.houses.push_back(std::move(house));
+                return true;
+            }
+            ScenarioPlacement item;
+            if (!keys(value, path, {"id", "type", "owner", "at"}) || !placement(value, path, kind, item)) {
+                return false;
+            }
+            m_file.units.push_back(std::move(item));
             return true;
         }
 
