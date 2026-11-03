@@ -14,20 +14,22 @@ Wycinki piszą tylko testy krytyczne (dane, zapis, determinizm); testy logiki z 
 przeglądowej, a pętlę drwal → tartak → magazyn właściciel sprawdza w grze po wycinku G1-10. Research etapu G2 rusza,
 gdy G1 będzie w implementacji. Funkcje spoza oryginału, które wyszły przy G1 (tryby drwala, „zabierz”, flagi
 magazynu), czekają na późniejszą decyzję właściciela i są opisane w [kierunkach produktu](design/product-directions.md).
+Stan po [sesji 58](sessions/2026-11-03-economy-g1-impl-2.md): drzewa rosną i dają się ścinać, pracownik sam znajduje
+dom i do niego wchodzi, tartak przerabia pień na deski; następny jest drwal (G1-7a).
 
 | Wycinek | Cel | Główne pliki | Linie | |
 |---|---|---|---|---|
 | G1-1 | Dane: `wares.json`, wejścia, wyjścia i pracownik w `houses.json`, `work_plans.json`, tabela ekonomii domu w `SimData`, test zgodności z `houses.dat` | `data`, `game/world_assembly` | — | ✓ |
 | G1-3 | Drogi: `Passability::WalkRoad`, `RouteMode` (droga, pieszo, droga z dojściem), `roadConnected` | `sim/passability`, `sim/unit_walk`, `sim/pathfinder` | — | ✓ |
-| G1-5a | Drzewa: stadia gatunków w `map_objects.json` (zrobione); wiek w rzadkiej mapie, koło wzrostu z własnym `TerrainDirty`, wiek z mapy, progi 12/25/40 w danych, zapis | `game/world_assembly`, `sim/terrain`, `sim/world` | ~150 | ▶ |
-| G1-5b | Drzewa: `fellTree`/`plantTree`, zdarzenie upadku, samoczynne znikanie pnia pod wejściem | `sim/terrain`, `sim/world` | ~120 | · |
-| G1-2a | Tabela ekonomii domu do `World` (definicje, bez zapisu); pola `House`: sloty towarów, pracownik, stan pracy, licznik, flaga, zapas magazynu; zapis | `sim/house`, `sim/world`, `game/world_assembly` | ~150 | · |
-| G1-2b | `Unit::home`/`insideHouse` z inwariantem, zajętość, widoczność w walce i snapshot, domeny RNG Work i Logistics | `sim/unit`, `sim/occupancy`, `sim/world` | ~150 | · |
-| G1-2c | `ADD_WARE` i `ADD_WARE_TO_SECOND` z misji do magazynu | `game/mission_terrain`, `game/original_map` | ~80 | · |
-| G1-4a | Pracownik szuka domu, idzie do niego i wchodzi lub wychodzi (krok marszu) | `sim/unit_walk`, `sim/world` | ~150 | · |
-| G1-4b | Licznik „nieobsadzony”, sprzątanie przy zniszczeniu domu i śmierci pracownika | `sim/world`, `sim/unit_death` | ~120 | · |
-| G1-6 | Cykl tartaku: zadanie pracy, bramka startu, podkroki, odpoczynek | `sim` (zadanie pracy) | ~150 | · |
-| G1-7a | Drwal: zasięg, ścinać czy sadzić, wybór drzewa i miejsca, gatunek sadzonki z danych | `sim` (zadanie pracy) | ~150 | · |
+| G1-5a | Drzewa: wiek, koło wzrostu, wiek z mapy, progi 12/25/40 w danych, zapis | `sim/tree_growth`, `sim/world` | — | ✓ |
+| G1-5b | Drzewa: `fellTree`/`plantTree`, zdarzenie upadku, znikanie pnia pod wejściem | `sim/tree_growth`, `sim/world` | — | ✓ |
+| G1-2a | Tabela ekonomii domu w `World`; pola `House`: sloty towarów, pracownik, stan pracy, licznik, flaga, zapas magazynu | `sim/house`, `sim/world` | — | ✓ |
+| G1-2b | `Unit::home`/`insideHouse` z inwariantem, zajętość, niewidoczność w walce i renderze, domeny RNG | `sim/unit`, `sim/occupancy`, `sim/world` | — | ✓ |
+| G1-2c | `ADD_WARE` i `ADD_WARE_TO_SECOND` z misji do magazynu | `game/mission_terrain`, `game/original_map` | — | ✓ |
+| G1-4a | Pracownik szuka domu, idzie do niego i wchodzi; koszary bez etatu (`workerPost` w danych) | `sim/citizen_home` | — | ✓ |
+| G1-4b | Licznik „nieobsadzony”, wyjście pracownika ze zniszczonego domu | `sim/world`, `sim/citizen_home` | — | ✓ |
+| G1-6 | Cykl pracy w domu (tartak): bramka startu, podkroki, odpoczynek | `sim/house_work` | — | ✓ |
+| G1-7a | Drwal: zasięg, ścinać czy sadzić, wybór drzewa i miejsca, gatunek sadzonki z danych | `sim` (zadanie pracy) | ~150 | ▶ |
 | G1-7b | Drwal: automat pracy w terenie, utrata celu, flaga „wyczerpany” | `sim` (zadanie pracy) | ~150 | · |
 | G1-8a | Logistyka: oferty i popyt z liczników, `Pool<Delivery>`, kontrola zgodności | `sim` (logistyka), `sim/world` | ~150 | · |
 | G1-8b | Logistyka: koszt pary, przebieg przydziału, faza w ticku | `sim` (logistyka) | ~150 | · |
@@ -36,8 +38,8 @@ magazynu), czekają na późniejszą decyzję właściciela i są opisane w [kie
 | G1-10a | Panel domu i panel magazynu | `ui/house_panel`, `game` | ~150 | · |
 | G1-10b | Render: jednostki w domu niewidoczne, dym, upadek drzewa, drwal z kłodą | `game`, `render` | ~120 | · |
 
-Kolejność jak w tabeli, wycinek po wycinku, bo większość dzieli `world.cpp` i `unit.hpp`; G1-2c i G1-10a mogą iść
-równolegle do wycinków `sim`. Gatunek sadzonki zależy w Remake'u od id kafla, a `sim` zna tylko rodzaje narożników,
+Kolejność jak w tabeli, wycinek po wycinku, bo większość dzieli `world.cpp` i `unit.hpp`; G1-10a może iść
+równolegle do wycinków `sim`. Do czasu logistyki tartak dostaje pnie tylko przez `World::addInputWares` w testach. Gatunek sadzonki zależy w Remake'u od id kafla, a `sim` zna tylko rodzaje narożników,
 więc G1-7a potrzebuje mapowania w danych. Spójność sieci dróg liczymy po 8 sąsiadach, a Remake po 4 (dwie drogi
 stykające się rogiem to u niego osobne sieci; niesprawdzone w grze) — do decyzji, gdy pętla ruszy w grze.
 

@@ -49,6 +49,18 @@ implemented. Test `warrior_civilian_switch` (`knownBug`).
 - Bar width in the camera view.
 - Scroll lock while paused.
 
+## Economy
+
+**Recruits and the barracks.** In Remake recruits walk into the barracks without becoming its worker, any number of
+them, only with deliveries on and the accept-recruits flag set; a free watch tower always wins (barracks distance
+×1000, `KM_HouseCollection.pas:255-268`), and inside they join the barracks' recruit list. G1 gives the barracks no
+worker post (`workerPost: false` in houses.json), so until this is built a recruit with no free watch tower stays
+homeless with the `?` thought. Belongs with the barracks in G3; a deviation note if it is still open at release.
+
+**Passability relabel cost of tree growth.** A tree stage or a felled tree that changes passability marks the tile
+dirty, and any dirty tile relabels walk connectivity over the whole map; growing trees spread such changes over the
+map. Measure on a 1024×1024 map with many trees before G3 adds fields to the same wheel.
+
 ## Infrastructure and cleanup
 
 - Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.
