@@ -132,6 +132,20 @@ namespace kr::sim {
         EntityId<House> insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
                                          std::int32_t y);
 
+        // The only writers of the worker link (economy-g1-production.md W6), which keep house.worker == u
+        // <=> u.home == house. assignWorker links a living, not dying unit without a home to a living house
+        // of its owner that has no worker and whose type's worker type is the unit's type; false and no
+        // change otherwise. releaseWorker clears the unit's link, if any, and leaves insideHouse as it is.
+        bool assignWorker(EntityId<Unit> unit, EntityId<House> house);
+        void releaseWorker(EntityId<Unit> unit);
+        // W6: a living, not dying unit with a home, standing on a tile, goes inside: it frees the tile, stays
+        // idle and is neither drawn nor seen by combat. False and no change otherwise. The walk to the door
+        // and the entry animation are the caller's.
+        bool enterHouse(EntityId<Unit> unit);
+        // W6: a unit inside its home stands, idle, on the tile below the home's entrance when that tile is
+        // walkable and free; false and no change otherwise (the side tiles are the caller's).
+        bool leaveHouse(EntityId<Unit> unit);
+
         [[nodiscard]] const UnitDefinitions& unitDefinitions() const noexcept { return m_unitDefinitions; }
         [[nodiscard]] const PassabilityRules& passabilityRules() const noexcept { return m_passabilityRules; }
         [[nodiscard]] const TreeRules& treeRules() const noexcept { return m_treeRules; }
@@ -365,6 +379,8 @@ namespace kr::sim {
         // Reports the change to `dirty` only when the tile's passability changes.
         void setTreeObject(std::uint32_t tile, std::uint8_t object, TerrainDirty& dirty) noexcept;
         [[nodiscard]] bool occupancyMatchesUnits() const;
+        // house.worker == u <=> u.home == house (W6), for the debug check in tick().
+        [[nodiscard]] bool workerLinksHold() const;
 
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
         void updateGroups();

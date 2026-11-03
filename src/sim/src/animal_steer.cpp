@@ -149,7 +149,9 @@ namespace kr::sim {
         if (unit.step > 0 && unit.tile.x != unit.next.x && unit.tile.y != unit.next.y) {
             m_vertexOccupancy.leave(unit.tile, unit.next);
         }
-        m_occupancy.clear(unit.next);
+        if (!unit.insideHouse) {
+            m_occupancy.clear(unit.next);
+        }
         m_units.kill(id);
     }
 

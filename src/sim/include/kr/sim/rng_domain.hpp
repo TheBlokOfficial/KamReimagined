@@ -16,6 +16,9 @@ namespace kr::sim {
         Combat = 4,      // subject = unit slot
         GroupCombat = 5, // subject = group slot
         Projectile = 6,  // subject = projectile slot
+        // Economy (ADR-0015 pkt 6); nonce = tick.
+        Work = 7,      // a worker's task and its house exit; subject = unit slot
+        Logistics = 8, // the logistics pass
     };
 
 }

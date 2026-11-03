@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -207,6 +208,7 @@ namespace {
         SaveVersion{20, 0xDB3D'BCBC'9F46'3614ULL}, // tree ages (economy-g1-production.md T9)
         SaveVersion{21, 0xA556'5423'8F51'7AC5ULL}, // falling trees (economy-g1-production.md T6)
         SaveVersion{22, 0x7A07'5D92'1E2A'48FFULL}, // house economy state (economy-g1-production.md H1-H7)
+        SaveVersion{23, 0x115D'E2C2'2B15'D0B7ULL}, // Unit home, insideHouse (economy-g1-production.md W6)
     };
 }
 
@@ -435,6 +437,63 @@ TEST_CASE("A house's economy fields are saved, loaded and range-checked (economy
     House badCounter = house;
     badCounter.unstaffedTicks = kr::sim::kHouseUnstaffedTicks + 1;
     CHECK(load(badCounter, loaded) == ReadError::InvalidValue);
+}
+
+TEST_CASE("A worker inside its house is saved and loaded; a one-sided link is rejected (economy-g1 W6)",
+          "[sim][save]") {
+    using kr::sim::House;
+    using kr::sim::Unit;
+    // The storehouse takes type 0 as its worker; its entrance is in the plan's bottom row.
+    const auto economyWorld = [] {
+        kr::data::HouseEconomy economy;
+        economy.worker = 0;
+        return World(Terrain(16, 16), kSeed, houseTypes(), unitDefinitions(), passabilityRules(), treeRules(),
+                     {economy});
+    };
+    const auto staffed = [&](bool link) {
+        World world = economyWorld();
+        const EntityId<House> house = world.insertBuiltHouse(0, 0, 14, 14);
+        REQUIRE_FALSE(house.empty());
+        const TilePos below{14 + world.houseTypes().types[0].entranceOffsetX(), 15};
+        const EntityId<Unit> worker = world.insertUnit(kSoldier, 0, below, Direction::S, 0);
+        REQUIRE_FALSE(worker.empty());
+        if (link) {
+            REQUIRE(world.assignWorker(worker, house));
+        }
+        return std::pair{std::move(world), std::pair{worker, below}};
+    };
+
+    auto [original, ids] = staffed(true);
+    const auto [worker, below] = ids;
+    REQUIRE(original.enterHouse(worker));
+    CHECK(original.unitAt(below).empty());
+    original.tick();
+    const auto bytes = kr::sim::saveWorld(original);
+    World loaded = economyWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(loaded.units().get(worker)->insideHouse);
+    CHECK(loaded.unitAt(below).empty());
+    REQUIRE(loaded.leaveHouse(worker));
+    CHECK(loaded.unitAt(below) == worker);
+
+    // The last bytes the link changes are the unit's home: clearing them leaves house.worker one-sided.
+    const auto linked = kr::sim::saveWorld(staffed(true).first);
+    const auto unlinked = kr::sim::saveWorld(staffed(false).first);
+    REQUIRE(linked.size() == unlinked.size());
+    std::size_t last = linked.size();
+    while (last > 0 && linked[last - 1] == unlinked[last - 1]) {
+        --last;
+    }
+    REQUIRE(last >= 8);
+    auto oneSided = linked;
+    std::copy(unlinked.begin() + static_cast<std::ptrdiff_t>(last - 8),
+              unlinked.begin() + static_cast<std::ptrdiff_t>(last),
+              oneSided.begin() + static_cast<std::ptrdiff_t>(last - 8));
+    World target = economyWorld();
+    const std::uint64_t before = stateHash(target);
+    CHECK(kr::sim::loadWorld(oneSided, target) == ReadError::InvalidValue);
+    CHECK(stateHash(target) == before);
 }
 
 TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {

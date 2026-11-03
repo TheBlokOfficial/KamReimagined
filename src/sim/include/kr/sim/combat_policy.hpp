@@ -27,8 +27,8 @@ namespace kr::sim {
     // policy.
     [[nodiscard]] bool fullyRevealed(const World& world, std::uint8_t hand, TilePos tile) noexcept;
 
-    // Whether `unit` can be targeted at all (outside houses and the like). Always true until the task ADR
-    // (Q11). Called only from this policy.
+    // Whether `unit` can be targeted at all: not inside a house (economy-g1-production.md W6). Called only
+    // from this policy.
     [[nodiscard]] bool isVisible(const Unit& unit) noexcept;
 
     // #23: a landing shot passes over animals and the dead or dying, so they never take it from a unit

@@ -487,6 +487,12 @@ namespace kr::sim {
         // ADR-0011 pkt 6: the tick of the unit's last shot, 0 before any. On the unit, not its order task,
         // so it outlives the order: a shooter entering a fight reloads on from it.
         std::uint32_t lastShotTick = 0;
+        // The house the unit works in, empty = none. Written only by World::assignWorker/releaseWorker, which
+        // keep house.worker == u <=> u.home == house.
+        EntityId<House> home;
+        // Inside a house: holds no tile, is not drawn and is not seen by combat. Written only by
+        // World::enterHouse/leaveHouse.
+        bool insideHouse = false;
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
@@ -534,6 +540,8 @@ namespace kr::sim {
             detail::visitVariant(ar, self.task);
             ar.value(self.hpRegenFrom);
             ar.value(self.lastShotTick);
+            EntityId<House>::visit(ar, self.home);
+            ar.value(self.insideHouse);
         }
     };
 

@@ -217,6 +217,19 @@ namespace kr::sim {
                rebuiltVertices == m_vertexOccupancy;
     }
 
+    bool World::workerLinksHold() const {
+        bool valid = true;
+        m_units.forEach([&](EntityId<Unit> id, const Unit& unit) {
+            const House* home = m_houses.get(unit.home);
+            valid = valid && (unit.home.empty() || (home != nullptr && home->worker == id));
+        });
+        m_houses.forEach([&](EntityId<House> id, const House& house) {
+            const Unit* worker = m_units.get(house.worker);
+            valid = valid && (house.worker.empty() || (worker != nullptr && worker->home == id));
+        });
+        return valid;
+    }
+
     EntityId<Unit> World::unitAt(TilePos tile) const noexcept {
         if (!m_occupancy.contains(tile) || m_occupancy.isFree(tile)) {
             return {};
@@ -251,6 +264,8 @@ namespace kr::sim {
             .task = NoTask{},
             .hpRegenFrom = m_tick,
             .lastShotTick = 0,
+            .home = {},
+            .insideHouse = false,
         };
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());
@@ -354,6 +369,68 @@ namespace kr::sim {
         return found;
     }
 
+    bool World::assignWorker(EntityId<Unit> unitId, EntityId<House> houseId) {
+        Unit* unit = m_units.get(unitId);
+        House* house = m_houses.get(houseId);
+        if (unit == nullptr || !m_units.isAlive(unitId) || isDeadOrDying(*unit) || !unit->home.empty() ||
+            house == nullptr || !m_houses.isAlive(houseId) || !house->worker.empty() ||
+            house->owner != unit->owner || house->type >= m_houseEconomy.size() ||
+            m_houseEconomy[house->type].worker != static_cast<std::size_t>(unit->type)) {
+            return false;
+        }
+        unit->home = houseId;
+        house->worker = unitId;
+        return true;
+    }
+
+    void World::releaseWorker(EntityId<Unit> unitId) {
+        Unit* unit = m_units.get(unitId);
+        if (unit == nullptr || unit->home.empty()) {
+            return;
+        }
+        // A Dying house still resolves: destroyHouse releases its worker after the kill.
+        House* house = m_houses.get(unit->home);
+        assert(house != nullptr && house->worker == unitId && "World: worker link broken");
+        house->worker = {};
+        unit->home = {};
+    }
+
+    bool World::enterHouse(EntityId<Unit> id) {
+        Unit* unit = m_units.get(id);
+        if (unit == nullptr || !m_units.isAlive(id) || isDeadOrDying(*unit) || unit->home.empty() ||
+            unit->insideHouse || unit->isStepping()) {
+            return false;
+        }
+        m_occupancy.clear(unit->tile);
+        unit->insideHouse = true;
+        unit->action = StayAction{};
+        stand(*unit);
+        return true;
+    }
+
+    bool World::leaveHouse(EntityId<Unit> id) {
+        Unit* unit = m_units.get(id);
+        const House* house = unit == nullptr ? nullptr : m_houses.get(unit->home);
+        if (house == nullptr || !m_units.isAlive(id) || !unit->insideHouse) {
+            return false;
+        }
+        const TilePos below{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(),
+                            .y = house->y + 1};
+        if (!canPlaceUnit(unit->type, below) ||
+            !m_passability.passable(below.x, below.y, passabilityOf(unit->type))) {
+            return false;
+        }
+        m_occupancy.place(below, id.slot);
+        unit->insideHouse = false;
+        unit->tile = below;
+        unit->next = below;
+        unit->step = 0;
+        unit->stepTotal = 0;
+        unit->action = StayAction{};
+        stand(*unit);
+        return true;
+    }
+
     void World::damageHouse(EntityId<House> id, std::uint16_t amount, std::uint8_t hand) {
         House* house = m_houses.get(id);
         if (house == nullptr || !m_houses.isAlive(id)) {
@@ -376,6 +453,13 @@ namespace kr::sim {
         const House* house = m_houses.get(id);
         if (house == nullptr || !m_houses.isAlive(id)) {
             return;
+        }
+        if (const EntityId<Unit> worker = house->worker; !worker.empty()) {
+            // TODO(G1-4b): the full exit rule (P2); until then a worker that cannot leave stays inside.
+            if (m_units.get(worker)->insideHouse) {
+                static_cast<void>(leaveHouse(worker));
+            }
+            releaseWorker(worker);
         }
         const House destroyed = *house;
         static_cast<void>(m_houses.kill(id));
@@ -492,6 +576,7 @@ namespace kr::sim {
         // are covered too; the condition reads only the tick count and changes no state.
         assert((m_tick % kOccupancyCheckInterval != 1 || occupancyMatchesUnits()) &&
                "World: occupancy grid diverged from the units");
+        assert((m_tick % kOccupancyCheckInterval != 1 || workerLinksHold()) && "World: worker link broken");
         std::swap(m_previousSnapshot, m_currentSnapshot);
         m_currentSnapshot.capture(m_units, 0);
         matchSnapshotSizes();
@@ -618,7 +703,11 @@ namespace kr::sim {
                                           self.m_unitDefinitions));
                 // A walk to a house and a member's attack on one name one of the world's (ADR-0011 pkt
                 // 13); tick - lastShotTick and tick - houseAttackTick are never negative (ADR-0011 pkt 6).
-                self.m_units.forEach([&ar, &self](EntityId<Unit>, const Unit& unit) {
+                self.m_units.forEach([&ar, &self](EntityId<Unit> id, const Unit& unit) {
+                    // The worker link holds both ways (W6), and an inside unit stands.
+                    const House* home = self.m_houses.get(unit.home);
+                    ar.check(unit.home.empty() || (home != nullptr && home->worker == id));
+                    ar.check(!unit.insideHouse || !unit.isStepping());
                     const auto* walk = std::get_if<WalkAction>(&unit.action);
                     ar.check(walk == nullptr || walk->house.empty() ||
                              self.m_houses.get(walk->house) != nullptr);
@@ -628,16 +717,18 @@ namespace kr::sim {
                     ar.check(order == nullptr || order->houseAttackTick <= self.m_tick);
                     ar.check(unit.lastShotTick <= self.m_tick);
                 });
-                // A house's worker is a living unit of its owner and of its type's worker type (H3);
+                // A house's worker is a living unit of its owner and of its type's worker type whose home
+                // it is (H3, W6);
                 // housesMatchTerrain already found the type to have one.
-                self.m_houses.forEach([&ar, &self](EntityId<House>, const House& house) {
+                self.m_houses.forEach([&ar, &self](EntityId<House> id, const House& house) {
                     if (house.worker.empty()) {
                         return;
                     }
                     const Unit* worker = self.m_units.get(house.worker);
                     ar.check(self.m_units.isAlive(house.worker) && worker->owner == house.owner &&
                              static_cast<std::size_t>(worker->type) ==
-                                 *self.m_houseEconomy[house.type].worker);
+                                 *self.m_houseEconomy[house.type].worker &&
+                             worker->home == id);
                 });
             }
         }

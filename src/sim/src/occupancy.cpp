@@ -14,6 +14,10 @@ namespace kr::sim {
         std::fill(m_slots.begin(), m_slots.end(), 0U);
         bool valid = true;
         units.forEach([&](EntityId<Unit> id, const Unit& unit) {
+            // A unit inside a house holds no tile (World::enterHouse).
+            if (unit.insideHouse) {
+                return;
+            }
             if (!contains(unit.next) || !isFree(unit.next)) {
                 valid = false;
                 return;
@@ -32,7 +36,7 @@ namespace kr::sim {
         std::fill(m_uses.begin(), m_uses.end(), Uses{});
         bool valid = true;
         units.forEach([&](EntityId<Unit> /*id*/, const Unit& unit) {
-            if (!valid) {
+            if (!valid || unit.insideHouse) {
                 return;
             }
             const auto* fight = std::get_if<FightAction>(&unit.action);

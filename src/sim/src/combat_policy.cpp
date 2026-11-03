@@ -23,8 +23,8 @@ namespace kr::sim {
         return true;
     }
 
-    bool isVisible(const Unit& /*unit*/) noexcept {
-        return true;
+    bool isVisible(const Unit& unit) noexcept {
+        return !unit.insideHouse;
     }
 
     bool projectileHitTestSkips(const Unit& unit) noexcept {

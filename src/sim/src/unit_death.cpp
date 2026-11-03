@@ -36,6 +36,8 @@ namespace kr::sim {
         if (!unit->group.empty()) {
             leaveGroup(id, *unit);
         }
+        // In the Dying tick, not at vanish, so the house sees no dying worker (W6).
+        releaseWorker(id);
         if (unit->owner == kNatureOwner) {
             unit->action = StayAction{.ticksLeft = 0, .locked = true};
             unit->task = VanishTask{};

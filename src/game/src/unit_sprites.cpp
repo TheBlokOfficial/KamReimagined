@@ -134,7 +134,8 @@ namespace kr::game {
         std::optional<Placement> placementOf(const Context& context, sim::EntityId<sim::Unit> id,
                                              const sim::Unit& unit) {
             const data::UnitDatRecord* record = recordOf(context, unit.type);
-            if (record == nullptr) {
+            // A unit inside a house is not drawn (economy-g1-production.md W6).
+            if (record == nullptr || unit.insideHouse) {
                 return std::nullopt;
             }
             Pose pose = poseOf(context.world.unitSnapshot(), id, unit, context.alpha);
