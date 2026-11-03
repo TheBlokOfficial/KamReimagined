@@ -1,0 +1,59 @@
+# Backlog
+
+Things noticed but not yet scheduled. An item lives either here or in the [roadmap](roadmap.md): when it is planned,
+it moves to the roadmap and leaves this file.
+
+## Military
+
+Known bugs left open when phase 2 closed ([session 54 report](sessions/2026-10-30-astar-shape-ranged-facing.md),
+"Otwarte"). Tests marked `knownBug` pin the current wrong behaviour.
+
+**March stalls.** Troops wait behind their mates, and stand still before moving off when going round a mountain.
+Tests `march_column_pass` and `march_mountain_detour` (`knownBug`).
+
+**Archers keep shooting on retreat.** Campaign map 20: archers on a bridge over a river exchange fire with enemy
+crossbowmen about 8–10 tiles away. After a march order to the rear most of them turn back, but some members stay on
+the bridge and keep shooting. With a whole group of about 30 archers, rear rows that were out of range leave at once,
+most shooters leave with a delay, and a few front-row archers keep shooting long after the rest have gone. In Remake
+every archer stops shooting right after the order, turns and walks, even when blocked or waiting for a mate.
+
+Research says a forced march ends a shooter's fight (AF:390) and a walking shooter does not look for targets (M9);
+a one-shot delay does not explain the symptom. Most likely causes: the member is pulled back into the fight (the idle
+scan, or the fight retry every 5 ticks with an enemy in the 4–10.99 range), or the march order does not replace the
+shooting task for some members.
+
+The `archer_retreat` scenario does not reproduce it in open field. Expected: from the tick the order takes effect no
+member shoots (`projectilesMin` does not grow; needs a "no new group projectiles" condition). A variant with the bridge
+and enemy shooters returning fire should require `inside` for all members by the deadline. `followTarget` after the
+target's death works (`archers_stationary_target`).
+
+**Archers at a house in a crowd.** With 6 archers the leader gets stuck 3 tiles from the house although the 4–10.99
+band is free. Test `archers_house_crowd` (`knownBug`).
+
+**Archers boxed in with no tile in house range.** The group never finishes the order: members retry the attack every
+7 ticks. Research says 20 ticks of standing and the task ends, but does not establish what restarts the task; open
+question. Test `archers_house_blocked`.
+
+**Warrior switching from a civilian to a warrior target.** Accepted as [deviation #20](design/deviations.md), not
+implemented. Test `warrior_civilian_switch` (`knownBug`).
+
+## Look and UI
+
+- Field fences: [fences.md](design/fences.md).
+- Animation smoothing, smoother movement frames: [proposal](research/kam-remake/animation-interpolation.md).
+- UI scale: [deviation #16](design/deviations.md).
+- Fullscreen and borderless window modes.
+- UI odds and ends: the "Otwarte" items of the [session 26 report](sessions/2026-10-23-ui-u6b.md).
+- AltGr in keyboard shortcuts.
+- Ware icons 351–378.
+- Bar width in the camera view.
+- Scroll lock while paused.
+
+## Infrastructure and cleanup
+
+- Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.
+- Unify the markers and reference lines in [research/kam-remake](research/kam-remake/README.md).
+- Items deferred in the Consequences of ADRs [0007](decisions/0007-houses.md), [0008](decisions/0008-units.md),
+  [0009](decisions/0009-movement.md) and [0011](decisions/0011-combat.md); the overlay bit in `TerrainDirtyMask`.
+- References to [ADR-0012](decisions/0012-alternative-movement-mode.md)
+  ([session 52 report](sessions/2026-10-29-std2-only-projectiles.md)) and merged branches.

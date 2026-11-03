@@ -88,9 +88,13 @@ Definition of done:
 ## Documents
 <!-- The documents the engine works through (state of work, decisions, handover notes, others): path or outside location, purpose, format; "read-only" where the engine only reads. A declined proposal: the document and the date. -->
 
-- State of work: [docs/roadmap.md](../../docs/roadmap.md), in Polish: segments per work area, each with a slice queue
-  as a table with a status mark; prose as bold titles ending with a full stop, bullets only for real lists. Committed
-  straight to `main` at session end.
+- State of work: [docs/roadmap.md](../../docs/roadmap.md), in Polish, written for the user: one heading per work area
+  with a few sentences of prose (status, next step, what waits for the user); a table only for a stage list or an
+  active slice queue (status marks ✓ ▶ ·); few links, few colons, semicolons and enumerations. Committed straight to
+  `main` at session end.
+- Backlog: [docs/backlog.md](../../docs/backlog.md): noticed but unscheduled items (known bugs with their tests, UI
+  odds and ends, cleanup). An item lives in the backlog or the roadmap, never both; it moves to the roadmap when
+  planned.
 - Handover notes: `docs/sessions/`, committed. Older files there are archived session reports.
 - Decisions: `docs/decisions/NNNN-<topic>.md` from the template `docs/decisions/0000-template.md`, index
   `docs/decisions/README.md`. Only a brief changes an ADR's status; `Proposed` does not bind.
