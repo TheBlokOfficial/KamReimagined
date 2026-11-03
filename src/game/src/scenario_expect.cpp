@@ -284,6 +284,14 @@ namespace kr::game {
                 add(out, subject + "destroyed = " + (house == nullptr ? "true" : "false") + ", expected " +
                              (*want.destroyed ? "true" : "false"));
             }
+            if (want.exhausted) {
+                if (house == nullptr) {
+                    add(out, subject + "is destroyed, exhausted unknown");
+                } else if (house->exhausted != *want.exhausted) {
+                    add(out, subject + "exhausted = " + (house->exhausted ? "true" : "false") +
+                                 ", expected " + (*want.exhausted ? "true" : "false"));
+                }
+            }
             const auto damage = [&](const char* what, std::int32_t bound, bool broken) {
                 if (house == nullptr) {
                     add(out,

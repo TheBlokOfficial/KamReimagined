@@ -151,6 +151,7 @@ namespace kr::data {
     // four read its stock. Min: count >= n, Max: count <= n.
     struct ScenarioHouseExpect {
         std::optional<bool> destroyed;
+        std::optional<bool> exhausted;             // the field-work house has reported "no trees" (H6)
         std::optional<std::int32_t> damageAtLeast; // damage >= n
         std::optional<std::int32_t> damageAtMost;  // damage <= n; with damageAtLeast: min <= max
         std::vector<ScenarioWareCount> outputMin;

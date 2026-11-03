@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "description": "A woodcutter walks into its house, then sets out to fell with no tree in range and no soil to plant on (all sand), so the house reports itself exhausted (H6). Ticks are ours (ADR-0017): measured exhausted at 27, deadline +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "sand" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
+  "expect": [
+    { "at": 0, "house": "hut", "exhausted": false },
+    { "by": 33, "house": "hut", "exhausted": true }
+  ]
+}
