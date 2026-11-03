@@ -91,7 +91,16 @@ namespace kr::sim {
 
         friend bool operator==(const HouseStruck&, const HouseStruck&) = default;
     };
-    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim,
-                                    RangedAttackNoRoute, HouseDamaged, HouseDestroyed, HouseStruck>;
+    // A full tree was felled (economy-g1-production.md T6); `fall` is the falling animation object the
+    // presentation plays over the stump.
+    struct TreeFelled {
+        TilePos tile;
+        std::uint8_t fall = 0;
+
+        friend bool operator==(const TreeFelled&, const TreeFelled&) = default;
+    };
+    using WorldEvent =
+        std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute,
+                     HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled>;
 
 }

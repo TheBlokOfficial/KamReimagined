@@ -162,3 +162,19 @@ TEST_CASE("parseMapObjectRules reads field stages and rejects bad ones", "[data]
     CHECK_FALSE(
         kr::data::parseMapObjectRules(R"({"objects": [], "fields": {"wine": [{"object": 54}]}})").ok());
 }
+
+TEST_CASE("parseMapObjectRules requires ascending treeAges when trees are listed", "[data][objects]") {
+    constexpr std::string_view kTrees =
+        R"({"objects": [], "trees": [{"age1": 88, "age2": 89, "age3": 90, "full": 90, "fall": 91, "stump": 37}])";
+    const auto read = kr::data::parseMapObjectRules(
+        std::string(kTrees) + R"(, "treeAges": {"age1": 1, "age2": 12, "age3": 25, "full": 40}})");
+    REQUIRE(read.ok());
+    CHECK(read.table.treeAges == kr::data::TreeAges{.age1 = 1, .age2 = 12, .age3 = 25, .full = 40});
+    CHECK_FALSE(kr::data::parseMapObjectRules(std::string(kTrees) + "}").ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(
+                    std::string(kTrees) + R"(, "treeAges": {"age1": 1, "age2": 25, "age3": 12, "full": 40}})")
+                    .ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(
+                    std::string(kTrees) + R"(, "treeAges": {"age1": 0, "age2": 12, "age3": 25, "full": 40}})")
+                    .ok());
+}

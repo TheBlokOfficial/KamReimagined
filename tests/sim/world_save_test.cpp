@@ -99,11 +99,14 @@ namespace {
         return {kinds.table, objects};
     }
 
-    // Species 0 (age3 == full) and 1 of the shipped map_objects.json, with its ages.
+    // Species 0 (age3 == full) and 1 of the shipped map_objects.json, with its ages; falls of 5 frames.
     kr::sim::TreeRules treeRules() {
         const std::array<kr::data::TreeSpecies, 2> species{
             {{88, 89, 90, 90, 91, 37}, {97, 98, 99, 100, 101, 41}}};
-        return {species, {.age1 = 1, .age2 = 12, .age3 = 25, .full = 40}};
+        std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+        objects[91].frameCount = 5;
+        objects[101].frameCount = 5;
+        return {species, {.age1 = 1, .age2 = 12, .age3 = 25, .full = 40}, objects};
     }
 
     World makeWorld(Terrain terrain = Terrain(16, 16)) {
@@ -125,7 +128,9 @@ namespace {
     World schemaWorld() {
         Terrain terrain(16, 16);
         terrain.setTileObject(1, 10, 88);
+        terrain.setTileObject(2, 10, 90);
         World world = makeWorld(std::move(terrain));
+        REQUIRE(world.fellTree({2, 10}));
         world.setHandController(1, kr::sim::HandController::Ai);
         REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
         const std::vector<World::MemberPlacement> members{
@@ -199,7 +204,58 @@ namespace {
                                                    // reservations, MemberOrderTask traded (deviation #28)
         SaveVersion{19, 0xE744'BDCA'38E7'D69DULL}, // WalkAction route mode (ADR-0015 pkt 11)
         SaveVersion{20, 0xDB3D'BCBC'9F46'3614ULL}, // tree ages (economy-g1-production.md T9)
+        SaveVersion{21, 0xA556'5423'8F51'7AC5ULL}, // falling trees (economy-g1-production.md T6)
     };
+}
+
+TEST_CASE("A felled tree's pending stump and a planted tree survive a round trip (economy-g1-production T6)",
+          "[sim][save]") {
+    Terrain terrain(16, 16);
+    // The storehouse at (6, 6) has its entrance in row 6; tile SE of it and one far from any house.
+    const std::int32_t entranceX = 6 + houseTypes().types[0].entranceOffsetX();
+    terrain.setTileObject(entranceX + 1, 7, 90);
+    terrain.setTileObject(10, 2, 100);
+    World original = makeWorld(std::move(terrain));
+    REQUIRE_FALSE(original.insertBuiltHouse(0, 0, 6, 6).empty());
+    original.tick();
+
+    CHECK_FALSE(original.fellTree({0, 0}));
+    REQUIRE(original.fellTree({entranceX + 1, 7}));
+    REQUIRE(original.fellTree({10, 2}));
+    CHECK_FALSE(original.fellTree({10, 2})); // a stump is no tree
+    REQUIRE(original.plantTree({1, 1}, 97));
+    CHECK_FALSE(original.plantTree({1, 1}, 88)); // the tile holds a tree
+    CHECK_FALSE(original.plantTree({2, 1}, 98)); // no sapling
+    REQUIRE(original.lastEvents().size() == 2);
+    CHECK(std::get<kr::sim::TreeFelled>(original.lastEvents()[1]) == kr::sim::TreeFelled{{10, 2}, 101});
+    CHECK(original.terrain().objectAt(entranceX + 1, 7) == 37);
+    CHECK(original.terrain().objectAt(1, 1) == 97);
+
+    const auto bytes = kr::sim::saveWorld(original);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+
+    // Felled after tick 1, so the 5-frame falls end in tick 1 + 4 (economy-trees §2.2).
+    while (loaded.tickCount() < 4) {
+        original.tick();
+        loaded.tick();
+    }
+    CHECK(loaded.terrain().objectAt(entranceX + 1, 7) == 37);
+    while (loaded.tickCount() < 210) {
+        original.tick();
+        loaded.tick();
+        if (loaded.tickCount() == 5) {
+            CHECK(loaded.terrain().objectAt(entranceX + 1, 7) == kr::sim::Terrain::kNoObject);
+            CHECK(loaded.terrain().objectAt(10, 2) == 41);
+        }
+    }
+    CHECK(stateHash(loaded) == stateHash(original));
+    using kr::sim::TreeAge;
+    // Tile 17 grew once, in tick 17.
+    CHECK(std::vector<TreeAge>(loaded.trees().begin(), loaded.trees().end()) ==
+          std::vector<TreeAge>{{17, 2}});
 }
 
 TEST_CASE("Growing trees are saved, loaded and grow the same after a load (economy-g1-production T7-T9)",

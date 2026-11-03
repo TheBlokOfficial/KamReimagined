@@ -103,6 +103,16 @@ namespace kr::sim {
         [[nodiscard]] TerrainView terrainView() const noexcept { return m_terrain.view(); }
         // Every tree, growing or full, by ascending tile index. State: saved and hashed.
         [[nodiscard]] std::span<const TreeAge> trees() const noexcept { return m_trees; }
+        // Fells the full tree on `tile` (economy-g1-production.md T6): its object becomes the species' stump
+        // at once, the tile leaves trees() and a TreeFelled event is emitted. fallTicks later the stump
+        // vanishes if it lies directly under a house entrance or SE of one; elsewhere it stays. False and no
+        // change for a tile holding no full tree.
+        // Planting puts `sapling` (an age1 object, TreeRules::isSapling) on `tile` and adds a tree of
+        // plantAge() to trees(). False and no change for another object or a tile that holds a tree.
+        // Both are for a unit's task in tick(); passability follows at the end of the tick, and for a call
+        // between ticks at the end of the next one.
+        bool fellTree(TilePos tile);
+        bool plantTree(TilePos tile, std::uint8_t sapling);
 
         [[nodiscard]] const data::HouseTypeTable& houseTypes() const noexcept { return m_houseTypes; }
         // Iterated by slot (Pool::forEach), so the order never depends on addresses.
@@ -302,11 +312,12 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the alliances, the
-        // terrain, the JamMeter, the trees, the houses, the units, the groups and the projectiles. Queued
-        // commands, the last dirty report and the caches are not state: a successful load drops the queue,
-        // rebuilds the caches, starts a snapshot of kNoInterpolate units and reports the whole map dirty
-        // (every vertex, every mask bit), so consumers rebuild through the usual dirty path. A load whose
-        // units or groups break the insert invariants is rejected. A failed load leaves `self` unchanged.
+        // terrain, the JamMeter, the trees, the falling trees, the houses, the units, the groups and the
+        // projectiles. Queued commands, the last dirty report and the caches are not state: a successful load
+        // drops the queue, rebuilds the caches, starts a snapshot of kNoInterpolate units and reports the
+        // whole map dirty (every vertex, every mask bit), so consumers rebuild through the usual dirty path.
+        // A load whose units or groups break the insert invariants is rejected. A failed load leaves `self`
+        // unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -341,6 +352,10 @@ namespace kr::sim {
         void deriveTrees();
         void rebuildGrowthWheel();
         void growTrees(TerrainDirty& dirty);
+        // Ends the falls due in this tick (T6).
+        void updateFallingTrees(TerrainDirty& dirty);
+        // Reports the change to `dirty` only when the tile's passability changes.
+        void setTreeObject(std::uint32_t tile, std::uint8_t object, TerrainDirty& dirty) noexcept;
         [[nodiscard]] bool occupancyMatchesUnits() const;
 
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
@@ -578,9 +593,12 @@ namespace kr::sim {
         std::array<HandController, kMaxPlayers> m_handControllers{};
         // Per hand, bit `other` set when the hand sees hand `other` as an enemy; never its own bit.
         std::array<std::uint32_t, kMaxPlayers> m_enemies;
-        JamMeter m_jam;               // per tile of m_terrain
-        std::vector<TreeAge> m_trees; // by strictly ascending tile
+        JamMeter m_jam;                          // per tile of m_terrain
+        std::vector<TreeAge> m_trees;            // by strictly ascending tile
+        std::vector<FallingTree> m_fallingTrees; // in felling order
         std::vector<IssuedCommand> m_pending;
+        // Terrain changes of the tick in progress, or of calls since the last tick(); not state.
+        TerrainDirty m_tickDirty;
         TerrainDirty m_lastTerrainDirty;
         std::vector<WorldEvent> m_events; // of the current or last tick(); output, never saved or hashed
         // The unit updateUnits() is updating, empty outside it; never saved or hashed.

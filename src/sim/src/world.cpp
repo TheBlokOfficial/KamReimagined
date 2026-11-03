@@ -439,7 +439,9 @@ namespace kr::sim {
         regenerateHitPoints();
         // Trees grow before the units act (economy-g1-production.md T7); a stage that changes passability
         // reaches the cache with the commands' changes at the end of the tick.
-        TerrainDirty dirty;
+        // Falls end first, as in KaM Remake's terrain update (KM_Terrain.pas:5434-5436).
+        TerrainDirty& dirty = m_tickDirty;
+        updateFallingTrees(dirty);
         growTrees(dirty);
         // Groups, then units (ADR-0002 point 2, phases 4-5, ADR-0009 pkt 4), projectiles after the units
         // fired this tick (ADR-0011 pkt 2, phase 7), then commands last (phase 8).
@@ -466,6 +468,7 @@ namespace kr::sim {
                 m_terrain, m_passabilityRules,
                 TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
         }
+        m_tickDirty = {};
 
         // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is
         // O(map), so it runs on the first tick and then every kOccupancyCheckInterval-th tick, so short tests
@@ -563,6 +566,19 @@ namespace kr::sim {
             ar.value(tree.age);
             // Strictly ascending tiles on the map: the growth wheel and the lookups rely on it.
             ar.check(tree.tile < tiles && (i == 0 || self.m_trees[i - 1].tile < tree.tile));
+        }
+        auto fallingCount = static_cast<std::uint32_t>(self.m_fallingTrees.size());
+        ar.count(fallingCount, tiles);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                self.m_fallingTrees.resize(fallingCount);
+            }
+        }
+        for (auto& falling : self.m_fallingTrees) {
+            ar.value(falling.tile);
+            ar.value(falling.dueTick);
+            ar.value(falling.stump);
+            ar.check(falling.tile < tiles);
         }
         if (!ar.ok()) {
             return;

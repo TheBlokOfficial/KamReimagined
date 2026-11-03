@@ -144,7 +144,8 @@ namespace kr::game {
             out.error = objectRules.error.toString();
             return out;
         }
-        data.treeRules = sim::TreeRules(objectRules.table.trees, objectRules.table.treeAges);
+        data.treeRules =
+            sim::TreeRules(objectRules.table.trees, objectRules.table.treeAges, data.mapElements);
 
         out.data = std::move(data);
         return out;

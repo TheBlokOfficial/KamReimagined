@@ -5,10 +5,15 @@
 
 namespace kr::sim {
 
-    TreeRules::TreeRules(std::span<const data::TreeSpecies> species, const data::TreeAges& ages)
+    TreeRules::TreeRules(std::span<const data::TreeSpecies> species, const data::TreeAges& ages,
+                         std::span<const data::MapElement, data::kMapElementCount> elements)
         : m_ages(ages) {
         // In stage order, so the later stage wins for a shared object (KM_Terrain.pas:535-538).
         for (const data::TreeSpecies& tree : species) {
+            const std::uint8_t frames = elements[tree.fall].frameCount;
+            m_felling[tree.full] = {.stump = tree.stump,
+                                    .fall = tree.fall,
+                                    .fallTicks = static_cast<std::uint8_t>(frames == 0 ? 0 : frames - 1)};
             const std::array<std::uint8_t, 4> objects{tree.age1, tree.age2, tree.age3, tree.full};
             const std::array<std::uint8_t, 4> starts{ages.age1, ages.age2, ages.age3, ages.full};
             for (std::size_t stage = 0; stage < objects.size(); ++stage) {
@@ -44,23 +49,88 @@ namespace kr::sim {
         }
     }
 
+    void World::setTreeObject(std::uint32_t tile, std::uint8_t object, TerrainDirty& dirty) noexcept {
+        const auto x = static_cast<std::int32_t>(tile % static_cast<std::uint32_t>(m_terrain.width()));
+        const auto y = static_cast<std::int32_t>(tile / static_cast<std::uint32_t>(m_terrain.width()));
+        const std::uint8_t before = m_terrain.objectAt(x, y);
+        if (object == before) {
+            return;
+        }
+        m_terrain.setTileObject(x, y, object);
+        // Only a passability change costs the cache an update (and a whole-map relabel).
+        if (m_passabilityRules.allBlocked(before) != m_passabilityRules.allBlocked(object) ||
+            m_passabilityRules.diagonalBlocked(before) != m_passabilityRules.diagonalBlocked(object)) {
+            dirty.include(x, y, TerrainDirtyMask::Object);
+        }
+    }
+
     void World::growTrees(TerrainDirty& dirty) {
         std::erase_if(m_growthWheel[m_tick % kTreeGrowthPeriod], [this, &dirty](std::uint32_t tile) {
             const auto tree = std::ranges::lower_bound(m_trees, tile, {}, &TreeAge::tile);
             ++tree->age;
-            const auto x = static_cast<std::int32_t>(tile % static_cast<std::uint32_t>(m_terrain.width()));
-            const auto y = static_cast<std::int32_t>(tile / static_cast<std::uint32_t>(m_terrain.width()));
-            const std::uint8_t before = m_terrain.objectAt(x, y);
-            const std::uint8_t after = m_treeRules.grownObject(before, tree->age);
-            if (after != before) {
-                m_terrain.setTileObject(x, y, after);
-                // Only a passability change costs the cache an update (and a whole-map relabel).
-                if (m_passabilityRules.allBlocked(before) != m_passabilityRules.allBlocked(after) ||
-                    m_passabilityRules.diagonalBlocked(before) != m_passabilityRules.diagonalBlocked(after)) {
-                    dirty.include(x, y, TerrainDirtyMask::Object);
-                }
-            }
+            setTreeObject(tile, m_treeRules.grownObject(m_terrain.objects()[tile], tree->age), dirty);
             return tree->age >= m_treeRules.fullAge();
+        });
+    }
+
+    bool World::fellTree(TilePos tile) {
+        if (!m_terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        const auto index = static_cast<std::uint32_t>(tile.y * m_terrain.width() + tile.x);
+        const auto tree = std::ranges::lower_bound(m_trees, index, {}, &TreeAge::tile);
+        const TreeRules::Felling& felling = m_treeRules.felling(m_terrain.objects()[index]);
+        if (tree == m_trees.end() || tree->tile != index || tree->age < m_treeRules.fullAge() ||
+            felling.stump == 255) {
+            return false;
+        }
+        // A full tree is off the growth wheel already.
+        m_trees.erase(tree);
+        setTreeObject(index, felling.stump, m_tickDirty);
+        m_fallingTrees.push_back(
+            {.tile = index, .dueTick = m_tick + felling.fallTicks, .stump = felling.stump});
+        m_events.emplace_back(TreeFelled{.tile = tile, .fall = felling.fall});
+        return true;
+    }
+
+    bool World::plantTree(TilePos tile, std::uint8_t sapling) {
+        if (!m_terrain.containsTile(tile.x, tile.y) || !m_treeRules.isSapling(sapling)) {
+            return false;
+        }
+        const auto index = static_cast<std::uint32_t>(tile.y * m_terrain.width() + tile.x);
+        const auto tree = std::ranges::lower_bound(m_trees, index, {}, &TreeAge::tile);
+        if (tree != m_trees.end() && tree->tile == index) {
+            return false;
+        }
+        m_trees.insert(tree, {.tile = index, .age = m_treeRules.plantAge()});
+        if (m_treeRules.plantAge() < m_treeRules.fullAge()) {
+            auto& bucket = m_growthWheel[index % kTreeGrowthPeriod];
+            bucket.insert(std::ranges::lower_bound(bucket, index), index);
+        }
+        setTreeObject(index, sapling, m_tickDirty);
+        return true;
+    }
+
+    // KaM Remake ChopTree (KM_Terrain.pas:3255-3292): the stump blocks no entrance, the tile directly under
+    // one or SE of it, checked when the fall ends.
+    void World::updateFallingTrees(TerrainDirty& dirty) {
+        std::erase_if(m_fallingTrees, [this, &dirty](const FallingTree& falling) {
+            if (falling.dueTick > m_tick) {
+                return false;
+            }
+            const auto width = static_cast<std::uint32_t>(m_terrain.width());
+            const auto x = static_cast<std::int32_t>(falling.tile % width);
+            const auto y = static_cast<std::int32_t>(falling.tile / width);
+            const auto entranceAt = [this](TilePos entrance) {
+                const House* house = m_houses.get(houseAt(entrance));
+                return house != nullptr && house->y == entrance.y &&
+                       house->x + m_houseTypes.types[house->type].entranceOffsetX() == entrance.x;
+            };
+            if (m_terrain.objects()[falling.tile] == falling.stump &&
+                (entranceAt({x - 1, y - 1}) || entranceAt({x, y - 1}))) {
+                setTreeObject(falling.tile, Terrain::kNoObject, dirty);
+            }
+            return true;
         });
     }
 
