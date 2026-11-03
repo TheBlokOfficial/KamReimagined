@@ -24,7 +24,7 @@ namespace kr::data {
     //   {"plans": [{"house": "sawmill", "consumes": [{"ware": "trunk", "count": 1}], "produces": ["timber"],
     //               "houseSteps": [{"action": "work1", "repeat": 1}, {"action": "work2", "repeat": 25},
     //               ...]},
-    //              {"house": "woodcutter",
+    //              {"house": "woodcutter", "fieldRange": 10,
     //               "fieldWork": [{"kind": "chop", "workCycle": 15, "afterWorkDelay": 20, "beforeEffect": 10,
     //                              "product": "trunk"}, {"kind": "plant", "workCycle": 12, ...}]}]}
     // `house` is a houses.json key, at most one plan per house. All lists are optional. `consumes` is what a
@@ -32,7 +32,8 @@ namespace kr::data {
     // houses.dat). A house step plays the houses.dat animation `action` ("work1".."work5") for
     // round(frames * repeat) ticks inside the house. A field work is done by the worker outside: `workCycle`
     // repeats of its work animation, `beforeEffect` ticks of waiting before the effect (default 1),
-    // `afterWorkDelay` ticks after it, and an optional `product` ware it brings home.
+    // `afterWorkDelay` ticks after it, and an optional `product` ware it brings home. `fieldRange` (at least
+    // 1, required with `fieldWork`) is how far from the entrance, in tiles, the worker looks for field work.
 
     enum class FieldWorkKind : std::uint8_t { Chop, Plant };
 
@@ -60,6 +61,7 @@ namespace kr::data {
         std::vector<std::string> produces{}; // ware keys
         std::vector<WorkHouseStep> houseSteps{};
         std::vector<FieldWorkPlan> fieldWork{};
+        std::uint8_t fieldRange = 0; // tiles; 0 only without field work
     };
 
     struct WorkPlanTable {
@@ -113,6 +115,7 @@ namespace kr::data {
         std::vector<std::uint8_t> produces;       // ware ids, each made resProduction times
         std::vector<WorkHouseStep> houseSteps;
         std::vector<FieldWork> fieldWork;
+        std::uint8_t fieldRange = 0; // tiles from the entrance
     };
 
     struct HouseEconomyResult {

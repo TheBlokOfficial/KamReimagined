@@ -22,8 +22,8 @@ namespace {
 }
 
 TEST_CASE("parseWorkPlans reads a house plan and a field plan", "[data][houses]") {
-    const auto read =
-        parseWorkPlans(plansJson(std::string(kSawmill) + R"(, {"house": "woodcutter", "fieldWork": [
+    const auto read = parseWorkPlans(
+        plansJson(std::string(kSawmill) + R"(, {"house": "woodcutter", "fieldRange": 10, "fieldWork": [
             {"kind": "chop", "workCycle": 15, "beforeEffect": 10, "afterWorkDelay": 20, "product": "trunk"},
             {"kind": "plant", "workCycle": 12, "afterWorkDelay": 0}]})"));
     INFO(read.error.toString());
@@ -40,6 +40,7 @@ TEST_CASE("parseWorkPlans reads a house plan and a field plan", "[data][houses]"
 
     const auto* woodcutter = read.table.find("woodcutter");
     REQUIRE(woodcutter != nullptr);
+    CHECK(woodcutter->fieldRange == 10);
     REQUIRE(woodcutter->fieldWork.size() == 2);
     CHECK(woodcutter->fieldWork[0].kind == FieldWorkKind::Chop);
     CHECK(woodcutter->fieldWork[0].beforeEffect == 10);
@@ -65,7 +66,10 @@ TEST_CASE("parseWorkPlans rejects a malformed file", "[data][houses]") {
                     .ok()); // unknown kind
     CHECK_FALSE(parseWorkPlans(plansJson(R"({"house": "woodcutter", "fieldWork": [
         {"kind": "chop", "workCycle": 0, "afterWorkDelay": 0}]})"))
-                    .ok());                                                               // no work cycles
+                    .ok()); // no work cycles
+    CHECK_FALSE(parseWorkPlans(plansJson(R"({"house": "woodcutter", "fieldWork": [
+        {"kind": "chop", "workCycle": 1, "afterWorkDelay": 0}]})"))
+                    .ok()); // field work without a range
     CHECK_FALSE(parseWorkPlans(plansJson(std::string(kSawmill) + ", " + kSawmill)).ok()); // a house twice
 }
 
@@ -83,7 +87,7 @@ TEST_CASE("checkWorkPlanReferences finds an unknown house or ware", "[data][hous
     CHECK_FALSE(check(R"({"house": "sawmil"})").empty());
     CHECK_FALSE(check(R"({"house": "sawmill", "produces": ["plank"]})").empty());
     CHECK_FALSE(check(R"({"house": "sawmill", "consumes": [{"ware": "log"}]})").empty());
-    CHECK_FALSE(check(R"({"house": "woodcutter", "fieldWork": [
+    CHECK_FALSE(check(R"({"house": "woodcutter", "fieldRange": 1, "fieldWork": [
         {"kind": "chop", "workCycle": 1, "afterWorkDelay": 0, "product": "log"}]})")
                     .empty());
 }

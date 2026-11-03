@@ -77,11 +77,12 @@ namespace {
         return {kinds.table, objects};
     }
 
-    // Species 0 and 1 of the shipped map_objects.json, both planted on terrain kind 0.
+    // Species 0 and 1 of the shipped map_objects.json, both planted on grass, the kind of a new Terrain.
     kr::sim::TreeRules treeRules() {
         const std::array<kr::data::TreeSpecies, 2> species{
             {{88, 89, 90, 90, 91, 37}, {97, 98, 99, 100, 101, 41}}};
-        const std::array<kr::data::SaplingSet, 1> saplings{{{.kinds = {0}, .species = {0, 1}}}};
+        const std::array<kr::data::SaplingSet, 1> saplings{
+            {{.kinds = {static_cast<std::uint8_t>(kr::sim::TerrainKind::Grass)}, .species = {0, 1}}}};
         std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
         objects[91].frameCount = 5;
         objects[101].frameCount = 5;
@@ -96,10 +97,12 @@ namespace {
         terrain.setTileObject(11, 10, kFullTree);
         kr::data::HouseEconomy woodcutter;
         woodcutter.worker = 0;
+        woodcutter.resProduction = 1; // houses.dat ResProductionX: one trunk a trip
         woodcutter.workerRest = 5;
         woodcutter.outputs = {kTrunk};
         woodcutter.fieldWork = {{.kind = kr::data::FieldWorkKind::Chop, .workCycle = 15, .product = kTrunk},
                                 {.kind = kr::data::FieldWorkKind::Plant, .workCycle = 12, .product = {}}};
+        woodcutter.fieldRange = 10;
         World world(std::move(terrain), kSeed, houseTypes(), unitDefinitions(), passabilityRules(),
                     treeRules(), {woodcutter});
         const EntityId<House> house = world.insertBuiltHouse(0, 0, 6, 6);
@@ -161,5 +164,64 @@ TEST_CASE("A save keeps the woodcutter's plan (T1-T4)", "[sim][economy][save]") 
     World loaded = makeWorld();
     REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
     CHECK(planAfter(loaded, 0) == plan);
+    CHECK(stateHash(loaded) == stateHash(original));
+}
+
+namespace {
+
+    // Trunks in the house's output plus saplings on the map: what the field work has made so far.
+    int fieldResults(const World& world) {
+        int results = 0;
+        world.houses().forEachAlive(
+            [&](EntityId<House> /*id*/, const House& house) { results += house.wareOut[0]; });
+        for (std::int32_t y = 0; y < world.terrain().height(); ++y) {
+            for (std::int32_t x = 0; x < world.terrain().width(); ++x) {
+                const std::uint8_t object = world.terrain().objectAt(x, y);
+                results += object == 88 || object == 97 ? 1 : 0;
+            }
+        }
+        return results;
+    }
+
+    bool workerOutside(const World& world) {
+        bool outside = false;
+        world.units().forEachAlive([&](EntityId<Unit> /*id*/, const Unit& unit) {
+            const auto* task = std::get_if<WorkTask>(&unit.task);
+            outside = outside || (task != nullptr && task->phase == WorkPhase::Field && !unit.insideHouse);
+        });
+        return outside;
+    }
+
+}
+
+TEST_CASE("A woodcutter's field cycles depend only on the state and the seed (C3, C4)", "[sim][economy]") {
+    World first = makeWorld();
+    World second = makeWorld();
+    bool wentOut = false;
+    for (int tick = 0; tick < 1500; ++tick) {
+        first.tick();
+        second.tick();
+        wentOut = wentOut || workerOutside(first);
+    }
+    CHECK(wentOut);
+    CHECK(fieldResults(first) > 0);
+    CHECK(stateHash(first) == stateHash(second));
+}
+
+TEST_CASE("A save on the way to the tree continues as the uninterrupted run (C3)", "[sim][economy][save]") {
+    World original = makeWorld();
+    for (int tick = 0; tick < 200 && !workerOutside(original); ++tick) {
+        original.tick();
+    }
+    REQUIRE(workerOutside(original));
+
+    const auto bytes = kr::sim::saveWorld(original);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    for (int tick = 0; tick < 800; ++tick) {
+        original.tick();
+        loaded.tick();
+    }
+    CHECK(fieldResults(original) > 0);
     CHECK(stateHash(loaded) == stateHash(original));
 }

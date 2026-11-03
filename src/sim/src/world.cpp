@@ -775,12 +775,14 @@ namespace kr::sim {
                     // Entering and resting happen inside (W6, W7).
                     const auto* goHome = std::get_if<GoHomeTask>(&unit.task);
                     ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse);
-                    // The cycle runs inside, on one of its house's steps (C2).
+                    // The cycle runs inside, on one of its house's steps (C2); field work also outside (C3).
                     const auto* work = std::get_if<WorkTask>(&unit.task);
                     ar.check(work == nullptr ||
-                             (unit.insideHouse && home != nullptr &&
-                              home->type < self.m_houseEconomy.size() &&
-                              work->step <= self.m_houseEconomy[home->type].houseSteps.size()));
+                             (home != nullptr && home->type < self.m_houseEconomy.size() &&
+                              (work->phase == WorkPhase::Field
+                                   ? unit.insideHouse == work->fieldInside()
+                                   : unit.insideHouse &&
+                                         work->step <= self.m_houseEconomy[home->type].houseSteps.size())));
                     // A plan names map tiles, and a planting one a sapling (T2-T5).
                     ar.check(
                         work == nullptr || work->field == FieldAction::None ||

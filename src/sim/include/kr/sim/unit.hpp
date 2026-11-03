@@ -429,6 +429,21 @@ namespace kr::sim {
         Chop,  // fell the full tree on `target`, standing on `stand` and facing the tree's vertex (T2)
         Plant, // plant object `sapling` on `target`, standing on it (`stand` == `target`)
     };
+    // The step of a Field plan, held in WorkTask::step (economy-g1-production.md C3, C4). Saved, so values
+    // are only ever appended.
+    enum class FieldStep : std::uint8_t {
+        Leave,        // inside: goes out once the tile below the entrance is free
+        GoOut,        // outside, through the door for ticksLeft ticks
+        ToSpot,       // walking to `stand`
+        Check,        // at `stand`, 1 tick
+        Pause,        // 1 tick
+        Work,         // the work animation for ticksLeft ticks
+        BeforeEffect, // waits ticksLeft ticks, then fells or plants
+        AfterEffect,  // stands ticksLeft ticks after the effect
+        Return,       // walking to the tile below the entrance
+        Enter,        // inside, through the door for ticksLeft ticks
+        Store,        // ticksLeft ticks before the product goes into the output
+    };
     struct WorkTask {
         WorkPhase phase = WorkPhase::Rest;
         std::uint8_t step = 0;
@@ -440,11 +455,25 @@ namespace kr::sim {
         std::uint8_t sapling = 0;
 
         friend bool operator==(const WorkTask&, const WorkTask&) = default;
+
+        [[nodiscard]] FieldStep fieldStep() const noexcept { return static_cast<FieldStep>(step); }
+        // Where a Field plan's worker is: inside before it leaves and once it is back.
+        [[nodiscard]] bool fieldInside() const noexcept {
+            return fieldStep() == FieldStep::Leave || fieldStep() >= FieldStep::Enter;
+        }
+        // A chopping worker on its way back holds the trunk: a failed felling ends the plan (C3).
+        [[nodiscard]] bool carryingTrunk() const noexcept {
+            return phase == WorkPhase::Field && field == FieldAction::Chop &&
+                   fieldStep() >= FieldStep::Return;
+        }
+
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.phase);
             ar.check(self.phase <= WorkPhase::Field);
             ar.value(self.step);
-            ar.check(self.phase == WorkPhase::Work || self.step == 0);
+            ar.check(
+                self.phase == WorkPhase::Work || self.step == 0 ||
+                (self.phase == WorkPhase::Field && self.step <= static_cast<std::uint8_t>(FieldStep::Store)));
             ar.value(self.ticksLeft);
             ar.value(self.field);
             ar.check(self.field <= FieldAction::Plant &&

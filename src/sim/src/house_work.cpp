@@ -19,8 +19,6 @@ namespace kr::sim {
 
         // C1: a product whose output slot holds this many blocks the start.
         constexpr std::uint16_t kMaxWareOut = 5;
-        // T1: KaM Remake's woodcutter MiningRange, in tiles from the house entrance.
-        constexpr std::int32_t kWoodcutterRange = 10;
         // T3: felling wins outright above this many trees.
         constexpr std::size_t kChopAlwaysAbove = 8;
 
@@ -91,6 +89,22 @@ namespace kr::sim {
             return ticks > cut ? ticks - cut : 1;
         }
 
+        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
+            const auto* stay = std::get_if<StayAction>(&unit.action);
+            return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
+        }
+
+        // C3: the woodcutter faces the tree's vertex from its cutting point; C4: a planter faces N.
+        [[nodiscard]] Direction workFacing(const WorkTask& task) noexcept {
+            if (task.field == FieldAction::Plant) {
+                return Direction::N;
+            }
+            if (task.stand.y < task.target.y) {
+                return task.stand.x < task.target.x ? Direction::SE : Direction::SW;
+            }
+            return task.stand.x < task.target.x ? Direction::NE : Direction::NW;
+        }
+
     }
 
     // KaM Remake ChooseCuttingDirection: of the four tiles around the tree's vertex, in the order up-left,
@@ -138,12 +152,13 @@ namespace kr::sim {
         std::vector<FieldSpot> trees;
         std::vector<FieldSpot> stumps;
         std::vector<FieldSpot> empty;
-        for (std::int32_t y = door.y - kWoodcutterRange; area != kNoArea && y <= door.y + kWoodcutterRange;
-             ++y) {
-            for (std::int32_t x = door.x - kWoodcutterRange; x <= door.x + kWoodcutterRange; ++x) {
+        // T1: KaM Remake's MiningRange, in tiles from the house entrance.
+        const std::int32_t range = economy.fieldRange;
+        for (std::int32_t y = door.y - range; area != kNoArea && y <= door.y + range; ++y) {
+            for (std::int32_t x = door.x - range; x <= door.x + range; ++x) {
                 const std::int32_t dx = std::abs(x - door.x);
                 const std::int32_t dy = std::abs(y - door.y);
-                if (100 * std::max(dx, dy) + 41 * std::min(dx, dy) > 100 * kWoodcutterRange ||
+                if (100 * std::max(dx, dy) + 41 * std::min(dx, dy) > 100 * range ||
                     !m_terrain.containsTile(x, y)) {
                     continue;
                 }
@@ -200,6 +215,11 @@ namespace kr::sim {
     // After updateGoHome, so the stay after the entry ends in the tick the first ask comes (W7): a task
     // released in a tick is followed by the next one in the same tick (E4 §2).
     void World::updateWork(EntityId<Unit> id, Unit& unit) {
+        if (auto* field = std::get_if<WorkTask>(&unit.task);
+            field != nullptr && field->phase == WorkPhase::Field) {
+            updateFieldWork(id, unit, *field);
+            return;
+        }
         if (!unit.insideHouse || unit.home.empty()) {
             return;
         }
@@ -207,9 +227,7 @@ namespace kr::sim {
             unit.task = WorkTask{};
         }
         auto* task = std::get_if<WorkTask>(&unit.task);
-        // G1-7b runs a Field plan.
-        if (task == nullptr || task->phase == WorkPhase::Field ||
-            (task->ticksLeft > 0 && --task->ticksLeft > 0)) {
+        if (task == nullptr || (task->ticksLeft > 0 && --task->ticksLeft > 0)) {
             return;
         }
         House& house = *m_houses.get(unit.home);
@@ -254,6 +272,148 @@ namespace kr::sim {
         }
         house.workState = HouseWorkState::Idle;
         *task = WorkTask{.ticksLeft = static_cast<std::uint32_t>(std::max(economy.workerRest * 10 - 1, 1))};
+    }
+
+    // C3, C4 (E4 §1 phases 0-9, 35). The walks go on foot both ways (logistics R2).
+    void World::updateFieldWork(EntityId<Unit> id, Unit& unit, WorkTask& task) {
+        // P1: the home is gone; updateGoHome seeks a new one once the walk stops.
+        if (unit.home.empty()) {
+            if (!std::holds_alternative<WalkAction>(unit.action) || abandonWalk(id)) {
+                unit.task = NoTask{};
+                unit.thought = UnitThought::None;
+            }
+            return;
+        }
+        if (task.ticksLeft > 0 && --task.ticksLeft > 0) {
+            return;
+        }
+        House& house = *m_houses.get(unit.home);
+        const data::HouseEconomy& economy = m_houseEconomy[house.type];
+        const auto work = std::ranges::find(economy.fieldWork,
+                                            task.field == FieldAction::Chop ? data::FieldWorkKind::Chop
+                                                                            : data::FieldWorkKind::Plant,
+                                            &data::FieldWork::kind);
+        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        const std::uint32_t doorTicks =
+            std::max<std::uint16_t>(m_unitDefinitions.stepTicksOf(unit.type).straight, 1);
+        // Outside only: GoHome takes the worker in, without the ware (C5).
+        const auto giveUp = [&unit] {
+            unit.task = NoTask{};
+            unit.thought = UnitThought::None;
+        };
+        if (work == economy.fieldWork.end()) {
+            if (task.fieldInside()) {
+                task = WorkTask{.ticksLeft = 1};
+            } else {
+                giveUp();
+            }
+            return;
+        }
+        switch (task.fieldStep()) {
+        case FieldStep::Leave:
+            // Waits inside while the tile below the entrance is taken.
+            if (leaveHouse(id)) {
+                house.workState = HouseWorkState::Empty;
+                unit.direction = Direction::S;
+                task.step = static_cast<std::uint8_t>(FieldStep::GoOut);
+                task.ticksLeft = doorTicks;
+            }
+            return;
+        case FieldStep::GoOut:
+            if (!walkUnitTo(id, RouteGoal{.target = task.stand}, RouteMode::Free)) {
+                giveUp();
+                return;
+            }
+            task.step = static_cast<std::uint8_t>(FieldStep::ToSpot);
+            return;
+        case FieldStep::ToSpot:
+            if (!isIdle(unit)) {
+                return;
+            }
+            if (unit.tile != task.stand) {
+                giveUp();
+                return;
+            }
+            unit.action = StayAction{.ticksLeft = 0, .locked = true};
+            task.step = static_cast<std::uint8_t>(FieldStep::Check);
+            task.ticksLeft = 1;
+            return;
+        case FieldStep::Check:
+            task.step = static_cast<std::uint8_t>(FieldStep::Pause);
+            task.ticksLeft = 1;
+            return;
+        case FieldStep::Pause: {
+            // E4 §1 phase 4: workCycle plays of the Work loop in the facing's direction.
+            unit.direction = workFacing(task);
+            const auto type = static_cast<std::size_t>(unit.type);
+            const std::vector<data::UnitCombatTraits>& traits = m_unitDefinitions.combatTraits;
+            const std::uint32_t frames =
+                type < traits.size() ? traits[type].workCount[static_cast<std::size_t>(unit.direction)] : 0U;
+            unit.action =
+                StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Work, .animate = true};
+            unit.animStep = 0;
+            task.step = static_cast<std::uint8_t>(FieldStep::Work);
+            task.ticksLeft = std::max<std::uint32_t>(work->workCycle * std::max(frames, 1U), 1);
+            return;
+        }
+        case FieldStep::Work:
+            // Holds the last frame of the loop.
+            unit.action = StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Work};
+            task.step = static_cast<std::uint8_t>(FieldStep::BeforeEffect);
+            task.ticksLeft = std::max<std::uint32_t>(work->beforeEffect, 1);
+            return;
+        case FieldStep::BeforeEffect:
+            if (task.field == FieldAction::Chop) {
+                if (!fellTree(task.target)) {
+                    unit.action = StayAction{};
+                    giveUp();
+                    return;
+                }
+            } else {
+                static_cast<void>(plantTree(task.target, task.sapling));
+            }
+            task.step = static_cast<std::uint8_t>(FieldStep::AfterEffect);
+            task.ticksLeft = std::max<std::uint32_t>(work->afterWorkDelay, 1);
+            return;
+        case FieldStep::AfterEffect:
+        case FieldStep::Return:
+            if (task.fieldStep() == FieldStep::Return && !isIdle(unit)) {
+                return;
+            }
+            if (task.fieldStep() == FieldStep::Return && unit.tile == door && enterHouse(id)) {
+                unit.thought = UnitThought::None;
+                unit.direction = Direction::N;
+                task.step = static_cast<std::uint8_t>(FieldStep::Enter);
+                task.ticksLeft = doorTicks;
+                return;
+            }
+            unit.action = StayAction{};
+            if (!walkUnitTo(id, RouteGoal{.target = door}, RouteMode::Free)) {
+                giveUp();
+                return;
+            }
+            unit.thought = UnitThought::Home;
+            task.step = static_cast<std::uint8_t>(FieldStep::Return);
+            return;
+        case FieldStep::Enter:
+            // E4 §1 phase 9: the house works for the 2 ticks before the trunk goes out (E4 §2).
+            house.workState = HouseWorkState::Work;
+            task.step = static_cast<std::uint8_t>(FieldStep::Store);
+            task.ticksLeft = 2;
+            return;
+        case FieldStep::Store:
+            if (task.carryingTrunk() && work->product) {
+                const std::size_t slot = slotOf(economy.outputs, *work->product);
+                if (slot != data::kHouseWareSlots) {
+                    std::uint16_t& out = house.wareOut[slot];
+                    out = static_cast<std::uint16_t>(std::clamp(out + economy.resProduction, 0, 0xFFFF));
+                }
+            }
+            house.workState = HouseWorkState::Idle;
+            task =
+                WorkTask{.ticksLeft = static_cast<std::uint32_t>(std::max(economy.workerRest * 10 - 1, 1))};
+            return;
+        }
     }
 
 }
