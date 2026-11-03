@@ -139,6 +139,13 @@ namespace kr::game {
         }
         data.houseEconomy = std::move(economy.houses);
 
+        const auto objectRules = data::readMapObjectRules(dataDir / "objects" / "map_objects.json");
+        if (!objectRules.ok()) {
+            out.error = objectRules.error.toString();
+            return out;
+        }
+        data.treeRules = sim::TreeRules(objectRules.table.trees, objectRules.table.treeAges);
+
         out.data = std::move(data);
         return out;
     }
@@ -202,7 +209,7 @@ namespace kr::game {
 
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
         sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
-                         sim::PassabilityRules(data.terrainKinds, data.mapElements));
+                         sim::PassabilityRules(data.terrainKinds, data.mapElements), data.treeRules);
         const PopulateFailures failures = populateWorld(world, map, ids);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,

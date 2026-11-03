@@ -18,10 +18,11 @@ namespace kr::data {
     //   {"objects": [{"id": 0, "killByRoad": "nwCorner"}, ...],
     //    "fields": {"corn": [{"tile": 62, "object": "keep"}, {"tile": 59}, {"tile": 60, "object": 58}, ...],
     //               "wine": [...]},
-    //    "trees": [{"age1": 88, "age2": 89, "age3": 90, "full": 90, "fall": 91, "stump": 37}, ...]}
+    //    "trees": [{"age1": 88, "age2": 89, "age3": 90, "full": 90, "fall": 91, "stump": 37}, ...],
+    //    "treeAges": {"age1": 1, "age2": 12, "age3": 25, "full": 40}}
     // Each id appears at most once. New per-object rules become new optional keys of an entry. "fields" is
     // optional; a field type without stages makes field commands change nothing. "trees" is optional; every
-    // species names all six objects (ids 0..254).
+    // species names all six objects (ids 0..254). "treeAges" is required when "trees" lists a species.
 
     // When a road laid on the map removes the object (KaM Remake TKMKillByRoad, sprites-mapelem.md §6).
     enum class KillByRoad : std::uint8_t {
@@ -65,10 +66,22 @@ namespace kr::data {
         friend bool operator==(const TreeSpecies&, const TreeSpecies&) = default;
     };
 
+    // The tree age (growth steps, terrain-pace §5) at which each stage begins; a tree placed by the map as a
+    // stage's object starts at that age. Strictly ascending from age1 >= 1.
+    struct TreeAges {
+        std::uint8_t age1 = 0;
+        std::uint8_t age2 = 0;
+        std::uint8_t age3 = 0;
+        std::uint8_t full = 0;
+
+        friend bool operator==(const TreeAges&, const TreeAges&) = default;
+    };
+
     struct MapObjectRuleTable {
         std::array<MapObjectRules, 256> objects{}; // indexed by object id
         FieldStages fields;
         std::vector<TreeSpecies> trees; // indexed by species; the order of the KaM Remake rows
+        TreeAges treeAges;              // all zero when the file lists no trees
 
         [[nodiscard]] const MapObjectRules& at(std::uint8_t id) const noexcept { return objects[id]; }
     };

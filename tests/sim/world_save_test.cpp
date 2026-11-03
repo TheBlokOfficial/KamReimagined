@@ -99,8 +99,16 @@ namespace {
         return {kinds.table, objects};
     }
 
-    World makeWorld() {
-        return World(Terrain(16, 16), kSeed, houseTypes(), unitDefinitions(), passabilityRules());
+    // Species 0 (age3 == full) and 1 of the shipped map_objects.json, with its ages.
+    kr::sim::TreeRules treeRules() {
+        const std::array<kr::data::TreeSpecies, 2> species{
+            {{88, 89, 90, 90, 91, 37}, {97, 98, 99, 100, 101, 41}}};
+        return {species, {.age1 = 1, .age2 = 12, .age3 = 25, .full = 40}};
+    }
+
+    World makeWorld(Terrain terrain = Terrain(16, 16)) {
+        return World(std::move(terrain), kSeed, houseTypes(), unitDefinitions(), passabilityRules(),
+                     treeRules());
     }
 
     // Idle soldiers outside any group on every neighbour of `tile`, so a wolf there vanishes after its stay.
@@ -111,11 +119,13 @@ namespace {
         }
     }
 
-    // Never ticked, so what it holds does not follow simulation behaviour: a house, a group with members
-    // and an order past the map edge, a unit and a hand controller.
+    // Never ticked, so what it holds does not follow simulation behaviour: a tree, a house, a group with
+    // members and an order past the map edge, a unit and a hand controller.
     // worldSchemaFingerprint() adds the unit variants and free slots itself.
     World schemaWorld() {
-        World world = makeWorld();
+        Terrain terrain(16, 16);
+        terrain.setTileObject(1, 10, 88);
+        World world = makeWorld(std::move(terrain));
         world.setHandController(1, kr::sim::HandController::Ai);
         REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
         const std::vector<World::MemberPlacement> members{
@@ -188,7 +198,45 @@ namespace {
         SaveVersion{18, 0x4638'7B4D'9D3F'6B0BULL}, // Standard2 only: no movement mode, flow state,
                                                    // reservations, MemberOrderTask traded (deviation #28)
         SaveVersion{19, 0xE744'BDCA'38E7'D69DULL}, // WalkAction route mode (ADR-0015 pkt 11)
+        SaveVersion{20, 0xDB3D'BCBC'9F46'3614ULL}, // tree ages (economy-g1-production.md T9)
     };
+}
+
+TEST_CASE("Growing trees are saved, loaded and grow the same after a load (economy-g1-production T7-T9)",
+          "[sim][save]") {
+    // Each stage of the map takes its age (T8); 90 is age3 and full of species 0, so it is full.
+    Terrain terrain(16, 16);
+    terrain.setTileObject(1, 0, 88); // age1: 1
+    terrain.setTileObject(2, 0, 89); // age2: 12
+    terrain.setTileObject(3, 0, 90); // full: 40
+    terrain.setTileObject(4, 0, 99); // age3 of species 1: 25
+    World original = makeWorld(std::move(terrain));
+    using kr::sim::TreeAge;
+    const std::vector<TreeAge> start{{1, 1}, {2, 12}, {3, 40}, {4, 25}};
+    CHECK(std::vector<TreeAge>(original.trees().begin(), original.trees().end()) == start);
+
+    // Tile i grows in ticks i, i + 200, ...: 10 steps by tick 2000, 15 by tick 3000.
+    while (original.tickCount() < 2000) {
+        original.tick();
+    }
+    const auto bytes = kr::sim::saveWorld(original);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+
+    while (original.tickCount() < 3000) {
+        original.tick();
+        loaded.tick();
+    }
+    CHECK(stateHash(loaded) == stateHash(original));
+    const std::vector<TreeAge> end{{1, 16}, {2, 27}, {3, 40}, {4, 40}};
+    CHECK(std::vector<TreeAge>(loaded.trees().begin(), loaded.trees().end()) == end);
+    // Stages change at ages 12, 25 and 40 (T7).
+    CHECK(loaded.terrain().objectAt(1, 0) == 89);
+    CHECK(loaded.terrain().objectAt(2, 0) == 90);
+    CHECK(loaded.terrain().objectAt(3, 0) == 90);
+    CHECK(loaded.terrain().objectAt(4, 0) == 100);
 }
 
 TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]") {

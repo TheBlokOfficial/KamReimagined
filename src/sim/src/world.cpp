@@ -171,10 +171,11 @@ namespace kr::sim {
     }
 
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
-                 PassabilityRules passabilityRules)
+                 PassabilityRules passabilityRules, TreeRules treeRules)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
-          m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)), m_seed(seed),
-          m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
+          m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)),
+          m_treeRules(treeRules), m_seed(seed), m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
+        deriveTrees();
         rebuildCaches();
     }
 
@@ -189,6 +190,7 @@ namespace kr::sim {
         m_currentSnapshot.capture(m_units, kNoInterpolate);
         matchSnapshotSizes();
         m_projectileSnapshot.capture(m_projectiles, m_tick);
+        rebuildGrowthWheel();
     }
 
     bool World::occupancyMatchesUnits() const {
@@ -435,12 +437,15 @@ namespace kr::sim {
 
         // Before everything else (ADR-0011 pkt 2), so a hit's outcome in this tick does not depend on slots.
         regenerateHitPoints();
+        // Trees grow before the units act (economy-g1-production.md T7); a stage that changes passability
+        // reaches the cache with the commands' changes at the end of the tick.
+        TerrainDirty dirty;
+        growTrees(dirty);
         // Groups, then units (ADR-0002 point 2, phases 4-5, ADR-0009 pkt 4), projectiles after the units
         // fired this tick (ADR-0011 pkt 2, phase 7), then commands last (phase 8).
         updateGroups();
         updateUnits();
         updateProjectiles();
-        TerrainDirty dirty;
         for (const IssuedCommand& issued : m_pending) {
             std::visit(
                 [this, &dirty, hand = issued.hand](const auto& c) {
@@ -543,6 +548,25 @@ namespace kr::sim {
         if (!ar.ok()) {
             return;
         }
+        ar.marker("trees");
+        const auto tiles = static_cast<std::uint32_t>(self.m_terrain.objects().size());
+        auto treeCount = static_cast<std::uint32_t>(self.m_trees.size());
+        ar.count(treeCount, tiles);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                self.m_trees.resize(treeCount);
+            }
+        }
+        for (std::size_t i = 0; i < self.m_trees.size() && ar.ok(); ++i) {
+            auto& tree = self.m_trees[i];
+            ar.value(tree.tile);
+            ar.value(tree.age);
+            // Strictly ascending tiles on the map: the growth wheel and the lookups rely on it.
+            ar.check(tree.tile < tiles && (i == 0 || self.m_trees[i - 1].tile < tree.tile));
+        }
+        if (!ar.ok()) {
+            return;
+        }
         Pool<House>::visit(ar, self.m_houses);
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
@@ -588,7 +612,7 @@ namespace kr::sim {
         if constexpr (Ar::kLoading) {
             // The seed and the movement mode are read with the rest of the state.
             World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
-                         self.m_passabilityRules);
+                         self.m_passabilityRules, self.m_treeRules);
             visitFields(ar, loaded);
             if (ar.ok()) {
                 loaded.rebuildCaches();

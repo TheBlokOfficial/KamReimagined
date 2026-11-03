@@ -17,6 +17,7 @@
 #include <kr/sim/snapshot.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
+#include <kr/sim/tree_growth.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/walk_connect.hpp>
 #include <kr/sim/world_event.hpp>
@@ -60,9 +61,10 @@ namespace kr::sim {
         // can hold, `units` every unit type, `passabilityRules` the terrain kinds and objects behind the
         // passability cache. Without them the world holds no houses or units and no tile is passable.
         // `seed` is the match seed of every random stream (ADR-0002 point 5); it is state, saved and hashed.
-        // It has no default, so no caller plays every match with the same seed by omission.
+        // It has no default, so no caller plays every match with the same seed by omission. `treeRules`
+        // (definitions) turn the tree objects of `terrain` into trees, aged by their stage (T8).
         World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
-              UnitDefinitions units = {}, PassabilityRules passabilityRules = {});
+              UnitDefinitions units = {}, PassabilityRules passabilityRules = {}, TreeRules treeRules = {});
 
         // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
         // enqueued this way is rejected.
@@ -99,6 +101,8 @@ namespace kr::sim {
 
         [[nodiscard]] const Terrain& terrain() const noexcept { return m_terrain; }
         [[nodiscard]] TerrainView terrainView() const noexcept { return m_terrain.view(); }
+        // Every tree, growing or full, by ascending tile index. State: saved and hashed.
+        [[nodiscard]] std::span<const TreeAge> trees() const noexcept { return m_trees; }
 
         [[nodiscard]] const data::HouseTypeTable& houseTypes() const noexcept { return m_houseTypes; }
         // Iterated by slot (Pool::forEach), so the order never depends on addresses.
@@ -115,6 +119,7 @@ namespace kr::sim {
 
         [[nodiscard]] const UnitDefinitions& unitDefinitions() const noexcept { return m_unitDefinitions; }
         [[nodiscard]] const PassabilityRules& passabilityRules() const noexcept { return m_passabilityRules; }
+        [[nodiscard]] const TreeRules& treeRules() const noexcept { return m_treeRules; }
         // Iterated by slot, like houses().
         [[nodiscard]] const Pool<Unit>& units() const noexcept { return m_units; }
         [[nodiscard]] const Pool<Group>& groups() const noexcept { return m_groups; }
@@ -297,11 +302,11 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the alliances, the
-        // terrain, the JamMeter, the houses, the units, the groups and the projectiles. Queued commands, the
-        // last dirty report and the caches are not state: a successful load drops the queue, rebuilds the
-        // caches, starts a snapshot of kNoInterpolate units and reports the whole map dirty (every vertex,
-        // every mask bit), so consumers rebuild through the usual dirty path. A load whose units or groups
-        // break the insert invariants is rejected. A failed load leaves `self` unchanged.
+        // terrain, the JamMeter, the trees, the houses, the units, the groups and the projectiles. Queued
+        // commands, the last dirty report and the caches are not state: a successful load drops the queue,
+        // rebuilds the caches, starts a snapshot of kNoInterpolate units and reports the whole map dirty
+        // (every vertex, every mask bit), so consumers rebuild through the usual dirty path. A load whose
+        // units or groups break the insert invariants is rejected. A failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -331,6 +336,11 @@ namespace kr::sim {
                                   std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group);
         void rebuildCaches();
         void matchSnapshotSizes();
+        // Tree growth (tree_growth.cpp, economy-g1-production.md T7-T9): m_trees from the terrain's objects,
+        // the wheel from m_trees, and the growth phase of tick(), which reports passability changes.
+        void deriveTrees();
+        void rebuildGrowthWheel();
+        void growTrees(TerrainDirty& dirty);
         [[nodiscard]] bool occupancyMatchesUnits() const;
 
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
@@ -557,6 +567,7 @@ namespace kr::sim {
         data::HouseTypeTable m_houseTypes;
         UnitDefinitions m_unitDefinitions;
         PassabilityRules m_passabilityRules;
+        TreeRules m_treeRules;
 
         Pool<House> m_houses{kMaxHouses};
         Pool<Unit> m_units{kMaxUnits};
@@ -567,7 +578,8 @@ namespace kr::sim {
         std::array<HandController, kMaxPlayers> m_handControllers{};
         // Per hand, bit `other` set when the hand sees hand `other` as an enemy; never its own bit.
         std::array<std::uint32_t, kMaxPlayers> m_enemies;
-        JamMeter m_jam; // per tile of m_terrain
+        JamMeter m_jam;               // per tile of m_terrain
+        std::vector<TreeAge> m_trees; // by strictly ascending tile
         std::vector<IssuedCommand> m_pending;
         TerrainDirty m_lastTerrainDirty;
         std::vector<WorldEvent> m_events; // of the current or last tick(); output, never saved or hashed
@@ -581,6 +593,9 @@ namespace kr::sim {
         UnitSnapshot m_previousSnapshot;
         UnitSnapshot m_currentSnapshot;
         ProjectileSnapshot m_projectileSnapshot;
+        // Bucket tick mod kTreeGrowthPeriod: the tiles of the trees younger than full that grow in that tick,
+        // ascending.
+        std::array<std::vector<std::uint32_t>, kTreeGrowthPeriod> m_growthWheel;
         // Work buffers only: a route never depends on an earlier search.
         Pathfinder m_pathfinder;
         LaneMask m_laneMask;

@@ -92,5 +92,6 @@
     {"age1": 157, "age2": 158, "age3": 159, "full": 160, "fall": 161, "stump": 33},
     {"age1": 162, "age2": 163, "age3": 164, "full": 165, "fall": 166, "stump": 33},
     {"age1": 167, "age2": 168, "age3": 169, "full": 170, "fall": 171, "stump": 33}
-  ]
+  ],
+  "treeAges": {"age1": 1, "age2": 12, "age3": 25, "full": 40}
 }

@@ -24,6 +24,7 @@ kr_add_module(sim
         src/storm.cpp
         src/terrain.cpp
         src/terrain_generator.cpp
+        src/tree_growth.cpp
         src/unit.cpp
         src/unit_death.cpp
         src/unit_interaction.cpp

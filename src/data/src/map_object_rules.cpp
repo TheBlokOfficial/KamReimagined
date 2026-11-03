@@ -111,6 +111,29 @@ namespace kr::data {
             return true;
         }
 
+        bool readTreeAges(const JsonValue& root, bool required, TreeAges& out, JsonError& error) {
+            const JsonValue ages = root.find("treeAges");
+            if (!ages.valid()) {
+                if (required) {
+                    error = root.error("'treeAges' is required when 'trees' lists a species");
+                }
+                return !required;
+            }
+            if (!expectObject(ages, "'treeAges'", error) ||
+                !checkKeys(ages, {"age1", "age2", "age3", "full"}, error) ||
+                !readIntegerMember(ages, "age1", out.age1, error) ||
+                !readIntegerMember(ages, "age2", out.age2, error) ||
+                !readIntegerMember(ages, "age3", out.age3, error) ||
+                !readIntegerMember(ages, "full", out.full, error)) {
+                return false;
+            }
+            if (out.age1 < 1 || out.age1 >= out.age2 || out.age2 >= out.age3 || out.age3 >= out.full) {
+                error = ages.error("'treeAges' must be strictly ascending from age1 >= 1");
+                return false;
+            }
+            return true;
+        }
+
         MapObjectRulesResult failure(JsonError error) {
             MapObjectRulesResult result;
             result.error = std::move(error);
@@ -130,10 +153,11 @@ namespace kr::data {
         std::vector<JsonValue> entries;
         MapObjectRulesResult result;
         if (!expectObject(root, "the file", error) ||
-            !checkKeys(root, {"objects", "fields", "trees"}, error) ||
+            !checkKeys(root, {"objects", "fields", "trees", "treeAges"}, error) ||
             !requireMember(root, "objects", objectsValue, error) ||
             !readArray(objectsValue, "'objects'", entries, error) ||
-            !readFields(root, result.table.fields, error) || !readTrees(root, result.table.trees, error)) {
+            !readFields(root, result.table.fields, error) || !readTrees(root, result.table.trees, error) ||
+            !readTreeAges(root, !result.table.trees.empty(), result.table.treeAges, error)) {
             return failure(std::move(error));
         }
 

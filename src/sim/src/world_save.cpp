@@ -31,7 +31,7 @@ namespace kr::sim {
         // World::visit commits as soon as the world itself loads; trailing bytes are found only after that,
         // so it loads into a world that keeps `world`'s definitions (and none of its terrain or pools).
         World loaded(Terrain(1, 1), world.seed(), world.houseTypes(), world.unitDefinitions(),
-                     world.passabilityRules());
+                     world.passabilityRules(), world.treeRules());
         core::LoadArchive archive(reader);
         World::visit(archive, loaded);
         if (reader.ok() && reader.remaining() != 0) {
