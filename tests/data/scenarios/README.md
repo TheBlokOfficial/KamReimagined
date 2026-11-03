@@ -84,7 +84,8 @@ przekład.
 | `houses[].type` | klucz z `assets_src/houses/houses.json` (np. `sawmill`, `woodcutter`) | wymagane | typ domu | `SET_HOUSE` (`scriptId`) |
 | `houses[].owner` | liczba, musi być `hand` gracza | wymagane | właściciel | `SET_CURR_PLAYER` |
 | `houses[].at` | `[x, y]` | wymagane | kafel wejścia | `SET_HOUSE x y` |
-| `houses[].stock`, `houses[].construction` | — | błąd „unsupported” | stan domu i budowy jeszcze nieobsługiwany | — |
+| `houses[].wares` | obiekt towar (klucz z `assets_src/wares/wares.json`) → liczba 1–65535, niepusty | opcjonalne | towary włożone do domu przy starcie: magazyn do zapasu, inny dom do slotów wejścia | `ADD_WARE` (magazyn) |
+| `houses[].construction` | — | błąd „unsupported” | stan budowy jeszcze nieobsługiwany | — |
 | `units[].id`, `units[].owner`, `units[].at` | jak dla domu | `id` opcjonalne, reszta wymagana | pojedyncza jednostka | `SET_UNIT` |
 | `units[].type` | klucz z `assets_src/units/units.json`, rodzaj inny niż `warrior` (np. `serf`) | wymagane | pojedynczy żołnierz jest błędem | `SET_UNIT` (`scriptUnitId`) |
 | `groups[].id`, `groups[].owner` | jak dla domu | `id` opcjonalne, reszta wymagana | oddział | `SET_CURR_PLAYER` |
@@ -134,6 +135,7 @@ i kolumna kopiują sąsiedni kafel.
 | `mountain` | kafel | 132 | `tkStone` |
 | `water` | kafel | 192 | `tkWater` |
 | `tree` | obiekt | 88 (`mapelem.dat`) | — |
+| `grown_tree` | obiekt | 90 (`mapelem.dat`) | — |
 
 Nazwa spoza palety jest błędem (`unknown tile`, `unknown object`). Nową nazwę dopisz do `palette.json` z id i rodzajem
 z `terrain_kinds.json`. Liczby działają bez palety.
@@ -236,8 +238,9 @@ Porównanie jest dokładne, na kwadratach (jak `houseGoalReached` w `sim`): `100
 | `alive` | `true` / `false` | żyje (`false`: martwa, umierająca albo usunięta) |
 | `onTile` | `[x, y]` | stoi na kaflu `tile` (ostatni przetworzony węzeł, nie kafel docelowy kroku) |
 | `inside` | `[x0, y0, x1, y1]` | kafel w prostokącie, brzegi włącznie |
+| `insideHouse` | `true` / `false` | jednostka jest w domu (weszła i nie wyszła) |
 
-Jednostka niebędąca żywą nie jest na żadnym kaflu, więc `onTile` i `inside` dla niej są błędem.
+Jednostka niebędąca żywą nie jest na żadnym kaflu ani w żadnym domu, więc `onTile`, `inside` i `insideHouse` dla niej są błędem.
 
 **`"house": "<id>"`.**
 
@@ -246,6 +249,15 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, więc `onTile` i `inside
 | `destroyed` | `true` / `false` | dom już nie istnieje (`true`) albo stoi (`false`) |
 | `damageAtLeast` | liczba ≥ 0 | uszkodzenia domu `>= n`; zniszczony dom jest błędem |
 | `damageAtMost` | liczba ≥ 0 | uszkodzenia domu `<= n`; zniszczony dom jest błędem; razem z `damageAtLeast` musi być `damageAtLeast <= damageAtMost` |
+| `outputMin`, `outputMax` | obiekt towar → liczba 0–65535, niepusty | zapas w slocie wyjścia z tym towarem `>= n` / `<= n`; magazyn: stan magazynu; zniszczony dom jest błędem |
+| `inputMin`, `inputMax` | jak wyżej | to samo dla slotu wejścia; towar musi być slotem wejścia / wyjścia typu domu |
+
+**`"area": [x0, y0, x1, y1]`.** Podmiot bez `id`: prostokąt kafli, brzegi włącznie (`x0 <= x1`, `y0 <= y1`).
+
+| Warunek | Wartość | Znaczenie |
+|---|---|---|
+| `treesMin`, `treesMax` | liczba ≥ 0 | liczba kafli z rosnącym lub dorosłym drzewem (sadzonka wliczona, pniak nie) `>=` / `<=` n; `treesMin <= treesMax` |
+| `saplingsMin`, `saplingsMax` | liczba ≥ 0 | liczba kafli z sadzonką `>=` / `<=` n; `saplingsMin <= saplingsMax` |
 
 **Pułapka: `by` z `orderDone: true`.** Rozkaz z `tick: t` działa dopiero w ticku `t+1`, a w ticku 0 oddział nie ma
 jeszcze żadnego rozkazu, więc `{ "by": N, "group": …, "orderDone": true }` zalicza się już w ticku 0, zanim rozkaz
@@ -328,7 +340,8 @@ Przekład podaje `<plik>: <miejsce>: <co>`, np. `terrain.legend.M.tile`.
 | `id` powtórzone między `houses`, `units` i `groups` |
 | `orders`: zero lub kilka rodzajów; malejący `tick`; `facing` poza `walk`; `halt`/`storm` z wartością inną niż `true` |
 | `orders`: nieznany `group` albo `group` niebędący oddziałem; `attackHouse` na jednostkę; `attackUnit` na dom |
-| `controller` (ręka), `stock` i `construction` (dom): „unsupported, the simulation has no such state yet” |
+| `controller` (ręka) i `construction` (dom): „unsupported, the simulation has no such state yet” |
+| `houses[].wares`, `output*` / `input*`: pusty obiekt, powtórzony towar, `wares` z licznikiem 0; `area`: `treesMin > treesMax`, `saplingsMin > saplingsMax`, zły prostokąt |
 
 **Przekład** (`scenario.cpp`):
 
@@ -341,6 +354,9 @@ Przekład podaje `<plik>: <miejsce>: <co>`, np. `terrain.legend.M.tile`.
 | nieznany typ domu |
 | nieznany typ jednostki; typ `warrior` albo bez `scriptUnitId` w `units` („warriors go in groups”) |
 | typ oddziału nieznany, niebędący `warrior` albo bez `scriptGroupId` |
+| `houses[].wares` lub warunek `outputMin` / `outputMax` / `inputMin` / `inputMax`: nieznany towar („unknown ware”) |
+| `houses[].wares`: dom nie przyjmuje towaru („house does not accept <ware>”: magazyn przyjmuje każdy, inny dom tylko swoje wejścia) |
+| warunek `output*` / `input*`: towar nie jest slotem wyjścia / wejścia tego typu domu (magazyn: dowolny towar) |
 | ostrzeżenie importu (`MissionTerrainStats::warnings`), odrzucony dom, brak miejsca dla jednostki |
 | import ulokował inną liczbę domów, jednostek lub oddziałów; oddział bez wszystkich członków (`count`) |
 

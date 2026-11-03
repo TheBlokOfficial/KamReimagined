@@ -65,6 +65,20 @@ namespace kr::data {
         ScenarioPoint at; // house: entrance tile (SET_HOUSE); unit: its tile
     };
 
+    // A ware of wares.json by `key` and an amount. The parser leaves `id` at 0; the translation in `game`
+    // resolves the key and fills it, so the evaluator needs no ware table.
+    struct ScenarioWareCount {
+        std::string ware;
+        std::uint16_t count = 0;
+        std::uint8_t id = 0;
+    };
+
+    struct ScenarioHouse : ScenarioPlacement {
+        // Put into the house at setup: a store takes them into its stock, any other house into its input
+        // slots. Never empty when given; every ware once, count >= 1.
+        std::vector<ScenarioWareCount> wares;
+    };
+
     struct ScenarioGroup : ScenarioPlacement { // `at` is the leader's flag tile (SET_GROUP)
         std::uint16_t count = 1;
         std::uint16_t columns = 1;
@@ -129,12 +143,30 @@ namespace kr::data {
         std::optional<bool> alive; // false: dead or removed
         std::optional<ScenarioPoint> onTile;
         std::optional<ScenarioRect> inside;
+        std::optional<bool> insideHouse; // the unit is inside a house (it has gone in and not come out)
     };
 
+    // The four ware conditions compare per ware; each list is non-empty when given (counts >= 0, every ware
+    // once). For a house with slots they read the output or input slot that holds the ware; for a store all
+    // four read its stock. Min: count >= n, Max: count <= n.
     struct ScenarioHouseExpect {
         std::optional<bool> destroyed;
         std::optional<std::int32_t> damageAtLeast; // damage >= n
         std::optional<std::int32_t> damageAtMost;  // damage <= n; with damageAtLeast: min <= max
+        std::vector<ScenarioWareCount> outputMin;
+        std::vector<ScenarioWareCount> outputMax;
+        std::vector<ScenarioWareCount> inputMin;
+        std::vector<ScenarioWareCount> inputMax;
+    };
+
+    // Counts over the tiles of `rect`. A tree is a tile holding a growing or full tree, a sapling included
+    // and a stump not; a sapling is a tile holding a freshly planted tree. Min <= Max for each pair.
+    struct ScenarioAreaExpect {
+        ScenarioRect rect;
+        std::optional<std::uint32_t> treesMin;
+        std::optional<std::uint32_t> treesMax;
+        std::optional<std::uint32_t> saplingsMin;
+        std::optional<std::uint32_t> saplingsMax;
     };
 
     enum class ScenarioTimeKind : std::uint8_t {
@@ -143,7 +175,7 @@ namespace kr::data {
         During // it holds at every tick of [tick, lastTick]
     };
 
-    enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House };
+    enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House, Area };
 
     // One `expect` entry; only the conditions of its subject kind are meaningful.
     struct ScenarioExpect {
@@ -151,10 +183,11 @@ namespace kr::data {
         std::uint32_t tick = 0;
         std::uint32_t lastTick = 0; // During: end of the interval, tick <= lastTick; otherwise equal to tick
         ScenarioSubjectKind subject = ScenarioSubjectKind::Group;
-        std::string id; // of a group, unit or house, matching `subject`
+        std::string id; // of a group, unit or house, matching `subject`; empty for an area
         ScenarioGroupExpect group;
         ScenarioUnitExpect unit;
         ScenarioHouseExpect house;
+        ScenarioAreaExpect area;
     };
 
     // Overrides for the checks every scenario passes (E8); the defaults belong to the evaluator.
@@ -169,7 +202,7 @@ namespace kr::data {
         std::uint8_t localHand = 0;
         ScenarioTerrain terrain;
         std::vector<ScenarioPlayer> players;
-        std::vector<ScenarioPlacement> houses;
+        std::vector<ScenarioHouse> houses;
         std::vector<ScenarioPlacement> units;
         std::vector<ScenarioGroup> groups;
         std::vector<ScenarioOrder> orders;  // in file order, ticks never decrease

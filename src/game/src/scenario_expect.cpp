@@ -216,7 +216,14 @@ namespace kr::game {
                 if (want.onTile || want.inside) {
                     add(out, subject + "is not alive, so it is on no tile");
                 }
+                if (want.insideHouse) {
+                    add(out, subject + "is not alive, so it is in no house");
+                }
                 return out;
+            }
+            if (want.insideHouse && unit->insideHouse != *want.insideHouse) {
+                add(out, subject + "insideHouse = " + (unit->insideHouse ? "true" : "false") + ", expected " +
+                             (*want.insideHouse ? "true" : "false"));
             }
             if (want.onTile && unit->tile != sim::TilePos{want.onTile->x, want.onTile->y}) {
                 add(out, subject + "at " + tileText(unit->tile) + ", expected " +
@@ -227,6 +234,45 @@ namespace kr::game {
                     subject + "at " + tileText(unit->tile) + ", expected inside " + rectText(*want.inside));
             }
             return out;
+        }
+
+        // The count a house holds of `ware`: its stock for a store, else the slot that holds the ware.
+        std::optional<std::uint16_t> wareCount(const sim::World& world, const sim::House& house,
+                                               std::uint8_t ware, bool output) {
+            if (world.houseTypes().types[house.type].accepts == data::HouseAccepts::Any) {
+                return house.stock[ware];
+            }
+            if (house.type >= world.houseEconomy().size()) {
+                return std::nullopt;
+            }
+            const data::HouseEconomy& economy = world.houseEconomy()[house.type];
+            const std::vector<std::uint8_t>& slots = output ? economy.outputs : economy.inputs;
+            const auto found = std::ranges::find(slots, ware);
+            if (found == slots.end()) {
+                return std::nullopt;
+            }
+            const auto slot = static_cast<std::size_t>(found - slots.begin());
+            return output ? house.wareOut[slot] : house.wareIn[slot];
+        }
+
+        // `key` is the condition's name; `atLeast` says Min (count >= n) against Max (count <= n).
+        void checkWares(std::string& out, const std::string& subject, const sim::World& world,
+                        const sim::House* house, std::string_view key,
+                        const std::vector<data::ScenarioWareCount>& wants, bool output, bool atLeast) {
+            for (const data::ScenarioWareCount& want : wants) {
+                const std::string what = subject + std::string(key) + " " + want.ware;
+                if (house == nullptr) {
+                    add(out, what + ": the house is destroyed, wares unknown");
+                    continue;
+                }
+                const std::optional<std::uint16_t> held = wareCount(world, *house, want.id, output);
+                if (!held) {
+                    add(out, what + ": the house has no such slot");
+                } else if (atLeast ? *held < want.count : *held > want.count) {
+                    add(out, what + " = " + std::to_string(*held) + ", expected " +
+                                 (atLeast ? "at least " : "at most ") + std::to_string(want.count));
+                }
+            }
         }
 
         std::string checkHouse(const sim::World& world, const std::string& name, sim::EntityId<sim::House> id,
@@ -255,12 +301,53 @@ namespace kr::game {
                 damage("at most ", *want.damageAtMost,
                        house != nullptr && house->damage > *want.damageAtMost);
             }
+            checkWares(out, subject, world, house, "outputMin", want.outputMin, true, true);
+            checkWares(out, subject, world, house, "outputMax", want.outputMax, true, false);
+            checkWares(out, subject, world, house, "inputMin", want.inputMin, false, true);
+            checkWares(out, subject, world, house, "inputMax", want.inputMax, false, false);
+            return out;
+        }
+
+        std::string checkArea(const sim::World& world, const data::ScenarioAreaExpect& want) {
+            std::string out;
+            const std::string subject = "area " + rectText(want.rect) + " ";
+            const auto width = static_cast<std::uint32_t>(world.terrain().width());
+            std::uint32_t trees = 0;
+            std::uint32_t saplings = 0;
+            for (const sim::TreeAge& tree : world.trees()) {
+                const auto x = static_cast<std::int32_t>(tree.tile % width);
+                const auto y = static_cast<std::int32_t>(tree.tile / width);
+                if (!inRect({x, y}, want.rect)) {
+                    continue;
+                }
+                ++trees;
+                if (world.treeRules().isSapling(world.terrain().objectAt(x, y))) {
+                    ++saplings;
+                }
+            }
+            const auto count = [&](const char* what, std::uint32_t held,
+                                   const std::optional<std::uint32_t>& min,
+                                   const std::optional<std::uint32_t>& max) {
+                if (min && held < *min) {
+                    add(out, subject + what + " = " + std::to_string(held) + ", expected at least " +
+                                 std::to_string(*min));
+                }
+                if (max && held > *max) {
+                    add(out, subject + what + " = " + std::to_string(held) + ", expected at most " +
+                                 std::to_string(*max));
+                }
+            };
+            count("trees", trees, want.treesMin, want.treesMax);
+            count("saplings", saplings, want.saplingsMin, want.saplingsMax);
             return out;
         }
 
         // The failures of one entry at the world's current tick, empty when it holds.
         std::string check(const sim::World& world, const ScenarioIds& ids, const data::ScenarioExpect& entry,
                           const ScenarioTrack& track) {
+            if (entry.subject == data::ScenarioSubjectKind::Area) {
+                return checkArea(world, entry.area); // named by its rectangle, not an id
+            }
             const auto found = ids.find(entry.id);
             if (found == ids.end()) {
                 return "no scenario id '" + entry.id + "'";
@@ -281,6 +368,8 @@ namespace kr::game {
                     return checkHouse(world, entry.id, *id, entry.house);
                 }
                 break;
+            case data::ScenarioSubjectKind::Area:
+                break; // handled above
             }
             return "scenario id '" + entry.id + "' is not of the kind the entry names";
         }

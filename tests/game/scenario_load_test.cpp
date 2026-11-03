@@ -134,6 +134,15 @@ TEST_CASE("a scenario with a place outside the map is an error naming the path",
     expectError(R"("at": [12, 3])", R"("at": [12, 30])", "units[0].at");
 }
 
+TEST_CASE("house wares with an unknown ware or one the house does not accept are errors naming the path",
+          "[game][scenario]") {
+    expectError(R"("at": [3, 11])", R"("at": [3, 11], "wares": { "no_such_ware": 1 })",
+                "houses[0].wares.no_such_ware");
+    // The barracks takes arms, not trunks.
+    expectError(R"("at": [3, 11])", R"("at": [3, 11], "wares": { "trunk": 1 })",
+                "house does not accept trunk");
+}
+
 TEST_CASE("a house the importer rejects is an error, not a missing house", "[game][scenario]") {
     // The barracks' plan lies on the mountain column.
     expectError(R"("at": [3, 11])", R"("at": [9, 11])", "house");

@@ -21,8 +21,9 @@ TEST_CASE("the shipped scenario palette names the terrain and the tree the tests
     CHECK(tiles.at("mountain").kind == "tkStone");
     CHECK(tiles.at("water").tile == 192);
     CHECK(tiles.at("water").kind == "tkWater");
-    REQUIRE(result.palette.objects.size() == 1);
+    REQUIRE(result.palette.objects.size() == 2);
     CHECK(result.palette.objects.at("tree").object == 88);
+    CHECK(result.palette.objects.at("grown_tree").object == 90);
 }
 
 TEST_CASE("a palette with a misspelt or repeated key is rejected with its place", "[data][scenario]") {
