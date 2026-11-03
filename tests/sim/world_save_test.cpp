@@ -108,7 +108,7 @@ namespace {
         std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
         objects[91].frameCount = 5;
         objects[101].frameCount = 5;
-        return {species, {.age1 = 1, .age2 = 12, .age3 = 25, .full = 40}, objects};
+        return {species, {.age1 = 1, .age2 = 12, .age3 = 25, .full = 40}, {}, objects};
     }
 
     World makeWorld(Terrain terrain = Terrain(16, 16)) {

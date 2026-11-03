@@ -68,6 +68,7 @@ kr_add_tests(sim
         sim/pool_test.cpp
         sim/state_archive_test.cpp
         sim/house_test.cpp
+        sim/tree_planting_test.cpp
         sim/placement_test.cpp
         sim/passability_test.cpp
         sim/walk_connect_test.cpp

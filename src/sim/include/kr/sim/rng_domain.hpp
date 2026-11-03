@@ -21,4 +21,9 @@ namespace kr::sim {
         Logistics = 8, // the logistics pass
     };
 
+    // RngKey::salt values within RngDomain::Work (economy-g1-production.md C7); append-only like the domains.
+    enum class WorkSalt : std::uint16_t {
+        SaplingSpecies = 0, // T5: the species a woodcutter plants
+    };
+
 }

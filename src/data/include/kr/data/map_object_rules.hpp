@@ -19,10 +19,13 @@ namespace kr::data {
     //    "fields": {"corn": [{"tile": 62, "object": "keep"}, {"tile": 59}, {"tile": 60, "object": 58}, ...],
     //               "wine": [...]},
     //    "trees": [{"age1": 88, "age2": 89, "age3": 90, "full": 90, "fall": 91, "stump": 37}, ...],
-    //    "treeAges": {"age1": 1, "age2": 12, "age3": 25, "full": 40}}
+    //    "treeAges": {"age1": 1, "age2": 12, "age3": 25, "full": 40},
+    //    "saplings": [{"kinds": [1, 2, 3], "species": [0, 1, 2]}, ...]}
     // Each id appears at most once. New per-object rules become new optional keys of an entry. "fields" is
     // optional; a field type without stages makes field commands change nothing. "trees" is optional; every
     // species names all six objects (ids 0..254). "treeAges" is required when "trees" lists a species.
+    // "saplings" is optional: each terrain kind (raw number) in at most one entry, and a non-empty list of
+    // species indices into "trees".
 
     // When a road laid on the map removes the object (KaM Remake TKMKillByRoad, sprites-mapelem.md §6).
     enum class KillByRoad : std::uint8_t {
@@ -77,11 +80,21 @@ namespace kr::data {
         friend bool operator==(const TreeAges&, const TreeAges&) = default;
     };
 
+    // One tree type of KaM Remake's FindBestTreeType (grass, yellow grass, dirt; economy-trees §2.4): the
+    // terrain kinds that give it and the species a woodcutter plants on it, one drawn at random.
+    struct SaplingSet {
+        std::vector<std::uint8_t> kinds;
+        std::vector<std::uint8_t> species; // indices into MapObjectRuleTable::trees
+
+        friend bool operator==(const SaplingSet&, const SaplingSet&) = default;
+    };
+
     struct MapObjectRuleTable {
         std::array<MapObjectRules, 256> objects{}; // indexed by object id
         FieldStages fields;
         std::vector<TreeSpecies> trees; // indexed by species; the order of the KaM Remake rows
         TreeAges treeAges;              // all zero when the file lists no trees
+        std::vector<SaplingSet> saplings;
 
         [[nodiscard]] const MapObjectRules& at(std::uint8_t id) const noexcept { return objects[id]; }
     };
