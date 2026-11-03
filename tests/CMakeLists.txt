@@ -90,7 +90,8 @@ kr_add_tests(sim
         sim/combat_hp_test.cpp
         sim/projectile_test.cpp
         sim/citizen_home_test.cpp
-        sim/house_work_test.cpp)
+        sim/house_work_test.cpp
+        sim/woodcutter_plan_test.cpp)
 target_compile_definitions(kr_sim_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units")

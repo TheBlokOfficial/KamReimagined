@@ -30,6 +30,9 @@ namespace kr::sim {
             m_felling[tree.full] = {.stump = tree.stump,
                                     .fall = tree.fall,
                                     .fallTicks = static_cast<std::uint8_t>(frames == 0 ? 0 : frames - 1)};
+            if (tree.stump != 255) {
+                m_isStump[tree.stump] = true;
+            }
             const std::array<std::uint8_t, 4> objects{tree.age1, tree.age2, tree.age3, tree.full};
             const std::array<std::uint8_t, 4> starts{ages.age1, ages.age2, ages.age3, ages.full};
             for (std::size_t stage = 0; stage < objects.size(); ++stage) {

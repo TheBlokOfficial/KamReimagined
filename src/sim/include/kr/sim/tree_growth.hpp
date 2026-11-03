@@ -82,6 +82,8 @@ namespace kr::sim {
             return m_dontPlantNear[object];
         }
         [[nodiscard]] bool canBeRemoved(std::uint8_t object) const noexcept { return m_canBeRemoved[object]; }
+        // A felled tree's stump: a woodcutter plants on these first (T5).
+        [[nodiscard]] bool isStump(std::uint8_t object) const noexcept { return m_isStump[object]; }
 
     private:
         std::array<std::uint8_t, 256> m_startAge{};
@@ -92,6 +94,7 @@ namespace kr::sim {
         std::vector<std::vector<std::uint8_t>> m_saplings; // age1 objects, by tree type - 1
         std::array<bool, 256> m_dontPlantNear{};
         std::array<bool, 256> m_canBeRemoved{};
+        std::array<bool, 256> m_isStump{};
     };
 
 }
