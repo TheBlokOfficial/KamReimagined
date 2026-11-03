@@ -26,6 +26,7 @@ namespace kr::sim {
         SaplingSpecies = 0, // T5: the species a woodcutter plants
         ChopOrPlant = 1,    // T3: whether a woodcutter fells or plants
         PlanTarget = 2,     // T4: the tree or the planting spot
+        Replan = 3,         // C5: another target for a plan whose target was lost
     };
 
 }

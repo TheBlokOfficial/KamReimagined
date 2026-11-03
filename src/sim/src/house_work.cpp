@@ -105,12 +105,20 @@ namespace kr::sim {
             return task.stand.x < task.target.x ? Direction::NE : Direction::NW;
         }
 
+        // KaM Remake TileIsLocked: a person in a locked action (a woodcutter at work, a fighter) holds
+        // `tile`; an animal never does (economy-trees §1.2).
+        [[nodiscard]] bool lockedAt(const World& world, TilePos tile) noexcept {
+            const Unit* unit = world.units().get(world.unitAt(tile));
+            return unit != nullptr && unit->owner != kNatureOwner && unit->isBusy();
+        }
+
     }
 
     // KaM Remake ChooseCuttingDirection: of the four tiles around the tree's vertex, in the order up-left,
     // up, left, the tree's own, the reachable one whose centre is nearest the vertex's height; one in the
     // vertex's row lower than the vertex loses to any other ("the axe would hit the ground"). Heights are
-    // compared as four times the centre, the sum of the tile's corners.
+    // compared as four times the centre, the sum of the tile's corners. KaM Remake TileIsGoodToCutTree: none
+    // while a reachable one of them is locked.
     std::optional<TilePos> World::cuttingPoint(TilePos tree, AreaId area) const noexcept {
         constexpr std::array<TilePos, 4> kSides{{{-1, -1}, {0, -1}, {-1, 0}, {0, 0}}};
         const std::int32_t vertex = 4 * std::int32_t{m_terrain.heightAt(tree.x, tree.y)};
@@ -122,6 +130,9 @@ namespace kr::sim {
                 !m_passability.passable(tile.x, tile.y, Passability::Walk) ||
                 m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk) != area) {
                 continue;
+            }
+            if (lockedAt(*this, tile)) {
+                return std::nullopt;
             }
             const std::int32_t slope =
                 m_terrain.heightAt(tile.x, tile.y) + m_terrain.heightAt(tile.x + 1, tile.y) +
@@ -136,9 +147,27 @@ namespace kr::sim {
         return best;
     }
 
+    std::optional<TilePos> World::fellingStand(TilePos tree, AreaId area) const noexcept {
+        const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tree.x, tree.y));
+        const auto found = std::ranges::lower_bound(m_trees, index, {}, &TreeAge::tile);
+        // A falling tree has left m_trees already.
+        if (found == m_trees.end() || found->tile != index || found->age < m_treeRules.fullAge() ||
+            m_treeRules.felling(m_terrain.objectAt(tree.x, tree.y)).stump == 255) {
+            return std::nullopt;
+        }
+        return cuttingPoint(tree, area);
+    }
+
+    bool World::canWorkAt(const WorkTask& task, AreaId area) const noexcept {
+        if (task.field == FieldAction::Chop) {
+            return fellingStand(task.target, area).has_value();
+        }
+        return canPlantAt(task.target, area) && !lockedAt(*this, task.target);
+    }
+
     // T1-T3 over the tiles in range in row-scan order (C7).
-    WorkTask World::planFieldWork(EntityId<Unit> id, const House& house,
-                                  const data::HouseEconomy& economy) const {
+    WorkTask World::planFieldWork(EntityId<Unit> id, House& house, const data::HouseEconomy& economy,
+                                  const WorkTask* lost) {
         const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
         const AreaId area = m_terrain.containsTile(door.x, door.y)
                                 ? m_passability.walkConnectAt(door.x, door.y, Passability::Walk)
@@ -147,8 +176,12 @@ namespace kr::sim {
             return std::ranges::find(economy.fieldWork, kind, &data::FieldWork::kind) !=
                    economy.fieldWork.end();
         };
-        const bool canChop = work(data::FieldWorkKind::Chop);
-        const bool canPlant = work(data::FieldWorkKind::Plant);
+        // C5: a new target keeps the lost plan's action.
+        const bool canChop =
+            lost != nullptr ? lost->field == FieldAction::Chop : work(data::FieldWorkKind::Chop);
+        const bool canPlant =
+            lost != nullptr ? lost->field == FieldAction::Plant : work(data::FieldWorkKind::Plant);
+        bool anyTree = false;
         std::vector<FieldSpot> trees;
         std::vector<FieldSpot> stumps;
         std::vector<FieldSpot> empty;
@@ -163,18 +196,20 @@ namespace kr::sim {
                     continue;
                 }
                 const TilePos tile{.x = x, .y = y};
-                const std::uint8_t object = m_terrain.objectAt(x, y);
+                if (lost != nullptr && tile == lost->target) {
+                    continue;
+                }
                 const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(x, y));
-                const auto tree = std::ranges::lower_bound(m_trees, index, {}, &TreeAge::tile);
-                // A falling tree has left m_trees already.
-                if (canChop && tree != m_trees.end() && tree->tile == index &&
-                    tree->age >= m_treeRules.fullAge() && m_treeRules.felling(object).stump != 255) {
-                    if (const std::optional<TilePos> stand = cuttingPoint(tile, area)) {
+                // H6: a tree of any age counts against "no trees".
+                anyTree = anyTree || std::ranges::binary_search(m_trees, index, {}, &TreeAge::tile);
+                if (canChop) {
+                    if (const std::optional<TilePos> stand = fellingStand(tile, area)) {
                         trees.push_back({.target = tile, .stand = *stand});
                     }
                 }
-                if (canPlant && canPlantAt(tile, area)) {
-                    (m_treeRules.isStump(object) ? stumps : empty).push_back({.target = tile, .stand = tile});
+                if (canPlant && canPlantAt(tile, area) && !lockedAt(*this, tile)) {
+                    (m_treeRules.isStump(m_terrain.objectAt(x, y)) ? stumps : empty)
+                        .push_back({.target = tile, .stand = tile});
                 }
             }
         }
@@ -193,11 +228,22 @@ namespace kr::sim {
         const std::size_t trunkSlot = trunk != economy.fieldWork.end() && trunk->product
                                           ? slotOf(economy.outputs, *trunk->product)
                                           : data::kHouseWareSlots;
-        bool plant = trunkSlot != data::kHouseWareSlots && house.wareOut[trunkSlot] >= kMaxWareOut;
-        if (!plant && trees.size() <= kChopAlwaysAbove && spots > 0) {
+        bool plant = lost != nullptr
+                         ? lost->field == FieldAction::Plant
+                         : trunkSlot != data::kHouseWareSlots && house.wareOut[trunkSlot] >= kMaxWareOut;
+        if (lost == nullptr && !plant && trees.size() <= kChopAlwaysAbove && spots > 0) {
             const auto chopShare = static_cast<std::int32_t>(15 * trees.size());
             plant = random(WorkSalt::ChopOrPlant).below(chopShare + static_cast<std::int32_t>(spots)) >=
                     chopShare;
+        }
+        // H6: reported once when setting out to fell, cleared by any tree; no spot to plant is no exhaustion.
+        if (lost == nullptr && anyTree) {
+            house.exhausted = false;
+        } else if (lost == nullptr && canChop && !plant && !house.exhausted) {
+            house.exhausted = true;
+            // The plan is the worker's at its home.
+            m_events.emplace_back(
+                HouseExhausted{.house = m_units.get(id)->home, .type = house.type, .owner = house.owner});
         }
         const std::vector<FieldSpot>& list = !plant ? trees : (stumps.empty() ? empty : stumps);
         if (list.empty()) {
@@ -301,6 +347,20 @@ namespace kr::sim {
             unit.task = NoTask{};
             unit.thought = UnitThought::None;
         };
+        const AreaId area = m_passability.walkConnectAt(door.x, door.y, Passability::Walk);
+        // C5: another target of the same action, the lost one skipped, walked to at once; none sends the
+        // worker home.
+        const auto replan = [&] {
+            unit.action = StayAction{};
+            WorkTask next = planFieldWork(id, house, economy, &task);
+            if (next.phase != WorkPhase::Field ||
+                !walkUnitTo(id, RouteGoal{.target = next.stand}, RouteMode::Free)) {
+                giveUp();
+                return;
+            }
+            next.step = static_cast<std::uint8_t>(FieldStep::ToSpot);
+            task = next;
+        };
         if (work == economy.fieldWork.end()) {
             if (task.fieldInside()) {
                 task = WorkTask{.ticksLeft = 1};
@@ -321,17 +381,21 @@ namespace kr::sim {
             return;
         case FieldStep::GoOut:
             if (!walkUnitTo(id, RouteGoal{.target = task.stand}, RouteMode::Free)) {
-                giveUp();
+                replan();
                 return;
             }
             task.step = static_cast<std::uint8_t>(FieldStep::ToSpot);
             return;
         case FieldStep::ToSpot:
+            // E4 §3: a target lost on the way ends the walk; the stop below finds another.
             if (!isIdle(unit)) {
+                if (std::holds_alternative<WalkAction>(unit.action) && !canWorkAt(task, area)) {
+                    static_cast<void>(abandonWalk(id));
+                }
                 return;
             }
-            if (unit.tile != task.stand) {
-                giveUp();
+            if (unit.tile != task.stand || !canWorkAt(task, area)) {
+                replan();
                 return;
             }
             unit.action = StayAction{.ticksLeft = 0, .locked = true};
@@ -363,13 +427,11 @@ namespace kr::sim {
             task.ticksLeft = std::max<std::uint32_t>(work->beforeEffect, 1);
             return;
         case FieldStep::BeforeEffect:
+            // C5: a tree felled by another meanwhile loses the cycle; C4: the sapling only on a spot that
+            // still suits.
             if (task.field == FieldAction::Chop) {
-                if (!fellTree(task.target)) {
-                    unit.action = StayAction{};
-                    giveUp();
-                    return;
-                }
-            } else {
+                task.lostCycle = !fellTree(task.target);
+            } else if (canPlantAt(task.target, area)) {
                 static_cast<void>(plantTree(task.target, task.sapling));
             }
             task.step = static_cast<std::uint8_t>(FieldStep::AfterEffect);

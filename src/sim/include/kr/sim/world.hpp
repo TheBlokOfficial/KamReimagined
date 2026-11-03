@@ -501,11 +501,20 @@ namespace kr::sim {
         // C3, C4 (house_work.cpp): one step of a Field plan, inside or outside. A failure hands the worker
         // to updateGoHome without the ware.
         void updateFieldWork(EntityId<Unit> id, Unit& unit, WorkTask& task);
-        // T1-T4 (house_work.cpp): worker `id`'s chop or plant plan as a Field task, a Rest task without one.
-        [[nodiscard]] WorkTask planFieldWork(EntityId<Unit> id, const House& house,
-                                             const data::HouseEconomy& economy) const;
-        // T2: the tile a woodcutter in walk area `area` fells the tree on `tree` from, if any.
+        // T1-T4 (house_work.cpp): worker `id`'s chop or plant plan as a Field task, a Rest task without one;
+        // it sets or clears the house's exhausted flag (H6). With `lost`, C5's other target of the same
+        // action instead, `lost`'s target skipped, and the flag left alone.
+        [[nodiscard]] WorkTask planFieldWork(EntityId<Unit> id, House& house,
+                                             const data::HouseEconomy& economy,
+                                             const WorkTask* lost = nullptr);
+        // T2: the tile a woodcutter in walk area `area` fells the tree on `tree` from, if any; none while a
+        // person in a locked action stands on one of the four tiles round its vertex the woodcutter reaches.
         [[nodiscard]] std::optional<TilePos> cuttingPoint(TilePos tree, AreaId area) const noexcept;
+        // T2 with a full tree of a felled species on `tree`: cuttingPoint() then.
+        [[nodiscard]] std::optional<TilePos> fellingStand(TilePos tree, AreaId area) const noexcept;
+        // C5: whether a Field plan's target still holds, for a worker in walk area `area` (T2, T5, the
+        // planting spot free of a locked person).
+        [[nodiscard]] bool canWorkAt(const WorkTask& task, AreaId area) const noexcept;
         // H5 (citizen_home.cpp): the house phase of tick(), after the units, counts down the unstaffed
         // houses with a worker post and reports HouseUnstaffed.
         void updateHouses();

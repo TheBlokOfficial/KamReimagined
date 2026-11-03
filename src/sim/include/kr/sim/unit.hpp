@@ -453,6 +453,8 @@ namespace kr::sim {
         TilePos target = {};
         TilePos stand = {};
         std::uint8_t sapling = 0;
+        // C5: another woodcutter felled the tree during the work, so the worker comes back empty-handed.
+        bool lostCycle = false;
 
         friend bool operator==(const WorkTask&, const WorkTask&) = default;
 
@@ -463,7 +465,7 @@ namespace kr::sim {
         }
         // A chopping worker on its way back holds the trunk: a failed felling ends the plan (C3).
         [[nodiscard]] bool carryingTrunk() const noexcept {
-            return phase == WorkPhase::Field && field == FieldAction::Chop &&
+            return phase == WorkPhase::Field && field == FieldAction::Chop && !lostCycle &&
                    fieldStep() >= FieldStep::Return;
         }
 
@@ -483,6 +485,8 @@ namespace kr::sim {
             ar.value(self.stand.x);
             ar.value(self.stand.y);
             ar.value(self.sapling);
+            ar.value(self.lostCycle);
+            ar.check(!self.lostCycle || self.field == FieldAction::Chop);
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask>;
