@@ -108,8 +108,17 @@ namespace kr::sim {
 
         friend bool operator==(const HouseUnstaffed&, const HouseUnstaffed&) = default;
     };
+    // A woodcutter set out to fell with no tree of any age in range: "no trees" (economy-g1-production.md
+    // H6). Once, until a plan finds a tree again.
+    struct HouseExhausted {
+        EntityId<House> house;
+        std::uint8_t type = 0;
+        std::uint8_t owner = 0;
+
+        friend bool operator==(const HouseExhausted&, const HouseExhausted&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute,
-                     HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed>;
+                     HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted>;
 
 }

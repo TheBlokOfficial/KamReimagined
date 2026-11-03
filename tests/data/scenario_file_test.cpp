@@ -122,7 +122,8 @@ namespace {
     { "by": 30, "group": "west", "movedSince": 10, "projectilesMin": 2 },
     { "at": 80, "house": "barracks", "outputMin": { "sword": 1, "axe": 0 }, "inputMax": { "leather": 3 } },
     { "at": 90, "area": [1, 1, 5, 5], "treesMin": 1, "treesMax": 4, "saplingsMax": 2 },
-    { "at": 95, "unit": "serf1", "insideHouse": true }
+    { "at": 95, "unit": "serf1", "insideHouse": true },
+    { "at": 96, "house": "barracks", "exhausted": true }
   ],
   "orders": [)");
     }
@@ -148,7 +149,7 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(s.checks.stallTicks == 300);
     CHECK(s.checks.stall);
 
-    REQUIRE(s.expect.size() == 10);
+    REQUIRE(s.expect.size() == 11);
     const auto& at = s.expect[0];
     CHECK(at.time == ScenarioTimeKind::At);
     CHECK(at.tick == 5);
@@ -190,6 +191,8 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(house.house.destroyed == true);
     CHECK(house.house.damageAtLeast == 40);
     CHECK(house.house.damageAtMost == 90);
+    CHECK_FALSE(house.house.exhausted);
+    CHECK(s.expect[10].house.exhausted == true);
 
     CHECK(s.expect[6].group.movedSince == 10);
     CHECK(s.expect[6].group.projectilesMin == 2);
@@ -225,7 +228,7 @@ TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data]
     CHECK(s.houses[0].wares[1].ware == "stone");
     CHECK(s.houses[0].wares[1].count == 2);
 
-    REQUIRE(s.expect.size() == 10);
+    REQUIRE(s.expect.size() == 11);
     const auto& wares = s.expect[7];
     CHECK(wares.subject == ScenarioSubjectKind::House);
     REQUIRE(wares.house.outputMin.size() == 2);

@@ -628,26 +628,47 @@ namespace kr::data {
                 "inside", "distance", "movedSince", "projectilesMin"};
             static constexpr std::array<std::string_view, 4> kUnitConditions{"alive", "onTile", "inside",
                                                                              "insideHouse"};
-            static constexpr std::array<std::string_view, 7> kHouseConditions{
-                "destroyed", "damageAtLeast", "damageAtMost", "outputMin",
-                "outputMax", "inputMin",      "inputMax"};
+            static constexpr std::array<std::string_view, 8> kHouseConditions{
+                "destroyed", "exhausted", "damageAtLeast", "damageAtMost",
+                "outputMin", "outputMax", "inputMin",      "inputMax"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
-            static constexpr std::array<std::string_view, 22> kAllConditions{
-                "alive",         "aliveMin",     "aliveMax",       "orderDone",  "onSlots",     "inside",
-                "distance",      "movedSince",   "projectilesMin", "onTile",     "insideHouse", "destroyed",
-                "damageAtLeast", "damageAtMost", "outputMin",      "outputMax",  "inputMin",    "inputMax",
-                "treesMin",      "treesMax",     "saplingsMin",    "saplingsMax"};
+            static constexpr std::array<std::string_view, 23> kAllConditions{
+                "alive",     "aliveMin",      "aliveMax",       "orderDone",   "onSlots",     "inside",
+                "distance",  "movedSince",    "projectilesMin", "onTile",      "insideHouse", "destroyed",
+                "exhausted", "damageAtLeast", "damageAtMost",   "outputMin",   "outputMax",   "inputMin",
+                "inputMax",  "treesMin",      "treesMax",       "saplingsMin", "saplingsMax"};
 
-            if (!isObject(value, path) ||
-                !keys(value, path, {"at",           "by",          "during",     "group",
-                                    "unit",         "house",       "area",       "alive",
-                                    "aliveMin",     "aliveMax",    "orderDone",  "onSlots",
-                                    "inside",       "distance",    "movedSince", "projectilesMin",
-                                    "onTile",       "insideHouse", "destroyed",  "damageAtLeast",
-                                    "damageAtMost", "outputMin",   "outputMax",  "inputMin",
-                                    "inputMax",     "treesMin",    "treesMax",   "saplingsMin",
-                                    "saplingsMax"})) {
+            if (!isObject(value, path) || !keys(value, path, {"at",
+                                                              "by",
+                                                              "during",
+                                                              "group",
+                                                              "unit",
+                                                              "house",
+                                                              "area",
+                                                              "alive",
+                                                              "aliveMin",
+                                                              "aliveMax",
+                                                              "orderDone",
+                                                              "onSlots",
+                                                              "inside",
+                                                              "distance",
+                                                              "movedSince",
+                                                              "projectilesMin",
+                                                              "onTile",
+                                                              "insideHouse",
+                                                              "destroyed",
+                                                              "exhausted",
+                                                              "damageAtLeast",
+                                                              "damageAtMost",
+                                                              "outputMin",
+                                                              "outputMax",
+                                                              "inputMin",
+                                                              "inputMax",
+                                                              "treesMin",
+                                                              "treesMax",
+                                                              "saplingsMin",
+                                                              "saplingsMax"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -756,6 +777,7 @@ namespace kr::data {
             case ScenarioSubjectKind::House: {
                 ScenarioHouseExpect& h = entry.house;
                 ok = optionalBool(value, "destroyed", path, h.destroyed) &&
+                     optionalBool(value, "exhausted", path, h.exhausted) &&
                      optionalInteger(value, "damageAtLeast", path, h.damageAtLeast, std::int32_t{0},
                                      std::numeric_limits<std::int32_t>::max()) &&
                      optionalInteger(value, "damageAtMost", path, h.damageAtMost, std::int32_t{0},

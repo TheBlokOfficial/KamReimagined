@@ -247,6 +247,7 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu ani w żadnym domu, więc
 | Warunek | Wartość | Znaczenie |
 |---|---|---|
 | `destroyed` | `true` / `false` | dom już nie istnieje (`true`) albo stoi (`false`) |
+| `exhausted` | `true` / `false` | dom z pracą w polu (drwal) zgłosił „brak drzew” (znacznik wyczerpania); zniszczony dom jest błędem |
 | `damageAtLeast` | liczba ≥ 0 | uszkodzenia domu `>= n`; zniszczony dom jest błędem |
 | `damageAtMost` | liczba ≥ 0 | uszkodzenia domu `<= n`; zniszczony dom jest błędem; razem z `damageAtLeast` musi być `damageAtLeast <= damageAtMost` |
 | `outputMin`, `outputMax` | obiekt towar → liczba 0–65535, niepusty | zapas w slocie wyjścia z tym towarem `>= n` / `<= n`; magazyn: stan magazynu; zniszczony dom jest błędem |

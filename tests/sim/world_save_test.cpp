@@ -213,6 +213,7 @@ namespace {
         SaveVersion{24, 0x4D09'4F5A'4E8C'DA37ULL},
         SaveVersion{25, 0x522D'EBA7'A9AF'7292ULL}, // WorkTask (economy-g1-production.md C1, C2)
         SaveVersion{26, 0x4D35'2C3C'0FA9'3865ULL}, // WorkTask Field phase and plan (T1-T4)
+        SaveVersion{27, 0x1187'497F'7C0E'1891ULL}, // WorkTask lostCycle (economy-g1-production.md C5)
     };
 }
 
