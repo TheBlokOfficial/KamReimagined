@@ -6,6 +6,7 @@
     "water": { "tile": 192, "kind": "tkWater" }
   },
   "objects": {
-    "tree": { "object": 88 }
+    "tree": { "object": 88 },
+    "grown_tree": { "object": 90 }
   }
 }

@@ -135,6 +135,7 @@ i kolumna kopiują sąsiedni kafel.
 | `mountain` | kafel | 132 | `tkStone` |
 | `water` | kafel | 192 | `tkWater` |
 | `tree` | obiekt | 88 (`mapelem.dat`) | — |
+| `grown_tree` | obiekt | 90 (`mapelem.dat`) | — |
 
 Nazwa spoza palety jest błędem (`unknown tile`, `unknown object`). Nową nazwę dopisz do `palette.json` z id i rodzajem
 z `terrain_kinds.json`. Liczby działają bez palety.

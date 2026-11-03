@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "description": "A woodcutter walks into its house, then walks out, fells one of five grown trees in range 10 and carries the trunk home. Ticks are ours (ADR-0017): measured entering at 13, tree gone at 284, trunk home at 395, deadlines +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "T": { "tile": "grass", "object": "grown_tree" } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....T...............",
+      "....................",
+      "...............T....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "..T.................",
+      "..............T.....",
+      "....................",
+      "........T...........",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
+  "expect": [
+    { "by": 20, "unit": "cutter", "insideHouse": true },
+    { "by": 340, "area": [0, 0, 19, 19], "treesMax": 4 },
+    { "by": 480, "house": "hut", "outputMin": { "trunk": 1 } }
+  ]
+}
+
+
+
+
+
+
+
+
+
+
