@@ -58,7 +58,9 @@ expectations and a pointer to the report. The implementation slice writes only t
 does not show at once but that hurt later: determinism (same seed and commands give the same state hash), save and
 load, parsers and data formats, game-data transformations. A few cases for what the change touches, not a suite. The
 rest (`sim` logic from the ADR and research numbers, edge cases from the spec) is written in a review session, and the
-user checks in-game behaviour. Not tested: constants and tables copied from data files, trivial accessors,
+user checks in-game behaviour. Simulation behaviour a scenario can express is tested as a scenario file in
+`tests/data/scenarios/` ([ADR-0017](docs/decisions/0017-scenario-expectations.md)), which also brings the replay and
+save checks, not as a world built by hand in C++; missing scenario vocabulary is added first. Not tested: constants and tables copied from data files, trivial accessors,
 step-by-step repeats of the implementation, pixel tests of visual choices before the user accepts them.
 
 ## Always and never
