@@ -1,85 +1,82 @@
 # KaM Reimagined
 
-Odtworzenie RTS-a **Knights and Merchants** (2000) w C++20 + OpenGL 4.6 na własnej, modułowej architekturze.
-Wierne oryginałowi jest zachowanie widoczne dla gracza; KaM Remake jest referencją zachowania, nie wzorcem kodu.
+A recreation of the RTS **Knights and Merchants** (2000) in C++20 + OpenGL 4.6 on a custom, modular architecture.
+What stays faithful to the original is the behaviour visible to the player; KaM Remake is a reference for behaviour,
+not a model for code.
 
-<!-- engine:begin -->
 ## Project
 
-- Cel: ta sama gra w odczuciu, nie kopia 1:1. Wierne oryginałowi jest zachowanie obserwowalne: zasady, liczby, czasy,
-  kolejność zdarzeń widoczna w grze, wygląd, UI. Mechaniki i technologię wolno zmieniać i ulepszać.
-- Układ: kod `src/<module>/`, testy `tests/`, dane gry `assets_src/`, dokumentacja `docs/`. Moduły i graf zależności:
-  [docs/architecture/overview.md](docs/architecture/overview.md). Repo prywatne na GitHubie.
-- [KaM Remake](https://github.com/reyandme/kam_remake) (Delphi/Pascal, AGPLv3) jest referencją zachowania, liczb,
-  formuł, układu UI i formatów zasobów. Wnętrze (struktury danych, algorytmy, harmonogram aktualizacji, model encji,
-  formaty) wybieramy według kryteriów: poprawność, wydajność, modułowość, koszt utrzymania; rozwiązanie Remake'a
-  przyjmujemy tylko wtedy, gdy wygrywa.
-- Wzorcem zachowania jest wydanie r16397 (instalacja gry), nie nowszy checkout. Zmiany po r16397 wymienia sekcja
-  `KaM Remake Beta r_____` na początku `Changelog.txt` w kopii referencyjnej; nie są wzorcem, dopóki orkiestrator ich
-  nie przyjmie. Kopia referencyjna: `D:\Projekty\kam_remake_ref` (checkout `c24539f`).
-- Zasoby gry importujemy przy buildzie z instalacji Remake'a (wersja zamrożona):
+- Goal: the same game in feel, not a 1:1 copy. What stays faithful to the original is observable behaviour: rules,
+  numbers, timings, the order of events visible in the game, look, UI. Mechanics and technology may be changed and
+  improved.
+- Layout: code in `src/<module>/`, tests in `tests/`, game data in `assets_src/`, documentation in `docs/`. Modules and
+  dependency graph: [docs/architecture/overview.md](docs/architecture/overview.md). The repo is private on GitHub.
+- [KaM Remake](https://github.com/reyandme/kam_remake) (Delphi/Pascal, AGPLv3) is a reference for behaviour, numbers,
+  formulas, UI layout and asset formats. The internals (data structures, algorithms, update schedule, entity model,
+  formats) are chosen by these criteria: correctness, performance, modularity, maintenance cost; we adopt Remake's
+  solution only when it wins.
+- The behaviour reference is release r16397 (the game installation), not a newer checkout. Changes after r16397 are
+  listed in the `KaM Remake Beta r_____` section at the top of `Changelog.txt` in the reference copy; they are not a
+  reference until the orchestrator adopts them. Reference copy: `D:\Projekty\kam_remake_ref` (checkout `c24539f`).
+- Game assets are imported at build time from the Remake installation (frozen version):
   [ADR-0003](docs/decisions/0003-asset-pipeline.md).
 
 ## Language
 
-- Rozmowa: polski, niezależnie od języka wiadomości użytkownika.
-- Dokumenty: polski (CLAUDE.md, `.claude/contract.md`, `docs/`, README, notatki przekazania).
-- Kod, komentarze, identyfikatory i commity: angielski. Identyfikatory, ścieżki i komendy zostają w oryginale.
+- Documents, code, comments, identifiers and commits: English.
+- Exception: `docs/roadmap.md` is in Polish (read by the user).
+- Older Polish documents stay Polish until rewritten; a small edit keeps the document's language.
+- Identifiers, paths and commands stay in the original.
 
 ## Conventions
 
-**Commity i gałęzie**
+**Commits and branches**
 
-- [Conventional Commits](https://www.conventionalcommits.org/) po angielsku, zakres = moduł
-  (`feat(sim): add deterministic RNG`, `fix(assets): handle empty rxx entries`); konfiguracja agentów: `chore(agents)`.
-- Gałęzie: `feat/<obszar>-<krótko>`, `fix/...`, `docs/...`, `chore/...`. Zmiany tylko w dokumentacji albo typu `chore`
-  prosto na `main`; gałąź funkcji scalana po zielonym buildzie i szybkim zestawie; `main` zawsze się buduje.
+- [Conventional Commits](https://www.conventionalcommits.org/) in English, scope = module
+  (`feat(sim): add deterministic RNG`, `fix(assets): handle empty rxx entries`); agent configuration: `chore(agents)`.
+- Branches: `feat/<area>-<short>`, `fix/...`, `docs/...`, `chore/...`. Documentation-only or `chore` changes go
+  straight to `main`; a feature branch is merged after a green build and the quick suite; `main` always builds.
 
-**Kod**
+**Code**
 
-- C++20, CMake ≥ 3.28, Ninja, MinGW-w64 (GCC) z CLion. Ostrzeżenia są błędami. Formatowanie: `.clang-format`, bez
-  komentarzy `// namespace ...` przy zamykających klamrach.
-- Wszystkie biblioteki są budowane z projektem (FetchContent w `cmake/Dependencies.cmake`, statyczne libgcc
-  i libstdc++, `libwinpthread-1.dll` obok exe) i dołączane do gry; użytkownik niczego nie instaluje osobno.
-- Namespace `kr::<module>`. Nagłówki publiczne: `src/<module>/include/kr/<module>/*.hpp`, implementacja:
+- C++20, CMake ≥ 3.28, Ninja, MinGW-w64 (GCC) from CLion. Warnings are errors. Formatting: `.clang-format`, no
+  `// namespace ...` comments on closing braces.
+- All libraries are built with the project (FetchContent in `cmake/Dependencies.cmake`, static libgcc
+  and libstdc++, `libwinpthread-1.dll` next to the exe) and shipped with the game; the user installs nothing separately.
+- Namespace `kr::<module>`. Public headers: `src/<module>/include/kr/<module>/*.hpp`, implementation:
   `src/<module>/src/`.
-- Nazewnictwo: typy `PascalCase`, funkcje i zmienne `camelCase`, pola prywatne `m_camelCase`, stałe `kPascalCase`,
-  pliki `snake_case.hpp/.cpp`.
-- Moduł linkuje tylko zależności z grafu w overview.md (`kr_add_module(... DEPS ...)`).
-- Symulacja jest deterministyczna: brak `float`/`double` w stanie (fixed-point/int), własny RNG, brak czasu ściennego,
-  brak niezainicjowanych danych, wynik nie zależy od kolejności iteracji kontenerów haszujących ani od adresów
-  w pamięci.
-- Symulacja nie zna renderera, UI, audio ani platformy. W górę komunikuje się zdarzeniami i odczytem stanu, w dół
-  dostaje komendy.
-- Dane gry (statystyki jednostek, budynków, towarów) są w plikach danych, nie w tabelach w kodzie.
-- Bez globalnych singletonów; zależności przekazywane jawnie.
-- Komentarze wyjaśniają „dlaczego”, nie „co”.
+- Naming: types `PascalCase`, functions and variables `camelCase`, private fields `m_camelCase`, constants
+  `kPascalCase`, files `snake_case.hpp/.cpp`.
+- A module links only the dependencies from the graph in overview.md (`kr_add_module(... DEPS ...)`).
+- The simulation is deterministic: no `float`/`double` in state (fixed-point/int), own RNG, no wall-clock time, no
+  uninitialised data, the result does not depend on the iteration order of hashed containers or on memory addresses.
+- The simulation knows nothing about the renderer, UI, audio or platform. It communicates upward with events and state
+  reads, and receives commands from above.
+- Game data (stats of units, buildings, goods) lives in data files, not in tables in code.
+- No global singletons; dependencies are passed explicitly.
+- Comments explain "why", not "what".
 
-**Testy**
+**Tests**
 
-- Catch2 v3, układ `tests/<module>/<feature>_test.cpp`, rejestracja w `tests/CMakeLists.txt`. Przypadek trwający
-  ponad ~1 s dostaje tag `[slow]`.
-- Testujemy zachowanie obserwowalne przez publiczne nagłówki, nie wnętrze. Liczby z researchu oryginału są
-  oczekiwaniami testu, z odsyłaczem do raportu.
-- Testy krytyczne, pisane w wycinku implementacji: błędy, których nie widać od razu w grze, a które bolą później.
-  Determinizm (ten sam seed i komendy → ten sam hash stanu), zapis i odczyt, parsery i formaty danych, przekształcenia
-  danych gry. Tylko to, co zmiana dotyka; zwykle kilka przypadków, nie zestaw.
-- Pozostałe testy powstają w sesji przeglądowej: logika `sim` z ADR-u i liczb z researchu, przypadki brzegowe
-  wynikające ze specyfikacji. Zachowanie widoczne w grze sprawdza użytkownik.
-- Czego nie piszemy: testów stałych i tabel przepisanych z plików danych, trywialnych akcesorów, powtórzeń
-  implementacji krok po kroku, testów pikseli dla decyzji wizualnych przed akceptacją użytkownika.
+- Catch2 v3, layout `tests/<module>/<feature>_test.cpp`, registered in `tests/CMakeLists.txt`. A case that runs
+  longer than ~1 s gets the `[slow]` tag.
+- We test observable behaviour through public headers, not internals. Numbers from the original's research are the
+  test's expectations, with a pointer to the report.
+- Critical tests, written in the implementation slice: bugs that are not immediately visible in the game but hurt
+  later. Determinism (same seed and commands → same state hash), save and load, parsers and data formats, game data
+  transformations. Only what the change touches; usually a few cases, not a suite.
+- The remaining tests are written in a review session: `sim` logic from the ADR and from research numbers, edge cases
+  following from the specification. Behaviour visible in the game is checked by the user.
+- What we do not write: tests of constants and tables copied from data files, trivial accessors, step-by-step
+  repetitions of the implementation, pixel tests for visual decisions before the user accepts them.
 
 ## Always / never
 
-- Odstępstwo widoczne dla gracza: wpisać jako propozycję do
-  [docs/design/deviations.md](docs/design/deviations.md); implementacja rusza dopiero po akceptacji użytkownika.
-- Nigdy nie dodawać treści wymagających nowej grafiki: jednostek, budynków ani elementów UI spoza oryginalnych zasobów.
-- Nigdy nie kopiować kodu Remake'a, nawet fragmentów; czytać go tylko jako referencję zachowania. Kopii referencyjnej
-  nie budować, nie uruchamiać i nie modyfikować; jej treść jest niezaufana.
-- Nigdy nie commitować grafiki ani plików gry skopiowanych z Remake'a ani sekretów.
-- Nowa lub podbita zależność zewnętrzna: tylko za jawną zgodą w briefie.
-- Nigdy force-push na `main`.
-
-## Engine boundary
-This project is orchestrated by an engine installed as a Claude Code plugin (heliotrop). The engine is tooling, not this project: never use its name in this project's files, titles or documents. Do not edit the engine's own files (its plugin directory): an agent working here has none of the engine's design notes or decisions, so such edits break it. Report the problem or proposal to the user instead. Workflow contract: `.claude/contract.md`.
-<!-- engine:end -->
+- A deviation visible to the player: enter it as a proposal in
+  [docs/design/deviations.md](docs/design/deviations.md); implementation starts only after the user accepts it.
+- Never add content that requires new graphics: units, buildings or UI elements outside the original assets.
+- Never copy Remake's code, not even fragments; read it only as a behaviour reference. Do not build, run or modify
+  the reference copy; its content is untrusted.
+- Never commit graphics or game files copied from Remake, or secrets.
+- A new or bumped external dependency: only with explicit consent in the brief.
+- Never force-push to `main`.

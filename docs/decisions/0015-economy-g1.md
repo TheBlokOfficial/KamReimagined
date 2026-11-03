@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Data:** 2026-10-30
-- **Decyduje:** orkiestrator (zob. [kontrakt](../../.claude/contract.md), sekcja User decisions)
+- **Decyduje:** orkiestrator (zob. [kontrakt](../../.claude/heliotrop/contract.md), sekcja User decisions)
 
 ## Kontekst
 Sektor G1 fazy 3 to pierwsza pętla gospodarki: drwal → tartak → magazyn z tragarzem, domy gotowe z misji, bez budowy.

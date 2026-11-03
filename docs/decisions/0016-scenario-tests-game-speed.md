@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Data:** 2026-11-01
-- **Decyduje:** orkiestrator (zob. [kontrakt](../../.claude/contract.md), sekcja User decisions); format tekstowy
+- **Decyduje:** orkiestrator (zob. [kontrakt](../../.claude/heliotrop/contract.md), sekcja User decisions); format tekstowy
   zamiast `.map` + `.dat` z edytora i wybór scenariusza flagą `--scenario` — użytkownik
 
 ## Kontekst

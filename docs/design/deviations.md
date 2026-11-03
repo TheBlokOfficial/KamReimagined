@@ -1,6 +1,6 @@
 # Rejestr zmian względem oryginału
 
-Rejestr zmian widocznych dla gracza względem KaM / KaM Remake. Zasady: [CLAUDE.md](../../CLAUDE.md) (Project, Always / never) i [kontrakt](../../.claude/contract.md)
+Rejestr zmian widocznych dla gracza względem KaM / KaM Remake. Zasady: [CLAUDE.md](../../CLAUDE.md) (Project, Always / never) i [kontrakt](../../.claude/heliotrop/contract.md)
 (User decisions).
 
 | # | Obszar | Oryginał | Reimagined | Powód | Status |

@@ -1,90 +1,91 @@
 # KaM Reimagined
 
-Prywatny remake gry **Knights and Merchants** (Joymania, 2000) na nowej, modułowej architekturze w **C++20 + OpenGL 4.6**.
-Cel to ta sama gra w odczuciu. Mechaniki i technologia mogą się różnić od oryginału, a każda różnica widoczna dla gracza
-jest spisana w [rejestrze odstępstw](docs/design/deviations.md).
+A private remake of the game **Knights and Merchants** (Joymania, 2000) on a new, modular architecture in **C++20 + OpenGL 4.6**.
+The goal is the same game in feel. Mechanics and technology may differ from the original, and every difference visible
+to the player is recorded in the [deviations register](docs/design/deviations.md).
 
-Referencją zachowania gry i formatów zasobów jest [KaM Remake](https://github.com/reyandme/kam_remake). Jego kod
-nie jest przenoszony.
+The reference for game behaviour and asset formats is [KaM Remake](https://github.com/reyandme/kam_remake). Its code
+is not carried over.
 
-**Status i plan:** [docs/roadmap.md](docs/roadmap.md).
+**Status and plan:** [docs/roadmap.md](docs/roadmap.md).
 
-## Wymagania
-- Windows 10/11 i JetBrains CLion (zawiera MinGW-w64, CMake i Ninja)
-- Zasoby gry wyeksportowane z KaM Remake ([ADR-0003](docs/decisions/0003-asset-pipeline.md))
+## Requirements
+- Windows 10/11 and JetBrains CLion (includes MinGW-w64, CMake and Ninja)
+- Game assets exported from KaM Remake ([ADR-0003](docs/decisions/0003-asset-pipeline.md))
 
-Biblioteki pobierają się i budują przy pierwszej konfiguracji. Gotowa gra to plik exe z danymi, bez osobnych instalacji.
+Libraries are downloaded and built on the first configuration. The finished game is an exe with its data, with no separate installs.
 
-## Budowanie
-W CLion: otwórz katalog projektu i wybierz preset `debug`. Z terminala, z narzędziami CLion w `PATH`
-(ścieżki: [kontrakt projektu](.claude/contract.md#checks)):
+## Building
+In CLion: open the project directory and choose the `debug` preset. From a terminal, with the CLion tools in `PATH`
+(paths: [project contract](.claude/heliotrop/contract.md#checks)):
 ```
 cmake --preset debug
 cmake --build --preset debug
 ctest --preset debug
 ```
 
-## Sterowanie
-Prototyp terenu: kamera i edytor wysokości oraz rodzaju terenu.
+## Controls
+Terrain prototype: camera and an editor for height and terrain kind.
 
-| Klawisz / przycisk | Działanie |
+| Key / button | Action |
 |---|---|
-| Strzałki, WASD | Przesuwanie kamery |
-| Środkowy przycisk myszy + ruch | Przeciąganie mapy |
-| Kółko myszy | Zoom o 1 poziom wokół kursora |
-| 1, 2, 3, 4 | Zoom 1×, 2×, 3×, 4× (piksele ekranu na teksel) |
-| Esc | Wyjście |
+| Arrows, WASD | Move the camera |
+| Middle mouse button + move | Drag the map |
+| Mouse wheel | Zoom by 1 level around the cursor |
+| 1, 2, 3, 4 | Zoom 1×, 2×, 3×, 4× (screen pixels per texel) |
+| Esc | Exit |
 
-Edytor terenu działa tylko z opcją `--terrain-editor`; wtedy dochodzą klawisze i przyciski:
+The terrain editor works only with the `--terrain-editor` option; it adds these keys and buttons:
 
-| Klawisz / przycisk | Działanie |
+| Key / button | Action |
 |---|---|
-| H | Tryb wysokości |
-| K | Tryb rodzaju terenu |
-| Q, E | Poprzedni / następny rodzaj: Grass, Dirt, Sand, Stone, Snow, Water, Coal |
-| LPM | Tryb wysokości: podnosi wierzchołek pod kursorem; tryb rodzaju: maluje wybrany rodzaj |
-| PPM | Tryb wysokości: obniża wierzchołek |
+| H | Height mode |
+| K | Terrain kind mode |
+| Q, E | Previous / next kind: Grass, Dirt, Sand, Stone, Snow, Water, Coal |
+| LMB | Height mode: raises the vertex under the cursor; kind mode: paints the selected kind |
+| RMB | Height mode: lowers the vertex |
 
-Przytrzymanie przycisku powtarza edycję co tick (o 7 jednostek wysokości). Zakres wysokości wierzchołka to 0–255;
-255 to uniesienie o 4,5 kafla. Pasek tytułu pokazuje tryb, rodzaj
-oraz kafel, wierzchołek i wysokość pod kursorem.
+Holding a button repeats the edit every tick (by 7 height units). The vertex height range is 0–255;
+255 is a raise of 4.5 tiles. The title bar shows the mode, the kind,
+and the tile, vertex and height under the cursor.
 
-Opcje wiersza poleceń `kam_reimagined.exe`:
-- `--kam-dir <ścieżka>`: katalog KaM Remake (domyślnie zmienna `KR_KAM_REMAKE_DIR`)
-- `--map-seed <liczba>`: ziarno generatora mapy
-- `--map-size <N | WxH>`: rozmiar generowanej mapy w kaflach, każdy bok 32–1024 (od najmniejszej mapy edytora KaM Remake'a do największej mapy symulacji):
-  `N` daje mapę kwadratową, `160x96` szerokość x wysokość; domyślnie `128x128`; wyklucza `--map`
-- `--map <plik.map | katalog>`: start na mapie oryginału lub KaM Remake'a (np. `Campaigns\The Shattered Kingdom\TSK01\TSK01.map`)
-  zamiast wygenerowanej; wyklucza `--map-seed` i `--map-size`. Dla katalogu mapy (np. `Maps\TSK01`) gra bierze
-  `<nazwa katalogu>.map`, a gdy go nie ma, jedyny plik `.map` w katalogu; przy kilku plikach `.map` podaje się plik
-- `--scenario <plik.json>`: start na scenariuszu testowym (mały świat opisany tekstem, z rozkazami w tickach, patrz
-  `docs/design/scenario-tests.md`) zamiast mapy; ziarno i ręka gracza ze scenariusza, `--seed` i `--hand` je nadpisują;
-  wyklucza `--map`, `--map-seed`, `--map-size` i `--terrain-editor`
-- `--seed <liczba>`: ziarno meczu (losowość symulacji); bez opcji losowane przy starcie i wypisywane na stdout
-- `--frames <liczba>`: zamyka grę po podanej liczbie klatek (testy)
-- `--smooth-units`: rysuje jednostki z interpolacją pozycji między tickami (domyślnie wyłączone)
-- `--lang <kod>`: język tekstów interfejsu, kod z `data/locales.txt` KaM Remake'a (domyślnie `pol`); nieznany kod
-  daje ostrzeżenie i język `eng`
-- `--hand N`: ręka, którą steruje gracz; tylko ręka sterowana przez człowieka, inaczej pierwsza taka (z ostrzeżeniem)
-- `--terrain-editor`: włącza edytor terenu (klawisze H, K, Q, E oraz LPM i PPM, patrz Sterowanie)
+Command-line options of `kam_reimagined.exe`:
+- `--kam-dir <path>`: KaM Remake directory (defaults to the `KR_KAM_REMAKE_DIR` variable)
+- `--map-seed <number>`: map generator seed
+- `--map-size <N | WxH>`: size of the generated map in tiles, each side 32–1024 (from the smallest KaM Remake editor map to the largest simulation map):
+  `N` gives a square map, `160x96` is width x height; default `128x128`; excludes `--map`
+- `--map <file.map | directory>`: start on an original or KaM Remake map (e.g. `Campaigns\The Shattered Kingdom\TSK01\TSK01.map`)
+  instead of a generated one; excludes `--map-seed` and `--map-size`. For a map directory (e.g. `Maps\TSK01`) the game
+  takes `<directory name>.map`, and when it is missing, the only `.map` file in the directory; with several `.map`
+  files, the file is given explicitly
+- `--scenario <file.json>`: start on a test scenario (a small world described in text, with orders at given ticks, see
+  `docs/design/scenario-tests.md`) instead of a map; the seed and the player's hand come from the scenario, `--seed` and `--hand` override them;
+  excludes `--map`, `--map-seed`, `--map-size` and `--terrain-editor`
+- `--seed <number>`: match seed (simulation randomness); without the option it is drawn at start and printed to stdout
+- `--frames <number>`: closes the game after the given number of frames (tests)
+- `--smooth-units`: draws units with position interpolation between ticks (off by default)
+- `--lang <code>`: language of the interface texts, a code from KaM Remake's `data/locales.txt` (default `pol`); an unknown code
+  gives a warning and language `eng`
+- `--hand N`: the hand controlled by the player; only a human-controlled hand, otherwise the first such hand (with a warning)
+- `--terrain-editor`: enables the terrain editor (keys H, K, Q, E and LMB and RMB, see Controls)
 
-## Struktura
-| Ścieżka | Zawartość |
+## Structure
+| Path | Contents |
 |---|---|
-| `src/<module>/` | Moduły silnika i gry (`include/kr/<module>/` publiczne API, `src/` implementacja) |
-| `tests/` | Testy jednostkowe i testy determinizmu |
-| `tools/` | Narzędzia pomocnicze |
-| `cmake/` | Funkcje CMake (`kr_add_module`) i zależności |
-| `docs/architecture/` | Architektura i granice modułów |
-| `docs/decisions/` | Rejestr decyzji (ADR) |
-| `docs/design/` | Notatki projektowe, rejestr odstępstw, przeglądy projektów |
-| `docs/research/` | Wiedza o oryginalnej grze, KaM Remake i bibliotekach |
-| `CLAUDE.md`, `.claude/contract.md` | Zasady projektu; proces pracy agentów: przebieg, sprawdzenia, dokumenty, decyzje |
+| `src/<module>/` | Engine and game modules (`include/kr/<module>/` public API, `src/` implementation) |
+| `tests/` | Unit and determinism tests |
+| `tools/` | Helper tools |
+| `cmake/` | CMake functions (`kr_add_module`) and dependencies |
+| `docs/architecture/` | Architecture and module boundaries |
+| `docs/decisions/` | Decision register (ADR) |
+| `docs/design/` | Design notes, deviations register, design reviews |
+| `docs/research/` | Knowledge about the original game, KaM Remake and libraries |
+| `CLAUDE.md`, `.claude/heliotrop/contract.md` | Project rules; the agents' working process: flow, checks, documents, decisions |
 
-## Dokumentacja
-- [Roadmapa](docs/roadmap.md)
-- [Architektura](docs/architecture/overview.md)
-- [Zasady projektu](CLAUDE.md) i [kontrakt pracy agentów](.claude/contract.md)
-- [Decyzje](docs/decisions/)
-- [Odstępstwa od oryginału](docs/design/deviations.md)
-- [Rozpoznanie KaM Remake](docs/research/kam-remake/)
+## Documentation
+- [Roadmap](docs/roadmap.md)
+- [Architecture](docs/architecture/overview.md)
+- [Project rules](CLAUDE.md) and [agents' working contract](.claude/heliotrop/contract.md)
+- [Decisions](docs/decisions/)
+- [Deviations from the original](docs/design/deviations.md)
+- [KaM Remake research](docs/research/kam-remake/)
