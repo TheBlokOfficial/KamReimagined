@@ -498,6 +498,9 @@ namespace kr::sim {
         // C1, C2 (house_work.cpp): a worker inside its home with no task or a WorkTask runs its house's
         // indoor cycle, after updateGoHome; a house with field work makes a plan instead.
         void updateWork(EntityId<Unit> id, Unit& unit);
+        // C3, C4 (house_work.cpp): one step of a Field plan, inside or outside. A failure hands the worker
+        // to updateGoHome without the ware.
+        void updateFieldWork(EntityId<Unit> id, Unit& unit, WorkTask& task);
         // T1-T4 (house_work.cpp): worker `id`'s chop or plant plan as a Field task, a Rest task without one.
         [[nodiscard]] WorkTask planFieldWork(EntityId<Unit> id, const House& house,
                                              const data::HouseEconomy& economy) const;

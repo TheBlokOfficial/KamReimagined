@@ -37,7 +37,8 @@ namespace kr::data {
         bool readPlan(const JsonValue& entry, HouseWorkPlan& plan, JsonError& error) {
             std::string_view house;
             if (!expectObject(entry, "a work plan", error) ||
-                !checkKeys(entry, {"house", "consumes", "produces", "houseSteps", "fieldWork"}, error) ||
+                !checkKeys(entry, {"house", "consumes", "produces", "houseSteps", "fieldWork", "fieldRange"},
+                           error) ||
                 !readKeyMember(entry, "house", house, error)) {
                 return false;
             }
@@ -78,32 +79,35 @@ namespace kr::data {
                     plan.houseSteps.push_back(step);
                     return true;
                 });
-            return steps && readList(entry, "fieldWork", error, [&](const JsonValue& value) {
-                       FieldWorkPlan work;
-                       std::string_view product;
-                       if (!expectObject(value, "a field work", error) ||
-                           !checkKeys(value,
-                                      {"kind", "workCycle", "beforeEffect", "afterWorkDelay", "product"},
-                                      error) ||
-                           !readNameMember(value, "kind", kFieldKindNames, work.kind, error) ||
-                           !readIntegerMember(value, "workCycle", work.workCycle, error, std::uint8_t{1}) ||
-                           !readIntegerMember(value, "afterWorkDelay", work.afterWorkDelay, error)) {
-                           return false;
-                       }
-                       if (value.find("beforeEffect").valid() &&
-                           !readIntegerMember(value, "beforeEffect", work.beforeEffect, error,
-                                              std::uint8_t{1})) {
-                           return false;
-                       }
-                       if (value.find("product").valid()) {
-                           if (!readKeyMember(value, "product", product, error)) {
-                               return false;
-                           }
-                           work.product = product;
-                       }
-                       plan.fieldWork.push_back(std::move(work));
-                       return true;
-                   });
+            const bool fieldWork =
+                steps && readList(entry, "fieldWork", error, [&](const JsonValue& value) {
+                    FieldWorkPlan work;
+                    std::string_view product;
+                    if (!expectObject(value, "a field work", error) ||
+                        !checkKeys(value, {"kind", "workCycle", "beforeEffect", "afterWorkDelay", "product"},
+                                   error) ||
+                        !readNameMember(value, "kind", kFieldKindNames, work.kind, error) ||
+                        !readIntegerMember(value, "workCycle", work.workCycle, error, std::uint8_t{1}) ||
+                        !readIntegerMember(value, "afterWorkDelay", work.afterWorkDelay, error)) {
+                        return false;
+                    }
+                    if (value.find("beforeEffect").valid() &&
+                        !readIntegerMember(value, "beforeEffect", work.beforeEffect, error,
+                                           std::uint8_t{1})) {
+                        return false;
+                    }
+                    if (value.find("product").valid()) {
+                        if (!readKeyMember(value, "product", product, error)) {
+                            return false;
+                        }
+                        work.product = product;
+                    }
+                    plan.fieldWork.push_back(std::move(work));
+                    return true;
+                });
+            return fieldWork &&
+                   (plan.fieldWork.empty() ||
+                    readIntegerMember(entry, "fieldRange", plan.fieldRange, error, std::uint8_t{1}));
         }
 
         WorkPlansResult failure(JsonError error) {
@@ -258,6 +262,7 @@ namespace kr::data {
                     }
                 }
                 economy.houseSteps = plan->houseSteps;
+                economy.fieldRange = plan->fieldRange;
                 for (const FieldWorkPlan& work : plan->fieldWork) {
                     FieldWork field{work.kind, work.workCycle, work.beforeEffect, work.afterWorkDelay,
                                     std::nullopt};
