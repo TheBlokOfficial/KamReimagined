@@ -781,6 +781,12 @@ namespace kr::sim {
                              (unit.insideHouse && home != nullptr &&
                               home->type < self.m_houseEconomy.size() &&
                               work->step <= self.m_houseEconomy[home->type].houseSteps.size()));
+                    // A plan names map tiles, and a planting one a sapling (T2-T5).
+                    ar.check(
+                        work == nullptr || work->field == FieldAction::None ||
+                        (self.m_terrain.containsTile(work->target.x, work->target.y) &&
+                         self.m_terrain.containsTile(work->stand.x, work->stand.y) &&
+                         (work->field == FieldAction::Chop || self.m_treeRules.isSapling(work->sapling))));
                     const auto* walk = std::get_if<WalkAction>(&unit.action);
                     ar.check(walk == nullptr || walk->house.empty() ||
                              self.m_houses.get(walk->house) != nullptr);

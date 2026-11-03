@@ -2,6 +2,7 @@
 
 #include <kr/data/map_object_rules.hpp>
 
+#include <algorithm>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -134,6 +135,63 @@ namespace kr::data {
             return true;
         }
 
+        bool readByteList(const JsonValue& entry, std::string_view key, std::uint8_t maximum,
+                          std::vector<std::uint8_t>& out, JsonError& error) {
+            JsonValue list;
+            std::vector<JsonValue> values;
+            if (!requireMember(entry, key, list, error) || !readArray(list, inQuotes(key), values, error)) {
+                return false;
+            }
+            for (const JsonValue& value : values) {
+                if (!readInteger(value, inQuotes(key), out.emplace_back(), error, std::uint8_t{0}, maximum)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool readSaplings(const JsonValue& root, std::size_t speciesCount, std::vector<SaplingSet>& out,
+                          JsonError& error) {
+            const JsonValue list = root.find("saplings");
+            std::vector<JsonValue> entries;
+            if (!list.valid()) {
+                return true;
+            }
+            if (!readArray(list, "'saplings'", entries, error)) {
+                return false;
+            }
+            std::array<bool, 256> seen{};
+            for (const JsonValue& entry : entries) {
+                SaplingSet& set = out.emplace_back();
+                if (!expectObject(entry, "a sapling set", error) ||
+                    !checkKeys(entry, {"kinds", "species"}, error) ||
+                    !readByteList(entry, "kinds", 255, set.kinds, error)) {
+                    return false;
+                }
+                if (speciesCount == 0) {
+                    error = entry.error("'saplings' needs 'trees' to list a species");
+                    return false;
+                }
+                if (!readByteList(entry, "species",
+                                  static_cast<std::uint8_t>(std::min<std::size_t>(speciesCount - 1, 255)),
+                                  set.species, error)) {
+                    return false;
+                }
+                if (set.species.empty()) {
+                    error = entry.error("a sapling set needs at least one species");
+                    return false;
+                }
+                for (const std::uint8_t kind : set.kinds) {
+                    if (std::exchange(seen[kind], true)) {
+                        error = entry.error("terrain kind " + std::to_string(kind) +
+                                            " is listed twice in 'saplings'");
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
         MapObjectRulesResult failure(JsonError error) {
             MapObjectRulesResult result;
             result.error = std::move(error);
@@ -153,11 +211,12 @@ namespace kr::data {
         std::vector<JsonValue> entries;
         MapObjectRulesResult result;
         if (!expectObject(root, "the file", error) ||
-            !checkKeys(root, {"objects", "fields", "trees", "treeAges"}, error) ||
+            !checkKeys(root, {"objects", "fields", "trees", "treeAges", "saplings"}, error) ||
             !requireMember(root, "objects", objectsValue, error) ||
             !readArray(objectsValue, "'objects'", entries, error) ||
             !readFields(root, result.table.fields, error) || !readTrees(root, result.table.trees, error) ||
-            !readTreeAges(root, !result.table.trees.empty(), result.table.treeAges, error)) {
+            !readTreeAges(root, !result.table.trees.empty(), result.table.treeAges, error) ||
+            !readSaplings(root, result.table.trees.size(), result.table.saplings, error)) {
             return failure(std::move(error));
         }
 

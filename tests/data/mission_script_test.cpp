@@ -178,3 +178,18 @@ TEST_CASE("parseMapObjectRules requires ascending treeAges when trees are listed
                     std::string(kTrees) + R"(, "treeAges": {"age1": 0, "age2": 12, "age3": 25, "full": 40}})")
                     .ok());
 }
+
+TEST_CASE("parseMapObjectRules reads sapling sets and rejects bad ones", "[data][objects]") {
+    const std::string trees =
+        R"({"objects": [], "trees": [{"age1": 88, "age2": 89, "age3": 90, "full": 90, "fall": 91, "stump": 37},)"
+        R"( {"age1": 97, "age2": 98, "age3": 99, "full": 100, "fall": 101, "stump": 41}],)"
+        R"( "treeAges": {"age1": 1, "age2": 12, "age3": 25, "full": 40}, "saplings": )";
+    const auto read = kr::data::parseMapObjectRules(trees + R"([{"kinds": [1, 2], "species": [0, 1]}]})");
+    REQUIRE(read.ok());
+    CHECK(read.table.saplings == std::vector<kr::data::SaplingSet>{{.kinds = {1, 2}, .species = {0, 1}}});
+    CHECK_FALSE(kr::data::parseMapObjectRules(
+                    trees + R"([{"kinds": [1, 2], "species": [0]}, {"kinds": [2], "species": [1]}]})")
+                    .ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(trees + R"([{"kinds": [1], "species": [2]}]})").ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(trees + R"([{"kinds": [1], "species": []}]})").ok());
+}

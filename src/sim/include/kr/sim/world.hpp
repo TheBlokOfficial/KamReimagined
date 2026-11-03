@@ -117,6 +117,15 @@ namespace kr::sim {
         // between ticks at the end of the next one.
         bool fellTree(TilePos tile);
         bool plantTree(TilePos tile, std::uint8_t sapling);
+        // The tree type a sapling on `tile` takes from the terrain (TreeRules::treeTypeOf), kNoTreeType when
+        // none. Precondition: `tile` is on the map.
+        [[nodiscard]] TreeType treeTypeAt(TilePos tile) const noexcept;
+        // A woodcutter in walk area `area` may plant on `tile` (economy-g1-production.md T5, economy-trees
+        // §1.5): soil, gentle, clean, no tree or stump around, a tree type, reachable. Reads the passability
+        // cache, so a change of this tick counts from the next one.
+        [[nodiscard]] bool canPlantAt(TilePos tile, AreaId area) const noexcept;
+        // The sapling unit `id` plants on a tile of `type` in this tick (C7: the Work stream of the unit).
+        [[nodiscard]] std::uint8_t pickSapling(EntityId<Unit> id, TreeType type) const noexcept;
 
         [[nodiscard]] const data::HouseTypeTable& houseTypes() const noexcept { return m_houseTypes; }
         // Iterated by slot (Pool::forEach), so the order never depends on addresses.
@@ -487,8 +496,13 @@ namespace kr::sim {
         // group, finds a vacant house, walks to it and goes in, once its action is over.
         void updateGoHome(EntityId<Unit> id, Unit& unit);
         // C1, C2 (house_work.cpp): a worker inside its home with no task or a WorkTask runs its house's
-        // indoor cycle, after updateGoHome.
-        void updateWork(Unit& unit);
+        // indoor cycle, after updateGoHome; a house with field work makes a plan instead.
+        void updateWork(EntityId<Unit> id, Unit& unit);
+        // T1-T4 (house_work.cpp): worker `id`'s chop or plant plan as a Field task, a Rest task without one.
+        [[nodiscard]] WorkTask planFieldWork(EntityId<Unit> id, const House& house,
+                                             const data::HouseEconomy& economy) const;
+        // T2: the tile a woodcutter in walk area `area` fells the tree on `tree` from, if any.
+        [[nodiscard]] std::optional<TilePos> cuttingPoint(TilePos tree, AreaId area) const noexcept;
         // H5 (citizen_home.cpp): the house phase of tick(), after the units, counts down the unstaffed
         // houses with a worker post and reports HouseUnstaffed.
         void updateHouses();

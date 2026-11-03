@@ -1,3 +1,5 @@
+#include <kr/core/random.hpp>
+#include <kr/sim/rng_domain.hpp>
 #include <kr/sim/tree_growth.hpp>
 #include <kr/sim/world.hpp>
 
@@ -6,14 +8,31 @@
 namespace kr::sim {
 
     TreeRules::TreeRules(std::span<const data::TreeSpecies> species, const data::TreeAges& ages,
+                         std::span<const data::SaplingSet> saplings,
                          std::span<const data::MapElement, data::kMapElementCount> elements)
         : m_ages(ages) {
+        for (const data::SaplingSet& set : saplings) {
+            std::vector<std::uint8_t>& objects = m_saplings.emplace_back();
+            for (const std::uint8_t kind : set.kinds) {
+                m_treeType[kind] = static_cast<TreeType>(m_saplings.size());
+            }
+            for (const std::uint8_t index : set.species) {
+                objects.push_back(species[index].age1);
+            }
+        }
+        for (std::size_t object = 0; object < elements.size(); ++object) {
+            m_dontPlantNear[object] = elements[object].dontPlantNear;
+            m_canBeRemoved[object] = elements[object].canBeRemoved;
+        }
         // In stage order, so the later stage wins for a shared object (KM_Terrain.pas:535-538).
         for (const data::TreeSpecies& tree : species) {
             const std::uint8_t frames = elements[tree.fall].frameCount;
             m_felling[tree.full] = {.stump = tree.stump,
                                     .fall = tree.fall,
                                     .fallTicks = static_cast<std::uint8_t>(frames == 0 ? 0 : frames - 1)};
+            if (tree.stump != 255) {
+                m_isStump[tree.stump] = true;
+            }
             const std::array<std::uint8_t, 4> objects{tree.age1, tree.age2, tree.age3, tree.full};
             const std::array<std::uint8_t, 4> starts{ages.age1, ages.age2, ages.age3, ages.full};
             for (std::size_t stage = 0; stage < objects.size(); ++stage) {
@@ -26,6 +45,81 @@ namespace kr::sim {
     std::uint8_t TreeRules::grownObject(std::uint8_t object, std::uint8_t age) const noexcept {
         const bool newStage = age == m_ages.age2 || age == m_ages.age3 || age == m_ages.full;
         return newStage && m_startAge[object] != 0 ? m_nextStage[object] : object;
+    }
+
+    TreeType TreeRules::treeTypeOf(const std::array<std::uint8_t, 4>& cornerKinds) const noexcept {
+        for (std::size_t first = 0; first < cornerKinds.size(); ++first) {
+            const TreeType type = m_treeType[cornerKinds[first]];
+            for (std::size_t second = first + 1; second < cornerKinds.size(); ++second) {
+                if (type != kNoTreeType && type == m_treeType[cornerKinds[second]]) {
+                    return type;
+                }
+            }
+        }
+        return kNoTreeType;
+    }
+
+    std::uint8_t TreeRules::pickSapling(TreeType type, core::RandomStream& random) const noexcept {
+        const std::vector<std::uint8_t>& objects = m_saplings[type - 1U];
+        return objects[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(objects.size())))];
+    }
+
+    // Corners of a tile's planting vertex: the tile's own vertex kinds for now (KaM Remake reads them from
+    // the tile id's corners), kept here alone so the source can change.
+    TreeType World::treeTypeAt(TilePos tile) const noexcept {
+        return m_treeRules.treeTypeOf({static_cast<std::uint8_t>(m_terrain.kindAt(tile.x, tile.y)),
+                                       static_cast<std::uint8_t>(m_terrain.kindAt(tile.x + 1, tile.y)),
+                                       static_cast<std::uint8_t>(m_terrain.kindAt(tile.x + 1, tile.y + 1)),
+                                       static_cast<std::uint8_t>(m_terrain.kindAt(tile.x, tile.y + 1))});
+    }
+
+    // KaM Remake TileGoodToPlantTree (KM_Terrain.pas:1287-1355) and the walk reach of FindTree.
+    bool World::canPlantAt(TilePos tile, AreaId area) const noexcept {
+        // Not on the top or left edge; the bottom and right ones are fine.
+        if (tile.x < 1 || tile.y < 1 || !m_terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        const auto roadLike = [this](std::int32_t x, std::int32_t y) {
+            const TileOverlay overlay = m_terrain.overlayAt(x, y);
+            return overlay == TileOverlay::Dig4 || overlay == TileOverlay::Road;
+        };
+        for (std::int32_t dy = -1; dy <= 1; ++dy) {
+            for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                const std::int32_t x = tile.x + dx;
+                const std::int32_t y = tile.y + dy;
+                if ((dx == 0 && dy == 0) || !m_terrain.containsTile(x, y)) {
+                    continue;
+                }
+                if (m_treeRules.dontPlantNear(m_terrain.objectAt(x, y)) ||
+                    (dx <= 0 && dy <= 0 && (m_terrain.lockAt(x, y) != TileLock::None || roadLike(x, y)))) {
+                    return false;
+                }
+            }
+        }
+        // A tree on a vertex where only the NW-SE diagonal is walkable could trap the woodcutter or close a
+        // narrow path.
+        const auto walk = [this](std::int32_t x, std::int32_t y) {
+            return m_passability.passable(x, y, Passability::Walk);
+        };
+        if (walk(tile.x, tile.y) && walk(tile.x - 1, tile.y - 1) && !walk(tile.x, tile.y - 1) &&
+            !walk(tile.x - 1, tile.y)) {
+            return false;
+        }
+        // The Wolf passability is the Remake's TileIsSoil with CheckHeightPass(hpWalking).
+        const std::uint8_t object = m_terrain.objectAt(tile.x, tile.y);
+        return m_terrain.lockAt(tile.x, tile.y) == TileLock::None && !roadLike(tile.x, tile.y) &&
+               (object == Terrain::kNoObject || m_treeRules.canBeRemoved(object)) &&
+               m_passability.passable(tile.x, tile.y, Passability::Wolf) && treeTypeAt(tile) != kNoTreeType &&
+               walk(tile.x, tile.y) && m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk) == area;
+    }
+
+    std::uint8_t World::pickSapling(EntityId<Unit> id, TreeType type) const noexcept {
+        core::RandomStream random(core::RngKey{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                               .salt = static_cast<std::uint16_t>(WorkSalt::SaplingSpecies),
+                                               .subject = id.slot,
+                                               .nonce = m_tick});
+        return m_treeRules.pickSapling(type, random);
     }
 
     void World::deriveTrees() {

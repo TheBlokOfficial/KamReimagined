@@ -108,7 +108,7 @@ namespace {
         std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
         objects[91].frameCount = 5;
         objects[101].frameCount = 5;
-        return {species, {.age1 = 1, .age2 = 12, .age3 = 25, .full = 40}, objects};
+        return {species, {.age1 = 1, .age2 = 12, .age3 = 25, .full = 40}, {}, objects};
     }
 
     World makeWorld(Terrain terrain = Terrain(16, 16)) {
@@ -212,6 +212,7 @@ namespace {
         // GoHomeTask, Unit thought (economy-g1-production.md W1-W8)
         SaveVersion{24, 0x4D09'4F5A'4E8C'DA37ULL},
         SaveVersion{25, 0x522D'EBA7'A9AF'7292ULL}, // WorkTask (economy-g1-production.md C1, C2)
+        SaveVersion{26, 0x4D35'2C3C'0FA9'3865ULL}, // WorkTask Field phase and plan (T1-T4)
     };
 }
 

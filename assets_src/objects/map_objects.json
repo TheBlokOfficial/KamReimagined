@@ -93,5 +93,10 @@
     {"age1": 162, "age2": 163, "age3": 164, "full": 165, "fall": 166, "stump": 33},
     {"age1": 167, "age2": 168, "age3": 169, "full": 170, "fall": 171, "stump": 33}
   ],
-  "treeAges": {"age1": 1, "age2": 12, "age3": 25, "full": 40}
+  "treeAges": {"age1": 1, "age2": 12, "age3": 25, "full": 40},
+  "saplings": [
+    {"kinds": [1, 2, 3, 5, 8, 15], "species": [0, 1, 2, 3, 4, 5, 6]},
+    {"kinds": [6, 7], "species": [6, 7]},
+    {"kinds": [9, 10, 11, 16, 23], "species": [8, 9, 10, 11, 12]}
+  ]
 }

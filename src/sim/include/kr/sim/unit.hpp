@@ -418,22 +418,42 @@ namespace kr::sim {
     // A worker's production cycle inside its home (economy-g1-production.md C1, C2, C6). Saved, so values
     // are only ever appended.
     enum class WorkPhase : std::uint8_t {
-        Rest, // stays ticksLeft ticks, then asks for work: after a cycle or a failed start (C1)
-        Work, // plays house step `step` for ticksLeft more ticks; step == the plan's step count is the
-              // 1-tick wait before the product (C2)
+        Rest,  // stays ticksLeft ticks, then asks for work: after a cycle or a failed start (C1)
+        Work,  // plays house step `step` for ticksLeft more ticks; step == the plan's step count is the
+               // 1-tick wait before the product (C2)
+        Field, // holds a field-work plan (T1-T4), which the field work runs
+    };
+    // What a field-work plan does (economy-g1-production.md T3). Saved, so values are only ever appended.
+    enum class FieldAction : std::uint8_t {
+        None,
+        Chop,  // fell the full tree on `target`, standing on `stand` and facing the tree's vertex (T2)
+        Plant, // plant object `sapling` on `target`, standing on it (`stand` == `target`)
     };
     struct WorkTask {
         WorkPhase phase = WorkPhase::Rest;
         std::uint8_t step = 0;
         std::uint32_t ticksLeft = 0;
+        // The plan of phase Field, None in the others.
+        FieldAction field = FieldAction::None;
+        TilePos target = {};
+        TilePos stand = {};
+        std::uint8_t sapling = 0;
 
         friend bool operator==(const WorkTask&, const WorkTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.phase);
-            ar.check(self.phase <= WorkPhase::Work);
+            ar.check(self.phase <= WorkPhase::Field);
             ar.value(self.step);
             ar.check(self.phase == WorkPhase::Work || self.step == 0);
             ar.value(self.ticksLeft);
+            ar.value(self.field);
+            ar.check(self.field <= FieldAction::Plant &&
+                     (self.phase == WorkPhase::Field) == (self.field != FieldAction::None));
+            ar.value(self.target.x);
+            ar.value(self.target.y);
+            ar.value(self.stand.x);
+            ar.value(self.stand.y);
+            ar.value(self.sapling);
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask>;
