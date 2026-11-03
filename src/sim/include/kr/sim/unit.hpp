@@ -415,7 +415,28 @@ namespace kr::sim {
             ar.value(self.ticksLeft);
         }
     };
-    using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask>;
+    // A worker's production cycle inside its home (economy-g1-production.md C1, C2, C6). Saved, so values
+    // are only ever appended.
+    enum class WorkPhase : std::uint8_t {
+        Rest, // stays ticksLeft ticks, then asks for work: after a cycle or a failed start (C1)
+        Work, // plays house step `step` for ticksLeft more ticks; step == the plan's step count is the
+              // 1-tick wait before the product (C2)
+    };
+    struct WorkTask {
+        WorkPhase phase = WorkPhase::Rest;
+        std::uint8_t step = 0;
+        std::uint32_t ticksLeft = 0;
+
+        friend bool operator==(const WorkTask&, const WorkTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.phase);
+            ar.check(self.phase <= WorkPhase::Work);
+            ar.value(self.step);
+            ar.check(self.phase == WorkPhase::Work || self.step == 0);
+            ar.value(self.ticksLeft);
+        }
+    };
+    using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask>;
 
     // The bubble over a citizen (KaM Remake TKMUnitThought). Saved, so values are only ever appended.
     enum class UnitThought : std::uint8_t {

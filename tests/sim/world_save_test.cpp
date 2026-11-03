@@ -211,6 +211,7 @@ namespace {
         SaveVersion{23, 0x115D'E2C2'2B15'D0B7ULL}, // Unit home, insideHouse (economy-g1-production.md W6)
         // GoHomeTask, Unit thought (economy-g1-production.md W1-W8)
         SaveVersion{24, 0x4D09'4F5A'4E8C'DA37ULL},
+        SaveVersion{25, 0x522D'EBA7'A9AF'7292ULL}, // WorkTask (economy-g1-production.md C1, C2)
     };
 }
 

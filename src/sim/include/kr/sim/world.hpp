@@ -135,6 +135,10 @@ namespace kr::sim {
         // store), saturating at 65535 as KaM Remake's Word counter; false and no change for another house or
         // ware. For mission start (ADD_WARE); later deliveries go through logistics.
         bool addStoreWares(EntityId<House> house, std::size_t ware, std::uint16_t count);
+        // Adds `count` of ware id `ware` to the input slot that holds it in a living house, saturating at
+        // 65535; false and no change for a ware that is not one of the house type's inputs. Until logistics
+        // delivers (economy-g1-production.md, G1-8).
+        bool addInputWares(EntityId<House> house, std::size_t ware, std::uint16_t count);
 
         // The only writers of the worker link (economy-g1-production.md W6), which keep house.worker == u
         // <=> u.home == house. assignWorker links a living, not dying unit without a home to a living house
@@ -482,6 +486,9 @@ namespace kr::sim {
         // economy-g1-production.md W1-W8 (citizen_home.cpp): a citizen some house type employs, outside a
         // group, finds a vacant house, walks to it and goes in, once its action is over.
         void updateGoHome(EntityId<Unit> id, Unit& unit);
+        // C1, C2 (house_work.cpp): a worker inside its home with no task or a WorkTask runs its house's
+        // indoor cycle, after updateGoHome.
+        void updateWork(Unit& unit);
         // H5 (citizen_home.cpp): the house phase of tick(), after the units, counts down the unstaffed
         // houses with a worker post and reports HouseUnstaffed.
         void updateHouses();

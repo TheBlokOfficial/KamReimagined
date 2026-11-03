@@ -13,6 +13,7 @@ kr_add_module(sim
         src/group_lanes.cpp
         src/group_order.cpp
         src/house_attack.cpp
+        src/house_work.cpp
         src/group_order_gate.cpp
         src/group_ranged.cpp
         src/jam_meter.cpp

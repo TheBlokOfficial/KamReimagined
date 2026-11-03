@@ -367,6 +367,22 @@ namespace kr::sim {
         return true;
     }
 
+    bool World::addInputWares(EntityId<House> id, std::size_t ware, std::uint16_t count) {
+        House* house = m_houses.get(id);
+        if (house == nullptr || !m_houses.isAlive(id) || house->type >= m_houseEconomy.size()) {
+            return false;
+        }
+        const std::vector<std::uint8_t>& inputs = m_houseEconomy[house->type].inputs;
+        const auto slot = static_cast<std::size_t>(std::ranges::find(inputs, ware) - inputs.begin());
+        if (slot >= inputs.size() || slot >= data::kHouseWareSlots) {
+            return false;
+        }
+        constexpr std::uint32_t kMaxWares = 0xFFFF;
+        house->wareIn[slot] =
+            static_cast<std::uint16_t>(std::min<std::uint32_t>(house->wareIn[slot] + count, kMaxWares));
+        return true;
+    }
+
     EntityId<House> World::houseAt(TilePos tile) const noexcept {
         EntityId<House> found;
         // A House lock means exactly that a house's plan covers the tile (insertBuiltHouse).
@@ -759,6 +775,12 @@ namespace kr::sim {
                     // Entering and resting happen inside (W6, W7).
                     const auto* goHome = std::get_if<GoHomeTask>(&unit.task);
                     ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse);
+                    // The cycle runs inside, on one of its house's steps (C2).
+                    const auto* work = std::get_if<WorkTask>(&unit.task);
+                    ar.check(work == nullptr ||
+                             (unit.insideHouse && home != nullptr &&
+                              home->type < self.m_houseEconomy.size() &&
+                              work->step <= self.m_houseEconomy[home->type].houseSteps.size()));
                     const auto* walk = std::get_if<WalkAction>(&unit.action);
                     ar.check(walk == nullptr || walk->house.empty() ||
                              self.m_houses.get(walk->house) != nullptr);
