@@ -105,6 +105,40 @@ namespace kr::game {
         }
         units.houseMaxHealth = std::move(health.maxHealth);
 
+        const auto waresPath = dataDir / "wares" / "wares.json";
+        auto wares = data::readWares(waresPath);
+        if (!wares.ok()) {
+            out.error = wares.error.toString();
+            return out;
+        }
+        data.wares = std::move(wares.table);
+        if (const std::string problem = data::checkHouseReferences(data.houseTypes, data.wares, types.table);
+            !problem.empty()) {
+            out.error = "cannot load '" + houseTypesPath.string() + "': " + problem;
+            return out;
+        }
+
+        const auto plansPath = dataDir / "houses" / "work_plans.json";
+        auto plans = data::readWorkPlans(plansPath);
+        if (!plans.ok()) {
+            out.error = plans.error.toString();
+            return out;
+        }
+        data.workPlans = std::move(plans.table);
+        if (const std::string problem =
+                data::checkWorkPlanReferences(data.workPlans, data.houseTypes, data.wares);
+            !problem.empty()) {
+            out.error = "cannot load '" + plansPath.string() + "': " + problem;
+            return out;
+        }
+        auto economy =
+            data::houseEconomyTable(data.houseTypes, data.houseDat, data.wares, types.table, data.workPlans);
+        if (!economy.ok()) {
+            out.error = economy.error;
+            return out;
+        }
+        data.houseEconomy = std::move(economy.houses);
+
         out.data = std::move(data);
         return out;
     }

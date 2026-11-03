@@ -10,6 +10,8 @@
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/unit_dat.hpp>
+#include <kr/data/ware_types.hpp>
+#include <kr/data/work_plans.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
@@ -32,7 +34,10 @@ namespace kr::game {
         data::HouseTypeTable houseTypes;                                    // houses.json
         data::HouseDatFile houseDat;                                        // houses.dat, also for drawing
         data::UnitDatFile unitDat;                                          // unit.dat, also for drawing
-        sim::UnitDefinitions unitDefinitions; // units.json + unit.dat + movement.json + combat.json
+        data::WareTable wares;                                              // wares.json
+        data::WorkPlanTable workPlans;                                      // work_plans.json
+        std::vector<data::HouseEconomy> houseEconomy; // by house type id: houses.json + houses.dat + plans
+        sim::UnitDefinitions unitDefinitions;         // units.json + unit.dat + movement.json + combat.json
     };
 
     struct SimDataResult {

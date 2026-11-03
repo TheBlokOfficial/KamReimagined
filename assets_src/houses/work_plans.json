@@ -1,0 +1,7 @@
+{"plans": [
+    {"house": "sawmill", "consumes": [{"ware": "trunk", "count": 1}], "produces": ["timber"],
+     "houseSteps": [{"action": "work1", "repeat": 1}, {"action": "work2", "repeat": 25}, {"action": "work5", "repeat": 1}]},
+    {"house": "woodcutter",
+     "fieldWork": [{"kind": "chop", "workCycle": 15, "beforeEffect": 10, "afterWorkDelay": 20, "product": "trunk"},
+                   {"kind": "plant", "workCycle": 12, "afterWorkDelay": 0}]}
+]}

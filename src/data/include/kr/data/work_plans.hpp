@@ -1,0 +1,131 @@
+#pragma once
+
+#include <kr/data/house_dat.hpp>
+#include <kr/data/house_types.hpp>
+#include <kr/data/json.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/data/ware_types.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace kr::data {
+
+    // Work plans (assets_src/houses/work_plans.json): what a house does in one work cycle, the numbers KaM
+    // Remake hard-codes in its work plans (economy-g1-production.md D5, D6).
+    //
+    // File format:
+    //   {"plans": [{"house": "sawmill", "consumes": [{"ware": "trunk", "count": 1}], "produces": ["timber"],
+    //               "houseSteps": [{"action": "work1", "repeat": 1}, {"action": "work2", "repeat": 25},
+    //               ...]},
+    //              {"house": "woodcutter",
+    //               "fieldWork": [{"kind": "chop", "workCycle": 15, "afterWorkDelay": 20, "beforeEffect": 10,
+    //                              "product": "trunk"}, {"kind": "plant", "workCycle": 12, ...}]}]}
+    // `house` is a houses.json key, at most one plan per house. All lists are optional. `consumes` is what a
+    // cycle takes from the house's input, `produces` the wares it makes (each ResProductionX times, from
+    // houses.dat). A house step plays the houses.dat animation `action` ("work1".."work5") for
+    // round(frames * repeat) ticks inside the house. A field work is done by the worker outside: `workCycle`
+    // repeats of its work animation, `beforeEffect` ticks of waiting before the effect (default 1),
+    // `afterWorkDelay` ticks after it, and an optional `product` ware it brings home.
+
+    enum class FieldWorkKind : std::uint8_t { Chop, Plant };
+
+    struct WorkConsume {
+        std::string ware; // ware key
+        std::uint8_t count = 1;
+    };
+
+    struct WorkHouseStep {
+        HouseAction action = HouseAction::Work1; // Work1..Work5
+        std::uint8_t repeat = 1;
+    };
+
+    struct FieldWorkPlan {
+        FieldWorkKind kind = FieldWorkKind::Chop;
+        std::uint8_t workCycle = 0;
+        std::uint8_t beforeEffect = 1;
+        std::uint8_t afterWorkDelay = 0;
+        std::string product{}; // ware key; empty: brings nothing home
+    };
+
+    struct HouseWorkPlan {
+        std::string house; // houses.json key
+        std::vector<WorkConsume> consumes{};
+        std::vector<std::string> produces{}; // ware keys
+        std::vector<WorkHouseStep> houseSteps{};
+        std::vector<FieldWorkPlan> fieldWork{};
+    };
+
+    struct WorkPlanTable {
+        std::vector<HouseWorkPlan> plans; // file order
+
+        // The plan of the house with this key; nullptr when it has none.
+        [[nodiscard]] const HouseWorkPlan* find(std::string_view house) const noexcept;
+    };
+
+    struct WorkPlansResult {
+        WorkPlanTable table; // meaningful only when ok()
+        JsonError error;
+
+        [[nodiscard]] bool ok() const noexcept { return error.empty(); }
+    };
+
+    [[nodiscard]] WorkPlansResult parseWorkPlans(std::string_view json);
+
+    // Reads `path` from disk and parses it; the error's `file` is set to the path.
+    [[nodiscard]] WorkPlansResult readWorkPlans(const std::filesystem::path& path);
+
+    // Checks the keys the plans hold: every house is in `houses` and every ware in `wares`. Returns the first
+    // problem, empty when there is none.
+    [[nodiscard]] std::string checkWorkPlanReferences(const WorkPlanTable& plans,
+                                                      const HouseTypeTable& houses, const WareTable& wares);
+
+    // A house type's economy numbers in one place: houses.json joined with its houses.dat record (with the
+    // `overrides` applied) and its work plan, keys resolved to ids.
+    struct WareAmount {
+        std::uint8_t ware = 0; // ware id
+        std::uint8_t count = 0;
+    };
+
+    struct FieldWork {
+        FieldWorkKind kind = FieldWorkKind::Chop;
+        std::uint8_t workCycle = 0;
+        std::uint8_t beforeEffect = 1;
+        std::uint8_t afterWorkDelay = 0;
+        std::optional<std::uint8_t> product; // ware id
+    };
+
+    struct HouseEconomy {
+        HouseBuildCost cost{};
+        std::int8_t resProduction = 0;      // wares per `produces` entry and cycle
+        std::int16_t workerRest = 0;        // in units of 10 ticks
+        std::optional<std::uint8_t> worker; // unit type id
+        std::vector<std::uint8_t> inputs;   // ware ids, houses.dat slot order
+        std::vector<std::uint8_t> outputs;
+        std::array<std::uint8_t, 5> workFrames{}; // houses.dat Work1..Work5 frame counts
+        std::vector<WareAmount> consumes;         // per cycle
+        std::vector<std::uint8_t> produces;       // ware ids, each made resProduction times
+        std::vector<WorkHouseStep> houseSteps;
+        std::vector<FieldWork> fieldWork;
+    };
+
+    struct HouseEconomyResult {
+        std::vector<HouseEconomy> houses; // indexed by house type id; meaningful only when ok()
+        std::string error;
+
+        [[nodiscard]] bool ok() const noexcept { return error.empty(); }
+    };
+
+    // Fails on the first house with neither a cost in houses.json nor a houses.dat record (the other numbers
+    // stay zero without a record), or on a key that is not in `wares` or `units`.
+    [[nodiscard]] HouseEconomyResult houseEconomyTable(const HouseTypeTable& houses, const HouseDatFile& file,
+                                                       const WareTable& wares, const UnitTypeTable& units,
+                                                       const WorkPlanTable& plans);
+
+}

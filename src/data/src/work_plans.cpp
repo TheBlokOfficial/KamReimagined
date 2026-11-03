@@ -1,0 +1,277 @@
+#include "json_fields.hpp"
+
+#include <kr/data/work_plans.hpp>
+
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace kr::data {
+
+    namespace {
+
+        using namespace json_fields;
+
+        constexpr std::array<std::string_view, 5> kHouseStepNames{"work1", "work2", "work3", "work4",
+                                                                  "work5"};
+        constexpr std::array<std::string_view, 2> kFieldKindNames{"chop", "plant"};
+
+        // Reads the optional array member `key` and calls `readEntry(entryValue)` for each element.
+        template <typename ReadEntry>
+        bool readList(const JsonValue& plan, std::string_view key, JsonError& error, ReadEntry readEntry) {
+            const JsonValue value = plan.find(key);
+            if (!value.valid()) {
+                return true;
+            }
+            std::vector<JsonValue> entries;
+            if (!readArray(value, inQuotes(key), entries, error)) {
+                return false;
+            }
+            return std::ranges::all_of(entries, readEntry);
+        }
+
+        bool readPlan(const JsonValue& entry, HouseWorkPlan& plan, JsonError& error) {
+            std::string_view house;
+            if (!expectObject(entry, "a work plan", error) ||
+                !checkKeys(entry, {"house", "consumes", "produces", "houseSteps", "fieldWork"}, error) ||
+                !readKeyMember(entry, "house", house, error)) {
+                return false;
+            }
+            plan.house = house;
+            const bool consumes = readList(entry, "consumes", error, [&](const JsonValue& value) {
+                WorkConsume consume;
+                std::string_view ware;
+                if (!expectObject(value, "a consumed ware", error) ||
+                    !checkKeys(value, {"ware", "count"}, error) ||
+                    !readKeyMember(value, "ware", ware, error)) {
+                    return false;
+                }
+                consume.ware = ware;
+                if (value.find("count").valid() &&
+                    !readIntegerMember(value, "count", consume.count, error, std::uint8_t{1})) {
+                    return false;
+                }
+                plan.consumes.push_back(std::move(consume));
+                return true;
+            });
+            const bool produces = consumes && readList(entry, "produces", error, [&](const JsonValue& value) {
+                                      std::string_view ware;
+                                      if (!readString(value, "a produced ware", ware, error)) {
+                                          return false;
+                                      }
+                                      plan.produces.emplace_back(ware);
+                                      return true;
+                                  });
+            const bool steps =
+                produces && readList(entry, "houseSteps", error, [&](const JsonValue& value) {
+                    WorkHouseStep step;
+                    if (!expectObject(value, "a house step", error) ||
+                        !checkKeys(value, {"action", "repeat"}, error) ||
+                        !readNameMember(value, "action", kHouseStepNames, step.action, error) ||
+                        !readIntegerMember(value, "repeat", step.repeat, error, std::uint8_t{1})) {
+                        return false;
+                    }
+                    plan.houseSteps.push_back(step);
+                    return true;
+                });
+            return steps && readList(entry, "fieldWork", error, [&](const JsonValue& value) {
+                       FieldWorkPlan work;
+                       std::string_view product;
+                       if (!expectObject(value, "a field work", error) ||
+                           !checkKeys(value,
+                                      {"kind", "workCycle", "beforeEffect", "afterWorkDelay", "product"},
+                                      error) ||
+                           !readNameMember(value, "kind", kFieldKindNames, work.kind, error) ||
+                           !readIntegerMember(value, "workCycle", work.workCycle, error, std::uint8_t{1}) ||
+                           !readIntegerMember(value, "afterWorkDelay", work.afterWorkDelay, error)) {
+                           return false;
+                       }
+                       if (value.find("beforeEffect").valid() &&
+                           !readIntegerMember(value, "beforeEffect", work.beforeEffect, error,
+                                              std::uint8_t{1})) {
+                           return false;
+                       }
+                       if (value.find("product").valid()) {
+                           if (!readKeyMember(value, "product", product, error)) {
+                               return false;
+                           }
+                           work.product = product;
+                       }
+                       plan.fieldWork.push_back(std::move(work));
+                       return true;
+                   });
+        }
+
+        WorkPlansResult failure(JsonError error) {
+            WorkPlansResult result;
+            result.error = std::move(error);
+            return result;
+        }
+
+        std::optional<std::uint8_t> wareId(const WareTable& wares, std::string_view key) {
+            const auto id = wares.idOfKey(key);
+            return id ? std::optional<std::uint8_t>(static_cast<std::uint8_t>(*id)) : std::nullopt;
+        }
+
+        // The ware keys a plan names, for the reference check.
+        std::vector<std::string_view> planWareKeys(const HouseWorkPlan& plan) {
+            std::vector<std::string_view> keys;
+            for (const WorkConsume& consume : plan.consumes) {
+                keys.push_back(consume.ware);
+            }
+            keys.insert(keys.end(), plan.produces.begin(), plan.produces.end());
+            for (const FieldWorkPlan& work : plan.fieldWork) {
+                if (!work.product.empty()) {
+                    keys.push_back(work.product);
+                }
+            }
+            return keys;
+        }
+
+    }
+
+    const HouseWorkPlan* WorkPlanTable::find(std::string_view house) const noexcept {
+        const auto found = std::ranges::find(plans, house, &HouseWorkPlan::house);
+        return found == plans.end() ? nullptr : &*found;
+    }
+
+    WorkPlansResult parseWorkPlans(std::string_view json) {
+        const JsonParseResult parsed = parseJson(json);
+        if (!parsed.ok()) {
+            return failure(parsed.error);
+        }
+        const JsonValue root = parsed.document.root();
+        JsonError error;
+        JsonValue plansValue;
+        std::vector<JsonValue> entries;
+        if (!expectObject(root, "the file", error) || !checkKeys(root, {"plans"}, error) ||
+            !requireMember(root, "plans", plansValue, error) ||
+            !readArray(plansValue, "'plans'", entries, error)) {
+            return failure(std::move(error));
+        }
+        WorkPlansResult result;
+        for (const JsonValue& entry : entries) {
+            if (!readPlan(entry, result.table.plans.emplace_back(), error)) {
+                return failure(std::move(error));
+            }
+            const std::string& house = result.table.plans.back().house;
+            if (std::ranges::count(result.table.plans, house, &HouseWorkPlan::house) > 1) {
+                return failure(entry.error("house '" + house + "' has two work plans"));
+            }
+        }
+        return result;
+    }
+
+    WorkPlansResult readWorkPlans(const std::filesystem::path& path) {
+        WorkPlansResult result;
+        if (const auto text = readTextFile(path)) {
+            result = parseWorkPlans(*text);
+        } else {
+            result.error.message = "cannot read the file";
+        }
+        if (!result.ok()) {
+            result.error.file = path.string();
+        }
+        return result;
+    }
+
+    std::string checkWorkPlanReferences(const WorkPlanTable& plans, const HouseTypeTable& houses,
+                                        const WareTable& wares) {
+        for (const HouseWorkPlan& plan : plans.plans) {
+            if (std::ranges::none_of(houses.types,
+                                     [&](const auto& type) { return type.key == plan.house; })) {
+                return "work plan for unknown house '" + plan.house + "'";
+            }
+            for (const std::string_view key : planWareKeys(plan)) {
+                if (!wares.idOfKey(key)) {
+                    return "work plan of '" + plan.house + "' uses unknown ware '" + std::string(key) + "'";
+                }
+            }
+        }
+        return {};
+    }
+
+    HouseEconomyResult houseEconomyTable(const HouseTypeTable& houses, const HouseDatFile& file,
+                                         const WareTable& wares, const UnitTypeTable& units,
+                                         const WorkPlanTable& plans) {
+        HouseEconomyResult result;
+        for (const HouseTypeDefinition& type : houses.types) {
+            HouseEconomy economy;
+            const HouseDatRecord* record = type.scriptId < file.records.size() && file.records[type.scriptId]
+                                               ? &*file.records[type.scriptId]
+                                               : nullptr;
+            if (type.cost) {
+                economy.cost = *type.cost;
+            } else if (record != nullptr) {
+                economy.cost = {record->woodCost, record->stoneCost};
+            } else {
+                result.error = "house '" + type.key + "' has no build cost in houses.json or houses.dat";
+                return result;
+            }
+            if (record != nullptr) {
+                economy.resProduction = type.overrides.resProduction.value_or(record->resProductionX);
+                economy.workerRest = type.overrides.workerRest.value_or(record->workerRest);
+                for (std::size_t i = 0; i < economy.workFrames.size(); ++i) {
+                    economy.workFrames[i] = static_cast<std::uint8_t>(record->anims[i].count); // Work1..Work5
+                }
+            }
+            const auto resolve = [&](const std::string& key, std::vector<std::uint8_t>& ids) {
+                const auto id = wareId(wares, key);
+                if (id) {
+                    ids.push_back(*id);
+                } else {
+                    result.error = "house '" + type.key + "' uses unknown ware '" + key + "'";
+                }
+                return id.has_value();
+            };
+            if (!std::ranges::all_of(type.inputs,
+                                     [&](const std::string& key) { return resolve(key, economy.inputs); }) ||
+                !std::ranges::all_of(type.outputs,
+                                     [&](const std::string& key) { return resolve(key, economy.outputs); })) {
+                return result;
+            }
+            if (!type.worker.empty()) {
+                const auto unit = std::ranges::find(units.types, type.worker, &UnitTypeDefinition::key);
+                if (unit == units.types.end()) {
+                    result.error = "house '" + type.key + "' has unknown worker '" + type.worker + "'";
+                    return result;
+                }
+                economy.worker = unit->id;
+            }
+            if (const HouseWorkPlan* plan = plans.find(type.key)) {
+                for (const WorkConsume& consume : plan->consumes) {
+                    std::vector<std::uint8_t> id;
+                    if (!resolve(consume.ware, id)) {
+                        return result;
+                    }
+                    economy.consumes.push_back({id.front(), consume.count});
+                }
+                for (const std::string& key : plan->produces) {
+                    if (!resolve(key, economy.produces)) {
+                        return result;
+                    }
+                }
+                economy.houseSteps = plan->houseSteps;
+                for (const FieldWorkPlan& work : plan->fieldWork) {
+                    FieldWork field{work.kind, work.workCycle, work.beforeEffect, work.afterWorkDelay,
+                                    std::nullopt};
+                    if (!work.product.empty()) {
+                        std::vector<std::uint8_t> id;
+                        if (!resolve(work.product, id)) {
+                            return result;
+                        }
+                        field.product = id.front();
+                    }
+                    economy.fieldWork.push_back(field);
+                }
+            }
+            result.houses.push_back(std::move(economy));
+        }
+        return result;
+    }
+
+}
