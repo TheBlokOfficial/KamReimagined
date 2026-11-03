@@ -266,6 +266,7 @@ namespace kr::sim {
             .lastShotTick = 0,
             .home = {},
             .insideHouse = false,
+            .thought = UnitThought::None,
         };
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());
@@ -720,6 +721,10 @@ namespace kr::sim {
                     const House* home = self.m_houses.get(unit.home);
                     ar.check(unit.home.empty() || (home != nullptr && home->worker == id));
                     ar.check(!unit.insideHouse || !unit.isStepping());
+                    // Entering and resting happen inside (W6, W7), until destroyHouse releases the unit.
+                    const auto* goHome = std::get_if<GoHomeTask>(&unit.task);
+                    ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse ||
+                             unit.home.empty());
                     const auto* walk = std::get_if<WalkAction>(&unit.action);
                     ar.check(walk == nullptr || walk->house.empty() ||
                              self.m_houses.get(walk->house) != nullptr);

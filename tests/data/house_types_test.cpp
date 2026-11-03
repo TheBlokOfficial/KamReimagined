@@ -205,10 +205,12 @@ TEST_CASE("parseHouseTypes reads wares, worker, accepts and overrides", "[data][
 
     CHECK(house(R"("accepts": "any")").table.types[0].accepts == kr::data::HouseAccepts::Any);
     CHECK(house(R"("accepts": "arms")").table.types[0].accepts == kr::data::HouseAccepts::Arms);
+    CHECK_FALSE(house(R"("worker": "recruit", "workerPost": false)").table.types[0].workerPost);
     const auto bare = parseHouseTypes(withPlan(R"(["0000", "0000", "0000", "0002"])"));
     REQUIRE(bare.ok());
     CHECK(bare.table.types[0].inputs.empty());
     CHECK(bare.table.types[0].worker.empty());
+    CHECK(bare.table.types[0].workerPost);
     CHECK_FALSE(bare.table.types[0].overrides.workerRest);
 
     CHECK_FALSE(house(R"("accepts": "all")").ok());

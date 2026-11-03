@@ -21,7 +21,7 @@
     {"id": 18, "key": "town_hall", "scriptId": 18, "plan": ["0000", "1111", "1111", "1211"], "inputs": ["gold"], "outputs": []},
     {"id": 19, "key": "weapon_workshop", "scriptId": 19, "plan": ["0000", "0000", "1111", "1211"], "inputs": ["timber"], "outputs": ["axe", "lance", "bow"], "worker": "carpenter"},
     {"id": 20, "key": "armor_workshop", "scriptId": 20, "plan": ["0000", "0110", "0111", "0211"], "inputs": ["timber", "leather"], "outputs": ["wooden_shield", "leather_armor"], "worker": "carpenter"},
-    {"id": 21, "key": "barracks", "scriptId": 21, "plan": ["1111", "1111", "1111", "1211"], "accepts": "arms", "worker": "recruit"},
+    {"id": 21, "key": "barracks", "scriptId": 21, "plan": ["1111", "1111", "1111", "1211"], "accepts": "arms", "worker": "recruit", "workerPost": false},
     {"id": 22, "key": "mill", "scriptId": 22, "plan": ["0000", "0000", "0111", "0121"], "inputs": ["corn"], "outputs": ["flour"], "worker": "baker"},
     {"id": 23, "key": "siege_workshop", "scriptId": 23, "plan": ["0000", "0000", "0111", "0211"], "inputs": ["timber", "iron"], "outputs": [], "worker": "carpenter"},
     {"id": 24, "key": "butchers", "scriptId": 24, "plan": ["0000", "0110", "0111", "0112"], "inputs": ["pig"], "outputs": ["sausage"], "worker": "butcher"},

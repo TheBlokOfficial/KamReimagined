@@ -396,7 +396,33 @@ namespace kr::sim {
             ar.value(self.startTick);
         }
     };
-    using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask>;
+    // A citizen's way to its home (economy-g1-production.md W1-W8, KaM Remake FindHome and TKMTaskGoHome).
+    // Saved, so values are only ever appended.
+    enum class HomePhase : std::uint8_t {
+        Seek,  // homeless, standing: searches once ticksLeft is 0 (W4)
+        Walk,  // to the tile below its home's entrance; without a route, tries again once ticksLeft is 0
+        Enter, // inside already (W6), going in through the door for ticksLeft ticks
+        Rest,  // inside, staying ticksLeft ticks before asking for work (W7)
+    };
+    struct GoHomeTask {
+        HomePhase phase = HomePhase::Seek;
+        std::uint16_t ticksLeft = 0;
+
+        friend bool operator==(const GoHomeTask&, const GoHomeTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.phase);
+            ar.check(self.phase <= HomePhase::Rest);
+            ar.value(self.ticksLeft);
+        }
+    };
+    using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask>;
+
+    // The bubble over a citizen (KaM Remake TKMUnitThought). Saved, so values are only ever appended.
+    enum class UnitThought : std::uint8_t {
+        None,
+        Quest, // "?": homeless (W4)
+        Home,  // walking home (W7)
+    };
 
     // Animation loop (data::UnitAction) an action draws from.
     [[nodiscard]] constexpr data::UnitAction animationOf(const StayAction& action) noexcept {
@@ -493,6 +519,7 @@ namespace kr::sim {
         // Inside a house: holds no tile, is not drawn and is not seen by combat. Written only by
         // World::enterHouse/leaveHouse.
         bool insideHouse = false;
+        UnitThought thought = UnitThought::None;
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
@@ -542,6 +569,8 @@ namespace kr::sim {
             ar.value(self.lastShotTick);
             EntityId<House>::visit(ar, self.home);
             ar.value(self.insideHouse);
+            ar.value(self.thought);
+            ar.check(self.thought <= UnitThought::Home);
         }
     };
 

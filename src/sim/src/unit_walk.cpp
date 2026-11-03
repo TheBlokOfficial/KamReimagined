@@ -300,6 +300,7 @@ namespace kr::sim {
         }
         // After the action, so a phase starts in the tick the previous one's stay ended (KaM Remake).
         updateHouseAttack(id, unit, combat);
+        updateGoHome(id, unit);
 
         // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame. An
         // animated stay (a corpse ending its step) advances its own loop once per tick instead, and a fight
@@ -323,8 +324,10 @@ namespace kr::sim {
 
     bool World::checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {
         // ADR-0011 pkt 4: a fight with a warrior keeps the unit from searching; one with a civilian does not.
-        if (unit.group.empty() || memberInFight(*this, unit) || !canBeInterrupted(*this, unit) ||
-            !mayAutoEngage(unit) || (isRangedUnit(*this, unit) && !rangedMaySearch(unit))) {
+        // W9: only a member searches, and never from inside a house.
+        if (unit.group.empty() || unit.insideHouse || memberInFight(*this, unit) ||
+            !canBeInterrupted(*this, unit) || !mayAutoEngage(unit) ||
+            (isRangedUnit(*this, unit) && !rangedMaySearch(unit))) {
             return false;
         }
         const std::optional<EntityId<Unit>> enemy = findEnemy(*this, id, combat);

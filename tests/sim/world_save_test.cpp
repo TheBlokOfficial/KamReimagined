@@ -209,6 +209,8 @@ namespace {
         SaveVersion{21, 0xA556'5423'8F51'7AC5ULL}, // falling trees (economy-g1-production.md T6)
         SaveVersion{22, 0x7A07'5D92'1E2A'48FFULL}, // house economy state (economy-g1-production.md H1-H7)
         SaveVersion{23, 0x115D'E2C2'2B15'D0B7ULL}, // Unit home, insideHouse (economy-g1-production.md W6)
+        // GoHomeTask, Unit thought (economy-g1-production.md W1-W8)
+        SaveVersion{24, 0x4D09'4F5A'4E8C'DA37ULL},
     };
 }
 

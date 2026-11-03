@@ -1,0 +1,141 @@
+#include <kr/sim/world.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <variant>
+
+// A citizen takes a home (economy-g1-production.md W1-W8, economy-citizen-home.md E5 §1, §3).
+
+namespace kr::sim {
+
+    namespace {
+
+        // KaM Remake's fixed waits (E5 §1.7, §1.11, §1.10): a homeless citizen's stay between searches, a
+        // citizen's stay without a route home, and its stay inside after going in.
+        constexpr std::uint16_t kSeekEvery = 20;
+        constexpr std::uint16_t kNoRouteWait = 60;
+        constexpr std::uint16_t kRestAfterEntry = 5;
+
+        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
+            const auto* stay = std::get_if<StayAction>(&unit.action);
+            return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
+        }
+
+    }
+
+    // After the action, so a walk given in tick T starts in T+1 (KaM Remake).
+    void World::updateGoHome(EntityId<Unit> id, Unit& unit) {
+        if (unit.owner == kNatureOwner || !unit.group.empty() || isDeadOrDying(unit) ||
+            std::ranges::none_of(m_houseEconomy, [&unit](const data::HouseEconomy& economy) {
+                return economy.worker == static_cast<std::uint8_t>(unit.type);
+            })) {
+            return;
+        }
+        auto* task = std::get_if<GoHomeTask>(&unit.task);
+        if (task == nullptr) {
+            // Inside and idle: asking for work is the work task's (W7).
+            if (!std::holds_alternative<NoTask>(unit.task) || unit.insideHouse) {
+                return;
+            }
+            unit.task = GoHomeTask{.phase = unit.home.empty() ? HomePhase::Seek : HomePhase::Walk};
+            task = &std::get<GoHomeTask>(unit.task);
+        }
+        if (task->ticksLeft > 0) {
+            --task->ticksLeft;
+        }
+        // The home destroyed (E5 §3.8): the walk stops and the search starts over. A unit that could not
+        // leave the destroyed house stays inside (G1-4b).
+        if (task->phase != HomePhase::Seek && unit.home.empty()) {
+            if (unit.insideHouse) {
+                unit.task = NoTask{};
+            } else if (!std::holds_alternative<WalkAction>(unit.action) || abandonWalk(id)) {
+                *task = GoHomeTask{};
+            }
+            unit.thought = UnitThought::None;
+            return;
+        }
+        if (task->ticksLeft > 0) {
+            return;
+        }
+        switch (task->phase) {
+        case HomePhase::Seek:
+            if (isIdle(unit)) {
+                seekHome(id, unit, *task);
+            }
+            break;
+        case HomePhase::Walk:
+            if (isIdle(unit)) {
+                walkHome(id, unit, *task);
+            }
+            break;
+        case HomePhase::Enter:
+            // Inside: the thought goes and the house turns idle (W7).
+            unit.thought = UnitThought::None;
+            m_houses.get(unit.home)->workState = HouseWorkState::Idle;
+            *task = GoHomeTask{.phase = HomePhase::Rest, .ticksLeft = kRestAfterEntry};
+            break;
+        case HomePhase::Rest:
+            unit.task = NoTask{};
+            break;
+        }
+    }
+
+    // W1, W2, W5: a full scan of the houses by slot, so a tie goes to the lower slot.
+    void World::seekHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task) {
+        const Passability passability = passabilityOf(unit.type);
+        const AreaId area = m_passability.walkConnectAt(unit.tile.x, unit.tile.y, passability);
+        EntityId<House> best;
+        std::int64_t bestDistance = std::numeric_limits<std::int64_t>::max();
+        m_houses.forEachAlive([&](EntityId<House> houseId, const House& house) {
+            if (house.owner != unit.owner || !house.worker.empty() || house.type >= m_houseEconomy.size() ||
+                m_houseEconomy[house.type].worker != static_cast<std::uint8_t>(unit.type)) {
+                return;
+            }
+            const std::int64_t dx = house.x - unit.tile.x;
+            const std::int64_t dy = house.y - unit.tile.y;
+            const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
+                               .y = house.y + 1};
+            const bool reachable =
+                door == unit.tile || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
+                                      m_passability.walkConnectAt(door.x, door.y, passability) == area);
+            if (dx * dx + dy * dy < bestDistance && reachable) {
+                best = houseId;
+                bestDistance = dx * dx + dy * dy;
+            }
+        });
+        // W3: the house is taken in this tick, so the next citizen's search skips it.
+        if (best.empty() || !assignWorker(id, best)) {
+            unit.thought = UnitThought::Quest;
+            task.ticksLeft = kSeekEvery;
+            return;
+        }
+        task.phase = HomePhase::Walk;
+        walkHome(id, unit, task);
+    }
+
+    void World::walkHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task) {
+        const House& house = *m_houses.get(unit.home);
+        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        if (unit.tile == door && enterHouse(id)) {
+            // W6: inside from the first tick of the entry, which lasts a straight step.
+            unit.direction = Direction::N;
+            task = GoHomeTask{
+                .phase = HomePhase::Enter,
+                .ticksLeft = std::max<std::uint16_t>(m_unitDefinitions.stepTicksOf(unit.type).straight, 1)};
+            return;
+        }
+        // Logistics R1, R3, R4: by road, on foot to the road or for a door off any road.
+        const Passability passability = passabilityOf(unit.type);
+        const AreaId area = m_passability.walkConnectAt(unit.tile.x, unit.tile.y, passability);
+        if (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
+            m_passability.walkConnectAt(door.x, door.y, passability) == area &&
+            walkUnitTo(id, RouteGoal{.target = door}, RouteMode::RoadLeadIn)) {
+            unit.thought = UnitThought::Home;
+            return;
+        }
+        unit.thought = UnitThought::None;
+        task.ticksLeft = kNoRouteWait;
+    }
+
+}

@@ -477,6 +477,13 @@ namespace kr::sim {
         // once its action is over; in phase 0 the march to the house and its retry. `combat` is the update's
         // Combat stream, for a shooter's aim.
         void updateHouseAttack(EntityId<Unit> id, Unit& unit, core::RandomStream& combat);
+        // economy-g1-production.md W1-W8 (citizen_home.cpp): a citizen some house type employs, outside a
+        // group, finds a vacant house, walks to it and goes in, once its action is over.
+        void updateGoHome(EntityId<Unit> id, Unit& unit);
+        // W1-W3: the nearest vacant house the unit can walk to becomes its home, then walkHome().
+        void seekHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task);
+        // W4, W6: enters on the tile below the entrance, else walks there or waits for a route.
+        void walkHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task);
         // A shooter's phases of it, the house alive and the previous action over.
         void updateRangedHouseAttack(EntityId<Unit> id, Unit& unit, MemberOrderTask& order,
                                      const House& house, core::RandomStream& combat);

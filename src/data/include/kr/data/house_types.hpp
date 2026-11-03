@@ -35,7 +35,9 @@ namespace kr::data {
     // its worker. They are the same numbers houses.dat holds, written by key. `accepts` (optional) is a
     // house that takes wares without a recipe: "any" (the store) or "arms" (the barracks, the arms group of
     // wares.json); it is not a ware, so `inputs` holds only real wares. `overrides` (optional) lists the
-    // houses.dat values KaM Remake patches in code: "resProduction" and "workerRest".
+    // houses.dat values KaM Remake patches in code: "resProduction" and "workerRest". `workerPost` (optional,
+    // default true) false: no unit becomes the house's worker although houses.dat names one (KaM Remake's
+    // barracks takes its recruits without a worker post, FindHome).
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -77,6 +79,7 @@ namespace kr::data {
         std::vector<std::string> inputs{};                 // ware keys, houses.dat slot order
         std::vector<std::string> outputs{};                // ware keys, houses.dat slot order
         std::string worker{};                              // unit key; empty: the house has no worker
+        bool workerPost = true;
         HouseAccepts accepts = HouseAccepts::None;
         HouseDatOverrides overrides{};
 

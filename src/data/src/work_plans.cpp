@@ -240,7 +240,9 @@ namespace kr::data {
                     result.error = "house '" + type.key + "' has unknown worker '" + type.worker + "'";
                     return result;
                 }
-                economy.worker = unit->id;
+                if (type.workerPost) {
+                    economy.worker = unit->id;
+                }
             }
             if (const HouseWorkPlan* plan = plans.find(type.key)) {
                 for (const WorkConsume& consume : plan->consumes) {
