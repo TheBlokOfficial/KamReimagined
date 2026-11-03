@@ -3,8 +3,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 using kr::data::HouseAction;
 using kr::data::HousePlanTile;
@@ -181,4 +183,83 @@ TEST_CASE("parseHouseTypes rejects bad keys, ids and mines", "[data][houses]") {
     CHECK_FALSE(parseHouseTypes(R"({"houses": {}})").ok());
     CHECK_FALSE(parseHouseTypes(R"({"types": []})").ok());
     CHECK_FALSE(kr::data::readHouseTypes("does/not/exist/houses.json").ok());
+}
+
+TEST_CASE("parseHouseTypes reads wares, worker, accepts and overrides", "[data][houses]") {
+    const auto house = [](const std::string& fields) {
+        return parseHouseTypes(
+            houseJson(R"({"id": 0, "key": "a", "scriptId": 0, "plan": ["0000", "0000", "0000", "0002"], )" +
+                      fields + "}"));
+    };
+    const auto read = house(
+        R"("inputs": ["coal", "iron"], "outputs": ["sword"], "worker": "smith", "overrides": {"resProduction": 1, "workerRest": 5})");
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    const auto& type = read.table.types[0];
+    CHECK(type.inputs == std::vector<std::string>{"coal", "iron"});
+    CHECK(type.outputs == std::vector<std::string>{"sword"});
+    CHECK(type.worker == "smith");
+    CHECK(type.accepts == kr::data::HouseAccepts::None);
+    CHECK(type.overrides.resProduction == std::int8_t{1});
+    CHECK(type.overrides.workerRest == std::int16_t{5});
+
+    CHECK(house(R"("accepts": "any")").table.types[0].accepts == kr::data::HouseAccepts::Any);
+    CHECK(house(R"("accepts": "arms")").table.types[0].accepts == kr::data::HouseAccepts::Arms);
+    const auto bare = parseHouseTypes(withPlan(R"(["0000", "0000", "0000", "0002"])"));
+    REQUIRE(bare.ok());
+    CHECK(bare.table.types[0].inputs.empty());
+    CHECK(bare.table.types[0].worker.empty());
+    CHECK_FALSE(bare.table.types[0].overrides.workerRest);
+
+    CHECK_FALSE(house(R"("accepts": "all")").ok());
+    CHECK_FALSE(house(R"("inputs": "coal")").ok());
+    CHECK_FALSE(house(R"("inputs": [3])").ok());
+    CHECK_FALSE(house(R"("inputs": ["coal", "coal"])").ok());
+    CHECK_FALSE(house(R"("outputs": ["a", "b", "c", "d", "e"])").ok()); // houses.dat has 4 slots
+    CHECK_FALSE(house(R"("worker": "")").ok());
+    CHECK_FALSE(house(R"("overrides": {"workerRest": -1})").ok());
+    CHECK_FALSE(house(R"("overrides": {"resProduction": 0})").ok());
+    CHECK_FALSE(house(R"("overrides": {"speed": 1})").ok());
+}
+
+TEST_CASE("houses.json keys resolve against wares.json and units.json", "[data][houses]") {
+    const auto types = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+    INFO(types.error.toString());
+    REQUIRE(types.ok());
+    const auto wares = kr::data::readWares(KR_WARES_ASSETS_DIR "/wares.json");
+    INFO(wares.error.toString());
+    REQUIRE(wares.ok());
+    const auto units = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+    INFO(units.error.toString());
+    REQUIRE(units.ok());
+    CHECK(kr::data::checkHouseReferences(types.table, wares.table, units.table).empty());
+
+    const auto& table = types.table;
+    const auto byKey = [&](const std::string& key) -> const kr::data::HouseTypeDefinition& {
+        for (const auto& type : table.types) {
+            if (type.key == key) {
+                return type;
+            }
+        }
+        FAIL("no house " << key);
+        return table.types.front();
+    };
+    // Store and barracks take wares without a recipe; the marketplace has no record at all.
+    CHECK(byKey("store").accepts == kr::data::HouseAccepts::Any);
+    CHECK(byKey("barracks").accepts == kr::data::HouseAccepts::Arms);
+    CHECK(byKey("marketplace").inputs.empty());
+    // KaM Remake patches the fisherman (the other types keep their houses.dat numbers).
+    CHECK(byKey("fisherman").overrides.resProduction == std::int8_t{1});
+    CHECK(byKey("fisherman").overrides.workerRest == std::int16_t{5});
+    CHECK_FALSE(byKey("sawmill").overrides.resProduction);
+
+    auto broken = types.table;
+    broken.types[0].outputs = {"plank"};
+    CHECK(kr::data::checkHouseReferences(broken, wares.table, units.table).find("plank") !=
+          std::string::npos);
+    broken = types.table;
+    broken.types[0].worker = "wolf"; // an animal
+    CHECK(kr::data::checkHouseReferences(broken, wares.table, units.table).find("wolf") != std::string::npos);
+    broken.types[0].worker = "nobody";
+    CHECK_FALSE(kr::data::checkHouseReferences(broken, wares.table, units.table).empty());
 }

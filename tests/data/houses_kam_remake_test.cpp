@@ -1,12 +1,17 @@
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/data/ware_types.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -56,4 +61,75 @@ TEST_CASE("KaM Remake houses.dat parses and agrees with houses.json", "[data][ho
     CHECK(sawmill.woodPic == 1);
     CHECK(sawmill.woodPal == 3);
     CHECK(sawmill.stonePal == 2);
+}
+
+// Opt-in like the test above. houses.json holds the ware slots and the worker by key; they must be the
+// numbers houses.dat holds (the dat's ware slots are our ware ids, its workerType our unit id).
+TEST_CASE("houses.json wares and workers agree with houses.dat", "[data][houses][kam-remake]") {
+    const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (dir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR not set");
+    }
+    const auto dat = kr::data::readHouseDat(fs::path(dir) / "data" / "defines" / "houses.dat");
+    INFO(dat.message);
+    REQUIRE(dat.ok());
+    const auto types = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+    INFO(types.error.toString());
+    REQUIRE(types.ok());
+    const auto wares = kr::data::readWares(KR_WARES_ASSETS_DIR "/wares.json");
+    INFO(wares.error.toString());
+    REQUIRE(wares.ok());
+    const auto units = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+    INFO(units.error.toString());
+    REQUIRE(units.ok());
+
+    const auto slotValue = [&](const std::vector<std::string>& keys, std::size_t slot) -> int {
+        return slot < keys.size() ? static_cast<int>(*wares.table.idOfKey(keys[slot])) : -1;
+    };
+    std::string mismatches;
+    std::size_t compared = 0;
+    for (const auto& type : types.table.types) {
+        if (type.scriptId >= kr::data::kHouseDatRecordCount) {
+            continue; // the marketplace has no record
+        }
+        const auto& record = dat.file.records[type.scriptId];
+        REQUIRE(record);
+        ++compared;
+        int worker = -1;
+        if (!type.worker.empty()) {
+            const auto unit =
+                std::ranges::find(units.table.types, type.worker, &kr::data::UnitTypeDefinition::key);
+            REQUIRE(unit != units.table.types.end());
+            worker = unit->id;
+        }
+        if (record->workerType != worker) {
+            mismatches += type.key + ": worker houses.dat " + std::to_string(record->workerType) + ", json " +
+                          std::to_string(worker) + "\n";
+        }
+        // The store and the barracks have empty slots in the record and `accepts` in the json.
+        for (std::size_t slot = 0; slot < kr::data::kHouseWareSlots; ++slot) {
+            if (record->wareInput[slot] != slotValue(type.inputs, slot)) {
+                mismatches += type.key + ": input " + std::to_string(slot) + " houses.dat " +
+                              std::to_string(record->wareInput[slot]) + ", json " +
+                              std::to_string(slotValue(type.inputs, slot)) + "\n";
+            }
+            if (record->wareOutput[slot] != slotValue(type.outputs, slot)) {
+                mismatches += type.key + ": output " + std::to_string(slot) + " houses.dat " +
+                              std::to_string(record->wareOutput[slot]) + ", json " +
+                              std::to_string(slotValue(type.outputs, slot)) + "\n";
+            }
+        }
+    }
+    CHECK(compared == 28);
+    INFO("mismatches:\n" << mismatches);
+    CHECK(mismatches.empty());
+
+    // The fisherman is the one record KaM Remake patches (resProduction 2 -> 1, workerRest 59 -> 5).
+    const auto fisherman = types.table.typeOfScriptId(6);
+    REQUIRE(fisherman);
+    const auto& fish = types.table.types[*fisherman];
+    CHECK(dat.file.records[6]->resProductionX == 2);
+    CHECK(dat.file.records[6]->workerRest == 59);
+    CHECK(fish.overrides.resProduction == std::int8_t{1});
+    CHECK(fish.overrides.workerRest == std::int16_t{5});
 }

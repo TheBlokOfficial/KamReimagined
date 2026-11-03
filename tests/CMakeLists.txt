@@ -37,6 +37,7 @@ kr_add_tests(data
         data/units_kam_remake_test.cpp
         data/unit_types_test.cpp
         data/unit_types_kam_remake_test.cpp
+        data/ware_types_test.cpp
         data/palette_colors_test.cpp
         data/fntx_reader_test.cpp
         data/fntx_kam_remake_test.cpp
@@ -52,7 +53,8 @@ target_compile_definitions(kr_data_tests PRIVATE
     KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
     KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
-    KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units")
+    KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
+    KR_WARES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/wares")
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)
 

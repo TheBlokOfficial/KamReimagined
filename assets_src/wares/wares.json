@@ -1,0 +1,32 @@
+{
+  "wares": [
+    {"id": 0, "key": "trunk", "nameText": 30, "icon": 351},
+    {"id": 1, "key": "stone", "nameText": 31, "icon": 352},
+    {"id": 2, "key": "timber", "nameText": 32, "icon": 353},
+    {"id": 3, "key": "iron_ore", "nameText": 33, "icon": 354},
+    {"id": 4, "key": "gold_ore", "nameText": 34, "icon": 355},
+    {"id": 5, "key": "coal", "nameText": 35, "icon": 356},
+    {"id": 6, "key": "iron", "nameText": 36, "icon": 357},
+    {"id": 7, "key": "gold", "nameText": 37, "icon": 358},
+    {"id": 8, "key": "wine", "nameText": 38, "icon": 359, "group": "food"},
+    {"id": 9, "key": "corn", "nameText": 39, "icon": 360},
+    {"id": 10, "key": "bread", "nameText": 40, "icon": 361, "group": "food"},
+    {"id": 11, "key": "flour", "nameText": 41, "icon": 362},
+    {"id": 12, "key": "leather", "nameText": 42, "icon": 363},
+    {"id": 13, "key": "sausage", "nameText": 43, "icon": 364, "group": "food"},
+    {"id": 14, "key": "pig", "nameText": 44, "icon": 365},
+    {"id": 15, "key": "skin", "nameText": 45, "icon": 366},
+    {"id": 16, "key": "wooden_shield", "nameText": 46, "icon": 367, "group": "arms"},
+    {"id": 17, "key": "iron_shield", "nameText": 47, "icon": 368, "group": "arms"},
+    {"id": 18, "key": "leather_armor", "nameText": 48, "icon": 369, "group": "arms"},
+    {"id": 19, "key": "iron_armor", "nameText": 49, "icon": 370, "group": "arms"},
+    {"id": 20, "key": "axe", "nameText": 50, "icon": 371, "group": "arms"},
+    {"id": 21, "key": "sword", "nameText": 51, "icon": 372, "group": "arms"},
+    {"id": 22, "key": "lance", "nameText": 52, "icon": 373, "group": "arms"},
+    {"id": 23, "key": "pike", "nameText": 53, "icon": 374, "group": "arms"},
+    {"id": 24, "key": "bow", "nameText": 54, "icon": 375, "group": "arms"},
+    {"id": 25, "key": "crossbow", "nameText": 55, "icon": 376, "group": "arms"},
+    {"id": 26, "key": "horse", "nameText": 56, "icon": 377, "group": "arms"},
+    {"id": 27, "key": "fish", "nameText": 57, "icon": 378, "group": "food"}
+  ]
+}

@@ -2,6 +2,8 @@
 
 #include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/data/ware_types.hpp>
 
 #include <array>
 #include <cstddef>
@@ -28,6 +30,12 @@ namespace kr::data {
     // record has frames, by HouseAction name in snake_case ("flag3", "work1", "smoke", "fire8"), each once.
     // `woodCost` and `stoneCost` (optional, both or neither, 0..255) are the build cost of a type that has no
     // houses.dat record (the marketplace); the other types take it from their record.
+    // `inputs` and `outputs` (optional, up to kHouseWareSlots each) are the ware keys (wares.json) the house
+    // consumes and produces, in houses.dat's slot order; `worker` (optional) is the unit key (units.json) of
+    // its worker. They are the same numbers houses.dat holds, written by key. `accepts` (optional) is a
+    // house that takes wares without a recipe: "any" (the store) or "arms" (the barracks, the arms group of
+    // wares.json); it is not a ware, so `inputs` holds only real wares. `overrides` (optional) lists the
+    // houses.dat values KaM Remake patches in code: "resProduction" and "workerRest".
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -49,6 +57,15 @@ namespace kr::data {
         std::uint8_t stone = 0;
     };
 
+    // Wares a house takes without listing them in `inputs`.
+    enum class HouseAccepts : std::uint8_t { None, Any, Arms };
+
+    // houses.dat values KaM Remake replaces in code; nullopt keeps the record's value.
+    struct HouseDatOverrides {
+        std::optional<std::int8_t> resProduction;
+        std::optional<std::int16_t> workerRest;
+    };
+
     struct HouseTypeDefinition {
         std::uint8_t id = 0;       // index into HouseTypeTable::types
         std::string key;           // snake_case, e.g. "swine_farm"
@@ -57,6 +74,11 @@ namespace kr::data {
         MineKind mine = MineKind::None;
         std::uint32_t hiddenActions = 0;                   // bit 1 << HouseAction
         std::optional<HouseBuildCost> cost = std::nullopt; // only for a type without a houses.dat record
+        std::vector<std::string> inputs{};                 // ware keys, houses.dat slot order
+        std::vector<std::string> outputs{};                // ware keys, houses.dat slot order
+        std::string worker{};                              // unit key; empty: the house has no worker
+        HouseAccepts accepts = HouseAccepts::None;
+        HouseDatOverrides overrides{};
 
         [[nodiscard]] bool hides(HouseAction action) const noexcept {
             return (hiddenActions >> static_cast<std::uint32_t>(action) & 1U) != 0;
@@ -89,6 +111,11 @@ namespace kr::data {
 
     // Reads `path` from disk and parses it; the error's `file` is set to the path.
     [[nodiscard]] HouseTypesResult readHouseTypes(const std::filesystem::path& path);
+
+    // Checks the keys the types hold against other files: every ware of `inputs` and `outputs` is in `wares`
+    // and every `worker` is a citizen type of `units`. Returns the first problem, empty when there is none.
+    [[nodiscard]] std::string checkHouseReferences(const HouseTypeTable& table, const WareTable& wares,
+                                                   const UnitTypeTable& units);
 
     struct HouseMaxHealthResult {
         std::vector<std::int32_t> maxHealth; // indexed by house type id; meaningful only when ok()

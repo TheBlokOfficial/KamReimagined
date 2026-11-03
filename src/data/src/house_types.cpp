@@ -128,18 +128,112 @@ namespace kr::data {
             return true;
         }
 
+        // Ware keys of a house slot list; whether they name wares is checked against wares.json later.
+        bool readWareKeys(const JsonValue& entry, std::string_view member, std::vector<std::string>& keys,
+                          JsonError& error) {
+            const JsonValue value = entry.find(member);
+            if (!value.valid()) {
+                return true; // optional, default none
+            }
+            std::vector<JsonValue> elements;
+            if (!readArray(value, inQuotes(member), elements, error)) {
+                return false;
+            }
+            if (elements.size() > kHouseWareSlots) {
+                error = value.error(inQuotes(member) + " has more than " + std::to_string(kHouseWareSlots) +
+                                    " wares");
+                return false;
+            }
+            for (const JsonValue& element : elements) {
+                std::string_view name;
+                if (!readString(element, "a ware key", name, error)) {
+                    return false;
+                }
+                if (std::ranges::find(keys, name) != keys.end()) {
+                    error = element.error("ware '" + std::string(name) + "' is listed twice in " +
+                                          inQuotes(member));
+                    return false;
+                }
+                keys.emplace_back(name);
+            }
+            return true;
+        }
+
+        bool readWorker(const JsonValue& entry, std::string& worker, JsonError& error) {
+            const JsonValue value = entry.find("worker");
+            if (!value.valid()) {
+                return true; // optional, default none
+            }
+            std::string_view name;
+            if (!readString(value, "'worker'", name, error)) {
+                return false;
+            }
+            worker = name;
+            return true;
+        }
+
+        bool readAccepts(const JsonValue& entry, HouseAccepts& accepts, JsonError& error) {
+            const JsonValue value = entry.find("accepts");
+            if (!value.valid()) {
+                return true; // optional, default None
+            }
+            std::string_view name;
+            if (!readString(value, "'accepts'", name, error)) {
+                return false;
+            }
+            if (name == "any") {
+                accepts = HouseAccepts::Any;
+            } else if (name == "arms") {
+                accepts = HouseAccepts::Arms;
+            } else {
+                error = value.error("'accepts' must be \"any\" or \"arms\"");
+                return false;
+            }
+            return true;
+        }
+
+        bool readOverrides(const JsonValue& entry, HouseDatOverrides& overrides, JsonError& error) {
+            const JsonValue value = entry.find("overrides");
+            if (!value.valid()) {
+                return true; // optional, default none
+            }
+            if (!expectObject(value, "'overrides'", error) ||
+                !checkKeys(value, {"resProduction", "workerRest"}, error)) {
+                return false;
+            }
+            if (const JsonValue production = value.find("resProduction"); production.valid()) {
+                std::int8_t amount = 0;
+                if (!readInteger(production, "'resProduction'", amount, error, std::int8_t{1})) {
+                    return false;
+                }
+                overrides.resProduction = amount;
+            }
+            if (const JsonValue rest = value.find("workerRest"); rest.valid()) {
+                std::int16_t ticks = 0;
+                if (!readInteger(rest, "'workerRest'", ticks, error, std::int16_t{0})) {
+                    return false;
+                }
+                overrides.workerRest = ticks;
+            }
+            return true;
+        }
+
         bool readType(const JsonValue& entry, HouseTypeDefinition& type, JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a house type", error) ||
-                !checkKeys(
-                    entry,
-                    {"id", "key", "scriptId", "plan", "mine", "hiddenActions", "woodCost", "stoneCost"},
-                    error) ||
+                !checkKeys(entry,
+                           {"id", "key", "scriptId", "plan", "mine", "hiddenActions", "woodCost", "stoneCost",
+                            "inputs", "outputs", "worker", "accepts", "overrides"},
+                           error) ||
                 !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readIntegerMember(entry, "scriptId", type.scriptId, error, std::uint8_t{0},
                                    static_cast<std::uint8_t>(kHouseScriptIdCount - 1)) ||
                 !readPlan(entry, type.plan, error) || !readMine(entry, type.mine, error) ||
-                !readHiddenActions(entry, type.hiddenActions, error) || !readCost(entry, type.cost, error)) {
+                !readHiddenActions(entry, type.hiddenActions, error) || !readCost(entry, type.cost, error) ||
+                !readWareKeys(entry, "inputs", type.inputs, error) ||
+                !readWareKeys(entry, "outputs", type.outputs, error) ||
+                !readWorker(entry, type.worker, error) || !readAccepts(entry, type.accepts, error) ||
+                !readOverrides(entry, type.overrides, error)) {
                 return false;
             }
             if (type.scriptId == kHouseScriptIdUnused) {
@@ -247,6 +341,28 @@ namespace kr::data {
             return failure(std::move(error));
         }
         return result;
+    }
+
+    std::string checkHouseReferences(const HouseTypeTable& table, const WareTable& wares,
+                                     const UnitTypeTable& units) {
+        for (const HouseTypeDefinition& type : table.types) {
+            for (const auto* list : {&type.inputs, &type.outputs}) {
+                for (const std::string& ware : *list) {
+                    if (!wares.idOfKey(ware)) {
+                        return "house '" + type.key + "' uses unknown ware '" + ware + "'";
+                    }
+                }
+            }
+            if (type.worker.empty()) {
+                continue;
+            }
+            const auto unit = std::ranges::find(units.types, type.worker, &UnitTypeDefinition::key);
+            if (unit == units.types.end() || unit->kind != UnitKind::Citizen) {
+                return "house '" + type.key + "' has worker '" + type.worker +
+                       "', which is not a citizen type";
+            }
+        }
+        return {};
     }
 
     HouseMaxHealthResult houseMaxHealthTable(const HouseTypeTable& table, const HouseDatFile& file,
