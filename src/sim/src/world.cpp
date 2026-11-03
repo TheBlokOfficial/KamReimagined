@@ -44,9 +44,12 @@ namespace kr::sim {
         }
 
         // The invariants insertBuiltHouse keeps, for a loaded world: known types, owners below kMaxPlayers,
-        // and House locks on exactly the plan tiles of the houses.
+        // and House locks on exactly the plan tiles of the houses. Wares and demand only in the slots the
+        // type has, stock only in a house that accepts wares without a recipe, a worker only in a type with
+        // one (the worker itself is checked once the units are loaded).
         bool housesMatchTerrain(const Terrain& terrain, const Pool<House>& houses,
-                                const data::HouseTypeTable& types) {
+                                const data::HouseTypeTable& types,
+                                std::span<const data::HouseEconomy> economy) {
             bool valid = true;
             std::vector<std::uint8_t> planned(terrain.locks().size(), 0);
             houses.forEach([&](EntityId<House>, const House& house) {
@@ -54,6 +57,18 @@ namespace kr::sim {
                     valid = false;
                     return;
                 }
+                const data::HouseEconomy* row = house.type < economy.size() ? &economy[house.type] : nullptr;
+                const std::size_t inputs = row != nullptr ? row->inputs.size() : 0;
+                const std::size_t outputs = row != nullptr ? row->outputs.size() : 0;
+                for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
+                    valid =
+                        valid && (slot < inputs || (house.wareIn[slot] == 0 && house.openDemand[slot] == 0 &&
+                                                    house.inTransitDemand[slot] == 0));
+                    valid = valid && (slot < outputs || house.wareOut[slot] == 0);
+                }
+                valid = valid && (types.types[house.type].accepts != data::HouseAccepts::None ||
+                                  std::ranges::all_of(house.stock, [](std::uint16_t n) { return n == 0; }));
+                valid = valid && (house.worker.empty() || (row != nullptr && row->worker.has_value()));
                 forEachPlanTile(
                     terrain, types.types[house.type].plan, house.x, house.y,
                     [&](std::int32_t x, std::int32_t y) { planned[terrain.tileIndex(x, y)] = 1; });
@@ -171,10 +186,12 @@ namespace kr::sim {
     }
 
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
-                 PassabilityRules passabilityRules, TreeRules treeRules)
+                 PassabilityRules passabilityRules, TreeRules treeRules,
+                 std::vector<data::HouseEconomy> houseEconomy)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)),
-          m_treeRules(treeRules), m_seed(seed), m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
+          m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)), m_seed(seed),
+          m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
         deriveTrees();
         rebuildCaches();
     }
@@ -586,7 +603,8 @@ namespace kr::sim {
         Pool<House>::visit(ar, self.m_houses);
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
-                ar.check(housesMatchTerrain(self.m_terrain, self.m_houses, self.m_houseTypes));
+                ar.check(housesMatchTerrain(self.m_terrain, self.m_houses, self.m_houseTypes,
+                                            self.m_houseEconomy));
             }
         }
         if (!ar.ok()) {
@@ -610,6 +628,17 @@ namespace kr::sim {
                     ar.check(order == nullptr || order->houseAttackTick <= self.m_tick);
                     ar.check(unit.lastShotTick <= self.m_tick);
                 });
+                // A house's worker is a living unit of its owner and of its type's worker type (H3);
+                // housesMatchTerrain already found the type to have one.
+                self.m_houses.forEach([&ar, &self](EntityId<House>, const House& house) {
+                    if (house.worker.empty()) {
+                        return;
+                    }
+                    const Unit* worker = self.m_units.get(house.worker);
+                    ar.check(self.m_units.isAlive(house.worker) && worker->owner == house.owner &&
+                             static_cast<std::size_t>(worker->type) ==
+                                 *self.m_houseEconomy[house.type].worker);
+                });
             }
         }
         if (!ar.ok()) {
@@ -628,7 +657,7 @@ namespace kr::sim {
         if constexpr (Ar::kLoading) {
             // The seed and the movement mode are read with the rest of the state.
             World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
-                         self.m_passabilityRules, self.m_treeRules);
+                         self.m_passabilityRules, self.m_treeRules, self.m_houseEconomy);
             visitFields(ar, loaded);
             if (ar.ok()) {
                 loaded.rebuildCaches();

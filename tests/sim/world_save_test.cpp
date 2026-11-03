@@ -1,3 +1,4 @@
+#include <kr/core/archive.hpp>
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
@@ -205,6 +206,7 @@ namespace {
         SaveVersion{19, 0xE744'BDCA'38E7'D69DULL}, // WalkAction route mode (ADR-0015 pkt 11)
         SaveVersion{20, 0xDB3D'BCBC'9F46'3614ULL}, // tree ages (economy-g1-production.md T9)
         SaveVersion{21, 0xA556'5423'8F51'7AC5ULL}, // falling trees (economy-g1-production.md T6)
+        SaveVersion{22, 0x7A07'5D92'1E2A'48FFULL}, // house economy state (economy-g1-production.md H1-H7)
     };
 }
 
@@ -389,6 +391,50 @@ TEST_CASE("A house's damage is saved, loaded and hashed", "[sim][save]") {
     REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(damaged), loaded) == ReadError::None);
     CHECK(loaded.houses().get(house)->damage == 3);
     CHECK(stateHash(loaded) == stateHash(damaged));
+}
+
+TEST_CASE("A house's economy fields are saved, loaded and range-checked (economy-g1-production H1-H7)",
+          "[sim][save]") {
+    using kr::sim::House;
+    using kr::sim::HouseWorkState;
+    World world = makeWorld();
+    const EntityId<House> id = world.insertBuiltHouse(0, 0, 14, 14);
+    REQUIRE_FALSE(id.empty());
+    const House& inserted = *world.houses().get(id);
+    CHECK(inserted.unstaffedTicks == kr::sim::kHouseUnstaffedTicks);
+    CHECK(inserted.workState == HouseWorkState::Empty);
+    CHECK(inserted.worker.empty());
+
+    House house{.type = 2, .owner = 1, .x = 3, .y = 4, .damage = 5};
+    house.wareIn = {1, 2, 3, 4};
+    house.wareOut = {5, 6, 7, 8};
+    house.openDemand = {1, 0, 2, 0};
+    house.inTransitDemand = {0, 3, 0, 4};
+    house.stock[0] = 9;
+    house.stock[kr::sim::kWareCount - 1] = 300;
+    house.worker = {.slot = 7, .generation = 2};
+    house.workState = HouseWorkState::Work;
+    house.unstaffedTicks = 17;
+    house.exhausted = true;
+    const auto load = [](const House& saved, House& loaded) {
+        kr::core::BinaryWriter writer;
+        kr::core::SaveArchive save(writer);
+        House::visit(save, saved);
+        kr::core::BinaryReader reader(writer.buffer());
+        kr::core::LoadArchive archive(reader);
+        House::visit(archive, loaded);
+        return reader.error();
+    };
+    House loaded;
+    REQUIRE(load(house, loaded) == ReadError::None);
+    CHECK(loaded == house);
+
+    House badState = house;
+    badState.workState = static_cast<HouseWorkState>(3);
+    CHECK(load(badState, loaded) == ReadError::InvalidValue);
+    House badCounter = house;
+    badCounter.unstaffedTicks = kr::sim::kHouseUnstaffedTicks + 1;
+    CHECK(load(badCounter, loaded) == ReadError::InvalidValue);
 }
 
 TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {

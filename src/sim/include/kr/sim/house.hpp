@@ -1,16 +1,33 @@
 #pragma once
 
+#include <kr/data/house_dat.hpp>
+#include <kr/sim/entity_id.hpp>
+
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace kr::sim {
 
+    struct Unit;
+
     // KaM Remake MAX_HANDS: players 0..26 can own anything.
     inline constexpr std::uint8_t kMaxPlayers = 27;
+    // The wares of wares.json (KaM Remake wtTrunk..wtFish); loadSimData rejects a file with another count, so
+    // a ware id indexes House::stock.
+    inline constexpr std::size_t kWareCount = 28;
+    // Ticks between two "house unstaffed" reports, the counter's value on insertion (economy-g1-production.md
+    // H5).
+    inline constexpr std::uint16_t kHouseUnstaffedTicks = 2400;
+
+    // KaM Remake hstEmpty/Idle/Work (economy-g1-production.md H4): Work is the only state that smokes.
+    enum class HouseWorkState : std::uint8_t { Empty, Idle, Work };
 
     // A finished house (ADR-0007 point 2). `type` is the id of data::HouseTypeDefinition. (x, y) is KaM
     // Remake's house position in 0-based tiles: plan tile [kHousePlanPositionRow][kHousePlanPositionColumn]
-    // (data/house_types.hpp); footprint and entrance follow from the type's plan. Workers and wares join
-    // later.
+    // (data/house_types.hpp); footprint and entrance follow from the type's plan. The economy fields follow
+    // economy-g1-production.md H1-H6; which ware a slot holds is the type's data (data::HouseEconomy inputs
+    // and outputs), so only the counts are state.
     struct House {
         std::uint8_t type = 0;
         std::uint8_t owner = 0; // player index, below kMaxPlayers
@@ -19,10 +36,22 @@ namespace kr::sim {
         // Hit points lost (ADR-0011 pkt 8, 13); the type's maxHealth is data, so destruction is not checked
         // here.
         std::int32_t damage = 0;
+        std::array<std::uint16_t, data::kHouseWareSlots> wareIn{};  // per input slot
+        std::array<std::uint16_t, data::kHouseWareSlots> wareOut{}; // per output slot
+        // Per input slot, the demand logistics has not matched yet and the deliveries on their way (H2).
+        std::array<std::uint8_t, data::kHouseWareSlots> openDemand{};
+        std::array<std::uint8_t, data::kHouseWareSlots> inTransitDemand{};
+        // By ware id; only a house that accepts wares without a recipe (store, barracks) holds any.
+        std::array<std::uint16_t, kWareCount> stock{};
+        EntityId<Unit> worker{}; // empty: none; set from the reservation on (H3, H5)
+        HouseWorkState workState = HouseWorkState::Empty;
+        std::uint16_t unstaffedTicks = kHouseUnstaffedTicks; // ticks left to the next report (H5)
+        bool exhausted = false;                              // "no trees" reported once (H6)
 
         friend bool operator==(const House&, const House&) = default;
 
-        // Archive description (core/archive.hpp). Type, owner and tile locks are checked by World.
+        // Archive description (core/archive.hpp). Type, owner, tile locks, slots, stock and worker are
+        // checked by World.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.type);
             ar.value(self.owner);
@@ -30,6 +59,21 @@ namespace kr::sim {
             ar.value(self.y);
             ar.value(self.damage);
             ar.check(self.damage >= 0);
+            for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
+                ar.value(self.wareIn[slot]);
+                ar.value(self.wareOut[slot]);
+                ar.value(self.openDemand[slot]);
+                ar.value(self.inTransitDemand[slot]);
+            }
+            for (auto& count : self.stock) {
+                ar.value(count);
+            }
+            EntityId<Unit>::visit(ar, self.worker);
+            ar.value(self.workState);
+            ar.check(self.workState <= HouseWorkState::Work);
+            ar.value(self.unstaffedTicks);
+            ar.check(self.unstaffedTicks <= kHouseUnstaffedTicks);
+            ar.value(self.exhausted);
         }
     };
 

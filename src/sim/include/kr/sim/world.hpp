@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/house_types.hpp>
+#include <kr/data/work_plans.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/direction.hpp>
@@ -63,8 +64,11 @@ namespace kr::sim {
         // `seed` is the match seed of every random stream (ADR-0002 point 5); it is state, saved and hashed.
         // It has no default, so no caller plays every match with the same seed by omission. `treeRules`
         // (definitions) turn the tree objects of `terrain` into trees, aged by their stage (T8).
+        // `houseEconomy` (definitions, by house type id) holds the slots, worker and work plan of each type;
+        // a type past its end has no slots and no worker.
         World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
-              UnitDefinitions units = {}, PassabilityRules passabilityRules = {}, TreeRules treeRules = {});
+              UnitDefinitions units = {}, PassabilityRules passabilityRules = {}, TreeRules treeRules = {},
+              std::vector<data::HouseEconomy> houseEconomy = {});
 
         // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
         // enqueued this way is rejected.
@@ -123,13 +127,17 @@ namespace kr::sim {
         // The only way a finished house enters the world (ADR-0007 point 2): locks its plan tiles inside the
         // map as House and adds it, keeping "tile locked House <=> a house covers it". Does not check the
         // place, change heights or overlays: callers (mission import, later construction) do. Returns the
-        // empty id for an unknown type or a full pool, and then changes nothing.
+        // empty id for an unknown type or a full pool, and then changes nothing. The house starts finished
+        // and empty: no wares, demand or worker, the unstaffed counter at kHouseUnstaffedTicks (H5).
         EntityId<House> insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
                                          std::int32_t y);
 
         [[nodiscard]] const UnitDefinitions& unitDefinitions() const noexcept { return m_unitDefinitions; }
         [[nodiscard]] const PassabilityRules& passabilityRules() const noexcept { return m_passabilityRules; }
         [[nodiscard]] const TreeRules& treeRules() const noexcept { return m_treeRules; }
+        [[nodiscard]] const std::vector<data::HouseEconomy>& houseEconomy() const noexcept {
+            return m_houseEconomy;
+        }
         // Iterated by slot, like houses().
         [[nodiscard]] const Pool<Unit>& units() const noexcept { return m_units; }
         [[nodiscard]] const Pool<Group>& groups() const noexcept { return m_groups; }
@@ -583,6 +591,7 @@ namespace kr::sim {
         UnitDefinitions m_unitDefinitions;
         PassabilityRules m_passabilityRules;
         TreeRules m_treeRules;
+        std::vector<data::HouseEconomy> m_houseEconomy;
 
         Pool<House> m_houses{kMaxHouses};
         Pool<Unit> m_units{kMaxUnits};

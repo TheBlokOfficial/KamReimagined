@@ -2,6 +2,7 @@
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/game/world_assembly.hpp>
+#include <kr/sim/house.hpp>
 #include <kr/sim/passability.hpp>
 
 #include <cstdio>
@@ -112,6 +113,12 @@ namespace kr::game {
             return out;
         }
         data.wares = std::move(wares.table);
+        if (data.wares.types.size() != sim::kWareCount) {
+            out.error = "cannot load '" + waresPath.string() + "': expected " +
+                        std::to_string(sim::kWareCount) + " wares (sim::kWareCount), found " +
+                        std::to_string(data.wares.types.size());
+            return out;
+        }
         if (const std::string problem = data::checkHouseReferences(data.houseTypes, data.wares, types.table);
             !problem.empty()) {
             out.error = "cannot load '" + houseTypesPath.string() + "': " + problem;
@@ -210,7 +217,8 @@ namespace kr::game {
 
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
         sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
-                         sim::PassabilityRules(data.terrainKinds, data.mapElements), data.treeRules);
+                         sim::PassabilityRules(data.terrainKinds, data.mapElements), data.treeRules,
+                         data.houseEconomy);
         const PopulateFailures failures = populateWorld(world, map, ids);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
