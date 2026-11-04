@@ -25,6 +25,8 @@ using kr::sim::EntityId;
 using kr::sim::House;
 using kr::sim::NoTask;
 using kr::sim::Terrain;
+using kr::sim::TileOverlay;
+using kr::sim::TilePos;
 using kr::sim::Unit;
 using kr::sim::World;
 
@@ -39,8 +41,10 @@ namespace {
         EntityId<House> bakery; // makes flour
     };
 
-    // Position (x, y) covers x-2..x, y-2..y. Type 0 is a store, 1 takes grain, 2 makes flour.
-    World makeWorld() {
+    // Position (x, y) covers x-2..x, y-2..y. Type 0 is a store, 1 takes grain, 2 makes flour. With `roads`
+    // a road joins the doors of stockedHouses() (y = 7, then x = 21 round the store, then y = 21) and
+    // routes have costs, so the logistics pass finds pairs.
+    World makeWorld(bool roads = false) {
         kr::data::HouseTypeTable types;
         kr::data::HousePlan plan{};
         for (std::size_t row = 1; row < 4; ++row) {
@@ -68,12 +72,23 @@ namespace {
         unit.key = "serf";
         definitions.types.types.push_back(unit);
         definitions.stats.resize(2);
+        Terrain terrain(24, 24);
+        if (roads) {
+            definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
+            for (std::int32_t i = 5; i <= 21; ++i) {
+                terrain.setTileOverlay(i, 7, TileOverlay::Road);
+                terrain.setTileOverlay(21, i, TileOverlay::Road);
+            }
+            for (std::int32_t x = 19; x <= 20; ++x) {
+                terrain.setTileOverlay(x, 21, TileOverlay::Road);
+            }
+        }
         const auto kinds =
             kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
         REQUIRE(kinds.ok());
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
-        return World(Terrain(24, 24), 5, std::move(types), std::move(definitions), {kinds.table, objects}, {},
-                     std::move(economy));
+        return World(std::move(terrain), 5, std::move(types), std::move(definitions), {kinds.table, objects},
+                     {}, std::move(economy));
     }
 
     // Two grain in the store and two flour in the bakery's output.
@@ -122,6 +137,17 @@ namespace {
         const_cast<Delivery&>(*world.deliveries().get(carried.delivery)).carrier = carried.carrier;
         editUnit(world, carried.carrier).task = DeliverTask{.delivery = carried.delivery};
         return carried;
+    }
+
+    // The records whose carrier holds the DeliverTask of that record.
+    std::size_t carriedCount(const World& world) {
+        std::size_t count = 0;
+        world.deliveries().forEachAlive([&](EntityId<Delivery> id, const Delivery& d) {
+            const Unit* carrier = world.units().get(d.carrier);
+            const auto* task = carrier == nullptr ? nullptr : std::get_if<DeliverTask>(&carrier->task);
+            count += task != nullptr && task->delivery == id ? 1 : 0;
+        });
+        return count;
     }
 
 }
@@ -239,4 +265,63 @@ TEST_CASE("A dying carrier or a destroyed source ends the delivery before pickup
     CHECK(world.deliveries().size() == 0);
     CHECK(std::holds_alternative<NoTask>(world.units().get(freed.carrier)->task));
     CHECK(*world.houses().get(houses.mill) == mill);
+}
+
+TEST_CASE("The logistics pass run every tick gives the state of the pass run only after a change (L14)",
+          "[sim][economy][logistics]") {
+    // economy-g1-logistics.md §11: a pass with nothing changed is a no-op, so no tick's hash differs.
+    World dirtyOnly = makeWorld(true);
+    World everyTick = makeWorld(true);
+    everyTick.setLogisticsEveryTick(true);
+    Houses houses;
+    for (World* world : {&dirtyOnly, &everyTick}) {
+        houses = stockedHouses(*world);
+        // On the road and off it; 4 possible deliveries for 2 carriers, so each carrier picks its own.
+        world->insertUnit(kSerf, 0, {.x = 10, .y = 7}, kr::sim::Direction::S, 0);
+        world->insertUnit(kSerf, 0, {.x = 2, .y = 15}, kr::sim::Direction::S, 0);
+    }
+    for (std::int32_t i = 5; i <= 21; ++i) {
+        CHECK(dirtyOnly.passability().passable(i, 7, kr::sim::Passability::Walk));
+        CHECK(dirtyOnly.passability().passable(21, i, kr::sim::Passability::Walk));
+    }
+    const TilePos storeDoor{.x = 19, .y = 21};
+    REQUIRE(dirtyOnly.roadConnected(storeDoor, {.x = 5, .y = 7}));
+    REQUIRE(dirtyOnly.roadConnected(storeDoor, {.x = 11, .y = 7}));
+
+    for (std::uint32_t tick = 1; tick <= 40; ++tick) {
+        if (tick == 10) { // a later change: a third carrier takes one of the two deliveries left
+            for (World* world : {&dirtyOnly, &everyTick}) {
+                world->insertUnit(kSerf, 0, {.x = 14, .y = 10}, kr::sim::Direction::S, 0);
+            }
+        }
+        dirtyOnly.tick();
+        everyTick.tick();
+        INFO("tick " << tick);
+        REQUIRE(stateHash(everyTick) == stateHash(dirtyOnly));
+    }
+    CHECK(carriedCount(everyTick) == 3);
+    CHECK(records(everyTick).size() == 3);
+    CHECK(everyTick.offeredWares(houses.store, kGrain) + everyTick.offeredWares(houses.bakery, kFlour) == 1);
+}
+
+TEST_CASE("A world saved after the pass assigned its carriers loads with the same hash (L21)",
+          "[sim][economy][logistics][save]") {
+    World original = makeWorld(true);
+    static_cast<void>(stockedHouses(original));
+    // 5 carriers for 4 possible deliveries: the pass assigns one per round.
+    for (std::int32_t x = 8; x <= 16; x += 2) {
+        REQUIRE_FALSE(original.insertUnit(kSerf, 0, {.x = x, .y = 10}, kr::sim::Direction::S, 0).empty());
+    }
+    original.tick();
+    REQUIRE(carriedCount(original) == 4);
+    REQUIRE(records(original).size() == 4);
+
+    World loaded = makeWorld(true);
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(original), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(records(loaded) == records(original));
+    CHECK(carriedCount(loaded) == 4);
+    original.tick();
+    loaded.tick();
+    CHECK(stateHash(loaded) == stateHash(original));
 }

@@ -93,10 +93,6 @@ namespace kr::sim {
         const auto doorOf = [this](const House& house) {
             return TilePos{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
         };
-        // As world.cpp's isStore: a store's stock is its offer and its demand is any ware (L4, L6).
-        const auto isStoreType = [this](const House& house) {
-            return m_houseTypes.types[house.type].accepts == data::HouseAccepts::Any;
-        };
         const auto wareInOf = [this](const House& house, std::uint8_t ware) -> std::int32_t {
             const std::size_t slot = house.type < m_houseEconomy.size()
                                          ? slotOf(m_houseEconomy[house.type].inputs, ware)
@@ -154,7 +150,7 @@ namespace kr::sim {
                 if (source.owner != owner || walkArea(from) == kNoArea) {
                     return;
                 }
-                const bool storeSource = isStoreType(source);
+                const bool storeSource = isStore(m_houseTypes, source);
                 for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
                     std::int32_t remaining = offeredWares(sourceId, ware);
                     if (remaining == 0) {
@@ -162,7 +158,7 @@ namespace kr::sim {
                     }
                     m_houses.forEachAlive([&](EntityId<House> targetId, const House& target) {
                         const TilePos to = doorOf(target);
-                        const bool storeTarget = isStoreType(target);
+                        const bool storeTarget = isStore(m_houseTypes, target);
                         const std::uint16_t demand = openDemand(targetId, ware);
                         if (target.owner != owner || targetId == sourceId || demand == 0 ||
                             (storeSource && storeTarget) || !roadConnected(from, to)) {

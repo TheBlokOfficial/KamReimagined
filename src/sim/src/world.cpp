@@ -93,11 +93,6 @@ namespace kr::sim {
         // L5: Z, the pieces of an input a house wants in stock, queued and on their way together.
         constexpr std::int32_t kInputDemandCap = 5;
 
-        // A store's stock is its offer and its demand is any ware (L4, L6).
-        [[nodiscard]] bool isStore(const data::HouseTypeTable& types, const House& house) noexcept {
-            return types.types[house.type].accepts == data::HouseAccepts::Any;
-        }
-
         // The input (or output) slot of `ware` in houses of `type`; kHouseWareSlots when none holds it.
         [[nodiscard]] std::size_t wareSlot(std::span<const data::HouseEconomy> economy, std::uint8_t type,
                                            bool input, std::uint8_t ware) noexcept {
