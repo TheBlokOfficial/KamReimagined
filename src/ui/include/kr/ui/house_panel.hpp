@@ -4,14 +4,38 @@
 #include <kr/data/localized_texts.hpp>
 #include <kr/ui/widgets.hpp>
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace kr::ui {
 
     // The house page of the side panel (docs/research/kam-remake/combat-ui-hp-owner.md 2-3): the house name,
     // the owner's flag with the "Owner" hint and the health bar. Like the group page it knows only a model;
     // `game` fills it from the world.
+
+    // One line of the ordinary page, from the top: a caption ("Needs:") or a ware row. Icons are GUI sprite
+    // numbers (GUI.rxx).
+    struct HouseLine {
+        bool caption = false;
+        std::string text;       // the caption, or the ware's name (also the row's hint)
+        std::int32_t icon = 0;  // a row: the ware's icon, drawn `count` times
+        std::int32_t count = 0; // a row: wares held, at most kHouseLineMaxCount icons
+    };
+
+    // One cell of the store page.
+    struct StoreCell {
+        std::int32_t icon = 0;
+        std::string counter; // '-', the number, or n/1000 and 'k'
+        std::string hint;    // "N Title", empty at 0
+    };
+
+    inline constexpr std::int32_t kHouseLineMaxCount = 5; // MAX_WARES_IN_HOUSE
+    inline constexpr std::size_t kHouseLineSlots = 10;    // two captions and two times kHouseWareSlots rows
+    inline constexpr std::size_t kStoreCellCount = 28;
 
     // What the page shows. The strings are final: `ui` does not resolve them.
     struct HousePanelModel {
@@ -20,6 +44,10 @@ namespace kr::ui {
         std::string ownerName;               // goes into the flag's hint
         float health = 0.0F;                 // 0..1 of the house's full health
         std::string healthCaption;           // "cur/max" over the bar
+        std::int32_t workerIcon = 0;         // GUI sprite of the worker's type; 0: the type has no worker
+        bool hasWorker = false;              // inside or away: the icon is grey without one
+        std::vector<HouseLine> lines;        // at most kHouseLineSlots
+        std::vector<StoreCell> store;        // kStoreCellCount cells; not empty: the page is a store's
     };
 
     // The controls of the page in a UiTree. Holds only control ids, so the tree may be moved.
@@ -47,6 +75,23 @@ namespace kr::ui {
         ControlId m_flag = kNoControl;
         ControlId m_name = kNoControl;
         ControlId m_bar = kNoControl;
+        ControlId m_worker = kNoControl;
+        struct Line;
+        static void applyLine(UiTree& tree, const Line& line, const HouseLine& data, int index);
+        struct Line {
+            ControlId panel = kNoControl;
+            ControlId bevel = kNoControl;
+            ControlId label = kNoControl;
+            std::array<ControlId, kHouseLineMaxCount> icons{};
+        };
+        struct Cell {
+            ControlId panel = kNoControl;
+            ControlId bevel = kNoControl;
+            ControlId image = kNoControl;
+            ControlId label = kNoControl;
+        };
+        std::array<Line, kHouseLineSlots> m_lines{};
+        std::array<Cell, kStoreCellCount> m_cells{};
     };
 
 }

@@ -3,13 +3,47 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace kr::game {
 
+    namespace {
+
+        constexpr std::uint32_t kNeedsText = 137;
+        constexpr std::uint32_t kDeliversText = 140;
+        constexpr std::int32_t kCitizenIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
+        constexpr std::uint32_t kStoreCounterKiloFrom = 10000;
+
+        // IntToKStr: the number below 10000, else thousands (cut, not rounded) and 'k'; '-' for none.
+        std::string storeCounter(std::uint32_t count) {
+            if (count == 0) {
+                return "-";
+            }
+            return count < kStoreCounterKiloFrom ? std::to_string(count) : std::to_string(count / 1000) + "k";
+        }
+
+        void addWareLines(ui::HousePanelModel& model, const std::vector<std::uint8_t>& wares,
+                          std::span<const std::uint16_t> counts, const data::WareTable& table,
+                          const data::LocalizedTexts& texts) {
+            for (std::size_t slot = 0; slot < wares.size() && slot < counts.size(); ++slot) {
+                if (wares[slot] >= table.types.size()) {
+                    continue;
+                }
+                const data::WareDefinition& ware = table.types[wares[slot]];
+                model.lines.push_back(
+                    {.text = texts.text(ware.nameText), .icon = ware.icon, .count = counts[slot]});
+            }
+        }
+
+    }
+
     std::optional<ui::HousePanelModel>
     housePanelModel(const sim::World& world, sim::EntityId<sim::House> house, std::uint8_t localHand,
-                    const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor) {
+                    const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,
+                    const data::WareTable& wares) {
         const sim::House* placed = world.houses().get(house);
         const auto& types = world.houseTypes().types;
         const auto& maxHealth = world.unitDefinitions().houseMaxHealth;
@@ -24,6 +58,39 @@ namespace kr::game {
         const std::int32_t current = std::max(max - placed->damage, 0);
         model.health = max > 0 ? static_cast<float>(current) / static_cast<float>(max) : 0.0F;
         model.healthCaption = std::to_string(current) + "/" + std::to_string(max);
+
+        if (types[placed->type].accepts == data::HouseAccepts::Any) {
+            // The grid follows the ware ids here, which is the order of Remake's STORE_RES_ORDER.
+            for (std::size_t ware = 0; ware < wares.types.size() && ware < placed->stock.size(); ++ware) {
+                const std::uint32_t count = placed->stock[ware];
+                const data::WareDefinition& definition = wares.types[ware];
+                model.store.push_back(
+                    {.icon = definition.icon,
+                     .counter = storeCounter(count),
+                     .hint = count == 0 ? std::string()
+                                        : std::to_string(count) + " " + texts.text(definition.nameText)});
+            }
+            return model;
+        }
+        const auto& economy = world.houseEconomy();
+        if (placed->type >= economy.size()) {
+            return model;
+        }
+        const data::HouseEconomy& plan = economy[placed->type];
+        if (plan.worker) {
+            model.workerIcon = kCitizenIconBase + *plan.worker;
+            model.hasWorker = !placed->worker.empty();
+        }
+        if (!plan.inputs.empty()) {
+            model.lines.push_back({.caption = true, .text = texts.text(kNeedsText)});
+            addWareLines(model, plan.inputs, placed->wareIn, wares, texts);
+        }
+        if (!plan.outputs.empty()) {
+            model.lines.push_back(
+                {.caption = true,
+                 .text = texts.text(kDeliversText) + "(x" + std::to_string(plan.resProduction) + "):"});
+            addWareLines(model, plan.outputs, placed->wareOut, wares, texts);
+        }
         return model;
     }
 

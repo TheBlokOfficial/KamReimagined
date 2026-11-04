@@ -143,7 +143,7 @@ namespace kr::game {
         std::optional<ui::HousePanelModel> houseModel;
         if (const sim::House* house = session.world().houses().get(m_house)) {
             houseModel = housePanelModel(session.world(), m_house, m_options.localHand, panel.texts(),
-                                         session.playerColor(house->owner));
+                                         session.playerColor(house->owner), m_options.wares);
         }
         panel.showHouse(houseModel ? &*houseModel : nullptr);
     }
