@@ -171,7 +171,12 @@ namespace kr::sim {
         // target's demand back to open (L5), and kills the record, freed at the end of the tick; false and
         // no change for a record that is not alive.
         EntityId<Delivery> openDelivery(EntityId<House> source, std::uint8_t ware, EntityId<House> target);
+        // Also frees the record's carrier: its DeliverTask becomes NoTask where it stands (L17).
         bool closeDelivery(EntityId<Delivery> id);
+        // L14: the logistics pass runs only after a change that can alter its result; on, it runs every
+        // tick, so a test can check the pass gives the same result either way. Not state: neither saved nor
+        // hashed, and kept by a load.
+        void setLogisticsEveryTick(bool on) noexcept { m_logisticsEveryTick = on; }
 
         // The only writers of the worker link (economy-g1-production.md W6), which keep house.worker == u
         // <=> u.home == house. assignWorker links a living, not dying unit without a home to a living house
@@ -429,6 +434,15 @@ namespace kr::sim {
         // L21: the living deliveries name houses of the pool, holding the ware at the source and the target,
         // and reservedOut, reserved and inTransitDemand are exactly what they reserve; for tick() and loads.
         [[nodiscard]] bool deliveriesMatchHouses() const;
+        // L21: the one way a carrier takes a record. Precondition: isFreeCarrier(carrier), a living carrier
+        // and a living record without one.
+        void assignCarrier(EntityId<Unit> carrier, EntityId<Delivery> delivery);
+        // L16: a living serf of a player, outside any group, without a task.
+        [[nodiscard]] bool isFreeCarrier(const Unit& unit) const noexcept;
+        // Closes the record of a carrier that dies or is removed, before its task is overwritten (L22).
+        void dropDelivery(const Unit& unit);
+        // L14: whether the logistics pass has to run in this tick.
+        [[nodiscard]] bool logisticsDue() const noexcept { return m_logisticsDirty || m_logisticsEveryTick; }
         // L5 with C = 0 and Z = 5, after every change of a house's inputs or open/in-transit demand; a
         // negative change cancels open demand only, never what is in transit.
         void updateInputDemand(House& house) noexcept;
@@ -696,6 +710,8 @@ namespace kr::sim {
         PassabilityRules m_passabilityRules;
         TreeRules m_treeRules;
         std::vector<data::HouseEconomy> m_houseEconomy;
+        // The type keyed `serf`, the only carrier (L16); none, no logistics.
+        std::optional<UnitType> m_serfType;
 
         Pool<House> m_houses{kMaxHouses};
         Pool<Unit> m_units{kMaxUnits};
@@ -717,6 +733,10 @@ namespace kr::sim {
         std::vector<WorldEvent> m_events; // of the current or last tick(); output, never saved or hashed
         // The unit updateUnits() is updating, empty outside it; never saved or hashed.
         EntityId<Unit> m_updating;
+        // L14: a change since the last logistics pass may give it a new result. A pass without an
+        // assignment changes no state, so neither is saved or hashed; a new or loaded world starts dirty.
+        bool m_logisticsDirty = true;
+        bool m_logisticsEveryTick = false;
 
         // Derived from the state above, never saved or hashed.
         PassabilityCache m_passability;

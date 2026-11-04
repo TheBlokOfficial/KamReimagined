@@ -13,15 +13,19 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <variant>
 #include <vector>
 
 // economy-g1-logistics.md L4, L5, L21: the reservations a delivery record stands for, in the save.
 
 using kr::core::ReadError;
+using kr::sim::DeliverTask;
 using kr::sim::Delivery;
 using kr::sim::EntityId;
 using kr::sim::House;
+using kr::sim::NoTask;
 using kr::sim::Terrain;
+using kr::sim::Unit;
 using kr::sim::World;
 
 namespace {
@@ -60,7 +64,10 @@ namespace {
         kr::data::UnitTypeDefinition unit;
         unit.key = "citizen";
         definitions.types.types.push_back(unit);
-        definitions.stats.resize(1);
+        unit.id = 1;
+        unit.key = "serf";
+        definitions.types.types.push_back(unit);
+        definitions.stats.resize(2);
         const auto kinds =
             kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
         REQUIRE(kinds.ok());
@@ -93,6 +100,28 @@ namespace {
 
     House& edit(World& world, EntityId<House> id) {
         return const_cast<House&>(*world.houses().get(id));
+    }
+
+    Unit& editUnit(World& world, EntityId<Unit> id) {
+        return const_cast<Unit&>(*world.units().get(id));
+    }
+
+    constexpr auto kSerf = static_cast<kr::sim::UnitType>(1);
+
+    // A serf on a free tile with the store->mill record assigned. The assignment pass is private; the test
+    // links both sides as World::assignCarrier does.
+    struct Carried {
+        EntityId<Delivery> delivery;
+        EntityId<Unit> carrier;
+    };
+    Carried carriedDelivery(World& world, const Houses& houses) {
+        const Carried carried{world.openDelivery(houses.store, kGrain, houses.mill),
+                              world.insertUnit(kSerf, 0, {.x = 2, .y = 15}, kr::sim::Direction::S, 0)};
+        REQUIRE_FALSE(carried.delivery.empty());
+        REQUIRE_FALSE(carried.carrier.empty());
+        const_cast<Delivery&>(*world.deliveries().get(carried.delivery)).carrier = carried.carrier;
+        editUnit(world, carried.carrier).task = DeliverTask{.delivery = carried.delivery};
+        return carried;
     }
 
 }
@@ -162,4 +191,52 @@ TEST_CASE("A save whose reservations disagree with its delivery records is rejec
         rejected([](World& w, const Houses& h) { edit(w, h.bakery).reservedOut[0] = 3; })); // over wareOut 2
     CHECK(rejected([](World& w, const Houses& h) { edit(w, h.bakery).reservedOut[0] = 0; }));
     CHECK(rejected([](World& w, const Houses& h) { edit(w, h.mill).inTransitDemand[0] = 2; }));
+}
+
+TEST_CASE(
+    "A carrier's delivery saves and loads, and a carrier link that does not point back is rejected (L21)",
+    "[sim][economy][save]") {
+    World original = makeWorld();
+    const Houses houses = stockedHouses(original);
+    const Carried carried = carriedDelivery(original, houses);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(original), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(records(loaded) == records(original));
+    CHECK(loaded.units().get(carried.carrier)->task == original.units().get(carried.carrier)->task);
+
+    const auto rejected = [](auto&& corrupt) {
+        World world = makeWorld();
+        const Houses stocked = stockedHouses(world);
+        corrupt(world, carriedDelivery(world, stocked));
+        World target = makeWorld();
+        const std::uint64_t before = stateHash(target);
+        const ReadError error = kr::sim::loadWorld(kr::sim::saveWorld(world), target);
+        return error == ReadError::InvalidValue && stateHash(target) == before;
+    };
+    // The record names the carrier, the carrier holds nothing; the carrier holds a record naming no one.
+    CHECK(rejected([](World& w, const Carried& c) { editUnit(w, c.carrier).task = NoTask{}; }));
+    CHECK(rejected([](World& w, const Carried& c) {
+        const_cast<Delivery&>(*w.deliveries().get(c.delivery)).carrier = {};
+    }));
+}
+
+TEST_CASE("A dying carrier or a destroyed source ends the delivery before pickup (L21, L22)",
+          "[sim][economy]") {
+    World world = makeWorld();
+    const Houses houses = stockedHouses(world);
+    const House store = *world.houses().get(houses.store);
+    const House mill = *world.houses().get(houses.mill);
+
+    const Carried dying = carriedDelivery(world, houses);
+    world.kill(dying.carrier, 1);
+    CHECK(world.deliveries().size() == 0);
+    CHECK(*world.houses().get(houses.store) == store);
+    CHECK(*world.houses().get(houses.mill) == mill);
+
+    const Carried freed = carriedDelivery(world, houses);
+    world.destroyHouse(houses.store, 1);
+    CHECK(world.deliveries().size() == 0);
+    CHECK(std::holds_alternative<NoTask>(world.units().get(freed.carrier)->task));
+    CHECK(*world.houses().get(houses.mill) == mill);
 }
