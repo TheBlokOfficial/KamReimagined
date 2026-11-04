@@ -124,17 +124,29 @@ namespace {
         }
     }
 
-    // Never ticked, so what it holds does not follow simulation behaviour: a tree, a house, a group with
-    // members and an order past the map edge, a unit and a hand controller.
-    // worldSchemaFingerprint() adds the unit variants and free slots itself.
+    // Never ticked, so what it holds does not follow simulation behaviour: a tree, a store and a house with
+    // an input, a delivery between them, a group with members and an order past the map edge, a unit and a
+    // hand controller. worldSchemaFingerprint() adds the unit variants and free slots itself.
     World schemaWorld() {
         Terrain terrain(16, 16);
         terrain.setTileObject(1, 10, 88);
         terrain.setTileObject(2, 10, 90);
-        World world = makeWorld(std::move(terrain));
+        kr::data::HouseTypeTable types = houseTypes();
+        types.types[0].accepts = kr::data::HouseAccepts::Any;
+        types.types.push_back(types.types[0]);
+        types.types[1].id = 1;
+        types.types[1].key = "mill";
+        types.types[1].accepts = kr::data::HouseAccepts::None;
+        std::vector<kr::data::HouseEconomy> economy(2);
+        economy[1].inputs = {0};
+        World world(std::move(terrain), kSeed, std::move(types), unitDefinitions(), passabilityRules(),
+                    treeRules(), std::move(economy));
         REQUIRE(world.fellTree({2, 10}));
         world.setHandController(1, kr::sim::HandController::Ai);
-        REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
+        const EntityId<kr::sim::House> store = world.insertBuiltHouse(0, 0, 14, 14);
+        const EntityId<kr::sim::House> mill = world.insertBuiltHouse(1, 0, 6, 6);
+        REQUIRE(world.addStoreWares(store, 0, 1));
+        REQUIRE_FALSE(world.openDelivery(store, 0, mill).empty());
         const std::vector<World::MemberPlacement> members{
             {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
         const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
@@ -214,6 +226,8 @@ namespace {
         SaveVersion{25, 0x522D'EBA7'A9AF'7292ULL}, // WorkTask (economy-g1-production.md C1, C2)
         SaveVersion{26, 0x4D35'2C3C'0FA9'3865ULL}, // WorkTask Field phase and plan (T1-T4)
         SaveVersion{27, 0x1187'497F'7C0E'1891ULL}, // WorkTask lostCycle (economy-g1-production.md C5)
+        // reservedOut, reserved, delivery pool (economy-g1-logistics.md L4, L21)
+        SaveVersion{28, 0xFCB4'F8E7'FDB6'C563ULL},
     };
 }
 

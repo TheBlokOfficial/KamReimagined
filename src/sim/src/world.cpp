@@ -1,3 +1,5 @@
+#include "ware_slot.hpp"
+
 #include <kr/core/archive.hpp>
 #include <kr/core/random.hpp>
 #include <kr/sim/placement.hpp>
@@ -49,8 +51,8 @@ namespace kr::sim {
 
         // The invariants insertBuiltHouse keeps, for a loaded world: known types, owners below kMaxPlayers,
         // and House locks on exactly the plan tiles of the houses. Wares and demand only in the slots the
-        // type has, stock only in a house that accepts wares without a recipe, a worker only in a type with
-        // one (the worker itself is checked once the units are loaded).
+        // type has, stock only in a house that accepts wares without a recipe, no more reserved than stored
+        // (L21), a worker only in a type with one (the worker itself is checked once the units are loaded).
         bool housesMatchTerrain(const Terrain& terrain, const Pool<House>& houses,
                                 const data::HouseTypeTable& types,
                                 std::span<const data::HouseEconomy> economy) {
@@ -68,10 +70,14 @@ namespace kr::sim {
                     valid =
                         valid && (slot < inputs || (house.wareIn[slot] == 0 && house.openDemand[slot] == 0 &&
                                                     house.inTransitDemand[slot] == 0));
-                    valid = valid && (slot < outputs || house.wareOut[slot] == 0);
+                    valid = valid && (slot < outputs || house.wareOut[slot] == 0) &&
+                            house.reservedOut[slot] <= house.wareOut[slot];
                 }
                 valid = valid && (types.types[house.type].accepts != data::HouseAccepts::None ||
                                   std::ranges::all_of(house.stock, [](std::uint16_t n) { return n == 0; }));
+                for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                    valid = valid && house.reserved[ware] <= house.stock[ware];
+                }
                 valid = valid && (house.worker.empty() || (row != nullptr && row->worker.has_value()));
                 forEachPlanTile(
                     terrain, types.types[house.type].plan, house.x, house.y,
@@ -82,6 +88,23 @@ namespace kr::sim {
                 valid = (locks[i] == static_cast<std::uint8_t>(TileLock::House)) == (planned[i] != 0);
             }
             return valid;
+        }
+
+        // L5: Z, the pieces of an input a house wants in stock, queued and on their way together.
+        constexpr std::int32_t kInputDemandCap = 5;
+
+        // A store's stock is its offer and its demand is any ware (L4, L6).
+        [[nodiscard]] bool isStore(const data::HouseTypeTable& types, const House& house) noexcept {
+            return types.types[house.type].accepts == data::HouseAccepts::Any;
+        }
+
+        // The input (or output) slot of `ware` in houses of `type`; kHouseWareSlots when none holds it.
+        [[nodiscard]] std::size_t wareSlot(std::span<const data::HouseEconomy> economy, std::uint8_t type,
+                                           bool input, std::uint8_t ware) noexcept {
+            if (type >= economy.size()) {
+                return data::kHouseWareSlots;
+            }
+            return slotOf(input ? economy[type].inputs : economy[type].outputs, ware);
         }
 
         // A bit per hand in a World::m_enemies row.
@@ -234,6 +257,51 @@ namespace kr::sim {
         return valid;
     }
 
+    bool World::deliveriesMatchHouses() const {
+        struct Reserved {
+            std::array<std::uint32_t, data::kHouseWareSlots> out{};
+            std::array<std::uint32_t, kWareCount> stock{};
+            std::array<std::uint32_t, data::kHouseWareSlots> inTransit{};
+        };
+        std::vector<Reserved> expected(m_houses.slotCount());
+        bool valid = true;
+        m_deliveries.forEachAlive([&](EntityId<Delivery>, const Delivery& delivery) {
+            const House* source = m_houses.isAlive(delivery.source) ? m_houses.get(delivery.source) : nullptr;
+            const House* target = m_houses.isAlive(delivery.target) ? m_houses.get(delivery.target) : nullptr;
+            if (source == nullptr || target == nullptr || delivery.source == delivery.target ||
+                (isStore(m_houseTypes, *source) && isStore(m_houseTypes, *target)) ||
+                (!delivery.carrier.empty() && m_units.get(delivery.carrier) == nullptr)) {
+                valid = false;
+                return;
+            }
+            const std::size_t out = wareSlot(m_houseEconomy, source->type, false, delivery.ware);
+            const std::size_t in = wareSlot(m_houseEconomy, target->type, true, delivery.ware);
+            if (isStore(m_houseTypes, *source)) {
+                ++expected[delivery.source.slot].stock[delivery.ware];
+            } else if (out < data::kHouseWareSlots) {
+                ++expected[delivery.source.slot].out[out];
+            } else {
+                valid = false;
+            }
+            if (!isStore(m_houseTypes, *target) && in < data::kHouseWareSlots) {
+                ++expected[delivery.target.slot].inTransit[in];
+            } else if (!isStore(m_houseTypes, *target)) {
+                valid = false;
+            }
+        });
+        m_houses.forEach([&](EntityId<House> id, const House& house) {
+            const Reserved& reserved = expected[id.slot];
+            for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
+                valid = valid && house.reservedOut[slot] == reserved.out[slot] &&
+                        house.inTransitDemand[slot] == reserved.inTransit[slot];
+            }
+            for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                valid = valid && house.reserved[ware] == reserved.stock[ware];
+            }
+        });
+        return valid;
+    }
+
     EntityId<Unit> World::unitAt(TilePos tile) const noexcept {
         if (!m_occupancy.contains(tile) || m_occupancy.isFree(tile)) {
             return {};
@@ -354,6 +422,7 @@ namespace kr::sim {
                             m_terrain.setTileLock(tileX, tileY, TileLock::House);
                         });
         m_passability.update(m_terrain, m_passabilityRules, planRect(x, y));
+        updateInputDemand(*m_houses.get(id));
         return id;
     }
 
@@ -382,6 +451,103 @@ namespace kr::sim {
         constexpr std::uint32_t kMaxWares = 0xFFFF;
         house->wareIn[slot] =
             static_cast<std::uint16_t>(std::min<std::uint32_t>(house->wareIn[slot] + count, kMaxWares));
+        updateInputDemand(*house);
+        return true;
+    }
+
+    void World::updateInputDemand(House& house) noexcept {
+        if (house.type >= m_houseEconomy.size()) {
+            return;
+        }
+        const std::size_t inputs = std::min(m_houseEconomy[house.type].inputs.size(), data::kHouseWareSlots);
+        for (std::size_t slot = 0; slot < inputs; ++slot) {
+            const std::int32_t queued = house.openDemand[slot] + house.inTransitDemand[slot];
+            const std::int32_t change =
+                std::min(kInputDemandCap - queued, kInputDemandCap - (house.wareIn[slot] + queued));
+            // A negative change (wares added past the demand, as a mission's ADD_WARE does) cancels only
+            // demand no delivery has taken yet.
+            const std::int32_t open = house.openDemand[slot];
+            house.openDemand[slot] =
+                static_cast<std::uint8_t>(change > 0 ? open + change : open - std::min(open, -change));
+        }
+    }
+
+    std::uint16_t World::offeredWares(EntityId<House> id, std::uint8_t ware) const noexcept {
+        const House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        if (house == nullptr || ware >= kWareCount) {
+            return 0;
+        }
+        if (isStore(m_houseTypes, *house)) {
+            return static_cast<std::uint16_t>(house->stock[ware] - house->reserved[ware]);
+        }
+        const std::size_t slot = wareSlot(m_houseEconomy, house->type, false, ware);
+        return slot < data::kHouseWareSlots
+                   ? static_cast<std::uint16_t>(house->wareOut[slot] - house->reservedOut[slot])
+                   : std::uint16_t{0};
+    }
+
+    std::uint16_t World::openDemand(EntityId<House> id, std::uint8_t ware) const noexcept {
+        const House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        if (house == nullptr || ware >= kWareCount) {
+            return 0;
+        }
+        if (isStore(m_houseTypes, *house)) {
+            return kUnlimitedDemand;
+        }
+        const std::size_t slot = wareSlot(m_houseEconomy, house->type, true, ware);
+        return slot < data::kHouseWareSlots ? house->openDemand[slot] : std::uint16_t{0};
+    }
+
+    EntityId<Delivery> World::openDelivery(EntityId<House> sourceId, std::uint8_t ware,
+                                           EntityId<House> targetId) {
+        // Both counts are 0 for a house that is not alive, and the target's for a ware it does not take.
+        if (sourceId == targetId || offeredWares(sourceId, ware) == 0 || openDemand(targetId, ware) == 0) {
+            return {};
+        }
+        House& source = *m_houses.get(sourceId);
+        House& target = *m_houses.get(targetId);
+        const bool storeSource = isStore(m_houseTypes, source);
+        const bool storeTarget = isStore(m_houseTypes, target);
+        if (storeSource && storeTarget) {
+            return {};
+        }
+        const EntityId<Delivery> id =
+            m_deliveries.create(Delivery{.source = sourceId, .ware = ware, .target = targetId});
+        if (id.empty()) {
+            return id;
+        }
+        if (storeSource) {
+            ++source.reserved[ware];
+        } else {
+            ++source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
+        }
+        if (!storeTarget) {
+            const std::size_t slot = wareSlot(m_houseEconomy, target.type, true, ware);
+            --target.openDemand[slot];
+            ++target.inTransitDemand[slot];
+        }
+        return id;
+    }
+
+    bool World::closeDelivery(EntityId<Delivery> id) {
+        if (!m_deliveries.isAlive(id)) {
+            return false;
+        }
+        const Delivery& delivery = *m_deliveries.get(id);
+        // get, not isAlive: a house killed this tick still holds what the record reserved.
+        if (House* source = m_houses.get(delivery.source); source != nullptr) {
+            if (isStore(m_houseTypes, *source)) {
+                --source->reserved[delivery.ware];
+            } else {
+                --source->reservedOut[wareSlot(m_houseEconomy, source->type, false, delivery.ware)];
+            }
+        }
+        if (House* target = m_houses.get(delivery.target);
+            target != nullptr && !isStore(m_houseTypes, *target)) {
+            --target->inTransitDemand[wareSlot(m_houseEconomy, target->type, true, delivery.ware)];
+            updateInputDemand(*target);
+        }
+        m_deliveries.kill(id);
         return true;
     }
 
@@ -691,6 +857,8 @@ namespace kr::sim {
         assert((m_tick % kOccupancyCheckInterval != 1 || occupancyMatchesUnits()) &&
                "World: occupancy grid diverged from the units");
         assert((m_tick % kOccupancyCheckInterval != 1 || workerLinksHold()) && "World: worker link broken");
+        assert((m_tick % kOccupancyCheckInterval != 1 || deliveriesMatchHouses()) &&
+               "World: reservations diverged from the deliveries");
         std::swap(m_previousSnapshot, m_currentSnapshot);
         m_currentSnapshot.capture(m_units, m_unitDefinitions.types, 0);
         matchSnapshotSizes();
@@ -864,6 +1032,16 @@ namespace kr::sim {
                                  *self.m_houseEconomy[house.type].worker &&
                              worker->home == id);
                 });
+            }
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        Pool<Delivery>::visit(ar, self.m_deliveries);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                // L21: the houses' reservation counters are exactly what the records hold.
+                ar.check(self.deliveriesMatchHouses());
             }
         }
         if (!ar.ok()) {

@@ -1,3 +1,5 @@
+#include "ware_slot.hpp"
+
 #include <kr/core/isqrt.hpp>
 #include <kr/core/random.hpp>
 #include <kr/sim/rng_domain.hpp>
@@ -53,12 +55,6 @@ namespace kr::sim {
                 roll -= weights[index++];
             }
             return spots[index];
-        }
-
-        // The slot of `ware` among a house type's input or output wares, or kHouseWareSlots without one.
-        [[nodiscard]] std::size_t slotOf(const std::vector<std::uint8_t>& slots, std::uint8_t ware) noexcept {
-            const auto slot = static_cast<std::size_t>(std::ranges::find(slots, ware) - slots.begin());
-            return slot < slots.size() ? std::min(slot, data::kHouseWareSlots) : data::kHouseWareSlots;
         }
 
         // C1: an indoor plan, its inputs in the house and each product's output below kMaxWareOut.
@@ -301,6 +297,7 @@ namespace kr::sim {
             for (const data::WareAmount& input : economy.consumes) {
                 house.wareIn[slotOf(economy.inputs, input.ware)] -= input.count;
             }
+            updateInputDemand(house);
             house.workState = HouseWorkState::Work;
             *task = WorkTask{.phase = WorkPhase::Work, .step = 0, .ticksLeft = stepWait(economy, 0)};
             return;
