@@ -21,6 +21,9 @@ namespace kr::sim {
         constexpr std::uint16_t kMaxWareOut = 5;
         // T3: felling wins outright above this many trees.
         constexpr std::size_t kChopAlwaysAbove = 8;
+        // The Work frame a chop holds before and after the fall; a plant holds frame 0 (KaM Remake TM:301,
+        // 303, 329; economy-woodcutter-render.md Q1).
+        constexpr std::uint32_t kChopStillFrame = 5;
 
         // A tree to fell or a spot to plant, with the tile the woodcutter stands on.
         struct FieldSpot {
@@ -397,7 +400,10 @@ namespace kr::sim {
                 replan();
                 return;
             }
+            // Check and Pause stand in the walk's frame 0, the tool in hand (economy-woodcutter-render.md
+            // Q1).
             unit.action = StayAction{.ticksLeft = 0, .locked = true};
+            unit.animStep = 0;
             task.step = static_cast<std::uint8_t>(FieldStep::Check);
             task.ticksLeft = 1;
             return;
@@ -420,8 +426,9 @@ namespace kr::sim {
             return;
         }
         case FieldStep::Work:
-            // Holds the last frame of the loop.
+            // Holds one frame of the loop until the stand after the effect ends.
             unit.action = StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Work};
+            unit.animStep = task.field == FieldAction::Chop ? kChopStillFrame : 0;
             task.step = static_cast<std::uint8_t>(FieldStep::BeforeEffect);
             task.ticksLeft = std::max<std::uint32_t>(work->beforeEffect, 1);
             return;

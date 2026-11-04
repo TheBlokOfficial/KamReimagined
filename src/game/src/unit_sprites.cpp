@@ -176,9 +176,24 @@ namespace kr::game {
             }
             const auto team =
                 static_cast<std::uint8_t>(unit.owner == sim::kNatureOwner ? kNoTeam : unit.owner + 1);
-            push(context, roundFifths(pose.footX5) + sprite->pivotX,
-                 liftedPixelY(context.view, pose.footX5, pose.footY5) + sprite->pivotY, step, team,
-                 place->sortKey, id);
+            const std::int32_t x = roundFifths(pose.footX5);
+            const std::int32_t y = liftedPixelY(context.view, pose.footX5, pose.footY5);
+            push(context, x + sprite->pivotX, y + sprite->pivotY, step, team, place->sortKey, id);
+
+            // The hand layer: the body's step and direction, drawn just over the body (economy-woodcutter-
+            // render.md Q3).
+            const sim::UnitSnapshot& current = context.world.unitSnapshot().current;
+            if (id.slot >= current.size() || current.generation[id.slot] != id.generation ||
+                !current.hand[id.slot]) {
+                return;
+            }
+            const data::AnimLoop& handLoop =
+                recordOf(context, unit.type)->anim(*current.hand[id.slot], pose.direction);
+            const std::int16_t handStep = loopStep(handLoop, pose.animStep);
+            const render::SpriteGeometry* hand = geometryOf(context.archive.sprites, handStep);
+            if (hand != nullptr) {
+                push(context, x + hand->pivotX, y + hand->pivotY, handStep, team, place->sortKey + 1, id);
+            }
         }
 
         // IsFlagRenderBeforeUnit: the flag hides behind its bearer when he faces down or left.

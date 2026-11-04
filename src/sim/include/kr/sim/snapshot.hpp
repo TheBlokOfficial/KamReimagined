@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace kr::sim {
@@ -21,6 +22,12 @@ namespace kr::sim {
     [[nodiscard]] std::int32_t unitPositionX(const Unit& unit) noexcept;
     [[nodiscard]] std::int32_t unitPositionY(const Unit& unit) noexcept;
 
+    // The hand layer drawn over a citizen's Walk body (KaM Remake: WalkArm, or the walk's own
+    // WalkArm..WalkBooty2 action; economy-woodcutter-render.md Q3): the woodcutter's axe, trunk or sapling in
+    // field work, the empty hand otherwise. None over another body, for a warrior (his WalkArm is the flag)
+    // or an animal.
+    [[nodiscard]] std::optional<data::UnitAction> handLayerOf(const Unit& unit, data::UnitKind kind) noexcept;
+
     // Presentation copy of every unit (ADR-0002 point 8), dense by Pool<Unit> slot (SoA). Not state: neither
     // saved nor hashed. A free slot has generation 0.
     struct UnitSnapshot {
@@ -30,6 +37,7 @@ namespace kr::sim {
         std::vector<Direction> direction;
         std::vector<data::UnitAction> animId;
         std::vector<std::uint32_t> animStep;
+        std::vector<std::optional<data::UnitAction>> hand; // handLayerOf, drawn with animStep and direction
         std::vector<std::uint8_t> owner;
         std::vector<std::uint8_t> flags;
 
@@ -38,10 +46,11 @@ namespace kr::sim {
         // Grows every array to `slots` entries; new entries are free (generation 0, kNoInterpolate).
         void resize(std::size_t slots);
         // Writes slot `id.slot`, growing the arrays if needed; kExchanging is added to `entryFlags` from the
-        // unit.
-        void write(EntityId<Unit> id, const Unit& unit, std::uint8_t entryFlags);
+        // unit. `types` gives the unit's kind.
+        void write(EntityId<Unit> id, const Unit& unit, const data::UnitTypeTable& types,
+                   std::uint8_t entryFlags);
         // Rewrites every slot from `units`, giving each unit `entryFlags`.
-        void capture(const Pool<Unit>& units, std::uint8_t entryFlags);
+        void capture(const Pool<Unit>& units, const data::UnitTypeTable& types, std::uint8_t entryFlags);
     };
 
     // Read-only view for game: `previous[slot]` interpolates towards `current[slot]` when both generations

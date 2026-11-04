@@ -208,7 +208,7 @@ namespace kr::sim {
             m_occupancy.rebuild(m_units) && m_vertexOccupancy.rebuild(m_units);
         assert(valid && "World: units overlap");
         m_previousSnapshot = {};
-        m_currentSnapshot.capture(m_units, kNoInterpolate);
+        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, kNoInterpolate);
         matchSnapshotSizes();
         m_projectileSnapshot.capture(m_projectiles, m_tick);
         rebuildGrowthWheel();
@@ -275,7 +275,7 @@ namespace kr::sim {
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());
         m_occupancy.place(tile, id.slot);
-        m_currentSnapshot.write(id, unit, kNoInterpolate);
+        m_currentSnapshot.write(id, unit, m_unitDefinitions.types, kNoInterpolate);
         matchSnapshotSizes();
         return id;
     }
@@ -692,7 +692,7 @@ namespace kr::sim {
                "World: occupancy grid diverged from the units");
         assert((m_tick % kOccupancyCheckInterval != 1 || workerLinksHold()) && "World: worker link broken");
         std::swap(m_previousSnapshot, m_currentSnapshot);
-        m_currentSnapshot.capture(m_units, 0);
+        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, 0);
         matchSnapshotSizes();
         m_projectileSnapshot.capture(m_projectiles, m_tick);
     }

@@ -106,6 +106,13 @@ namespace {
                 }
             }
         }
+        // The serf has no hand frames, so each unit here draws its body alone; T11 checks the hand layer on
+        // the real files.
+        auto& serf = dat.records[unitTypes().types[static_cast<std::size_t>(kSerf)].datRecord];
+        for (auto hand = static_cast<std::size_t>(UnitAction::WalkArm);
+             hand <= static_cast<std::size_t>(UnitAction::WalkBooty2); ++hand) {
+            serf.anims[hand] = {};
+        }
         return dat;
     }
 
@@ -672,7 +679,17 @@ TEST_CASE("T11, T12: real sprites give KaM Remake's unit keys, flag keys, positi
             CHECK(unit.x == 40 * kTile.x + 20 + body.pivotX);
             CHECK(unit.y == 40 * kTile.y + 24 + body.pivotY);
             if (type == kSerf) {
-                CHECK(list.sprites.size() == 1);
+                // A citizen standing in the Walk pose holds its empty hand: WalkArm at the body's step, drawn
+                // just over the body (economy-woodcutter-render.md Q3).
+                REQUIRE(list.sprites.size() == 2);
+                const std::int16_t hand =
+                    kr::data::stillStep(loopOf(type, UnitAction::WalkArm, d), types.render.stillFrames[d]);
+                REQUIRE(hand >= 0);
+                const SpriteGeometry& handSprite = real->sprites[static_cast<std::size_t>(hand)];
+                CHECK(slotOf(list.sprites[1]) == static_cast<std::uint32_t>(hand));
+                CHECK(list.sprites[1].sortKey == unit.sortKey + 1);
+                CHECK(list.sprites[1].x == 40 * kTile.x + 20 + handSprite.pivotX);
+                CHECK(list.sprites[1].y == 40 * kTile.y + 24 + handSprite.pivotY);
                 continue;
             }
 
