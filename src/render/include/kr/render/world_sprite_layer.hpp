@@ -103,6 +103,9 @@ namespace kr::render {
                         std::uint32_t tick);
         // Adds the visible `houses` (collectHouses).
         void addHouses(std::span<const HouseDrawItem> houses);
+        // Adds the falling `trees` (collectFallingTrees), erasing the finished ones. Call right after
+        // beginFrame so a fall sits after the objects.
+        void addFallingTrees(std::vector<FallingTree>& trees);
         // Adds sprites placed by the caller (units, flags): global slots with team colour, sortKey in
         // kSortKeyScale units on the same scale as objects and houses. Not clipped. Returns the frame index
         // of the first sprite added: the call's n sprites are the frame indices [base, base + n), after the

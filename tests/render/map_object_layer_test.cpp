@@ -241,3 +241,12 @@ TEST_CASE("sprites are shelf-packed tallest first into as many pages as needed",
     CHECK(geometry[1].present());
     CHECK_FALSE(geometry[3].present());
 }
+
+TEST_CASE("a falling tree plays one frame per tick, not looped, and lives count - 1 ticks", "[render]") {
+    using kr::render::fallFrame;
+    CHECK(fallFrame(10, 10, 5) == 0);
+    CHECK(fallFrame(10, 13, 5) == 3);
+    CHECK(fallFrame(10, 14, 5) == -1);
+    CHECK(fallFrame(10, 9, 5) == -1);
+    CHECK(fallFrame(10, 10, 1) == -1);
+}
