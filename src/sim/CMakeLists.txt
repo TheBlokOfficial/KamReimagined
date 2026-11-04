@@ -8,6 +8,7 @@ kr_add_module(sim
         src/combat_fight.cpp
         src/combat_policy.cpp
         src/command_codec.cpp
+        src/deliver.cpp
         src/formation_assignment.cpp
         src/group_combat.cpp
         src/group_lanes.cpp

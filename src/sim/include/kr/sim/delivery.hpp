@@ -16,6 +16,8 @@ namespace kr::sim {
         std::uint8_t ware = 0; // ware id, below kWareCount
         EntityId<House> target{};
         EntityId<Unit> carrier{}; // empty until a carrier takes it
+        // The carrier took the piece off the source (L18): the source reservation is spent, not held.
+        bool pickedUp = false;
 
         friend bool operator==(const Delivery&, const Delivery&) = default;
 
@@ -26,6 +28,8 @@ namespace kr::sim {
             ar.check(self.ware < kWareCount);
             EntityId<House>::visit(ar, self.target);
             EntityId<Unit>::visit(ar, self.carrier);
+            ar.value(self.pickedUp);
+            ar.check(!self.pickedUp || !self.carrier.empty());
         }
     };
 

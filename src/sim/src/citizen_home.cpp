@@ -137,7 +137,7 @@ namespace kr::sim {
         const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
         // W6: the entry is a straight step, retried each tick while the entrance tile is held.
         if (unit.tile == door) {
-            if (enterHouse(id)) {
+            if (enterHouse(id, unit.home)) {
                 task = GoHomeTask{.phase = HomePhase::Enter};
             }
             return;

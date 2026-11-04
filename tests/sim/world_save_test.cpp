@@ -229,6 +229,8 @@ namespace {
         // reservedOut, reserved, delivery pool (economy-g1-logistics.md L4, L21)
         SaveVersion{28, 0xFCB4'F8E7'FDB6'C563ULL},
         SaveVersion{29, 0xF386'0D37'73B0'757BULL}, // DeliverTask (economy-g1-logistics.md L21)
+        // Unit insideOf, DeliverTask phases, Delivery pickedUp (economy-g1-logistics.md L18)
+        SaveVersion{30, 0xE50F'2FF8'D86A'2FDCULL},
     };
 }
 
@@ -518,6 +520,43 @@ TEST_CASE("A worker inside its house is saved and loaded; a one-sided link is re
     const std::uint64_t before = stateHash(target);
     CHECK(kr::sim::loadWorld(oneSided, target) == ReadError::InvalidValue);
     CHECK(stateHash(target) == before);
+}
+
+TEST_CASE("A unit with no home steps into any house, saves inside it and steps out (economy-g1 L18)",
+          "[sim][save]") {
+    using kr::sim::House;
+    using kr::sim::Unit;
+    // No worker posts, so nothing sends the unit home.
+    World original = makeWorld();
+    const EntityId<House> house = original.insertBuiltHouse(0, 0, 14, 14);
+    REQUIRE_FALSE(house.empty());
+    const TilePos below{14 + original.houseTypes().types[0].entranceOffsetX(), 15};
+    const EntityId<Unit> visitor = original.insertUnit(kSoldier, 0, below, Direction::S, 0);
+    REQUIRE_FALSE(visitor.empty());
+    REQUIRE(original.enterHouse(visitor, house));
+    CHECK(original.units().get(visitor)->insideOf == house);
+    for (int i = 0; i < 50 && !original.units().get(visitor)->insideHouse; ++i) {
+        original.tick();
+    }
+    REQUIRE(original.units().get(visitor)->insideHouse);
+    CHECK(original.units().get(visitor)->home.empty());
+    CHECK(original.units().get(visitor)->insideOf == house);
+    CHECK(original.unitAt(below).empty());
+
+    const auto bytes = kr::sim::saveWorld(original);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    REQUIRE(loaded.leaveHouse(visitor));
+    CHECK_FALSE(loaded.units().get(visitor)->insideHouse);
+    CHECK(loaded.units().get(visitor)->insideOf.empty());
+    CHECK(loaded.unitAt(below) == visitor);
+
+    // P2 by insideOf: a destroyed house puts its visitor out too.
+    original.destroyHouse(house, 0);
+    CHECK_FALSE(original.units().get(visitor)->insideHouse);
+    CHECK(original.units().get(visitor)->insideOf.empty());
+    CHECK(original.unitAt(original.units().get(visitor)->tile) == visitor);
 }
 
 TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {
