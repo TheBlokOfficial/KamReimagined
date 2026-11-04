@@ -1,0 +1,165 @@
+﻿#include <kr/core/state_hasher.hpp>
+#include <kr/data/house_types.hpp>
+#include <kr/data/map_elements.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/data/work_plans.hpp>
+#include <kr/sim/world.hpp>
+#include <kr/sim/world_save.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// economy-g1-logistics.md L4, L5, L21: the reservations a delivery record stands for, in the save.
+
+using kr::core::ReadError;
+using kr::sim::Delivery;
+using kr::sim::EntityId;
+using kr::sim::House;
+using kr::sim::Terrain;
+using kr::sim::World;
+
+namespace {
+
+    constexpr std::uint8_t kGrain = 0;
+    constexpr std::uint8_t kFlour = 1;
+
+    struct Houses {
+        EntityId<House> store;
+        EntityId<House> mill;   // takes grain
+        EntityId<House> bakery; // makes flour
+    };
+
+    // Position (x, y) covers x-2..x, y-2..y. Type 0 is a store, 1 takes grain, 2 makes flour.
+    World makeWorld() {
+        kr::data::HouseTypeTable types;
+        kr::data::HousePlan plan{};
+        for (std::size_t row = 1; row < 4; ++row) {
+            for (std::size_t column = 0; column < 3; ++column) {
+                plan[row][column] = kr::data::HousePlanTile::House;
+            }
+        }
+        plan[3][1] = kr::data::HousePlanTile::Entrance;
+        for (std::uint8_t id = 0; id < 3; ++id) {
+            types.types.push_back(
+                {.id = id,
+                 .key = "type_" + std::to_string(id),
+                 .scriptId = id,
+                 .plan = plan,
+                 .accepts = id == 0 ? kr::data::HouseAccepts::Any : kr::data::HouseAccepts::None});
+        }
+        std::vector<kr::data::HouseEconomy> economy(3);
+        economy[1].inputs = {kGrain};
+        economy[2].outputs = {kFlour};
+        kr::sim::UnitDefinitions definitions;
+        kr::data::UnitTypeDefinition unit;
+        unit.key = "citizen";
+        definitions.types.types.push_back(unit);
+        definitions.stats.resize(1);
+        const auto kinds =
+            kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+        REQUIRE(kinds.ok());
+        const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+        return World(Terrain(24, 24), 5, std::move(types), std::move(definitions), {kinds.table, objects}, {},
+                     std::move(economy));
+    }
+
+    // Two grain in the store and two flour in the bakery's output.
+    Houses stockedHouses(World& world) {
+        const Houses houses{world.insertBuiltHouse(0, 0, 20, 20), world.insertBuiltHouse(1, 0, 6, 6),
+                            world.insertBuiltHouse(2, 0, 12, 6)};
+        REQUIRE(world.addStoreWares(houses.store, kGrain, 2));
+        // Only production fills an output; the test sets it directly.
+        const_cast<House&>(*world.houses().get(houses.bakery)).wareOut[0] = 2;
+        return houses;
+    }
+
+    std::uint64_t stateHash(const World& world) {
+        kr::core::StateHasher hasher;
+        world.hashState(hasher);
+        return hasher.value();
+    }
+
+    std::vector<Delivery> records(const World& world) {
+        std::vector<Delivery> result;
+        world.deliveries().forEachAlive([&](EntityId<Delivery>, const Delivery& d) { result.push_back(d); });
+        return result;
+    }
+
+    House& edit(World& world, EntityId<House> id) {
+        return const_cast<House&>(*world.houses().get(id));
+    }
+
+}
+
+TEST_CASE("Open deliveries save and load with identical counters, records and hash (L21)",
+          "[sim][economy][save]") {
+    World original = makeWorld();
+    const Houses houses = stockedHouses(original);
+    REQUIRE_FALSE(original.openDelivery(houses.store, kGrain, houses.mill).empty());
+    REQUIRE_FALSE(original.openDelivery(houses.bakery, kFlour, houses.store).empty());
+    REQUIRE(original.houses().get(houses.store)->reserved[kGrain] == 1);
+    REQUIRE(original.houses().get(houses.bakery)->reservedOut[0] == 1);
+
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(original), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(records(loaded) == records(original));
+    CHECK(records(loaded).size() == 2);
+    for (const EntityId<House> id : {houses.store, houses.mill, houses.bakery}) {
+        CHECK(*loaded.houses().get(id) == *original.houses().get(id));
+    }
+}
+
+TEST_CASE("Closing a delivery restores every counter its opening changed (L4, L5, L21)", "[sim][economy]") {
+    World world = makeWorld();
+    const Houses houses = stockedHouses(world);
+    const House store = *world.houses().get(houses.store);
+    const House mill = *world.houses().get(houses.mill);
+    const House bakery = *world.houses().get(houses.bakery);
+    REQUIRE(world.openDemand(houses.mill, kGrain) == 5); // Z = 5
+
+    const EntityId<Delivery> in = world.openDelivery(houses.store, kGrain, houses.mill);
+    REQUIRE_FALSE(in.empty());
+    CHECK(world.offeredWares(houses.store, kGrain) == 1);
+    CHECK(world.openDemand(houses.mill, kGrain) == 4);
+    CHECK(world.houses().get(houses.mill)->inTransitDemand[0] == 1);
+    REQUIRE(world.closeDelivery(in));
+    CHECK(*world.houses().get(houses.store) == store);
+    CHECK(*world.houses().get(houses.mill) == mill);
+
+    const EntityId<Delivery> out = world.openDelivery(houses.bakery, kFlour, houses.store);
+    REQUIRE_FALSE(out.empty());
+    CHECK(world.offeredWares(houses.bakery, kFlour) == 1);
+    REQUIRE(world.closeDelivery(out));
+    CHECK(*world.houses().get(houses.bakery) == bakery);
+    CHECK(*world.houses().get(houses.store) == store);
+    CHECK(world.deliveries().size() == 0);
+}
+
+TEST_CASE("A save whose reservations disagree with its delivery records is rejected (L21)",
+          "[sim][economy][save]") {
+    // Each edit breaks one counter of a world with a store->mill and a bakery->store delivery.
+    const auto rejected = [](auto&& corrupt) {
+        World world = makeWorld();
+        const Houses houses = stockedHouses(world);
+        REQUIRE_FALSE(world.openDelivery(houses.store, kGrain, houses.mill).empty());
+        REQUIRE_FALSE(world.openDelivery(houses.bakery, kFlour, houses.store).empty());
+        corrupt(world, houses);
+        World target = makeWorld();
+        const std::uint64_t before = stateHash(target);
+        const ReadError error = kr::sim::loadWorld(kr::sim::saveWorld(world), target);
+        return error == ReadError::InvalidValue && stateHash(target) == before;
+    };
+    CHECK(rejected([](World& w, const Houses& h) { edit(w, h.store).reserved[kGrain] = 3; })); // over stock 2
+    CHECK(rejected([](World& w, const Houses& h) { edit(w, h.store).reserved[kGrain] = 0; }));
+    CHECK(
+        rejected([](World& w, const Houses& h) { edit(w, h.bakery).reservedOut[0] = 3; })); // over wareOut 2
+    CHECK(rejected([](World& w, const Houses& h) { edit(w, h.bakery).reservedOut[0] = 0; }));
+    CHECK(rejected([](World& w, const Houses& h) { edit(w, h.mill).inTransitDemand[0] = 2; }));
+}
