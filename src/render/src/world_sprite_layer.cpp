@@ -195,6 +195,12 @@ namespace kr::render {
                           m_instances);
     }
 
+    void WorldSpriteLayer::addFallingTrees(std::vector<FallingTree>& trees) {
+        assert(m_frameOpen && "addFallingTrees outside beginFrame..finishFrame");
+        collectFallingTrees(m_frame.view, m_elements, geometry(WorldArchive::Trees), m_frame.tick, trees,
+                            m_instances);
+    }
+
     void WorldSpriteLayer::addHouses(std::span<const HouseDrawItem> houses) {
         // Without beginFrame the frame's view, camera and list are a previous frame's or empty.
         assert(m_frameOpen && "addHouses outside beginFrame..finishFrame");

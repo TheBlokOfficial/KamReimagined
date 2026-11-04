@@ -45,4 +45,24 @@ namespace kr::render {
                            std::span<const SpriteGeometry> sprites, const TileRect& clip, std::uint32_t tick,
                            std::vector<SpriteInstance>& out);
 
+    // A felled tree's falling animation (economy-woodcutter-render.md): the species' `fall` element played
+    // once over the stump from the tick of felling.
+    struct FallingTree {
+        std::int32_t tileX = 0;
+        std::int32_t tileY = 0;
+        std::uint8_t element = 0;
+        std::uint32_t startTick = 0;
+    };
+
+    // Frame of a fall element of `frameCount` frames `tick` after `startTick` (one per tick, not looped), or
+    // -1 once it is over: it lives frameCount - 1 ticks.
+    [[nodiscard]] std::int32_t fallFrame(std::uint32_t startTick, std::uint32_t tick,
+                                         std::uint32_t frameCount) noexcept;
+
+    // Appends the sprites of `trees` to `out` and erases the finished ones. The map-object path, so a fall
+    // sorts like an object on its tile and, added after the objects, sits over the stump of a tie.
+    void collectFallingTrees(const sim::TerrainView& view, const MapElementTable& elements,
+                             std::span<const SpriteGeometry> sprites, std::uint32_t tick,
+                             std::vector<FallingTree>& trees, std::vector<SpriteInstance>& out);
+
 }

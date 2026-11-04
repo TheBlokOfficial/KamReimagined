@@ -69,6 +69,12 @@ namespace kr::game {
         observeExpectations();
         const std::span<const sim::WorldEvent> events = m_world.lastEvents();
         m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
+        for (const sim::WorldEvent& event : events) {
+            if (const auto* felled = std::get_if<sim::TreeFelled>(&event)) {
+                m_fallingTrees.push_back({felled->tile.x, felled->tile.y, felled->fall,
+                                          static_cast<std::uint32_t>(m_world.tickCount())});
+            }
+        }
         const sim::TerrainDirty& dirty = m_world.lastTerrainDirty();
         m_terrainRenderer.update(m_world.terrainView(), dirty);
         return sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height);
@@ -124,6 +130,7 @@ namespace kr::game {
                            unitAlpha(core::Fixed::fromRaw(alphaRaw), m_smoothUnits), filter, m_drawList,
                            flag);
         m_sprites->beginFrame(terrain, camera, view, tick);
+        m_sprites->addFallingTrees(m_fallingTrees);
         addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);
         m_sprites->finishFrame();
     }

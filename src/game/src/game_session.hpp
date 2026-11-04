@@ -117,6 +117,8 @@ namespace kr::game {
         std::vector<std::int32_t> m_frameSprites;          // frame index -> m_drawList.sprites, see unitAt
         std::vector<data::Rgb8> m_playerColors;
         std::vector<sim::WorldEvent> m_frameEvents; // cleared at the start of advance()
+        // Presentation only, not saved: a load mid-fall drops the animation. Pruned as it is drawn.
+        std::vector<render::FallingTree> m_fallingTrees;
     };
 
 }

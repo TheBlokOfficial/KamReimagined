@@ -157,4 +157,27 @@ namespace kr::render {
         }
     }
 
+    std::int32_t fallFrame(std::uint32_t startTick, std::uint32_t tick, std::uint32_t frameCount) noexcept {
+        const std::uint32_t age = tick - startTick;
+        if (tick < startTick || frameCount == 0 || age >= frameCount - 1) {
+            return -1;
+        }
+        return static_cast<std::int32_t>(age);
+    }
+
+    void collectFallingTrees(const sim::TerrainView& view, const MapElementTable& elements,
+                             std::span<const SpriteGeometry> sprites, std::uint32_t tick,
+                             std::vector<FallingTree>& trees, std::vector<SpriteInstance>& out) {
+        const ObjectContext context{view, sprites, out};
+        std::erase_if(trees, [&](const FallingTree& tree) {
+            const data::MapElement& element = elements[tree.element];
+            const std::int32_t frame = fallFrame(tree.startTick, tick, element.frameCount);
+            if (frame >= 0) {
+                addSprite(context, element, tree.tileX * kTile, tree.tileY * kTile,
+                          static_cast<std::uint32_t>(frame));
+            }
+            return frame < 0;
+        });
+    }
+
 }
