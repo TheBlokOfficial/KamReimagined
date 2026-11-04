@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
+#include <variant>
 
 namespace kr::sim {
 
@@ -29,6 +31,32 @@ namespace kr::sim {
         return positionOnAxis(unit.tile.y, unit.next.y, unit);
     }
 
+    std::optional<data::UnitAction> handLayerOf(const Unit& unit, data::UnitKind kind) noexcept {
+        using enum data::UnitAction;
+        if (kind != data::UnitKind::Citizen || animationOf(unit.action) != Walk) {
+            return std::nullopt;
+        }
+        const auto* work = std::get_if<WorkTask>(&unit.task);
+        if (work == nullptr || work->phase != WorkPhase::Field) {
+            return WalkArm;
+        }
+        // KaM Remake's field plans: chop goes out with the axe and comes back with the trunk (the axe again
+        // after a lost cycle), plant goes out with the sapling and comes back empty-handed (WP:266-271).
+        const FieldStep step = work->fieldStep();
+        const bool out = step >= FieldStep::GoOut && step <= FieldStep::Pause;
+        if (work->field == FieldAction::Chop) {
+            if (work->carryingTrunk()) {
+                return WalkTool2;
+            }
+            if (out || step >= FieldStep::Return) {
+                return WalkBooty;
+            }
+        } else if (work->field == FieldAction::Plant && out) {
+            return WalkTool;
+        }
+        return WalkArm;
+    }
+
     void UnitSnapshot::resize(std::size_t slots) {
         generation.resize(slots, 0);
         posX.resize(slots, 0);
@@ -36,29 +64,34 @@ namespace kr::sim {
         direction.resize(slots, Direction::N);
         animId.resize(slots, data::UnitAction::Walk);
         animStep.resize(slots, 0);
+        hand.resize(slots, std::nullopt);
         owner.resize(slots, 0);
         flags.resize(slots, kNoInterpolate);
     }
 
-    void UnitSnapshot::write(EntityId<Unit> id, const Unit& unit, std::uint8_t entryFlags) {
+    void UnitSnapshot::write(EntityId<Unit> id, const Unit& unit, const data::UnitTypeTable& types,
+                             std::uint8_t entryFlags) {
         if (id.slot >= size()) {
             resize(std::size_t{id.slot} + 1);
         }
+        const auto type = static_cast<std::size_t>(unit.type);
         generation[id.slot] = id.generation;
         posX[id.slot] = unitPositionX(unit);
         posY[id.slot] = unitPositionY(unit);
         direction[id.slot] = unit.direction;
         animId[id.slot] = animationOf(unit.action);
         animStep[id.slot] = unit.animStep;
+        hand[id.slot] = type < types.types.size() ? handLayerOf(unit, types.types[type].kind) : std::nullopt;
         owner[id.slot] = unit.owner;
         flags[id.slot] = static_cast<std::uint8_t>(entryFlags | (unit.exchanging ? kExchanging : 0U));
     }
 
-    void UnitSnapshot::capture(const Pool<Unit>& units, std::uint8_t entryFlags) {
+    void UnitSnapshot::capture(const Pool<Unit>& units, const data::UnitTypeTable& types,
+                               std::uint8_t entryFlags) {
         resize(units.slotCount());
         // Freed slots must not keep the generation of their last unit.
         std::fill(generation.begin(), generation.end(), 0U);
-        units.forEach([&](EntityId<Unit> id, const Unit& unit) { write(id, unit, entryFlags); });
+        units.forEach([&](EntityId<Unit> id, const Unit& unit) { write(id, unit, types, entryFlags); });
     }
 
     void ProjectileSnapshot::capture(const Pool<Projectile>& projectiles, std::uint32_t tick) {
