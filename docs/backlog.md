@@ -61,6 +61,19 @@ homeless with the `?` thought. Belongs with the barracks in G3; a deviation note
 dirty, and any dirty tile relabels walk connectivity over the whole map; growing trees spread such changes over the
 map. Measure on a 1024×1024 map with many trees before G3 adds fields to the same wheel.
 
+**Door step leftovers.** A worker leaving with the street tile and both side tiles taken waits inside; Remake also
+pushes an idle allied unit off the street tile (rule 8c in
+[economy-house-go-in-out.md](research/kam-remake/economy-house-go-in-out.md)). The unit's slide towards the doorway
+during the step (house.dat entrance pixel offsets, row 3) is not drawn. Both matter once several workers share a
+house front.
+
+**Woodcutter pose rules in code.** The walk hand per field action (Remake's walk style to and from the work) and the
+still frame 5 of the chop sit in `house_work.cpp` and `snapshot.cpp` instead of `work_plans.json`, against the
+CLAUDE.md data rule; moving them needs a loader change. The swing still resets its frame at the start, while Remake
+seems to continue the walk's frame counter (unverified inference in
+[economy-woodcutter-render.md](research/kam-remake/economy-woodcutter-render.md)). Fall frame counts of the pine
+rows 9–13 are not checked against `mapelem.dat`.
+
 ## Infrastructure and cleanup
 
 - Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.

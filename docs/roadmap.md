@@ -14,11 +14,12 @@ Wycinki piszą tylko testy krytyczne (dane, zapis, determinizm); testy logiki z 
 przeglądowej, a pętlę drwal → tartak → magazyn właściciel sprawdza w grze po wycinku G1-10. Research etapu G2 rusza,
 gdy G1 będzie w implementacji. Funkcje spoza oryginału, które wyszły przy G1 (tryby drwala, „zabierz”, flagi
 magazynu), czekają na późniejszą decyzję właściciela i są opisane w [kierunkach produktu](design/product-directions.md).
-Stan po [sesji 59](sessions/2026-11-03-economy-g1-impl-3.md): drwal planuje, wychodzi, ścina lub sadzi i przynosi
-kłodę, radzi sobie z utratą celu i zgłasza brak drzew. Testy zachowania `sim` są od teraz scenariuszami (cztery
-scenariusze drwala). Właściciel zauważył w grze trzy braki, które idą przed logistyką: drwal znika przed drzwiami
-zamiast wejść na kafel wejścia, cywilom brakuje warstwy ręki przy chodzie, a drzewo nie upada i praca przy pniu się
-nie kończy. Następny jest krok przez drzwi (G1-4c).
+Stan po [sesji 60](sessions/2026-11-04-economy-g1-impl-4.md): trzy braki, które właściciel zauważył w grze, są
+poprawione. Drwal wchodzi na kafel wejścia i wychodzi z niego krokiem, a przy zajętym kaflu przed domem schodzi
+w bok. Cywile mają rękę przy chodzie (siekiera, kłoda, sadzonka według fazy). Przed upadkiem drzewa i po nim drwal
+stoi w zamrożonej pozie zamachu, a drzewo pada nad pniem. Logistyka ma liczniki ofert i popytu oraz rekordy dostaw
+z rezerwacjami (zapis w wersji 28), ale jeszcze nic ich nie przydziela. Na właściciela czeka ocena w grze drzwi,
+rąk i upadku drzewa. Następny jest przydział tragarzy (G1-8b).
 
 | Wycinek | Cel | Główne pliki | Linie | |
 |---|---|---|---|---|
@@ -34,16 +35,17 @@ nie kończy. Następny jest krok przez drzwi (G1-4c).
 | G1-6 | Cykl pracy w domu (tartak): bramka startu, podkroki, odpoczynek | `sim/house_work` | — | ✓ |
 | G1-7a | Drwal: zasięg, ścinać czy sadzić, wybór drzewa i miejsca, gatunek sadzonki z danych (odstępstwo #33) | `sim/house_work`, `sim/tree_growth` | — | ✓ |
 | G1-7b | Drwal: automat pracy w terenie, utrata celu, blokady kafli, flaga „wyczerpany”; scenariusze | `sim/house_work`, `tests/data/scenarios` | — | ✓ |
-| G1-4c | Krok przez drzwi: widoczne wejście na kafel wejścia i wyjście z niego, zajętość kafla wejścia, krok w bok przy zajętym kaflu | `sim/citizen_home`, `sim/house_work`, `sim/world`, `game` | ~120 | ▶ |
-| G1-8a | Logistyka: oferty i popyt z liczników, `Pool<Delivery>`, kontrola zgodności | `sim` (logistyka), `sim/world` | ~150 | · |
-| G1-8b | Logistyka: koszt pary, przebieg przydziału, faza w ticku | `sim` (logistyka) | ~150 | · |
+| G1-4c | Krok przez drzwi: widoczne wejście na kafel wejścia i wyjście z niego, zajętość kafla wejścia, krok w bok przy zajętym kaflu | `sim/citizen_home`, `sim/house_work`, `sim/world`, `game` | — | ✓ |
+| G1-8a | Logistyka: oferty i popyt z liczników, `Pool<Delivery>`, kontrola zgodności | `sim/world`, `sim/delivery` | — | ✓ |
+| G1-8b | Logistyka: koszt pary, przebieg przydziału, faza w ticku | `sim` (logistyka) | ~150 | ▶ |
 | G1-9a | Dostawa: fazy dom → dom, niesienie towaru | `sim` (zadanie dostawy) | ~150 | · |
 | G1-9b | Dostawa: lepszy cel, porzucenie, zlecenie z miejsca, zniszczenie domu, test determinizmu pętli | `sim` (zadanie dostawy) | ~150 | · |
 | G1-10a | Panel domu i panel magazynu | `ui/house_panel`, `game` | ~150 | · |
-| G1-10b | Render: warstwa ręki cywili według fazy, pełna praca drwala przy drzewie, upadek drzewa, dym | `game`, `render` | ~150 | · |
+| G1-10b | Render: warstwa ręki cywili według fazy, pełna praca drwala przy drzewie, upadek drzewa | `game`, `render`, `sim/snapshot` | — | ✓ |
+| G1-10c | Render: dym z komina pracującego domu (bez researchu) | `game`, `render` | ~80 | · |
 
-Kolejność jak w tabeli, wycinek po wycinku, bo większość dzieli `world.cpp` i `unit.hpp`; G1-10a i G1-10b mogą iść
-równolegle do wycinków `sim`. Do czasu logistyki tartak dostaje pnie tylko przez `houses[].wares` w scenariuszu.
+Kolejność jak w tabeli, wycinek po wycinku, bo większość dzieli `world.cpp` i `unit.hpp`; G1-10a i G1-10c mogą iść
+równolegle do wycinków `sim`, w osobnym worktree. Do czasu logistyki tartak dostaje pnie tylko przez `houses[].wares` w scenariuszu.
 Spójność sieci dróg liczymy po 8 sąsiadach, a Remake po 4 (dwie drogi
 stykające się rogiem to u niego osobne sieci; niesprawdzone w grze) — do decyzji, gdy pętla ruszy w grze.
 
