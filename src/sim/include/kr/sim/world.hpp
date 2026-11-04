@@ -4,6 +4,7 @@
 #include <kr/data/work_plans.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/command.hpp>
+#include <kr/sim/delivery.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/group.hpp>
@@ -50,6 +51,10 @@ namespace kr::sim {
         static constexpr std::uint32_t kMaxGroups = 65535;
         // Far above the shots in flight at once: a shot lands within seconds (ADR-0011 pkt 1).
         static constexpr std::uint32_t kMaxProjectiles = 65535;
+        // Above the wares that can wait in every output slot and store at once on a full map.
+        static constexpr std::uint32_t kMaxDeliveries = 1U << 18U;
+        // The demand of a store: any ware, without a limit (economy-g1-logistics.md L6).
+        static constexpr std::uint16_t kUnlimitedDemand = 0xFFFF;
 
         // One unit of a group for insertGroup(); members face the group's direction.
         struct MemberPlacement {
@@ -137,7 +142,8 @@ namespace kr::sim {
         // map as House and adds it, keeping "tile locked House <=> a house covers it". Does not check the
         // place, change heights or overlays: callers (mission import, later construction) do. Returns the
         // empty id for an unknown type or a full pool, and then changes nothing. The house starts finished
-        // and empty: no wares, demand or worker, the unstaffed counter at kHouseUnstaffedTicks (H5).
+        // and empty: no wares or worker, the demand of an empty house (L5), the unstaffed counter at
+        // kHouseUnstaffedTicks (H5).
         EntityId<House> insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
                                          std::int32_t y);
         // Adds `count` of ware id `ware` to the stock of a living house whose type accepts any ware (a
@@ -148,6 +154,24 @@ namespace kr::sim {
         // 65535; false and no change for a ware that is not one of the house type's inputs. Until logistics
         // delivers (economy-g1-production.md, G1-8).
         bool addInputWares(EntityId<House> house, std::size_t ware, std::uint16_t count);
+
+        // economy-g1-logistics.md L4: the pieces of `ware` a living house offers, wareOut - reservedOut of
+        // the output slot holding it, or for a store stock - reserved; 0 for any other house or ware. A
+        // house's input is no offer.
+        [[nodiscard]] std::uint16_t offeredWares(EntityId<House> house, std::uint8_t ware) const noexcept;
+        // L5, L6: the open demand of a living house for `ware`, openDemand of the input slot holding it, or
+        // kUnlimitedDemand for a store; 0 for any other house or ware.
+        [[nodiscard]] std::uint16_t openDemand(EntityId<House> house, std::uint8_t ware) const noexcept;
+        // Iterated by slot, like houses().
+        [[nodiscard]] const Pool<Delivery>& deliveries() const noexcept { return m_deliveries; }
+        // L21, the only writers of the reservations: openDelivery reserves one offered piece of `ware` at
+        // `source` and, at a house target, moves one of its open demand to inTransitDemand. Empty id and no
+        // change unless both houses live, differ and are not both stores, the source offers the ware and the
+        // target demands it, or for a full pool. closeDelivery releases what the record reserved, the
+        // target's demand back to open (L5), and kills the record, freed at the end of the tick; false and
+        // no change for a record that is not alive.
+        EntityId<Delivery> openDelivery(EntityId<House> source, std::uint8_t ware, EntityId<House> target);
+        bool closeDelivery(EntityId<Delivery> id);
 
         // The only writers of the worker link (economy-g1-production.md W6), which keep house.worker == u
         // <=> u.home == house. assignWorker links a living, not dying unit without a home to a living house
@@ -355,8 +379,8 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the alliances, the
-        // terrain, the JamMeter, the trees, the falling trees, the houses, the units, the groups and the
-        // projectiles. Queued commands, the last dirty report and the caches are not state: a successful load
+        // terrain, the JamMeter, the trees, the falling trees, the houses, the units, the groups, the
+        // deliveries and the projectiles. Queued commands, the last dirty report and the caches are not state: a successful load
         // drops the queue, rebuilds the caches, starts a snapshot of kNoInterpolate units and reports the
         // whole map dirty (every vertex, every mask bit), so consumers rebuild through the usual dirty path.
         // A load whose units or groups break the insert invariants is rejected. A failed load leaves `self`
@@ -402,6 +426,11 @@ namespace kr::sim {
         [[nodiscard]] bool occupancyMatchesUnits() const;
         // house.worker == u <=> u.home == house (W6), for the debug check in tick().
         [[nodiscard]] bool workerLinksHold() const;
+        // L21: the living deliveries name houses of the pool, holding the ware at the source and the target,
+        // and reservedOut, reserved and inTransitDemand are exactly what they reserve; for tick() and loads.
+        [[nodiscard]] bool deliveriesMatchHouses() const;
+        // L5 with C = 0 and Z = 5, after every change of a house's inputs or open/in-transit demand.
+        void updateInputDemand(House& house) noexcept;
 
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
         void updateGroups();
@@ -670,6 +699,7 @@ namespace kr::sim {
         Pool<Unit> m_units{kMaxUnits};
         Pool<Group> m_groups{kMaxGroups};
         Pool<Projectile> m_projectiles{kMaxProjectiles};
+        Pool<Delivery> m_deliveries{kMaxDeliveries};
         std::uint32_t m_tick = 0;
         std::uint64_t m_seed = 0;
         std::array<HandController, kMaxPlayers> m_handControllers{};

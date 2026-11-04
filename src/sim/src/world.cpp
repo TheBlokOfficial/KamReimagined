@@ -49,8 +49,8 @@ namespace kr::sim {
 
         // The invariants insertBuiltHouse keeps, for a loaded world: known types, owners below kMaxPlayers,
         // and House locks on exactly the plan tiles of the houses. Wares and demand only in the slots the
-        // type has, stock only in a house that accepts wares without a recipe, a worker only in a type with
-        // one (the worker itself is checked once the units are loaded).
+        // type has, stock only in a house that accepts wares without a recipe, no more reserved than stored
+        // (L21), a worker only in a type with one (the worker itself is checked once the units are loaded).
         bool housesMatchTerrain(const Terrain& terrain, const Pool<House>& houses,
                                 const data::HouseTypeTable& types,
                                 std::span<const data::HouseEconomy> economy) {
@@ -68,10 +68,14 @@ namespace kr::sim {
                     valid =
                         valid && (slot < inputs || (house.wareIn[slot] == 0 && house.openDemand[slot] == 0 &&
                                                     house.inTransitDemand[slot] == 0));
-                    valid = valid && (slot < outputs || house.wareOut[slot] == 0);
+                    valid = valid && (slot < outputs || house.wareOut[slot] == 0) &&
+                            house.reservedOut[slot] <= house.wareOut[slot];
                 }
                 valid = valid && (types.types[house.type].accepts != data::HouseAccepts::None ||
                                   std::ranges::all_of(house.stock, [](std::uint16_t n) { return n == 0; }));
+                for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                    valid = valid && house.reserved[ware] <= house.stock[ware];
+                }
                 valid = valid && (house.worker.empty() || (row != nullptr && row->worker.has_value()));
                 forEachPlanTile(
                     terrain, types.types[house.type].plan, house.x, house.y,
@@ -82,6 +86,22 @@ namespace kr::sim {
                 valid = (locks[i] == static_cast<std::uint8_t>(TileLock::House)) == (planned[i] != 0);
             }
             return valid;
+        }
+
+        // A store's stock is its offer and its demand is any ware (L4, L6).
+        [[nodiscard]] bool isStore(const data::HouseTypeTable& types, const House& house) noexcept {
+            return types.types[house.type].accepts == data::HouseAccepts::Any;
+        }
+
+        // The input (or output) slot of `ware` in houses of `type`; kHouseWareSlots when none holds it.
+        [[nodiscard]] std::size_t wareSlot(std::span<const data::HouseEconomy> economy, std::uint8_t type,
+                                           bool input, std::uint8_t ware) noexcept {
+            if (type >= economy.size()) {
+                return data::kHouseWareSlots;
+            }
+            const std::vector<std::uint8_t>& slots = input ? economy[type].inputs : economy[type].outputs;
+            const auto slot = static_cast<std::size_t>(std::ranges::find(slots, ware) - slots.begin());
+            return slot < slots.size() ? std::min(slot, data::kHouseWareSlots) : data::kHouseWareSlots;
         }
 
         // A bit per hand in a World::m_enemies row.
@@ -230,6 +250,51 @@ namespace kr::sim {
         m_houses.forEach([&](EntityId<House> id, const House& house) {
             const Unit* worker = m_units.get(house.worker);
             valid = valid && (house.worker.empty() || (worker != nullptr && worker->home == id));
+        });
+        return valid;
+    }
+
+    bool World::deliveriesMatchHouses() const {
+        struct Reserved {
+            std::array<std::uint32_t, data::kHouseWareSlots> out{};
+            std::array<std::uint32_t, kWareCount> stock{};
+            std::array<std::uint32_t, data::kHouseWareSlots> inTransit{};
+        };
+        std::vector<Reserved> expected(m_houses.slotCount());
+        bool valid = true;
+        m_deliveries.forEachAlive([&](EntityId<Delivery>, const Delivery& delivery) {
+            const House* source = m_houses.isAlive(delivery.source) ? m_houses.get(delivery.source) : nullptr;
+            const House* target = m_houses.isAlive(delivery.target) ? m_houses.get(delivery.target) : nullptr;
+            if (source == nullptr || target == nullptr || delivery.source == delivery.target ||
+                (isStore(m_houseTypes, *source) && isStore(m_houseTypes, *target)) ||
+                (!delivery.carrier.empty() && m_units.get(delivery.carrier) == nullptr)) {
+                valid = false;
+                return;
+            }
+            const std::size_t out = wareSlot(m_houseEconomy, source->type, false, delivery.ware);
+            const std::size_t in = wareSlot(m_houseEconomy, target->type, true, delivery.ware);
+            if (isStore(m_houseTypes, *source)) {
+                ++expected[delivery.source.slot].stock[delivery.ware];
+            } else if (out < data::kHouseWareSlots) {
+                ++expected[delivery.source.slot].out[out];
+            } else {
+                valid = false;
+            }
+            if (!isStore(m_houseTypes, *target) && in < data::kHouseWareSlots) {
+                ++expected[delivery.target.slot].inTransit[in];
+            } else if (!isStore(m_houseTypes, *target)) {
+                valid = false;
+            }
+        });
+        m_houses.forEach([&](EntityId<House> id, const House& house) {
+            const Reserved& reserved = expected[id.slot];
+            for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
+                valid = valid && house.reservedOut[slot] == reserved.out[slot] &&
+                        house.inTransitDemand[slot] == reserved.inTransit[slot];
+            }
+            for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                valid = valid && house.reserved[ware] == reserved.stock[ware];
+            }
         });
         return valid;
     }

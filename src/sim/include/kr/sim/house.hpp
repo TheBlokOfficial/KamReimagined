@@ -38,11 +38,15 @@ namespace kr::sim {
         std::int32_t damage = 0;
         std::array<std::uint16_t, data::kHouseWareSlots> wareIn{};  // per input slot
         std::array<std::uint16_t, data::kHouseWareSlots> wareOut{}; // per output slot
+        // Per output slot, the pieces open deliveries take away (economy-g1-logistics.md L4, L21).
+        std::array<std::uint16_t, data::kHouseWareSlots> reservedOut{};
         // Per input slot, the demand logistics has not matched yet and the deliveries on their way (H2).
         std::array<std::uint8_t, data::kHouseWareSlots> openDemand{};
         std::array<std::uint8_t, data::kHouseWareSlots> inTransitDemand{};
         // By ware id; only a house that accepts wares without a recipe (store, barracks) holds any.
         std::array<std::uint16_t, kWareCount> stock{};
+        // By ware id, the pieces of `stock` open deliveries take away (L24, L21).
+        std::array<std::uint16_t, kWareCount> reserved{};
         EntityId<Unit> worker{}; // empty: none; set from the reservation on (H3, H5)
         HouseWorkState workState = HouseWorkState::Empty;
         std::uint16_t unstaffedTicks = kHouseUnstaffedTicks; // ticks left to the next report (H5)
@@ -50,8 +54,8 @@ namespace kr::sim {
 
         friend bool operator==(const House&, const House&) = default;
 
-        // Archive description (core/archive.hpp). Type, owner, tile locks, slots, stock and worker are
-        // checked by World.
+        // Archive description (core/archive.hpp). Type, owner, tile locks, slots, stock, reservations and
+        // worker are checked by World.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.type);
             ar.value(self.owner);
@@ -62,11 +66,13 @@ namespace kr::sim {
             for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
                 ar.value(self.wareIn[slot]);
                 ar.value(self.wareOut[slot]);
+                ar.value(self.reservedOut[slot]);
                 ar.value(self.openDemand[slot]);
                 ar.value(self.inTransitDemand[slot]);
             }
-            for (auto& count : self.stock) {
-                ar.value(count);
+            for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                ar.value(self.stock[ware]);
+                ar.value(self.reserved[ware]);
             }
             EntityId<Unit>::visit(ar, self.worker);
             ar.value(self.workState);
