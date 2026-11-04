@@ -9,6 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -72,6 +73,8 @@ namespace {
         unit.key = "serf";
         definitions.types.types.push_back(unit);
         definitions.stats.resize(2);
+        // Without step ticks a walk ends before its first step.
+        definitions.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}};
         Terrain terrain(24, 24);
         if (roads) {
             definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
@@ -265,6 +268,24 @@ TEST_CASE("A dying carrier or a destroyed source ends the delivery before pickup
     CHECK(world.deliveries().size() == 0);
     CHECK(std::holds_alternative<NoTask>(world.units().get(freed.carrier)->task));
     CHECK(*world.houses().get(houses.mill) == mill);
+
+    // A carrier on its way to the source ends its step and stays free where it stands (L17, L23).
+    World roads = makeWorld(true);
+    const Houses walked = stockedHouses(roads);
+    const Carried walking = carriedDelivery(roads, walked);
+    const auto run = [&roads](std::uint32_t ticks) {
+        for (std::uint32_t tick = 0; tick < ticks; ++tick) {
+            roads.tick();
+        }
+    };
+    run(20);
+    REQUIRE(std::holds_alternative<kr::sim::WalkAction>(roads.units().get(walking.carrier)->action));
+    roads.destroyHouse(walked.store, 1);
+    run(20);
+    const TilePos stopped = roads.units().get(walking.carrier)->tile;
+    run(20);
+    CHECK_FALSE(std::holds_alternative<kr::sim::WalkAction>(roads.units().get(walking.carrier)->action));
+    CHECK(roads.units().get(walking.carrier)->tile == stopped);
 }
 
 TEST_CASE("The logistics pass run every tick gives the state of the pass run only after a change (L14)",
@@ -288,7 +309,8 @@ TEST_CASE("The logistics pass run every tick gives the state of the pass run onl
     REQUIRE(dirtyOnly.roadConnected(storeDoor, {.x = 5, .y = 7}));
     REQUIRE(dirtyOnly.roadConnected(storeDoor, {.x = 11, .y = 7}));
 
-    for (std::uint32_t tick = 1; tick <= 40; ++tick) {
+    std::uint32_t tick = 1;
+    for (; tick <= 40; ++tick) {
         if (tick == 10) { // a later change: a third carrier takes one of the two deliveries left
             for (World* world : {&dirtyOnly, &everyTick}) {
                 world->insertUnit(kSerf, 0, {.x = 14, .y = 10}, kr::sim::Direction::S, 0);
@@ -302,6 +324,67 @@ TEST_CASE("The logistics pass run every tick gives the state of the pass run onl
     CHECK(carriedCount(everyTick) == 3);
     CHECK(records(everyTick).size() == 3);
     CHECK(everyTick.offeredWares(houses.store, kGrain) + everyTick.offeredWares(houses.bakery, kFlour) == 1);
+
+    // The carriers walk (L18): run on until a grain reaches the mill. The store's 2 grain are then in its
+    // stock, in a carrier's hands or in the mill, and a delivered piece leaves no record behind.
+    const auto storeToMill = [&houses](const World& world, bool pickedOnly) {
+        return static_cast<std::int32_t>(std::ranges::count_if(records(world), [&](const Delivery& d) {
+            return d.source == houses.store && d.target == houses.mill && (d.pickedUp || !pickedOnly);
+        }));
+    };
+    for (; tick <= 800 && everyTick.houses().get(houses.mill)->wareIn[0] == 0; ++tick) {
+        dirtyOnly.tick();
+        everyTick.tick();
+        INFO("tick " << tick);
+        REQUIRE(stateHash(everyTick) == stateHash(dirtyOnly));
+    }
+    const House& mill = *everyTick.houses().get(houses.mill);
+    REQUIRE(mill.wareIn[0] >= 1);
+    CHECK(everyTick.houses().get(houses.store)->stock[kGrain] + storeToMill(everyTick, true) +
+              mill.wareIn[0] ==
+          2);
+    CHECK(storeToMill(everyTick, false) + mill.wareIn[0] <= 2);
+    CHECK(mill.inTransitDemand[0] == storeToMill(everyTick, false));
+}
+
+TEST_CASE("A carrier holding its ware saves and loads with the same hash, and a reservation it spent "
+          "is rejected (L18, L21)",
+          "[sim][economy][logistics][save]") {
+    const auto holding = [](World& world) {
+        const Houses houses = stockedHouses(world);
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0).empty());
+        for (std::uint32_t tick = 0; tick < 300; ++tick) {
+            world.tick();
+            const auto list = records(world);
+            if (!list.empty() && list.front().pickedUp &&
+                !world.units().get(list.front().carrier)->insideHouse) {
+                return houses;
+            }
+        }
+        FAIL("no carrier left a house with its ware");
+        return houses;
+    };
+    World original = makeWorld(true);
+    const Houses houses = holding(original);
+    World loaded = makeWorld(true);
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(original), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(records(loaded) == records(original));
+    for (std::uint32_t tick = 0; tick < 5; ++tick) {
+        original.tick();
+        loaded.tick();
+    }
+    CHECK(stateHash(loaded) == stateHash(original));
+
+    // The piece left the source with the carrier: a source still reserving it does not load.
+    const Delivery carried = records(original).front();
+    if (carried.source == houses.store) {
+        ++edit(original, houses.store).reserved[carried.ware];
+    } else {
+        ++edit(original, carried.source).reservedOut[0];
+    }
+    World target = makeWorld(true);
+    CHECK(kr::sim::loadWorld(kr::sim::saveWorld(original), target) == ReadError::InvalidValue);
 }
 
 TEST_CASE("A world saved after the pass assigned its carriers loads with the same hash (L21)",

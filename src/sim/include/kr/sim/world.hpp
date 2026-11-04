@@ -547,6 +547,9 @@ namespace kr::sim {
         // C1, C2 (house_work.cpp): a worker inside its home with no task or a WorkTask runs its house's
         // indoor cycle, after updateGoHome; a house with field work makes a plan instead.
         void updateWork(EntityId<Unit> id, Unit& unit);
+        // L18 (deliver.cpp): the next phase of a carrier's DeliverTask, after updateWork; a free serf left
+        // inside a house steps out (L23).
+        void updateDeliver(EntityId<Unit> id, Unit& unit);
         // C3, C4 (house_work.cpp): one step of a Field plan, inside or outside. A failure hands the worker
         // to updateGoHome without the ware.
         void updateFieldWork(EntityId<Unit> id, Unit& unit, WorkTask& task);

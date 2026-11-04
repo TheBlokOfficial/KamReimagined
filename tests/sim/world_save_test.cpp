@@ -229,7 +229,8 @@ namespace {
         // reservedOut, reserved, delivery pool (economy-g1-logistics.md L4, L21)
         SaveVersion{28, 0xFCB4'F8E7'FDB6'C563ULL},
         SaveVersion{29, 0xF386'0D37'73B0'757BULL}, // DeliverTask (economy-g1-logistics.md L21)
-        SaveVersion{30, 0x1518'C113'7720'52F3ULL}, // Unit insideOf (economy-g1-logistics.md L18)
+        // Unit insideOf, DeliverTask phases, Delivery pickedUp (economy-g1-logistics.md L18)
+        SaveVersion{30, 0xE50F'2FF8'D86A'2FDCULL},
     };
 }
 

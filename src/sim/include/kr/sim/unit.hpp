@@ -492,14 +492,31 @@ namespace kr::sim {
     };
     // A carrier holding a delivery record (economy-g1-logistics.md L21): the record names the source, the
     // ware and the target, the carrier holds only its id. World checks that the record names this carrier.
-    // Until the delivery walk (G1-9a) the carrier only stands.
+    // The phases go house to house (L18). Saved, so values are only ever appended.
+    enum class DeliverPhase : std::uint8_t {
+        ToSource, // leaving a house if inside, then walking to the source's door and stepping in
+        InSource, // inside the source, ticksLeft ticks; the ware was taken off on entry
+        ToTarget, // stepping out with the ware, walking to the target's door and stepping in
+        InTarget, // inside the target, ticksLeft ticks, then the hand-over
+    };
+    // Ticks inside the source and the target house (economy-g1-logistics.md L18).
+    inline constexpr std::uint8_t kDeliveryStayTicks = 5;
     struct DeliverTask {
         EntityId<Delivery> delivery = {};
+        DeliverPhase phase = DeliverPhase::ToSource;
+        std::uint8_t ticksLeft = 0; // In* phases
+        // To* phases: the walk to the door was given, so standing idle away from the door ends the delivery.
+        bool walking = false;
 
         friend bool operator==(const DeliverTask&, const DeliverTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             EntityId<Delivery>::visit(ar, self.delivery);
             ar.check(!self.delivery.empty());
+            ar.value(self.phase);
+            ar.check(self.phase <= DeliverPhase::InTarget);
+            ar.value(self.ticksLeft);
+            ar.check(self.ticksLeft <= kDeliveryStayTicks);
+            ar.value(self.walking);
         }
     };
     using UnitTask =

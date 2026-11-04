@@ -111,8 +111,7 @@ namespace kr::sim {
     }
 
     void World::dropDelivery(const Unit& unit) {
-        // Before pickup only: the record closes and its reservations go back. G1-9b extends it for the
-        // wares a carrier holds (L22).
+        // The record closes and its reservations go back; a piece the carrier holds is lost (L22).
         if (const auto* task = std::get_if<DeliverTask>(&unit.task); task != nullptr) {
             static_cast<void>(closeDelivery(task->delivery));
         }

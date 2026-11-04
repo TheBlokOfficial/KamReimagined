@@ -93,15 +93,6 @@ namespace kr::sim {
         // L5: Z, the pieces of an input a house wants in stock, queued and on their way together.
         constexpr std::int32_t kInputDemandCap = 5;
 
-        // The input (or output) slot of `ware` in houses of `type`; kHouseWareSlots when none holds it.
-        [[nodiscard]] std::size_t wareSlot(std::span<const data::HouseEconomy> economy, std::uint8_t type,
-                                           bool input, std::uint8_t ware) noexcept {
-            if (type >= economy.size()) {
-                return data::kHouseWareSlots;
-            }
-            return slotOf(input ? economy[type].inputs : economy[type].outputs, ware);
-        }
-
         // A bit per hand in a World::m_enemies row.
         constexpr std::uint32_t kAllHands = (1U << kMaxPlayers) - 1U;
 
@@ -272,13 +263,16 @@ namespace kr::sim {
             const auto* task = carrier == nullptr ? nullptr : std::get_if<DeliverTask>(&carrier->task);
             if (source == nullptr || target == nullptr || delivery.source == delivery.target ||
                 (isStore(m_houseTypes, *source) && isStore(m_houseTypes, *target)) ||
-                (!delivery.carrier.empty() && (task == nullptr || task->delivery != id))) {
+                (!delivery.carrier.empty() && (task == nullptr || task->delivery != id)) ||
+                (task != nullptr && delivery.pickedUp != (task->phase >= DeliverPhase::InSource))) {
                 valid = false;
                 return;
             }
             const std::size_t out = wareSlot(m_houseEconomy, source->type, false, delivery.ware);
             const std::size_t in = wareSlot(m_houseEconomy, target->type, true, delivery.ware);
-            if (isStore(m_houseTypes, *source)) {
+            if (delivery.pickedUp) {
+                // The piece is in the carrier's hands: the source holds nothing for it.
+            } else if (isStore(m_houseTypes, *source)) {
                 ++expected[delivery.source.slot].stock[delivery.ware];
             } else if (out < data::kHouseWareSlots) {
                 ++expected[delivery.source.slot].out[out];
@@ -547,8 +541,9 @@ namespace kr::sim {
             return false;
         }
         const Delivery& delivery = *m_deliveries.get(id);
-        // get, not isAlive: a house killed this tick still holds what the record reserved.
-        if (House* source = m_houses.get(delivery.source); source != nullptr) {
+        // get, not isAlive: a house killed this tick still holds what the record reserved. A picked-up
+        // piece spent its reservation on pickup and is lost with the record (L22).
+        if (House* source = m_houses.get(delivery.source); source != nullptr && !delivery.pickedUp) {
             if (isStore(m_houseTypes, *source)) {
                 --source->reserved[delivery.ware];
             } else {
@@ -739,7 +734,9 @@ namespace kr::sim {
             return canPlaceUnit(unit.type, tile) && m_passability.passable(tile.x, tile.y, passability) &&
                    (area == kNoArea || m_passability.walkConnectAt(tile.x, tile.y, passability) == area);
         };
-        // The entry, the rest and the cycle end here; the inputs taken are lost (C6).
+        // The entry, the rest and the cycle end here; the inputs taken are lost (C6). A carrier inside on
+        // its way out to another house's delivery holds a record destroyHouse did not close.
+        dropDelivery(unit);
         unit.task = NoTask{};
         unit.thought = UnitThought::None;
         if (const std::optional<TilePos> tile =
@@ -778,9 +775,19 @@ namespace kr::sim {
         const House destroyed = *house;
         // P1: the link goes now; a worker outside ends its walk and task in its update (citizen_home.cpp).
         releaseWorker(destroyed.worker);
-        // L21, before pickup: the records end and their carriers are free. G1-9b adds carried wares.
+        // L21: the records end and their carriers are free; a piece in hand is lost (L22) until G1-9b.
         m_deliveries.forEachAlive([this, id](EntityId<Delivery> record, const Delivery& delivery) {
             if (delivery.source == id || delivery.target == id) {
+                // A carrier on its way stops and is free where it stands (L17, L23).
+                if (Unit* carrier = m_units.get(delivery.carrier);
+                    carrier != nullptr && std::holds_alternative<WalkAction>(carrier->action)) {
+                    if (carrier->isStepping()) {
+                        carrier->action = AbandonWalkAction{};
+                    } else {
+                        carrier->action = StayAction{};
+                        stand(*carrier);
+                    }
+                }
                 static_cast<void>(closeDelivery(record));
             }
         });
