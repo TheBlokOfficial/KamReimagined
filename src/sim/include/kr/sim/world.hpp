@@ -184,14 +184,15 @@ namespace kr::sim {
         // change otherwise. releaseWorker clears the unit's link, if any, and leaves insideHouse as it is.
         bool assignWorker(EntityId<Unit> unit, EntityId<House> house);
         void releaseWorker(EntityId<Unit> unit);
-        // W6 (economy-house-go-in-out.md Q1): a living, not dying unit with a home, standing on the tile
-        // below the entrance, starts a straight step N onto the free entrance tile, which it holds; in the
-        // tick the step ends it is inside: it holds no tile, stays idle and is neither drawn nor seen by
-        // combat. False and no change otherwise. The walk to the door is the caller's.
-        bool enterHouse(EntityId<Unit> unit);
-        // W6 (Q1 row 8): a unit inside its home starts a step from the entrance tile to the walkable, free
-        // tile below it, else to a free side of that tile (both free: a Work draw); false and no change
-        // when none is.
+        // W6 (economy-house-go-in-out.md Q1): a living, not dying unit standing on the tile below the
+        // entrance of a living house, any house, starts a straight step N onto the free entrance tile,
+        // which it holds, and names the house in insideOf; in the tick the step ends it is inside: it holds
+        // no tile, stays idle and is neither drawn nor seen by combat. False and no change otherwise. The
+        // walk to the door is the caller's.
+        bool enterHouse(EntityId<Unit> unit, EntityId<House> house);
+        // W6 (Q1 row 8): a unit inside a house (insideOf) starts a step from the entrance tile to the
+        // walkable, free tile below it, else to a free side of that tile (both free: a Work draw), and
+        // clears insideOf; false and no change when none is.
         bool leaveHouse(EntityId<Unit> unit);
 
         [[nodiscard]] const UnitDefinitions& unitDefinitions() const noexcept { return m_unitDefinitions; }
@@ -349,8 +350,8 @@ namespace kr::sim {
         // ADR-0011 pkt 13 (combat.md E14): a living house disappears without a ruin. Its tiles are unlocked
         // and passable at once, walks to it end at once (the unit finishes the step it is on), HouseDestroyed
         // is reported and the slot is freed at the end of the tick. Nothing for a house that is not alive.
-        // `hand` is the destroyer's. The worker loses its home at once (P1); one inside comes out on the
-        // first free tile of the house spiral around the entrance, homeless and without a task, or dies with
+        // `hand` is the destroyer's. The worker loses its home at once (P1); each unit inside, by slot, comes
+        // out on the first free tile of the house spiral around the entrance, without a task, or dies with
         // no animation and no killer when there is none (P2).
         void destroyHouse(EntityId<House> id, std::uint8_t hand);
 
@@ -568,7 +569,7 @@ namespace kr::sim {
         void updateHouses();
         // W6, P2: a unit inside a house stands, idle, on the free tile `tile`, which it then holds.
         void standOutside(EntityId<Unit> id, Unit& unit, TilePos tile);
-        // P2: the inside worker of a house destroyed this tick, with its entrance tile.
+        // P2: a unit inside a house destroyed this tick, with its entrance tile.
         void evictWorker(EntityId<Unit> id, TilePos entrance);
         // W1-W3: the nearest vacant house the unit can walk to becomes its home, then walkHome().
         void seekHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task);

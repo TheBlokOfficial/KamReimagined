@@ -448,7 +448,7 @@ namespace kr::sim {
             }
             if (task.fieldStep() == FieldStep::Return && unit.tile == door) {
                 // Retried each tick while the entrance tile is held.
-                if (enterHouse(id)) {
+                if (enterHouse(id, unit.home)) {
                     unit.thought = UnitThought::None;
                     task.step = static_cast<std::uint8_t>(FieldStep::Enter);
                 }

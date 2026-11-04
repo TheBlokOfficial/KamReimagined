@@ -346,6 +346,7 @@ namespace kr::sim {
             .lastShotTick = 0,
             .home = {},
             .insideHouse = false,
+            .insideOf = {},
             .thought = UnitThought::None,
         };
         const EntityId<Unit> id = m_units.create(unit);
@@ -628,33 +629,39 @@ namespace kr::sim {
         unit->home = {};
     }
 
-    bool World::enterHouse(EntityId<Unit> id) {
+    bool World::enterHouse(EntityId<Unit> id, EntityId<House> houseId) {
         Unit* unit = m_units.get(id);
-        if (unit == nullptr || !m_units.isAlive(id) || isDeadOrDying(*unit) || unit->home.empty() ||
-            unit->insideHouse || unit->isStepping()) {
+        const House* house = m_houses.get(houseId);
+        if (unit == nullptr || !m_units.isAlive(id) || isDeadOrDying(*unit) || house == nullptr ||
+            !m_houses.isAlive(houseId) || unit->insideHouse || unit->isStepping()) {
             return false;
         }
-        const House& house = *m_houses.get(unit->home);
-        const TilePos entrance{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y};
+        const TilePos entrance{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(),
+                               .y = house->y};
         // Q1 rows 1, 6, 7: a normal step N, holding the entrance; finishEntry takes the unit in.
         if (unit->tile != TilePos{.x = entrance.x, .y = entrance.y + 1} || !m_occupancy.contains(entrance) ||
             !m_occupancy.isFree(entrance)) {
             return false;
         }
         unit->action = AbandonWalkAction{};
+        unit->insideOf = houseId;
         startStep(id, *unit, Direction::N,
                   std::max<std::uint16_t>(m_unitDefinitions.stepTicksOf(unit->type).straight, 1));
         return true;
     }
 
     // Q1 rows 4, 6, 9: in the tick the step reaches the entrance, so that tick's snapshot no longer draws
-    // the unit. A home lost during the step leaves the unit on the tile it lands on.
+    // the unit. A house lost during the step (destroyHouse clears insideOf) leaves the unit on the tile it
+    // lands on; so does an entry step that ends otherwise, which drops insideOf.
     void World::finishEntry(Unit& unit) noexcept {
-        const House* house = unit.home.empty() ? nullptr : m_houses.get(unit.home);
-        if (house == nullptr || unit.insideHouse || unit.stepTotal == 0 || unit.step != unit.stepTotal ||
-            isDeadOrDying(unit) ||
+        if (unit.insideOf.empty() || unit.insideHouse || (unit.isStepping() && unit.step != unit.stepTotal)) {
+            return;
+        }
+        const House* house = m_houses.get(unit.insideOf);
+        if (house == nullptr || unit.stepTotal == 0 || unit.step != unit.stepTotal || isDeadOrDying(unit) ||
             unit.next !=
                 TilePos{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(), .y = house->y}) {
+            unit.insideOf = {};
             return;
         }
         completeStep(unit);
@@ -666,7 +673,7 @@ namespace kr::sim {
 
     bool World::leaveHouse(EntityId<Unit> id) {
         Unit* unit = m_units.get(id);
-        const House* house = unit == nullptr ? nullptr : m_houses.get(unit->home);
+        const House* house = unit == nullptr ? nullptr : m_houses.get(unit->insideOf);
         if (house == nullptr || !m_units.isAlive(id) || !unit->insideHouse) {
             return false;
         }
@@ -698,6 +705,7 @@ namespace kr::sim {
         }
         const data::StepTicks ticks = m_unitDefinitions.stepTicksOf(unit->type);
         unit->insideHouse = false;
+        unit->insideOf = {};
         unit->tile = entrance;
         unit->next = entrance;
         unit->action = AbandonWalkAction{};
@@ -709,6 +717,7 @@ namespace kr::sim {
     void World::standOutside(EntityId<Unit> id, Unit& unit, TilePos tile) {
         m_occupancy.place(tile, id.slot);
         unit.insideHouse = false;
+        unit.insideOf = {};
         unit.tile = tile;
         unit.next = tile;
         unit.step = 0;
@@ -786,7 +795,16 @@ namespace kr::sim {
         // At once, not at the next walk update: the slot's generation changes in the sweep, and a save
         // naming a freed house in a walk does not load.
         // The same for a member's attack on it: the member stands; the group's order ends in its check.
-        m_units.forEach([this, id](EntityId<Unit>, Unit& unit) {
+        // A unit stepping in lands outside (finishEntry); one inside is put out below.
+        std::vector<EntityId<Unit>> inside;
+        m_units.forEach([this, id, &inside](EntityId<Unit> unitId, Unit& unit) {
+            if (unit.insideOf == id) {
+                if (unit.insideHouse) {
+                    inside.push_back(unitId);
+                } else {
+                    unit.insideOf = {};
+                }
+            }
             if (auto* order = std::get_if<MemberOrderTask>(&unit.task);
                 order != nullptr && order->targetHouse == id) {
                 if (order->pending == PendingOrder::AttackHouse) {
@@ -807,11 +825,11 @@ namespace kr::sim {
         });
         m_events.emplace_back(HouseDestroyed{
             .house = id, .type = destroyed.type, .owner = destroyed.owner, .byHand = hand, .tiles = tiles});
-        // P2: on the freed tiles, so the entrance itself comes first.
-        if (const Unit* worker = m_units.get(destroyed.worker); worker != nullptr && worker->insideHouse) {
-            evictWorker(destroyed.worker,
-                        TilePos{.x = destroyed.x + m_houseTypes.types[destroyed.type].entranceOffsetX(),
-                                .y = destroyed.y});
+        // P2: on the freed tiles, so the entrance itself comes first; every unit inside, by slot.
+        const TilePos entrance{.x = destroyed.x + m_houseTypes.types[destroyed.type].entranceOffsetX(),
+                               .y = destroyed.y};
+        for (const EntityId<Unit> unitId : inside) {
+            evictWorker(unitId, entrance);
         }
     }
 
@@ -1037,8 +1055,14 @@ namespace kr::sim {
                     // The worker link holds both ways (W6), and an inside unit stands.
                     const House* home = self.m_houses.get(unit.home);
                     ar.check(unit.home.empty() || (home != nullptr && home->worker == id));
-                    // destroyHouse puts its inside worker out at once (P2).
-                    ar.check(!unit.insideHouse || (!unit.isStepping() && !unit.home.empty()));
+                    // destroyHouse puts its inside units out at once (P2) and drops it from those stepping
+                    // in, so insideOf names a house; outside it is set only during the entry step, which a
+                    // dying unit may not end (finishEntry). A worker inside is inside its home.
+                    ar.check(unit.insideOf.empty() || self.m_houses.get(unit.insideOf) != nullptr);
+                    ar.check(!unit.insideHouse || (!unit.isStepping() && !unit.insideOf.empty()));
+                    ar.check(unit.insideHouse || unit.insideOf.empty() || unit.isStepping() ||
+                             isDeadOrDying(unit));
+                    ar.check(!unit.insideHouse || unit.home.empty() || unit.insideOf == unit.home);
                     // Entering and resting happen inside (W6, W7), after the step in (Q1 row 4).
                     const auto* goHome = std::get_if<GoHomeTask>(&unit.task);
                     ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse ||

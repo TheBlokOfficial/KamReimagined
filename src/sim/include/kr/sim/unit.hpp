@@ -607,6 +607,9 @@ namespace kr::sim {
         // Inside a house: holds no tile, is not drawn and is not seen by combat. Written only by the World's
         // entry (enterHouse, finishEntry), leaveHouse and standOutside.
         bool insideHouse = false;
+        // The house the unit is stepping into or is inside, any house, not only its home; empty = none.
+        // Written by the same functions as insideHouse and by destroyHouse.
+        EntityId<House> insideOf;
         UnitThought thought = UnitThought::None;
 
         friend bool operator==(const Unit&, const Unit&) = default;
@@ -659,6 +662,7 @@ namespace kr::sim {
             ar.value(self.insideHouse);
             ar.value(self.thought);
             ar.check(self.thought <= UnitThought::Home);
+            EntityId<House>::visit(ar, self.insideOf);
         }
     };
 
