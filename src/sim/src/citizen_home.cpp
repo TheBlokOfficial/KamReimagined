@@ -68,7 +68,10 @@ namespace kr::sim {
             }
             break;
         case HomePhase::Enter:
-            // Inside: the thought goes and the house turns idle (W7).
+            // Once the step in has ended: the thought goes and the house turns idle (W7).
+            if (!unit.insideHouse) {
+                break;
+            }
             unit.thought = UnitThought::None;
             m_houses.get(unit.home)->workState = HouseWorkState::Idle;
             *task = GoHomeTask{.phase = HomePhase::Rest, .ticksLeft = kRestAfterEntry};
@@ -132,12 +135,11 @@ namespace kr::sim {
     void World::walkHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task) {
         const House& house = *m_houses.get(unit.home);
         const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
-        if (unit.tile == door && enterHouse(id)) {
-            // W6: inside from the first tick of the entry, which lasts a straight step.
-            unit.direction = Direction::N;
-            task = GoHomeTask{
-                .phase = HomePhase::Enter,
-                .ticksLeft = std::max<std::uint16_t>(m_unitDefinitions.stepTicksOf(unit.type).straight, 1)};
+        // W6: the entry is a straight step, retried each tick while the entrance tile is held.
+        if (unit.tile == door) {
+            if (enterHouse(id)) {
+                task = GoHomeTask{.phase = HomePhase::Enter};
+            }
             return;
         }
         // Logistics R1, R3, R4: by road, on foot to the road or for a door off any road.

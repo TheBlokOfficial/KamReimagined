@@ -340,8 +340,6 @@ namespace kr::sim {
                                                                             : data::FieldWorkKind::Plant,
                                             &data::FieldWork::kind);
         const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
-        const std::uint32_t doorTicks =
-            std::max<std::uint16_t>(m_unitDefinitions.stepTicksOf(unit.type).straight, 1);
         // Outside only: GoHome takes the worker in, without the ware (C5).
         const auto giveUp = [&unit] {
             unit.task = NoTask{};
@@ -371,15 +369,16 @@ namespace kr::sim {
         }
         switch (task.fieldStep()) {
         case FieldStep::Leave:
-            // Waits inside while the tile below the entrance is taken.
+            // Waits inside while the tile below the entrance and both its sides are taken.
             if (leaveHouse(id)) {
                 house.workState = HouseWorkState::Empty;
-                unit.direction = Direction::S;
                 task.step = static_cast<std::uint8_t>(FieldStep::GoOut);
-                task.ticksLeft = doorTicks;
             }
             return;
         case FieldStep::GoOut:
+            if (unit.isStepping()) {
+                return;
+            }
             if (!walkUnitTo(id, RouteGoal{.target = task.stand}, RouteMode::Free)) {
                 replan();
                 return;
@@ -442,11 +441,12 @@ namespace kr::sim {
             if (task.fieldStep() == FieldStep::Return && !isIdle(unit)) {
                 return;
             }
-            if (task.fieldStep() == FieldStep::Return && unit.tile == door && enterHouse(id)) {
-                unit.thought = UnitThought::None;
-                unit.direction = Direction::N;
-                task.step = static_cast<std::uint8_t>(FieldStep::Enter);
-                task.ticksLeft = doorTicks;
+            if (task.fieldStep() == FieldStep::Return && unit.tile == door) {
+                // Retried each tick while the entrance tile is held.
+                if (enterHouse(id)) {
+                    unit.thought = UnitThought::None;
+                    task.step = static_cast<std::uint8_t>(FieldStep::Enter);
+                }
                 return;
             }
             unit.action = StayAction{};
@@ -458,6 +458,9 @@ namespace kr::sim {
             task.step = static_cast<std::uint8_t>(FieldStep::Return);
             return;
         case FieldStep::Enter:
+            if (!unit.insideHouse) {
+                return;
+            }
             // E4 §1 phase 9: the house works for the 2 ticks before the trunk goes out (E4 §2).
             house.workState = HouseWorkState::Work;
             task.step = static_cast<std::uint8_t>(FieldStep::Store);

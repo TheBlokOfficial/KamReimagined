@@ -401,7 +401,7 @@ namespace kr::sim {
     enum class HomePhase : std::uint8_t {
         Seek,  // homeless, standing: searches once ticksLeft is 0 (W4)
         Walk,  // to the tile below its home's entrance; without a route, tries again once ticksLeft is 0
-        Enter, // inside already (W6), going in through the door for ticksLeft ticks
+        Enter, // stepping in through the door (W6), then inside for ticksLeft ticks
         Rest,  // inside, staying ticksLeft ticks before asking for work (W7)
     };
     struct GoHomeTask {
@@ -433,7 +433,7 @@ namespace kr::sim {
     // are only ever appended.
     enum class FieldStep : std::uint8_t {
         Leave,        // inside: goes out once the tile below the entrance is free
-        GoOut,        // outside, through the door for ticksLeft ticks
+        GoOut,        // outside, stepping out through the door, then ticksLeft ticks
         ToSpot,       // walking to `stand`
         Check,        // at `stand`, 1 tick
         Pause,        // 1 tick
@@ -441,7 +441,7 @@ namespace kr::sim {
         BeforeEffect, // waits ticksLeft ticks, then fells or plants
         AfterEffect,  // stands ticksLeft ticks after the effect
         Return,       // walking to the tile below the entrance
-        Enter,        // inside, through the door for ticksLeft ticks
+        Enter,        // stepping in through the door, then inside for ticksLeft ticks
         Store,        // ticksLeft ticks before the product goes into the output
     };
     struct WorkTask {
@@ -590,8 +590,8 @@ namespace kr::sim {
         // The house the unit works in, empty = none. Written only by World::assignWorker/releaseWorker, which
         // keep house.worker == u <=> u.home == house.
         EntityId<House> home;
-        // Inside a house: holds no tile, is not drawn and is not seen by combat. Written only by
-        // World::enterHouse/leaveHouse.
+        // Inside a house: holds no tile, is not drawn and is not seen by combat. Written only by the World's
+        // entry (enterHouse, finishEntry), leaveHouse and standOutside.
         bool insideHouse = false;
         UnitThought thought = UnitThought::None;
 
