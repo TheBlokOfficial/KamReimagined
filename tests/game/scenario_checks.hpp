@@ -3,6 +3,7 @@
 #include <kr/data/scenario_file.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/house.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
@@ -86,10 +87,22 @@ namespace kr::game::testing {
             }
         }
 
+        // The door step (economy-house-go-in-out.md Q1): a unit stepping in or out of its home, and one
+        // inside it, is on the home's entrance tile, which is a house cell.
+        static bool onOwnEntrance(const sim::World& world, const sim::Unit& unit) {
+            const sim::House* home = unit.home.empty() ? nullptr : world.houses().get(unit.home);
+            if (home == nullptr || (!unit.isStepping() && !unit.insideHouse)) {
+                return false;
+            }
+            const sim::TilePos entrance{home->x + world.houseTypes().types[home->type].entranceOffsetX(),
+                                        home->y};
+            return unit.tile == entrance || unit.next == entrance;
+        }
+
         void checkTerrain(const sim::World& world, std::uint32_t tick, sim::EntityId<sim::Unit> id,
                           const sim::Unit& unit) {
             // Once per unit: a unit that stands on a bad tile does so for many ticks.
-            if (m_terrainReported[id.slot]) {
+            if (m_terrainReported[id.slot] || onOwnEntrance(world, unit)) {
                 return;
             }
             // World::passabilityOf is private; this is its definition.
