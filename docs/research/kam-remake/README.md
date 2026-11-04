@@ -63,6 +63,7 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [economy-wares.md](economy-wares.md) | Towary (E2): 28 towarów, grupy i aliasy, ceny rynkowe, koszty uzbrojenia, ikony i teksty |
 | [economy-work-plan.md](economy-work-plan.md) | Plan pracy (E3): cykl drwala i tartaku w tickach, brak pracy, wybór drzewa; skrót pozostałych domów |
 | [economy-work-task.md](economy-work-task.md) | Zadanie pracy (E4): automat faz z czasami, odłożenie wyniku i odpoczynek, przerwania |
+| [economy-woodcutter-render.md](economy-woodcutter-render.md) | Drwal przy drzewie (G1-10b, EN): klatki zamachu i sadzenia, padające drzewo (mapelem, długość, pniak, dźwięk), warstwa ręki per faza |
 | [economy-house-go-in-out.md](economy-house-go-in-out.md) | Wejście i wyjście z domu (GoInOut): kafle, czas, widoczność, wyjście boczne; luka względem naszego kodu; animacje drwala (EN) |
 | [economy-citizen-home.md](economy-citizen-home.md) | Obywatel i dom (E5): `FindHome`, komunikat „nieobsadzony”, dom zamknięty dla pracownika, zniszczenie domu |
 | [economy-house-wares.md](economy-house-wares.md) | Towary w domu (E6): sloty wejścia i wyjścia, oferta, `WareOrder`, tryby dostawy |
