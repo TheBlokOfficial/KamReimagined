@@ -380,11 +380,11 @@ namespace kr::sim {
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the alliances, the
         // terrain, the JamMeter, the trees, the falling trees, the houses, the units, the groups, the
-        // deliveries and the projectiles. Queued commands, the last dirty report and the caches are not state: a successful load
-        // drops the queue, rebuilds the caches, starts a snapshot of kNoInterpolate units and reports the
-        // whole map dirty (every vertex, every mask bit), so consumers rebuild through the usual dirty path.
-        // A load whose units or groups break the insert invariants is rejected. A failed load leaves `self`
-        // unchanged.
+        // deliveries and the projectiles. Queued commands, the last dirty report and the caches are not
+        // state: a successful load drops the queue, rebuilds the caches, starts a snapshot of kNoInterpolate
+        // units and reports the whole map dirty (every vertex, every mask bit), so consumers rebuild through
+        // the usual dirty path. A load whose units or groups break the insert invariants is rejected. A
+        // failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -429,7 +429,8 @@ namespace kr::sim {
         // L21: the living deliveries name houses of the pool, holding the ware at the source and the target,
         // and reservedOut, reserved and inTransitDemand are exactly what they reserve; for tick() and loads.
         [[nodiscard]] bool deliveriesMatchHouses() const;
-        // L5 with C = 0 and Z = 5, after every change of a house's inputs or open/in-transit demand.
+        // L5 with C = 0 and Z = 5, after every change of a house's inputs or open/in-transit demand; a
+        // negative change cancels open demand only, never what is in transit.
         void updateInputDemand(House& house) noexcept;
 
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
@@ -664,7 +665,8 @@ namespace kr::sim {
         [[nodiscard]] bool canSteer(UnitType type) const noexcept;
         // Kills the unit and frees its tiles at once, so a unit updated later in the same tick may take them.
         void vanish(EntityId<Unit> id, const Unit& unit) noexcept;
-        // Frees the slots of the units, groups, projectiles and houses killed this tick (ADR-0002 point 6).
+        // Frees the slots of the units, groups, projectiles, houses and deliveries killed this tick (ADR-0002
+        // point 6).
         void sweepUnits();
         // Projectile phase of tick() (projectile.cpp, ADR-0011 pkt 2, 8).
         void updateProjectiles();
