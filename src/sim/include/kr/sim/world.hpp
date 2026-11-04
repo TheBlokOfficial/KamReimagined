@@ -443,6 +443,8 @@ namespace kr::sim {
         void dropDelivery(const Unit& unit);
         // L14: whether the logistics pass has to run in this tick.
         [[nodiscard]] bool logisticsDue() const noexcept { return m_logisticsDirty || m_logisticsEveryTick; }
+        // L15: the assignment pass of every player (logistics.cpp); changes state only by its assignments.
+        void updateLogistics();
         // L5 with C = 0 and Z = 5, after every change of a house's inputs or open/in-transit demand; a
         // negative change cancels open demand only, never what is in transit.
         void updateInputDemand(House& house) noexcept;
@@ -602,6 +604,10 @@ namespace kr::sim {
                                                                          RouteGoal goal,
                                                                          bool avoidLocked = false,
                                                                          RouteMode mode = RouteMode::Free);
+        // L11: the geometric length x 100 (straight step 100, diagonal 141) of the Pathfinder's route from
+        // `from` to the tile `to` on foot (Free) or by road only (any other mode); none without a route.
+        [[nodiscard]] std::optional<std::int32_t> routeLength100(TilePos from, TilePos to, RouteMode mode);
+        [[nodiscard]] PathView pathView() const noexcept;
         // Replaces the walk's route with one from the unit's tile to its new goal; false without a route.
         [[nodiscard]] bool takeNewGoal(const Unit& unit, WalkAction& walk);
         // walkUnitTo() without the goal checks; `house` is the walk's house, empty for a tile goal.

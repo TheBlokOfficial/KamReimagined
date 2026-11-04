@@ -898,6 +898,11 @@ namespace kr::sim {
             m_logisticsDirty = true;
         }
         m_tickDirty = {};
+        // L14, ADR-0015 pkt 10: after the commands, the sweep and the components, before the snapshot.
+        if (logisticsDue()) {
+            updateLogistics();
+            m_logisticsDirty = false;
+        }
 
         // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is
         // O(map), so it runs on the first tick and then every kOccupancyCheckInterval-th tick, so short tests
