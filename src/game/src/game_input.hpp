@@ -3,6 +3,7 @@
 #include "game_session.hpp"
 #include "map_view.hpp"
 
+#include <kr/data/ware_types.hpp>
 #include <kr/game/camera.hpp>
 #include <kr/game/group_march.hpp>
 #include <kr/game/group_panel.hpp>
@@ -31,6 +32,8 @@ namespace kr::game {
             std::uint8_t localHand = 0;
             // --terrain-editor: the only way the TerrainEditor reacts to input.
             bool terrainEditor = false;
+            // Names and icons of the wares the house page shows.
+            data::WareTable wares;
         };
 
         GameInput(const sim::TerrainView& terrain, const MapRect& map, const Options& options);

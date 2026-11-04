@@ -864,6 +864,7 @@ namespace kr::game {
         const std::uint8_t localHand = chooseLocalHand(world, requestedHand);
         render::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(start->look);
         data::UnitDatFile unitDat = std::move(assets->sim.unitDat);
+        data::WareTable wares = std::move(assets->sim.wares);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU
         GameSession session(std::move(*terrainRenderer.renderer), std::move(sprites), options,
                             std::move(world), std::move(look), std::move(unitDat));
@@ -874,7 +875,8 @@ namespace kr::game {
             session.setScenario(std::move(scenario->orders), std::move(scenario->ids),
                                 std::move(scenario->expect), std::move(scenario->knownBug));
         }
-        const GameInput::Options inputOptions{.localHand = localHand, .terrainEditor = options.terrainEditor};
+        const GameInput::Options inputOptions{
+            .localHand = localHand, .terrainEditor = options.terrainEditor, .wares = std::move(wares)};
         Application application(std::move(*created.window), options, std::move(session), std::move(ui),
                                 inputOptions, description);
         return application.run();

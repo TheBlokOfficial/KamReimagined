@@ -2,6 +2,7 @@
 
 #include <kr/data/color.hpp>
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/ware_types.hpp>
 #include <kr/sim/world.hpp>
 #include <kr/ui/house_panel.hpp>
 
@@ -15,9 +16,12 @@ namespace kr::game {
     // What the page shows for `house`, or nothing when it is not alive. The name is the text whose id is the
     // type's KaM script id (text.eng.libx 0 Sawmill .. 29 Marketplace); the bar is the health left of the
     // type's maximum (UnitDefinitions::houseMaxHealth), captioned "cur/max". `localHand` and `texts` name the
-    // owner; `teamColor` is the owner's flag colour.
+    // owner; `teamColor` is the owner's flag colour. The rest is the page's wares and worker (economy-house-
+    // panel-layout.md): a store gets the 28 stock cells, any other house a "Needs:" and a "Delivers(xN):"
+    // section of ware rows, each only when the type has such slots; `wares` gives names and icons.
     [[nodiscard]] std::optional<ui::HousePanelModel>
     housePanelModel(const sim::World& world, sim::EntityId<sim::House> house, std::uint8_t localHand,
-                    const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor);
+                    const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,
+                    const data::WareTable& wares);
 
 }
