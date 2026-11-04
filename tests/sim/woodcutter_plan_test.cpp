@@ -106,9 +106,22 @@ namespace {
         World world(std::move(terrain), kSeed, houseTypes(), unitDefinitions(), passabilityRules(),
                     treeRules(), {woodcutter});
         const EntityId<House> house = world.insertBuiltHouse(0, 0, 6, 6);
-        const EntityId<Unit> worker = world.insertUnit(kCitizen, 0, TilePos{5, 10}, Direction::S, 0);
+        // On the tile below the entrance (5, 6), GoHome takes it in through enterHouse, a step N
+        // (economy-house-go-in-out.md Q1), and lets it rest until its first ask for work; a bare enterHouse
+        // would leave it without a task outside, so GoHome would start a walk home under it.
+        const EntityId<Unit> worker = world.insertUnit(kCitizen, 0, TilePos{5, 7}, Direction::S, 0);
         REQUIRE(world.assignWorker(worker, house));
-        REQUIRE(world.enterHouse(worker));
+        const auto ready = [&] {
+            const Unit& unit = *world.units().get(worker);
+            // The rest's last tick asks for work (W7), as the first tick after a bare entry did.
+            const auto* rest = std::get_if<kr::sim::GoHomeTask>(&unit.task);
+            return unit.insideHouse && rest != nullptr && rest->phase == kr::sim::HomePhase::Rest &&
+                   rest->ticksLeft == 1;
+        };
+        for (int i = 0; i < 50 && !ready(); ++i) {
+            world.tick();
+        }
+        REQUIRE(ready());
         return world;
     }
 

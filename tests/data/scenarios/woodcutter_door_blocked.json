@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A woodcutter goes into its house while a militiaman of its own owner walks onto the street tile below the entrance (9,11) and stands there, so the woodcutter steps out diagonally onto a free side tile (economy-house-go-in-out.md Q1 row 8; both sides free, the Work draw picks the left one) and goes on to fell and bring the trunk home. Ticks are ours (ADR-0017): measured militiaman on the street tile from 28, woodcutter on the side tile (8,11) at 42, deadline +20 %; tree and trunk deadlines as in woodcutter_chop.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "T": { "tile": "grass", "object": "grown_tree" } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....T...............",
+      "....................",
+      "...............T....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "..T.................",
+      "..............T.....",
+      "....................",
+      "........T...........",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "groups": [ { "id": "block", "type": "militia", "owner": 0, "at": [10, 12], "count": 1, "columns": 1, "facing": "N" } ],
+  "orders": [ { "tick": 12, "group": "block", "walk": [9, 11] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
+  "expect": [
+    { "during": [28, 60], "group": "block", "inside": [9, 11, 9, 11] },
+    { "by": 50, "unit": "cutter", "onTile": [8, 11] },
+    { "by": 340, "area": [0, 0, 19, 19], "treesMax": 4 },
+    { "by": 480, "house": "hut", "outputMin": { "trunk": 1 } }
+  ]
+}

@@ -155,12 +155,14 @@ namespace kr::sim {
         // change otherwise. releaseWorker clears the unit's link, if any, and leaves insideHouse as it is.
         bool assignWorker(EntityId<Unit> unit, EntityId<House> house);
         void releaseWorker(EntityId<Unit> unit);
-        // W6: a living, not dying unit with a home, standing on a tile, goes inside: it frees the tile, stays
-        // idle and is neither drawn nor seen by combat. False and no change otherwise. The walk to the door
-        // and the entry animation are the caller's.
+        // W6 (economy-house-go-in-out.md Q1): a living, not dying unit with a home, standing on the tile
+        // below the entrance, starts a straight step N onto the free entrance tile, which it holds; in the
+        // tick the step ends it is inside: it holds no tile, stays idle and is neither drawn nor seen by
+        // combat. False and no change otherwise. The walk to the door is the caller's.
         bool enterHouse(EntityId<Unit> unit);
-        // W6: a unit inside its home stands, idle, on the tile below the home's entrance when that tile is
-        // walkable and free; false and no change otherwise (the side tiles are the caller's).
+        // W6 (Q1 row 8): a unit inside its home starts a step from the entrance tile to the walkable, free
+        // tile below it, else to a free side of that tile (both free: a Work draw); false and no change
+        // when none is.
         bool leaveHouse(EntityId<Unit> unit);
 
         [[nodiscard]] const UnitDefinitions& unitDefinitions() const noexcept { return m_unitDefinitions; }
@@ -537,6 +539,8 @@ namespace kr::sim {
         void updateStorm(EntityId<Unit> id, Unit& unit, StormAction& storm, core::RandomStream& combat);
 
         void completeStep(Unit& unit) noexcept;
+        // After the step advance: an entry step (enterHouse) that has just ended takes the unit inside.
+        void finishEntry(Unit& unit) noexcept;
         // False when the walk is over: the route is done or its next step cannot be taken at all. `combat`
         // is the update's Combat stream, for the interactions.
         [[nodiscard]] bool updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk,

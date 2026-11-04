@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <variant>
 
 // economy-g1-production.md C1, C2: a worker inside a sawmill turns a trunk into timber.
 
@@ -93,9 +94,22 @@ namespace {
     // A sawmill with its worker inside, before its first ask for work, and `trunks` trunks in.
     EntityId<House> staffedSawmill(World& world, std::uint16_t trunks) {
         const EntityId<House> house = world.insertBuiltHouse(0, 0, 6, 6);
-        const EntityId<Unit> worker = world.insertUnit(kCitizen, 0, TilePos{5, 10}, Direction::S, 0);
+        // On the tile below the entrance (5, 6), GoHome takes it in through enterHouse, a step N
+        // (economy-house-go-in-out.md Q1), and lets it rest until its first ask for work; a bare enterHouse
+        // would leave it without a task outside, so GoHome would start a walk home under it.
+        const EntityId<Unit> worker = world.insertUnit(kCitizen, 0, TilePos{5, 7}, Direction::S, 0);
         REQUIRE(world.assignWorker(worker, house));
-        REQUIRE(world.enterHouse(worker));
+        const auto ready = [&] {
+            const Unit& unit = *world.units().get(worker);
+            // The rest's last tick asks for work (W7), as the first tick after a bare entry did.
+            const auto* rest = std::get_if<kr::sim::GoHomeTask>(&unit.task);
+            return unit.insideHouse && rest != nullptr && rest->phase == kr::sim::HomePhase::Rest &&
+                   rest->ticksLeft == 1;
+        };
+        for (int i = 0; i < 50 && !ready(); ++i) {
+            world.tick();
+        }
+        REQUIRE(ready());
         REQUIRE(world.addInputWares(house, kTrunk, trunks));
         return house;
     }
@@ -125,7 +139,7 @@ TEST_CASE("A sawmill turns a trunk into 2 timber 306 ticks after the start, then
     CHECK(house.workState == HouseWorkState::Work);
     CHECK(house.wareIn[0] == 1);
 
-    // economy-work-task.md E4 §1: T0+T1+T2-4 = 30 + 250 + 30 - 4 = 306 ticks from the start to the product.
+    // economy-work-task.md E4 Â§1: T0+T1+T2-4 = 30 + 250 + 30 - 4 = 306 ticks from the start to the product.
     run(world, 305);
     CHECK(house.wareOut[0] == 0);
     CHECK(house.workState == HouseWorkState::Work);
@@ -133,7 +147,7 @@ TEST_CASE("A sawmill turns a trunk into 2 timber 306 ticks after the start, then
     CHECK(house.wareOut[0] == 2);
     CHECK(house.workState == HouseWorkState::Idle);
 
-    // E4 §2: a rest of WorkerRest*10-1 = 49 ticks, then the next cycle starts in the same tick.
+    // E4 Â§2: a rest of WorkerRest*10-1 = 49 ticks, then the next cycle starts in the same tick.
     run(world, 48);
     CHECK(house.workState == HouseWorkState::Idle);
     CHECK(house.wareIn[0] == 1);

@@ -1,5 +1,7 @@
 #include <kr/core/archive.hpp>
+#include <kr/core/random.hpp>
 #include <kr/sim/placement.hpp>
+#include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -432,11 +434,34 @@ namespace kr::sim {
             unit->insideHouse || unit->isStepping()) {
             return false;
         }
-        m_occupancy.clear(unit->tile);
-        unit->insideHouse = true;
-        unit->action = StayAction{};
-        stand(*unit);
+        const House& house = *m_houses.get(unit->home);
+        const TilePos entrance{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y};
+        // Q1 rows 1, 6, 7: a normal step N, holding the entrance; finishEntry takes the unit in.
+        if (unit->tile != TilePos{.x = entrance.x, .y = entrance.y + 1} || !m_occupancy.contains(entrance) ||
+            !m_occupancy.isFree(entrance)) {
+            return false;
+        }
+        unit->action = AbandonWalkAction{};
+        startStep(id, *unit, Direction::N,
+                  std::max<std::uint16_t>(m_unitDefinitions.stepTicksOf(unit->type).straight, 1));
         return true;
+    }
+
+    // Q1 rows 4, 6, 9: in the tick the step reaches the entrance, so that tick's snapshot no longer draws
+    // the unit. A home lost during the step leaves the unit on the tile it lands on.
+    void World::finishEntry(Unit& unit) noexcept {
+        const House* house = unit.home.empty() ? nullptr : m_houses.get(unit.home);
+        if (house == nullptr || unit.insideHouse || unit.stepTotal == 0 || unit.step != unit.stepTotal ||
+            isDeadOrDying(unit) ||
+            unit.next !=
+                TilePos{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(), .y = house->y}) {
+            return;
+        }
+        completeStep(unit);
+        m_occupancy.clear(unit.tile);
+        unit.insideHouse = true;
+        unit.action = StayAction{};
+        stand(unit);
     }
 
     bool World::leaveHouse(EntityId<Unit> id) {
@@ -445,13 +470,39 @@ namespace kr::sim {
         if (house == nullptr || !m_units.isAlive(id) || !unit->insideHouse) {
             return false;
         }
-        const TilePos below{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(),
-                            .y = house->y + 1};
-        if (!canPlaceUnit(unit->type, below) ||
-            !m_passability.passable(below.x, below.y, passabilityOf(unit->type))) {
-            return false;
+        const TilePos entrance{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(),
+                               .y = house->y};
+        const Passability passability = passabilityOf(unit->type);
+        const auto free = [&](TilePos tile) {
+            return canPlaceUnit(unit->type, tile) && m_passability.passable(tile.x, tile.y, passability) &&
+                   (tile.x == entrance.x || m_vertexOccupancy.canCross(entrance, tile));
+        };
+        // Q1 row 8 (a), (b), (d): below the entrance, else a free side of it, else wait inside. The push of
+        // an idle ally (c) is not modelled.
+        Direction direction = Direction::S;
+        if (!free(neighbour(entrance, Direction::S))) {
+            const bool left = free(neighbour(entrance, Direction::SW));
+            const bool right = free(neighbour(entrance, Direction::SE));
+            if (!left && !right) {
+                return false;
+            }
+            const bool pickLeft =
+                left && (!right || core::RandomStream(
+                                       core::RngKey{.seed = m_seed,
+                                                    .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                                    .salt = static_cast<std::uint16_t>(WorkSalt::DoorSide),
+                                                    .subject = id.slot,
+                                                    .nonce = m_tick})
+                                           .below(2) == 0);
+            direction = pickLeft ? Direction::SW : Direction::SE;
         }
-        standOutside(id, *unit, below);
+        const data::StepTicks ticks = m_unitDefinitions.stepTicksOf(unit->type);
+        unit->insideHouse = false;
+        unit->tile = entrance;
+        unit->next = entrance;
+        unit->action = AbandonWalkAction{};
+        startStep(id, *unit, direction,
+                  std::max<std::uint16_t>(isDiagonal(direction) ? ticks.diagonal : ticks.straight, 1));
         return true;
     }
 
@@ -772,15 +823,17 @@ namespace kr::sim {
                     ar.check(unit.home.empty() || (home != nullptr && home->worker == id));
                     // destroyHouse puts its inside worker out at once (P2).
                     ar.check(!unit.insideHouse || (!unit.isStepping() && !unit.home.empty()));
-                    // Entering and resting happen inside (W6, W7).
+                    // Entering and resting happen inside (W6, W7), after the step in (Q1 row 4).
                     const auto* goHome = std::get_if<GoHomeTask>(&unit.task);
-                    ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse);
+                    ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse ||
+                             (goHome->phase == HomePhase::Enter && unit.isStepping()));
                     // The cycle runs inside, on one of its house's steps (C2); field work also outside (C3).
                     const auto* work = std::get_if<WorkTask>(&unit.task);
                     ar.check(work == nullptr ||
                              (home != nullptr && home->type < self.m_houseEconomy.size() &&
                               (work->phase == WorkPhase::Field
-                                   ? unit.insideHouse == work->fieldInside()
+                                   ? unit.insideHouse == work->fieldInside() ||
+                                         (work->fieldStep() == FieldStep::Enter && unit.isStepping())
                                    : unit.insideHouse &&
                                          work->step <= self.m_houseEconomy[home->type].houseSteps.size())));
                     // A plan names map tiles, and a planting one a sapling (T2-T5).

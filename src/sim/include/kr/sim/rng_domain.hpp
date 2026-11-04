@@ -27,6 +27,7 @@ namespace kr::sim {
         ChopOrPlant = 1,    // T3: whether a woodcutter fells or plants
         PlanTarget = 2,     // T4: the tree or the planting spot
         Replan = 3,         // C5: another target for a plan whose target was lost
+        DoorSide = 4,       // GoInOut Q1 row 8: the side tile out of a house when both are free, 0 = left
     };
 
 }

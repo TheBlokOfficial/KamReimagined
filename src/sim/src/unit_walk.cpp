@@ -317,6 +317,7 @@ namespace kr::sim {
         if (animated) {
             ++unit.animStep;
         }
+        finishEntry(unit);
 
         if (vanishing) {
             removeUnit(id, unit);

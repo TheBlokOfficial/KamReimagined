@@ -470,9 +470,13 @@ TEST_CASE("A worker inside its house is saved and loaded; a one-sided link is re
 
     auto [original, ids] = staffed(true);
     const auto [worker, below] = ids;
-    REQUIRE(original.enterHouse(worker));
+    // GoHome takes the worker in through enterHouse, a step N onto the entrance (economy-house-go-in-out.md
+    // Q1); a bare enterHouse would leave it without a task outside, so GoHome would start a walk under it.
+    for (int i = 0; i < 50 && !original.units().get(worker)->insideHouse; ++i) {
+        original.tick();
+    }
+    REQUIRE(original.units().get(worker)->insideHouse);
     CHECK(original.unitAt(below).empty());
-    original.tick();
     const auto bytes = kr::sim::saveWorld(original);
     World loaded = economyWorld();
     REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
