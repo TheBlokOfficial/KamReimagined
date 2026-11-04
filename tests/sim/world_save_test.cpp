@@ -228,6 +228,7 @@ namespace {
         SaveVersion{27, 0x1187'497F'7C0E'1891ULL}, // WorkTask lostCycle (economy-g1-production.md C5)
         // reservedOut, reserved, delivery pool (economy-g1-logistics.md L4, L21)
         SaveVersion{28, 0xFCB4'F8E7'FDB6'C563ULL},
+        SaveVersion{29, 0xF386'0D37'73B0'757BULL}, // DeliverTask (economy-g1-logistics.md L21)
     };
 }
 

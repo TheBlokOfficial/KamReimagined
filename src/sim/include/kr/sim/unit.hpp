@@ -17,6 +17,7 @@
 
 namespace kr::sim {
 
+    struct Delivery;
     struct Group;
     struct House;
 
@@ -489,7 +490,20 @@ namespace kr::sim {
             ar.check(!self.lostCycle || self.field == FieldAction::Chop);
         }
     };
-    using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask>;
+    // A carrier holding a delivery record (economy-g1-logistics.md L21): the record names the source, the
+    // ware and the target, the carrier holds only its id. World checks that the record names this carrier.
+    // Until the delivery walk (G1-9a) the carrier only stands.
+    struct DeliverTask {
+        EntityId<Delivery> delivery = {};
+
+        friend bool operator==(const DeliverTask&, const DeliverTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            EntityId<Delivery>::visit(ar, self.delivery);
+            ar.check(!self.delivery.empty());
+        }
+    };
+    using UnitTask =
+        std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask, DeliverTask>;
 
     // The bubble over a citizen (KaM Remake TKMUnitThought). Saved, so values are only ever appended.
     enum class UnitThought : std::uint8_t {

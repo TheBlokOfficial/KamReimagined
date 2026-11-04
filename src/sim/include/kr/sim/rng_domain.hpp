@@ -30,4 +30,12 @@ namespace kr::sim {
         DoorSide = 4,       // GoInOut Q1 row 8: the side tile out of a house when both are free, 0 = left
     };
 
+    // RngKey::salt values within RngDomain::Logistics (economy-g1-logistics.md L12); append-only like the
+    // domains.
+    enum class LogisticsSalt : std::uint16_t {
+        Pass = 0,         // L15: the noise of a pair in the assignment pass
+        BetterTarget = 1, // L19: the new noise of a demand re-rated at pickup
+        NewTarget = 2,    // L20: the noise of a new target for an abandoned delivery
+    };
+
 }

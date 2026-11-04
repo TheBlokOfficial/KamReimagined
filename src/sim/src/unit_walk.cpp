@@ -133,11 +133,7 @@ namespace kr::sim {
         if (walkGoalReached(from, goal) && (goal.minDistance100 == 0 || routeGoalReached(from, goal))) {
             return codes;
         }
-        const PathView view{.passability = m_passability,
-                            .occupancy = m_occupancy,
-                            .units = m_units,
-                            .costs = m_unitDefinitions.pathCost,
-                            .tick = m_tick};
+        const PathView view = pathView();
         RouteQuery query{.from = from,
                          .goal = goal,
                          .passability = passabilityOf(unit.type),
@@ -177,6 +173,30 @@ namespace kr::sim {
             codes.push_back(static_cast<std::uint8_t>(direction));
         }
         return codes;
+    }
+
+    PathView World::pathView() const noexcept {
+        return PathView{.passability = m_passability,
+                        .occupancy = m_occupancy,
+                        .units = m_units,
+                        .costs = m_unitDefinitions.pathCost,
+                        .tick = m_tick};
+    }
+
+    std::optional<std::int32_t> World::routeLength100(TilePos from, TilePos to, RouteMode mode) {
+        const RouteQuery query{.from = from,
+                               .goal = RouteGoal{.target = to},
+                               .passability =
+                                   mode == RouteMode::Free ? Passability::Walk : Passability::WalkRoad};
+        const std::optional<Route> route = m_pathfinder.findRoute(pathView(), query);
+        if (!route) {
+            return std::nullopt;
+        }
+        std::int32_t length = 0;
+        for (const Direction direction : route->steps) {
+            length += isDiagonal(direction) ? 141 : 100;
+        }
+        return length;
     }
 
     // KaM Remake CheckForNewDestination: the route to the new goal starts on this node, from scratch. The

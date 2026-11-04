@@ -93,11 +93,6 @@ namespace kr::sim {
         // L5: Z, the pieces of an input a house wants in stock, queued and on their way together.
         constexpr std::int32_t kInputDemandCap = 5;
 
-        // A store's stock is its offer and its demand is any ware (L4, L6).
-        [[nodiscard]] bool isStore(const data::HouseTypeTable& types, const House& house) noexcept {
-            return types.types[house.type].accepts == data::HouseAccepts::Any;
-        }
-
         // The input (or output) slot of `ware` in houses of `type`; kHouseWareSlots when none holds it.
         [[nodiscard]] std::size_t wareSlot(std::span<const data::HouseEconomy> economy, std::uint8_t type,
                                            bool input, std::uint8_t ware) noexcept {
@@ -219,6 +214,11 @@ namespace kr::sim {
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)),
           m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)), m_seed(seed),
           m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
+        for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
+            if (type.key == "serf") {
+                m_serfType = static_cast<UnitType>(type.id);
+            }
+        }
         deriveTrees();
         rebuildCaches();
     }
@@ -265,12 +265,14 @@ namespace kr::sim {
         };
         std::vector<Reserved> expected(m_houses.slotCount());
         bool valid = true;
-        m_deliveries.forEachAlive([&](EntityId<Delivery>, const Delivery& delivery) {
+        m_deliveries.forEachAlive([&](EntityId<Delivery> id, const Delivery& delivery) {
             const House* source = m_houses.isAlive(delivery.source) ? m_houses.get(delivery.source) : nullptr;
             const House* target = m_houses.isAlive(delivery.target) ? m_houses.get(delivery.target) : nullptr;
+            const Unit* carrier = m_units.isAlive(delivery.carrier) ? m_units.get(delivery.carrier) : nullptr;
+            const auto* task = carrier == nullptr ? nullptr : std::get_if<DeliverTask>(&carrier->task);
             if (source == nullptr || target == nullptr || delivery.source == delivery.target ||
                 (isStore(m_houseTypes, *source) && isStore(m_houseTypes, *target)) ||
-                (!delivery.carrier.empty() && m_units.get(delivery.carrier) == nullptr)) {
+                (!delivery.carrier.empty() && (task == nullptr || task->delivery != id))) {
                 valid = false;
                 return;
             }
@@ -297,6 +299,12 @@ namespace kr::sim {
             }
             for (std::size_t ware = 0; ware < kWareCount; ++ware) {
                 valid = valid && house.reserved[ware] == reserved.stock[ware];
+            }
+        });
+        m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
+            if (const auto* task = std::get_if<DeliverTask>(&unit.task); task != nullptr) {
+                valid = valid && m_deliveries.isAlive(task->delivery) &&
+                        m_deliveries.get(task->delivery)->carrier == id;
             }
         });
         return valid;
@@ -343,6 +351,7 @@ namespace kr::sim {
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());
         m_occupancy.place(tile, id.slot);
+        m_logisticsDirty = true;
         m_currentSnapshot.write(id, unit, m_unitDefinitions.types, kNoInterpolate);
         matchSnapshotSizes();
         return id;
@@ -423,6 +432,7 @@ namespace kr::sim {
                         });
         m_passability.update(m_terrain, m_passabilityRules, planRect(x, y));
         updateInputDemand(*m_houses.get(id));
+        m_logisticsDirty = true;
         return id;
     }
 
@@ -435,6 +445,7 @@ namespace kr::sim {
         constexpr std::uint32_t kMaxStock = 0xFFFF;
         house->stock[ware] =
             static_cast<std::uint16_t>(std::min<std::uint32_t>(house->stock[ware] + count, kMaxStock));
+        m_logisticsDirty = true;
         return true;
     }
 
@@ -469,6 +480,7 @@ namespace kr::sim {
             const std::int32_t open = house.openDemand[slot];
             house.openDemand[slot] =
                 static_cast<std::uint8_t>(change > 0 ? open + change : open - std::min(open, -change));
+            m_logisticsDirty = m_logisticsDirty || change > 0;
         }
     }
 
@@ -547,8 +559,30 @@ namespace kr::sim {
             --target->inTransitDemand[wareSlot(m_houseEconomy, target->type, true, delivery.ware)];
             updateInputDemand(*target);
         }
+        // The carrier is free where it stands (L17); startDying overwrites the task right after.
+        if (Unit* carrier = m_units.get(delivery.carrier); carrier != nullptr) {
+            if (const auto* task = std::get_if<DeliverTask>(&carrier->task);
+                task != nullptr && task->delivery == id) {
+                carrier->task = NoTask{};
+            }
+        }
         m_deliveries.kill(id);
+        m_logisticsDirty = true;
         return true;
+    }
+
+    void World::assignCarrier(EntityId<Unit> carrierId, EntityId<Delivery> deliveryId) {
+        Unit& carrier = *m_units.get(carrierId);
+        Delivery& delivery = *m_deliveries.get(deliveryId);
+        assert(isFreeCarrier(carrier) && m_units.isAlive(carrierId) && delivery.carrier.empty());
+        delivery.carrier = carrierId;
+        carrier.task = DeliverTask{.delivery = deliveryId};
+    }
+
+    bool World::isFreeCarrier(const Unit& unit) const noexcept {
+        return m_serfType.has_value() && unit.type == *m_serfType &&
+               std::holds_alternative<NoTask>(unit.task) && !isDeadOrDying(unit) &&
+               unit.owner != kNatureOwner && unit.group.empty();
     }
 
     EntityId<House> World::houseAt(TilePos tile) const noexcept {
@@ -735,6 +769,13 @@ namespace kr::sim {
         const House destroyed = *house;
         // P1: the link goes now; a worker outside ends its walk and task in its update (citizen_home.cpp).
         releaseWorker(destroyed.worker);
+        // L21, before pickup: the records end and their carriers are free. G1-9b adds carried wares.
+        m_deliveries.forEachAlive([this, id](EntityId<Delivery> record, const Delivery& delivery) {
+            if (delivery.source == id || delivery.target == id) {
+                static_cast<void>(closeDelivery(record));
+            }
+        });
+        m_logisticsDirty = true;
         static_cast<void>(m_houses.kill(id));
         forEachPlanTile(m_terrain, m_houseTypes.types[destroyed.type].plan, destroyed.x, destroyed.y,
                         [this](std::int32_t tileX, std::int32_t tileY) {
@@ -848,8 +889,15 @@ namespace kr::sim {
             m_passability.update(
                 m_terrain, m_passabilityRules,
                 TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
+            // L14: a route may open or close; the pass comes after the update.
+            m_logisticsDirty = true;
         }
         m_tickDirty = {};
+        // L14, ADR-0015 pkt 10: after the commands, the sweep and the components, before the snapshot.
+        if (logisticsDue()) {
+            updateLogistics();
+            m_logisticsDirty = false;
+        }
 
         // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is
         // O(map), so it runs on the first tick and then every kOccupancyCheckInterval-th tick, so short tests
@@ -1069,6 +1117,7 @@ namespace kr::sim {
                 loaded.m_lastTerrainDirty =
                     TerrainDirty{.rect = {0, 0, terrain.vertexWidth(), terrain.vertexHeight()},
                                  .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind};
+                loaded.m_logisticsEveryTick = self.m_logisticsEveryTick;
                 self = std::move(loaded);
             }
         } else {

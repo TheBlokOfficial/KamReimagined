@@ -17,6 +17,7 @@ kr_add_module(sim
         src/group_order_gate.cpp
         src/group_ranged.cpp
         src/jam_meter.cpp
+        src/logistics.cpp
         src/occupancy.cpp
         src/passability.cpp
         src/pathfinder.cpp

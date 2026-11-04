@@ -315,6 +315,7 @@ namespace kr::sim {
         for (const std::uint8_t ware : economy.produces) {
             std::uint16_t& out = house.wareOut[slotOf(economy.outputs, ware)];
             out = static_cast<std::uint16_t>(std::clamp(out + economy.resProduction, 0, 0xFFFF));
+            m_logisticsDirty = true;
         }
         house.workState = HouseWorkState::Idle;
         *task = WorkTask{.ticksLeft = static_cast<std::uint32_t>(std::max(economy.workerRest * 10 - 1, 1))};
@@ -476,6 +477,7 @@ namespace kr::sim {
                 if (slot != data::kHouseWareSlots) {
                     std::uint16_t& out = house.wareOut[slot];
                     out = static_cast<std::uint16_t>(std::clamp(out + economy.resProduction, 0, 0xFFFF));
+                    m_logisticsDirty = true;
                 }
             }
             house.workState = HouseWorkState::Idle;

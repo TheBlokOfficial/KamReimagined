@@ -38,6 +38,8 @@ namespace kr::sim {
         }
         // In the Dying tick, not at vanish, so the house sees no dying worker (W6).
         releaseWorker(id);
+        // Before any branch below overwrites the task (L22).
+        dropDelivery(*unit);
         if (unit->owner == kNatureOwner) {
             unit->action = StayAction{.ticksLeft = 0, .locked = true};
             unit->task = VanishTask{};
@@ -108,7 +110,17 @@ namespace kr::sim {
         return true;
     }
 
+    void World::dropDelivery(const Unit& unit) {
+        // Before pickup only: the record closes and its reservations go back. G1-9b extends it for the
+        // wares a carrier holds (L22).
+        if (const auto* task = std::get_if<DeliverTask>(&unit.task); task != nullptr) {
+            static_cast<void>(closeDelivery(task->delivery));
+        }
+    }
+
     void World::removeUnit(EntityId<Unit> id, const Unit& unit) {
+        // A unit removed without dying (evicted from a destroyed house with no room around).
+        dropDelivery(unit);
         m_events.emplace_back(
             UnitRemoved{.unit = id, .type = unit.type, .owner = unit.owner, .tile = unit.next});
         vanish(id, unit);
