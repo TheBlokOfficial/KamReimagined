@@ -57,6 +57,15 @@ namespace kr::sim {
         return WalkArm;
     }
 
+    std::optional<std::uint8_t> carriedWareOf(const Unit& unit, const Pool<Delivery>& deliveries) noexcept {
+        const auto* task = std::get_if<DeliverTask>(&unit.task);
+        const Delivery* delivery = task == nullptr ? nullptr : deliveries.get(task->delivery);
+        if (delivery == nullptr || !delivery->pickedUp) {
+            return std::nullopt;
+        }
+        return delivery->ware;
+    }
+
     void UnitSnapshot::resize(std::size_t slots) {
         generation.resize(slots, 0);
         posX.resize(slots, 0);
@@ -65,12 +74,13 @@ namespace kr::sim {
         animId.resize(slots, data::UnitAction::Walk);
         animStep.resize(slots, 0);
         hand.resize(slots, std::nullopt);
+        carry.resize(slots, std::nullopt);
         owner.resize(slots, 0);
         flags.resize(slots, kNoInterpolate);
     }
 
     void UnitSnapshot::write(EntityId<Unit> id, const Unit& unit, const data::UnitTypeTable& types,
-                             std::uint8_t entryFlags) {
+                             const Pool<Delivery>& deliveries, std::uint8_t entryFlags) {
         if (id.slot >= size()) {
             resize(std::size_t{id.slot} + 1);
         }
@@ -82,16 +92,18 @@ namespace kr::sim {
         animId[id.slot] = animationOf(unit.action);
         animStep[id.slot] = unit.animStep;
         hand[id.slot] = type < types.types.size() ? handLayerOf(unit, types.types[type].kind) : std::nullopt;
+        carry[id.slot] = carriedWareOf(unit, deliveries);
         owner[id.slot] = unit.owner;
         flags[id.slot] = static_cast<std::uint8_t>(entryFlags | (unit.exchanging ? kExchanging : 0U));
     }
 
     void UnitSnapshot::capture(const Pool<Unit>& units, const data::UnitTypeTable& types,
-                               std::uint8_t entryFlags) {
+                               const Pool<Delivery>& deliveries, std::uint8_t entryFlags) {
         resize(units.slotCount());
         // Freed slots must not keep the generation of their last unit.
         std::fill(generation.begin(), generation.end(), 0U);
-        units.forEach([&](EntityId<Unit> id, const Unit& unit) { write(id, unit, types, entryFlags); });
+        units.forEach(
+            [&](EntityId<Unit> id, const Unit& unit) { write(id, unit, types, deliveries, entryFlags); });
     }
 
     void ProjectileSnapshot::capture(const Pool<Projectile>& projectiles, std::uint32_t tick) {

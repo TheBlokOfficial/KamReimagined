@@ -222,7 +222,7 @@ namespace kr::sim {
             m_occupancy.rebuild(m_units) && m_vertexOccupancy.rebuild(m_units);
         assert(valid && "World: units overlap");
         m_previousSnapshot = {};
-        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, kNoInterpolate);
+        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, m_deliveries, kNoInterpolate);
         matchSnapshotSizes();
         m_projectileSnapshot.capture(m_projectiles, m_tick);
         rebuildGrowthWheel();
@@ -347,7 +347,7 @@ namespace kr::sim {
         assert(!id.empty());
         m_occupancy.place(tile, id.slot);
         m_logisticsDirty = true;
-        m_currentSnapshot.write(id, unit, m_unitDefinitions.types, kNoInterpolate);
+        m_currentSnapshot.write(id, unit, m_unitDefinitions.types, m_deliveries, kNoInterpolate);
         matchSnapshotSizes();
         return id;
     }
@@ -933,7 +933,7 @@ namespace kr::sim {
         assert((m_tick % kOccupancyCheckInterval != 1 || deliveriesMatchHouses()) &&
                "World: reservations diverged from the deliveries");
         std::swap(m_previousSnapshot, m_currentSnapshot);
-        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, 0);
+        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, m_deliveries, 0);
         matchSnapshotSizes();
         m_projectileSnapshot.capture(m_projectiles, m_tick);
     }

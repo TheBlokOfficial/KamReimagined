@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/unit_dat.hpp>
+#include <kr/sim/delivery.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/pool.hpp>
 #include <kr/sim/projectile.hpp>
@@ -28,6 +29,11 @@ namespace kr::sim {
     // or an animal.
     [[nodiscard]] std::optional<data::UnitAction> handLayerOf(const Unit& unit, data::UnitKind kind) noexcept;
 
+    // The ware a carrier holds (economy-g1-logistics.md L18): its delivery's ware from the pickup at the
+    // source until the hand-over at the target, none otherwise. Drawn in place of the hand layer.
+    [[nodiscard]] std::optional<std::uint8_t> carriedWareOf(const Unit& unit,
+                                                            const Pool<Delivery>& deliveries) noexcept;
+
     // Presentation copy of every unit (ADR-0002 point 8), dense by Pool<Unit> slot (SoA). Not state: neither
     // saved nor hashed. A free slot has generation 0.
     struct UnitSnapshot {
@@ -38,6 +44,7 @@ namespace kr::sim {
         std::vector<data::UnitAction> animId;
         std::vector<std::uint32_t> animStep;
         std::vector<std::optional<data::UnitAction>> hand; // handLayerOf, drawn with animStep and direction
+        std::vector<std::optional<std::uint8_t>> carry;    // carriedWareOf, a ware id
         std::vector<std::uint8_t> owner;
         std::vector<std::uint8_t> flags;
 
@@ -46,11 +53,12 @@ namespace kr::sim {
         // Grows every array to `slots` entries; new entries are free (generation 0, kNoInterpolate).
         void resize(std::size_t slots);
         // Writes slot `id.slot`, growing the arrays if needed; kExchanging is added to `entryFlags` from the
-        // unit. `types` gives the unit's kind.
+        // unit. `types` gives the unit's kind, `deliveries` its carried ware.
         void write(EntityId<Unit> id, const Unit& unit, const data::UnitTypeTable& types,
-                   std::uint8_t entryFlags);
+                   const Pool<Delivery>& deliveries, std::uint8_t entryFlags);
         // Rewrites every slot from `units`, giving each unit `entryFlags`.
-        void capture(const Pool<Unit>& units, const data::UnitTypeTable& types, std::uint8_t entryFlags);
+        void capture(const Pool<Unit>& units, const data::UnitTypeTable& types,
+                     const Pool<Delivery>& deliveries, std::uint8_t entryFlags);
     };
 
     // Read-only view for game: `previous[slot]` interpolates towards `current[slot]` when both generations

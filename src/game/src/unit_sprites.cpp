@@ -183,8 +183,24 @@ namespace kr::game {
             // The hand layer: the body's step and direction, drawn just over the body (economy-woodcutter-
             // render.md Q3).
             const sim::UnitSnapshot& current = context.world.unitSnapshot().current;
-            if (id.slot >= current.size() || current.generation[id.slot] != id.generation ||
-                !current.hand[id.slot]) {
+            if (id.slot >= current.size() || current.generation[id.slot] != id.generation) {
+                return;
+            }
+            // A carrier's ware replaces the hand layer, shifted by its loop's move (unit-render.md §1-§2;
+            // serfCarry is indexed by our ware id, both in KaM Remake's ware order).
+            if (const std::optional<std::uint8_t> ware = current.carry[id.slot];
+                ware && *ware < context.unitDat.serfCarry.size()) {
+                const data::AnimLoop& carryLoop =
+                    context.unitDat.serfCarry[*ware][static_cast<std::size_t>(pose.direction)];
+                const std::int16_t carryStep = loopStep(carryLoop, pose.animStep);
+                const render::SpriteGeometry* carried = geometryOf(context.archive.sprites, carryStep);
+                if (carried != nullptr) {
+                    push(context, x + carried->pivotX + carryLoop.moveX,
+                         y + carried->pivotY + carryLoop.moveY, carryStep, team, place->sortKey + 1, id);
+                }
+                return;
+            }
+            if (!current.hand[id.slot]) {
                 return;
             }
             const data::AnimLoop& handLoop =
