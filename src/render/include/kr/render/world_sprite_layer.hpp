@@ -7,11 +7,13 @@
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/render/terrain_renderer.hpp>
+#include <kr/sim/house.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -26,6 +28,11 @@ namespace kr::render {
         std::uint8_t owner = 0; // team colour owner + 1 (owner 255 draws without colour)
         std::int32_t x = 0;     // house position, KaM Remake's Position - 1: the bottom right plan tile
         std::int32_t y = 0;
+        sim::HouseWorkState state = sim::HouseWorkState::Empty;
+        std::optional<data::HouseAction> work = std::nullopt;       // Work1..Work5 of the worker's house step
+        std::uint32_t workStep = 0;                                 // KaM Remake WorkAnimStep
+        std::array<std::uint16_t, data::kHouseWareSlots> wareIn{};  // wares per input slot
+        std::array<std::uint16_t, data::kHouseWareSlots> wareOut{}; // wares per output slot
     };
 
     // How far, in sprite pixels, any layer collectHouses can draw reaches from its house's anchor in any
@@ -39,8 +46,11 @@ namespace kr::render {
                                      std::int32_t mapHeight, std::int32_t reach);
 
     // Appends the sprites of the houses whose position lies in `clip` to `out`, unsorted, in list order. Per
-    // house, in this order: the body (StonePic, no team colour), then the Flagpole, Flag1, Flag2 and Flag3
-    // animations that have frames (frame steps[tick mod count], with MoveX / MoveY, team colour owner + 1).
+    // house, in this order: the body (StonePic, no team colour), the input ware piles (SupplyIn[slot]
+    // [min(count, 5) - 1], none for count 0), the output piles (SupplyOut, the same), then the animations
+    // that have frames, with MoveX / MoveY and team colour owner + 1, in HouseAction order: the item's Work
+    // action and Smoke in state Work, Flagpole always, Idle in state Idle, Flag1..3 always. Work and Idle
+    // show frame max(workStep - 1, 0) mod count; Smoke, Flagpole and the flags steps[tick mod count].
     // Every layer is lifted by the height of the one vertex (x, y + 1) and carries the body's sort key:
     // 40 * y - 20 + the lower bottom edge of StonePic and WoodPic, without the lift, in kSortKeyScale units.
     // Sprites are global slots: `archiveBase` + houses.dat sprite index, `sprites` being the houses archive.

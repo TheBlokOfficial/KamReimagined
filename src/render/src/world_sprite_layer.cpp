@@ -15,11 +15,35 @@ namespace kr::render {
 
         constexpr std::int32_t kTile = kSpritePixelsPerTile;
 
-        // The animations of a finished house without a worker (house-render.md §3.1), in KaM Remake's
-        // TKMHouseActionType order, which is the order they are drawn in.
-        constexpr std::array<data::HouseAction, 4> kIdleHouseActions{
-            data::HouseAction::Flagpole, data::HouseAction::Flag1, data::HouseAction::Flag2,
-            data::HouseAction::Flag3};
+        // The animations of a finished house (house-render.md §3.1, §8; Fire is a burning house's), in KaM
+        // Remake's TKMHouseActionType order, which is the order they are drawn in.
+        constexpr std::array<data::HouseAction, 11> kHouseActions{
+            data::HouseAction::Work1,    data::HouseAction::Work2, data::HouseAction::Work3,
+            data::HouseAction::Work4,    data::HouseAction::Work5, data::HouseAction::Smoke,
+            data::HouseAction::Flagpole, data::HouseAction::Idle,  data::HouseAction::Flag1,
+            data::HouseAction::Flag2,    data::HouseAction::Flag3};
+
+        // Whether `action` is drawn for a house in this state; Work1..5 only for the worker's current step.
+        bool drawsAction(data::HouseAction action, const HouseDrawItem& house) {
+            switch (action) {
+            case data::HouseAction::Work1:
+            case data::HouseAction::Work2:
+            case data::HouseAction::Work3:
+            case data::HouseAction::Work4:
+            case data::HouseAction::Work5:
+                return house.state == sim::HouseWorkState::Work && house.work == action;
+            case data::HouseAction::Smoke:
+                return house.state == sim::HouseWorkState::Work;
+            case data::HouseAction::Idle:
+                return house.state == sim::HouseWorkState::Idle;
+            default:
+                return true;
+            }
+        }
+
+        bool followsWorkStep(data::HouseAction action) {
+            return action <= data::HouseAction::Work5 || action == data::HouseAction::Idle;
+        }
 
         const SpriteGeometry* geometryOf(std::span<const SpriteGeometry> sprites, std::int32_t slot) {
             if (slot < 0 || static_cast<std::size_t>(slot) >= sprites.size() ||
@@ -85,7 +109,16 @@ namespace kr::render {
             if (const SpriteGeometry* body = geometryOf(sprites, record->stonePic)) {
                 reach = std::max(reach, reachOf(*body, 0, 0));
             }
-            for (const data::HouseAction action : kIdleHouseActions) {
+            for (const data::HouseWareSprites* piles : {&record->supplyIn, &record->supplyOut}) {
+                for (const auto& stack : *piles) {
+                    for (const std::int16_t slot : stack) {
+                        if (const SpriteGeometry* pile = geometryOf(sprites, slot)) {
+                            reach = std::max(reach, reachOf(*pile, 0, 0));
+                        }
+                    }
+                }
+            }
+            for (const data::HouseAction action : kHouseActions) {
                 const data::HouseAnimLoop& anim = record->anim(action);
                 for (std::size_t frame = 0; frame < anim.count; ++frame) {
                     if (const SpriteGeometry* sprite = geometryOf(sprites, anim.steps[frame])) {
@@ -127,13 +160,32 @@ namespace kr::render {
             const HousePlacement place{house.x * kTile, house.y * kTile - lift,
                                        houseSortKey(*record, sprites, *body, house.y), archiveBase};
             addLayer(place, *body, record->stonePic, 0, 0, 0, out);
+            // Piles: the stack rule for every slot. The workshops' 5-place output shelf waits for G3.
+            const auto addPiles = [&](const data::HouseWareSprites& table,
+                                      const std::array<std::uint16_t, data::kHouseWareSlots>& counts) {
+                for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
+                    if (counts[slot] == 0) {
+                        continue;
+                    }
+                    const std::size_t level =
+                        std::min<std::size_t>(counts[slot], data::kHouseWareStackSprites);
+                    const std::int16_t pile = table[slot][level - 1];
+                    if (geometryOf(sprites, pile) != nullptr) {
+                        addLayer(place, *geometryOf(sprites, pile), pile, 0, 0, 0, out);
+                    }
+                }
+            };
+            addPiles(record->supplyIn, house.wareIn);
+            addPiles(record->supplyOut, house.wareOut);
             const auto team = static_cast<std::uint8_t>(house.owner < 255 ? house.owner + 1 : 0);
-            for (const data::HouseAction action : kIdleHouseActions) {
+            for (const data::HouseAction action : kHouseActions) {
                 const data::HouseAnimLoop& anim = record->anim(action);
-                if (anim.count == 0 || type.hides(action)) {
+                if (anim.count == 0 || type.hides(action) || !drawsAction(action, house)) {
                     continue;
                 }
-                const std::int16_t step = anim.steps[tick % anim.count];
+                const std::uint32_t frame =
+                    followsWorkStep(action) ? (house.workStep > 0 ? house.workStep - 1 : 0) : tick;
+                const std::int16_t step = anim.steps[frame % anim.count];
                 if (const SpriteGeometry* sprite = geometryOf(sprites, step)) {
                     addLayer(place, *sprite, step, anim.moveX, anim.moveY, team, out);
                 }
