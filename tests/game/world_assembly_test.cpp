@@ -31,7 +31,7 @@ namespace {
 
     // A 10 x 10 map with one house, one loose unit and a two-man group, built in code.
     kr::game::OriginalMap smallMap() {
-        kr::game::OriginalMap map{kr::sim::Terrain(10, 10), {}, {}, {}, {}, {}, {}, {}};
+        kr::game::OriginalMap map{kr::sim::Terrain(10, 10), {}, {}, {}, {}, {}, {}, {}, {}};
         map.houses.push_back({.type = 0, .owner = 0, .x = 2, .y = 2});
         map.units.push_back({.command = 0,
                              .type = kSerf,

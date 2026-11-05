@@ -19,6 +19,9 @@ namespace kr::game::detail {
         std::vector<MissionGroup> groups;                   // in command order
         std::vector<MissionGroupOrder> groupOrders;         // in command order
         std::vector<MissionAlliance> alliances;             // in command order
+        // Row-major by tile, one per tile (the last command on it): the fields still there after the
+        // houses and roads.
+        std::vector<MissionField> fields;
     };
 
     // Applies what a mission script lays on the terrain at mission start, in KaM Remake order

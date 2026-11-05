@@ -3,6 +3,7 @@
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
+#include <kr/data/map_object_rules.hpp>
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
@@ -111,6 +112,12 @@ namespace {
         return {species, {.age1 = 1, .age2 = 12, .age3 = 25, .full = 40}, {}, objects};
     }
 
+    // Two corn stages that keep the tile's object and two wine stages with their crop objects 54 and 55.
+    kr::data::FieldStages fieldStages() {
+        return {.corn = {{.tile = 10, .keepObject = true}, {.tile = 11, .keepObject = true}},
+                .wine = {{.tile = 20, .object = 54}, {.tile = 21, .object = 55}}};
+    }
+
     World makeWorld(Terrain terrain = Terrain(16, 16)) {
         return World(std::move(terrain), kSeed, houseTypes(), unitDefinitions(), passabilityRules(),
                      treeRules());
@@ -125,8 +132,8 @@ namespace {
     }
 
     // Never ticked, so what it holds does not follow simulation behaviour: a tree, a store and a house with
-    // an input, a delivery between them, a group with members and an order past the map edge, a unit and a
-    // hand controller. worldSchemaFingerprint() adds the unit variants and free slots itself.
+    // an input, a delivery between them, a group with members and an order past the map edge, a unit, a
+    // field and a hand controller. worldSchemaFingerprint() adds the unit variants and free slots itself.
     World schemaWorld() {
         Terrain terrain(16, 16);
         terrain.setTileObject(1, 10, 88);
@@ -140,8 +147,9 @@ namespace {
         std::vector<kr::data::HouseEconomy> economy(2);
         economy[1].inputs = {0};
         World world(std::move(terrain), kSeed, std::move(types), unitDefinitions(), passabilityRules(),
-                    treeRules(), std::move(economy));
+                    treeRules(), std::move(economy), fieldStages());
         REQUIRE(world.fellTree({2, 10}));
+        REQUIRE(world.insertMissionField({10, 2}, kr::sim::FieldKind::Corn, 1));
         world.setHandController(1, kr::sim::HandController::Ai);
         const EntityId<kr::sim::House> store = world.insertBuiltHouse(0, 0, 14, 14);
         const EntityId<kr::sim::House> mill = world.insertBuiltHouse(1, 0, 6, 6);
@@ -252,6 +260,7 @@ namespace {
         SaveVersion{31, 0xC697'E204'05BD'3E40ULL}, // House workAnimStart (house-render.md §3.2)
         SaveVersion{32,
                     0x9F44'FD77'7087'8784ULL}, // House buildState, progress, entranceHadRoad (ADR-0018 pkt 4)
+        SaveVersion{33, 0x708B'5609'5B11'F3B0ULL}, // field registry (ADR-0018 pkt 10)
     };
 }
 
@@ -554,6 +563,63 @@ TEST_CASE("A construction site is saved and hashed; load checks its footprint lo
     work.setTileLock(2, 2, TileLock::RoadWork);
     work.setTileLock(3, 2, TileLock::FieldWork);
     CHECK(load(kr::sim::saveWorld(makeWorld(work))) == ReadError::None);
+}
+
+TEST_CASE(
+    "The field registry is saved and hashed; load checks order and the wine crop object (ADR-0018 pkt 10)",
+    "[sim][save]") {
+    using kr::sim::FieldEntry;
+    using kr::sim::FieldKind;
+    const auto fieldWorld = [](Terrain terrain) {
+        return World(std::move(terrain), kSeed, houseTypes(), unitDefinitions(), passabilityRules(),
+                     treeRules(), {}, fieldStages());
+    };
+    Terrain terrain(16, 16);
+    terrain.setTileObject(5, 5, 55);
+    World world = fieldWorld(terrain);
+    REQUIRE(world.insertMissionField({5, 5}, FieldKind::Wine, 1));
+    REQUIRE(world.insertMissionField({2, 2}, FieldKind::Corn, 0));
+    REQUIRE(world.insertMissionField({2, 2}, FieldKind::Corn, 1));     // replaces the entry on its tile
+    CHECK_FALSE(world.insertMissionField({6, 6}, FieldKind::Wine, 0)); // no crop object
+    const std::vector<FieldEntry> expected{{.tile = 2 * 16 + 2, .kind = FieldKind::Corn, .stage = 1},
+                                           {.tile = 5 * 16 + 5, .kind = FieldKind::Wine, .stage = 1}};
+    REQUIRE(std::ranges::equal(world.fields(), expected));
+
+    const std::vector<std::byte> saved = kr::sim::saveWorld(world);
+    World loaded = fieldWorld(Terrain(1, 1));
+    REQUIRE(kr::sim::loadWorld(saved, loaded) == ReadError::None);
+    CHECK(std::ranges::equal(loaded.fields(), expected));
+    CHECK(loaded.fieldAt({2, 2}) == expected[0]);
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(stateHash(loaded) != stateHash(fieldWorld(terrain)));
+
+    // The bytes FieldEntry records take in a save: tile (u32 little-endian), kind, stage.
+    const auto record = [](const FieldEntry& entry) {
+        std::vector<std::byte> bytes;
+        for (int shift = 0; shift < 32; shift += 8) {
+            bytes.push_back(static_cast<std::byte>((entry.tile >> shift) & 0xFFU));
+        }
+        bytes.push_back(static_cast<std::byte>(entry.kind));
+        bytes.push_back(static_cast<std::byte>(entry.stage));
+        return bytes;
+    };
+    const auto concat = [](std::vector<std::byte> a, const std::vector<std::byte>& b) {
+        a.insert(a.end(), b.begin(), b.end());
+        return a;
+    };
+    const auto load = [&](const std::vector<std::byte>& bytes) {
+        World target = fieldWorld(Terrain(1, 1));
+        return kr::sim::loadWorld(bytes, target);
+    };
+    std::vector<std::byte> unsorted = saved;
+    replaceOnce(unsorted, concat(record(expected[0]), record(expected[1])),
+                concat(record(expected[1]), record(expected[0])));
+    CHECK(load(unsorted) == ReadError::InvalidValue);
+    std::vector<std::byte> bareWine = saved;
+    const FieldEntry wine{.tile = expected[0].tile, .kind = FieldKind::Wine, .stage = 1};
+    replaceOnce(bareWine, concat(record(expected[0]), record(expected[1])),
+                concat(record(wine), record(expected[1])));
+    CHECK(load(bareWine) == ReadError::InvalidValue);
 }
 
 TEST_CASE("A worker inside its house is saved and loaded; a one-sided link is rejected (economy-g1 W6)",

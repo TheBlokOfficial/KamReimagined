@@ -39,6 +39,18 @@ namespace kr::core {
 
 namespace kr::sim {
 
+    enum class FieldKind : std::uint8_t { Corn, Wine };
+
+    // One entry of the field registry (ADR-0018 point 10, economy-g2-construction.md F7): tile index
+    // (row-major) and the stage, an index into its kind's table of data::FieldStages.
+    struct FieldEntry {
+        std::uint32_t tile = 0;
+        FieldKind kind = FieldKind::Corn;
+        std::uint8_t stage = 0;
+
+        friend bool operator==(const FieldEntry&, const FieldEntry&) = default;
+    };
+
     // Owns the simulation state and advances it one tick at a time. Commands enqueued between ticks are
     // applied at the end of the next tick, in enqueue order (ADR-0002, point 3); their effect is visible
     // right after tick().
@@ -70,10 +82,11 @@ namespace kr::sim {
         // It has no default, so no caller plays every match with the same seed by omission. `treeRules`
         // (definitions) turn the tree objects of `terrain` into trees, aged by their stage (T8).
         // `houseEconomy` (definitions, by house type id) holds the slots, worker and work plan of each type;
-        // a type past its end has no slots and no worker.
+        // a type past its end has no slots and no worker. `fieldStages` (definitions) are the corn and wine
+        // stage tables the field registry's stages index; without them no field can be inserted or loaded.
         World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
               UnitDefinitions units = {}, PassabilityRules passabilityRules = {}, TreeRules treeRules = {},
-              std::vector<data::HouseEconomy> houseEconomy = {});
+              std::vector<data::HouseEconomy> houseEconomy = {}, data::FieldStages fieldStages = {});
 
         // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
         // enqueued this way is rejected.
@@ -125,6 +138,19 @@ namespace kr::sim {
         // The tree type a sapling on `tile` takes from the terrain (TreeRules::treeTypeOf), kNoTreeType when
         // none. Precondition: `tile` is on the map.
         [[nodiscard]] TreeType treeTypeAt(TilePos tile) const noexcept;
+
+        // The field registry (ADR-0018 point 10, F7), by strictly ascending tile: the source of truth for
+        // "is a field". State: saved and hashed. The crop object and the saved look stay the visual stage;
+        // every writer sets them too.
+        [[nodiscard]] std::span<const FieldEntry> fields() const noexcept { return m_fields; }
+        // The entry on `tile`; none for a tile without one or off the map.
+        [[nodiscard]] std::optional<FieldEntry> fieldAt(TilePos tile) const noexcept;
+        // A field a mission laid (SET_FIELD, SET_WINEFIELD and their _STAGED forms) after its houses; it
+        // replaces an entry on the same tile. False and no change for a tile off the map or locked Fenced,
+        // Digged or House, a stage outside its kind's table, or a Wine tile without a wine crop object (an
+        // object of the wine stage table): what a load checks. Writes neither the object nor the look.
+        bool insertMissionField(TilePos tile, FieldKind kind, std::uint8_t stage);
+        [[nodiscard]] const data::FieldStages& fieldStages() const noexcept { return m_fieldStages; }
         // A woodcutter in walk area `area` may plant on `tile` (economy-g1-production.md T5, economy-trees
         // §1.5): soil, gentle, clean, no tree or stump around, a tree type, reachable. Reads the passability
         // cache, so a change of this tick counts from the next one.
@@ -398,6 +424,8 @@ namespace kr::sim {
 
     private:
         template <class Ar, class Self> static void visitFields(Ar& ar, Self& self);
+        // insertMissionField's rules for one registry entry, the order of entries aside.
+        [[nodiscard]] bool fieldAllowed(const FieldEntry& entry) const noexcept;
 
         void apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept;
         void apply(const AdjustVertexHeight& command, TerrainDirty& dirty) noexcept;
@@ -736,6 +764,7 @@ namespace kr::sim {
         PassabilityRules m_passabilityRules;
         TreeRules m_treeRules;
         std::vector<data::HouseEconomy> m_houseEconomy;
+        data::FieldStages m_fieldStages;
         // The type keyed `serf`, the only carrier (L16); none, no logistics.
         std::optional<UnitType> m_serfType;
 
@@ -752,6 +781,7 @@ namespace kr::sim {
         JamMeter m_jam;                          // per tile of m_terrain
         std::vector<TreeAge> m_trees;            // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order
+        std::vector<FieldEntry> m_fields;        // by strictly ascending tile
         std::vector<IssuedCommand> m_pending;
         // Terrain changes of the tick in progress, or of calls since the last tick(); not state.
         TerrainDirty m_tickDirty;

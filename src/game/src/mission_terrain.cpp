@@ -113,6 +113,7 @@ namespace kr::game::detail {
                         flatten(tile);
                     }
                 }
+                keepStandingFields();
             }
 
             [[nodiscard]] MissionTerrainResult takeResult() {
@@ -494,12 +495,16 @@ namespace kr::game::detail {
 
             // TKMTerrain.SetField as called from scripts: the overlay stays, the age (random in KaM Remake)
             // is not modelled; the visible stage never depends on it. A stage out of range changes nothing
-            // visible. The field look lives in the saved look until fields become simulation state.
+            // visible. The field look lives in the saved look; the registry entry goes to the result.
             void setField(TilePos tile, FieldType type, std::uint8_t stage, bool keepOldObject) {
                 const std::vector<data::FieldStage>& list = stages(type);
                 if (stage >= list.size()) {
                     return;
                 }
+                m_result.fields.push_back(
+                    {.tile = {tile.x, tile.y},
+                     .kind = type == FieldType::Corn ? sim::FieldKind::Corn : sim::FieldKind::Wine,
+                     .stage = stage});
                 const data::FieldStage& rule = list[stage];
                 // The field covers the tile's transitions: KaM Remake drops the layers and the rotation.
                 data::TileLook& tileLook = look(tile);
@@ -512,6 +517,29 @@ namespace kr::game::detail {
                     m_terrain.setTileObject(tile.x, tile.y, sim::Terrain::kNoObject);
                 }
                 m_units.terrainChanged({tile.x, tile.y, tile.x + 1, tile.y + 1});
+            }
+
+            // The registry entries once the roads are laid: the last command on a tile wins, and a field a
+            // road or a later house removed is dropped.
+            void keepStandingFields() {
+                std::vector<MissionField>& fields = m_result.fields;
+                std::ranges::stable_sort(fields, {}, [this](const MissionField& field) {
+                    return m_terrain.tileIndex(field.tile.x, field.tile.y);
+                });
+                std::vector<MissionField> kept;
+                for (std::size_t i = 0; i < fields.size(); ++i) {
+                    const MissionField& field = fields[i];
+                    if (i + 1 < fields.size() && fields[i + 1].tile == field.tile) {
+                        continue;
+                    }
+                    const TilePos tile{field.tile.x, field.tile.y};
+                    const FieldType type =
+                        field.kind == sim::FieldKind::Corn ? FieldType::Corn : FieldType::Wine;
+                    if (m_houseTiles[m_terrain.tileIndex(tile.x, tile.y)] == 0 && isField(tile, type)) {
+                        kept.push_back(field);
+                    }
+                }
+                fields = std::move(kept);
             }
 
             [[nodiscard]] bool hasRoad(std::int32_t x, std::int32_t y) const noexcept {

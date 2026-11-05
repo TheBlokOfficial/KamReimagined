@@ -153,6 +153,7 @@ namespace kr::game {
         }
         data.treeRules = sim::TreeRules(objectRules.table.trees, objectRules.table.treeAges,
                                         objectRules.table.saplings, data.mapElements);
+        data.fieldStages = objectRules.table.fields;
 
         out.data = std::move(data);
         return out;
@@ -218,13 +219,14 @@ namespace kr::game {
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
         sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
                          sim::PassabilityRules(data.terrainKinds, data.mapElements), data.treeRules,
-                         data.houseEconomy);
+                         data.houseEconomy, data.fieldStages);
         const PopulateFailures failures = populateWorld(world, map, ids);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
-                         "warning: %zu houses, %zu units and %zu groups were not inserted, %zu group "
-                         "orders not given\n",
-                         failures.houses, failures.units, failures.groups, failures.groupOrders);
+                         "warning: %zu houses, %zu fields, %zu units and %zu groups were not inserted, %zu "
+                         "group orders not given\n",
+                         failures.houses, failures.fields, failures.units, failures.groups,
+                         failures.groupOrders);
         }
         return world;
     }

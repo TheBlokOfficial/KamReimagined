@@ -39,6 +39,7 @@ namespace kr::game {
         std::vector<data::HouseEconomy> houseEconomy; // by house type id: houses.json + houses.dat + plans
         sim::UnitDefinitions unitDefinitions;         // units.json + unit.dat + movement.json + combat.json
         sim::TreeRules treeRules;                     // map_objects.json
+        data::FieldStages fieldStages;                // map_objects.json
     };
 
     struct SimDataResult {

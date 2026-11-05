@@ -233,11 +233,12 @@ namespace kr::sim {
 
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
                  PassabilityRules passabilityRules, TreeRules treeRules,
-                 std::vector<data::HouseEconomy> houseEconomy)
+                 std::vector<data::HouseEconomy> houseEconomy, data::FieldStages fieldStages)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)),
-          m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)), m_seed(seed),
-          m_enemies(defaultEnemies()), m_jam(m_terrain.locks().size()) {
+          m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)),
+          m_fieldStages(std::move(fieldStages)), m_seed(seed), m_enemies(defaultEnemies()),
+          m_jam(m_terrain.locks().size()) {
         for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
             if (type.key == "serf") {
                 m_serfType = static_cast<UnitType>(type.id);
@@ -661,6 +662,57 @@ namespace kr::sim {
                             });
         });
         return found;
+    }
+
+    bool World::fieldAllowed(const FieldEntry& entry) const noexcept {
+        if (entry.tile >= m_terrain.objects().size() || entry.kind > FieldKind::Wine) {
+            return false;
+        }
+        const auto x = static_cast<std::int32_t>(entry.tile % static_cast<std::uint32_t>(m_terrain.width()));
+        const auto y = static_cast<std::int32_t>(entry.tile / static_cast<std::uint32_t>(m_terrain.width()));
+        const std::vector<data::FieldStage>& stages =
+            entry.kind == FieldKind::Corn ? m_fieldStages.corn : m_fieldStages.wine;
+        if (entry.stage >= stages.size() || (lockBit(m_terrain.lockAt(x, y)) & kFootprintLocks) != 0) {
+            return false;
+        }
+        // Corn stages mostly have no object, so a corn tile lives in the saved look only (F7).
+        const std::uint8_t object = m_terrain.objectAt(x, y);
+        return entry.kind == FieldKind::Corn ||
+               (object != Terrain::kNoObject &&
+                std::ranges::any_of(stages, [object](const data::FieldStage& s) {
+                    return !s.keepObject && s.object == object;
+                }));
+    }
+
+    std::optional<FieldEntry> World::fieldAt(TilePos tile) const noexcept {
+        if (!m_terrain.containsTile(tile.x, tile.y)) {
+            return std::nullopt;
+        }
+        const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y));
+        const auto found = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
+        if (found == m_fields.end() || found->tile != index) {
+            return std::nullopt;
+        }
+        return *found;
+    }
+
+    bool World::insertMissionField(TilePos tile, FieldKind kind, std::uint8_t stage) {
+        if (!m_terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        const FieldEntry entry{.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
+                               .kind = kind,
+                               .stage = stage};
+        if (!fieldAllowed(entry)) {
+            return false;
+        }
+        const auto found = std::ranges::lower_bound(m_fields, entry.tile, {}, &FieldEntry::tile);
+        if (found != m_fields.end() && found->tile == entry.tile) {
+            *found = entry;
+        } else {
+            m_fields.insert(found, entry);
+        }
+        return true;
     }
 
     bool World::assignWorker(EntityId<Unit> unitId, EntityId<House> houseId) {
@@ -1117,6 +1169,22 @@ namespace kr::sim {
             ar.value(falling.stump);
             ar.check(falling.tile < tiles);
         }
+        ar.marker("fields");
+        auto fieldCount = static_cast<std::uint32_t>(self.m_fields.size());
+        ar.count(fieldCount, tiles);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                self.m_fields.resize(fieldCount);
+            }
+        }
+        for (std::size_t i = 0; i < self.m_fields.size() && ar.ok(); ++i) {
+            auto& field = self.m_fields[i];
+            ar.value(field.tile);
+            ar.value(field.kind);
+            ar.value(field.stage);
+            // The terrain (objects, locks) is loaded already.
+            ar.check(self.fieldAllowed(field) && (i == 0 || self.m_fields[i - 1].tile < field.tile));
+        }
         if (!ar.ok()) {
             return;
         }
@@ -1221,7 +1289,7 @@ namespace kr::sim {
         if constexpr (Ar::kLoading) {
             // The seed and the movement mode are read with the rest of the state.
             World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
-                         self.m_passabilityRules, self.m_treeRules, self.m_houseEconomy);
+                         self.m_passabilityRules, self.m_treeRules, self.m_houseEconomy, self.m_fieldStages);
             visitFields(ar, loaded);
             if (ar.ok()) {
                 loaded.rebuildCaches();

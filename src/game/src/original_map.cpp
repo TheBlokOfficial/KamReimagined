@@ -130,7 +130,7 @@ namespace kr::game {
         const auto kinds = terrain.kinds();
         render::SavedTerrainLook look{std::move(looks.looks),
                                       std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
-        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}, {}, {}},
+        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}, {}, {}, {}},
                 .error = {},
                 .mission = {}};
     }
@@ -149,7 +149,7 @@ namespace kr::game {
         for (const data::MapTile& tile : map.tiles) {
             remakeHeights.push_back(tile.height);
         }
-        // Fields live in the saved look for now; they move to sim state when fields grow.
+        // Fields set the saved look and the crop object here; their registry entries go to populateWorld.
         detail::MissionTerrainResult applied =
             detail::applyMissionTerrain(mission, rules, terrain, result.map->look.looks, remakeHeights);
         result.mission = std::move(applied.stats);
@@ -159,6 +159,7 @@ namespace kr::game {
         result.map->groups = std::move(applied.groups);
         result.map->groupOrders = std::move(applied.groupOrders);
         result.map->alliances = std::move(applied.alliances);
+        result.map->fields = std::move(applied.fields);
         // After the mission: its fields replace base tiles.
         setTileBases(terrain, result.map->look.looks, rules.tiles);
         for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
@@ -214,6 +215,11 @@ namespace kr::game {
                 if (house.stock[ware] != 0) {
                     world.addStoreWares(placed.houses.back(), ware, house.stock[ware]);
                 }
+            }
+        }
+        for (const MissionField& field : map.fields) {
+            if (!world.insertMissionField(field.tile, field.kind, field.stage)) {
+                ++failures.fields;
             }
         }
         // Units and groups never share a command, so merging by command restores the file order.

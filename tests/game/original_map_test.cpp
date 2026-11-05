@@ -490,6 +490,29 @@ TEST_CASE("Mission fields set the base tile, the crop object and drop layers and
     CHECK(loadOriginalMap(map, transitions()).map->terrain.tileBaseAt(0, 0) == kr::sim::kTileBaseNone);
 }
 
+TEST_CASE("Mission fields become field registry entries; a later command wins, a road removes one",
+          "[game][mission]") {
+    using kr::game::MissionField;
+    using kr::sim::FieldKind;
+    const auto result = loadMission(flatMap(), "!SET_CURR_PLAYER 0 !SET_FIELD_STAGED 4 0 2 "
+                                               "!SET_WINEFIELD_STAGED 3 0 1 !SET_FIELD 1 0 "
+                                               "!SET_FIELD_STAGED 1 0 2 !SET_FIELD 6 0 !SET_STREET 6 0");
+    const std::vector<MissionField> expected{{.tile = {1, 0}, .kind = FieldKind::Corn, .stage = 2},
+                                             {.tile = {3, 0}, .kind = FieldKind::Wine, .stage = 1},
+                                             {.tile = {4, 0}, .kind = FieldKind::Corn, .stage = 2}};
+    CHECK(result.map->fields == expected);
+
+    kr::sim::World world(result.map->terrain, 1, {}, {}, {}, {}, {}, objectRules().fields);
+    CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+    REQUIRE(world.fields().size() == expected.size());
+    for (const MissionField& field : expected) {
+        const auto entry = world.fieldAt(field.tile);
+        REQUIRE(entry.has_value());
+        CHECK(entry->kind == field.kind);
+        CHECK(entry->stage == field.stage);
+    }
+}
+
 namespace {
 
     kr::sim::KindFlags tileFlags(const kr::data::TileDefinition& tile) {

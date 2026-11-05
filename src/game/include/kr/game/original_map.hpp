@@ -83,6 +83,16 @@ namespace kr::game {
         friend bool operator==(const MissionAlliance&, const MissionAlliance&) = default;
     };
 
+    // A field a mission laid that is still a field after its houses and roads, for
+    // sim::World::insertMissionField; `stage` indexes its kind's table of data::FieldStages.
+    struct MissionField {
+        sim::TilePos tile;
+        sim::FieldKind kind = sim::FieldKind::Corn;
+        std::uint8_t stage = 0;
+
+        friend bool operator==(const MissionField&, const MissionField&) = default;
+    };
+
     // A KaM / KaM Remake map turned into game state (ADR-0006, point 9): the simulation terrain plus the look
     // saved in the file, which belongs to the presentation side and goes to render. With a mission, also its
     // houses (their tiles are not locked yet: World::insertBuiltHouse does that), units, groups and the
@@ -96,6 +106,7 @@ namespace kr::game {
         std::vector<MissionGroup> groups;                 // in mission order
         std::vector<MissionGroupOrder> groupOrders;       // in mission order
         std::vector<MissionAlliance> alliances;           // in mission order; a later one wins
+        std::vector<MissionField> fields;                 // row-major by tile, one per tile
     };
 
     // What a mission script laid on the map, for diagnostics.
@@ -174,6 +185,7 @@ namespace kr::game {
     // What populateWorld() could not insert; all zero for a map loaded by loadOriginalMap.
     struct PopulateFailures {
         std::size_t houses = 0;
+        std::size_t fields = 0;
         std::size_t units = 0;
         std::size_t groups = 0;
         std::size_t groupOrders = 0; // SEND_GROUP orders of a group not inserted, or refused
@@ -190,7 +202,7 @@ namespace kr::game {
     };
 
     // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses with their stock
-    // (World::addStoreWares), then its units and
+    // (World::addStoreWares), then its fields (World::insertMissionField), then its units and
     // groups interleaved in mission order, so unit slots follow the order KaM Remake creates them in. Then
     // gives the SEND_GROUP orders in mission order (World::orderGroupWalk, OrderSource::Mission) as KaM
     // Remake's PostLoadMission does: before the first tick, so the members start marching in tick 1.
