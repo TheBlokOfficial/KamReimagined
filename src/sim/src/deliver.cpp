@@ -1,5 +1,7 @@
 #include "ware_slot.hpp"
 
+#include <kr/core/random.hpp>
+#include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -13,6 +15,7 @@ namespace kr::sim {
     namespace {
 
         constexpr std::uint32_t kMaxWares = 0xFFFF;
+        constexpr std::uint16_t kIdleStayTicks = 60; // L23: Stay(60)
 
         [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
             const auto* stay = std::get_if<StayAction>(&unit.action);
@@ -29,11 +32,27 @@ namespace kr::sim {
     void World::updateDeliver(EntityId<Unit> id, Unit& unit) {
         auto* task = std::get_if<DeliverTask>(&unit.task);
         if (task == nullptr) {
-            // L23 in part: a free serf left inside by its hand-over steps out and stands, free throughout
-            // (L16). G1-9b adds the Stay(60) with its `?` thought and the order from the spot (L17).
-            if (unit.insideHouse && isFreeCarrier(unit) && isIdle(unit)) {
-                static_cast<void>(leaveHouse(id));
+            if (!isFreeCarrier(unit) || !isIdle(unit)) {
+                return;
             }
+            // L23: a free serf left inside by its hand-over steps out, then stays 60 ticks at a time, free
+            // throughout (L16), each stay with an even chance of `?` (KaM Remake drops an old `?` first).
+            if (unit.insideHouse) {
+                static_cast<void>(leaveHouse(id));
+                return;
+            }
+            // A locked stay never ends, so it never starts the next one (KaM Remake: only an action's end
+            // does).
+            if (std::get<StayAction>(unit.action).locked) {
+                return;
+            }
+            const core::RngKey key{.seed = m_seed,
+                                   .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
+                                   .salt = static_cast<std::uint16_t>(LogisticsSalt::IdleThought),
+                                   .subject = id.slot,
+                                   .nonce = m_tick};
+            unit.thought = core::RandomStream(key).below(2) == 0 ? UnitThought::Quest : UnitThought::None;
+            unit.action = StayAction{.ticksLeft = kIdleStayTicks};
             return;
         }
         const EntityId<Delivery> recordId = task->delivery;

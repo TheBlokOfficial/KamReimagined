@@ -36,6 +36,7 @@ namespace kr::sim {
         Pass = 0,         // L15: the noise of a pair in the assignment pass
         BetterTarget = 1, // L19: the new noise of a demand re-rated at pickup
         NewTarget = 2,    // L20: the noise of a new target for an abandoned delivery
+        IdleThought = 3,  // L23: the `?` of a free carrier's Stay(60); subject = unit slot
     };
 
 }

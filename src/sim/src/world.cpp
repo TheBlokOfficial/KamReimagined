@@ -573,6 +573,11 @@ namespace kr::sim {
         assert(isFreeCarrier(carrier) && m_units.isAlive(carrierId) && delivery.carrier.empty());
         delivery.carrier = carrierId;
         carrier.task = DeliverTask{.delivery = deliveryId};
+        // L16, L23: free throughout its Stay(60), so the order ends the stay and its `?` at once.
+        carrier.thought = UnitThought::None;
+        if (auto* stay = std::get_if<StayAction>(&carrier.action)) {
+            stay->ticksLeft = 0;
+        }
     }
 
     bool World::isFreeCarrier(const Unit& unit) const noexcept {

@@ -408,3 +408,51 @@ TEST_CASE("A world saved after the pass assigned its carriers loads with the sam
     loaded.tick();
     CHECK(stateHash(loaded) == stateHash(original));
 }
+
+TEST_CASE("A free serf steps out into Stay(60) loops, and an order during a stay is still its (L16, L23)",
+          "[sim][economy][logistics]") {
+    World world = makeWorld(true);
+    const Houses houses{world.insertBuiltHouse(0, 0, 20, 20), world.insertBuiltHouse(1, 0, 6, 6),
+                        world.insertBuiltHouse(2, 0, 12, 6)};
+    const TilePos millDoor{.x = 5, .y = 7};
+    const EntityId<Unit> serf = world.insertUnit(kSerf, 0, millDoor, kr::sim::Direction::N, 0);
+    REQUIRE(world.enterHouse(serf, houses.mill));
+    const auto stay = [&world, serf] {
+        return std::get_if<kr::sim::StayAction>(&world.units().get(serf)->action);
+    };
+
+    bool wasInside = false;
+    for (std::uint32_t tick = 0; tick < 100 && (!wasInside || stay() == nullptr || stay()->ticksLeft == 0);
+         ++tick) {
+        world.tick();
+        wasInside = wasInside || world.units().get(serf)->insideHouse;
+    }
+    REQUIRE(wasInside);
+    REQUIRE(stay() != nullptr);
+    CHECK_FALSE(world.units().get(serf)->insideHouse);
+    CHECK(world.units().get(serf)->tile == millDoor);
+    CHECK(std::holds_alternative<NoTask>(world.units().get(serf)->task));
+
+    // The stay ends free, and the next Stay(60) starts in the same tick.
+    const std::uint16_t left = stay()->ticksLeft;
+    for (std::uint16_t tick = 0; tick < left; ++tick) {
+        world.tick();
+    }
+    REQUIRE(stay() != nullptr);
+    CHECK(stay()->ticksLeft == 60);
+
+    for (std::uint32_t tick = 0; tick < 20; ++tick) {
+        world.tick();
+    }
+    REQUIRE(stay() != nullptr);
+    REQUIRE(stay()->ticksLeft == 40);
+    REQUIRE(world.addStoreWares(houses.store, kGrain, 1));
+    world.tick();
+    const Unit& carrier = *world.units().get(serf);
+    REQUIRE(std::holds_alternative<DeliverTask>(carrier.task));
+    CHECK(carrier.thought == kr::sim::UnitThought::None);
+    CHECK(records(world).size() == 1);
+    CHECK(records(world).front().carrier == serf);
+    world.tick();
+    CHECK(std::holds_alternative<kr::sim::WalkAction>(world.units().get(serf)->action));
+}
