@@ -425,7 +425,8 @@ namespace kr::sim {
         if (type >= m_houseTypes.types.size() || owner >= kMaxPlayers) {
             return {};
         }
-        const EntityId<House> id = m_houses.create(House{.type = type, .owner = owner, .x = x, .y = y});
+        const EntityId<House> id =
+            m_houses.create(House{.type = type, .owner = owner, .x = x, .y = y, .workAnimStart = m_tick});
         if (id.empty()) {
             return id;
         }
@@ -1146,6 +1147,8 @@ namespace kr::sim {
                 // it is (H3, W6);
                 // housesMatchTerrain already found the type to have one.
                 self.m_houses.forEach([&ar, &self](EntityId<House> id, const House& house) {
+                    // The work animation's step, tick - workAnimStart, is never negative.
+                    ar.check(house.workAnimStart <= self.m_tick);
                     if (house.worker.empty()) {
                         return;
                     }

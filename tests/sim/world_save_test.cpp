@@ -231,6 +231,7 @@ namespace {
         SaveVersion{29, 0xF386'0D37'73B0'757BULL}, // DeliverTask (economy-g1-logistics.md L21)
         // Unit insideOf, DeliverTask phases, Delivery pickedUp (economy-g1-logistics.md L18)
         SaveVersion{30, 0xE50F'2FF8'D86A'2FDCULL},
+        SaveVersion{31, 0xC697'E204'05BD'3E40ULL}, // House workAnimStart (house-render.md §3.2)
     };
 }
 
@@ -428,6 +429,7 @@ TEST_CASE("A house's economy fields are saved, loaded and range-checked (economy
     CHECK(inserted.unstaffedTicks == kr::sim::kHouseUnstaffedTicks);
     CHECK(inserted.workState == HouseWorkState::Empty);
     CHECK(inserted.worker.empty());
+    CHECK(inserted.workAnimStart == 0); // a mission house counts from tick 0 (house-render.md §3.2)
 
     House house{.type = 2, .owner = 1, .x = 3, .y = 4, .damage = 5};
     house.wareIn = {1, 2, 3, 4};
@@ -438,6 +440,7 @@ TEST_CASE("A house's economy fields are saved, loaded and range-checked (economy
     house.stock[kr::sim::kWareCount - 1] = 300;
     house.worker = {.slot = 7, .generation = 2};
     house.workState = HouseWorkState::Work;
+    house.workAnimStart = 70000;
     house.unstaffedTicks = 17;
     house.exhausted = true;
     const auto load = [](const House& saved, House& loaded) {

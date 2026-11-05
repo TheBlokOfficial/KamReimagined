@@ -108,3 +108,30 @@ Stany (kolejność sprawdzeń w `Show`, `GH:618-686`):
 
 Nie zweryfikowano: definicji `HasWorker` i `GetBuildWoodDelivered` w `KM_Houses.pas` (użyte jako czarne skrzynki),
 oraz rysowania `TKMRenderUI.WritePicture` (skalowanie ikon 14x14 z atlasu, patrz gui-widgets.md).
+
+## 4. `GUIIcon` domów (logo w panelu)
+
+`GUIIcon` domu to pole `BuildIcon` z tablicy `HOUSE_DAT_X` (`KM_ResHouses.pas:617-620`, `223`, `234`), indeks sprite'a
+w rxGui. Tag **O**; wszystkie wartości z `KM_ResHouses.pas`, wiersz = linia pola `BuildIcon`. Domyślne 338 w `GH:203`
+dotyczy tylko stanu przed pierwszym `Show`; `Show` zawsze ustawia ikonę domu (`GH:606`). Karczma (`htInn`) jest też
+ikoną głodnego pracownika (`GH:661`).
+
+| Dom | rxGui | Linia | Dom | rxGui | Linia |
+|---|---|---|---|---|---|
+| htSawmill | 301 | 414 | htStore | 312 | 458 |
+| htIronSmithy | 302 | 359 | htSwine | 317 | 469 |
+| htWeaponSmithy | 303 | 513 | htTannery | 326 | 480 |
+| htCoalMine | 304 | 293 | htTownHall | 319 | 491 |
+| htIronMine | 305 | 348 | htWatchTower | 318 | 502 |
+| htGoldMine | 306 | 326 | htArmorSmithy | 311 | 238 |
+| htFishermans | 307 | 315 | htWeaponWorkshop | 320 | 524 |
+| htBakery | 308 | 260 | htArmorWorkshop | 321 | 249 |
+| htFarm | 309 | 304 | htBarracks | 322 | 271 |
+| htWoodcutters | 310 | 546 | htMill | 323 | 392 |
+| htSchool | 314 | 425 | htSiegeWorkshop | 324 | 436 |
+| htQuarry | 315 | 403 | htButchers | 325 | 282 |
+| htStables | 313 | 447 | htMetallurgists | 316 | 381 |
+| htMarket | 327 | 370 | htInn | 328 | 337 |
+| htVineyard | 329 | 535 | | | |
+
+Dane w repozytorium: `houses.json` nie ma tego pola (brak trafień "icon" w plikach `houses*.json`).
