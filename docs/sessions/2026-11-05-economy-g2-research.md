@@ -46,28 +46,27 @@ Code map: [g2-code-map.md](../design/economy-recon/g2-code-map.md), pinned to `7
 - Fields: the simulation has no field state today (mission fields are map objects plus a dig overlay). G2 needs a
   minimal one (tile 62 for a new corn field, 55 for wine, field age), growth stays G3.
 
+## Owner decisions
+
+1. **Builder job order** ([deviation #34](../design/deviations.md)): repairs first as in Remake, then house plans,
+   then house sites, and road, corn and wine plans last (Remake puts fields between plans and sites). Reason: too
+   many planned roads must not stall houses.
+2. **Builder assignment every tick** ([deviation #35](../design/deviations.md)), like carriers in #31.
+3. **Half-dug road or field after a builder dies** stays as in Remake: the dig overlay remains, the tile can be
+   planned again.
+4. **Right click with the Build tab open** stays as in Remake: it leaves the tab and also gives the normal order.
+
 ## Open
 
-Questions for the owner, each with a recommendation:
-
-1. **Repair priority.** Remake r16397 sends idle builders to repairs first; the original KaM sent them last (known
-   only from a source comment). Recommendation: Remake's order, since r16397 is the behaviour reference.
-2. **Builder assignment cadence.** Remake assigns once every N ticks per hand (N = number of hands). Recommendation:
-   every tick, the same choice as deviation #31 for carriers; the difference is at most N × 100 ms of latency.
-3. **Half-dug road or field after a builder dies.** Remake leaves the dig overlay and nothing finishes it.
-   Recommendation: keep it (faithful); the player can plan the tile again.
-4. **Right click with the Build tab open.** Remake leaves the tab and also gives the normal right-click order.
-   Recommendation: keep it.
-
-Other open points go into the design notes: units standing on a planned tile, which map objects a house may cover,
+Open points go into the design notes: units standing on a planned tile, which map objects a house may cover,
 the serf hand-over quirk at road phase 3 (recommend a clean "wait until phase 4"), measured ticks per hammer hit
 (scenario), original `MAX_WORKERS` values.
 
 ## Next sessions
 
 1. **G2 design notes and design review** (session 65): the two notes above from the six reports and the code map,
-   with the owner's answers to Open; `reviewer` per note; then ADR-0018 (economy G2) and the slice list in the
-   roadmap. Read: this note, [g2-code-map.md](../design/economy-recon/g2-code-map.md), the reports' "For the design"
+   `reviewer` per note; then ADR-0018 (economy G2) and the slice list in the
+   roadmap. The owner's decisions above are settled input. Read: this note, [g2-code-map.md](../design/economy-recon/g2-code-map.md), the reports' "For the design"
    sections, ADR-0015 for the G1 model.
 2. **G2 implementation** per the ADR, mechanics pipeline with a mapping slice before each `sim` slice.
 3. **Owner check of G1 in game** and the review session `c45fb84..main`, when the owner picks them.

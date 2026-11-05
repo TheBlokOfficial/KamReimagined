@@ -17,9 +17,9 @@ myśli `?` nad jednostkami), czekają w backlogu na G2–G5. Funkcje spoza orygi
 
 Etap G2 (budowa) jest otwarty (sesja 64). Research jest gotowy: sześć raportów o przydziale robotników, budowie
 drogi, pola i domu, warunkach postawienia, menu budowy i rysowaniu budowy, plus mapa obecnego kodu. Następny krok to
-dwie notatki projektowe G2 (symulacja oraz menu i render), ich przegląd, ADR i lista wycinków. Na właściciela czekają
-cztery pytania z [notatki sesji](sessions/2026-11-05-economy-g2-research.md) (kolejność napraw, takt przydziału
-robotników, rozkopany kafel po śmierci robotnika, prawy klik przy otwartym menu budowy).
+dwie notatki projektowe G2 (symulacja oraz menu i render), ich przegląd, ADR i lista wycinków, według
+[notatki sesji](sessions/2026-11-05-economy-g2-research.md). Właściciel rozstrzygnął pytania researchu: robotnicy
+biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym ticku (#35).
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
