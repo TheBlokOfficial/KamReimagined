@@ -32,9 +32,10 @@ namespace kr::sim {
 
     // KaM Remake UpdateWalkConnect (flood fill variant): tiles reachable from each other through 8-neighbours
     // passable for `passability` share an id. A diagonal step needs the object on the tile whose top-left
-    // vertex is the shared corner to lack DiagonalBlocked. Ids are 1..count in row-major order of each area's
-    // first tile. Per-tile spans are row-major width * height; `areas` is overwritten. Returns the area
-    // count.
+    // vertex is the shared corner to lack DiagonalBlocked. WalkRoad uses 4-neighbours, as the Remake's wcRoad
+    // (unit-placement.md O2), so roads touching only at a corner are separate networks even though A* steps
+    // diagonally between them. Ids are 1..count in row-major order of each area's first tile. Per-tile spans
+    // are row-major width * height; `areas` is overwritten. Returns the area count.
     AreaId labelWalkConnect(std::int32_t width, std::int32_t height, std::span<const PassabilityMask> flags,
                             Passability passability, std::span<const std::uint8_t> diagonalBlocked,
                             std::span<AreaId> areas);
