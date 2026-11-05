@@ -73,6 +73,8 @@ namespace kr::sim {
         [[nodiscard]] std::int16_t kindOrder(std::uint8_t kind) const noexcept;
         [[nodiscard]] bool allBlocked(std::uint8_t object) const noexcept;
         [[nodiscard]] bool diagonalBlocked(std::uint8_t object) const noexcept;
+        // A house may be planned over the object: digging removes it (KaM Remake CanBeRemoved).
+        [[nodiscard]] bool canBeRemoved(std::uint8_t object) const noexcept;
 
     private:
         struct Kind {
@@ -85,6 +87,7 @@ namespace kr::sim {
         std::vector<Kind> m_kinds;
         std::array<bool, data::kMapElementCount> m_allBlocked{};
         std::array<bool, data::kMapElementCount> m_diagonalBlocked{};
+        std::array<bool, data::kMapElementCount> m_canBeRemoved{};
     };
 
     // The tile's own base tile (KaM Remake Land.BaseLayer). Original tiles carry it as Terrain's tile base
@@ -128,6 +131,12 @@ namespace kr::sim {
     [[nodiscard]] bool heightAllowsWalking(const std::array<std::int32_t, 4>& cornerHeights,
                                            HeightScale scale) noexcept;
 
+    // KaM Remake CheckHeightPass with limit `limit` in Remake units (economy-g2-construction.md P6): the
+    // left, top and bottom sides and the NW-SE diagonal differ by less than `limit`, the right side and the
+    // NE-SW diagonal by less than 2 * limit. Walking uses 25, houses 18.
+    [[nodiscard]] bool slopeBelow(const std::array<std::int32_t, 4>& cornerHeights, HeightScale scale,
+                                  std::int32_t limit) noexcept;
+
     // Passabilities of one tile (unit-placement.md O1): a pure function of the tile and its corners.
     [[nodiscard]] PassabilityMask computePassability(const TileSurroundings& tile,
                                                      const PassabilityRules& rules) noexcept;
@@ -136,6 +145,10 @@ namespace kr::sim {
     // asks its base tile; a layered one needs it on 3 of its 4 corners and no lava, abyss or noRoadCorner
     // corner. Ignores objects, slopes, overlays and locks.
     [[nodiscard]] bool tileRoadable(const TileSurroundings& tile, const PassabilityRules& rules) noexcept;
+
+    // KaM Remake TileIsSoil of the terrain alone (P10, and the wolf's soil): Roadable's corner rule without
+    // the noRoadCorner veto. Ignores objects, slopes, overlays, locks and fields.
+    [[nodiscard]] bool tileIsSoil(const TileSurroundings& tile, const PassabilityRules& rules) noexcept;
 
     // Tile (x, y) of `terrain`, whose heights are in `scale`. No crop fields yet: sim has none. Precondition:
     // terrain.containsTile(x, y).

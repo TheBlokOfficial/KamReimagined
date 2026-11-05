@@ -8,7 +8,6 @@ namespace kr::sim {
 
         // KaM Remake thresholds of CheckHeightPass(hpWalking), in Remake height units.
         constexpr std::int32_t kWalkStep = 25;
-        constexpr std::int32_t kWalkStepWide = 50;
 
         [[nodiscard]] bool stepBelow(std::int32_t a, std::int32_t b, std::int32_t threshold) noexcept {
             return std::abs(a - b) < threshold;
@@ -80,6 +79,7 @@ namespace kr::sim {
         for (std::size_t object = 0; object < data::kMapElementCount; ++object) {
             m_allBlocked[object] = objects[object].allBlocked;
             m_diagonalBlocked[object] = objects[object].diagonalBlocked;
+            m_canBeRemoved[object] = objects[object].canBeRemoved;
         }
     }
 
@@ -107,16 +107,25 @@ namespace kr::sim {
         return m_diagonalBlocked[object];
     }
 
+    bool PassabilityRules::canBeRemoved(std::uint8_t object) const noexcept {
+        return m_canBeRemoved[object];
+    }
+
     bool heightAllowsWalking(const std::array<std::int32_t, 4>& cornerHeights, HeightScale scale) noexcept {
+        return slopeBelow(cornerHeights, scale, kWalkStep);
+    }
+
+    bool slopeBelow(const std::array<std::int32_t, 4>& cornerHeights, HeightScale scale,
+                    std::int32_t limit) noexcept {
         // The Remake's vertex names [1 2 / 3 4]; its two wide checks (right edge, NE-SW diagonal) are kept
         // as they are, asymmetric (unit-placement.md O1).
         const std::int32_t h1 = inRemakeUnits(cornerHeights[0], scale);
         const std::int32_t h2 = inRemakeUnits(cornerHeights[1], scale);
         const std::int32_t h4 = inRemakeUnits(cornerHeights[2], scale);
         const std::int32_t h3 = inRemakeUnits(cornerHeights[3], scale);
-        return stepBelow(h1, h2, kWalkStep) && stepBelow(h3, h4, kWalkStep) && stepBelow(h3, h1, kWalkStep) &&
-               stepBelow(h4, h2, kWalkStepWide) && stepBelow(h1, h4, kWalkStep) &&
-               stepBelow(h3, h2, kWalkStepWide);
+        const std::int32_t wide = 2 * limit;
+        return stepBelow(h1, h2, limit) && stepBelow(h3, h4, limit) && stepBelow(h3, h1, limit) &&
+               stepBelow(h4, h2, wide) && stepBelow(h1, h4, limit) && stepBelow(h3, h2, wide);
     }
 
     PassabilityMask computePassability(const TileSurroundings& tile, const PassabilityRules& rules) noexcept {
@@ -152,6 +161,11 @@ namespace kr::sim {
     bool tileRoadable(const TileSurroundings& tile, const PassabilityRules& rules) noexcept {
         const TileBase base = tile.base ? *tile.base : derivedBase(tile, rules);
         return tileHas(tile, base, kKindRoadable, false, rules);
+    }
+
+    bool tileIsSoil(const TileSurroundings& tile, const PassabilityRules& rules) noexcept {
+        const TileBase base = tile.base ? *tile.base : derivedBase(tile, rules);
+        return tileHas(tile, base, kKindSoil, false, rules);
     }
 
     TileSurroundings tileSurroundings(const Terrain& terrain, std::int32_t x, std::int32_t y,

@@ -1,0 +1,88 @@
+#pragma once
+
+#include <kr/sim/direction.hpp>
+#include <kr/sim/entity_id.hpp>
+#include <kr/sim/world.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+// The placement query (ADR-0018 point 6, economy-g2-construction.md P5-P13): one rule for the plan commands
+// and the build cursor. Computed on demand from World, without a cached build passability (P11); it reads
+// and never changes anything.
+
+namespace kr::sim {
+
+    enum class PlanKind : std::uint8_t { House, Road, Corn, Wine };
+
+    // A plan lying on a tile: a field plan on its tile, a house plan on each of its footprint tiles.
+    struct PlanOnTile {
+        PlanKind kind = PlanKind::Road;
+        std::uint8_t hand = kNoHand;
+
+        friend bool operator==(const PlanOnTile&, const PlanOnTile&) = default;
+    };
+
+    // What the query needs from state later slices add; the defaults are the rules of today: no plans (the
+    // plan pools and their tile index P1-P3 come with G2-4), every house type unlocked for building (K2,
+    // G2-5) and every tile revealed (fog of war, phase 4). An implementation must be deterministic and must
+    // not change state.
+    class BuildQueryInputs {
+    public:
+        BuildQueryInputs() = default;
+        BuildQueryInputs(const BuildQueryInputs&) = default;
+        BuildQueryInputs& operator=(const BuildQueryInputs&) = default;
+        virtual ~BuildQueryInputs() = default;
+
+        // Every plan on `tile`, of any hand, in the tile index's fixed order.
+        [[nodiscard]] virtual std::span<const PlanOnTile> plansAt(TilePos tile) const noexcept;
+        [[nodiscard]] virtual bool houseUnlocked(std::uint8_t hand, std::uint8_t type) const noexcept;
+        [[nodiscard]] virtual bool revealed(std::uint8_t hand, TilePos tile) const noexcept;
+    };
+
+    // Build cursor marks (P13; the GUI maps them to KaM Remake's TC_OUTLINE, TC_ENTRANCE, TC_BLOCK,
+    // TC_BLOCK_ENTRANCE and TC_BLOCK_MINE).
+    enum class MarkerKind : std::uint8_t { Outline, Entrance, Block, BlockEntrance, BlockMine };
+
+    struct PlacementMarker {
+        TilePos tile;
+        MarkerKind kind = MarkerKind::Outline;
+
+        friend bool operator==(const PlacementMarker&, const PlacementMarker&) = default;
+    };
+
+    // A candidate house plan: one mark per tile, on the map only, row by row from the north-west of the
+    // plan area and its one-tile ring. `valid` iff every footprint tile is on the map and marked Outline or
+    // Entrance and the hand may build the type; that is also what the place command accepts (P12).
+    struct HousePlanCheck {
+        static constexpr std::size_t kMaxMarkers = 36; // the 4x4 plan area and its ring
+
+        bool valid = false;
+        std::array<PlacementMarker, kMaxMarkers> markerSlots{};
+        std::size_t markerCount = 0;
+
+        [[nodiscard]] std::span<const PlacementMarker> markers() const noexcept {
+            return std::span<const PlacementMarker>(markerSlots).first(markerCount);
+        }
+    };
+
+    // House plan of type id `type` anchored at (x, y) as House is (P5-P7, P13). Mines are not supported
+    // yet (P8, G2-3b): every mine footprint tile fails with BlockMine. An unknown type: invalid, no marks.
+    [[nodiscard]] HousePlanCheck checkHousePlan(const World& world, const BuildQueryInputs& inputs,
+                                                std::uint8_t hand, std::uint8_t type, std::int32_t x,
+                                                std::int32_t y) noexcept;
+
+    // A road (P9), corn or wine (P10) plan of `hand` on `tile`; false for PlanKind::House. A tile holding an
+    // own or allied plan of any kind refuses it; toggling an own plan off is the command's business.
+    [[nodiscard]] bool canPlanField(const World& world, const BuildQueryInputs& inputs, std::uint8_t hand,
+                                    TilePos tile, PlanKind kind) noexcept;
+
+    // Every plan on `tile`, of any hand.
+    [[nodiscard]] std::span<const PlanOnTile> planAt(const BuildQueryInputs& inputs, TilePos tile) noexcept;
+
+    // The living house covering `tile` (World::houseAt).
+    [[nodiscard]] EntityId<House> houseAt(const World& world, TilePos tile) noexcept;
+
+}

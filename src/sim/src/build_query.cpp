@@ -1,0 +1,226 @@
+#include <kr/data/house_footprint.hpp>
+#include <kr/sim/build_query.hpp>
+
+#include <optional>
+
+namespace kr::sim {
+
+    namespace {
+
+        // KaM Remake's CheckHeightPass limits in Remake units: hpBuilding for houses, hpWalking for roads
+        // and fields (P6, P9, P10).
+        constexpr std::int32_t kHouseSlope = 18;
+        constexpr std::int32_t kFieldSlope = 25;
+
+        // The marks grid: the 4x4 plan area of an anchor (x, y), columns x-2..x+1 and rows y-3..y, with its
+        // ring, so x-3..x+2 and y-4..y+1.
+        constexpr std::int32_t kGridEdge = 6;
+        constexpr std::int32_t kGridLeft = 3;
+        constexpr std::int32_t kGridTop = 4;
+
+        // A house keeps one free tile inside the map edge (KaM Remake TileInMapCoords(.., 1)).
+        [[nodiscard]] bool insideInsetOne(const Terrain& terrain, TilePos tile) noexcept {
+            return tile.x >= 1 && tile.y >= 1 && tile.x <= terrain.width() - 2 &&
+                   tile.y <= terrain.height() - 2;
+        }
+
+        [[nodiscard]] bool footprintLock(TileLock lock) noexcept {
+            return lock == TileLock::House || lock == TileLock::Fenced || lock == TileLock::Digged;
+        }
+
+        // Own or allied as `hand` sees `other` (KaM Remake: a hand is its own ally).
+        [[nodiscard]] bool ownOrAllied(const World& world, std::uint8_t hand, std::uint8_t other) noexcept {
+            return hand == other || (hand < kMaxPlayers && other < kMaxPlayers &&
+                                     world.alliance(hand, other) == Alliance::Ally);
+        }
+
+        [[nodiscard]] bool ownOrAlliedPlanAt(const World& world, const BuildQueryInputs& inputs,
+                                             std::uint8_t hand, TilePos tile, bool housesOnly) noexcept {
+            for (const PlanOnTile& plan : inputs.plansAt(tile)) {
+                if ((!housesOnly || plan.kind == PlanKind::House) && ownOrAllied(world, hand, plan.hand)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // P6 for a tile inside inset 1, whose 3x3 therefore lies on the map.
+        [[nodiscard]] bool houseGroundAt(const World& world, TilePos tile) noexcept {
+            const Terrain& terrain = world.terrain();
+            if (terrain.lockAt(tile.x, tile.y) != TileLock::None || world.fieldAt(tile)) {
+                return false;
+            }
+            for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                    if (footprintLock(terrain.lockAt(tile.x + dx, tile.y + dy))) {
+                        return false;
+                    }
+                }
+            }
+            const TileSurroundings ground = tileSurroundings(terrain, tile.x, tile.y, HeightScale::Terrain);
+            const PassabilityRules& rules = world.passabilityRules();
+            return (ground.object == Terrain::kNoObject || rules.canBeRemoved(ground.object)) &&
+                   slopeBelow(ground.cornerHeights, ground.heightScale, kHouseSlope) &&
+                   tileRoadable(ground, rules);
+        }
+
+        // The mine rule (P8) is G2-3b: until then no tile suits a mine.
+        [[nodiscard]] bool mineGroundAt(const World&, TilePos) noexcept {
+            return false;
+        }
+
+        class MarkGrid {
+        public:
+            MarkGrid(std::int32_t x, std::int32_t y) noexcept : m_left(x - kGridLeft), m_top(y - kGridTop) {}
+
+            std::optional<MarkerKind>& at(TilePos tile) noexcept {
+                return m_marks[static_cast<std::size_t>((tile.y - m_top) * kGridEdge + tile.x - m_left)];
+            }
+
+            // Terrain pass: the first mark other than Outline wins (KaM Remake TKMTerrain.GetHouseMarks).
+            void markFirst(TilePos tile, MarkerKind kind) noexcept {
+                std::optional<MarkerKind>& mark = at(tile);
+                if (!mark || *mark == MarkerKind::Outline) {
+                    mark = kind;
+                }
+            }
+
+            void copyTo(const Terrain& terrain, HousePlanCheck& check) const noexcept {
+                for (std::int32_t row = 0; row < kGridEdge; ++row) {
+                    for (std::int32_t column = 0; column < kGridEdge; ++column) {
+                        const std::optional<MarkerKind>& mark =
+                            m_marks[static_cast<std::size_t>(row * kGridEdge + column)];
+                        const TilePos tile{m_left + column, m_top + row};
+                        if (mark && terrain.containsTile(tile.x, tile.y)) {
+                            check.markerSlots[check.markerCount++] = {tile, *mark};
+                        }
+                    }
+                }
+            }
+
+        private:
+            std::int32_t m_left;
+            std::int32_t m_top;
+            std::array<std::optional<MarkerKind>, HousePlanCheck::kMaxMarkers> m_marks{};
+        };
+
+    }
+
+    std::span<const PlanOnTile> BuildQueryInputs::plansAt(TilePos) const noexcept {
+        return {};
+    }
+
+    bool BuildQueryInputs::houseUnlocked(std::uint8_t, std::uint8_t) const noexcept {
+        return true;
+    }
+
+    bool BuildQueryInputs::revealed(std::uint8_t, TilePos) const noexcept {
+        return true;
+    }
+
+    HousePlanCheck checkHousePlan(const World& world, const BuildQueryInputs& inputs, std::uint8_t hand,
+                                  std::uint8_t type, std::int32_t x, std::int32_t y) noexcept {
+        HousePlanCheck check;
+        if (type >= world.houseTypes().types.size()) {
+            return check;
+        }
+        const data::HouseTypeDefinition& definition = world.houseTypes().types[type];
+        const Terrain& terrain = world.terrain();
+        const bool mine = definition.mine != data::MineKind::None;
+        const auto failedMark = [mine](data::HousePlanTile planTile) noexcept {
+            return planTile == data::HousePlanTile::Entrance ? MarkerKind::BlockEntrance
+                   : mine                                    ? MarkerKind::BlockMine
+                                                             : MarkerKind::Block;
+        };
+        MarkGrid grid(x, y);
+        bool valid = true;
+
+        // Terrain pass. A failing tile also blocks each neighbour holding a house's lock.
+        data::forEachFootprintTile(
+            definition, x, y, [&](data::FootprintTile at, data::HousePlanTile planTile) {
+                const TilePos tile{at.x, at.y};
+                if (!insideInsetOne(terrain, tile)) {
+                    valid = false;
+                    if (terrain.containsTile(tile.x, tile.y)) {
+                        grid.markFirst(tile, MarkerKind::Block);
+                    }
+                    return;
+                }
+                if (mine ? mineGroundAt(world, tile) : houseGroundAt(world, tile)) {
+                    grid.markFirst(tile, planTile == data::HousePlanTile::Entrance ? MarkerKind::Entrance
+                                                                                   : MarkerKind::Outline);
+                    return;
+                }
+                valid = false;
+                for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                    for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                        const TilePos next{tile.x + dx, tile.y + dy};
+                        if ((dx != 0 || dy != 0) && footprintLock(terrain.lockAt(next.x, next.y))) {
+                            grid.markFirst(next, MarkerKind::Block);
+                        }
+                    }
+                }
+                grid.markFirst(tile, failedMark(planTile));
+            });
+
+        // Hand pass (P7, the revealed-tile hook): its marks replace the terrain pass's. A neighbour holding
+        // an own or allied house plan is blocked too: plans keep a one-tile gap.
+        data::forEachFootprintTile(
+            definition, x, y, [&](data::FootprintTile at, data::HousePlanTile planTile) {
+                const TilePos tile{at.x, at.y};
+                if (!insideInsetOne(terrain, tile)) {
+                    return;
+                }
+                bool allowed =
+                    inputs.revealed(hand, tile) && !ownOrAlliedPlanAt(world, inputs, hand, tile, false);
+                for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                    for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                        const TilePos next{tile.x + dx, tile.y + dy};
+                        if ((dx != 0 || dy != 0) && ownOrAlliedPlanAt(world, inputs, hand, next, true)) {
+                            grid.at(next) = MarkerKind::Block;
+                            allowed = false;
+                        }
+                    }
+                }
+                if (!allowed) {
+                    valid = false;
+                    grid.at(tile) = failedMark(planTile);
+                }
+            });
+
+        grid.copyTo(terrain, check);
+        check.valid = valid && inputs.houseUnlocked(hand, type);
+        return check;
+    }
+
+    bool canPlanField(const World& world, const BuildQueryInputs& inputs, std::uint8_t hand, TilePos tile,
+                      PlanKind kind) noexcept {
+        const Terrain& terrain = world.terrain();
+        if (kind == PlanKind::House || !terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        const TileSurroundings ground = tileSurroundings(terrain, tile.x, tile.y, HeightScale::Terrain);
+        const PassabilityRules& rules = world.passabilityRules();
+        if (ground.lock != TileLock::None || rules.allBlocked(ground.object) ||
+            ground.overlay == TileOverlay::Road ||
+            !slopeBelow(ground.cornerHeights, ground.heightScale, kFieldSlope)) {
+            return false;
+        }
+        // A road may replace a field (P15); a crop needs soil and a tile that is not a field or a dug site
+        // yet.
+        const bool groundFits =
+            kind == PlanKind::Road
+                ? tileRoadable(ground, rules)
+                : ground.overlay != TileOverlay::Dig4 && !world.fieldAt(tile) && tileIsSoil(ground, rules);
+        return groundFits && !ownOrAlliedPlanAt(world, inputs, hand, tile, false);
+    }
+
+    std::span<const PlanOnTile> planAt(const BuildQueryInputs& inputs, TilePos tile) noexcept {
+        return inputs.plansAt(tile);
+    }
+
+    EntityId<House> houseAt(const World& world, TilePos tile) noexcept {
+        return world.houseAt(tile);
+    }
+
+}
