@@ -63,8 +63,7 @@ namespace kr::data {
         return rect;
     }
 
-    // The two directions of the entrance <-> anchor conversion: the anchor of a house whose entrance is at
-    // (entranceX, entranceY), and back.
+    // The anchor of a house whose entrance is at (entranceX, entranceY); entranceTile is the inverse.
     [[nodiscard]] inline FootprintTile anchorOfEntrance(const HouseTypeDefinition& type, int entranceX,
                                                         int entranceY) noexcept {
         return {entranceX - type.entranceOffsetX(), entranceY};
