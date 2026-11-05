@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -40,13 +41,21 @@ namespace {
     constexpr std::int16_t kFlagA = 5;
     constexpr std::int16_t kFlagB = 6;
     constexpr std::int16_t kIdle = 7;
+    constexpr std::int16_t kWorkA = 8; // Work2 frames
+    constexpr std::int16_t kWorkB = 9;
+    constexpr std::int16_t kWorkC = 10;
+    constexpr std::int16_t kSmoke = 11;
+    constexpr std::int16_t kPile = 12;   // SupplyIn[0][n - 1] is kPile + n - 1
     constexpr std::uint32_t kBase = 100; // archiveBase of the houses archive
     constexpr std::uint8_t kBakery = 0;  // type ids
     constexpr std::uint8_t kMarket = 1;
     constexpr std::int32_t kKey = kr::render::kSortKeyScale; // sort key units per sprite pixel
 
     std::vector<SpriteGeometry> houseGeometry() {
-        std::vector<SpriteGeometry> sprites(10);
+        std::vector<SpriteGeometry> sprites(17);
+        for (std::size_t slot = kWorkA; slot < sprites.size(); ++slot) {
+            sprites[slot] = {6, 6, 0, 0};
+        }
         sprites[kBody] = {120, 100, -100, -90};
         sprites[kWood] = {110, 95, -95, -80};
         sprites[kPole] = {4, 30, -2, -30};
@@ -70,7 +79,12 @@ namespace {
         bakery.stonePic = kBody;
         bakery.woodPic = kWood;
         setAnim(bakery, HouseAction::Work1, {kIdle}, 0, 0); // never drawn without a worker
+        setAnim(bakery, HouseAction::Work2, {kWorkA, kWorkB, kWorkC}, 0, 0);
+        setAnim(bakery, HouseAction::Smoke, {kSmoke}, 0, 0);
         setAnim(bakery, HouseAction::Idle, {kIdle}, 0, 0);
+        for (std::size_t level = 0; level < 5; ++level) {
+            bakery.supplyIn[0][level] = static_cast<std::int16_t>(kPile + level);
+        }
         setAnim(bakery, HouseAction::Flagpole, {kPole}, 5, -7);
         setAnim(bakery, HouseAction::Flag1, {kFlagA, kFlagB, kFlagA}, 10, -50);
         setAnim(bakery, HouseAction::Flag3, {kFlagB}, 0, 0); // Flag2 has no frames
@@ -121,6 +135,48 @@ TEST_CASE("a house draws its body, flagpole and flags at its position, lifted an
         {121, 102, spriteWithTeam(kBase + kFlagB, 3), 155 * kKey},
     };
     CHECK(out == expected);
+}
+
+TEST_CASE("a working house draws its Work frame by the step, plus smoke; an idle one draws Idle",
+          "[render]") {
+    const Terrain terrain = flatTerrain(0);
+    HouseDrawItem working{kBakery, 0, 3, 4};
+    working.state = kr::sim::HouseWorkState::Work;
+    working.work = HouseAction::Work2;
+    working.workStep = 5; // frame (5 - 1) mod 3
+    auto out = collect(terrain, {working}, 7);
+    // Body, Work2, Smoke, Flagpole, Flag1 (tick 7 mod 3), Flag3.
+    REQUIRE(out.size() == 6);
+    CHECK(out[1].sprite == spriteWithTeam(kBase + kWorkB, 1));
+    CHECK(out[2].sprite == spriteWithTeam(kBase + kSmoke, 1));
+    working.workStep = 0; // the step before the first tick still shows frame 0
+    CHECK(collect(terrain, {working}, 7)[1].sprite == spriteWithTeam(kBase + kWorkA, 1));
+    working.work = std::nullopt; // no house step: smoke only
+    out = collect(terrain, {working});
+    REQUIRE(out.size() == 5);
+    CHECK(out[1].sprite == spriteWithTeam(kBase + kSmoke, 1));
+
+    HouseDrawItem idle{kBakery, 0, 3, 4};
+    idle.state = kr::sim::HouseWorkState::Idle;
+    out = collect(terrain, {idle});
+    REQUIRE(out.size() == 5);
+    CHECK(out[2].sprite == spriteWithTeam(kBase + kIdle, 1)); // after the flagpole
+    for (const SpriteInstance& sprite : out) {
+        CHECK(sprite.sprite != spriteWithTeam(kBase + kSmoke, 1));
+    }
+}
+
+TEST_CASE("ware piles follow the count, capped at five, without team colour", "[render]") {
+    const Terrain terrain = flatTerrain(0);
+    HouseDrawItem item{kBakery, 0, 3, 4};
+    item.wareIn[0] = 3;
+    auto out = collect(terrain, {item});
+    REQUIRE(out.size() == 5);
+    CHECK(out[1].sprite == kBase + kPile + 2); // right after the body
+    item.wareIn[0] = 9;
+    CHECK(collect(terrain, {item})[1].sprite == kBase + kPile + 4);
+    item.wareIn[0] = 0;
+    CHECK(collect(terrain, {item}).size() == 4);
 }
 
 TEST_CASE("a house is lifted by the one vertex below the left of its position tile", "[render]") {

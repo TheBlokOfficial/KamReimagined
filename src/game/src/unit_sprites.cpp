@@ -4,6 +4,7 @@
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/sim/group.hpp>
 #include <kr/sim/house.hpp>
+#include <kr/sim/house_animation.hpp>
 #include <kr/sim/snapshot.hpp>
 
 #include <algorithm>
@@ -391,7 +392,9 @@ namespace kr::game {
             houses.take(owner, [&](std::uint32_t slot) {
                 const sim::House& house = *world.houses().get(world.houses().idAt(slot));
                 if (isVisible(filter, context.view, {house.x, house.y})) {
-                    out.houses.push_back({house.type, house.owner, house.x, house.y});
+                    const sim::HouseAnimation animation = sim::houseAnimation(world, house);
+                    out.houses.push_back({house.type, house.owner, house.x, house.y, animation.state,
+                                          animation.work, animation.step, house.wareIn, house.wareOut});
                 }
             });
             closeRun(out, WorldDrawBatch::Kind::Houses, begin);
