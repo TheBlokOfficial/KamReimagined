@@ -202,6 +202,7 @@ namespace kr::data {
         std::uint64_t seed = 0;
         std::uint8_t localHand = 0;
         ScenarioTerrain terrain;
+        std::vector<ScenarioPoint> roads; // tiles laid with a road before the houses are placed
         std::vector<ScenarioPlayer> players;
         std::vector<ScenarioHouse> houses;
         std::vector<ScenarioPlacement> units;

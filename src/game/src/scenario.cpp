@@ -2,6 +2,7 @@
 #include <kr/data/mission_script.hpp>
 #include <kr/game/original_map.hpp>
 #include <kr/game/scenario.hpp>
+#include <kr/sim/terrain.hpp>
 
 #include <algorithm>
 #include <array>
@@ -125,6 +126,14 @@ namespace kr::game {
                     map.tiles.push_back(tile);
                     map.vertexKinds.push_back(cell.kind);
                 }
+            }
+            for (std::size_t i = 0; i < file.roads.size(); ++i) {
+                const data::ScenarioPoint& road = file.roads[i];
+                if (road.x >= width || road.y >= height) {
+                    return fail(source, "roads[" + std::to_string(i) + "]", "the tile is outside the map");
+                }
+                map.tiles[road.y * (width + 1) + road.x].overlay =
+                    static_cast<std::uint8_t>(sim::TileOverlay::Road);
             }
             return std::nullopt;
         }
