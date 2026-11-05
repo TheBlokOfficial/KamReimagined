@@ -61,6 +61,8 @@ namespace kr::sim {
             case BuildState::Wood:
                 return lockBit(TileLock::Digged);
             case BuildState::Stone:
+                // The tiles turn House at the first hit in Stone, not at the switch to Stone (S2, S15).
+                return static_cast<std::uint8_t>(lockBit(TileLock::Digged) | lockBit(TileLock::House));
             case BuildState::Done:
                 return lockBit(TileLock::House);
             }
