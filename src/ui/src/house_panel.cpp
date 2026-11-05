@@ -1,4 +1,6 @@
+#include <kr/ui/army_panel.hpp>
 #include <kr/ui/house_panel.hpp>
+#include <kr/ui/text_layout.hpp>
 
 #include <string>
 
@@ -9,12 +11,14 @@ namespace kr::ui {
         // Relative to the page (combat-ui-hp-owner.md 2-3); the flag sits at (0,17) in a house page.
         constexpr int kPageWidth = 180;
         constexpr Box kPageBox{0, 0, kPageWidth, 332}; // Panel_House
-        constexpr Box kNameBox{0, 0, kPageWidth, 17};
+        constexpr Box kNameBox{0, 14, kPageWidth, 30}; // the unit panel's label height
         constexpr Box kFlagBox{0, 17, 20, 13};
         constexpr Box kHealthBarBox{120, 50, 55, 15};
 
         // economy-house-panel-layout.md 1-2; y below is that of Panel_House_Common (76) plus the offset.
         constexpr Box kWorkerBox{60, 42, 30, 30};
+        constexpr Box kLogoBox{90, 41, 32, 32};
+        constexpr std::int32_t kLogoSprite = 338; // the default GUIIcon of a house
         constexpr int kCommonTop = 76;
         constexpr int kLineBase = 2;
         constexpr int kLineHeight = 25;
@@ -29,8 +33,8 @@ namespace kr::ui {
         constexpr int kCellGapX = 36;
         constexpr int kCellGapY = 42;
         constexpr int kCellsLeft = 2;
-        constexpr int kCellsTop = 19;
-        constexpr int kCellIconLift = 6; // the icon rises over the counter
+        constexpr int kCellsTop = kCommonTop + 19; // the store page starts at y=76
+        constexpr int kCellIconLift = 6;           // the icon rises over the counter
         constexpr int kCounterTop = 22;
 
         constexpr std::uint32_t kPlayerFlagHintText = 1113; // TX_PLAYER_FLAG_HINT, "Owner: %s"
@@ -64,6 +68,7 @@ namespace kr::ui {
             tree.control(icon).anchors = {true, true, true, true};
             return icon;
         };
+        tree.control(addIcon(kLogoBox, m_page)).sprite = iconOf(tree, kLogoSprite);
         for (Line& line : m_lines) {
             line.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
             tree.control(line.panel).visible = false;
@@ -106,7 +111,12 @@ namespace kr::ui {
         flag.sprite = tree.assets().atlas.flag(flagFrame);
         flag.teamColor = model->teamColor;
         flag.hint = withName(texts.text(kPlayerFlagHintText), model->ownerName);
-        tree.control(m_name).text = model->name;
+        Control& name = tree.control(m_name);
+        name.text = model->name;
+        const UiFont& font = tree.assets().fonts[static_cast<std::size_t>(FontId::Outline)];
+        const int nameWidth =
+            font.font != nullptr ? measureText(*font.font, font.atlasSet, model->name).width : 0;
+        name.box.x = unitNameOffset(nameWidth);
         Control& bar = tree.control(m_bar);
         bar.percent = model->health;
         bar.text = model->healthCaption;

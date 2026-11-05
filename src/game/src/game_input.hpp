@@ -89,6 +89,8 @@ namespace kr::game {
         // The pointer is over a unit of the local hand in the map and nothing holds the mouse: the Info
         // cursor.
         [[nodiscard]] bool overOwnUnit() const noexcept { return m_overOwnUnit; }
+        // The same for a house of the local hand with no unit over it (also one under construction).
+        [[nodiscard]] bool overOwnHouse() const noexcept { return m_overOwnHouse; }
         // The pointer is over an enemy the selected group can attack and nothing holds the mouse: the Attack
         // cursor.
         [[nodiscard]] bool overEnemy() const noexcept { return m_overEnemy; }
@@ -132,6 +134,7 @@ namespace kr::game {
         std::optional<GroupSelection> m_selection;
         sim::EntityId<sim::House> m_house;
         bool m_overOwnUnit = false;
+        bool m_overOwnHouse = false;
         bool m_overEnemy = false;
         // The right button went down in the map with nothing holding the mouse, so its release may order an
         // attack; one that went down on the panel and comes up over an enemy may not.

@@ -152,6 +152,7 @@ namespace kr::game {
                                 const MapRect& map, bool mouseCaptured, GameSession& session) {
         m_hover = mouseCaptured ? std::nullopt : pickUnderPointer(input.pointer(), terrain, map);
         m_overOwnUnit = false;
+        m_overOwnHouse = false;
         m_overEnemy = false;
         if (m_options.terrainEditor) {
             m_editor.onFrame(input, m_hover);
@@ -178,19 +179,19 @@ namespace kr::game {
         const sim::EntityId<sim::Unit> unit = session.unitAt(at);
         m_overOwnUnit = isOwnUnit(world, m_options.localHand, unit);
         const sim::TerrainView terrain = world.terrainView();
-        m_overEnemy = attackTargetAt(world, m_options.localHand, m_selection, unit,
-                                     marchTargetTile(m_hover, at, terrain.width, terrain.height))
-                          .has_value();
+        const auto tile = marchTargetTile(m_hover, at, terrain.width, terrain.height);
+        m_overEnemy = attackTargetAt(world, m_options.localHand, m_selection, unit, tile).has_value();
+        // A unit has priority over the house under it (selection-orders research, rule 7).
+        const sim::EntityId<sim::House> house =
+            unit.empty() ? world.houseAt(tile) : sim::EntityId<sim::House>{};
+        const sim::House* placed = world.houses().get(house);
+        const bool ownHouse = placed != nullptr && placed->owner == m_options.localHand;
+        m_overOwnHouse = ownHouse;
         if (input.wasReleased(platform::MouseButton::Left)) {
             if (const auto selected = selectionFor(world, m_options.localHand, unit)) {
                 select(*selected);
-            } else if (unit.empty()) {
-                const sim::EntityId<sim::House> house =
-                    world.houseAt(marchTargetTile(m_hover, at, terrain.width, terrain.height));
-                const sim::House* placed = world.houses().get(house);
-                if (placed != nullptr && placed->owner == m_options.localHand) {
-                    selectHouse(house);
-                }
+            } else if (ownHouse) {
+                selectHouse(house);
             }
         }
     }

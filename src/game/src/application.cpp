@@ -569,8 +569,8 @@ namespace kr::game {
             }
 
             // Drag while the middle button moves the map, a scroll arrow at a screen edge (the same test as
-            // the panning), Attack over an enemy of the selected group, Info over a unit of the local hand,
-            // else the arrow.
+            // the panning), Attack over an enemy of the selected group, Info over a unit or house of the
+            // local hand, else the arrow.
             [[nodiscard]] CursorKind cursorKind(const platform::Input& input,
                                                 const ScreenPointer& screen) const {
                 if (m_input.camera().dragging) {
@@ -585,7 +585,8 @@ namespace kr::game {
                 if (m_input.overEnemy()) {
                     return CursorKind::Attack;
                 }
-                return m_input.overOwnUnit() ? CursorKind::Info : CursorKind::Default;
+                return (m_input.overOwnUnit() || m_input.overOwnHouse()) ? CursorKind::Info
+                                                                         : CursorKind::Default;
             }
 
             void render() {
