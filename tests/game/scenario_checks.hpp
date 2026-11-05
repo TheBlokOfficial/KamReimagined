@@ -87,16 +87,20 @@ namespace kr::game::testing {
             }
         }
 
-        // The door step (economy-house-go-in-out.md Q1): a unit stepping in or out of its home, and one
-        // inside it, is on the home's entrance tile, which is a house cell.
+        // The door step (economy-house-go-in-out.md Q1): a unit stepping in or out of a house, and one
+        // inside it, is on that house's entrance tile, which is a house cell. Any house, not only the
+        // home: carriers enter stores and targets, and leaveHouse clears insideOf as the step out starts.
         static bool onOwnEntrance(const sim::World& world, const sim::Unit& unit) {
-            const sim::House* home = unit.home.empty() ? nullptr : world.houses().get(unit.home);
-            if (home == nullptr || (!unit.isStepping() && !unit.insideHouse)) {
+            if (!unit.isStepping() && !unit.insideHouse) {
                 return false;
             }
-            const sim::TilePos entrance{home->x + world.houseTypes().types[home->type].entranceOffsetX(),
-                                        home->y};
-            return unit.tile == entrance || unit.next == entrance;
+            bool found = false;
+            world.houses().forEach([&](sim::EntityId<sim::House>, const sim::House& house) {
+                const sim::TilePos entrance{house.x + world.houseTypes().types[house.type].entranceOffsetX(),
+                                            house.y};
+                found = found || unit.tile == entrance || unit.next == entrance;
+            });
+            return found;
         }
 
         void checkTerrain(const sim::World& world, std::uint32_t tick, sim::EntityId<sim::Unit> id,

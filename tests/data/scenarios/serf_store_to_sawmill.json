@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "A serf carries trunks from a store to a sawmill along a road of seven tiles (door to door six steps). Ticks are ours (ADR-0017): serf assigned at 2, first trunk out of the store at 43, handed over at 134, the second at 307; deadlines +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 5 } },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "expect": [
+    { "by": 52, "house": "store", "outputMax": { "trunk": 4 } },
+    { "by": 160, "house": "mill", "inputMin": { "trunk": 1 } },
+    { "by": 370, "house": "mill", "inputMin": { "trunk": 2 } }
+  ]
+}

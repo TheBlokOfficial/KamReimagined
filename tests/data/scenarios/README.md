@@ -78,12 +78,13 @@ przekład.
 | `localHand` | liczba 0–255 | opcjonalne, `0` | ręka sterowana w grze; `--hand` nadpisuje | — |
 | `terrain.legend` | obiekt: znak → wpis | wymagane | patrz „Teren” | `.map` (kafle, wysokości, obiekty) |
 | `terrain.rows` | tablica tekstów | wymagane, niepusta | wiersze kafli, od góry | `.map` |
+| `roads` | tablica `[x, y]` | opcjonalne, pusta | kafle z drogą, kładzione przed domami (wejścia domów też są drogą); kafel poza siatką jest błędem przekładu (`roads[i]`) | — |
 | `players[].hand` | liczba 0–255, musi być < 27 | wymagane | numer ręki; duplikat jest błędem | `SET_CURR_PLAYER` |
 | `players[].allyOf` | tablica liczb 0–255 | opcjonalne, pusta | jednostronny sojusz: ta ręka widzi wymienione jako sojuszników | `SET_ALLIANCE p 1` (poprzedzone `SET_CURR_PLAYER`) |
 | `houses[].id` | tekst | opcjonalne | nazwa w `ids`; wspólna przestrzeń z `units` i `groups` | — |
 | `houses[].type` | klucz z `assets_src/houses/houses.json` (np. `sawmill`, `woodcutter`) | wymagane | typ domu | `SET_HOUSE` (`scriptId`) |
 | `houses[].owner` | liczba, musi być `hand` gracza | wymagane | właściciel | `SET_CURR_PLAYER` |
-| `houses[].at` | `[x, y]` | wymagane | kafel wejścia | `SET_HOUSE x y` |
+| `houses[].at` | `[x, y]` | wymagane | pozycja domu; komórka wejścia to `x + entranceOffsetX`, `y` (−1 dla magazynu i tartaku), a kafel przed drzwiami, do którego prowadzi droga, leży pod nią (`y + 1`) | `SET_HOUSE x y` |
 | `houses[].wares` | obiekt towar (klucz z `assets_src/wares/wares.json`) → liczba 1–65535, niepusty | opcjonalne | towary włożone do domu przy starcie: magazyn do zapasu, inny dom do slotów wejścia | `ADD_WARE` (magazyn) |
 | `houses[].construction` | — | błąd „unsupported” | stan budowy jeszcze nieobsługiwany | — |
 | `units[].id`, `units[].owner`, `units[].at` | jak dla domu | `id` opcjonalne, reszta wymagana | pojedyncza jednostka | `SET_UNIT` |

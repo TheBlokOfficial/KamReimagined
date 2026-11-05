@@ -344,6 +344,21 @@ TEST_CASE("scenario file: a minimal file has defaults and no entities", "[data][
     CHECK(result.scenario.orders.empty());
 }
 
+TEST_CASE("scenario file: roads parse into tiles and a bad tile names its path", "[data][scenario]") {
+    const std::string head =
+        R"({"format": 1, "seed": 5, "terrain": {"legend": {".": "grass"}, "rows": ["..", ".."]})";
+    const auto good = parseScenario(head + R"(, "roads": [[0, 1], [1, 1]]})");
+    INFO(good.error.toString());
+    REQUIRE(good.ok());
+    REQUIRE(good.scenario.roads.size() == 2);
+    CHECK(good.scenario.roads[1].x == 1);
+    CHECK(good.scenario.roads[1].y == 1);
+
+    const auto bad = parseScenario(head + R"(, "roads": [[0, 1], [1]]})");
+    REQUIRE_FALSE(bad.ok());
+    CHECK(bad.error.message.find("roads[1]: must be [x, y]") != std::string::npos);
+}
+
 TEST_CASE("scenario file: errors name the JSON path", "[data][scenario]") {
     SECTION("unknown key at the top level and in an entry") {
         expectError(R"("seed": 1,)", R"("seed": 1, "sead": 2,)", "unknown key 'sead'");

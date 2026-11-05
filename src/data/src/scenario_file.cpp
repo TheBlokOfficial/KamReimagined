@@ -864,8 +864,8 @@ namespace kr::data {
             int format = 0;
             if (!isObject(root, "the file") ||
                 !keys(root, "",
-                      {"format", "description", "seed", "localHand", "terrain", "players", "houses", "units",
-                       "groups", "orders", "expect", "checks", "slow", "knownBug"}) ||
+                      {"format", "description", "seed", "localHand", "terrain", "roads", "players", "houses",
+                       "units", "groups", "orders", "expect", "checks", "slow", "knownBug"}) ||
                 !integerMember(root, "format", "", format)) {
                 return false;
             }
@@ -901,7 +901,16 @@ namespace kr::data {
             }
             // Houses, units and groups are all read before the orders and expectations that refer to
             // their ids.
-            return each(root, "players",
+            return each(root, "roads",
+                        [&](const JsonValue& v, const std::string& p) {
+                            ScenarioPoint tile;
+                            if (!point(v, p, tile)) {
+                                return false;
+                            }
+                            m_file.roads.push_back(tile);
+                            return true;
+                        }) &&
+                   each(root, "players",
                         [&](const JsonValue& v, const std::string& p) { return readPlayer(v, p); }) &&
                    each(root, "houses",
                         [&](const JsonValue& v, const std::string& p) {
