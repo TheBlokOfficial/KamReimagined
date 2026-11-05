@@ -442,14 +442,18 @@ namespace kr::sim {
         [[nodiscard]] bool isFreeCarrier(const Unit& unit) const noexcept;
         // Closes the record of a carrier that dies or is removed, before its task is overwritten (L22).
         void dropDelivery(const Unit& unit);
-        // L20: moves a picked-up record to `target`, empty for none until its carrier picks one: the old
-        // house target's demand goes back to open (L5), the new one's open demand to inTransitDemand; stores
-        // keep no counters. Precondition: a living record; `target` empty or alive and demanding the ware.
+        // L19, L20: moves a record at or after pickup to `target`, empty for none until its carrier picks
+        // one: the old house target's demand goes back to open (L5), the new one's open demand to
+        // inTransitDemand; stores keep no counters. Precondition: a living record; `target` empty or alive
+        // and demanding the ware.
         void retargetDelivery(EntityId<Delivery> id, EntityId<House> target);
         // L20 (delivery_target.cpp): the new target for the piece `carrier` holds, costed from its tile: a
         // house of its owner demanding the ware, other than the record's target, else a store; empty for
         // none.
         [[nodiscard]] EntityId<House> findNewTarget(EntityId<Unit> carrier, const Delivery& delivery);
+        // L19 (delivery_target.cpp): at pickup, a demand for the ware rated strictly better than the record's
+        // target, by the source-to-demand cost with fresh noise; empty to keep the target.
+        [[nodiscard]] EntityId<House> findBetterTarget(const Delivery& delivery);
         // L14: whether the logistics pass has to run in this tick.
         [[nodiscard]] bool logisticsDue() const noexcept { return m_logisticsDirty || m_logisticsEveryTick; }
         // L15: the assignment pass of every player (logistics.cpp); changes state only by its assignments.

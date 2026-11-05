@@ -529,6 +529,48 @@ TEST_CASE("A carrier whose target is destroyed after pickup takes the ware to a 
     REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(original), loaded) == ReadError::None);
 }
 
+TEST_CASE("A nearer demand that appears before pickup takes the delivery at pickup, and the counters "
+          "follow the record (L19, L21)",
+          "[sim][economy][logistics]") {
+    World world = makeWorld(true);
+    const EntityId<House> store = world.insertBuiltHouse(0, 0, 20, 20);
+    const EntityId<House> far = world.insertBuiltHouse(1, 0, 6, 6);
+    const EntityId<Unit> serf = world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0);
+    REQUIRE(world.addStoreWares(store, kGrain, 1));
+    std::uint32_t tick = 0;
+    for (; tick < 20 && records(world).empty(); ++tick) {
+        world.tick();
+    }
+    REQUIRE(records(world).size() == 1);
+    REQUIRE_FALSE(records(world).front().pickedUp);
+    REQUIRE(records(world).front().target == far);
+    const std::uint16_t farOpen = world.houses().get(far)->openDemand[0];
+
+    // By road from the store's door the near mill's door is 12 tiles nearer: x 0.9, a gap of 1080 the
+    // noise (at most 900) cannot close.
+    const EntityId<House> near = world.insertBuiltHouse(1, 0, 18, 6);
+    const std::uint16_t nearOpen = world.houses().get(near)->openDemand[0];
+    for (tick = 0; tick < 300 && !records(world).front().pickedUp; ++tick) {
+        world.tick();
+    }
+    REQUIRE(records(world).front().pickedUp);
+    CHECK(records(world).front().target == near);
+    CHECK(world.houses().get(far)->inTransitDemand[0] == 0);
+    CHECK(world.houses().get(far)->openDemand[0] == farOpen + 1);
+    CHECK(world.houses().get(near)->inTransitDemand[0] == 1);
+    CHECK(world.houses().get(near)->openDemand[0] == nearOpen - 1);
+    // The load checks every counter against the records (deliveriesMatchHouses).
+    World loaded = makeWorld(true);
+    CHECK(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == ReadError::None);
+
+    for (tick = 0; tick < 600 && !records(world).empty(); ++tick) {
+        world.tick();
+    }
+    CHECK(records(world).empty());
+    CHECK(world.houses().get(near)->wareIn[0] == 1);
+    CHECK(std::holds_alternative<NoTask>(world.units().get(serf)->task));
+}
+
 TEST_CASE("A carrier with no demand and no store left loses its ware, and the counters stay consistent "
           "(L20, L21)",
           "[sim][economy][logistics]") {

@@ -16,7 +16,6 @@ namespace kr::sim {
     using detail::Bid;
     using detail::chooseBest;
     using detail::FreeCarrier;
-    using detail::kExactBelow;
     using detail::kNoiseRange;
     using detail::kStoreExtra;
     using detail::kTile;
@@ -38,15 +37,8 @@ namespace kr::sim {
                        ? m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk)
                        : kNoArea;
         };
-        // L11: the route length x 0.9 below the threshold, else the fast distance.
-        const auto exactLeg = [this](TilePos from, TilePos to,
-                                     RouteMode mode) -> std::optional<std::int64_t> {
-            const std::int32_t fast = diagLength100(from, to);
-            if (fast >= kExactBelow) {
-                return fast;
-            }
-            const std::optional<std::int32_t> length = routeLength100(from, to, mode);
-            return length ? std::optional<std::int64_t>(*length * 9 / 10) : std::nullopt;
+        const auto exactLeg = [this](TilePos from, TilePos to, RouteMode mode) {
+            return detail::exactLength(from, to, [&] { return routeLength100(from, to, mode); });
         };
         // L11: a carrier walks to the offer by road first, on foot without a road route.
         const auto carrierLeg = [&](const FreeCarrier& carrier, const Pair& pair) {

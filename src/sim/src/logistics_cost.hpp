@@ -55,6 +55,18 @@ namespace kr::sim::detail {
         std::uint32_t key2 = 0;
     };
 
+    // L11: the route length x 0.9 below the threshold, else the fast distance; empty without a route.
+    // `route` gives the route length x 100, called only below the threshold.
+    template <class Route>
+    [[nodiscard]] std::optional<std::int64_t> exactLength(TilePos from, TilePos to, Route&& route) {
+        const std::int32_t fast = diagLength100(from, to);
+        if (fast >= kExactBelow) {
+            return fast;
+        }
+        const std::optional<std::int32_t> length = route();
+        return length ? std::optional<std::int64_t>(std::int64_t{*length} * 9 / 10) : std::nullopt;
+    }
+
     // L10: higher importance, then lower cost; ties by the offer's, the demand's, then the carrier's
     // slot.
     [[nodiscard]] inline bool better(const Bid& a, const Bid& b) noexcept {

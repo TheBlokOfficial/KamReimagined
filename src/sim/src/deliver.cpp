@@ -80,7 +80,11 @@ namespace kr::sim {
             House* const found = m_houses.isAlive(houseId) ? m_houses.get(houseId) : nullptr;
             if (found != nullptr && unit.insideHouse && unit.insideOf == houseId) {
                 House& house = *found;
-                // L18: the piece comes off the source as the stay inside starts.
+                // L18, L19: a better target, then the piece comes off the source as the stay inside starts.
+                if (const EntityId<House> better = toSource ? findBetterTarget(delivery) : EntityId<House>{};
+                    !better.empty()) {
+                    retargetDelivery(recordId, better);
+                }
                 if (toSource && isStore(m_houseTypes, house)) {
                     --house.stock[delivery.ware];
                     --house.reserved[delivery.ware];
