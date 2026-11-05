@@ -45,15 +45,15 @@ namespace kr::sim {
 
     // Per-tile override of the base tile that passability otherwise derives from the corners (ADR-0004
     // points 3 and 8; sim::TileBase). kTileBaseNone, or kTileBaseSet | kTileBaseLayered when the original
-    // tile has transition layers | the passability flags of its base tile (sim::KindFlags, low four bits).
+    // tile has transition layers | the passability flags of its base tile (sim::KindFlags, low five bits).
     // The import sets it from the original tile id; a change of a corner kind clears it.
     inline constexpr std::uint8_t kTileBaseNone = 0;
     inline constexpr std::uint8_t kTileBaseSet = 0x80;
     inline constexpr std::uint8_t kTileBaseLayered = 0x40;
-    inline constexpr std::uint8_t kTileBaseFlagsMask = 0x0F;
+    inline constexpr std::uint8_t kTileBaseFlagsMask = 0x1F;
 
     [[nodiscard]] constexpr bool isValidTileBase(std::uint8_t raw) noexcept {
-        return raw == kTileBaseNone || ((raw & kTileBaseSet) != 0 && (raw & 0x30U) == 0);
+        return raw == kTileBaseNone || ((raw & kTileBaseSet) != 0 && (raw & 0x20U) == 0);
     }
 
     // Read-only snapshot of the terrain for render and game code; valid until the owning Terrain is resized

@@ -53,7 +53,9 @@ namespace kr::sim {
     inline constexpr KindFlags kKindWater = 1U << 1U;
     inline constexpr KindFlags kKindSand = 1U << 2U;
     inline constexpr KindFlags kKindSoil = 1U << 3U;
-    static_assert((kKindWalkable | kKindWater | kKindSand | kKindSoil) <= kTileBaseFlagsMask,
+    inline constexpr KindFlags kKindRoadable = 1U
+                                               << 4U; // roads and houses may be built (KaM Remake Roadable)
+    static_assert((kKindWalkable | kKindWater | kKindSand | kKindSoil | kKindRoadable) <= kTileBaseFlagsMask,
                   "Terrain's tile base override keeps every kind flag");
 
     // Terrain kind and map object properties the rules read. Definitions, not state.
@@ -67,6 +69,7 @@ namespace kr::sim {
         // Kinds outside the table have no flags.
         [[nodiscard]] KindFlags kindFlags(std::uint8_t kind) const noexcept;
         [[nodiscard]] bool impassableCorner(std::uint8_t kind) const noexcept;
+        [[nodiscard]] bool noRoadCorner(std::uint8_t kind) const noexcept;
         [[nodiscard]] std::int16_t kindOrder(std::uint8_t kind) const noexcept;
         [[nodiscard]] bool allBlocked(std::uint8_t object) const noexcept;
         [[nodiscard]] bool diagonalBlocked(std::uint8_t object) const noexcept;
@@ -75,6 +78,7 @@ namespace kr::sim {
         struct Kind {
             KindFlags flags = 0;
             bool impassableCorner = false;
+            bool noRoadCorner = false;
             std::int16_t order = 0;
         };
 
@@ -127,6 +131,11 @@ namespace kr::sim {
     // Passabilities of one tile (unit-placement.md O1): a pure function of the tile and its corners.
     [[nodiscard]] PassabilityMask computePassability(const TileSurroundings& tile,
                                                      const PassabilityRules& rules) noexcept;
+
+    // KaM Remake's strict Roadable of the terrain alone (economy-g2-construction.md P6, P9): a plain tile
+    // asks its base tile; a layered one needs it on 3 of its 4 corners and no lava, abyss or noRoadCorner
+    // corner. Ignores objects, slopes, overlays and locks.
+    [[nodiscard]] bool tileRoadable(const TileSurroundings& tile, const PassabilityRules& rules) noexcept;
 
     // Tile (x, y) of `terrain`, whose heights are in `scale`. No crop fields yet: sim has none. Precondition:
     // terrain.containsTile(x, y).

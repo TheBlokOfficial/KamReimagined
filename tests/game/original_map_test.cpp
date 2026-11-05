@@ -518,7 +518,8 @@ namespace {
     kr::sim::KindFlags tileFlags(const kr::data::TileDefinition& tile) {
         return static_cast<kr::sim::KindFlags>(
             (tile.walkable ? kr::sim::kKindWalkable : 0U) | (tile.water ? kr::sim::kKindWater : 0U) |
-            (tile.sand ? kr::sim::kKindSand : 0U) | (tile.soil ? kr::sim::kKindSoil : 0U));
+            (tile.sand ? kr::sim::kKindSand : 0U) | (tile.soil ? kr::sim::kKindSoil : 0U) |
+            (tile.roadable ? kr::sim::kKindRoadable : 0U));
     }
 
     struct ScaleComparison {

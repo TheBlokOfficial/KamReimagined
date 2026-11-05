@@ -32,8 +32,8 @@ namespace kr::sim {
         }
 
         // KaM Remake TileHasParameter: a plain tile asks its base tile; a layered one needs the flag on 3 of
-        // its 4 corners (2 suffice with allowTwoCorners when the base has it), and lava or abyss on any
-        // corner takes everything.
+        // its 4 corners (2 suffice with allowTwoCorners when the base has it), lava or abyss on any corner
+        // takes everything, and a noRoadCorner corner takes Roadable.
         [[nodiscard]] bool tileHas(const TileSurroundings& tile, const TileBase& base, KindFlags flag,
                                    bool allowTwoCorners, const PassabilityRules& rules) noexcept {
             const bool baseHas = (base.flags & flag) != 0;
@@ -42,7 +42,7 @@ namespace kr::sim {
             }
             int corners = 0;
             for (const std::uint8_t kind : tile.cornerKinds) {
-                if (rules.impassableCorner(kind)) {
+                if (rules.impassableCorner(kind) || (flag == kKindRoadable && rules.noRoadCorner(kind))) {
                     return false;
                 }
                 corners += (rules.kindFlags(kind) & flag) != 0 ? 1 : 0;
@@ -73,8 +73,9 @@ namespace kr::sim {
         for (const data::TerrainKindInfo& info : kinds.kinds) {
             const auto flags =
                 static_cast<KindFlags>((info.walkable ? kKindWalkable : 0U) | (info.water ? kKindWater : 0U) |
-                                       (info.sand ? kKindSand : 0U) | (info.soil ? kKindSoil : 0U));
-            m_kinds.push_back({flags, info.impassableCorner, info.base.order});
+                                       (info.sand ? kKindSand : 0U) | (info.soil ? kKindSoil : 0U) |
+                                       (info.roadable ? kKindRoadable : 0U));
+            m_kinds.push_back({flags, info.impassableCorner, info.noRoadCorner, info.base.order});
         }
         for (std::size_t object = 0; object < data::kMapElementCount; ++object) {
             m_allBlocked[object] = objects[object].allBlocked;
@@ -88,6 +89,10 @@ namespace kr::sim {
 
     bool PassabilityRules::impassableCorner(std::uint8_t kind) const noexcept {
         return kind < m_kinds.size() && m_kinds[kind].impassableCorner;
+    }
+
+    bool PassabilityRules::noRoadCorner(std::uint8_t kind) const noexcept {
+        return kind < m_kinds.size() && m_kinds[kind].noRoadCorner;
     }
 
     std::int16_t PassabilityRules::kindOrder(std::uint8_t kind) const noexcept {
@@ -142,6 +147,11 @@ namespace kr::sim {
             mask = static_cast<PassabilityMask>(mask | passabilityBit(Passability::Crab));
         }
         return mask;
+    }
+
+    bool tileRoadable(const TileSurroundings& tile, const PassabilityRules& rules) noexcept {
+        const TileBase base = tile.base ? *tile.base : derivedBase(tile, rules);
+        return tileHas(tile, base, kKindRoadable, false, rules);
     }
 
     TileSurroundings tileSurroundings(const Terrain& terrain, std::int32_t x, std::int32_t y,

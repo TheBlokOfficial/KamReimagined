@@ -24,7 +24,7 @@ namespace kr::data {
             if (!expectObject(entry, "a kind", error) ||
                 !checkKeys(entry,
                            {"number", "name", "baseTile", "order", "factorable", "walkable", "water", "sand",
-                            "soil", "impassableCorner"},
+                            "soil", "impassableCorner", "roadable", "noRoadCorner"},
                            error) ||
                 !readIntegerMember(entry, "number", number, error, std::uint8_t{0}, kMaxKind) ||
                 !readStringMember(entry, "name", name, error) ||
@@ -39,6 +39,8 @@ namespace kr::data {
                 {"sand", &info.sand},
                 {"soil", &info.soil},
                 {"impassableCorner", &info.impassableCorner},
+                {"roadable", &info.roadable},
+                {"noRoadCorner", &info.noRoadCorner},
             };
             for (const auto& [key, out] : optionalFlags) {
                 if (const JsonValue value = entry.find(key);

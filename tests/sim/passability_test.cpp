@@ -89,6 +89,33 @@ TEST_CASE("computePassability applies KaM Remake's corner rule", "[sim][passabil
     CHECK(computePassability(tileOf(Water, Water, Water, Abyss), rules) == 0);
 }
 
+TEST_CASE("tileRoadable applies KaM Remake's strict corner rule", "[sim][passability]") {
+    const auto rules = testRules();
+    using enum TerrainKind;
+    // A plain tile asks its base tile: the kind's own, or the override the import sets from the tile id.
+    CHECK(tileRoadable(uniform(Grass), rules));
+    CHECK_FALSE(tileRoadable(uniform(Sand), rules));
+    CHECK_FALSE(tileRoadable(uniform(Ice), rules));
+    auto plain = uniform(Sand);
+    plain.base = kr::sim::TileBase{false, kr::sim::kKindWalkable | kr::sim::kKindRoadable};
+    CHECK(tileRoadable(plain, rules));
+    auto plainGrass = uniform(Grass);
+    plainGrass.base = kr::sim::TileBase{false, kr::sim::kKindWalkable};
+    CHECK_FALSE(tileRoadable(plainGrass, rules));
+    // A layered tile needs three roadable corners; two do not suffice even on a roadable base.
+    CHECK(tileRoadable(tileOf(Grass, Grass, Grass, Sand), rules));
+    CHECK(tileRoadable(tileOf(Grass, Dirt, Grass, Stone), rules));
+    auto twoCorners = tileOf(Grass, Grass, Sand, Sand);
+    CHECK_FALSE(tileRoadable(twoCorners, rules));
+    twoCorners.base = kr::sim::TileBase{true, kr::sim::kKindWalkable | kr::sim::kKindRoadable};
+    CHECK_FALSE(tileRoadable(twoCorners, rules));
+    // One water, swamp, ice, lava or abyss corner vetoes the three others.
+    for (const TerrainKind veto : {GrassyWater, Swamp, Ice, Water, FastWater, Lava, Abyss}) {
+        INFO(static_cast<int>(veto));
+        CHECK_FALSE(tileRoadable(tileOf(Grass, Grass, Grass, veto), rules));
+    }
+}
+
 TEST_CASE("computePassability: blocking objects stop all but fish", "[sim][passability]") {
     const auto rules = testRules();
     auto grass = uniform(TerrainKind::Grass);

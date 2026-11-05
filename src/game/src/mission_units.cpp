@@ -64,7 +64,8 @@ namespace kr::game::detail {
         const data::TileDefinition& tile = tiles[look.baseTile];
         const auto flags = static_cast<sim::KindFlags>(
             (tile.walkable ? sim::kKindWalkable : 0U) | (tile.water ? sim::kKindWater : 0U) |
-            (tile.sand ? sim::kKindSand : 0U) | (tile.soil ? sim::kKindSoil : 0U));
+            (tile.sand ? sim::kKindSand : 0U) | (tile.soil ? sim::kKindSoil : 0U) |
+            (tile.roadable ? sim::kKindRoadable : 0U));
         return sim::encodeTileBase({look.layers[0].kind != kCustomKind, flags});
     }
 

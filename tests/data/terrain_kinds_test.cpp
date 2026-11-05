@@ -145,17 +145,23 @@ TEST_CASE("parseTerrainKinds reads the optional passability flags", "[data][terr
     const auto result = parseTerrainKinds(R"({"kinds": [
         {"number": 0, "name": "a", "baseTile": 0, "order": 0},
         {"number": 1, "name": "b", "baseTile": 0, "order": 0, "walkable": true, "water": true, "sand": true,
-         "soil": true, "impassableCorner": true}
+         "soil": true, "impassableCorner": true, "roadable": true, "noRoadCorner": true}
     ]})");
     REQUIRE(result.ok());
     const auto& plain = result.table.kinds[0];
-    CHECK_FALSE((plain.walkable || plain.water || plain.sand || plain.soil || plain.impassableCorner));
+    CHECK_FALSE((plain.walkable || plain.water || plain.sand || plain.soil || plain.impassableCorner ||
+                 plain.roadable || plain.noRoadCorner));
     const auto& all = result.table.kinds[1];
-    CHECK((all.walkable && all.water && all.sand && all.soil && all.impassableCorner));
+    CHECK((all.walkable && all.water && all.sand && all.soil && all.impassableCorner && all.roadable &&
+           all.noRoadCorner));
     CHECK_THAT(
         parseTerrainKinds(R"({"kinds": [{"number": 0, "name": "a", "baseTile": 0, "order": 0, "soil": 1}]})")
             .error.message,
         ContainsSubstring("'soil'"));
+    CHECK_THAT(parseTerrainKinds(
+                   R"({"kinds": [{"number": 0, "name": "a", "baseTile": 0, "order": 0, "roadable": "yes"}]})")
+                   .error.message,
+               ContainsSubstring("'roadable'"));
 }
 
 TEST_CASE("terrain_kinds.json pins the passability flags of every kind", "[data][terrain]") {
@@ -197,5 +203,6 @@ TEST_CASE("terrain_kinds.json passability flags match the base tiles of KaM Rema
         CHECK(kind.water == tile.water);
         CHECK(kind.sand == tile.sand);
         CHECK(kind.soil == tile.soil);
+        CHECK(kind.roadable == tile.roadable);
     }
 }
