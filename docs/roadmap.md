@@ -14,12 +14,13 @@ Wycinki piszą tylko testy krytyczne (dane, zapis, determinizm); testy logiki z 
 przeglądowej, a pętlę drwal → tartak → magazyn właściciel sprawdza w grze po wycinku G1-10. Research etapu G2 rusza,
 gdy G1 będzie w implementacji. Funkcje spoza oryginału, które wyszły przy G1 (tryby drwala, „zabierz”, flagi
 magazynu), czekają na późniejszą decyzję właściciela i są opisane w [kierunkach produktu](design/product-directions.md).
-Stan po [sesji 61](sessions/2026-11-04-economy-g1-impl-5.md): tragarze działają. Logistyka co tick, po zmianie,
-dobiera ofertę z popytem według kosztu (szybki i dokładny dystans, dopłaty magazynu i szumu) i przydziela wolnego
-tragarza. Tragarz idzie do domu źródła, wchodzi, zabiera towar, niesie go do celu i oddaje (zapis w wersji 30).
-Panel domu ma ikonę pracownika i wiersze towarów, a magazyn siatkę 28 towarów. Na właściciela czeka ocena w grze
-drzwi, rąk i upadku drzewa z sesji 60 oraz panelu domu i magazynu. Tragarz nie pokazuje jeszcze niesionego towaru.
-Następne są: scenariusz pętli magazyn → tartak (G1-9c), render niesionego towaru (G1-9d) i G1-9b.
+Stan po [sesji 62](sessions/2026-11-05-economy-g1-impl-6.md): tragarze są skończeni. Niosą widoczny towar. Przy
+odbiorze sprawdzają, czy nie ma lepszego celu. Po zniszczeniu celu szukają nowego (inny popyt, potem magazyn). Po
+oddaniu biorą zlecenie z domu, w którym stoją. Bez zlecenia czekają przy drzwiach w pętli `Stay(60)` z myślą `?`,
+której jeszcze nie widać. Dwa scenariusze na prawdziwych danych pokazują pętlę magazyn → tartak → magazyn: pierwszy
+pień dociera w ticku 134, pierwsze deski w ticku 594. Scenariusze mają teraz słówko `roads`. Na właściciela czeka
+ocena w grze całej pętli drwal → magazyn → tartak → magazyn, z niesionym towarem, oraz rzeczy z sesji 60–61 (drzwi,
+ręce, upadek drzewa, panel domu i magazynu). Został dym z komina (G1-10c), a po nim decyzja o zamknięciu G1.
 
 | Wycinek | Cel | Główne pliki | Linie | |
 |---|---|---|---|---|
@@ -39,15 +40,13 @@ Następne są: scenariusz pętli magazyn → tartak (G1-9c), render niesionego t
 | G1-8a | Logistyka: oferty i popyt z liczników, `Pool<Delivery>`, kontrola zgodności | `sim/world`, `sim/delivery` | — | ✓ |
 | G1-8b | Logistyka: koszt pary, przebieg przydziału, faza w ticku, `DeliverTask`, sprzątanie przed odbiorem | `sim/logistics`, `sim/world` | — | ✓ |
 | G1-9a | Dostawa: wejście do dowolnego domu (`insideOf`), fazy dom → dom, odbiór i oddanie towaru | `sim/deliver`, `sim/world` | — | ✓ |
-| G1-9c | Scenariusz: pień z magazynu do tartaku w N ticków (słownik już wystarcza: `inputMin` … `By`) | `tests/data/scenarios` | ~0 | ▶ |
-| G1-9d | Render: niesiony towar tragarza (`serfCarry` z `unit.dat`, warstwa zamiast ręki) | `sim/snapshot`, `game` | ~80 | · |
-| G1-9b | Dostawa: lepszy cel, porzucenie, zlecenie z miejsca, nowy cel przy zniszczeniu, `Stay(60)` i myśl `?`, test determinizmu pętli | `sim/deliver` | ~150 | · |
+| G1-9c | Scenariusz: pień z magazynu do tartaku (pierwszy w ticku 134), słówko `roads` | `tests/data/scenarios`, `game/scenario` | — | ✓ |
+| G1-9d | Render: niesiony towar tragarza (`serfCarry` z `unit.dat`, warstwa zamiast ręki) | `sim/snapshot`, `game` | — | ✓ |
+| G1-9b | Dostawa: lepszy cel, porzucenie, zlecenie z miejsca, nowy cel przy zniszczeniu, `Stay(60)` i myśl `?`, scenariusz pętli | `sim/deliver`, `sim/delivery_target` | — | ✓ |
 | G1-10a | Panel domu (ikona pracownika, wiersze towarów) i panel magazynu (siatka 28) | `ui/house_panel`, `game` | — | ✓ |
 | G1-10b | Render: warstwa ręki cywili według fazy, pełna praca drwala przy drzewie, upadek drzewa | `game`, `render`, `sim/snapshot` | — | ✓ |
-| G1-10c | Render: dym z komina pracującego domu (bez researchu) | `game`, `render` | ~80 | · |
+| G1-10c | Render: dym z komina pracującego domu (bez researchu) | `game`, `render` | ~80 | ▶ |
 
-Kolejność jak w tabeli, wycinek po wycinku, bo większość dzieli `world.cpp` i `unit.hpp`; G1-9d i G1-10c mogą iść
-równolegle do wycinków `sim`, w osobnym worktree.
 Spójność sieci dróg liczymy po 8 sąsiadach, a Remake po 4 (dwie drogi
 stykające się rogiem to u niego osobne sieci; niesprawdzone w grze) — do decyzji, gdy pętla ruszy w grze.
 
