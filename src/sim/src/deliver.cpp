@@ -160,8 +160,13 @@ namespace kr::sim {
                        slot < data::kHouseWareSlots) {
                 target.wareIn[slot] = plusOne(target.wareIn[slot]);
             }
-            // The carrier is free inside the target (L16, L17).
+            // The carrier is free inside the target (L16) and takes an order out of it on the spot, before
+            // the next pass (L17); the inside-the-source branch above picks the piece up in this tick.
+            const EntityId<House> here = delivery.target;
             static_cast<void>(closeDelivery(recordId));
+            if (takeOrderFrom(id, here)) {
+                updateDeliver(id, unit);
+            }
             return;
         }
     }

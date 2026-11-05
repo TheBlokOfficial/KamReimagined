@@ -7,10 +7,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <variant>
 #include <vector>
 
 // A new target for a delivery outside the assignment pass: a better one at pickup and one for a piece in a
-// carrier's hands (economy-g1-logistics.md L19, L20).
+// carrier's hands, and an order taken on the spot after a hand-over (economy-g1-logistics.md L17, L19, L20).
 namespace kr::sim {
 
     namespace {
@@ -125,6 +126,118 @@ namespace kr::sim {
             });
         return best && candidates[best->pair].house != delivery.target ? candidates[best->pair].house
                                                                        : EntityId<House>{};
+    }
+
+    bool World::takeOrderFrom(EntityId<Unit> carrierId, EntityId<House> houseId) {
+        const House* const found = m_houses.isAlive(houseId) ? m_houses.get(houseId) : nullptr;
+        if (found == nullptr || found->owner != m_units.get(carrierId)->owner) {
+            return false;
+        }
+        const House& source = *found;
+        const TilePos from{.x = source.x + m_houseTypes.types[source.type].entranceOffsetX(),
+                           .y = source.y + 1};
+        if (!m_terrain.containsTile(from.x, from.y) ||
+            m_passability.walkConnectAt(from.x, from.y, Passability::Walk) == kNoArea) {
+            return false;
+        }
+        const bool storeSource = isStore(m_houseTypes, source);
+        // L12 as the pass draws it, so the order and the takeover rate a pair as the pass does.
+        const auto extraOf = [&](EntityId<House> targetId, std::uint8_t ware) {
+            const House& target = *m_houses.get(targetId);
+            const core::RngKey key{.seed = m_seed,
+                                   .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
+                                   .salt = static_cast<std::uint16_t>(LogisticsSalt::Pass),
+                                   .subject = (houseId.slot << 16) | targetId.slot,
+                                   .nonce = m_tick};
+            std::int32_t extra = core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile;
+            const bool storeTarget = isStore(m_houseTypes, target);
+            if (storeSource || storeTarget) {
+                extra += detail::kStoreExtra;
+            }
+            if (const std::size_t slot = wareSlot(m_houseEconomy, target.type, true, ware);
+                !storeTarget && slot < data::kHouseWareSlots) {
+                extra += detail::kWareInExtra * target.wareIn[slot];
+            }
+            return extra;
+        };
+        const auto doorOf = [this](EntityId<House> id) {
+            const House& house = *m_houses.get(id);
+            return TilePos{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        };
+        // L17 own order: the pass's pairs (L9-L12) out of this house, the carrier's leg 0 as it stands in it.
+        struct Order {
+            EntityId<House> target;
+            std::uint8_t ware = 0;
+            std::int32_t extra = 0;
+        };
+        std::vector<Order> orders;
+        std::vector<detail::Bid> bids;
+        for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
+            if (offeredWares(houseId, ware) == 0) {
+                continue;
+            }
+            m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
+                if (house.owner != source.owner || id == houseId || openDemand(id, ware) == 0 ||
+                    (storeSource && isStore(m_houseTypes, house)) || !roadConnected(from, doorOf(id))) {
+                    return;
+                }
+                const std::int32_t extra = extraOf(id, ware);
+                bids.push_back({.cost = std::int64_t{diagLength100(from, doorOf(id))} + extra,
+                                .pair = orders.size(),
+                                .key0 = houseId.slot,
+                                .key1 = id.slot,
+                                .key2 = ware});
+                orders.push_back({.target = id, .ware = ware, .extra = extra});
+            });
+        }
+        const std::optional<detail::Bid> best =
+            detail::chooseBest(bids, [&](const detail::Bid& bid) -> std::optional<std::int64_t> {
+                const TilePos to = doorOf(orders[bid.pair].target);
+                const std::optional<std::int64_t> length =
+                    detail::exactLength(from, to, [&] { return routeLength100(from, to, RouteMode::Road); });
+                return length ? std::optional<std::int64_t>(*length + orders[bid.pair].extra) : std::nullopt;
+            });
+        if (best) {
+            const EntityId<Delivery> delivery =
+                openDelivery(houseId, orders[best->pair].ware, orders[best->pair].target);
+            if (!delivery.empty()) {
+                assignCarrier(carrierId, delivery);
+            }
+            return !delivery.empty();
+        }
+        // L17 takeover: a delivery out of this house whose carrier still walks to it, by the fast cost with
+        // this carrier (its leg 0), no exact phase.
+        EntityId<Delivery> taken;
+        std::optional<detail::Bid> takenBid;
+        m_deliveries.forEachAlive([&](EntityId<Delivery> id, const Delivery& delivery) {
+            const Unit* const old =
+                m_units.isAlive(delivery.carrier) ? m_units.get(delivery.carrier) : nullptr;
+            const auto* task = old == nullptr ? nullptr : std::get_if<DeliverTask>(&old->task);
+            // Not once it steps in at the source (KaM Remake: only while walking to it).
+            if (delivery.source != houseId || delivery.pickedUp || task == nullptr || task->delivery != id ||
+                task->phase != DeliverPhase::ToSource || old->insideOf == houseId) {
+                return;
+            }
+            const detail::Bid bid{.cost = std::int64_t{diagLength100(from, doorOf(delivery.target))} +
+                                          extraOf(delivery.target, delivery.ware),
+                                  .key1 = delivery.target.slot,
+                                  .key2 = id.slot};
+            if (!takenBid || detail::better(bid, *takenBid)) {
+                takenBid = bid;
+                taken = id;
+            }
+        });
+        if (taken.empty()) {
+            return false;
+        }
+        Delivery& delivery = *m_deliveries.get(taken);
+        // The old carrier is free where it stands (L16, L23); a walk it cannot give up yet ends on its own.
+        m_units.get(delivery.carrier)->task = NoTask{};
+        static_cast<void>(abandonWalk(delivery.carrier));
+        delivery.carrier = {};
+        assignCarrier(carrierId, taken);
+        m_logisticsDirty = true; // L14: a carrier became free
+        return true;
     }
 
 }

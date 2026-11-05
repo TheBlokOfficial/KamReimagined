@@ -454,6 +454,10 @@ namespace kr::sim {
         // L19 (delivery_target.cpp): at pickup, a demand for the ware rated strictly better than the record's
         // target, by the source-to-demand cost with fresh noise; empty to keep the target.
         [[nodiscard]] EntityId<House> findBetterTarget(const Delivery& delivery);
+        // L17 (delivery_target.cpp): gives the free carrier `carrier`, inside `house` after its hand-over,
+        // the best order out of that house, else a delivery out of it whose carrier still walks there, that
+        // one left free where it stands. False and no change for neither.
+        bool takeOrderFrom(EntityId<Unit> carrier, EntityId<House> house);
         // L14: whether the logistics pass has to run in this tick.
         [[nodiscard]] bool logisticsDue() const noexcept { return m_logisticsDirty || m_logisticsEveryTick; }
         // L15: the assignment pass of every player (logistics.cpp); changes state only by its assignments.

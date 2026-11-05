@@ -1,4 +1,4 @@
-﻿#include <kr/core/state_hasher.hpp>
+#include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -39,7 +39,7 @@ namespace {
 
     struct Houses {
         EntityId<House> store;
-        EntityId<House> mill;   // takes grain
+        EntityId<House> mill;   // takes grain, makes flour
         EntityId<House> bakery; // makes flour
     };
 
@@ -65,6 +65,7 @@ namespace {
         }
         std::vector<kr::data::HouseEconomy> economy(3);
         economy[1].inputs = {kGrain};
+        economy[1].outputs = {kFlour}; // only the L17 cases fill it
         economy[2].outputs = {kFlour};
         kr::sim::UnitDefinitions definitions;
         kr::data::UnitTypeDefinition unit;
@@ -588,4 +589,86 @@ TEST_CASE("A carrier with no demand and no store left loses its ware, and the co
     CHECK(std::holds_alternative<NoTask>(world.units().get(setup.serf)->task));
     World loaded = makeWorld(true);
     CHECK(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == ReadError::None);
+}
+
+TEST_CASE("A carrier that hands a ware over takes the order out of that house on the spot, without "
+          "stepping out (L17)",
+          "[sim][economy][logistics]") {
+    World world = makeWorld(true);
+    const EntityId<House> store = world.insertBuiltHouse(0, 0, 20, 20);
+    const EntityId<House> mill = world.insertBuiltHouse(1, 0, 6, 6);
+    REQUIRE(world.addStoreWares(store, kGrain, 1));
+    edit(world, mill).wareOut[0] = 1; // a finished flour
+    // Nearer the store, so the pass sends it with the grain first.
+    const EntityId<Unit> serf = world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0);
+    const auto inMill = [&] {
+        const Unit& unit = *world.units().get(serf);
+        return unit.insideHouse && unit.insideOf == mill;
+    };
+    std::uint32_t tick = 0;
+    for (; tick < 800 && !inMill(); ++tick) {
+        world.tick();
+    }
+    REQUIRE(inMill());
+    for (; tick < 800 && world.houses().get(mill)->wareIn[0] == 0; ++tick) {
+        world.tick();
+        REQUIRE(inMill());
+    }
+    // In the tick of the hand-over the same carrier already holds the flour, still inside the mill.
+    REQUIRE(world.houses().get(mill)->wareIn[0] == 1);
+    CHECK(inMill());
+    const auto list = records(world);
+    REQUIRE(list.size() == 1);
+    CHECK(list.front().source == mill);
+    CHECK(list.front().ware == kFlour);
+    CHECK(list.front().carrier == serf);
+    CHECK(list.front().pickedUp);
+}
+
+TEST_CASE("A carrier with no order out of the house it handed over to takes over one whose carrier still "
+          "walks there, and that carrier is free where it stands (L17)",
+          "[sim][economy][logistics]") {
+    World world = makeWorld(true);
+    const EntityId<House> store = world.insertBuiltHouse(0, 0, 20, 20);
+    const EntityId<House> mill = world.insertBuiltHouse(1, 0, 6, 6);
+    REQUIRE(world.addStoreWares(store, kGrain, 1));
+    const EntityId<Unit> serf = world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0);
+    const EntityId<Unit> walker = world.insertUnit(kSerf, 0, {.x = 2, .y = 22}, kr::sim::Direction::S, 0);
+    const auto inMill = [&] {
+        const Unit& unit = *world.units().get(serf);
+        return unit.insideHouse && unit.insideOf == mill;
+    };
+    std::uint32_t tick = 0;
+    for (; tick < 800 && !inMill(); ++tick) {
+        world.tick();
+    }
+    REQUIRE(inMill());
+    // A flour order out of the mill for the far serf, linked as World::assignCarrier does.
+    edit(world, mill).wareOut[0] = 1;
+    const EntityId<Delivery> flour = world.openDelivery(mill, kFlour, store);
+    REQUIRE_FALSE(flour.empty());
+    const_cast<Delivery&>(*world.deliveries().get(flour)).carrier = walker;
+    Unit& walking = editUnit(world, walker);
+    walking.task = DeliverTask{.delivery = flour};
+    if (auto* stay = std::get_if<kr::sim::StayAction>(&walking.action)) {
+        stay->ticksLeft = 0;
+    }
+    for (; tick < 800 && world.houses().get(mill)->wareIn[0] == 0; ++tick) {
+        world.tick();
+    }
+    REQUIRE(world.houses().get(mill)->wareIn[0] == 1);
+    REQUIRE(world.deliveries().isAlive(flour));
+    const Delivery& record = *world.deliveries().get(flour);
+    CHECK(record.carrier == serf);
+    CHECK(record.pickedUp);
+    CHECK(inMill());
+    CHECK(std::holds_alternative<NoTask>(world.units().get(walker)->task));
+    for (std::uint32_t i = 0; i < 20; ++i) {
+        world.tick();
+    }
+    const Unit& freed = *world.units().get(walker);
+    CHECK(std::holds_alternative<NoTask>(freed.task));
+    CHECK(std::holds_alternative<kr::sim::StayAction>(freed.action));
+    CHECK_FALSE(freed.isStepping());
+    CHECK(freed.tile != TilePos{.x = 5, .y = 7}); // it stopped short of the mill's door
 }
