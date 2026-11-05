@@ -184,7 +184,7 @@ TEST_CASE("House max health comes from the build cost", "[data][combat][houses]"
 TEST_CASE("houses.json takes the build cost as a pair", "[data][combat][houses]") {
     const auto house = [](std::string_view cost) {
         return kr::data::parseHouseTypes(
-            R"({"houses": [{"id": 0, "key": "a", "scriptId": 29, "plan": ["0000", "0000", "0000", "0002"])" +
+            R"({"houses": [{"id": 0, "key": "a", "scriptId": 29, "maxBuilders": 1, "plan": ["0000", "0000", "0000", "0002"])" +
             std::string(cost) + "}]}");
     };
     CHECK(house(R"(, "woodCost": 5, "stoneCost": 6)").ok());

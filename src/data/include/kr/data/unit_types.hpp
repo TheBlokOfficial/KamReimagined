@@ -122,6 +122,9 @@ namespace kr::data {
         // Id of the type with this SET_UNIT / SET_GROUP id; nullopt when no type has it.
         [[nodiscard]] std::optional<std::size_t> typeOfScriptUnitId(std::uint8_t scriptId) const noexcept;
         [[nodiscard]] std::optional<std::size_t> typeOfScriptGroupId(std::uint8_t scriptId) const noexcept;
+
+        // Id of the type with this key; nullopt when there is none.
+        [[nodiscard]] std::optional<std::size_t> idOfKey(std::string_view key) const noexcept;
     };
 
     struct UnitTypesResult {

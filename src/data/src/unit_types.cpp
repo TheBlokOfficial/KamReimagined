@@ -376,6 +376,15 @@ namespace kr::data {
         return findType(types, &UnitTypeDefinition::scriptGroupId, scriptId);
     }
 
+    std::optional<std::size_t> UnitTypeTable::idOfKey(std::string_view key) const noexcept {
+        for (std::size_t i = 0; i < types.size(); ++i) {
+            if (types[i].key == key) {
+                return i;
+            }
+        }
+        return std::nullopt;
+    }
+
     UnitTypesResult parseUnitTypes(std::string_view json) {
         const JsonParseResult parsed = parseJson(json);
         if (!parsed.ok()) {

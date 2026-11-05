@@ -32,6 +32,7 @@ kr_add_tests(data
         data/tile_overlays_test.cpp
         data/house_dat_test.cpp
         data/house_types_test.cpp
+        data/house_footprint_test.cpp
         data/houses_kam_remake_test.cpp
         data/unit_dat_test.cpp
         data/units_kam_remake_test.cpp

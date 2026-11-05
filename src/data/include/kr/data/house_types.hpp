@@ -38,6 +38,10 @@ namespace kr::data {
     // houses.dat values KaM Remake patches in code: "resProduction" and "workerRest". `workerPost` (optional,
     // default true) false: no unit becomes the house's worker although houses.dat names one (KaM Remake's
     // barracks takes its recruits without a worker post, FindHome).
+    // `maxBuilders` (required, 1..255) is how many builders may work on the type's construction site at once
+    // (ADR-0018 §2). `releasedBy` (optional) is the key of the house type whose completion unlocks this one
+    // for building (the build tree); absent: a start type, available at once. The tree must be acyclic and
+    // every type reachable from a start type.
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -84,6 +88,9 @@ namespace kr::data {
         bool workerPost = true;
         HouseAccepts accepts = HouseAccepts::None;
         HouseDatOverrides overrides{};
+        std::uint8_t maxBuilders = 1; // builders allowed on the construction site at once
+        std::optional<std::uint8_t>
+            releasedBy{}; // id of the house type that unlocks this one; none: start type
 
         [[nodiscard]] bool hides(HouseAction action) const noexcept {
             return (hiddenActions >> static_cast<std::uint32_t>(action) & 1U) != 0;

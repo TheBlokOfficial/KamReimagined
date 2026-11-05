@@ -20,7 +20,7 @@ namespace {
     }
 
     std::string withPlan(const std::string& plan) {
-        return houseJson(R"({"id": 0, "key": "a", "scriptId": 0, "plan": )" + plan + "}");
+        return houseJson(R"({"id": 0, "key": "a", "scriptId": 0, "maxBuilders": 1, "plan": )" + plan + "}");
     }
 
 }
@@ -83,7 +83,7 @@ TEST_CASE("houses.json lists the 29 KaM house types in script id order", "[data]
 TEST_CASE("parseHouseTypes reads hidden actions", "[data][houses]") {
     const auto hidden = [](const std::string& list) {
         return parseHouseTypes(houseJson(
-            R"({"id": 0, "key": "a", "scriptId": 0, "plan": ["0000", "0000", "0000", "0002"], "hiddenActions": )" +
+            R"({"id": 0, "key": "a", "scriptId": 0, "maxBuilders": 1, "plan": ["0000", "0000", "0000", "0002"], "hiddenActions": )" +
             list + "}"));
     };
     const auto read = hidden(R"(["flag3", "work1", "fire8"])");
@@ -107,8 +107,8 @@ TEST_CASE("parseHouseTypes reads hidden actions", "[data][houses]") {
 }
 
 TEST_CASE("parseHouseTypes reads a type", "[data][houses]") {
-    const auto read = parseHouseTypes(
-        houseJson(R"({"id": 0, "key": "gold_mine", "scriptId": 5, "plan": ["0000", "0000", "0010", "0120"],
+    const auto read = parseHouseTypes(houseJson(
+        R"({"id": 0, "key": "gold_mine", "scriptId": 5, "maxBuilders": 1, "plan": ["0000", "0000", "0010", "0120"],
                       "mine": "gold"})"));
     INFO(read.error.toString());
     REQUIRE(read.ok());
@@ -139,7 +139,7 @@ TEST_CASE("parseHouseTypes rejects bad plans", "[data][houses]") {
 }
 
 TEST_CASE("parseHouseTypes rejects bad keys, ids and mines", "[data][houses]") {
-    const std::string plan = R"("plan": ["0000", "0000", "0000", "0002"])";
+    const std::string plan = R"("maxBuilders": 1, "plan": ["0000", "0000", "0000", "0002"])";
     const auto type = [&](const std::string& fields) { return "{" + fields + ", " + plan + "}"; };
 
     CHECK(parseHouseTypes(houseJson(type(R"("id": 0, "key": "a", "scriptId": 29)"))).ok());
@@ -194,9 +194,9 @@ TEST_CASE("parseHouseTypes rejects bad keys, ids and mines", "[data][houses]") {
 
 TEST_CASE("parseHouseTypes reads wares, worker, accepts and overrides", "[data][houses]") {
     const auto house = [](const std::string& fields) {
-        return parseHouseTypes(
-            houseJson(R"({"id": 0, "key": "a", "scriptId": 0, "plan": ["0000", "0000", "0000", "0002"], )" +
-                      fields + "}"));
+        return parseHouseTypes(houseJson(
+            R"({"id": 0, "key": "a", "scriptId": 0, "maxBuilders": 1, "plan": ["0000", "0000", "0000", "0002"], )" +
+            fields + "}"));
     };
     const auto read = house(
         R"("inputs": ["coal", "iron"], "outputs": ["sword"], "worker": "smith", "overrides": {"resProduction": 1, "workerRest": 5})");
@@ -271,4 +271,64 @@ TEST_CASE("houses.json keys resolve against wares.json and units.json", "[data][
     CHECK(kr::data::checkHouseReferences(broken, wares.table, units.table).find("wolf") != std::string::npos);
     broken.types[0].worker = "nobody";
     CHECK_FALSE(kr::data::checkHouseReferences(broken, wares.table, units.table).empty());
+}
+
+TEST_CASE("parseHouseTypes reads maxBuilders and releasedBy", "[data][houses]") {
+    const auto two = [](const std::string& firstExtra, const std::string& secondExtra) {
+        const std::string plan = R"("plan": ["0000", "0000", "0000", "0002"])";
+        return parseHouseTypes(houseJson(R"({"id": 0, "key": "a", "scriptId": 0, )" + plan + firstExtra +
+                                         R"(}, {"id": 1, "key": "b", "scriptId": 1, )" + plan + secondExtra +
+                                         "}"));
+    };
+    const auto read = two(R"(, "maxBuilders": 3)", R"(, "maxBuilders": 12, "releasedBy": "a")");
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    CHECK(read.table.types[0].maxBuilders == 3);
+    CHECK_FALSE(read.table.types[0].releasedBy);
+    CHECK(read.table.types[1].maxBuilders == 12);
+    CHECK(read.table.types[1].releasedBy == std::optional<std::uint8_t>{0});
+
+    const std::string ok = R"(, "maxBuilders": 1)";
+    CHECK_FALSE(two(R"(, "maxBuilders": 0)", ok + R"(, "releasedBy": "a")").ok());
+    CHECK_FALSE(two("", ok + R"(, "releasedBy": "a")").ok()); // maxBuilders is required
+    const auto unknown = two(ok, ok + R"(, "releasedBy": "zzz")");
+    CHECK_FALSE(unknown.ok());
+    CHECK(unknown.error.message.find("'zzz'") != std::string::npos);
+    CHECK_FALSE(two(ok, ok + R"(, "releasedBy": "b")").ok());                            // itself
+    CHECK_FALSE(two(ok + R"(, "releasedBy": "b")", ok + R"(, "releasedBy": "a")").ok()); // a cycle, no start
+    CHECK_FALSE(two(ok, ok + R"(, "releasedBy": 0)").ok());
+
+    // A cycle apart from a start type leaves its members unreachable.
+    const std::string plan = R"("plan": ["0000", "0000", "0000", "0002"], "maxBuilders": 1)";
+    const auto detached = parseHouseTypes(houseJson(
+        R"({"id": 0, "key": "a", "scriptId": 0, )" + plan + R"(}, {"id": 1, "key": "b", "scriptId": 1, )" +
+        plan + R"(, "releasedBy": "c"}, {"id": 2, "key": "c", "scriptId": 2, )" + plan +
+        R"(, "releasedBy": "b"})"));
+    CHECK_FALSE(detached.ok());
+    CHECK(detached.error.message.find("cycle") != std::string::npos);
+}
+
+TEST_CASE("houses.json build tree is acyclic and fully reachable from the store", "[data][houses]") {
+    const auto read = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+    INFO(read.error.toString()); // the parser rejects a cycle or an unreachable type
+    REQUIRE(read.ok());
+    std::size_t starts = 0;
+    for (const auto& type : read.table.types) {
+        INFO(type.key);
+        CHECK(type.maxBuilders >= 1);
+        starts += type.releasedBy ? 0 : 1;
+    }
+    CHECK(starts == 1);
+    const auto& store = read.table.types[*read.table.typeOfScriptId(11)];
+    CHECK_FALSE(store.releasedBy);
+}
+
+TEST_CASE("UnitTypeTable finds a type by key", "[data][units]") {
+    const auto units = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+    INFO(units.error.toString());
+    REQUIRE(units.ok());
+    const auto builder = units.table.idOfKey("builder");
+    REQUIRE(builder);
+    CHECK(units.table.types[*builder].key == "builder");
+    CHECK_FALSE(units.table.idOfKey("no_such_unit"));
 }

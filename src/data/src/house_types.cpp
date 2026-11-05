@@ -223,13 +223,31 @@ namespace kr::data {
             return true;
         }
 
-        bool readType(const JsonValue& entry, HouseTypeDefinition& type, JsonError& error) {
+        // The key of the releasing house; resolved to an id once every type is read.
+        bool readReleasedBy(const JsonValue& entry, std::string& releasedKey, JsonError& error) {
+            const JsonValue value = entry.find("releasedBy");
+            if (!value.valid()) {
+                return true; // optional, default none
+            }
+            std::string_view name;
+            if (!readString(value, "'releasedBy'", name, error)) {
+                return false;
+            }
+            releasedKey = name;
+            return true;
+        }
+
+        bool readType(const JsonValue& entry, HouseTypeDefinition& type, std::string& releasedKey,
+                      JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a house type", error) ||
                 !checkKeys(entry,
                            {"id", "key", "scriptId", "guiIcon", "plan", "mine", "hiddenActions", "woodCost",
-                            "stoneCost", "inputs", "outputs", "worker", "workerPost", "accepts", "overrides"},
+                            "stoneCost", "inputs", "outputs", "worker", "workerPost", "accepts", "overrides",
+                            "maxBuilders", "releasedBy"},
                            error) ||
+                !readIntegerMember(entry, "maxBuilders", type.maxBuilders, error, std::uint8_t{1}) ||
+                !readReleasedBy(entry, releasedKey, error) ||
                 !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readIntegerMember(entry, "scriptId", type.scriptId, error, std::uint8_t{0},
                                    static_cast<std::uint8_t>(kHouseScriptIdCount - 1)) ||
@@ -295,6 +313,55 @@ namespace kr::data {
             return true;
         }
 
+        // Turns the `releasedBy` keys into ids (before orderById, so by position) and rejects a type that
+        // releases itself.
+        bool resolveReleasedBy(const std::vector<JsonValue>& entries, std::vector<HouseTypeDefinition>& types,
+                               const std::vector<std::string>& releasedKeys, JsonError& error) {
+            for (std::size_t i = 0; i < types.size(); ++i) {
+                if (releasedKeys[i].empty()) {
+                    continue;
+                }
+                if (releasedKeys[i] == types[i].key) {
+                    error = entries[i]
+                                .find("releasedBy")
+                                .error("house '" + types[i].key + "' is released by itself");
+                    return false;
+                }
+                const auto found = std::ranges::find(types, releasedKeys[i], &HouseTypeDefinition::key);
+                if (found == types.end()) {
+                    error = entries[i]
+                                .find("releasedBy")
+                                .error("'releasedBy' names unknown house '" + releasedKeys[i] + "'");
+                    return false;
+                }
+                types[i].releasedBy = found->id;
+            }
+            return true;
+        }
+
+        // Every chain of `releasedBy` must end in a start type; a chain longer than the table is a cycle.
+        // Runs after orderById, so ids index `types`.
+        bool checkReleaseTree(const std::vector<JsonValue>& entries,
+                              const std::vector<HouseTypeDefinition>& types,
+                              const std::vector<std::size_t>& entryOfId, JsonError& error) {
+            if (!types.empty() && std::ranges::none_of(types, [](const auto& t) { return !t.releasedBy; })) {
+                error = entries[0].error("no start house type (every type has 'releasedBy')");
+                return false;
+            }
+            for (const HouseTypeDefinition& type : types) {
+                const HouseTypeDefinition* current = &type;
+                for (std::size_t steps = 0; current->releasedBy; ++steps) {
+                    if (steps > types.size()) {
+                        error = entries[entryOfId[type.id]].error("'releasedBy' of '" + type.key +
+                                                                  "' leads into a cycle");
+                        return false;
+                    }
+                    current = &types[*current->releasedBy];
+                }
+            }
+            return true;
+        }
+
         HouseTypesResult failure(JsonError error) {
             HouseTypesResult result;
             result.error = std::move(error);
@@ -338,13 +405,26 @@ namespace kr::data {
         }
 
         HouseTypesResult result;
-        for (const JsonValue& entry : entries) {
-            if (!readType(entry, result.table.types.emplace_back(), error)) {
+        std::vector<std::string> releasedKeys(entries.size());
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            if (!readType(entries[i], result.table.types.emplace_back(), releasedKeys[i], error)) {
                 return failure(std::move(error));
             }
         }
         if (!checkUnique(entries, result.table.types, error) ||
-            !orderById(entries, result.table.types, error)) {
+            !resolveReleasedBy(entries, result.table.types, releasedKeys, error)) {
+            return failure(std::move(error));
+        }
+        std::vector<std::size_t> entryOfId(entries.size(), 0); // orderById validates the ids below
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            if (result.table.types[i].id < entryOfId.size()) {
+                entryOfId[result.table.types[i].id] = i;
+            }
+        }
+        if (!orderById(entries, result.table.types, error)) {
+            return failure(std::move(error));
+        }
+        if (!checkReleaseTree(entries, result.table.types, entryOfId, error)) {
             return failure(std::move(error));
         }
         return result;
