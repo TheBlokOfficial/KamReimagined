@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -158,6 +159,19 @@ TEST_CASE("roadConnected follows the road network through terrain changes", "[si
     CHECK(world.roadConnected({2, 5}, {5, 5}));
     CHECK(world.roadConnected({9, 5}, {12, 9}));
     CHECK_FALSE(world.roadConnected({8, 8}, {9, 8}));
+}
+
+// The Remake's wcRoad is 4-connected (pathfinding.md Q4 "WalkConnect", unit-placement.md O2).
+TEST_CASE("roadConnected joins roads through edges, not corners", "[sim][road]") {
+    Terrain terrain(16, 16);
+    for (const TilePos tile : {TilePos{2, 2}, TilePos{3, 2}, TilePos{4, 3}, TilePos{5, 3}, TilePos{4, 4}}) {
+        terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Road);
+    }
+    const World world(std::move(terrain), kSeed, {}, unitDefinitions(), passabilityRules());
+    CHECK(world.roadConnected({2, 2}, {3, 2}));
+    CHECK(world.roadConnected({5, 3}, {4, 4}));       // through (4, 3)
+    CHECK_FALSE(world.roadConnected({3, 2}, {4, 3})); // touch only at a corner
+    CHECK_FALSE(world.roadConnected({2, 2}, {5, 3}));
 }
 
 TEST_CASE("A unit on a road route never leaves the road", "[sim][road]") {

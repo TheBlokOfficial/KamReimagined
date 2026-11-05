@@ -35,6 +35,7 @@ namespace kr::sim {
         assert(flags.size() == tiles && diagonalBlocked.size() == tiles && areas.size() == tiles);
         std::fill(areas.begin(), areas.end(), kNoArea);
         const PassabilityMask bit = passabilityBit(passability);
+        const bool diagonals = passability != Passability::WalkRoad;
         const auto open = [&](std::size_t tile) {
             return (flags[tile] & bit) != 0 && areas[tile] == kNoArea;
         };
@@ -58,6 +59,9 @@ namespace kr::sim {
                     const auto tx = static_cast<std::int32_t>(tile % static_cast<std::size_t>(width));
                     const auto ty = static_cast<std::int32_t>(tile / static_cast<std::size_t>(width));
                     for (const Step step : kNeighbours) {
+                        if (!diagonals && step.dx != 0 && step.dy != 0) {
+                            continue;
+                        }
                         const std::int32_t nx = tx + step.dx;
                         const std::int32_t ny = ty + step.dy;
                         if (nx < 0 || ny < 0 || nx >= width || ny >= height || !open(grid.index(nx, ny))) {
