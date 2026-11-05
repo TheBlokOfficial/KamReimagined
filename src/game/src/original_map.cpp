@@ -162,6 +162,11 @@ namespace kr::game {
         result.map->fields = std::move(applied.fields);
         // After the mission: its fields replace base tiles.
         setTileBases(terrain, result.map->look.looks, rules.tiles);
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                terrain.setTileOre(x, y, applied.ores[terrain.tileIndex(x, y)]);
+            }
+        }
         for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
             for (std::int32_t x = 0; x < terrain.vertexWidth(); ++x) {
                 terrain.setVertexHeight(x, y, scaleMapHeight(remakeHeights[terrain.vertexIndex(x, y)]));

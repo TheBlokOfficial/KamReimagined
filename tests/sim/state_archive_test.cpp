@@ -30,6 +30,7 @@ namespace {
         terrain.setTileObject(4, 5, 17);
         terrain.setTileOverlay(2, 2, TileOverlay::Road);
         terrain.setTileBase(3, 1, kr::sim::kTileBaseSet | kr::sim::kTileBaseLayered | 0x05U);
+        terrain.setTileOre(5, 2, kr::sim::kTileOreMask);
         return terrain;
     }
 
@@ -43,7 +44,8 @@ namespace {
 
     // A hand-written 1x1 terrain stream (2x2 vertices).
     std::vector<std::byte> rawTerrain(std::int32_t width, std::uint8_t kind, std::uint8_t overlay,
-                                      std::uint8_t lock = 0, std::uint8_t tileBase = 0) {
+                                      std::uint8_t lock = 0, std::uint8_t tileBase = 0,
+                                      std::uint8_t ore = 0) {
         BinaryWriter writer;
         writer.writeMarker("terrain");
         writer.writeI32(width);
@@ -56,6 +58,7 @@ namespace {
         writer.writeBytes(std::vector<std::byte>{std::byte{overlay}});
         writer.writeBytes(std::vector<std::byte>{std::byte{lock}});
         writer.writeBytes(std::vector<std::byte>{std::byte{tileBase}});
+        writer.writeBytes(std::vector<std::byte>{std::byte{ore}});
         return writer.takeBuffer();
     }
 
@@ -75,10 +78,15 @@ TEST_CASE("Terrain save, load and save give the same bytes and hash", "[sim][ter
     CHECK(loaded.overlayAt(2, 2) == TileOverlay::Road);
     CHECK(loaded.tileBaseAt(3, 1) == (kr::sim::kTileBaseSet | kr::sim::kTileBaseLayered | 0x05U));
     CHECK(loaded.tileBaseAt(0, 0) == kr::sim::kTileBaseNone);
+    CHECK(loaded.oreAt(5, 2) == kr::sim::kTileOreMask);
+    CHECK(loaded.oreAt(0, 0) == 0);
 
     Terrain withoutBase = sampleTerrain();
     withoutBase.setTileBase(3, 1, kr::sim::kTileBaseNone);
     CHECK(hashOfState(withoutBase) != hashOfState(original));
+    Terrain withoutGold = sampleTerrain();
+    withoutGold.setTileOre(5, 2, kr::sim::kTileOreIron);
+    CHECK(hashOfState(withoutGold) != hashOfState(original));
 }
 
 TEST_CASE("Terrain hashState is the HashArchive visit", "[sim][terrain][archive]") {
@@ -106,6 +114,8 @@ TEST_CASE("Terrain load rejects invalid content and keeps the terrain unchanged"
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0xDF), terrain) == ReadError::None);         // layered, all flags
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0x01), terrain) == ReadError::InvalidValue); // flags without Set
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0xA0), terrain) == ReadError::InvalidValue); // unused bit
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 3), terrain) == ReadError::None);         // iron and gold
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 4), terrain) == ReadError::InvalidValue); // unknown ore bit
     REQUIRE(loadState(before, terrain) == ReadError::None);
     CHECK(loadState(rawTerrain(2, 1, 0), terrain) == ReadError::InvalidValue); // arrays too short for 2x1
 

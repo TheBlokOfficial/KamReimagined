@@ -261,6 +261,7 @@ namespace {
         SaveVersion{32,
                     0x9F44'FD77'7087'8784ULL}, // House buildState, progress, entranceHadRoad (ADR-0018 pkt 4)
         SaveVersion{33, 0x708B'5609'5B11'F3B0ULL}, // field registry (ADR-0018 pkt 10)
+        SaveVersion{34, 0xB56A'C91C'B1FE'30DBULL}, // terrain ore bits (economy-g2-construction.md P8)
     };
 }
 

@@ -68,8 +68,9 @@ namespace kr::sim {
         }
     };
 
-    // House plan of type id `type` anchored at (x, y) as House is (P5-P7, P13). Mines are not supported
-    // yet (P8, G2-3b): every mine footprint tile fails with BlockMine. An unknown type: invalid, no marks.
+    // House plan of type id `type` anchored at (x, y) as House is (P5-P7, P13). An iron or gold mine's
+    // footprint tiles need the terrain's ore bit instead of house ground (P8); a failing one is BlockMine. An
+    // unknown type: invalid, no marks.
     [[nodiscard]] HousePlanCheck checkHousePlan(const World& world, const BuildQueryInputs& inputs,
                                                 std::uint8_t hand, std::uint8_t type, std::int32_t x,
                                                 std::int32_t y) noexcept;

@@ -8,9 +8,10 @@ namespace kr::sim {
     namespace {
 
         // KaM Remake's CheckHeightPass limits in Remake units: hpBuilding for houses, hpWalking for roads
-        // and fields (P6, P9, P10).
+        // and fields, hpBuildingMines for iron and gold mines (P6, P8, P9, P10).
         constexpr std::int32_t kHouseSlope = 18;
         constexpr std::int32_t kFieldSlope = 25;
+        constexpr std::int32_t kMineSlope = 25;
 
         // The marks grid: the 4x4 plan area of an anchor (x, y), columns x-2..x+1 and rows y-3..y, with its
         // ring, so x-3..x+2 and y-4..y+1.
@@ -44,10 +45,9 @@ namespace kr::sim {
             return false;
         }
 
-        // P6 for a tile inside inset 1, whose 3x3 therefore lies on the map.
-        [[nodiscard]] bool houseGroundAt(const World& world, TilePos tile) noexcept {
-            const Terrain& terrain = world.terrain();
-            if (terrain.lockAt(tile.x, tile.y) != TileLock::None || world.fieldAt(tile)) {
+        // No lock on the tile and no house's lock in its 3x3, which lies on the map inside inset 1.
+        [[nodiscard]] bool unlockedAround(const Terrain& terrain, TilePos tile) noexcept {
+            if (terrain.lockAt(tile.x, tile.y) != TileLock::None) {
                 return false;
             }
             for (std::int32_t dy = -1; dy <= 1; ++dy) {
@@ -57,6 +57,15 @@ namespace kr::sim {
                     }
                 }
             }
+            return true;
+        }
+
+        // P6 for a tile inside inset 1.
+        [[nodiscard]] bool houseGroundAt(const World& world, TilePos tile) noexcept {
+            const Terrain& terrain = world.terrain();
+            if (world.fieldAt(tile) || !unlockedAround(terrain, tile)) {
+                return false;
+            }
             const TileSurroundings ground = tileSurroundings(terrain, tile.x, tile.y, HeightScale::Terrain);
             const PassabilityRules& rules = world.passabilityRules();
             return (ground.object == Terrain::kNoObject || rules.canBeRemoved(ground.object)) &&
@@ -64,9 +73,16 @@ namespace kr::sim {
                    tileRoadable(ground, rules);
         }
 
-        // The mine rule (P8) is G2-3b: until then no tile suits a mine.
-        [[nodiscard]] bool mineGroundAt(const World&, TilePos) noexcept {
-            return false;
+        // P8 for a tile inside inset 1: the mine's ore instead of the house ground, and a mine's slope.
+        [[nodiscard]] bool mineGroundAt(const World& world, TilePos tile, std::uint8_t ore) noexcept {
+            const Terrain& terrain = world.terrain();
+            if ((terrain.oreAt(tile.x, tile.y) & ore) == 0 || !unlockedAround(terrain, tile)) {
+                return false;
+            }
+            const TileSurroundings ground = tileSurroundings(terrain, tile.x, tile.y, HeightScale::Terrain);
+            return (ground.object == Terrain::kNoObject ||
+                    world.passabilityRules().canBeRemoved(ground.object)) &&
+                   slopeBelow(ground.cornerHeights, ground.heightScale, kMineSlope);
         }
 
         class MarkGrid {
@@ -127,6 +143,7 @@ namespace kr::sim {
         const data::HouseTypeDefinition& definition = world.houseTypes().types[type];
         const Terrain& terrain = world.terrain();
         const bool mine = definition.mine != data::MineKind::None;
+        const std::uint8_t ore = definition.mine == data::MineKind::Iron ? kTileOreIron : kTileOreGold;
         const auto failedMark = [mine](data::HousePlanTile planTile) noexcept {
             return planTile == data::HousePlanTile::Entrance ? MarkerKind::BlockEntrance
                    : mine                                    ? MarkerKind::BlockMine
@@ -146,7 +163,7 @@ namespace kr::sim {
                     }
                     return;
                 }
-                if (mine ? mineGroundAt(world, tile) : houseGroundAt(world, tile)) {
+                if (mine ? mineGroundAt(world, tile, ore) : houseGroundAt(world, tile)) {
                     grid.markFirst(tile, planTile == data::HousePlanTile::Entrance ? MarkerKind::Entrance
                                                                                    : MarkerKind::Outline);
                     return;

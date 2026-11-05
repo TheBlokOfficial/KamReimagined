@@ -141,11 +141,31 @@ TEST_CASE("a failing tile blocks the house locks around it and the first block m
     // Over the house: (5, 5) fails before the entrance (6, 6) and marks it Block first.
     const HousePlanCheck over = kr::sim::checkHousePlan(world, {}, 0, kHouse, 7, 6);
     CHECK(markAt(over, {6, 6}) == MarkerKind::Block);
-    // Mines wait for G2-3b: every tile fails as a mine tile.
+    // No ore: every tile fails as a mine tile.
     const HousePlanCheck mine = kr::sim::checkHousePlan(world, {}, 0, kMine, 16, 16);
     CHECK_FALSE(mine.valid);
     CHECK(markAt(mine, {14, 15}) == MarkerKind::BlockMine);
     CHECK(markAt(mine, {15, 16}) == MarkerKind::BlockEntrance);
+}
+
+TEST_CASE("an iron mine needs iron ore on every footprint tile, not house ground", "[sim][build]") {
+    // P8: anchor (10, 10) covers x, y = 8..10, its entrance (9, 10).
+    Terrain terrain(24, 24);
+    for (std::int32_t y = 8; y <= 10; ++y) {
+        for (std::int32_t x = 8; x <= 10; ++x) {
+            terrain.setTileOre(x, y, kr::sim::kTileOreIron);
+        }
+    }
+    terrain.setVertexHeight(9, 9, 40); // Remake 23: too steep for a house, not for a mine
+    CHECK(kr::sim::checkHousePlan(makeWorld(terrain), {}, 0, kMine, 10, 10).valid);
+    CHECK_FALSE(kr::sim::checkHousePlan(makeWorld(terrain), {}, 0, kHouse, 10, 10).valid);
+
+    terrain.setTileOre(8, 9, kr::sim::kTileOreGold); // gold ore does not serve an iron mine
+    const HousePlanCheck missing = kr::sim::checkHousePlan(makeWorld(terrain), {}, 0, kMine, 10, 10);
+    CHECK_FALSE(missing.valid);
+    CHECK(markAt(missing, {8, 9}) == MarkerKind::BlockMine);
+    CHECK(markAt(missing, {8, 10}) == MarkerKind::Outline);
+    CHECK(markAt(missing, {9, 10}) == MarkerKind::Entrance);
 }
 
 TEST_CASE("own and allied plans replace the terrain marks, a non-ally's do not", "[sim][build]") {
