@@ -57,13 +57,29 @@ namespace kr::sim {
         }
         const EntityId<Delivery> recordId = task->delivery;
         Delivery& delivery = *m_deliveries.get(recordId);
+        // L20, checked only while the carrier is visible: before pickup the record ends and the piece stays
+        // at the source. With the piece, a new target costed from here and a pause with `?`, then the walk
+        // on from here; with none the piece is lost.
+        const auto abandon = [&] {
+            const EntityId<House> next = delivery.pickedUp ? findNewTarget(id, delivery) : EntityId<House>{};
+            if (next.empty()) {
+                static_cast<void>(closeDelivery(recordId));
+                return;
+            }
+            retargetDelivery(recordId, next);
+            unit.thought = UnitThought::Quest;
+            *task =
+                DeliverTask{.delivery = recordId, .phase = DeliverPhase::Rethink, .ticksLeft = kRethinkTicks};
+        };
         switch (task->phase) {
         case DeliverPhase::ToSource:
         case DeliverPhase::ToTarget: {
             const bool toSource = task->phase == DeliverPhase::ToSource;
             const EntityId<House> houseId = toSource ? delivery.source : delivery.target;
-            House& house = *m_houses.get(houseId);
-            if (unit.insideHouse && unit.insideOf == houseId) {
+            // Not alive: the target was destroyed after the pickup (World::destroyHouse).
+            House* const found = m_houses.isAlive(houseId) ? m_houses.get(houseId) : nullptr;
+            if (found != nullptr && unit.insideHouse && unit.insideOf == houseId) {
+                House& house = *found;
                 // L18: the piece comes off the source as the stay inside starts.
                 if (toSource && isStore(m_houseTypes, house)) {
                     --house.stock[delivery.ware];
@@ -88,8 +104,12 @@ namespace kr::sim {
                 static_cast<void>(leaveHouse(id));
                 return;
             }
-            const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
-                               .y = house.y + 1};
+            if (found == nullptr) {
+                abandon();
+                return;
+            }
+            const TilePos door{.x = found->x + m_houseTypes.types[found->type].entranceOffsetX(),
+                               .y = found->y + 1};
             if (unit.tile == door) {
                 // Retried each tick while the entrance tile is held.
                 static_cast<void>(enterHouse(id, houseId));
@@ -101,14 +121,20 @@ namespace kr::sim {
                                    : toSource                     ? RouteMode::Free
                                                                   : RouteMode::RoadLeadIn;
             if (task->walking || !walkUnitTo(id, RouteGoal{.target = door}, mode)) {
-                // No route, or the walk ended away from the door: the record ends and a piece in hand is
-                // lost. G1-9b replaces this with the abandonment and its new target (L20).
-                static_cast<void>(closeDelivery(recordId));
+                abandon(); // no route, or the walk ended away from the door
                 return;
             }
             task->walking = true;
             return;
         }
+        case DeliverPhase::Rethink:
+            if (task->ticksLeft > 0 && --task->ticksLeft > 0) {
+                return;
+            }
+            unit.thought = UnitThought::None;
+            *task = DeliverTask{.delivery = recordId, .phase = DeliverPhase::ToTarget};
+            updateDeliver(id, unit); // the walk starts in the tick the pause ends
+            return;
         case DeliverPhase::InSource:
         case DeliverPhase::InTarget:
             if (task->ticksLeft > 0 && --task->ticksLeft > 0) {

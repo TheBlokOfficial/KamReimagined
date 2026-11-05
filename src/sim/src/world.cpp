@@ -261,24 +261,32 @@ namespace kr::sim {
             const House* target = m_houses.isAlive(delivery.target) ? m_houses.get(delivery.target) : nullptr;
             const Unit* carrier = m_units.isAlive(delivery.carrier) ? m_units.get(delivery.carrier) : nullptr;
             const auto* task = carrier == nullptr ? nullptr : std::get_if<DeliverTask>(&carrier->task);
-            if (source == nullptr || target == nullptr || delivery.source == delivery.target ||
-                (isStore(m_houseTypes, *source) && isStore(m_houseTypes, *target)) ||
+            // L20: a piece in hand needs no source, and has no target while its carrier rethinks; it may go
+            // to any store, its own source too.
+            const bool pairValid =
+                delivery.pickedUp ||
+                (source != nullptr && target != nullptr && delivery.source != delivery.target &&
+                 !(isStore(m_houseTypes, *source) && isStore(m_houseTypes, *target)));
+            if (!pairValid || (target == nullptr && !delivery.target.empty()) ||
                 (!delivery.carrier.empty() && (task == nullptr || task->delivery != id)) ||
                 (task != nullptr && delivery.pickedUp != (task->phase >= DeliverPhase::InSource))) {
                 valid = false;
                 return;
             }
-            const std::size_t out = wareSlot(m_houseEconomy, source->type, false, delivery.ware);
-            const std::size_t in = wareSlot(m_houseEconomy, target->type, true, delivery.ware);
             if (delivery.pickedUp) {
                 // The piece is in the carrier's hands: the source holds nothing for it.
-            } else if (isStore(m_houseTypes, *source)) {
+            } else if (const std::size_t out = wareSlot(m_houseEconomy, source->type, false, delivery.ware);
+                       isStore(m_houseTypes, *source)) {
                 ++expected[delivery.source.slot].stock[delivery.ware];
             } else if (out < data::kHouseWareSlots) {
                 ++expected[delivery.source.slot].out[out];
             } else {
                 valid = false;
             }
+            if (target == nullptr) {
+                return;
+            }
+            const std::size_t in = wareSlot(m_houseEconomy, target->type, true, delivery.ware);
             if (!isStore(m_houseTypes, *target) && in < data::kHouseWareSlots) {
                 ++expected[delivery.target.slot].inTransit[in];
             } else if (!isStore(m_houseTypes, *target)) {
@@ -567,6 +575,22 @@ namespace kr::sim {
         return true;
     }
 
+    void World::retargetDelivery(EntityId<Delivery> id, EntityId<House> targetId) {
+        Delivery& delivery = *m_deliveries.get(id);
+        // get, not isAlive: a house destroyed this tick still holds the demand the record moved.
+        if (House* old = m_houses.get(delivery.target); old != nullptr && !isStore(m_houseTypes, *old)) {
+            --old->inTransitDemand[wareSlot(m_houseEconomy, old->type, true, delivery.ware)];
+            updateInputDemand(*old);
+        }
+        delivery.target = targetId;
+        if (House* target = m_houses.get(targetId); target != nullptr && !isStore(m_houseTypes, *target)) {
+            const std::size_t slot = wareSlot(m_houseEconomy, target->type, true, delivery.ware);
+            --target->openDemand[slot];
+            ++target->inTransitDemand[slot];
+        }
+        m_logisticsDirty = true;
+    }
+
     void World::assignCarrier(EntityId<Unit> carrierId, EntityId<Delivery> deliveryId) {
         Unit& carrier = *m_units.get(carrierId);
         Delivery& delivery = *m_deliveries.get(deliveryId);
@@ -780,20 +804,35 @@ namespace kr::sim {
         const House destroyed = *house;
         // P1: the link goes now; a worker outside ends its walk and task in its update (citizen_home.cpp).
         releaseWorker(destroyed.worker);
-        // L21: the records end and their carriers are free; a piece in hand is lost (L22) until G1-9b.
-        m_deliveries.forEachAlive([this, id](EntityId<Delivery> record, const Delivery& delivery) {
-            if (delivery.source == id || delivery.target == id) {
-                // A carrier on its way stops and is free where it stands (L17, L23).
-                if (Unit* carrier = m_units.get(delivery.carrier);
-                    carrier != nullptr && std::holds_alternative<WalkAction>(carrier->action)) {
-                    if (carrier->isStepping()) {
-                        carrier->action = AbandonWalkAction{};
-                    } else {
-                        carrier->action = StayAction{};
-                        stand(*carrier);
-                    }
+        // L21: the records end and their carriers are free where they stand (L17, L23). L20: a carrier
+        // outside with the piece keeps it; without a target it picks a new one in its update (deliver.cpp).
+        // One inside the house loses the piece with it (L22).
+        m_deliveries.forEachAlive([this, id](EntityId<Delivery> record, Delivery& delivery) {
+            if (delivery.source != id && delivery.target != id) {
+                return;
+            }
+            Unit* carrier = m_units.get(delivery.carrier);
+            const bool kept =
+                delivery.pickedUp && carrier != nullptr && !(carrier->insideHouse && carrier->insideOf == id);
+            // A carrier on its way to this house stops; one carrying from it walks on.
+            if (carrier != nullptr && std::holds_alternative<WalkAction>(carrier->action) &&
+                (!kept || delivery.target == id)) {
+                if (carrier->isStepping()) {
+                    carrier->action = AbandonWalkAction{};
+                } else {
+                    carrier->action = StayAction{};
+                    stand(*carrier);
                 }
+            }
+            if (!kept) {
                 static_cast<void>(closeDelivery(record));
+                return;
+            }
+            if (delivery.source == id) {
+                delivery.source = {}; // spent on pickup, so no save names the freed house
+            }
+            if (delivery.target == id) {
+                retargetDelivery(record, {});
             }
         });
         m_logisticsDirty = true;

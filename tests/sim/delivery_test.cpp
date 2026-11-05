@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -140,6 +141,33 @@ namespace {
         const_cast<Delivery&>(*world.deliveries().get(carried.delivery)).carrier = carried.carrier;
         editUnit(world, carried.carrier).task = DeliverTask{.delivery = carried.delivery};
         return carried;
+    }
+
+    // A store with one grain and the mill on the road, and a serf that took the grain to the mill and has
+    // walked 30 ticks from the store with it.
+    struct Retarget {
+        EntityId<House> store;
+        EntityId<House> mill;
+        EntityId<Unit> serf;
+    };
+    Retarget walkingWithGrain(World& world) {
+        const Retarget setup{world.insertBuiltHouse(0, 0, 20, 20), world.insertBuiltHouse(1, 0, 6, 6),
+                             world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0)};
+        REQUIRE(world.addStoreWares(setup.store, kGrain, 1));
+        std::uint32_t tick = 0;
+        for (; tick < 300; ++tick) {
+            world.tick();
+            const auto list = records(world);
+            if (!list.empty() && list.front().pickedUp && !world.units().get(setup.serf)->insideHouse) {
+                break;
+            }
+        }
+        REQUIRE(tick < 300);
+        for (tick = 0; tick < 30; ++tick) {
+            world.tick();
+        }
+        REQUIRE(std::holds_alternative<kr::sim::WalkAction>(world.units().get(setup.serf)->action));
+        return setup;
     }
 
     // The records whose carrier holds the DeliverTask of that record.
@@ -455,4 +483,67 @@ TEST_CASE("A free serf steps out into Stay(60) loops, and an order during a stay
     CHECK(records(world).front().carrier == serf);
     world.tick();
     CHECK(std::holds_alternative<kr::sim::WalkAction>(world.units().get(serf)->action));
+}
+
+TEST_CASE("A carrier whose target is destroyed after pickup takes the ware to a store, and its pause "
+          "saves and loads with the same hash (L20, L21)",
+          "[sim][economy][logistics][save]") {
+    World original = makeWorld(true);
+    const Retarget setup = walkingWithGrain(original);
+    original.destroyHouse(setup.mill, 1);
+    REQUIRE(records(original).size() == 1);
+    CHECK(records(original).front().target.empty());
+
+    const auto phase = [](const World& world, EntityId<Unit> serf) {
+        const auto* task = std::get_if<DeliverTask>(&world.units().get(serf)->task);
+        return task == nullptr ? std::optional<kr::sim::DeliverPhase>{} : task->phase;
+    };
+    std::uint32_t tick = 0;
+    for (; tick < 20 && phase(original, setup.serf) != kr::sim::DeliverPhase::Rethink; ++tick) {
+        original.tick();
+    }
+    REQUIRE(phase(original, setup.serf) == kr::sim::DeliverPhase::Rethink);
+    original.tick();
+    CHECK(original.units().get(setup.serf)->thought == kr::sim::UnitThought::Quest);
+    CHECK(records(original).front().target == setup.store);
+
+    // The load checks every counter against the records (L21).
+    World loaded = makeWorld(true);
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(original), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(records(loaded) == records(original));
+    for (tick = 0; tick < 10; ++tick) {
+        original.tick();
+        loaded.tick();
+    }
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(phase(original, setup.serf) == kr::sim::DeliverPhase::ToTarget);
+    CHECK(original.units().get(setup.serf)->thought == kr::sim::UnitThought::None);
+
+    for (tick = 0; tick < 600 && !records(original).empty(); ++tick) {
+        original.tick();
+    }
+    CHECK(records(original).empty());
+    CHECK(original.houses().get(setup.store)->stock[kGrain] == 1);
+    CHECK(original.houses().get(setup.store)->reserved[kGrain] == 0);
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(original), loaded) == ReadError::None);
+}
+
+TEST_CASE("A carrier with no demand and no store left loses its ware, and the counters stay consistent "
+          "(L20, L21)",
+          "[sim][economy][logistics]") {
+    World world = makeWorld(true);
+    const Retarget setup = walkingWithGrain(world);
+    world.destroyHouse(setup.store, 1);
+    // The source no longer matters once the piece is in hand: the carrier walks on.
+    REQUIRE(records(world).size() == 1);
+    CHECK(records(world).front().source.empty());
+    world.destroyHouse(setup.mill, 1);
+    for (std::uint32_t tick = 0; tick < 20 && !records(world).empty(); ++tick) {
+        world.tick();
+    }
+    CHECK(records(world).empty());
+    CHECK(std::holds_alternative<NoTask>(world.units().get(setup.serf)->task));
+    World loaded = makeWorld(true);
+    CHECK(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == ReadError::None);
 }

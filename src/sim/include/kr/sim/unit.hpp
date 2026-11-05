@@ -498,14 +498,19 @@ namespace kr::sim {
         InSource, // inside the source, ticksLeft ticks; the ware was taken off on entry
         ToTarget, // stepping out with the ware, walking to the target's door and stepping in
         InTarget, // inside the target, ticksLeft ticks, then the hand-over
+        Rethink,  // L20: with the ware and a new target, standing ticksLeft ticks with `?`, then ToTarget
     };
     // Ticks inside the source and the target house (economy-g1-logistics.md L18).
     inline constexpr std::uint8_t kDeliveryStayTicks = 5;
+    // The pause with `?` before the walk to a new target (economy-g1-logistics.md L20); within the saved
+    // bound of ticksLeft.
+    inline constexpr std::uint8_t kRethinkTicks = 5;
+    static_assert(kRethinkTicks <= kDeliveryStayTicks);
     struct DeliverTask {
         EntityId<Delivery> delivery = {};
         DeliverPhase phase = DeliverPhase::ToSource;
-        std::uint8_t ticksLeft = 0; // In* phases
-        // To* phases: the walk to the door was given, so standing idle away from the door ends the delivery.
+        std::uint8_t ticksLeft = 0; // In* and Rethink phases
+        // To* phases: the walk to the door was given, so standing idle away from the door abandons it (L20).
         bool walking = false;
 
         friend bool operator==(const DeliverTask&, const DeliverTask&) = default;
@@ -513,7 +518,7 @@ namespace kr::sim {
             EntityId<Delivery>::visit(ar, self.delivery);
             ar.check(!self.delivery.empty());
             ar.value(self.phase);
-            ar.check(self.phase <= DeliverPhase::InTarget);
+            ar.check(self.phase <= DeliverPhase::Rethink);
             ar.value(self.ticksLeft);
             ar.check(self.ticksLeft <= kDeliveryStayTicks);
             ar.value(self.walking);
