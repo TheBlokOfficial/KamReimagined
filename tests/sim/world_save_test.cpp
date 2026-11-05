@@ -188,6 +188,24 @@ namespace {
         return hasher.value();
     }
 
+    // The bytes House::visit writes for `house`: its record inside a world save.
+    std::vector<std::byte> houseRecord(const kr::sim::House& house) {
+        kr::core::BinaryWriter writer;
+        kr::core::SaveArchive archive(writer);
+        kr::sim::House::visit(archive, house);
+        return writer.takeBuffer();
+    }
+
+    // Replaces the only occurrence of `from` in `bytes` with `to`, of the same size.
+    void replaceOnce(std::vector<std::byte>& bytes, const std::vector<std::byte>& from,
+                     const std::vector<std::byte>& to) {
+        REQUIRE(from.size() == to.size());
+        const auto found = std::ranges::search(bytes, from);
+        REQUIRE(found.begin() != bytes.end());
+        REQUIRE(std::ranges::search(found.end(), bytes.end(), from.begin(), from.end()).empty());
+        std::ranges::copy(to, found.begin());
+    }
+
     struct SaveVersion {
         std::uint32_t version;
         std::uint64_t fingerprint; // worldSchemaFingerprint(schemaWorld()) of that version
@@ -232,6 +250,8 @@ namespace {
         // Unit insideOf, DeliverTask phases, Delivery pickedUp (economy-g1-logistics.md L18)
         SaveVersion{30, 0xE50F'2FF8'D86A'2FDCULL},
         SaveVersion{31, 0xC697'E204'05BD'3E40ULL}, // House workAnimStart (house-render.md §3.2)
+        SaveVersion{32,
+                    0x9F44'FD77'7087'8784ULL}, // House buildState, progress, entranceHadRoad (ADR-0018 pkt 4)
     };
 }
 
@@ -462,6 +482,78 @@ TEST_CASE("A house's economy fields are saved, loaded and range-checked (economy
     House badCounter = house;
     badCounter.unstaffedTicks = kr::sim::kHouseUnstaffedTicks + 1;
     CHECK(load(badCounter, loaded) == ReadError::InvalidValue);
+}
+
+TEST_CASE("A construction site is saved and hashed; load checks its footprint locks (ADR-0018 pkt 4-5)",
+          "[sim][save]") {
+    using kr::sim::BuildState;
+    using kr::sim::House;
+    using kr::sim::TileLock;
+    World world = makeWorld();
+    const EntityId<House> id = world.insertBuiltHouse(0, 0, 14, 14); // plan tiles x 12..14, y 12..14
+    REQUIRE_FALSE(id.empty());
+    const House done = *world.houses().get(id);
+    CHECK(done.buildState == BuildState::Done);
+    CHECK(done.progress == 0);
+    CHECK_FALSE(done.entranceHadRoad);
+    const std::vector<std::byte> saved = kr::sim::saveWorld(world);
+    std::vector<std::byte> doneLocks;
+    for (const std::uint8_t lock : world.terrain().locks()) {
+        doneLocks.push_back(std::byte{lock});
+    }
+    // The save with the house in `state` and lock(x, y) on its plan tiles.
+    const auto site = [&](BuildState state, auto lock) {
+        House changed = done;
+        changed.buildState = state;
+        changed.progress = 75;
+        changed.entranceHadRoad = true;
+        std::vector<std::byte> locks = doneLocks;
+        for (std::int32_t y = 12; y <= 14; ++y) {
+            for (std::int32_t x = 12; x <= 14; ++x) {
+                locks[world.terrain().tileIndex(x, y)] = std::byte{static_cast<std::uint8_t>(lock(x, y))};
+            }
+        }
+        std::vector<std::byte> bytes = saved;
+        replaceOnce(bytes, houseRecord(done), houseRecord(changed));
+        replaceOnce(bytes, doneLocks, locks);
+        return bytes;
+    };
+    const auto all = [](TileLock lock) { return [lock](std::int32_t, std::int32_t) { return lock; }; };
+    const auto load = [](const std::vector<std::byte>& bytes) {
+        World target = makeWorld();
+        return kr::sim::loadWorld(bytes, target);
+    };
+
+    const auto wood = site(BuildState::Wood, all(TileLock::Digged));
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(wood, loaded) == ReadError::None);
+    const House& loadedSite = *loaded.houses().get(id);
+    CHECK(loadedSite.buildState == BuildState::Wood);
+    CHECK(loadedSite.progress == 75);
+    CHECK(loadedSite.entranceHadRoad);
+    CHECK(kr::sim::saveWorld(loaded) == wood);
+    CHECK(stateHash(loaded) != stateHash(world));
+    CHECK(loaded.houseAt({13, 13}) == id);
+
+    const auto partlyDug = [](std::int32_t x, std::int32_t y) {
+        return x == 12 && y == 12 ? TileLock::Digged : TileLock::Fenced;
+    };
+    CHECK(load(site(BuildState::Fenced, partlyDug)) == ReadError::None);
+    CHECK(load(site(BuildState::Fenced, all(TileLock::House))) == ReadError::InvalidValue);
+    CHECK(load(site(BuildState::Wood, partlyDug)) == ReadError::InvalidValue);
+    CHECK(load(site(BuildState::Stone, all(TileLock::House))) == ReadError::None);
+    CHECK(load(site(BuildState::Done, [](std::int32_t x, std::int32_t y) {
+              return x == 13 && y == 13 ? TileLock::Digged : TileLock::House;
+          })) == ReadError::InvalidValue);
+
+    // A Fenced tile outside every plan; RoadWork and FieldWork need no house.
+    Terrain stray(16, 16);
+    stray.setTileLock(2, 2, TileLock::Fenced);
+    CHECK(load(kr::sim::saveWorld(makeWorld(stray))) == ReadError::InvalidValue);
+    Terrain work(16, 16);
+    work.setTileLock(2, 2, TileLock::RoadWork);
+    work.setTileLock(3, 2, TileLock::FieldWork);
+    CHECK(load(kr::sim::saveWorld(makeWorld(work))) == ReadError::None);
 }
 
 TEST_CASE("A worker inside its house is saved and loaded; a one-sided link is rejected (economy-g1 W6)",

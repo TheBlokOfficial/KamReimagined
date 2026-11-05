@@ -27,15 +27,21 @@ namespace kr::sim {
 
     inline constexpr std::uint8_t kTileOverlayMax = static_cast<std::uint8_t>(TileOverlay::Road);
 
-    // What occupies a tile (KaM Remake TKMTileLock, ADR-0007 point 2). Fenced and Digged join with
-    // construction. A vertex may change height only while none of its 4 tiles is House: that is derived from
-    // the locks, never stored.
+    // What occupies a tile (KaM Remake TKMTileLock, ADR-0007 point 2, ADR-0018 point 5). Fenced, Digged and
+    // House lie exactly on the footprints of houses in the build state that allows them (World's load check);
+    // RoadWork and FieldWork mark a road or field under construction. Digged blocks units like House, the
+    // others keep the tile's passability. A vertex may change height only while none of its 4 tiles is
+    // House: that is derived from the locks, never stored.
     enum class TileLock : std::uint8_t {
         None = 0,
         House = 1,
+        Fenced = 2,
+        Digged = 3,
+        RoadWork = 4,
+        FieldWork = 5,
     };
 
-    inline constexpr std::uint8_t kTileLockMax = static_cast<std::uint8_t>(TileLock::House);
+    inline constexpr std::uint8_t kTileLockMax = static_cast<std::uint8_t>(TileLock::FieldWork);
 
     // Per-tile override of the base tile that passability otherwise derives from the corners (ADR-0004
     // points 3 and 8; sim::TileBase). kTileBaseNone, or kTileBaseSet | kTileBaseLayered when the original

@@ -54,8 +54,12 @@ namespace kr::sim {
         [[nodiscard]] bool lockAllowsUnits(TileLock lock) noexcept {
             switch (lock) {
             case TileLock::None:
+            case TileLock::Fenced:
+            case TileLock::RoadWork:
+            case TileLock::FieldWork:
                 return true;
             case TileLock::House:
+            case TileLock::Digged:
                 return false;
             }
             return false;

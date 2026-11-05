@@ -101,7 +101,8 @@ TEST_CASE("Terrain load rejects invalid content and keeps the terrain unchanged"
     CHECK(loadState(rawTerrain(1, 30, 0), terrain) == ReadError::InvalidValue);         // unknown kind
     CHECK(loadState(rawTerrain(1, 1, 6), terrain) == ReadError::InvalidValue);          // unknown overlay
     CHECK(loadState(rawTerrain(1, 1, 0, 1), terrain) == ReadError::None);               // House lock
-    CHECK(loadState(rawTerrain(1, 1, 0, 2), terrain) == ReadError::InvalidValue);       // unknown lock
+    CHECK(loadState(rawTerrain(1, 1, 0, 5), terrain) == ReadError::None);               // FieldWork lock
+    CHECK(loadState(rawTerrain(1, 1, 0, 6), terrain) == ReadError::InvalidValue);       // unknown lock
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0xCF), terrain) == ReadError::None);         // layered, all flags
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0x01), terrain) == ReadError::InvalidValue); // flags without Set
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0x90), terrain) == ReadError::InvalidValue); // unused bit

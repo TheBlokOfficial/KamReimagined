@@ -49,10 +49,33 @@ namespace kr::sim {
             }
         }
 
-        // The invariants insertBuiltHouse keeps, for a loaded world: known types, owners below kMaxPlayers,
-        // and House locks on exactly the plan tiles of the houses. Wares and demand only in the slots the
-        // type has, stock only in a house that accepts wares without a recipe, no more reserved than stored
-        // (L21), a worker only in a type with one (the worker itself is checked once the units are loaded).
+        constexpr std::uint8_t lockBit(TileLock lock) noexcept {
+            return static_cast<std::uint8_t>(1U << static_cast<unsigned>(lock));
+        }
+
+        // The locks a house's plan tiles may carry in `state` (ADR-0018 point 5), a lockBit each.
+        constexpr std::uint8_t footprintLocks(BuildState state) noexcept {
+            switch (state) {
+            case BuildState::Fenced:
+                return static_cast<std::uint8_t>(lockBit(TileLock::Fenced) | lockBit(TileLock::Digged));
+            case BuildState::Wood:
+                return lockBit(TileLock::Digged);
+            case BuildState::Stone:
+            case BuildState::Done:
+                return lockBit(TileLock::House);
+            }
+            return 0;
+        }
+
+        constexpr std::uint8_t kFootprintLocks =
+            footprintLocks(BuildState::Fenced) | lockBit(TileLock::House);
+
+        // The invariants insertBuiltHouse and the build steps keep, for a loaded world: known types, owners
+        // below kMaxPlayers, and Fenced, Digged and House locks on exactly the plan tiles of the houses, each
+        // a lock its build state allows (where plans overlap, one both allow). Wares and demand only in the
+        // slots the type has, stock only in a house that accepts wares without a recipe, no more reserved
+        // than stored (L21), a worker only in a type with one (the worker itself is checked once the units
+        // are loaded).
         bool housesMatchTerrain(const Terrain& terrain, const Pool<House>& houses,
                                 const data::HouseTypeTable& types,
                                 std::span<const data::HouseEconomy> economy) {
@@ -79,13 +102,21 @@ namespace kr::sim {
                     valid = valid && house.reserved[ware] <= house.stock[ware];
                 }
                 valid = valid && (house.worker.empty() || (row != nullptr && row->worker.has_value()));
-                forEachPlanTile(
-                    terrain, types.types[house.type].plan, house.x, house.y,
-                    [&](std::int32_t x, std::int32_t y) { planned[terrain.tileIndex(x, y)] = 1; });
+                const std::uint8_t allowed = footprintLocks(house.buildState);
+                forEachPlanTile(terrain, types.types[house.type].plan, house.x, house.y,
+                                [&](std::int32_t x, std::int32_t y) {
+                                    std::uint8_t& tile = planned[terrain.tileIndex(x, y)];
+                                    tile = tile == 0 ? allowed : static_cast<std::uint8_t>(tile & allowed);
+                                    valid = valid && tile != 0;
+                                });
             });
+            // planned is 0 off every plan, else the locks allowed there; RoadWork and FieldWork are not
+            // checked here.
             const std::span<const std::uint8_t> locks = terrain.locks();
             for (std::size_t i = 0; valid && i < locks.size(); ++i) {
-                valid = (locks[i] == static_cast<std::uint8_t>(TileLock::House)) == (planned[i] != 0);
+                const std::uint8_t bit =
+                    locks[i] <= kTileLockMax ? lockBit(static_cast<TileLock>(locks[i])) : 0;
+                valid = planned[i] == 0 ? (bit & kFootprintLocks) == 0 : (bit & planned[i]) != 0;
             }
             return valid;
         }
@@ -613,8 +644,10 @@ namespace kr::sim {
 
     EntityId<House> World::houseAt(TilePos tile) const noexcept {
         EntityId<House> found;
-        // A House lock means exactly that a house's plan covers the tile (insertBuiltHouse).
-        if (!m_terrain.containsTile(tile.x, tile.y) || m_terrain.lockAt(tile.x, tile.y) != TileLock::House) {
+        // A Fenced, Digged or House lock means exactly that a house's plan covers the tile
+        // (housesMatchTerrain).
+        if (!m_terrain.containsTile(tile.x, tile.y) ||
+            (lockBit(m_terrain.lockAt(tile.x, tile.y)) & kFootprintLocks) == 0) {
             return found;
         }
         m_houses.forEachAlive([&](EntityId<House> id, const House& house) {

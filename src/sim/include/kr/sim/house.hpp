@@ -23,11 +23,16 @@ namespace kr::sim {
     // KaM Remake hstEmpty/Idle/Work (economy-g1-production.md H4): Work is the only state that smokes.
     enum class HouseWorkState : std::uint8_t { Empty, Idle, Work };
 
-    // A finished house (ADR-0007 point 2). `type` is the id of data::HouseTypeDefinition. (x, y) is KaM
-    // Remake's house position in 0-based tiles: plan tile [kHousePlanPositionRow][kHousePlanPositionColumn]
-    // (data/house_types.hpp); footprint and entrance follow from the type's plan. The economy fields follow
-    // economy-g1-production.md H1-H6; which ware a slot holds is the type's data (data::HouseEconomy inputs
-    // and outputs), so only the counts are state.
+    // A construction site's stage (ADR-0018 point 4, economy-g2-construction.md S1, S2): Fenced while its
+    // footprint is dug, Wood and Stone while it is built, Done for a finished house. The footprint's tile
+    // locks follow it: Fenced or Digged, Digged, then House.
+    enum class BuildState : std::uint8_t { Fenced, Wood, Stone, Done };
+
+    // A house or a construction site (ADR-0007 point 2, ADR-0018 point 4). `type` is the id of
+    // data::HouseTypeDefinition. (x, y) is KaM Remake's house position in 0-based tiles: plan tile
+    // [kHousePlanPositionRow][kHousePlanPositionColumn] (data/house_types.hpp); footprint and entrance follow
+    // from the type's plan. The economy fields follow economy-g1-production.md H1-H6; which ware a slot holds
+    // is the type's data (data::HouseEconomy inputs and outputs), so only the counts are state.
     struct House {
         std::uint8_t type = 0;
         std::uint8_t owner = 0; // player index, below kMaxPlayers
@@ -55,6 +60,11 @@ namespace kr::sim {
         std::uint32_t workAnimStart = 0;
         std::uint16_t unstaffedTicks = kHouseUnstaffedTicks; // ticks left to the next report (H5)
         bool exhausted = false;                              // "no trees" reported once (H6)
+        // Every creation path but a builder's site makes a finished house: Done with no progress (S1).
+        BuildState buildState = BuildState::Done;
+        std::int32_t progress = 0; // build progress, 50 per ware (S14)
+        // A road lay on the entrance tile before the dig put one there, so cancelling keeps it (S7, S11).
+        bool entranceHadRoad = false;
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -85,6 +95,11 @@ namespace kr::sim {
             ar.value(self.unstaffedTicks);
             ar.check(self.unstaffedTicks <= kHouseUnstaffedTicks);
             ar.value(self.exhausted);
+            ar.value(self.buildState);
+            ar.check(self.buildState <= BuildState::Done);
+            ar.value(self.progress);
+            ar.check(self.progress >= 0);
+            ar.value(self.entranceHadRoad);
         }
     };
 

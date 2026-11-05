@@ -130,6 +130,25 @@ TEST_CASE("computePassability: a house lock takes every flag", "[sim][passabilit
     CHECK(computePassability(grass, rules) == 0);
 }
 
+TEST_CASE("computePassability: a dug tile blocks like a house, fences and road or field work do not",
+          "[sim][passability]") {
+    using kr::sim::TileLock;
+    const auto rules = testRules();
+    auto road = uniform(TerrainKind::Grass);
+    road.overlay = kr::sim::TileOverlay::Road;
+    auto water = uniform(TerrainKind::Water);
+    for (const TileLock lock : {TileLock::Fenced, TileLock::RoadWork, TileLock::FieldWork}) {
+        road.lock = lock;
+        water.lock = lock;
+        CHECK(computePassability(road, rules) == (kWalkWolf | bits({Passability::WalkRoad})));
+        CHECK(computePassability(water, rules) == bits({Passability::Fish}));
+    }
+    road.lock = TileLock::Digged;
+    water.lock = TileLock::Digged;
+    CHECK(computePassability(road, rules) == 0);
+    CHECK(computePassability(water, rules) == 0);
+}
+
 TEST_CASE("Height threshold 25 compares exactly in both scales", "[sim][passability]") {
     // NW, NE, SE, SW. Terrain heights 41 and 42 go back to Remake 24 and 25.
     CHECK(kr::sim::heightAllowsWalking({0, 24, 24, 0}, HeightScale::Remake));
