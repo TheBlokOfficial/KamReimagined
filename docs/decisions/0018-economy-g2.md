@@ -57,10 +57,13 @@ behaviour spec; this ADR binds the internal choices that span modules and the sa
    ([ADR-0002](0002-simulation-core.md), ADR-0015 §6).
 9. **Flatten** (S8): integer, average of up to 12 vertices with half-even rounding as Delphi `Round`, recursion limit
    from the research, applied through the dirty rect.
-10. **Field registry** (F7): a sorted sparse map tile to `{kind, age}`, saved and hashed, the source of truth for "is a
-    field" in placement. Every writer also writes the crop object: mission import, F3/F4 completion; the road (P15) and
-    the house dig (S7) remove both. Load check: each entry has its crop object or the init-wine terrain. The double
-    source ends in G3.
+10. **Field registry** (F7): a sorted sparse map tile to `{kind, stage}`, saved and hashed, the source of truth for "is
+    a field" in placement. `stage` is the index in the field stage table of `map_objects.json`; growth age replaces or
+    joins it in G3. Every writer also writes the crop object: mission import, F3/F4 completion; the road (P15) and the
+    house dig (S7) remove both. Load check: sorted, stage in range, no entry under a Fenced, Digged or House lock, and
+    a Wine entry carries a wine-stage object. Corn has no object check: most corn stages have no object and the corn
+    tile lives only in the saved look. `TileSurroundings::cropField` is not fed from the registry yet (it would stop
+    wolves crossing fields; backlog). The double source ends in G3.
 11. **Delivery** (L1-L4): `Delivery` gets `EntityId<Unit> targetUnit` beside `target`, exactly one set. The builder's
     demand state lives in its `BuildTask`; logistics walks the hand's units in slot order filtered by a waiting
     `BuildTask`. Build demands have importance High4. Pair validity: for a site a `WalkRoad` area test between the

@@ -86,6 +86,15 @@ G5 distribution. The magnifier cursor ignores the build, road and delete cursor 
 **Carrier switching targets.** After repeated walk failures a carrier with a ware can switch between two targets
 forever, with a 5-tick `Rethink` pause each time. Not seen in game yet.
 
+**Wolves cross fields.** In Remake wolves (and crabs on sand) cannot walk on corn and wine tiles. Our sim leaves
+`TileSurroundings::cropField` unset, so they can. The field registry (ADR-0018 §10) can now feed it; `walk_connect`
+needs the same input, and the passability update must follow field changes once fields are built in game (G2-12).
+
+**Lock checks that block every lock.** Step-aside candidates (`unit_interaction.cpp`) and tree planting
+(`tree_growth.cpp`) treat any lock as blocked, so they also avoid Fenced, RoadWork and FieldWork tiles, which Remake
+allows for stepping aside (review S9, S22). `group_march.cpp` checks only `House`, so marching ignores sites. Check
+these once the locks have writers (G2-4, G2-7, G2-11, G2-12).
+
 ## Infrastructure and cleanup
 
 - Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.
