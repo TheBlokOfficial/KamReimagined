@@ -49,13 +49,17 @@ namespace kr::sim {
         std::array<std::uint16_t, kWareCount> reserved{};
         EntityId<Unit> worker{}; // empty: none; set from the reservation on (H3, H5)
         HouseWorkState workState = HouseWorkState::Empty;
+        // The tick count at which KaM Remake's WorkAnimStep was 0, so the step is tickCount() minus it: the
+        // insertion, then the tick before each house step's start, since the house adds 1 in that tick
+        // after its worker zeroes it; entering Idle keeps it (house-render.md §3.2). Never above the tick.
+        std::uint32_t workAnimStart = 0;
         std::uint16_t unstaffedTicks = kHouseUnstaffedTicks; // ticks left to the next report (H5)
         bool exhausted = false;                              // "no trees" reported once (H6)
 
         friend bool operator==(const House&, const House&) = default;
 
-        // Archive description (core/archive.hpp). Type, owner, tile locks, slots, stock, reservations and
-        // worker are checked by World.
+        // Archive description (core/archive.hpp). Type, owner, tile locks, slots, stock, reservations,
+        // worker and workAnimStart are checked by World.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.type);
             ar.value(self.owner);
@@ -77,6 +81,7 @@ namespace kr::sim {
             EntityId<Unit>::visit(ar, self.worker);
             ar.value(self.workState);
             ar.check(self.workState <= HouseWorkState::Work);
+            ar.value(self.workAnimStart);
             ar.value(self.unstaffedTicks);
             ar.check(self.unstaffedTicks <= kHouseUnstaffedTicks);
             ar.value(self.exhausted);

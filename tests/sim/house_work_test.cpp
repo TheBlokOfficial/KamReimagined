@@ -5,6 +5,7 @@
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/data/work_plans.hpp>
+#include <kr/sim/house_animation.hpp>
 #include <kr/sim/world.hpp>
 #include <kr/sim/world_save.hpp>
 
@@ -13,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <variant>
 
@@ -154,6 +156,33 @@ TEST_CASE("A sawmill turns a trunk into 2 timber 306 ticks after the start, then
     world.tick();
     CHECK(house.workState == HouseWorkState::Work);
     CHECK(house.wareIn[0] == 0);
+}
+
+TEST_CASE("Each house step restarts the work animation and Idle keeps counting (house-render 3.2)",
+          "[sim][economy]") {
+    using kr::data::HouseAction;
+    using kr::sim::HouseAnimation;
+    World world = makeWorld();
+    const EntityId<House> id = staffedSawmill(world, 1);
+    const House& house = *world.houses().get(id);
+
+    // KaM Remake WorkAnimStep: zeroed by the step's start, then 1 more in the same tick.
+    world.tick();
+    CHECK(kr::sim::houseAnimation(world, house) ==
+          HouseAnimation{HouseWorkState::Work, HouseAction::Work1, 1});
+    // Work1's wait is T0-1 = 29 ticks (E4 §1).
+    run(world, 28);
+    CHECK(kr::sim::houseAnimation(world, house) ==
+          HouseAnimation{HouseWorkState::Work, HouseAction::Work1, 29});
+    world.tick();
+    CHECK(kr::sim::houseAnimation(world, house) ==
+          HouseAnimation{HouseWorkState::Work, HouseAction::Work2, 1});
+    // Work2 waits 250-2, Work5 starts and waits 30-2, then the 1-tick wait still shows Work5.
+    run(world, 248 + 28);
+    CHECK(kr::sim::houseAnimation(world, house) ==
+          HouseAnimation{HouseWorkState::Work, HouseAction::Work5, 29});
+    world.tick();
+    CHECK(kr::sim::houseAnimation(world, house) == HouseAnimation{HouseWorkState::Idle, std::nullopt, 30});
 }
 
 TEST_CASE("A save mid-cycle continues as the uninterrupted run (C2)", "[sim][economy][save]") {

@@ -2,6 +2,7 @@
 
 #include <kr/core/isqrt.hpp>
 #include <kr/core/random.hpp>
+#include <kr/sim/house_animation.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
@@ -9,11 +10,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <variant>
 #include <vector>
 
 // A worker's indoor production cycle (economy-g1-production.md C1, C2, C6; economy-work-task.md E4 §1-2)
-// and a woodcutter's field-work plan (T1-T4; economy-trees.md §1).
+// and a woodcutter's field-work plan (T1-T4; economy-trees.md §1), and the work animation they show
+// (house-render.md §3.2).
 
 namespace kr::sim {
 
@@ -299,11 +302,16 @@ namespace kr::sim {
             }
             updateInputDemand(house);
             house.workState = HouseWorkState::Work;
+            // Every house step restarts the work animation, even after a step of the same action, and its
+            // repeats do not (KaM Remake SubActionWork, once per step); the house adds this tick's 1 after
+            // the worker's zero.
+            house.workAnimStart = m_tick - 1;
             *task = WorkTask{.phase = WorkPhase::Work, .step = 0, .ticksLeft = stepWait(economy, 0)};
             return;
         }
         ++task->step;
         if (task->step < economy.houseSteps.size()) {
+            house.workAnimStart = m_tick - 1;
             task->ticksLeft = stepWait(economy, task->step);
             return;
         }
@@ -485,6 +493,22 @@ namespace kr::sim {
                 WorkTask{.ticksLeft = static_cast<std::uint32_t>(std::max(economy.workerRest * 10 - 1, 1))};
             return;
         }
+    }
+
+    HouseAnimation houseAnimation(const World& world, const House& house) noexcept {
+        HouseAnimation animation{
+            .state = house.workState, .work = std::nullopt, .step = world.tickCount() - house.workAnimStart};
+        const Unit* worker = world.units().get(house.worker);
+        if (house.workState != HouseWorkState::Work || worker == nullptr) {
+            return animation;
+        }
+        const auto* task = std::get_if<WorkTask>(&worker->task);
+        const std::vector<data::WorkHouseStep>& steps = world.houseEconomy()[house.type].houseSteps;
+        // KaM Remake keeps the last step's WorkN until the house goes Idle.
+        if (task != nullptr && task->phase == WorkPhase::Work && !steps.empty()) {
+            animation.work = steps[std::min<std::size_t>(task->step, steps.size() - 1)].action;
+        }
+        return animation;
     }
 
 }
