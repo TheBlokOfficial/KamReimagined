@@ -19,18 +19,19 @@ Etap G2 (budowa) ma gotowy projekt (sesja 65): notatki [symulacji](design/econom
 i [menu oraz renderu](design/economy-g2-build-ui.md) po przeglądach oraz [ADR-0018](decisions/0018-economy-g2.md);
 przebieg w [notatce sesji](sessions/2026-11-05-economy-g2-design.md).
 Robotnicy biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym
-ticku (#35). Implementacja trwa (sesja 66, [notatka](sessions/2026-11-05-economy-g2-impl-1.md)): G2-1 i G2-2 są
-gotowe, następny jest G2-3a. Przed każdym wycinkiem `sim` idzie tani wycinek mapujący. Na właściciela czeka później
+ticku (#35). Implementacja trwa (sesja 67, [notatka](sessions/2026-11-05-economy-g2-impl-2.md)): G2-1 do G2-3b są
+gotowe, czyli flaga terenu „Roadable”, zapytanie o postawienie domu, drogi i pola oraz reguła kopalń. Następny jest
+G2-4, którego mapowanie kodu już jest. Przed każdym wycinkiem `sim` idzie tani wycinek mapujący. Na właściciela czeka później
 ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu i animacje robotnika.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
 | G2-1 | Dane: `maxBuilders` i `releasedBy` w `houses.json`, typ robotnika, wspólny helper obrysu domu | data | ~120 | ✓ |
 | G2-2 | Blokady kafli Fenced/Digged/RoadWork/FieldWork, przechodniość, niezmiennik wczytania, stan placu w `House`, rejestr pól | sim, game | ~250 | ✓ |
-| G2-3a | Flaga „Roadable” terenu: rodzaje terenu, bit nadpisania kafla, ścisłe weto, import misji | data, sim, game | ~60 | · |
-| G2-3 | Zapytanie o postawienie: predykat budowy, reguły drogi i pola, znaczniki, `planAt`/`houseAt`, szwy na plany i blokady ręki | sim | ~250 | · |
-| G2-3b | Reguła kopalń: statyczne dane rudy z importu, znacznik kopalni | sim, game | ~100 | · |
-| G2-4 | Plany domów i pól w pulach z indeksem, komendy z kodekiem i sprawdzeniem właściciela, zapis | sim | ~280 | · |
+| G2-3a | Flaga „Roadable” terenu: rodzaje terenu, bit nadpisania kafla, ścisłe weto, import misji | data, sim, game | ~60 | ✓ |
+| G2-3 | Zapytanie o postawienie: predykat budowy, reguły drogi i pola, znaczniki, `planAt`/`houseAt`, szwy na plany i blokady ręki | sim | ~250 | ✓ |
+| G2-3b | Reguła kopalń: statyczne dane rudy z importu, znacznik kopalni | sim, game | ~100 | ✓ |
+| G2-4 | Plany domów i pól w pulach z indeksem, komendy z kodekiem i sprawdzeniem właściciela, zapis | sim | ~280 | ▶ |
 | G2-5 | Blokady domów gracza i odblokowania, komendy misji block/release | sim, game | ~180 | · |
 | G2-6 | Przydział robotników: koszt, dwie strategie, kolejność #34, takt #35, szkielet `BuildTask` | sim | ~250 | · |
 | G2-7 | Kopanie placu: kolejność kafli, spłaszczanie, droga pod wejściem, zejście, śmierć robotnika | sim | ~280 | · |
