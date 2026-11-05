@@ -14,13 +14,16 @@ Wycinki piszą tylko testy krytyczne (dane, zapis, determinizm); testy logiki z 
 przeglądowej, a pętlę drwal → tartak → magazyn właściciel sprawdza w grze po wycinku G1-10. Research etapu G2 rusza,
 gdy G1 będzie w implementacji. Funkcje spoza oryginału, które wyszły przy G1 (tryby drwala, „zabierz”, flagi
 magazynu), czekają na późniejszą decyzję właściciela i są opisane w [kierunkach produktu](design/product-directions.md).
-Stan po [sesji 62](sessions/2026-11-05-economy-g1-impl-6.md): tragarze są skończeni. Niosą widoczny towar. Przy
-odbiorze sprawdzają, czy nie ma lepszego celu. Po zniszczeniu celu szukają nowego (inny popyt, potem magazyn). Po
-oddaniu biorą zlecenie z domu, w którym stoją. Bez zlecenia czekają przy drzwiach w pętli `Stay(60)` z myślą `?`,
-której jeszcze nie widać. Dwa scenariusze na prawdziwych danych pokazują pętlę magazyn → tartak → magazyn: pierwszy
-pień dociera w ticku 134, pierwsze deski w ticku 594. Scenariusze mają teraz słówko `roads`. Na właściciela czeka
-ocena w grze całej pętli drwal → magazyn → tartak → magazyn, z niesionym towarem, oraz rzeczy z sesji 60–61 (drzwi,
-ręce, upadek drzewa, panel domu i magazynu). Został dym z komina (G1-10c), a po nim decyzja o zamknięciu G1.
+Stan po [sesji 63](sessions/2026-11-05-economy-g1-impl-7.md): kolejka G1 jest pusta. Dom pokazuje teraz pracę jak
+w Remake'u: w tartaku widać cieślę przy pile (animacje Work1–5 z `houses.dat`), w spoczynku animację Idle, przy pracy
+dym, a w domu stosy towarów na wejściu i wyjściu (do 5 sztuk). Najechanie na własny dom daje kursor-lupę. Panel domu ma
+poprawiony układ: siatka magazynu nie zasłania już nazwy, flagi i paska życia, tytuł stoi niżej, a logo domu to jego
+własna ikona. Sieci dróg liczą się teraz po 4 sąsiadach, jak w Remake'u: drogi stykające się tylko rogiem nie są
+połączone. Wcześniej (sesja 62) skończyli się tragarze z niesionym towarem i pętlą magazyn → tartak → magazyn
+(pierwszy pień w ticku 134, pierwsze deski w 594). Na właściciela czeka ocena w grze całej pętli drwal → magazyn →
+tartak → magazyn razem z animacjami domów, kursorem i panelem oraz rzeczami z sesji 60–61 (drzwi, ręce, upadek
+drzewa), a po niej decyzja o zamknięciu G1. Brakujące przyciski panelu (tryb dostaw, naprawa) i myśli `?` nad
+jednostkami należą do G2, G4 i G5.
 
 | Wycinek | Cel | Główne pliki | Linie | |
 |---|---|---|---|---|
@@ -45,10 +48,10 @@ ręce, upadek drzewa, panel domu i magazynu). Został dym z komina (G1-10c), a p
 | G1-9b | Dostawa: lepszy cel, porzucenie, zlecenie z miejsca, nowy cel przy zniszczeniu, `Stay(60)` i myśl `?`, scenariusz pętli | `sim/deliver`, `sim/delivery_target` | — | ✓ |
 | G1-10a | Panel domu (ikona pracownika, wiersze towarów) i panel magazynu (siatka 28) | `ui/house_panel`, `game` | — | ✓ |
 | G1-10b | Render: warstwa ręki cywili według fazy, pełna praca drwala przy drzewie, upadek drzewa | `game`, `render`, `sim/snapshot` | — | ✓ |
-| G1-10c | Render: dym z komina pracującego domu (bez researchu) | `game`, `render` | ~80 | ▶ |
-
-Spójność sieci dróg liczymy po 8 sąsiadach, a Remake po 4 (dwie drogi
-stykające się rogiem to u niego osobne sieci; niesprawdzone w grze) — do decyzji, gdy pętla ruszy w grze.
+| G1-10c | Animacje domu: Work1–5, Idle i dym według stanu pracy, licznik animacji w zapisie (v31), stosy towarów | `sim/house_work`, `render`, `game` | — | ✓ |
+| G1-10d | Kursor-lupa nad własnym domem | `game` | — | ✓ |
+| G1-10e | Układ panelu domu: siatka magazynu, tytuł, logo z `guiIcon` w `houses.json` | `ui/house_panel`, `data` | — | ✓ |
+| G1-3b | Sieci dróg po 4 sąsiadach (`wcRoad`) | `sim/walk_connect` | — | ✓ |
 
 | Etap | Zakres | Research | |
 |---|---|---|---|

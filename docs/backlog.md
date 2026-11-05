@@ -74,6 +74,18 @@ seems to continue the walk's frame counter (unverified inference in
 [economy-woodcutter-render.md](research/kam-remake/economy-woodcutter-render.md)). Fall frame counts of the pine
 rows 9–13 are not checked against `mapelem.dat`.
 
+**Workshop output shelves.** The house draws every output slot as one pile of `supplyOut[slot][min(n, 5)]`. The
+weapon and armor smithies and workshops show their outputs on 5 shelf places instead
+([sprites-houses.md](research/kam-remake/sprites-houses.md) §4, rule summarised only). Needed with those houses in G3.
+
+**House panel leftovers.** The panel has no delivery-mode or repair button, no closed triangle, no hungry-worker,
+under-construction or demolish states and no woodcutter page
+([economy-house-panel-layout.md](research/kam-remake/economy-house-panel-layout.md)). They need G2 construction and
+G5 distribution. The magnifier cursor ignores the build, road and delete cursor modes, for units and houses alike.
+
+**Carrier switching targets.** After repeated walk failures a carrier with a ware can switch between two targets
+forever, with a 5-tick `Rethink` pause each time. Not seen in game yet.
+
 ## Infrastructure and cleanup
 
 - Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.
