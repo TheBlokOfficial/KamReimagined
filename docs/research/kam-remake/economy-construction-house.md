@@ -78,3 +78,23 @@ States: `NoGlyph` (fenced, digging) -> `Wood` -> `Stone` -> `Done` (`KM_Defaults
 3. Units standing on the footprint when the worker digs (1.10): placement research (`house-placement.md`) and unit-pushing rules, not covered by this slice.
 4. Completion message/sound and resident-worker request at completion (2.14): not located in the files read; needs a GUI/sound grep if G2 needs them.
 5. Delivery interplay: the delivery task depends on build-task phase 1 (`UT:865` comment); see `economy-delivery-task.md`.
+
+## 4. Hit spots, units on the site, walk targets
+
+Extra sources: `KU` = `src/units/KM_Units.pas`, `KH` = `src/houses/KM_Houses.pas`, `KD` = `src/common/KM_Defaults.pas`. Changelog top section: no entry on any of this.
+
+| # | Finding | Tag | Source |
+|---|---|---|---|
+| 4.1 | Hit-spot list = 4-neighbour (no diagonals) cells just outside the footprint (`BuildArea` cells), one candidate per footprint edge: above (builder faces S), below (N), right (W), left (E). Corners/concave notches can yield the same cell twice with different directions (no dedup). Ring outside the footprint, not inside it | Observable | `KH:1076-1106` |
+| 4.2 | Cell kept only if it has the builder's passability (`DesiredPassability`, so road/walk-only terrain rules; blocked terrain next to the house drops the spot). Built once when the task is created and reused for the whole task | Observable | `KH:1082-1087`, `UT:792-793`, `UT:924-925` |
+| 4.3 | Pick (task phase 0, again after every 5 hits): filter list to cells that are not the builder's current cell and are reachable (`CanWalkTo`); then ONE `KaMRandom(count)` over the filtered list (duplicates from 4.1 weight that cell double). Facing taken from the picked entry | Observable (spot spread), Internal (RNG call) | `KU:997-1017`, `UT:858-862`, `UT:868` |
+| 4.4 | Empty filtered list: no RNG call, task ends (`trTaskDone`), builder goes idle and re-bids for a job. No retry timer | Observable | `KU:1014`, `UT:858-864` |
+| 4.5 | Other builders' spots are not reserved; two builders may pick the same cell (they then push each other via normal walking rules) | Internal (inference: no exclusion code in the list or pick) | `KU:1006-1012` |
+| 4.6 | Repair uses the same list, pick and facing (phase 0 identical) | Observable | `UT:984`, `UT:924-925` |
+| 4.7 | Tile locks: `tlFenced` (while NoGlyph, before/while digging) stays walkable for everyone; `tlDigged` is impassable for everyone except builders in the digging task (`tpWorker`, active from task phase 2 = whole dig and walk-out); `tlHouse` blocks all | Observable | `KD:797-809`, `KU:2030-2034`, `UT:661-666`, `UT:741` |
+| 4.8 | Units on the site: the dig task has no code that moves them. Source comment says the digging builder "will push out any unit on his way"; pushing happens through normal walk interaction (`GetOutOfTheWay`, which only picks tiles with lock none/fenced). What happens to a bystander left standing on a freshly `tlDigged` tile is not verified (no handling found in the task or `SetTileLock`) | Internal; observable effect unverified | `KD:800-802`, `UT:741`, `RT:2173-2187` |
+| 4.9 | Walk-away step (phase 7): `GetOutOfTheWay(builder, pusher none, tpWalk)` scores the 8 neighbour tiles (lock none/fenced, walkable, diagonal-legal, not nearer to enemy towers): +40 if no unit on it, +1 if a pushable unit, -0.3 x jam meter, +2 x `KaMRandom` (one RNG call per candidate). Highest wins, i.e. a random free neighbour. If none or it equals the current tile, walks to the tile below the entrance | Observable (random free neighbour, fallback below entrance), Internal (weights) | `UT:747-756`, `RT:3963-4043` |
+| 4.10 | Walk targets: site plan job = house entrance tile (`X + EntranceOffsetX`, `Y`) before anything exists; digging cells = each footprint cell in turn; build/repair job = a hit spot from 4.3 (not the entrance or tile below it). Tile below entrance is only used for job assignment/reachability checks (see 2.10) and the 4.9 fallback | Observable | `UT:654-658`, `UT:702`, `UT:719`, `UT:861`, `UT:752` |
+| 4.11 | Roads: no road requirement. Builder passability is from unit data (`DesiredPassability`); the build walk is ordinary pathing, not restricted to roads. Whether it prefers roads is a pathfinder-cost matter, not read here | Internal (unverified preference) | `UT:793`, `KU:2019-2021` |
+
+**Design note.** Keep: ring-outside 4-neighbour spots, random spot per 5 hits, facing toward the house, random free neighbour on dig exit. A replacement may dedup corner duplicates (changes spot odds slightly; propose in deviations.md if wanted).

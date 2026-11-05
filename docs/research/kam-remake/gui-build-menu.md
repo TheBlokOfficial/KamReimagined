@@ -117,5 +117,52 @@ Erase checks houses first, then house plan, then field plan on the same tile. Ex
 - Exact TB_PAD/TB_WIDTH values are in `gui-gameplay-layout.md`.
 - Whether Esc with an active build mode but with the tab hidden can happen (not seen).
 - Right click in the world with Build open both leaves the tab and issues normal right-click orders (IGP:4050-4064): keep?
+
+## 4. House icons and house panel for G2
+
+Abbreviations: RH = `src/res/KM_ResHouses.pas`, GH = `src/gui/pages_game/KM_GUIGameHouse.pas`, IGP as above. No Changelog.txt entry in lines 17-60 touches these.
+
+**Icon ids** (Observable ids, **Internal** source). Both come from the code table `HOUSE_DAT_X` (`BuildIcon`, `TabletSpriteId`; RH:223-224, 234-554), read via `GUIIcon` (RH:617-620) and `TabletIcon` (RH:729-732). Both are GUI.rxx sprites. **Tablet = GUIIcon - 50 for all 29 houses** (verified against RH:238-547; full 29-row table with KaM ids and snow ids: `sprites-houses.md:81-112`).
+
+| Houses (our `houses.json` order, id 0..28) | GUIIcon | TabletIcon |
+|---|---|---|
+| sawmill, iron_smithy, weapon_smithy, coal_mine, iron_mine, gold_mine, fisherman, bakery, farm, woodcutter, armor_smithy, store, stables, school, quarry, metallurgist, swine_farm, watch_tower, town_hall, weapon_workshop, armor_workshop, barracks, mill, siege_workshop, butchers, tannery (ids 0..25) | 301..326 in that order (id + 301) | 251..276 (id + 251) |
+| inn (27 in Remake dat index; json id 26) | 328 | 278 |
+| vineyard | 329 | 279 |
+| marketplace (json id 28; hardcoded outside the dat slots, KaM id 30) | 327 | 277 |
+
+Remake dat index 26 is an empty slot (`htNone`), so in Remake enum order market comes last. `ReleasedBy`/`UnlockedByHouse` is in the same record (RH:707), already in `economy-house-data.md` §3, not repeated.
+
+**Our data** (Q3): `guiIcon` is already in `assets_src/houses/houses.json` for all 29 houses (values 301..329, equal to the table above; checked all 29 lines), read in `src/data/src/house_types.cpp:230-237`, field `HouseType::guiIcon` (`house_types.hpp:75`), used by `src/game/src/house_panel.cpp:55` as `logoIcon`. **Tablet ids are not in our data** (no `tablet` match in `src/`, `assets_src/houses`); add as `guiIcon - 50` or a `tabletIcon` field. Grep for `demolish`/`repair` in `src/data`, `src/game`: no hits (no panel buttons yet).
+
+**Demolish** (Observable). There is **no demolish button on the house panel**. The path is Build tab Erase button (sprite 340, 148,80; section 1) then click on a house (IGP:4014-4047): selects the house, opens its panel in "ask demolish" mode (GH:567-633) with a click sound; Ctrl+Shift click demolishes at once. Only objects that are houses (`HousesHitTest`) are asked about; house plans are removed instantly (IGP:4036-4041). A site that already exists as a house object (builder started) takes the confirmation like a finished house (same branch; `IsComplete` is not checked there).
+
+Confirmation page (GH:182, 219-226, 618-633; panel origin x = TB_PAD 9, y 44, width TB_WIDTH 180; coordinates inside the panel):
+
+| Element | Pos / size | Content |
+|---|---|---|
+| Label | 0,130 / 180 wide, wrap, grey font, centred | TX_HOUSE_DEMOLISH 143 "Do you really want to\|demolish this building?" |
+| Yes button (`bsGame`, text) | 0,185 / 180x30 | TX_HOUSE_DEMOLISH_YES 142 "Destroy"; hint 144 "Destroy selected building" |
+| No button | 0,220 / 180x30 | TX_HOUSE_DEMOLISH_NO 135 "Cancel"; hint = same 135 |
+| Still shown | | header (flag 1159 rxHouses at 0,17; name label outline font; logo GUIIcon at 90,41; health bar 120,50 55x15), worker image; all else hidden |
+
+No sprites on Yes/No, text only. Yes sends `gicBuildRemoveHouse` at the house position, clears selection (GH:997-1011). Both buttons then return to the Build tab (IGP:1569-1574); Shift held on click re-enters Erase mode.
+
+**Repair toggle** (Observable; GH:190-192, 670-672, 1014-1020). Button 30x30 at 30,42 (right of delivery-mode button 0,42, sprite 37), bsGame, rxGui sprite **39 when `BuildingRepair` on, 40 when off**; hint TX_HOUSE_TOGGLE_REPAIR_HINT 155 "Switch on/off house repair". Shown only for a completed house; command `gicHouseRepairToggle`. Not part of the site panel.
+
+**Panel of a site (house not complete)** (Observable; GH:635-654, 210-217):
+
+| Element | Pos | Content |
+|---|---|---|
+| Header | as above | flag, name (outline), logo GUIIcon at 90,41, health bar 120,50 (`GetHealth` = progress - damage, caption "hp/MaxHealth") |
+| Label | 0,110 centred | TX_HOUSE_UNDER_CONSTRUCTION 141 "House under\|construction" |
+| Timber icon + label | icon 40,170 40x40 sprite 655; text 60,210 | "delivered / WoodCost" |
+| Stone icon + label | icon 100,170 40x40 sprite 654; text 120,210 | "delivered / StoneCost" |
+| Worker image | 60,41 | shown only if house can have a worker; no worker button |
+| Hidden | | repair, delivery mode, worker button, ware rows, demolish items (unless ask mode) |
+
+Delivered counts (`KM_Houses.pas:1197-1215`): wood = full cost once stone phase started, else `supplyWood + ceil(progress/50)`; stone = 0 in wood phase until supply arrives (`supplyStone`), in stone phase `supplyStone + ceil(progress/50) - WoodCost`. Counts include delivered-but-not-yet-built material. There is no progress bar beyond the health bar; the world sprite shows build stages.
+
+**Not verified:** hint text for the logo click (TX_HOUSE_LOGO_HINT 1185 "Go to selected house", GH:207) is given only for completeness; whether a site is a house object before the first builder arrives (affects when Erase asks vs removes a plan) was not traced.
 - Default hotkeys QWER only confirmed from the changelog, not from the key table.
 - Built (non-plan) road erase: what the erase mode does on a completed road tile was not traced.

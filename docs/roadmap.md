@@ -15,11 +15,35 @@ tych notatek powstaną w sesji przeglądowej. Rzeczy, które G1 świadomie zosta
 myśli `?` nad jednostkami), czekają w backlogu na G2–G5. Funkcje spoza oryginału, które wyszły przy G1 (tryby drwala,
 „zabierz”, flagi magazynu), czekają na decyzję właściciela w [kierunkach produktu](design/product-directions.md).
 
-Etap G2 (budowa) jest otwarty (sesja 64). Research jest gotowy: sześć raportów o przydziale robotników, budowie
-drogi, pola i domu, warunkach postawienia, menu budowy i rysowaniu budowy, plus mapa obecnego kodu. Następny krok to
-dwie notatki projektowe G2 (symulacja oraz menu i render), ich przegląd, ADR i lista wycinków, według
-[notatki sesji](sessions/2026-11-05-economy-g2-research.md). Właściciel rozstrzygnął pytania researchu: robotnicy
-biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym ticku (#35).
+Etap G2 (budowa) ma gotowy projekt (sesja 65): notatki [symulacji](design/economy-g2-construction.md)
+i [menu oraz renderu](design/economy-g2-build-ui.md) po przeglądach oraz [ADR-0018](decisions/0018-economy-g2.md);
+przebieg w [notatce sesji](sessions/2026-11-05-economy-g2-design.md).
+Robotnicy biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym
+ticku (#35). Następny krok to implementacja według kolejki niżej, od G2-1; przed każdym wycinkiem `sim` idzie tani
+wycinek mapujący. Na właściciela czeka później ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu
+i animacje robotnika.
+
+| Wycinek | Cel | Moduły | Linie | |
+|---|---|---|---|---|
+| G2-1 | Dane: `maxBuilders` i `releasedBy` w `houses.json`, typ robotnika, wspólny helper obrysu domu | data | ~120 | · |
+| G2-2 | Blokady kafli Fenced/Digged/RoadWork/FieldWork, przechodniość, niezmiennik wczytania, indeks kafel → dom, rejestr pól | sim | ~250 | · |
+| G2-3 | Zapytanie o postawienie: predykat budowy, reguły drogi i pola, znaczniki, `planAt`/`houseAt` | sim | ~250 | · |
+| G2-4 | Plany domów i pól w pulach z indeksem, komendy z kodekiem i sprawdzeniem właściciela, zapis | sim | ~280 | · |
+| G2-5 | Blokady domów gracza i odblokowania, komendy misji block/release | sim, game | ~180 | · |
+| G2-6 | Przydział robotników: koszt, dwie strategie, kolejność #34, takt #35, szkielet `BuildTask` | sim | ~250 | · |
+| G2-7 | Kopanie placu: kolejność kafli, spłaszczanie, droga pod wejściem, zejście, śmierć robotnika | sim | ~280 | · |
+| G2-8 | Logistyka budowy: popyt High4, `targetUnit`, tragarz do placu i do robotnika | sim | ~220 | · |
+| G2-9 | Budowa domu: miejsca uderzeń, postęp, drewno → kamień, ukończenie, zniszczenie placu, HP | sim | ~280 | · |
+| G2-10 | Naprawa: flaga, `SetRepair`, prace naprawcze | sim | ~120 | · |
+| G2-11 | Budowa drogi | sim | ~200 | · |
+| G2-12 | Pole i winnica | sim | ~220 | · |
+| G2-13 | Misja: pola z misji w rejestrze, spłaszczenie pod domami z misji, jeśli go brak (X7) | game, sim | ~120 | · |
+| G2-14 | Słownik scenariuszy budowy i scenariusz mierzący ticki uderzenia | sim, tests | ~200 | · |
+| G2-15 | Zakładka budowy: panel, stan zakładki, tryby, skróty Q W E R | ui, game | ~280 | · |
+| G2-16 | Kursor: znaczniki, malowanie przeciąganiem, gumka z potwierdzeniem | game, render | ~250 | · |
+| G2-17 | Render planów: liny, tabliczki, znaczniki pól, płotki | render, game | ~220 | · |
+| G2-18 | Render budowy: maska odsłaniania, towary na placu, test maski | data, render | ~250 | · |
+| G2-19 | Panel domu: strona placu, przycisk naprawy, potwierdzenie burzenia | ui, game | ~200 | · |
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
