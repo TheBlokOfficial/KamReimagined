@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "Three serfs run the whole carrier loop: trunks go from a store (six trunks) to a sawmill with its carpenter along a road of seven tiles, planks (timber) go back to the store. Ticks are ours (ADR-0017): first trunk handed over at 134, first plank in the store at 594, deadlines +20 %. It exists mainly for the replay and save/load checks over the full loop.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 6 } },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [
+    { "id": "serf1", "type": "serf", "owner": 0, "at": [5, 11] },
+    { "id": "serf2", "type": "serf", "owner": 0, "at": [6, 11] },
+    { "id": "serf3", "type": "serf", "owner": 0, "at": [7, 11] },
+    { "id": "carpenter", "type": "carpenter", "owner": 0, "at": [10, 12] }
+  ],
+  "expect": [
+    { "by": 161, "house": "mill", "inputMin": { "trunk": 1 } },
+    { "by": 713, "house": "store", "outputMin": { "timber": 1 } }
+  ]
+}
+
