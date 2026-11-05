@@ -76,3 +76,9 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [game-speed.md](game-speed.md) | Prędkość gry (F5-F8 = x1/x3/x6/x10): konfiguracja, interwał tiku 100 ms, nadrabianie opóźnienia (do 101 tików na wywołanie), wskaźnik w UI, pauza, MP/powtórka, zapis, tryby "jak najszybciej" |
 | [economy-house-panel-layout.md](economy-house-panel-layout.md) | Panel domu (G1-10a): nagłówek, wiersze wejść i wyjść towarów (pozycje, ikony, liczba jako ikony), panel magazynu (siatka 5 x 6, "-" i "10k"), stany i odświeżanie co 100 ms |
 | [economy-store.md](economy-store.md) | Magazyn (E18): liczniki bez limitu, flagi „nie przyjmuj/nie wydawaj”, zniszczenie, wiele magazynów |
+| [economy-construction-assign.md](economy-construction-assign.md) | Budowa (E12, EN): listy zadań budowy i ich cykl życia, przydział robotników (koszt, limity, kolejność), takt przydziału |
+| [economy-construction-road-field.md](economy-construction-road-field.md) | Budowa (E13, EN): droga, pole i winnica — fazy, ticki, animacje, zużycie towaru, przerwania |
+| [economy-construction-house.md](economy-construction-house.md) | Budowa (E14, EN): przygotowanie placu, postęp drewno→kamień, robotnicy na budowie, ukończenie, naprawa |
+| [economy-construction-placement.md](economy-construction-placement.md) | Budowa (E15, EN): warunki planu domu, drogi i pola, znaczniki, usuwanie planów, blokady domów |
+| [gui-build-menu.md](gui-build-menu.md) | Menu budowy (EN): układ zakładki, tryby kursora (droga, pole, winnica, dom, usuwanie), przeciąganie, dźwięki, komendy |
+| [construction-render.md](construction-render.md) | Rysowanie budowy (EN): podgląd pod kursorem, plany i płotki, dom w budowie (maski drewna i kamienia), animacje robotnika |

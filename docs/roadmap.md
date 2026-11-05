@@ -15,12 +15,16 @@ tych notatek powstaną w sesji przeglądowej. Rzeczy, które G1 świadomie zosta
 myśli `?` nad jednostkami), czekają w backlogu na G2–G5. Funkcje spoza oryginału, które wyszły przy G1 (tryby drwala,
 „zabierz”, flagi magazynu), czekają na decyzję właściciela w [kierunkach produktu](design/product-directions.md).
 
-Następny krok to research etapu G2 (budowa), gdy właściciel go otworzy.
+Etap G2 (budowa) jest otwarty (sesja 64). Research jest gotowy: sześć raportów o przydziale robotników, budowie
+drogi, pola i domu, warunkach postawienia, menu budowy i rysowaniu budowy, plus mapa obecnego kodu. Następny krok to
+dwie notatki projektowe G2 (symulacja oraz menu i render), ich przegląd, ADR i lista wycinków. Na właściciela czekają
+cztery pytania z [notatki sesji](sessions/2026-11-05-economy-g2-research.md) (kolejność napraw, takt przydziału
+robotników, rozkopany kafel po śmierci robotnika, prawy klik przy otwartym menu budowy).
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
 | G1 | Towary, dom z wejściami i wyjściami, pracownik, drwal i tartak, drzewa, tragarze, magazyn, drogi cywilów, minimalny panel domu | E1–E11, E17, E18 | ✓ |
-| G2 | Budowa: plan domu, robotnicy, plac budowy, drogi i pola, menu budowy | E12–E15 | · |
+| G2 | Budowa: plan domu, robotnicy, plac budowy, drogi i pola, menu budowy | E12–E15 | ▶ |
 | G3 | Pozostałe łańcuchy produkcji | E16, E23 | · |
 | G4 | Ludzie: szkoła, głód, karczma, myśli | E19–E21 | · |
 | G5 | Rynek, dystrybucja, statystyki, pełny panel domu | E22, E24, E25 | · |
