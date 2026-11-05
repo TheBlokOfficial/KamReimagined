@@ -52,6 +52,7 @@ namespace kr::game {
         }
         ui::HousePanelModel model;
         model.name = texts.text(types[placed->type].scriptId);
+        model.logoIcon = types[placed->type].guiIcon;
         model.teamColor = teamColor;
         model.ownerName = handOwnerName(placed->owner, localHand, texts);
         const std::int32_t max = placed->type < maxHealth.size() ? maxHealth[placed->type] : 0;

@@ -227,12 +227,14 @@ namespace kr::data {
             std::string_view key;
             if (!expectObject(entry, "a house type", error) ||
                 !checkKeys(entry,
-                           {"id", "key", "scriptId", "plan", "mine", "hiddenActions", "woodCost", "stoneCost",
-                            "inputs", "outputs", "worker", "workerPost", "accepts", "overrides"},
+                           {"id", "key", "scriptId", "guiIcon", "plan", "mine", "hiddenActions", "woodCost",
+                            "stoneCost", "inputs", "outputs", "worker", "workerPost", "accepts", "overrides"},
                            error) ||
                 !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readIntegerMember(entry, "scriptId", type.scriptId, error, std::uint8_t{0},
                                    static_cast<std::uint8_t>(kHouseScriptIdCount - 1)) ||
+                (entry.find("guiIcon").valid() &&
+                 !readIntegerMember(entry, "guiIcon", type.guiIcon, error, std::uint16_t{1})) ||
                 !readPlan(entry, type.plan, error) || !readMine(entry, type.mine, error) ||
                 !readHiddenActions(entry, type.hiddenActions, error) || !readCost(entry, type.cost, error) ||
                 !readWareKeys(entry, "inputs", type.inputs, error) ||

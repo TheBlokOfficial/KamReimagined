@@ -18,7 +18,6 @@ namespace kr::ui {
         // economy-house-panel-layout.md 1-2; y below is that of Panel_House_Common (76) plus the offset.
         constexpr Box kWorkerBox{60, 42, 30, 30};
         constexpr Box kLogoBox{90, 41, 32, 32};
-        constexpr std::int32_t kLogoSprite = 338; // the default GUIIcon of a house
         constexpr int kCommonTop = 76;
         constexpr int kLineBase = 2;
         constexpr int kLineHeight = 25;
@@ -60,15 +59,15 @@ namespace kr::ui {
         tree.control(m_flag).interactive = true; // the hint needs the pointer
         m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page);
         tree.control(m_name).align = TextAlign::Center;
-        m_bar = tree.addPercentBar(kHealthBarBox, m_page);
-        m_worker = tree.addImage(kWorkerBox, render::kNoUiSprite, m_page);
         // Anchors on all sides stretch an icon to its box, whatever the sprite's own size.
         const auto addIcon = [&tree](Box box, ControlId parent) {
             const ControlId icon = tree.addImage(box, render::kNoUiSprite, parent);
             tree.control(icon).anchors = {true, true, true, true};
             return icon;
         };
-        tree.control(addIcon(kLogoBox, m_page)).sprite = iconOf(tree, kLogoSprite);
+        m_logo = addIcon(kLogoBox, m_page); // before the bar: the bar overlaps it by 2 px and draws on top
+        m_bar = tree.addPercentBar(kHealthBarBox, m_page);
+        m_worker = tree.addImage(kWorkerBox, render::kNoUiSprite, m_page);
         for (Line& line : m_lines) {
             line.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
             tree.control(line.panel).visible = false;
@@ -120,6 +119,7 @@ namespace kr::ui {
         Control& bar = tree.control(m_bar);
         bar.percent = model->health;
         bar.text = model->healthCaption;
+        tree.control(m_logo).sprite = iconOf(tree, model->logoIcon);
         const bool store = !model->store.empty();
         Control& worker = tree.control(m_worker);
         worker.visible = !store && model->workerIcon > 0;

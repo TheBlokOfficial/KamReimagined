@@ -72,6 +72,8 @@ namespace kr::data {
         std::uint8_t id = 0;       // index into HouseTypeTable::types
         std::string key;           // snake_case, e.g. "swine_farm"
         std::uint8_t scriptId = 0; // 0-based id in KaM mission scripts and houses.dat
+        std::uint16_t guiIcon =
+            0; // GUI sprite of the house's logo in its panel; 0: none (optional in the file)
         HousePlan plan{};
         MineKind mine = MineKind::None;
         std::uint32_t hiddenActions = 0;                   // bit 1 << HouseAction

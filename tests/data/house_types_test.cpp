@@ -41,6 +41,13 @@ TEST_CASE("houses.json lists the 29 KaM house types in script id order", "[data]
     CHECK(table.types.front().key == "sawmill");
     CHECK(table.types.back().key == "marketplace");
     CHECK(table.types.back().scriptId == 29);
+    // economy-house-panel-layout.md section 4: every house has its own logo, 301..329 (BuildIcon).
+    for (const auto& type : table.types) {
+        CHECK(type.guiIcon >= 301);
+        CHECK(type.guiIcon <= 329);
+    }
+    CHECK(table.types.front().guiIcon == 301);
+    CHECK(table.types.back().guiIcon == 327); // marketplace
     CHECK(table.typeOfScriptId(0) == std::optional<std::size_t>{0});
     CHECK(table.typeOfScriptId(27) == std::optional<std::size_t>{26});
     CHECK_FALSE(table.typeOfScriptId(26));

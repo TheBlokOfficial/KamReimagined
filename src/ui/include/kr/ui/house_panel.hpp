@@ -44,6 +44,7 @@ namespace kr::ui {
         std::string ownerName;               // goes into the flag's hint
         float health = 0.0F;                 // 0..1 of the house's full health
         std::string healthCaption;           // "cur/max" over the bar
+        std::int32_t logoIcon = 0;           // GUI sprite of the house's logo; 0: none
         std::int32_t workerIcon = 0;         // GUI sprite of the worker's type; 0: the type has no worker
         bool hasWorker = false;              // inside or away: the icon is grey without one
         std::vector<HouseLine> lines;        // at most kHouseLineSlots
@@ -76,6 +77,7 @@ namespace kr::ui {
         ControlId m_name = kNoControl;
         ControlId m_bar = kNoControl;
         ControlId m_worker = kNoControl;
+        ControlId m_logo = kNoControl;
         struct Line;
         static void applyLine(UiTree& tree, const Line& line, const HouseLine& data, int index);
         struct Line {
