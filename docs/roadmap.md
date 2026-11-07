@@ -19,10 +19,13 @@ Etap G2 (budowa) ma gotowy projekt (sesja 65): notatki [symulacji](design/econom
 i [menu oraz renderu](design/economy-g2-build-ui.md) po przeglądach oraz [ADR-0018](decisions/0018-economy-g2.md);
 przebieg w [notatce sesji](sessions/2026-11-05-economy-g2-design.md).
 Robotnicy biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym
-ticku (#35). Implementacja trwa (sesja 68, [notatka](sessions/2026-11-07-economy-g2-impl-3.md)): G2-1 do G2-6 są
+ticku (#35). Implementacja trwa (sesja 69, [notatka](sessions/2026-11-07-economy-g2-impl-4.md)): G2-1 do G2-7 są
 gotowe, czyli flaga terenu „Roadable”, zapytanie o postawienie, reguła kopalń, plany domów i pól z komendami,
-blokady domów z komendami misji oraz przydział robotników do planów. Następny jest G2-7 (kopanie placu), podzielony na
-trzy części; mapowanie kodu i decyzje już są. Przed każdym wycinkiem `sim` idzie tani wycinek mapujący. Na właściciela czeka później
+blokady domów z komendami misji, przydział robotników do planów oraz plac budowy: robotnik dochodzi, plac powstaje,
+kafle są kopane i spłaszczane, robotnik schodzi z placu, a utrata robotnika rozbiera plac. Plac nie jest jeszcze
+rysowany, ale tragarze już dowożą na niego drewno i kamień (G2-8a). Następny jest G2-8b (priorytet dostaw na
+budowę). Przed każdym wycinkiem `sim` idzie tani wycinek
+mapujący. Na właściciela czeka później
 ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu i animacje robotnika.
 
 | Wycinek | Cel | Moduły | Linie | |
@@ -35,13 +38,14 @@ ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu i animacje robo
 | G2-4 | Plany domów i pól w pulach z indeksem, komendy z kodekiem i sprawdzeniem właściciela, zapis | sim | ~280 | ✓ |
 | G2-5 | Blokady domów gracza i odblokowania, komendy misji block/release | sim, game | ~180 | ✓ |
 | G2-6 | Przydział robotników: koszt, dwie strategie, kolejność #34, takt #35, szkielet `BuildTask` | sim | ~250 | ✓ |
-| G2-7a | Plac: otwarcie po dojściu, fazy kopania, kolejność kafli, droga pod wejściem, trasa po własnych wykopach | sim | ~150 | ▶ |
-| G2-7b | Spłaszczanie terenu z rekurencją | sim | ~80 | · |
-| G2-7c | Zejście z placu, spychanie jednostek, rozbiórka placu, śmierć i anulowanie | sim | ~130 | · |
-| G2-8 | Logistyka budowy: popyt High4, `targetUnit`, tragarz do placu i do robotnika | sim | ~220 | · |
+| G2-7a | Plac: otwarcie po dojściu, fazy kopania, kolejność kafli, droga pod wejściem, trasa po własnych wykopach | sim | ~150 | ✓ |
+| G2-7b | Spłaszczanie terenu z rekurencją | sim | ~80 | ✓ |
+| G2-7c | Zejście z placu, spychanie jednostek, rozbiórka placu, śmierć i anulowanie | sim | ~130 | ✓ |
+| G2-8a | Zaopatrzenie placu: drewno i kamień do placu, popyt otwierany po zejściu robotnika, oddanie przy drzwiach | sim | ~120 | ✓ |
+| G2-8b | Priorytet High4 przed zwykłym popytem | sim | ~45 | ▶ |
 | G2-9 | Budowa domu: miejsca uderzeń, postęp, drewno → kamień, ukończenie, zniszczenie placu, HP | sim | ~280 | · |
 | G2-10 | Naprawa: flaga, `SetRepair`, prace naprawcze | sim | ~120 | · |
-| G2-11 | Budowa drogi | sim | ~200 | · |
+| G2-11 | Budowa drogi, z dostawą do robotnika (`targetUnit`, popyt robotnika; przeniesione z G2-8) | sim | ~310 | · |
 | G2-12 | Pole i winnica | sim | ~220 | · |
 | G2-13 | Misja: pola z misji w rejestrze, spłaszczenie pod domami z misji, jeśli go brak (X7) | game, sim | ~120 | · |
 | G2-14 | Słownik scenariuszy budowy i scenariusz mierzący ticki uderzenia | sim, tests | ~200 | · |
