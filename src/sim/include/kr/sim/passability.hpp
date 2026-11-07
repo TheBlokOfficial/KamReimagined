@@ -47,6 +47,13 @@ namespace kr::sim {
         return (terrainHeight * 10 + 8) / 17;
     }
 
+    // KaM Remake height (editor range 0..150, raw byte unbounded) to Terrain units: round(h * 17 / 10),
+    // half up, clamped to Terrain::kMaxHeight (ADR-0004, point 10). The map import and the flatten share it.
+    [[nodiscard]] constexpr std::uint8_t scaleMapHeight(std::uint8_t remakeHeight) noexcept {
+        const std::int32_t scaled = (std::int32_t{remakeHeight} * 17 + 5) / 10;
+        return static_cast<std::uint8_t>(scaled < Terrain::kMaxHeight ? scaled : Terrain::kMaxHeight);
+    }
+
     // Passability properties of a terrain kind (data::TerrainKindInfo) or of a tile, as bits.
     using KindFlags = std::uint8_t;
     inline constexpr KindFlags kKindWalkable = 1U << 0U;
@@ -75,12 +82,16 @@ namespace kr::sim {
         [[nodiscard]] bool diagonalBlocked(std::uint8_t object) const noexcept;
         // A house may be planned over the object: digging removes it (KaM Remake CanBeRemoved).
         [[nodiscard]] bool canBeRemoved(std::uint8_t object) const noexcept;
+        // A vertex of this kind counts in a flatten's average (KaM Remake tpFactor); kinds outside the table
+        // do not.
+        [[nodiscard]] bool factorable(std::uint8_t kind) const noexcept;
 
     private:
         struct Kind {
             KindFlags flags = 0;
             bool impassableCorner = false;
             bool noRoadCorner = false;
+            bool factorable = false;
             std::int16_t order = 0;
         };
 
