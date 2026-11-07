@@ -3,6 +3,7 @@ kr_add_module(sim
         SOURCES
         src/abandon_walk.cpp
         src/animal_steer.cpp
+        src/build_assign.cpp
         src/build_query.cpp
         src/build_task.cpp
         src/citizen_home.cpp

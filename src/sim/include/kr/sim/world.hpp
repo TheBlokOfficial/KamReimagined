@@ -570,6 +570,9 @@ namespace kr::sim {
         [[nodiscard]] bool logisticsDue() const noexcept { return m_logisticsDirty || m_logisticsEveryTick; }
         // L15: the assignment pass of every player (logistics.cpp); changes state only by its assignments.
         void updateLogistics();
+        // A2-A9 (build_assign.cpp): every hand's idle builders take its open jobs, every tick before the
+        // logistics pass; changes state only through assignBuilder.
+        void updateBuilderAssignment();
         // L5 with C = 0 and Z = 5, after every change of a house's inputs or open/in-transit demand; a
         // negative change cancels open demand only, never what is in transit.
         void updateInputDemand(House& house) noexcept;

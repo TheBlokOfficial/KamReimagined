@@ -1145,6 +1145,8 @@ namespace kr::sim {
             m_logisticsDirty = true;
         }
         m_tickDirty = {};
+        // A3 (#35): every tick, after the passability update, before the logistics pass.
+        updateBuilderAssignment();
         // L14, ADR-0015 pkt 10: after the commands, the sweep and the components, before the snapshot.
         if (logisticsDue()) {
             updateLogistics();

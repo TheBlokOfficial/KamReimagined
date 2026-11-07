@@ -202,3 +202,74 @@ TEST_CASE("Removing a plan frees its builder, the same on two worlds (economy-g2
     };
     CHECK(run() == run());
 }
+
+// The assignment pass (economy-g2-construction.md A2-A9). Scenario vocabulary cannot express plans or
+// builders until G2-14, so these worlds are built by hand too.
+namespace {
+
+    kr::sim::EntityId<kr::sim::Unit> addBuilder(World& world, TilePos tile) {
+        return world.insertUnit(kr::sim::UnitType{0}, 0, tile, kr::sim::Direction::S, 0);
+    }
+
+    const kr::sim::BuildTask* buildTaskOf(const World& world, kr::sim::EntityId<kr::sim::Unit> builder) {
+        return std::get_if<kr::sim::BuildTask>(&world.units().get(builder)->task);
+    }
+
+}
+
+TEST_CASE("A builder takes a house plan before a nearer road plan (A2, #34)", "[sim][plan][builder]") {
+    World world = makeWorld(builderDefinitions());
+    const auto builder = addBuilder(world, {20, 20});
+    REQUIRE_FALSE(world.addFieldPlan(0, {20, 19}, PlanKind::Road).empty());
+    const auto plan = world.placeHousePlan(0, kHouse, 10, 10);
+    world.tick();
+    REQUIRE(buildTaskOf(world, builder) != nullptr);
+    CHECK(buildTaskOf(world, builder)->housePlan == plan);
+}
+
+TEST_CASE("One plan takes the nearest builder, the lower slot on equal cost (A4, A6)",
+          "[sim][plan][builder]") {
+    World nearer = makeWorld(builderDefinitions());
+    const auto far = addBuilder(nearer, {16, 10});
+    const auto near = addBuilder(nearer, {12, 10});
+    REQUIRE_FALSE(nearer.addFieldPlan(0, {10, 10}, PlanKind::Road).empty());
+    nearer.tick();
+    CHECK(buildTaskOf(nearer, far) == nullptr);
+    CHECK(buildTaskOf(nearer, near) != nullptr);
+
+    World tied = makeWorld(builderDefinitions());
+    const auto first = addBuilder(tied, {14, 10});
+    const auto second = addBuilder(tied, {6, 10});
+    REQUIRE_FALSE(tied.addFieldPlan(0, {10, 10}, PlanKind::Road).empty());
+    tied.tick();
+    CHECK(buildTaskOf(tied, first) != nullptr);
+    CHECK(buildTaskOf(tied, second) == nullptr);
+}
+
+TEST_CASE("One builder takes the cheaper of two house plans (A4, A6)", "[sim][plan][builder]") {
+    World world = makeWorld(builderDefinitions());
+    const auto builder = addBuilder(world, {20, 20});
+    REQUIRE_FALSE(world.placeHousePlan(0, kHouse, 6, 6).empty());
+    const auto cheaper = world.placeHousePlan(0, kHouse, 18, 17);
+    world.tick();
+    REQUIRE(buildTaskOf(world, builder) != nullptr);
+    CHECK(buildTaskOf(world, builder)->housePlan == cheaper);
+}
+
+TEST_CASE("The same builders and plan commands give the same state on two worlds (A9)",
+          "[sim][plan][builder]") {
+    const auto run = [] {
+        World world = makeWorld(builderDefinitions());
+        for (const TilePos tile : {TilePos{20, 20}, TilePos{3, 20}, TilePos{12, 3}}) {
+            static_cast<void>(addBuilder(world, tile));
+        }
+        static_cast<void>(issue(world, 0, PlaceHousePlan{.type = kHouse, .x = 10, .y = 10}));
+        static_cast<void>(issue(world, 0, AddFieldPlan{.kind = PlanKind::Road, .tile = {15, 15}}));
+        static_cast<void>(issue(world, 0, AddFieldPlan{.kind = PlanKind::Corn, .tile = {5, 15}}));
+        for (int i = 0; i < 50; ++i) {
+            world.tick();
+        }
+        return hashOfState(world);
+    };
+    CHECK(run() == run());
+}
