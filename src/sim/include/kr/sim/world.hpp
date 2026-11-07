@@ -17,6 +17,7 @@
 #include <kr/sim/plan.hpp>
 #include <kr/sim/pool.hpp>
 #include <kr/sim/projectile.hpp>
+#include <kr/sim/rng_domain.hpp>
 #include <kr/sim/snapshot.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
@@ -339,6 +340,15 @@ namespace kr::sim {
         // diagonal, steppable (canStepDiagonal); each takes one draw. The unit's own tile when there is none.
         [[nodiscard]] OutOfTheWay getOutOfTheWay(const Unit& unit, std::optional<TilePos> pusher,
                                                  bool pusherWasPushed, core::RandomStream& random) const;
+        // S9, S22 (economy-g2-construction.md): the neighbour a unit takes off a dug site tile. Candidates
+        // as getOutOfTheWay's, in its order, but lock None or Fenced; the largest 4000 * [no unit holds it]
+        // + 100 * [an idle person stands there] + one draw below 200 each from the Work stream of `id` with
+        // `salt`, a tie keeping the first. None without a candidate.
+        [[nodiscard]] std::optional<TilePos> siteExitTile(EntityId<Unit> id, const Unit& unit,
+                                                          WorkSalt salt) const;
+        // S22: a non-builder holding `tile`, just Digged by `builder`, steps off it when idle; it stays
+        // without a candidate (planRoute then starts from the impassable tile).
+        void pushOffDugTile(TilePos tile, EntityId<Unit> builder);
         // The tile's JamMeter in the current tick; 0 outside the map.
         [[nodiscard]] std::uint8_t jamAt(TilePos tile) const noexcept;
 
@@ -541,7 +551,8 @@ namespace kr::sim {
         // Closes the record of a carrier that dies or is removed, before its task is overwritten (L22).
         void dropDelivery(const Unit& unit);
         // S4: a builder's BuildTask becomes NoTask and its plan, if still there, Open; nothing for another
-        // task. The caller stops a walk if it must.
+        // task. A digging builder's Fenced site is demolished (S11), a walking-out one's goes Wood (S10). The
+        // caller stops a walk if it must.
         void dropBuild(EntityId<Unit> id);
         // P14: a removed plan frees its builder, if any, where it stands, its walk stopped.
         void releasePlanBuilder(EntityId<Unit> builder);
@@ -687,8 +698,11 @@ namespace kr::sim {
         void openSite(EntityId<Unit> id, Unit& unit, BuildTask& task);
         // S5-S7 (build_dig.cpp): walk to the next footprint tile, kDigTicks of work with the flattens, then
         // the tile is Digged. An unreachable tile ends the task and leaves the site Fenced; after the last
-        // one the site becomes Wood and the task ends (the walk-out comes with G2-7c).
+        // one updateWalkOut.
         void updateDig(EntityId<Unit> id, Unit& unit, BuildTask& task);
+        // S9 (build_dig.cpp): the builder walks to siteExitTile, else below the entrance; when the walk
+        // ends, or none starts, dropBuild turns the site Wood and ends the task.
+        void updateWalkOut(EntityId<Unit> id, Unit& unit, BuildTask& task, const House& site);
         // S8 (terrain_flatten.cpp): one flatten of a dug tile's terrain.
         void flattenSiteTile(TilePos tile);
         // S6: the Digged tiles of the site a digging builder holds, which only it may walk on; none for any

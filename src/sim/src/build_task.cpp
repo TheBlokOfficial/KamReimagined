@@ -76,8 +76,14 @@ namespace kr::sim {
             destroyHouse(site, kNoHand);
             return;
         }
-        // get, not isAlive: a plan removed this tick still names its builder until here. A walk-out task
-        // just ends (S10 comes with the walk-out).
+        // S9, S10: the walk-out ending, or its builder lost, puts the site live. Its wood and stone demands
+        // open here with G2-8.
+        if (House* site = m_houses.isAlive(task->site) ? m_houses.get(task->site) : nullptr;
+            task->phase == BuildPhase::WalkOut && site != nullptr && site->buildState == BuildState::Fenced) {
+            site->buildState = BuildState::Wood;
+            m_logisticsDirty = true;
+        }
+        // get, not isAlive: a plan removed this tick still names its builder until here.
         EntityId<Unit>* builder = nullptr;
         if (HousePlan* plan = m_housePlans.get(task->housePlan); plan != nullptr) {
             builder = &plan->builder;

@@ -140,7 +140,13 @@ namespace kr::sim {
                          .avoidLocked = avoidLocked,
                          .lane = laneMaskFor(unit),
                          .offLane = m_unitDefinitions.group.laneOffPenalty};
-        const std::optional<TileMask> dug = digWalkMask(unit);
+        std::optional<TileMask> dug = digWalkMask(unit);
+        // A unit left on a tile it cannot walk (a Digged tile after its task ended, S22 with no way off) has
+        // no WalkConnect area there; its own tile as extra walk lets the route start.
+        if (!dug && m_terrain.containsTile(from.x, from.y) &&
+            !m_passability.passable(from.x, from.y, query.passability)) {
+            dug = TileMask{.origin = from, .width = 1, .height = 1, .tiles = {1}};
+        }
         query.extraWalk = dug ? &*dug : nullptr;
         // R3: a target off any road network takes the whole route on foot.
         const AreaId roadArea =

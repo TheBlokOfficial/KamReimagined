@@ -11,9 +11,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <utility>
 #include <variant>
@@ -161,15 +163,78 @@ TEST_CASE("A save mid-dig continues to the same state (S6)", "[sim][build][save]
     CHECK(hashOfState(loaded) == hashOfState(dig.world));
 }
 
-TEST_CASE("After the last tile the site is Wood and the task ends (S9 stub)", "[sim][build]") {
+TEST_CASE("After the last tile the builder walks off the site, which is Wood only then (S9)",
+          "[sim][build]") {
     Dig dig;
     dig.runUntil([&] { return dig.digging(); });
     REQUIRE(dig.digging());
     const auto site = dig.task()->site;
+    // (8, 8) is the last tile dug (S5).
+    dig.runUntil([&] { return dig.world.terrain().lockAt(8, 8) == TileLock::Digged; });
+    REQUIRE(dig.task() != nullptr);
+    CHECK(dig.task()->phase == kr::sim::BuildPhase::WalkOut);
+    CHECK(dig.world.houses().get(site)->buildState == BuildState::Fenced);
+    CHECK(dig.runUntil([&] { return dig.task() == nullptr; }) > 0);
+    CHECK(dig.world.houses().get(site)->buildState == BuildState::Wood);
+    const kr::sim::TilePos at = dig.world.units().get(dig.builder)->tile;
+    CHECK(dig.world.terrain().lockAt(at.x, at.y) != TileLock::Digged);
+    CHECK(std::max(std::abs(at.x - 8), std::abs(at.y - 8)) == 1);
+}
+
+TEST_CASE("A builder dying on the walk-out puts the site live (S10)", "[sim][build][save]") {
+    Dig dig;
+    dig.runUntil([&] { return dig.digging() && dig.task()->phase == kr::sim::BuildPhase::WalkOut; });
+    REQUIRE(dig.digging());
+    const auto site = dig.task()->site;
+    dig.world.kill(dig.builder, kr::sim::kNoHand);
+    REQUIRE(dig.world.houses().isAlive(site));
+    CHECK(dig.world.houses().get(site)->buildState == BuildState::Wood);
+    CHECK(dig.world.terrain().lockAt(8, 8) == TileLock::Digged);
+    dig.runUntil([] { return false; }, 100);
+    World loaded = makeWorld();
+    CHECK(kr::sim::loadWorld(kr::sim::saveWorld(dig.world), loaded) == kr::core::ReadError::None);
+}
+
+TEST_CASE("A bystander on the footprint ends off the dug tiles (S22)", "[sim][build]") {
+    Dig dig;
+    dig.runUntil([&] { return dig.digging(); });
+    REQUIRE(dig.digging());
+    const auto site = dig.task()->site;
+    // A second, idle builder (the carpenter has no step ticks here). (9, 9) has only footprint tiles
+    // around, which a plain push refuses.
+    const auto bystander = dig.world.insertUnit(kr::sim::UnitType{0}, 0, {9, 9}, kr::sim::Direction::N, 0);
     dig.runUntil([&] { return dig.task() == nullptr; });
     REQUIRE(dig.task() == nullptr);
     CHECK(dig.world.houses().get(site)->buildState == BuildState::Wood);
-    CHECK(dig.world.terrain().lockAt(8, 8) == TileLock::Digged);
+    for (std::int32_t y = 8; y <= 10; ++y) {
+        for (std::int32_t x = 8; x <= 10; ++x) {
+            CHECK(dig.world.terrain().lockAt(x, y) == TileLock::Digged);
+        }
+    }
+    const kr::sim::TilePos at = dig.world.units().get(bystander)->tile;
+    CHECK(dig.world.terrain().lockAt(at.x, at.y) != TileLock::Digged);
+}
+
+TEST_CASE("The walk-out is deterministic and survives a save (S9, A9)", "[sim][build][save]") {
+    Dig dig;
+    Dig again;
+    const auto walkingOut = [](const Dig& run) {
+        return run.digging() && run.task()->phase == kr::sim::BuildPhase::WalkOut;
+    };
+    dig.runUntil([&] { return walkingOut(dig); });
+    again.runUntil([&] { return walkingOut(again); });
+    REQUIRE(walkingOut(dig));
+    const std::vector<std::byte> bytes = kr::sim::saveWorld(dig.world);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == kr::core::ReadError::None);
+    for (int i = 0; i < 200; ++i) {
+        dig.world.tick();
+        again.world.tick();
+        loaded.tick();
+    }
+    CHECK(dig.task() == nullptr);
+    CHECK(hashOfState(loaded) == hashOfState(dig.world));
+    CHECK(hashOfState(again.world) == hashOfState(dig.world));
 }
 
 TEST_CASE("A builder dying mid-dig demolishes the Fenced site (S11)", "[sim][build][save]") {

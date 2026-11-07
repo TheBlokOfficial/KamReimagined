@@ -435,8 +435,16 @@ namespace kr::sim {
             return InteractionResult::Pass;
         }
         const bool pusherWasPushed = context.walk.status == InteractionStatus::Pushed;
-        const OutOfTheWay aside =
-            getOutOfTheWay(opponent, context.unit.tile, pusherWasPushed, context.random);
+        OutOfTheWay aside = getOutOfTheWay(opponent, context.unit.tile, pusherWasPushed, context.random);
+        // S22: the dig never waits for a bystander, but on a site's Fenced tile it may have only footprint
+        // tiles around, which getOutOfTheWay refuses; it then steps by the walk-out filter.
+        if (aside.tile == opponent.tile &&
+            m_terrain.lockAt(opponent.tile.x, opponent.tile.y) == TileLock::Fenced) {
+            if (const std::optional<TilePos> exit =
+                    siteExitTile(context.opponentId, opponent, WorkSalt::Push)) {
+                aside.tile = *exit;
+            }
+        }
         if (aside.tile == opponent.tile) {
             context.walk.status = InteractionStatus::Pushing;
             return InteractionResult::Wait;
@@ -832,6 +840,56 @@ namespace kr::sim {
             }
         }
         return best;
+    }
+
+    std::optional<TilePos> World::siteExitTile(EntityId<Unit> id, const Unit& unit, WorkSalt salt) const {
+        constexpr std::int32_t kFree = 4000;
+        constexpr std::int32_t kPushable = 100;
+        constexpr std::int32_t kRandom = 200;
+        core::RandomStream random(core::RngKey{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                               .salt = static_cast<std::uint16_t>(salt),
+                                               .subject = id.slot,
+                                               .nonce = m_tick});
+        const Passability passability = passabilityOf(unit.type);
+        std::optional<TilePos> best;
+        std::int32_t bestScore = -1;
+        for (const Direction direction : kAsideOrder) {
+            const TilePos tile = neighbour(unit.tile, direction);
+            if (!m_terrain.containsTile(tile.x, tile.y) ||
+                (m_terrain.lockAt(tile.x, tile.y) != TileLock::None &&
+                 m_terrain.lockAt(tile.x, tile.y) != TileLock::Fenced) ||
+                !m_passability.passable(tile.x, tile.y, passability) ||
+                (isDiagonal(direction) && !m_passability.canStepDiagonal(unit.tile, tile))) {
+                continue;
+            }
+            const bool vacant = m_occupancy.isFree(tile);
+            const Unit* occupant =
+                vacant ? nullptr : m_units.get(m_units.idAt(m_occupancy.occupantAt(tile) - 1));
+            const bool pushable = occupant != nullptr && occupant->tile == tile && isPushable(*occupant);
+            const std::int32_t score =
+                (vacant ? kFree : 0) + (pushable ? kPushable : 0) + random.below(kRandom);
+            if (score > bestScore) {
+                bestScore = score;
+                best = tile;
+            }
+        }
+        return best;
+    }
+
+    void World::pushOffDugTile(TilePos tile, EntityId<Unit> builder) {
+        const std::uint32_t occupant = m_occupancy.occupantAt(tile);
+        if (occupant == 0 || occupant == builder.slot + 1) {
+            return;
+        }
+        const EntityId<Unit> id = m_units.idAt(occupant - 1);
+        Unit& unit = *m_units.get(id);
+        if (unit.tile != tile || !isPushable(unit)) {
+            return;
+        }
+        if (const std::optional<TilePos> aside = siteExitTile(id, unit, WorkSalt::Push)) {
+            unit.action = walkAside(unit, *aside);
+        }
     }
 
     std::uint8_t World::jamAt(TilePos tile) const noexcept {

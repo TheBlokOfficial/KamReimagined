@@ -38,8 +38,12 @@ namespace kr::sim {
 
     void World::updateDig(EntityId<Unit> id, Unit& unit, BuildTask& task) {
         House* site = m_houses.isAlive(task.site) ? m_houses.get(task.site) : nullptr;
-        if (site == nullptr || site->buildState != BuildState::Fenced || task.phase != BuildPhase::Dig) {
+        if (site == nullptr || site->buildState != BuildState::Fenced) {
             dropBuild(id);
+            return;
+        }
+        if (task.phase == BuildPhase::WalkOut) {
+            updateWalkOut(id, unit, task, *site);
             return;
         }
         const data::HouseTypeDefinition& type = m_houseTypes.types[site->type];
@@ -89,13 +93,32 @@ namespace kr::sim {
         }
         m_passability.update(m_terrain, m_passabilityRules, changed);
         m_logisticsDirty = true;
-        if (++task.tileIndex < order.count) {
+        pushOffDugTile(tile, id);
+        // The walk-out keeps the last index, so a save checks it against kMaxDigTiles.
+        if (task.tileIndex + 1 < order.count) {
+            ++task.tileIndex;
             return;
         }
-        // The walk-out (S9) comes with G2-7c, the demands (S9) with G2-8.
-        site->buildState = BuildState::Wood;
+        task.phase = BuildPhase::WalkOut;
         unit.action = StayAction{};
-        unit.task = NoTask{};
+        updateWalkOut(id, unit, task, *site);
+    }
+
+    void World::updateWalkOut(EntityId<Unit> id, Unit& unit, BuildTask& task, const House& site) {
+        if (!task.walking) {
+            std::optional<TilePos> exit = siteExitTile(id, unit, WorkSalt::ExitTile);
+            if (!exit) {
+                const data::FootprintTile entrance =
+                    data::entranceTile(m_houseTypes.types[site.type], site.x, site.y);
+                exit = TilePos{.x = entrance.x, .y = entrance.y + 1};
+            }
+            // The route may still cross the site's Digged tiles (digWalkMask holds until the task ends).
+            if (walkUnitTo(id, RouteGoal{.target = *exit})) {
+                task.walking = true;
+                return;
+            }
+        }
+        dropBuild(id);
     }
 
     std::optional<TileMask> World::digWalkMask(const Unit& unit) const {
