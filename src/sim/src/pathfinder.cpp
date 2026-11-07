@@ -160,7 +160,7 @@ namespace kr::sim {
 
         // The WalkConnect test: with no goal tile in the start's area no node is expanded.
         const AreaId area = map.walkConnectAt(query.from.x, query.from.y, query.passability);
-        if (area == kNoArea) {
+        if (area == kNoArea && query.extraWalk == nullptr) {
             return std::nullopt;
         }
         const TilePos target = query.goal.target;
@@ -188,7 +188,7 @@ namespace kr::sim {
             }
             return false;
         };
-        if (!goalInArea()) {
+        if (query.extraWalk == nullptr && !goalInArea()) {
             return std::nullopt;
         }
         // A house goal estimates to its nearest cell (ADR-0011 pkt 13).
@@ -214,7 +214,9 @@ namespace kr::sim {
             const TilePos tile = grid.tile(node);
             for (const Direction direction : kNeighbourOrder) {
                 const TilePos next = neighbour(tile, direction);
-                if (!grid.contains(next) || !map.passable(next.x, next.y, query.passability) ||
+                if (!grid.contains(next) ||
+                    !(map.passable(next.x, next.y, query.passability) ||
+                      (query.extraWalk != nullptr && query.extraWalk->contains(next))) ||
                     !map.canStepDiagonal(tile, next)) {
                     continue;
                 }

@@ -4,6 +4,7 @@ kr_add_module(sim
         src/abandon_walk.cpp
         src/animal_steer.cpp
         src/build_assign.cpp
+        src/build_dig.cpp
         src/build_query.cpp
         src/build_task.cpp
         src/citizen_home.cpp
@@ -32,6 +33,7 @@ kr_add_module(sim
         src/snapshot.cpp
         src/storm.cpp
         src/terrain.cpp
+        src/terrain_flatten.cpp
         src/terrain_generator.cpp
         src/tree_growth.cpp
         src/unit.cpp

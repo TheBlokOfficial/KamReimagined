@@ -529,11 +529,17 @@ namespace kr::sim {
     };
     // The phases of a builder's job (ADR-0018 point 8). Saved, so values are only ever appended.
     enum class BuildPhase : std::uint8_t {
-        Walk, // walking to the plan's target tile (A5), then waiting there
+        Walk,    // walking to the plan's target tile (A5), then waiting there
+        Dig,     // digging the site's footprint tile by tile (S5-S7)
+        WalkOut, // stepping off the dug site (S9); not entered yet
     };
+    // Work ticks per dug tile: an 11-tick swing, then three 11-tick segments with flattens (S6).
+    inline constexpr std::uint8_t kDigTicks = 44;
+    inline constexpr std::uint8_t kMaxDigTiles = 16; // the 4x4 plan
     // A builder holding a plan (ADR-0018 points 3, 8): the plan names the builder, the builder its plan;
     // World checks both ends. `kind` is the plan's: House with housePlan set, else a field kind with
-    // fieldPlan set. House sites and repairs come as appended kinds.
+    // fieldPlan set. From Dig on a house plan's builder holds its site instead (S4): `site` set, housePlan
+    // empty; the site has no builder field, so World checks that no two tasks share one.
     struct BuildTask {
         PlanKind kind = PlanKind::House;
         EntityId<HousePlan> housePlan = {};
@@ -541,6 +547,9 @@ namespace kr::sim {
         BuildPhase phase = BuildPhase::Walk;
         // The walk to the target was given, so standing idle away from it gives the job up (S4).
         bool walking = false;
+        EntityId<House> site = {};
+        std::uint8_t tileIndex = 0; // Dig: the footprint tile in S5 order being dug
+        std::uint8_t ticksLeft = 0; // Dig: work ticks left on the tile, 0 before the work there starts
 
         friend bool operator==(const BuildTask&, const BuildTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -548,11 +557,17 @@ namespace kr::sim {
             ar.check(self.kind <= PlanKind::Wine);
             EntityId<HousePlan>::visit(ar, self.housePlan);
             EntityId<FieldPlan>::visit(ar, self.fieldPlan);
-            ar.check((self.kind == PlanKind::House) != self.housePlan.empty() &&
-                     (self.kind == PlanKind::House) == self.fieldPlan.empty());
             ar.value(self.phase);
-            ar.check(self.phase <= BuildPhase::Walk);
+            ar.check(self.phase <= BuildPhase::WalkOut);
             ar.value(self.walking);
+            EntityId<House>::visit(ar, self.site);
+            ar.value(self.tileIndex);
+            ar.value(self.ticksLeft);
+            const bool house = self.kind == PlanKind::House;
+            const bool onSite = self.phase != BuildPhase::Walk;
+            ar.check(house == self.fieldPlan.empty() && (house && !onSite) != self.housePlan.empty() &&
+                     onSite != self.site.empty() && (house || !onSite) && self.ticksLeft <= kDigTicks &&
+                     self.tileIndex < kMaxDigTiles);
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,

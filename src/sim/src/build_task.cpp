@@ -22,6 +22,10 @@ namespace kr::sim {
         if (task == nullptr || !isIdle(unit)) {
             return;
         }
+        if (task->phase != BuildPhase::Walk) {
+            updateDig(id, unit, *task);
+            return;
+        }
         // A5: a house plan's entrance tile itself (the house's position row, not the tile below it), a
         // field plan's own tile.
         std::optional<TilePos> target;
@@ -42,8 +46,11 @@ namespace kr::sim {
             static_cast<void>(leaveHouse(id));
             return;
         }
-        // Arrived: the work there comes with G2-7.
+        // Arrived: a house plan becomes its site (S4); the work on a field plan comes later.
         if (unit.tile == *target) {
+            if (m_housePlans.isAlive(task->housePlan)) {
+                openSite(id, unit, *task);
+            }
             return;
         }
         // S4: no route, or the walk ended away from the target; the plan stays Open.
@@ -60,7 +67,8 @@ namespace kr::sim {
         if (task == nullptr) {
             return;
         }
-        // get, not isAlive: a plan removed this tick still names its builder until here.
+        // get, not isAlive: a plan removed this tick still names its builder until here. A site task just
+        // ends and leaves its site Fenced (its demolition comes with G2-7c).
         EntityId<Unit>* builder = nullptr;
         if (HousePlan* plan = m_housePlans.get(task->housePlan); plan != nullptr) {
             builder = &plan->builder;

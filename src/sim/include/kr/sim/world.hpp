@@ -678,8 +678,22 @@ namespace kr::sim {
         // inside a house steps out (L23).
         void updateDeliver(EntityId<Unit> id, Unit& unit);
         // ADR-0018 point 8 (build_task.cpp): a builder's BuildTask after updateDeliver, the walk to its
-        // plan's target tile (A5); the work there comes with G2-7.
+        // plan's target tile (A5); at a house plan's entrance openSite, then updateDig.
         void updateBuild(EntityId<Unit> id, Unit& unit);
+        // S4 (build_dig.cpp): the builder on the plan's entrance tile. P5 still holding, the plan closes into
+        // a Fenced site the task then holds, and the builder stays 2 ticks; else the plan is removed
+        // (PlanRemoved) and the task ends. No event for the site.
+        void openSite(EntityId<Unit> id, Unit& unit, BuildTask& task);
+        // S5-S7 (build_dig.cpp): walk to the next footprint tile, kDigTicks of work with the flattens, then
+        // the tile is Digged. An unreachable tile ends the task and leaves the site Fenced; after the last
+        // one the site becomes Wood and the task ends (the walk-out comes with G2-7c).
+        void updateDig(EntityId<Unit> id, Unit& unit, BuildTask& task);
+        // S8 (terrain_flatten.cpp): one flatten of a dug tile's terrain.
+        void flattenSiteTile(TilePos tile);
+        // S6: the Digged tiles of the site a digging builder holds, which only it may walk on; none for any
+        // other unit.
+        [[nodiscard]] std::optional<TileMask> digWalkMask(const Unit& unit) const;
+        [[nodiscard]] bool digWalkable(const Unit& unit, TilePos tile) const;
         // C3, C4 (house_work.cpp): one step of a Field plan, inside or outside. A failure hands the worker
         // to updateGoHome without the ware.
         void updateFieldWork(EntityId<Unit> id, Unit& unit, WorkTask& task);

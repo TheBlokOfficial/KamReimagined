@@ -516,7 +516,7 @@ namespace kr::sim {
                                                      kDirectionCount);
             const TilePos tile = neighbour(unit.tile, side);
             if (!m_terrain.containsTile(tile.x, tile.y) ||
-                !m_passability.passable(tile.x, tile.y, passability) ||
+                !(m_passability.passable(tile.x, tile.y, passability) || digWalkable(unit, tile)) ||
                 (isDiagonal(side) && !m_passability.canStepDiagonal(unit.tile, tile)) ||
                 m_occupancy.isFree(tile)) {
                 continue;
@@ -662,7 +662,7 @@ namespace kr::sim {
         const auto direction = static_cast<Direction>(walk.route[walk.routeIndex]);
         const TilePos next = neighbour(unit.tile, direction);
         if (!m_terrain.containsTile(next.x, next.y) ||
-            (m_passability.passable(next.x, next.y, passabilityOf(unit.type)) &&
+            ((m_passability.passable(next.x, next.y, passabilityOf(unit.type)) || digWalkable(unit, next)) &&
              (!isDiagonal(direction) || m_passability.canStepDiagonal(unit.tile, next)))) {
             return ObstacleCheck::Clear;
         }

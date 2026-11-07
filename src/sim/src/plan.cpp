@@ -128,10 +128,19 @@ namespace kr::sim {
                                                   return task.kind == plan.kind && task.fieldPlan == id;
                                               })));
         });
-        // Every task's plan lives and names its builder, so no two builders share a plan.
+        // Every task's plan lives and names its builder, so no two builders share a plan. A site task's
+        // site lives Fenced in the builder's hand, and no other task names it.
+        std::vector<std::uint32_t> sites;
         m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
             const auto* task = std::get_if<BuildTask>(&unit.task);
             if (task == nullptr) {
+                return;
+            }
+            if (task->phase != BuildPhase::Walk) {
+                const House* site = m_houses.isAlive(task->site) ? m_houses.get(task->site) : nullptr;
+                valid = valid && site != nullptr && site->buildState == BuildState::Fenced &&
+                        site->owner == unit.owner;
+                sites.push_back(task->site.slot);
                 return;
             }
             const EntityId<Unit>* builder = nullptr;
@@ -142,7 +151,8 @@ namespace kr::sim {
             }
             valid = valid && builder != nullptr && *builder == id;
         });
-        return valid;
+        std::ranges::sort(sites);
+        return valid && std::ranges::adjacent_find(sites) == sites.end();
     }
 
     EntityId<HousePlan> World::placeHousePlan(std::uint8_t hand, std::uint8_t type, std::int32_t x,
@@ -164,6 +174,48 @@ namespace kr::sim {
         m_events.emplace_back(
             PlanPlaced{.hand = hand, .kind = PlanKind::House, .x = x, .y = y, .type = type});
         return id;
+    }
+
+    void World::openSite(EntityId<Unit> id, Unit& unit, BuildTask& task) {
+        const EntityId<HousePlan> planId = task.housePlan;
+        const HousePlan plan = *m_housePlans.get(planId);
+        // P5 again, without the plan's own keys blocking its tiles.
+        forEachHousePlanKey(planId.slot, plan, [&](PlanKey key) { unindexPlan(key); });
+        const bool holds =
+            checkHousePlan(*this, WorldBuildInputs(*this), plan.hand, plan.type, plan.x, plan.y).valid;
+        const EntityId<House> site = holds ? m_houses.create(House{.type = plan.type,
+                                                                   .owner = plan.hand,
+                                                                   .x = plan.x,
+                                                                   .y = plan.y,
+                                                                   .workAnimStart = m_tick,
+                                                                   .buildState = BuildState::Fenced})
+                                           : EntityId<House>{};
+        if (site.empty()) {
+            forEachHousePlanKey(planId.slot, plan, [&](PlanKey key) {
+                indexPlan(key, {.kind = PlanKind::House, .hand = plan.hand});
+            });
+            if (holds) {
+                dropBuild(id); // no room in the house pool: the plan stays Open
+            } else {
+                const data::FootprintTile entrance =
+                    data::entranceTile(m_houseTypes.types[plan.type], plan.x, plan.y);
+                static_cast<void>(removeHousePlan(plan.hand, TilePos{.x = entrance.x, .y = entrance.y}));
+            }
+            return;
+        }
+        m_housePlans.get(planId)->builder = {};
+        m_housePlans.kill(planId);
+        const data::HouseTypeDefinition& type = m_houseTypes.types[plan.type];
+        data::forEachFootprintTile(type, plan.x, plan.y, [&](data::FootprintTile at, data::HousePlanTile) {
+            m_terrain.setTileLock(at.x, at.y, TileLock::Fenced);
+        });
+        const std::int32_t x0 = plan.x - static_cast<std::int32_t>(data::kHousePlanPositionColumn);
+        const std::int32_t y0 = plan.y - static_cast<std::int32_t>(data::kHousePlanPositionRow);
+        const auto size = static_cast<std::int32_t>(data::kHousePlanSize);
+        m_passability.update(m_terrain, m_passabilityRules, TileRect{x0, y0, x0 + size, y0 + size});
+        m_logisticsDirty = true;
+        task = BuildTask{.kind = PlanKind::House, .phase = BuildPhase::Dig, .site = site};
+        unit.action = StayAction{.ticksLeft = 2, .locked = true}; // S4
     }
 
     EntityId<FieldPlan> World::addFieldPlan(std::uint8_t hand, TilePos tile, PlanKind kind) {

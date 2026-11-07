@@ -140,6 +140,8 @@ namespace kr::sim {
                          .avoidLocked = avoidLocked,
                          .lane = laneMaskFor(unit),
                          .offLane = m_unitDefinitions.group.laneOffPenalty};
+        const std::optional<TileMask> dug = digWalkMask(unit);
+        query.extraWalk = dug ? &*dug : nullptr;
         // R3: a target off any road network takes the whole route on foot.
         const AreaId roadArea =
             m_terrain.containsTile(goal.target.x, goal.target.y)

@@ -120,6 +120,9 @@ namespace kr::sim {
         // WalkRoad area instead of a goal tile, still estimated towards the goal. Precondition: `passability`
         // is Walk and goal.target lies in the area.
         AreaId toRoadArea = kNoArea;
+        // Tiles walkable on top of `passability`: a digging builder's own Digged tiles (S6). Their areas
+        // are unknown to WalkConnect, so a query with them skips the WalkConnect test.
+        const TileMask* extraWalk = nullptr;
     };
 
     // Everything a route depends on. Costs are movement.json `pathCost`.

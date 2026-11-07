@@ -274,6 +274,8 @@ namespace {
         SaveVersion{35, 0xF9A3'C255'77BF'BF4BULL}, // house and field plan pools (ADR-0018 pkt 3, 15)
         SaveVersion{36, 0xD7C1'B30F'6646'878DULL}, // hand house locks (economy-g2-construction.md K1)
         SaveVersion{37, 0xC615'233E'2B2A'4F25ULL}, // BuildTask, plan builder links (ADR-0018 pkt 3, 8)
+        SaveVersion{38,
+                    0x270B'404D'00F4'F969ULL}, // BuildTask site, dig phase (economy-g2-construction.md S4-S7)
     };
 }
 
