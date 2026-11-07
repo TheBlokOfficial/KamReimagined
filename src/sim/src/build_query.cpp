@@ -126,6 +126,10 @@ namespace kr::sim {
         return {};
     }
 
+    std::span<const PlanOnTile> WorldBuildInputs::plansAt(TilePos tile) const noexcept {
+        return m_world->plansAt(tile);
+    }
+
     bool BuildQueryInputs::houseUnlocked(std::uint8_t, std::uint8_t) const noexcept {
         return true;
     }

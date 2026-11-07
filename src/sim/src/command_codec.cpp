@@ -64,6 +64,17 @@ namespace kr::sim {
                 EntityId<House>::visit(ar, command.house);
             } else if constexpr (std::is_same_v<T, OrderGroupStorm>) {
                 EntityId<Group>::visit(ar, command.group);
+            } else if constexpr (std::is_same_v<T, PlaceHousePlan>) {
+                ar.value(command.type);
+                ar.value(command.x);
+                ar.value(command.y);
+            } else if constexpr (std::is_same_v<T, RemoveHousePlan> || std::is_same_v<T, RemoveFieldPlan>) {
+                ar.value(command.tile.x);
+                ar.value(command.tile.y);
+            } else if constexpr (std::is_same_v<T, AddFieldPlan>) {
+                ar.value(command.kind);
+                ar.value(command.tile.x);
+                ar.value(command.tile.y);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

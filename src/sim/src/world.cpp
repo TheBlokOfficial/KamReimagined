@@ -26,10 +26,12 @@ namespace kr::sim {
 
         // Commands that need the issuing hand.
         template <class T>
-        constexpr bool kIsGroupOrder =
+        constexpr bool kNeedsHand =
             std::is_same_v<T, OrderGroupWalk> || std::is_same_v<T, OrderGroupHalt> ||
             std::is_same_v<T, OrderGroupFormation> || std::is_same_v<T, OrderGroupAttackUnit> ||
-            std::is_same_v<T, OrderGroupAttackHouse> || std::is_same_v<T, OrderGroupStorm>;
+            std::is_same_v<T, OrderGroupAttackHouse> || std::is_same_v<T, OrderGroupStorm> ||
+            std::is_same_v<T, PlaceHousePlan> || std::is_same_v<T, RemoveHousePlan> ||
+            std::is_same_v<T, AddFieldPlan> || std::is_same_v<T, RemoveFieldPlan>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -1030,7 +1032,7 @@ namespace kr::sim {
         for (const IssuedCommand& issued : m_pending) {
             std::visit(
                 [this, &dirty, hand = issued.hand](const auto& c) {
-                    if constexpr (kIsGroupOrder<std::remove_cvref_t<decltype(c)>>) {
+                    if constexpr (kNeedsHand<std::remove_cvref_t<decltype(c)>>) {
                         apply(hand, c);
                     } else {
                         apply(c, dirty);
@@ -1266,6 +1268,19 @@ namespace kr::sim {
         if (!ar.ok()) {
             return;
         }
+        // After the units, so a builder id could name one (G2-6). The tile index is derived, rebuilt by
+        // visit().
+        ar.marker("plans");
+        Pool<HousePlan>::visit(ar, self.m_housePlans);
+        Pool<FieldPlan>::visit(ar, self.m_fieldPlans);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                ar.check(self.plansMatchWorld());
+            }
+        }
+        if (!ar.ok()) {
+            return;
+        }
         Pool<Delivery>::visit(ar, self.m_deliveries);
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
@@ -1293,6 +1308,7 @@ namespace kr::sim {
             visitFields(ar, loaded);
             if (ar.ok()) {
                 loaded.rebuildCaches();
+                loaded.rebuildPlanIndex();
                 // Every vertex may differ from what consumers built before the load.
                 const Terrain& terrain = loaded.m_terrain;
                 loaded.m_lastTerrainDirty =

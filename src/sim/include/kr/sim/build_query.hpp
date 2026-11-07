@@ -2,6 +2,8 @@
 
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/plan.hpp>
+#include <kr/sim/plan_kind.hpp>
 #include <kr/sim/world.hpp>
 
 #include <array>
@@ -15,20 +17,9 @@
 
 namespace kr::sim {
 
-    enum class PlanKind : std::uint8_t { House, Road, Corn, Wine };
-
-    // A plan lying on a tile: a field plan on its tile, a house plan on each of its footprint tiles.
-    struct PlanOnTile {
-        PlanKind kind = PlanKind::Road;
-        std::uint8_t hand = kNoHand;
-
-        friend bool operator==(const PlanOnTile&, const PlanOnTile&) = default;
-    };
-
-    // What the query needs from state later slices add; the defaults are the rules of today: no plans (the
-    // plan pools and their tile index P1-P3 come with G2-4), every house type unlocked for building (K2,
-    // G2-5) and every tile revealed (fog of war, phase 4). An implementation must be deterministic and must
-    // not change state.
+    // What the query needs from state later slices add; the defaults: no plans, every house type unlocked
+    // for building (K2, G2-5) and every tile revealed (fog of war, phase 4). An implementation must be
+    // deterministic and must not change state.
     class BuildQueryInputs {
     public:
         BuildQueryInputs() = default;
@@ -40,6 +31,17 @@ namespace kr::sim {
         [[nodiscard]] virtual std::span<const PlanOnTile> plansAt(TilePos tile) const noexcept;
         [[nodiscard]] virtual bool houseUnlocked(std::uint8_t hand, std::uint8_t type) const noexcept;
         [[nodiscard]] virtual bool revealed(std::uint8_t hand, TilePos tile) const noexcept;
+    };
+
+    // The inputs of `world` today: its plans (World::plansAt), the other defaults. Valid while `world` lives.
+    class WorldBuildInputs : public BuildQueryInputs {
+    public:
+        explicit WorldBuildInputs(const World& world) noexcept : m_world(&world) {}
+
+        [[nodiscard]] std::span<const PlanOnTile> plansAt(TilePos tile) const noexcept override;
+
+    private:
+        const World* m_world;
     };
 
     // Build cursor marks (P13; the GUI maps them to KaM Remake's TC_OUTLINE, TC_ENTRANCE, TC_BLOCK,

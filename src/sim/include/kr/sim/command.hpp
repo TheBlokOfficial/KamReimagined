@@ -2,6 +2,7 @@
 
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/plan_kind.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
 #include <cstdint>
@@ -73,11 +74,35 @@ namespace kr::sim {
         EntityId<Group> group;
     };
 
+    // Plan commands of a hand (ADR-0018 points 3, 13; economy-g2-construction.md P12, P14), run as
+    // World::placeHousePlan, removeHousePlan, addFieldPlan and removeFieldPlan with the issuing hand.
+    struct PlaceHousePlan {
+        std::uint8_t type = 0; // house type id
+        std::int32_t x = 0;    // the house position, as House's
+        std::int32_t y = 0;
+    };
+
+    // Removes the hand's house plan whose footprint covers `tile`.
+    struct RemoveHousePlan {
+        TilePos tile;
+    };
+
+    // Road, Corn or Wine.
+    struct AddFieldPlan {
+        PlanKind kind = PlanKind::Road;
+        TilePos tile;
+    };
+
+    struct RemoveFieldPlan {
+        TilePos tile;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command =
         std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
-                     OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm>;
+                     OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
+                     PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

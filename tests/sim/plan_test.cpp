@@ -1,0 +1,169 @@
+#include "archive_helpers.hpp"
+
+#include <kr/data/house_types.hpp>
+#include <kr/data/map_elements.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/sim/build_query.hpp>
+#include <kr/sim/command.hpp>
+#include <kr/sim/house.hpp>
+#include <kr/sim/world.hpp>
+#include <kr/sim/world_event.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+// The plan commands (economy-g2-construction.md P7, P12, P14, X2; g2-4-plans-map.md). Scenario files cannot
+// express plan commands until the G2-14 vocabulary, so these are C++ unit tests on a world built by hand.
+
+using kr::sim::AddFieldPlan;
+using kr::sim::Command;
+using kr::sim::PlaceHousePlan;
+using kr::sim::PlanKind;
+using kr::sim::PlanPlaced;
+using kr::sim::PlanRejected;
+using kr::sim::PlanRemoved;
+using kr::sim::RemoveFieldPlan;
+using kr::sim::RemoveHousePlan;
+using kr::sim::TilePos;
+using kr::sim::World;
+using kr::sim::WorldEvent;
+using kr::sim::test::hashOfState;
+
+namespace {
+
+    constexpr std::uint64_t kSeed = 7; // a fixed match seed
+    constexpr std::uint8_t kHouse = 0;
+
+    // A 3x3 house in a 4x4 plan: anchor (x, y) covers x-2..x, y-2..y; row y-3 and column x+1 are empty cells.
+    kr::data::HouseTypeTable houseTypes() {
+        kr::data::HousePlan plan{};
+        for (std::size_t row = 1; row < 4; ++row) {
+            for (std::size_t column = 0; column < 3; ++column) {
+                plan[row][column] = kr::data::HousePlanTile::House;
+            }
+        }
+        plan[3][1] = kr::data::HousePlanTile::Entrance;
+        kr::data::HouseTypeTable table;
+        table.types.push_back({.id = kHouse, .key = "sawmill", .scriptId = 0, .plan = plan});
+        return table;
+    }
+
+    World makeWorld() {
+        const auto kinds =
+            kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+        REQUIRE(kinds.ok());
+        const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+        kr::data::FieldStages stages;
+        stages.corn.resize(1);
+        return World(kr::sim::Terrain(24, 24), kSeed, houseTypes(), {}, {kinds.table, objects}, {}, {},
+                     stages);
+    }
+
+    // Runs one tick with `command` from `hand` (none: no hand) and returns that tick's events.
+    std::vector<WorldEvent> issue(World& world, std::optional<std::uint8_t> hand, const Command& command) {
+        if (hand) {
+            world.enqueue(*hand, command);
+        } else {
+            world.enqueue(command);
+        }
+        world.tick();
+        return {world.lastEvents().begin(), world.lastEvents().end()};
+    }
+
+    void makeAllies(World& world, std::uint8_t hand, std::uint8_t other) {
+        world.setAlliance(hand, other, kr::sim::Alliance::Ally);
+        world.setAlliance(other, hand, kr::sim::Alliance::Ally);
+    }
+
+    using Events = std::vector<WorldEvent>;
+
+}
+
+TEST_CASE("A house plan command places a plan the placement query sees; the same place is then rejected",
+          "[sim][plan][command]") {
+    World world = makeWorld();
+    CHECK(issue(world, 0, PlaceHousePlan{.type = kHouse, .x = 10, .y = 10}) ==
+          Events{PlanPlaced{.hand = 0, .kind = PlanKind::House, .x = 10, .y = 10, .type = kHouse}});
+    REQUIRE(world.plansAt({9, 9}).size() == 1);
+    CHECK(world.plansAt({9, 9})[0] == kr::sim::PlanOnTile{.kind = PlanKind::House, .hand = 0});
+    CHECK(world.plansAt({9, 7}).empty()); // an empty cell of the 4x4 plan
+    CHECK_FALSE(kr::sim::checkHousePlan(world, kr::sim::WorldBuildInputs(world), 0, kHouse, 10, 10).valid);
+
+    World idle = makeWorld();
+    static_cast<void>(issue(idle, 0, PlaceHousePlan{.type = kHouse, .x = 10, .y = 10}));
+    idle.tick();
+    CHECK(issue(world, 0, PlaceHousePlan{.type = kHouse, .x = 10, .y = 10}) ==
+          Events{PlanRejected{.hand = 0, .kind = PlanKind::House, .x = 10, .y = 10, .type = kHouse}});
+    CHECK(hashOfState(world) == hashOfState(idle));
+}
+
+TEST_CASE("Plan commands without a player hand change nothing", "[sim][plan][command]") {
+    World untouched = makeWorld();
+    untouched.tick();
+    const std::vector<Command> commands{PlaceHousePlan{.type = kHouse, .x = 10, .y = 10},
+                                        AddFieldPlan{.kind = PlanKind::Road, .tile = {5, 5}}};
+    for (const Command& command : commands) {
+        for (const std::optional<std::uint8_t> hand :
+             {std::optional<std::uint8_t>(), std::optional<std::uint8_t>(kr::sim::kNoHand),
+              std::optional<std::uint8_t>(kr::sim::kMaxPlayers)}) {
+            World world = makeWorld();
+            CHECK(issue(world, hand, command).empty());
+            CHECK(hashOfState(world) == hashOfState(untouched));
+        }
+    }
+}
+
+TEST_CASE("Field plans take road, corn and wine, one own plan per tile", "[sim][plan][command]") {
+    World world = makeWorld();
+    CHECK(issue(world, 0, AddFieldPlan{.kind = PlanKind::Road, .tile = {5, 5}}) ==
+          Events{PlanPlaced{.hand = 0, .kind = PlanKind::Road, .x = 5, .y = 5}});
+    CHECK(issue(world, 0, AddFieldPlan{.kind = PlanKind::Corn, .tile = {6, 5}}) ==
+          Events{PlanPlaced{.hand = 0, .kind = PlanKind::Corn, .x = 6, .y = 5}});
+    CHECK(issue(world, 0, AddFieldPlan{.kind = PlanKind::House, .tile = {7, 5}}) ==
+          Events{PlanRejected{.hand = 0, .kind = PlanKind::House, .x = 7, .y = 5}});
+    CHECK(issue(world, 0, AddFieldPlan{.kind = PlanKind::Corn, .tile = {5, 5}}) ==
+          Events{PlanRejected{.hand = 0, .kind = PlanKind::Corn, .x = 5, .y = 5}});
+    CHECK(world.plansAt({7, 5}).empty());
+    CHECK(world.plansAt({5, 5}).size() == 1);
+}
+
+TEST_CASE("A non-ally may plan on a tile with another hand's plan, an ally may not", "[sim][plan][command]") {
+    // P7: only own or allied plans block a tile.
+    World world = makeWorld();
+    makeAllies(world, 0, 2);
+    REQUIRE(issue(world, 0, AddFieldPlan{.kind = PlanKind::Road, .tile = {5, 5}}).size() == 1);
+    CHECK(issue(world, 1, AddFieldPlan{.kind = PlanKind::Corn, .tile = {5, 5}}) ==
+          Events{PlanPlaced{.hand = 1, .kind = PlanKind::Corn, .x = 5, .y = 5}});
+    CHECK(issue(world, 2, AddFieldPlan{.kind = PlanKind::Road, .tile = {5, 5}}) ==
+          Events{PlanRejected{.hand = 2, .kind = PlanKind::Road, .x = 5, .y = 5}});
+    CHECK(world.plansAt({5, 5}).size() == 2);
+}
+
+TEST_CASE("Only the owner removes a plan, a house plan from a footprint tile", "[sim][plan][command]") {
+    World world = makeWorld();
+    makeAllies(world, 0, 1);
+    REQUIRE(issue(world, 0, PlaceHousePlan{.type = kHouse, .x = 10, .y = 10}).size() == 1);
+    REQUIRE(issue(world, 0, AddFieldPlan{.kind = PlanKind::Road, .tile = {5, 5}}).size() == 1);
+
+    CHECK(issue(world, 0, RemoveHousePlan{.tile = {9, 7}}).empty()); // an empty cell of the 4x4 plan
+    CHECK(issue(world, 1, RemoveHousePlan{.tile = {9, 9}}).empty()); // an ally's
+    CHECK(issue(world, 2, RemoveHousePlan{.tile = {9, 9}}).empty()); // a non-ally's
+    CHECK(world.plansAt({9, 9}).size() == 1);
+    CHECK(issue(world, 0, RemoveHousePlan{.tile = {8, 8}}) ==
+          Events{PlanRemoved{.hand = 0, .kind = PlanKind::House, .x = 10, .y = 10, .type = kHouse}});
+    CHECK(world.plansAt({9, 9}).empty());
+    CHECK(world.plansAt({10, 10}).empty());
+
+    CHECK(issue(world, 1, RemoveFieldPlan{.tile = {5, 5}}).empty());
+    CHECK(world.plansAt({5, 5}).size() == 1);
+    CHECK(issue(world, 0, RemoveFieldPlan{.tile = {5, 5}}) ==
+          Events{PlanRemoved{.hand = 0, .kind = PlanKind::Road, .x = 5, .y = 5}});
+    CHECK(world.plansAt({5, 5}).empty());
+}

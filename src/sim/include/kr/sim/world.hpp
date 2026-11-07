@@ -14,6 +14,7 @@
 #include <kr/sim/occupancy.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/pathfinder.hpp>
+#include <kr/sim/plan.hpp>
 #include <kr/sim/pool.hpp>
 #include <kr/sim/projectile.hpp>
 #include <kr/sim/snapshot.hpp>
@@ -25,6 +26,7 @@
 #include <kr/sim/world_event.hpp>
 
 #include <array>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -65,6 +67,9 @@ namespace kr::sim {
         static constexpr std::uint32_t kMaxProjectiles = 65535;
         // Above the wares that can wait in every output slot and store at once on a full map.
         static constexpr std::uint32_t kMaxDeliveries = 1U << 18U;
+        // Like kMaxHouses; a field plan per tile of the largest map.
+        static constexpr std::uint32_t kMaxHousePlans = 65535;
+        static constexpr std::uint32_t kMaxFieldPlans = 1U << 20U;
         // The demand of a store: any ware, without a limit (economy-g1-logistics.md L6).
         static constexpr std::uint16_t kUnlimitedDemand = 0xFFFF;
 
@@ -163,6 +168,25 @@ namespace kr::sim {
         [[nodiscard]] const Pool<House>& houses() const noexcept { return m_houses; }
         // The living house whose plan covers `tile`; empty for any other tile, including one off the map.
         [[nodiscard]] EntityId<House> houseAt(TilePos tile) const noexcept;
+
+        // House and field plans (ADR-0018 point 3, P1, P2), iterated by slot. State: saved and hashed.
+        [[nodiscard]] const Pool<HousePlan>& housePlans() const noexcept { return m_housePlans; }
+        [[nodiscard]] const Pool<FieldPlan>& fieldPlans() const noexcept { return m_fieldPlans; }
+        // Every plan on `tile`, of any hand (P3): the house plans with a footprint tile there, then the field
+        // plans, each by slot; empty off the map. Valid until the next change of a plan.
+        [[nodiscard]] std::span<const PlanOnTile> plansAt(TilePos tile) const noexcept;
+        // The plan commands (P12, P14, X2). placeHousePlan and addFieldPlan add a plan of `hand` where the
+        // placement query accepts it (checkHousePlan's valid, canPlanField) with PlanPlaced; a refused place,
+        // a kind other than Road, Corn or Wine, or a full pool gives PlanRejected, the empty id and no
+        // change. removeHousePlan erases the plan of `hand` with a footprint tile on `tile`, removeFieldPlan
+        // its field plan on `tile`, with PlanRemoved; false, no event and no change for none. A hand >=
+        // kMaxPlayers changes nothing and gets no event. Another hand's plan, allied or not, is never
+        // touched.
+        EntityId<HousePlan> placeHousePlan(std::uint8_t hand, std::uint8_t type, std::int32_t x,
+                                           std::int32_t y);
+        EntityId<FieldPlan> addFieldPlan(std::uint8_t hand, TilePos tile, PlanKind kind);
+        bool removeHousePlan(std::uint8_t hand, TilePos tile);
+        bool removeFieldPlan(std::uint8_t hand, TilePos tile);
 
         // The only way a finished house enters the world (ADR-0007 point 2): locks its plan tiles inside the
         // map as House and adds it, keeping "tile locked House <=> a house covers it". Does not check the
@@ -412,11 +436,11 @@ namespace kr::sim {
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the alliances, the
         // terrain, the JamMeter, the trees, the falling trees, the houses, the units, the groups, the
-        // deliveries and the projectiles. Queued commands, the last dirty report and the caches are not
-        // state: a successful load drops the queue, rebuilds the caches, starts a snapshot of kNoInterpolate
-        // units and reports the whole map dirty (every vertex, every mask bit), so consumers rebuild through
-        // the usual dirty path. A load whose units or groups break the insert invariants is rejected. A
-        // failed load leaves `self` unchanged.
+        // plans, the deliveries and the projectiles. Queued commands, the last dirty report and the caches
+        // are not state: a successful load drops the queue, rebuilds the caches, starts a snapshot of
+        // kNoInterpolate units and reports the whole map dirty (every vertex, every mask bit), so consumers
+        // rebuild through the usual dirty path. A load whose units or groups break the insert invariants is
+        // rejected. A failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -437,6 +461,28 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const OrderGroupAttackUnit& command);
         void apply(std::uint8_t hand, const OrderGroupAttackHouse& command);
         void apply(std::uint8_t hand, const OrderGroupStorm& command);
+        // Plan commands (plan.cpp).
+        void apply(std::uint8_t hand, const PlaceHousePlan& command);
+        void apply(std::uint8_t hand, const RemoveHousePlan& command);
+        void apply(std::uint8_t hand, const AddFieldPlan& command);
+        void apply(std::uint8_t hand, const RemoveFieldPlan& command);
+        // The plan tile index (P3, plan.cpp): one key per plan and tile, by tile, house plans before field
+        // plans, then slot; m_planOnTile holds the PlanOnTile of the key at the same position.
+        struct PlanKey {
+            std::uint32_t tile = 0;
+            bool field = false; // a m_fieldPlans slot, else a m_housePlans one
+            std::uint32_t slot = 0;
+
+            friend auto operator<=>(const PlanKey&, const PlanKey&) = default;
+        };
+        void indexPlan(PlanKey key, PlanOnTile plan);
+        void unindexPlan(PlanKey key);
+        // Every key of the house plan in `slot`, one per footprint tile on the map.
+        template <class Visit>
+        void forEachHousePlanKey(std::uint32_t slot, const HousePlan& plan, Visit&& visit);
+        void rebuildPlanIndex();
+        // A loaded plan's own fields: hand, type, footprint or tile on the map, builder.
+        [[nodiscard]] bool plansMatchWorld() const;
         // The group is alive, owned by `hand` and the gate takes the order from the hand's controller.
         [[nodiscard]] bool mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept;
 
@@ -773,6 +819,8 @@ namespace kr::sim {
         Pool<Group> m_groups{kMaxGroups};
         Pool<Projectile> m_projectiles{kMaxProjectiles};
         Pool<Delivery> m_deliveries{kMaxDeliveries};
+        Pool<HousePlan> m_housePlans{kMaxHousePlans};
+        Pool<FieldPlan> m_fieldPlans{kMaxFieldPlans};
         std::uint32_t m_tick = 0;
         std::uint64_t m_seed = 0;
         std::array<HandController, kMaxPlayers> m_handControllers{};
@@ -807,6 +855,8 @@ namespace kr::sim {
         // Work buffers only: a route never depends on an earlier search.
         Pathfinder m_pathfinder;
         LaneMask m_laneMask;
+        std::vector<PlanKey> m_planKeys;
+        std::vector<PlanOnTile> m_planOnTile;
         // Group rule `lanes`: the group-wide lane masks with the group state they were built from.
         // laneMaskFor() rebuilds them whenever that state differs, so the members of one order share one
         // build and a route is the same whether they are warm or not (after a load, or with another group's

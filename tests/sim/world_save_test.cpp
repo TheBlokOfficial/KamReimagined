@@ -161,6 +161,8 @@ namespace {
         REQUIRE_FALSE(group.empty());
         REQUIRE(world.orderGroupWalk(group, {16, 12}, Direction::N, OrderSource::Player));
         REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {3, 3}, Direction::S, 0).empty());
+        REQUIRE_FALSE(world.placeHousePlan(0, 0, 10, 9).empty());
+        REQUIRE_FALSE(world.addFieldPlan(0, {2, 14}, kr::sim::PlanKind::Road).empty());
         return world;
     }
 
@@ -201,6 +203,13 @@ namespace {
         kr::core::BinaryWriter writer;
         kr::core::SaveArchive archive(writer);
         kr::sim::House::visit(archive, house);
+        return writer.takeBuffer();
+    }
+
+    std::vector<std::byte> housePlanRecord(const kr::sim::HousePlan& plan) {
+        kr::core::BinaryWriter writer;
+        kr::core::SaveArchive archive(writer);
+        kr::sim::HousePlan::visit(archive, plan);
         return writer.takeBuffer();
     }
 
@@ -262,6 +271,7 @@ namespace {
                     0x9F44'FD77'7087'8784ULL}, // House buildState, progress, entranceHadRoad (ADR-0018 pkt 4)
         SaveVersion{33, 0x708B'5609'5B11'F3B0ULL}, // field registry (ADR-0018 pkt 10)
         SaveVersion{34, 0xB56A'C91C'B1FE'30DBULL}, // terrain ore bits (economy-g2-construction.md P8)
+        SaveVersion{35, 0xF9A3'C255'77BF'BF4BULL}, // house and field plan pools (ADR-0018 pkt 3, 15)
     };
 }
 
@@ -564,6 +574,32 @@ TEST_CASE("A construction site is saved and hashed; load checks its footprint lo
     work.setTileLock(2, 2, TileLock::RoadWork);
     work.setTileLock(3, 2, TileLock::FieldWork);
     CHECK(load(kr::sim::saveWorld(makeWorld(work))) == ReadError::None);
+}
+
+TEST_CASE("Plans are saved, hashed and indexed again on load; a builder is rejected (ADR-0018 pkt 3, 15)",
+          "[sim][save]") {
+    World world = makeWorld();
+    const EntityId<kr::sim::HousePlan> house = world.placeHousePlan(0, 0, 6, 6); // tiles x 4..6, y 4..6
+    REQUIRE_FALSE(house.empty());
+    REQUIRE_FALSE(world.addFieldPlan(1, {10, 10}, kr::sim::PlanKind::Corn).empty());
+    const std::vector<std::byte> bytes = kr::sim::saveWorld(world);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+    for (const TilePos tile : {TilePos{5, 5}, TilePos{6, 6}, TilePos{10, 10}, TilePos{1, 1}}) {
+        CHECK(std::ranges::equal(loaded.plansAt(tile), world.plansAt(tile)));
+    }
+    CHECK(loaded.plansAt({5, 5}).size() == 1);
+
+    // G2-4 has no builders, so any builder link is broken.
+    const kr::sim::HousePlan plan = *world.housePlans().get(house);
+    kr::sim::HousePlan built = plan;
+    built.builder = EntityId<kr::sim::Unit>{.slot = 0, .generation = 1};
+    std::vector<std::byte> broken = bytes;
+    replaceOnce(broken, housePlanRecord(plan), housePlanRecord(built));
+    World target = makeWorld();
+    CHECK(kr::sim::loadWorld(broken, target) == ReadError::InvalidValue);
 }
 
 TEST_CASE(

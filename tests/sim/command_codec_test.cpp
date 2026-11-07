@@ -39,6 +39,10 @@ namespace {
                  kr::sim::OrderGroupAttackHouse{
                      .group = group, .house = EntityId<kr::sim::House>{.slot = 513, .generation = 2}}},
             {.hand = 5, .command = kr::sim::OrderGroupStorm{.group = group}},
+            {.hand = 6, .command = kr::sim::PlaceHousePlan{.type = 13, .x = -1, .y = 40}},
+            {.hand = 7, .command = kr::sim::RemoveHousePlan{.tile = {2, 3}}},
+            {.hand = 8, .command = kr::sim::AddFieldPlan{.kind = kr::sim::PlanKind::Wine, .tile = {4, 5}}},
+            {.hand = 9, .command = kr::sim::RemoveFieldPlan{.tile = {6, 7}}},
         };
     }
 
@@ -68,6 +72,10 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     CHECK(house.house == EntityId<kr::sim::House>{.slot = 513, .generation = 2});
     CHECK(std::get<kr::sim::OrderGroupStorm>(decoded->at(9).command).group ==
           EntityId<Group>{.slot = 7, .generation = 3});
+    const auto& place = std::get<kr::sim::PlaceHousePlan>(decoded->at(10).command);
+    CHECK((place.type == 13 && place.x == -1 && place.y == 40));
+    CHECK(std::get<kr::sim::AddFieldPlan>(decoded->at(12).command).kind == kr::sim::PlanKind::Wine);
+    CHECK(std::get<kr::sim::RemoveFieldPlan>(decoded->at(13).command).tile == kr::sim::TilePos{6, 7});
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

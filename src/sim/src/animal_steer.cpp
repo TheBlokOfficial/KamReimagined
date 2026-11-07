@@ -161,6 +161,8 @@ namespace kr::sim {
         m_projectiles.sweep();
         m_houses.sweep();
         m_deliveries.sweep();
+        m_housePlans.sweep();
+        m_fieldPlans.sweep();
     }
 
 }

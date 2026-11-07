@@ -2,6 +2,7 @@
 
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/plan_kind.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/walk_connect.hpp>
 
@@ -117,8 +118,39 @@ namespace kr::sim {
 
         friend bool operator==(const HouseExhausted&, const HouseExhausted&) = default;
     };
+    // The plan commands' outcomes (ADR-0018 point 3, economy-g2-construction.md X2): a plan of `hand` was
+    // placed, refused (by the placement query, P12, or a full pool) or removed. (x, y) is a house plan's
+    // position or a field plan's tile; `type` is the house type id, 0 for a field plan.
+    struct PlanPlaced {
+        std::uint8_t hand = 0;
+        PlanKind kind = PlanKind::House;
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::uint8_t type = 0;
+
+        friend bool operator==(const PlanPlaced&, const PlanPlaced&) = default;
+    };
+    struct PlanRejected {
+        std::uint8_t hand = 0;
+        PlanKind kind = PlanKind::House;
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::uint8_t type = 0;
+
+        friend bool operator==(const PlanRejected&, const PlanRejected&) = default;
+    };
+    struct PlanRemoved {
+        std::uint8_t hand = 0;
+        PlanKind kind = PlanKind::House;
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::uint8_t type = 0;
+
+        friend bool operator==(const PlanRemoved&, const PlanRemoved&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute,
-                     HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted>;
+                     HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted,
+                     PlanPlaced, PlanRejected, PlanRemoved>;
 
 }

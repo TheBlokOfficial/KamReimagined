@@ -1,0 +1,205 @@
+#include <kr/data/house_footprint.hpp>
+#include <kr/sim/build_query.hpp>
+#include <kr/sim/world.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace kr::sim {
+
+    namespace {
+
+        [[nodiscard]] bool isFieldKind(PlanKind kind) noexcept {
+            return kind == PlanKind::Road || kind == PlanKind::Corn || kind == PlanKind::Wine;
+        }
+
+        // The index key of a tile on the map; maps are far below 2^32 tiles.
+        [[nodiscard]] std::uint32_t tileKey(const Terrain& terrain, std::int32_t x, std::int32_t y) noexcept {
+            return static_cast<std::uint32_t>(terrain.tileIndex(x, y));
+        }
+
+    }
+
+    std::span<const PlanOnTile> World::plansAt(TilePos tile) const noexcept {
+        if (!m_terrain.containsTile(tile.x, tile.y)) {
+            return {};
+        }
+        const std::uint32_t index = tileKey(m_terrain, tile.x, tile.y);
+        const auto first = std::ranges::lower_bound(m_planKeys, PlanKey{.tile = index});
+        const auto last = std::ranges::lower_bound(m_planKeys, PlanKey{.tile = index + 1});
+        return std::span<const PlanOnTile>(m_planOnTile)
+            .subspan(static_cast<std::size_t>(first - m_planKeys.begin()),
+                     static_cast<std::size_t>(last - first));
+    }
+
+    template <class Visit>
+    void World::forEachHousePlanKey(std::uint32_t slot, const HousePlan& plan, Visit&& visit) {
+        data::forEachFootprintTile(
+            m_houseTypes.types[plan.type], plan.x, plan.y, [&](data::FootprintTile at, data::HousePlanTile) {
+                if (m_terrain.containsTile(at.x, at.y)) {
+                    visit(PlanKey{.tile = tileKey(m_terrain, at.x, at.y), .field = false, .slot = slot});
+                }
+            });
+    }
+
+    void World::indexPlan(PlanKey key, PlanOnTile plan) {
+        const auto at = std::ranges::lower_bound(m_planKeys, key);
+        const auto offset = at - m_planKeys.begin();
+        m_planKeys.insert(at, key);
+        m_planOnTile.insert(m_planOnTile.begin() + offset, plan);
+    }
+
+    void World::unindexPlan(PlanKey key) {
+        const auto at = std::ranges::lower_bound(m_planKeys, key);
+        if (at != m_planKeys.end() && *at == key) {
+            m_planOnTile.erase(m_planOnTile.begin() + (at - m_planKeys.begin()));
+            m_planKeys.erase(at);
+        }
+    }
+
+    void World::rebuildPlanIndex() {
+        // One sort instead of a sorted insert per key: a save may hold tens of thousands of road plans.
+        std::vector<std::pair<PlanKey, PlanOnTile>> entries;
+        m_housePlans.forEachAlive([&](EntityId<HousePlan> id, const HousePlan& plan) {
+            forEachHousePlanKey(id.slot, plan, [&](PlanKey key) {
+                entries.emplace_back(key, PlanOnTile{.kind = PlanKind::House, .hand = plan.hand});
+            });
+        });
+        m_fieldPlans.forEachAlive([&](EntityId<FieldPlan> id, const FieldPlan& plan) {
+            entries.emplace_back(
+                PlanKey{.tile = tileKey(m_terrain, plan.tile.x, plan.tile.y), .field = true, .slot = id.slot},
+                PlanOnTile{.kind = plan.kind, .hand = plan.hand});
+        });
+        // Keys are unique (one per pool slot and tile), so the order does not depend on the sort.
+        std::ranges::sort(entries, {}, &std::pair<PlanKey, PlanOnTile>::first);
+        m_planKeys.clear();
+        m_planOnTile.clear();
+        m_planKeys.reserve(entries.size());
+        m_planOnTile.reserve(entries.size());
+        for (const auto& [key, plan] : entries) {
+            m_planKeys.push_back(key);
+            m_planOnTile.push_back(plan);
+        }
+    }
+
+    bool World::plansMatchWorld() const {
+        bool valid = true;
+        // G2-4 has no builders yet; G2-6 replaces this by "plan.builder == u <=> u's BuildTask targets it".
+        m_housePlans.forEach([&](EntityId<HousePlan>, const HousePlan& plan) {
+            valid = valid && plan.hand < kMaxPlayers && plan.builder.empty() &&
+                    plan.type < m_houseTypes.types.size();
+            if (valid) {
+                data::forEachFootprintTile(m_houseTypes.types[plan.type], plan.x, plan.y,
+                                           [&](data::FootprintTile at, data::HousePlanTile) {
+                                               valid = valid && m_terrain.containsTile(at.x, at.y);
+                                           });
+            }
+        });
+        m_fieldPlans.forEach([&](EntityId<FieldPlan>, const FieldPlan& plan) {
+            valid = valid && plan.hand < kMaxPlayers && plan.builder.empty() && isFieldKind(plan.kind) &&
+                    m_terrain.containsTile(plan.tile.x, plan.tile.y);
+        });
+        return valid;
+    }
+
+    EntityId<HousePlan> World::placeHousePlan(std::uint8_t hand, std::uint8_t type, std::int32_t x,
+                                              std::int32_t y) {
+        if (hand >= kMaxPlayers) {
+            return {};
+        }
+        EntityId<HousePlan> id;
+        if (checkHousePlan(*this, WorldBuildInputs(*this), hand, type, x, y).valid) {
+            id = m_housePlans.create(HousePlan{.hand = hand, .type = type, .x = x, .y = y});
+        }
+        if (id.empty()) {
+            m_events.emplace_back(
+                PlanRejected{.hand = hand, .kind = PlanKind::House, .x = x, .y = y, .type = type});
+            return {};
+        }
+        forEachHousePlanKey(id.slot, *m_housePlans.get(id),
+                            [&](PlanKey key) { indexPlan(key, {.kind = PlanKind::House, .hand = hand}); });
+        m_events.emplace_back(
+            PlanPlaced{.hand = hand, .kind = PlanKind::House, .x = x, .y = y, .type = type});
+        return id;
+    }
+
+    EntityId<FieldPlan> World::addFieldPlan(std::uint8_t hand, TilePos tile, PlanKind kind) {
+        if (hand >= kMaxPlayers) {
+            return {};
+        }
+        EntityId<FieldPlan> id;
+        if (isFieldKind(kind) && canPlanField(*this, WorldBuildInputs(*this), hand, tile, kind)) {
+            id = m_fieldPlans.create(FieldPlan{.hand = hand, .kind = kind, .tile = tile});
+        }
+        if (id.empty()) {
+            m_events.emplace_back(PlanRejected{.hand = hand, .kind = kind, .x = tile.x, .y = tile.y});
+            return {};
+        }
+        indexPlan({.tile = tileKey(m_terrain, tile.x, tile.y), .field = true, .slot = id.slot},
+                  {.kind = kind, .hand = hand});
+        m_events.emplace_back(PlanPlaced{.hand = hand, .kind = kind, .x = tile.x, .y = tile.y});
+        return id;
+    }
+
+    bool World::removeHousePlan(std::uint8_t hand, TilePos tile) {
+        if (hand >= kMaxPlayers || !m_terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        // Own plans keep a gap (P7), so at most one of the hand's covers the tile.
+        const std::uint32_t index = tileKey(m_terrain, tile.x, tile.y);
+        const auto first = std::ranges::lower_bound(m_planKeys, PlanKey{.tile = index});
+        for (auto at = first; at != m_planKeys.end() && at->tile == index && !at->field; ++at) {
+            const EntityId<HousePlan> id = m_housePlans.idAt(at->slot);
+            const HousePlan plan = *m_housePlans.get(id);
+            if (plan.hand != hand) {
+                continue;
+            }
+            forEachHousePlanKey(id.slot, plan, [&](PlanKey key) { unindexPlan(key); });
+            m_housePlans.kill(id);
+            m_events.emplace_back(PlanRemoved{
+                .hand = hand, .kind = PlanKind::House, .x = plan.x, .y = plan.y, .type = plan.type});
+            return true;
+        }
+        return false;
+    }
+
+    bool World::removeFieldPlan(std::uint8_t hand, TilePos tile) {
+        if (hand >= kMaxPlayers || !m_terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        const std::uint32_t index = tileKey(m_terrain, tile.x, tile.y);
+        const auto first = std::ranges::lower_bound(m_planKeys, PlanKey{.tile = index, .field = true});
+        for (auto at = first; at != m_planKeys.end() && at->tile == index; ++at) {
+            const EntityId<FieldPlan> id = m_fieldPlans.idAt(at->slot);
+            const FieldPlan plan = *m_fieldPlans.get(id);
+            if (plan.hand != hand) {
+                continue;
+            }
+            unindexPlan(*at);
+            m_fieldPlans.kill(id);
+            m_events.emplace_back(PlanRemoved{.hand = hand, .kind = plan.kind, .x = tile.x, .y = tile.y});
+            return true;
+        }
+        return false;
+    }
+
+    void World::apply(std::uint8_t hand, const PlaceHousePlan& command) {
+        static_cast<void>(placeHousePlan(hand, command.type, command.x, command.y));
+    }
+
+    void World::apply(std::uint8_t hand, const RemoveHousePlan& command) {
+        static_cast<void>(removeHousePlan(hand, command.tile));
+    }
+
+    void World::apply(std::uint8_t hand, const AddFieldPlan& command) {
+        static_cast<void>(addFieldPlan(hand, command.tile, command.kind));
+    }
+
+    void World::apply(std::uint8_t hand, const RemoveFieldPlan& command) {
+        static_cast<void>(removeFieldPlan(hand, command.tile));
+    }
+
+}
