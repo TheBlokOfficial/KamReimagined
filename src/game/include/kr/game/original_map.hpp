@@ -12,6 +12,7 @@
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/house.hpp>
+#include <kr/sim/passability.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
@@ -143,9 +144,8 @@ namespace kr::game {
         [[nodiscard]] bool ok() const noexcept { return map.has_value(); }
     };
 
-    // KaM Remake height (editor range 0..150, raw byte unbounded) to ours: round(h * 17 / 10), half up,
-    // clamped to sim::Terrain::kMaxHeight (ADR-0004, point 10).
-    [[nodiscard]] std::uint8_t scaleMapHeight(std::uint8_t remakeHeight) noexcept;
+    // The import's height scaling is sim's, which the dig's flatten shares.
+    using sim::scaleMapHeight;
 
     // The file's X x Y vertices become (X - 1) x (Y - 1) tiles. Vertex kinds come from the ADDN chunk; a map
     // without it is an error until the tile -> kind generation exists. The saved look's kind snapshot is the

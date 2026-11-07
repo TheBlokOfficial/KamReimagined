@@ -74,7 +74,8 @@ namespace kr::sim {
                 static_cast<KindFlags>((info.walkable ? kKindWalkable : 0U) | (info.water ? kKindWater : 0U) |
                                        (info.sand ? kKindSand : 0U) | (info.soil ? kKindSoil : 0U) |
                                        (info.roadable ? kKindRoadable : 0U));
-            m_kinds.push_back({flags, info.impassableCorner, info.noRoadCorner, info.base.order});
+            m_kinds.push_back(
+                {flags, info.impassableCorner, info.noRoadCorner, info.factorable, info.base.order});
         }
         for (std::size_t object = 0; object < data::kMapElementCount; ++object) {
             m_allBlocked[object] = objects[object].allBlocked;
@@ -93,6 +94,10 @@ namespace kr::sim {
 
     bool PassabilityRules::noRoadCorner(std::uint8_t kind) const noexcept {
         return kind < m_kinds.size() && m_kinds[kind].noRoadCorner;
+    }
+
+    bool PassabilityRules::factorable(std::uint8_t kind) const noexcept {
+        return kind < m_kinds.size() && m_kinds[kind].factorable;
     }
 
     std::int16_t PassabilityRules::kindOrder(std::uint8_t kind) const noexcept {

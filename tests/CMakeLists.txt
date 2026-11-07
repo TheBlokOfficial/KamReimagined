@@ -75,6 +75,7 @@ kr_add_tests(sim
         sim/passability_test.cpp
         sim/build_query_test.cpp
         sim/plan_test.cpp
+        sim/terrain_flatten_test.cpp
         sim/walk_connect_test.cpp
         sim/unit_test.cpp
         sim/unit_walk_test.cpp

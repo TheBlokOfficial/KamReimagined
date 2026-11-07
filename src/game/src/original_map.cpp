@@ -113,11 +113,6 @@ namespace kr::game {
 
     }
 
-    std::uint8_t scaleMapHeight(std::uint8_t remakeHeight) noexcept {
-        const int scaled = (static_cast<int>(remakeHeight) * 17 + 5) / 10;
-        return static_cast<std::uint8_t>(std::min(scaled, static_cast<int>(sim::Terrain::kMaxHeight)));
-    }
-
     OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions) {
         if (std::string sizeError = checkSize(map); !sizeError.empty()) {
             return fail(std::move(sizeError));
