@@ -22,9 +22,9 @@ namespace kr::sim {
     [[nodiscard]] std::vector<std::byte> saveWorld(const World& world);
 
     // Loads what saveWorld() wrote into `world`, keeping its definitions (house types, unit definitions,
-    // passability rules, tree rules, house economy). No migration before the first release: a version other
-    // than kWorldSaveVersion is UnsupportedVersion. Bytes after the world are InvalidValue. A failed load
-    // leaves `world` unchanged.
+    // passability rules, tree rules, house economy, field stages, wares). No migration before the first
+    // release: a version other than kWorldSaveVersion is UnsupportedVersion. Bytes after the world are
+    // InvalidValue. A failed load leaves `world` unchanged.
     [[nodiscard]] core::ReadError loadWorld(std::span<const std::byte> bytes, World& world);
 
     // World::visit through a SchemaArchive: the save layout of `world`, without its values, plus every unit

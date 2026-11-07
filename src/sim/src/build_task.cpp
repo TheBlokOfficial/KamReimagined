@@ -76,11 +76,16 @@ namespace kr::sim {
             destroyHouse(site, kNoHand);
             return;
         }
-        // S9, S10: the walk-out ending, or its builder lost, puts the site live. Its wood and stone demands
-        // open here with G2-8.
+        // S9, S10: the walk-out ending, or its builder lost, puts the site live with its whole wood and stone
+        // cost demanded in slots 0 and 1 (L1, L2), not capped as a house's inputs are (L5).
         if (House* site = m_houses.isAlive(task->site) ? m_houses.get(task->site) : nullptr;
             task->phase == BuildPhase::WalkOut && site != nullptr && site->buildState == BuildState::Fenced) {
             site->buildState = BuildState::Wood;
+            if (site->type < m_houseEconomy.size()) {
+                const data::HouseBuildCost cost = m_houseEconomy[site->type].cost;
+                site->openDemand[0] = m_buildWares.wood ? cost.wood : 0;
+                site->openDemand[1] = m_buildWares.stone ? cost.stone : 0;
+            }
             m_logisticsDirty = true;
         }
         // get, not isAlive: a plan removed this tick still names its builder until here.

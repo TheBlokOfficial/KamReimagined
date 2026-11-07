@@ -106,7 +106,7 @@ namespace kr::sim {
             if (storeSource || storeTarget) {
                 extra += detail::kStoreExtra;
             }
-            if (const std::size_t slot = wareSlot(m_houseEconomy, house.type, true, delivery.ware);
+            if (const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, house, delivery.ware);
                 !storeTarget && slot < data::kHouseWareSlots) {
                 extra += detail::kWareInExtra * house.wareIn[slot];
             }
@@ -154,7 +154,7 @@ namespace kr::sim {
             if (storeSource || storeTarget) {
                 extra += detail::kStoreExtra;
             }
-            if (const std::size_t slot = wareSlot(m_houseEconomy, target.type, true, ware);
+            if (const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, target, ware);
                 !storeTarget && slot < data::kHouseWareSlots) {
                 extra += detail::kWareInExtra * target.wareIn[slot];
             }

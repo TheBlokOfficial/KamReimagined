@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/house_types.hpp>
+#include <kr/data/ware_types.hpp>
 #include <kr/data/work_plans.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/command.hpp>
@@ -90,9 +91,11 @@ namespace kr::sim {
         // `houseEconomy` (definitions, by house type id) holds the slots, worker and work plan of each type;
         // a type past its end has no slots and no worker. `fieldStages` (definitions) are the corn and wine
         // stage tables the field registry's stages index; without them no field can be inserted or loaded.
+        // `wares` (definitions) name the build wares, `timber` and `stone`; without them no site takes wares.
         World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
               UnitDefinitions units = {}, PassabilityRules passabilityRules = {}, TreeRules treeRules = {},
-              std::vector<data::HouseEconomy> houseEconomy = {}, data::FieldStages fieldStages = {});
+              std::vector<data::HouseEconomy> houseEconomy = {}, data::FieldStages fieldStages = {},
+              const data::WareTable& wares = {});
 
         // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
         // enqueued this way is rejected.
@@ -170,6 +173,7 @@ namespace kr::sim {
         // object of the wine stage table): what a load checks. Writes neither the object nor the look.
         bool insertMissionField(TilePos tile, FieldKind kind, std::uint8_t stage);
         [[nodiscard]] const data::FieldStages& fieldStages() const noexcept { return m_fieldStages; }
+        [[nodiscard]] const data::WareTable& wares() const noexcept { return m_wares; }
         // A woodcutter in walk area `area` may plant on `tile` (economy-g1-production.md T5, economy-trees
         // §1.5): soil, gentle, clean, no tree or stump around, a tree type, reachable. Reads the passability
         // cache, so a change of this tick counts from the next one.
@@ -588,6 +592,9 @@ namespace kr::sim {
         // L5 with C = 0 and Z = 5, after every change of a house's inputs or open/in-transit demand; a
         // negative change cancels open demand only, never what is in transit.
         void updateInputDemand(House& house) noexcept;
+        // A delivery to `house` slot `slot` ends without its piece: a site's demand reopens (L2: it is never
+        // recomputed), a done house recomputes its own (L5).
+        void releaseDemand(House& house, std::size_t slot) noexcept;
 
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
         void updateGroups();
@@ -880,10 +887,12 @@ namespace kr::sim {
         TreeRules m_treeRules;
         std::vector<data::HouseEconomy> m_houseEconomy;
         data::FieldStages m_fieldStages;
+        data::WareTable m_wares;
         // The type keyed `serf`, the only carrier (L16); none, no logistics.
         std::optional<UnitType> m_serfType;
         // The type keyed `builder` (A1); none, no builders.
         std::optional<UnitType> m_builderType;
+        BuildWares m_buildWares;
 
         Pool<House> m_houses{kMaxHouses};
         Pool<Unit> m_units{kMaxUnits};

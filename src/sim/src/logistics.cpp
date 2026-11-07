@@ -27,9 +27,7 @@ namespace kr::sim {
             return TilePos{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
         };
         const auto wareInOf = [this](const House& house, std::uint8_t ware) -> std::int32_t {
-            const std::size_t slot = house.type < m_houseEconomy.size()
-                                         ? slotOf(m_houseEconomy[house.type].inputs, ware)
-                                         : data::kHouseWareSlots;
+            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, house, ware);
             return slot < data::kHouseWareSlots ? house.wareIn[slot] : 0;
         };
         const auto walkArea = [this](TilePos tile) {

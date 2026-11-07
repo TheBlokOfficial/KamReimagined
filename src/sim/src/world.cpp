@@ -93,10 +93,14 @@ namespace kr::sim {
                 const data::HouseEconomy* row = house.type < economy.size() ? &economy[house.type] : nullptr;
                 const std::size_t inputs = row != nullptr ? row->inputs.size() : 0;
                 const std::size_t outputs = row != nullptr ? row->outputs.size() : 0;
+                // L2: a Wood or Stone site of any type holds wood and stone in slots 0 and 1, a Fenced none.
+                const std::size_t held = house.buildState == BuildState::Done     ? inputs
+                                         : house.buildState == BuildState::Fenced ? 0
+                                                                                  : 2;
                 for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
                     valid =
-                        valid && (slot < inputs || (house.wareIn[slot] == 0 && house.openDemand[slot] == 0 &&
-                                                    house.inTransitDemand[slot] == 0));
+                        valid && (slot < held || (house.wareIn[slot] == 0 && house.openDemand[slot] == 0 &&
+                                                  house.inTransitDemand[slot] == 0));
                     valid = valid && (slot < outputs || house.wareOut[slot] == 0) &&
                             house.reservedOut[slot] <= house.wareOut[slot];
                 }
@@ -254,17 +258,25 @@ namespace kr::sim {
 
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
                  PassabilityRules passabilityRules, TreeRules treeRules,
-                 std::vector<data::HouseEconomy> houseEconomy, data::FieldStages fieldStages)
+                 std::vector<data::HouseEconomy> houseEconomy, data::FieldStages fieldStages,
+                 const data::WareTable& wares)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)),
           m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)),
-          m_fieldStages(std::move(fieldStages)), m_seed(seed), m_enemies(defaultEnemies()),
+          m_fieldStages(std::move(fieldStages)), m_wares(wares), m_seed(seed), m_enemies(defaultEnemies()),
           m_houseUnlocked(startUnlocked(m_houseTypes)), m_jam(m_terrain.locks().size()) {
         for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
             if (type.key == "serf") {
                 m_serfType = static_cast<UnitType>(type.id);
             } else if (type.key == "builder") {
                 m_builderType = static_cast<UnitType>(type.id);
+            }
+        }
+        for (const data::WareDefinition& ware : wares.types) {
+            if (ware.key == "timber") {
+                m_buildWares.wood = ware.id;
+            } else if (ware.key == "stone") {
+                m_buildWares.stone = ware.id;
             }
         }
         deriveTrees();
@@ -343,7 +355,7 @@ namespace kr::sim {
             if (target == nullptr) {
                 return;
             }
-            const std::size_t in = wareSlot(m_houseEconomy, target->type, true, delivery.ware);
+            const std::size_t in = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
             if (!isStore(m_houseTypes, *target) && in < data::kHouseWareSlots) {
                 ++expected[delivery.target.slot].inTransit[in];
             } else if (!isStore(m_houseTypes, *target)) {
@@ -539,7 +551,8 @@ namespace kr::sim {
     }
 
     void World::updateInputDemand(House& house) noexcept {
-        if (house.type >= m_houseEconomy.size()) {
+        // A site's slots hold build wares (L2), whose demand opens once at the walk-out end (S9) and stays.
+        if (house.type >= m_houseEconomy.size() || house.buildState != BuildState::Done) {
             return;
         }
         const std::size_t inputs = std::min(m_houseEconomy[house.type].inputs.size(), data::kHouseWareSlots);
@@ -553,6 +566,14 @@ namespace kr::sim {
             house.openDemand[slot] =
                 static_cast<std::uint8_t>(change > 0 ? open + change : open - std::min(open, -change));
             m_logisticsDirty = m_logisticsDirty || change > 0;
+        }
+    }
+
+    void World::releaseDemand(House& house, std::size_t slot) noexcept {
+        if (house.buildState == BuildState::Done) {
+            updateInputDemand(house);
+        } else {
+            ++house.openDemand[slot];
         }
     }
 
@@ -573,13 +594,14 @@ namespace kr::sim {
 
     std::uint16_t World::openDemand(EntityId<House> id, std::uint8_t ware) const noexcept {
         const House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
-        if (house == nullptr || ware >= kWareCount || house->buildState != BuildState::Done) {
+        // A Wood or Stone site demands only its build wares (L2), a store site no unlimited ware.
+        if (house == nullptr || ware >= kWareCount) {
             return 0;
         }
         if (isStore(m_houseTypes, *house)) {
             return kUnlimitedDemand;
         }
-        const std::size_t slot = wareSlot(m_houseEconomy, house->type, true, ware);
+        const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *house, ware);
         return slot < data::kHouseWareSlots ? house->openDemand[slot] : std::uint16_t{0};
     }
 
@@ -607,7 +629,7 @@ namespace kr::sim {
             ++source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
         }
         if (!storeTarget) {
-            const std::size_t slot = wareSlot(m_houseEconomy, target.type, true, ware);
+            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, target, ware);
             --target.openDemand[slot];
             ++target.inTransitDemand[slot];
         }
@@ -630,8 +652,9 @@ namespace kr::sim {
         }
         if (House* target = m_houses.get(delivery.target);
             target != nullptr && !isStore(m_houseTypes, *target)) {
-            --target->inTransitDemand[wareSlot(m_houseEconomy, target->type, true, delivery.ware)];
-            updateInputDemand(*target);
+            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
+            --target->inTransitDemand[slot];
+            releaseDemand(*target, slot);
         }
         // The carrier is free where it stands (L17); startDying overwrites the task right after.
         if (Unit* carrier = m_units.get(delivery.carrier); carrier != nullptr) {
@@ -649,12 +672,13 @@ namespace kr::sim {
         Delivery& delivery = *m_deliveries.get(id);
         // get, not isAlive: a house destroyed this tick still holds the demand the record moved.
         if (House* old = m_houses.get(delivery.target); old != nullptr && !isStore(m_houseTypes, *old)) {
-            --old->inTransitDemand[wareSlot(m_houseEconomy, old->type, true, delivery.ware)];
-            updateInputDemand(*old);
+            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *old, delivery.ware);
+            --old->inTransitDemand[slot];
+            releaseDemand(*old, slot);
         }
         delivery.target = targetId;
         if (House* target = m_houses.get(targetId); target != nullptr && !isStore(m_houseTypes, *target)) {
-            const std::size_t slot = wareSlot(m_houseEconomy, target->type, true, delivery.ware);
+            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
             --target->openDemand[slot];
             ++target->inTransitDemand[slot];
         }
@@ -1438,7 +1462,8 @@ namespace kr::sim {
         if constexpr (Ar::kLoading) {
             // The seed and the movement mode are read with the rest of the state.
             World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
-                         self.m_passabilityRules, self.m_treeRules, self.m_houseEconomy, self.m_fieldStages);
+                         self.m_passabilityRules, self.m_treeRules, self.m_houseEconomy, self.m_fieldStages,
+                         self.m_wares);
             visitFields(ar, loaded);
             if (ar.ok()) {
                 loaded.rebuildCaches();

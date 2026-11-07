@@ -1,0 +1,254 @@
+#include "archive_helpers.hpp"
+
+#include <kr/data/house_types.hpp>
+#include <kr/data/map_elements.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/data/ware_types.hpp>
+#include <kr/data/work_plans.hpp>
+#include <kr/sim/house.hpp>
+#include <kr/sim/world.hpp>
+#include <kr/sim/world_save.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+// Construction site supply (economy-g2-construction.md L1, L2, L5, L8, S1, S9; g2-8-logistics-map.md §5).
+// Scenario files cannot express builders until the G2-14 vocabulary, so the world is built by hand as in
+// site_dig_test.cpp, with the store, serf and roads of delivery_test.cpp.
+
+using kr::sim::BuildState;
+using kr::sim::BuildTask;
+using kr::sim::Delivery;
+using kr::sim::EntityId;
+using kr::sim::House;
+using kr::sim::TileOverlay;
+using kr::sim::Unit;
+using kr::sim::World;
+using kr::sim::test::hashOfState;
+
+namespace {
+
+    constexpr std::uint8_t kSawmill = 0; // takes trunk when done
+    constexpr std::uint8_t kStore = 1;
+    constexpr std::uint8_t kQuarry = 2; // no input slots
+
+    constexpr std::uint8_t kTrunk = 0;
+    constexpr std::uint8_t kStone = 1;
+    constexpr std::uint8_t kTimber = 2;
+
+    constexpr std::uint8_t kSawmillWood = 3;
+    constexpr std::uint8_t kSawmillStone = 2;
+    constexpr std::uint8_t kQuarryWood = 2;
+    constexpr std::uint8_t kQuarryStone = 1;
+    constexpr std::uint16_t kStocked = 5; // of each ware in the store
+
+    constexpr auto kBuilder = static_cast<kr::sim::UnitType>(0);
+    constexpr auto kSerf = static_cast<kr::sim::UnitType>(1);
+
+    // A 3x3 house in a 4x4 plan: the site at (10, 10) covers 8..10 x 8..10, door (9, 11); the store at
+    // (20, 20) has its door at (19, 21). A road joins the doors: y = 21 from x = 9, then x = 9 up to y = 11.
+    World makeWorld() {
+        kr::data::HousePlan plan{};
+        for (std::size_t row = 1; row < 4; ++row) {
+            for (std::size_t column = 0; column < 3; ++column) {
+                plan[row][column] = kr::data::HousePlanTile::House;
+            }
+        }
+        plan[3][1] = kr::data::HousePlanTile::Entrance;
+        kr::data::HouseTypeTable types;
+        types.types.push_back({.id = kSawmill, .key = "sawmill", .scriptId = kSawmill, .plan = plan});
+        types.types.push_back({.id = kStore,
+                               .key = "store",
+                               .scriptId = kStore,
+                               .plan = plan,
+                               .accepts = kr::data::HouseAccepts::Any});
+        types.types.push_back({.id = kQuarry, .key = "quarry", .scriptId = kQuarry, .plan = plan});
+        std::vector<kr::data::HouseEconomy> economy(3);
+        economy[kSawmill].cost = {.wood = kSawmillWood, .stone = kSawmillStone};
+        economy[kSawmill].inputs = {kTrunk};
+        economy[kSawmill].outputs = {kTimber};
+        economy[kQuarry].cost = {.wood = kQuarryWood, .stone = kQuarryStone};
+        economy[kQuarry].outputs = {kStone};
+
+        kr::sim::UnitDefinitions units;
+        kr::data::UnitTypeDefinition type;
+        type.key = "builder";
+        units.types.types.push_back(type);
+        type.id = 1;
+        type.key = "serf";
+        units.types.types.push_back(type);
+        units.stats.resize(2);
+        units.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}};
+        units.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
+        units.walk.closestTileDepth = 256;
+
+        kr::data::WareTable wares;
+        wares.types = {
+            {.id = kTrunk, .key = "trunk"}, {.id = kStone, .key = "stone"}, {.id = kTimber, .key = "timber"}};
+
+        kr::sim::Terrain terrain(24, 24);
+        for (std::int32_t i = 9; i <= 19; ++i) {
+            terrain.setTileOverlay(i, 21, TileOverlay::Road);
+        }
+        for (std::int32_t y = 11; y <= 21; ++y) {
+            terrain.setTileOverlay(9, y, TileOverlay::Road);
+        }
+        const auto kinds =
+            kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+        REQUIRE(kinds.ok());
+        const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+        kr::data::FieldStages stages;
+        stages.corn.resize(1);
+        return World(std::move(terrain), 7, std::move(types), std::move(units), {kinds.table, objects}, {},
+                     std::move(economy), stages, wares);
+    }
+
+    std::vector<Delivery> records(const World& world) {
+        std::vector<Delivery> result;
+        world.deliveries().forEachAlive([&](EntityId<Delivery>, const Delivery& d) { result.push_back(d); });
+        return result;
+    }
+
+    struct Supply {
+        World world;
+        EntityId<House> store;
+        EntityId<Unit> builder;
+        EntityId<Unit> serf;
+        EntityId<House> site;
+
+        // A stocked store, a serf by it and a builder that digs a `type` plan and walks out: the site is
+        // Wood.
+        explicit Supply(std::uint8_t type = kSawmill) : world(makeWorld()) {
+            store = world.insertBuiltHouse(kStore, 0, 20, 20);
+            for (const std::uint8_t ware : {kTrunk, kStone, kTimber}) {
+                REQUIRE(world.addStoreWares(store, ware, kStocked));
+            }
+            serf = world.insertUnit(kSerf, 0, {16, 21}, kr::sim::Direction::S, 0);
+            builder = world.insertUnit(kBuilder, 0, {9, 13}, kr::sim::Direction::N, 0);
+            REQUIRE_FALSE(world.placeHousePlan(0, type, 10, 10).empty());
+            runUntil([&] { return task() != nullptr && !task()->site.empty(); });
+            REQUIRE(task() != nullptr);
+            site = task()->site;
+            runUntil([&] { return task() == nullptr; });
+            REQUIRE(task() == nullptr);
+            REQUIRE(world.houses().get(site)->buildState == BuildState::Wood);
+        }
+
+        [[nodiscard]] const BuildTask* task() const {
+            return std::get_if<BuildTask>(&world.units().get(builder)->task);
+        }
+
+        [[nodiscard]] const House& siteHouse() const { return *world.houses().get(site); }
+
+        // Ticks until `done` holds, at most `limit` ticks; the ticks taken.
+        template <class Done> int runUntil(Done done, int limit = 5000) {
+            int ticks = 0;
+            while (!done() && ticks < limit) {
+                world.tick();
+                ++ticks;
+            }
+            return ticks;
+        }
+
+        // A carrier outside any house holds a build ware for the site.
+        [[nodiscard]] bool carrying() const {
+            const auto list = records(world);
+            return list.size() == 1 && list.front().pickedUp && list.front().target == site &&
+                   !world.units().get(list.front().carrier)->insideHouse;
+        }
+
+        [[nodiscard]] bool supplied(std::uint8_t wood, std::uint8_t stone) const {
+            return siteHouse().wareIn[0] == wood && siteHouse().wareIn[1] == stone;
+        }
+    };
+
+}
+
+TEST_CASE("A Wood site gets its wood and stone cost delivered to slots 0 and 1, and no more (L1, L2, S1, S9)",
+          "[sim][build][economy]") {
+    Supply supply;
+    // The whole cost is demanded at the walk-out end, a pass of the same tick may already carry a piece.
+    const House& site = supply.siteHouse();
+    CHECK(site.openDemand[0] + site.inTransitDemand[0] == kSawmillWood);
+    CHECK(site.openDemand[1] + site.inTransitDemand[1] == kSawmillStone);
+    // The type's trunk input is not a site's (L2: the build state wins over the type).
+    CHECK(supply.world.openDemand(supply.site, kTrunk) == 0);
+
+    supply.runUntil(
+        [&] { return supply.supplied(kSawmillWood, kSawmillStone) && records(supply.world).empty(); });
+    REQUIRE(supply.supplied(kSawmillWood, kSawmillStone));
+    supply.runUntil([] { return false; }, 1000);
+    CHECK(supply.supplied(kSawmillWood, kSawmillStone));
+    CHECK(records(supply.world).empty());
+    const House& done = supply.siteHouse();
+    for (std::size_t slot = 0; slot < 2; ++slot) {
+        CHECK(done.openDemand[slot] == 0);
+        CHECK(done.inTransitDemand[slot] == 0);
+    }
+    const House& store = *supply.world.houses().get(supply.store);
+    CHECK(store.stock[kTimber] == kStocked - kSawmillWood);
+    CHECK(store.stock[kStone] == kStocked - kSawmillStone);
+    CHECK(store.stock[kTrunk] == kStocked);
+    CHECK(std::holds_alternative<kr::sim::NoTask>(supply.world.units().get(supply.serf)->task));
+}
+
+TEST_CASE("A save with a build ware in flight to a site continues to the same state (L5, S1)",
+          "[sim][build][economy][save]") {
+    Supply supply;
+    // The second piece, so the site already holds one.
+    supply.runUntil([&] {
+        return supply.carrying() && supply.siteHouse().wareIn[0] + supply.siteHouse().wareIn[1] == 1;
+    });
+    REQUIRE(supply.carrying());
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(supply.world), loaded) == kr::core::ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(supply.world));
+    for (int i = 0; i < 600; ++i) {
+        supply.world.tick();
+        loaded.tick();
+    }
+    CHECK(hashOfState(loaded) == hashOfState(supply.world));
+}
+
+TEST_CASE("A site destroyed with a build ware in flight loses its wares, and the carrier takes the piece to "
+          "a store (L8, S21, L20)",
+          "[sim][build][economy][save]") {
+    Supply supply;
+    supply.runUntil([&] {
+        return supply.carrying() && supply.siteHouse().wareIn[0] + supply.siteHouse().wareIn[1] == 1;
+    });
+    REQUIRE(supply.carrying());
+    supply.world.destroyHouse(supply.site, kr::sim::kNoHand);
+    REQUIRE_FALSE(supply.world.houses().isAlive(supply.site));
+    supply.runUntil([&] { return records(supply.world).empty(); }, 1000);
+    supply.runUntil([] { return false; }, 100);
+    CHECK(records(supply.world).empty());
+    CHECK(std::holds_alternative<kr::sim::NoTask>(supply.world.units().get(supply.serf)->task));
+    // The piece delivered went with the site; the one in hand is back in the store.
+    const House& store = *supply.world.houses().get(supply.store);
+    CHECK(store.stock[kTimber] + store.stock[kStone] == 2 * kStocked - 1);
+    CHECK(store.reserved[kTimber] == 0);
+    CHECK(store.reserved[kStone] == 0);
+    World loaded = makeWorld();
+    CHECK(kr::sim::loadWorld(kr::sim::saveWorld(supply.world), loaded) == kr::core::ReadError::None);
+}
+
+TEST_CASE("A Wood site of a type with no input slots holds its build wares and saves and loads (L2)",
+          "[sim][build][economy][save]") {
+    Supply supply(kQuarry);
+    supply.runUntil(
+        [&] { return supply.supplied(kQuarryWood, kQuarryStone) && records(supply.world).empty(); });
+    REQUIRE(supply.supplied(kQuarryWood, kQuarryStone));
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(supply.world), loaded) == kr::core::ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(supply.world));
+    CHECK(loaded.houses().get(supply.site)->wareIn[0] == kQuarryWood);
+    CHECK(loaded.houses().get(supply.site)->wareIn[1] == kQuarryStone);
+}

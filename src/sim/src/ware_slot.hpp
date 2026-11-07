@@ -29,9 +29,25 @@ namespace kr::sim {
         return slotOf(input ? economy[type].inputs : economy[type].outputs, ware);
     }
 
-    // A store's stock is its offer and its demand is any ware (L4, L6).
+    // The input slot of `ware` in `house`, kHouseWareSlots for none. The build state wins over the type
+    // (economy-g2-construction.md L2): a Fenced site has no slot, a Wood or Stone site wood in slot 0 and
+    // stone in slot 1 whatever its type.
+    [[nodiscard]] inline std::size_t inputSlot(std::span<const data::HouseEconomy> economy,
+                                               const BuildWares& build, const House& house,
+                                               std::uint8_t ware) noexcept {
+        if (house.buildState == BuildState::Done) {
+            return wareSlot(economy, house.type, true, ware);
+        }
+        if (house.buildState == BuildState::Fenced) {
+            return data::kHouseWareSlots;
+        }
+        return build.wood == ware ? 0 : build.stone == ware ? 1 : data::kHouseWareSlots;
+    }
+
+    // A store's stock is its offer and its demand is any ware (L4, L6); a store site is not one yet.
     [[nodiscard]] inline bool isStore(const data::HouseTypeTable& types, const House& house) noexcept {
-        return types.types[house.type].accepts == data::HouseAccepts::Any;
+        return house.buildState == BuildState::Done &&
+               types.types[house.type].accepts == data::HouseAccepts::Any;
     }
 
 }

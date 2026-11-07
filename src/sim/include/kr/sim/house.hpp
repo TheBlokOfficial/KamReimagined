@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace kr::sim {
 
@@ -34,6 +35,13 @@ namespace kr::sim {
     // footprint is dug, Wood and Stone while it is built, Done for a finished house. The footprint's tile
     // locks follow it: Fenced or Digged, Digged, then House.
     enum class BuildState : std::uint8_t { Fenced, Wood, Stone, Done };
+
+    // The ware ids a construction site takes in slots 0 and 1 (economy-g2-construction.md L2), resolved from
+    // the ware keys `timber` and `stone`; none, no site takes wares.
+    struct BuildWares {
+        std::optional<std::uint8_t> wood;
+        std::optional<std::uint8_t> stone;
+    };
 
     // A house or a construction site (ADR-0007 point 2, ADR-0018 point 4). `type` is the id of
     // data::HouseTypeDefinition. (x, y) is KaM Remake's house position in 0-based tiles: plan tile

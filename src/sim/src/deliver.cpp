@@ -114,6 +114,12 @@ namespace kr::sim {
             }
             const TilePos door{.x = found->x + m_houseTypes.types[found->type].entranceOffsetX(),
                                .y = found->y + 1};
+            if (unit.tile == door && !toSource && found->buildState != BuildState::Done) {
+                // L5: a site is not entered; the piece goes over facing the door after one tick.
+                unit.direction = Direction::N;
+                *task = DeliverTask{.delivery = recordId, .phase = DeliverPhase::InTarget, .ticksLeft = 1};
+                return;
+            }
             if (unit.tile == door) {
                 // Retried each tick while the entrance tile is held.
                 static_cast<void>(enterHouse(id, houseId));
@@ -151,14 +157,30 @@ namespace kr::sim {
                 }
                 return;
             }
+            // A site's hand-over is outside it, so the site may have gone meanwhile (World::destroyHouse).
+            if (!m_houses.isAlive(delivery.target)) {
+                abandon();
+                return;
+            }
             // L18 hand-over: the piece goes in here, and closeDelivery takes it off inTransitDemand and
             // recomputes the demand (L5) with it counted, so every counter changes exactly once (L21).
             House& target = *m_houses.get(delivery.target);
+            const bool site = target.buildState != BuildState::Done;
             if (isStore(m_houseTypes, target)) {
                 target.stock[delivery.ware] = plusOne(target.stock[delivery.ware]);
-            } else if (const std::size_t slot = wareSlot(m_houseEconomy, target.type, true, delivery.ware);
+            } else if (const std::size_t slot =
+                           inputSlot(m_houseEconomy, m_buildWares, target, delivery.ware);
                        slot < data::kHouseWareSlots) {
                 target.wareIn[slot] = plusOne(target.wareIn[slot]);
+                if (site) {
+                    // A site's demand is met for good (L2), so the record ends with no target to reopen.
+                    --target.inTransitDemand[slot];
+                    delivery.target = {};
+                }
+            }
+            if (site) {
+                static_cast<void>(closeDelivery(recordId)); // free at the door, no order out of a site
+                return;
             }
             // The carrier is free inside the target (L16) and takes an order out of it on the spot, before
             // the next pass (L17); the inside-the-source branch above picks the piece up in this tick.

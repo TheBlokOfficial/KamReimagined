@@ -219,7 +219,7 @@ namespace kr::game {
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
         sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
                          sim::PassabilityRules(data.terrainKinds, data.mapElements), data.treeRules,
-                         data.houseEconomy, data.fieldStages);
+                         data.houseEconomy, data.fieldStages, data.wares);
         const PopulateFailures failures = populateWorld(world, map, ids);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
