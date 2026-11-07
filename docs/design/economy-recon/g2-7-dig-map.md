@@ -85,3 +85,15 @@ Spec: `docs/design/economy-g2-construction.md` §4 (lines 75-96), ADR-0018 point
 | `housesMatchTerrain`/sweep with a Fenced site + terrain `Digged` check ok already | No change |
 | Field-registry entry removal (S7/F7) | Check whether `m_fields` exists (world.hpp:167 suggests yes); remove the entry on dig |
 | Research `H 1.x` rows (ticks/anim) not opened | Spec numbers used as given |
+
+## 7. Orchestrator decisions (session 68)
+
+**Gaps.** Routes over the own site's Digged tiles use a `RouteQuery` predicate (that site's Digged tiles count as walkable, the WalkConnect shortcut is skipped when it is set), not local single steps. Flattening runs in Remake units via `remakeHeightOf` and writes changed corners back with `scaleMapHeight`, which moves from game into sim. Site creation emits no event; `PlanRemoved` only when P5 fails on arrival. `m_fields` exists (G2-4 map): S7 erases the tile's entry.
+
+**Split replaces §4** (three sub-slices, in order):
+
+| Sub-slice | Content |
+|---|---|
+| G2-7a | Site creation on arrival (P5 recheck, Fenced House, plan closed, `BuildTask` target appended as `EntityId<House>`, `builderLinksHold` extended), Dig phases with S5 order and S6 timing (flatten points as an empty hook), S7 effects, the route predicate, last tile → `Wood` and the task ends (walk-out stub), save v38. Death or cancel while digging leaves a consistent Fenced site until G2-7c |
+| G2-7b | `flattenTile` (S8) in sim with recursion, `scaleMapHeight` moved, called at the hook points; tests on the S8 numbers |
+| G2-7c | Walk-out S9/S10 with RNG salts, push-off S22, Fenced demolish S11/S21 (`destroyHouse` branch, Dig3, entrance road), death and cancel cases |
