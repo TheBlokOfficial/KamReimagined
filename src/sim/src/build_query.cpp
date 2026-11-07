@@ -130,10 +130,6 @@ namespace kr::sim {
         return m_world->plansAt(tile);
     }
 
-    bool BuildQueryInputs::houseUnlocked(std::uint8_t, std::uint8_t) const noexcept {
-        return true;
-    }
-
     bool BuildQueryInputs::revealed(std::uint8_t, TilePos) const noexcept {
         return true;
     }
@@ -210,7 +206,7 @@ namespace kr::sim {
             });
 
         grid.copyTo(terrain, check);
-        check.valid = valid && inputs.houseUnlocked(hand, type);
+        check.valid = valid && world.houseUnlocked(hand, type);
         return check;
     }
 

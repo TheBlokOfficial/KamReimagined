@@ -17,9 +17,9 @@
 
 namespace kr::sim {
 
-    // What the query needs from state later slices add; the defaults: no plans, every house type unlocked
-    // for building (K2, G2-5) and every tile revealed (fog of war, phase 4). An implementation must be
-    // deterministic and must not change state.
+    // What the query needs from state later slices add; the defaults: no plans and every tile revealed (fog
+    // of war, phase 4). Whether the hand may build the type (K2) comes from World::houseUnlocked. An
+    // implementation must be deterministic and must not change state.
     class BuildQueryInputs {
     public:
         BuildQueryInputs() = default;
@@ -29,7 +29,6 @@ namespace kr::sim {
 
         // Every plan on `tile`, of any hand, in the tile index's fixed order.
         [[nodiscard]] virtual std::span<const PlanOnTile> plansAt(TilePos tile) const noexcept;
-        [[nodiscard]] virtual bool houseUnlocked(std::uint8_t hand, std::uint8_t type) const noexcept;
         [[nodiscard]] virtual bool revealed(std::uint8_t hand, TilePos tile) const noexcept;
     };
 

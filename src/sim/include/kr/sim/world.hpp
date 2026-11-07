@@ -116,6 +116,19 @@ namespace kr::sim {
         // isEnemy() (combat_policy.hpp), which also covers animals.
         [[nodiscard]] Alliance alliance(std::uint8_t hand, std::uint8_t other) const noexcept;
 
+        // Sets `hand`'s lock mode for house type `type` (economy-g2-construction.md K1, K4); every mode
+        // starts Default. State: saved and hashed. Ignored for a hand >= kMaxPlayers, an unknown type or a
+        // type >= kMaxLockableHouseTypes, or an unknown mode.
+        void setHouseLock(std::uint8_t hand, std::uint8_t type, HouseLock mode) noexcept;
+        // Granted for every house type of `hand` (KaM Remake ctReleaseAllHouses); ignored for a hand >=
+        // kMaxPlayers.
+        void releaseAllHouses(std::uint8_t hand) noexcept;
+        // Whether `hand` may build house type `type` (K1): never when Blocked, always when Granted, else
+        // whether it is unlocked. A type without releasedBy starts unlocked for every hand; creating a house
+        // unlocks every type it releases for its owner, permanently (K3). False for a hand >= kMaxPlayers
+        // or an unknown type.
+        [[nodiscard]] bool houseUnlocked(std::uint8_t hand, std::uint8_t type) const noexcept;
+
         // The order gate's view of a group (ADR-0009 pkt 7), for command execution and UI; all false for a
         // group that is not alive. Ranged comes from the leader's units.json groupType.
         [[nodiscard]] GroupOrderContext groupOrderContext(EntityId<Group> id) const noexcept;
@@ -193,7 +206,7 @@ namespace kr::sim {
         // place, change heights or overlays: callers (mission import, later construction) do. Returns the
         // empty id for an unknown type or a full pool, and then changes nothing. The house starts finished
         // and empty: no wares or worker, the demand of an empty house (L5), the unstaffed counter at
-        // kHouseUnstaffedTicks (H5).
+        // kHouseUnstaffedTicks (H5). Unlocks the types it releases for its owner (K3).
         EntityId<House> insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
                                          std::int32_t y);
         // Adds `count` of ware id `ware` to the stock of a living house whose type accepts any ware (a
@@ -435,12 +448,12 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive: the tick count, the seed, the hand controllers, the alliances, the
-        // terrain, the JamMeter, the trees, the falling trees, the houses, the units, the groups, the
-        // plans, the deliveries and the projectiles. Queued commands, the last dirty report and the caches
-        // are not state: a successful load drops the queue, rebuilds the caches, starts a snapshot of
-        // kNoInterpolate units and reports the whole map dirty (every vertex, every mask bit), so consumers
-        // rebuild through the usual dirty path. A load whose units or groups break the insert invariants is
-        // rejected. A failed load leaves `self` unchanged.
+        // house locks, the terrain, the JamMeter, the trees, the falling trees, the houses, the units, the
+        // groups, the plans, the deliveries and the projectiles. Queued commands, the last dirty report and
+        // the caches are not state: a successful load drops the queue, rebuilds the caches, starts a snapshot
+        // of kNoInterpolate units and reports the whole map dirty (every vertex, every mask bit), so
+        // consumers rebuild through the usual dirty path. A load whose units or groups break the insert
+        // invariants is rejected. A failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -494,6 +507,8 @@ namespace kr::sim {
                                   std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group);
         void rebuildCaches();
         void matchSnapshotSizes();
+        // K3 for a house of `type` created for `owner`: every house creation path calls it.
+        void unlockReleasedHouses(std::uint8_t owner, std::uint8_t type) noexcept;
         // Tree growth (tree_growth.cpp, economy-g1-production.md T7-T9): m_trees from the terrain's objects,
         // the wheel from m_trees, and the growth phase of tick(), which reports passability changes.
         void deriveTrees();
@@ -826,6 +841,9 @@ namespace kr::sim {
         std::array<HandController, kMaxPlayers> m_handControllers{};
         // Per hand, bit `other` set when the hand sees hand `other` as an enemy; never its own bit.
         std::array<std::uint32_t, kMaxPlayers> m_enemies;
+        // Per hand, bit `type` set once the type is unlocked (K1, K3); no bit at or past the type count.
+        std::array<std::uint32_t, kMaxPlayers> m_houseUnlocked{};
+        std::array<std::array<HouseLock, kMaxLockableHouseTypes>, kMaxPlayers> m_houseLocks{};
         JamMeter m_jam;                          // per tile of m_terrain
         std::vector<TreeAge> m_trees;            // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order

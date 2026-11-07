@@ -272,6 +272,7 @@ namespace {
         SaveVersion{33, 0x708B'5609'5B11'F3B0ULL}, // field registry (ADR-0018 pkt 10)
         SaveVersion{34, 0xB56A'C91C'B1FE'30DBULL}, // terrain ore bits (economy-g2-construction.md P8)
         SaveVersion{35, 0xF9A3'C255'77BF'BF4BULL}, // house and field plan pools (ADR-0018 pkt 3, 15)
+        SaveVersion{36, 0xD7C1'B30F'6646'878DULL}, // hand house locks (economy-g2-construction.md K1)
     };
 }
 
@@ -440,6 +441,40 @@ TEST_CASE("The alliances are hashed and a hand's own enemy bit is rejected", "[s
     const std::uint64_t before2 = stateHash(target2);
     CHECK(kr::sim::loadWorld(unknownHand, target2) == ReadError::InvalidValue);
     CHECK(stateHash(target2) == before2);
+}
+
+TEST_CASE("The house locks are saved and hashed and an unknown mode or type bit is rejected (K1)",
+          "[sim][save]") {
+    const World original = makeWorld();
+    World blocked = makeWorld();
+    blocked.setHouseLock(0, 0, kr::sim::HouseLock::Blocked);
+    CHECK(stateHash(blocked) != stateHash(original));
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(blocked), loaded) == ReadError::None);
+    CHECK_FALSE(loaded.houseUnlocked(0, 0));
+    CHECK(loaded.houseUnlocked(1, 0));
+    CHECK(stateHash(loaded) == stateHash(blocked));
+
+    // Hand 0's mode of type 0 is the only difference; the u32 of its unlocked bits comes right before it.
+    const auto bytes = kr::sim::saveWorld(original);
+    const auto blockedBytes = kr::sim::saveWorld(blocked);
+    REQUIRE(bytes.size() == blockedBytes.size());
+    std::size_t mode = 0;
+    while (mode < bytes.size() && bytes[mode] == blockedBytes[mode]) {
+        ++mode;
+    }
+    REQUIRE(mode < bytes.size());
+    REQUIRE(blockedBytes[mode] == std::byte{1});
+
+    auto unknownMode = bytes;
+    unknownMode[mode] = std::byte{3};
+    World target = makeWorld();
+    const std::uint64_t before = stateHash(target);
+    CHECK(kr::sim::loadWorld(unknownMode, target) == ReadError::InvalidValue);
+    CHECK(stateHash(target) == before);
+    auto unknownType = bytes; // bit 1: the table has one type
+    unknownType[mode - 4] |= std::byte{0b10};
+    CHECK(kr::sim::loadWorld(unknownType, target) == ReadError::InvalidValue);
 }
 
 TEST_CASE("A house's damage is saved, loaded and hashed", "[sim][save]") {

@@ -206,3 +206,30 @@ TEST_CASE("field plans refuse fields, blocking objects and roads", "[sim][build]
     CHECK_FALSE(kr::sim::checkHousePlan(world, {}, 0, kHouse, 17, 13).valid);
     CHECK_FALSE(kr::sim::checkHousePlan(world, {}, 0, kHouse, 7, 6).valid); // over the corn field
 }
+
+// Hand house locks (K1-K3). Scenario files cannot express locks yet (no lock field, no unlocked
+// expectation), so the world is built by hand.
+TEST_CASE("a house unlocks the types it releases for its owner, and lock modes override", "[sim][build]") {
+    constexpr std::uint8_t kSchool = 2;
+    kr::data::HouseTypeTable types = houseTypes();
+    types.types.push_back(types.types[kHouse]);
+    types.types[kSchool].id = kSchool;
+    types.types[kSchool].key = "school";
+    types.types[kSchool].releasedBy = kHouse;
+    World world(Terrain(24, 24), kSeed, std::move(types), {}, passabilityRules(), {}, {}, {});
+
+    CHECK(world.houseUnlocked(1, kHouse));
+    CHECK_FALSE(world.houseUnlocked(0, kSchool));
+    CHECK_FALSE(kr::sim::checkHousePlan(world, {}, 0, kSchool, 10, 10).valid);
+    REQUIRE_FALSE(world.insertBuiltHouse(kHouse, 0, 20, 20).empty());
+    CHECK(kr::sim::checkHousePlan(world, {}, 0, kSchool, 10, 10).valid);
+    CHECK_FALSE(world.houseUnlocked(1, kSchool)); // the owner only
+
+    world.setHouseLock(0, kSchool, kr::sim::HouseLock::Blocked);
+    world.setHouseLock(1, kSchool, kr::sim::HouseLock::Granted);
+    CHECK_FALSE(world.houseUnlocked(0, kSchool));
+    CHECK(world.houseUnlocked(1, kSchool));
+    world.releaseAllHouses(0);
+    CHECK(world.houseUnlocked(0, kSchool));
+    CHECK_FALSE(world.houseUnlocked(kr::sim::kMaxPlayers, kHouse));
+}

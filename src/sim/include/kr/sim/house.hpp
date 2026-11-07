@@ -19,6 +19,13 @@ namespace kr::sim {
     // Ticks between two "house unstaffed" reports, the counter's value on insertion (economy-g1-production.md
     // H5).
     inline constexpr std::uint16_t kHouseUnstaffedTicks = 2400;
+    // House type ids a hand's lock state covers (economy-g2-construction.md K1): World keeps the unlocked
+    // flags as a u32 per hand. A type at or past it is never buildable.
+    inline constexpr std::size_t kMaxLockableHouseTypes = 32;
+
+    // A hand's lock mode for a house type (K1, K4): Default follows the unlocked flag, Blocked never lets
+    // the hand build the type, Granted always does.
+    enum class HouseLock : std::uint8_t { Default, Blocked, Granted };
 
     // KaM Remake hstEmpty/Idle/Work (economy-g1-production.md H4): Work is the only state that smokes.
     enum class HouseWorkState : std::uint8_t { Empty, Idle, Work };

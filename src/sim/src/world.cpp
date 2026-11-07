@@ -140,6 +140,25 @@ namespace kr::sim {
             return enemies;
         }
 
+        // The bits of the house types a World::m_houseUnlocked row can hold.
+        std::uint32_t houseTypeBits(const data::HouseTypeTable& types) noexcept {
+            const std::size_t count = std::min(types.types.size(), kMaxLockableHouseTypes);
+            return count == kMaxLockableHouseTypes ? ~0U : (1U << count) - 1U;
+        }
+
+        // K1: the types without releasedBy (in KaM, the Store) start unlocked for every hand.
+        std::array<std::uint32_t, kMaxPlayers> startUnlocked(const data::HouseTypeTable& types) noexcept {
+            std::uint32_t row = 0;
+            for (std::size_t type = 0; type < types.types.size() && type < kMaxLockableHouseTypes; ++type) {
+                if (!types.types[type].releasedBy) {
+                    row |= 1U << type;
+                }
+            }
+            std::array<std::uint32_t, kMaxPlayers> unlocked{};
+            unlocked.fill(row);
+            return unlocked;
+        }
+
         [[nodiscard]] bool isUnitOwner(std::uint8_t owner) noexcept {
             return owner < kMaxPlayers || owner == kNatureOwner;
         }
@@ -240,7 +259,7 @@ namespace kr::sim {
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)),
           m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)),
           m_fieldStages(std::move(fieldStages)), m_seed(seed), m_enemies(defaultEnemies()),
-          m_jam(m_terrain.locks().size()) {
+          m_houseUnlocked(startUnlocked(m_houseTypes)), m_jam(m_terrain.locks().size()) {
         for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
             if (type.key == "serf") {
                 m_serfType = static_cast<UnitType>(type.id);
@@ -472,8 +491,18 @@ namespace kr::sim {
                         });
         m_passability.update(m_terrain, m_passabilityRules, planRect(x, y));
         updateInputDemand(*m_houses.get(id));
+        unlockReleasedHouses(owner, type);
         m_logisticsDirty = true;
         return id;
+    }
+
+    void World::unlockReleasedHouses(std::uint8_t owner, std::uint8_t type) noexcept {
+        for (std::size_t other = 0; other < m_houseTypes.types.size() && other < kMaxLockableHouseTypes;
+             ++other) {
+            if (m_houseTypes.types[other].releasedBy == type) {
+                m_houseUnlocked[owner] |= 1U << other;
+            }
+        }
     }
 
     bool World::addStoreWares(EntityId<House> id, std::size_t ware, std::uint16_t count) {
@@ -1011,6 +1040,35 @@ namespace kr::sim {
         return ((m_enemies[hand] >> other) & 1U) != 0 ? Alliance::Enemy : Alliance::Ally;
     }
 
+    void World::setHouseLock(std::uint8_t hand, std::uint8_t type, HouseLock mode) noexcept {
+        if (hand < kMaxPlayers && type < m_houseTypes.types.size() && type < kMaxLockableHouseTypes &&
+            mode <= HouseLock::Granted) {
+            m_houseLocks[hand][type] = mode;
+        }
+    }
+
+    void World::releaseAllHouses(std::uint8_t hand) noexcept {
+        for (std::size_t type = 0; type < m_houseTypes.types.size() && type < kMaxLockableHouseTypes;
+             ++type) {
+            setHouseLock(hand, static_cast<std::uint8_t>(type), HouseLock::Granted);
+        }
+    }
+
+    bool World::houseUnlocked(std::uint8_t hand, std::uint8_t type) const noexcept {
+        if (hand >= kMaxPlayers || type >= m_houseTypes.types.size() || type >= kMaxLockableHouseTypes) {
+            return false;
+        }
+        switch (m_houseLocks[hand][type]) {
+        case HouseLock::Blocked:
+            return false;
+        case HouseLock::Granted:
+            return true;
+        case HouseLock::Default:
+            break;
+        }
+        return ((m_houseUnlocked[hand] >> type) & 1U) != 0;
+    }
+
     void World::tick() {
         ++m_tick;
         m_events.clear();
@@ -1132,6 +1190,16 @@ namespace kr::sim {
             ar.value(enemies);
             // A hand is never its own enemy, and there are no hands past kMaxPlayers.
             ar.check((enemies & ~kAllHands) == 0 && ((enemies >> hand) & 1U) == 0);
+        }
+        const std::uint32_t houseTypeMask = houseTypeBits(self.m_houseTypes);
+        for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
+            auto& unlocked = self.m_houseUnlocked[hand];
+            ar.value(unlocked);
+            ar.check((unlocked & ~houseTypeMask) == 0);
+            for (auto& mode : self.m_houseLocks[hand]) {
+                ar.value(mode);
+                ar.check(mode <= HouseLock::Granted);
+            }
         }
         Terrain::visit(ar, self.m_terrain);
         if (!ar.ok()) {
