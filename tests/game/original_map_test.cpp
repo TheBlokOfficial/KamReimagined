@@ -455,6 +455,40 @@ TEST_CASE("SET_ALLIANCE sets one side of the current player's relation", "[game]
     CHECK(world.alliance(1, 2) == Alliance::Enemy); // the later command wins
 }
 
+// BLOCK_HOUSE / RELEASE_HOUSE / RELEASE_ALL_HOUSES take the house script id of SET_HOUSE; only the Store is
+// unlocked at the start (house_types.hpp releasedBy). An id out of range, 26 (no type) and a command before
+// SET_CURR_PLAYER are ignored.
+TEST_CASE("House lock commands set the current player's lock modes", "[game][mission]") {
+    const auto result = loadMission(flatMap(), "!BLOCK_HOUSE 11 !RELEASE_HOUSE 13 !SET_CURR_PLAYER 0 "
+                                               "!BLOCK_HOUSE 11 !RELEASE_HOUSE 13 !RELEASE_HOUSE 0 "
+                                               "!SET_CURR_PLAYER 1 !RELEASE_ALL_HOUSES !BLOCK_HOUSE 13 "
+                                               "!SET_CURR_PLAYER 2 !RELEASE_HOUSE 26 !RELEASE_HOUSE 30 "
+                                               "!RELEASE_HOUSE 27 !RELEASE_HOUSE");
+    using kr::game::MissionHouseLock;
+    using kr::sim::HouseLock;
+    CHECK(result.map->houseLocks.size() == 6);
+    CHECK(result.map->houseLocks[0] == MissionHouseLock{.hand = 0, .type = 11, .mode = HouseLock::Blocked});
+    CHECK(result.map->houseLocks[3] == MissionHouseLock{.hand = 1, .mode = HouseLock::Granted, .all = true});
+
+    kr::sim::World world(result.map->terrain, 1, houseTypes());
+    CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+    constexpr std::uint8_t kSawmill = 0;
+    constexpr std::uint8_t kStore = 11;
+    constexpr std::uint8_t kSchool = 13;
+    constexpr std::uint8_t kInn = 26; // script id 27
+    CHECK_FALSE(world.houseUnlocked(0, kStore));
+    CHECK(world.houseUnlocked(0, kSchool));
+    CHECK(world.houseUnlocked(0, kSawmill));
+    CHECK(world.houseUnlocked(1, kStore));
+    CHECK(world.houseUnlocked(1, kInn));
+    CHECK_FALSE(world.houseUnlocked(1, kSchool)); // the later BLOCK_HOUSE beats RELEASE_ALL_HOUSES
+    CHECK(world.houseUnlocked(2, kInn));
+    CHECK_FALSE(world.houseUnlocked(2, kSchool));
+    CHECK_FALSE(world.houseUnlocked(2, kSawmill));
+    CHECK(world.houseUnlocked(3, kStore)); // untouched
+    CHECK_FALSE(world.houseUnlocked(3, kSchool));
+}
+
 TEST_CASE("Mission fields set the base tile, the crop object and drop layers and rotation",
           "[game][mission]") {
     kr::data::MapFile map = flatMap();
@@ -598,6 +632,8 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
     std::size_t loaded = 0;
     std::size_t roads = 0;
     std::size_t fields = 0;
+    std::ptrdiff_t oreTiles = 0;
+    bool openedTypes = false; // some hand has a type besides the Store unlocked: the lock commands parse
     std::string tsk01;
     for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
         if (!entry.is_regular_file() || entry.path().extension() != ".dat") {
@@ -628,6 +664,20 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
             }
         }
         compareScales(terrain, passabilityRules, scales);
+        oreTiles += std::ranges::count_if(terrain.ores(), [](std::uint8_t ore) { return ore != 0; });
+        kr::sim::World lockWorld(terrain, 1, houseTypes());
+        for (const auto& lock : result.map->houseLocks) { // populateWorld's lock step, without its houses
+            if (lock.all) {
+                lockWorld.releaseAllHouses(lock.hand);
+            } else {
+                lockWorld.setHouseLock(lock.hand, lock.type, lock.mode);
+            }
+        }
+        for (std::uint8_t hand = 0; hand < kr::sim::kMaxPlayers && !openedTypes; ++hand) {
+            for (std::uint8_t type = 0; type < houseTypes().types.size(); ++type) {
+                openedTypes = openedTypes || (type != 11 && lockWorld.houseUnlocked(hand, type));
+            }
+        }
         ++loaded;
         roads += result.mission.roads;
         fields += result.mission.fields;
@@ -641,6 +691,8 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
     CHECK(loaded > 0);
     CHECK(roads > 0);
     CHECK(fields > 0);
+    CHECK(oreTiles > 0);
+    CHECK(openedTypes);
     WARN(std::to_string(loaded) + " missions loaded: " + std::to_string(roads) + " road tiles, " +
          std::to_string(fields) + " fields. " + tsk01);
     // Every tile's base override is its tile id's; Terrain heights judge every tile as the Remake's do.

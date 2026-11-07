@@ -193,6 +193,10 @@ namespace kr::game::detail {
                     addAlliance(command);
                     return;
                 }
+                if (name == "BLOCK_HOUSE" || name == "RELEASE_HOUSE" || name == "RELEASE_ALL_HOUSES") {
+                    addHouseLock(command);
+                    return;
+                }
                 if (name == "ADD_WARE" || name == "ADD_WARE_TO_SECOND") {
                     addStoreWare(command, name == "ADD_WARE" ? 0 : 1);
                     return;
@@ -441,6 +445,29 @@ namespace kr::game::detail {
                     {.hand = static_cast<std::uint8_t>(*m_hand),
                      .other = static_cast<std::uint8_t>(*other),
                      .alliance = command.param(1) == 1 ? sim::Alliance::Ally : sim::Alliance::Enemy});
+            }
+
+            // BLOCK_HOUSE / RELEASE_HOUSE take a house script id as SET_HOUSE does, RELEASE_ALL_HOUSES none;
+            // KaM Remake ignores an id out of range or without a type.
+            void addHouseLock(const data::MissionCommand& command) {
+                MissionHouseLock lock{.hand = static_cast<std::uint8_t>(*m_hand)};
+                if (command.name == "RELEASE_ALL_HOUSES") {
+                    lock.mode = sim::HouseLock::Granted;
+                    lock.all = true;
+                } else {
+                    const auto scriptId = command.param(0);
+                    if (!scriptId || *scriptId < 0 || *scriptId >= data::kHouseScriptIdCount) {
+                        return;
+                    }
+                    const std::optional<std::size_t> type = houseTypeOf(*scriptId);
+                    if (!type) {
+                        return;
+                    }
+                    lock.type = static_cast<std::uint8_t>(*type);
+                    lock.mode =
+                        command.name == "BLOCK_HOUSE" ? sim::HouseLock::Blocked : sim::HouseLock::Granted;
+                }
+                m_result.houseLocks.push_back(lock);
             }
 
             // KaM Remake passes the integer to a Byte parameter: it keeps the low 8 bits, and a missing

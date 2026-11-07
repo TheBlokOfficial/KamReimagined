@@ -381,6 +381,7 @@ namespace kr::game {
                     {},
                     {},
                     {},
+                    {},
                     {}};
             }
             std::string missionNote;

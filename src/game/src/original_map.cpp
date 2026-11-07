@@ -130,7 +130,7 @@ namespace kr::game {
         const auto kinds = terrain.kinds();
         render::SavedTerrainLook look{std::move(looks.looks),
                                       std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
-        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}, {}, {}, {}},
+        return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}, {}, {}, {}, {}},
                 .error = {},
                 .mission = {}};
     }
@@ -159,6 +159,7 @@ namespace kr::game {
         result.map->groups = std::move(applied.groups);
         result.map->groupOrders = std::move(applied.groupOrders);
         result.map->alliances = std::move(applied.alliances);
+        result.map->houseLocks = std::move(applied.houseLocks);
         result.map->fields = std::move(applied.fields);
         // After the mission: its fields replace base tiles.
         setTileBases(terrain, result.map->look.looks, rules.tiles);
@@ -209,6 +210,13 @@ namespace kr::game {
         PopulatedIds placed;
         for (const MissionAlliance& alliance : map.alliances) {
             world.setAlliance(alliance.hand, alliance.other, alliance.alliance);
+        }
+        for (const MissionHouseLock& lock : map.houseLocks) {
+            if (lock.all) {
+                world.releaseAllHouses(lock.hand);
+            } else {
+                world.setHouseLock(lock.hand, lock.type, lock.mode);
+            }
         }
         for (const MissionHouse& house : map.houses) {
             placed.houses.push_back(world.insertBuiltHouse(house.type, house.owner, house.x, house.y));

@@ -83,6 +83,17 @@ namespace kr::game {
         friend bool operator==(const MissionAlliance&, const MissionAlliance&) = default;
     };
 
+    // A BLOCK_HOUSE, RELEASE_HOUSE or RELEASE_ALL_HOUSES for sim::World::setHouseLock / releaseAllHouses:
+    // the lock mode of house `type` for `hand`; `all` ignores `type` and grants every type.
+    struct MissionHouseLock {
+        std::uint8_t hand = 0;
+        std::uint8_t type = 0;
+        sim::HouseLock mode = sim::HouseLock::Default;
+        bool all = false;
+
+        friend bool operator==(const MissionHouseLock&, const MissionHouseLock&) = default;
+    };
+
     // A field a mission laid that is still a field after its houses and roads, for
     // sim::World::insertMissionField; `stage` indexes its kind's table of data::FieldStages.
     struct MissionField {
@@ -106,6 +117,7 @@ namespace kr::game {
         std::vector<MissionGroup> groups;                 // in mission order
         std::vector<MissionGroupOrder> groupOrders;       // in mission order
         std::vector<MissionAlliance> alliances;           // in mission order; a later one wins
+        std::vector<MissionHouseLock> houseLocks;         // in mission order; a later one wins
         std::vector<MissionField> fields;                 // row-major by tile, one per tile
     };
 
