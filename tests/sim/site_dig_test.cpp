@@ -25,6 +25,7 @@
 using kr::sim::BuildState;
 using kr::sim::BuildTask;
 using kr::sim::TileLock;
+using kr::sim::TileOverlay;
 using kr::sim::World;
 using kr::sim::test::hashOfState;
 
@@ -48,8 +49,9 @@ namespace {
 
     constexpr std::uint8_t kCarpenter = 1;
 
-    // `economy` gives the house type a worker post (the carpenter) and wares when set.
-    World makeWorld(std::vector<kr::data::HouseEconomy> economy = {}) {
+    // `economy` gives the house type a worker post (the carpenter) and wares when set; `entranceRoad` puts a
+    // road on the entrance tile (9, 10).
+    World makeWorld(std::vector<kr::data::HouseEconomy> economy = {}, bool entranceRoad = false) {
         const auto kinds =
             kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
         REQUIRE(kinds.ok());
@@ -67,7 +69,11 @@ namespace {
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
         kr::data::FieldStages stages;
         stages.corn.resize(1);
-        return World(kr::sim::Terrain(24, 24), 7, houseTypes(), std::move(units), {kinds.table, objects}, {},
+        kr::sim::Terrain terrain(24, 24);
+        if (entranceRoad) {
+            terrain.setTileOverlay(9, 10, TileOverlay::Road);
+        }
+        return World(std::move(terrain), 7, houseTypes(), std::move(units), {kinds.table, objects}, {},
                      std::move(economy), stages);
     }
 
@@ -76,8 +82,8 @@ namespace {
         kr::sim::EntityId<kr::sim::Unit> builder;
         kr::sim::EntityId<kr::sim::HousePlan> plan;
 
-        explicit Dig(std::vector<kr::data::HouseEconomy> economy = {})
-            : world(makeWorld(std::move(economy))) {
+        explicit Dig(std::vector<kr::data::HouseEconomy> economy = {}, bool entranceRoad = false)
+            : world(makeWorld(std::move(economy), entranceRoad)) {
             builder = world.insertUnit(kr::sim::UnitType{0}, 0, {9, 13}, kr::sim::Direction::N, 0);
             plan = world.placeHousePlan(0, kHouse, 10, 10);
         }
@@ -98,6 +104,24 @@ namespace {
 
         [[nodiscard]] bool digging() const { return task() != nullptr && !task()->site.empty(); }
     };
+
+    // S11: the site is gone and its tiles are unlocked under Dig3, the entrance (9, 10) under `entrance`.
+    void checkDemolished(const World& world, kr::sim::EntityId<kr::sim::House> site, TileOverlay entrance) {
+        CHECK_FALSE(world.houses().isAlive(site));
+        for (std::int32_t y = 8; y <= 10; ++y) {
+            for (std::int32_t x = 8; x <= 10; ++x) {
+                CHECK(world.terrain().lockAt(x, y) == TileLock::None);
+                CHECK(world.terrain().overlayAt(x, y) == (x == 9 && y == 10 ? entrance : TileOverlay::Dig3));
+            }
+        }
+        bool reported = false;
+        for (const kr::sim::WorldEvent& event : world.lastEvents()) {
+            const auto* destroyed = std::get_if<kr::sim::HouseDestroyed>(&event);
+            reported = reported || (destroyed != nullptr && destroyed->house == site &&
+                                    destroyed->tiles == kr::sim::TileRect{8, 7, 12, 11});
+        }
+        CHECK(reported);
+    }
 
 }
 
@@ -148,19 +172,46 @@ TEST_CASE("After the last tile the site is Wood and the task ends (S9 stub)", "[
     CHECK(dig.world.terrain().lockAt(8, 8) == TileLock::Digged);
 }
 
-TEST_CASE("A builder dying mid-dig leaves a Fenced site that saves and loads (S4)", "[sim][build][save]") {
+TEST_CASE("A builder dying mid-dig demolishes the Fenced site (S11)", "[sim][build][save]") {
     Dig dig;
     dig.runUntil([&] { return dig.digging() && dig.task()->tileIndex == 1; });
     REQUIRE(dig.digging());
+    REQUIRE(dig.world.terrain().overlayAt(9, 10) == TileOverlay::Road);
     const auto site = dig.task()->site;
     dig.world.kill(dig.builder, kr::sim::kNoHand);
+    checkDemolished(dig.world, site, TileOverlay::Dig3);
     dig.runUntil([] { return false; }, 100);
-    CHECK(dig.world.houses().get(site)->buildState == BuildState::Fenced);
     World loaded = makeWorld();
     CHECK(kr::sim::loadWorld(kr::sim::saveWorld(dig.world), loaded) == kr::core::ReadError::None);
 }
 
-TEST_CASE("A Fenced site is no home, workplace or ware source and target (S4)", "[sim][build]") {
+TEST_CASE("A demolished Fenced site keeps the road it was placed over (S11)", "[sim][build]") {
+    // Once the first tile recorded the road, and before it, when the dig has laid none yet.
+    for (const std::uint8_t tileIndex : {std::uint8_t{1}, std::uint8_t{0}}) {
+        Dig dig({}, true);
+        dig.runUntil([&] { return dig.digging() && dig.task()->tileIndex == tileIndex; });
+        REQUIRE(dig.digging());
+        const auto site = dig.task()->site;
+        dig.world.kill(dig.builder, kr::sim::kNoHand);
+        checkDemolished(dig.world, site, TileOverlay::Road);
+    }
+}
+
+TEST_CASE("Any damage destroys a Fenced site and frees its builder (S16, S21)", "[sim][build][save]") {
+    Dig dig;
+    dig.runUntil([&] { return dig.digging() && dig.task()->tileIndex == 2 && dig.task()->ticksLeft == 20; });
+    REQUIRE(dig.digging());
+    const auto site = dig.task()->site;
+    dig.world.damageHouse(site, 1, 1);
+    checkDemolished(dig.world, site, TileOverlay::Dig3);
+    CHECK(dig.task() == nullptr);
+    dig.runUntil([] { return false; }, 100);
+    CHECK(dig.task() == nullptr);
+    World loaded = makeWorld();
+    CHECK(kr::sim::loadWorld(kr::sim::saveWorld(dig.world), loaded) == kr::core::ReadError::None);
+}
+
+TEST_CASE("An unfinished site is no home, workplace or ware source and target (S4)", "[sim][build]") {
     kr::data::HouseEconomy economy;
     economy.worker = kCarpenter;
     economy.inputs = {0};
@@ -169,7 +220,10 @@ TEST_CASE("A Fenced site is no home, workplace or ware source and target (S4)", 
     dig.runUntil([&] { return dig.digging(); });
     REQUIRE(dig.digging());
     const auto site = dig.task()->site;
-    dig.world.kill(dig.builder, kr::sim::kNoHand);
+    // Fenced while the builder digs, Wood after (S11: his death would demolish it).
+    CHECK_FALSE(dig.world.addInputWares(site, 0, 1));
+    CHECK(dig.world.openDemand(site, 0) == 0);
+    CHECK(dig.world.offeredWares(site, 1) == 0);
     const auto carpenter =
         dig.world.insertUnit(kr::sim::UnitType{kCarpenter}, 0, {20, 20}, kr::sim::Direction::N, 0);
     bool unstaffed = false;
@@ -179,10 +233,7 @@ TEST_CASE("A Fenced site is no home, workplace or ware source and target (S4)", 
             unstaffed = unstaffed || std::holds_alternative<kr::sim::HouseUnstaffed>(event);
         }
     }
-    REQUIRE(dig.world.houses().get(site)->buildState == BuildState::Fenced);
+    REQUIRE(dig.world.houses().get(site)->buildState != BuildState::Done);
     CHECK(dig.world.units().get(carpenter)->home.empty());
     CHECK_FALSE(unstaffed);
-    CHECK_FALSE(dig.world.addInputWares(site, 0, 1));
-    CHECK(dig.world.openDemand(site, 0) == 0);
-    CHECK(dig.world.offeredWares(site, 1) == 0);
 }

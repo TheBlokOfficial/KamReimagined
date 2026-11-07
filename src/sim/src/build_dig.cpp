@@ -46,11 +46,12 @@ namespace kr::sim {
         const DigOrder order = digOrder(type, *site);
         const TilePos tile = order.tiles[task.tileIndex];
         if (task.ticksLeft == 0) {
-            // S6: an unreachable tile, or a walk that ended away from it, ends the task; the site stays.
+            // S6: an unreachable tile, or a walk that ended away from it, ends the task; the site stays
+            // Fenced (not dropBuild, which demolishes it, S11).
             if (unit.tile != tile) {
                 if (task.walking || !walkUnitTo(id, RouteGoal{.target = tile})) {
                     unit.action = StayAction{};
-                    dropBuild(id);
+                    unit.task = NoTask{};
                     return;
                 }
                 task.walking = true;

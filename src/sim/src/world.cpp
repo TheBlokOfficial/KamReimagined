@@ -940,14 +940,17 @@ namespace kr::sim {
             return;
         }
         const std::vector<std::int32_t>& maxHealth = m_unitDefinitions.houseMaxHealth;
-        const bool limited = house->type < maxHealth.size();
+        // S16: a Fenced site's max HP is 0, so any damage destroys it.
+        const bool fenced = house->buildState == BuildState::Fenced;
+        const bool limited = fenced || house->type < maxHealth.size();
+        const std::int32_t health = fenced || !limited ? 0 : maxHealth[house->type];
         house->damage += amount;
         if (limited) {
-            house->damage = std::min(house->damage, maxHealth[house->type]);
+            house->damage = std::min(house->damage, health);
         }
         m_events.emplace_back(
             HouseDamaged{.house = id, .owner = house->owner, .byHand = hand, .damage = house->damage});
-        if (limited && house->damage >= maxHealth[house->type]) {
+        if (limited && house->damage >= health) {
             destroyHouse(id, hand);
         }
     }
@@ -993,10 +996,25 @@ namespace kr::sim {
         });
         m_logisticsDirty = true;
         static_cast<void>(m_houses.kill(id));
-        forEachPlanTile(m_terrain, m_houseTypes.types[destroyed.type].plan, destroyed.x, destroyed.y,
-                        [this](std::int32_t tileX, std::int32_t tileY) {
+        const data::HouseTypeDefinition& type = m_houseTypes.types[destroyed.type];
+        // S11, S21: a Fenced site leaves no rubble but the Dig3 overlay on its tiles. A road the site was
+        // placed over stays (research 1.13): the dig records it with its first tile, the last in plan
+        // order, and before that tile is dug any road there is older than the site.
+        const bool fenced = destroyed.buildState == BuildState::Fenced;
+        const TilePos entrance{.x = destroyed.x + type.entranceOffsetX(), .y = destroyed.y};
+        const bool entranceRoad = m_terrain.overlayAt(entrance.x, entrance.y) == TileOverlay::Road;
+        bool roadLaid = false;
+        forEachPlanTile(m_terrain, type.plan, destroyed.x, destroyed.y,
+                        [this, fenced, &roadLaid](std::int32_t tileX, std::int32_t tileY) {
+                            roadLaid = m_terrain.lockAt(tileX, tileY) == TileLock::Digged;
                             m_terrain.setTileLock(tileX, tileY, TileLock::None);
+                            if (fenced) {
+                                m_terrain.setTileOverlay(tileX, tileY, TileOverlay::Dig3);
+                            }
                         });
+        if (fenced && entranceRoad && (destroyed.entranceHadRoad || !roadLaid)) {
+            m_terrain.setTileOverlay(entrance.x, entrance.y, TileOverlay::Road);
+        }
         const TileRect tiles = planRect(destroyed.x, destroyed.y);
         m_passability.update(m_terrain, m_passabilityRules, tiles);
         // At once, not at the next walk update: the slot's generation changes in the sweep, and a save
@@ -1019,6 +1037,16 @@ namespace kr::sim {
                 }
                 order->endHouseAttack();
             }
+            // The builder digging a destroyed site is free where it stands; a walk ends at its step.
+            if (const auto* build = std::get_if<BuildTask>(&unit.task);
+                build != nullptr && build->site == id) {
+                unit.task = NoTask{};
+                if (std::holds_alternative<StayAction>(unit.action)) {
+                    unit.action = StayAction{};
+                } else {
+                    static_cast<void>(abandonWalk(unitId));
+                }
+            }
             const auto* walk = std::get_if<WalkAction>(&unit.action);
             if (walk == nullptr || walk->house != id) {
                 return;
@@ -1033,8 +1061,6 @@ namespace kr::sim {
         m_events.emplace_back(HouseDestroyed{
             .house = id, .type = destroyed.type, .owner = destroyed.owner, .byHand = hand, .tiles = tiles});
         // P2: on the freed tiles, so the entrance itself comes first; every unit inside, by slot.
-        const TilePos entrance{.x = destroyed.x + m_houseTypes.types[destroyed.type].entranceOffsetX(),
-                               .y = destroyed.y};
         for (const EntityId<Unit> unitId : inside) {
             evictWorker(unitId, entrance);
         }

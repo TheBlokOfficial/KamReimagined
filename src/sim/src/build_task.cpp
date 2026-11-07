@@ -67,8 +67,17 @@ namespace kr::sim {
         if (task == nullptr) {
             return;
         }
-        // get, not isAlive: a plan removed this tick still names its builder until here. A site task just
-        // ends and leaves its site Fenced (its demolition comes with G2-7c).
+        // S11: death or cancel while digging demolishes the Fenced site; the task ends first, so the
+        // demolition does not touch the builder.
+        if (const EntityId<House> site = task->site; task->phase == BuildPhase::Dig &&
+                                                     m_houses.isAlive(site) &&
+                                                     m_houses.get(site)->buildState == BuildState::Fenced) {
+            unit->task = NoTask{};
+            destroyHouse(site, kNoHand);
+            return;
+        }
+        // get, not isAlive: a plan removed this tick still names its builder until here. A walk-out task
+        // just ends (S10 comes with the walk-out).
         EntityId<Unit>* builder = nullptr;
         if (HousePlan* plan = m_housePlans.get(task->housePlan); plan != nullptr) {
             builder = &plan->builder;
