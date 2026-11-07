@@ -4,6 +4,7 @@ kr_add_module(sim
         src/abandon_walk.cpp
         src/animal_steer.cpp
         src/build_query.cpp
+        src/build_task.cpp
         src/citizen_home.cpp
         src/combat_detect.cpp
         src/combat_fight.cpp

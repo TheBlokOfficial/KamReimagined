@@ -323,6 +323,7 @@ namespace kr::sim {
         updateGoHome(id, unit);
         updateWork(id, unit);
         updateDeliver(id, unit);
+        updateBuild(id, unit);
 
         // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame. An
         // animated stay (a corpse ending its step) advances its own loop once per tick instead, and a fight

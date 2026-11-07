@@ -273,6 +273,7 @@ namespace {
         SaveVersion{34, 0xB56A'C91C'B1FE'30DBULL}, // terrain ore bits (economy-g2-construction.md P8)
         SaveVersion{35, 0xF9A3'C255'77BF'BF4BULL}, // house and field plan pools (ADR-0018 pkt 3, 15)
         SaveVersion{36, 0xD7C1'B30F'6646'878DULL}, // hand house locks (economy-g2-construction.md K1)
+        SaveVersion{37, 0xC615'233E'2B2A'4F25ULL}, // BuildTask, plan builder links (ADR-0018 pkt 3, 8)
     };
 }
 
@@ -611,7 +612,8 @@ TEST_CASE("A construction site is saved and hashed; load checks its footprint lo
     CHECK(load(kr::sim::saveWorld(makeWorld(work))) == ReadError::None);
 }
 
-TEST_CASE("Plans are saved, hashed and indexed again on load; a builder is rejected (ADR-0018 pkt 3, 15)",
+TEST_CASE("Plans are saved, hashed and indexed again on load; a builder that is no unit is rejected "
+          "(ADR-0018 pkt 3, 15)",
           "[sim][save]") {
     World world = makeWorld();
     const EntityId<kr::sim::HousePlan> house = world.placeHousePlan(0, 0, 6, 6); // tiles x 4..6, y 4..6
@@ -627,7 +629,7 @@ TEST_CASE("Plans are saved, hashed and indexed again on load; a builder is rejec
     }
     CHECK(loaded.plansAt({5, 5}).size() == 1);
 
-    // G2-4 has no builders, so any builder link is broken.
+    // The world has no units, so a plan naming a builder has no BuildTask at the other end.
     const kr::sim::HousePlan plan = *world.housePlans().get(house);
     kr::sim::HousePlan built = plan;
     built.builder = EntityId<kr::sim::Unit>{.slot = 0, .generation = 1};
@@ -635,6 +637,48 @@ TEST_CASE("Plans are saved, hashed and indexed again on load; a builder is rejec
     replaceOnce(broken, housePlanRecord(plan), housePlanRecord(built));
     World target = makeWorld();
     CHECK(kr::sim::loadWorld(broken, target) == ReadError::InvalidValue);
+}
+
+// Scenario files cannot express builders yet, so the builder link is tested on a world built by hand.
+TEST_CASE("A builder walking to its plan is saved and loaded; a one-sided or shared link is rejected "
+          "(ADR-0018 pkt 3, 8)",
+          "[sim][save]") {
+    using kr::sim::HousePlan;
+    const auto builderWorld = [] {
+        kr::sim::UnitDefinitions definitions = unitDefinitions();
+        definitions.types.types[0].key = "builder";
+        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules(),
+                     treeRules());
+    };
+    World world = builderWorld();
+    const EntityId<kr::sim::Unit> builder = world.insertUnit(kSoldier, 0, {12, 12}, Direction::S, 0);
+    const EntityId<HousePlan> plan = world.placeHousePlan(0, 0, 6, 6);
+    const EntityId<HousePlan> other = world.placeHousePlan(0, 0, 12, 6);
+    REQUIRE(world.assignBuilder(builder, plan));
+    world.tick();
+    REQUIRE(std::holds_alternative<kr::sim::BuildTask>(world.units().get(builder)->task));
+    REQUIRE(world.housePlans().get(plan)->builder == builder);
+
+    const std::vector<std::byte> bytes = kr::sim::saveWorld(world);
+    World loaded = builderWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+
+    const auto load = [&](const HousePlan& from, const HousePlan& to) {
+        std::vector<std::byte> broken = bytes;
+        replaceOnce(broken, housePlanRecord(from), housePlanRecord(to));
+        World target = builderWorld();
+        return kr::sim::loadWorld(broken, target);
+    };
+    // The plan forgets its builder while the builder's task still targets it.
+    HousePlan cleared = *world.housePlans().get(plan);
+    cleared.builder = {};
+    CHECK(load(*world.housePlans().get(plan), cleared) == ReadError::InvalidValue);
+    // A second plan names the same builder.
+    HousePlan shared = *world.housePlans().get(other);
+    shared.builder = builder;
+    CHECK(load(*world.housePlans().get(other), shared) == ReadError::InvalidValue);
 }
 
 TEST_CASE(

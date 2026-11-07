@@ -247,6 +247,14 @@ namespace kr::sim {
         // change otherwise. releaseWorker clears the unit's link, if any, and leaves insideHouse as it is.
         bool assignWorker(EntityId<Unit> unit, EntityId<House> house);
         void releaseWorker(EntityId<Unit> unit);
+        // The only writer of the builder link (ADR-0018 point 3, A7), which keeps plan.builder == u <=> u's
+        // BuildTask targets the plan: a free builder of the plan's hand takes a living plan without one, its
+        // stay ends and it walks to the plan (A5); false and no change otherwise. Plan removal and the
+        // builder's death or removal end the link and leave the plan Open (S4).
+        bool assignBuilder(EntityId<Unit> unit, EntityId<HousePlan> plan);
+        bool assignBuilder(EntityId<Unit> unit, EntityId<FieldPlan> plan);
+        // A1: a unit of the builder type of a player, outside any group, without a task.
+        [[nodiscard]] bool isFreeBuilder(const Unit& unit) const noexcept;
         // W6 (economy-house-go-in-out.md Q1): a living, not dying unit standing on the tile below the
         // entrance of a living house, any house, starts a straight step N onto the free entrance tile,
         // which it holds, and names the house in insideOf; in the tick the step ends it is inside: it holds
@@ -494,7 +502,7 @@ namespace kr::sim {
         template <class Visit>
         void forEachHousePlanKey(std::uint32_t slot, const HousePlan& plan, Visit&& visit);
         void rebuildPlanIndex();
-        // A loaded plan's own fields: hand, type, footprint or tile on the map, builder.
+        // A loaded plan's own fields: hand, type, footprint or tile on the map; builderLinksHold.
         [[nodiscard]] bool plansMatchWorld() const;
         // The group is alive, owned by `hand` and the gate takes the order from the hand's controller.
         [[nodiscard]] bool mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept;
@@ -531,6 +539,17 @@ namespace kr::sim {
         [[nodiscard]] bool isFreeCarrier(const Unit& unit) const noexcept;
         // Closes the record of a carrier that dies or is removed, before its task is overwritten (L22).
         void dropDelivery(const Unit& unit);
+        // S4: a builder's BuildTask becomes NoTask and its plan, if still there, Open; nothing for another
+        // task. The caller stops a walk if it must.
+        void dropBuild(EntityId<Unit> id);
+        // P14: a removed plan frees its builder, if any, where it stands, its walk stopped.
+        void releasePlanBuilder(EntityId<Unit> builder);
+        // Links one builder to one plan of its own hand from both ends (ADR-0018 point 3); BuildTask's
+        // ids and kind are checked by its visit. For loads and tick().
+        [[nodiscard]] bool builderLinksHold() const;
+        // A free builder's link to a plan of `hand` whose builder field is `builder`.
+        bool linkBuilder(EntityId<Unit> id, std::uint8_t hand, EntityId<Unit>& builder,
+                         const BuildTask& task);
         // L19, L20: moves a record at or after pickup to `target`, empty for none until its carrier picks
         // one: the old house target's demand goes back to open (L5), the new one's open demand to
         // inTransitDemand; stores keep no counters. Precondition: a living record; `target` empty or alive
@@ -655,6 +674,9 @@ namespace kr::sim {
         // L18 (deliver.cpp): the next phase of a carrier's DeliverTask, after updateWork; a free serf left
         // inside a house steps out (L23).
         void updateDeliver(EntityId<Unit> id, Unit& unit);
+        // ADR-0018 point 8 (build_task.cpp): a builder's BuildTask after updateDeliver, the walk to its
+        // plan's target tile (A5); the work there comes with G2-7.
+        void updateBuild(EntityId<Unit> id, Unit& unit);
         // C3, C4 (house_work.cpp): one step of a Field plan, inside or outside. A failure hands the worker
         // to updateGoHome without the ware.
         void updateFieldWork(EntityId<Unit> id, Unit& unit, WorkTask& task);
@@ -828,6 +850,8 @@ namespace kr::sim {
         data::FieldStages m_fieldStages;
         // The type keyed `serf`, the only carrier (L16); none, no logistics.
         std::optional<UnitType> m_serfType;
+        // The type keyed `builder` (A1); none, no builders.
+        std::optional<UnitType> m_builderType;
 
         Pool<House> m_houses{kMaxHouses};
         Pool<Unit> m_units{kMaxUnits};

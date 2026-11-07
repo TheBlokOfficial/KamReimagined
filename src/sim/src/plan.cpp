@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace kr::sim {
@@ -86,11 +87,9 @@ namespace kr::sim {
     }
 
     bool World::plansMatchWorld() const {
-        bool valid = true;
-        // G2-4 has no builders yet; G2-6 replaces this by "plan.builder == u <=> u's BuildTask targets it".
+        bool valid = builderLinksHold();
         m_housePlans.forEach([&](EntityId<HousePlan>, const HousePlan& plan) {
-            valid = valid && plan.hand < kMaxPlayers && plan.builder.empty() &&
-                    plan.type < m_houseTypes.types.size();
+            valid = valid && plan.hand < kMaxPlayers && plan.type < m_houseTypes.types.size();
             if (valid) {
                 data::forEachFootprintTile(m_houseTypes.types[plan.type], plan.x, plan.y,
                                            [&](data::FootprintTile at, data::HousePlanTile) {
@@ -99,8 +98,49 @@ namespace kr::sim {
             }
         });
         m_fieldPlans.forEach([&](EntityId<FieldPlan>, const FieldPlan& plan) {
-            valid = valid && plan.hand < kMaxPlayers && plan.builder.empty() && isFieldKind(plan.kind) &&
+            valid = valid && plan.hand < kMaxPlayers && isFieldKind(plan.kind) &&
                     m_terrain.containsTile(plan.tile.x, plan.tile.y);
+        });
+        return valid;
+    }
+
+    bool World::builderLinksHold() const {
+        bool valid = true;
+        // A plan's builder is a living builder of its hand whose task targets the plan; a dying plan has
+        // none.
+        const auto holdsTask = [&](EntityId<Unit> id, std::uint8_t hand, const auto& matches) {
+            const Unit* unit = m_units.isAlive(id) ? m_units.get(id) : nullptr;
+            const auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
+            return task != nullptr && m_builderType.has_value() && unit->type == *m_builderType &&
+                   unit->owner == hand && matches(*task);
+        };
+        m_housePlans.forEach([&](EntityId<HousePlan> id, const HousePlan& plan) {
+            valid = valid &&
+                    (plan.builder.empty() || (m_housePlans.isAlive(id) &&
+                                              holdsTask(plan.builder, plan.hand, [&](const BuildTask& task) {
+                                                  return task.kind == PlanKind::House && task.housePlan == id;
+                                              })));
+        });
+        m_fieldPlans.forEach([&](EntityId<FieldPlan> id, const FieldPlan& plan) {
+            valid = valid &&
+                    (plan.builder.empty() || (m_fieldPlans.isAlive(id) &&
+                                              holdsTask(plan.builder, plan.hand, [&](const BuildTask& task) {
+                                                  return task.kind == plan.kind && task.fieldPlan == id;
+                                              })));
+        });
+        // Every task's plan lives and names its builder, so no two builders share a plan.
+        m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
+            const auto* task = std::get_if<BuildTask>(&unit.task);
+            if (task == nullptr) {
+                return;
+            }
+            const EntityId<Unit>* builder = nullptr;
+            if (task->kind == PlanKind::House && m_housePlans.isAlive(task->housePlan)) {
+                builder = &m_housePlans.get(task->housePlan)->builder;
+            } else if (task->kind != PlanKind::House && m_fieldPlans.isAlive(task->fieldPlan)) {
+                builder = &m_fieldPlans.get(task->fieldPlan)->builder;
+            }
+            valid = valid && builder != nullptr && *builder == id;
         });
         return valid;
     }
@@ -157,6 +197,7 @@ namespace kr::sim {
             if (plan.hand != hand) {
                 continue;
             }
+            releasePlanBuilder(plan.builder);
             forEachHousePlanKey(id.slot, plan, [&](PlanKey key) { unindexPlan(key); });
             m_housePlans.kill(id);
             m_events.emplace_back(PlanRemoved{
@@ -178,6 +219,7 @@ namespace kr::sim {
             if (plan.hand != hand) {
                 continue;
             }
+            releasePlanBuilder(plan.builder);
             unindexPlan(*at);
             m_fieldPlans.kill(id);
             m_events.emplace_back(PlanRemoved{.hand = hand, .kind = plan.kind, .x = tile.x, .y = tile.y});

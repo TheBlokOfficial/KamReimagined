@@ -18,7 +18,7 @@ namespace kr::sim {
         std::uint8_t type = 0; // house type id
         std::int32_t x = 0;
         std::int32_t y = 0;
-        EntityId<Unit> builder{}; // empty until a builder takes it (G2-6)
+        EntityId<Unit> builder{}; // empty while Open; written only by World's builder link (assignBuilder)
 
         friend bool operator==(const HousePlan&, const HousePlan&) = default;
 

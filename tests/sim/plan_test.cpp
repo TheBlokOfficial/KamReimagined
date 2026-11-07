@@ -17,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 // The plan commands (economy-g2-construction.md P7, P12, P14, X2; g2-4-plans-map.md). Scenario files cannot
@@ -55,15 +56,28 @@ namespace {
         return table;
     }
 
-    World makeWorld() {
+    World makeWorld(kr::sim::UnitDefinitions units = {}) {
         const auto kinds =
             kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
         REQUIRE(kinds.ok());
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
         kr::data::FieldStages stages;
         stages.corn.resize(1);
-        return World(kr::sim::Terrain(24, 24), kSeed, houseTypes(), {}, {kinds.table, objects}, {}, {},
-                     stages);
+        return World(kr::sim::Terrain(24, 24), kSeed, houseTypes(), std::move(units), {kinds.table, objects},
+                     {}, {}, stages);
+    }
+
+    // Unit type 0 is the builder (A1).
+    kr::sim::UnitDefinitions builderDefinitions() {
+        kr::sim::UnitDefinitions definitions;
+        kr::data::UnitTypeDefinition type;
+        type.key = "builder";
+        definitions.types.types.push_back(type);
+        definitions.stats.resize(1);
+        definitions.stepTicks = {{10, 14, 7, 9}}; // without them a walk ends before its first step
+        definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
+        definitions.walk.closestTileDepth = 256;
+        return definitions;
     }
 
     // Runs one tick with `command` from `hand` (none: no hand) and returns that tick's events.
@@ -166,4 +180,25 @@ TEST_CASE("Only the owner removes a plan, a house plan from a footprint tile", "
     CHECK(issue(world, 0, RemoveFieldPlan{.tile = {5, 5}}) ==
           Events{PlanRemoved{.hand = 0, .kind = PlanKind::Road, .x = 5, .y = 5}});
     CHECK(world.plansAt({5, 5}).empty());
+}
+
+// Scenario files cannot express builders yet, so the builder is assigned on a world built by hand.
+TEST_CASE("Removing a plan frees its builder, the same on two worlds (economy-g2-construction.md P14, S4)",
+          "[sim][plan][command]") {
+    const auto run = [] {
+        World world = makeWorld(builderDefinitions());
+        const auto builder = world.insertUnit(kr::sim::UnitType{0}, 0, {20, 20}, kr::sim::Direction::S, 0);
+        const auto plan = world.placeHousePlan(0, kHouse, 10, 10);
+        REQUIRE(world.assignBuilder(builder, plan));
+        world.tick();
+        REQUIRE(std::holds_alternative<kr::sim::BuildTask>(world.units().get(builder)->task));
+        CHECK(issue(world, 0, RemoveHousePlan{.tile = {9, 9}}).size() == 1);
+        CHECK(std::holds_alternative<kr::sim::NoTask>(world.units().get(builder)->task));
+        for (int i = 0; i < 20; ++i) {
+            world.tick();
+        }
+        CHECK(std::holds_alternative<kr::sim::NoTask>(world.units().get(builder)->task));
+        return hashOfState(world);
+    };
+    CHECK(run() == run());
 }

@@ -40,6 +40,8 @@ namespace kr::sim {
         releaseWorker(id);
         // Before any branch below overwrites the task (L22).
         dropDelivery(*unit);
+        // S4: death on the way reopens the plan.
+        dropBuild(id);
         if (unit->owner == kNatureOwner) {
             unit->action = StayAction{.ticksLeft = 0, .locked = true};
             unit->task = VanishTask{};
@@ -120,6 +122,7 @@ namespace kr::sim {
     void World::removeUnit(EntityId<Unit> id, const Unit& unit) {
         // A unit removed without dying (evicted from a destroyed house with no room around).
         dropDelivery(unit);
+        dropBuild(id);
         m_events.emplace_back(
             UnitRemoved{.unit = id, .type = unit.type, .owner = unit.owner, .tile = unit.next});
         vanish(id, unit);

@@ -263,6 +263,8 @@ namespace kr::sim {
         for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
             if (type.key == "serf") {
                 m_serfType = static_cast<UnitType>(type.id);
+            } else if (type.key == "builder") {
+                m_builderType = static_cast<UnitType>(type.id);
             }
         }
         deriveTrees();
@@ -672,6 +674,39 @@ namespace kr::sim {
 
     bool World::isFreeCarrier(const Unit& unit) const noexcept {
         return m_serfType.has_value() && unit.type == *m_serfType &&
+               std::holds_alternative<NoTask>(unit.task) && !isDeadOrDying(unit) &&
+               unit.owner != kNatureOwner && unit.group.empty();
+    }
+
+    bool World::assignBuilder(EntityId<Unit> unit, EntityId<HousePlan> planId) {
+        HousePlan* plan = m_housePlans.isAlive(planId) ? m_housePlans.get(planId) : nullptr;
+        return plan != nullptr && linkBuilder(unit, plan->hand, plan->builder,
+                                              BuildTask{.kind = PlanKind::House, .housePlan = planId});
+    }
+
+    bool World::assignBuilder(EntityId<Unit> unit, EntityId<FieldPlan> planId) {
+        FieldPlan* plan = m_fieldPlans.isAlive(planId) ? m_fieldPlans.get(planId) : nullptr;
+        return plan != nullptr && linkBuilder(unit, plan->hand, plan->builder,
+                                              BuildTask{.kind = plan->kind, .fieldPlan = planId});
+    }
+
+    bool World::linkBuilder(EntityId<Unit> id, std::uint8_t hand, EntityId<Unit>& builder,
+                            const BuildTask& task) {
+        Unit* unit = m_units.isAlive(id) ? m_units.get(id) : nullptr;
+        if (unit == nullptr || !isFreeBuilder(*unit) || unit->owner != hand || !builder.empty()) {
+            return false;
+        }
+        builder = id;
+        unit->task = task;
+        unit->thought = UnitThought::None;
+        if (auto* stay = std::get_if<StayAction>(&unit->action)) {
+            stay->ticksLeft = 0;
+        }
+        return true;
+    }
+
+    bool World::isFreeBuilder(const Unit& unit) const noexcept {
+        return m_builderType.has_value() && unit.type == *m_builderType &&
                std::holds_alternative<NoTask>(unit.task) && !isDeadOrDying(unit) &&
                unit.owner != kNatureOwner && unit.group.empty();
     }
@@ -1122,6 +1157,7 @@ namespace kr::sim {
         assert((m_tick % kOccupancyCheckInterval != 1 || occupancyMatchesUnits()) &&
                "World: occupancy grid diverged from the units");
         assert((m_tick % kOccupancyCheckInterval != 1 || workerLinksHold()) && "World: worker link broken");
+        assert((m_tick % kOccupancyCheckInterval != 1 || builderLinksHold()) && "World: builder link broken");
         assert((m_tick % kOccupancyCheckInterval != 1 || deliveriesMatchHouses()) &&
                "World: reservations diverged from the deliveries");
         std::swap(m_previousSnapshot, m_currentSnapshot);
@@ -1336,8 +1372,8 @@ namespace kr::sim {
         if (!ar.ok()) {
             return;
         }
-        // After the units, so a builder id could name one (G2-6). The tile index is derived, rebuilt by
-        // visit().
+        // After the units, so plansMatchWorld checks the builder links from both ends. The tile index is
+        // derived, rebuilt by visit().
         ar.marker("plans");
         Pool<HousePlan>::visit(ar, self.m_housePlans);
         Pool<FieldPlan>::visit(ar, self.m_fieldPlans);

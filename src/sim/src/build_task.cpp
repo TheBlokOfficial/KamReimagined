@@ -1,0 +1,85 @@
+#include <kr/data/house_footprint.hpp>
+#include <kr/sim/world.hpp>
+
+#include <optional>
+#include <variant>
+
+// A builder walks to the plan it holds (ADR-0018 points 3, 8, economy-g2-construction.md A5, S4).
+
+namespace kr::sim {
+
+    namespace {
+
+        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
+            const auto* stay = std::get_if<StayAction>(&unit.action);
+            return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
+        }
+
+    }
+
+    void World::updateBuild(EntityId<Unit> id, Unit& unit) {
+        auto* task = std::get_if<BuildTask>(&unit.task);
+        if (task == nullptr || !isIdle(unit)) {
+            return;
+        }
+        // A5: a house plan's entrance tile itself (the house's position row, not the tile below it), a
+        // field plan's own tile.
+        std::optional<TilePos> target;
+        if (const HousePlan* plan =
+                m_housePlans.isAlive(task->housePlan) ? m_housePlans.get(task->housePlan) : nullptr) {
+            const data::FootprintTile entrance =
+                data::entranceTile(m_houseTypes.types[plan->type], plan->x, plan->y);
+            target = TilePos{.x = entrance.x, .y = entrance.y};
+        } else if (const FieldPlan* field =
+                       m_fieldPlans.isAlive(task->fieldPlan) ? m_fieldPlans.get(task->fieldPlan) : nullptr) {
+            target = field->tile;
+        }
+        if (!target) {
+            dropBuild(id);
+            return;
+        }
+        if (unit.insideHouse) {
+            static_cast<void>(leaveHouse(id));
+            return;
+        }
+        // Arrived: the work there comes with G2-7.
+        if (unit.tile == *target) {
+            return;
+        }
+        // S4: no route, or the walk ended away from the target; the plan stays Open.
+        if (task->walking || !walkUnitTo(id, RouteGoal{.target = *target})) {
+            dropBuild(id);
+            return;
+        }
+        task->walking = true;
+    }
+
+    void World::dropBuild(EntityId<Unit> id) {
+        Unit* unit = m_units.get(id);
+        const auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
+        if (task == nullptr) {
+            return;
+        }
+        // get, not isAlive: a plan removed this tick still names its builder until here.
+        EntityId<Unit>* builder = nullptr;
+        if (HousePlan* plan = m_housePlans.get(task->housePlan); plan != nullptr) {
+            builder = &plan->builder;
+        } else if (FieldPlan* field = m_fieldPlans.get(task->fieldPlan); field != nullptr) {
+            builder = &field->builder;
+        }
+        if (builder != nullptr && *builder == id) {
+            *builder = {};
+        }
+        unit->task = NoTask{};
+    }
+
+    void World::releasePlanBuilder(EntityId<Unit> builder) {
+        if (builder.empty()) {
+            return;
+        }
+        dropBuild(builder);
+        // A walk that cannot be given up yet ends on its own; the builder is free where it stops.
+        static_cast<void>(abandonWalk(builder));
+    }
+
+}

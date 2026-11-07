@@ -6,6 +6,7 @@
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/plan_kind.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <cstddef>
@@ -18,8 +19,10 @@
 namespace kr::sim {
 
     struct Delivery;
+    struct FieldPlan;
     struct Group;
     struct House;
+    struct HousePlan;
 
     // Id of a data::UnitTypeDefinition (units.json); saved in game state, so ids never change.
     enum class UnitType : std::uint8_t {};
@@ -524,8 +527,36 @@ namespace kr::sim {
             ar.value(self.walking);
         }
     };
-    using UnitTask =
-        std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask, DeliverTask>;
+    // The phases of a builder's job (ADR-0018 point 8). Saved, so values are only ever appended.
+    enum class BuildPhase : std::uint8_t {
+        Walk, // walking to the plan's target tile (A5), then waiting there
+    };
+    // A builder holding a plan (ADR-0018 points 3, 8): the plan names the builder, the builder its plan;
+    // World checks both ends. `kind` is the plan's: House with housePlan set, else a field kind with
+    // fieldPlan set. House sites and repairs come as appended kinds.
+    struct BuildTask {
+        PlanKind kind = PlanKind::House;
+        EntityId<HousePlan> housePlan = {};
+        EntityId<FieldPlan> fieldPlan = {};
+        BuildPhase phase = BuildPhase::Walk;
+        // The walk to the target was given, so standing idle away from it gives the job up (S4).
+        bool walking = false;
+
+        friend bool operator==(const BuildTask&, const BuildTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.kind);
+            ar.check(self.kind <= PlanKind::Wine);
+            EntityId<HousePlan>::visit(ar, self.housePlan);
+            EntityId<FieldPlan>::visit(ar, self.fieldPlan);
+            ar.check((self.kind == PlanKind::House) != self.housePlan.empty() &&
+                     (self.kind == PlanKind::House) == self.fieldPlan.empty());
+            ar.value(self.phase);
+            ar.check(self.phase <= BuildPhase::Walk);
+            ar.value(self.walking);
+        }
+    };
+    using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,
+                                  DeliverTask, BuildTask>;
 
     // The bubble over a citizen (KaM Remake TKMUnitThought). Saved, so values are only ever appended.
     enum class UnitThought : std::uint8_t {
