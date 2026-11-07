@@ -522,7 +522,8 @@ namespace kr::sim {
 
     bool World::addInputWares(EntityId<House> id, std::size_t ware, std::uint16_t count) {
         House* house = m_houses.get(id);
-        if (house == nullptr || !m_houses.isAlive(id) || house->type >= m_houseEconomy.size()) {
+        if (house == nullptr || !m_houses.isAlive(id) || house->buildState != BuildState::Done ||
+            house->type >= m_houseEconomy.size()) {
             return false;
         }
         const std::vector<std::uint8_t>& inputs = m_houseEconomy[house->type].inputs;
@@ -557,7 +558,8 @@ namespace kr::sim {
 
     std::uint16_t World::offeredWares(EntityId<House> id, std::uint8_t ware) const noexcept {
         const House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
-        if (house == nullptr || ware >= kWareCount) {
+        // A construction site shares the house pool but neither offers nor takes wares until it is done.
+        if (house == nullptr || ware >= kWareCount || house->buildState != BuildState::Done) {
             return 0;
         }
         if (isStore(m_houseTypes, *house)) {
@@ -571,7 +573,7 @@ namespace kr::sim {
 
     std::uint16_t World::openDemand(EntityId<House> id, std::uint8_t ware) const noexcept {
         const House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
-        if (house == nullptr || ware >= kWareCount) {
+        if (house == nullptr || ware >= kWareCount || house->buildState != BuildState::Done) {
             return 0;
         }
         if (isStore(m_houseTypes, *house)) {
@@ -785,8 +787,8 @@ namespace kr::sim {
         Unit* unit = m_units.get(unitId);
         House* house = m_houses.get(houseId);
         if (unit == nullptr || !m_units.isAlive(unitId) || isDeadOrDying(*unit) || !unit->home.empty() ||
-            house == nullptr || !m_houses.isAlive(houseId) || !house->worker.empty() ||
-            house->owner != unit->owner || house->type >= m_houseEconomy.size() ||
+            house == nullptr || !m_houses.isAlive(houseId) || house->buildState != BuildState::Done ||
+            !house->worker.empty() || house->owner != unit->owner || house->type >= m_houseEconomy.size() ||
             m_houseEconomy[house->type].worker != static_cast<std::size_t>(unit->type)) {
             return false;
         }

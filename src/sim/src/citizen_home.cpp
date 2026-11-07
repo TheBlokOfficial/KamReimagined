@@ -85,7 +85,9 @@ namespace kr::sim {
     // E5 §2.2: after the units, so a home taken in this tick (W3) counts as staffed.
     void World::updateHouses() {
         m_houses.forEachAlive([this](EntityId<House> id, House& house) {
-            if (house.type >= m_houseEconomy.size() || !m_houseEconomy[house.type].worker.has_value()) {
+            // A construction site has no workplace yet, so it cannot be unstaffed.
+            if (house.buildState != BuildState::Done || house.type >= m_houseEconomy.size() ||
+                !m_houseEconomy[house.type].worker.has_value()) {
                 return;
             }
             if (!house.worker.empty()) {
@@ -106,7 +108,9 @@ namespace kr::sim {
         EntityId<House> best;
         std::int64_t bestDistance = std::numeric_limits<std::int64_t>::max();
         m_houses.forEachAlive([&](EntityId<House> houseId, const House& house) {
-            if (house.owner != unit.owner || !house.worker.empty() || house.type >= m_houseEconomy.size() ||
+            // A site would be picked, refused by assignWorker and sought again every time.
+            if (house.owner != unit.owner || !house.worker.empty() || house.buildState != BuildState::Done ||
+                house.type >= m_houseEconomy.size() ||
                 m_houseEconomy[house.type].worker != static_cast<std::uint8_t>(unit.type)) {
                 return;
             }

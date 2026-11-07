@@ -391,7 +391,10 @@ namespace kr::game {
             const auto begin = static_cast<std::uint32_t>(out.houses.size());
             houses.take(owner, [&](std::uint32_t slot) {
                 const sim::House& house = *world.houses().get(world.houses().idAt(slot));
-                if (isVisible(filter, context.view, {house.x, house.y})) {
+                // Construction sites are not drawn yet: their rendering comes with G2-17/G2-18, like the
+                // plans'.
+                if (house.buildState == sim::BuildState::Done &&
+                    isVisible(filter, context.view, {house.x, house.y})) {
                     const sim::HouseAnimation animation = sim::houseAnimation(world, house);
                     out.houses.push_back({house.type, house.owner, house.x, house.y, animation.state,
                                           animation.work, animation.step, house.wareIn, house.wareOut});
