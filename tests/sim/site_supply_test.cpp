@@ -73,8 +73,13 @@ namespace {
                                .scriptId = kStore,
                                .plan = plan,
                                .accepts = kr::data::HouseAccepts::Any});
-        types.types.push_back({.id = kQuarry, .key = "quarry", .scriptId = kQuarry, .plan = plan});
-        types.types.push_back({.id = kWorkshop, .key = "workshop", .scriptId = kWorkshop, .plan = plan});
+        types.types.push_back(
+            {.id = kQuarry, .key = "quarry", .scriptId = kQuarry, .plan = plan, .maxBuilders = 2});
+        types.types.push_back({.id = kWorkshop,
+                               .key = "workshop",
+                               .scriptId = kWorkshop,
+                               .plan = plan,
+                               .releasedBy = kSawmill});
         std::vector<kr::data::HouseEconomy> economy(4);
         economy[kSawmill].cost = {.wood = kSawmillWood, .stone = kSawmillStone};
         economy[kSawmill].inputs = {kTrunk};
@@ -403,10 +408,47 @@ TEST_CASE("Hits build a supplied site 5 at a time, a ware per 50, wood before st
     const kr::sim::TilePos moved = supply.world.units().get(stray)->tile;
     CHECK(std::abs(moved.x - 9) <= 1);
     CHECK((moved.y == 11 || moved.y == 12));
-    // The last hit ends the task; 9c makes the site Done.
+    // S20: the last hit ends the task and completes the site, which then demands its input and releases
+    // the workshop.
+    REQUIRE_FALSE(supply.world.houseUnlocked(0, kWorkshop));
     supply.runUntil([&] { return supply.task() == nullptr; });
-    CHECK(supply.siteHouse().progress == (kSawmillWood + kSawmillStone) * 50);
+    const House& done = supply.siteHouse();
+    CHECK(done.progress == (kSawmillWood + kSawmillStone) * 50);
+    CHECK(done.buildState == BuildState::Done);
     CHECK(supply.supplied(0, 0));
+    CHECK(done.inTransitDemand[1] == 0);
+    CHECK(done.openDemand[1] == 0);
+    CHECK(done.openDemand[0] + done.inTransitDemand[0] > 0);
+    CHECK(supply.world.houseUnlocked(0, kWorkshop));
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(supply.world), loaded) == kr::core::ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(supply.world));
+}
+
+TEST_CASE("Completing a site frees every builder hitting it and saves and loads (S2, S19, S20)",
+          "[sim][build][save]") {
+    using kr::sim::TileLock;
+    Supply supply(kQuarry);
+    supply.runUntil(
+        [&] { return supply.supplied(kQuarryWood, kQuarryStone) && records(supply.world).empty(); });
+    REQUIRE(supply.supplied(kQuarryWood, kQuarryStone));
+    const EntityId<Unit> second = supply.world.insertUnit(kBuilder, 0, {14, 13}, kr::sim::Direction::N, 0);
+    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    REQUIRE(supply.world.assignBuilder(second, supply.site));
+    supply.runUntil([&] { return supply.siteHouse().buildState == BuildState::Done; });
+    REQUIRE(supply.siteHouse().buildState == BuildState::Done);
+    CHECK(supply.task() == nullptr);
+    CHECK(std::holds_alternative<kr::sim::NoTask>(supply.world.units().get(second)->task));
+    CHECK(supply.supplied(0, 0));
+    for (std::int32_t y = 8; y <= 10; ++y) {
+        for (std::int32_t x = 8; x <= 10; ++x) {
+            CHECK(supply.lockAt(x, y) == TileLock::House);
+        }
+    }
+    supply.runUntil([] { return false; }, 100);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(supply.world), loaded) == kr::core::ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(supply.world));
 }
 
 TEST_CASE("A builder on a site with no ware of its phase ends its task, and a delivery makes it a job again "

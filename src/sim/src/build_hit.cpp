@@ -171,8 +171,8 @@ namespace kr::sim {
             task.phase = BuildPhase::Approach;
         }
         if (stage == 1 && site->progress >= (cost.wood + cost.stone) * kProgressPerWare) {
-            // 9c turns the site Done here; until then the builder of the last hit leaves it as it is.
-            dropBuild(id);
+            // S15: the last hit completes the site and ends this task with the others on it (S19).
+            completeSite(*site);
         }
     }
 

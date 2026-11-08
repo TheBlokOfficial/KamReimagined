@@ -94,6 +94,10 @@ namespace kr::sim {
                 }
                 site->openDemand[0] = m_buildWares.wood ? cost.wood : 0;
                 site->openDemand[1] = m_buildWares.stone ? cost.stone : 0;
+                // A type that costs nothing gets no hit, so the walk-out completes it.
+                if (cost.wood + cost.stone == 0) {
+                    completeSite(*site);
+                }
             }
             m_logisticsDirty = true;
         }

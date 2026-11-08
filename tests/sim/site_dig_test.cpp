@@ -281,6 +281,8 @@ TEST_CASE("An unfinished site is no home, workplace or ware source and target (S
     economy.worker = kCarpenter;
     economy.inputs = {0};
     economy.outputs = {1};
+    // A cost, as a type that costs nothing is Done at the walk-out's end (S15).
+    economy.cost = {.wood = 1};
     Dig dig({economy});
     dig.runUntil([&] { return dig.digging(); });
     REQUIRE(dig.digging());

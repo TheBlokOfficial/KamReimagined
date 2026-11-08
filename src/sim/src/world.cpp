@@ -511,6 +511,49 @@ namespace kr::sim {
         return id;
     }
 
+    void World::completeSite(House& site) {
+        site.buildState = BuildState::Done;
+        lockSiteFootprint(site);
+        // L2: every build ware was delivered before its band's first hit took it, so nothing is left.
+        assert(site.wareIn[0] == 0 && site.wareIn[1] == 0 && site.openDemand[0] == 0 &&
+               site.openDemand[1] == 0 && site.inTransitDemand[0] == 0 && site.inTransitDemand[1] == 0 &&
+               "World: build demand left at Done");
+        updateInputDemand(site);
+        unlockReleasedHouses(site.owner, site.type);
+        // Research 2.13: a diagonal step from the entrance to either side of the tile below it crosses the
+        // object of the lower-right tile of the two (canStepDiagonal); a blocking one goes unless a tree,
+        // corn or wine.
+        const data::HouseTypeDefinition& type = m_houseTypes.types[site.type];
+        const TilePos entrance{.x = site.x + type.entranceOffsetX(), .y = site.y};
+        for (const std::int32_t side : {-1, 1}) {
+            const TilePos corner{.x = std::max(entrance.x, entrance.x + side), .y = entrance.y + 1};
+            if (!m_terrain.containsTile(corner.x, corner.y)) {
+                continue;
+            }
+            const std::uint8_t object = m_terrain.objectAt(corner.x, corner.y);
+            const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(corner.x, corner.y));
+            const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
+            if (object != Terrain::kNoObject && m_passabilityRules.diagonalBlocked(object) &&
+                m_treeRules.startAge(object) == 0 && (field == m_fields.end() || field->tile != index)) {
+                m_terrain.setTileObject(corner.x, corner.y, Terrain::kNoObject);
+                m_passability.update(m_terrain, m_passabilityRules,
+                                     TileRect{corner.x - 1, corner.y - 1, corner.x + 2, corner.y + 2});
+            }
+        }
+        m_logisticsDirty = true;
+        // S19: no task names a Done site.
+        std::vector<EntityId<Unit>> builders;
+        m_units.forEachAlive([&](EntityId<Unit> unit, const Unit& builder) {
+            const auto* task = std::get_if<BuildTask>(&builder.task);
+            if (task != nullptr && task->phase >= BuildPhase::Approach && m_houses.get(task->site) == &site) {
+                builders.push_back(unit);
+            }
+        });
+        for (const EntityId<Unit> builder : builders) {
+            releasePlanBuilder(builder);
+        }
+    }
+
     void World::unlockReleasedHouses(std::uint8_t owner, std::uint8_t type) noexcept {
         for (std::size_t other = 0; other < m_houseTypes.types.size() && other < kMaxLockableHouseTypes;
              ++other) {

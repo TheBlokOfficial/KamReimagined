@@ -728,6 +728,10 @@ namespace kr::sim {
         // S2, S22 (world.cpp): at the first hit in Stone, the footprint of `site` turns House, once; units
         // standing on it move below the entrance or to the nearest free tile there, keeping their task.
         void lockSiteFootprint(const House& site);
+        // S20 (world.cpp): the site turns Done, its footprint House (S2), its inputs demanded and the types
+        // it releases unlocked; the objects blocking the diagonal steps off the entrance go (research 2.13)
+        // and every builder hitting it is free (S19).
+        void completeSite(House& site);
         // S8 (terrain_flatten.cpp): one flatten of a dug tile's terrain.
         void flattenSiteTile(TilePos tile);
         // S6: the Digged tiles of the site a digging builder holds, which only it may walk on; none for any
