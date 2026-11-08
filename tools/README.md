@@ -1,10 +1,14 @@
 # tools
 
-Narzędzia pomocnicze projektu. Obecnie `tools/` nie zawiera żadnego narzędzia.
+Narzędzia pomocnicze projektu.
 
 ## Narzędzia
 
-Brak. Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
+`code_metrics.py` (`tools/agent_usage/`): mierzy modularność kodu i koszt kontekstu pracy w danym miejscu (rozmiary plików i funkcji, domknięcie includów każdego `.cpp`, fan-in/fan-out, dokumentacja interfejsów, historia gita); uruchomienie: `python tools/agent_usage/code_metrics.py --repo . --out <katalog>`, wynik to CSV-y i `summary.md`.
+
+`analyze_transcripts.py` (`tools/agent_usage/`): liczy koszt tokenów z transkryptów sesji i agentów Claude Code (świeże wejście, zapis i odczyt cache, wyjście), przypisuje koszt kontekstu kategoriom treści i wykrywa powtórne odczyty plików; ceny w `pricing.json`; uruchomienie: `python tools/agent_usage/analyze_transcripts.py --projects <katalog sesji> --out <katalog>`, wynik to CSV-y, `summary.json` i `summary.md`.
+
+Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 
 ## Archiwum
 
