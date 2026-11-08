@@ -44,6 +44,7 @@ namespace {
     constexpr std::uint8_t kWorkshop = 3; // takes timber when done
     constexpr std::uint8_t kSplit = 4;    // a footprint tile apart from the others, dug last
     constexpr std::uint8_t kRing = 5;     // eight tiles around an empty centre
+    constexpr std::uint8_t kNotch = 6;    // the 3x3 plan without its top right tile
 
     constexpr std::uint8_t kTrunk = 0;
     constexpr std::uint8_t kStone = 1;
@@ -92,7 +93,10 @@ namespace {
         kr::data::HousePlan ring = plan;
         ring[2][1] = kr::data::HousePlanTile::None;
         types.types.push_back({.id = kRing, .key = "ring", .scriptId = kRing, .plan = ring});
-        std::vector<kr::data::HouseEconomy> economy(6);
+        kr::data::HousePlan notch = plan;
+        notch[1][2] = kr::data::HousePlanTile::None;
+        types.types.push_back({.id = kNotch, .key = "notch", .scriptId = kNotch, .plan = notch});
+        std::vector<kr::data::HouseEconomy> economy(7);
         economy[kSplit].cost = {.wood = 1, .stone = 1};
         economy[kSawmill].cost = {.wood = kSawmillWood, .stone = kSawmillStone};
         economy[kSawmill].inputs = {kTrunk};
@@ -375,8 +379,8 @@ TEST_CASE("A site takes no more hitting builders than its type's maxBuilders, an
     CHECK_FALSE(stay->locked);
 }
 
-TEST_CASE("Damage destroys a Wood site when it reaches the progress, and the site takes the road its dig "
-          "laid (S16, S21)",
+TEST_CASE("Damage destroys a Wood site when it reaches the progress, and the road its dig laid turns to dug "
+          "earth (S16, S21)",
           "[sim][build]") {
     Supply supply;
     supply.supplyAll();
@@ -396,7 +400,8 @@ TEST_CASE("Damage destroys a Wood site when it reaches the progress, and the sit
         building = building || (task != nullptr && task->site == supply.site);
     });
     CHECK_FALSE(building);
-    CHECK(supply.world.terrain().overlayAt(9, 10) == TileOverlay::None);
+    CHECK(supply.world.terrain().overlayAt(9, 10) == TileOverlay::Dig3);
+    CHECK(supply.world.terrain().objectAt(9, 10) == kr::sim::Terrain::kNoObject);
     CHECK(supply.world.terrain().overlayAt(9, 11) == TileOverlay::Road);
 }
 
@@ -408,6 +413,65 @@ TEST_CASE("Any damage destroys a Wood site with no progress, which keeps a road 
     supply.world.damageHouse(supply.site, 1, kr::sim::kNoHand);
     CHECK_FALSE(supply.world.houses().isAlive(supply.site));
     CHECK(supply.world.terrain().overlayAt(9, 10) == TileOverlay::Road);
+}
+
+namespace {
+
+    // S21: a ruin's rubble objects, 68 + random(6).
+    [[nodiscard]] bool rubble(std::uint8_t object) {
+        return object >= 68 && object <= 73;
+    }
+
+}
+
+TEST_CASE("A destroyed house leaves Dig3 on its footprint and rubble only where a 2x2 block of it ends, the "
+          "same for the same seed (S21)",
+          "[sim][build][determinism]") {
+    const auto ruin = [] {
+        World world = makeWorld();
+        const EntityId<House> house = world.insertBuiltHouse(kNotch, 0, 10, 10);
+        REQUIRE_FALSE(house.empty());
+        world.destroyHouse(house, kr::sim::kNoHand);
+        return world;
+    };
+    const World world = ruin();
+    // The notch covers 8..10 x 8..10 but (10, 8), so (10, 9) gets no rubble.
+    for (std::int32_t y = 0; y < world.terrain().height(); ++y) {
+        for (std::int32_t x = 0; x < world.terrain().width(); ++x) {
+            const bool footprint = x >= 8 && x <= 10 && y >= 8 && y <= 10 && !(x == 10 && y == 8);
+            const bool block = (x == 9 && y == 9) || (x == 9 && y == 10) || (x == 10 && y == 10);
+            if (footprint) {
+                CHECK(world.terrain().overlayAt(x, y) == TileOverlay::Dig3);
+                CHECK(world.terrain().lockAt(x, y) == kr::sim::TileLock::None);
+            }
+            const std::uint8_t object = world.terrain().objectAt(x, y);
+            CHECK((block ? rubble(object) : object == kr::sim::Terrain::kNoObject));
+        }
+    }
+    const World again = ruin();
+    CHECK(std::ranges::equal(again.terrain().objects(), world.terrain().objects()));
+    CHECK(hashOfState(again) == hashOfState(world));
+}
+
+TEST_CASE("A destroyed Stone site leaves a ruin, with Dig3 in place of the road its dig laid (S21)",
+          "[sim][build]") {
+    Supply supply;
+    supply.supplyAll();
+    supply.hire();
+    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    supply.runUntil([&] { return supply.siteHouse().progress == kSawmillWood * 50 + 5; });
+    REQUIRE(supply.siteHouse().buildState == BuildState::Stone);
+    REQUIRE(supply.world.terrain().overlayAt(9, 10) == TileOverlay::Road);
+    supply.world.destroyHouse(supply.site, kr::sim::kNoHand);
+    for (std::int32_t y = 8; y <= 10; ++y) {
+        for (std::int32_t x = 8; x <= 10; ++x) {
+            CHECK(supply.world.terrain().overlayAt(x, y) == TileOverlay::Dig3);
+            CHECK(supply.lockAt(x, y) == kr::sim::TileLock::None);
+            const std::uint8_t object = supply.world.terrain().objectAt(x, y);
+            CHECK((x >= 9 && y >= 9 ? rubble(object) : object == kr::sim::Terrain::kNoObject));
+        }
+    }
+    CHECK(supply.world.terrain().overlayAt(9, 11) == TileOverlay::Road);
 }
 
 TEST_CASE("A save in the middle of a hit continues to the same state (S13)", "[sim][build][save]") {

@@ -442,14 +442,17 @@ namespace kr::sim {
         // int32 max for a type without houseMaxHealth, which damageHouse never destroys. 0 for a house that
         // is not alive.
         [[nodiscard]] std::int32_t houseHealth(EntityId<House> id) const noexcept;
-        // ADR-0011 pkt 13 (combat.md E14): a living house disappears without a ruin. Its tiles are unlocked
-        // and passable at once, walks to it end at once (the unit finishes the step it is on), HouseDestroyed
-        // is reported and the slot is freed at the end of the tick. Nothing for a house that is not alive.
-        // `hand` is the destroyer's. The worker loses its home at once (P1); each unit inside, by slot, comes
-        // out on the first free tile of the house spiral around the entrance, without a task, or dies with
-        // no animation and no killer when there is none (P2). A site's delivered wares are lost and its
-        // builders are free without a task. A Fenced site leaves the Dig3 overlay and the road it was placed
-        // over (S11); a Wood site leaves nothing, keeping only an entrance road laid before its dig (S21).
+        // ADR-0011 pkt 13 (combat.md E14): a living house disappears at once. Its tiles are unlocked and
+        // their passability updated at once, walks to it end at once (the unit finishes the step it is on),
+        // HouseDestroyed is reported and the slot is freed at the end of the tick. Nothing for a house that
+        // is not alive. `hand` is the destroyer's. The worker loses its home at once (P1); each unit inside,
+        // by slot, comes out on the first free tile of the house spiral around the entrance, without a task,
+        // or dies with no animation and no killer when there is none (P2). A site's delivered wares are lost
+        // and its builders are free without a task. A Fenced site leaves the Dig3 overlay and the road it was
+        // placed over (S11); a Wood site leaves nothing but Dig3 in place of an entrance road its dig laid
+        // (S21). A Stone site or a Done house leaves a ruin (S21, superseding E14's "no ruin"): Dig3 on every
+        // tile, the entrance included, and rubble objects 68..73 (WorkSalt::Rubble) on each tile whose 2x2
+        // block with its left, upper and upper-left neighbours is all footprint.
         void destroyHouse(EntityId<House> id, std::uint8_t hand);
 
         // ADR-0011 pkt 7 (combat.md E8): the only ways a projectile enters the world. Aims a `type` shot from

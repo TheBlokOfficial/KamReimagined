@@ -31,6 +31,7 @@ namespace kr::sim {
         ExitTile = 5,       // economy-g2-construction.md S9: the builder's tile off the dug site
         Push = 6,           // S22: the tile a bystander on a freshly Digged tile steps to
         HitSpot = 7,        // S12: the spot a builder hits a site from
+        Rubble = 8,         // S21: the rubble objects of a ruin; subject = house slot
     };
 
     // RngKey::salt values within RngDomain::Logistics (economy-g1-logistics.md L12); append-only like the

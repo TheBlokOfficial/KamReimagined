@@ -52,6 +52,20 @@ namespace kr::sim {
             }
         }
 
+        // S21: a ruin's rubble objects, kRubbleObject + random(kRubbleVariants) (KaM Remake r16397).
+        constexpr std::uint8_t kRubbleObject = 68;
+        constexpr std::int32_t kRubbleVariants = 6;
+
+        // S21: rubble lies on a plan tile whose 2x2 block with its left, upper and upper-left neighbours
+        // is all footprint, so it stays inside the house outline.
+        bool rubbleTile(const data::HousePlan& plan, std::size_t row, std::size_t column) noexcept {
+            const auto footprint = [&plan](std::size_t r, std::size_t c) {
+                return plan[r][c] != data::HousePlanTile::None;
+            };
+            return row > 0 && column > 0 && footprint(row, column) && footprint(row, column - 1) &&
+                   footprint(row - 1, column) && footprint(row - 1, column - 1);
+        }
+
         constexpr std::uint8_t lockBit(TileLock lock) noexcept {
             return static_cast<std::uint8_t>(1U << static_cast<unsigned>(lock));
         }
@@ -1163,24 +1177,46 @@ namespace kr::sim {
         // placed over stays (research 1.13): the dig records it with its first tile, the last in plan
         // order, and before that tile is dug any road there is older than the site.
         const bool fenced = destroyed.buildState == BuildState::Fenced;
+        // S21: a Stone site or a finished house leaves a ruin: Dig3 on every tile, the road on the entrance
+        // included, and rubble inside the outline, drawn in plan order.
+        const bool ruin =
+            destroyed.buildState == BuildState::Stone || destroyed.buildState == BuildState::Done;
+        core::RandomStream random(core::RngKey{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                               .salt = static_cast<std::uint16_t>(WorkSalt::Rubble),
+                                               .subject = id.slot,
+                                               .nonce = m_tick});
         const TilePos entrance{.x = destroyed.x + type.entranceOffsetX(), .y = destroyed.y};
         const bool entranceRoad = m_terrain.overlayAt(entrance.x, entrance.y) == TileOverlay::Road;
         bool roadLaid = false;
         forEachPlanTile(m_terrain, type.plan, destroyed.x, destroyed.y,
-                        [this, fenced, &roadLaid](std::int32_t tileX, std::int32_t tileY) {
+                        [this, &type, &destroyed, fenced, ruin, &random, &roadLaid](std::int32_t tileX,
+                                                                                    std::int32_t tileY) {
                             roadLaid = m_terrain.lockAt(tileX, tileY) == TileLock::Digged;
                             m_terrain.setTileLock(tileX, tileY, TileLock::None);
-                            if (fenced) {
+                            if (fenced || ruin) {
                                 m_terrain.setTileOverlay(tileX, tileY, TileOverlay::Dig3);
+                            }
+                            const auto row = static_cast<std::size_t>(
+                                tileY - destroyed.y + static_cast<std::int32_t>(data::kHousePlanPositionRow));
+                            const auto column = static_cast<std::size_t>(
+                                tileX - destroyed.x +
+                                static_cast<std::int32_t>(data::kHousePlanPositionColumn));
+                            if (ruin && rubbleTile(type.plan, row, column)) {
+                                m_terrain.setTileObject(
+                                    tileX, tileY,
+                                    static_cast<std::uint8_t>(kRubbleObject + random.below(kRubbleVariants)));
                             }
                         });
         if (fenced && entranceRoad && (destroyed.entranceHadRoad || !roadLaid)) {
             m_terrain.setTileOverlay(entrance.x, entrance.y, TileOverlay::Road);
         }
-        // S21: a Wood site leaves nothing, so the road its dig laid on the entrance goes with it.
+        // S21: a Wood site leaves no ruin, but the road its dig laid on the entrance turns to dug earth.
         if (destroyed.buildState == BuildState::Wood && entranceRoad && !destroyed.entranceHadRoad) {
-            m_terrain.setTileOverlay(entrance.x, entrance.y, TileOverlay::None);
+            m_terrain.setTileOverlay(entrance.x, entrance.y, TileOverlay::Dig3);
         }
+        // The cache keeps a tile's diagonal block with the tile and relabels the whole map, so the plan rect
+        // covers the rubble.
         const TileRect tiles = planRect(destroyed.x, destroyed.y);
         m_passability.update(m_terrain, m_passabilityRules, tiles);
         // At once, not at the next walk update: the slot's generation changes in the sweep, and a save
