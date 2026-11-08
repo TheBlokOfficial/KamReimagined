@@ -19,15 +19,15 @@ Etap G2 (budowa) ma gotowy projekt (sesja 65): notatki [symulacji](design/econom
 i [menu oraz renderu](design/economy-g2-build-ui.md) po przeglądach oraz [ADR-0018](decisions/0018-economy-g2.md);
 przebieg w [notatce sesji](sessions/2026-11-05-economy-g2-design.md).
 Robotnicy biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym
-ticku (#35). Implementacja trwa (sesja 70, [notatka](sessions/2026-11-08-economy-g2-impl-5.md)): gotowe są G2-1
-do G2-8, czyli flaga terenu „Roadable”, zapytanie o postawienie, reguła kopalń, plany domów i pól z komendami,
-blokady domów, przydział robotników do planów, plac budowy z kopaniem i zejściem robotnika oraz dostawy drewna
-i kamienia na plac z pierwszeństwem przed zwykłym popytem. Z G2-9 są gotowe 9a–9c: robotnik przydzielony do placu
-uderza z miejsc wokół niego, każde uderzenie daje postęp, towar schodzi z placu co 50 punktów, po drewnie przychodzi
-kamień, a na końcu dom staje się gotowy i zaczyna normalnie działać. Na razie robotnika do placu przydziela tylko
-test; samodzielny przydział to następny wycinek, 9d. Plac nie jest jeszcze rysowany. Przed każdym wycinkiem `sim`
-idzie tani wycinek mapujący, a cały podział G2-9 jest w [mapie](design/economy-recon/g2-9-construction-map.md). Na
-właściciela czeka później ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu i animacje robotnika.
+ticku (#35). Implementacja trwa (sesja 71, [notatka](sessions/2026-11-08-economy-g2-impl-6.md)): gotowe są G2-1
+do G2-9, czyli flaga terenu „Roadable”, zapytanie o postawienie, reguła kopalń, plany domów i pól z komendami,
+blokady domów, przydział robotników, plac budowy z kopaniem, dostawy drewna i kamienia z pierwszeństwem oraz cała
+budowa domu. Robotnicy sami biorą place z towarem (do `maxBuilders` na plac, +500 za każdego już obecnego), uderzają,
+a dom staje się gotowy i zaczyna działać; porzucony plac Fenced dokopuje następny robotnik. Obrażenia niszczą plac,
+gdy dojdą do postępu, a zniszczony dom Stone/Done zostawia gruz (obiekty 68–73) i wykopaną ziemię jak w oryginale.
+Następny jest G2-10, naprawa. Plac nie jest jeszcze rysowany. Przed każdym wycinkiem `sim` idzie tani wycinek
+mapujący. Na właściciela czeka później ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu i animacje
+robotnika.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -47,10 +47,10 @@ właściciela czeka później ocena w grze: wygląd odsłaniania budowy, płotki
 | G2-9a | Budowa domu: fazy podejścia i uderzeń, miejsca uderzeń, cykl 5 uderzeń, `assignBuilder` na plac, zapis v39 | sim | ~120 | ✓ |
 | G2-9b | Postęp: towar na początku pasma, +5 za uderzenie, drewno → kamień, blokada domu, `houseHealth`, koniec „na sucho” | sim | ~105 | ✓ |
 | G2-9c | Ukończenie: stan Done, popyt wejść, odblokowania, obiekty przy wejściu, zwolnienie robotników | sim | ~55 | ✓ |
-| G2-9d | Przydział robotników do placów: progi, kwalifikacja S17, +500 za robotnika, `maxBuilders`, wznowienie kopania placu bez robotnika | sim | ~100 | ▶ |
-| G2-9e | Uszkodzenie i zniszczenie placu: zniszczenie przy obrażeniach ≥ postęp, utrata towarów, droga pod wejściem | sim | ~50 | · |
-| G2-9f | Gruzy po zniszczonym domu (też gotowym), z researchem kafli i obiektów | sim | ~80 | · |
-| G2-10 | Naprawa: flaga, `SetRepair`, prace naprawcze | sim | ~120 | · |
+| G2-9d | Przydział robotników do placów: progi, kwalifikacja S17, +500 za robotnika, `maxBuilders`, wznowienie kopania placu bez robotnika | sim | ~115 | ✓ |
+| G2-9e | Uszkodzenie i zniszczenie placu: zniszczenie przy obrażeniach ≥ postęp, utrata towarów, droga pod wejściem | sim | ~10 | ✓ |
+| G2-9f | Gruzy po zniszczonym domu (też gotowym), z researchem kafli i obiektów | sim | ~40 | ✓ |
+| G2-10 | Naprawa: flaga, `SetRepair`, prace naprawcze | sim | ~120 | ▶ |
 | G2-11 | Budowa drogi, z dostawą do robotnika (`targetUnit`, popyt robotnika; przeniesione z G2-8) | sim | ~310 | · |
 | G2-12 | Pole i winnica | sim | ~220 | · |
 | G2-13 | Misja: pola z misji w rejestrze, spłaszczenie pod domami z misji, jeśli go brak (X7) | game, sim | ~120 | · |
