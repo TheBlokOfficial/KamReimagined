@@ -1,0 +1,166 @@
+#include <kr/sim/world.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <variant>
+
+// A builder on a field plan's tile works it (economy-g2-construction.md F1, F2, F5, F6, F8, F9, P15). Only a
+// road's work exists so far; corn and wine (G2-12) reuse the phase.
+
+namespace kr::sim {
+
+    namespace {
+
+        constexpr std::uint16_t kRoadPhaseTicks = 11;
+        constexpr std::uint16_t kRoadWaitTicks = 30; // F1 phase 4, repeated until the stone comes
+        constexpr std::uint16_t kRoadLastTicks = 5;
+        constexpr std::uint8_t kRoadWaitStep = 4;
+
+        // The road's lock, overlay or objects changed: the 3x3 around the tile, and every tile next to one
+        // whose object a road may remove (killObjectsByRoad).
+        [[nodiscard]] TileRect roadRect(TilePos tile) noexcept {
+            return TileRect{tile.x - 1, tile.y - 1, tile.x + 3, tile.y + 3};
+        }
+
+    }
+
+    void World::startFieldWork(EntityId<Unit> id, Unit& unit, BuildTask& task) {
+        FieldPlan* plan = m_fieldPlans.get(task.fieldPlan);
+        // Corn and wine keep waiting on the tile until G2-12.
+        if (plan->kind != PlanKind::Road) {
+            return;
+        }
+        // F6: the point of no return; the plan goes as openSite's does, without PlanRemoved, and the
+        // RoadWork lock keeps the tile unplannable (F5).
+        const TilePos tile = plan->tile;
+        unindexPlan({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
+                     .field = true,
+                     .slot = task.fieldPlan.slot});
+        plan->builder = {};
+        m_fieldPlans.kill(task.fieldPlan);
+        task = BuildTask{.kind = PlanKind::Road, .phase = BuildPhase::FieldWork, .tile = tile, .step = 1};
+        updateFieldWork(id, unit, task);
+    }
+
+    void World::updateFieldWork(EntityId<Unit>, Unit& unit, BuildTask& task) {
+        const TilePos tile = task.tile;
+        // Remake plays Work1 through the wait, Work2 after it and holds the walk frame in the last stay.
+        const auto stay = [&](std::uint16_t ticks, data::UnitAction anim) {
+            unit.action = StayAction{
+                .ticksLeft = ticks, .locked = true, .anim = anim, .animate = anim != data::UnitAction::Walk};
+        };
+        const auto refresh = [&] {
+            m_passability.update(m_terrain, m_passabilityRules, roadRect(tile));
+            m_logisticsDirty = true;
+        };
+        switch (task.step) {
+        case 1:
+            m_terrain.setTileLock(tile.x, tile.y, TileLock::RoadWork);
+            refresh();
+            task.wareDemand = true;
+            stay(kRoadPhaseTicks, data::UnitAction::Work1);
+            break;
+        case 2:
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::None);
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig1);
+            stay(kRoadPhaseTicks, data::UnitAction::Work1);
+            break;
+        case 3:
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig2);
+            stay(kRoadPhaseTicks, data::UnitAction::Work1);
+            break;
+        case kRoadWaitStep:
+            // The step stays: only the hand-over moves it on (F9).
+            stay(kRoadWaitTicks, data::UnitAction::Work1);
+            return;
+        case 5:
+            stay(kRoadPhaseTicks, data::UnitAction::Work2);
+            break;
+        case 6:
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig3);
+            stay(kRoadPhaseTicks, data::UnitAction::Work2);
+            break;
+        case 7: {
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig4);
+            flattenSiteTile(tile);
+            // Only a crop goes now; the field under the road ends with it (P15).
+            if (m_treeRules.isWineOrCorn(m_terrain.objectAt(tile.x, tile.y))) {
+                m_terrain.setTileObject(tile.x, tile.y, Terrain::kNoObject);
+            }
+            const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y));
+            if (const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
+                field != m_fields.end() && field->tile == index) {
+                m_fields.erase(field);
+            }
+            refresh();
+            stay(kRoadPhaseTicks, data::UnitAction::Work2);
+            break;
+        }
+        case 8:
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Road);
+            killObjectsByRoad(tile);
+            m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
+            refresh();
+            stay(kRoadLastTicks, data::UnitAction::Walk);
+            break;
+        default:
+            unit.action = StayAction{};
+            unit.task = NoTask{};
+            return;
+        }
+        ++task.step;
+    }
+
+    void World::dropFieldWork(const BuildTask& task) {
+        // From step kRoadWorkSteps on, phase 8 has released the lock already.
+        if (task.phase != BuildPhase::FieldWork || task.step >= kRoadWorkSteps ||
+            m_terrain.lockAt(task.tile.x, task.tile.y) != TileLock::RoadWork) {
+            return;
+        }
+        m_terrain.setTileLock(task.tile.x, task.tile.y, TileLock::None);
+        m_passability.update(m_terrain, m_passabilityRules, roadRect(task.tile));
+        m_logisticsDirty = true;
+    }
+
+    void World::killObjectsByRoad(TilePos road) {
+        const auto hasRoad = [&](std::int32_t x, std::int32_t y) {
+            return m_terrain.containsTile(x, y) && m_terrain.overlayAt(x, y) == TileOverlay::Road;
+        };
+        const auto kill = [&](std::int32_t x, std::int32_t y, data::KillByRoad rule) {
+            if (m_terrain.containsTile(x, y) && m_treeRules.killByRoad(m_terrain.objectAt(x, y)) == rule) {
+                m_terrain.setTileObject(x, y, Terrain::kNoObject);
+            }
+        };
+        // The new road can complete the road square around the NW vertex of these four tiles.
+        constexpr std::array<std::array<std::int32_t, 2>, 4> kCorners{{{0, 0}, {1, 0}, {0, 1}, {1, 1}}};
+        for (const auto [dx, dy] : kCorners) {
+            const std::int32_t x = road.x + dx;
+            const std::int32_t y = road.y + dy;
+            if (hasRoad(x - 1, y) && hasRoad(x - 1, y - 1) && hasRoad(x, y - 1) && hasRoad(x, y)) {
+                kill(x, y, data::KillByRoad::NwCorner);
+            }
+        }
+        if (hasRoad(road.x - 1, road.y)) {
+            kill(road.x, road.y, data::KillByRoad::West);
+        }
+        if (hasRoad(road.x + 1, road.y)) {
+            kill(road.x + 1, road.y, data::KillByRoad::West);
+        }
+    }
+
+    bool World::handOverBuildWare(EntityId<Unit> builder, std::uint8_t ware) {
+        Unit* unit = m_units.isAlive(builder) ? m_units.get(builder) : nullptr;
+        auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
+        // F9: the step names the wait from the start of phase 3 on, so the stone is taken during its stay.
+        if (task == nullptr || task->phase != BuildPhase::FieldWork || !task->wareDemand ||
+            task->step != kRoadWaitStep || m_buildWares.stone != ware) {
+            return false;
+        }
+        task->wareDemand = false;
+        task->step = kRoadWaitStep + 1;
+        unit->action = StayAction{}; // the stay is cut: phase 5 runs at the next update
+        return true;
+    }
+
+}

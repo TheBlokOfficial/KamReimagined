@@ -9,8 +9,13 @@ namespace kr::sim {
 
     TreeRules::TreeRules(std::span<const data::TreeSpecies> species, const data::TreeAges& ages,
                          std::span<const data::SaplingSet> saplings,
-                         std::span<const data::MapElement, data::kMapElementCount> elements)
+                         std::span<const data::MapElement, data::kMapElementCount> elements,
+                         const std::array<data::MapObjectRules, 256>& objectRules)
         : m_ages(ages) {
+        for (std::size_t object = 0; object < m_killByRoad.size(); ++object) {
+            m_killByRoad[object] = objectRules[object].killByRoad;
+            m_wineOrCorn[object] = object < elements.size() && elements[object].wineOrCorn;
+        }
         for (const data::SaplingSet& set : saplings) {
             std::vector<std::uint8_t>& objects = m_saplings.emplace_back();
             for (const std::uint8_t kind : set.kinds) {

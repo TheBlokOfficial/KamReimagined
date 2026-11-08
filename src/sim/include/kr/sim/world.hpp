@@ -208,6 +208,11 @@ namespace kr::sim {
         // R1, X1: sets the repair flag of the living house of `hand`, Done or a site; false and no change
         // for a dead house or another hand's.
         bool setRepair(std::uint8_t hand, EntityId<House> house, bool on);
+        // F9: a carrier hands `ware` to the builder working a road tile. Accepted only while the builder's
+        // demand for that ware is open and its next phase is the wait (from the start of phase 3, a
+        // faithful quirk): the ware is used, the demand closes and the work goes on at the next update.
+        // False and no change otherwise; the carrier retries later.
+        bool handOverBuildWare(EntityId<Unit> builder, std::uint8_t ware);
 
         // The only way a finished house enters the world (ADR-0007 point 2): locks its plan tiles inside the
         // map as House and adds it, keeping "tile locked House <=> a house covers it". Does not check the
@@ -742,6 +747,14 @@ namespace kr::sim {
         // Stone or dry at a cycle's start (S17), no spot left, a walk that ends away from the spot or the
         // last hit ends the task.
         void updateHit(EntityId<Unit> id, Unit& unit, BuildTask& task);
+        // F1, F2, F6 (build_field.cpp): the builder on a road plan's tile closes the plan and runs the
+        // road's phases, each effect at its start and then a locked stay; the task ends after phase 8.
+        void startFieldWork(EntityId<Unit> id, Unit& unit, BuildTask& task);
+        void updateFieldWork(EntityId<Unit> id, Unit& unit, BuildTask& task);
+        // F8: a road task ending early releases the tile's RoadWork lock; the dig overlay stays.
+        void dropFieldWork(const BuildTask& task);
+        // F2, TER:3309-3339: the objects the new road on `road` removes, by their KillByRoad rule.
+        void killObjectsByRoad(TilePos road);
         // S2, S22 (world.cpp): at the first hit in Stone, the footprint of `site` turns House, once; units
         // standing on it move below the entrance or to the nearest free tile there, keeping their task.
         void lockSiteFootprint(const House& site);

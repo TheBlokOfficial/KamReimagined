@@ -529,12 +529,15 @@ namespace kr::sim {
     };
     // The phases of a builder's job (ADR-0018 point 8). Saved, so values are only ever appended.
     enum class BuildPhase : std::uint8_t {
-        Walk,     // walking to the plan's target tile (A5), then waiting there
-        Dig,      // digging the site's footprint tile by tile (S5-S7)
-        WalkOut,  // stepping off the dug site (S9); not entered yet
-        Approach, // picking a hit spot of a Wood or Stone site and walking to it (S12)
-        Hit,      // hitting the site from the spot (S13)
+        Walk,      // walking to the plan's target tile (A5), then waiting there
+        Dig,       // digging the site's footprint tile by tile (S5-S7)
+        WalkOut,   // stepping off the dug site (S9); not entered yet
+        Approach,  // picking a hit spot of a Wood or Stone site and walking to it (S12)
+        Hit,       // hitting the site from the spot (S13)
+        FieldWork, // working a field plan's tile after arrival, the plan closed (F1, F2)
     };
+    // F1: a road's phases 1..8 at the tile; step 9 waits for phase 8's stay to end.
+    inline constexpr std::uint8_t kRoadWorkSteps = 9;
     // Work ticks per dug tile: an 11-tick swing, then three 11-tick segments with flattens (S6).
     inline constexpr std::uint8_t kDigTicks = 44;
     inline constexpr std::uint8_t kMaxDigTiles = 16; // the 4x4 plan
@@ -564,6 +567,11 @@ namespace kr::sim {
         std::uint8_t hitStage = 0; // Hit: the next stay of the hit, 0 wind-up, 1 swing, 2 stay
         // The hits repair the Done house `site` instead of building it (R2): kind House, Approach or Hit.
         bool repair = false;
+        // FieldWork: the tile, the next phase to run (1..kRoadWorkSteps, F9) and whether the road's stone
+        // is still demanded from the builder (F1: High4, one stone, from phase 1 until the hand-over).
+        TilePos tile{};
+        std::uint8_t step = 0;
+        bool wareDemand = false;
 
         friend bool operator==(const BuildTask&, const BuildTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -572,7 +580,7 @@ namespace kr::sim {
             EntityId<HousePlan>::visit(ar, self.housePlan);
             EntityId<FieldPlan>::visit(ar, self.fieldPlan);
             ar.value(self.phase);
-            ar.check(self.phase <= BuildPhase::Hit);
+            ar.check(self.phase <= BuildPhase::FieldWork);
             ar.value(self.walking);
             EntityId<House>::visit(ar, self.site);
             ar.value(self.tileIndex);
@@ -582,17 +590,28 @@ namespace kr::sim {
             ar.value(self.hitsLeft);
             ar.value(self.hitStage);
             const bool house = self.kind == PlanKind::House;
-            const bool onSite = self.phase != BuildPhase::Walk;
-            ar.check(house == self.fieldPlan.empty() && (house && !onSite) != self.housePlan.empty() &&
-                     onSite != self.site.empty() && (house || !onSite) && self.ticksLeft <= kDigTicks &&
+            // A field plan's task holds no plan once the work on its tile started (F6).
+            const bool fieldWork = self.phase == BuildPhase::FieldWork;
+            const bool onSite = self.phase != BuildPhase::Walk && !fieldWork;
+            ar.check((house ? self.fieldPlan.empty() : self.fieldPlan.empty() == fieldWork) &&
+                     (house && !onSite) != self.housePlan.empty() && onSite != self.site.empty() &&
+                     (house || !onSite) && !(house && fieldWork) && self.ticksLeft <= kDigTicks &&
                      self.tileIndex < kMaxDigTiles);
-            const bool hitting = self.phase >= BuildPhase::Approach;
+            const bool hitting = self.phase == BuildPhase::Approach || self.phase == BuildPhase::Hit;
             ar.check(self.hitSpot < kMaxHitSpots && self.hitsLeft <= kHitsPerSpot && self.hitStage <= 2 &&
                      (hitting || (self.hitSpots == 0 && self.hitsLeft == 0)) &&
                      (self.phase != BuildPhase::Hit || self.hitsLeft > 0) &&
                      (self.hitsLeft == 0 || ((self.hitSpots >> self.hitSpot) & 1U) != 0));
             ar.value(self.repair);
             ar.check(!self.repair || (house && hitting && !self.site.empty() && self.housePlan.empty()));
+            ar.value(self.tile.x);
+            ar.value(self.tile.y);
+            ar.value(self.step);
+            ar.value(self.wareDemand);
+            ar.check(fieldWork
+                         ? self.kind == PlanKind::Road && self.step >= 1 && self.step <= kRoadWorkSteps &&
+                               self.wareDemand == (self.step >= 2 && self.step <= 4)
+                         : self.step == 0 && !self.wareDemand && self.tile == TilePos{});
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,

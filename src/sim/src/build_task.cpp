@@ -1,8 +1,11 @@
 #include <kr/data/house_footprint.hpp>
+#include <kr/sim/build_query.hpp>
 #include <kr/sim/world.hpp>
 
 #include <optional>
+#include <span>
 #include <variant>
+#include <vector>
 
 // A builder walks to the plan it holds (ADR-0018 points 3, 8, economy-g2-construction.md A5, S4).
 
@@ -15,11 +18,51 @@ namespace kr::sim {
             return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
         }
 
+        // The world's plans with one entry on `tile` left out, so a walking builder's own field plan does
+        // not refuse its tile; the index stays untouched. Equal entries are interchangeable to the query.
+        class PlansWithout final : public WorldBuildInputs {
+        public:
+            PlansWithout(const World& world, TilePos tile, PlanOnTile own)
+                : WorldBuildInputs(world), m_tile(tile) {
+                bool skipped = false;
+                for (const PlanOnTile& plan : world.plansAt(tile)) {
+                    if (!skipped && plan == own) {
+                        skipped = true;
+                        continue;
+                    }
+                    m_rest.push_back(plan);
+                }
+            }
+
+            [[nodiscard]] std::span<const PlanOnTile> plansAt(TilePos at) const noexcept override {
+                return at == m_tile ? std::span<const PlanOnTile>(m_rest) : WorldBuildInputs::plansAt(at);
+            }
+
+        private:
+            TilePos m_tile;
+            std::vector<PlanOnTile> m_rest; // usually empty: the tile holds only the own plan
+        };
+
     }
 
     void World::updateBuild(EntityId<Unit> id, Unit& unit) {
         auto* task = std::get_if<BuildTask>(&unit.task);
+        // F6 (WalkShouldAbandon): every tick of the walk to a field plan, the plan must still be one P9
+        // accepts, ignoring the plan itself; else the plan goes and the builder with it.
+        if (task != nullptr && task->phase == BuildPhase::Walk && task->kind != PlanKind::House &&
+            m_fieldPlans.isAlive(task->fieldPlan)) {
+            const FieldPlan plan = *m_fieldPlans.get(task->fieldPlan);
+            const PlansWithout inputs(*this, plan.tile, {.kind = plan.kind, .hand = plan.hand});
+            if (!canPlanField(*this, inputs, plan.hand, plan.tile, plan.kind)) {
+                static_cast<void>(removeFieldPlan(plan.hand, plan.tile));
+                return;
+            }
+        }
         if (task == nullptr || !isIdle(unit)) {
+            return;
+        }
+        if (task->phase == BuildPhase::FieldWork) {
+            updateFieldWork(id, unit, *task);
             return;
         }
         // Before updateDig, which ends the task on a site past Fenced.
@@ -51,10 +94,12 @@ namespace kr::sim {
             static_cast<void>(leaveHouse(id));
             return;
         }
-        // Arrived: a house plan becomes its site (S4); the work on a field plan comes later.
+        // Arrived: a house plan becomes its site (S4), a field plan's tile is worked (F1).
         if (unit.tile == *target) {
             if (m_housePlans.isAlive(task->housePlan)) {
                 openSite(id, unit, *task);
+            } else {
+                startFieldWork(id, unit, *task);
             }
             return;
         }
@@ -70,6 +115,12 @@ namespace kr::sim {
         Unit* unit = m_units.get(id);
         const auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
         if (task == nullptr) {
+            return;
+        }
+        // F8: the plan is gone already, so only the tile's lock is left to release.
+        if (task->phase == BuildPhase::FieldWork) {
+            dropFieldWork(*task);
+            unit->task = NoTask{};
             return;
         }
         // S11: death or cancel while digging demolishes the Fenced site; the task ends first, so the

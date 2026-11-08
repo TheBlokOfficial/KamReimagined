@@ -138,6 +138,13 @@ namespace kr::sim {
             if (task == nullptr) {
                 return;
             }
+            // F6: a road's work holds no plan or site, only its tile's RoadWork lock until phase 8.
+            if (task->phase == BuildPhase::FieldWork) {
+                valid = valid && m_terrain.containsTile(task->tile.x, task->tile.y) &&
+                        (task->step >= kRoadWorkSteps ||
+                         m_terrain.lockAt(task->tile.x, task->tile.y) == TileLock::RoadWork);
+                return;
+            }
             if (task->phase != BuildPhase::Walk) {
                 const House* site = m_houses.isAlive(task->site) ? m_houses.get(task->site) : nullptr;
                 const bool hitting = task->phase >= BuildPhase::Approach;

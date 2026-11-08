@@ -40,8 +40,9 @@ namespace kr::sim {
         friend bool operator==(const FallingTree&, const FallingTree&) = default;
     };
 
-    // Tree stages and the ages that reach them (economy-g1-production.md T6-T8). Definitions, not state.
-    // Default: no species, so no object is a tree and nothing grows.
+    // Tree stages and the ages that reach them (economy-g1-production.md T6-T8), and the objects a builder's
+    // road removes (economy-g2-construction.md F2). Definitions, not state. Default: no species, so no
+    // object is a tree and nothing grows, and no road removes an object.
     class TreeRules {
     public:
         // What felling a full tree leaves: `stump` and `fall` are 255 for an object that is no full stage.
@@ -52,10 +53,12 @@ namespace kr::sim {
         };
 
         TreeRules() = default;
-        // `elements` (mapelem.dat) give the fall objects' frame counts and the planting flags.
+        // `elements` (mapelem.dat) give the fall objects' frame counts, the planting flags and WineOrCorn;
+        // `objectRules` (map_objects.json, by object id) the KillByRoad rules.
         TreeRules(std::span<const data::TreeSpecies> species, const data::TreeAges& ages,
                   std::span<const data::SaplingSet> saplings,
-                  std::span<const data::MapElement, data::kMapElementCount> elements);
+                  std::span<const data::MapElement, data::kMapElementCount> elements,
+                  const std::array<data::MapObjectRules, 256>& objectRules = {});
 
         // The age a tree placed by the map as `object` starts at, 0 when `object` is no growing or full
         // stage. An object of two stages (age3 == full) takes the later, as does one shared by two species.
@@ -84,6 +87,12 @@ namespace kr::sim {
         [[nodiscard]] bool canBeRemoved(std::uint8_t object) const noexcept { return m_canBeRemoved[object]; }
         // A felled tree's stump: a woodcutter plants on these first (T5).
         [[nodiscard]] bool isStump(std::uint8_t object) const noexcept { return m_isStump[object]; }
+        // A road laid on the tile removes a crop object (mapelem.dat WineOrCorn) at once, other objects
+        // by their rule.
+        [[nodiscard]] bool isWineOrCorn(std::uint8_t object) const noexcept { return m_wineOrCorn[object]; }
+        [[nodiscard]] data::KillByRoad killByRoad(std::uint8_t object) const noexcept {
+            return m_killByRoad[object];
+        }
 
     private:
         std::array<std::uint8_t, 256> m_startAge{};
@@ -95,6 +104,8 @@ namespace kr::sim {
         std::array<bool, 256> m_dontPlantNear{};
         std::array<bool, 256> m_canBeRemoved{};
         std::array<bool, 256> m_isStump{};
+        std::array<bool, 256> m_wineOrCorn{};
+        std::array<data::KillByRoad, 256> m_killByRoad{};
     };
 
 }
