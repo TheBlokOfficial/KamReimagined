@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -171,7 +172,26 @@ namespace {
         [[nodiscard]] bool supplied(std::uint8_t wood, std::uint8_t stone) const {
             return siteHouse().wareIn[0] == wood && siteHouse().wareIn[1] == stone;
         }
+
+        [[nodiscard]] bool hitting() const {
+            return task() != nullptr && task()->phase == kr::sim::BuildPhase::Hit;
+        }
     };
+
+    // S12: a cell just outside the 8..10 x 8..10 footprint, by an edge, and the facing toward it.
+    [[nodiscard]] bool besideSite(kr::sim::TilePos tile) {
+        const bool alongX = tile.x >= 8 && tile.x <= 10 && (tile.y == 7 || tile.y == 11);
+        const bool alongY = tile.y >= 8 && tile.y <= 10 && (tile.x == 7 || tile.x == 11);
+        return alongX || alongY;
+    }
+
+    [[nodiscard]] kr::sim::Direction facingSite(kr::sim::TilePos tile) {
+        using kr::sim::Direction;
+        return tile.y == 7    ? Direction::S
+               : tile.y == 11 ? Direction::N
+               : tile.x == 7  ? Direction::E
+                              : Direction::W;
+    }
 
 }
 
@@ -272,4 +292,61 @@ TEST_CASE("A Wood site of a type with no input slots holds its build wares and s
     CHECK(hashOfState(loaded) == hashOfState(supply.world));
     CHECK(loaded.houses().get(supply.site)->wareIn[0] == kQuarryWood);
     CHECK(loaded.houses().get(supply.site)->wareIn[1] == kQuarryStone);
+}
+
+TEST_CASE("A builder assigned to a Wood site hits it 5 times from a spot beside it, then from another (S12, "
+          "S13)",
+          "[sim][build]") {
+    Supply supply;
+    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    // One candidate per footprint edge: the 3x3 footprint has 12, all walkable here.
+    REQUIRE(supply.task() != nullptr);
+    CHECK(std::popcount(supply.task()->hitSpots) == 12);
+    supply.runUntil([&] { return supply.hitting(); });
+    REQUIRE(supply.hitting());
+    const Unit& builder = *supply.world.units().get(supply.builder);
+    const kr::sim::TilePos first = builder.tile;
+    CHECK(besideSite(first));
+    CHECK(builder.direction == facingSite(first));
+    // 5 hits of 5 + 6 + 1 ticks; the spot is given up as the last hit's 1-tick stay starts.
+    CHECK(supply.runUntil([&] { return !supply.hitting(); }) == 5 * 12 - 1);
+    CHECK(builder.tile == first);
+    supply.runUntil([&] { return supply.hitting(); });
+    REQUIRE(supply.hitting());
+    CHECK(builder.tile != first);
+    CHECK(besideSite(builder.tile));
+    CHECK(builder.direction == facingSite(builder.tile));
+}
+
+TEST_CASE("A site takes no more hitting builders than its type's maxBuilders, and its destruction frees them "
+          "(S18, S19)",
+          "[sim][build]") {
+    Supply supply;
+    const EntityId<Unit> second = supply.world.insertUnit(kBuilder, 0, {14, 13}, kr::sim::Direction::N, 0);
+    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    CHECK_FALSE(supply.world.assignBuilder(second, supply.site));
+    CHECK(std::holds_alternative<kr::sim::NoTask>(supply.world.units().get(second)->task));
+    supply.runUntil([&] { return supply.hitting(); });
+    REQUIRE(supply.hitting());
+    supply.world.destroyHouse(supply.site, kr::sim::kNoHand);
+    CHECK(supply.task() == nullptr);
+    const auto* stay = std::get_if<kr::sim::StayAction>(&supply.world.units().get(supply.builder)->action);
+    REQUIRE(stay != nullptr);
+    CHECK_FALSE(stay->locked);
+}
+
+TEST_CASE("A save in the middle of a hit continues to the same state (S13)", "[sim][build][save]") {
+    Supply supply;
+    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    supply.runUntil(
+        [&] { return supply.hitting() && supply.task()->hitsLeft == 3 && supply.task()->hitStage == 2; });
+    REQUIRE(supply.hitting());
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(supply.world), loaded) == kr::core::ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(supply.world));
+    for (int i = 0; i < 300; ++i) {
+        supply.world.tick();
+        loaded.tick();
+    }
+    CHECK(hashOfState(loaded) == hashOfState(supply.world));
 }

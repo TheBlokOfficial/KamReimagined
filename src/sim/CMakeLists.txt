@@ -5,6 +5,7 @@ kr_add_module(sim
         src/animal_steer.cpp
         src/build_assign.cpp
         src/build_dig.cpp
+        src/build_hit.cpp
         src/build_query.cpp
         src/build_task.cpp
         src/citizen_home.cpp

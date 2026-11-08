@@ -706,23 +706,48 @@ namespace kr::sim {
 
     bool World::assignBuilder(EntityId<Unit> unit, EntityId<HousePlan> planId) {
         HousePlan* plan = m_housePlans.isAlive(planId) ? m_housePlans.get(planId) : nullptr;
-        return plan != nullptr && linkBuilder(unit, plan->hand, plan->builder,
+        return plan != nullptr && linkBuilder(unit, plan->hand, &plan->builder,
                                               BuildTask{.kind = PlanKind::House, .housePlan = planId});
     }
 
     bool World::assignBuilder(EntityId<Unit> unit, EntityId<FieldPlan> planId) {
         FieldPlan* plan = m_fieldPlans.isAlive(planId) ? m_fieldPlans.get(planId) : nullptr;
-        return plan != nullptr && linkBuilder(unit, plan->hand, plan->builder,
+        return plan != nullptr && linkBuilder(unit, plan->hand, &plan->builder,
                                               BuildTask{.kind = plan->kind, .fieldPlan = planId});
     }
 
-    bool World::linkBuilder(EntityId<Unit> id, std::uint8_t hand, EntityId<Unit>& builder,
-                            const BuildTask& task) {
-        Unit* unit = m_units.isAlive(id) ? m_units.get(id) : nullptr;
-        if (unit == nullptr || !isFreeBuilder(*unit) || unit->owner != hand || !builder.empty()) {
+    bool World::assignBuilder(EntityId<Unit> unit, EntityId<House> siteId) {
+        const House* site = m_houses.isAlive(siteId) ? m_houses.get(siteId) : nullptr;
+        const Unit* builder = m_units.isAlive(unit) ? m_units.get(unit) : nullptr;
+        if (site == nullptr || builder == nullptr ||
+            (site->buildState != BuildState::Wood && site->buildState != BuildState::Stone)) {
             return false;
         }
-        builder = id;
+        // S18: builders are counted from the tasks, as a site has no builder field.
+        std::uint32_t builders = 0;
+        m_units.forEachAlive([&](EntityId<Unit>, const Unit& other) {
+            const auto* task = std::get_if<BuildTask>(&other.task);
+            builders +=
+                task != nullptr && task->phase >= BuildPhase::Approach && task->site == siteId ? 1 : 0;
+        });
+        return builders < m_houseTypes.types[site->type].maxBuilders &&
+               linkBuilder(unit, site->owner, nullptr,
+                           BuildTask{.kind = PlanKind::House,
+                                     .phase = BuildPhase::Approach,
+                                     .site = siteId,
+                                     .hitSpots = hitSpotsOf(*site, *builder)});
+    }
+
+    bool World::linkBuilder(EntityId<Unit> id, std::uint8_t hand, EntityId<Unit>* builder,
+                            const BuildTask& task) {
+        Unit* unit = m_units.isAlive(id) ? m_units.get(id) : nullptr;
+        if (unit == nullptr || !isFreeBuilder(*unit) || unit->owner != hand ||
+            (builder != nullptr && !builder->empty())) {
+            return false;
+        }
+        if (builder != nullptr) {
+            *builder = id;
+        }
         unit->task = task;
         unit->thought = UnitThought::None;
         if (auto* stay = std::get_if<StayAction>(&unit->action)) {

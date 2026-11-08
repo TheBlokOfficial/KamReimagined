@@ -128,9 +128,11 @@ namespace kr::sim {
                                                   return task.kind == plan.kind && task.fieldPlan == id;
                                               })));
         });
-        // Every task's plan lives and names its builder, so no two builders share a plan. A site task's
-        // site lives Fenced in the builder's hand, and no other task names it.
+        // Every task's plan lives and names its builder, so no two builders share a plan. A digging task's
+        // site lives Fenced in the builder's hand, and no other task names it; a hitting task's lives Wood or
+        // Stone there, named by at most its type's maxBuilders tasks (S18).
         std::vector<std::uint32_t> sites;
+        std::vector<std::pair<std::uint32_t, std::uint8_t>> hitSites; // slot, maxBuilders
         m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
             const auto* task = std::get_if<BuildTask>(&unit.task);
             if (task == nullptr) {
@@ -138,9 +140,16 @@ namespace kr::sim {
             }
             if (task->phase != BuildPhase::Walk) {
                 const House* site = m_houses.isAlive(task->site) ? m_houses.get(task->site) : nullptr;
-                valid = valid && site != nullptr && site->buildState == BuildState::Fenced &&
-                        site->owner == unit.owner;
-                sites.push_back(task->site.slot);
+                const bool hitting = task->phase >= BuildPhase::Approach;
+                valid =
+                    valid && site != nullptr && site->owner == unit.owner &&
+                    (hitting ? site->buildState == BuildState::Wood || site->buildState == BuildState::Stone
+                             : site->buildState == BuildState::Fenced);
+                if (!hitting) {
+                    sites.push_back(task->site.slot);
+                } else if (site != nullptr) {
+                    hitSites.emplace_back(task->site.slot, m_houseTypes.types[site->type].maxBuilders);
+                }
                 return;
             }
             const EntityId<Unit>* builder = nullptr;
@@ -152,6 +161,13 @@ namespace kr::sim {
             valid = valid && builder != nullptr && *builder == id;
         });
         std::ranges::sort(sites);
+        std::ranges::sort(hitSites);
+        for (auto run = hitSites.begin(); valid && run != hitSites.end();) {
+            const auto end =
+                std::find_if(run, hitSites.end(), [&](const auto& site) { return site != *run; });
+            valid = end - run <= run->second;
+            run = end;
+        }
         return valid && std::ranges::adjacent_find(sites) == sites.end();
     }
 

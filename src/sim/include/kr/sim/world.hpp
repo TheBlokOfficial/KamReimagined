@@ -258,6 +258,10 @@ namespace kr::sim {
         // builder's death or removal end the link and leave the plan Open (S4).
         bool assignBuilder(EntityId<Unit> unit, EntityId<HousePlan> plan);
         bool assignBuilder(EntityId<Unit> unit, EntityId<FieldPlan> plan);
+        // S12, S18: a free builder of the site's hand starts hitting a living Wood or Stone site that fewer
+        // than its type's maxBuilders builders hit; false and no change otherwise. The task ends when the
+        // site is gone (S19).
+        bool assignBuilder(EntityId<Unit> unit, EntityId<House> site);
         // A1: a unit of the builder type of a player, outside any group, without a task.
         [[nodiscard]] bool isFreeBuilder(const Unit& unit) const noexcept;
         // W6 (economy-house-go-in-out.md Q1): a living, not dying unit standing on the tile below the
@@ -563,9 +567,11 @@ namespace kr::sim {
         // Links one builder to one plan of its own hand from both ends (ADR-0018 point 3); BuildTask's
         // ids and kind are checked by its visit. For loads and tick().
         [[nodiscard]] bool builderLinksHold() const;
-        // A free builder's link to a plan of `hand` whose builder field is `builder`.
-        bool linkBuilder(EntityId<Unit> id, std::uint8_t hand, EntityId<Unit>& builder,
+        // A free builder's link to a plan of `hand` whose builder field is `builder`, or to a site (null).
+        bool linkBuilder(EntityId<Unit> id, std::uint8_t hand, EntityId<Unit>* builder,
                          const BuildTask& task);
+        // S12: the hit spot candidates of `site` walkable for `unit` (BuildTask::hitSpots).
+        [[nodiscard]] std::uint64_t hitSpotsOf(const House& site, const Unit& unit) const;
         // L19, L20: moves a record at or after pickup to `target`, empty for none until its carrier picks
         // one: the old house target's demand goes back to open (L5), the new one's open demand to
         // inTransitDemand; stores keep no counters. Precondition: a living record; `target` empty or alive
@@ -710,6 +716,10 @@ namespace kr::sim {
         // S9 (build_dig.cpp): the builder walks to siteExitTile, else below the entrance; when the walk
         // ends, or none starts, dropBuild turns the site Wood and ends the task.
         void updateWalkOut(EntityId<Unit> id, Unit& unit, BuildTask& task, const House& site);
+        // S12, S13 (build_hit.cpp): pick a hit spot and walk to it, then hit the site kHitsPerSpot times
+        // facing it, and pick again. A site gone or no longer Wood or Stone, no spot left or a walk that
+        // ends away from the spot ends the task.
+        void updateHit(EntityId<Unit> id, Unit& unit, BuildTask& task);
         // S8 (terrain_flatten.cpp): one flatten of a dug tile's terrain.
         void flattenSiteTile(TilePos tile);
         // S6: the Digged tiles of the site a digging builder holds, which only it may walk on; none for any

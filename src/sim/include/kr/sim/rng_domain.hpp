@@ -30,6 +30,7 @@ namespace kr::sim {
         DoorSide = 4,       // GoInOut Q1 row 8: the side tile out of a house when both are free, 0 = left
         ExitTile = 5,       // economy-g2-construction.md S9: the builder's tile off the dug site
         Push = 6,           // S22: the tile a bystander on a freshly Digged tile steps to
+        HitSpot = 7,        // S12: the spot a builder hits a site from
     };
 
     // RngKey::salt values within RngDomain::Logistics (economy-g1-logistics.md L12); append-only like the

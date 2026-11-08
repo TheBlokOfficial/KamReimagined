@@ -529,17 +529,23 @@ namespace kr::sim {
     };
     // The phases of a builder's job (ADR-0018 point 8). Saved, so values are only ever appended.
     enum class BuildPhase : std::uint8_t {
-        Walk,    // walking to the plan's target tile (A5), then waiting there
-        Dig,     // digging the site's footprint tile by tile (S5-S7)
-        WalkOut, // stepping off the dug site (S9); not entered yet
+        Walk,     // walking to the plan's target tile (A5), then waiting there
+        Dig,      // digging the site's footprint tile by tile (S5-S7)
+        WalkOut,  // stepping off the dug site (S9); not entered yet
+        Approach, // picking a hit spot of a Wood or Stone site and walking to it (S12)
+        Hit,      // hitting the site from the spot (S13)
     };
     // Work ticks per dug tile: an 11-tick swing, then three 11-tick segments with flattens (S6).
     inline constexpr std::uint8_t kDigTicks = 44;
     inline constexpr std::uint8_t kMaxDigTiles = 16; // the 4x4 plan
+    // S12: one hit spot candidate per side of each footprint tile; S13: hits from one spot.
+    inline constexpr std::uint8_t kMaxHitSpots = 4 * kMaxDigTiles;
+    inline constexpr std::uint8_t kHitsPerSpot = 5;
     // A builder holding a plan (ADR-0018 points 3, 8): the plan names the builder, the builder its plan;
     // World checks both ends. `kind` is the plan's: House with housePlan set, else a field kind with
     // fieldPlan set. From Dig on a house plan's builder holds its site instead (S4): `site` set, housePlan
-    // empty; the site has no builder field, so World checks that no two tasks share one.
+    // empty; the site has no builder field, so World checks that no two tasks share one. A builder hitting a
+    // Wood or Stone site (Approach, Hit) holds it the same way, with up to the type's maxBuilders others.
     struct BuildTask {
         PlanKind kind = PlanKind::House;
         EntityId<HousePlan> housePlan = {};
@@ -550,6 +556,12 @@ namespace kr::sim {
         EntityId<House> site = {};
         std::uint8_t tileIndex = 0; // Dig: the footprint tile in S5 order being dug
         std::uint8_t ticksLeft = 0; // Dig: work ticks left on the tile, 0 before the work there starts
+        // S12: the hit spot candidates walkable at the task's start, bit 4 * footprint tile + side (N, E, S,
+        // W); a cell two tiles touch counts twice.
+        std::uint64_t hitSpots = 0;
+        std::uint8_t hitSpot = 0;  // Approach, Hit: the candidate picked
+        std::uint8_t hitsLeft = 0; // Approach, Hit: hits left from the spot, 0 before a pick
+        std::uint8_t hitStage = 0; // Hit: the next stay of the hit, 0 wind-up, 1 swing, 2 stay
 
         friend bool operator==(const BuildTask&, const BuildTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -558,16 +570,25 @@ namespace kr::sim {
             EntityId<HousePlan>::visit(ar, self.housePlan);
             EntityId<FieldPlan>::visit(ar, self.fieldPlan);
             ar.value(self.phase);
-            ar.check(self.phase <= BuildPhase::WalkOut);
+            ar.check(self.phase <= BuildPhase::Hit);
             ar.value(self.walking);
             EntityId<House>::visit(ar, self.site);
             ar.value(self.tileIndex);
             ar.value(self.ticksLeft);
+            ar.value(self.hitSpots);
+            ar.value(self.hitSpot);
+            ar.value(self.hitsLeft);
+            ar.value(self.hitStage);
             const bool house = self.kind == PlanKind::House;
             const bool onSite = self.phase != BuildPhase::Walk;
             ar.check(house == self.fieldPlan.empty() && (house && !onSite) != self.housePlan.empty() &&
                      onSite != self.site.empty() && (house || !onSite) && self.ticksLeft <= kDigTicks &&
                      self.tileIndex < kMaxDigTiles);
+            const bool hitting = self.phase >= BuildPhase::Approach;
+            ar.check(self.hitSpot < kMaxHitSpots && self.hitsLeft <= kHitsPerSpot && self.hitStage <= 2 &&
+                     (hitting || (self.hitSpots == 0 && self.hitsLeft == 0)) &&
+                     (self.phase != BuildPhase::Hit || self.hitsLeft > 0) &&
+                     (self.hitsLeft == 0 || ((self.hitSpots >> self.hitSpot) & 1U) != 0));
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,

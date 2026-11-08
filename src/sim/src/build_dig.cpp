@@ -123,8 +123,11 @@ namespace kr::sim {
 
     std::optional<TileMask> World::digWalkMask(const Unit& unit) const {
         const auto* task = std::get_if<BuildTask>(&unit.task);
+        // A builder hitting a site walks around it, not over its dug tiles.
         const House* site =
-            task != nullptr && m_houses.isAlive(task->site) ? m_houses.get(task->site) : nullptr;
+            task != nullptr && task->phase < BuildPhase::Approach && m_houses.isAlive(task->site)
+                ? m_houses.get(task->site)
+                : nullptr;
         if (site == nullptr) {
             return std::nullopt;
         }

@@ -276,6 +276,9 @@ namespace {
         SaveVersion{37, 0xC615'233E'2B2A'4F25ULL}, // BuildTask, plan builder links (ADR-0018 pkt 3, 8)
         SaveVersion{38,
                     0x270B'404D'00F4'F969ULL}, // BuildTask site, dig phase (economy-g2-construction.md S4-S7)
+        SaveVersion{
+            39,
+            0x067B'E1C6'113C'6216ULL}, // BuildTask hit spots and cycle (economy-g2-construction.md S12, S13)
     };
 }
 

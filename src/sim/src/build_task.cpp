@@ -22,6 +22,11 @@ namespace kr::sim {
         if (task == nullptr || !isIdle(unit)) {
             return;
         }
+        // Before updateDig, which ends the task on a site past Fenced.
+        if (task->phase >= BuildPhase::Approach) {
+            updateHit(id, unit, *task);
+            return;
+        }
         if (task->phase != BuildPhase::Walk) {
             updateDig(id, unit, *task);
             return;

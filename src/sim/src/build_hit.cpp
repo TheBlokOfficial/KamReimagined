@@ -1,0 +1,142 @@
+#include <kr/core/random.hpp>
+#include <kr/data/house_footprint.hpp>
+#include <kr/sim/rng_domain.hpp>
+#include <kr/sim/world.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <variant>
+
+// Builders hit a Wood or Stone site from the cells around it (economy-g2-construction.md S12, S13, S19).
+
+namespace kr::sim {
+
+    namespace {
+
+        // S13, nominal until a measured scenario: the wind-up, the swing the hit starts and the stay after.
+        constexpr std::array<std::uint16_t, 3> kHitStageTicks = {5, 6, 1};
+
+        // S12: the sides in hitSpots order, each with the builder's facing toward the house.
+        struct Side {
+            std::int32_t dx;
+            std::int32_t dy;
+            Direction facing;
+        };
+        constexpr std::array<Side, 4> kSides = {Side{0, -1, Direction::S}, Side{1, 0, Direction::W},
+                                                Side{0, 1, Direction::N}, Side{-1, 0, Direction::E}};
+
+        struct HitSpot {
+            TilePos tile;
+            Direction facing;
+        };
+
+        [[nodiscard]] HitSpot hitSpotAt(const data::HouseTypeDefinition& type, const House& site,
+                                        std::uint8_t index) {
+            HitSpot spot{};
+            std::uint8_t tile = 0;
+            data::forEachFootprintTile(
+                type, site.x, site.y, [&](data::FootprintTile at, data::HousePlanTile) {
+                    if (tile++ == index / 4) {
+                        const Side& side = kSides[index % 4];
+                        spot = HitSpot{.tile = {.x = at.x + side.dx, .y = at.y + side.dy},
+                                       .facing = side.facing};
+                    }
+                });
+            return spot;
+        }
+
+    }
+
+    std::uint64_t World::hitSpotsOf(const House& site, const Unit& unit) const {
+        const data::HouseTypeDefinition& type = m_houseTypes.types[site.type];
+        const Passability passability = passabilityOf(unit.type);
+        std::uint64_t spots = 0;
+        std::uint8_t tile = 0;
+        data::forEachFootprintTile(type, site.x, site.y, [&](data::FootprintTile at, data::HousePlanTile) {
+            for (std::uint8_t side = 0; side < kSides.size(); ++side) {
+                const std::int32_t x = at.x + kSides[side].dx;
+                const std::int32_t y = at.y + kSides[side].dy;
+                const std::int32_t row = y - site.y + static_cast<std::int32_t>(data::kHousePlanPositionRow);
+                const std::int32_t column =
+                    x - site.x + static_cast<std::int32_t>(data::kHousePlanPositionColumn);
+                const auto size = static_cast<std::int32_t>(data::kHousePlanSize);
+                const bool inside =
+                    row >= 0 && row < size && column >= 0 && column < size &&
+                    type.plan[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)] !=
+                        data::HousePlanTile::None;
+                if (!inside && x >= 0 && y >= 0 && x < m_terrain.width() && y < m_terrain.height() &&
+                    m_passability.passable(x, y, passability)) {
+                    spots |= std::uint64_t{1} << (tile * 4U + side);
+                }
+            }
+            ++tile;
+        });
+        return spots;
+    }
+
+    void World::updateHit(EntityId<Unit> id, Unit& unit, BuildTask& task) {
+        const House* site = m_houses.isAlive(task.site) ? m_houses.get(task.site) : nullptr;
+        if (site == nullptr ||
+            (site->buildState != BuildState::Wood && site->buildState != BuildState::Stone)) {
+            dropBuild(id);
+            return;
+        }
+        const data::HouseTypeDefinition& type = m_houseTypes.types[site->type];
+        if (task.phase == BuildPhase::Approach) {
+            if (task.hitsLeft == 0) {
+                // S12: the candidates the builder can reach, but its own cell, and one random pick.
+                const Passability passability = passabilityOf(unit.type);
+                const AreaId area = m_passability.walkConnectAt(unit.tile.x, unit.tile.y, passability);
+                std::array<std::uint8_t, kMaxHitSpots> picks{};
+                std::int32_t count = 0;
+                for (std::uint8_t index = 0; index < kMaxHitSpots; ++index) {
+                    const TilePos tile = hitSpotAt(type, *site, index).tile;
+                    if (((task.hitSpots >> index) & 1U) != 0 && tile != unit.tile && area != kNoArea &&
+                        m_passability.walkConnectAt(tile.x, tile.y, passability) == area) {
+                        picks[static_cast<std::size_t>(count++)] = index;
+                    }
+                }
+                if (count == 0) {
+                    dropBuild(id);
+                    return;
+                }
+                core::RandomStream random(core::RngKey{.seed = m_seed,
+                                                       .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                                       .salt = static_cast<std::uint16_t>(WorkSalt::HitSpot),
+                                                       .subject = id.slot,
+                                                       .nonce = m_tick});
+                task.hitSpot = picks[static_cast<std::size_t>(random.below(count))];
+                task.hitsLeft = kHitsPerSpot;
+                task.walking = false;
+            }
+            const HitSpot spot = hitSpotAt(type, *site, task.hitSpot);
+            if (unit.tile != spot.tile) {
+                if (task.walking || !walkUnitTo(id, RouteGoal{.target = spot.tile})) {
+                    dropBuild(id);
+                    return;
+                }
+                task.walking = true;
+                return;
+            }
+            task.walking = false;
+            task.phase = BuildPhase::Hit;
+            task.hitStage = 0;
+            unit.direction = spot.facing;
+        }
+        // S13: the hit lands as the swing starts; 9b adds its progress there.
+        const std::uint8_t stage = task.hitStage;
+        unit.action = StayAction{.ticksLeft = kHitStageTicks[stage],
+                                 .locked = true,
+                                 .anim = data::UnitAction::Work,
+                                 .animate = true};
+        if (stage == 0) {
+            unit.animStep = 0;
+        }
+        task.hitStage = static_cast<std::uint8_t>((stage + 1) % kHitStageTicks.size());
+        if (stage == 2 && --task.hitsLeft == 0) {
+            task.phase = BuildPhase::Approach;
+        }
+    }
+
+}
