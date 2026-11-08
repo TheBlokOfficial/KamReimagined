@@ -130,3 +130,22 @@ Answers:
 - **Demand shape.** `AddDemand` with count N creates N separate single-ware demands (loop `HL:1136`): a site makes wood-cost and stone-cost demands (`UTB:637-638`), a builder one demand of count 1 (`UTB:241,388`). Int.
 
 Not verified: how `WalkConnect` classes treat the locked site footprint tiles, and whether placing a site next to a road ever auto-extends it.
+
+## 5. Objects removed by road, corn and wine tasks
+
+`KRE` = `src/res/KM_ResMapElements.pas`. No changelog entry after r16397 touches this. Only the `WineOrCorn` flag matters for the tasks; `CanBeRemoved` and `AllBlocked` are not read by them.
+
+| Task / moment | Removed | Predicate | Tag | Source |
+|---|---|---|---|---|
+| Road phase 7 (after dig4, before the road exists) | object on the tile | `WineOrCorn` only (flag from the map-elements file; known: wine 54-57, corn 58-59; "grass" is only the code comment, ids not checked) | Obs | `UTB:277-278`, `KRE:18` |
+| Road phase 8 (after `SetRoad`) | see the kill-by-road rule below | `KillByRoad` | Obs | `UTB:283` |
+| Corn hit 6 of 10 (with dig1) | object on the tile | `WineOrCorn` only | Obs | `UTB:529-530` |
+| Corn phase 3 (`SetField` stage 0) | object 58 or 59, if still there (already gone by hit 6) | `Obj` is 58 or 59 | Int | `TER:3397-3405,3422` |
+| Wine phases 1-7 | nothing; `SetInitWine` sets terrain 55 only. The final `SetField(wine)` writes object 54 over whatever stands there | none; overwrite | Obs/Int | `TER:2422-2430,3454-3456` |
+
+**Rubble and other objects.** Rubble 68-73 and any other non-`WineOrCorn` object (trees, stones, bushes) survive the road and corn tasks. Rubble is not `WineOrCorn` and has `KillByRoad` = never (table index 68-73 are 0, `KRE:107-123`). The road overlay stays under it. A wine field replaces it by object 54 (`TER:3456`). The 'every `canBeRemoved` object' reading is wrong for r16397. Whether placement can allow a road on such a tile is outside this slice (`CanAddField`).
+
+**Kill-by-road (Q3).** The table `OBJ_KILL_BY_ROAD` is hardcoded by object id (`KRE:107-123,141`): 0 never, 1 `kbrNWCorner`, 2 `kbrWest` (`KRE:11`). The existing text is right in substance; the precise rule (`TER:3309-3339`), T = tile of the object:
+- West: object on T is removed when T and T-1 (x) both have road. Candidates after building road R: T = R (if R-1 is road) and T = R+1 (if R+1 is road).
+- Corner: object on T is removed when T, (x-1), (y-1) and (x-1,y-1) are all road. Candidates: T = R, R+(1,0), R+(0,1), R+(1,1).
+- Both rules remove the object on the tile T, which can itself be a road tile, including R. Obs.
