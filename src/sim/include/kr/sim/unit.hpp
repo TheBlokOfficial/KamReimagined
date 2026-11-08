@@ -562,6 +562,8 @@ namespace kr::sim {
         std::uint8_t hitSpot = 0;  // Approach, Hit: the candidate picked
         std::uint8_t hitsLeft = 0; // Approach, Hit: hits left from the spot, 0 before a pick
         std::uint8_t hitStage = 0; // Hit: the next stay of the hit, 0 wind-up, 1 swing, 2 stay
+        // The hits repair the Done house `site` instead of building it (R2): kind House, Approach or Hit.
+        bool repair = false;
 
         friend bool operator==(const BuildTask&, const BuildTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -589,6 +591,8 @@ namespace kr::sim {
                      (hitting || (self.hitSpots == 0 && self.hitsLeft == 0)) &&
                      (self.phase != BuildPhase::Hit || self.hitsLeft > 0) &&
                      (self.hitsLeft == 0 || ((self.hitSpots >> self.hitSpot) & 1U) != 0));
+            ar.value(self.repair);
+            ar.check(!self.repair || (house && hitting && !self.site.empty() && self.housePlan.empty()));
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,

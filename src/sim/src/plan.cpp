@@ -130,7 +130,7 @@ namespace kr::sim {
         });
         // Every task's plan lives and names its builder, so no two builders share a plan. A digging task's
         // site lives Fenced in the builder's hand, and no other task names it; a hitting task's lives Wood or
-        // Stone there, named by at most its type's maxBuilders tasks (S18).
+        // Stone there (Done for a repair), named by at most its type's maxBuilders tasks (S18).
         std::vector<std::uint32_t> sites;
         std::vector<std::pair<std::uint32_t, std::uint8_t>> hitSites; // slot, maxBuilders
         m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
@@ -143,8 +143,9 @@ namespace kr::sim {
                 const bool hitting = task->phase >= BuildPhase::Approach;
                 valid =
                     valid && site != nullptr && site->owner == unit.owner &&
-                    (hitting ? site->buildState == BuildState::Wood || site->buildState == BuildState::Stone
-                             : site->buildState == BuildState::Fenced);
+                    (task->repair ? site->buildState == BuildState::Done
+                     : hitting ? site->buildState == BuildState::Wood || site->buildState == BuildState::Stone
+                               : site->buildState == BuildState::Fenced);
                 if (!hitting) {
                     sites.push_back(task->site.slot);
                 } else if (site != nullptr) {

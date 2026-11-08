@@ -32,7 +32,8 @@ namespace kr::sim {
             std::is_same_v<T, OrderGroupFormation> || std::is_same_v<T, OrderGroupAttackUnit> ||
             std::is_same_v<T, OrderGroupAttackHouse> || std::is_same_v<T, OrderGroupStorm> ||
             std::is_same_v<T, PlaceHousePlan> || std::is_same_v<T, RemoveHousePlan> ||
-            std::is_same_v<T, AddFieldPlan> || std::is_same_v<T, RemoveFieldPlan>;
+            std::is_same_v<T, AddFieldPlan> || std::is_same_v<T, RemoveFieldPlan> ||
+            std::is_same_v<T, SetRepair>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -777,7 +778,9 @@ namespace kr::sim {
     bool World::assignBuilder(EntityId<Unit> unit, EntityId<House> siteId) {
         const House* site = m_houses.isAlive(siteId) ? m_houses.get(siteId) : nullptr;
         const Unit* builder = m_units.isAlive(unit) ? m_units.get(unit) : nullptr;
-        if (site == nullptr || builder == nullptr || site->buildState == BuildState::Done) {
+        // R1, A8: a Done house is a job only while damaged with its repair flag on.
+        const bool repair = site != nullptr && site->buildState == BuildState::Done;
+        if (site == nullptr || builder == nullptr || (repair && (!site->repair || site->damage == 0))) {
             return false;
         }
         // S18: builders are counted from the tasks, as a site has no builder field. A Fenced site has one
@@ -805,7 +808,21 @@ namespace kr::sim {
                            BuildTask{.kind = PlanKind::House,
                                      .phase = BuildPhase::Approach,
                                      .site = siteId,
-                                     .hitSpots = hitSpotsOf(*site, *builder)});
+                                     .hitSpots = hitSpotsOf(*site, *builder),
+                                     .repair = repair});
+    }
+
+    bool World::setRepair(std::uint8_t hand, EntityId<House> id, bool on) {
+        House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        if (house == nullptr || house->owner != hand) {
+            return false;
+        }
+        house->repair = on;
+        return true;
+    }
+
+    void World::apply(std::uint8_t hand, const SetRepair& command) {
+        static_cast<void>(setRepair(hand, command.house, command.on));
     }
 
     bool World::linkBuilder(EntityId<Unit> id, std::uint8_t hand, EntityId<Unit>* builder,

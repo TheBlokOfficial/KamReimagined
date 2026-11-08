@@ -205,6 +205,9 @@ namespace kr::sim {
         EntityId<FieldPlan> addFieldPlan(std::uint8_t hand, TilePos tile, PlanKind kind);
         bool removeHousePlan(std::uint8_t hand, TilePos tile);
         bool removeFieldPlan(std::uint8_t hand, TilePos tile);
+        // R1, X1: sets the repair flag of the living house of `hand`, Done or a site; false and no change
+        // for a dead house or another hand's.
+        bool setRepair(std::uint8_t hand, EntityId<House> house, bool on);
 
         // The only way a finished house enters the world (ADR-0007 point 2): locks its plan tiles inside the
         // map as House and adds it, keeping "tile locked House <=> a house covers it". Does not check the
@@ -516,6 +519,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const RemoveHousePlan& command);
         void apply(std::uint8_t hand, const AddFieldPlan& command);
         void apply(std::uint8_t hand, const RemoveFieldPlan& command);
+        void apply(std::uint8_t hand, const SetRepair& command);
         // The plan tile index (P3, plan.cpp): one key per plan and tile, by tile, house plans before field
         // plans, then slot; m_planOnTile holds the PlanOnTile of the key at the same position.
         struct PlanKey {

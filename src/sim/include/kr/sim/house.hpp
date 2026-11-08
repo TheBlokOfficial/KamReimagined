@@ -79,6 +79,8 @@ namespace kr::sim {
         std::int32_t progress = 0; // build progress, 50 per ware (S14)
         // A road lay on the entrance tile before the dig put one there, so cancelling keeps it (S7, S11).
         bool entranceHadRoad = false;
+        // Builders repair the Done house while it is damaged and this is on (R1), set by SetRepair.
+        bool repair = false;
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -114,6 +116,7 @@ namespace kr::sim {
             ar.value(self.progress);
             ar.check(self.progress >= 0);
             ar.value(self.entranceHadRoad);
+            ar.value(self.repair);
         }
     };
 

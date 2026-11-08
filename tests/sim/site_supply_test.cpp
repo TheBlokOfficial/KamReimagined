@@ -735,3 +735,104 @@ TEST_CASE(
     const auto first = build();
     CHECK(first == build());
 }
+
+namespace {
+
+    // A finished sawmill at (10, 10) with `damage` and a free builder east of it. No type has a max HP, so
+    // the damage never destroys the house.
+    struct Repair {
+        World world = makeWorld();
+        EntityId<House> house;
+        EntityId<Unit> builder;
+
+        explicit Repair(std::uint16_t damage) {
+            house = world.insertBuiltHouse(kSawmill, 0, 10, 10);
+            world.damageHouse(house, damage, 1);
+            builder = world.insertUnit(kBuilder, 0, {13, 13}, kr::sim::Direction::N, 0);
+        }
+
+        [[nodiscard]] const BuildTask* task() const {
+            return std::get_if<BuildTask>(&world.units().get(builder)->task);
+        }
+
+        [[nodiscard]] const House& houseState() const { return *world.houses().get(house); }
+
+        void setRepair(std::uint8_t hand, bool on) {
+            world.enqueue(hand, kr::sim::SetRepair{.house = house, .on = on});
+        }
+
+        template <class Done> void runUntil(Done done, int limit = 5000) {
+            for (int ticks = 0; !done() && ticks < limit; ++ticks) {
+                world.tick();
+            }
+        }
+    };
+
+}
+
+TEST_CASE("A damaged house with its repair flag on gets a builder that takes 5 damage per hit down to 0 and "
+          "is then free (R1, R2)",
+          "[sim][build]") {
+    Repair repair(12);
+    repair.setRepair(0, true);
+    repair.runUntil([&] { return repair.task() != nullptr; });
+    REQUIRE(repair.task() != nullptr);
+    CHECK(repair.task()->repair);
+    CHECK(repair.task()->site == repair.house);
+    std::vector<std::int32_t> damages{repair.houseState().damage};
+    repair.runUntil([&] {
+        if (repair.houseState().damage != damages.back()) {
+            damages.push_back(repair.houseState().damage);
+        }
+        return repair.task() == nullptr;
+    });
+    CHECK(damages == std::vector<std::int32_t>{12, 7, 2, 0});
+    CHECK(repair.task() == nullptr);
+    CHECK(repair.houseState().repair);
+    // An undamaged house is no job, even with the flag on.
+    repair.runUntil([] { return false; }, 100);
+    CHECK(repair.task() == nullptr);
+}
+
+TEST_CASE("A damaged house gets no builder without its repair flag, and another hand cannot set it (R1, X1)",
+          "[sim][build]") {
+    Repair repair(12);
+    repair.setRepair(1, true);
+    repair.runUntil([] { return false; }, 300);
+    CHECK_FALSE(repair.houseState().repair);
+    CHECK(repair.task() == nullptr);
+    CHECK(repair.houseState().damage == 12);
+    CHECK_FALSE(repair.world.setRepair(1, repair.house, true));
+}
+
+TEST_CASE("Turning the repair flag off ends the repair at the builder's next step (R2)", "[sim][build]") {
+    Repair repair(12);
+    repair.setRepair(0, true);
+    repair.runUntil(
+        [&] { return repair.task() != nullptr && repair.task()->phase == kr::sim::BuildPhase::Hit; });
+    REQUIRE(repair.task() != nullptr);
+    repair.setRepair(0, false);
+    repair.runUntil([&] { return repair.task() == nullptr; }, 13);
+    CHECK(repair.task() == nullptr);
+    CHECK(repair.houseState().damage > 0);
+}
+
+TEST_CASE("A save in the middle of a repair continues to the same state (R2)", "[sim][build][save]") {
+    Repair repair(12);
+    repair.setRepair(0, true);
+    repair.runUntil([&] {
+        return repair.task() != nullptr && repair.task()->phase == kr::sim::BuildPhase::Hit &&
+               repair.task()->hitStage == 2 && repair.houseState().damage == 7;
+    });
+    REQUIRE(repair.task() != nullptr);
+    REQUIRE(repair.task()->repair);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(repair.world), loaded) == kr::core::ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(repair.world));
+    for (int i = 0; i < 300; ++i) {
+        repair.world.tick();
+        loaded.tick();
+    }
+    CHECK(hashOfState(loaded) == hashOfState(repair.world));
+    CHECK(loaded.houses().get(repair.house)->damage == 0);
+}

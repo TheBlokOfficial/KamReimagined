@@ -5,6 +5,7 @@
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +21,8 @@ namespace kr::sim {
         constexpr std::array<std::uint16_t, 3> kHitStageTicks = {5, 6, 1};
         // S14: the progress one hit adds.
         constexpr std::int32_t kProgressPerHit = 5;
+        // R2: the damage one repair hit takes away.
+        constexpr std::int32_t kRepairPerHit = 5;
         using detail::kProgressPerWare;
 
         // S12: the sides in hitSpots order, each with the builder's facing toward the house.
@@ -82,16 +85,21 @@ namespace kr::sim {
 
     void World::updateHit(EntityId<Unit> id, Unit& unit, BuildTask& task) {
         House* site = m_houses.isAlive(task.site) ? m_houses.get(task.site) : nullptr;
-        if (site == nullptr ||
-            (site->buildState != BuildState::Wood && site->buildState != BuildState::Stone)) {
+        // R2: a repair ends once the house is undamaged or its flag is off, checked at every step.
+        const bool gone = task.repair ? site == nullptr || site->buildState != BuildState::Done ||
+                                            !site->repair || site->damage == 0
+                                      : site == nullptr || (site->buildState != BuildState::Wood &&
+                                                            site->buildState != BuildState::Stone);
+        if (gone) {
             dropBuild(id);
             return;
         }
         // S14, S17: wood in slot 0 feeds the Wood phase, stone in slot 1 the Stone phase; a cycle starts only
-        // while the site holds a ware of its phase or has started a band, else the site is dry.
+        // while the site holds a ware of its phase or has started a band, else the site is dry. A repair
+        // takes no wares.
         const std::size_t slot = site->buildState == BuildState::Wood ? 0 : 1;
         const bool bandStarted = site->progress % kProgressPerWare != 0;
-        if ((task.phase == BuildPhase::Approach || task.hitStage == 0) && !bandStarted &&
+        if (!task.repair && (task.phase == BuildPhase::Approach || task.hitStage == 0) && !bandStarted &&
             site->wareIn[slot] == 0) {
             dropBuild(id);
             return;
@@ -142,7 +150,9 @@ namespace kr::sim {
         const std::uint8_t stage = task.hitStage;
         const data::HouseBuildCost cost =
             site->type < m_houseEconomy.size() ? m_houseEconomy[site->type].cost : data::HouseBuildCost{};
-        if (stage == 1) {
+        if (stage == 1 && task.repair) {
+            site->damage = std::max(site->damage - kRepairPerHit, 0);
+        } else if (stage == 1) {
             // S14: a band's first hit takes its ware; one another builder took this tick ends the task.
             if (!bandStarted && site->wareIn[slot] == 0) {
                 dropBuild(id);
@@ -172,7 +182,7 @@ namespace kr::sim {
         if (stage == 2 && --task.hitsLeft == 0) {
             task.phase = BuildPhase::Approach;
         }
-        if (stage == 1 && site->progress >= (cost.wood + cost.stone) * kProgressPerWare) {
+        if (stage == 1 && !task.repair && site->progress >= (cost.wood + cost.stone) * kProgressPerWare) {
             // S15: the last hit completes the site and ends this task with the others on it (S19).
             completeSite(*site);
         }

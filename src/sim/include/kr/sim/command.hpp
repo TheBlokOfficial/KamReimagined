@@ -97,12 +97,19 @@ namespace kr::sim {
         TilePos tile;
     };
 
+    // Turns the repair of the hand's house on or off (economy-g2-construction.md R1, X1), run as
+    // World::setRepair; another hand's or a dead house drops it.
+    struct SetRepair {
+        EntityId<House> house;
+        bool on = false;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command =
         std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
                      OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
-                     PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan>;
+                     PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

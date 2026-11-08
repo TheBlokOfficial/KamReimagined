@@ -123,11 +123,14 @@ namespace kr::sim {
             }
             return area;
         };
-        // A3: no job means nothing to do; skip the unit scan. Repairs (G2-10) must widen this.
-        const auto anySite = [this] {
+        // A3: no job means nothing to do; skip the unit scan.
+        const auto isRepairJob = [](const House& house) {
+            return house.buildState == BuildState::Done && house.repair && house.damage > 0;
+        };
+        const auto anySite = [&] {
             bool found = false;
             m_houses.forEachAlive([&](EntityId<House>, const House& house) {
-                found = found || house.buildState != BuildState::Done;
+                found = found || house.buildState != BuildState::Done || isRepairJob(house);
             });
             return found;
         };
@@ -213,6 +216,27 @@ namespace kr::sim {
             });
             return jobs;
         };
+        // R1, A4, A5, A7, A8: a damaged Done house with its repair flag on gives a job per free builder
+        // place, costed and reached as a Wood or Stone site.
+        const auto repairJobs = [&](std::uint8_t hand) {
+            std::vector<BuildJob> jobs;
+            m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
+                if (house.owner != hand || !isRepairJob(house)) {
+                    return;
+                }
+                const data::FootprintTile entrance =
+                    data::entranceTile(m_houseTypes.types[house.type], house.x, house.y);
+                const BuildJob job{.tile = TilePos{.x = house.x, .y = house.y},
+                                   .area = walkArea(TilePos{.x = entrance.x, .y = entrance.y + 1}),
+                                   .site = id,
+                                   .siteBuilders = &siteBuilders[id.slot]};
+                for (std::uint32_t free = siteBuilders[id.slot];
+                     free < m_houseTypes.types[house.type].maxBuilders; ++free) {
+                    jobs.push_back(job);
+                }
+            });
+            return jobs;
+        };
         const auto assign = [&](const IdleBuilder& builder, const BuildJob& job) {
             [[maybe_unused]] const bool linked = !job.site.empty() ? assignBuilder(builder.id, job.site)
                                                  : job.housePlan.empty()
@@ -232,7 +256,10 @@ namespace kr::sim {
                 return std::ranges::any_of(builders, [](const IdleBuilder& b) { return !b.taken; });
             };
             // A2 (#34): each tier is matched in full, with the builders still free, before the next.
-            // Repairs come first; they arrive with G2-10.
+            if (anyFree()) {
+                std::vector<BuildJob> jobs = repairJobs(hand);
+                matchTier(builders, jobs, assign);
+            }
             if (anyFree()) {
                 std::vector<BuildJob> jobs = houseJobs(hand);
                 matchTier(builders, jobs, assign);

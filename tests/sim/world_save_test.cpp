@@ -279,6 +279,8 @@ namespace {
         SaveVersion{
             39,
             0x067B'E1C6'113C'6216ULL}, // BuildTask hit spots and cycle (economy-g2-construction.md S12, S13)
+        SaveVersion{
+            40, 0x0ABB'2647'B23C'06CEULL}, // House and BuildTask repair (economy-g2-construction.md R1, R2)
     };
 }
 
