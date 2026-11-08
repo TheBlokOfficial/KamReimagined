@@ -93,7 +93,8 @@ namespace kr::sim {
                                         .ware = ware,
                                         .from = from,
                                         .to = to,
-                                        .area = walkArea(from)};
+                                        .area = walkArea(from),
+                                        .importance = detail::demandImportance(target)};
                         if (!reaches(pair)) {
                             return;
                         }
@@ -149,7 +150,8 @@ namespace kr::sim {
                         const Pair& pair = pairs[p];
                         if (pair.area == carriers[c].area && open(pair)) {
                             bids.push_back(
-                                {.cost = std::int64_t{diagLength100(carriers[c].start, pair.from)} +
+                                {.importance = pair.importance,
+                                 .cost = std::int64_t{diagLength100(carriers[c].start, pair.from)} +
                                          diagLength100(pair.from, pair.to) + pair.extra,
                                  .pair = p,
                                  .carrier = c,
@@ -180,7 +182,8 @@ namespace kr::sim {
                 for (std::size_t p = 0; p < pairs.size(); ++p) {
                     const Pair& pair = pairs[p];
                     if (open(pair) && reaches(pair)) {
-                        bids.push_back({.cost = std::int64_t{diagLength100(pair.from, pair.to)} + pair.extra,
+                        bids.push_back({.importance = pair.importance,
+                                        .cost = std::int64_t{diagLength100(pair.from, pair.to)} + pair.extra,
                                         .pair = p,
                                         .key0 = pair.source.slot,
                                         .key1 = pair.target.slot});

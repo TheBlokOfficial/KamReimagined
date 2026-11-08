@@ -66,7 +66,8 @@ namespace kr::sim {
                                        .subject = (carrierId.slot << 16) | id.slot,
                                        .nonce = m_tick};
                 const std::int32_t noise = core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile;
-                bids.push_back({.cost = std::int64_t{diagLength100(from, door)} + noise,
+                bids.push_back({.importance = detail::demandImportance(house),
+                                .cost = std::int64_t{diagLength100(from, door)} + noise,
                                 .pair = candidates.size(),
                                 .key1 = id.slot});
                 candidates.push_back({.house = id, .door = door, .extra = noise});
@@ -85,16 +86,19 @@ namespace kr::sim {
         const bool storeSource = isStore(m_houseTypes, source);
         std::vector<Candidate> candidates;
         std::vector<detail::Bid> bids;
-        // L19: every demand of the ware with importance >= the current one's (all Norm in G1), stores too,
-        // under the pass's pair rules and extras (L9-L12), the carrier left out of the cost.
+        // L19: every demand of the ware with importance >= the current one's (a site's High4 over Norm,
+        // L7), stores too, under the pass's pair rules and extras (L9-L12), the carrier left out of the cost.
+        const detail::DemandImportance current = detail::demandImportance(*m_houses.get(delivery.target));
         m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
             const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
                                .y = house.y + 1};
             const bool storeTarget = isStore(m_houseTypes, house);
+            const detail::DemandImportance importance = detail::demandImportance(house);
             // The old demand competes as if this delivery were not booked against it.
             const bool old = id == delivery.target;
             if (house.owner != source.owner || id == delivery.source || (storeSource && storeTarget) ||
-                (!old && openDemand(id, delivery.ware) == 0) || !roadConnected(from, door)) {
+                importance > current || (!old && openDemand(id, delivery.ware) == 0) ||
+                !roadConnected(from, door)) {
                 return;
             }
             const core::RngKey key{.seed = m_seed,
@@ -111,7 +115,8 @@ namespace kr::sim {
                 extra += detail::kWareInExtra * house.wareIn[slot];
             }
             // The old demand wins a tie: another must be strictly better.
-            bids.push_back({.cost = std::int64_t{diagLength100(from, door)} + extra,
+            bids.push_back({.importance = importance,
+                            .cost = std::int64_t{diagLength100(from, door)} + extra,
                             .pair = candidates.size(),
                             .key1 = old ? 0 : id.slot + 1});
             candidates.push_back({.house = id, .door = door, .extra = extra});
@@ -182,7 +187,8 @@ namespace kr::sim {
                     return;
                 }
                 const std::int32_t extra = extraOf(id, ware);
-                bids.push_back({.cost = std::int64_t{diagLength100(from, doorOf(id))} + extra,
+                bids.push_back({.importance = detail::demandImportance(house),
+                                .cost = std::int64_t{diagLength100(from, doorOf(id))} + extra,
                                 .pair = orders.size(),
                                 .key0 = houseId.slot,
                                 .key1 = id.slot,
@@ -218,7 +224,8 @@ namespace kr::sim {
                 task->phase != DeliverPhase::ToSource || old->insideOf == houseId) {
                 return;
             }
-            const detail::Bid bid{.cost = std::int64_t{diagLength100(from, doorOf(delivery.target))} +
+            const detail::Bid bid{.importance = detail::demandImportance(*m_houses.get(delivery.target)),
+                                  .cost = std::int64_t{diagLength100(from, doorOf(delivery.target))} +
                                           extraOf(delivery.target, delivery.ware),
                                   .key1 = delivery.target.slot,
                                   .key2 = id.slot};

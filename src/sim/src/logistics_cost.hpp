@@ -14,10 +14,10 @@
 // tiles, so they are scaled by 100 too.
 namespace kr::sim::detail {
 
-    // L7: every G1 demand is Norm; construction gets High4 in G2. Lower is more important.
-    enum class DemandImportance : std::uint8_t { Norm = 0 };
-    [[nodiscard]] inline DemandImportance demandImportance() noexcept {
-        return DemandImportance::Norm;
+    // L7: a construction site's demand is High4, every other one Norm (G2 L1). Lower is more important.
+    enum class DemandImportance : std::uint8_t { High4 = 0, Norm = 1 };
+    [[nodiscard]] inline DemandImportance demandImportance(const House& target) noexcept {
+        return target.buildState != BuildState::Done ? DemandImportance::High4 : DemandImportance::Norm;
     }
 
     inline constexpr std::size_t kExactBids = 5;        // BIDS_TO_COMPARE
@@ -43,10 +43,12 @@ namespace kr::sim::detail {
         TilePos from;
         TilePos to;
         AreaId area = kNoArea; // Walk area of the offer's door
+        DemandImportance importance = DemandImportance::Norm;
         std::int32_t extra = 0;
     };
 
     struct Bid {
+        DemandImportance importance = DemandImportance::Norm; // of the demand the bid names
         std::int64_t cost = 0;
         std::size_t pair = 0;
         std::size_t carrier = 0;
@@ -70,8 +72,8 @@ namespace kr::sim::detail {
     // L10: higher importance, then lower cost; ties by the offer's, the demand's, then the carrier's
     // slot.
     [[nodiscard]] inline bool better(const Bid& a, const Bid& b) noexcept {
-        return std::tuple(demandImportance(), a.cost, a.key0, a.key1, a.key2) <
-               std::tuple(demandImportance(), b.cost, b.key0, b.key1, b.key2);
+        return std::tuple(a.importance, a.cost, a.key0, a.key1, a.key2) <
+               std::tuple(b.importance, b.cost, b.key0, b.key1, b.key2);
     }
 
     // L11: the fast cost of all bids, the exact one of the 5 best when there are more than one; a bid

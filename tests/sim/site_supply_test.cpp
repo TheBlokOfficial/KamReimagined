@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -37,7 +38,8 @@ namespace {
 
     constexpr std::uint8_t kSawmill = 0; // takes trunk when done
     constexpr std::uint8_t kStore = 1;
-    constexpr std::uint8_t kQuarry = 2; // no input slots
+    constexpr std::uint8_t kQuarry = 2;   // no input slots
+    constexpr std::uint8_t kWorkshop = 3; // takes timber when done
 
     constexpr std::uint8_t kTrunk = 0;
     constexpr std::uint8_t kStone = 1;
@@ -70,12 +72,14 @@ namespace {
                                .plan = plan,
                                .accepts = kr::data::HouseAccepts::Any});
         types.types.push_back({.id = kQuarry, .key = "quarry", .scriptId = kQuarry, .plan = plan});
-        std::vector<kr::data::HouseEconomy> economy(3);
+        types.types.push_back({.id = kWorkshop, .key = "workshop", .scriptId = kWorkshop, .plan = plan});
+        std::vector<kr::data::HouseEconomy> economy(4);
         economy[kSawmill].cost = {.wood = kSawmillWood, .stone = kSawmillStone};
         economy[kSawmill].inputs = {kTrunk};
         economy[kSawmill].outputs = {kTimber};
         economy[kQuarry].cost = {.wood = kQuarryWood, .stone = kQuarryStone};
         economy[kQuarry].outputs = {kStone};
+        economy[kWorkshop].inputs = {kTimber};
 
         kr::sim::UnitDefinitions units;
         kr::data::UnitTypeDefinition type;
@@ -197,6 +201,23 @@ TEST_CASE("A Wood site gets its wood and stone cost delivered to slots 0 and 1, 
     CHECK(store.stock[kStone] == kStocked - kSawmillStone);
     CHECK(store.stock[kTrunk] == kStocked);
     CHECK(std::holds_alternative<kr::sim::NoTask>(supply.world.units().get(supply.serf)->task));
+}
+
+TEST_CASE("A site's High4 demand is served before a nearer house's Norm demand for the same ware (L1)",
+          "[sim][build][economy]") {
+    Supply supply;
+    // Door (13, 21) on the road, 6 tiles from the store's door; the site's is about 14 away.
+    const EntityId<House> workshop = supply.world.insertBuiltHouse(kWorkshop, 0, 14, 20);
+    REQUIRE(supply.world.openDemand(workshop, kTimber) > 0);
+    const auto toWorkshop = [&] {
+        const auto list = records(supply.world);
+        return std::ranges::any_of(list, [&](const Delivery& d) { return d.target == workshop; });
+    };
+    supply.runUntil(toWorkshop);
+    REQUIRE(toWorkshop());
+    // One serf: the workshop's first piece is booked only once the whole cost of the site is.
+    CHECK(supply.siteHouse().openDemand[0] == 0);
+    CHECK(supply.siteHouse().openDemand[1] == 0);
 }
 
 TEST_CASE("A save with a build ware in flight to a site continues to the same state (L5, S1)",
