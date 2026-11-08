@@ -1,3 +1,5 @@
+#include "build_progress.hpp"
+
 #include <kr/core/random.hpp>
 #include <kr/data/house_footprint.hpp>
 #include <kr/sim/rng_domain.hpp>
@@ -16,9 +18,9 @@ namespace kr::sim {
 
         // S13, nominal until a measured scenario: the wind-up, the swing the hit starts and the stay after.
         constexpr std::array<std::uint16_t, 3> kHitStageTicks = {5, 6, 1};
-        // S14: the progress one hit adds and one ware covers.
+        // S14: the progress one hit adds.
         constexpr std::int32_t kProgressPerHit = 5;
-        constexpr std::int32_t kProgressPerWare = 50;
+        using detail::kProgressPerWare;
 
         // S12: the sides in hitSpots order, each with the builder's facing toward the house.
         struct Side {

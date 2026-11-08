@@ -1,3 +1,5 @@
+#include "build_progress.hpp"
+
 #include <kr/data/house_footprint.hpp>
 #include <kr/sim/world.hpp>
 
@@ -37,8 +39,7 @@ namespace kr::sim {
             const std::uint32_t* siteBuilders = nullptr;
         };
 
-        // S17, as build_hit.cpp: a band of progress per build ware.
-        constexpr std::int32_t kProgressPerWare = 50;
+        using detail::kProgressPerWare;
         constexpr std::int32_t kCostPerSiteBuilder = 500;
 
         // A1: standing; a stay still running is ended by the assignment.
@@ -113,6 +114,15 @@ namespace kr::sim {
                        ? m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk)
                        : kNoArea;
         };
+        // A unit left on a tile it cannot walk (a digger that gave up stands on its Digged tile) routes off
+        // it (unit_walk.cpp planRoute), so it reaches what its first walkable neighbour reaches.
+        const auto standArea = [&](TilePos tile) {
+            AreaId area = walkArea(tile);
+            for (std::uint8_t d = 0; area == kNoArea && d < kDirectionCount; ++d) {
+                area = walkArea(neighbour(tile, static_cast<Direction>(d)));
+            }
+            return area;
+        };
         // A3: no job means nothing to do; skip the unit scan. Repairs (G2-10) must widen this.
         const auto anySite = [this] {
             bool found = false;
@@ -133,7 +143,7 @@ namespace kr::sim {
             if (isFreeBuilder(unit) && isStanding(unit)) {
                 const TilePos tile =
                     unit.insideHouse ? TilePos{.x = unit.next.x, .y = unit.next.y + 1} : unit.next;
-                idle.push_back({.id = id, .hand = unit.owner, .tile = tile, .area = walkArea(tile)});
+                idle.push_back({.id = id, .hand = unit.owner, .tile = tile, .area = standArea(tile)});
             }
             const auto* task = std::get_if<BuildTask>(&unit.task);
             if (task != nullptr && !task->site.empty() && task->site.slot < siteBuilders.size()) {

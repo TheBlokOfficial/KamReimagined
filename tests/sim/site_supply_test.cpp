@@ -42,6 +42,8 @@ namespace {
     constexpr std::uint8_t kStore = 1;
     constexpr std::uint8_t kQuarry = 2;   // no input slots
     constexpr std::uint8_t kWorkshop = 3; // takes timber when done
+    constexpr std::uint8_t kSplit = 4;    // a footprint tile apart from the others, dug last
+    constexpr std::uint8_t kRing = 5;     // eight tiles around an empty centre
 
     constexpr std::uint8_t kTrunk = 0;
     constexpr std::uint8_t kStone = 1;
@@ -80,7 +82,17 @@ namespace {
                                .scriptId = kWorkshop,
                                .plan = plan,
                                .releasedBy = kSawmill});
-        std::vector<kr::data::HouseEconomy> economy(4);
+        // At (10, 10) the split plan covers (8, 7), (9, 10) and (10, 10); a ring at (9, 8) closes (8, 7) in.
+        kr::data::HousePlan split{};
+        split[0][0] = kr::data::HousePlanTile::House;
+        split[3][1] = kr::data::HousePlanTile::Entrance;
+        split[3][2] = kr::data::HousePlanTile::House;
+        types.types.push_back({.id = kSplit, .key = "split", .scriptId = kSplit, .plan = split});
+        kr::data::HousePlan ring = plan;
+        ring[2][1] = kr::data::HousePlanTile::None;
+        types.types.push_back({.id = kRing, .key = "ring", .scriptId = kRing, .plan = ring});
+        std::vector<kr::data::HouseEconomy> economy(6);
+        economy[kSplit].cost = {.wood = 1, .stone = 1};
         economy[kSawmill].cost = {.wood = kSawmillWood, .stone = kSawmillStone};
         economy[kSawmill].inputs = {kTrunk};
         economy[kSawmill].outputs = {kTimber};
@@ -477,4 +489,145 @@ TEST_CASE("A builder on a site with no ware of its phase ends its task, and a de
     CHECK(supply.task()->site == supply.site);
     supply.runUntil([&] { return supply.siteHouse().progress > 0; });
     CHECK(supply.siteHouse().progress == 5);
+}
+
+namespace {
+
+    // The builders whose task holds `site`: hitting or walking to a spot (A4, S18).
+    [[nodiscard]] int buildersOn(const World& world, EntityId<House> site) {
+        int count = 0;
+        world.units().forEachAlive([&](EntityId<Unit>, const Unit& unit) {
+            const auto* task = std::get_if<BuildTask>(&unit.task);
+            count +=
+                task != nullptr && task->site == site && task->phase >= kr::sim::BuildPhase::Approach ? 1 : 0;
+        });
+        return count;
+    }
+
+    [[nodiscard]] const BuildTask* taskOf(const World& world, EntityId<Unit> unit) {
+        return std::get_if<BuildTask>(&world.units().get(unit)->task);
+    }
+
+}
+
+TEST_CASE("The assignment pass gives a supplied site no more builders than its type's maxBuilders (A7, S18)",
+          "[sim][build]") {
+    Supply supply(kQuarry);
+    supply.runUntil(
+        [&] { return supply.supplied(kQuarryWood, kQuarryStone) && records(supply.world).empty(); });
+    REQUIRE(supply.supplied(kQuarryWood, kQuarryStone));
+    std::vector<EntityId<Unit>> builders;
+    for (const std::int32_t x : {12, 13, 14}) {
+        builders.push_back(supply.world.insertUnit(kBuilder, 0, {x, 13}, kr::sim::Direction::N, 0));
+    }
+    const auto hittingCount = [&] {
+        return std::ranges::count_if(builders, [&](EntityId<Unit> id) {
+            const BuildTask* task = taskOf(supply.world, id);
+            return task != nullptr && task->phase == kr::sim::BuildPhase::Hit;
+        });
+    };
+    supply.runUntil([&] { return hittingCount() == 2; });
+    CHECK(hittingCount() == 2);
+    CHECK(buildersOn(supply.world, supply.site) == 2);
+    CHECK(std::ranges::count_if(builders,
+                                [&](EntityId<Unit> id) { return taskOf(supply.world, id) == nullptr; }) == 1);
+}
+
+TEST_CASE("The assignment pass spreads builders over sites by +500 per builder already on one (A4)",
+          "[sim][build]") {
+    // Site A at (10, 10) is the quarry of Supply; site B at (14, 20) has its door (13, 21) on the road.
+    Supply supply(kQuarry);
+    const EntityId<Unit> digger = supply.world.insertUnit(kBuilder, 0, {13, 16}, kr::sim::Direction::N, 0);
+    REQUIRE_FALSE(supply.world.placeHousePlan(0, kQuarry, 14, 20).empty());
+    supply.runUntil([&] {
+        return taskOf(supply.world, digger) != nullptr && !taskOf(supply.world, digger)->site.empty();
+    });
+    REQUIRE(taskOf(supply.world, digger) != nullptr);
+    const EntityId<House> siteB = taskOf(supply.world, digger)->site;
+    supply.runUntil([&] { return supply.world.houses().get(siteB)->buildState == BuildState::Wood; });
+    REQUIRE(supply.world.houses().get(siteB)->buildState == BuildState::Wood);
+    supply.world.kill(digger, kr::sim::kNoHand);
+    const auto suppliedBoth = [&] {
+        const House& b = *supply.world.houses().get(siteB);
+        return supply.supplied(kQuarryWood, kQuarryStone) && b.wareIn[0] == kQuarryWood &&
+               b.wareIn[1] == kQuarryStone && records(supply.world).empty();
+    };
+    supply.runUntil(suppliedBoth);
+    REQUIRE(suppliedBoth());
+    // Costs x 100 to A and B: from (12, 13) 382 and 782, from (11, 14) 441 and 723, so both prefer A, and
+    // the second only takes B with A's +500 for the first.
+    const EntityId<Unit> first = supply.world.insertUnit(kBuilder, 0, {12, 13}, kr::sim::Direction::N, 0);
+    const EntityId<Unit> second = supply.world.insertUnit(kBuilder, 0, {11, 14}, kr::sim::Direction::N, 0);
+    supply.runUntil(
+        [&] { return taskOf(supply.world, first) != nullptr && taskOf(supply.world, second) != nullptr; }, 2);
+    REQUIRE(taskOf(supply.world, first) != nullptr);
+    REQUIRE(taskOf(supply.world, second) != nullptr);
+    CHECK(buildersOn(supply.world, supply.site) == 1);
+    CHECK(buildersOn(supply.world, siteB) == 1);
+}
+
+TEST_CASE(
+    "A Fenced site whose digger gave up on an unreachable tile is resumed at its first undug tile (S5, S6)",
+    "[sim][build]") {
+    using kr::sim::TileLock;
+    World world = makeWorld();
+    const EntityId<Unit> builder = world.insertUnit(kBuilder, 0, {9, 13}, kr::sim::Direction::N, 0);
+    REQUIRE_FALSE(world.placeHousePlan(0, kSplit, 10, 10).empty());
+    const auto runUntil = [&](auto done) {
+        for (int ticks = 0; !done() && ticks < 5000; ++ticks) {
+            world.tick();
+        }
+    };
+    runUntil([&] { return taskOf(world, builder) != nullptr && !taskOf(world, builder)->site.empty(); });
+    REQUIRE(taskOf(world, builder) != nullptr);
+    const EntityId<House> site = taskOf(world, builder)->site;
+    // The ring goes in once the site is open, as the plan check would refuse the plan beside it.
+    const EntityId<House> ring = world.insertBuiltHouse(kRing, 0, 9, 8);
+    REQUIRE_FALSE(ring.empty());
+    // Dig order (10, 10), (9, 10), (8, 7): the last is closed in, so the digger ends its task (S6).
+    runUntil([&] { return taskOf(world, builder) == nullptr; });
+    REQUIRE(taskOf(world, builder) == nullptr);
+    REQUIRE(world.houses().get(site)->buildState == BuildState::Fenced);
+    CHECK(world.terrain().lockAt(9, 10) == TileLock::Digged);
+    CHECK(world.terrain().lockAt(8, 7) == TileLock::Fenced);
+    world.destroyHouse(ring, kr::sim::kNoHand);
+    // The digger stands on its Digged tile and still takes the job (gap 3).
+    runUntil([&] { return taskOf(world, builder) != nullptr; });
+    REQUIRE(taskOf(world, builder) != nullptr);
+    CHECK(taskOf(world, builder)->site == site);
+    CHECK(taskOf(world, builder)->phase == kr::sim::BuildPhase::Dig);
+    CHECK(taskOf(world, builder)->tileIndex == 2);
+    runUntil([&] { return world.houses().get(site)->buildState == BuildState::Wood; });
+    CHECK(world.houses().get(site)->buildState == BuildState::Wood);
+}
+
+TEST_CASE(
+    "A placed plan is built to Done by the assignment pass alone, and the same seed gives the same state "
+    "(A3, S2, S20)",
+    "[sim][build][determinism]") {
+    const auto build = [] {
+        World world = makeWorld();
+        const EntityId<House> store = world.insertBuiltHouse(kStore, 0, 20, 20);
+        for (const std::uint8_t ware : {kTrunk, kStone, kTimber}) {
+            REQUIRE(world.addStoreWares(store, ware, kStocked));
+        }
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, {16, 21}, kr::sim::Direction::S, 0).empty());
+        REQUIRE_FALSE(world.insertUnit(kBuilder, 0, {9, 13}, kr::sim::Direction::N, 0).empty());
+        REQUIRE_FALSE(world.placeHousePlan(0, kSawmill, 10, 10).empty());
+        const auto done = [&] {
+            bool found = false;
+            world.houses().forEachAlive([&](EntityId<House> id, const House& house) {
+                found = found || (id != store && house.buildState == BuildState::Done);
+            });
+            return found;
+        };
+        int ticks = 0;
+        for (; !done() && ticks < 20000; ++ticks) {
+            world.tick();
+        }
+        REQUIRE(done());
+        return std::pair{ticks, hashOfState(world)};
+    };
+    const auto first = build();
+    CHECK(first == build());
 }
