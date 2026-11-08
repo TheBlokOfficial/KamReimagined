@@ -36,7 +36,12 @@ Input over ~50k tokens is split by topic.
 An implementation slice touches at most ~3–4 production files in one subsystem; scenarios whose ticks must be
 measured are a slice of their own. Before each `sim` implementation slice a cheap mapping slice returns the exact
 places in the current code and an extract of the spec rows, and the brief carries both (user, session 59: 5 of 11
-slices ran out of budget reading).
+slices ran out of budget reading). The mapping runs after the previous slice merged and returns verbatim excerpts with
+path and line range (≤ ~300 lines per slice), not only pointers; parallel slices of one session share one mapping. The
+brief pastes them as current: the implementer does not re-read pasted ranges or the source documents of pasted spec
+rows. A brief gives a source as an excerpt or as a pointer, never both. Searches list files (or use `head_limit`) before
+dumping content. Why: duplicate reads were 14.6% of session cost and mapped briefs read as much as unmapped ones
+([context-cost.md](../../docs/research/agent-workflow/context-cost.md)).
 
 **Models.** Opus for `sim` implementers; sonnet for other implementers, `test-writer` and `researcher`; haiku for
 `doc-writer`. A slice kind goes back to opus when it starts producing more bugs.

@@ -130,6 +130,10 @@ for imitation (one analysed agent read ~40k chars of tests to add 3–4 cases).
 in any case. Even with all five measures, the per-session cost falls by about a sixth to a fifth. Below that, the levers are
 model choice and slice count, not context.
 
+**Outcome (2026-11-08).** The user asked for only what is safe. Recommendation 1 and the search part of 5 are adopted
+as brief rules in the workflow contract. The mapping slice is kept but returns excerpts that replace reads. Recommendations 2–4
+are in the [backlog](../../backlog.md) until a re-measurement shows whether they are still worth their risk.
+
 **Re-measuring.** Run `python tools/agent_usage/analyze_transcripts.py --projects
 C:\Users\TheBlok\.claude\projects\D--Projekty-KamReimagined --out <dir>` after a few sessions and compare the duplicate
 share, the pre-edit share and the reading group with this report. The client purges old transcripts, so keep a copy of

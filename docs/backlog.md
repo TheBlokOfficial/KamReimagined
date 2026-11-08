@@ -103,3 +103,7 @@ these once the locks have writers (G2-4, G2-7, G2-11, G2-12).
   [0009](decisions/0009-movement.md) and [0011](decisions/0011-combat.md); the overlay bit in `TerrainDirtyMask`.
 - References to [ADR-0012](decisions/0012-alternative-movement-mode.md)
   ([session 52 report](sessions/2026-10-29-std2-only-projectiles.md)) and merged branches.
+- Agent context cost, recommendations 2–4 of [context-cost.md](research/agent-workflow/context-cost.md): `sim`
+  subsystem interface cards, splitting the `World` aggregate, a cheaper agent start. Deferred because the gain is
+  uncertain and a stale card or a large refactor can cost more than it saves. Reconsider after re-measuring with
+  `tools/agent_usage/` once the brief rules have run a few sessions, or when `world.hpp`/`world.cpp` grows further.
