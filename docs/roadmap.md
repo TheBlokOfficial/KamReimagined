@@ -19,15 +19,14 @@ Etap G2 (budowa) ma gotowy projekt (sesja 65): notatki [symulacji](design/econom
 i [menu oraz renderu](design/economy-g2-build-ui.md) po przeglądach oraz [ADR-0018](decisions/0018-economy-g2.md);
 przebieg w [notatce sesji](sessions/2026-11-05-economy-g2-design.md).
 Robotnicy biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym
-ticku (#35). Implementacja trwa (sesja 71, [notatka](sessions/2026-11-08-economy-g2-impl-6.md)): gotowe są G2-1
-do G2-9, czyli flaga terenu „Roadable”, zapytanie o postawienie, reguła kopalń, plany domów i pól z komendami,
-blokady domów, przydział robotników, plac budowy z kopaniem, dostawy drewna i kamienia z pierwszeństwem oraz cała
-budowa domu. Robotnicy sami biorą place z towarem (do `maxBuilders` na plac, +500 za każdego już obecnego), uderzają,
-a dom staje się gotowy i zaczyna działać; porzucony plac Fenced dokopuje następny robotnik. Obrażenia niszczą plac,
-gdy dojdą do postępu, a zniszczony dom Stone/Done zostawia gruz (obiekty 68–73) i wykopaną ziemię jak w oryginale.
-Następny jest G2-10, naprawa. Plac nie jest jeszcze rysowany. Przed każdym wycinkiem `sim` idzie tani wycinek
-mapujący. Na właściciela czeka później ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu i animacje
-robotnika.
+ticku (#35). Implementacja trwa (sesja 72, [notatka](sessions/2026-11-08-economy-g2-impl-7.md)): gotowe są G2-1
+do G2-10 i G2-11a, czyli flaga terenu „Roadable”, zapytanie o postawienie, reguła kopalń, plany domów i pól
+z komendami, blokady domów, przydział robotników, plac budowy z kopaniem, dostawy drewna i kamienia z pierwszeństwem,
+cała budowa domu, gruz po zniszczeniu, naprawa (flaga `SetRepair`, robotnicy naprawiają po 5 HP na uderzenie, przed
+wszystkimi innymi pracami) oraz kopanie drogi w ośmiu fazach. Droga czeka jeszcze na kamień: logistyka już kieruje go
+do robotnika (G2-11b-1 na gałęzi `feat/sim-g2-builder-delivery`, poza `main`), ale tragarz jeszcze go nie oddaje.
+Następny jest G2-11b-2, oddanie kamienia, i dopiero wtedy merge gałęzi. Plac nie jest jeszcze rysowany. Na właściciela
+czeka później ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu i animacje robotnika.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -50,10 +49,12 @@ robotnika.
 | G2-9d | Przydział robotników do placów: progi, kwalifikacja S17, +500 za robotnika, `maxBuilders`, wznowienie kopania placu bez robotnika | sim | ~115 | ✓ |
 | G2-9e | Uszkodzenie i zniszczenie placu: zniszczenie przy obrażeniach ≥ postęp, utrata towarów, droga pod wejściem | sim | ~10 | ✓ |
 | G2-9f | Gruzy po zniszczonym domu (też gotowym), z researchem kafli i obiektów | sim | ~40 | ✓ |
-| G2-10 | Naprawa: flaga, `SetRepair`, prace naprawcze | sim | ~120 | ▶ |
-| G2-11 | Budowa drogi, z dostawą do robotnika (`targetUnit`, popyt robotnika; przeniesione z G2-8) | sim | ~310 | · |
+| G2-10 | Naprawa: flaga, `SetRepair`, prace naprawcze | sim | ~95 | ✓ |
+| G2-11a | Zadanie drogi: fazy 1–8, blokada RoadWork, zamknięcie planu, `killByRoad`, punkt oddania kamienia | sim | ~260 | ✓ |
+| G2-11b-1 | Popyt robotnika w logistyce: `targetUnit`, parowanie High4, zwolnienie po śmierci, zapis v42 (gałąź) | sim | ~200 | ✓ |
+| G2-11b-2 | Tragarz u robotnika: podejście na 1,42, ponowne podejście, oddanie 5 ticków z ponawianiem, merge gałęzi | sim | ~80 | ▶ |
 | G2-12 | Pole i winnica | sim | ~220 | · |
-| G2-13 | Misja: pola z misji w rejestrze, spłaszczenie pod domami z misji, jeśli go brak (X7) | game, sim | ~120 | · |
+| G2-13 | Misja: pola z misji w rejestrze, spłaszczenie pod domami z misji, jeśli go brak (X7), `SET_HOUSE_REPAIR_MODE` | game, sim | ~130 | · |
 | G2-14 | Słownik scenariuszy budowy i scenariusz mierzący ticki uderzenia | sim, tests | ~200 | · |
 | G2-15 | Zakładka budowy: panel, stan zakładki, tryby, skróty Q W E R | ui, game | ~280 | · |
 | G2-16 | Kursor: znaczniki, malowanie przeciąganiem, gumka z potwierdzeniem | game, render | ~250 | · |
