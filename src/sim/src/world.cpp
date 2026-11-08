@@ -1045,10 +1045,15 @@ namespace kr::sim {
             return;
         }
         const std::vector<std::int32_t>& maxHealth = m_unitDefinitions.houseMaxHealth;
-        // S16: a Fenced site's max HP is 0, so any damage destroys it.
+        // S16: a Wood or Stone site's max HP is its progress and a Fenced site's is 0, so damage reaching it
+        // destroys the site.
         const bool fenced = house->buildState == BuildState::Fenced;
-        const bool limited = fenced || house->type < maxHealth.size();
-        const std::int32_t health = fenced || !limited ? 0 : maxHealth[house->type];
+        const bool site = house->buildState != BuildState::Done;
+        const bool limited = site || house->type < maxHealth.size();
+        const std::int32_t health = fenced    ? 0
+                                    : site    ? house->progress
+                                    : limited ? maxHealth[house->type]
+                                              : 0;
         house->damage += amount;
         if (limited) {
             house->damage = std::min(house->damage, health);
@@ -1171,6 +1176,10 @@ namespace kr::sim {
                         });
         if (fenced && entranceRoad && (destroyed.entranceHadRoad || !roadLaid)) {
             m_terrain.setTileOverlay(entrance.x, entrance.y, TileOverlay::Road);
+        }
+        // S21: a Wood site leaves nothing, so the road its dig laid on the entrance goes with it.
+        if (destroyed.buildState == BuildState::Wood && entranceRoad && !destroyed.entranceHadRoad) {
+            m_terrain.setTileOverlay(entrance.x, entrance.y, TileOverlay::None);
         }
         const TileRect tiles = planRect(destroyed.x, destroyed.y);
         m_passability.update(m_terrain, m_passabilityRules, tiles);

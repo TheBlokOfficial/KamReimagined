@@ -53,8 +53,7 @@ namespace kr::sim {
         std::uint8_t owner = 0; // player index, below kMaxPlayers
         std::int32_t x = 0;
         std::int32_t y = 0;
-        // Hit points lost (ADR-0011 pkt 8, 13); the type's maxHealth is data, so destruction is not checked
-        // here.
+        // Hit points lost (ADR-0011 pkt 8, 13); World::damageHouse caps it and destroys the house.
         std::int32_t damage = 0;
         std::array<std::uint16_t, data::kHouseWareSlots> wareIn{};  // per input slot
         std::array<std::uint16_t, data::kHouseWareSlots> wareOut{}; // per output slot

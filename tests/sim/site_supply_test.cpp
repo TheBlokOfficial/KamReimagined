@@ -60,7 +60,8 @@ namespace {
 
     // A 3x3 house in a 4x4 plan: the site at (10, 10) covers 8..10 x 8..10, door (9, 11); the store at
     // (20, 20) has its door at (19, 21). A road joins the doors: y = 21 from x = 9, then x = 9 up to y = 11.
-    World makeWorld() {
+    // `entranceRoad` also puts a road on the site's entrance tile (9, 10).
+    World makeWorld(bool entranceRoad = false) {
         kr::data::HousePlan plan{};
         for (std::size_t row = 1; row < 4; ++row) {
             for (std::size_t column = 0; column < 3; ++column) {
@@ -123,6 +124,9 @@ namespace {
         for (std::int32_t y = 11; y <= 21; ++y) {
             terrain.setTileOverlay(9, y, TileOverlay::Road);
         }
+        if (entranceRoad) {
+            terrain.setTileOverlay(9, 10, TileOverlay::Road);
+        }
         const auto kinds =
             kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
         REQUIRE(kinds.ok());
@@ -148,7 +152,8 @@ namespace {
 
         // A stocked store, a serf by it and a builder that digs a `type` plan and walks out: the site is
         // Wood. The digger then dies, so no builder takes the site (A8) until hire() adds one.
-        explicit Supply(std::uint8_t type = kSawmill) : world(makeWorld()) {
+        explicit Supply(std::uint8_t type = kSawmill, bool entranceRoad = false)
+            : world(makeWorld(entranceRoad)) {
             store = world.insertBuiltHouse(kStore, 0, 20, 20);
             for (const std::uint8_t ware : {kTrunk, kStone, kTimber}) {
                 REQUIRE(world.addStoreWares(store, ware, kStocked));
@@ -368,6 +373,41 @@ TEST_CASE("A site takes no more hitting builders than its type's maxBuilders, an
     const auto* stay = std::get_if<kr::sim::StayAction>(&supply.world.units().get(supply.builder)->action);
     REQUIRE(stay != nullptr);
     CHECK_FALSE(stay->locked);
+}
+
+TEST_CASE("Damage destroys a Wood site when it reaches the progress, and the site takes the road its dig "
+          "laid (S16, S21)",
+          "[sim][build]") {
+    Supply supply;
+    supply.supplyAll();
+    supply.hire();
+    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    supply.runUntil([&] { return supply.siteHouse().progress == 15; });
+    REQUIRE(supply.siteHouse().progress == 15);
+    REQUIRE(supply.world.terrain().overlayAt(9, 10) == TileOverlay::Road);
+    supply.world.damageHouse(supply.site, 14, kr::sim::kNoHand);
+    REQUIRE(supply.world.houses().isAlive(supply.site));
+    CHECK(supply.world.houseHealth(supply.site) == 1);
+    supply.world.damageHouse(supply.site, 1, kr::sim::kNoHand);
+    CHECK_FALSE(supply.world.houses().isAlive(supply.site));
+    bool building = false;
+    supply.world.units().forEachAlive([&](EntityId<Unit>, const Unit& unit) {
+        const auto* task = std::get_if<BuildTask>(&unit.task);
+        building = building || (task != nullptr && task->site == supply.site);
+    });
+    CHECK_FALSE(building);
+    CHECK(supply.world.terrain().overlayAt(9, 10) == TileOverlay::None);
+    CHECK(supply.world.terrain().overlayAt(9, 11) == TileOverlay::Road);
+}
+
+TEST_CASE("Any damage destroys a Wood site with no progress, which keeps a road its plan was placed over "
+          "(S16, S21)",
+          "[sim][build]") {
+    Supply supply(kSawmill, true);
+    REQUIRE(supply.siteHouse().progress == 0);
+    supply.world.damageHouse(supply.site, 1, kr::sim::kNoHand);
+    CHECK_FALSE(supply.world.houses().isAlive(supply.site));
+    CHECK(supply.world.terrain().overlayAt(9, 10) == TileOverlay::Road);
 }
 
 TEST_CASE("A save in the middle of a hit continues to the same state (S13)", "[sim][build][save]") {

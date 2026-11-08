@@ -433,9 +433,10 @@ namespace kr::sim {
         // after the death starts, after the exchange step it may be in; an animal vanishes in its next
         // update. `hand` is the killer's.
         void kill(EntityId<Unit> id, std::uint8_t hand);
-        // ADR-0011 pkt 8, 13: adds `amount` to a living house's damage, up to the type's
-        // UnitDefinitions::houseMaxHealth, and reports HouseDamaged; reaching it destroys the house. A Fenced
-        // site's max is 0 (S16). Nothing for a house that is not alive. `hand` is the attacker's.
+        // ADR-0011 pkt 8, 13: adds `amount` to a living house's damage, up to its max HP, and reports
+        // HouseDamaged; reaching the max destroys the house. A Done house's max is the type's
+        // UnitDefinitions::houseMaxHealth, a Wood or Stone site's its progress and a Fenced site's 0 (S16).
+        // Nothing for a house that is not alive. `hand` is the attacker's.
         void damageHouse(EntityId<House> id, std::uint16_t amount, std::uint8_t hand);
         // S16: a living site's HP, max(progress - damage, 0); a Done house's houseMaxHealth - damage, or
         // int32 max for a type without houseMaxHealth, which damageHouse never destroys. 0 for a house that
@@ -446,8 +447,9 @@ namespace kr::sim {
         // is reported and the slot is freed at the end of the tick. Nothing for a house that is not alive.
         // `hand` is the destroyer's. The worker loses its home at once (P1); each unit inside, by slot, comes
         // out on the first free tile of the house spiral around the entrance, without a task, or dies with
-        // no animation and no killer when there is none (P2). A Fenced site leaves the Dig3 overlay and the
-        // road it was placed over, and its builder is free without a task (S11, S21).
+        // no animation and no killer when there is none (P2). A site's delivered wares are lost and its
+        // builders are free without a task. A Fenced site leaves the Dig3 overlay and the road it was placed
+        // over (S11); a Wood site leaves nothing, keeping only an entrance road laid before its dig (S21).
         void destroyHouse(EntityId<House> id, std::uint8_t hand);
 
         // ADR-0011 pkt 7 (combat.md E8): the only ways a projectile enters the world. Aims a `type` shot from
