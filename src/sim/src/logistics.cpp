@@ -45,16 +45,50 @@ namespace kr::sim {
         };
         // Both still live: the pass's own assignments use offers and demands up.
         const auto open = [this](const Pair& pair) {
-            return offeredWares(pair.source, pair.ware) > 0 && openDemand(pair.target, pair.ware) > 0;
+            return offeredWares(pair.source, pair.ware) > 0 &&
+                   (pair.targetUnit.empty() ? openDemand(pair.target, pair.ware) > 0
+                                            : builderDemandOpen(pair.targetUnit, pair.ware));
+        };
+        // G2 L4: the carrier leaves the road for a builder, so that leg is on foot.
+        const auto demandLeg = [&](const Pair& pair) {
+            return exactLeg(pair.from, pair.to, pair.targetUnit.empty() ? RouteMode::Road : RouteMode::Free);
+        };
+        // Tie-break key of the demand; a builder's never equals a house's.
+        const auto demandKey = [](const Pair& pair) {
+            return pair.targetUnit.empty() ? pair.target.slot
+                                           : (std::uint32_t{1} << 16) | pair.targetUnit.slot;
+        };
+        // G2 L4: a walkable tile next to the builder, not its own, in the offer's Walk area.
+        const auto besideIn = [&](TilePos tile, AreaId area) {
+            for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                    if ((dx != 0 || dy != 0) && walkArea({.x = tile.x + dx, .y = tile.y + dy}) == area) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         };
 
+        struct BuilderDemand {
+            EntityId<Unit> id;
+            TilePos tile;
+            std::uint8_t ware = 0;
+        };
         for (std::uint8_t owner = 0; owner < kMaxPlayers; ++owner) {
             std::vector<FreeCarrier> carriers;
+            std::vector<BuilderDemand> builders; // G2 L3: open builder demands in slot order
             m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
                 if (unit.owner == owner && isFreeCarrier(unit)) {
                     const TilePos start =
                         unit.insideHouse ? TilePos{.x = unit.next.x, .y = unit.next.y + 1} : unit.next;
                     carriers.push_back({.id = id, .start = start, .area = walkArea(start)});
+                }
+                const auto* task = std::get_if<BuildTask>(&unit.task);
+                const std::optional<std::uint8_t> ware =
+                    task != nullptr ? buildDemandWare(*task) : std::optional<std::uint8_t>{};
+                if (unit.owner == owner && ware && builderDemandOpen(id, *ware)) {
+                    builders.push_back({.id = id, .tile = unit.tile, .ware = *ware});
                 }
             });
             if (carriers.empty()) {
@@ -130,10 +164,48 @@ namespace kr::sim {
                         pairs.back().extra = extra;
                         takenCounts.push_back(static_cast<std::uint16_t>(taken));
                     });
+                    // G2 L1, L4: each builder demands one piece, High4, from an offer on a road.
+                    const bool roadOffer =
+                        m_passability.walkConnectAt(from.x, from.y, Passability::WalkRoad) != kNoArea;
+                    for (const BuilderDemand& builder : builders) {
+                        if (!roadOffer || builder.ware != ware || !besideIn(builder.tile, walkArea(from))) {
+                            continue;
+                        }
+                        const Pair pair{.source = sourceId,
+                                        .targetUnit = builder.id,
+                                        .ware = ware,
+                                        .from = from,
+                                        .to = builder.tile,
+                                        .area = walkArea(from),
+                                        .importance = detail::DemandImportance::High4};
+                        if (!reaches(pair)) {
+                            continue;
+                        }
+                        std::int32_t untaken = 1;
+                        for (std::size_t i = 0; i < pairs.size(); ++i) {
+                            if (pairs[i].targetUnit == builder.id) {
+                                untaken -= takenCounts[i];
+                            }
+                        }
+                        const std::int32_t taken = std::min(remaining, std::max(untaken, 0));
+                        remaining -= taken;
+                        possible += taken;
+                        const core::RngKey key{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
+                                               .salt = static_cast<std::uint16_t>(LogisticsSalt::PassBuilder),
+                                               .subject = (sourceId.slot << 16) | builder.id.slot,
+                                               .nonce = m_tick};
+                        pairs.push_back(pair);
+                        pairs.back().extra = core::RandomStream(key).below(kNoiseRange) * kTile +
+                                             (storeSource ? kStoreExtra : 0);
+                        takenCounts.push_back(static_cast<std::uint16_t>(taken));
+                    }
                 }
             });
             const auto assign = [&](const Pair& pair, FreeCarrier& carrier) {
-                const EntityId<Delivery> delivery = openDelivery(pair.source, pair.ware, pair.target);
+                const EntityId<Delivery> delivery =
+                    pair.targetUnit.empty() ? openDelivery(pair.source, pair.ware, pair.target)
+                                            : openBuilderDelivery(pair.source, pair.ware, pair.targetUnit);
                 if (!delivery.empty()) {
                     assignCarrier(carrier.id, delivery);
                     carrier.taken = true;
@@ -156,14 +228,14 @@ namespace kr::sim {
                                  .pair = p,
                                  .carrier = c,
                                  .key0 = pair.source.slot,
-                                 .key1 = pair.target.slot});
+                                 .key1 = demandKey(pair)});
                         }
                     }
                     const std::optional<Bid> best =
                         chooseBest(bids, [&](const Bid& bid) -> std::optional<std::int64_t> {
                             const Pair& pair = pairs[bid.pair];
                             const auto toOffer = carrierLeg(carriers[c], pair);
-                            const auto toDemand = exactLeg(pair.from, pair.to, RouteMode::Road);
+                            const auto toDemand = demandLeg(pair);
                             if (!toOffer || !toDemand) {
                                 return std::nullopt;
                             }
@@ -186,13 +258,13 @@ namespace kr::sim {
                                         .cost = std::int64_t{diagLength100(pair.from, pair.to)} + pair.extra,
                                         .pair = p,
                                         .key0 = pair.source.slot,
-                                        .key1 = pair.target.slot});
+                                        .key1 = demandKey(pair)});
                     }
                 }
                 const std::optional<Bid> bestPair =
                     chooseBest(bids, [&](const Bid& bid) -> std::optional<std::int64_t> {
                         const Pair& pair = pairs[bid.pair];
-                        const auto toDemand = exactLeg(pair.from, pair.to, RouteMode::Road);
+                        const auto toDemand = demandLeg(pair);
                         return toDemand ? std::optional<std::int64_t>(*toDemand + pair.extra) : std::nullopt;
                     });
                 if (!bestPair) {

@@ -572,6 +572,8 @@ namespace kr::sim {
         TilePos tile{};
         std::uint8_t step = 0;
         bool wareDemand = false;
+        // A delivery names this builder for the demanded ware (L3): the demand is open only without one.
+        bool wareInTransit = false;
 
         friend bool operator==(const BuildTask&, const BuildTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -612,6 +614,8 @@ namespace kr::sim {
                          ? self.kind == PlanKind::Road && self.step >= 1 && self.step <= kRoadWorkSteps &&
                                self.wareDemand == (self.step >= 2 && self.step <= 4)
                          : self.step == 0 && !self.wareDemand && self.tile == TilePos{});
+            ar.value(self.wareInTransit);
+            ar.check(!self.wareInTransit || self.wareDemand);
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,

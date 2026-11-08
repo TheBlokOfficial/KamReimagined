@@ -18,6 +18,10 @@ namespace kr::sim {
         EntityId<Unit> carrier{}; // empty until a carrier takes it
         // The carrier took the piece off the source (L18): the source reservation is spent, not held.
         bool pickedUp = false;
+        // A builder's demand instead of a house's (economy-g2-construction.md L3): never both set; a
+        // picked-up piece has neither while its carrier picks a new target. The builder's BuildTask holds the
+        // booking.
+        EntityId<Unit> targetUnit{};
 
         friend bool operator==(const Delivery&, const Delivery&) = default;
 
@@ -30,6 +34,8 @@ namespace kr::sim {
             EntityId<Unit>::visit(ar, self.carrier);
             ar.value(self.pickedUp);
             ar.check(!self.pickedUp || !self.carrier.empty());
+            EntityId<Unit>::visit(ar, self.targetUnit);
+            ar.check(self.target.empty() || self.targetUnit.empty());
         }
     };
 

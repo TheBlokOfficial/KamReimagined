@@ -15,7 +15,8 @@ namespace kr::sim {
     namespace {
 
         constexpr std::uint32_t kMaxWares = 0xFFFF;
-        constexpr std::uint16_t kIdleStayTicks = 60; // L23: Stay(60)
+        constexpr std::uint16_t kIdleStayTicks = 60;    // L23: Stay(60)
+        constexpr std::int32_t kBesideBuilder100 = 142; // G2 L6: within 1.42 of the builder
 
         [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
             const auto* stay = std::get_if<StayAction>(&unit.action);
@@ -106,6 +107,23 @@ namespace kr::sim {
             // Inside another house (the last hand-over's): out first, retried while the way out is held.
             if (unit.insideHouse) {
                 static_cast<void>(leaveHouse(id));
+                return;
+            }
+            if (!toSource && !delivery.targetUnit.empty()) {
+                // TODO(G2-11b-2): L6's re-walk and 5-tick hand-over (handOverBuildWare). Until then the
+                // carrier walks next to the builder, alive while the record names it (L7), and holds the
+                // piece there.
+                const TilePos builder = m_units.get(delivery.targetUnit)->tile;
+                if (diagLength100(unit.tile, builder) <= kBesideBuilder100) {
+                    return;
+                }
+                if (task->walking ||
+                    !walkUnitTo(id, RouteGoal{.target = builder, .distance100 = kBesideBuilder100},
+                                RouteMode::Free)) {
+                    abandon();
+                    return;
+                }
+                task->walking = true;
                 return;
             }
             if (found == nullptr) {

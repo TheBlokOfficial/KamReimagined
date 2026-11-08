@@ -38,7 +38,8 @@ namespace kr::sim::detail {
     // them.
     struct Pair {
         EntityId<House> source;
-        EntityId<House> target;
+        EntityId<House> target{};
+        EntityId<Unit> targetUnit{}; // a builder's demand instead (G2 L3), `to` its tile
         std::uint8_t ware = 0;
         TilePos from;
         TilePos to;

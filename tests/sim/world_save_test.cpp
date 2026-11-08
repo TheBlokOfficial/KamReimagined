@@ -282,6 +282,7 @@ namespace {
         SaveVersion{
             40, 0x0ABB'2647'B23C'06CEULL}, // House and BuildTask repair (economy-g2-construction.md R1, R2)
         SaveVersion{41, 0x4117'D71F'79CE'F847ULL}, // BuildTask FieldWork tile, step, wareDemand (F1, F9)
+        SaveVersion{42, 0xA6D3'9B50'DAF3'98FFULL}, // Delivery targetUnit, BuildTask wareInTransit (L3)
     };
 }
 

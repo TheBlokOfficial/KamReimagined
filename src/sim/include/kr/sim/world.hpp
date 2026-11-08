@@ -603,6 +603,19 @@ namespace kr::sim {
         // inTransitDemand; stores keep no counters. Precondition: a living record; `target` empty or alive
         // and demanding the ware.
         void retargetDelivery(EntityId<Delivery> id, EntityId<House> target);
+        // G2 L1, L3 (build_field.cpp): the ware a builder's task demands, none for a kind without one.
+        [[nodiscard]] std::optional<std::uint8_t> buildDemandWare(const BuildTask& task) const noexcept;
+        // The builder's FieldWork task demands `ware` and no delivery is booked for it yet.
+        [[nodiscard]] bool builderDemandOpen(EntityId<Unit> builder, std::uint8_t ware) const noexcept;
+        // G2 L3: openDelivery for a builder's open demand: the source's piece is reserved and the builder's
+        // wareInTransit set; empty id and no change unless the source offers the ware and the demand is open.
+        EntityId<Delivery> openBuilderDelivery(EntityId<House> source, std::uint8_t ware,
+                                               EntityId<Unit> builder);
+        // G2 L7: the builder's task ends, so its deliveries end as a destroyed house's do: a carrier holding
+        // the piece keeps it without a target, any other record closes.
+        void releaseBuilderDeliveries(EntityId<Unit> builder);
+        // A record naming `builder` ends or moves: a demand still wanted is open again.
+        void releaseBuilderBooking(EntityId<Unit> builder) noexcept;
         // L20 (delivery_target.cpp): the new target for the piece `carrier` holds, costed from its tile: a
         // house of its owner demanding the ware, other than the record's target, else a store; empty for
         // none.

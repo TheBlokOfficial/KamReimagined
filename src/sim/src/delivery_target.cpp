@@ -80,6 +80,10 @@ namespace kr::sim {
     }
 
     EntityId<House> World::findBetterTarget(const Delivery& delivery) {
+        // A builder's ware keeps its builder (G2 L3).
+        if (!delivery.targetUnit.empty()) {
+            return {};
+        }
         const House& source = *m_houses.get(delivery.source);
         const TilePos from{.x = source.x + m_houseTypes.types[source.type].entranceOffsetX(),
                            .y = source.y + 1};
@@ -220,8 +224,10 @@ namespace kr::sim {
                 m_units.isAlive(delivery.carrier) ? m_units.get(delivery.carrier) : nullptr;
             const auto* task = old == nullptr ? nullptr : std::get_if<DeliverTask>(&old->task);
             // Not once it steps in at the source (KaM Remake: only while walking to it).
-            if (delivery.source != houseId || delivery.pickedUp || task == nullptr || task->delivery != id ||
-                task->phase != DeliverPhase::ToSource || old->insideOf == houseId) {
+            // TODO(G2-11b-2): a builder's record is not taken over yet; its cost needs the builder's tile.
+            if (delivery.source != houseId || delivery.pickedUp || !delivery.targetUnit.empty() ||
+                task == nullptr || task->delivery != id || task->phase != DeliverPhase::ToSource ||
+                old->insideOf == houseId) {
                 return;
             }
             const detail::Bid bid{.importance = detail::demandImportance(*m_houses.get(delivery.target)),
