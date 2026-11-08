@@ -88,6 +88,10 @@ namespace kr::sim {
             site->buildState = BuildState::Wood;
             if (site->type < m_houseEconomy.size()) {
                 const data::HouseBuildCost cost = m_houseEconomy[site->type].cost;
+                // S15: a type that costs no wood starts in Stone.
+                if (cost.wood == 0) {
+                    site->buildState = BuildState::Stone;
+                }
                 site->openDemand[0] = m_buildWares.wood ? cost.wood : 0;
                 site->openDemand[1] = m_buildWares.stone ? cost.stone : 0;
             }

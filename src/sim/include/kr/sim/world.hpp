@@ -436,6 +436,10 @@ namespace kr::sim {
         // UnitDefinitions::houseMaxHealth, and reports HouseDamaged; reaching it destroys the house. A Fenced
         // site's max is 0 (S16). Nothing for a house that is not alive. `hand` is the attacker's.
         void damageHouse(EntityId<House> id, std::uint16_t amount, std::uint8_t hand);
+        // S16: a living site's HP, max(progress - damage, 0); a Done house's houseMaxHealth - damage, or
+        // int32 max for a type without houseMaxHealth, which damageHouse never destroys. 0 for a house that
+        // is not alive.
+        [[nodiscard]] std::int32_t houseHealth(EntityId<House> id) const noexcept;
         // ADR-0011 pkt 13 (combat.md E14): a living house disappears without a ruin. Its tiles are unlocked
         // and passable at once, walks to it end at once (the unit finishes the step it is on), HouseDestroyed
         // is reported and the slot is freed at the end of the tick. Nothing for a house that is not alive.
@@ -717,9 +721,13 @@ namespace kr::sim {
         // ends, or none starts, dropBuild turns the site Wood and ends the task.
         void updateWalkOut(EntityId<Unit> id, Unit& unit, BuildTask& task, const House& site);
         // S12, S13 (build_hit.cpp): pick a hit spot and walk to it, then hit the site kHitsPerSpot times
-        // facing it, and pick again. A site gone or no longer Wood or Stone, no spot left or a walk that
-        // ends away from the spot ends the task.
+        // facing it, and pick again; each hit builds the site in (S14, S15). A site gone, no longer Wood or
+        // Stone or dry at a cycle's start (S17), no spot left, a walk that ends away from the spot or the
+        // last hit ends the task.
         void updateHit(EntityId<Unit> id, Unit& unit, BuildTask& task);
+        // S2, S22 (world.cpp): at the first hit in Stone, the footprint of `site` turns House, once; units
+        // standing on it move below the entrance or to the nearest free tile there, keeping their task.
+        void lockSiteFootprint(const House& site);
         // S8 (terrain_flatten.cpp): one flatten of a dug tile's terrain.
         void flattenSiteTile(TilePos tile);
         // S6: the Digged tiles of the site a digging builder holds, which only it may walk on; none for any

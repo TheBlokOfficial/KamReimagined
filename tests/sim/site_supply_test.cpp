@@ -16,6 +16,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <utility>
 #include <variant>
@@ -176,6 +177,16 @@ namespace {
         [[nodiscard]] bool hitting() const {
             return task() != nullptr && task()->phase == kr::sim::BuildPhase::Hit;
         }
+
+        // The whole sawmill cost delivered, so hits do not run dry (S17).
+        void supplyAll() {
+            runUntil([&] { return supplied(kSawmillWood, kSawmillStone) && records(world).empty(); });
+            REQUIRE(supplied(kSawmillWood, kSawmillStone));
+        }
+
+        [[nodiscard]] kr::sim::TileLock lockAt(std::int32_t x, std::int32_t y) const {
+            return world.terrain().lockAt(x, y);
+        }
     };
 
     // S12: a cell just outside the 8..10 x 8..10 footprint, by an edge, and the facing toward it.
@@ -298,6 +309,7 @@ TEST_CASE("A builder assigned to a Wood site hits it 5 times from a spot beside 
           "S13)",
           "[sim][build]") {
     Supply supply;
+    supply.supplyAll();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     // One candidate per footprint edge: the 3x3 footprint has 12, all walkable here.
     REQUIRE(supply.task() != nullptr);
@@ -322,6 +334,7 @@ TEST_CASE("A site takes no more hitting builders than its type's maxBuilders, an
           "(S18, S19)",
           "[sim][build]") {
     Supply supply;
+    supply.supplyAll();
     const EntityId<Unit> second = supply.world.insertUnit(kBuilder, 0, {14, 13}, kr::sim::Direction::N, 0);
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     CHECK_FALSE(supply.world.assignBuilder(second, supply.site));
@@ -337,6 +350,7 @@ TEST_CASE("A site takes no more hitting builders than its type's maxBuilders, an
 
 TEST_CASE("A save in the middle of a hit continues to the same state (S13)", "[sim][build][save]") {
     Supply supply;
+    supply.supplyAll();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     supply.runUntil(
         [&] { return supply.hitting() && supply.task()->hitsLeft == 3 && supply.task()->hitStage == 2; });
@@ -349,4 +363,63 @@ TEST_CASE("A save in the middle of a hit continues to the same state (S13)", "[s
         loaded.tick();
     }
     CHECK(hashOfState(loaded) == hashOfState(supply.world));
+}
+
+TEST_CASE("Hits build a supplied site 5 at a time, a ware per 50, wood before stone, and lock the footprint "
+          "at the first hit in Stone (S2, S14, S15, S16, S22)",
+          "[sim][build]") {
+    using kr::sim::TileLock;
+    Supply supply;
+    supply.supplyAll();
+    // S22: a unit left on the footprint, away from the door.
+    const EntityId<Unit> stray = supply.world.insertUnit(kBuilder, 0, {8, 8}, kr::sim::Direction::N, 0);
+    REQUIRE_FALSE(stray.empty());
+    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    const auto progressIs = [&](std::int32_t progress) {
+        supply.runUntil([&] { return supply.siteHouse().progress == progress; });
+        REQUIRE(supply.siteHouse().progress == progress);
+    };
+    // The first hit starts the first band and takes its wood (economy-g2-construction.md test 12).
+    progressIs(5);
+    CHECK(supply.supplied(kSawmillWood - 1, kSawmillStone));
+    progressIs(15);
+    CHECK(supply.world.houseHealth(supply.site) == 15);
+    progressIs(50);
+    CHECK(supply.supplied(kSawmillWood - 1, kSawmillStone));
+    progressIs(55);
+    CHECK(supply.supplied(kSawmillWood - 2, kSawmillStone));
+    // Stone once the wood is built in; the footprint stays Digged until the next hit.
+    progressIs(kSawmillWood * 50);
+    CHECK(supply.siteHouse().buildState == BuildState::Stone);
+    CHECK(supply.supplied(0, kSawmillStone));
+    CHECK(supply.lockAt(9, 9) == TileLock::Digged);
+    progressIs(kSawmillWood * 50 + 5);
+    CHECK(supply.supplied(0, kSawmillStone - 1));
+    for (std::int32_t y = 8; y <= 10; ++y) {
+        for (std::int32_t x = 8; x <= 10; ++x) {
+            CHECK(supply.lockAt(x, y) == TileLock::House);
+        }
+    }
+    const kr::sim::TilePos moved = supply.world.units().get(stray)->tile;
+    CHECK(std::abs(moved.x - 9) <= 1);
+    CHECK((moved.y == 11 || moved.y == 12));
+    // The last hit ends the task; 9c makes the site Done.
+    supply.runUntil([&] { return supply.task() == nullptr; });
+    CHECK(supply.siteHouse().progress == (kSawmillWood + kSawmillStone) * 50);
+    CHECK(supply.supplied(0, 0));
+}
+
+TEST_CASE("A builder on a site with no ware of its phase ends its task, and a delivery makes it a job again "
+          "(S17)",
+          "[sim][build]") {
+    Supply supply;
+    REQUIRE(supply.supplied(0, 0));
+    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    supply.world.tick();
+    CHECK(supply.task() == nullptr);
+    CHECK(supply.siteHouse().progress == 0);
+    supply.runUntil([&] { return supply.siteHouse().wareIn[0] > 0; });
+    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    supply.runUntil([&] { return supply.siteHouse().progress > 0; });
+    CHECK(supply.siteHouse().progress == 5);
 }

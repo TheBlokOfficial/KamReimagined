@@ -16,6 +16,9 @@ namespace kr::sim {
 
         // S13, nominal until a measured scenario: the wind-up, the swing the hit starts and the stay after.
         constexpr std::array<std::uint16_t, 3> kHitStageTicks = {5, 6, 1};
+        // S14: the progress one hit adds and one ware covers.
+        constexpr std::int32_t kProgressPerHit = 5;
+        constexpr std::int32_t kProgressPerWare = 50;
 
         // S12: the sides in hitSpots order, each with the builder's facing toward the house.
         struct Side {
@@ -76,9 +79,18 @@ namespace kr::sim {
     }
 
     void World::updateHit(EntityId<Unit> id, Unit& unit, BuildTask& task) {
-        const House* site = m_houses.isAlive(task.site) ? m_houses.get(task.site) : nullptr;
+        House* site = m_houses.isAlive(task.site) ? m_houses.get(task.site) : nullptr;
         if (site == nullptr ||
             (site->buildState != BuildState::Wood && site->buildState != BuildState::Stone)) {
+            dropBuild(id);
+            return;
+        }
+        // S14, S17: wood in slot 0 feeds the Wood phase, stone in slot 1 the Stone phase; a cycle starts only
+        // while the site holds a ware of its phase or has started a band, else the site is dry.
+        const std::size_t slot = site->buildState == BuildState::Wood ? 0 : 1;
+        const bool bandStarted = site->progress % kProgressPerWare != 0;
+        if ((task.phase == BuildPhase::Approach || task.hitStage == 0) && !bandStarted &&
+            site->wareIn[slot] == 0) {
             dropBuild(id);
             return;
         }
@@ -124,8 +136,29 @@ namespace kr::sim {
             task.hitStage = 0;
             unit.direction = spot.facing;
         }
-        // S13: the hit lands as the swing starts; 9b adds its progress there.
+        // S13: the hit lands as the swing starts.
         const std::uint8_t stage = task.hitStage;
+        const data::HouseBuildCost cost =
+            site->type < m_houseEconomy.size() ? m_houseEconomy[site->type].cost : data::HouseBuildCost{};
+        if (stage == 1) {
+            // S14: a band's first hit takes its ware; one another builder took this tick ends the task.
+            if (!bandStarted && site->wareIn[slot] == 0) {
+                dropBuild(id);
+                return;
+            }
+            // S2: the footprint turns House as the first hit in Stone starts.
+            if (site->buildState == BuildState::Stone) {
+                lockSiteFootprint(*site);
+            }
+            if (!bandStarted) {
+                --site->wareIn[slot];
+            }
+            site->progress += kProgressPerHit;
+            // S15: Wood until the wood cost is built in.
+            if (site->buildState == BuildState::Wood && site->progress >= cost.wood * kProgressPerWare) {
+                site->buildState = BuildState::Stone;
+            }
+        }
         unit.action = StayAction{.ticksLeft = kHitStageTicks[stage],
                                  .locked = true,
                                  .anim = data::UnitAction::Work,
@@ -136,6 +169,10 @@ namespace kr::sim {
         task.hitStage = static_cast<std::uint8_t>((stage + 1) % kHitStageTicks.size());
         if (stage == 2 && --task.hitsLeft == 0) {
             task.phase = BuildPhase::Approach;
+        }
+        if (stage == 1 && site->progress >= (cost.wood + cost.stone) * kProgressPerWare) {
+            // 9c turns the site Done here; until then the builder of the last hit leaves it as it is.
+            dropBuild(id);
         }
     }
 

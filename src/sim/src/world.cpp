@@ -11,6 +11,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <type_traits>
@@ -1002,6 +1003,58 @@ namespace kr::sim {
         if (limited && house->damage >= health) {
             destroyHouse(id, hand);
         }
+    }
+
+    std::int32_t World::houseHealth(EntityId<House> id) const noexcept {
+        const House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        if (house == nullptr) {
+            return 0;
+        }
+        if (house->buildState != BuildState::Done) {
+            return std::max(house->progress - house->damage, 0);
+        }
+        const std::vector<std::int32_t>& maxHealth = m_unitDefinitions.houseMaxHealth;
+        return house->type < maxHealth.size() ? maxHealth[house->type] - house->damage
+                                              : std::numeric_limits<std::int32_t>::max();
+    }
+
+    void World::lockSiteFootprint(const House& site) {
+        const data::HouseTypeDefinition& type = m_houseTypes.types[site.type];
+        bool locked = true;
+        forEachPlanTile(m_terrain, type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
+            locked = locked && m_terrain.lockAt(x, y) == TileLock::House;
+        });
+        if (locked) {
+            return;
+        }
+        forEachPlanTile(m_terrain, type.plan, site.x, site.y, [this](std::int32_t x, std::int32_t y) {
+            m_terrain.setTileLock(x, y, TileLock::House);
+        });
+        m_passability.update(m_terrain, m_passabilityRules, planRect(site.x, site.y));
+        // S22: a unit standing on the footprint goes below the entrance, or the nearest place evictWorker
+        // would take, keeping its task; one with no place stays.
+        const TilePos door{.x = site.x + type.entranceOffsetX(), .y = site.y + 1};
+        forEachPlanTile(m_terrain, type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
+            const TilePos tile{.x = x, .y = y};
+            const std::uint32_t occupant = m_occupancy.occupantAt(tile);
+            Unit* unit = occupant != 0 ? m_units.get(m_units.idAt(occupant - 1)) : nullptr;
+            if (unit == nullptr || unit->tile != tile || unit->isStepping() || isDeadOrDying(*unit)) {
+                return;
+            }
+            const Passability passability = passabilityOf(unit->type);
+            const AreaId area = m_terrain.containsTile(door.x, door.y)
+                                    ? m_passability.walkConnectAt(door.x, door.y, passability)
+                                    : kNoArea;
+            const auto suits = [&](TilePos at) {
+                return canPlaceUnit(unit->type, at) && m_passability.passable(at.x, at.y, passability) &&
+                       (area == kNoArea || m_passability.walkConnectAt(at.x, at.y, passability) == area);
+            };
+            if (const std::optional<TilePos> place =
+                    findPlace(door, m_terrain.width(), m_terrain.height(), suits)) {
+                m_occupancy.clear(tile);
+                standOutside(m_units.idAt(occupant - 1), *unit, *place);
+            }
+        });
     }
 
     void World::destroyHouse(EntityId<House> id, std::uint8_t hand) {
