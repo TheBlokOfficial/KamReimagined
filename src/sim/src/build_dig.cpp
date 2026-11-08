@@ -104,6 +104,17 @@ namespace kr::sim {
         updateWalkOut(id, unit, task, *site);
     }
 
+    std::optional<World::DigStep> World::firstUndugStep(const House& site) const {
+        const DigOrder order = digOrder(m_houseTypes.types[site.type], site);
+        for (std::uint8_t index = 0; index < order.count; ++index) {
+            const TilePos tile = order.tiles[index];
+            if (m_terrain.lockAt(tile.x, tile.y) != TileLock::Digged) {
+                return DigStep{.index = index, .tile = tile};
+            }
+        }
+        return std::nullopt;
+    }
+
     void World::updateWalkOut(EntityId<Unit> id, Unit& unit, BuildTask& task, const House& site) {
         if (!task.walking) {
             std::optional<TilePos> exit = siteExitTile(id, unit, WorkSalt::ExitTile);

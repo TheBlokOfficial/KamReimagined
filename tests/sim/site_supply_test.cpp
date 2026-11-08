@@ -135,7 +135,7 @@ namespace {
         EntityId<House> site;
 
         // A stocked store, a serf by it and a builder that digs a `type` plan and walks out: the site is
-        // Wood.
+        // Wood. The digger then dies, so no builder takes the site (A8) until hire() adds one.
         explicit Supply(std::uint8_t type = kSawmill) : world(makeWorld()) {
             store = world.insertBuiltHouse(kStore, 0, 20, 20);
             for (const std::uint8_t ware : {kTrunk, kStone, kTimber}) {
@@ -147,10 +147,13 @@ namespace {
             runUntil([&] { return task() != nullptr && !task()->site.empty(); });
             REQUIRE(task() != nullptr);
             site = task()->site;
-            runUntil([&] { return task() == nullptr; });
-            REQUIRE(task() == nullptr);
+            runUntil([&] { return world.houses().get(site)->buildState == BuildState::Wood; });
             REQUIRE(world.houses().get(site)->buildState == BuildState::Wood);
+            world.kill(builder, kr::sim::kNoHand);
         }
+
+        // A free builder east of the site, not yet assigned.
+        void hire() { builder = world.insertUnit(kBuilder, 0, {13, 13}, kr::sim::Direction::N, 0); }
 
         [[nodiscard]] const BuildTask* task() const {
             return std::get_if<BuildTask>(&world.units().get(builder)->task);
@@ -315,6 +318,7 @@ TEST_CASE("A builder assigned to a Wood site hits it 5 times from a spot beside 
           "[sim][build]") {
     Supply supply;
     supply.supplyAll();
+    supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     // One candidate per footprint edge: the 3x3 footprint has 12, all walkable here.
     REQUIRE(supply.task() != nullptr);
@@ -341,6 +345,7 @@ TEST_CASE("A site takes no more hitting builders than its type's maxBuilders, an
     Supply supply;
     supply.supplyAll();
     const EntityId<Unit> second = supply.world.insertUnit(kBuilder, 0, {14, 13}, kr::sim::Direction::N, 0);
+    supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     CHECK_FALSE(supply.world.assignBuilder(second, supply.site));
     CHECK(std::holds_alternative<kr::sim::NoTask>(supply.world.units().get(second)->task));
@@ -356,6 +361,7 @@ TEST_CASE("A site takes no more hitting builders than its type's maxBuilders, an
 TEST_CASE("A save in the middle of a hit continues to the same state (S13)", "[sim][build][save]") {
     Supply supply;
     supply.supplyAll();
+    supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     supply.runUntil(
         [&] { return supply.hitting() && supply.task()->hitsLeft == 3 && supply.task()->hitStage == 2; });
@@ -379,6 +385,7 @@ TEST_CASE("Hits build a supplied site 5 at a time, a ware per 50, wood before st
     // S22: a unit left on the footprint, away from the door.
     const EntityId<Unit> stray = supply.world.insertUnit(kBuilder, 0, {8, 8}, kr::sim::Direction::N, 0);
     REQUIRE_FALSE(stray.empty());
+    supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     const auto progressIs = [&](std::int32_t progress) {
         supply.runUntil([&] { return supply.siteHouse().progress == progress; });
@@ -433,6 +440,7 @@ TEST_CASE("Completing a site frees every builder hitting it and saves and loads 
         [&] { return supply.supplied(kQuarryWood, kQuarryStone) && records(supply.world).empty(); });
     REQUIRE(supply.supplied(kQuarryWood, kQuarryStone));
     const EntityId<Unit> second = supply.world.insertUnit(kBuilder, 0, {14, 13}, kr::sim::Direction::N, 0);
+    supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     REQUIRE(supply.world.assignBuilder(second, supply.site));
     supply.runUntil([&] { return supply.siteHouse().buildState == BuildState::Done; });
@@ -456,12 +464,17 @@ TEST_CASE("A builder on a site with no ware of its phase ends its task, and a de
           "[sim][build]") {
     Supply supply;
     REQUIRE(supply.supplied(0, 0));
+    supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     supply.world.tick();
     CHECK(supply.task() == nullptr);
     CHECK(supply.siteHouse().progress == 0);
-    supply.runUntil([&] { return supply.siteHouse().wareIn[0] > 0; });
-    REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    // A8: the assignment pass leaves a dry site alone and gives it the builder once a ware is in.
+    supply.runUntil([&] { return supply.siteHouse().wareIn[0] > 0 || supply.task() != nullptr; });
+    CHECK(supply.siteHouse().wareIn[0] > 0);
+    supply.runUntil([&] { return supply.task() != nullptr; }, 2);
+    REQUIRE(supply.task() != nullptr);
+    CHECK(supply.task()->site == supply.site);
     supply.runUntil([&] { return supply.siteHouse().progress > 0; });
     CHECK(supply.siteHouse().progress == 5);
 }

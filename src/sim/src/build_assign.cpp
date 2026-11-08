@@ -3,9 +3,11 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
+#include <optional>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -23,14 +25,21 @@ namespace kr::sim {
             bool taken = false;
         };
 
-        // Exactly one of the two plan ids is set.
+        // Exactly one of the two plan ids or the site is set. A site's jobs share its live count of hitting
+        // builders, which their cost reads (A4).
         struct BuildJob {
-            EntityId<HousePlan> housePlan;
-            EntityId<FieldPlan> fieldPlan;
+            EntityId<HousePlan> housePlan{};
+            EntityId<FieldPlan> fieldPlan{};
             TilePos tile;
             AreaId area = kNoArea;
             bool taken = false;
+            EntityId<House> site{};
+            const std::uint32_t* siteBuilders = nullptr;
         };
+
+        // S17, as build_hit.cpp: a band of progress per build ware.
+        constexpr std::int32_t kProgressPerWare = 50;
+        constexpr std::int32_t kCostPerSiteBuilder = 500;
 
         // A1: standing; a stay still running is ended by the assignment.
         [[nodiscard]] bool isStanding(const Unit& unit) noexcept {
@@ -42,6 +51,11 @@ namespace kr::sim {
             const std::int32_t dx = std::abs(from.x - to.x);
             const std::int32_t dy = std::abs(from.y - to.y);
             return 100 * std::max(dx, dy) + 41 * std::min(dx, dy);
+        }
+
+        [[nodiscard]] std::int32_t jobCost(const IdleBuilder& builder, const BuildJob& job) noexcept {
+            const std::uint32_t onSite = job.siteBuilders != nullptr ? *job.siteBuilders : 0;
+            return jobCost(builder.tile, job.tile) + kCostPerSiteBuilder * static_cast<std::int32_t>(onSite);
         }
 
         [[nodiscard]] bool reaches(const IdleBuilder& builder, const BuildJob& job) noexcept {
@@ -76,7 +90,7 @@ namespace kr::sim {
                 for (IdleBuilder& builder : builders) {
                     if (BuildJob* job = best(
                             jobs, [&](const BuildJob& j) { return reaches(builder, j); },
-                            [&](const BuildJob& j) { return jobCost(builder.tile, j.tile); })) {
+                            [&](const BuildJob& j) { return jobCost(builder, j); })) {
                         pair(builder, *job);
                     }
                 }
@@ -84,7 +98,7 @@ namespace kr::sim {
                 for (BuildJob& job : jobs) {
                     if (IdleBuilder* builder = best(
                             builders, [&](const IdleBuilder& b) { return reaches(b, job); },
-                            [&](const IdleBuilder& b) { return jobCost(b.tile, job.tile); })) {
+                            [&](const IdleBuilder& b) { return jobCost(b, job); })) {
                         pair(*builder, job);
                     }
                 }
@@ -99,18 +113,32 @@ namespace kr::sim {
                        ? m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk)
                        : kNoArea;
         };
-        // A3: no job means nothing to do; skip the unit scan. Sites and repairs (G2-9, G2-10) must widen
-        // this.
-        if (m_housePlans.size() == 0 && m_fieldPlans.size() == 0) {
+        // A3: no job means nothing to do; skip the unit scan. Repairs (G2-10) must widen this.
+        const auto anySite = [this] {
+            bool found = false;
+            m_houses.forEachAlive([&](EntityId<House>, const House& house) {
+                found = found || house.buildState != BuildState::Done;
+            });
+            return found;
+        };
+        if (m_housePlans.size() == 0 && m_fieldPlans.size() == 0 && !anySite()) {
             return;
         }
-        // A3: count the idle builders first; a tick without one does nothing more.
+        // A3: count the idle builders first; a tick without one does nothing more. The same scan counts each
+        // site's hitting builders (A4, A7) and marks the Fenced sites a builder digs or walks out of (gap 3).
         std::vector<IdleBuilder> idle;
+        std::vector<std::uint32_t> siteBuilders(m_houses.slotCount(), 0);
+        std::vector<bool> digging(m_houses.slotCount(), false);
         m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
             if (isFreeBuilder(unit) && isStanding(unit)) {
                 const TilePos tile =
                     unit.insideHouse ? TilePos{.x = unit.next.x, .y = unit.next.y + 1} : unit.next;
                 idle.push_back({.id = id, .hand = unit.owner, .tile = tile, .area = walkArea(tile)});
+            }
+            const auto* task = std::get_if<BuildTask>(&unit.task);
+            if (task != nullptr && !task->site.empty() && task->site.slot < siteBuilders.size()) {
+                siteBuilders[task->site.slot] += task->phase >= BuildPhase::Approach ? 1 : 0;
+                digging[task->site.slot] = digging[task->site.slot] || task->phase < BuildPhase::Approach;
             }
         });
         if (idle.empty()) {
@@ -140,11 +168,50 @@ namespace kr::sim {
             });
             return jobs;
         };
-        const auto assign = [this](const IdleBuilder& builder, const BuildJob& job) {
-            [[maybe_unused]] const bool linked = job.housePlan.empty()
+        // A5, A7, A8 (S17): a Wood or Stone site with a ware of its phase or a band started gives a job per
+        // free builder place, costed to its position; an ownerless Fenced site gives one, reached at the
+        // tile it resumes at (gap 3).
+        const auto siteJobs = [&](std::uint8_t hand) {
+            std::vector<BuildJob> jobs;
+            m_houses.forEachAlive([&](EntityId<House> id, const House& site) {
+                const TilePos position{.x = site.x, .y = site.y};
+                if (site.owner != hand || site.buildState == BuildState::Done) {
+                    return;
+                }
+                if (site.buildState == BuildState::Fenced) {
+                    const std::optional<DigStep> step =
+                        digging[id.slot] ? std::nullopt : firstUndugStep(site);
+                    if (step) {
+                        jobs.push_back({.tile = position, .area = walkArea(step->tile), .site = id});
+                    }
+                    return;
+                }
+                const std::size_t slot = site.buildState == BuildState::Wood ? 0 : 1;
+                const std::uint32_t cap = m_houseTypes.types[site.type].maxBuilders;
+                if (site.wareIn[slot] == 0 && site.progress % kProgressPerWare == 0) {
+                    return;
+                }
+                const data::FootprintTile entrance =
+                    data::entranceTile(m_houseTypes.types[site.type], site.x, site.y);
+                const BuildJob job{.tile = position,
+                                   .area = walkArea(TilePos{.x = entrance.x, .y = entrance.y + 1}),
+                                   .site = id,
+                                   .siteBuilders = &siteBuilders[id.slot]};
+                for (std::uint32_t free = siteBuilders[id.slot]; free < cap; ++free) {
+                    jobs.push_back(job);
+                }
+            });
+            return jobs;
+        };
+        const auto assign = [&](const IdleBuilder& builder, const BuildJob& job) {
+            [[maybe_unused]] const bool linked = !job.site.empty() ? assignBuilder(builder.id, job.site)
+                                                 : job.housePlan.empty()
                                                      ? assignBuilder(builder.id, job.fieldPlan)
                                                      : assignBuilder(builder.id, job.housePlan);
-            assert(linked && "build_assign: a free builder of the hand failed to take an Open plan");
+            assert(linked && "build_assign: a free builder of the hand failed to take an open job");
+            if (job.siteBuilders != nullptr) {
+                ++siteBuilders[job.site.slot];
+            }
         };
 
         for (std::uint8_t hand = 0; hand < kMaxPlayers; ++hand) {
@@ -160,8 +227,10 @@ namespace kr::sim {
                 std::vector<BuildJob> jobs = houseJobs(hand);
                 matchTier(builders, jobs, assign);
             }
-            // House sites come here, with +500 per builder already on the site (A4) and the type's
-            // maxBuilders (A7); they arrive with G2-9.
+            if (anyFree()) {
+                std::vector<BuildJob> jobs = siteJobs(hand);
+                matchTier(builders, jobs, assign);
+            }
             for (const PlanKind kind : {PlanKind::Road, PlanKind::Corn, PlanKind::Wine}) {
                 if (anyFree()) {
                     std::vector<BuildJob> jobs = fieldJobs(hand, kind);

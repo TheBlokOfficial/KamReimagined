@@ -763,17 +763,29 @@ namespace kr::sim {
     bool World::assignBuilder(EntityId<Unit> unit, EntityId<House> siteId) {
         const House* site = m_houses.isAlive(siteId) ? m_houses.get(siteId) : nullptr;
         const Unit* builder = m_units.isAlive(unit) ? m_units.get(unit) : nullptr;
-        if (site == nullptr || builder == nullptr ||
-            (site->buildState != BuildState::Wood && site->buildState != BuildState::Stone)) {
+        if (site == nullptr || builder == nullptr || site->buildState == BuildState::Done) {
             return false;
         }
-        // S18: builders are counted from the tasks, as a site has no builder field.
+        // S18: builders are counted from the tasks, as a site has no builder field. A Fenced site has one
+        // digger at most, and an ownerless one is resumed at its first undug tile (gap 3).
+        const bool fenced = site->buildState == BuildState::Fenced;
         std::uint32_t builders = 0;
         m_units.forEachAlive([&](EntityId<Unit>, const Unit& other) {
             const auto* task = std::get_if<BuildTask>(&other.task);
-            builders +=
-                task != nullptr && task->phase >= BuildPhase::Approach && task->site == siteId ? 1 : 0;
+            const bool holds = task != nullptr && task->site == siteId &&
+                               (fenced ? task->phase == BuildPhase::Dig || task->phase == BuildPhase::WalkOut
+                                       : task->phase >= BuildPhase::Approach);
+            builders += holds ? 1 : 0;
         });
+        if (fenced) {
+            const std::optional<DigStep> step = firstUndugStep(*site);
+            return builders == 0 && step &&
+                   linkBuilder(unit, site->owner, nullptr,
+                               BuildTask{.kind = PlanKind::House,
+                                         .phase = BuildPhase::Dig,
+                                         .site = siteId,
+                                         .tileIndex = step->index});
+        }
         return builders < m_houseTypes.types[site->type].maxBuilders &&
                linkBuilder(unit, site->owner, nullptr,
                            BuildTask{.kind = PlanKind::House,

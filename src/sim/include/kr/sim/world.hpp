@@ -259,8 +259,9 @@ namespace kr::sim {
         bool assignBuilder(EntityId<Unit> unit, EntityId<HousePlan> plan);
         bool assignBuilder(EntityId<Unit> unit, EntityId<FieldPlan> plan);
         // S12, S18: a free builder of the site's hand starts hitting a living Wood or Stone site that fewer
-        // than its type's maxBuilders builders hit; false and no change otherwise. The task ends when the
-        // site is gone (S19).
+        // than its type's maxBuilders builders hit, or digging a Fenced site no builder digs or walks out
+        // of at its first tile not Digged (S5); false and no change otherwise. The task ends when the site
+        // is gone (S19).
         bool assignBuilder(EntityId<Unit> unit, EntityId<House> site);
         // A1: a unit of the builder type of a player, outside any group, without a task.
         [[nodiscard]] bool isFreeBuilder(const Unit& unit) const noexcept;
@@ -576,6 +577,13 @@ namespace kr::sim {
                          const BuildTask& task);
         // S12: the hit spot candidates of `site` walkable for `unit` (BuildTask::hitSpots).
         [[nodiscard]] std::uint64_t hitSpotsOf(const House& site, const Unit& unit) const;
+        // S5 (build_dig.cpp): the first tile of a Fenced site's dig order not yet Digged, where a builder
+        // resumes an ownerless site; none once every tile is.
+        struct DigStep {
+            std::uint8_t index = 0;
+            TilePos tile;
+        };
+        [[nodiscard]] std::optional<DigStep> firstUndugStep(const House& site) const;
         // L19, L20: moves a record at or after pickup to `target`, empty for none until its carrier picks
         // one: the old house target's demand goes back to open (L5), the new one's open demand to
         // inTransitDemand; stores keep no counters. Precondition: a living record; `target` empty or alive
