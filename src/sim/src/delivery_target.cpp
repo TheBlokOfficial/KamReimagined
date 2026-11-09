@@ -224,7 +224,7 @@ namespace kr::sim {
                 m_units.isAlive(delivery.carrier) ? m_units.get(delivery.carrier) : nullptr;
             const auto* task = old == nullptr ? nullptr : std::get_if<DeliverTask>(&old->task);
             // Not once it steps in at the source (KaM Remake: only while walking to it).
-            // TODO(G2-11b-2): a builder's record is not taken over yet; its cost needs the builder's tile.
+            // TODO(G2-later): a builder's record is not taken over yet; its cost needs the builder's tile.
             if (delivery.source != houseId || delivery.pickedUp || !delivery.targetUnit.empty() ||
                 task == nullptr || task->delivery != id || task->phase != DeliverPhase::ToSource ||
                 old->insideOf == houseId) {

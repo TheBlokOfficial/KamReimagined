@@ -17,6 +17,7 @@ namespace kr::sim {
         constexpr std::uint32_t kMaxWares = 0xFFFF;
         constexpr std::uint16_t kIdleStayTicks = 60;    // L23: Stay(60)
         constexpr std::int32_t kBesideBuilder100 = 142; // G2 L6: within 1.42 of the builder
+        constexpr std::int32_t kBuilderMoved100 = 150;  // G2 L6: the re-walk once it moved more than 1.5
 
         [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
             const auto* stay = std::get_if<StayAction>(&unit.action);
@@ -101,29 +102,46 @@ namespace kr::sim {
                                     .ticksLeft = kDeliveryStayTicks};
                 return;
             }
+            if (!toSource && !delivery.targetUnit.empty()) {
+                // G2 L6: to within 1.42 of the builder, alive while the record names it (L7). A builder
+                // more than 1.5 away from where the walk aimed is followed from the walk's next node.
+                const TilePos builder = m_units.get(delivery.targetUnit)->tile;
+                if (auto* walk = std::get_if<WalkAction>(&unit.action);
+                    walk != nullptr && task->walking &&
+                    diagLength100(task->aim, builder) > kBuilderMoved100) {
+                    walk->newTarget = builder;
+                    walk->newDistance100 = kBesideBuilder100;
+                    task->aim = builder;
+                }
+                if (!isIdle(unit)) {
+                    return;
+                }
+                if (unit.insideHouse) {
+                    static_cast<void>(leaveHouse(id));
+                    return;
+                }
+                if (diagLength100(unit.tile, builder) <= kBesideBuilder100) {
+                    *task = DeliverTask{.delivery = recordId,
+                                        .phase = DeliverPhase::InTarget,
+                                        .ticksLeft = kDeliveryStayTicks};
+                    return;
+                }
+                // Also after a walk that ended short of a builder that moved less than the re-walk bound.
+                if (!walkUnitTo(id, RouteGoal{.target = builder, .distance100 = kBesideBuilder100},
+                                RouteMode::Free)) {
+                    abandon();
+                    return;
+                }
+                task->walking = true;
+                task->aim = builder;
+                return;
+            }
             if (!isIdle(unit)) {
                 return;
             }
             // Inside another house (the last hand-over's): out first, retried while the way out is held.
             if (unit.insideHouse) {
                 static_cast<void>(leaveHouse(id));
-                return;
-            }
-            if (!toSource && !delivery.targetUnit.empty()) {
-                // TODO(G2-11b-2): L6's re-walk and 5-tick hand-over (handOverBuildWare). Until then the
-                // carrier walks next to the builder, alive while the record names it (L7), and holds the
-                // piece there.
-                const TilePos builder = m_units.get(delivery.targetUnit)->tile;
-                if (diagLength100(unit.tile, builder) <= kBesideBuilder100) {
-                    return;
-                }
-                if (task->walking ||
-                    !walkUnitTo(id, RouteGoal{.target = builder, .distance100 = kBesideBuilder100},
-                                RouteMode::Free)) {
-                    abandon();
-                    return;
-                }
-                task->walking = true;
                 return;
             }
             if (found == nullptr) {
@@ -172,6 +190,22 @@ namespace kr::sim {
                 // Retried while the way out is held.
                 if (leaveHouse(id)) {
                     *task = DeliverTask{.delivery = recordId, .phase = DeliverPhase::ToTarget};
+                }
+                return;
+            }
+            if (!delivery.targetUnit.empty()) {
+                // G2 L6: a builder gone from beside the carrier is walked to again.
+                if (diagLength100(unit.tile, m_units.get(delivery.targetUnit)->tile) > kBesideBuilder100) {
+                    *task = DeliverTask{.delivery = recordId, .phase = DeliverPhase::ToTarget};
+                    updateDeliver(id, unit);
+                    return;
+                }
+                // F9: taken from the dig2 swing on and consumed with the record, with no refund; retried
+                // every five ticks before it.
+                if (handOverBuildWare(delivery.targetUnit, delivery.ware)) {
+                    static_cast<void>(closeDelivery(recordId));
+                } else {
+                    task->ticksLeft = kDeliveryStayTicks;
                 }
                 return;
             }

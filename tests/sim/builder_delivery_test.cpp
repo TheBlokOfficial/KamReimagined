@@ -154,13 +154,30 @@ TEST_CASE("A road builder's stone demand gets one delivery and the task books it
     CHECK(run.task()->wareInTransit);
 
     // Two more stone and a free serf stay, yet the booked demand opens no second record.
-    run.runUntil([] { return false; }, 400);
+    REQUIRE(run.runUntil([&] { return records(run.world).front().pickedUp; }));
     const std::vector<Delivery> later = records(run.world);
     REQUIRE(later.size() == 1);
     CHECK(later.front().targetUnit == run.builder);
     REQUIRE(run.task() != nullptr);
     CHECK(run.task()->wareInTransit);
     run.checkRoundTrip();
+}
+
+TEST_CASE("A carrier hands the stone over beside the builder, who finishes the road (L6, F9)",
+          "[sim][economy][build]") {
+    BuilderRun run;
+    const EntityId<Unit> carrier = run.opened().carrier;
+    const auto handingOver = [&] {
+        const auto* task = std::get_if<DeliverTask>(&run.world.units().get(carrier)->task);
+        return task != nullptr && task->phase == kr::sim::DeliverPhase::InTarget;
+    };
+    REQUIRE(run.runUntil(handingOver));
+    run.checkRoundTrip();
+    REQUIRE(run.runUntil([&] { return run.task() == nullptr; }));
+    CHECK(run.world.terrain().overlayAt(kRoad.x, kRoad.y) == TileOverlay::Road);
+    CHECK(run.world.houses().get(run.store)->stock[kStone] == 2);
+    CHECK(run.world.deliveries().size() == 0);
+    CHECK_FALSE(std::holds_alternative<DeliverTask>(run.world.units().get(carrier)->task));
 }
 
 TEST_CASE("A builder's death ends its delivery: an uncarried record closes, a carried piece is "
