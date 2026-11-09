@@ -114,6 +114,10 @@ Owner checks in game:
 - Fence vanishing at the House lock (W8) and fences of built and mission fields (W9; check `mission_terrain.cpp` and
   `tile_overlays.cpp` first): inferred rules, still open.
 - Shadows of a site during construction (C3), unresearched.
+
+Open for the fog of war (no fog pass exists yet): W3 and W5 say plans draw over fog, but the original's code order
+draws fences and plans before the fog pass, so fog darkens them ([plan-markup-geometry.md](../research/kam-remake/plan-markup-geometry.md)).
+Settle it when fog rendering lands. C8 has nothing to match yet: no house selection outline exists in the renderer.
 - Builder dig and hammer look (C11).
 
 Mapping slice: hotkey suffix format of the hints (B8), `kPanelWidth` against the 180 px page (B11), builder frames (C11).

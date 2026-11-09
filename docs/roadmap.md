@@ -19,17 +19,20 @@ Etap G2 (budowa) ma gotowy projekt (sesja 65): notatki [symulacji](design/econom
 i [menu oraz renderu](design/economy-g2-build-ui.md) po przeglądach oraz [ADR-0018](decisions/0018-economy-g2.md);
 przebieg w [notatce sesji](sessions/2026-11-05-economy-g2-design.md).
 Robotnicy biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym
-ticku (#35). Implementacja trwa (sesja 74, [notatka](sessions/2026-11-09-economy-g2-impl-9.md)). Symulacja budowy
+ticku (#35). Implementacja trwa (sesja 75, [notatka](sessions/2026-11-09-economy-g2-impl-10.md)). Symulacja budowy
 jest gotowa (G2-1 do G2-13): plany domów i pól z komendami, blokady domów, przydział robotników, plac z kopaniem,
 dostawy z pierwszeństwem, cała budowa domu, gruz, naprawa, a teraz także droga z kamieniem donoszonym robotnikowi,
 pole zboża i winnica z drewnem oraz tryb naprawy z misji. Scenariusze testowe wydają komendy planów (G2-14a)
 i sprawdzają stan kafla oraz budowy domu na kaflu (G2-14b); scenariusze drogi, zboża, winnicy i drogi przez pole
 zgadzają się z tickami specyfikacji. G2-14c czeka na pomiar w oryginale. Jest już zakładka budowy z trybami,
 skrótami Q W E R i siatką domów (G2-15), a lewy przycisk stawia plany domów, maluje drogi i pola przeciąganiem
-i wymazuje; Ctrl+Shift na domu w trybie gumki burzy go (G2-16a, G2-16b). Następny jest G2-16c: nakładka kursora na
-mapie (niebieskie ramki i znaczniki), bez której nie widać, gdzie plan się zmieści. Plac, zaorane pole i ziemia
-winnicy nie są jeszcze rysowane. Na właściciela czeka ocena zakładki budowy w grze (położenie tytułu przy przycisku
-Wstecz, podpowiedzi z klawiszem), a później wygląd odsłaniania budowy, płotki, cienie placu i animacje robotnika.
+i wymazuje; Ctrl+Shift na domu w trybie gumki burzy go (G2-16a, G2-16b). Na mapie widać już kursor budowy (niebieskie
+ramki i znaczniki GUI, G2-16c), plany pól, liny i tabliczki planów domów oraz płotki placów i pól (G2-17), rysowane
+jako płaskie „naklejki” na terenie. Test na prawdziwych danych potwierdza maski odsłaniania wszystkich 29 domów
+(G2-18a). Następny jest G2-18b: sam dom w budowie (odsłanianie drewna i kamienia) i towary na placu, potem panel
+placu (G2-19). Na właściciela czeka ocena w grze: zakładka budowy (tytuł przy Wstecz, podpowiedzi z klawiszem),
+położenie znaczników kursora i tabliczek, ułożenie i obrót tekstur lin, znaczników pól i płotków, a później wygląd
+odsłaniania budowy, cienie placu i animacje robotnika.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -65,9 +68,12 @@ Wstecz, podpowiedzi z klawiszem), a później wygląd odsłaniania budowy, płot
 | G2-15 | Zakładka budowy: panel, stan zakładki, tryby, skróty Q W E R | data, ui, game | ~450 | ✓ |
 | G2-16a | Komenda `DemolishHouse`, rozkaz scenariusza `demolish` | sim, data, game | ~60 | ✓ |
 | G2-16b | Kursor: stawianie domu, malowanie przeciąganiem, gumka | game | ~300 | ✓ |
-| G2-16c | Nakładka kursora: niebieskie ramki po wysokościach, znaczniki GUI 479–482 na mapie | render, game | ~200 | · |
-| G2-17 | Render planów: liny, tabliczki, znaczniki pól, płotki | render, game | ~220 | · |
-| G2-18 | Render budowy: maska odsłaniania, towary na placu, test maski | data, render | ~250 | · |
+| G2-16c | Nakładka kursora: niebieskie ramki po wysokościach, znaczniki GUI 479–482 na mapie | render, game | ~150 | ✓ |
+| G2-17a | Naklejki na terenie (program, trzy kształty), znaczniki planów pól | render, game | ~190 | ✓ |
+| G2-17b | Liny i tabliczki planów domów, pozycja znaczników kursora jak w oryginale | game | ~150 | ✓ |
+| G2-17c | Płotki placów i pól | game | ~60 | ✓ |
+| G2-18a | Nazwa `mask`, test masek domów na prawdziwych danych, kroki odsłaniania (C2) | data, render | ~140 | ✓ |
+| G2-18b | Dom w budowie: dwa ciała z odsłanianiem w shaderze, towary na placu, zasięg obcinania | render, game | ~250 | · |
 | G2-19 | Panel domu: strona placu, przycisk naprawy, potwierdzenie burzenia | ui, game | ~200 | · |
 
 | Etap | Zakres | Research | |
