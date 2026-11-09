@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <string>
 
 namespace kr::game {
@@ -96,14 +97,21 @@ namespace kr::game {
 
     void GameSession::draw(const MapRect& map, const render::TerrainCamera& camera,
                            const std::optional<render::TerrainPick>& hover,
-                           sim::EntityId<sim::Group> selectedGroup) {
+                           sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks) {
         glViewport(map.x, 0, map.size.width, map.size.height);
         // Objects animate with the same tick as the terrain (map-objects-render.md §2).
         const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
         m_terrainRenderer.draw(camera, map.size, tick);
         if (m_sprites) {
-            drawWorldSprites(map.size, camera, tick, selectedGroup);
+            drawWorldSprites(map.size, camera, tick, selectedGroup, marks);
         }
+        m_quadTiles.clear();
+        for (const CursorMark& mark : marks) {
+            if (mark.kind == CursorMarkKind::OkQuad) {
+                m_quadTiles.push_back(mark.tile);
+            }
+        }
+        m_terrainRenderer.drawTileOutlines(camera, map.size, m_quadTiles, {0.0F, 1.0F, 1.0F, 1.0F});
         if (hover) {
             m_terrainRenderer.drawHighlight(camera, map.size, *hover);
         }
@@ -112,7 +120,8 @@ namespace kr::game {
     // Map objects, then units, flags and houses in KaM Remake's order of addition, sorted once
     // (ADR-0008 point 5). The fog of war goes into the filter's visible tiles.
     void GameSession::drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
-                                       std::uint32_t tick, sim::EntityId<sim::Group> selectedGroup) {
+                                       std::uint32_t tick, sim::EntityId<sim::Group> selectedGroup,
+                                       std::span<const CursorMark> marks) {
         const sim::TerrainView terrain = m_world.terrainView();
         const auto alphaRaw = static_cast<std::int32_t>(
             std::lround(std::clamp(m_alpha, 0.0F, 1.0F) * static_cast<float>(core::Fixed::kOneRaw)));
@@ -132,7 +141,57 @@ namespace kr::game {
         m_sprites->beginFrame(terrain, camera, view, tick);
         m_sprites->addFallingTrees(m_fallingTrees);
         addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);
+        addCursorMarks(terrain, marks);
         m_sprites->finishFrame();
+    }
+
+    // GUI.rxx sprite number (1-based) of each mark that is a sprite, 0 for the cyan quad.
+    namespace {
+        constexpr std::int32_t guiNumberOf(CursorMarkKind kind) noexcept {
+            switch (kind) {
+            case CursorMarkKind::Entrance:
+                return 481;
+            case CursorMarkKind::Block:
+                return 479;
+            case CursorMarkKind::BlockEntrance:
+                return 482;
+            case CursorMarkKind::BlockMine:
+                return 480;
+            case CursorMarkKind::OkQuad:
+                break;
+            }
+            return 0;
+        }
+    }
+
+    // A mark sits on the tile centre, lifted by the terrain height there, against its own pivot, and
+    // above everything (sort key at the top). Marks off the map are skipped.
+    void GameSession::addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks) {
+        constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
+        constexpr std::int32_t kCentre5 = kTile * render::kSortKeyScale / 2;
+        const std::span<const render::SpriteGeometry> geometry =
+            m_sprites->geometry(render::WorldArchive::Gui);
+        const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
+        m_markSprites.clear();
+        for (const CursorMark& mark : marks) {
+            const std::int32_t number = guiNumberOf(mark.kind);
+            if (number <= 0 || static_cast<std::size_t>(number) > geometry.size() || mark.tile.x < 0 ||
+                mark.tile.x >= terrain.width || mark.tile.y < 0 || mark.tile.y >= terrain.height) {
+                continue;
+            }
+            const render::SpriteGeometry& sprite = geometry[static_cast<std::size_t>(number - 1)];
+            if (sprite.width == 0) {
+                continue;
+            }
+            const std::int32_t anchorY =
+                liftedPixelY(terrain, mark.tile.x * kTile * render::kSortKeyScale + kCentre5,
+                             mark.tile.y * kTile * render::kSortKeyScale + kCentre5);
+            m_markSprites.push_back({.x = mark.tile.x * kTile + kTile / 2 + sprite.pivotX,
+                                     .y = anchorY + sprite.pivotY,
+                                     .sprite = base + static_cast<std::uint32_t>(number - 1),
+                                     .sortKey = std::numeric_limits<std::int32_t>::max()});
+        }
+        m_sprites->addSprites(m_markSprites);
     }
 
 }
