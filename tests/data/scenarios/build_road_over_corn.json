@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "description": "A road planned at tick 150 over a finished corn field (P15, F7): the road wins and phase 7 (Dig4) removes the field registry entry. Ticks are ours (ADR-0017): corn done at 143, the builder locks the tile for the road at 152, Dig1 at 163 (+11) and Dig2 at 174 (+22) as in F1, the stone arrives late (store at (4,10)), Dig3 at 266, field gone and Dig4 at 277, Road and lock release at 288.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "stone": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [5, 11] },
+    { "id": "builder", "type": "builder", "owner": 0, "at": [6, 11] }
+  ],
+  "orders": [
+    { "tick": 0, "hand": 0, "fieldPlan": { "kind": "corn", "at": [9, 11] } },
+    { "tick": 150, "hand": 0, "fieldPlan": { "kind": "road", "at": [9, 11] } }
+  ],
+  "expect": [
+    { "during": [33, 142], "tile": [9, 11], "lock": "fieldWork" },
+    { "during": [143, 151], "tile": [9, 11], "lock": "none" },
+    { "during": [143, 276], "tile": [9, 11], "field": "corn" },
+    { "during": [152, 287], "tile": [9, 11], "lock": "roadWork" },
+    { "during": [152, 162], "tile": [9, 11], "overlay": "none" },
+    { "during": [163, 173], "tile": [9, 11], "overlay": "dig1" },
+    { "during": [174, 265], "tile": [9, 11], "overlay": "dig2" },
+    { "during": [266, 276], "tile": [9, 11], "overlay": "dig3" },
+    { "during": [277, 287], "tile": [9, 11], "overlay": "dig4" },
+    { "during": [277, 300], "tile": [9, 11], "field": "none" },
+    { "during": [288, 300], "tile": [9, 11], "overlay": "road" },
+    { "during": [288, 300], "tile": [9, 11], "lock": "none" },
+    { "during": [152, 300], "tile": [9, 11], "plan": "none" }
+  ]
+}
