@@ -88,7 +88,8 @@ namespace kr::ui {
         ControlId parent = kNoControl;
         bool visible = true;
         bool enabled = true;
-        std::string hint; // shown in the hint bar while the pointer is over the control; not while disabled
+        bool down = false; // Button: drawn pressed, as a selected mode button stays
+        std::string hint;  // shown in the hint bar while the pointer is over the control; not while disabled
 
         // Image, Button (icon), ImageStack (the icons; `sprite2` is the highlighted one).
         render::UiSpriteId sprite = render::kNoUiSprite;

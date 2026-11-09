@@ -1,0 +1,8 @@
+{"houses": [
+"school", "inn", "quarry", "woodcutter", "sawmill",
+"farm", "mill", "bakery", "swine_farm", "butchers",
+"vineyard", "gold_mine", "coal_mine", "metallurgist", "weapon_workshop",
+"tannery", "armor_workshop", "stables", "iron_mine", "iron_smithy",
+"weapon_smithy", "armor_smithy", "barracks", "store", "watch_tower",
+"fisherman", "marketplace", "town_hall"
+]}

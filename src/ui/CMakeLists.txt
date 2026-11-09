@@ -2,6 +2,7 @@ kr_add_module(ui
         DEPS core platform data render
         SOURCES
         src/army_panel.cpp
+        src/build_panel.cpp
         src/house_panel.cpp
         src/text_layout.cpp
         src/widgets.cpp)

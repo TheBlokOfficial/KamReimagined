@@ -31,6 +31,7 @@ kr_add_tests(data
         data/tile_look_kam_remake_test.cpp
         data/tile_overlays_test.cpp
         data/house_dat_test.cpp
+        data/build_menu_test.cpp
         data/house_types_test.cpp
         data/house_footprint_test.cpp
         data/houses_kam_remake_test.cpp

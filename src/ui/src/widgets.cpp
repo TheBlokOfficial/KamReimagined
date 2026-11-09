@@ -444,7 +444,7 @@ namespace kr::ui {
             drawImage(list, c, abs, over && c.interactive);
             break;
         case ControlKind::Button:
-            drawButton(list, c, abs, over, over && m_pressed == id);
+            drawButton(list, c, abs, over, c.down || (over && m_pressed == id));
             break;
         case ControlKind::Bevel:
             drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
