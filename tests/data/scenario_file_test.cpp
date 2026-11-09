@@ -427,3 +427,60 @@ TEST_CASE("scenario file: errors name the JSON path", "[data][scenario]") {
                     "players[0].controller: unsupported");
     }
 }
+
+TEST_CASE("scenario file: hand orders parse into plan fields", "[data][scenario]") {
+    const std::string tail = R"(
+  "orders": [
+    { "tick": 0, "hand": 0, "housePlan": { "type": "sawmill", "at": [4, 10] } },
+    { "tick": 1, "hand": 1, "fieldPlan": { "kind": "wine", "at": [5, 6] } },
+    { "tick": 2, "hand": 0, "removeHousePlan": { "at": [4, 10] } },
+    { "tick": 3, "hand": 0, "removeFieldPlan": { "at": [5, 6] } },
+    { "tick": 4, "hand": 0, "repair": { "house": "barracks", "on": true } },
+    { "tick": 5, "group": "west", "halt": true }
+  ]
+})";
+    const auto result = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + tail);
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& orders = result.scenario.orders;
+    REQUIRE(orders.size() == 6);
+    CHECK(orders[0].kind == ScenarioOrderKind::PlaceHousePlan);
+    CHECK(orders[0].hand == 0);
+    CHECK(orders[0].houseType == "sawmill");
+    CHECK(orders[0].at.x == 4);
+    CHECK(orders[0].at.y == 10);
+    CHECK(orders[1].kind == ScenarioOrderKind::AddFieldPlan);
+    CHECK(orders[1].hand == 1);
+    CHECK(orders[1].field == kr::data::ScenarioFieldKind::Wine);
+    CHECK(orders[2].kind == ScenarioOrderKind::RemoveHousePlan);
+    CHECK(orders[3].kind == ScenarioOrderKind::RemoveFieldPlan);
+    CHECK(orders[3].at.x == 5);
+    CHECK(orders[4].kind == ScenarioOrderKind::Repair);
+    CHECK(orders[4].target == "barracks");
+    CHECK(orders[4].on);
+    CHECK_FALSE(orders[5].hand.has_value());
+}
+
+TEST_CASE("scenario file: group and hand orders do not mix", "[data][scenario]") {
+    const std::string walk = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
+    expectError(walk, R"({ "tick": 10, "group": "west", "fieldPlan": { "kind": "road", "at": [1, 1] } })",
+                "a plan order is given with hand");
+    expectError(walk, R"({ "tick": 10, "hand": 0, "walk": [20, 8] })", "a group order is given with group");
+    expectError(walk, R"({ "tick": 10, "group": "west", "hand": 0, "walk": [20, 8] })", "found both");
+    expectError(walk, R"({ "tick": 10, "walk": [20, 8] })", "found neither");
+    expectError(walk, R"({ "tick": 10, "hand": 300, "fieldPlan": { "kind": "road", "at": [1, 1] } })",
+                "hand");
+}
+
+TEST_CASE("scenario file: plan order errors name the JSON path", "[data][scenario]") {
+    const std::string walk = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
+    expectError(walk, R"({ "tick": 10, "hand": 0, "fieldPlan": { "kind": "grain", "at": [1, 1] } })",
+                "orders[0].fieldPlan.kind: unknown name 'grain'");
+    expectError(walk, R"({ "tick": 10, "hand": 0, "repair": { "house": "nowhere", "on": true } })",
+                "unknown id 'nowhere'");
+    expectError(walk, R"({ "tick": 10, "hand": 0, "repair": { "house": "west", "on": true } })",
+                "does not fit here");
+    expectError(walk, R"({ "tick": 10, "hand": 0, "housePlan": { "at": [1, 1] } })", "type");
+    expectError(walk, R"({ "tick": 10, "hand": 0, "removeFieldPlan": { "at": [1, 1], "kind": "road" } })",
+                "unknown key 'kind'");
+}
