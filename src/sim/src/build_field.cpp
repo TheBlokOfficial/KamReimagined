@@ -2,11 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <variant>
 
 // A builder on a field plan's tile works it (economy-g2-construction.md F1, F2, F3, F5, F6, F8, F9, P15).
-// Road and corn work exist so far; wine (G2-12b) adds its own phases to the same task phase.
+// Each field kind runs its own phases (road F1, corn F3, wine F4) in the same task phase.
 
 namespace kr::sim {
 
@@ -22,6 +23,11 @@ namespace kr::sim {
         constexpr std::uint16_t kCornLastTicks = 5;
         constexpr std::uint8_t kCornPlowStep = 2 + kCornHits; // steps 2..11 run the hits
         static_assert(kCornPlowStep + 1 == kCornWorkSteps);
+
+        // F4's stays by phase, phase 5 repeated until the wood comes.
+        constexpr std::array<std::uint16_t, 7> kWineTicks{48, 24, 24, 30, 30, 88, 5};
+        constexpr std::uint8_t kWineWaitStep = fieldWorkWaitStep(PlanKind::Wine);
+        static_assert(kWineTicks.size() + 1 == kWineWorkSteps);
 
         // The stay after a phase's effect; the walk frame is held, not animated.
         [[nodiscard]] StayAction fieldStay(std::uint16_t ticks, data::UnitAction anim) noexcept {
@@ -39,10 +45,6 @@ namespace kr::sim {
 
     void World::startFieldWork(EntityId<Unit> id, Unit& unit, BuildTask& task) {
         FieldPlan* plan = m_fieldPlans.get(task.fieldPlan);
-        // Wine keeps waiting on the tile until G2-12b.
-        if (fieldWorkSteps(plan->kind) == 0) {
-            return;
-        }
         // F6: the point of no return; the plan goes as openSite's does, without PlanRemoved, and the
         // kind's lock keeps the tile unplannable (F5).
         const TilePos tile = plan->tile;
@@ -108,9 +110,63 @@ namespace kr::sim {
         ++task.step;
     }
 
+    void World::updateWineWork(Unit& unit, BuildTask& task) {
+        const TilePos tile = task.tile;
+        if (task.step > kWineTicks.size()) {
+            unit.action = StayAction{};
+            unit.task = NoTask{};
+            return;
+        }
+        switch (task.step) {
+        case 1:
+            m_terrain.setTileLock(tile.x, tile.y, TileLock::FieldWork);
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::None);
+            refreshFieldWork(tile);
+            task.wareDemand = true;
+            break;
+        case 2:
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig1);
+            break;
+        case 3:
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig2);
+            break;
+        case 4:
+            // Init wine: Remake lays the plowed soil (stage 0's tile) without grapes; the sim stores no
+            // tile ids, so only the overlay goes.
+            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::None);
+            break;
+        case 7:
+            // The field at stage 0 (F7): its object replaces whatever stands on the tile.
+            if (!m_fieldStages.wine.empty()) {
+                m_terrain.setTileObject(tile.x, tile.y, m_fieldStages.wine.front().object);
+                setField({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
+                          .kind = FieldKind::Wine,
+                          .stage = 0});
+            }
+            m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
+            refreshFieldWork(tile);
+            break;
+        default:
+            break;
+        }
+        // Work1 up to the wood, Work2 after it, the walk frame held in the last stay.
+        const data::UnitAction anim = task.step < 6    ? data::UnitAction::Work1
+                                      : task.step == 6 ? data::UnitAction::Work2
+                                                       : data::UnitAction::Walk;
+        unit.action = fieldStay(kWineTicks[static_cast<std::size_t>(task.step - 1)], anim);
+        // The step stays: only the hand-over moves it on (F9).
+        if (task.step != kWineWaitStep) {
+            ++task.step;
+        }
+    }
+
     void World::updateFieldWork(EntityId<Unit>, Unit& unit, BuildTask& task) {
         if (task.kind == PlanKind::Corn) {
             updateCornWork(unit, task);
+            return;
+        }
+        if (task.kind == PlanKind::Wine) {
+            updateWineWork(unit, task);
             return;
         }
         const TilePos tile = task.tile;
@@ -188,8 +244,9 @@ namespace kr::sim {
     }
 
     std::optional<std::uint8_t> World::buildDemandWare(const BuildTask& task) const noexcept {
-        // Wine's wood joins in G2-12b.
-        return task.kind == PlanKind::Road ? m_buildWares.stone : std::nullopt;
+        return task.kind == PlanKind::Road   ? m_buildWares.stone
+               : task.kind == PlanKind::Wine ? m_buildWares.wood
+                                             : std::nullopt;
     }
 
     bool World::builderDemandOpen(EntityId<Unit> builder, std::uint8_t ware) const noexcept {
@@ -228,7 +285,8 @@ namespace kr::sim {
     bool World::handOverBuildWare(EntityId<Unit> builder, std::uint8_t ware) {
         Unit* unit = m_units.isAlive(builder) ? m_units.get(builder) : nullptr;
         auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
-        // F9: the step names the wait from the start of phase 3 on, so the stone is taken during its stay.
+        // F9: the step names the wait from the start of the phase before it (the road's 3, the wine's 4)
+        // on, so the ware is taken during that phase's stay.
         if (task == nullptr || task->phase != BuildPhase::FieldWork || !task->wareDemand ||
             task->step != fieldWorkWaitStep(task->kind) || buildDemandWare(*task) != ware) {
             return false;

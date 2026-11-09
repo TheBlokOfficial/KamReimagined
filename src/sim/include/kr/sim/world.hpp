@@ -768,6 +768,7 @@ namespace kr::sim {
         void startFieldWork(EntityId<Unit> id, Unit& unit, BuildTask& task);
         void updateFieldWork(EntityId<Unit> id, Unit& unit, BuildTask& task);
         void updateCornWork(Unit& unit, BuildTask& task);
+        void updateWineWork(Unit& unit, BuildTask& task);
         // The tile's lock, overlay or objects changed under a field's work.
         void refreshFieldWork(TilePos tile);
         // F8: a field task ending early releases the tile's lock; the dig overlay stays.
