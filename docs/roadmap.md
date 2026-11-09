@@ -19,14 +19,14 @@ Etap G2 (budowa) ma gotowy projekt (sesja 65): notatki [symulacji](design/econom
 i [menu oraz renderu](design/economy-g2-build-ui.md) po przeglądach oraz [ADR-0018](decisions/0018-economy-g2.md);
 przebieg w [notatce sesji](sessions/2026-11-05-economy-g2-design.md).
 Robotnicy biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym
-ticku (#35). Implementacja trwa (sesja 72, [notatka](sessions/2026-11-08-economy-g2-impl-7.md)): gotowe są G2-1
-do G2-10 i G2-11a, czyli flaga terenu „Roadable”, zapytanie o postawienie, reguła kopalń, plany domów i pól
-z komendami, blokady domów, przydział robotników, plac budowy z kopaniem, dostawy drewna i kamienia z pierwszeństwem,
-cała budowa domu, gruz po zniszczeniu, naprawa (flaga `SetRepair`, robotnicy naprawiają po 5 HP na uderzenie, przed
-wszystkimi innymi pracami) oraz kopanie drogi w ośmiu fazach. Droga czeka jeszcze na kamień: logistyka już kieruje go
-do robotnika (G2-11b-1 na gałęzi `feat/sim-g2-builder-delivery`, poza `main`), ale tragarz jeszcze go nie oddaje.
-Następny jest G2-11b-2, oddanie kamienia, i dopiero wtedy merge gałęzi. Plac nie jest jeszcze rysowany. Na właściciela
-czeka później ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu i animacje robotnika.
+ticku (#35). Implementacja trwa (sesja 73, [notatka](sessions/2026-11-09-economy-g2-impl-8.md)). Symulacja budowy
+jest gotowa (G2-1 do G2-13): plany domów i pól z komendami, blokady domów, przydział robotników, plac z kopaniem,
+dostawy z pierwszeństwem, cała budowa domu, gruz, naprawa, a teraz także droga z kamieniem donoszonym robotnikowi,
+pole zboża i winnica z drewnem oraz tryb naprawy z misji. Scenariusze testowe umieją już wydawać komendy planów
+(G2-14a). Następny jest G2-14b: w scenariuszach brakuje jeszcze oczekiwań na stan kafla (wykop, blokada, pole) i stan
+budowy domu. Potem przychodzą menu, kursor i render (G2-15 do G2-19). Plac, zaorane pole i ziemia winnicy nie są
+jeszcze rysowane. Na właściciela czeka później ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu
+i animacje robotnika.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -51,11 +51,14 @@ czeka później ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu
 | G2-9f | Gruzy po zniszczonym domu (też gotowym), z researchem kafli i obiektów | sim | ~40 | ✓ |
 | G2-10 | Naprawa: flaga, `SetRepair`, prace naprawcze | sim | ~95 | ✓ |
 | G2-11a | Zadanie drogi: fazy 1–8, blokada RoadWork, zamknięcie planu, `killByRoad`, punkt oddania kamienia | sim | ~260 | ✓ |
-| G2-11b-1 | Popyt robotnika w logistyce: `targetUnit`, parowanie High4, zwolnienie po śmierci, zapis v42 (gałąź) | sim | ~200 | ✓ |
-| G2-11b-2 | Tragarz u robotnika: podejście na 1,42, ponowne podejście, oddanie 5 ticków z ponawianiem, merge gałęzi | sim | ~80 | ▶ |
-| G2-12 | Pole i winnica | sim | ~220 | · |
-| G2-13 | Misja: pola z misji w rejestrze, spłaszczenie pod domami z misji, jeśli go brak (X7), `SET_HOUSE_REPAIR_MODE` | game, sim | ~130 | · |
-| G2-14 | Słownik scenariuszy budowy i scenariusz mierzący ticki uderzenia | sim, tests | ~200 | · |
+| G2-11b-1 | Popyt robotnika w logistyce: `targetUnit`, parowanie High4, zwolnienie po śmierci, zapis v42 | sim | ~200 | ✓ |
+| G2-11b-2 | Tragarz u robotnika: podejście na 1,42, ponowne podejście, oddanie 5 ticków z ponawianiem, zapis v43 | sim | ~80 | ✓ |
+| G2-12a | Maszyna prac polowych według rodzaju, pole zboża | sim | ~120 | ✓ |
+| G2-12b | Winnica z dostawą drewna | sim | ~90 | ✓ |
+| G2-13 | Misja: `SET_HOUSE_REPAIR_MODE` (pola z misji i spłaszczenie pod domami już były) | game | ~20 | ✓ |
+| G2-14a | Scenariusze: komendy planów i naprawy z `hand` | data, game | ~200 | ✓ |
+| G2-14b | Scenariusze: podmiot „kafel” (wykop, blokada, pole) i stan budowy domu, scenariusze drogi, zboża i winnicy | data, game | ~200 | · |
+| G2-14c | Scenariusz mierzący ticki uderzenia (S13), z pomiarem w oryginale | tests | ~50 | · |
 | G2-15 | Zakładka budowy: panel, stan zakładki, tryby, skróty Q W E R | ui, game | ~280 | · |
 | G2-16 | Kursor: znaczniki, malowanie przeciąganiem, gumka z potwierdzeniem | game, render | ~250 | · |
 | G2-17 | Render planów: liny, tabliczki, znaczniki pól, płotki | render, game | ~220 | · |
