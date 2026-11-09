@@ -3,9 +3,11 @@
 #include <kr/data/rxx_file.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/render/terrain_atlas.hpp>
+#include <kr/sim/direction.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -105,6 +107,11 @@ namespace kr::render {
         // Draws over the terrain: an outline of the picked tile that follows its heights and a marker on the
         // picked vertex. Same viewport contract as draw(); a pick off the uploaded map draws nothing.
         void drawHighlight(const TerrainCamera& camera, Viewport viewport, const TerrainPick& pick) const;
+
+        // Draws the outline of each of `tiles` (the highlight's tile outline) in one colour over what is
+        // drawn; tiles off the uploaded map are skipped. Same viewport contract as draw().
+        void drawTileOutlines(const TerrainCamera& camera, Viewport viewport,
+                              std::span<const sim::TilePos> tiles, const std::array<float, 4>& colour) const;
 
     private:
         struct Impl;

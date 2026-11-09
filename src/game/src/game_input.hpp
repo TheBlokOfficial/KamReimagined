@@ -114,6 +114,7 @@ namespace kr::game {
         [[nodiscard]] bool buildOpen() const noexcept { return m_buildOpen; }
         [[nodiscard]] ui::BuildMode buildMode() const noexcept { return m_buildMode; }
         [[nodiscard]] std::uint8_t buildHouse() const noexcept { return m_buildHouse; }
+        [[nodiscard]] bool dragErase() const noexcept { return m_dragErase; }
         [[nodiscard]] GroupMarch& march() noexcept { return m_march; }
         [[nodiscard]] const GroupMarch& march() const noexcept { return m_march; }
 

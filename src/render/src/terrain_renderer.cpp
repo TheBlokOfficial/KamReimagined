@@ -470,4 +470,35 @@ namespace kr::render {
         glUseProgram(0);
     }
 
+    void TerrainRenderer::drawTileOutlines(const TerrainCamera& camera, Viewport viewport,
+                                           std::span<const sim::TilePos> tiles,
+                                           const std::array<float, 4>& colour) const {
+        const Impl& impl = *m_impl;
+        if (tiles.empty() || !(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 || viewport.height <= 0) {
+            return;
+        }
+        const ScreenPoint origin = terrainOrigin(camera, viewport);
+        const GLuint program = impl.highlightProgram.get();
+        const Impl::HighlightLocations& at = impl.highlight;
+        glProgramUniform2f(program, at.origin, origin.x, origin.y);
+        glProgramUniform1f(program, at.texelScale, camera.texelScale());
+        glProgramUniform2f(program, at.viewport, static_cast<float>(viewport.width),
+                           static_cast<float>(viewport.height));
+        glProgramUniform1i(program, at.part, 0);
+        glProgramUniform4f(program, at.colour, colour[0], colour[1], colour[2], colour[3]);
+
+        glUseProgram(program);
+        glBindVertexArray(impl.emptyVao.get());
+        glBindTextureUnit(kHeightsUnit, impl.heights.get());
+        for (const sim::TilePos tile : tiles) {
+            if (tile.x < 0 || tile.x >= impl.width || tile.y < 0 || tile.y >= impl.height) {
+                continue;
+            }
+            glProgramUniform2i(program, at.tile, tile.x, tile.y);
+            glDrawArrays(GL_LINE_LOOP, 0, 4);
+        }
+        glBindVertexArray(0);
+        glUseProgram(0);
+    }
+
 }

@@ -81,8 +81,9 @@ namespace kr::render {
     };
 
     // The archives of the world sprite list, in their order in the renderer (ADR-0008 pkt 5).
-    enum class WorldArchive : std::uint8_t { Trees, Houses, Units };
-    inline constexpr std::size_t kWorldArchiveCount = 3;
+    // Gui is GUI.rxx: cursor marks, ropes and tablets that lie on the world.
+    enum class WorldArchive : std::uint8_t { Trees, Houses, Units, Gui };
+    inline constexpr std::size_t kWorldArchiveCount = 4;
     // Sprite geometry per archive, indexed by WorldArchive.
     using WorldArchiveGeometry = std::array<std::vector<SpriteGeometry>, kWorldArchiveCount>;
 
@@ -93,8 +94,8 @@ namespace kr::render {
     class WorldSpriteLayer {
     public:
         // `renderer` was created from kWorldArchiveCount archives in WorldArchive order: Trees_a.rxx,
-        // Houses_a.rxx, Units_a.rxx (any may be empty when its files are missing); `archives` is their
-        // geometry.
+        // Houses_a.rxx, Units_a.rxx, GUI.rxx (any may be empty when its files are missing); `archives` is
+        // their geometry.
         WorldSpriteLayer(SpriteRenderer renderer, WorldArchiveGeometry archives,
                          const MapElementTable& elements, data::HouseDatFile houseDat,
                          data::HouseTypeTable houseTypes);

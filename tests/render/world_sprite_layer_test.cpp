@@ -293,7 +293,7 @@ TEST_CASE("global sprite slots run through the trees, houses and units archives"
     const std::vector<kr::data::RxxSprite> units{kr::data::RxxSprite{}, sprite(2, 11)};
     const std::array<std::span<const kr::data::RxxSprite>, kr::render::kWorldArchiveCount> archives{
         trees, houses, units};
-    CHECK(kr::render::spriteArchiveBases(archives) == std::vector<std::uint32_t>{0, 2, 5});
+    CHECK(kr::render::spriteArchiveBases(archives) == std::vector<std::uint32_t>{0, 2, 5, 7});
 
     // The atlas is indexed by global slot: base + 0-based index in the archive.
     const auto layout = kr::render::packSprites(archives, 64);
@@ -306,7 +306,7 @@ TEST_CASE("global sprite slots run through the trees, houses and units archives"
 
     const std::array<std::span<const kr::data::RxxSprite>, kr::render::kWorldArchiveCount> noHouses{
         trees, {}, units};
-    CHECK(kr::render::spriteArchiveBases(noHouses) == std::vector<std::uint32_t>{0, 2, 2});
+    CHECK(kr::render::spriteArchiveBases(noHouses) == std::vector<std::uint32_t>{0, 2, 2, 4});
 }
 
 TEST_CASE("houses without a record, of unknown types or outside the clip are skipped", "[render]") {

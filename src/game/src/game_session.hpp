@@ -1,5 +1,6 @@
 #pragma once
 
+#include "build_cursor.hpp"
 #include "map_view.hpp"
 
 #include <kr/data/color.hpp>
@@ -69,9 +70,11 @@ namespace kr::game {
 
         // Draws the world into `map` of the framebuffer, with `hover` highlighted and the flag of
         // `selectedGroup` (empty: none) in its selection colour. Sets the GL viewport to the map rect, so
-        // whatever is drawn after it (the UI) must set its own.
+        // whatever is drawn after it (the UI) must set its own. `marks` is the build cursor: GUI sprites on
+        // top of the world sprites, wire quads on top of those.
         void draw(const MapRect& map, const render::TerrainCamera& camera,
-                  const std::optional<render::TerrainPick>& hover, sim::EntityId<sim::Group> selectedGroup);
+                  const std::optional<render::TerrainPick>& hover, sim::EntityId<sim::Group> selectedGroup,
+                  std::span<const CursorMark> marks);
 
         // The unit nearest to the viewer at `point` in the last drawn frame (dying units and animals
         // skipped), or the empty id: the hit-test of the player's clicks.
@@ -90,8 +93,9 @@ namespace kr::game {
         // Feeds the world to the evaluator; once everything is decided, logs the result and sets m_verdict.
         void observeExpectations();
 
+        void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
-                              sim::EntityId<sim::Group> selectedGroup);
+                              sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks);
 
         bool m_smoothUnits;
         FixedStepLoop m_loop;
@@ -113,6 +117,8 @@ namespace kr::game {
         data::UnitDatFile m_unitDat;
         render::TerrainRenderer m_terrainRenderer;
         std::optional<render::WorldSpriteLayer> m_sprites; // empty: object, house and unit files missing
+        std::vector<render::SpriteInstance> m_markSprites; // cursor marks, reused every frame
+        std::vector<sim::TilePos> m_quadTiles;             // cyan wire quads, reused every frame
         WorldDrawList m_drawList;                          // reused every frame
         std::vector<std::int32_t> m_frameSprites;          // frame index -> m_drawList.sprites, see unitAt
         std::vector<data::Rgb8> m_playerColors;

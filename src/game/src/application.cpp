@@ -206,6 +206,8 @@ namespace kr::game {
             data::HouseDatFile houseDat;
             // Unit and group flag sprites; empty = units are not drawn.
             std::vector<data::RxxSprite> units;
+            // GUI.rxx for the marks that lie on the world; empty = they are not drawn.
+            std::vector<data::RxxSprite> gui;
         };
 
         // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
@@ -247,6 +249,18 @@ namespace kr::game {
                 return;
             }
             assets.units = std::move(units.file.sprites);
+        }
+
+        // GUI.rxx again for the world layer (cursor marks); the UI parses its own copy. Optional.
+        void loadGuiSprites(const std::filesystem::path& kamDir, StartupAssets& assets) {
+            const std::filesystem::path path = kamDir / "data" / "Sprites" / "GUI.rxx";
+            auto gui = data::readRxx(path, data::RxxLayout::Standard);
+            if (!gui.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; cursor marks are not drawn\n",
+                             path.string().c_str(), std::string(data::toString(gui.error)).c_str());
+                return;
+            }
+            assets.gui = std::move(gui.file.sprites);
         }
 
         // Decides what a result of reading one of our own data files means. An absent file only warns (the
@@ -342,10 +356,12 @@ namespace kr::game {
                                  .trees = {},
                                  .houses = {},
                                  .houseDat = {},
-                                 .units = {}};
+                                 .units = {},
+                                 .gui = {}};
             loadMapObjectAssets(kamDir, assets);
             loadHouseAssets(kamDir, assets);
             loadUnitSprites(kamDir, assets);
+            loadGuiSprites(kamDir, assets);
             if (!loadOptionalGameData(options, assets, error)) {
                 return std::nullopt;
             }
@@ -360,18 +376,18 @@ namespace kr::game {
                 return std::nullopt;
             }
             const std::array<std::span<const data::RxxSprite>, render::kWorldArchiveCount> archives{
-                assets.trees, assets.houses, assets.units};
+                assets.trees, assets.houses, assets.units, assets.gui};
             auto sprites = render::SpriteRenderer::create(archives);
             if (!sprites.ok()) {
                 std::fprintf(stderr, "warning: %s; map objects, houses and units are not drawn\n",
                              sprites.error.c_str());
                 return std::nullopt;
             }
-            return render::WorldSpriteLayer(std::move(*sprites.renderer),
-                                            {render::spriteGeometry(assets.trees),
-                                             render::spriteGeometry(assets.houses),
-                                             render::spriteGeometry(assets.units)},
-                                            assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes);
+            return render::WorldSpriteLayer(
+                std::move(*sprites.renderer),
+                {render::spriteGeometry(assets.trees), render::spriteGeometry(assets.houses),
+                 render::spriteGeometry(assets.units), render::spriteGeometry(assets.gui)},
+                assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes);
         }
 
         // player_colors.json's colours, for a world without a mission to set them; black past its list.
@@ -620,10 +636,18 @@ namespace kr::game {
                 glClear(GL_COLOR_BUFFER_BIT);
                 if (size.width > 0 && size.height > 0) {
                     // The hover highlight is an editor aid; the original has none.
+                    // The build cursor under the mouse, from the tile the build click uses.
+                    std::vector<CursorMark> marks;
+                    if (m_input.buildOpen() && m_input.hover()) {
+                        const sim::TilePos tile{m_input.hover()->tileX, m_input.hover()->tileY};
+                        marks = cursorOverlay(m_session.world(), m_input.localHand(), m_input.buildMode(),
+                                              m_input.buildHouse(), tile, m_input.dragErase());
+                    }
                     m_session.draw(m_map, m_input.camera().terrainCamera(),
                                    m_options.terrainEditor ? m_input.hover() : std::nullopt,
                                    m_input.selection() ? m_input.selection()->group
-                                                       : sim::EntityId<sim::Group>{});
+                                                       : sim::EntityId<sim::Group>{},
+                                   marks);
                     // After the world, with its own whole-window viewport.
                     if (m_ui) {
                         m_ui->draw({size.width, size.height}, m_input.march().image());
