@@ -37,6 +37,10 @@ namespace kr::game {
         }
         m_army = ui::ArmyPanel(m_tree, m_texts); // above the background, so created after it
         m_house = ui::HousePanel(m_tree);
+        m_build = ui::BuildPanel(m_tree);
+        m_back = m_tree.addButton(tabBox(kBuildTab, 0), m_tree.gui(kBackButtonSprite));
+        m_tree.control(m_back).hint = m_texts.text(kBackHintText);
+        m_tree.control(m_back).visible = false;
         relayout(0);
     }
 
@@ -55,6 +59,22 @@ namespace kr::game {
         }
         m_army.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_house.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
+        m_build.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
+        m_tree.control(m_back).box = tabBox(kBuildTab, windowHeight);
+    }
+
+    void PanelUi::showBuild(const ui::BuildPanelModel* model) {
+        const bool open = model != nullptr;
+        if (open) {
+            m_group.reset();
+            m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
+            m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
+        }
+        m_build.apply(m_tree, m_texts, model);
+        m_tree.control(m_back).visible = open;
+        for (const ui::ControlId id : m_tabs) {
+            m_tree.control(id).visible = !open;
+        }
     }
 
     void PanelUi::showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds) {
@@ -109,8 +129,13 @@ namespace kr::game {
         result.captured = update.captured || (input.pointerInside() && input.pointer().x < kPanelWidth);
         for (const ui::UiClick& click : update.clicks) {
             result.tabClicked = result.tabClicked || std::ranges::find(m_tabs, click.control) != m_tabs.end();
+            result.buildTabClicked = result.buildTabClicked || click.control == tab(kBuildTab);
+            result.backClicked = result.backClicked || click.control == m_back;
             if (const auto action = m_army.actionOf(click)) {
                 result.army.push_back(*action);
+            }
+            if (const auto action = m_build.actionOf(click)) {
+                result.build.push_back(*action);
             }
         }
         if (armyKeys && m_group) {

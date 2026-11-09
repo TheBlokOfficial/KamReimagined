@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <utility>
 #include <variant>
 
 namespace kr::game {
@@ -106,10 +107,15 @@ namespace kr::game {
         // The page shows the selection as it is this frame, and its buttons are enabled before the mouse is
         // tested against them. With the editor there is no selection.
         showSelection(*panel, session, seconds);
+        showBuild(*panel, session);
         const PanelUpdate update = panel->update(input, !m_march.active());
         if (update.tabClicked) {
             m_selection.reset();
             m_house = {};
+        }
+        if (updateBuild(input, update)) {
+            showSelection(*panel, session, 0.0F);
+            showBuild(*panel, session); // the page drawn this frame shows the new state
         }
         if (m_selection) {
             for (const ui::ArmyAction& action : update.army) {
@@ -148,6 +154,77 @@ namespace kr::game {
         panel.showHouse(houseModel ? &*houseModel : nullptr);
     }
 
+    void GameInput::showBuild(PanelUi& panel, const GameSession& session) {
+        if (!m_buildOpen) {
+            panel.showBuild(nullptr);
+            return;
+        }
+        const sim::World& world = session.world();
+        m_buildModel.mode = m_buildMode;
+        m_buildModel.house = m_buildHouse;
+        m_buildModel.entries.clear();
+        for (const BuildHouse& house : m_options.buildMenu) {
+            m_buildModel.entries.push_back({.type = house.type,
+                                            .name = panel.texts().text(house.scriptId),
+                                            .icon = house.icon,
+                                            .available = world.houseUnlocked(m_options.localHand, house.type),
+                                            .woodCost = house.woodCost,
+                                            .stoneCost = house.stoneCost});
+        }
+        panel.showBuild(&m_buildModel);
+    }
+
+    void GameInput::openBuild(ui::BuildMode mode) noexcept {
+        if (!m_buildOpen) {
+            m_selection.reset();
+            m_house = {};
+        }
+        m_buildOpen = true;
+        m_buildMode = mode;
+    }
+
+    void GameInput::leaveBuild() noexcept {
+        m_buildOpen = false;
+        m_buildMode = ui::BuildMode::None;
+    }
+
+    bool GameInput::updateBuild(const platform::Input& input, const PanelUpdate& update) {
+        const bool before = m_buildOpen;
+        const ui::BuildMode modeBefore = m_buildMode;
+        const std::uint8_t houseBefore = m_buildHouse;
+        // Right click leaves too and is not consumed: the normal order follows in updateMarch.
+        if (m_buildOpen && (update.backClicked || input.wasPressed(platform::Key::Escape) ||
+                            input.wasPressed(platform::MouseButton::Right))) {
+            leaveBuild();
+        } else if (update.buildTabClicked) {
+            openBuild(ui::BuildMode::Road);
+        }
+        if (!m_options.terrainEditor) {
+            constexpr std::pair<platform::Key, ui::BuildMode> kHotkeys[] = {
+                {platform::Key::Q, ui::BuildMode::Road},
+                {platform::Key::W, ui::BuildMode::Field},
+                {platform::Key::E, ui::BuildMode::Wine},
+                {platform::Key::R, ui::BuildMode::Erase}};
+            for (const auto& [key, mode] : kHotkeys) {
+                if (input.wasPressed(key)) {
+                    openBuild(mode);
+                }
+            }
+        }
+        if (m_buildOpen) {
+            for (const ui::BuildAction& action : update.build) {
+                if (action.mode != ui::BuildMode::House) {
+                    m_buildMode = action.mode;
+                } else if (action.entry < m_buildModel.entries.size() &&
+                           m_buildModel.entries[action.entry].available) {
+                    m_buildMode = ui::BuildMode::House;
+                    m_buildHouse = m_buildModel.entries[action.entry].type;
+                }
+            }
+        }
+        return before != m_buildOpen || modeBefore != m_buildMode || houseBefore != m_buildHouse;
+    }
+
     void GameInput::updateWorld(const platform::Input& input, const sim::TerrainView& terrain,
                                 const MapRect& map, bool mouseCaptured, GameSession& session) {
         m_hover = mouseCaptured ? std::nullopt : pickUnderPointer(input.pointer(), terrain, map);
@@ -159,7 +236,8 @@ namespace kr::game {
             return; // selection is off with the editor (ADR-0010 pkt 5)
         }
         validateSelection(session.world());
-        if (!mouseCaptured) {
+        // A build mode takes the left click before selection (M1); G2-16 places plans with it here.
+        if (!mouseCaptured && !m_buildOpen) {
             updateSelection(input, map, session);
         }
         // Also under capture: a choice started in the map ends wherever the button is released.

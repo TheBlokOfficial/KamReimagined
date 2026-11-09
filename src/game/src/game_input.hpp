@@ -13,20 +13,33 @@
 #include <kr/render/terrain_picking.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/terrain.hpp>
+#include <kr/ui/build_panel.hpp>
 
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace kr::game {
 
     class PanelUi;
+    struct PanelUpdate;
 
     // The player's input for one frame, in a fixed order (ADR-0010 point 5): the UI first, so it can take the
     // mouse; then the world (hover, and later selection and orders), which only sees the mouse when the UI
     // did not take it; then the camera. Window-free: the caller passes the polled Input.
     class GameInput {
     public:
+        // One house button of the build page (the build menu's order): what the model needs besides the name
+        // text, which is the type's scriptId, and whether the sim lets the hand build it.
+        struct BuildHouse {
+            std::uint8_t type = 0;
+            std::uint8_t scriptId = 0;
+            std::int32_t icon = 0;
+            std::uint8_t woodCost = 0;
+            std::uint8_t stoneCost = 0;
+        };
+
         struct Options {
             // The hand whose units the player commands (ADR-0010 point 5); ordering needs it from U6a on.
             std::uint8_t localHand = 0;
@@ -34,6 +47,8 @@ namespace kr::game {
             bool terrainEditor = false;
             // Names and icons of the wares the house page shows.
             data::WareTable wares;
+            // The houses of the build page, in grid order.
+            std::vector<BuildHouse> buildMenu;
         };
 
         GameInput(const sim::TerrainView& terrain, const MapRect& map, const Options& options);
@@ -94,6 +109,11 @@ namespace kr::game {
         // The pointer is over an enemy the selected group can attack and nothing holds the mouse: the Attack
         // cursor.
         [[nodiscard]] bool overEnemy() const noexcept { return m_overEnemy; }
+        // The build tab is open (economy-g2-build-ui.md B9) and what it has selected. While it is open the
+        // left click in the map is swallowed; placing plans with it is G2-16's.
+        [[nodiscard]] bool buildOpen() const noexcept { return m_buildOpen; }
+        [[nodiscard]] ui::BuildMode buildMode() const noexcept { return m_buildMode; }
+        [[nodiscard]] std::uint8_t buildHouse() const noexcept { return m_buildHouse; }
         [[nodiscard]] GroupMarch& march() noexcept { return m_march; }
         [[nodiscard]] const GroupMarch& march() const noexcept { return m_march; }
 
@@ -105,6 +125,14 @@ namespace kr::game {
                                     GameSession& session);
         // Shows the selection, if it still holds, on the group page; `seconds` turns the flag.
         void showSelection(PanelUi& panel, const GameSession& session, float seconds);
+        // Fills the build page's model for this frame (locked houses re-evaluated) and shows it, or hides the
+        // page while the tab is closed.
+        void showBuild(PanelUi& panel, const GameSession& session);
+        // Opens the tab with `mode` selected; the selection pages give way to it.
+        void openBuild(ui::BuildMode mode) noexcept;
+        void leaveBuild() noexcept;
+        // Hotkeys, the Back button, Esc, right click and page clicks; true when the state changed.
+        [[nodiscard]] bool updateBuild(const platform::Input& input, const PanelUpdate& update);
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, GameSession& session);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
@@ -133,6 +161,10 @@ namespace kr::game {
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
         sim::EntityId<sim::House> m_house;
+        bool m_buildOpen = false;
+        ui::BuildMode m_buildMode = ui::BuildMode::None;
+        std::uint8_t m_buildHouse = 0;
+        ui::BuildPanelModel m_buildModel;
         bool m_overOwnUnit = false;
         bool m_overOwnHouse = false;
         bool m_overEnemy = false;

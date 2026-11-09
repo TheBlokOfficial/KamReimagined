@@ -147,6 +147,27 @@ namespace kr::game {
             std::int64_t m_refreshStartNs = 0;
         };
 
+        // The build page's houses in grid order; the cost is the type's own or its houses.dat record's (the
+        // load already checked that one of them exists).
+        std::vector<GameInput::BuildHouse> buildMenuHouses(const SimData& sim) {
+            std::vector<GameInput::BuildHouse> houses;
+            for (const std::uint8_t id : sim.buildMenu.houses) {
+                const data::HouseTypeDefinition& type = sim.houseTypes.types[id];
+                data::HouseBuildCost cost;
+                if (type.cost) {
+                    cost = *type.cost;
+                } else if (const auto& record = sim.houseDat.records[type.scriptId]) {
+                    cost = {record->woodCost, record->stoneCost};
+                }
+                houses.push_back({.type = id,
+                                  .scriptId = type.scriptId,
+                                  .icon = type.guiIcon,
+                                  .woodCost = cost.wood,
+                                  .stoneCost = cost.stone});
+            }
+            return houses;
+        }
+
         // The editor's mode only shows with --terrain-editor; the hovered tile always does.
         std::string editStatus(const GameInput& input, const sim::TerrainView& terrain) {
             const std::optional<render::TerrainPick>& hover = input.hover();
@@ -489,7 +510,8 @@ namespace kr::game {
                     previousNs = nowNs;
 
                     const platform::Input& input = m_window.input();
-                    if (input.wasPressed(platform::Key::Escape)) {
+                    // Esc leaves an open build tab instead (GameInput::updateBuild).
+                    if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen()) {
                         m_window.requestClose();
                     }
                     // Edge panning follows the OS pointer on the screen, which input.pointer() does not
@@ -868,6 +890,7 @@ namespace kr::game {
         render::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(start->look);
         data::UnitDatFile unitDat = std::move(assets->sim.unitDat);
         data::WareTable wares = std::move(assets->sim.wares);
+        const auto buildMenu = buildMenuHouses(assets->sim);
         assets.reset(); // the tileset, the trees and the houses now live on the GPU
         GameSession session(std::move(*terrainRenderer.renderer), std::move(sprites), options,
                             std::move(world), std::move(look), std::move(unitDat));
@@ -878,8 +901,10 @@ namespace kr::game {
             session.setScenario(std::move(scenario->orders), std::move(scenario->ids),
                                 std::move(scenario->expect), std::move(scenario->knownBug));
         }
-        const GameInput::Options inputOptions{
-            .localHand = localHand, .terrainEditor = options.terrainEditor, .wares = std::move(wares)};
+        const GameInput::Options inputOptions{.localHand = localHand,
+                                              .terrainEditor = options.terrainEditor,
+                                              .wares = std::move(wares),
+                                              .buildMenu = buildMenu};
         Application application(std::move(*created.window), options, std::move(session), std::move(ui),
                                 inputOptions, description);
         return application.run();
