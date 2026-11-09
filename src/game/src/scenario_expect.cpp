@@ -3,6 +3,8 @@
 #include <kr/sim/placement.hpp>
 
 #include <algorithm>
+#include <array>
+#include <span>
 #include <string>
 #include <utility>
 #include <variant>
@@ -350,11 +352,126 @@ namespace kr::game {
             return out;
         }
 
+        // The data enums list the same values in the same order as the sim ones, so a cast maps them.
+        static_assert(static_cast<int>(sim::TileOverlay::Road) ==
+                      static_cast<int>(data::ScenarioOverlay::Road));
+        static_assert(static_cast<int>(sim::TileLock::FieldWork) ==
+                      static_cast<int>(data::ScenarioLock::FieldWork));
+        static_assert(static_cast<int>(sim::FieldKind::Wine) + 1 ==
+                      static_cast<int>(data::ScenarioField::Wine));
+        static_assert(static_cast<int>(sim::BuildState::Done) + 1 ==
+                      static_cast<int>(data::ScenarioHouseState::Done));
+        static_assert(static_cast<int>(sim::PlanKind::Wine) + 1 ==
+                      static_cast<int>(data::ScenarioPlan::Wine));
+
+        constexpr std::array<const char*, 6> kOverlayNames{"none", "dig1", "dig2", "dig3", "dig4", "road"};
+        constexpr std::array<const char*, 6> kLockNames{"none",   "house",    "fenced",
+                                                        "digged", "roadWork", "fieldWork"};
+        constexpr std::array<const char*, 3> kFieldNames{"none", "corn", "wine"};
+        constexpr std::array<const char*, 5> kHouseStateNames{"none", "fenced", "wood", "stone", "done"};
+        constexpr std::array<const char*, 5> kPlanNames{"none", "house", "road", "corn", "wine"};
+
+        std::string checkTile(const sim::World& world, const data::ScenarioTileExpect& want) {
+            std::string out;
+            const sim::TilePos tile{want.tile.x, want.tile.y};
+            const std::string subject = "tile " + tileText(tile) + " ";
+            const sim::Terrain& terrain = world.terrain();
+            if (!terrain.containsTile(tile.x, tile.y)) {
+                return subject + "is not on the map";
+            }
+            const auto differs = [&](const char* what, const char* held, const char* expected) {
+                add(out, subject + what + " = " + held + ", expected " + expected);
+            };
+            if (want.overlay) {
+                const auto held = static_cast<std::size_t>(terrain.overlayAt(tile.x, tile.y));
+                if (held != static_cast<std::size_t>(*want.overlay)) {
+                    differs("overlay", kOverlayNames[held],
+                            kOverlayNames[static_cast<std::size_t>(*want.overlay)]);
+                }
+            }
+            if (want.lock) {
+                const auto held = static_cast<std::size_t>(terrain.lockAt(tile.x, tile.y));
+                if (held != static_cast<std::size_t>(*want.lock)) {
+                    differs("lock", kLockNames[held], kLockNames[static_cast<std::size_t>(*want.lock)]);
+                }
+            }
+            const std::optional<sim::FieldEntry> field = world.fieldAt(tile);
+            if (want.field) {
+                const std::size_t held = field ? static_cast<std::size_t>(field->kind) + 1 : 0;
+                if (held != static_cast<std::size_t>(*want.field)) {
+                    differs("field", kFieldNames[held], kFieldNames[static_cast<std::size_t>(*want.field)]);
+                }
+            }
+            if (want.fieldStage) {
+                if (!field) {
+                    add(out, subject + "has no field, fieldStage unknown");
+                } else if (field->stage != *want.fieldStage) {
+                    add(out, subject + "fieldStage = " + std::to_string(field->stage) + ", expected " +
+                                 std::to_string(*want.fieldStage));
+                }
+            }
+            if (want.object) {
+                const std::uint8_t held = terrain.objectAt(tile.x, tile.y);
+                if (held != *want.object) {
+                    add(out, subject + "object = " + std::to_string(held) + ", expected " +
+                                 std::to_string(*want.object));
+                }
+            }
+            if (want.plan) {
+                const std::span<const sim::PlanOnTile> plans = world.plansAt(tile);
+                const auto wanted = static_cast<std::size_t>(*want.plan);
+                const bool holds = wanted == 0 ? plans.empty()
+                                               : std::ranges::any_of(plans, [&](const sim::PlanOnTile& plan) {
+                                                     return static_cast<std::size_t>(plan.kind) + 1 == wanted;
+                                                 });
+                if (!holds) {
+                    add(out,
+                        subject + "plan: expected " + kPlanNames[wanted] + ", the tile has " +
+                            (plans.empty() ? "none"
+                                           : kPlanNames[static_cast<std::size_t>(plans.front().kind) + 1]));
+                }
+            }
+            const sim::EntityId<sim::House> houseId = world.houseAt(tile);
+            const sim::House* house = world.houses().get(houseId);
+            if (want.houseState) {
+                const std::size_t held =
+                    house != nullptr ? static_cast<std::size_t>(house->buildState) + 1 : 0;
+                if (held != static_cast<std::size_t>(*want.houseState)) {
+                    differs("houseState", kHouseStateNames[held],
+                            kHouseStateNames[static_cast<std::size_t>(*want.houseState)]);
+                }
+            }
+            const auto bound = [&](const char* what, std::int32_t held,
+                                   const std::optional<std::int32_t>& min,
+                                   const std::optional<std::int32_t>& max) {
+                if (min && held < *min) {
+                    add(out, subject + what + " = " + std::to_string(held) + ", expected at least " +
+                                 std::to_string(*min));
+                }
+                if (max && held > *max) {
+                    add(out, subject + what + " = " + std::to_string(held) + ", expected at most " +
+                                 std::to_string(*max));
+                }
+            };
+            if (want.progressMin || want.progressMax || want.healthMin || want.healthMax) {
+                if (house == nullptr) {
+                    add(out, subject + "has no house, progress and health unknown");
+                } else {
+                    bound("progress", house->progress, want.progressMin, want.progressMax);
+                    bound("health", world.houseHealth(houseId), want.healthMin, want.healthMax);
+                }
+            }
+            return out;
+        }
+
         // The failures of one entry at the world's current tick, empty when it holds.
         std::string check(const sim::World& world, const ScenarioIds& ids, const data::ScenarioExpect& entry,
                           const ScenarioTrack& track) {
             if (entry.subject == data::ScenarioSubjectKind::Area) {
                 return checkArea(world, entry.area); // named by its rectangle, not an id
+            }
+            if (entry.subject == data::ScenarioSubjectKind::Tile) {
+                return checkTile(world, entry.tile); // named by its position, not an id
             }
             const auto found = ids.find(entry.id);
             if (found == ids.end()) {
@@ -377,6 +494,7 @@ namespace kr::game {
                 }
                 break;
             case data::ScenarioSubjectKind::Area:
+            case data::ScenarioSubjectKind::Tile:
                 break; // handled above
             }
             return "scenario id '" + entry.id + "' is not of the kind the entry names";

@@ -194,13 +194,39 @@ namespace kr::data {
         std::optional<std::uint32_t> saplingsMax;
     };
 
+    // The names of the tile conditions' values; `game` maps them to the sim enums (data does not see sim).
+    enum class ScenarioOverlay : std::uint8_t { None, Dig1, Dig2, Dig3, Dig4, Road };
+    enum class ScenarioLock : std::uint8_t { None, House, Fenced, Digged, RoadWork, FieldWork };
+    enum class ScenarioField : std::uint8_t { None, Corn, Wine };
+    enum class ScenarioHouseState : std::uint8_t { None, Fenced, Wood, Stone, Done };
+    enum class ScenarioPlan : std::uint8_t { None, House, Road, Corn, Wine };
+
+    // The state of one tile. houseState and the progress and health bounds read the house covering the tile
+    // (none, or a failure for the bounds, when no house stands there); fieldStage fails without a field;
+    // plan: Plan::None means no plan of any kind, another value that a plan of that kind is on the tile.
+    // Min <= Max for each pair.
+    struct ScenarioTileExpect {
+        ScenarioPoint tile;
+        std::optional<ScenarioOverlay> overlay;
+        std::optional<ScenarioLock> lock;
+        std::optional<ScenarioField> field;
+        std::optional<std::uint8_t> fieldStage;
+        std::optional<std::uint8_t> object;
+        std::optional<ScenarioHouseState> houseState;
+        std::optional<std::int32_t> progressMin;
+        std::optional<std::int32_t> progressMax;
+        std::optional<std::int32_t> healthMin;
+        std::optional<std::int32_t> healthMax;
+        std::optional<ScenarioPlan> plan;
+    };
+
     enum class ScenarioTimeKind : std::uint8_t {
         At,    // the condition holds at tick `tick`
         By,    // it holds at some tick <= `tick` (a deadline)
         During // it holds at every tick of [tick, lastTick]
     };
 
-    enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House, Area };
+    enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House, Area, Tile };
 
     // One `expect` entry; only the conditions of its subject kind are meaningful.
     struct ScenarioExpect {
@@ -208,11 +234,12 @@ namespace kr::data {
         std::uint32_t tick = 0;
         std::uint32_t lastTick = 0; // During: end of the interval, tick <= lastTick; otherwise equal to tick
         ScenarioSubjectKind subject = ScenarioSubjectKind::Group;
-        std::string id; // of a group, unit or house, matching `subject`; empty for an area
+        std::string id; // of a group, unit or house, matching `subject`; empty for an area or a tile
         ScenarioGroupExpect group;
         ScenarioUnitExpect unit;
         ScenarioHouseExpect house;
         ScenarioAreaExpect area;
+        ScenarioTileExpect tile;
     };
 
     // Overrides for the checks every scenario passes (E8); the defaults belong to the evaluator.

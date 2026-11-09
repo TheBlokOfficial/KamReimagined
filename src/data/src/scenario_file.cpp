@@ -153,6 +153,21 @@ namespace kr::data {
             }
             bool optionalBool(const JsonValue& object, std::string_view key, const std::string& path,
                               std::optional<bool>& out);
+            // A string naming one of `names`; its index is the enum value, so the names follow the enum.
+            template <typename Enum, std::size_t N>
+            bool optionalName(const JsonValue& object, std::string_view key, const std::string& path,
+                              const std::array<std::string_view, N>& names, std::optional<Enum>& out) {
+                const JsonValue value = object.find(key);
+                if (!value.valid()) {
+                    return true;
+                }
+                Enum chosen{};
+                if (!readName(value, memberPath(path, key), names, chosen, m_error)) {
+                    return false;
+                }
+                out = chosen;
+                return true;
+            }
             bool rect(const JsonValue& value, const std::string& path, ScenarioRect& out);
             bool wareCounts(const JsonValue& value, const std::string& path, std::uint16_t lowest,
                             std::vector<ScenarioWareCount>& out);
@@ -686,7 +701,8 @@ namespace kr::data {
         }
 
         bool Parser::readExpect(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 4> kSubjectKeys{"group", "unit", "house", "area"};
+            static constexpr std::array<std::string_view, 5> kSubjectKeys{"group", "unit", "house", "area",
+                                                                          "tile"};
             // The conditions of each subject kind; every other condition key is an error for it.
             static constexpr std::array<std::string_view, 9> kGroupConditions{
                 "alive",  "aliveMin", "aliveMax",   "orderDone",     "onSlots",
@@ -698,11 +714,26 @@ namespace kr::data {
                 "outputMin", "outputMax", "inputMin",      "inputMax"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
-            static constexpr std::array<std::string_view, 23> kAllConditions{
-                "alive",     "aliveMin",      "aliveMax",       "orderDone",   "onSlots",     "inside",
-                "distance",  "movedSince",    "projectilesMin", "onTile",      "insideHouse", "destroyed",
-                "exhausted", "damageAtLeast", "damageAtMost",   "outputMin",   "outputMax",   "inputMin",
-                "inputMax",  "treesMin",      "treesMax",       "saplingsMin", "saplingsMax"};
+            static constexpr std::array<std::string_view, 11> kTileConditions{
+                "overlay",     "lock",        "field",     "fieldStage", "object", "houseState",
+                "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
+            static constexpr std::array<std::string_view, 34> kAllConditions{
+                "alive",       "aliveMin",      "aliveMax",       "orderDone",   "onSlots",     "inside",
+                "distance",    "movedSince",    "projectilesMin", "onTile",      "insideHouse", "destroyed",
+                "exhausted",   "damageAtLeast", "damageAtMost",   "outputMin",   "outputMax",   "inputMin",
+                "inputMax",    "treesMin",      "treesMax",       "saplingsMin", "saplingsMax", "overlay",
+                "lock",        "field",         "fieldStage",     "object",      "houseState",  "progressMin",
+                "progressMax", "healthMin",     "healthMax",      "plan"};
+            // The names of the tile values, indexed by the enum value.
+            static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
+                                                                           "dig3", "dig4", "road"};
+            static constexpr std::array<std::string_view, 6> kLockNames{"none",   "house",    "fenced",
+                                                                        "digged", "roadWork", "fieldWork"};
+            static constexpr std::array<std::string_view, 3> kFieldNames{"none", "corn", "wine"};
+            static constexpr std::array<std::string_view, 5> kHouseStateNames{"none", "fenced", "wood",
+                                                                              "stone", "done"};
+            static constexpr std::array<std::string_view, 5> kPlanNames{"none", "house", "road", "corn",
+                                                                        "wine"};
 
             if (!isObject(value, path) || !keys(value, path, {"at",
                                                               "by",
@@ -733,7 +764,19 @@ namespace kr::data {
                                                               "treesMin",
                                                               "treesMax",
                                                               "saplingsMin",
-                                                              "saplingsMax"})) {
+                                                              "saplingsMax",
+                                                              "tile",
+                                                              "overlay",
+                                                              "lock",
+                                                              "field",
+                                                              "fieldStage",
+                                                              "object",
+                                                              "houseState",
+                                                              "progressMin",
+                                                              "progressMax",
+                                                              "healthMin",
+                                                              "healthMax",
+                                                              "plan"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -750,6 +793,11 @@ namespace kr::data {
                 if (!rect(idValue, idPath, entry.area.rect)) {
                     return false;
                 }
+            } else if (entry.subject == ScenarioSubjectKind::Tile) {
+                // A tile is named by its position; whether it lies on the map is checked with the entry.
+                if (!point(idValue, idPath, entry.tile.tile)) {
+                    return false;
+                }
             } else {
                 std::string_view id;
                 if (!readString(idValue, idPath, id, m_error)) {
@@ -764,11 +812,10 @@ namespace kr::data {
                 }
             }
 
-            const std::span<const std::string_view> allowed =
-                subject == 0   ? std::span<const std::string_view>(kGroupConditions)
-                : subject == 1 ? std::span<const std::string_view>(kUnitConditions)
-                : subject == 2 ? std::span<const std::string_view>(kHouseConditions)
-                               : std::span<const std::string_view>(kAreaConditions);
+            // Indexed like kSubjectKeys.
+            const std::array<std::span<const std::string_view>, 5> conditionsOf{
+                kGroupConditions, kUnitConditions, kHouseConditions, kAreaConditions, kTileConditions};
+            const std::span<const std::string_view> allowed = conditionsOf[subject];
             std::size_t conditions = 0;
             for (const std::string_view key : kAllConditions) {
                 const JsonValue condition = value.find(key);
@@ -777,7 +824,8 @@ namespace kr::data {
                 }
                 if (std::ranges::find(allowed, key) == allowed.end()) {
                     return fail(condition, memberPath(path, key),
-                                std::string("is not a condition of ") + (subject == 3 ? "an " : "a ") +
+                                std::string("is not a condition of ") +
+                                    (entry.subject == ScenarioSubjectKind::Area ? "an " : "a ") +
                                     std::string(subjectKey));
                 }
                 ++conditions;
@@ -872,6 +920,31 @@ namespace kr::data {
                 if (ok && a.saplingsMin && a.saplingsMax && *a.saplingsMin > *a.saplingsMax) {
                     return fail(value.find("saplingsMin"), memberPath(path, "saplingsMin"),
                                 "must not exceed saplingsMax");
+                }
+                break;
+            }
+            case ScenarioSubjectKind::Tile: {
+                ScenarioTileExpect& t = entry.tile;
+                constexpr std::int32_t kMaxInt = std::numeric_limits<std::int32_t>::max();
+                ok = optionalName(value, "overlay", path, kOverlayNames, t.overlay) &&
+                     optionalName(value, "lock", path, kLockNames, t.lock) &&
+                     optionalName(value, "field", path, kFieldNames, t.field) &&
+                     optionalInteger(value, "fieldStage", path, t.fieldStage, std::uint8_t{0},
+                                     std::uint8_t{255}) &&
+                     optionalInteger(value, "object", path, t.object, std::uint8_t{0}, std::uint8_t{255}) &&
+                     optionalName(value, "houseState", path, kHouseStateNames, t.houseState) &&
+                     optionalInteger(value, "progressMin", path, t.progressMin, std::int32_t{0}, kMaxInt) &&
+                     optionalInteger(value, "progressMax", path, t.progressMax, std::int32_t{0}, kMaxInt) &&
+                     optionalInteger(value, "healthMin", path, t.healthMin, std::int32_t{0}, kMaxInt) &&
+                     optionalInteger(value, "healthMax", path, t.healthMax, std::int32_t{0}, kMaxInt) &&
+                     optionalName(value, "plan", path, kPlanNames, t.plan);
+                if (ok && t.progressMin && t.progressMax && *t.progressMin > *t.progressMax) {
+                    return fail(value.find("progressMin"), memberPath(path, "progressMin"),
+                                "must not exceed progressMax");
+                }
+                if (ok && t.healthMin && t.healthMax && *t.healthMin > *t.healthMax) {
+                    return fail(value.find("healthMin"), memberPath(path, "healthMin"),
+                                "must not exceed healthMax");
                 }
                 break;
             }
