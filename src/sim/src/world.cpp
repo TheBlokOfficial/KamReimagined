@@ -981,13 +981,17 @@ namespace kr::sim {
         if (!fieldAllowed(entry)) {
             return false;
         }
+        setField(entry);
+        return true;
+    }
+
+    void World::setField(const FieldEntry& entry) {
         const auto found = std::ranges::lower_bound(m_fields, entry.tile, {}, &FieldEntry::tile);
         if (found != m_fields.end() && found->tile == entry.tile) {
             *found = entry;
         } else {
             m_fields.insert(found, entry);
         }
-        return true;
     }
 
     bool World::assignWorker(EntityId<Unit> unitId, EntityId<House> houseId) {

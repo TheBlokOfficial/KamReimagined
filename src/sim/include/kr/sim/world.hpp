@@ -508,6 +508,8 @@ namespace kr::sim {
         template <class Ar, class Self> static void visitFields(Ar& ar, Self& self);
         // insertMissionField's rules for one registry entry, the order of entries aside.
         [[nodiscard]] bool fieldAllowed(const FieldEntry& entry) const noexcept;
+        // Puts the entry into the registry, replacing one on the same tile; the caller checked it.
+        void setField(const FieldEntry& entry);
 
         void apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept;
         void apply(const AdjustVertexHeight& command, TerrainDirty& dirty) noexcept;
@@ -760,11 +762,15 @@ namespace kr::sim {
         // Stone or dry at a cycle's start (S17), no spot left, a walk that ends away from the spot or the
         // last hit ends the task.
         void updateHit(EntityId<Unit> id, Unit& unit, BuildTask& task);
-        // F1, F2, F6 (build_field.cpp): the builder on a road plan's tile closes the plan and runs the
-        // road's phases, each effect at its start and then a locked stay; the task ends after phase 8.
+        // F1, F2, F3, F6 (build_field.cpp): the builder on a road or corn plan's tile closes the plan and
+        // runs the kind's phases, each effect at its start and then a locked stay; the task ends after the
+        // last phase.
         void startFieldWork(EntityId<Unit> id, Unit& unit, BuildTask& task);
         void updateFieldWork(EntityId<Unit> id, Unit& unit, BuildTask& task);
-        // F8: a road task ending early releases the tile's RoadWork lock; the dig overlay stays.
+        void updateCornWork(Unit& unit, BuildTask& task);
+        // The tile's lock, overlay or objects changed under a field's work.
+        void refreshFieldWork(TilePos tile);
+        // F8: a field task ending early releases the tile's lock; the dig overlay stays.
         void dropFieldWork(const BuildTask& task);
         // F2, TER:3309-3339: the objects the new road on `road` removes, by their KillByRoad rule.
         void killObjectsByRoad(TilePos road);

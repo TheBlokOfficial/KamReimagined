@@ -543,6 +543,22 @@ namespace kr::sim {
     };
     // F1: a road's phases 1..8 at the tile; step 9 waits for phase 8's stay to end.
     inline constexpr std::uint8_t kRoadWorkSteps = 9;
+    // F3: a corn field's phase 1, one step per hit of phase 2's ten, phase 3, then the wait for its stay.
+    inline constexpr std::uint8_t kCornWorkSteps = 13;
+    // The last step of a field kind's work, which waits for the last phase's stay to end; 0 for a kind
+    // without work at the tile yet (wine, G2-12b).
+    [[nodiscard]] constexpr std::uint8_t fieldWorkSteps(PlanKind kind) noexcept {
+        return kind == PlanKind::Road ? kRoadWorkSteps : kind == PlanKind::Corn ? kCornWorkSteps : 0;
+    }
+    // F9: the step whose stay the hand-over of the kind's ware cuts, 0 for a kind without a ware. The ware
+    // is demanded from step 2 (phase 1 ran) to it.
+    [[nodiscard]] constexpr std::uint8_t fieldWorkWaitStep(PlanKind kind) noexcept {
+        return kind == PlanKind::Road ? 4 : 0;
+    }
+    // F5: the lock on the tile from phase 1 until the work releases it in its last phase.
+    [[nodiscard]] constexpr TileLock fieldWorkLock(PlanKind kind) noexcept {
+        return kind == PlanKind::Road ? TileLock::RoadWork : TileLock::FieldWork;
+    }
     // Work ticks per dug tile: an 11-tick swing, then three 11-tick segments with flattens (S6).
     inline constexpr std::uint8_t kDigTicks = 44;
     inline constexpr std::uint8_t kMaxDigTiles = 16; // the 4x4 plan
@@ -572,8 +588,8 @@ namespace kr::sim {
         std::uint8_t hitStage = 0; // Hit: the next stay of the hit, 0 wind-up, 1 swing, 2 stay
         // The hits repair the Done house `site` instead of building it (R2): kind House, Approach or Hit.
         bool repair = false;
-        // FieldWork: the tile, the next phase to run (1..kRoadWorkSteps, F9) and whether the road's stone
-        // is still demanded from the builder (F1: High4, one stone, from phase 1 until the hand-over).
+        // FieldWork: the tile, the next step to run (1..fieldWorkSteps(kind), F9) and whether the road's
+        // stone is still demanded from the builder (F1: High4, one stone, from phase 1 until the hand-over).
         TilePos tile{};
         std::uint8_t step = 0;
         bool wareDemand = false;
@@ -615,9 +631,10 @@ namespace kr::sim {
             ar.value(self.tile.y);
             ar.value(self.step);
             ar.value(self.wareDemand);
+            const std::uint8_t waitStep = fieldWorkWaitStep(self.kind);
             ar.check(fieldWork
-                         ? self.kind == PlanKind::Road && self.step >= 1 && self.step <= kRoadWorkSteps &&
-                               self.wareDemand == (self.step >= 2 && self.step <= 4)
+                         ? self.step >= 1 && self.step <= fieldWorkSteps(self.kind) &&
+                               self.wareDemand == (waitStep != 0 && self.step >= 2 && self.step <= waitStep)
                          : self.step == 0 && !self.wareDemand && self.tile == TilePos{});
             ar.value(self.wareInTransit);
             ar.check(!self.wareInTransit || self.wareDemand);
