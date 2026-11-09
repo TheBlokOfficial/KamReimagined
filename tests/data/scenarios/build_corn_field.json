@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "description": "A corn field planned at tile (9,11). Ticks are ours (ADR-0017), spec F3 offsets from arrival at 33: hit 6 (Dig1) at +55 = 88 and hit 8 (Dig2) at +77 = 110 match exactly; the field is registered with age 0, the overlay cleared and the lock released at +110 = 143 (the spec says about 115: ours applies phase 3 at its start, its 5 ticks are not visible on the tile). No ware is needed.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+
+  ],
+  "units": [
+    { "id": "builder", "type": "builder", "owner": 0, "at": [6, 11] }
+  ],
+  "orders": [
+    { "tick": 0, "hand": 0, "fieldPlan": { "kind": "corn", "at": [9, 11] } }
+  ],
+  "expect": [
+    { "during": [0, 32], "tile": [9, 11], "lock": "none" },
+    { "during": [1, 32], "tile": [9, 11], "plan": "corn" },
+    { "during": [33, 142], "tile": [9, 11], "lock": "fieldWork" },
+    { "during": [33, 200], "tile": [9, 11], "plan": "none" },
+    { "during": [0, 142], "tile": [9, 11], "field": "none" },
+    { "during": [0, 87], "tile": [9, 11], "overlay": "none" },
+    { "during": [88, 109], "tile": [9, 11], "overlay": "dig1" },
+    { "during": [110, 142], "tile": [9, 11], "overlay": "dig2" },
+    { "during": [143, 200], "tile": [9, 11], "overlay": "none" },
+    { "during": [143, 200], "tile": [9, 11], "field": "corn" },
+    { "during": [143, 143], "tile": [9, 11], "fieldStage": 0 },
+    { "during": [143, 200], "tile": [9, 11], "lock": "none" }
+  ]
+}
