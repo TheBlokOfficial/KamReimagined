@@ -95,10 +95,14 @@ namespace kr::game {
         void observeExpectations();
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
-        // Fills m_decals with the field plan markups of `hand` in view and draws them.
-        void drawFieldPlans(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand);
+        // Tablets with the house icon on the house plans of `hand` in view, sorted with the objects.
+        void addPlanTablets(const sim::TerrainView& terrain, const render::TileRect& visible,
+                            std::uint8_t hand);
+        // Fills m_decals with the ground decals of `hand` in view and draws them.
+        void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand);
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
-                              sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks);
+                              sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks,
+                              std::uint8_t hand);
 
         bool m_smoothUnits;
         FixedStepLoop m_loop;
@@ -119,12 +123,13 @@ namespace kr::game {
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;
         render::TerrainRenderer m_terrainRenderer;
-        std::optional<render::WorldSpriteLayer> m_sprites; // empty: object, house and unit files missing
-        std::vector<render::SpriteInstance> m_markSprites; // cursor marks, reused every frame
-        std::vector<sim::TilePos> m_quadTiles;             // cyan wire quads, reused every frame
-        std::vector<render::GroundDecal> m_decals;         // plan markups, reused every frame
-        WorldDrawList m_drawList;                          // reused every frame
-        std::vector<std::int32_t> m_frameSprites;          // frame index -> m_drawList.sprites, see unitAt
+        std::optional<render::WorldSpriteLayer> m_sprites;   // empty: object, house and unit files missing
+        std::vector<render::SpriteInstance> m_markSprites;   // cursor marks, reused every frame
+        std::vector<sim::TilePos> m_quadTiles;               // cyan wire quads, reused every frame
+        std::vector<render::SpriteInstance> m_tabletSprites; // house plan tablets, reused every frame
+        std::vector<render::GroundDecal> m_decals;           // markups and ropes, reused every frame
+        WorldDrawList m_drawList;                            // reused every frame
+        std::vector<std::int32_t> m_frameSprites;            // frame index -> m_drawList.sprites, see unitAt
         std::vector<data::Rgb8> m_playerColors;
         std::vector<sim::WorldEvent> m_frameEvents; // cleared at the start of advance()
         // Presentation only, not saved: a load mid-fall drops the animation. Pruned as it is drawn.

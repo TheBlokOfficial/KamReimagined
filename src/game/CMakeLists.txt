@@ -9,6 +9,7 @@ kr_add_module(game
         src/game_input.cpp
         src/game_session.cpp
         src/game_ui.cpp
+        src/ground_decals.cpp
         src/group_attack.cpp
         src/group_march.cpp
         src/group_panel.cpp
