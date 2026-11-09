@@ -219,6 +219,9 @@ namespace kr::game {
                 ++failures.houses;
                 continue;
             }
+            if (house.repair) {
+                world.setRepair(house.owner, placed.houses.back(), true);
+            }
             for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
                 if (house.stock[ware] != 0) {
                     world.addStoreWares(placed.houses.back(), ware, house.stock[ware]);

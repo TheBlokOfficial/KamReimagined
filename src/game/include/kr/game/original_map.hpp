@@ -39,6 +39,7 @@ namespace kr::game {
         std::int32_t y = 0;
         // By ware id: what ADD_WARE / ADD_WARE_TO_SECOND gave this storehouse, for World::addStoreWares.
         std::array<std::uint16_t, sim::kWareCount> stock{};
+        bool repair = false; // SET_HOUSE_REPAIR_MODE
 
         friend bool operator==(const MissionHouse&, const MissionHouse&) = default;
     };

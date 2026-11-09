@@ -138,6 +138,9 @@ namespace kr::game::detail {
             std::span<std::uint8_t> m_heights;
             std::vector<std::uint8_t> m_baseCorners; // per tile: corners the base tile owns
             std::optional<std::int32_t> m_hand;      // SET_CURR_PLAYER; commands before it are ignored
+            // Index in m_result.houses of the current player's last house, for SET_HOUSE_REPAIR_MODE;
+            // empty before the first one and after a rejected SET_HOUSE.
+            std::optional<std::size_t> m_lastHouse;
             std::array<std::vector<TilePos>, kMaxHands> m_roadsByHand;
             // Per tile: 1 = under a house (KaM Remake TileLock House). Stays here; World gets the houses.
             std::vector<std::uint8_t> m_houseTiles;
@@ -163,6 +166,7 @@ namespace kr::game::detail {
                     // KaM Remake ignores a number out of range: the previous player stays current.
                     if (const auto hand = command.param(0); hand && *hand >= 0 && *hand < kMaxHands) {
                         m_hand = *hand;
+                        m_lastHouse.reset();
                         m_units.playerChanged();
                     }
                     return;
@@ -199,6 +203,12 @@ namespace kr::game::detail {
                 }
                 if (name == "ADD_WARE" || name == "ADD_WARE_TO_SECOND") {
                     addStoreWare(command, name == "ADD_WARE" ? 0 : 1);
+                    return;
+                }
+                if (name == "SET_HOUSE_REPAIR_MODE") {
+                    if (m_lastHouse) {
+                        m_result.houses[*m_lastHouse].repair = true;
+                    }
                     return;
                 }
                 const auto x = command.param(0);
@@ -327,6 +337,7 @@ namespace kr::game::detail {
                 }
                 if (!problem.empty()) {
                     ++m_result.stats.housesRejected;
+                    m_lastHouse.reset();
                     warn(command, std::string(problem) + "; the house is left out");
                     return;
                 }
@@ -406,6 +417,7 @@ namespace kr::game::detail {
                                            .x = position.x,
                                            .y = position.y});
                 ++m_result.stats.houses;
+                m_lastHouse = m_result.houses.size() - 1;
             }
 
             // SET_MAP_COLOR: colour `index` of pal0.bbm. KaM Remake passes the integer as a Byte.
