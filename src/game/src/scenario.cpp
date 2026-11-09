@@ -369,6 +369,36 @@ namespace kr::game {
             return std::nullopt;
         }
 
+        // `orders` is a copy of the file's; a hand order needs a player with that hand, and a house plan
+        // gets its type id.
+        std::optional<Failure> resolveOrders(const data::ScenarioFile& file, const std::string& source,
+                                             const SimData& sim, std::vector<data::ScenarioOrder>& orders) {
+            for (std::size_t i = 0; i < orders.size(); ++i) {
+                data::ScenarioOrder& order = orders[i];
+                if (order.hand) {
+                    if (*order.hand >= kMaxPlayers) {
+                        return fail(source, indexed("orders", i, "hand"),
+                                    "the hand must be below " + std::to_string(kMaxPlayers));
+                    }
+                    const bool known = std::ranges::any_of(
+                        file.players, [&](const data::ScenarioPlayer& p) { return p.hand == *order.hand; });
+                    if (!known) {
+                        return fail(source, indexed("orders", i, "hand"),
+                                    "no player has the hand " + std::to_string(*order.hand));
+                    }
+                }
+                if (order.kind == data::ScenarioOrderKind::PlaceHousePlan) {
+                    const data::HouseTypeDefinition* type = findHouse(sim, order.houseType);
+                    if (type == nullptr) {
+                        return fail(source, indexed("orders", i, "housePlan.type"),
+                                    "unknown house type '" + order.houseType + "'");
+                    }
+                    order.houseTypeId = type->id;
+                }
+            }
+            return std::nullopt;
+        }
+
     }
 
     ScenarioLoadResult buildScenario(const data::ScenarioFile& file, const std::string& source,
@@ -384,6 +414,10 @@ namespace kr::game {
         std::vector<data::ScenarioExpect> expect = file.expect;
         if (!failure) {
             failure = resolveExpect(file, source, sim, expect);
+        }
+        std::vector<data::ScenarioOrder> orders = file.orders;
+        if (!failure) {
+            failure = resolveOrders(file, source, sim, orders);
         }
         if (failure) {
             result.error = std::move(failure->text);
@@ -415,7 +449,7 @@ namespace kr::game {
                           std::move(imported.map->look),
                           file.seed,
                           file.localHand,
-                          file.orders,
+                          std::move(orders),
                           {},
                           std::move(expect),
                           file.checks,
@@ -511,6 +545,37 @@ namespace kr::game {
                 }
                 return sim::OrderGroupAttackHouse{group, *house};
             }
+            default:
+                break;
+            }
+            return std::nullopt;
+        }
+
+        // The command for a hand order, or nothing when its house (Repair) is gone.
+        std::optional<sim::Command> handCommandFor(const sim::World& world, const data::ScenarioOrder& order,
+                                                   const ScenarioIds& ids) {
+            const sim::TilePos tile{order.at.x, order.at.y};
+            switch (order.kind) {
+            case data::ScenarioOrderKind::PlaceHousePlan:
+                return sim::PlaceHousePlan{order.houseTypeId, tile.x, tile.y};
+            case data::ScenarioOrderKind::AddFieldPlan: {
+                // ScenarioFieldKind is Road, Corn, Wine; PlanKind has House before them.
+                const auto kind = static_cast<sim::PlanKind>(static_cast<int>(order.field) + 1);
+                return sim::AddFieldPlan{kind, tile};
+            }
+            case data::ScenarioOrderKind::RemoveHousePlan:
+                return sim::RemoveHousePlan{tile};
+            case data::ScenarioOrderKind::RemoveFieldPlan:
+                return sim::RemoveFieldPlan{tile};
+            case data::ScenarioOrderKind::Repair: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::SetRepair{*house, order.on};
+            }
+            default:
+                break;
             }
             return std::nullopt;
         }
@@ -522,6 +587,12 @@ namespace kr::game {
         for (; cursor < orders.size() && orders[cursor].tick <= world.tickCount(); ++cursor) {
             const data::ScenarioOrder& order = orders[cursor];
             if (order.tick < world.tickCount()) {
+                continue;
+            }
+            if (order.hand) {
+                if (const auto command = handCommandFor(world, order, ids)) {
+                    world.enqueue(*order.hand, *command);
+                }
                 continue;
             }
             const auto group = idOf<sim::EntityId<sim::Group>>(ids, order.group);

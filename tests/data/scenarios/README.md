@@ -156,6 +156,20 @@ Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj.
 
 `facing` jest dozwolone tylko przy `walk`. Ticki nie mogą maleć; równe są dozwolone i idą w kolejności pliku.
 
+**Rozkazy ręki.** Rozkaz z `hand` (liczba 0–255, ręka musi być w `players`, < 27) zamiast `group`: dokładnie jedno z
+nich. Rodzaj ręki z `group` i rodzaj oddziału z `hand` są błędem parsera. Idzie przez `World::enqueue(hand, …)`; ticki
+liczą się do długości biegu i punktu zapisu jak inne rozkazy.
+
+| Rodzaj | Wartość | Komenda `sim` | Uwagi |
+|---|---|---|---|
+| `housePlan` | `{ "type": "<klucz domu>", "at": [x, y] }` | `PlaceHousePlan` | `at` jak `houses[].at`; nieznany typ jest błędem przekładu |
+| `fieldPlan` | `{ "kind": "road" \| "corn" \| "wine", "at": [x, y] }` | `AddFieldPlan` | |
+| `removeHousePlan` | `{ "at": [x, y] }` | `RemoveHousePlan` | plan, którego ślad pokrywa kafel |
+| `removeFieldPlan` | `{ "at": [x, y] }` | `RemoveFieldPlan` | |
+| `repair` | `{ "house": "<id domu>", "on": true \| false }` | `SetRepair` | dom nie istnieje w czasie biegu: rozkaz pominięty |
+
+Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
+
 **Kiedy rozkaz działa.** Rozkaz z `tick: t` jest kolejkowany, gdy `World::tickCount() == t`, tuż przed `World::tick()`.
 Świat stosuje kolejkę na końcu następnego ticka, czyli rozkaz działa w ticku `t+1`. `tick: 0` daje marsz w ticku 2.
 `SEND_GROUP` z `.dat` działa przed tickiem 1 (źródło `Mission`), więc tu są dwa różne czasy.

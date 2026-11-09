@@ -369,19 +369,36 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 6> kKindKeys{
-                "walk", "halt", "formation", "attackUnit", "attackHouse", "storm"};
-            if (!isObject(value, path) || !keys(value, path,
-                                                {"tick", "group", "facing", "walk", "halt", "formation",
-                                                 "attackUnit", "attackHouse", "storm"})) {
+            static constexpr std::array<std::string_view, 11> kKindKeys{
+                "walk",      "halt",      "formation",       "attackUnit",      "attackHouse", "storm",
+                "housePlan", "fieldPlan", "removeHousePlan", "removeFieldPlan", "repair"};
+            static constexpr std::size_t kFirstHandKind = 6;
+            static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
+            if (!isObject(value, path) ||
+                !keys(value, path,
+                      {"tick", "group", "hand", "facing", "walk", "halt", "formation", "attackUnit",
+                       "attackHouse", "storm", "housePlan", "fieldPlan", "removeHousePlan", "removeFieldPlan",
+                       "repair"})) {
                 return false;
             }
             ScenarioOrder order;
-            JsonValue groupValue;
-            if (!integerMember(value, "tick", path, order.tick) ||
-                !stringMember(value, "group", path, order.group) ||
-                !required(value, "group", path, groupValue) ||
-                !checkId(groupValue, memberPath(path, "group"), order.group, {IdKind::Group})) {
+            const JsonValue groupValue = value.find("group");
+            const JsonValue handValue = value.find("hand");
+            if (groupValue.valid() == handValue.valid()) {
+                return fail(value, path,
+                            std::string("needs exactly one of group, hand (found ") +
+                                (groupValue.valid() ? "both" : "neither") + ")");
+            }
+            if (!integerMember(value, "tick", path, order.tick)) {
+                return false;
+            }
+            if (groupValue.valid()) {
+                if (!stringMember(value, "group", path, order.group) ||
+                    !checkId(groupValue, memberPath(path, "group"), order.group, {IdKind::Group})) {
+                    return false;
+                }
+            } else if (!optionalInteger(value, "hand", path, order.hand, std::uint8_t{0},
+                                        std::uint8_t{255})) {
                 return false;
             }
             if (!m_file.orders.empty() && order.tick < m_file.orders.back().tick) {
@@ -400,11 +417,17 @@ namespace kr::data {
             if (kindCount != 1) {
                 return fail(
                     value, path,
-                    "needs exactly one of walk, halt, formation, attackUnit, attackHouse, storm (found " +
+                    "needs exactly one of walk, halt, formation, attackUnit, attackHouse, storm, housePlan, "
+                    "fieldPlan, removeHousePlan, removeFieldPlan, repair (found " +
                         std::to_string(kindCount) + ")");
             }
             const JsonValue body = value.find(kKindKeys[kindIndex]);
             const std::string bodyPath = memberPath(path, kKindKeys[kindIndex]);
+            if ((kindIndex >= kFirstHandKind) != handValue.valid()) {
+                return fail(body, bodyPath,
+                            kindIndex >= kFirstHandKind ? "a plan order is given with hand, not group"
+                                                        : "a group order is given with group, not hand");
+            }
             order.kind = static_cast<ScenarioOrderKind>(kindIndex);
             if (const JsonValue facing = value.find("facing"); facing.valid()) {
                 UnitDirection direction = UnitDirection::N;
@@ -459,6 +482,48 @@ namespace kr::data {
                 if (!checkId(body, bodyPath, order.target,
                              house ? std::initializer_list<IdKind>{IdKind::House}
                                    : std::initializer_list<IdKind>{IdKind::Unit, IdKind::Group})) {
+                    return false;
+                }
+                break;
+            }
+            case ScenarioOrderKind::PlaceHousePlan:
+            case ScenarioOrderKind::AddFieldPlan:
+            case ScenarioOrderKind::RemoveHousePlan:
+            case ScenarioOrderKind::RemoveFieldPlan:
+            case ScenarioOrderKind::Repair: {
+                if (!isObject(body, bodyPath)) {
+                    return false;
+                }
+                JsonValue member;
+                if (order.kind == ScenarioOrderKind::Repair) {
+                    if (!keys(body, bodyPath, {"house", "on"}) ||
+                        !stringMember(body, "house", bodyPath, order.target) ||
+                        !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
+                                 {IdKind::House}) ||
+                        !required(body, "on", bodyPath, member) ||
+                        !readBool(member, memberPath(bodyPath, "on"), order.on, m_error)) {
+                        return false;
+                    }
+                    break;
+                }
+                const bool house = order.kind == ScenarioOrderKind::PlaceHousePlan;
+                const bool field = order.kind == ScenarioOrderKind::AddFieldPlan;
+                if (!keys(body, bodyPath,
+                          house   ? std::initializer_list<std::string_view>{"type", "at"}
+                          : field ? std::initializer_list<std::string_view>{"kind", "at"}
+                                  : std::initializer_list<std::string_view>{"at"})) {
+                    return false;
+                }
+                if (house && !stringMember(body, "type", bodyPath, order.houseType)) {
+                    return false;
+                }
+                if (field &&
+                    (!required(body, "kind", bodyPath, member) ||
+                     !readName(member, memberPath(bodyPath, "kind"), kFieldNames, order.field, m_error))) {
+                    return false;
+                }
+                if (!required(body, "at", bodyPath, member) ||
+                    !point(member, memberPath(bodyPath, "at"), order.at)) {
                     return false;
                 }
                 break;

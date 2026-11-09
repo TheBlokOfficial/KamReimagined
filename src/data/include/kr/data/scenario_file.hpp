@@ -85,18 +85,42 @@ namespace kr::data {
         UnitDirection facing = UnitDirection::N;
     };
 
-    enum class ScenarioOrderKind : std::uint8_t { Walk, Halt, Formation, AttackUnit, AttackHouse, Storm };
+    // The first six are group orders (`group`), the rest hand orders (`hand`).
+    enum class ScenarioOrderKind : std::uint8_t {
+        Walk,
+        Halt,
+        Formation,
+        AttackUnit,
+        AttackHouse,
+        Storm,
+        PlaceHousePlan,
+        AddFieldPlan,
+        RemoveHousePlan,
+        RemoveFieldPlan,
+        Repair
+    };
+
+    // Names in sim::PlanKind order after House.
+    enum class ScenarioFieldKind : std::uint8_t { Road, Corn, Wine };
 
     // One order; only the fields of its kind are meaningful, the others keep their defaults.
     struct ScenarioOrder {
         std::uint32_t tick = 0;
-        std::string group; // id of a group
+        std::string group; // id of a group; empty for a hand order
+        std::optional<std::uint8_t>
+            hand; // the issuing hand of a hand order (checked against players in game)
         ScenarioOrderKind kind = ScenarioOrderKind::Halt;
-        ScenarioPoint walkTo;                // Walk
-        std::optional<UnitDirection> facing; // Walk: none keeps the group's direction
-        std::int8_t turn = 0;                // Formation: 45-degree steps clockwise
-        std::int16_t rows = 0;               // Formation: change of units per row
-        std::string target;                  // AttackUnit: id of a unit or group; AttackHouse: id of a house
+        ScenarioPoint at; // plan orders: PlaceHousePlan: house position (as houses[].at); others: the tile
+        std::string houseType; // PlaceHousePlan: key of houses.json
+        std::uint8_t houseTypeId =
+            0; // PlaceHousePlan: the parser leaves 0, the translation in `game` fills it
+        ScenarioFieldKind field = ScenarioFieldKind::Road; // AddFieldPlan
+        bool on = false;                                   // Repair
+        ScenarioPoint walkTo;                              // Walk
+        std::optional<UnitDirection> facing;               // Walk: none keeps the group's direction
+        std::int8_t turn = 0;                              // Formation: 45-degree steps clockwise
+        std::int16_t rows = 0;                             // Formation: change of units per row
+        std::string target; // AttackUnit: id of a unit or group; AttackHouse, Repair: id of a house
     };
 
     // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the
