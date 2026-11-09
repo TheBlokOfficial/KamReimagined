@@ -28,6 +28,64 @@ namespace kr::game {
             return 0;
         }
 
+        // Fence kinds (plan-markup-geometry.md W7-W9); a tile off the map is kOffMap, which differs from all.
+        enum Fence : std::uint8_t { kNone, kWood, kCorn, kWine, kOffMap };
+        // GUI.rxx numbers of the north/south edge; the west/east edge is the next one.
+        constexpr std::array<std::uint32_t, 4> kFenceHorizontal = {0, 463, 461, 462};
+        constexpr std::array<std::uint32_t, 4> kFenceVertical = {0, 467, 465, 466};
+
+        Fence fenceAt(const sim::World& world, const sim::TerrainView& terrain, int x, int y) {
+            if (x < 0 || x >= terrain.width || y < 0 || y >= terrain.height) {
+                return kOffMap;
+            }
+            if (const auto field = world.fieldAt({x, y})) {
+                return field->kind == sim::FieldKind::Corn ? kCorn : kWine;
+            }
+            const auto lock = static_cast<sim::TileLock>(
+                terrain.locks[static_cast<std::size_t>(y) * static_cast<std::size_t>(terrain.width) +
+                              static_cast<std::size_t>(x)]);
+            return lock == sim::TileLock::Fenced || lock == sim::TileLock::Digged ? kWood : kNone;
+        }
+
+        // One lookup per tile of the visible rect plus a one-tile margin for the neighbours.
+        void appendFences(const sim::World& world, const sim::TerrainView& terrain,
+                          const render::TileRect& visible, std::uint32_t base, std::size_t guiCount,
+                          std::vector<render::GroundDecal>& out) {
+            const int width = visible.x1 - visible.x0 + 2;
+            const int height = visible.y1 - visible.y0 + 2;
+            if (width <= 2 || height <= 2) {
+                return;
+            }
+            std::vector<Fence> kinds(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+            for (int row = 0; row < height; ++row) {
+                for (int column = 0; column < width; ++column) {
+                    kinds[static_cast<std::size_t>(row * width + column)] =
+                        fenceAt(world, terrain, visible.x0 + column - 1, visible.y0 + row - 1);
+                }
+            }
+            for (int y = visible.y0; y < visible.y1; ++y) {
+                for (int x = visible.x0; x < visible.x1; ++x) {
+                    const auto at = [&](int dx, int dy) {
+                        return kinds[static_cast<std::size_t>((y - visible.y0 + 1 + dy) * width +
+                                                              (x - visible.x0 + 1 + dx))];
+                    };
+                    const Fence kind = at(0, 0);
+                    if (kind == kNone || kind == kOffMap) {
+                        continue;
+                    }
+                    const auto edge = [&](int dx, int dy, render::DecalShape shape, std::uint32_t number) {
+                        if (at(dx, dy) != kind && number <= guiCount) {
+                            out.push_back({x, y, shape, base + number - 1});
+                        }
+                    };
+                    edge(0, -1, render::DecalShape::EdgeNorth, kFenceHorizontal[kind]);
+                    edge(0, 1, render::DecalShape::EdgeSouth, kFenceHorizontal[kind]);
+                    edge(-1, 0, render::DecalShape::EdgeWest, kFenceVertical[kind]);
+                    edge(1, 0, render::DecalShape::EdgeEast, kFenceVertical[kind]);
+                }
+            }
+        }
+
         void appendRope(const data::HouseTypeDefinition& type, int x, int y, const sim::TerrainView& terrain,
                         std::uint32_t base, std::size_t guiCount, std::vector<render::GroundDecal>& out) {
             constexpr int kSize = static_cast<int>(data::kHousePlanSize);
@@ -64,6 +122,10 @@ namespace kr::game {
     void appendGroundDecals(const sim::World& world, std::uint8_t hand, const render::TileRect& visible,
                             std::uint32_t guiBase, std::size_t guiCount,
                             std::vector<render::GroundDecal>& out) {
+        const auto& types = world.houseTypes().types;
+        const sim::TerrainView terrain = world.terrainView();
+        // Fences first: they lie under the plans (W10), and the draw follows list order.
+        appendFences(world, terrain, visible, guiBase, guiCount, out);
         world.fieldPlans().forEachAlive([&](sim::EntityId<sim::FieldPlan>, const sim::FieldPlan& plan) {
             const std::uint32_t number = markupNumber(plan.kind);
             if (plan.hand != hand || number == 0 || number > guiCount || plan.tile.x < visible.x0 ||
@@ -72,8 +134,6 @@ namespace kr::game {
             }
             out.push_back({plan.tile.x, plan.tile.y, render::DecalShape::Markup, guiBase + number - 1});
         });
-        const auto& types = world.houseTypes().types;
-        const sim::TerrainView terrain = world.terrainView();
         world.housePlans().forEachAlive([&](sim::EntityId<sim::HousePlan>, const sim::HousePlan& plan) {
             if (plan.hand != hand || plan.type >= types.size()) {
                 return;
