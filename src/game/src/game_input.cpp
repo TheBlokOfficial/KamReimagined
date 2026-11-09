@@ -1,5 +1,7 @@
 #include "game_input.hpp"
 
+#include "build_cursor.hpp"
+
 #include <kr/game/group_attack.hpp>
 #include <kr/game/group_panel.hpp>
 #include <kr/game/hand_name.hpp>
@@ -186,6 +188,100 @@ namespace kr::game {
     void GameInput::leaveBuild() noexcept {
         m_buildOpen = false;
         m_buildMode = ui::BuildMode::None;
+        resetBuildDrag();
+    }
+
+    void GameInput::resetBuildDrag() noexcept {
+        m_buildDown = false;
+        m_dragErase = false;
+        m_dragRemoved = false;
+        m_dragSent.clear();
+    }
+
+    void GameInput::visitDragTile(sim::TilePos tile, bool first, GameSession& session) {
+        if (std::find(m_dragSent.begin(), m_dragSent.end(), tile) != m_dragSent.end()) {
+            return;
+        }
+        m_dragSent.push_back(tile); // a rejected tile is not retried while the drag continues
+        const sim::World& world = session.world();
+        const std::uint8_t hand = m_options.localHand;
+        std::optional<sim::Command> command;
+        if (const auto kind = planKindOf(m_buildMode)) {
+            if (first) {
+                // The first tile decides: erase only when it holds our plan of this type and takes no new
+                // one.
+                m_dragErase = !sim::canPlanField(world, sim::WorldBuildInputs(world), hand, tile, *kind) &&
+                              hasOwnPlan(world, hand, tile, kind);
+            }
+            command = fieldDragCommand(world, hand, *kind, tile, m_dragErase);
+        } else {
+            command = eraseDragCommand(world, hand, tile);
+        }
+        if (command) {
+            session.enqueue(hand, *command);
+            m_dragRemoved = m_dragRemoved || std::holds_alternative<sim::RemoveFieldPlan>(*command) ||
+                            std::holds_alternative<sim::RemoveHousePlan>(*command);
+        }
+    }
+
+    void GameInput::updateBuildClick(const platform::Input& input, bool mouseCaptured, GameSession& session) {
+        const sim::World& world = session.world();
+        const std::uint8_t hand = m_options.localHand;
+        std::optional<sim::TilePos> tile;
+        if (m_hover && !mouseCaptured) {
+            tile = sim::TilePos{m_hover->tileX, m_hover->tileY};
+        }
+        const bool isPlanMode = planKindOf(m_buildMode).has_value();
+        const bool isErase = m_buildMode == ui::BuildMode::Erase;
+        bool pressed = false;
+        if (tile && input.wasPressed(platform::MouseButton::Left)) {
+            resetBuildDrag();
+            m_buildDown = true;
+            m_pressTile = *tile;
+            pressed = true;
+        }
+        if (m_buildDown && tile && input.isDown(platform::MouseButton::Left)) {
+            if (isPlanMode) {
+                visitDragTile(*tile, pressed, session);
+            } else if (isErase && *tile != m_pressTile) {
+                // The press tile waits for the release (click erase) unless the pointer leaves it.
+                visitDragTile(m_pressTile, false, session);
+                visitDragTile(*tile, false, session);
+            }
+        }
+        if (!input.wasReleased(platform::MouseButton::Left) || !m_buildDown) {
+            return;
+        }
+        const bool removed = m_dragRemoved;
+        resetBuildDrag();
+        if (!tile) {
+            return;
+        }
+        if (m_buildMode == ui::BuildMode::House) {
+            if (const auto place = placeHouseCommand(world, hand, m_buildHouse, *tile)) {
+                session.enqueue(hand, *place);
+                // M13 sound hook: placeMarker.
+                if (!input.isDown(platform::Key::Shift)) {
+                    m_buildMode = ui::BuildMode::Road; // M5; Shift keeps the house for repeats
+                }
+            } else {
+                // M13 sound hook: cantPlace.
+            }
+        } else if (isErase && !removed) {
+            const sim::House* house = world.houses().get(world.houseAt(*tile));
+            if (house != nullptr && house->owner == hand) {
+                if (input.isDown(platform::Key::Ctrl) && input.isDown(platform::Key::Shift)) {
+                    // G2-16a: DemolishHouse
+                } else {
+                    selectHouse(world.houseAt(*tile)); // the confirmation mode of the page is G2-19 (H4)
+                    leaveBuild();
+                }
+            } else if (const auto command = eraseDragCommand(world, hand, *tile)) {
+                session.enqueue(hand, *command);
+            } else {
+                // M13 sound hook: cantPlace.
+            }
+        }
     }
 
     bool GameInput::updateBuild(const platform::Input& input, const PanelUpdate& update) {
@@ -222,6 +318,9 @@ namespace kr::game {
                 }
             }
         }
+        if (modeBefore != m_buildMode) {
+            resetBuildDrag();
+        }
         return before != m_buildOpen || modeBefore != m_buildMode || houseBefore != m_buildHouse;
     }
 
@@ -236,8 +335,10 @@ namespace kr::game {
             return; // selection is off with the editor (ADR-0010 pkt 5)
         }
         validateSelection(session.world());
-        // A build mode takes the left click before selection (M1); G2-16 places plans with it here.
-        if (!mouseCaptured && !m_buildOpen) {
+        // A build mode takes the left click before selection (M1) and places plans with it.
+        if (m_buildOpen) {
+            updateBuildClick(input, mouseCaptured, session);
+        } else if (!mouseCaptured) {
             updateSelection(input, map, session);
         }
         // Also under capture: a choice started in the map ends wherever the button is released.

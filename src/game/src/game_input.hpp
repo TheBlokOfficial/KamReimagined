@@ -133,6 +133,13 @@ namespace kr::game {
         void leaveBuild() noexcept;
         // Hotkeys, the Back button, Esc, right click and page clicks; true when the state changed.
         [[nodiscard]] bool updateBuild(const platform::Input& input, const PanelUpdate& update);
+        // Forgets the drag in progress and its sent tiles (M4, M6).
+        void resetBuildDrag() noexcept;
+        // The left button in the map while the build tab is open: house click, road, field and wine drags,
+        // the eraser (M5-M10).
+        void updateBuildClick(const platform::Input& input, bool mouseCaptured, GameSession& session);
+        // One tile of a drag: sends its command once per drag (M6).
+        void visitDragTile(sim::TilePos tile, bool first, GameSession& session);
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, GameSession& session);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
@@ -165,6 +172,13 @@ namespace kr::game {
         ui::BuildMode m_buildMode = ui::BuildMode::None;
         std::uint8_t m_buildHouse = 0;
         ui::BuildPanelModel m_buildModel;
+        // The left button went down in the map with the tab open; its tile, whether the drag erases, whether
+        // it removed anything, and the tiles it already handled.
+        bool m_buildDown = false;
+        bool m_dragErase = false;
+        bool m_dragRemoved = false;
+        sim::TilePos m_pressTile;
+        std::vector<sim::TilePos> m_dragSent;
         bool m_overOwnUnit = false;
         bool m_overOwnHouse = false;
         bool m_overEnemy = false;
