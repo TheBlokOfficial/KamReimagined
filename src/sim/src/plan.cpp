@@ -138,11 +138,11 @@ namespace kr::sim {
             if (task == nullptr) {
                 return;
             }
-            // F6: a road's work holds no plan or site, only its tile's RoadWork lock until phase 8.
+            // F6: a field's work holds no plan or site, only its tile's lock until the last phase.
             if (task->phase == BuildPhase::FieldWork) {
                 valid = valid && m_terrain.containsTile(task->tile.x, task->tile.y) &&
-                        (task->step >= kRoadWorkSteps ||
-                         m_terrain.lockAt(task->tile.x, task->tile.y) == TileLock::RoadWork);
+                        (task->step >= fieldWorkSteps(task->kind) ||
+                         m_terrain.lockAt(task->tile.x, task->tile.y) == fieldWorkLock(task->kind));
                 return;
             }
             if (task->phase != BuildPhase::Walk) {
