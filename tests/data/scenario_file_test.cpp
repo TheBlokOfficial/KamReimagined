@@ -5,7 +5,12 @@
 #include <string>
 
 using kr::data::parseScenario;
+using kr::data::ScenarioField;
+using kr::data::ScenarioHouseState;
+using kr::data::ScenarioLock;
 using kr::data::ScenarioOrderKind;
+using kr::data::ScenarioOverlay;
+using kr::data::ScenarioPlan;
 using kr::data::ScenarioSubjectKind;
 using kr::data::ScenarioTimeKind;
 using kr::data::UnitDirection;
@@ -123,7 +128,10 @@ namespace {
     { "at": 80, "house": "barracks", "outputMin": { "sword": 1, "axe": 0 }, "inputMax": { "leather": 3 } },
     { "at": 90, "area": [1, 1, 5, 5], "treesMin": 1, "treesMax": 4, "saplingsMax": 2 },
     { "at": 95, "unit": "serf1", "insideHouse": true },
-    { "at": 96, "house": "barracks", "exhausted": true }
+    { "at": 96, "house": "barracks", "exhausted": true },
+    { "at": 97, "tile": [4, 2], "overlay": "dig2", "lock": "roadWork", "field": "wine", "fieldStage": 3,
+      "object": 17, "houseState": "stone", "progressMin": 5, "progressMax": 9, "healthMin": 0,
+      "healthMax": 100, "plan": "none" }
   ],
   "orders": [)");
     }
@@ -149,7 +157,7 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(s.checks.stallTicks == 300);
     CHECK(s.checks.stall);
 
-    REQUIRE(s.expect.size() == 11);
+    REQUIRE(s.expect.size() == 12);
     const auto& at = s.expect[0];
     CHECK(at.time == ScenarioTimeKind::At);
     CHECK(at.tick == 5);
@@ -228,7 +236,7 @@ TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data]
     CHECK(s.houses[0].wares[1].ware == "stone");
     CHECK(s.houses[0].wares[1].count == 2);
 
-    REQUIRE(s.expect.size() == 11);
+    REQUIRE(s.expect.size() == 12);
     const auto& wares = s.expect[7];
     CHECK(wares.subject == ScenarioSubjectKind::House);
     REQUIRE(wares.house.outputMin.size() == 2);
@@ -250,6 +258,23 @@ TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data]
     CHECK(area.area.saplingsMax == 2);
 
     CHECK(s.expect[9].unit.insideHouse == true);
+
+    const auto& tile = s.expect[11];
+    CHECK(tile.subject == ScenarioSubjectKind::Tile);
+    CHECK(tile.id.empty());
+    CHECK(tile.tile.tile.x == 4);
+    CHECK(tile.tile.tile.y == 2);
+    CHECK(tile.tile.overlay == ScenarioOverlay::Dig2);
+    CHECK(tile.tile.lock == ScenarioLock::RoadWork);
+    CHECK(tile.tile.field == ScenarioField::Wine);
+    CHECK(tile.tile.fieldStage == 3);
+    CHECK(tile.tile.object == 17);
+    CHECK(tile.tile.houseState == ScenarioHouseState::Stone);
+    CHECK(tile.tile.progressMin == 5);
+    CHECK(tile.tile.progressMax == 9);
+    CHECK(tile.tile.healthMin == 0);
+    CHECK(tile.tile.healthMax == 100);
+    CHECK(tile.tile.plan == ScenarioPlan::None);
 }
 
 TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenario]") {
@@ -258,7 +283,7 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
     }
     SECTION("two subjects or two time keys") {
         expectExpectError(R"({ "at": 5, "group": "west",)", R"({ "at": 5, "group": "west", "unit": "serf1",)",
-                          "expect[0]: needs exactly one of group, unit, house, area (found 2)");
+                          "expect[0]: needs exactly one of group, unit, house, area, tile (found 2)");
         expectExpectError(R"({ "at": 5, "group": "west",)", R"({ "at": 5, "by": 6, "group": "west",)",
                           "expect[0]: needs exactly one of at, by, during (found 2)");
     }
@@ -323,6 +348,20 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
         expectExpectError(R"("insideHouse": true)", R"("insideHouse": 1)", "expect[9].insideHouse");
         expectExpectError(R"("insideHouse": true)", R"("insideHouse": true, "treesMin": 1)",
                           "expect[9].treesMin: is not a condition of a unit");
+    }
+    SECTION("tile conditions") {
+        expectExpectError(R"("overlay": "dig2")", R"("overlay": "dig5")", "expect[11].overlay");
+        expectExpectError(R"("plan": "none")", R"("plan": "bridge")", "expect[11].plan");
+        expectExpectError(R"("fieldStage": 3)", R"("fieldStage": 256)", "expect[11].fieldStage");
+        expectExpectError(R"("progressMin": 5, "progressMax": 9)", R"("progressMin": 10, "progressMax": 9)",
+                          "expect[11].progressMin: must not exceed progressMax");
+        expectExpectError(R"("healthMin": 0,)", R"("healthMin": 101,)",
+                          "expect[11].healthMin: must not exceed healthMax");
+        expectExpectError(R"("tile": [4, 2],)", R"("tile": [4],)", "expect[11].tile: must be [x, y]");
+        expectExpectError(R"("destroyed": true,)", R"("destroyed": true, "overlay": "road",)",
+                          "expect[4].overlay: is not a condition of a house");
+        expectExpectError(R"("plan": "none")", R"("plan": "none", "destroyed": true)",
+                          "expect[11].destroyed: is not a condition of a tile");
     }
     SECTION("checks and flags") {
         expectExpectError(R"("stallTicks": 300)", R"("stallTicks": 0)", "checks.stallTicks");

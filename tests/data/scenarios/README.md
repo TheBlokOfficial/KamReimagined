@@ -275,6 +275,21 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu ani w żadnym domu, więc
 | `treesMin`, `treesMax` | liczba ≥ 0 | liczba kafli z rosnącym lub dorosłym drzewem (sadzonka wliczona, pniak nie) `>=` / `<=` n; `treesMin <= treesMax` |
 | `saplingsMin`, `saplingsMax` | liczba ≥ 0 | liczba kafli z sadzonką `>=` / `<=` n; `saplingsMin <= saplingsMax` |
 
+**`"tile": [x, y]`.** Podmiot bez `id`: jeden kafel. Kafel poza mapą jest porażką sprawdzenia, nie błędem pliku.
+Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta się przez kafel, na którym stoi.
+
+| Warunek | Wartość | Znaczenie |
+|---|---|---|
+| `overlay` | `none`, `dig1`–`dig4`, `road` | nakładka kafla (kopanie, droga) |
+| `lock` | `none`, `house`, `fenced`, `digged`, `roadWork`, `fieldWork` | blokada kafla |
+| `field` | `none`, `corn`, `wine` | pole na kaflu (`none`: brak pola) |
+| `fieldStage` | liczba 0–255 | etap pola; kafel bez pola jest błędem |
+| `object` | liczba 0–255 | obiekt terenu na kaflu |
+| `houseState` | `none`, `fenced`, `wood`, `stone`, `done` | stan budowy domu pokrywającego kafel (`none`: żaden dom) |
+| `progressMin`, `progressMax` | liczba ≥ 0 | postęp budowy tego domu `>=` / `<=` n; brak domu jest błędem; `progressMin <= progressMax` |
+| `healthMin`, `healthMax` | liczba ≥ 0 | zdrowie tego domu `>=` / `<=` n; brak domu jest błędem; `healthMin <= healthMax` |
+| `plan` | `none`, `house`, `road`, `corn`, `wine` | plan na kaflu: `none` to żaden plan, inna wartość to plan tego rodzaju |
+
 **Pułapka: `by` z `orderDone: true`.** Rozkaz z `tick: t` działa dopiero w ticku `t+1`, a w ticku 0 oddział nie ma
 jeszcze żadnego rozkazu, więc `{ "by": N, "group": …, "orderDone": true }` zalicza się już w ticku 0, zanim rozkaz
 zostanie zastosowany. Używaj `at` albo `during`, terminu `by` liczonego po rozkazie, albo łącz `orderDone` z innym
@@ -357,7 +372,7 @@ Przekład podaje `<plik>: <miejsce>: <co>`, np. `terrain.legend.M.tile`.
 | `orders`: zero lub kilka rodzajów; malejący `tick`; `facing` poza `walk`; `halt`/`storm` z wartością inną niż `true` |
 | `orders`: nieznany `group` albo `group` niebędący oddziałem; `attackHouse` na jednostkę; `attackUnit` na dom |
 | `controller` (ręka) i `construction` (dom): „unsupported, the simulation has no such state yet” |
-| `houses[].wares`, `output*` / `input*`: pusty obiekt, powtórzony towar, `wares` z licznikiem 0; `area`: `treesMin > treesMax`, `saplingsMin > saplingsMax`, zły prostokąt |
+| `houses[].wares`, `output*` / `input*`: pusty obiekt, powtórzony towar, `wares` z licznikiem 0; `area`: `treesMin > treesMax`, `saplingsMin > saplingsMax`, zły prostokąt; `tile`: nieznana nazwa w `overlay`, `lock`, `field`, `houseState` lub `plan`, `progressMin > progressMax`, `healthMin > healthMax`, zły `[x, y]` |
 
 **Przekład** (`scenario.cpp`):
 
