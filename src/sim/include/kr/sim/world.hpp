@@ -208,6 +208,9 @@ namespace kr::sim {
         // R1, X1: sets the repair flag of the living house of `hand`, Done or a site; false and no change
         // for a dead house or another hand's.
         bool setRepair(std::uint8_t hand, EntityId<House> house, bool on);
+        // R3, P14: the living house of `hand`, Done or a site, goes the way of destroyHouse with `hand` as
+        // the destroyer, its repair off first; false and no change for a dead house or another hand's.
+        bool demolishHouse(std::uint8_t hand, EntityId<House> house);
         // F9: a carrier hands `ware` to the builder working a road tile. Accepted only while the builder's
         // demand for that ware is open and its next phase is the wait (from the start of phase 3, a
         // faithful quirk): the ware is used, the demand closes and the work goes on at the next update.
@@ -527,6 +530,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const AddFieldPlan& command);
         void apply(std::uint8_t hand, const RemoveFieldPlan& command);
         void apply(std::uint8_t hand, const SetRepair& command);
+        void apply(std::uint8_t hand, const DemolishHouse& command);
         // The plan tile index (P3, plan.cpp): one key per plan and tile, by tile, house plans before field
         // plans, then slot; m_planOnTile holds the PlanOnTile of the key at the same position.
         struct PlanKey {

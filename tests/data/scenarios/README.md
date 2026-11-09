@@ -167,6 +167,7 @@ liczą się do długości biegu i punktu zapisu jak inne rozkazy.
 | `removeHousePlan` | `{ "at": [x, y] }` | `RemoveHousePlan` | plan, którego ślad pokrywa kafel |
 | `removeFieldPlan` | `{ "at": [x, y] }` | `RemoveFieldPlan` | |
 | `repair` | `{ "house": "<id domu>", "on": true \| false }` | `SetRepair` | dom nie istnieje w czasie biegu: rozkaz pominięty |
+| `demolish` | `{ "house": "<id domu>" }` | `DemolishHouse` | jak `repair`; dom innej ręki: świat odrzuca rozkaz |
 
 Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
 

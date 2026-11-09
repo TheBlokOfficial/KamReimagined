@@ -104,12 +104,18 @@ namespace kr::sim {
         bool on = false;
     };
 
+    // Destroys the hand's house or site (economy-g2-construction.md R3, P14), run as World::demolishHouse;
+    // another hand's or a dead house drops it.
+    struct DemolishHouse {
+        EntityId<House> house;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
-    using Command =
-        std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
-                     OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
-                     PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair>;
+    using Command = std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk,
+                                 OrderGroupHalt, OrderGroupFormation, OrderGroupAttackUnit,
+                                 OrderGroupAttackHouse, OrderGroupStorm, PlaceHousePlan, RemoveHousePlan,
+                                 AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;
