@@ -71,10 +71,11 @@ namespace kr::game {
         // Draws the world into `map` of the framebuffer, with `hover` highlighted and the flag of
         // `selectedGroup` (empty: none) in its selection colour. Sets the GL viewport to the map rect, so
         // whatever is drawn after it (the UI) must set its own. `marks` is the build cursor: GUI sprites on
-        // top of the world sprites, wire quads on top of those.
+        // top of the world sprites, wire quads on top of those. The road, corn and wine plans of `hand` lie
+        // on the terrain, under the sprites.
         void draw(const MapRect& map, const render::TerrainCamera& camera,
                   const std::optional<render::TerrainPick>& hover, sim::EntityId<sim::Group> selectedGroup,
-                  std::span<const CursorMark> marks);
+                  std::span<const CursorMark> marks, std::uint8_t hand);
 
         // The unit nearest to the viewer at `point` in the last drawn frame (dying units and animals
         // skipped), or the empty id: the hit-test of the player's clicks.
@@ -94,6 +95,8 @@ namespace kr::game {
         void observeExpectations();
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
+        // Fills m_decals with the field plan markups of `hand` in view and draws them.
+        void drawFieldPlans(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand);
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
                               sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks);
 
@@ -119,6 +122,7 @@ namespace kr::game {
         std::optional<render::WorldSpriteLayer> m_sprites; // empty: object, house and unit files missing
         std::vector<render::SpriteInstance> m_markSprites; // cursor marks, reused every frame
         std::vector<sim::TilePos> m_quadTiles;             // cyan wire quads, reused every frame
+        std::vector<render::GroundDecal> m_decals;         // plan markups, reused every frame
         WorldDrawList m_drawList;                          // reused every frame
         std::vector<std::int32_t> m_frameSprites;          // frame index -> m_drawList.sprites, see unitAt
         std::vector<data::Rgb8> m_playerColors;

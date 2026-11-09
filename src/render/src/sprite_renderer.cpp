@@ -80,6 +80,99 @@ void main() {
 }
 )glsl";
 
+        // Ground decals: the geometry of plan-markup-geometry.md in tileset texels (32 per tile), projected
+        // like the terrain (a vertex of height H sits H * kTexelsPerHeight higher). Twelve vertices per
+        // decal, two quads; the edge shapes use the first and collapse the second.
+        constexpr const char* kDecalVertex = R"glsl(
+layout(binding = 1) uniform usampler2D uHeights;
+layout(std430, binding = 0) readonly buffer Decals { ivec4 uDecals[]; }; // GroundDecal
+layout(std430, binding = 1) readonly buffer Entries { uvec4 uEntries[]; };
+
+uniform vec2 uOrigin;       // screen pixel of map vertex (0, 0) at height 0, y down
+uniform float uTexelScale;  // screen pixels per tileset texel
+uniform vec2 uViewportSize; // pixels
+
+out vec2 vTexel;            // atlas texel coordinate
+flat out ivec4 vRect;       // atlas rectangle: x0, y0, x1 - 1, y1 - 1
+flat out int vPage;
+
+const int kCornerOfVertex[6] = int[](0, 1, 2, 0, 2, 3);
+const vec2 kCornerUv[4] = vec2[](vec2(1.0, 0.0), vec2(0.0, 0.0), vec2(0.0, 1.0), vec2(1.0, 1.0));
+// Markup quads: the node of each corner as an offset from the tile, and its extra rise in tiles.
+const ivec2 kMarkNode[8] = ivec2[](ivec2(0, 0), ivec2(0, 0), ivec2(1, 1), ivec2(1, 1),
+                                   ivec2(0, 1), ivec2(0, 1), ivec2(1, 0), ivec2(1, 0));
+const float kMarkRise[8] = float[](-0.10, 0.15, 0.25, 0.0, 0.0, 0.25, 0.15, -0.10);
+const float kFenceDrop = 4.0; // height units a fence sits below the terrain
+const float kFenceOverhang = 3.0 / kSpritePixelsPerTile; // tiles past each end of a horizontal edge
+
+float heightAt(ivec2 node) {
+    return float(texelFetch(uHeights, node, 0).r);
+}
+
+void main() {
+    ivec4 decal = uDecals[gl_VertexID / 12];
+    int quad = (gl_VertexID / 6) % 2;
+    int corner = kCornerOfVertex[gl_VertexID % 6];
+    int shape = decal.z;
+    uint slot = uint(decal.w);
+    uvec4 entry = slot < uint(uEntries.length()) ? uEntries[slot] : uvec4(0u);
+    vec2 size = vec2(entry.y & 0xFFFFu, entry.y >> 16);
+    if (size.x == 0.0 || (quad == 1 && shape != 0)) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // outside the clip volume: nothing is drawn
+        return;
+    }
+    vec2 atlas = vec2(entry.x & 0xFFFFu, entry.x >> 16);
+    ivec2 tile = decal.xy;
+    float thickness = size.x / kSpritePixelsPerTile * kTileTexels; // texels
+    vec2 texel;
+    vec2 uv = kCornerUv[corner] * size; // sprite pixels
+    if (shape == 0) {
+        int index = quad * 4 + corner;
+        ivec2 node = tile + kMarkNode[index];
+        texel = vec2(node) * kTileTexels - vec2(0.0, heightAt(node) * kTexelsPerHeight + kMarkRise[index] * kTileTexels);
+    } else if (shape <= 2) {
+        int row = tile.y + (shape == 2 ? 1 : 0);
+        bool farEnd = corner >= 2;
+        ivec2 node = ivec2(tile.x + (farEnd ? 1 : 0), row);
+        float x = float(tile.x) + (farEnd ? 1.0 + kFenceOverhang : -kFenceOverhang);
+        float rise = (corner == 1 || corner == 2) ? thickness : 0.0;
+        texel = vec2(x * kTileTexels, float(row) * kTileTexels - (heightAt(node) - kFenceDrop) * kTexelsPerHeight - rise);
+    } else {
+        int column = tile.x + (shape == 4 ? 1 : 0);
+        float left = shape == 4 ? float(tile.x + 1) - kFenceOverhang : float(tile.x) + kFenceOverhang - thickness / kTileTexels;
+        float x = (left + ((corner == 1 || corner == 2) ? thickness / kTileTexels : 0.0)) * kTileTexels;
+        float top = float(tile.y) * kTileTexels - heightAt(ivec2(column, tile.y)) * kTexelsPerHeight;
+        float bottom = float(tile.y + 1) * kTileTexels - (heightAt(ivec2(column, tile.y + 1)) - kFenceDrop) * kTexelsPerHeight;
+        bool low = corner >= 2;
+        texel = vec2(x, low ? bottom : top);
+        // The texture is cropped to the edge's height at one texel per screen texel, not stretched.
+        uv = vec2((corner == 1 || corner == 2) ? size.x : 0.0,
+                  low ? round((bottom - top) / kTileTexels * kSpritePixelsPerTile) : 0.0);
+    }
+    vec2 screen = uOrigin + texel * uTexelScale;
+    gl_Position = vec4(screen.x / uViewportSize.x * 2.0 - 1.0, 1.0 - screen.y / uViewportSize.y * 2.0, 0.0, 1.0);
+    vTexel = atlas + uv;
+    vRect = ivec4(atlas, atlas + max(size - 1.0, vec2(0.0)));
+    vPage = int(entry.z);
+}
+)glsl";
+
+        // Straight alpha: the blend function does the compositing.
+        constexpr const char* kDecalFragment = R"glsl(
+layout(binding = 0) uniform sampler2DArray uAtlas;
+
+in vec2 vTexel;
+flat in ivec4 vRect;
+flat in int vPage;
+
+out vec4 fragColour;
+
+void main() {
+    ivec3 texel = ivec3(clamp(ivec2(floor(vTexel)), vRect.xy, vRect.zw), vPage);
+    fragColour = texelFetch(uAtlas, texel, 0);
+}
+)glsl";
+
         struct Shelf {
             std::int32_t x = 0;
             std::int32_t y = 0;
@@ -194,6 +287,11 @@ void main() {
         GlBuffer entries;
         GlBuffer instances;
         GlBuffer teamColours;
+        GlProgram decalProgram;
+        GlBuffer decals;
+        GLint decalOriginLocation = -1;
+        GLint decalTexelScaleLocation = -1;
+        GLint decalViewportLocation = -1;
         std::vector<std::uint32_t> archiveBases;
         std::uint32_t pageCount = 0;
         GLint originLocation = -1;
@@ -261,9 +359,25 @@ void main() {
         impl->pixelScaleLocation = glGetUniformLocation(program, "uPixelScale");
         impl->viewportLocation = glGetUniformLocation(program, "uViewportSize");
         impl->teamCountLocation = glGetUniformLocation(program, "uTeamCount");
+        const std::string decalConstants =
+            "const float kTileTexels = " + std::to_string(kTileTexels) +
+            ".0;\nconst float kTexelsPerHeight = " + std::to_string(kLiftTexelsPerHeightNum) + ".0 / " +
+            std::to_string(kLiftTexelsPerHeightDen) +
+            ".0;\nconst float kSpritePixelsPerTile = " + std::to_string(kSpritePixelsPerTile) + ".0;\n";
+        impl->decalProgram = linkProgram("decal", {kVersion, decalConstants.c_str(), kDecalVertex},
+                                         {kVersion, kDecalFragment}, result.error);
+        if (impl->decalProgram.get() == 0) {
+            return result;
+        }
+        const GLuint decalProgram = impl->decalProgram.get();
+        impl->decalOriginLocation = glGetUniformLocation(decalProgram, "uOrigin");
+        impl->decalTexelScaleLocation = glGetUniformLocation(decalProgram, "uTexelScale");
+        impl->decalViewportLocation = glGetUniformLocation(decalProgram, "uViewportSize");
         GLuint name = 0;
         glCreateVertexArrays(1, &name);
         impl->emptyVao.reset(name);
+        glCreateBuffers(1, &name);
+        impl->decals.reset(name);
         glCreateBuffers(1, &name);
         impl->instances.reset(name);
         glCreateBuffers(1, &name);
@@ -342,6 +456,38 @@ void main() {
         glBindVertexArray(0);
         glUseProgram(0);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // the state this pass left before premultiplying
+        glDisable(GL_BLEND);
+    }
+
+    void SpriteRenderer::drawDecals(std::span<const GroundDecal> decals, std::uint32_t heightsTexture,
+                                    const TerrainCamera& camera, Viewport viewport) const {
+        const Impl& impl = *m_impl;
+        if (decals.empty() || heightsTexture == 0 || !(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 ||
+            viewport.height <= 0) {
+            return;
+        }
+        glNamedBufferData(impl.decals.get(), static_cast<GLsizeiptr>(decals.size_bytes()), decals.data(),
+                          GL_STREAM_DRAW);
+        const ScreenPoint origin = terrainOrigin(camera, viewport);
+        const GLuint program = impl.decalProgram.get();
+        glProgramUniform2f(program, impl.decalOriginLocation, origin.x, origin.y);
+        glProgramUniform1f(program, impl.decalTexelScaleLocation, camera.texelScale());
+        glProgramUniform2f(program, impl.decalViewportLocation, static_cast<float>(viewport.width),
+                           static_cast<float>(viewport.height));
+
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glUseProgram(program);
+        glBindVertexArray(impl.emptyVao.get());
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, impl.decals.get());
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, impl.entries.get());
+        glBindTextureUnit(0, impl.atlas.get());
+        glBindTextureUnit(1, heightsTexture);
+        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(decals.size() * 12));
+        glBindVertexArray(0);
+        glUseProgram(0);
         glDisable(GL_BLEND);
     }
 

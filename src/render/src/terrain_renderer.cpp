@@ -358,6 +358,10 @@ namespace kr::render {
         return m_impl->layerCount;
     }
 
+    std::uint32_t TerrainRenderer::heightsTexture() const noexcept {
+        return m_impl->heights.get();
+    }
+
     void TerrainRenderer::setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed,
                                      SavedTerrainLook saved) {
         Impl& impl = *m_impl;

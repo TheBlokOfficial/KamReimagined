@@ -130,6 +130,11 @@ namespace kr::render {
         // Valid until the next beginFrame.
         [[nodiscard]] std::span<const std::uint32_t> lastFrameOrder() const noexcept;
 
+        // Draws ground decals (SpriteRenderer::drawDecals); the slots are global, see archiveBase. Meant
+        // after the terrain and before the frame's sprites.
+        void drawDecals(std::span<const GroundDecal> decals, std::uint32_t heightsTexture,
+                        const TerrainCamera& camera, Viewport viewport) const;
+
         // beginFrame, addHouses(houses), finishFrame.
         void draw(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
                   const TerrainCamera& camera, Viewport viewport, std::uint32_t tick);
