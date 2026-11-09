@@ -95,6 +95,12 @@ needs the same input, and the passability update must follow field changes once 
 allows for stepping aside (review S9, S22). `group_march.cpp` checks only `House`, so marching ignores sites. Check
 these once the locks have writers (G2-4, G2-7, G2-11, G2-12).
 
+**Builder hand-over leftovers.** A road builder waiting in phase 4 resumes on the stone's hand-over tick, not at the
+end of its 30-tick wait loop (`build_road_work.json`: hand-over 131, resume 136); check against Remake in the review
+session. The quirk of §10 item 17 in [economy-g2-construction.md](design/economy-g2-construction.md) (a serf arriving
+during road dig2 skips phase 4) has no scenario: no layout gets a serf there in time, so it needs a setup unit that
+starts carrying a ware.
+
 ## Infrastructure and cleanup
 
 - Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.

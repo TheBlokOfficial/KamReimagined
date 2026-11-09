@@ -22,9 +22,10 @@ Robotnicy biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępst
 ticku (#35). Implementacja trwa (sesja 73, [notatka](sessions/2026-11-09-economy-g2-impl-8.md)). Symulacja budowy
 jest gotowa (G2-1 do G2-13): plany domów i pól z komendami, blokady domów, przydział robotników, plac z kopaniem,
 dostawy z pierwszeństwem, cała budowa domu, gruz, naprawa, a teraz także droga z kamieniem donoszonym robotnikowi,
-pole zboża i winnica z drewnem oraz tryb naprawy z misji. Scenariusze testowe umieją już wydawać komendy planów
-(G2-14a). Następny jest G2-14b: w scenariuszach brakuje jeszcze oczekiwań na stan kafla (wykop, blokada, pole) i stan
-budowy domu. Potem przychodzą menu, kursor i render (G2-15 do G2-19). Plac, zaorane pole i ziemia winnicy nie są
+pole zboża i winnica z drewnem oraz tryb naprawy z misji. Scenariusze testowe wydają komendy planów (G2-14a)
+i sprawdzają stan kafla oraz budowy domu na kaflu (G2-14b); scenariusze drogi, zboża, winnicy i drogi przez pole
+zgadzają się z tickami specyfikacji. G2-14c czeka na pomiar w oryginale. Następne są menu, kursor i render (G2-15 do
+G2-19). Plac, zaorane pole i ziemia winnicy nie są
 jeszcze rysowane. Na właściciela czeka później ocena w grze: wygląd odsłaniania budowy, płotki, cienie placu
 i animacje robotnika.
 
@@ -57,7 +58,7 @@ i animacje robotnika.
 | G2-12b | Winnica z dostawą drewna | sim | ~90 | ✓ |
 | G2-13 | Misja: `SET_HOUSE_REPAIR_MODE` (pola z misji i spłaszczenie pod domami już były) | game | ~20 | ✓ |
 | G2-14a | Scenariusze: komendy planów i naprawy z `hand` | data, game | ~200 | ✓ |
-| G2-14b | Scenariusze: podmiot „kafel” (wykop, blokada, pole) i stan budowy domu, scenariusze drogi, zboża i winnicy | data, game | ~200 | · |
+| G2-14b | Scenariusze: podmiot „kafel” (wykop, blokada, pole) i stan budowy domu, scenariusze drogi, zboża i winnicy | data, game | ~200 | ✓ |
 | G2-14c | Scenariusz mierzący ticki uderzenia (S13), z pomiarem w oryginale | tests | ~50 | · |
 | G2-15 | Zakładka budowy: panel, stan zakładki, tryby, skróty Q W E R | ui, game | ~280 | · |
 | G2-16 | Kursor: znaczniki, malowanie przeciąganiem, gumka z potwierdzeniem | game, render | ~250 | · |
