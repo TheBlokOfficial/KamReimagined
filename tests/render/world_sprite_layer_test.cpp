@@ -365,9 +365,9 @@ TEST_CASE("Bakery flag pixels under the team mask are the KaM grey or white", "[
         const kr::data::RxxSprite& sprite =
             houses.file.sprites.at(static_cast<std::size_t>(flag.steps[frame]));
         INFO("sprite " << sprite.index);
-        REQUIRE(sprite.hasTeamMask);
-        for (std::size_t i = 0; i < sprite.teamMask.size(); ++i) {
-            if (sprite.teamMask[i] == 0) {
+        REQUIRE(sprite.hasMask);
+        for (std::size_t i = 0; i < sprite.mask.size(); ++i) {
+            if (sprite.mask[i] == 0) {
                 continue;
             }
             const std::uint8_t r = sprite.rgba[i * 4];
@@ -408,7 +408,7 @@ TEST_CASE("animal sprites of the real units archives have team mask pixels", "[r
                         }
                         const kr::data::RxxSprite& sprite = units.file.sprites[index];
                         masked += static_cast<std::size_t>(
-                            std::count_if(sprite.teamMask.begin(), sprite.teamMask.end(),
+                            std::count_if(sprite.mask.begin(), sprite.mask.end(),
                                           [](std::uint8_t value) { return value != 0; }));
                     }
                 }

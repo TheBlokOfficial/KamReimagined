@@ -37,9 +37,9 @@ namespace kr::render {
             const data::RxxSprite& sprite = *sprites[i];
             glTextureSubImage3D(textures.atlas.get(), 0, entry.x, entry.y, entry.page, entry.width,
                                 entry.height, 1, GL_RGBA, GL_UNSIGNED_BYTE, sprite.rgba.data());
-            if (sprite.hasTeamMask && sprite.teamMask.size() == std::size_t{entry.width} * entry.height) {
+            if (sprite.hasMask && sprite.mask.size() == std::size_t{entry.width} * entry.height) {
                 glTextureSubImage3D(textures.masks.get(), 0, entry.x, entry.y, entry.page, entry.width,
-                                    entry.height, 1, GL_RED, GL_UNSIGNED_BYTE, sprite.teamMask.data());
+                                    entry.height, 1, GL_RED, GL_UNSIGNED_BYTE, sprite.mask.data());
             }
         }
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);

@@ -175,8 +175,8 @@ namespace kr::data {
                 if (hasMask > 1) {
                     return RxxError::InvalidValue;
                 }
-                sprite.hasTeamMask = hasMask == 1;
-                if (sprite.hasTeamMask && !m_inflater.readInto(sprite.teamMask, pixelCount)) {
+                sprite.hasMask = hasMask == 1;
+                if (sprite.hasMask && !m_inflater.readInto(sprite.mask, pixelCount)) {
                     return inflateError();
                 }
                 return RxxError::None;

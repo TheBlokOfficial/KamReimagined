@@ -127,8 +127,8 @@ namespace {
         CHECK_FALSE(first.bodyBounds.has_value());
         CHECK(first.rgba ==
               std::vector<std::uint8_t>{1, 2, 3, 255, 4, 5, 6, 0, 7, 8, 9, 128, 10, 11, 12, 64});
-        CHECK(first.hasTeamMask);
-        CHECK(first.teamMask == std::vector<std::uint8_t>{0, 96, 192, 255});
+        CHECK(first.hasMask);
+        CHECK(first.mask == std::vector<std::uint8_t>{0, 96, 192, 255});
 
         const auto& empty = file.sprites[1];
         CHECK(empty.index == 2);
@@ -136,7 +136,7 @@ namespace {
         CHECK(empty.width == 0);
         CHECK(empty.height == 0);
         CHECK(empty.rgba.empty());
-        CHECK_FALSE(empty.hasTeamMask);
+        CHECK_FALSE(empty.hasMask);
 
         const auto& third = file.sprites[2];
         CHECK(third.index == 3);
@@ -144,8 +144,8 @@ namespace {
         CHECK(third.pivotX == 5);
         CHECK(third.pivotY == -7);
         CHECK(third.rgba == std::vector<std::uint8_t>{200, 100, 50, 25});
-        CHECK_FALSE(third.hasTeamMask);
-        CHECK(third.teamMask.empty());
+        CHECK_FALSE(third.hasMask);
+        CHECK(third.mask.empty());
     }
 
 }
