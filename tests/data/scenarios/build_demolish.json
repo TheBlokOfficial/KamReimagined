@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "DemolishHouse (economy-g2-construction.md R3, rule 19): hand 1's demolish of hand 0's store is dropped and the store stands; hand 0's own demolish destroys it at once, leaving the ruin of a Done house (S21: Dig3 on its tiles, no lock, no house).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [7, 10] } ],
+  "orders": [
+    { "tick": 0, "hand": 1, "demolish": { "house": "store" } },
+    { "tick": 10, "hand": 0, "demolish": { "house": "store" } }
+  ],
+  "expect": [
+    { "at": 0, "tile": [7, 10], "houseState": "done", "lock": "house" },
+    { "at": 10, "house": "store", "destroyed": false },
+    { "at": 11, "house": "store", "destroyed": true },
+    { "at": 11, "tile": [7, 10], "houseState": "none", "lock": "none", "overlay": "dig3" }
+  ]
+}

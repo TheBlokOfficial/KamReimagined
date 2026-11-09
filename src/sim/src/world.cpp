@@ -33,7 +33,7 @@ namespace kr::sim {
             std::is_same_v<T, OrderGroupAttackHouse> || std::is_same_v<T, OrderGroupStorm> ||
             std::is_same_v<T, PlaceHousePlan> || std::is_same_v<T, RemoveHousePlan> ||
             std::is_same_v<T, AddFieldPlan> || std::is_same_v<T, RemoveFieldPlan> ||
-            std::is_same_v<T, SetRepair>;
+            std::is_same_v<T, SetRepair> || std::is_same_v<T, DemolishHouse>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -894,6 +894,19 @@ namespace kr::sim {
 
     void World::apply(std::uint8_t hand, const SetRepair& command) {
         static_cast<void>(setRepair(hand, command.house, command.on));
+    }
+
+    bool World::demolishHouse(std::uint8_t hand, EntityId<House> id) {
+        // R3: repair switches off (A §1); setRepair also holds the owner check.
+        if (!setRepair(hand, id, false)) {
+            return false;
+        }
+        destroyHouse(id, hand);
+        return true;
+    }
+
+    void World::apply(std::uint8_t hand, const DemolishHouse& command) {
+        static_cast<void>(demolishHouse(hand, command.house));
     }
 
     bool World::linkBuilder(EntityId<Unit> id, std::uint8_t hand, EntityId<Unit>* builder,

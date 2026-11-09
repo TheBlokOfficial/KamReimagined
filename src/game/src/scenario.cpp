@@ -551,7 +551,7 @@ namespace kr::game {
             return std::nullopt;
         }
 
-        // The command for a hand order, or nothing when its house (Repair) is gone.
+        // The command for a hand order, or nothing when its house (Repair, Demolish) is gone.
         std::optional<sim::Command> handCommandFor(const sim::World& world, const data::ScenarioOrder& order,
                                                    const ScenarioIds& ids) {
             const sim::TilePos tile{order.at.x, order.at.y};
@@ -573,6 +573,13 @@ namespace kr::game {
                     return std::nullopt;
                 }
                 return sim::SetRepair{*house, order.on};
+            }
+            case data::ScenarioOrderKind::Demolish: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::DemolishHouse{*house};
             }
             default:
                 break;

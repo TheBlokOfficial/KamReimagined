@@ -384,16 +384,16 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 11> kKindKeys{
+            static constexpr std::array<std::string_view, 12> kKindKeys{
                 "walk",      "halt",      "formation",       "attackUnit",      "attackHouse", "storm",
-                "housePlan", "fieldPlan", "removeHousePlan", "removeFieldPlan", "repair"};
+                "housePlan", "fieldPlan", "removeHousePlan", "removeFieldPlan", "repair",      "demolish"};
             static constexpr std::size_t kFirstHandKind = 6;
             static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
             if (!isObject(value, path) ||
                 !keys(value, path,
                       {"tick", "group", "hand", "facing", "walk", "halt", "formation", "attackUnit",
                        "attackHouse", "storm", "housePlan", "fieldPlan", "removeHousePlan", "removeFieldPlan",
-                       "repair"})) {
+                       "repair", "demolish"})) {
                 return false;
             }
             ScenarioOrder order;
@@ -433,7 +433,7 @@ namespace kr::data {
                 return fail(
                     value, path,
                     "needs exactly one of walk, halt, formation, attackUnit, attackHouse, storm, housePlan, "
-                    "fieldPlan, removeHousePlan, removeFieldPlan, repair (found " +
+                    "fieldPlan, removeHousePlan, removeFieldPlan, repair, demolish (found " +
                         std::to_string(kindCount) + ")");
             }
             const JsonValue body = value.find(kKindKeys[kindIndex]);
@@ -505,18 +505,24 @@ namespace kr::data {
             case ScenarioOrderKind::AddFieldPlan:
             case ScenarioOrderKind::RemoveHousePlan:
             case ScenarioOrderKind::RemoveFieldPlan:
-            case ScenarioOrderKind::Repair: {
+            case ScenarioOrderKind::Repair:
+            case ScenarioOrderKind::Demolish: {
                 if (!isObject(body, bodyPath)) {
                     return false;
                 }
                 JsonValue member;
-                if (order.kind == ScenarioOrderKind::Repair) {
-                    if (!keys(body, bodyPath, {"house", "on"}) ||
+                if (order.kind == ScenarioOrderKind::Repair || order.kind == ScenarioOrderKind::Demolish) {
+                    const bool repair = order.kind == ScenarioOrderKind::Repair;
+                    if (!keys(body, bodyPath,
+                              repair ? std::initializer_list<std::string_view>{"house", "on"}
+                                     : std::initializer_list<std::string_view>{"house"}) ||
                         !stringMember(body, "house", bodyPath, order.target) ||
                         !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
-                                 {IdKind::House}) ||
-                        !required(body, "on", bodyPath, member) ||
-                        !readBool(member, memberPath(bodyPath, "on"), order.on, m_error)) {
+                                 {IdKind::House})) {
+                        return false;
+                    }
+                    if (repair && (!required(body, "on", bodyPath, member) ||
+                                   !readBool(member, memberPath(bodyPath, "on"), order.on, m_error))) {
                         return false;
                     }
                     break;

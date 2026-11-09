@@ -97,7 +97,8 @@ namespace kr::data {
         AddFieldPlan,
         RemoveHousePlan,
         RemoveFieldPlan,
-        Repair
+        Repair,
+        Demolish
     };
 
     // Names in sim::PlanKind order after House.
@@ -120,7 +121,7 @@ namespace kr::data {
         std::optional<UnitDirection> facing;               // Walk: none keeps the group's direction
         std::int8_t turn = 0;                              // Formation: 45-degree steps clockwise
         std::int16_t rows = 0;                             // Formation: change of units per row
-        std::string target; // AttackUnit: id of a unit or group; AttackHouse, Repair: id of a house
+        std::string target; // AttackUnit: id of a unit or group; AttackHouse, Repair, Demolish: id of a house
     };
 
     // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the
