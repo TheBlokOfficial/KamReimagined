@@ -2,6 +2,7 @@ kr_add_module(game
         DEPS core platform data sim render ui
         SOURCES
         src/application.cpp
+        src/build_cursor.cpp
         src/camera.cpp
         src/data_file_policy.cpp
         src/fixed_step_loop.cpp
