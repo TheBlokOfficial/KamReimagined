@@ -82,3 +82,4 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [economy-construction-placement.md](economy-construction-placement.md) | Budowa (E15, EN): warunki planu domu, drogi i pola, znaczniki, usuwanie planów, blokady domów |
 | [gui-build-menu.md](gui-build-menu.md) | Menu budowy (EN): układ zakładki, tryby kursora (droga, pole, winnica, dom, usuwanie), przeciąganie, dźwięki, komendy |
 | [construction-render.md](construction-render.md) | Rysowanie budowy (EN): podgląd pod kursorem, plany i płotki, dom w budowie (maski drewna i kamienia), animacje robotnika |
+| [plan-markup-geometry.md](plan-markup-geometry.md) | Geometria znaczników planów i płotków (EN): dwa pasy na kafel (droga 105, zboże 107, winorośl 108), lina domu 105/117, płotki 461-467, wierzchołki, wysokości, UV, reguła krawędzi, kolejność względem mgły |
