@@ -271,7 +271,7 @@ namespace kr::game {
             const sim::House* house = world.houses().get(world.houseAt(*tile));
             if (house != nullptr && house->owner == hand) {
                 if (input.isDown(platform::Key::Ctrl) && input.isDown(platform::Key::Shift)) {
-                    // G2-16a: DemolishHouse
+                    session.enqueue(hand, sim::DemolishHouse{world.houseAt(*tile)});
                 } else {
                     selectHouse(world.houseAt(*tile)); // the confirmation mode of the page is G2-19 (H4)
                     leaveBuild();
