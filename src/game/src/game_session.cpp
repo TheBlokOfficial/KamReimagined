@@ -1,6 +1,9 @@
 #include "game_session.hpp"
 
+#include "ground_decals.hpp"
+
 #include <kr/core/fixed.hpp>
+#include <kr/data/house_footprint.hpp>
 #include <kr/platform/gl.hpp>
 
 #include <algorithm>
@@ -104,8 +107,8 @@ namespace kr::game {
         const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
         m_terrainRenderer.draw(camera, map.size, tick);
         if (m_sprites) {
-            drawFieldPlans(camera, map.size, hand);
-            drawWorldSprites(map.size, camera, tick, selectedGroup, marks);
+            drawGroundDecals(camera, map.size, hand);
+            drawWorldSprites(map.size, camera, tick, selectedGroup, marks, hand);
         }
         m_quadTiles.clear();
         for (const CursorMark& mark : marks) {
@@ -119,35 +122,14 @@ namespace kr::game {
         }
     }
 
-    // GUI.rxx numbers (1-based) of the markup of each field plan kind (plan-markup-geometry.md section 1).
-    void GameSession::drawFieldPlans(const render::TerrainCamera& camera, render::Viewport view,
-                                     std::uint8_t hand) {
-        const auto guiNumber = [](sim::PlanKind kind) -> std::uint32_t {
-            switch (kind) {
-            case sim::PlanKind::Road:
-                return 105;
-            case sim::PlanKind::Corn:
-                return 107;
-            case sim::PlanKind::Wine:
-                return 108;
-            case sim::PlanKind::House:
-                break;
-            }
-            return 0;
-        };
+    void GameSession::drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view,
+                                       std::uint8_t hand) {
         const sim::TerrainView terrain = m_world.terrainView();
         const render::TileRect visible = render::visibleTiles(camera, view, terrain.width, terrain.height);
         const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
         const std::size_t guiCount = m_sprites->geometry(render::WorldArchive::Gui).size();
         m_decals.clear();
-        m_world.fieldPlans().forEachAlive([&](sim::EntityId<sim::FieldPlan>, const sim::FieldPlan& plan) {
-            const std::uint32_t number = guiNumber(plan.kind);
-            if (plan.hand != hand || number == 0 || number > guiCount || plan.tile.x < visible.x0 ||
-                plan.tile.x >= visible.x1 || plan.tile.y < visible.y0 || plan.tile.y >= visible.y1) {
-                return;
-            }
-            m_decals.push_back({plan.tile.x, plan.tile.y, render::DecalShape::Markup, base + number - 1});
-        });
+        appendGroundDecals(m_world, hand, visible, base, guiCount, m_decals);
         m_sprites->drawDecals(m_decals, m_terrainRenderer.heightsTexture(), camera, view);
     }
 
@@ -155,7 +137,7 @@ namespace kr::game {
     // (ADR-0008 point 5). The fog of war goes into the filter's visible tiles.
     void GameSession::drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
                                        std::uint32_t tick, sim::EntityId<sim::Group> selectedGroup,
-                                       std::span<const CursorMark> marks) {
+                                       std::span<const CursorMark> marks, std::uint8_t hand) {
         const sim::TerrainView terrain = m_world.terrainView();
         const auto alphaRaw = static_cast<std::int32_t>(
             std::lround(std::clamp(m_alpha, 0.0F, 1.0F) * static_cast<float>(core::Fixed::kOneRaw)));
@@ -175,6 +157,8 @@ namespace kr::game {
         m_sprites->beginFrame(terrain, camera, view, tick);
         m_sprites->addFallingTrees(m_fallingTrees);
         addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);
+        // The widened unit clip, so a tablet whose entrance is just off screen does not pop in at the edge.
+        addPlanTablets(terrain, filter.unitClip, hand);
         addCursorMarks(terrain, marks);
         m_sprites->finishFrame();
     }
@@ -198,8 +182,48 @@ namespace kr::game {
         }
     }
 
-    // A mark sits on the tile centre, lifted by the terrain height there, against its own pivot, and
-    // above everything (sort key at the top). Marks off the map are skipped.
+    // A tablet stands upright in front of the plan's entrance (Remake's house plan tablet,
+    // economy-g2-build-ui.md W4): its position is relative to the entrance tile, lifted by the terrain height
+    // at its ground point, which also gives the sort key (unlifted, like a unit's foot) so objects and units
+    // cover or hide it by depth.
+    void GameSession::addPlanTablets(const sim::TerrainView& terrain, const render::TileRect& visible,
+                                     std::uint8_t hand) {
+        constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
+        constexpr std::int32_t kScale = render::kSortKeyScale;
+        const std::span<const render::SpriteGeometry> geometry =
+            m_sprites->geometry(render::WorldArchive::Gui);
+        const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
+        const auto& types = m_world.houseTypes().types;
+        m_tabletSprites.clear();
+        m_world.housePlans().forEachAlive([&](sim::EntityId<sim::HousePlan>, const sim::HousePlan& plan) {
+            if (plan.hand != hand || plan.type >= types.size() || types[plan.type].guiIcon <= 50) {
+                return;
+            }
+            const std::size_t number = types[plan.type].guiIcon - 50u;
+            const data::FootprintTile entrance = data::entranceTile(types[plan.type], plan.x, plan.y);
+            if (number > geometry.size() || entrance.x < visible.x0 || entrance.x >= visible.x1 ||
+                entrance.y < visible.y0 || entrance.y >= visible.y1) {
+                return;
+            }
+            const render::SpriteGeometry& sprite = geometry[number - 1];
+            if (sprite.width == 0) {
+                return;
+            }
+            // 0.5 tile = kTile / 2 and 0.45 tile = 18 px; 0.25 tile = 10 px and 0.55 tile = 22 px.
+            const std::int32_t groundX = entrance.x * kTile + sprite.pivotX + sprite.width / 2 - kTile / 2;
+            const std::int32_t groundY = entrance.y * kTile + sprite.pivotY + sprite.height - 18;
+            const std::int32_t lift = groundY - liftedPixelY(terrain, groundX * kScale, groundY * kScale);
+            m_tabletSprites.push_back({.x = entrance.x * kTile - 10 + sprite.pivotX,
+                                       .y = entrance.y * kTile - 22 + sprite.pivotY - lift,
+                                       .sprite = base + static_cast<std::uint32_t>(number - 1),
+                                       .sortKey = groundY * kScale});
+        });
+        m_sprites->addSprites(m_tabletSprites);
+    }
+
+    // A mark sits on the tile centre, lifted by the terrain height there. As in the original it hangs by its
+    // pivot from the bottom edge, so the top is the lifted centre minus pivot and height. It goes above
+    // everything (sort key at the top). Marks off the map are skipped.
     void GameSession::addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks) {
         constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
         constexpr std::int32_t kCentre5 = kTile * render::kSortKeyScale / 2;
@@ -221,7 +245,7 @@ namespace kr::game {
                 liftedPixelY(terrain, mark.tile.x * kTile * render::kSortKeyScale + kCentre5,
                              mark.tile.y * kTile * render::kSortKeyScale + kCentre5);
             m_markSprites.push_back({.x = mark.tile.x * kTile + kTile / 2 + sprite.pivotX,
-                                     .y = anchorY + sprite.pivotY,
+                                     .y = anchorY - sprite.pivotY - sprite.height,
                                      .sprite = base + static_cast<std::uint32_t>(number - 1),
                                      .sortKey = std::numeric_limits<std::int32_t>::max()});
         }
