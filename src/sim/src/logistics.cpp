@@ -164,9 +164,9 @@ namespace kr::sim {
                         pairs.back().extra = extra;
                         takenCounts.push_back(static_cast<std::uint16_t>(taken));
                     });
-                    // G2 L1, L4: each builder demands one piece, High4, from an offer on a road.
-                    const bool roadOffer =
-                        m_passability.walkConnectAt(from.x, from.y, Passability::WalkRoad) != kNoArea;
+                    // G2 L1, L4: each builder demands one piece, High4, from an offer whose door is on a
+                    // road. The flag, not the area: a lone road tile has no WalkRoad area.
+                    const bool roadOffer = m_passability.passable(from.x, from.y, Passability::WalkRoad);
                     for (const BuilderDemand& builder : builders) {
                         if (!roadOffer || builder.ware != ware || !besideIn(builder.tile, walkArea(from))) {
                             continue;

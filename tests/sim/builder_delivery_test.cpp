@@ -42,8 +42,9 @@ namespace {
     constexpr TilePos kRoad{10, 10};
 
     // Type 0 is a store at (12, 6) covering 10..12, 4..6, its door on (11, 7). A road runs from the door
-    // along y = 7 to x = 14 and down x = 11 to the tile above the road plan on kRoad.
-    World makeWorld() {
+    // along y = 7 to x = 14 and down x = 11 to the tile above the road plan on kRoad, or is only the
+    // door's tile.
+    World makeWorld(bool fullRoad = true) {
         kr::data::HouseTypeTable types;
         kr::data::HousePlan plan{};
         for (std::size_t row = 1; row < 4; ++row) {
@@ -68,10 +69,10 @@ namespace {
         kr::data::WareTable wares;
         wares.types = {{.id = kStone, .key = "stone"}};
         kr::sim::Terrain terrain(24, 24);
-        for (std::int32_t x = 11; x <= 14; ++x) {
+        for (std::int32_t x = 11; x <= (fullRoad ? 14 : 11); ++x) {
             terrain.setTileOverlay(x, 7, TileOverlay::Road);
         }
-        for (std::int32_t y = 8; y <= 9; ++y) {
+        for (std::int32_t y = 8; fullRoad && y <= 9; ++y) {
             terrain.setTileOverlay(11, y, TileOverlay::Road);
         }
         const auto kinds =
@@ -96,11 +97,11 @@ namespace {
 
     // A builder sent to a road plan on kRoad, a store with three stone and two free serfs.
     struct BuilderRun {
-        World world = makeWorld();
+        World world;
         EntityId<House> store;
         EntityId<Unit> builder;
 
-        BuilderRun() {
+        explicit BuilderRun(bool fullRoad = true) : world(makeWorld(fullRoad)) {
             store = world.insertBuiltHouse(0, 0, 12, 6);
             REQUIRE(world.addStoreWares(store, kStone, 3));
             builder = world.insertUnit(kBuilder, 0, {5, 10}, kr::sim::Direction::S, 0);
@@ -161,6 +162,14 @@ TEST_CASE("A road builder's stone demand gets one delivery and the task books it
     REQUIRE(run.task() != nullptr);
     CHECK(run.task()->wareInTransit);
     run.checkRoundTrip();
+}
+
+TEST_CASE("A lone road tile at the offer's door is enough for a builder's delivery (L4)",
+          "[sim][economy][build]") {
+    BuilderRun run(false);
+    const Delivery delivery = run.opened();
+    CHECK(delivery.targetUnit == run.builder);
+    CHECK(delivery.source == run.store);
 }
 
 TEST_CASE("A carrier hands the stone over beside the builder, who finishes the road (L6, F9)",
