@@ -35,6 +35,7 @@ kr_add_tests(data
         data/house_types_test.cpp
         data/house_footprint_test.cpp
         data/houses_kam_remake_test.cpp
+        data/house_body_mask_kam_remake_test.cpp
         data/unit_dat_test.cpp
         data/units_kam_remake_test.cpp
         data/unit_types_test.cpp
@@ -122,6 +123,7 @@ kr_add_tests(render
         render/map_object_layer_test.cpp
         render/tile_overlays_test.cpp
         render/world_sprite_layer_test.cpp
+        render/house_build_steps_test.cpp
         render/ui_draw_list_test.cpp
         render/ui_background_kam_remake_test.cpp)
 target_compile_definitions(kr_render_tests PRIVATE

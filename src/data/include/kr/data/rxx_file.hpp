@@ -58,9 +58,10 @@ namespace kr::data {
         // width * height pixels, row-major, 4 bytes each: R, G, B, A (straight alpha).
         std::vector<std::uint8_t> rgba;
 
-        // Team colour intensity per pixel (width * height, row-major); empty when hasTeamMask is false.
-        bool hasTeamMask = false;
-        std::vector<std::uint8_t> teamMask;
+        // Per pixel (width * height, row-major); empty when hasMask is false. The weight of team colour on
+        // units and flags, the build-reveal order on house body sprites (255 shows first).
+        bool hasMask = false;
+        std::vector<std::uint8_t> mask;
     };
 
     struct RxxFile {

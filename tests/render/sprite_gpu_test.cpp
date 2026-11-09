@@ -196,8 +196,8 @@ TEST_CASE("sprites of several archives paint their team mask premultiplied in on
     const std::vector<kr::data::RxxSprite> first{solidSprite(1, 1, 255, 255)};
     kr::data::RxxSprite flag = solidSprite(3, 1, 200, 255);
     flag.rgba = {200, 0, 0, 255, 0, 0, 0, 0, 100, 0, 0, 128};
-    flag.hasTeamMask = true;
-    flag.teamMask = {255, 128, 64};
+    flag.hasMask = true;
+    flag.mask = {255, 128, 64};
     const std::vector<kr::data::RxxSprite> second{kr::data::RxxSprite{}, flag};
     const std::array<std::span<const kr::data::RxxSprite>, 2> archives{first, second};
     auto created = SpriteRenderer::create(archives);
@@ -388,7 +388,7 @@ TEST_CASE("the units archive fits the atlas next to trees and houses", "[render]
 
     // The first unit sprite that has team mask pixels, drawn in blue.
     std::size_t index = 0;
-    while (index < units.file.sprites.size() && !units.file.sprites[index].hasTeamMask) {
+    while (index < units.file.sprites.size() && !units.file.sprites[index].hasMask) {
         ++index;
     }
     REQUIRE(index < units.file.sprites.size());
