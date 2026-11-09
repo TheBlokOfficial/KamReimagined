@@ -500,7 +500,7 @@ namespace kr::sim {
         ToSource, // leaving a house if inside, then walking to the source's door and stepping in
         InSource, // inside the source, ticksLeft ticks; the ware was taken off on entry
         ToTarget, // stepping out with the ware, walking to the target's door and stepping in
-        InTarget, // inside the target, ticksLeft ticks, then the hand-over
+        InTarget, // inside the target (beside a builder), ticksLeft ticks, then the hand-over
         Rethink,  // L20: with the ware and a new target, standing ticksLeft ticks with `?`, then ToTarget
     };
     // Ticks inside the source and the target house (economy-g1-logistics.md L18).
@@ -515,6 +515,8 @@ namespace kr::sim {
         std::uint8_t ticksLeft = 0; // In* and Rethink phases
         // To* phases: the walk to the door was given, so standing idle away from the door abandons it (L20).
         bool walking = false;
+        // ToTarget to a builder: its tile when the walk was given, to follow it once it moved away (G2 L6).
+        TilePos aim = {};
 
         friend bool operator==(const DeliverTask&, const DeliverTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -525,6 +527,9 @@ namespace kr::sim {
             ar.value(self.ticksLeft);
             ar.check(self.ticksLeft <= kDeliveryStayTicks);
             ar.value(self.walking);
+            ar.value(self.aim.x);
+            ar.value(self.aim.y);
+            ar.check(WalkAction::targetInBounds(self.aim));
         }
     };
     // The phases of a builder's job (ADR-0018 point 8). Saved, so values are only ever appended.
@@ -572,6 +577,8 @@ namespace kr::sim {
         TilePos tile{};
         std::uint8_t step = 0;
         bool wareDemand = false;
+        // A delivery names this builder for the demanded ware (L3): the demand is open only without one.
+        bool wareInTransit = false;
 
         friend bool operator==(const BuildTask&, const BuildTask&) = default;
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
@@ -612,6 +619,8 @@ namespace kr::sim {
                          ? self.kind == PlanKind::Road && self.step >= 1 && self.step <= kRoadWorkSteps &&
                                self.wareDemand == (self.step >= 2 && self.step <= 4)
                          : self.step == 0 && !self.wareDemand && self.tile == TilePos{});
+            ar.value(self.wareInTransit);
+            ar.check(!self.wareInTransit || self.wareDemand);
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,

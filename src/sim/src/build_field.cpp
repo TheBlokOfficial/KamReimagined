@@ -123,6 +123,18 @@ namespace kr::sim {
         m_logisticsDirty = true;
     }
 
+    std::optional<std::uint8_t> World::buildDemandWare(const BuildTask& task) const noexcept {
+        // Wine's wood joins in G2-12.
+        return task.kind == PlanKind::Road ? m_buildWares.stone : std::nullopt;
+    }
+
+    bool World::builderDemandOpen(EntityId<Unit> builder, std::uint8_t ware) const noexcept {
+        const Unit* unit = m_units.isAlive(builder) ? m_units.get(builder) : nullptr;
+        const auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
+        return task != nullptr && task->phase == BuildPhase::FieldWork && task->wareDemand &&
+               !task->wareInTransit && buildDemandWare(*task) == ware;
+    }
+
     void World::killObjectsByRoad(TilePos road) {
         const auto hasRoad = [&](std::int32_t x, std::int32_t y) {
             return m_terrain.containsTile(x, y) && m_terrain.overlayAt(x, y) == TileOverlay::Road;
@@ -158,6 +170,7 @@ namespace kr::sim {
             return false;
         }
         task->wareDemand = false;
+        task->wareInTransit = false; // the carrier's record closes without reopening the demand
         task->step = kRoadWaitStep + 1;
         unit->action = StayAction{}; // the stay is cut: phase 5 runs at the next update
         return true;

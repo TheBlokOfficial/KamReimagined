@@ -340,19 +340,29 @@ namespace kr::sim {
             std::array<std::uint32_t, data::kHouseWareSlots> inTransit{};
         };
         std::vector<Reserved> expected(m_houses.slotCount());
+        std::vector<std::uint32_t> toBuilder(m_units.slotCount()); // records naming each unit (G2 L3)
         bool valid = true;
         m_deliveries.forEachAlive([&](EntityId<Delivery> id, const Delivery& delivery) {
             const House* source = m_houses.isAlive(delivery.source) ? m_houses.get(delivery.source) : nullptr;
             const House* target = m_houses.isAlive(delivery.target) ? m_houses.get(delivery.target) : nullptr;
             const Unit* carrier = m_units.isAlive(delivery.carrier) ? m_units.get(delivery.carrier) : nullptr;
             const auto* task = carrier == nullptr ? nullptr : std::get_if<DeliverTask>(&carrier->task);
+            const Unit* builder =
+                m_units.isAlive(delivery.targetUnit) ? m_units.get(delivery.targetUnit) : nullptr;
+            const auto* build = builder == nullptr ? nullptr : std::get_if<BuildTask>(&builder->task);
+            const bool builderValid = build != nullptr && build->phase == BuildPhase::FieldWork &&
+                                      build->wareInTransit && buildDemandWare(*build) == delivery.ware;
+            if (builder != nullptr) {
+                ++toBuilder[delivery.targetUnit.slot];
+            }
             // L20: a piece in hand needs no source, and has no target while its carrier rethinks; it may go
             // to any store, its own source too.
             const bool pairValid =
-                delivery.pickedUp ||
+                delivery.pickedUp || (source != nullptr && !delivery.targetUnit.empty()) ||
                 (source != nullptr && target != nullptr && delivery.source != delivery.target &&
                  !(isStore(m_houseTypes, *source) && isStore(m_houseTypes, *target)));
             if (!pairValid || (target == nullptr && !delivery.target.empty()) ||
+                (!delivery.targetUnit.empty() && (!builderValid || !delivery.target.empty())) ||
                 (!delivery.carrier.empty() && (task == nullptr || task->delivery != id)) ||
                 (task != nullptr && delivery.pickedUp != (task->phase >= DeliverPhase::InSource))) {
                 valid = false;
@@ -393,6 +403,10 @@ namespace kr::sim {
                 valid = valid && m_deliveries.isAlive(task->delivery) &&
                         m_deliveries.get(task->delivery)->carrier == id;
             }
+            const auto* build = std::get_if<BuildTask>(&unit.task);
+            const bool inTransit =
+                build != nullptr && build->phase == BuildPhase::FieldWork && build->wareInTransit;
+            valid = valid && toBuilder[id.slot] == (inTransit ? 1U : 0U);
         });
         return valid;
     }
@@ -715,6 +729,7 @@ namespace kr::sim {
             --target->inTransitDemand[slot];
             releaseDemand(*target, slot);
         }
+        releaseBuilderBooking(delivery.targetUnit);
         // The carrier is free where it stands (L17); startDying overwrites the task right after.
         if (Unit* carrier = m_units.get(delivery.carrier); carrier != nullptr) {
             if (const auto* task = std::get_if<DeliverTask>(&carrier->task);
@@ -735,6 +750,8 @@ namespace kr::sim {
             --old->inTransitDemand[slot];
             releaseDemand(*old, slot);
         }
+        releaseBuilderBooking(delivery.targetUnit);
+        delivery.targetUnit = {};
         delivery.target = targetId;
         if (House* target = m_houses.get(targetId); target != nullptr && !isStore(m_houseTypes, *target)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
@@ -742,6 +759,60 @@ namespace kr::sim {
             ++target->inTransitDemand[slot];
         }
         m_logisticsDirty = true;
+    }
+
+    EntityId<Delivery> World::openBuilderDelivery(EntityId<House> sourceId, std::uint8_t ware,
+                                                  EntityId<Unit> builder) {
+        if (offeredWares(sourceId, ware) == 0 || !builderDemandOpen(builder, ware)) {
+            return {};
+        }
+        const EntityId<Delivery> id =
+            m_deliveries.create(Delivery{.source = sourceId, .ware = ware, .targetUnit = builder});
+        if (id.empty()) {
+            return id;
+        }
+        House& source = *m_houses.get(sourceId);
+        if (isStore(m_houseTypes, source)) {
+            ++source.reserved[ware];
+        } else {
+            ++source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
+        }
+        std::get<BuildTask>(m_units.get(builder)->task).wareInTransit = true;
+        return id;
+    }
+
+    void World::releaseBuilderBooking(EntityId<Unit> builder) noexcept {
+        Unit* unit = m_units.get(builder);
+        auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
+        if (task != nullptr && task->phase == BuildPhase::FieldWork && task->wareInTransit) {
+            task->wareInTransit = false;
+            m_logisticsDirty = true;
+        }
+    }
+
+    void World::releaseBuilderDeliveries(EntityId<Unit> builder) {
+        // As destroyHouse's records: the carrier stops its walk to the builder; one with the piece keeps it
+        // and rethinks in its update (deliver.cpp, L20), any other is free where it stands.
+        m_deliveries.forEachAlive([this, builder](EntityId<Delivery> record, const Delivery& delivery) {
+            if (delivery.targetUnit != builder) {
+                return;
+            }
+            Unit* carrier = m_units.get(delivery.carrier);
+            const bool kept = delivery.pickedUp && carrier != nullptr;
+            if (carrier != nullptr && std::holds_alternative<WalkAction>(carrier->action)) {
+                if (carrier->isStepping()) {
+                    carrier->action = AbandonWalkAction{};
+                } else {
+                    carrier->action = StayAction{};
+                    stand(*carrier);
+                }
+            }
+            if (kept) {
+                retargetDelivery(record, {});
+            } else {
+                static_cast<void>(closeDelivery(record));
+            }
+        });
     }
 
     void World::assignCarrier(EntityId<Unit> carrierId, EntityId<Delivery> deliveryId) {

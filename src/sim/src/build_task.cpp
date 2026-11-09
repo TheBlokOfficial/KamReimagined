@@ -119,6 +119,7 @@ namespace kr::sim {
         }
         // F8: the plan is gone already, so only the tile's lock is left to release.
         if (task->phase == BuildPhase::FieldWork) {
+            releaseBuilderDeliveries(id);
             dropFieldWork(*task);
             unit->task = NoTask{};
             return;
