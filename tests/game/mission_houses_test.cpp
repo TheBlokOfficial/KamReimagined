@@ -320,6 +320,23 @@ TEST_CASE("SET_STOCK places a storehouse at (x, y) without checks, roads below t
     CHECK(std::ranges::count(terrain.overlays(), std::uint8_t{5}) == 2 + 3 + 2); // (-1, 2) is outside
 }
 
+TEST_CASE("SET_HOUSE_REPAIR_MODE turns repair on for the player's last house only",
+          "[game][mission][house]") {
+    const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_HOUSE_REPAIR_MODE !SET_HOUSE 11 4 5 "
+                                        "!SET_HOUSE_REPAIR_MODE !SET_STOCK 8 7 !SET_STOCK 8 3 "
+                                        "!SET_CURR_PLAYER 1 !SET_HOUSE_REPAIR_MODE");
+    REQUIRE(result.map->houses.size() == 3);
+    CHECK(result.map->houses[0].repair);
+    CHECK_FALSE(result.map->houses[1].repair);
+    CHECK_FALSE(result.map->houses[2].repair);
+
+    kr::sim::World world(result.map->terrain, kSeed, houseTypes());
+    kr::game::PopulatedIds ids;
+    REQUIRE(kr::game::populateWorld(world, *result.map, &ids) == kr::game::PopulateFailures{});
+    CHECK(world.houses().get(ids.houses[0])->repair);
+    CHECK_FALSE(world.houses().get(ids.houses[1])->repair);
+}
+
 TEST_CASE("ADD_WARE and ADD_WARE_TO_SECOND fill the current player's first and second storehouse",
           "[game][mission][house]") {
     // economy-store.md 1.9: the amount is EnsureRange(n, -1, 65535), -1 meaning 65535; stock saturates.
