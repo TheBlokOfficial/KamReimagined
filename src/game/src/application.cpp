@@ -647,7 +647,7 @@ namespace kr::game {
                                    m_options.terrainEditor ? m_input.hover() : std::nullopt,
                                    m_input.selection() ? m_input.selection()->group
                                                        : sim::EntityId<sim::Group>{},
-                                   marks);
+                                   marks, m_input.localHand());
                     // After the world, with its own whole-window viewport.
                     if (m_ui) {
                         m_ui->draw({size.width, size.height}, m_input.march().image());

@@ -233,6 +233,11 @@ namespace kr::render {
         return m_renderer.archiveBase(static_cast<std::size_t>(archive));
     }
 
+    void WorldSpriteLayer::drawDecals(std::span<const GroundDecal> decals, std::uint32_t heightsTexture,
+                                      const TerrainCamera& camera, Viewport viewport) const {
+        m_renderer.drawDecals(decals, heightsTexture, camera, viewport);
+    }
+
     std::span<const SpriteGeometry> WorldSpriteLayer::geometry(WorldArchive archive) const noexcept {
         return m_archives[static_cast<std::size_t>(archive)];
     }

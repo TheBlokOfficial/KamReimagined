@@ -97,12 +97,14 @@ namespace kr::game {
 
     void GameSession::draw(const MapRect& map, const render::TerrainCamera& camera,
                            const std::optional<render::TerrainPick>& hover,
-                           sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks) {
+                           sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks,
+                           std::uint8_t hand) {
         glViewport(map.x, 0, map.size.width, map.size.height);
         // Objects animate with the same tick as the terrain (map-objects-render.md §2).
         const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
         m_terrainRenderer.draw(camera, map.size, tick);
         if (m_sprites) {
+            drawFieldPlans(camera, map.size, hand);
             drawWorldSprites(map.size, camera, tick, selectedGroup, marks);
         }
         m_quadTiles.clear();
@@ -115,6 +117,38 @@ namespace kr::game {
         if (hover) {
             m_terrainRenderer.drawHighlight(camera, map.size, *hover);
         }
+    }
+
+    // GUI.rxx numbers (1-based) of the markup of each field plan kind (plan-markup-geometry.md section 1).
+    void GameSession::drawFieldPlans(const render::TerrainCamera& camera, render::Viewport view,
+                                     std::uint8_t hand) {
+        const auto guiNumber = [](sim::PlanKind kind) -> std::uint32_t {
+            switch (kind) {
+            case sim::PlanKind::Road:
+                return 105;
+            case sim::PlanKind::Corn:
+                return 107;
+            case sim::PlanKind::Wine:
+                return 108;
+            case sim::PlanKind::House:
+                break;
+            }
+            return 0;
+        };
+        const sim::TerrainView terrain = m_world.terrainView();
+        const render::TileRect visible = render::visibleTiles(camera, view, terrain.width, terrain.height);
+        const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
+        const std::size_t guiCount = m_sprites->geometry(render::WorldArchive::Gui).size();
+        m_decals.clear();
+        m_world.fieldPlans().forEachAlive([&](sim::EntityId<sim::FieldPlan>, const sim::FieldPlan& plan) {
+            const std::uint32_t number = guiNumber(plan.kind);
+            if (plan.hand != hand || number == 0 || number > guiCount || plan.tile.x < visible.x0 ||
+                plan.tile.x >= visible.x1 || plan.tile.y < visible.y0 || plan.tile.y >= visible.y1) {
+                return;
+            }
+            m_decals.push_back({plan.tile.x, plan.tile.y, render::DecalShape::Markup, base + number - 1});
+        });
+        m_sprites->drawDecals(m_decals, m_terrainRenderer.heightsTexture(), camera, view);
     }
 
     // Map objects, then units, flags and houses in KaM Remake's order of addition, sorted once

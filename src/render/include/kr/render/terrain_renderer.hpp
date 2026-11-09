@@ -100,6 +100,10 @@ namespace kr::render {
         // drops the saved look).
         void update(const sim::TerrainView& view, const sim::TerrainDirty& dirty);
 
+        // GL name of the vertex heights texture (R8UI, one texel per vertex), 0 before setTerrain(); for
+        // passes that lift their geometry like the terrain. Valid until the next setTerrain().
+        [[nodiscard]] std::uint32_t heightsTexture() const noexcept;
+
         // Draws into the current framebuffer; the caller sets glViewport to `viewport`. `tick` is the
         // simulation tick, the phase of the tile animations. Nothing is drawn before setTerrain().
         void draw(const TerrainCamera& camera, Viewport viewport, std::uint32_t tick) const;

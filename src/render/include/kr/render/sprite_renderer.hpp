@@ -128,6 +128,23 @@ namespace kr::render {
     [[nodiscard]] std::vector<std::uint32_t>
     spriteArchiveBases(std::span<const std::span<const data::RxxSprite>> archives);
 
+    // What a ground decal draws: a flat GUI sprite that follows the terrain heights (plans and fences).
+    // Markup: the X of two diagonal strips across the tile (field plans). The edges lie on one side of the
+    // tile, the sprite's width being the strip's thickness: horizontal ones a little longer than the tile and
+    // above its edge, vertical ones as tall as the edge with the sprite cropped, not stretched.
+    enum class DecalShape : std::int32_t { Markup, EdgeNorth, EdgeSouth, EdgeWest, EdgeEast };
+
+    // One decal on map tile (x, y), which must lie on the map. The layout is the GPU buffer's (std430 ivec4).
+    struct GroundDecal {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        DecalShape shape = DecalShape::Markup;
+        std::uint32_t slot = 0; // global slot of the sprite, like SpriteInstance::sprite without a team
+
+        friend bool operator==(const GroundDecal&, const GroundDecal&) = default;
+    };
+    static_assert(sizeof(GroundDecal) == 16, "GroundDecal is uploaded as an ivec4");
+
     struct SpriteRendererCreateResult;
 
     // Draws sprites of one or more archives over the terrain: all archives packed together into RGBA8 pages
@@ -168,6 +185,12 @@ namespace kr::render {
         // caller sets glViewport to `viewport`. Instances of slots not in the atlas draw nothing.
         void draw(std::span<const SpriteInstance> instances, const TerrainCamera& camera,
                   Viewport viewport) const;
+
+        // Draws `decals` in one instanced call over the terrain, in order, with straight alpha blending and
+        // no tint. `heightsTexture` is TerrainRenderer::heightsTexture(), the vertex heights the terrain is
+        // lifted by. Same viewport contract as draw().
+        void drawDecals(std::span<const GroundDecal> decals, std::uint32_t heightsTexture,
+                        const TerrainCamera& camera, Viewport viewport) const;
 
     private:
         struct Impl;
