@@ -50,6 +50,13 @@ namespace kr::game {
         }
         data.houseTypes = std::move(houseTypes.table);
 
+        const auto buildMenu = data::readBuildMenu(dataDir / "houses" / "build_menu.json", data.houseTypes);
+        if (!buildMenu.ok()) {
+            out.error = buildMenu.error.toString();
+            return out;
+        }
+        data.buildMenu = buildMenu.menu;
+
         const auto houseDatPath = kamDir / "data" / "defines" / "houses.dat";
         auto houseDat = data::readHouseDat(houseDatPath);
         if (!houseDat.ok()) {

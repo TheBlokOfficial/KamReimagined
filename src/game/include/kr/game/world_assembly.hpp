@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/build_menu.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
@@ -32,6 +33,7 @@ namespace kr::game {
         data::TerrainKindTable terrainKinds;                                // terrain_kinds.json
         std::array<data::MapElement, data::kMapElementCount> mapElements{}; // mapelem.dat
         data::HouseTypeTable houseTypes;                                    // houses.json
+        data::BuildMenu buildMenu;                                          // build_menu.json
         data::HouseDatFile houseDat;                                        // houses.dat, also for drawing
         data::UnitDatFile unitDat;                                          // unit.dat, also for drawing
         data::WareTable wares;                                              // wares.json

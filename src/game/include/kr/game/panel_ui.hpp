@@ -5,6 +5,7 @@
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/ui/army_panel.hpp>
+#include <kr/ui/build_panel.hpp>
 #include <kr/ui/house_panel.hpp>
 #include <kr/ui/widgets.hpp>
 
@@ -26,7 +27,11 @@ namespace kr::game {
         // The world must not see the mouse: the pointer is over a control or in the panel column (x < 224),
         // or a press that began on a control is going on.
         bool captured = false;
-        bool tabClicked = false; // a tab was clicked with either button
+        bool tabClicked = false;      // a tab was clicked with either button
+        bool buildTabClicked = false; // ... and it was the Build tab
+        bool backClicked = false;     // the Back button of the build page
+        // What the player asked of the build page by click, in the order they happened.
+        std::vector<ui::BuildAction> build;
         // What the player asked of the shown group, by click and by shortcut, in the order they happened.
         std::vector<ui::ArmyAction> army;
     };
@@ -34,6 +39,11 @@ namespace kr::game {
     // The group page's origin below the tab row: (9, Top + 44) (ADR-0010 point 4).
     inline constexpr std::int32_t kGroupPageX = 9;
     inline constexpr std::int32_t kGroupPageOffsetY = 44;
+    // The Build tab is the first of the four; its page replaces the tab row with a Back button (GUI 443,
+    // hint 106) in the box of tab 0 (economy-g2-build-ui.md B11).
+    inline constexpr std::int32_t kBuildTab = 0;
+    inline constexpr std::int32_t kBackButtonSprite = 443;
+    inline constexpr std::uint32_t kBackHintText = 106;
     // The flag on the page changes its frame this often, in real time (ADR-0010 point 8).
     inline constexpr float kFlagFrameSeconds = 0.1F;
 
@@ -56,6 +66,10 @@ namespace kr::game {
         // Shows the house page for `model`, or hides it for none. A model hides the group page: at most one
         // of the two is shown. Call after showGroup(), which keeps the flag's clock.
         void showHouse(const ui::HousePanelModel* model);
+
+        // Shows the build page for `model`, or hides it for none. A model replaces the four tabs with the
+        // Back button and hides the group and house pages. Call after showGroup() and showHouse().
+        void showBuild(const ui::BuildPanelModel* model);
 
         // The speed indicator: the clock, the speed label and the game time, shown while `speed` is not x1.
         // `realNs` is a monotonic real-time clock (not scaled by the speed) that turns the clock and paces
@@ -84,6 +98,8 @@ namespace kr::game {
         data::LocalizedTexts m_texts;
         ui::ArmyPanel m_army;
         ui::HousePanel m_house;
+        ui::BuildPanel m_build;
+        ui::ControlId m_back = ui::kNoControl;
         std::optional<ui::GroupPanelModel> m_group;
         float m_flagClock = 0.0F; // seconds since the last flag frame
         std::int32_t m_flagFrame = 0;
