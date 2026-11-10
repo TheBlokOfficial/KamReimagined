@@ -7,14 +7,36 @@ a decyzje w [rejestrze ADR-ów](decisions/README.md). Stan faz zmienia tylko wł
 ## Gospodarka
 
 Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)) i G2 ([ADR-0018](decisions/0018-economy-g2.md)) są zamknięte.
-Następny jest G3, pozostałe łańcuchy produkcji: najpierw research i projekt. Nowe panele składa się
+W G3, pozostałych łańcuchach produkcji, research, projekt ([notatka](design/economy-g3-production.md)) i
+[ADR-0019](decisions/0019-economy-g3.md) są gotowe; następna jest implementacja według kolejki poniżej. Pierwszy
+plasterek od razu ożywia domy przetwórcze, każdy następny pogłębia jedną część i też jest widoczny w grze. Przed
+każdym plasterkiem `sim` idzie tani plasterek mapujący. Przed #8 trzeba potwierdzić, czy Remake losuje wiek pól
+z misji przy wczytaniu, a przed #11 jedno pytanie do researchera o kroki rybaka w domu i jego powrót po nieudanym
+połowie. Po #6 właściciel porównuje w grze wygląd terenu wokół wyczerpanego kamienia. Nowe panele składa się
 z `kr/ui/panel_kit.hpp`, a nową pracę na klatkę dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
+
+| # | Cel | Pliki / obszar | Szac. linii | |
+|---|---|---|---|---|
+| 1 | Reguła czasu kroków, grupy i ułamkowe powtórzenia, plany młyna, piekarni, rzeźni, garbarni, huty żelaza i złota: domy pracują i produkują | `data` work_plans, `sim` cykl pracy, `work_plans.json` | 250 | · |
+| 2 | Stan zamówień, komenda `SetWareOrder` z kodekiem i zapisem, wiersze zamówień w panelu domu | `sim` dom i komendy, `ui` panel domu | 220 | · |
+| 3 | Receptury per towar, `PickOrder`, limit sumy wyjść, `WareOrderCompleted`, plany czterech warsztatów, blok „Costs” | `data` work_plans, `sim` cykl pracy, `ui` panel domu | 280 | · |
+| 4 | Bajt złoża zamiast `m_ores`: import, tabela wyglądu z wariantami w renderze, położenie kopalni | `sim` teren, import mapy, render terenu | 280 | · |
+| 5 | Ogólne rodzaje celów, obszar szukania po ścieżce, kamieniarz i kopanie kamienia z wyrównaniem | `sim` praca w terenie, teren | 300 | · |
+| 6 | Wyczerpany kamień: czysty grunt, wygląd i przejścia kafli ze złożem, koszt przeliczenia przejść | `sim` teren, render terenu | 200 | · |
+| 7 | Górnicy: wybór kafla rudy, obniżanie etapu, plany trzech kopalni | `sim` cykl pracy, `work_plans.json` | 200 | · |
+| 8 | Wiek pól i ściernisko, koło wzrostu, `cropField` z rejestru, wiek pól z misji | `sim` rejestr pól i wzrost, `map_objects.json`, import misji | 280 | · |
+| 9 | Rolnik: żniwa i siew, listy bliska i daleka, zmiana celu na siew | `sim` praca w terenie, `work_plans.json` | 220 | · |
+| 10 | Winiarz | `sim` praca w terenie, `work_plans.json` | 120 | · |
+| 11 | Rybak: cel z kierunkiem, połów z ławicy w akwenie | `sim` praca w terenie, zwierzęta | 220 | · |
+| 12 | Chlewnia i stajnia: wiek zwierząt, karmienie, wypuszczanie | `sim` cykl pracy i dom, `work_plans.json` | 180 | · |
+| 13 | Render zwierząt w chlewni i stajni | render domów | 150 | · |
+| 14 | Powody wyczerpania, zdarzenie `HouseExhausted`, etykieta w panelu domu | `sim` szukanie i dom, `ui` panel domu | 200 | · |
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
 | G1 | Towary, dom z wejściami i wyjściami, pracownik, drwal i tartak, drzewa, tragarze, magazyn, drogi cywilów, minimalny panel domu | E1–E11, E17, E18 | ✓ |
 | G2 | Budowa: plan domu, robotnicy, plac budowy, drogi i pola, menu budowy | E12–E15 | ✓ |
-| G3 | Pozostałe łańcuchy produkcji | E16, E23 | · |
+| G3 | Pozostałe łańcuchy produkcji | E16, E23 | ▶ |
 | G4 | Ludzie: szkoła, głód, karczma, myśli | E19–E21 | · |
 | G5 | Rynek, dystrybucja, statystyki, pełny panel domu | E22, E24, E25 | · |
 
