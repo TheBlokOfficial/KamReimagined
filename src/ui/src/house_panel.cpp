@@ -115,7 +115,9 @@ namespace kr::ui {
             tree.control(line.panel).visible = false;
             line.bevel = tree.addBevel({0, 0, kPageWidth, kRowHeight}, line.panel);
             line.label = tree.addLabel({}, {}, FontId::Grey, line.panel);
-            for (std::size_t i = 0; i < line.icons.size(); ++i) {
+            // Controls draw in creation order, so the leftmost copy is created first and the rightmost lands
+            // on top.
+            for (std::size_t i = line.icons.size(); i-- > 0;) {
                 const int x = kPageWidth - kIconRight - static_cast<int>(i) * kIconSize;
                 line.icons[i] = addIcon({x, 3, kIconSize, kIconSize}, line.panel);
             }
