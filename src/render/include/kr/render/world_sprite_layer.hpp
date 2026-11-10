@@ -33,6 +33,14 @@ namespace kr::render {
         std::uint32_t workStep = 0;                                 // KaM Remake WorkAnimStep
         std::array<std::uint16_t, data::kHouseWareSlots> wareIn{};  // wares per input slot
         std::array<std::uint16_t, data::kHouseWareSlots> wareOut{}; // wares per output slot
+        // Construction (build != Done): the wood and stone bodies' reveal in 0..kRevealFull
+        // (houseBuildSteps) and the delivered, unused timber and stone shown beside the site. A site has no
+        // piles, animations or state.
+        sim::BuildState build = sim::BuildState::Done;
+        std::uint16_t woodStep = static_cast<std::uint16_t>(kRevealFull);
+        std::uint16_t stoneStep = static_cast<std::uint16_t>(kRevealFull);
+        std::uint8_t woodSupply = 0;
+        std::uint8_t stoneSupply = 0;
     };
 
     // How far, in sprite pixels, any layer collectHouses can draw reaches from its house's anchor in any
@@ -51,12 +59,16 @@ namespace kr::render {
     // that have frames, with MoveX / MoveY and team colour owner + 1, in HouseAction order: the item's Work
     // action and Smoke in state Work, Flagpole always, Idle in state Idle, Flag1..3 always. Work and Idle
     // show frame max(workStep - 1, 0) mod count; Smoke, Flagpole and the flags steps[tick mod count].
-    // Every layer is lifted by the height of the one vertex (x, y + 1) and carries the body's sort key:
-    // 40 * y - 20 + the lower bottom edge of StonePic and WoodPic, without the lift, in kSortKeyScale units.
-    // Sprites are global slots: `archiveBase` + houses.dat sprite index, `sprites` being the houses archive.
-    // Skipped: unknown types, types without a houses.dat record (marketplace), houses without a body sprite,
-    // animations the type hides (HouseTypeDefinition::hiddenActions) and frames whose slot is negative or
-    // empty.
+    // A house under construction (build != Done) has no piles, animations or flag; its layers are: the wood
+    // body (WoodPic, revealed by woodStep, omitted at 0), the stone body (StonePic over it, stoneStep,
+    // omitted at 0), then the timber and stone supply sprites (houses.dat sprites 260 + n - 1 and 267 + n -
+    // 1, n = supply count clamped to 6, none for 0) placed at BuildSupply's move from the anchor instead of
+    // the sprite pivot, all without team colour. A body drawn at kRevealFull is drawn whole. Every layer is
+    // lifted by the height of the one vertex (x, y + 1) and carries the body's sort key: 40 * y - 20 + the
+    // lower bottom edge of StonePic and WoodPic, without the lift, in kSortKeyScale units. Sprites are global
+    // slots: `archiveBase` + houses.dat sprite index, `sprites` being the houses archive. Skipped: unknown
+    // types, types without a houses.dat record (marketplace), houses without a body sprite, animations the
+    // type hides (HouseTypeDefinition::hiddenActions) and frames whose slot is negative or empty.
     void collectHouses(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
                        const data::HouseDatFile& houseDat, const data::HouseTypeTable& houseTypes,
                        std::span<const SpriteGeometry> sprites, std::uint32_t archiveBase,

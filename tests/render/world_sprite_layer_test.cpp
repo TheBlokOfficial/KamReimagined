@@ -418,3 +418,52 @@ TEST_CASE("animal sprites of the real units archives have team mask pixels", "[r
         CHECK(masked > 0);
     }
 }
+
+TEST_CASE("a house under construction draws revealed bodies and its supplies, nothing else", "[render]") {
+    const Terrain terrain = flatTerrain(0);
+    std::vector<SpriteGeometry> sprites = houseGeometry();
+    sprites.resize(272);
+    for (std::size_t slot = 259; slot < 272; ++slot) {
+        sprites[slot] = {8, 8, -4, -4}; // a pivot the supplies must not add
+    }
+    HouseDatFile dat = houseDat();
+    dat.records[7]->buildSupply[0][1] = {10, -20};
+    dat.records[7]->buildSupply[1][2] = {30, -40};
+    const auto collectSite = [&](const HouseDrawItem& item) {
+        std::vector<SpriteInstance> out;
+        collectHouses(terrain.view(), std::array{item}, dat, houseTypes(), sprites, kBase, {0, 0, 8, 8}, 0,
+                      out);
+        return out;
+    };
+    // Anchor (120, 160), sort key 160 - 20 + 15 as for a finished house.
+    HouseDrawItem site{kBakery, 0, 3, 4};
+    site.build = kr::sim::BuildState::Wood;
+    site.woodStep = 30000;
+    site.stoneStep = 0;
+    site.woodSupply = 2;
+    site.stoneSupply = 3;
+    site.wareIn[0] = 4; // a finished house's piles, animations and flags stay out
+    site.state = kr::sim::HouseWorkState::Work;
+    CHECK(collectSite(site) == std::vector<SpriteInstance>{{25, 80, kBase + kWood, 155 * kKey, 30000},
+                                                           {130, 140, kBase + 260, 155 * kKey},
+                                                           {150, 120, kBase + 268, 155 * kKey}});
+
+    site.build = kr::sim::BuildState::Stone;
+    site.woodStep = 65535;
+    site.stoneStep = 100;
+    site.woodSupply = 9; // clamped to the sixth sprite
+    site.stoneSupply = 0;
+    CHECK(collectSite(site) == std::vector<SpriteInstance>{{25, 80, kBase + kWood, 155 * kKey},
+                                                           {20, 70, kBase + kBody, 155 * kKey, 100},
+                                                           {120 + dat.records[7]->buildSupply[0][5].moveX,
+                                                            160 + dat.records[7]->buildSupply[0][5].moveY,
+                                                            kBase + 264, 155 * kKey}});
+
+    site.build = kr::sim::BuildState::Fenced; // progress 0: no body
+    site.woodStep = 0;
+    site.stoneStep = 0;
+    site.woodSupply = 1;
+    const auto fenced = collectSite(site);
+    REQUIRE(fenced.size() == 1);
+    CHECK(fenced[0].sprite == kBase + 259);
+}

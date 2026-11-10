@@ -91,9 +91,30 @@ namespace kr::render {
 
         void addLayer(const HousePlacement& place, const SpriteGeometry& sprite, std::int32_t slot,
                       std::int32_t moveX, std::int32_t moveY, std::uint8_t team,
-                      std::vector<SpriteInstance>& out) {
+                      std::vector<SpriteInstance>& out, std::uint32_t reveal = kRevealFull) {
             out.push_back({place.anchorX + sprite.pivotX + moveX, place.anchorY + sprite.pivotY + moveY,
                            spriteWithTeam(place.archiveBase + static_cast<std::uint32_t>(slot), team),
+                           place.sortKey, reveal});
+        }
+
+        // Build supply sprites (houses.dat slots 259.. timber, 266.. stone, one per count 1..6): their
+        // BuildSupply move takes the place of the sprite pivot, as in Remake.
+        constexpr std::int32_t kSupplySlot[2] = {259, 266};
+
+        void addSupply(const HousePlacement& place, std::span<const SpriteGeometry> sprites,
+                       const data::HouseDatRecord& record, std::size_t ware, std::uint32_t count,
+                       std::vector<SpriteInstance>& out) {
+            if (count == 0) {
+                return;
+            }
+            const std::size_t level = std::min<std::size_t>(count, data::kHouseBuildSupplyLevels) - 1;
+            const std::int32_t slot = kSupplySlot[ware] + static_cast<std::int32_t>(level);
+            if (geometryOf(sprites, slot) == nullptr) {
+                return;
+            }
+            const data::HouseBuildSupplyOffset& move = record.buildSupply[ware][level];
+            out.push_back({place.anchorX + move.moveX, place.anchorY + move.moveY,
+                           spriteWithTeam(place.archiveBase + static_cast<std::uint32_t>(slot), 0),
                            place.sortKey});
         }
 
@@ -108,6 +129,20 @@ namespace kr::render {
             }
             if (const SpriteGeometry* body = geometryOf(sprites, record->stonePic)) {
                 reach = std::max(reach, reachOf(*body, 0, 0));
+            }
+            if (const SpriteGeometry* wood = geometryOf(sprites, record->woodPic)) {
+                reach = std::max(reach, reachOf(*wood, 0, 0));
+            }
+            for (std::size_t ware = 0; ware < 2; ++ware) {
+                for (std::size_t level = 0; level < data::kHouseBuildSupplyLevels; ++level) {
+                    const std::int32_t slot = kSupplySlot[ware] + static_cast<std::int32_t>(level);
+                    if (const SpriteGeometry* supply = geometryOf(sprites, slot)) {
+                        const data::HouseBuildSupplyOffset& move = record->buildSupply[ware][level];
+                        // The move replaces the pivot, so cancel the pivot reachOf adds.
+                        reach = std::max(reach, reachOf(*supply, move.moveX - supply->pivotX,
+                                                        move.moveY - supply->pivotY));
+                    }
+                }
             }
             for (const data::HouseWareSprites* piles : {&record->supplyIn, &record->supplyOut}) {
                 for (const auto& stack : *piles) {
@@ -159,6 +194,19 @@ namespace kr::render {
             const std::int32_t lift = spriteLiftAt(view, 2 * house.x * kTile, (house.y + 1) * kTile);
             const HousePlacement place{house.x * kTile, house.y * kTile - lift,
                                        houseSortKey(*record, sprites, *body, house.y), archiveBase};
+            if (house.build != sim::BuildState::Done) {
+                if (house.woodStep > 0) {
+                    if (const SpriteGeometry* wood = geometryOf(sprites, record->woodPic)) {
+                        addLayer(place, *wood, record->woodPic, 0, 0, 0, out, house.woodStep);
+                    }
+                }
+                if (house.stoneStep > 0) {
+                    addLayer(place, *body, record->stonePic, 0, 0, 0, out, house.stoneStep);
+                }
+                addSupply(place, sprites, *record, 0, house.woodSupply, out);
+                addSupply(place, sprites, *record, 1, house.stoneSupply, out);
+                continue;
+            }
             addLayer(place, *body, record->stonePic, 0, 0, 0, out);
             // Piles: the stack rule for every slot. The workshops' 5-place output shelf waits for G3.
             const auto addPiles = [&](const data::HouseWareSprites& table,

@@ -129,6 +129,9 @@ namespace kr::data {
     [[nodiscard]] std::string checkHouseReferences(const HouseTypeTable& table, const WareTable& wares,
                                                    const UnitTypeTable& units);
 
+    // The build cost of a type: its own `cost`, else its houses.dat record's; zero when it has neither.
+    [[nodiscard]] HouseBuildCost houseBuildCost(const HouseTypeDefinition& type, const HouseDatFile& file);
+
     struct HouseMaxHealthResult {
         std::vector<std::int32_t> maxHealth; // indexed by house type id; meaningful only when ok()
         std::string error;

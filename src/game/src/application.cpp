@@ -153,12 +153,7 @@ namespace kr::game {
             std::vector<GameInput::BuildHouse> houses;
             for (const std::uint8_t id : sim.buildMenu.houses) {
                 const data::HouseTypeDefinition& type = sim.houseTypes.types[id];
-                data::HouseBuildCost cost;
-                if (type.cost) {
-                    cost = *type.cost;
-                } else if (const auto& record = sim.houseDat.records[type.scriptId]) {
-                    cost = {record->woodCost, record->stoneCost};
-                }
+                const data::HouseBuildCost cost = data::houseBuildCost(type, sim.houseDat);
                 houses.push_back({.type = id,
                                   .scriptId = type.scriptId,
                                   .icon = type.guiIcon,
