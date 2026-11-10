@@ -50,6 +50,13 @@ szturm, podział, łączenie, karmienie, dźwięk, mgła, menu główne.
    - Kolejność w klatce: `ui.update(input)` → świat (zaznaczanie, rozkazy, hover) → kamera. `ui` przechwytuje mysz,
      gdy kursor jest nad kontrolką albo trwa wciśnięcie zaczęte na kontrolce. Świat dostaje mysz tylko w prostokącie
      mapy i bez przechwycenia; cała kolumna panelu należy do UI. Klawisze: najpierw skróty panelu, potem kamera.
+   - Fazy klatki w `Application::run`, nazwane funkcje prywatne w tej kolejności: okno (zdarzenia, układ) → początek
+     klatki (czas, wskaźnik ekranu) → wejście (Esc, `GameInput::update` w kolejności wyżej, klawisze prędkości F5–F8)
+     → symulacja (ticki) → status (tytuł z werdyktem, wskaźnik prędkości) → zdarzenia (`onEvents`, `afterTicks`,
+     `validateSelection`) → kursor → render. Prędkość ustawiana jest przed tickami, które ją czytają; `afterTicks`
+     idzie po tickach; zaznaczenie jest walidowane dopiero po zdarzeniach, które mogły usunąć jego jednostki; UI
+     rysuje się po świecie. Nowa praca na klatkę trafia do fazy, której wynik czyta, bez rejestracji i bez
+     wirtualnych wywołań.
    - `TerrainEditor` tylko z `--terrain-editor`; wtedy zaznaczanie, rozkazy i skróty panelu są wyłączone.
    - Lokalna ręka: `--hand N`, przyjmowana tylko dla ręki z kontrolerem `Human`, inaczej ostrzeżenie i wartość
      domyślna: pierwsza ręka `Human` z misji, a przy braku takiej 0.

@@ -515,60 +515,17 @@ namespace kr::game {
                 std::int64_t previousNs = m_clock.nowNs();
                 std::int64_t frames = 0;
                 while (!m_window.shouldClose()) {
-                    m_window.pollEvents();
-                    updateLayout();
-
-                    const std::int64_t nowNs = m_clock.nowNs();
-                    const std::int64_t elapsedNs = nowNs - previousNs;
-                    previousNs = nowNs;
-
-                    const platform::Input& input = m_window.input();
-                    // Esc leaves an open build tab instead (GameInput::updateBuild).
-                    if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen()) {
-                        m_window.requestClose();
-                    }
-                    // Edge panning follows the OS pointer on the screen, which input.pointer() does not
-                    // report once it left the window.
-                    const ScreenPointer screen{m_window.screenPointer(), m_window.screenBounds()};
-                    m_input.update(input, static_cast<float>(elapsedNs) * 1.0e-9F,
-                                   m_session.world().terrainView(), m_map, m_session,
-                                   m_ui ? &m_ui->panel() : nullptr, screen);
-                    // Only the game clock is scaled; the camera above keeps real time.
-                    for (const platform::Key key :
-                         {platform::Key::F5, platform::Key::F6, platform::Key::F7, platform::Key::F8}) {
-                        if (input.wasPressed(key)) {
-                            m_speed = nextSpeed(m_speed, key);
-                        }
-                    }
-                    const auto queueEdit = [this](sim::World& world) {
-                        if (const auto command = m_input.commandForTick()) {
-                            world.enqueue(*command);
-                        }
-                    };
-                    if (m_session.advance(elapsedNs, m_speed, queueEdit)) {
-                        m_input.onTerrainHeightChanged(m_session.world().terrainView());
-                    }
-                    if (!m_verdictTitled && !m_session.expectVerdict().empty()) {
-                        m_title.setLead(m_session.expectVerdict());
-                        m_verdictTitled = true;
-                    }
-                    if (m_ui) {
-                        m_ui->panel().showSpeed(m_speed, m_session.world().tickCount(), nowNs);
-                    }
-                    m_input.onEvents(m_session.world(), m_session.frameEvents());
-                    m_input.afterTicks(m_session, m_ui ? &m_ui->panel() : nullptr);
-                    m_input.validateSelection(m_session.world());
-                    m_input.march().syncCursor(m_window, m_ui.has_value());
-                    m_window.setCursorConfined(cursorConfinement());
-                    if (m_ui) {
-                        m_ui->showCursor(m_window, cursorKind(input, screen));
-                    }
-
-                    render();
-                    m_window.swapBuffers();
+                    phaseWindow();
+                    const FrameContext frame = beginFrame(previousNs);
+                    phaseInput(frame);
+                    phaseSimulation(frame);
+                    phaseStatus(frame);
+                    phaseEvents();
+                    phaseCursor(frame);
+                    phaseRender();
 
                     ++frames;
-                    m_title.onFrame(m_window, nowNs, m_session.world().tickCount(),
+                    m_title.onFrame(m_window, frame.nowNs, m_session.world().tickCount(),
                                     editStatus(m_input, m_session.world().terrainView()));
                     if (m_options.maxFrames && frames >= *m_options.maxFrames) {
                         break;
@@ -578,6 +535,97 @@ namespace kr::game {
             }
 
         private:
+            // What one frame reads from the clock and the window; valid for that frame only.
+            struct FrameContext {
+                std::int64_t nowNs;
+                std::int64_t elapsedNs;
+                const platform::Input* input;
+                ScreenPointer screen;
+            };
+
+            // First: the layout and the input state below are those after the events of this frame.
+            void phaseWindow() {
+                m_window.pollEvents();
+                updateLayout();
+            }
+
+            // Right after polling, so the elapsed time covers the whole previous frame.
+            FrameContext beginFrame(std::int64_t& previousNs) {
+                const std::int64_t nowNs = m_clock.nowNs();
+                const std::int64_t elapsedNs = nowNs - previousNs;
+                previousNs = nowNs;
+                // Edge panning follows the OS pointer on the screen, which input.pointer() does not
+                // report once it left the window.
+                return {nowNs, elapsedNs, &m_window.input(),
+                        ScreenPointer{m_window.screenPointer(), m_window.screenBounds()}};
+            }
+
+            // Before the ticks: the speed keys set the multiplier the ticks use, and the commands the
+            // input issues are queued into them.
+            void phaseInput(const FrameContext& frame) {
+                const platform::Input& input = *frame.input;
+                // Esc leaves an open build tab instead (GameInput::updateBuild).
+                if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen()) {
+                    m_window.requestClose();
+                }
+                m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F,
+                               m_session.world().terrainView(), m_map, m_session,
+                               m_ui ? &m_ui->panel() : nullptr, frame.screen);
+                // Only the game clock is scaled; the camera above keeps real time.
+                for (const platform::Key key :
+                     {platform::Key::F5, platform::Key::F6, platform::Key::F7, platform::Key::F8}) {
+                    if (input.wasPressed(key)) {
+                        m_speed = nextSpeed(m_speed, key);
+                    }
+                }
+            }
+
+            // After the input, which set the speed and the pending command; the events below come from here.
+            void phaseSimulation(const FrameContext& frame) {
+                const auto queueEdit = [this](sim::World& world) {
+                    if (const auto command = m_input.commandForTick()) {
+                        world.enqueue(*command);
+                    }
+                };
+                if (m_session.advance(frame.elapsedNs, m_speed, queueEdit)) {
+                    m_input.onTerrainHeightChanged(m_session.world().terrainView());
+                }
+            }
+
+            // After the ticks: it shows the verdict and the tick count they produced.
+            void phaseStatus(const FrameContext& frame) {
+                if (!m_verdictTitled && !m_session.expectVerdict().empty()) {
+                    m_title.setLead(m_session.expectVerdict());
+                    m_verdictTitled = true;
+                }
+                if (m_ui) {
+                    m_ui->panel().showSpeed(m_speed, m_session.world().tickCount(), frame.nowNs);
+                }
+            }
+
+            // After the ticks, whose events it takes; the selection is validated only after the events
+            // that may have removed its units.
+            void phaseEvents() {
+                m_input.onEvents(m_session.world(), m_session.frameEvents());
+                m_input.afterTicks(m_session, m_ui ? &m_ui->panel() : nullptr);
+                m_input.validateSelection(m_session.world());
+            }
+
+            // After the selection and march state are final for this frame.
+            void phaseCursor(const FrameContext& frame) {
+                m_input.march().syncCursor(m_window, m_ui.has_value());
+                m_window.setCursorConfined(cursorConfinement());
+                if (m_ui) {
+                    m_ui->showCursor(m_window, cursorKind(*frame.input, frame.screen));
+                }
+            }
+
+            // Last: it draws the state of the phases above, then presents it.
+            void phaseRender() {
+                render();
+                m_window.swapBuffers();
+            }
+
             static std::string baseTitle(const std::string& scenarioDescription) {
                 const auto version = core::engineVersion();
                 std::string title = std::string(core::engineName()) + " " + std::to_string(version.major) +
