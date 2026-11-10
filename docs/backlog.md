@@ -125,3 +125,11 @@ resets `animStep` between its animated phases, so Work1 and Work2 start on the p
   subsystem interface cards, splitting the `World` aggregate, a cheaper agent start. Deferred because the gain is
   uncertain and a stale card or a large refactor can cost more than it saves. Reconsider after re-measuring with
   `tools/agent_usage/` once the brief rules have run a few sessions, or when `world.hpp`/`world.cpp` grows further.
+  The engine-layer assessment (session 80) ranks the `World` split as the largest structural gain for slice cost;
+  take it up together with replacing the ~35 `isStore` branches by house capability flags in data, at the latest when
+  G3 adds the next store-like or workshop house.
+- App state machine and screen stack, with keyboard focus and text input. Today `runApplication` starts the session
+  directly and no screen states exist. Take up before the first phase 5 screen (main menu, save from the UI) or the
+  first text input field, whichever comes first.
+- UI layouts in data files instead of `constexpr` pixel boxes. Gain is moderate, since KaM layouts are fixed-pixel.
+  Decide when the phase 5 menus are designed.
