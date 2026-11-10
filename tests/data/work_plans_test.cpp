@@ -4,11 +4,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <string>
 
 using kr::data::FieldWorkKind;
 using kr::data::HouseAction;
 using kr::data::parseWorkPlans;
+using kr::data::StepRepeat;
 
 namespace {
 
@@ -36,7 +38,7 @@ TEST_CASE("parseWorkPlans reads a house plan and a field plan", "[data][houses]"
     CHECK(sawmill->produces.at(0) == "timber");
     REQUIRE(sawmill->houseSteps.size() == 2);
     CHECK(sawmill->houseSteps[1].action == HouseAction::Work2);
-    CHECK(sawmill->houseSteps[1].repeat == 25);
+    CHECK(sawmill->houseSteps[1].repeat == StepRepeat{25, 1});
 
     const auto* woodcutter = read.table.find("woodcutter");
     REQUIRE(woodcutter != nullptr);
@@ -48,6 +50,44 @@ TEST_CASE("parseWorkPlans reads a house plan and a field plan", "[data][houses]"
     CHECK(woodcutter->fieldWork[1].beforeEffect == 1); // the default
     CHECK(woodcutter->fieldWork[1].product.empty());
     CHECK(read.table.find("quarry") == nullptr);
+}
+
+// economy-g3-production.md C3: a group is unrolled in place and a decimal repeat stays an exact fraction.
+TEST_CASE("parseWorkPlans unrolls a step group and reads a fractional repeat", "[data][houses]") {
+    const auto read = parseWorkPlans(plansJson(R"({"house": "iron_smithy", "houseSteps": [
+        {"group": [{"action": "work2", "repeat": 1}, {"action": "work3", "repeat": 1}], "times": 4},
+        {"action": "work2", "repeat": 2.5}, {"action": "work3", "repeat": 0.25}, {"action": "work3", "repeat": 0.1}]})"));
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    const auto& steps = read.table.plans.at(0).houseSteps;
+    REQUIRE(steps.size() == 11);
+    for (std::size_t i = 0; i < 8; ++i) {
+        CHECK(steps[i].action == (i % 2 == 0 ? HouseAction::Work2 : HouseAction::Work3));
+        CHECK(steps[i].repeat == StepRepeat{1, 1});
+    }
+    CHECK(steps[8].repeat == StepRepeat{5, 2});
+    CHECK(steps[9].repeat == StepRepeat{1, 4});
+    CHECK(steps[10].repeat == StepRepeat{1, 10});
+}
+
+TEST_CASE("parseWorkPlans rejects a bad repeat and a plan over 24 house steps", "[data][houses]") {
+    const auto steps = [](const std::string& list) {
+        return parseWorkPlans(plansJson(R"({"house": "mill", "houseSteps": [)" + list + "]}")).ok();
+    };
+    const auto step = [](const std::string& repeat) {
+        return R"({"action": "work2", "repeat": )" + repeat + "}";
+    };
+    CHECK(steps(step("255")));
+    CHECK(steps(step("0.001")));
+    for (const char* bad : {"0", "0.0", "-1", "256", "255.5", "0.0001", "1e1", "\"1\""}) {
+        INFO(bad);
+        CHECK_FALSE(steps(step(bad)));
+    }
+    const std::string twelve = R"({"group": [)" + step("1") + ", " + step("1") + R"(], "times": 6})";
+    CHECK(steps(twelve + ", " + twelve));                          // 24 steps: Remake's MAX_WORKPLAN
+    CHECK_FALSE(steps(twelve + ", " + twelve + ", " + step("1"))); // 25
+    CHECK_FALSE(steps(R"({"group": [], "times": 1})"));
+    CHECK_FALSE(steps(R"({"group": [)" + step("1") + R"(], "times": 0})"));
 }
 
 TEST_CASE("parseWorkPlans rejects a malformed file", "[data][houses]") {

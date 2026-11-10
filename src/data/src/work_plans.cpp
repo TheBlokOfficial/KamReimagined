@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -32,6 +34,81 @@ namespace kr::data {
                 return false;
             }
             return std::ranges::all_of(entries, readEntry);
+        }
+
+        // A positive decimal up to 255 with at most 3 fraction digits, read from the number's text so that
+        // 0.1 stays exactly 1/10.
+        bool readRepeat(const JsonValue& value, std::string_view what, StepRepeat& out, JsonError& error) {
+            constexpr std::uint32_t kMaxWhole = 255;
+            constexpr std::uint32_t kMaxDenominator = 1000;
+            const auto text = value.numberText();
+            std::uint32_t numerator = 0;
+            std::uint32_t denominator = 1;
+            bool fraction = false;
+            bool ok = text.has_value();
+            for (const char c : text.value_or(std::string_view{})) {
+                if (c == '.' && !fraction) {
+                    fraction = true;
+                } else if (c < '0' || c > '9' || numerator > kMaxWhole * denominator ||
+                           (fraction && denominator == kMaxDenominator)) {
+                    ok = false;
+                    break;
+                } else {
+                    numerator = numerator * 10 + static_cast<std::uint32_t>(c - '0');
+                    denominator *= fraction ? 10 : 1;
+                }
+            }
+            if (!ok || numerator == 0 || numerator > kMaxWhole * denominator) {
+                error = value.error(std::string(what) +
+                                    " must be a number above 0, at most 255, with at most 3 fraction digits");
+                return false;
+            }
+            const std::uint32_t divisor = std::gcd(numerator, denominator);
+            out = {.numerator = numerator / divisor, .denominator = denominator / divisor};
+            return true;
+        }
+
+        bool readHouseStep(const JsonValue& value, WorkHouseStep& step, JsonError& error) {
+            JsonValue repeat;
+            return expectObject(value, "a house step", error) &&
+                   checkKeys(value, {"action", "repeat"}, error) &&
+                   readNameMember(value, "action", kHouseStepNames, step.action, error) &&
+                   requireMember(value, "repeat", repeat, error) &&
+                   readRepeat(repeat, "'repeat'", step.repeat, error);
+        }
+
+        // A step, or a {"group": [step, ...], "times": n} unrolled in place (ADR-0019 §2).
+        bool readHouseSteps(const JsonValue& value, std::vector<WorkHouseStep>& steps, JsonError& error) {
+            std::vector<WorkHouseStep> group;
+            std::uint8_t times = 1;
+            if (const JsonValue groupValue = value.find("group"); groupValue.valid()) {
+                std::vector<JsonValue> entries;
+                if (!checkKeys(value, {"group", "times"}, error) ||
+                    !readArray(groupValue, "'group'", entries, error) ||
+                    !readIntegerMember(value, "times", times, error, std::uint8_t{1})) {
+                    return false;
+                }
+                if (entries.empty()) {
+                    error = groupValue.error("'group' must hold at least one step");
+                    return false;
+                }
+                for (const JsonValue& entry : entries) {
+                    if (!readHouseStep(entry, group.emplace_back(), error)) {
+                        return false;
+                    }
+                }
+            } else if (!readHouseStep(value, group.emplace_back(), error)) {
+                return false;
+            }
+            if (steps.size() + group.size() * times > kMaxHouseSteps) {
+                error =
+                    value.error("a plan holds at most " + std::to_string(kMaxHouseSteps) + " house steps");
+                return false;
+            }
+            for (std::uint8_t i = 0; i < times; ++i) {
+                steps.insert(steps.end(), group.begin(), group.end());
+            }
+            return true;
         }
 
         bool readPlan(const JsonValue& entry, HouseWorkPlan& plan, JsonError& error) {
@@ -67,18 +144,9 @@ namespace kr::data {
                                       plan.produces.emplace_back(ware);
                                       return true;
                                   });
-            const bool steps =
-                produces && readList(entry, "houseSteps", error, [&](const JsonValue& value) {
-                    WorkHouseStep step;
-                    if (!expectObject(value, "a house step", error) ||
-                        !checkKeys(value, {"action", "repeat"}, error) ||
-                        !readNameMember(value, "action", kHouseStepNames, step.action, error) ||
-                        !readIntegerMember(value, "repeat", step.repeat, error, std::uint8_t{1})) {
-                        return false;
-                    }
-                    plan.houseSteps.push_back(step);
-                    return true;
-                });
+            const bool steps = produces && readList(entry, "houseSteps", error, [&](const JsonValue& value) {
+                                   return readHouseSteps(value, plan.houseSteps, error);
+                               });
             const bool fieldWork =
                 steps && readList(entry, "fieldWork", error, [&](const JsonValue& value) {
                     FieldWorkPlan work;

@@ -77,17 +77,25 @@ namespace kr::sim {
             });
         }
 
-        // C2: Ti = frames * repeat, both integers, so KaM Remake's Round never has a fraction here.
+        // C2: Tk = frames * repeat rounded half to even, as KaM Remake's Round does, in integers.
         [[nodiscard]] std::uint32_t stepTicks(const data::HouseEconomy& economy, std::size_t step) noexcept {
             const data::WorkHouseStep& houseStep = economy.houseSteps[step];
-            return std::uint32_t{economy.workFrames[static_cast<std::size_t>(houseStep.action)]} *
-                   houseStep.repeat;
+            const std::uint64_t scaled =
+                std::uint64_t{economy.workFrames[static_cast<std::size_t>(houseStep.action)]} *
+                houseStep.repeat.numerator;
+            const std::uint64_t denominator = houseStep.repeat.denominator;
+            const std::uint64_t whole = scaled / denominator;
+            const std::uint64_t twiceRest = 2 * (scaled % denominator);
+            const bool up = twiceRest > denominator || (twiceRest == denominator && whole % 2 == 1);
+            return static_cast<std::uint32_t>(whole + (up ? 1 : 0));
         }
 
-        // The wait before step `step` starts its successor: T0-1 for the first, Ti-2 after, at least 1.
+        // C2: the wait before step k starts its successor, at least 1: T0-1 for the first; Tk-1 for k <= N-10
+        // and Tk-2 after (KaM Remake's task phase 9+k against the action count N), so only plans of more
+        // than 10 steps have any Tk-1 after the first.
         [[nodiscard]] std::uint32_t stepWait(const data::HouseEconomy& economy, std::size_t step) noexcept {
             const std::uint32_t ticks = stepTicks(economy, step);
-            const std::uint32_t cut = step == 0 ? 1 : 2;
+            const std::uint32_t cut = step == 0 || step + 10 <= economy.houseSteps.size() ? 1 : 2;
             return ticks > cut ? ticks - cut : 1;
         }
 

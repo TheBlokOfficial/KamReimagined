@@ -16,7 +16,9 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
+#include <vector>
 
 // economy-g1-production.md C1, C2: a worker inside a sawmill turns a trunk into timber.
 
@@ -76,7 +78,11 @@ namespace {
 
     // The sawmill's numbers from KaM Remake's data (tests/data/work_plans_kam_remake_test.cpp): Work1, Work2
     // and Work5 of 30, 10 and 30 frames played x1, x25 and x1, ResProductionX 2, WorkerRest 5.
-    World makeWorld() {
+    // Other step lists make the synthetic plans of the C2 timing tests (economy-g3-production.md C2).
+    World makeWorld(std::vector<kr::data::WorkHouseStep> steps = {
+                        {.action = kr::data::HouseAction::Work1, .repeat = {1, 1}},
+                        {.action = kr::data::HouseAction::Work2, .repeat = {25, 1}},
+                        {.action = kr::data::HouseAction::Work5, .repeat = {1, 1}}}) {
         kr::data::HouseEconomy sawmill;
         sawmill.worker = 0;
         sawmill.resProduction = 2;
@@ -86,9 +92,7 @@ namespace {
         sawmill.workFrames = {30, 10, 0, 0, 30};
         sawmill.consumes = {{.ware = kTrunk, .count = 1}};
         sawmill.produces = {kTimber};
-        sawmill.houseSteps = {{.action = kr::data::HouseAction::Work1, .repeat = 1},
-                              {.action = kr::data::HouseAction::Work2, .repeat = 25},
-                              {.action = kr::data::HouseAction::Work5, .repeat = 1}};
+        sawmill.houseSteps = std::move(steps);
         return World(Terrain(24, 24), kSeed, houseTypes(), unitDefinitions(), passabilityRules(), {},
                      {sawmill});
     }
@@ -128,6 +132,34 @@ namespace {
         }
     }
 
+    // Ticks from the tick a cycle takes its trunk to the tick its product appears.
+    int cycleTicks(std::vector<kr::data::WorkHouseStep> steps) {
+        World world = makeWorld(std::move(steps));
+        const House& house = *world.houses().get(staffedSawmill(world, 1));
+        world.tick();
+        REQUIRE(house.wareIn[0] == 0);
+        int ticks = 0;
+        while (house.wareOut[0] == 0 && ticks < 2000) {
+            world.tick();
+            ++ticks;
+        }
+        return ticks;
+    }
+
+}
+
+// economy-g3-production.md C2: action 0 waits T0-1, action k >= 1 waits Tk-1 while k <= N-10 and Tk-2 after,
+// then 1 tick to the output.
+TEST_CASE("House step waits follow the C2 rule over the step index and the plan length", "[sim][economy]") {
+    using kr::data::HouseAction;
+    const kr::data::WorkHouseStep work2{.action = HouseAction::Work2, .repeat = {1, 1}}; // 10 frames
+    // N = 10: every action after the first is cut by 2.
+    CHECK(cycleTicks(std::vector(10, work2)) == 9 + 9 * 8 + 1);
+    // N = 14 (bakery, metallurgist): actions 1..4 cut by 1, actions 5..13 by 2.
+    CHECK(cycleTicks(std::vector(14, work2)) == 9 + 4 * 9 + 9 * 8 + 1);
+    // Half to even: 10 x 5/4 = 12.5 rounds to 12, 30 x 1/4 = 7.5 to 8.
+    CHECK(cycleTicks({{.action = HouseAction::Work2, .repeat = {5, 4}},
+                      {.action = HouseAction::Work1, .repeat = {1, 4}}}) == 11 + 6 + 1);
 }
 
 TEST_CASE("A sawmill turns a trunk into 2 timber 306 ticks after the start, then rests 49 (C1, C2)",

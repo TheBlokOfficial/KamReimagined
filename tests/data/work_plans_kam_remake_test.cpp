@@ -53,6 +53,27 @@ TEST_CASE("KaM Remake data gives the sawmill and the woodcutter their cycle numb
         return economy.houses[found->id];
     };
 
+    // Ticks from the input taken (phase 9) to the output, by economy-g3-production.md C2: the waits
+    // max(T0-1, 1), max(Tk-1, 1) for k <= N-10 and max(Tk-2, 1) after, plus 1 tick to the output.
+    const auto cycleTicks = [](const HouseEconomy& house) {
+        const std::size_t count = house.houseSteps.size();
+        int total = 1;
+        for (std::size_t k = 0; k < count; ++k) {
+            const WorkHouseStep& step = house.houseSteps[k];
+            const std::uint32_t scaled =
+                house.workFrames[static_cast<std::size_t>(step.action)] * step.repeat.numerator;
+            const std::uint32_t whole = scaled / step.repeat.denominator;
+            const std::uint32_t twiceRest = 2 * (scaled % step.repeat.denominator);
+            const auto ticks =
+                static_cast<int>(whole + (twiceRest > step.repeat.denominator ||
+                                                  (twiceRest == step.repeat.denominator && whole % 2 == 1)
+                                              ? 1
+                                              : 0));
+            total += std::max(ticks - (k == 0 || k + 10 <= count ? 1 : 2), 1);
+        }
+        return total;
+    };
+
     // economy-g1-production.md section 10: Work1/Work2/Work5 of 30/10/30 frames make the cycle
     // T0+T1+T2-4 = 30 + 25*10 + 30 - 4 = 306 ticks, 2 timber per trunk and a rest of WorkerRest*10-1 = 49.
     const HouseEconomy& sawmill = of("sawmill");
@@ -60,11 +81,7 @@ TEST_CASE("KaM Remake data gives the sawmill and the woodcutter their cycle numb
     CHECK(sawmill.workFrames[1] == 10);
     CHECK(sawmill.workFrames[4] == 30);
     REQUIRE(sawmill.houseSteps.size() == 3);
-    int cycle = -4;
-    for (const WorkHouseStep& step : sawmill.houseSteps) {
-        cycle += sawmill.workFrames[static_cast<std::size_t>(step.action)] * step.repeat;
-    }
-    CHECK(cycle == 306);
+    CHECK(cycleTicks(sawmill) == 306);
     CHECK(sawmill.resProduction == 2);
     CHECK(sawmill.workerRest * 10 - 1 == 49);
     REQUIRE(sawmill.consumes.size() == 1);
@@ -72,6 +89,29 @@ TEST_CASE("KaM Remake data gives the sawmill and the woodcutter their cycle numb
     CHECK(sawmill.produces ==
           std::vector<std::uint8_t>{static_cast<std::uint8_t>(*wares.table.idOfKey("timber"))});
     CHECK(sawmill.worker.has_value());
+
+    // economy-g3-food-houses.md section 1 ("cycle phase 9 to output") and economy-g3-war-houses.md section 1
+    // (action counts, gold x2; it gives no tick totals, so those two are printed).
+    struct Expected {
+        const char* key;
+        std::size_t actions;
+        int ticks; // 0: no research total
+        int products;
+    };
+    for (const Expected& expected : {Expected{"mill", 1, 376, 1}, Expected{"bakery", 14, 356, 2},
+                                     Expected{"butchers", 19, 348, 3}, Expected{"tannery", 2, 375, 2},
+                                     Expected{"iron_smithy", 10, 0, 1}, Expected{"metallurgist", 14, 0, 2}}) {
+        INFO(expected.key);
+        const HouseEconomy& house = of(expected.key);
+        std::cout << expected.key << " cycle: " << cycleTicks(house) << " ticks\n";
+        CHECK(house.houseSteps.size() == expected.actions);
+        if (expected.ticks != 0) {
+            CHECK(cycleTicks(house) == expected.ticks);
+        }
+        CHECK(house.resProduction == expected.products);
+        CHECK(house.worker.has_value());
+        CHECK_FALSE(house.consumes.empty());
+    }
 
     // The fisherman's overrides replace the houses.dat record's values (houses.json).
     CHECK(of("fisherman").resProduction == 1);
