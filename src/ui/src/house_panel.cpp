@@ -1,5 +1,6 @@
 #include <kr/ui/army_panel.hpp>
 #include <kr/ui/house_panel.hpp>
+#include <kr/ui/panel_kit.hpp>
 #include <kr/ui/text_layout.hpp>
 
 #include <string>
@@ -28,12 +29,9 @@ namespace kr::ui {
         constexpr std::uint32_t kRowNameColor = 0xFFE0E0E0U;
         constexpr int kCellWidth = 32;
         constexpr int kCellHeight = 36;
-        constexpr int kCellColumns = 5;
-        constexpr int kCellGapX = 36;
-        constexpr int kCellGapY = 42;
-        constexpr int kCellsLeft = 2;
         constexpr int kCellsTop = kCommonTop + 19; // the store page starts at y=76
-        constexpr int kCellIconLift = 6;           // the icon rises over the counter
+        constexpr GridSpec kCellGrid{2, kCellsTop, 36, 42, kCellWidth, kCellHeight, 5};
+        constexpr int kCellIconLift = 6; // the icon rises over the counter
         constexpr int kCounterTop = 22;
 
         // economy-g2-build-ui.md H1: the site page, in the house page's coordinates.
@@ -60,53 +58,31 @@ namespace kr::ui {
         constexpr std::uint32_t kDestroyHintText = 144;
         constexpr std::uint32_t kCancelText = 135;
 
-        constexpr std::uint32_t kPlayerFlagHintText = 1113; // TX_PLAYER_FLAG_HINT, "Owner: %s"
-
         render::UiSpriteId iconOf(const UiTree& tree, std::int32_t number) {
             return number > 0 ? tree.gui(number) : render::kNoUiSprite;
-        }
-
-        std::string withName(std::string text, const std::string& name) {
-            const std::size_t at = text.find("%s");
-            if (at != std::string::npos) {
-                text.replace(at, 2, name);
-            }
-            return text;
         }
 
     }
 
     HousePanel::HousePanel(UiTree& tree) {
-        m_page = tree.addPanel(kPageBox);
-        tree.control(m_page).visible = false;
+        m_page = addPage(tree, kPageBox);
         m_flag = tree.addImage(kFlagBox, render::kNoUiSprite, m_page);
         tree.control(m_flag).interactive = true; // the hint needs the pointer
-        m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page);
-        tree.control(m_name).align = TextAlign::Center;
-        // No anchors: the sprite is drawn at its own size, centred in the box, never stretched.
-        const auto addIcon = [&tree](Box box, ControlId parent) {
-            const ControlId icon = tree.addImage(box, render::kNoUiSprite, parent);
-            tree.control(icon).anchors = {false, false, false, false};
-            return icon;
-        };
-        m_logo = addIcon(kLogoBox, m_page); // before the bar: the bar overlaps it by 2 px and draws on top
+        m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
+        m_logo = addIcon(tree, kLogoBox, m_page); // before the bar: the bar overlaps it by 2 px, drawn on top
         m_bar = tree.addPercentBar(kHealthBarBox, m_page);
-        m_worker = addIcon(kWorkerBox, m_page);
-        m_siteLabel = tree.addLabel(kSiteLabelBox, {}, FontId::Grey, m_page);
-        tree.control(m_siteLabel).align = TextAlign::Center;
-        m_woodIcon = addIcon({kWoodX, kSiteIconY, kSiteIconSize, kSiteIconSize}, m_page);
-        m_stoneIcon = addIcon({kStoneX, kSiteIconY, kSiteIconSize, kSiteIconSize}, m_page);
+        m_worker = addIcon(tree, kWorkerBox, m_page);
+        m_siteLabel = tree.addLabel(kSiteLabelBox, {}, FontId::Grey, m_page, TextAlign::Center);
+        m_woodIcon = addIcon(tree, {kWoodX, kSiteIconY, kSiteIconSize, kSiteIconSize}, m_page);
+        m_stoneIcon = addIcon(tree, {kStoneX, kSiteIconY, kSiteIconSize, kSiteIconSize}, m_page);
         const auto addCount = [&tree, this](int centre) {
-            const ControlId count = tree.addLabel(
-                {centre - kSiteCountWidth / 2, kSiteCountY, kSiteCountWidth, 15}, {}, FontId::Grey, m_page);
-            tree.control(count).align = TextAlign::Center;
-            return count;
+            return tree.addLabel({centre - kSiteCountWidth / 2, kSiteCountY, kSiteCountWidth, 15}, {},
+                                 FontId::Grey, m_page, TextAlign::Center);
         };
         m_woodCount = addCount(kWoodX + kSiteIconSize / 2);
         m_stoneCount = addCount(kStoneX + kSiteIconSize / 2);
         m_repair = tree.addButton(kRepairBox, render::kNoUiSprite, m_page);
-        m_confirmLabel = tree.addLabel(kConfirmLabelBox, {}, FontId::Grey, m_page);
-        tree.control(m_confirmLabel).align = TextAlign::Center;
+        m_confirmLabel = tree.addLabel(kConfirmLabelBox, {}, FontId::Grey, m_page, TextAlign::Center);
         tree.control(m_confirmLabel).wrap = true;
         m_destroy = tree.addButton(kDestroyBox, render::kNoUiSprite, m_page);
         m_cancel = tree.addButton(kCancelBox, render::kNoUiSprite, m_page);
@@ -119,41 +95,34 @@ namespace kr::ui {
             // on top.
             for (std::size_t i = line.icons.size(); i-- > 0;) {
                 const int x = kPageWidth - kIconRight - static_cast<int>(i) * kIconSize;
-                line.icons[i] = addIcon({x, 3, kIconSize, kIconSize}, line.panel);
+                line.icons[i] = addIcon(tree, {x, 3, kIconSize, kIconSize}, line.panel);
             }
         }
         for (std::size_t i = 0; i < m_cells.size(); ++i) {
             Cell& cell = m_cells[i];
-            const int column = static_cast<int>(i) % kCellColumns;
-            const int row = static_cast<int>(i) / kCellColumns;
-            cell.panel = tree.addPanel(
-                {kCellsLeft + column * kCellGapX, kCellsTop + row * kCellGapY, kCellWidth, kCellHeight},
-                m_page);
+            cell.panel = tree.addPanel(gridBox(kCellGrid, i), m_page);
             tree.control(cell.panel).visible = false;
             // TKMButtonFlat: its bevel and 0x40 hover veil lie under the icon and the counter.
             cell.bevel = tree.addFlatButton({0, 0, kCellWidth, kCellHeight}, render::kNoUiSprite, cell.panel);
-            cell.image = addIcon({0, -kCellIconLift, kCellWidth, kCellHeight}, cell.panel);
-            cell.label = tree.addLabel({0, kCounterTop, kCellWidth, 14}, {}, FontId::Game, cell.panel);
-            tree.control(cell.label).align = TextAlign::Center;
+            cell.image = addIcon(tree, {0, -kCellIconLift, kCellWidth, kCellHeight}, cell.panel);
+            cell.label = tree.addLabel({0, kCounterTop, kCellWidth, 14}, {}, FontId::Game, cell.panel,
+                                       TextAlign::Center);
         }
     }
 
     void HousePanel::place(UiTree& tree, int x, int y) const {
-        Box& box = tree.control(m_page).box;
-        box.x = x;
-        box.y = y;
+        placePage(tree, m_page, x, y);
     }
 
     void HousePanel::apply(UiTree& tree, const data::LocalizedTexts& texts, const HousePanelModel* model,
                            int flagFrame) const {
-        tree.control(m_page).visible = model != nullptr;
-        if (model == nullptr) {
+        if (!showPage(tree, m_page, model != nullptr)) {
             return;
         }
         Control& flag = tree.control(m_flag);
         flag.sprite = tree.assets().atlas.flag(flagFrame);
         flag.teamColor = model->teamColor;
-        flag.hint = withName(texts.text(kPlayerFlagHintText), model->ownerName);
+        flag.hint = ownerHint(texts, model->ownerName);
         Control& name = tree.control(m_name);
         name.text = model->name;
         const UiFont& font = tree.assets().fonts[static_cast<std::size_t>(FontId::Outline)];

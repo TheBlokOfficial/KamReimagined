@@ -1,0 +1,82 @@
+#pragma once
+
+#include <kr/data/localized_texts.hpp>
+#include <kr/ui/widgets.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+namespace kr::ui {
+
+    // Building blocks shared by the panel classes: a page is a hidden panel the owner places and shows.
+
+    [[nodiscard]] inline ControlId addPage(UiTree& tree, Box box) {
+        const ControlId page = tree.addPanel(box);
+        tree.control(page).visible = false;
+        return page;
+    }
+
+    inline void placePage(UiTree& tree, ControlId page, int x, int y) {
+        Box& box = tree.control(page).box;
+        box.x = x;
+        box.y = y;
+    }
+
+    // Returns shown, so apply() can write `if (!showPage(...)) return;`.
+    [[nodiscard]] inline bool showPage(UiTree& tree, ControlId page, bool shown) {
+        tree.control(page).visible = shown;
+        return shown;
+    }
+
+    struct GridSpec {
+        int left;
+        int top;
+        int stepX;
+        int stepY;
+        int width;
+        int height;
+        int columns;
+    };
+
+    [[nodiscard]] constexpr Box gridBox(const GridSpec& grid, std::size_t i) noexcept {
+        const int column = static_cast<int>(i) % grid.columns;
+        const int row = static_cast<int>(i) / grid.columns;
+        return {grid.left + column * grid.stepX, grid.top + row * grid.stepY, grid.width, grid.height};
+    }
+
+    // No anchors: the sprite is drawn at its own size, centred in the box, never stretched.
+    inline ControlId addIcon(UiTree& tree, Box box, ControlId parent) {
+        const ControlId icon = tree.addImage(box, render::kNoUiSprite, parent);
+        tree.control(icon).anchors = {false, false, false, false};
+        return icon;
+    }
+
+    inline constexpr std::uint32_t kPlayerFlagHintText = 1113; // TX_PLAYER_FLAG_HINT, "Owner: %s"
+
+    // A text that names its key itself (split's "Separate troop (%s) ... (Ctrl + %s)") gets the key in
+    // place of every %s; any other gets the ` ('<key>')` suffix.
+    [[nodiscard]] inline std::string hintWithKey(std::string text, char key) {
+        constexpr std::string_view kSlot = "%s";
+        bool named = false;
+        for (std::size_t at = text.find(kSlot); at != std::string::npos; at = text.find(kSlot, at + 1)) {
+            text.replace(at, kSlot.size(), 1, key);
+            named = true;
+        }
+        if (!named) {
+            text += std::string(" ('") + key + "')";
+        }
+        return text;
+    }
+
+    [[nodiscard]] inline std::string ownerHint(const data::LocalizedTexts& texts,
+                                               const std::string& ownerName) {
+        std::string text = texts.text(kPlayerFlagHintText);
+        if (const std::size_t at = text.find("%s"); at != std::string::npos) {
+            text.replace(at, 2, ownerName);
+        }
+        return text;
+    }
+
+}
