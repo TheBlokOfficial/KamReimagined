@@ -14,6 +14,7 @@ namespace kr::game {
 
         constexpr std::uint32_t kNeedsText = 137;
         constexpr std::uint32_t kDeliversText = 140;
+        constexpr std::uint32_t kSiteText = 141;       // "House under construction"
         constexpr std::int32_t kCitizenIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
         constexpr std::uint32_t kStoreCounterKiloFrom = 10000;
 
@@ -40,6 +41,17 @@ namespace kr::game {
 
     }
 
+    SiteDelivered siteDelivered(const sim::House& house, data::HouseBuildCost cost) noexcept {
+        // Each 50 points of progress is one ware built in; a band's ware leaves wareIn at its first hit, so
+        // ceil counts it as delivered. Wood goes in slot 0, stone in slot 1 (build_hit.cpp S14).
+        constexpr std::int32_t kPerWare = 50;
+        const std::int32_t built = (house.progress + kPerWare - 1) / kPerWare;
+        if (house.buildState == sim::BuildState::Stone || house.buildState == sim::BuildState::Done) {
+            return {.wood = cost.wood, .stone = house.wareIn[1] + built - cost.wood};
+        }
+        return {.wood = house.wareIn[0] + built, .stone = house.wareIn[1]};
+    }
+
     std::optional<ui::HousePanelModel>
     housePanelModel(const sim::World& world, sim::EntityId<sim::House> house, std::uint8_t localHand,
                     const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,
@@ -60,6 +72,28 @@ namespace kr::game {
         model.health = max > 0 ? static_cast<float>(current) / static_cast<float>(max) : 0.0F;
         model.healthCaption = std::to_string(current) + "/" + std::to_string(max);
 
+        if (placed->buildState != sim::BuildState::Done) {
+            // H1: the site page replaces the economy lines and the store grid; the bar grows with progress.
+            model.healthCaption = std::to_string(world.houseHealth(house)) + "/" + std::to_string(max);
+            model.health = max > 0 ? static_cast<float>(std::min(world.houseHealth(house), max)) /
+                                         static_cast<float>(max)
+                                   : 0.0F;
+            const auto& siteEconomy = world.houseEconomy();
+            data::HouseBuildCost cost;
+            if (placed->type < siteEconomy.size()) {
+                cost = siteEconomy[placed->type].cost;
+                if (siteEconomy[placed->type].worker) {
+                    model.workerIcon = kCitizenIconBase + *siteEconomy[placed->type].worker;
+                    model.hasWorker = !placed->worker.empty();
+                }
+            }
+            const SiteDelivered delivered = siteDelivered(*placed, cost);
+            model.site =
+                ui::SitePage{.label = texts.text(kSiteText),
+                             .wood = std::to_string(delivered.wood) + "/" + std::to_string(cost.wood),
+                             .stone = std::to_string(delivered.stone) + "/" + std::to_string(cost.stone)};
+            return model;
+        }
         if (types[placed->type].accepts == data::HouseAccepts::Any) {
             // The grid follows the ware ids here, which is the order of Remake's STORE_RES_ORDER.
             for (std::size_t ware = 0; ware < wares.types.size() && ware < placed->stock.size(); ++ware) {

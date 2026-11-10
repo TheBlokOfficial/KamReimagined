@@ -1,4 +1,4 @@
-// The house page's model (docs/research/kam-remake/combat-ui-hp-owner.md 2-3): the name by script id, the
+﻿// The house page's model (docs/research/kam-remake/combat-ui-hp-owner.md 2-3): the name by script id, the
 // owner's name and the health left as a fraction and as "cur/max".
 
 #include <kr/data/house_types.hpp>
@@ -42,6 +42,7 @@ namespace {
         std::vector<kr::data::HouseEconomy> economy(2);
         economy[0].worker = 2; // a unit type id
         economy[0].resProduction = 2;
+        economy[0].cost = {.wood = 3, .stone = 2};
         economy[0].inputs = {kTrunk};
         economy[0].outputs = {kTimber};
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
@@ -137,4 +138,56 @@ TEST_CASE("housePanelModel: a store shows 28 counters", "[game][house]") {
     CHECK(model->store[3].counter == "10k");
     CHECK(model->store[27].counter == "65k");
     CHECK(model->lines.empty());
+}
+TEST_CASE("siteDelivered: wood phase, stone phase and a fenced site", "[game][house]") {
+    using kr::sim::BuildState;
+    const kr::data::HouseBuildCost cost{.wood = 3, .stone = 2};
+    kr::sim::House site;
+    site.buildState = BuildState::Fenced;
+    site.wareIn[0] = 2;
+    site.wareIn[1] = 1;
+    auto delivered = kr::game::siteDelivered(site, cost);
+    CHECK(delivered.wood == 2);
+    CHECK(delivered.stone == 1);
+
+    site.buildState = BuildState::Wood; // 55: one ware built in and a second one's band started
+    site.progress = 55;
+    delivered = kr::game::siteDelivered(site, cost);
+    CHECK(delivered.wood == 4);
+    CHECK(delivered.stone == 1);
+
+    site.buildState = BuildState::Stone; // the wood cost is just built in
+    site.progress = 150;
+    site.wareIn[1] = 2;
+    delivered = kr::game::siteDelivered(site, cost);
+    CHECK(delivered.wood == 3);
+    CHECK(delivered.stone == 2);
+
+    site.progress = 175; // a stone band started: its ware has left wareIn
+    site.wareIn[1] = 1;
+    delivered = kr::game::siteDelivered(site, cost);
+    CHECK(delivered.wood == 3);
+    CHECK(delivered.stone == 2);
+}
+
+TEST_CASE("housePanelModel: a construction site gets the site page only", "[game][house]") {
+    kr::sim::World world = makeWorld();
+    const auto house = world.insertBuiltHouse(0, 0, 8, 8);
+    REQUIRE_FALSE(house.empty());
+    kr::sim::House& site = mutableHouse(world, house);
+    site.buildState = kr::sim::BuildState::Wood;
+    site.progress = 100;
+    site.wareIn[0] = 1;
+    const kr::data::LocalizedTexts texts(std::vector<kr::data::TextLibrary>{
+        kr::data::parseLibx("137:Needs:\n141:House under construction\n")});
+
+    const auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    REQUIRE(model);
+    REQUIRE(model->site);
+    CHECK(model->site->label == "House under construction");
+    CHECK(model->site->wood == "3/3");
+    CHECK(model->site->stone == "0/2");
+    CHECK(model->healthCaption == "100/400");
+    CHECK(model->lines.empty());
+    CHECK(model->store.empty());
 }

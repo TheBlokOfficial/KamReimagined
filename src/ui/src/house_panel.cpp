@@ -36,6 +36,17 @@ namespace kr::ui {
         constexpr int kCellIconLift = 6;           // the icon rises over the counter
         constexpr int kCounterTop = 22;
 
+        // economy-g2-build-ui.md H1: the site page, in the house page's coordinates.
+        constexpr Box kSiteLabelBox{0, 110, kPageWidth, 15};
+        constexpr int kSiteIconSize = 40;
+        constexpr int kSiteIconY = 170;
+        constexpr int kWoodX = 40;
+        constexpr int kStoneX = 100;
+        constexpr int kSiteCountY = 210;
+        constexpr int kSiteCountWidth = 60;
+        constexpr std::int32_t kWoodIcon = 655; // GUI.rxx
+        constexpr std::int32_t kStoneIcon = 654;
+
         constexpr std::uint32_t kPlayerFlagHintText = 1113; // TX_PLAYER_FLAG_HINT, "Owner: %s"
 
         render::UiSpriteId iconOf(const UiTree& tree, std::int32_t number) {
@@ -68,6 +79,18 @@ namespace kr::ui {
         m_logo = addIcon(kLogoBox, m_page); // before the bar: the bar overlaps it by 2 px and draws on top
         m_bar = tree.addPercentBar(kHealthBarBox, m_page);
         m_worker = tree.addImage(kWorkerBox, render::kNoUiSprite, m_page);
+        m_siteLabel = tree.addLabel(kSiteLabelBox, {}, FontId::Grey, m_page);
+        tree.control(m_siteLabel).align = TextAlign::Center;
+        m_woodIcon = addIcon({kWoodX, kSiteIconY, kSiteIconSize, kSiteIconSize}, m_page);
+        m_stoneIcon = addIcon({kStoneX, kSiteIconY, kSiteIconSize, kSiteIconSize}, m_page);
+        const auto addCount = [&tree, this](int centre) {
+            const ControlId count = tree.addLabel(
+                {centre - kSiteCountWidth / 2, kSiteCountY, kSiteCountWidth, 15}, {}, FontId::Game, m_page);
+            tree.control(count).align = TextAlign::Center;
+            return count;
+        };
+        m_woodCount = addCount(kWoodX + kSiteIconSize / 2);
+        m_stoneCount = addCount(kStoneX + kSiteIconSize / 2);
         for (Line& line : m_lines) {
             line.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
             tree.control(line.panel).visible = false;
@@ -120,14 +143,25 @@ namespace kr::ui {
         bar.percent = model->health;
         bar.text = model->healthCaption;
         tree.control(m_logo).sprite = iconOf(tree, model->logoIcon);
+        const bool site = model->site.has_value();
+        for (const ControlId id : {m_siteLabel, m_woodIcon, m_stoneIcon, m_woodCount, m_stoneCount}) {
+            tree.control(id).visible = site;
+        }
+        if (site) {
+            tree.control(m_woodIcon).sprite = iconOf(tree, kWoodIcon);
+            tree.control(m_stoneIcon).sprite = iconOf(tree, kStoneIcon);
+            tree.control(m_siteLabel).text = model->site->label;
+            tree.control(m_woodCount).text = model->site->wood;
+            tree.control(m_stoneCount).text = model->site->stone;
+        }
         const bool store = !model->store.empty();
         Control& worker = tree.control(m_worker);
-        worker.visible = !store && model->workerIcon > 0;
+        worker.visible = (site || !store) && model->workerIcon > 0;
         worker.sprite = iconOf(tree, model->workerIcon);
         worker.enabled = model->hasWorker;
         for (std::size_t i = 0; i < m_lines.size(); ++i) {
             const Line& line = m_lines[i];
-            const bool used = !store && i < model->lines.size();
+            const bool used = !site && !store && i < model->lines.size();
             tree.control(line.panel).visible = used;
             if (used) {
                 applyLine(tree, line, model->lines[i], static_cast<int>(i));
