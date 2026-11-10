@@ -12,8 +12,8 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::array<std::string_view, kUiFontCount> kFontFileNames{"outline", "grey", "metal",
-                                                                            "game", "mini"};
+        constexpr std::array<std::string_view, ui::kFontCount> kFontFileNames{"outline", "grey", "metal",
+                                                                              "game", "mini"};
 
         void warnNoUi(const std::filesystem::path& path, const std::string& reason) {
             std::fprintf(stderr, "warning: cannot load '%s': %s; the game starts without UI\n",
@@ -37,9 +37,9 @@ namespace kr::game {
 
     }
 
-    std::optional<UiAssets> loadUiAssets(const std::filesystem::path& kamDir, std::string_view language) {
+    std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir, std::string_view language) {
         const std::filesystem::path dataDir = kamDir / "data";
-        UiAssets assets;
+        UiFiles assets;
         // GUI_a.rxx, as Remake loads it with soft shadows on; it differs from GUI.rxx only in the shadows of
         // the world-markup ids (sprite-soft-shadows.md).
         const std::filesystem::path guiPath = dataDir / "Sprites" / "GUI_a.rxx";
@@ -79,7 +79,7 @@ namespace kr::game {
 
         const data::FntxAtlasSet atlasSet =
             locale->needsFullFonts ? data::FntxAtlasSet::All : data::FntxAtlasSet::FirstOnly;
-        for (std::size_t i = 0; i < kUiFontCount; ++i) {
+        for (std::size_t i = 0; i < ui::kFontCount; ++i) {
             const std::filesystem::path path =
                 dataDir / "gfx" / "fonts" / (std::string(kFontFileNames[i]) + ".fntx");
             auto font = data::readFntx(path, atlasSet);
@@ -97,15 +97,15 @@ namespace kr::game {
 
         // What the widget tree needs from the loaded files. Font `i`'s atlases are the pages after those of
         // the fonts before it, as GameUi's constructor hands them to the renderer.
-        ui::UiAssets treeAssets(const render::UiAtlasMap& atlas, const UiAssets& assets,
+        ui::UiAssets treeAssets(const render::UiAtlasMap& atlas, const UiFiles& assets,
                                 std::span<const data::RxxSprite> houses, const UiFonts& fonts) {
             ui::UiAssets result;
             result.atlas = atlas;
             result.spriteSizes = ui::spriteSizesOf(assets.gui, render::uiFlagSprites(houses));
             std::uint32_t firstPage = 0;
-            for (std::size_t i = 0; i < kUiFontCount; ++i) {
-                const bool tinted = i == static_cast<std::size_t>(UiFont::Game) ||
-                                    i == static_cast<std::size_t>(UiFont::Mini);
+            for (std::size_t i = 0; i < ui::kFontCount; ++i) {
+                const bool tinted = i == static_cast<std::size_t>(ui::FontId::Game) ||
+                                    i == static_cast<std::size_t>(ui::FontId::Mini);
                 result.fonts[i] = {&fonts[i], assets.atlasSet, firstPage,
                                    tinted ? render::UiGlyphMode::Mask : render::UiGlyphMode::Multiply};
                 firstPage += static_cast<std::uint32_t>(fonts[i].atlases.size());
@@ -115,14 +115,13 @@ namespace kr::game {
 
     }
 
-    GameUi::GameUi(render::UiRenderer renderer, UiAssets assets, std::span<const data::RxxSprite> houses)
+    GameUi::GameUi(render::UiRenderer renderer, UiFiles assets, std::span<const data::RxxSprite> houses)
         : m_renderer(std::move(renderer)), m_fonts(std::make_unique<UiFonts>(std::move(assets.fonts))),
           m_panel(treeAssets(m_renderer.atlas(), assets, houses, *m_fonts), std::move(assets.texts)) {
         std::vector<render::UiFontPageImage> pages;
-        for (std::size_t i = 0; i < kUiFontCount; ++i) {
-            m_fontFirstPage[i] = static_cast<std::uint32_t>(pages.size());
-            for (const std::vector<std::uint8_t>& atlas : (*m_fonts)[i].atlases) {
-                pages.push_back({(*m_fonts)[i].atlasWidth, (*m_fonts)[i].atlasHeight, atlas});
+        for (const data::FntxFont& font : *m_fonts) {
+            for (const std::vector<std::uint8_t>& atlas : font.atlases) {
+                pages.push_back({font.atlasWidth, font.atlasHeight, atlas});
             }
         }
         m_renderer.setFontPages(pages);
@@ -141,7 +140,7 @@ namespace kr::game {
         }
     }
 
-    std::optional<GameUi> GameUi::create(UiAssets assets, std::span<const data::RxxSprite> houses) {
+    std::optional<GameUi> GameUi::create(UiFiles assets, std::span<const data::RxxSprite> houses) {
         auto renderer = render::UiRenderer::create(assets.gui, houses);
         if (!renderer.ok()) {
             std::fprintf(stderr, "warning: %s; the game starts without UI\n", renderer.error.c_str());
