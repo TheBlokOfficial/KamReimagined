@@ -19,7 +19,7 @@ Etap G2 (budowa) ma gotowy projekt (sesja 65): notatki [symulacji](design/econom
 i [menu oraz renderu](design/economy-g2-build-ui.md) po przeglądach oraz [ADR-0018](decisions/0018-economy-g2.md);
 przebieg w [notatce sesji](sessions/2026-11-05-economy-g2-design.md).
 Robotnicy biorą najpierw naprawy, potem domy, na końcu drogi i pola (odstępstwo #34), a przydział idzie w każdym
-ticku (#35). Implementacja trwa (sesja 75, [notatka](sessions/2026-11-09-economy-g2-impl-10.md)). Symulacja budowy
+ticku (#35). Implementacja jest prawie skończona (sesja 76, [notatka](sessions/2026-11-10-economy-g2-impl-11.md)). Symulacja budowy
 jest gotowa (G2-1 do G2-13): plany domów i pól z komendami, blokady domów, przydział robotników, plac z kopaniem,
 dostawy z pierwszeństwem, cała budowa domu, gruz, naprawa, a teraz także droga z kamieniem donoszonym robotnikowi,
 pole zboża i winnica z drewnem oraz tryb naprawy z misji. Scenariusze testowe wydają komendy planów (G2-14a)
@@ -29,10 +29,13 @@ skrótami Q W E R i siatką domów (G2-15), a lewy przycisk stawia plany domów,
 i wymazuje; Ctrl+Shift na domu w trybie gumki burzy go (G2-16a, G2-16b). Na mapie widać już kursor budowy (niebieskie
 ramki i znaczniki GUI, G2-16c), plany pól, liny i tabliczki planów domów oraz płotki placów i pól (G2-17), rysowane
 jako płaskie „naklejki” na terenie. Test na prawdziwych danych potwierdza maski odsłaniania wszystkich 29 domów
-(G2-18a). Następny jest G2-18b: sam dom w budowie (odsłanianie drewna i kamienia) i towary na placu, potem panel
-placu (G2-19). Na właściciela czeka ocena w grze: zakładka budowy (tytuł przy Wstecz, podpowiedzi z klawiszem),
-położenie znaczników kursora i tabliczek, ułożenie i obrót tekstur lin, znaczników pól i płotków, a później wygląd
-odsłaniania budowy, cienie placu i animacje robotnika.
+(G2-18a). Dom w budowie odsłania się teraz piksel po pikselu, najpierw drewno, potem kamień, a dostarczone drewno
+i kamień leżą na placu (G2-18b). Panel domu ma stronę placu z dostarczonymi towarami (G2-19a), przycisk naprawy
+gotowego domu i potwierdzenie burzenia po kliknięciu gumką (G2-19b). Z wycinków G2 został tylko G2-14c, który
+czeka na pomiar ticków uderzenia w oryginale. Na właściciela czeka ocena w grze: zakładka budowy (tytuł przy
+Wstecz, podpowiedzi z klawiszem), położenie znaczników kursora i tabliczek, ułożenie i obrót tekstur lin, znaczników
+pól i płotków, odsłanianie budowy i położenie towarów na placu, strona placu, przycisk naprawy i potwierdzenie
+burzenia, a także cienie placu i animacje robotnika. Po tej ocenie i poprawkach G2 można zamknąć.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -73,8 +76,9 @@ odsłaniania budowy, cienie placu i animacje robotnika.
 | G2-17b | Liny i tabliczki planów domów, pozycja znaczników kursora jak w oryginale | game | ~150 | ✓ |
 | G2-17c | Płotki placów i pól | game | ~60 | ✓ |
 | G2-18a | Nazwa `mask`, test masek domów na prawdziwych danych, kroki odsłaniania (C2) | data, render | ~140 | ✓ |
-| G2-18b | Dom w budowie: dwa ciała z odsłanianiem w shaderze, towary na placu, zasięg obcinania | render, game | ~250 | · |
-| G2-19 | Panel domu: strona placu, przycisk naprawy, potwierdzenie burzenia | ui, game | ~200 | · |
+| G2-18b | Dom w budowie: dwa ciała z odsłanianiem w shaderze, towary na placu, zasięg obcinania | render, game | ~250 | ✓ |
+| G2-19a | Panel domu: strona placu z dostarczonymi towarami | ui, game | ~90 | ✓ |
+| G2-19b | Panel domu: przycisk naprawy, potwierdzenie burzenia | ui, game | ~110 | ✓ |
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
