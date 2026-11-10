@@ -41,12 +41,14 @@ kratownicy. Druga ocena w grze dała sesję 78 (G2-27 do G2-32,
 [notatka](sessions/2026-11-10-economy-g2-fixes-2.md)). Plan domu pojawia się bez mignięcia, a obrazki panelu domu
 i komórki magazynu wyglądają jak w Remake. Mapy kampanii dostają towary startowe z `ADD_WARE_TO_LAST`. Robotnik
 czekający na kamień lub drewno stoi nieruchomo (dymki myśli przyjdą w G4), a gotowe pole zmienia kafel na zaoraną
-ziemię. Blokady towarów w magazynie i koszarach zostają na G5. Otwarte: na TSK20 tragarze donoszą kamień robotnikowi
-dopiero po 150–200 s mimo wolnych rąk, a wersja release się nie buduje. Assert siatki zajętości, który wywalał grę
-na każdej mapie, jest już naprawiony. Postawienie planu domu wciąż miga: ramki kursora znikają, na kaflach pojawiają
-się czerwone X, a plan dopiero po chwili. Ikony towarów w wierszu panelu domu nakładają się w złej kolejności (na
-wierzchu jest skrajna prawa). Droga pod wejściem placu pojawia się już po pierwszym wykopanym kaflu, a w Remake
-dopiero przy kaflu drzwi. Następna sesja naprawia te pięć rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
+ziemię. Blokady towarów w magazynie i koszarach zostają na G5. Assert siatki zajętości, który wywalał grę na każdej
+mapie, jest naprawiony. Sesja 79 (G2-33, [notatka](sessions/2026-11-10-economy-g2-fixes-3.md)) usunęła resztę:
+kursor zmienia się na drogę w tej samej klatce, w której pojawia się plan domu, ikony w wierszu towarów leżą jak
+w Remake (skrajna prawa na wierzchu), droga pod wejściem placu pojawia się dopiero po wykopaniu kafla drzwi, a wersja
+release się buduje. Wolnego donoszenia kamienia na TSK20 nie udało się odtworzyć bez okna: tragarz dostaje zlecenie
+w tym samym ticku, a kamień dociera po 2–10 s. Teraz właściciel ocenia grę. Jeśli robotnicy dalej czekają na kamień
+obok wolnych tragarzy, potrzebne są mapa, ziarno meczu wypisane przy starcie, miejsca planów dróg i zrzut ekranu.
+Potem G2 można zamknąć.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -103,7 +105,7 @@ dopiero przy kaflu drzwi. Następna sesja naprawia te pięć rzeczy, potem wła�
 | G2-30 | Czekanie robotnika drogi i winnicy na stałej klatce Work1 | sim | ~20 | ✓ |
 | G2-31 | Kafel gotowego pola z rejestru pól (bit `Field` w brudnym prostokącie) | sim, render, game | ~110 | ✓ |
 | G2-32 | Assert siatki zajętości: wyjście z domu nie zwalnia wejścia zajętego przez wchodzącego | sim, tests | ~40 | ✓ |
-| G2-33 | Wolne donoszenie kamienia na TSK20, build release, miganie planu domu (X przed planem) | sim, render, game | ? | ▶ |
+| G2-33 | Kursor drogi w klatce planu, wiersz towarów jak w Remake, droga pod wejściem po kaflu drzwi, build release; donoszenie kamienia nieodtworzone | sim, render, ui, game | ~60 | ✓ |
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
@@ -135,8 +137,8 @@ wskaźnikiem (zegar, `xN`, czas gry). Uruchomienie: `kam_reimagined --scenario t
 ## Przegląd kodu
 
 Ostatni przegląd kodu: `c45fb84`. Część poprawek z niego jest wciąż otwarta
-([sesja 45](sessions/2026-10-27-combat-review.md)), a termin następnej sesji przeglądowej, `c45fb84..main`, wybiera
-właściciel.
+([sesja 45](sessions/2026-10-27-combat-review.md)), a termin następnej sesji przeglądowej, `c45fb84..main` (około
+16 tys. dodanych linii w `src`), wybiera właściciel.
 
 ## Dalej
 
