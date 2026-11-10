@@ -40,7 +40,9 @@ namespace kr::game {
     std::optional<UiAssets> loadUiAssets(const std::filesystem::path& kamDir, std::string_view language) {
         const std::filesystem::path dataDir = kamDir / "data";
         UiAssets assets;
-        const std::filesystem::path guiPath = dataDir / "Sprites" / "GUI.rxx";
+        // GUI_a.rxx, as Remake loads it with soft shadows on; it differs from GUI.rxx only in the shadows of
+        // the world-markup ids (sprite-soft-shadows.md).
+        const std::filesystem::path guiPath = dataDir / "Sprites" / "GUI_a.rxx";
         auto gui = data::readRxx(guiPath, data::RxxLayout::Standard);
         if (!gui.ok()) {
             warnNoUi(guiPath, std::string(data::toString(gui.error)));
