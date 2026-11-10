@@ -43,7 +43,8 @@ i komórki magazynu wyglądają jak w Remake. Mapy kampanii dostają towary star
 czekający na kamień lub drewno stoi nieruchomo (dymki myśli przyjdą w G4), a gotowe pole zmienia kafel na zaoraną
 ziemię. Blokady towarów w magazynie i koszarach zostają na G5. Otwarte: na TSK20 tragarze donoszą kamień robotnikowi
 dopiero po 150–200 s mimo wolnych rąk, a wersja release się nie buduje. Assert siatki zajętości, który wywalał grę
-na każdej mapie, jest już naprawiony. Następna sesja naprawia te dwie rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
+na każdej mapie, jest już naprawiony. Postawienie planu domu wciąż miga: ramki kursora znikają, na kaflach pojawiają
+się czerwone X, a plan dopiero po chwili. Następna sesja naprawia te trzy rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -100,7 +101,7 @@ na każdej mapie, jest już naprawiony. Następna sesja naprawia te dwie rzeczy,
 | G2-30 | Czekanie robotnika drogi i winnicy na stałej klatce Work1 | sim | ~20 | ✓ |
 | G2-31 | Kafel gotowego pola z rejestru pól (bit `Field` w brudnym prostokącie) | sim, render, game | ~110 | ✓ |
 | G2-32 | Assert siatki zajętości: wyjście z domu nie zwalnia wejścia zajętego przez wchodzącego | sim, tests | ~40 | ✓ |
-| G2-33 | Wolne donoszenie kamienia na TSK20, build release | sim, render | ? | ▶ |
+| G2-33 | Wolne donoszenie kamienia na TSK20, build release, miganie planu domu (X przed planem) | sim, render, game | ? | ▶ |
 
 | Etap | Zakres | Research | |
 |---|---|---|---|

@@ -52,6 +52,14 @@ session: the storehouse page, the endless road and vineyard work, and corn field
 2. **Release build fails under -Werror.** In `walk_connect.cpp:34`, `tiles` is unused with NDEBUG. Under -O2 there is
    an array-bounds warning from `TerrainStyle::layeredLook`.
 
+3. **Plan placement still flashes (G2-27 not enough).** The owner sees the house cursor frames vanish at once, then
+   red X marks on every footprint tile, then a moment later the plan appears and the X marks go. Wanted: the plan and
+   the cursor change in the same frame, as in Remake single player. A likely cause, unverified: the tick applies the
+   plan inside `session.advance`, and that frame renders the cursor still in House mode over the now occupied
+   footprint (Block marks). `GameInput` switches to Road only in the next frame's update, and the plan's ropes and
+   tablets may reach the screen a frame later. Diagnose the frame order (`application.cpp` advance and render,
+   `game_input.cpp` `m_roadSwitchTick`, `build_cursor.cpp`, plan decals) first.
+
 Then the owner checks the game again, and G2 closes.
 
 ## State
