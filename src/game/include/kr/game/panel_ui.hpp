@@ -52,6 +52,11 @@ namespace kr::game {
     inline constexpr std::int32_t kBuildTab = 0;
     inline constexpr std::int32_t kBackButtonSprite = 443;
     inline constexpr std::uint32_t kBackHintText = 106;
+    // Label_MenuTitle: text 107 beside Back, 45 px right of its box (Remake 54,4 against 9), 138 x 36.
+    inline constexpr std::uint32_t kBuildTitleText = 107;
+    inline constexpr std::int32_t kBuildTitleOffsetX = 45;
+    inline constexpr std::int32_t kBuildTitleWidth = 138;
+    inline constexpr std::int32_t kBuildTitleHeight = 36;
     // The flag on the page changes its frame this often, in real time (ADR-0010 point 8).
     inline constexpr float kFlagFrameSeconds = 0.1F;
 
@@ -108,6 +113,7 @@ namespace kr::game {
         ui::HousePanel m_house;
         ui::BuildPanel m_build;
         ui::ControlId m_back = ui::kNoControl;
+        ui::ControlId m_buildTitle = ui::kNoControl;
         std::optional<ui::GroupPanelModel> m_group;
         float m_flagClock = 0.0F; // seconds since the last flag frame
         std::int32_t m_flagFrame = 0;
