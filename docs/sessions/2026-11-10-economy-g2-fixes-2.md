@@ -60,6 +60,11 @@ session: the storehouse page, the endless road and vineyard work, and corn field
    tablets may reach the screen a frame later. Diagnose the frame order (`application.cpp` advance and render,
    `game_input.cpp` `m_roadSwitchTick`, `build_cursor.cpp`, plan decals) first.
 
+4. **Ware row draw order in the house panel.** The overlapping ware icons of a row (e.g. "W zapasie: Złoto", five
+   chests) are drawn so the rightmost lies on top. The owner wants it the other way round, as in Remake. Check the draw
+   order in Remake's `TKMWaresRow` paint (`KM_ControlsWaresRow.pas`) and reverse ours (`src/ui/src/house_panel.cpp`,
+   ware rows near the `addIcon` calls).
+
 Then the owner checks the game again, and G2 closes.
 
 ## State

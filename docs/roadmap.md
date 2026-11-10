@@ -44,7 +44,8 @@ czekający na kamień lub drewno stoi nieruchomo (dymki myśli przyjdą w G4), a
 ziemię. Blokady towarów w magazynie i koszarach zostają na G5. Otwarte: na TSK20 tragarze donoszą kamień robotnikowi
 dopiero po 150–200 s mimo wolnych rąk, a wersja release się nie buduje. Assert siatki zajętości, który wywalał grę
 na każdej mapie, jest już naprawiony. Postawienie planu domu wciąż miga: ramki kursora znikają, na kaflach pojawiają
-się czerwone X, a plan dopiero po chwili. Następna sesja naprawia te trzy rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
+się czerwone X, a plan dopiero po chwili. Ikony towarów w wierszu panelu domu nakładają się w złej kolejności (na
+wierzchu jest skrajna prawa). Następna sesja naprawia te cztery rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
