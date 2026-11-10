@@ -87,13 +87,12 @@ namespace kr::sim {
             m_fields.erase(field);
             m_tickDirty.include(tile.x, tile.y, TerrainDirtyMask::Field);
         }
-        TileRect changed{tile.x - 1, tile.y - 1, tile.x + 2, tile.y + 2};
-        if (task.tileIndex == 0) {
-            const data::FootprintTile entrance = data::entranceTile(type, site->x, site->y);
-            site->entranceHadRoad = m_terrain.overlayAt(entrance.x, entrance.y) == TileOverlay::Road;
-            setTileOverlay({.x = entrance.x, .y = entrance.y}, TileOverlay::Road);
-            changed = TileRect{std::min(changed.x0, entrance.x - 1), std::min(changed.y0, entrance.y - 1),
-                               std::max(changed.x1, entrance.x + 2), std::max(changed.y1, entrance.y + 2)};
+        const TileRect changed{tile.x - 1, tile.y - 1, tile.x + 2, tile.y + 2};
+        // S7: the road appears when the entrance tile's own dig ends, not with the site's first tile.
+        if (const data::FootprintTile entrance = data::entranceTile(type, site->x, site->y);
+            tile == TilePos{.x = entrance.x, .y = entrance.y}) {
+            site->entranceHadRoad = m_terrain.overlayAt(tile.x, tile.y) == TileOverlay::Road;
+            setTileOverlay(tile, TileOverlay::Road);
         }
         m_passability.update(m_terrain, m_passabilityRules, changed);
         m_logisticsDirty = true;

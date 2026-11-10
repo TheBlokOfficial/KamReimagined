@@ -1290,8 +1290,8 @@ namespace kr::sim {
         static_cast<void>(m_houses.kill(id));
         const data::HouseTypeDefinition& type = m_houseTypes.types[destroyed.type];
         // S11, S21: a Fenced site leaves no rubble but the Dig3 overlay on its tiles. A road the site was
-        // placed over stays (research 1.13): the dig records it with its first tile, the last in plan
-        // order, and before that tile is dug any road there is older than the site.
+        // placed over stays (research 1.13): the dig records it when it digs the entrance tile, and before
+        // that tile is dug any road there is older than the site.
         const bool fenced = destroyed.buildState == BuildState::Fenced;
         // S21: a Stone site or a finished house leaves a ruin: Dig3 on every tile, the road on the entrance
         // included, and rubble inside the outline, drawn in plan order.
@@ -1304,26 +1304,24 @@ namespace kr::sim {
                                                .nonce = m_tick});
         const TilePos entrance{.x = destroyed.x + type.entranceOffsetX(), .y = destroyed.y};
         const bool entranceRoad = m_terrain.overlayAt(entrance.x, entrance.y) == TileOverlay::Road;
-        bool roadLaid = false;
-        forEachPlanTile(m_terrain, type.plan, destroyed.x, destroyed.y,
-                        [this, &type, &destroyed, fenced, ruin, &random, &roadLaid](std::int32_t tileX,
-                                                                                    std::int32_t tileY) {
-                            roadLaid = m_terrain.lockAt(tileX, tileY) == TileLock::Digged;
-                            m_terrain.setTileLock(tileX, tileY, TileLock::None);
-                            if (fenced || ruin) {
-                                setTileOverlay({.x = tileX, .y = tileY}, TileOverlay::Dig3);
-                            }
-                            const auto row = static_cast<std::size_t>(
-                                tileY - destroyed.y + static_cast<std::int32_t>(data::kHousePlanPositionRow));
-                            const auto column = static_cast<std::size_t>(
-                                tileX - destroyed.x +
-                                static_cast<std::int32_t>(data::kHousePlanPositionColumn));
-                            if (ruin && rubbleTile(type.plan, row, column)) {
-                                m_terrain.setTileObject(
-                                    tileX, tileY,
-                                    static_cast<std::uint8_t>(kRubbleObject + random.below(kRubbleVariants)));
-                            }
-                        });
+        const bool roadLaid = m_terrain.lockAt(entrance.x, entrance.y) == TileLock::Digged;
+        forEachPlanTile(
+            m_terrain, type.plan, destroyed.x, destroyed.y,
+            [this, &type, &destroyed, fenced, ruin, &random](std::int32_t tileX, std::int32_t tileY) {
+                m_terrain.setTileLock(tileX, tileY, TileLock::None);
+                if (fenced || ruin) {
+                    setTileOverlay({.x = tileX, .y = tileY}, TileOverlay::Dig3);
+                }
+                const auto row = static_cast<std::size_t>(
+                    tileY - destroyed.y + static_cast<std::int32_t>(data::kHousePlanPositionRow));
+                const auto column = static_cast<std::size_t>(
+                    tileX - destroyed.x + static_cast<std::int32_t>(data::kHousePlanPositionColumn));
+                if (ruin && rubbleTile(type.plan, row, column)) {
+                    m_terrain.setTileObject(
+                        tileX, tileY,
+                        static_cast<std::uint8_t>(kRubbleObject + random.below(kRubbleVariants)));
+                }
+            });
         if (fenced && entranceRoad && (destroyed.entranceHadRoad || !roadLaid)) {
             setTileOverlay(entrance, TileOverlay::Road);
         }
