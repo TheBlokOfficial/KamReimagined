@@ -11,7 +11,7 @@ namespace kr::ui {
         // Relative to the page (economy-g2-build-ui.md 1).
         constexpr Box kPageBox{0, 0, kBuildPageWidth, kBuildPageHeight};
         constexpr Box kTitleBox{0, 10, kBuildPageWidth, 30};
-        constexpr Box kSelectedBox{(kBuildPageWidth - 32) / 2, 40, 32, 32};
+        constexpr Box kSelectedBox{0, 40, 32, 32};
         constexpr Box kWoodIconBox{67, 40, 32, 32};
         constexpr Box kWoodCountBox{97, 50, 20, 20};
         constexpr Box kStoneIconBox{122, 40, 32, 32};
@@ -76,10 +76,10 @@ namespace kr::ui {
         tree.control(m_page).visible = false;
         m_title = tree.addLabel(kTitleBox, {}, FontId::Outline, m_page);
         tree.control(m_title).align = TextAlign::Center;
-        // Anchors on all sides stretch an icon to its box, whatever the sprite's own size.
+        // No anchors: the sprite keeps its native size, centred in its box.
         const auto addIcon = [&tree, this](Box box) {
             const ControlId icon = tree.addImage(box, render::kNoUiSprite, m_page);
-            tree.control(icon).anchors = {true, true, true, true};
+            tree.control(icon).anchors = {false, false, false, false};
             return icon;
         };
         m_selected = addIcon(kSelectedBox);
@@ -90,15 +90,15 @@ namespace kr::ui {
         tree.control(m_stoneIcon).sprite = tree.gui(kStoneSprite);
         m_stoneCount = tree.addLabel(kStoneCountBox, {}, FontId::Outline, m_page);
         for (std::size_t i = 0; i < kModes.size(); ++i) {
-            m_modeButtons[i] = tree.addButton({kModes[i].x, kModeTop, kButtonSize, kButtonSize},
-                                              tree.gui(kModes[i].sprite), m_page);
+            m_modeButtons[i] = tree.addFlatButton({kModes[i].x, kModeTop, kButtonSize, kButtonSize},
+                                                  tree.gui(kModes[i].sprite), m_page);
         }
         for (std::size_t i = 0; i < m_houseButtons.size(); ++i) {
             const int column = static_cast<int>(i) % kGridColumns;
             const int row = static_cast<int>(i) / kGridColumns;
-            m_houseButtons[i] =
-                tree.addButton({column * kButtonStep, kGridTop + row * kButtonStep, kButtonSize, kButtonSize},
-                               render::kNoUiSprite, m_page);
+            m_houseButtons[i] = tree.addFlatButton(
+                {column * kButtonStep, kGridTop + row * kButtonStep, kButtonSize, kButtonSize},
+                render::kNoUiSprite, m_page);
             tree.control(m_houseButtons[i]).visible = false;
         }
     }

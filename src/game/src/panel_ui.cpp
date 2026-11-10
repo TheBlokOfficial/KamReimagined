@@ -41,6 +41,11 @@ namespace kr::game {
         m_back = m_tree.addButton(tabBox(kBuildTab, 0), m_tree.gui(kBackButtonSprite));
         m_tree.control(m_back).hint = m_texts.text(kBackHintText);
         m_tree.control(m_back).visible = false;
+        m_buildTitle = m_tree.addLabel({}, m_texts.text(kBuildTitleText), ui::FontId::Metal);
+        ui::Control& title = m_tree.control(m_buildTitle);
+        title.wrap = true;
+        title.middle = true;
+        title.visible = false;
         relayout(0);
     }
 
@@ -60,7 +65,10 @@ namespace kr::game {
         m_army.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_house.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_build.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
-        m_tree.control(m_back).box = tabBox(kBuildTab, windowHeight);
+        const ui::Box back = tabBox(kBuildTab, windowHeight);
+        m_tree.control(m_back).box = back;
+        m_tree.control(m_buildTitle).box = {back.x + kBuildTitleOffsetX, back.y, kBuildTitleWidth,
+                                            kBuildTitleHeight};
     }
 
     void PanelUi::showBuild(const ui::BuildPanelModel* model) {
@@ -72,6 +80,7 @@ namespace kr::game {
         }
         m_build.apply(m_tree, m_texts, model);
         m_tree.control(m_back).visible = open;
+        m_tree.control(m_buildTitle).visible = open;
         for (const ui::ControlId id : m_tabs) {
             m_tree.control(id).visible = !open;
         }

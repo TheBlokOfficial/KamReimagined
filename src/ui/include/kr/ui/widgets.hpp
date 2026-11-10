@@ -89,7 +89,9 @@ namespace kr::ui {
         bool visible = true;
         bool enabled = true;
         bool down = false; // Button: drawn pressed, as a selected mode button stays
-        std::string hint;  // shown in the hint bar while the pointer is over the control; not while disabled
+        bool flat =
+            false;        // Button: TKMButtonFlat, a bevel with the icon centred, no stone and no press shift
+        std::string hint; // shown in the hint bar while the pointer is over the control; not while disabled
 
         // Image, Button (icon), ImageStack (the icons; `sprite2` is the highlighted one).
         render::UiSpriteId sprite = render::kNoUiSprite;
@@ -111,6 +113,7 @@ namespace kr::ui {
         FontId font = FontId::Outline;
         TextAlign align = TextAlign::Left;
         bool wrap = false;
+        bool middle = false; // Label: the text block vertically centred in the box
         std::uint32_t textColor = kWhite;
 
         // Bevel (the defaults are TKMBevel's).
@@ -157,6 +160,7 @@ namespace kr::ui {
         ControlId addPanel(Box box, ControlId parent = kNoControl);
         ControlId addImage(Box box, render::UiSpriteId sprite, ControlId parent = kNoControl);
         ControlId addButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
+        ControlId addFlatButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
         ControlId addBevel(Box box, ControlId parent = kNoControl);
         ControlId addLabel(Box box, std::string text, FontId font, ControlId parent = kNoControl);
         ControlId addPercentBar(Box box, ControlId parent = kNoControl);
@@ -198,6 +202,7 @@ namespace kr::ui {
         void drawControl(render::UiDrawList& list, ControlId id) const;
         void drawImage(render::UiDrawList& list, const Control& c, Box abs, bool hover) const;
         void drawButton(render::UiDrawList& list, const Control& c, Box abs, bool hover, bool down) const;
+        void drawFlatButton(render::UiDrawList& list, const Control& c, Box abs, bool hover, bool down) const;
         void drawImageStack(render::UiDrawList& list, const Control& c, Box abs) const;
         void drawBarCaption(render::UiDrawList& list, const Control& c, Box abs) const;
         void drawText(render::UiDrawList& list, FontId font, std::string_view text, int x, int y,

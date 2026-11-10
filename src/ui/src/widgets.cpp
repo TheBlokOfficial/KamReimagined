@@ -160,6 +160,17 @@ namespace kr::ui {
         return id;
     }
 
+    ControlId UiTree::addFlatButton(Box box, render::UiSpriteId icon, ControlId parent) {
+        const ControlId id = addButton(box, icon, parent);
+        Control& c = m_controls[id];
+        c.flat = true;
+        // A flat button's bevel is darker than a plain bevel's (Remake's button defaults, not the bevel
+        // ones).
+        c.edgeAlpha = 1.0F;
+        c.backAlpha = 0.5F;
+        return id;
+    }
+
     ControlId UiTree::addBevel(Box box, ControlId parent) {
         return add(ControlKind::Bevel, box, parent);
     }
@@ -384,6 +395,30 @@ namespace kr::ui {
         }
     }
 
+    // TKMButtonFlat: the bevel, the icon at native size in the middle, a white 0x40 veil one pixel inside
+    // under the pointer and a one pixel white outline while down; nothing shifts.
+    void UiTree::drawFlatButton(render::UiDrawList& list, const Control& c, Box abs, bool hover,
+                                bool down) const {
+        drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
+        const SpriteSize icon = m_assets.spriteSize(c.sprite);
+        if (icon.width > 0 && icon.height > 0) {
+            Control image;
+            image.sprite = c.sprite;
+            image.anchors = {false, false, false, false}; // centred
+            drawImage(list, image, abs, false);
+        }
+        if (hover) {
+            list.fillRect({abs.x + 1, abs.y + 1, abs.width - 2, abs.height - 2, {1.0F, 1.0F, 1.0F, 0.25F}});
+        }
+        if (down) {
+            const UiColor white{1.0F, 1.0F, 1.0F, 1.0F};
+            list.fillRect({abs.x, abs.y, abs.width, 1, white});
+            list.fillRect({abs.x, abs.y + abs.height - 1, abs.width, 1, white});
+            list.fillRect({abs.x, abs.y + 1, 1, abs.height - 2, white});
+            list.fillRect({abs.x + abs.width - 1, abs.y + 1, 1, abs.height - 2, white});
+        }
+    }
+
     // TKMImageStack: `count` copies of the sprite in `columns` columns, shrunk to fit the box with the
     // sprite's proportions (at least 8 x 6), the grid centred; the highlighted index uses sprite2.
     void UiTree::drawImageStack(render::UiDrawList& list, const Control& c, Box abs) const {
@@ -444,7 +479,11 @@ namespace kr::ui {
             drawImage(list, c, abs, over && c.interactive);
             break;
         case ControlKind::Button:
-            drawButton(list, c, abs, over, c.down || (over && m_pressed == id));
+            if (c.flat) {
+                drawFlatButton(list, c, abs, over, c.down || (over && m_pressed == id));
+            } else {
+                drawButton(list, c, abs, over, c.down || (over && m_pressed == id));
+            }
             break;
         case ControlKind::Bevel:
             drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
@@ -455,7 +494,12 @@ namespace kr::ui {
             options.boxWidth = abs.width;
             options.wrap = c.wrap;
             options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
-            drawText(list, c.font, c.text, abs.x, abs.y, options,
+            int y = abs.y;
+            if (const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+                c.middle && source.font != nullptr) {
+                y += (abs.height - layoutText(*source.font, source.atlasSet, c.text, options).height) / 2;
+            }
+            drawText(list, c.font, c.text, abs.x, y, options,
                      abs.width); // clipped to the control's width
             break;
         }
