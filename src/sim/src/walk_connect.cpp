@@ -31,7 +31,8 @@ namespace kr::sim {
                             Passability passability, std::span<const std::uint8_t> diagonalBlocked,
                             std::span<AreaId> areas) {
         const Grid grid{width, height};
-        const std::size_t tiles = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+        [[maybe_unused]] const std::size_t tiles =
+            static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
         assert(flags.size() == tiles && diagonalBlocked.size() == tiles && areas.size() == tiles);
         std::fill(areas.begin(), areas.end(), kNoArea);
         const PassabilityMask bit = passabilityBit(passability);
