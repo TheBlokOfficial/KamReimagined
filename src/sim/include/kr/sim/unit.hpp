@@ -590,7 +590,7 @@ namespace kr::sim {
         std::uint64_t hitSpots = 0;
         std::uint8_t hitSpot = 0;  // Approach, Hit: the candidate picked
         std::uint8_t hitsLeft = 0; // Approach, Hit: hits left from the spot, 0 before a pick
-        std::uint8_t hitStage = 0; // Hit: the next stay of the hit, 0 wind-up, 1 swing, 2 stay
+        std::uint8_t hitStage = 0; // Hit: the next stay of the hit, 0 wind-up, 1 swing
         // The hits repair the Done house `site` instead of building it (R2): kind House, Approach or Hit.
         bool repair = false;
         // FieldWork: the tile, the next step to run (1..fieldWorkSteps(kind), F9) and whether the kind's
@@ -627,7 +627,7 @@ namespace kr::sim {
                      (house || !onSite) && !(house && fieldWork) && self.ticksLeft <= kDigTicks &&
                      self.tileIndex < kMaxDigTiles);
             const bool hitting = self.phase == BuildPhase::Approach || self.phase == BuildPhase::Hit;
-            ar.check(self.hitSpot < kMaxHitSpots && self.hitsLeft <= kHitsPerSpot && self.hitStage <= 2 &&
+            ar.check(self.hitSpot < kMaxHitSpots && self.hitsLeft <= kHitsPerSpot && self.hitStage <= 1 &&
                      (hitting || (self.hitSpots == 0 && self.hitsLeft == 0)) &&
                      (self.phase != BuildPhase::Hit || self.hitsLeft > 0) &&
                      (self.hitsLeft == 0 || ((self.hitSpots >> self.hitSpot) & 1U) != 0));

@@ -63,7 +63,10 @@ namespace kr::sim {
             }
             task.walking = false;
             task.ticksLeft = kDigTicks;
-            unit.action = StayAction{.ticksLeft = 0, .locked = true};
+            // S6: the digging plays Work1 from its first frame for the tile's whole work.
+            unit.action =
+                StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Work1, .animate = true};
+            unit.animStep = 0;
             return;
         }
         --task.ticksLeft;

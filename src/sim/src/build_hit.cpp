@@ -17,8 +17,11 @@ namespace kr::sim {
 
     namespace {
 
-        // S13, nominal until a measured scenario: the wind-up, the swing the hit starts and the stay after.
-        constexpr std::array<std::uint16_t, 3> kHitStageTicks = {5, 6, 1};
+        // S13: the wind-up and the swing the hit starts, 11 ticks a hit as measured in Remake
+        // (economy-construction-hit-ticks.md); the next wind-up starts as the swing ends.
+        constexpr std::array<std::uint16_t, 2> kHitStageTicks = {5, 6};
+        // The stay that turns the builder to the house on arrival at a spot, before the first wind-up.
+        constexpr std::uint16_t kTurnTicks = 1;
         // S14: the progress one hit adds.
         constexpr std::int32_t kProgressPerHit = 5;
         // R2: the damage one repair hit takes away.
@@ -145,6 +148,8 @@ namespace kr::sim {
             task.phase = BuildPhase::Hit;
             task.hitStage = 0;
             unit.direction = spot.facing;
+            unit.action = StayAction{.ticksLeft = kTurnTicks, .locked = true};
+            return;
         }
         // S13: the hit lands as the swing starts.
         const std::uint8_t stage = task.hitStage;
@@ -179,7 +184,8 @@ namespace kr::sim {
             unit.animStep = 0;
         }
         task.hitStage = static_cast<std::uint8_t>((stage + 1) % kHitStageTicks.size());
-        if (stage == 2 && --task.hitsLeft == 0) {
+        // S12: the spot's last hit picks the next spot as its swing ends.
+        if (stage == 1 && --task.hitsLeft == 0) {
             task.phase = BuildPhase::Approach;
         }
         if (stage == 1 && !task.repair && site->progress >= (cost.wood + cost.stone) * kProgressPerWare) {
