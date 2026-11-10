@@ -23,6 +23,8 @@ namespace kr::sim {
     // House type ids a hand's lock state covers (economy-g2-construction.md K1): World keeps the unlocked
     // flags as a u32 per hand. A type at or past it is never buildable.
     inline constexpr std::size_t kMaxLockableHouseTypes = 32;
+    // The most pieces one ware order slot holds (economy-g3-production.md O2); SetWareOrder clamps to it.
+    inline constexpr std::uint16_t kMaxWareOrder = 999;
 
     // A hand's lock mode for a house type (K1, K4): Default follows the unlocked flag, Blocked never lets
     // the hand build the type, Granted always does.
@@ -81,11 +83,18 @@ namespace kr::sim {
         bool entranceHadRoad = false;
         // Builders repair the Done house while it is damaged and this is on (R1), set by SetRepair.
         bool repair = false;
+        // Per output slot of a house type with `orders`, the pieces the player ordered (O2), set by
+        // SetWareOrder; World checks that only such slots hold any.
+        std::array<std::uint16_t, data::kHouseWareSlots> order{};
+        // The slot PickOrder made last; its scan starts after it (O3). 0..kHouseWareSlots.
+        std::uint8_t lastOrderProduced = 0;
+        // WareOrderCompleted was reported since the last order change (O6).
+        bool orderCompletedShown = false;
 
         friend bool operator==(const House&, const House&) = default;
 
         // Archive description (core/archive.hpp). Type, owner, tile locks, slots, stock, reservations,
-        // worker and workAnimStart are checked by World.
+        // worker, workAnimStart and order slots are checked by World.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
             ar.value(self.type);
             ar.value(self.owner);
@@ -117,6 +126,13 @@ namespace kr::sim {
             ar.check(self.progress >= 0);
             ar.value(self.entranceHadRoad);
             ar.value(self.repair);
+            for (auto& pieces : self.order) {
+                ar.value(pieces);
+                ar.check(pieces <= kMaxWareOrder);
+            }
+            ar.value(self.lastOrderProduced);
+            ar.check(self.lastOrderProduced <= data::kHouseWareSlots);
+            ar.value(self.orderCompletedShown);
         }
     };
 

@@ -77,6 +77,9 @@ TEST_CASE("houses.json lists the 29 KaM house types in script id order", "[data]
         INFO(type.key);
         CHECK(type.hiddenActions ==
               (type.key == "tannery" ? 1U << static_cast<unsigned>(HouseAction::Flag3) : 0U));
+        // economy-g3-production.md O1: only the four smithies and workshops make wares to order.
+        CHECK(type.orders == (type.key == "weapon_smithy" || type.key == "armor_smithy" ||
+                              type.key == "weapon_workshop" || type.key == "armor_workshop"));
     }
 }
 
@@ -218,6 +221,9 @@ TEST_CASE("parseHouseTypes reads wares, worker, accepts and overrides", "[data][
     CHECK(bare.table.types[0].inputs.empty());
     CHECK(bare.table.types[0].worker.empty());
     CHECK(bare.table.types[0].workerPost);
+    CHECK_FALSE(bare.table.types[0].orders);
+    CHECK(house(R"("orders": true)").table.types[0].orders);
+    CHECK_FALSE(house(R"("orders": 1)").ok());
     CHECK_FALSE(bare.table.types[0].overrides.workerRest);
 
     CHECK_FALSE(house(R"("accepts": "all")").ok());

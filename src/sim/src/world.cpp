@@ -33,7 +33,8 @@ namespace kr::sim {
             std::is_same_v<T, OrderGroupAttackHouse> || std::is_same_v<T, OrderGroupStorm> ||
             std::is_same_v<T, PlaceHousePlan> || std::is_same_v<T, RemoveHousePlan> ||
             std::is_same_v<T, AddFieldPlan> || std::is_same_v<T, RemoveFieldPlan> ||
-            std::is_same_v<T, SetRepair> || std::is_same_v<T, DemolishHouse>;
+            std::is_same_v<T, SetRepair> || std::is_same_v<T, DemolishHouse> ||
+            std::is_same_v<T, SetWareOrder>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -95,7 +96,7 @@ namespace kr::sim {
         // a lock its build state allows (where plans overlap, one both allow). Wares and demand only in the
         // slots the type has, stock only in a house that accepts wares without a recipe, no more reserved
         // than stored (L21), a worker only in a type with one (the worker itself is checked once the units
-        // are loaded).
+        // are loaded), ware orders only in the output slots of a type with orders (O2).
         bool housesMatchTerrain(const Terrain& terrain, const Pool<House>& houses,
                                 const data::HouseTypeTable& types,
                                 std::span<const data::HouseEconomy> economy) {
@@ -126,6 +127,10 @@ namespace kr::sim {
                     valid = valid && house.reserved[ware] <= house.stock[ware];
                 }
                 valid = valid && (house.worker.empty() || (row != nullptr && row->worker.has_value()));
+                const data::HouseTypeDefinition& type = types.types[house.type];
+                for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
+                    valid = valid && (house.order[slot] == 0 || (type.orders && slot < type.outputs.size()));
+                }
                 const std::uint8_t allowed = footprintLocks(house.buildState);
                 forEachPlanTile(terrain, types.types[house.type].plan, house.x, house.y,
                                 [&](std::int32_t x, std::int32_t y) {
@@ -894,6 +899,25 @@ namespace kr::sim {
 
     void World::apply(std::uint8_t hand, const SetRepair& command) {
         static_cast<void>(setRepair(hand, command.house, command.on));
+    }
+
+    bool World::setWareOrder(std::uint8_t hand, EntityId<House> id, std::uint8_t slot, std::int16_t delta) {
+        House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        if (house == nullptr || house->owner != hand) {
+            return false;
+        }
+        const data::HouseTypeDefinition& type = houseTypes().types[house->type];
+        if (!type.orders || slot >= type.outputs.size()) {
+            return false;
+        }
+        house->order[slot] = static_cast<std::uint16_t>(
+            std::clamp(house->order[slot] + delta, 0, static_cast<int>(kMaxWareOrder)));
+        house->orderCompletedShown = false;
+        return true;
+    }
+
+    void World::apply(std::uint8_t hand, const SetWareOrder& command) {
+        static_cast<void>(setWareOrder(hand, command.house, command.slot, command.delta));
     }
 
     bool World::demolishHouse(std::uint8_t hand, EntityId<House> id) {

@@ -284,6 +284,7 @@ namespace {
         SaveVersion{41, 0x4117'D71F'79CE'F847ULL}, // BuildTask FieldWork tile, step, wareDemand (F1, F9)
         SaveVersion{42, 0xA6D3'9B50'DAF3'98FFULL}, // Delivery targetUnit, BuildTask wareInTransit (L3)
         SaveVersion{43, 0xE834'3C7F'77AF'C727ULL}, // DeliverTask aim (economy-g2-construction.md L6)
+        SaveVersion{44, 0xDAA9'986D'6DF3'DB93ULL}, // House ware orders (economy-g3-production.md O2, O6)
     };
 }
 
@@ -529,6 +530,9 @@ TEST_CASE("A house's economy fields are saved, loaded and range-checked (economy
     house.workAnimStart = 70000;
     house.unstaffedTicks = 17;
     house.exhausted = true;
+    house.order = {0, 999, 3, 0};
+    house.lastOrderProduced = 4;
+    house.orderCompletedShown = true;
     const auto load = [](const House& saved, House& loaded) {
         kr::core::BinaryWriter writer;
         kr::core::SaveArchive save(writer);
@@ -548,6 +552,12 @@ TEST_CASE("A house's economy fields are saved, loaded and range-checked (economy
     House badCounter = house;
     badCounter.unstaffedTicks = kr::sim::kHouseUnstaffedTicks + 1;
     CHECK(load(badCounter, loaded) == ReadError::InvalidValue);
+    House badOrder = house; // O2: 0..999 per slot, lastOrderProduced 0..4
+    badOrder.order[3] = 1000;
+    CHECK(load(badOrder, loaded) == ReadError::InvalidValue);
+    House badLast = house;
+    badLast.lastOrderProduced = 5;
+    CHECK(load(badLast, loaded) == ReadError::InvalidValue);
 }
 
 TEST_CASE("A construction site is saved and hashed; load checks its footprint locks (ADR-0018 pkt 4-5)",

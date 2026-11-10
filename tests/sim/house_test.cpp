@@ -177,3 +177,48 @@ TEST_CASE("World load rejects a house owner past the last player", "[sim][world]
     World target(Terrain(2, 2), kSeed, houseTypes());
     CHECK(loadState(bytes, target) == ReadError::InvalidValue);
 }
+
+TEST_CASE("SetWareOrder clamps an order house's output slot and load keeps orders there (economy-g3 O2, O7)",
+          "[sim][world][house][archive]") {
+    kr::data::HouseTypeTable types = houseTypes();
+    types.types[0].outputs = {"sword", "pike"};
+    types.types[0].orders = true;
+    World world(Terrain(10, 10), kSeed, types);
+    const EntityId<House> smithy = world.insertBuiltHouse(0, 1, 4, 4);
+    const EntityId<House> mine = world.insertBuiltHouse(1, 1, 8, 8);
+    // O6: an order change clears orderCompletedShown; set it through a save.
+    House shown = *world.houses().get(smithy);
+    const std::vector<std::byte> record = saveState(shown);
+    shown.orderCompletedShown = true;
+    std::vector<std::byte> bytes = saveState(world);
+    const auto found = std::ranges::search(bytes, record);
+    REQUIRE(found.begin() != bytes.end());
+    std::ranges::copy(saveState(shown), found.begin());
+    REQUIRE(loadState(bytes, world) == ReadError::None);
+
+    const House& house = *world.houses().get(smithy);
+    CHECK(world.setWareOrder(1, smithy, 1, 990));
+    CHECK_FALSE(house.orderCompletedShown);
+    CHECK(world.setWareOrder(1, smithy, 1, 20));
+    CHECK(world.setWareOrder(1, smithy, 0, -3));
+    CHECK(house.order == std::array<std::uint16_t, 4>{0, 999, 0, 0});
+    CHECK_FALSE(world.setWareOrder(0, smithy, 0, 1)); // another hand's house
+    CHECK_FALSE(world.setWareOrder(1, smithy, 2, 1)); // a slot past the outputs
+    CHECK_FALSE(world.setWareOrder(1, mine, 0, 1));   // a type without orders
+    CHECK_FALSE(world.setWareOrder(1, EntityId<House>{}, 0, 1));
+    CHECK(house.order == std::array<std::uint16_t, 4>{0, 999, 0, 0});
+    CHECK(world.setWareOrder(1, smithy, 1, -1000));
+    CHECK(house.order[1] == 0);
+
+    // A nonzero order loads only on a type with orders and in one of its output slots.
+    REQUIRE(world.setWareOrder(1, smithy, 1, 2));
+    bytes = saveState(world);
+    kr::data::HouseTypeTable noOrders = types;
+    noOrders.types[0].orders = false;
+    World plain(Terrain(2, 2), kSeed, std::move(noOrders));
+    CHECK(loadState(bytes, plain) == ReadError::InvalidValue);
+    kr::data::HouseTypeTable oneOutput = types;
+    oneOutput.types[0].outputs.pop_back();
+    World narrow(Terrain(2, 2), kSeed, std::move(oneOutput));
+    CHECK(loadState(bytes, narrow) == ReadError::InvalidValue);
+}
