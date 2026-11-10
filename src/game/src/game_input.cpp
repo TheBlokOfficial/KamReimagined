@@ -206,9 +206,11 @@ namespace kr::game {
         }
         m_buildOpen = true;
         m_buildMode = mode;
+        m_roadSwitchTick.reset();
     }
 
     void GameInput::leaveBuild() noexcept {
+        m_roadSwitchTick.reset();
         m_buildOpen = false;
         m_buildMode = ui::BuildMode::None;
         resetBuildDrag();
@@ -281,11 +283,14 @@ namespace kr::game {
             return;
         }
         if (m_buildMode == ui::BuildMode::House) {
+            if (m_roadSwitchTick) {
+                return; // the plan is not in the world yet, a second click would queue it twice
+            }
             if (const auto place = placeHouseCommand(world, hand, m_buildHouse, *tile)) {
                 session.enqueue(hand, *place);
                 // M13 sound hook: placeMarker.
                 if (!input.isDown(platform::Key::Shift)) {
-                    m_buildMode = ui::BuildMode::Road; // M5; Shift keeps the house for repeats
+                    m_roadSwitchTick = world.tickCount(); // M5; Shift keeps the house for repeats
                 }
             } else {
                 // M13 sound hook: cantPlace.
@@ -342,6 +347,9 @@ namespace kr::game {
                 }
             }
         }
+        if (modeBefore != m_buildMode || houseBefore != m_buildHouse) {
+            m_roadSwitchTick.reset();
+        }
         if (modeBefore != m_buildMode) {
             resetBuildDrag();
         }
@@ -361,6 +369,11 @@ namespace kr::game {
         validateSelection(session.world());
         // A build mode takes the left click before selection (M1) and places plans with it.
         if (m_buildOpen) {
+            // The placed plan appears at the next tick; the house cursor stays until then.
+            if (m_roadSwitchTick && session.world().tickCount() > *m_roadSwitchTick) {
+                m_roadSwitchTick.reset();
+                m_buildMode = ui::BuildMode::Road; // M5
+            }
             updateBuildClick(input, mouseCaptured, session);
         } else if (!mouseCaptured) {
             updateSelection(input, map, session);

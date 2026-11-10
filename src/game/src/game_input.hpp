@@ -174,6 +174,8 @@ namespace kr::game {
         bool m_buildOpen = false;
         ui::BuildMode m_buildMode = ui::BuildMode::None;
         std::uint8_t m_buildHouse = 0;
+        // A house plan was queued at this world tick; the switch to Road waits until the tick has run.
+        std::optional<std::uint32_t> m_roadSwitchTick;
         ui::BuildPanelModel m_buildModel;
         // The left button went down in the map with the tab open; its tile, whether the drag erases, whether
         // it removed anything, and the tiles it already handled.
