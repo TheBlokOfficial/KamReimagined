@@ -63,6 +63,15 @@ namespace kr::sim {
         m_logisticsDirty = true;
     }
 
+    void World::setTileOverlay(TilePos tile, TileOverlay overlay) noexcept {
+        if (m_terrain.overlayAt(tile.x, tile.y) == overlay) {
+            return;
+        }
+        m_terrain.setTileOverlay(tile.x, tile.y, overlay);
+        // A vertex rectangle covers the tiles [x0 - 1, x1), so the tile's top-left corner covers the tile.
+        m_tickDirty.include(tile.x, tile.y, TerrainDirtyMask::Overlay);
+    }
+
     void World::updateCornWork(Unit& unit, BuildTask& task) {
         const TilePos tile = task.tile;
         if (task.step == 1) {
@@ -75,21 +84,21 @@ namespace kr::sim {
             // Phase 2's hits, each effect at the start of its hit.
             const int hit = task.step - 1;
             if (hit == 2) {
-                m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::None);
+                setTileOverlay(tile, TileOverlay::None);
             } else if (hit == 6) {
                 if (m_treeRules.isWineOrCorn(m_terrain.objectAt(tile.x, tile.y))) {
                     m_terrain.setTileObject(tile.x, tile.y, Terrain::kNoObject);
                     refreshFieldWork(tile);
                 }
-                m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig1);
+                setTileOverlay(tile, TileOverlay::Dig1);
             } else if (hit == 8) {
-                m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig2);
+                setTileOverlay(tile, TileOverlay::Dig2);
             }
             unit.action = fieldStay(kCornHitTicks, data::UnitAction::Work1);
         } else if (task.step == kCornPlowStep) {
             // Phase 3: the field at stage 0 (F7); its plowed tile is the stage's look, its object the
             // stage's unless the stage keeps the tile's.
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::None);
+            setTileOverlay(tile, TileOverlay::None);
             if (!m_fieldStages.corn.empty()) {
                 const data::FieldStage& stage = m_fieldStages.corn.front();
                 if (!stage.keepObject) {
@@ -120,20 +129,20 @@ namespace kr::sim {
         switch (task.step) {
         case 1:
             m_terrain.setTileLock(tile.x, tile.y, TileLock::FieldWork);
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::None);
+            setTileOverlay(tile, TileOverlay::None);
             refreshFieldWork(tile);
             task.wareDemand = true;
             break;
         case 2:
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig1);
+            setTileOverlay(tile, TileOverlay::Dig1);
             break;
         case 3:
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig2);
+            setTileOverlay(tile, TileOverlay::Dig2);
             break;
         case 4:
             // Init wine: Remake lays the plowed soil (stage 0's tile) without grapes; the sim stores no
             // tile ids, so only the overlay goes.
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::None);
+            setTileOverlay(tile, TileOverlay::None);
             break;
         case 7:
             // The field at stage 0 (F7): its object replaces whatever stands on the tile.
@@ -183,12 +192,12 @@ namespace kr::sim {
             stay(kRoadPhaseTicks, data::UnitAction::Work1);
             break;
         case 2:
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::None);
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig1);
+            setTileOverlay(tile, TileOverlay::None);
+            setTileOverlay(tile, TileOverlay::Dig1);
             stay(kRoadPhaseTicks, data::UnitAction::Work1);
             break;
         case 3:
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig2);
+            setTileOverlay(tile, TileOverlay::Dig2);
             stay(kRoadPhaseTicks, data::UnitAction::Work1);
             break;
         case kRoadWaitStep:
@@ -199,11 +208,11 @@ namespace kr::sim {
             stay(kRoadPhaseTicks, data::UnitAction::Work2);
             break;
         case 6:
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig3);
+            setTileOverlay(tile, TileOverlay::Dig3);
             stay(kRoadPhaseTicks, data::UnitAction::Work2);
             break;
         case 7: {
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Dig4);
+            setTileOverlay(tile, TileOverlay::Dig4);
             flattenSiteTile(tile);
             // Only a crop goes now; the field under the road ends with it (P15).
             if (m_treeRules.isWineOrCorn(m_terrain.objectAt(tile.x, tile.y))) {
@@ -219,7 +228,7 @@ namespace kr::sim {
             break;
         }
         case 8:
-            m_terrain.setTileOverlay(tile.x, tile.y, TileOverlay::Road);
+            setTileOverlay(tile, TileOverlay::Road);
             killObjectsByRoad(tile);
             m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
             refresh();

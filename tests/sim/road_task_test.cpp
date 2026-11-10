@@ -136,6 +136,23 @@ TEST_CASE("A road builder closes the plan at arrival, digs and waits for the sto
     CHECK(run.task()->wareDemand);
 }
 
+TEST_CASE("A road phase's overlay change is in its tick's dirty rectangle, for the renderer",
+          "[sim][build][road]") {
+    using kr::sim::TerrainDirty;
+    using kr::sim::TerrainDirtyMask;
+    // The tile's top-left vertex: the rectangle covers the tiles [x0 - 1, x1) x [y0 - 1, y1).
+    const TerrainDirty roadTile{.rect = {kRoad.x, kRoad.y, kRoad.x + 1, kRoad.y + 1},
+                                .mask = TerrainDirtyMask::Overlay};
+    RoadRun run;
+    run.arrive();
+    run.runUntil([&] { return run.overlay() == TileOverlay::Dig1; });
+    CHECK(run.world.lastTerrainDirty() == roadTile);
+    run.world.tick();
+    CHECK(run.world.lastTerrainDirty().empty());
+    run.runUntil([&] { return run.overlay() == TileOverlay::Dig2; });
+    CHECK(run.world.lastTerrainDirty() == roadTile);
+}
+
 TEST_CASE("The stone handed over in the wait finishes the road; a crop and its field go, other objects by "
           "their road rule (F1, F2, P15)",
           "[sim][build][road]") {

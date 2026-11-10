@@ -401,6 +401,11 @@ namespace kr::render {
         if (hasAny(dirty.mask, sim::TerrainDirtyMask::Kind)) {
             impl.refreshAppearance(view,
                                    {dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
+        } else if (hasAny(dirty.mask, sim::TerrainDirtyMask::Overlay)) {
+            // The appearance refresh above covers the overlays too; a road's picture depends on its 4
+            // neighbours, so the ring around the tiles changes with them.
+            impl.refreshOverlays(
+                view, {dirty.rect.x0 - 2, dirty.rect.y0 - 2, dirty.rect.x1 + 1, dirty.rect.y1 + 1});
         }
     }
 

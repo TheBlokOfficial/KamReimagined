@@ -87,7 +87,7 @@ namespace kr::sim {
         if (task.tileIndex == 0) {
             const data::FootprintTile entrance = data::entranceTile(type, site->x, site->y);
             site->entranceHadRoad = m_terrain.overlayAt(entrance.x, entrance.y) == TileOverlay::Road;
-            m_terrain.setTileOverlay(entrance.x, entrance.y, TileOverlay::Road);
+            setTileOverlay({.x = entrance.x, .y = entrance.y}, TileOverlay::Road);
             changed = TileRect{std::min(changed.x0, entrance.x - 1), std::min(changed.y0, entrance.y - 1),
                                std::max(changed.x1, entrance.x + 2), std::max(changed.y1, entrance.y + 2)};
         }

@@ -137,8 +137,10 @@ TEST_CASE("World save, load and save give the same bytes and hash", "[sim][world
     CHECK(loaded.tickCount() == 2);
     CHECK(loaded.terrain().heightAt(1, 1) == 200);
     // Consumers rebuild everything through the normal dirty path.
-    CHECK(loaded.lastTerrainDirty() ==
-          TerrainDirty{.rect = {0, 0, 13, 10}, .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind});
+    CHECK(
+        loaded.lastTerrainDirty() ==
+        TerrainDirty{.rect = {0, 0, 13, 10},
+                     .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind | TerrainDirtyMask::Overlay});
 
     kr::core::StateHasher hasher;
     original.hashState(hasher);

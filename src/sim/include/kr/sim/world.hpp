@@ -570,6 +570,8 @@ namespace kr::sim {
         void updateFallingTrees(TerrainDirty& dirty);
         // Reports the change to `dirty` only when the tile's passability changes.
         void setTreeObject(std::uint32_t tile, std::uint8_t object, TerrainDirty& dirty) noexcept;
+        // Every overlay write during play goes here, so the tick's dirty rectangle tells the renderer.
+        void setTileOverlay(TilePos tile, TileOverlay overlay) noexcept;
         [[nodiscard]] bool occupancyMatchesUnits() const;
         // house.worker == u <=> u.home == house (W6), for the debug check in tick().
         [[nodiscard]] bool workerLinksHold() const;
