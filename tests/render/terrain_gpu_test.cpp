@@ -10,6 +10,7 @@
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look_conversion.hpp>
+#include <kr/data/tile_overlays.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -321,6 +322,44 @@ TEST_CASE("update() with dirty rectangles gives the same picture as a full uploa
 
     TerrainRenderer full = createRenderer(tileset, syntheticStyle());
     full.setTerrain(world.terrainView(), 9);
+
+    for (const float texelScale : {1.0F, 1.25F, 2.0F}) {
+        const TerrainCamera camera = cameraAt(6.0F, 5.0F, texelScale);
+        CHECK(target.render(incremental, camera) == target.render(full, camera));
+    }
+}
+
+TEST_CASE("update() with an Overlay rectangle gives the same picture as a full upload", "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+    const auto tileset = syntheticTileset();
+    // Tile 3 for every overlay; a road with a west road neighbour turns, so a change shows in the ring.
+    kr::data::TileOverlayRules rules;
+    rules.digStages.fill({3, 1});
+    rules.roads.fill({3, 0});
+    rules.roads[kr::data::kRoadWest] = {3, 2};
+    const kr::render::TerrainTileInputs inputs{{}, {}, &rules};
+
+    Terrain terrain(12, 10);
+    terrain.setTileOverlay(5, 6, kr::sim::TileOverlay::Road);
+    TerrainRenderer incremental = createRenderer(tileset, syntheticStyle(), inputs);
+    incremental.setTerrain(terrain.view(), 9);
+
+    // As World marks a tile: its top-left vertex.
+    const auto change = [&](std::int32_t x, std::int32_t y, kr::sim::TileOverlay overlay) {
+        terrain.setTileOverlay(x, y, overlay);
+        kr::sim::TerrainDirty dirty;
+        dirty.include(x, y, kr::sim::TerrainDirtyMask::Overlay);
+        incremental.update(terrain.view(), dirty);
+    };
+    change(3, 3, kr::sim::TileOverlay::Dig2);
+    change(4, 6, kr::sim::TileOverlay::Road); // the road east of it gets a west neighbour
+    change(3, 3, kr::sim::TileOverlay::None);
+    change(7, 4, kr::sim::TileOverlay::Dig1);
+
+    TerrainRenderer full = createRenderer(tileset, syntheticStyle(), inputs);
+    full.setTerrain(terrain.view(), 9);
 
     for (const float texelScale : {1.0F, 1.25F, 2.0F}) {
         const TerrainCamera camera = cameraAt(6.0F, 5.0F, texelScale);

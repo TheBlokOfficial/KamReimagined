@@ -1300,7 +1300,7 @@ namespace kr::sim {
                             roadLaid = m_terrain.lockAt(tileX, tileY) == TileLock::Digged;
                             m_terrain.setTileLock(tileX, tileY, TileLock::None);
                             if (fenced || ruin) {
-                                m_terrain.setTileOverlay(tileX, tileY, TileOverlay::Dig3);
+                                setTileOverlay({.x = tileX, .y = tileY}, TileOverlay::Dig3);
                             }
                             const auto row = static_cast<std::size_t>(
                                 tileY - destroyed.y + static_cast<std::int32_t>(data::kHousePlanPositionRow));
@@ -1314,11 +1314,11 @@ namespace kr::sim {
                             }
                         });
         if (fenced && entranceRoad && (destroyed.entranceHadRoad || !roadLaid)) {
-            m_terrain.setTileOverlay(entrance.x, entrance.y, TileOverlay::Road);
+            setTileOverlay(entrance, TileOverlay::Road);
         }
         // S21: a Wood site leaves no ruin, but the road its dig laid on the entrance turns to dug earth.
         if (destroyed.buildState == BuildState::Wood && entranceRoad && !destroyed.entranceHadRoad) {
-            m_terrain.setTileOverlay(entrance.x, entrance.y, TileOverlay::Dig3);
+            setTileOverlay(entrance, TileOverlay::Dig3);
         }
         // The cache keeps a tile's diagonal block with the tile and relabels the whole map, so the plan rect
         // covers the rubble.
@@ -1753,9 +1753,9 @@ namespace kr::sim {
                 loaded.rebuildPlanIndex();
                 // Every vertex may differ from what consumers built before the load.
                 const Terrain& terrain = loaded.m_terrain;
-                loaded.m_lastTerrainDirty =
-                    TerrainDirty{.rect = {0, 0, terrain.vertexWidth(), terrain.vertexHeight()},
-                                 .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind};
+                loaded.m_lastTerrainDirty = TerrainDirty{
+                    .rect = {0, 0, terrain.vertexWidth(), terrain.vertexHeight()},
+                    .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind | TerrainDirtyMask::Overlay};
                 loaded.m_logisticsEveryTick = self.m_logisticsEveryTick;
                 self = std::move(loaded);
             }

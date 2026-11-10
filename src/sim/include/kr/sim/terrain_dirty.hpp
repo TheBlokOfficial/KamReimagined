@@ -9,7 +9,8 @@ namespace kr::sim {
         None = 0,
         Height = 1U << 0U,
         Kind = 1U << 1U,
-        Object = 1U << 2U, // a tile object changed in a way that changes the tile's passability
+        Object = 1U << 2U,  // a tile object changed in a way that changes the tile's passability
+        Overlay = 1U << 3U, // a tile overlay (road, dug earth) changed
     };
 
     [[nodiscard]] constexpr TerrainDirtyMask operator|(TerrainDirtyMask a, TerrainDirtyMask b) noexcept {
