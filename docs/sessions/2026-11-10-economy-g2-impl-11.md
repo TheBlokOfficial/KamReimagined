@@ -42,10 +42,25 @@
 - A stale worktree `.claude/worktrees/agent-ace40d6ba2829864b` (detached, from an earlier session) is still
   registered.
 
+## In-game check (after the slices)
+
+The owner's first look at G2 in game found bugs. Read-only slices diagnosed them all, and one reproduced the road bug.
+The diagnoses with fixes are in [g2-ingame-fixes.md](../design/economy-recon/g2-ingame-fixes.md). The fix slices
+G2-20 to G2-25 are in the roadmap. Also done:
+- Hit ticks were read from Remake's code instead of measured: 11 per hit
+  ([economy-construction-hit-ticks.md](../research/kam-remake/economy-construction-hit-ticks.md)). The old rows in
+  `economy-construction-house.md` are corrected. G2-14c is replaced by G2-23.
+- The reproduction scenario `build_road_store_no_road.json` is on branch `fix/sim-road-dig-diag` (`50a49e5`, pushed,
+  not merged, `knownBug`). G2-21 builds on it.
+- Owner's wording rule: "Remake" for the reference and "original" only for KaM 2000. Subagent reports often say
+  "original" for Remake; relay them corrected.
+
 ## Next sessions
 
-1. Fixes from the owner's in-game check of G2, then close G2.
-2. G2-14c once the owner has measured hit ticks in the original.
+1. Fix session G2-20 to G2-25. G2-20 and G2-21 together fix the endless road. G2-21 starts with the Remake check
+   of TER:4107-4152, and the spec L4 and research RF §4 disagree on it. Merge `fix/sim-road-dig-diag` into the G2-21
+   branch. Each sim slice still needs its mapping slice. The diagnosis note gives paths as of `b7fb8b8`.
+2. The owner's second in-game look, then close G2.
 3. A review session is worth scheduling: the unreviewed scope is large (below).
 
 ## State

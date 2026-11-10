@@ -36,7 +36,7 @@ States: `NoGlyph` (fenced, digging) -> `Wood` -> `Stone` -> `Done` (`KM_Defaults
 | 2.4 | Delivered wares go to a supply counter (cap = cost per type); shown on site as stacked wares; `GetBuildWoodDelivered` etc. feed UI | Observable | `RH:1805-1817`, `RH:1197-1222`, `RH:2402-2411` |
 | 2.5 | House can be worked on only while the needed supply or reserve is > 0 (`CheckResToBuild`). When out, workers drop the task and become idle; they are re-assigned when a delivery arrives | Observable | `RH:1655-1660`, `UT:831-834`, `HC:277-302` |
 | 2.6 | At the start of the first stone hit the terrain tile lock switches from fence to house (`hsBuilt`, `tlHouse`, only once) | Observable (fence -> building visuals at stone phase) | `UT:871-879`, `RT:4641-4645` |
-| 2.7 | Hit cycle (per worker): choose random free spot around the house (`GetListOfCellsAround`, walkable cells with direction), walk there, turn to face the house; per hit: 5 ticks `uaWork` wind-up, hit applied at start of the 6-tick `uaWork` swing, 1 tick stay. About 12 ticks per hit. After 5 hits from one spot pick a new random spot (walk again). 5 hits = 25 progress | Observable | `UT:858-901` |
+| 2.7 | Hit cycle (per worker): choose random free spot around the house (`GetListOfCellsAround`, walkable cells with direction), walk there, turn to face the house; per hit: 5 ticks `uaWork` wind-up, hit applied at start of the 6-tick `uaWork` swing; the 1-tick stay is dead code, so 11 ticks per hit (exact trace in [economy-construction-hit-ticks.md](economy-construction-hit-ticks.md)). After 5 hits from one spot pick a new random spot (walk again). 5 hits = 25 progress | Observable | `UT:858-901` |
 | 2.8 | Derived: 1 ware = 10 hits = ~120 ticks; 4 wood + 3 stone house = ~840 ticks for one worker, walking excluded | Observable | `UT:871-901` |
 | 2.9 | Multiple workers: all hit the same shared progress counter; per house cap `MAX_WORKERS[type]` (e.g. 8 for most production houses, 3 gold mine, 4 iron mine, 6 woodcutter/quarry/fisher/tower, 10 school/inn/store/market/stables/town hall, 12 barracks) "so they all fit around". Each extra assigned worker adds `BID_MODIF = 5` tiles of distance penalty to the bid. The work speed scales linearly with workers | Observable | `HC:222-234`, `HC:277-302`, `HC:1329-1355` |
 | 2.10 | Job pick: from idle workers; if more jobs than workers each worker takes the best bid (nearest house by diagonal distance + 5 per assigned worker); else each house takes the nearest idle worker walking to the tile below the entrance. Worker must be able to walk to that tile | Internal | `HC:1253-1270`, `HC:1329-1355` |
@@ -66,7 +66,7 @@ States: `NoGlyph` (fenced, digging) -> `Wood` -> `Stone` -> `Done` (`KM_Defaults
 **Must keep (observable):**
 - Plan costs nothing and requests nothing; wares are requested only after the whole footprint is dug (1.12), both wood and stone at once (priority high), a plan can be removed or lost without losing wares.
 - Digging order (bottom-right to top-left), 44 work ticks per tile, objects removed per tile, entrance road, fence -> house visuals at stone phase (1.7-1.9, 2.6).
-- 10 hits per ware at 5 progress, wood strictly before stone, about 12 ticks per hit, 5 hits per spot then a new random spot, `MAX_WORKERS` table, HP = progress - damage (2.2, 2.3, 2.7, 2.9, 2.12). Pin with tests: wares to progress, total ticks for a single worker, completion tick.
+- 10 hits per ware at 5 progress, wood strictly before stone, 11 ticks per hit, 5 hits per spot then a new random spot, `MAX_WORKERS` table, HP = progress - damage (2.2, 2.3, 2.7, 2.9, 2.12). Pin with tests: wares to progress, total ticks for a single worker, completion tick.
 - Workers idle when out of wares and resume on delivery (2.5); house destroyed if the worker dies mid-dig (1.6).
 - Repair: per-house toggle, default off, free, 5 HP per hit, same worker cap and cycle (3.1-3.8).
 
@@ -74,7 +74,7 @@ States: `NoGlyph` (fenced, digging) -> `Wood` -> `Stone` -> `Done` (`KM_Defaults
 
 **Open questions:**
 1. Repair priority first (Remake) or last (KaM): affects when builders leave plans and houses for repair. Needs the user's call if G2 chooses KaM order (deviation, `deviations.md`).
-2. Exact tick length per phase: nominal values come from stay counts; verify the 12 ticks per hit by a scenario with measured ticks (also covers the walking and facing phase at 0 ticks).
+2. Exact tick length per phase: settled by [economy-construction-hit-ticks.md](economy-construction-hit-ticks.md) (11 ticks per hit, spot change +L+1).
 3. Units standing on the footprint when the worker digs (1.10): placement research (`house-placement.md`) and unit-pushing rules, not covered by this slice.
 4. Completion message/sound and resident-worker request at completion (2.14): not located in the files read; needs a GUI/sound grep if G2 needs them.
 5. Delivery interplay: the delivery task depends on build-task phase 1 (`UT:865` comment); see `economy-delivery-task.md`.

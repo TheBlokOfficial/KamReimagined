@@ -79,6 +79,7 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [economy-construction-assign.md](economy-construction-assign.md) | Budowa (E12, EN): listy zadań budowy i ich cykl życia, przydział robotników (koszt, limity, kolejność), takt przydziału |
 | [economy-construction-road-field.md](economy-construction-road-field.md) | Budowa (E13, EN): droga, pole i winnica — fazy, ticki, animacje, zużycie towaru, przerwania |
 | [economy-construction-house.md](economy-construction-house.md) | Budowa (E14, EN): przygotowanie placu, postęp drewno→kamień, robotnicy na budowie, ukończenie, naprawa |
+| [economy-construction-hit-ticks.md](economy-construction-hit-ticks.md) | Dokładny cykl uderzenia robotnika (EN): 11 ticków na uderzenie, zmiana miejsca L+1, kolejność akcji i zadań w ticku |
 | [economy-construction-placement.md](economy-construction-placement.md) | Budowa (E15, EN): warunki planu domu, drogi i pola, znaczniki, usuwanie planów, blokady domów |
 | [gui-build-menu.md](gui-build-menu.md) | Menu budowy (EN): układ zakładki, tryby kursora (droga, pole, winnica, dom, usuwanie), przeciąganie, dźwięki, komendy |
 | [construction-render.md](construction-render.md) | Rysowanie budowy (EN): podgląd pod kursorem, plany i płotki, dom w budowie (maski drewna i kamienia), animacje robotnika |

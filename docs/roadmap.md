@@ -32,10 +32,14 @@ jako płaskie „naklejki” na terenie. Test na prawdziwych danych potwierdza m
 (G2-18a). Dom w budowie odsłania się teraz piksel po pikselu, najpierw drewno, potem kamień, a dostarczone drewno
 i kamień leżą na placu (G2-18b). Panel domu ma stronę placu z dostarczonymi towarami (G2-19a), przycisk naprawy
 gotowego domu i potwierdzenie burzenia po kliknięciu gumką (G2-19b). Z wycinków G2 został tylko G2-14c, który
-czeka na pomiar ticków uderzenia w oryginale. Na właściciela czeka ocena w grze: zakładka budowy (tytuł przy
-Wstecz, podpowiedzi z klawiszem), położenie znaczników kursora i tabliczek, ułożenie i obrót tekstur lin, znaczników
-pól i płotków, odsłanianie budowy i położenie towarów na placu, strona placu, przycisk naprawy i potwierdzenie
-burzenia, a także cienie placu i animacje robotnika. Po tej ocenie i poprawkach G2 można zamknąć.
+nie wymaga już pomiaru: kod Remake pokazuje 11 ticków na uderzenie, nie 12, więc trafia do poprawek. Pierwsza
+ocena w grze (sesja 76) znalazła błędy, zdiagnozowane w [notatce poprawek](design/economy-recon/g2-ingame-fixes.md):
+robotnik kopie drogę bez końca, gdy przy drzwiach magazynu nie ma drogi, a nakładki kopania, drogi i pól w ogóle nie
+docierają do ekranu. Do tego brak animacji kopania placu, cykl uderzenia za długi o tick, zakładka budowy z
+wypukłymi przyciskami zamiast płaskich, bez tytułu przy Wstecz i z rozciągniętymi ikonami, brak czerwonego X
+kursora i tabliczka planu przesunięta o kafel. Następna sesja naprawia je wycinkami G2-20 do G2-25, potem
+właściciel ocenia resztę wyglądu (liny, znaczniki pól, płotki, odsłanianie, towary na placu, strona placu, naprawa,
+burzenie, cienie placu) i G2 można zamknąć.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -67,7 +71,7 @@ burzenia, a także cienie placu i animacje robotnika. Po tej ocenie i poprawkach
 | G2-13 | Misja: `SET_HOUSE_REPAIR_MODE` (pola z misji i spłaszczenie pod domami już były) | game | ~20 | ✓ |
 | G2-14a | Scenariusze: komendy planów i naprawy z `hand` | data, game | ~200 | ✓ |
 | G2-14b | Scenariusze: podmiot „kafel” (wykop, blokada, pole) i stan budowy domu, scenariusze drogi, zboża i winnicy | data, game | ~200 | ✓ |
-| G2-14c | Scenariusz mierzący ticki uderzenia (S13), z pomiarem w oryginale | tests | ~50 | · |
+| G2-14c | Ticki uderzenia (S13): zastąpione przez G2-23 | tests | — | ✓ |
 | G2-15 | Zakładka budowy: panel, stan zakładki, tryby, skróty Q W E R | data, ui, game | ~450 | ✓ |
 | G2-16a | Komenda `DemolishHouse`, rozkaz scenariusza `demolish` | sim, data, game | ~60 | ✓ |
 | G2-16b | Kursor: stawianie domu, malowanie przeciąganiem, gumka | game | ~300 | ✓ |
@@ -79,6 +83,12 @@ burzenia, a także cienie placu i animacje robotnika. Po tej ocenie i poprawkach
 | G2-18b | Dom w budowie: dwa ciała z odsłanianiem w shaderze, towary na placu, zasięg obcinania | render, game | ~250 | ✓ |
 | G2-19a | Panel domu: strona placu z dostarczonymi towarami | ui, game | ~90 | ✓ |
 | G2-19b | Panel domu: przycisk naprawy, potwierdzenie burzenia | ui, game | ~110 | ✓ |
+| G2-20 | Nakładki prac polowych docierają do renderu (bit Overlay w brudnym prostokącie), test C++ | sim, render | ~40 | · |
+| G2-21 | Tragarz z kamieniem do robotnika bez drogi przy drzwiach: najpierw sprawdzenie TER:4107-4152 w Remake, potem poprawka i scenariusz `build_road_store_no_road` bez `knownBug` | sim | ~10 | · |
+| G2-22 | Animacja Work1 przy kopaniu placu, sprawdzenie 44 ticków na kafel | sim | ~10 | · |
+| G2-23 | Cykl uderzenia 5+6, obrót 1 tick po przejściu, scenariusz z 11 tickami na uderzenie | sim, tests | ~60 | · |
+| G2-24 | Zakładka budowy: płaskie przyciski, tytuł przy Wstecz, ikony w naturalnym rozmiarze, poprawka B2–B4 | ui, game | ~120 | · |
+| G2-25 | Czerwony X kursora w trybach pól, tabliczka planu o kafel w prawo i w dół, poprawka W4 | game | ~15 | · |
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
