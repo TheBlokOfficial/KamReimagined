@@ -80,6 +80,10 @@ namespace kr::sim {
                 ar.value(command.on);
             } else if constexpr (std::is_same_v<T, DemolishHouse>) {
                 EntityId<House>::visit(ar, command.house);
+            } else if constexpr (std::is_same_v<T, SetWareOrder>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.slot);
+                ar.value(command.delta);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

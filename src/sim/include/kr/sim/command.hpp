@@ -110,12 +110,21 @@ namespace kr::sim {
         EntityId<House> house;
     };
 
+    // Adds `delta` to the order of output slot `slot` of the hand's house, clamped to 0..kMaxWareOrder
+    // (ADR-0019 §5, economy-g3-production.md O7), run as World::setWareOrder; another hand's or a dead
+    // house, a type without orders or a slot past its outputs drops it.
+    struct SetWareOrder {
+        EntityId<House> house;
+        std::uint8_t slot = 0;
+        std::int16_t delta = 0;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command = std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk,
                                  OrderGroupHalt, OrderGroupFormation, OrderGroupAttackUnit,
                                  OrderGroupAttackHouse, OrderGroupStorm, PlaceHousePlan, RemoveHousePlan,
-                                 AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse>;
+                                 AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse, SetWareOrder>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

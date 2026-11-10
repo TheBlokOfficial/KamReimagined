@@ -177,6 +177,11 @@ namespace kr::data {
             return !value.valid() || readBool(value, "'workerPost'", post, error); // optional, default true
         }
 
+        bool readOrders(const JsonValue& entry, bool& orders, JsonError& error) {
+            const JsonValue value = entry.find("orders");
+            return !value.valid() || readBool(value, "'orders'", orders, error); // optional, default false
+        }
+
         bool readAccepts(const JsonValue& entry, HouseAccepts& accepts, JsonError& error) {
             const JsonValue value = entry.find("accepts");
             if (!value.valid()) {
@@ -243,8 +248,8 @@ namespace kr::data {
             if (!expectObject(entry, "a house type", error) ||
                 !checkKeys(entry,
                            {"id", "key", "scriptId", "guiIcon", "plan", "mine", "hiddenActions", "woodCost",
-                            "stoneCost", "inputs", "outputs", "worker", "workerPost", "accepts", "overrides",
-                            "maxBuilders", "releasedBy"},
+                            "stoneCost", "inputs", "outputs", "orders", "worker", "workerPost", "accepts",
+                            "overrides", "maxBuilders", "releasedBy"},
                            error) ||
                 !readIntegerMember(entry, "maxBuilders", type.maxBuilders, error, std::uint8_t{1}) ||
                 !readReleasedBy(entry, releasedKey, error) ||
@@ -257,8 +262,9 @@ namespace kr::data {
                 !readHiddenActions(entry, type.hiddenActions, error) || !readCost(entry, type.cost, error) ||
                 !readWareKeys(entry, "inputs", type.inputs, error) ||
                 !readWareKeys(entry, "outputs", type.outputs, error) ||
-                !readWorker(entry, type.worker, error) || !readWorkerPost(entry, type.workerPost, error) ||
-                !readAccepts(entry, type.accepts, error) || !readOverrides(entry, type.overrides, error)) {
+                !readOrders(entry, type.orders, error) || !readWorker(entry, type.worker, error) ||
+                !readWorkerPost(entry, type.workerPost, error) || !readAccepts(entry, type.accepts, error) ||
+                !readOverrides(entry, type.overrides, error)) {
                 return false;
             }
             if (type.scriptId == kHouseScriptIdUnused) {
