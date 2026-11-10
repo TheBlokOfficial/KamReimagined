@@ -81,13 +81,9 @@ namespace kr::game {
                 hasOwnPlan(world, hand, tile, std::nullopt) || ownHouseAt(world, hand, tile);
             marks.push_back({tile, removable ? CursorMarkKind::OkQuad : CursorMarkKind::Block});
         } else if (const auto kind = planKindOf(mode)) {
-            if (eraseDrag) {
-                if (hasOwnPlan(world, hand, tile, kind)) {
-                    marks.push_back({tile, CursorMarkKind::Block});
-                }
-            } else if (sim::canPlanField(world, sim::WorldBuildInputs(world), hand, tile, *kind)) {
-                marks.push_back({tile, CursorMarkKind::OkQuad});
-            }
+            const bool ok =
+                !eraseDrag && sim::canPlanField(world, sim::WorldBuildInputs(world), hand, tile, *kind);
+            marks.push_back({tile, ok ? CursorMarkKind::OkQuad : CursorMarkKind::Block});
         }
         return marks;
     }
