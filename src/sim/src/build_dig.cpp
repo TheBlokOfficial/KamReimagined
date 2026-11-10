@@ -85,6 +85,7 @@ namespace kr::sim {
         if (const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
             field != m_fields.end() && field->tile == index) {
             m_fields.erase(field);
+            m_tickDirty.include(tile.x, tile.y, TerrainDirtyMask::Field);
         }
         TileRect changed{tile.x - 1, tile.y - 1, tile.x + 2, tile.y + 2};
         if (task.tileIndex == 0) {

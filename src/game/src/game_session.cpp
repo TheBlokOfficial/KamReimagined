@@ -20,6 +20,7 @@ namespace kr::game {
                              render::SavedTerrainLook look, data::UnitDatFile unitDat)
         : m_smoothUnits(options.smoothUnits), m_world(std::move(world)), m_unitDat(std::move(unitDat)),
           m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
+        m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
     }
 
@@ -80,6 +81,9 @@ namespace kr::game {
             }
         }
         const sim::TerrainDirty& dirty = m_world.lastTerrainDirty();
+        if (sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Field)) {
+            m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
+        }
         m_terrainRenderer.update(m_world.terrainView(), dirty);
         return sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height);
     }

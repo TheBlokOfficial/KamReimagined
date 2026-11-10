@@ -1,9 +1,11 @@
 #pragma once
 
+#include <kr/data/map_object_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look.hpp>
 #include <kr/sim/terrain.hpp>
+#include <kr/sim/world.hpp>
 
 #include <array>
 #include <cstddef>
@@ -125,5 +127,24 @@ namespace kr::render {
     void computeTileLooks(const sim::TerrainView& view, const TerrainStyle& style,
                           const SavedTerrainLook& saved, std::uint64_t mapSeed, TileRect rect,
                           std::span<data::TileLook> out) noexcept;
+
+    // A field's ground (KaM Remake SetField): its stage's tile replaces the tile's look. Plain data, so the
+    // renderer needs neither the registry nor the stage tables.
+    struct FieldGround {
+        std::uint32_t tile = 0; // row-major tile index
+        std::uint16_t baseTile = 0;
+
+        friend constexpr bool operator==(const FieldGround&, const FieldGround&) = default;
+    };
+
+    // The ground of every field whose stage its kind's table has, in `fields`' order (ascending tile).
+    [[nodiscard]] std::vector<FieldGround> fieldGrounds(std::span<const sim::FieldEntry> fields,
+                                                        const data::FieldStages& stages);
+
+    // Overwrites out[] for every field tile in `rect` (clipped to the map) with its stage's tile, rotation 0
+    // and no transition layers, as KaM Remake's SetField lays it. Precondition: `fields` ascends by tile,
+    // out.size() equals width * height of the view.
+    void applyFieldGrounds(const sim::TerrainView& view, std::span<const FieldGround> fields, TileRect rect,
+                           std::span<data::TileLook> out) noexcept;
 
 }

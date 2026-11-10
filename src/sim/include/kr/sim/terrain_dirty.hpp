@@ -11,6 +11,7 @@ namespace kr::sim {
         Kind = 1U << 1U,
         Object = 1U << 2U,  // a tile object changed in a way that changes the tile's passability
         Overlay = 1U << 3U, // a tile overlay (road, dug earth) changed
+        Field = 1U << 4U,   // a field registry entry was set or removed (its ground is the stage's tile)
     };
 
     [[nodiscard]] constexpr TerrainDirtyMask operator|(TerrainDirtyMask a, TerrainDirtyMask b) noexcept {

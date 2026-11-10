@@ -3,6 +3,7 @@
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_kind.hpp>
+#include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -427,4 +428,30 @@ TEST_CASE("computeTileLooks fills only the clipped rectangle", "[render][terrain
     CHECK(out[3] == marker);
     CHECK(out[4] == marker);
     CHECK(out[5] == marker);
+}
+
+TEST_CASE("A field set in the world marks its tile, and its look is the stage's tile (KaM Remake SetField)",
+          "[render][terrain][field]") {
+    kr::data::FieldStages stages;
+    stages.corn = {{.tile = 62, .keepObject = true}, {.tile = 61, .keepObject = true}};
+    kr::sim::World world(Terrain(6, 5), 7, {}, {}, {}, {}, {}, stages);
+    REQUIRE(world.insertMissionField({2, 3}, kr::sim::FieldKind::Corn, 0));
+    world.tick();
+    const kr::sim::TerrainDirty& dirty = world.lastTerrainDirty();
+    CHECK(kr::sim::hasAny(dirty.mask, kr::sim::TerrainDirtyMask::Field));
+    CHECK(dirty.rect == kr::sim::VertexRect{2, 3, 3, 4}); // the tile's top-left vertex
+
+    const TerrainStyle style = testStyle();
+    const kr::sim::TerrainView view = world.terrainView();
+    std::vector<TileLook> looks(30);
+    const kr::render::TileRect all{0, 0, 6, 5};
+    kr::render::computeTileLooks(view, style, {}, 5, all, looks);
+    const auto grounds = kr::render::fieldGrounds(world.fields(), world.fieldStages());
+    REQUIRE(grounds == std::vector<kr::render::FieldGround>{{.tile = 3 * 6 + 2, .baseTile = 62}});
+    kr::render::applyFieldGrounds(view, grounds, all, looks);
+    const TileLook& field = looks[3 * 6 + 2];
+    CHECK(field.baseTile == 62);
+    CHECK(field.rotation == 0);
+    CHECK(field.layers == decltype(TileLook::layers){});
+    CHECK(looks[3 * 6 + 1] == computedTileLook(view, style, 1, 3, 5));
 }
