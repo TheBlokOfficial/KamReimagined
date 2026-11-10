@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/color.hpp>
+#include <kr/data/house_types.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/ware_types.hpp>
 #include <kr/sim/world.hpp>
@@ -19,6 +20,15 @@ namespace kr::game {
     // owner; `teamColor` is the owner's flag colour. The rest is the page's wares and worker (economy-house-
     // panel-layout.md): a store gets the 28 stock cells, any other house a "Needs:" and a "Delivers(xN):"
     // section of ware rows, each only when the type has such slots; `wares` gives names and icons.
+    // The wares of a site delivered so far, built in or not (economy-g2-build-ui.md H2).
+    struct SiteDelivered {
+        std::int32_t wood = 0;
+        std::int32_t stone = 0;
+    };
+    [[nodiscard]] SiteDelivered siteDelivered(const sim::House& house, data::HouseBuildCost cost) noexcept;
+
+    // A house that is not Done (Fenced, Wood, Stone) gets the site page only (`model.site`), with no lines,
+    // store cells or ware rows.
     [[nodiscard]] std::optional<ui::HousePanelModel>
     housePanelModel(const sim::World& world, sim::EntityId<sim::House> house, std::uint8_t localHand,
                     const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,

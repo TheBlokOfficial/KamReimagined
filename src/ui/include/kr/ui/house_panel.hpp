@@ -14,8 +14,9 @@
 namespace kr::ui {
 
     // The house page of the side panel (docs/research/kam-remake/combat-ui-hp-owner.md 2-3): the house name,
-    // the owner's flag with the "Owner" hint and the health bar. Like the group page it knows only a model;
-    // `game` fills it from the world.
+    // the owner's flag with the "Owner" hint and the health bar, then the ware rows, the store's cells or a
+    // construction site's page (economy-g2-build-ui.md H1). Like the group page it knows only a model; `game`
+    // fills it from the world.
 
     // One line of the ordinary page, from the top: a caption ("Needs:") or a ware row. Icons are GUI sprite
     // numbers (GUI.rxx).
@@ -37,6 +38,13 @@ namespace kr::ui {
     inline constexpr std::size_t kHouseLineSlots = 10;    // two captions and two times kHouseWareSlots rows
     inline constexpr std::size_t kStoreCellCount = 28;
 
+    // The page of a construction site: the label and "delivered/cost" under the wood and the stone icon.
+    struct SitePage {
+        std::string label;
+        std::string wood;
+        std::string stone;
+    };
+
     // What the page shows. The strings are final: `ui` does not resolve them.
     struct HousePanelModel {
         std::string name;
@@ -49,6 +57,7 @@ namespace kr::ui {
         bool hasWorker = false;              // inside or away: the icon is grey without one
         std::vector<HouseLine> lines;        // at most kHouseLineSlots
         std::vector<StoreCell> store;        // kStoreCellCount cells; not empty: the page is a store's
+        std::optional<SitePage> site;        // set: the page is a construction site's, lines and store unused
     };
 
     // The controls of the page in a UiTree. Holds only control ids, so the tree may be moved.
@@ -78,6 +87,11 @@ namespace kr::ui {
         ControlId m_bar = kNoControl;
         ControlId m_worker = kNoControl;
         ControlId m_logo = kNoControl;
+        ControlId m_siteLabel = kNoControl;
+        ControlId m_woodIcon = kNoControl;
+        ControlId m_stoneIcon = kNoControl;
+        ControlId m_woodCount = kNoControl;
+        ControlId m_stoneCount = kNoControl;
         struct Line;
         static void applyLine(UiTree& tree, const Line& line, const HouseLine& data, int index);
         struct Line {
