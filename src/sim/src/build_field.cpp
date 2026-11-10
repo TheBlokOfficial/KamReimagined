@@ -35,6 +35,12 @@ namespace kr::sim {
                 .ticksLeft = ticks, .locked = true, .anim = anim, .animate = anim != data::UnitAction::Walk};
         }
 
+        // A stay of the wait for the ware: Remake holds Work1's first frame, not the digging loop.
+        void waitStay(Unit& unit, std::uint16_t ticks) noexcept {
+            unit.action = StayAction{.ticksLeft = ticks, .locked = true, .anim = data::UnitAction::Work1};
+            unit.animStep = 0;
+        }
+
         // The road's lock, overlay or objects changed: the 3x3 around the tile, and every tile next to one
         // whose object a road may remove (killObjectsByRoad).
         [[nodiscard]] TileRect roadRect(TilePos tile) noexcept {
@@ -158,11 +164,16 @@ namespace kr::sim {
         default:
             break;
         }
-        // Work1 up to the wood, Work2 after it, the walk frame held in the last stay.
-        const data::UnitAction anim = task.step < 6    ? data::UnitAction::Work1
-                                      : task.step == 6 ? data::UnitAction::Work2
-                                                       : data::UnitAction::Walk;
-        unit.action = fieldStay(kWineTicks[static_cast<std::size_t>(task.step - 1)], anim);
+        // Work1 up to the wait, its first frame held through the wait's two phases, Work2 after the wood,
+        // the walk frame held in the last stay.
+        const std::uint16_t ticks = kWineTicks[static_cast<std::size_t>(task.step - 1)];
+        if (task.step == kWineWaitStep - 1 || task.step == kWineWaitStep) {
+            waitStay(unit, ticks);
+        } else {
+            unit.action = fieldStay(ticks, task.step < kWineWaitStep ? data::UnitAction::Work1
+                                           : task.step == 6          ? data::UnitAction::Work2
+                                                                     : data::UnitAction::Walk);
+        }
         // The step stays: only the hand-over moves it on (F9).
         if (task.step != kWineWaitStep) {
             ++task.step;
@@ -179,7 +190,8 @@ namespace kr::sim {
             return;
         }
         const TilePos tile = task.tile;
-        // Remake plays Work1 through the wait, Work2 after it and holds the walk frame in the last stay.
+        // Remake plays Work1 up to the wait, holds its first frame through the wait, plays Work2 after it and
+        // holds the walk frame in the last stay.
         const auto stay = [&](std::uint16_t ticks, data::UnitAction anim) {
             unit.action = fieldStay(ticks, anim);
         };
@@ -202,7 +214,7 @@ namespace kr::sim {
             break;
         case kRoadWaitStep:
             // The step stays: only the hand-over moves it on (F9).
-            stay(kRoadWaitTicks, data::UnitAction::Work1);
+            waitStay(unit, kRoadWaitTicks);
             return;
         case 5:
             stay(kRoadPhaseTicks, data::UnitAction::Work2);
