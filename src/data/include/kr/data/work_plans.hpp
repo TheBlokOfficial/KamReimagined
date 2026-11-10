@@ -30,10 +30,13 @@ namespace kr::data {
     // `house` is a houses.json key, at most one plan per house. All lists are optional. `consumes` is what a
     // cycle takes from the house's input, `produces` the wares it makes (each ResProductionX times, from
     // houses.dat). A house step plays the houses.dat animation `action` ("work1".."work5") for
-    // round(frames * repeat) ticks inside the house. A field work is done by the worker outside: `workCycle`
-    // repeats of its work animation, `beforeEffect` ticks of waiting before the effect (default 1),
-    // `afterWorkDelay` ticks after it, and an optional `product` ware it brings home. `fieldRange` (at least
-    // 1, required with `fieldWork`) is how far from the entrance, in tiles, the worker looks for field work.
+    // round(frames * repeat) ticks inside the house; `repeat` is a positive integer or decimal (at most 3
+    // fraction digits, at most 255). A `houseSteps` element may also be {"group": [step, ...], "times": n},
+    // unrolled in place; the unrolled list holds at most kMaxHouseSteps steps. A field work is done by the
+    // worker outside: `workCycle` repeats of its work animation, `beforeEffect` ticks of waiting before the
+    // effect (default 1), `afterWorkDelay` ticks after it, and an optional `product` ware it brings home.
+    // `fieldRange` (at least 1, required with `fieldWork`) is how far from the entrance, in tiles, the worker
+    // looks for field work.
 
     enum class FieldWorkKind : std::uint8_t { Chop, Plant };
 
@@ -42,10 +45,21 @@ namespace kr::data {
         std::uint8_t count = 1;
     };
 
+    // An exact positive fraction, reduced: "repeat": 0.25 is 1/4, so no float reaches the sim (ADR-0019 §2).
+    struct StepRepeat {
+        std::uint32_t numerator = 1;
+        std::uint32_t denominator = 1;
+
+        friend bool operator==(const StepRepeat&, const StepRepeat&) = default;
+    };
+
     struct WorkHouseStep {
         HouseAction action = HouseAction::Work1; // Work1..Work5
-        std::uint8_t repeat = 1;
+        StepRepeat repeat{};
     };
+
+    // KaM Remake MAX_WORKPLAN: the most house steps one plan holds once its groups are unrolled.
+    inline constexpr std::size_t kMaxHouseSteps = 24;
 
     struct FieldWorkPlan {
         FieldWorkKind kind = FieldWorkKind::Chop;
