@@ -16,7 +16,7 @@ namespace kr::ui {
         constexpr Box kHealthBarBox{120, 50, 55, 15};
 
         // economy-house-panel-layout.md 1-2; y below is that of Panel_House_Common (76) plus the offset.
-        constexpr Box kWorkerBox{60, 42, 30, 30};
+        constexpr Box kWorkerBox{60, 41, 32, 32};
         constexpr Box kLogoBox{90, 41, 32, 32};
         constexpr int kCommonTop = 76;
         constexpr int kLineBase = 2;
@@ -83,22 +83,22 @@ namespace kr::ui {
         tree.control(m_flag).interactive = true; // the hint needs the pointer
         m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page);
         tree.control(m_name).align = TextAlign::Center;
-        // Anchors on all sides stretch an icon to its box, whatever the sprite's own size.
+        // No anchors: the sprite is drawn at its own size, centred in the box, never stretched.
         const auto addIcon = [&tree](Box box, ControlId parent) {
             const ControlId icon = tree.addImage(box, render::kNoUiSprite, parent);
-            tree.control(icon).anchors = {true, true, true, true};
+            tree.control(icon).anchors = {false, false, false, false};
             return icon;
         };
         m_logo = addIcon(kLogoBox, m_page); // before the bar: the bar overlaps it by 2 px and draws on top
         m_bar = tree.addPercentBar(kHealthBarBox, m_page);
-        m_worker = tree.addImage(kWorkerBox, render::kNoUiSprite, m_page);
+        m_worker = addIcon(kWorkerBox, m_page);
         m_siteLabel = tree.addLabel(kSiteLabelBox, {}, FontId::Grey, m_page);
         tree.control(m_siteLabel).align = TextAlign::Center;
         m_woodIcon = addIcon({kWoodX, kSiteIconY, kSiteIconSize, kSiteIconSize}, m_page);
         m_stoneIcon = addIcon({kStoneX, kSiteIconY, kSiteIconSize, kSiteIconSize}, m_page);
         const auto addCount = [&tree, this](int centre) {
             const ControlId count = tree.addLabel(
-                {centre - kSiteCountWidth / 2, kSiteCountY, kSiteCountWidth, 15}, {}, FontId::Game, m_page);
+                {centre - kSiteCountWidth / 2, kSiteCountY, kSiteCountWidth, 15}, {}, FontId::Grey, m_page);
             tree.control(count).align = TextAlign::Center;
             return count;
         };
@@ -129,8 +129,7 @@ namespace kr::ui {
                 m_page);
             tree.control(cell.panel).visible = false;
             cell.bevel = tree.addBevel({0, 0, kCellWidth, kCellHeight}, cell.panel);
-            cell.image =
-                tree.addImage({0, -kCellIconLift, kCellWidth, kCellHeight}, render::kNoUiSprite, cell.panel);
+            cell.image = addIcon({0, -kCellIconLift, kCellWidth, kCellHeight}, cell.panel);
             cell.label = tree.addLabel({0, kCounterTop, kCellWidth, 14}, {}, FontId::Game, cell.panel);
             tree.control(cell.label).align = TextAlign::Center;
         }
