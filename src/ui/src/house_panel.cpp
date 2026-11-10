@@ -128,7 +128,8 @@ namespace kr::ui {
                 {kCellsLeft + column * kCellGapX, kCellsTop + row * kCellGapY, kCellWidth, kCellHeight},
                 m_page);
             tree.control(cell.panel).visible = false;
-            cell.bevel = tree.addBevel({0, 0, kCellWidth, kCellHeight}, cell.panel);
+            // TKMButtonFlat: its bevel and 0x40 hover veil lie under the icon and the counter.
+            cell.bevel = tree.addFlatButton({0, 0, kCellWidth, kCellHeight}, render::kNoUiSprite, cell.panel);
             cell.image = addIcon({0, -kCellIconLift, kCellWidth, kCellHeight}, cell.panel);
             cell.label = tree.addLabel({0, kCounterTop, kCellWidth, 14}, {}, FontId::Game, cell.panel);
             tree.control(cell.label).align = TextAlign::Center;
