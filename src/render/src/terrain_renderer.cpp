@@ -165,6 +165,7 @@ namespace kr::render {
             GLint texelScale = -1;
             GLint viewport = -1;
             GLint colour = -1;
+            GLint lineWidth = -1;
         };
         GlProgram highlightProgram;
         HighlightLocations highlight;
@@ -327,7 +328,8 @@ namespace kr::render {
                            glGetUniformLocation(highlightProgram, "uOrigin"),
                            glGetUniformLocation(highlightProgram, "uTexelScale"),
                            glGetUniformLocation(highlightProgram, "uViewportSize"),
-                           glGetUniformLocation(highlightProgram, "uColour")};
+                           glGetUniformLocation(highlightProgram, "uColour"),
+                           glGetUniformLocation(highlightProgram, "uLineWidth")};
         const GLuint program = impl->program.get();
         impl->mapSizeLocation = glGetUniformLocation(program, "uMapSize");
         impl->firstTileLocation = glGetUniformLocation(program, "uFirstTile");
@@ -488,10 +490,14 @@ namespace kr::render {
         glProgramUniform1f(program, at.texelScale, camera.texelScale());
         glProgramUniform2f(program, at.viewport, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
-        glProgramUniform1i(program, at.part, 0);
+        glProgramUniform1i(program, at.part, 2);
         glProgramUniform4f(program, at.colour, colour[0], colour[1], colour[2], colour[3]);
+        // KaM Remake draws these frames with glLineWidth(Zoom * 2); its Zoom is screen pixels per tile texel.
+        glProgramUniform1f(program, at.lineWidth, 2.0F * camera.texelScale());
 
         glUseProgram(program);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glBindVertexArray(impl.emptyVao.get());
         glBindTextureUnit(kHeightsUnit, impl.heights.get());
         for (const sim::TilePos tile : tiles) {
@@ -499,8 +505,9 @@ namespace kr::render {
                 continue;
             }
             glProgramUniform2i(program, at.tile, tile.x, tile.y);
-            glDrawArrays(GL_LINE_LOOP, 0, 4);
+            glDrawArrays(GL_TRIANGLES, 0, 24);
         }
+        glDisable(GL_BLEND);
         glBindVertexArray(0);
         glUseProgram(0);
     }

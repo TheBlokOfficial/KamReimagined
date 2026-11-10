@@ -315,24 +315,55 @@ uniform vec2 uViewportSize;
 const ivec2 kOutline[4] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
 const vec2 kDiamond[4] = vec2[](vec2(0.0, -1.0), vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0));
 const float kMarkerRadius = 4.0; // pixels
+// Part 2 is the thick outline: four edge quads of six vertices, corner order (along, side) per triangle.
+const ivec2 kQuad[6] = ivec2[](ivec2(0, -1), ivec2(1, -1), ivec2(0, 1), ivec2(0, 1), ivec2(1, -1), ivec2(1, 1));
+
+uniform float uLineWidth; // pixels, part 2 only
+
+out float vCover; // signed pixel distance from the line axis, part 2 only
+
+vec2 cornerScreen(ivec2 vertex) {
+    vec2 texel = vec2(vertex) * kTileTexels - vec2(0.0, float(texelFetch(uHeights, vertex, 0).r) * kTexelsPerHeight);
+    return uOrigin + texel * uTexelScale;
+}
 
 void main() {
-    ivec2 vertex = uPart == 0 ? uTile + kOutline[gl_VertexID] : uVertex;
-    vec2 texel = vec2(vertex) * kTileTexels - vec2(0.0, float(texelFetch(uHeights, vertex, 0).r) * kTexelsPerHeight);
-    vec2 screen = uOrigin + texel * uTexelScale;
-    // Lines through pixel centres rasterise to exactly one pixel per step instead of flickering between two.
-    screen += uPart == 0 ? vec2(0.5) : kDiamond[gl_VertexID] * kMarkerRadius;
+    vCover = 0.0;
+    vec2 screen;
+    if (uPart == 2) {
+        // Wide GL lines do not exist in core profile: expand each edge in screen space, a half width past both
+        // ends so the corners overlap and close, plus a pixel of soft edge (what GL_LINE_SMOOTH gives).
+        int edge = gl_VertexID / 6;
+        ivec2 quad = kQuad[gl_VertexID % 6];
+        vec2 from = cornerScreen(uTile + kOutline[edge]);
+        vec2 to = cornerScreen(uTile + kOutline[(edge + 1) % 4]);
+        vec2 along = normalize(to - from);
+        float half_ = uLineWidth * 0.5;
+        float reach = half_ + 1.0;
+        screen = (quad.x == 0 ? from - along * half_ : to + along * half_) + vec2(-along.y, along.x) * float(quad.y) * reach;
+        vCover = float(quad.y) * reach;
+    } else if (uPart == 0) {
+        // Lines through pixel centres rasterise to exactly one pixel per step instead of flickering between two.
+        screen = cornerScreen(uTile + kOutline[gl_VertexID]) + vec2(0.5);
+    } else {
+        screen = cornerScreen(uVertex) + kDiamond[gl_VertexID] * kMarkerRadius;
+    }
     gl_Position = vec4(screen.x / uViewportSize.x * 2.0 - 1.0, 1.0 - screen.y / uViewportSize.y * 2.0, 0.0, 1.0);
 }
 )glsl";
 
     inline constexpr const char* kHighlightFragment = R"glsl(
 uniform vec4 uColour;
+uniform int uPart;
+uniform float uLineWidth;
+
+in float vCover;
 
 out vec4 oColour;
 
 void main() {
-    oColour = uColour;
+    float cover = uPart == 2 ? clamp(uLineWidth * 0.5 + 0.5 - abs(vCover),0.0, 1.0) : 1.0;
+    oColour = vec4(uColour.rgb, uColour.a * cover);
 }
 )glsl";
 
