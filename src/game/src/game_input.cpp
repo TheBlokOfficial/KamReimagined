@@ -119,6 +119,24 @@ namespace kr::game {
             showSelection(*panel, session, 0.0F);
             showBuild(*panel, session); // the page drawn this frame shows the new state
         }
+        for (const HouseClick& click : update.house) {
+            const sim::House* house = session.world().houses().get(m_house);
+            if (house == nullptr || house->owner != m_options.localHand) {
+                continue;
+            }
+            if (click.action == ui::HouseAction::ToggleRepair) {
+                session.enqueue(m_options.localHand, sim::SetRepair{m_house, !house->repair});
+                continue;
+            }
+            if (click.action == ui::HouseAction::ConfirmDemolish) {
+                session.enqueue(m_options.localHand, sim::DemolishHouse{m_house});
+            }
+            // Both buttons return to the Build tab; Shift keeps the eraser.
+            m_confirmDemolish = false;
+            openBuild(click.shift ? ui::BuildMode::Erase : ui::BuildMode::Road);
+            showSelection(*panel, session, 0.0F);
+            showBuild(*panel, session);
+        }
         if (m_selection) {
             for (const ui::ArmyAction& action : update.army) {
                 if (const auto command = armyCommand(m_selection->group, action)) {
@@ -152,6 +170,11 @@ namespace kr::game {
         if (const sim::House* house = session.world().houses().get(m_house)) {
             houseModel = housePanelModel(session.world(), m_house, m_options.localHand, panel.texts(),
                                          session.playerColor(house->owner), m_options.wares);
+        }
+        if (houseModel) {
+            houseModel->confirmDemolish = m_confirmDemolish;
+        } else {
+            m_confirmDemolish = false;
         }
         panel.showHouse(houseModel ? &*houseModel : nullptr);
     }
@@ -273,7 +296,8 @@ namespace kr::game {
                 if (input.isDown(platform::Key::Ctrl) && input.isDown(platform::Key::Shift)) {
                     session.enqueue(hand, sim::DemolishHouse{world.houseAt(*tile)});
                 } else {
-                    selectHouse(world.houseAt(*tile)); // the confirmation mode of the page is G2-19 (H4)
+                    selectHouse(world.houseAt(*tile));
+                    m_confirmDemolish = true;
                     leaveBuild();
                 }
             } else if (const auto command = eraseDragCommand(world, hand, *tile)) {

@@ -94,6 +94,9 @@ namespace kr::game {
                              .stone = std::to_string(delivered.stone) + "/" + std::to_string(cost.stone)};
             return model;
         }
+        if (placed->owner == localHand) {
+            model.repair = placed->repair;
+        }
         if (types[placed->type].accepts == data::HouseAccepts::Any) {
             // The grid follows the ware ids here, which is the order of Remake's STORE_RES_ORDER.
             for (std::size_t ware = 0; ware < wares.types.size() && ware < placed->stock.size(); ++ware) {

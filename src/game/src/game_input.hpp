@@ -82,6 +82,7 @@ namespace kr::game {
         void selectHouse(sim::EntityId<sim::House> house) noexcept {
             m_house = house;
             m_selection.reset();
+            m_confirmDemolish = false;
         }
 
         // Once per simulated tick, before World::tick(): the command the world's input yields, if any.
@@ -169,6 +170,7 @@ namespace kr::game {
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
         sim::EntityId<sim::House> m_house;
+        bool m_confirmDemolish = false; // the house page asks before demolishing m_house (H4)
         bool m_buildOpen = false;
         ui::BuildMode m_buildMode = ui::BuildMode::None;
         std::uint8_t m_buildHouse = 0;

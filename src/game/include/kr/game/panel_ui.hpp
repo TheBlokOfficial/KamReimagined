@@ -23,6 +23,12 @@ namespace kr::game {
                 kTabHeight};
     }
 
+    // A click on the house page; Shift as held at the release (it keeps the erase mode after Destroy/Cancel).
+    struct HouseClick {
+        ui::HouseAction action = ui::HouseAction::ToggleRepair;
+        bool shift = false;
+    };
+
     struct PanelUpdate {
         // The world must not see the mouse: the pointer is over a control or in the panel column (x < 224),
         // or a press that began on a control is going on.
@@ -34,6 +40,8 @@ namespace kr::game {
         std::vector<ui::BuildAction> build;
         // What the player asked of the shown group, by click and by shortcut, in the order they happened.
         std::vector<ui::ArmyAction> army;
+        // What the player asked of the house page by click.
+        std::vector<HouseClick> house;
     };
 
     // The group page's origin below the tab row: (9, Top + 44) (ADR-0010 point 4).

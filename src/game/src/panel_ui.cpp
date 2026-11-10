@@ -137,6 +137,9 @@ namespace kr::game {
             if (const auto action = m_build.actionOf(click)) {
                 result.build.push_back(*action);
             }
+            if (const auto action = m_house.actionOf(click)) {
+                result.house.push_back({*action, click.modifiers.shift});
+            }
         }
         if (armyKeys && m_group) {
             if (const auto action = ui::armyKeyAction(input, *m_group)) {
