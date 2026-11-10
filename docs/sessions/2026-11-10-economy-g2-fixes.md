@@ -46,6 +46,24 @@ from this session: checkerboard shadows and a thin build cursor.
 - Small leftovers are in the backlog ("G2 fix leftovers").
 - Stale agent worktrees under `.claude/worktrees/` from this and earlier sessions are still registered.
 
+## Owner's second in-game check (end of session, not diagnosed)
+
+1. **Road digging still never ends.** The grass now turns to earth (G2-20 works), but the builder keeps digging
+   forever. G2-21's scenario passes, so the in-game case differs from `build_road_store_no_road`. Reproduce the owner's
+   layout first.
+2. **Plan placement flicker.** Placing a house in Remake single player shows the plan at once, and the cursor
+   frames vanish in the same frame. Ours always behaves like Remake multiplayer with a tiny delay: the cursor frames
+   vanish, then the plan appears a moment later, which shows as a flash. Keep the cursor gizmo until the plan appears,
+   or apply local commands in the same frame, keeping lockstep determinism.
+3. **Site page scale.** The house panel's site page ("house under construction", wood and stone still needed) is
+   drawn too large compared with Remake. Check the fonts and positions against Remake.
+4. **House page.** The icons are still shifted up and left, and the house picture is stretched. The ware slots do not
+   highlight and take no left or right clicks; in Remake these block a ware's delivery or order it taken out. Check
+   whether the slot actions were left for G3+ in the backlog (G1 left the panel buttons for later) or belong to G2.
+
+Next session: diagnose 1-4 (read-only slices, 1 by reproduction), then fix them, then the owner's look again and
+close G2.
+
 ## State
 
 - `main` is pushed and every session branch is merged.

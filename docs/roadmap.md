@@ -37,8 +37,10 @@ z pierwszej oceny w grze ([notatka poprawek](design/economy-recon/g2-ingame-fixe
 a kopanie, drogi i pola są widoczne na ekranie. Robotnik ma animację kopania placu, a uderzenie trwa 11 ticków.
 Zakładka budowy ma płaskie przyciski, tytuł i ikony w naturalnym rozmiarze. Kursor pokazuje czerwony X i grubsze
 ramki jak w Remake, a tabliczka planu stoi przed drzwiami. Płotki i znaczniki planów mają gładkie cienie zamiast
-kratownicy. Teraz właściciel ocenia w grze te poprawki i resztę wyglądu (liny, znaczniki pól, płotki, odsłanianie,
-towary na placu, strona placu, naprawa, burzenie) i G2 można zamknąć.
+kratownicy. Druga ocena w grze znalazła jeszcze cztery rzeczy, opisane w notatce sesji 77: robotnik wciąż kopie drogę bez
+końca, plan domu pojawia się z mignięciem po zniknięciu kursora, strona placu jest za duża, a w panelu domu ikony są
+przesunięte, obrazek domu rozciągnięty, a sloty towarów nie reagują na kliknięcia. Następna sesja je diagnozuje
+i naprawia, potem właściciel ocenia resztę wyglądu i G2 można zamknąć.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
