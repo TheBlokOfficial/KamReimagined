@@ -1,0 +1,57 @@
+# 2026-11-10: session 78, G2 in-game fixes, round 2 (G2-27 to G2-31)
+
+## Scope
+
+The four findings of the owner's second in-game check (session 77 note), plus the owner's findings made during this
+session: the storehouse page, the endless road and vineyard work, and corn fields that keep their grass.
+
+## Done
+
+- **G2-27** (`fix/game-plan-flicker`): `GameInput` set the build mode to Road in the click frame, while the plan is
+  created at phase 8 of the next tick, so the cursor frames vanished up to 100 ms before the plan showed. The switch
+  now waits until `tickCount()` passes the enqueue tick (`m_roadSwitchTick`). House clicks are ignored while it is
+  pending. Remake single player applies commands at once, so this moves toward Remake and is not a deviation.
+- **G2-28** (`fix/ui-house-panel-images`, `fix/ui-store-page`): house panel images (logo, site wood and stone, ware
+  rows, worker, store cells) are drawn at native size and centred like Remake's `WritePicture`. The site counts use the
+  Grey font, and the worker box is 32×32 at (60,41). Store cells are flat buttons with Remake's bevel and hover.
+- **G2-29** (`fix/game-mission-add-ware-to-last`): the store gets its starting wares from `ADD_WARE_TO_LAST`. Without
+  them TSK01's store was empty and builders waited for stone forever. Tests on TSK01 and TSK20 are in
+  `original_map_test.cpp`.
+- **G2-30** (`fix/sim-builder-wait-thoughts`): road phase 4 and wine steps 4–5 hold Work1 frame 0 (`waitStay`), as
+  Remake's stay-still does, so a waiting builder no longer looks like it is digging. Ticks are unchanged.
+- **G2-31** (`fix/render-field-ground`, plus a commit on `main`): the renderer takes a built field's ground tile from
+  the field registry and the stage tables, with rotation 0 and no layers. `GameSession` passes it in, and
+  `TerrainDirtyMask::Field` is set by `setField`, by the house dig and by a road over a field. The sim still stores no
+  tile ids. No field growth exists yet.
+- `main` builds without warnings, and the quick suite passes 973/973.
+
+## Decisions
+
+- The owner's decisions: per-ware block and take-out on the store and barracks stay in G5. Ordinary house slots are
+  inert in Remake, so ours stay inert. Thought bubbles are G4. The barracks ware grid is not wanted now (backlog).
+- The field look is derived in the renderer (option A) rather than stored as tile ids in the sim.
+
+## Open (next session, G2-32)
+
+1. **Slow stone delivery on TSK20.** The owner sees road builders waiting endlessly beside idle serfs. A headless
+   harness on TSK20 (hand 0, store at 45,147 with 3999 stone, 6 free serfs, 3 road plans 1–3 tiles from the door,
+   16 variants) always delivers, but only after 1500–2000 ticks. Suspects from reading, untested:
+   - the logistics pass runs only when something marks it dirty (`world.hpp:639`);
+   - `chooseBest` gives exact costs to only the 5 best bids, and when none has a route `logistics.cpp:269-270` breaks
+     out of every remaining pairing for the hand (`logistics_cost.hpp:82-101`);
+   - the demand leg routes to the builder's exact tile, not within radius 1 (`unit_walk.cpp:196`).
+
+   Check Remake on the first two. The scratch harness (`loadMapFile` + `buildWorld`, plans via `World::enqueue`) was
+   in the session scratchpad and may be gone, so rebuild it if needed.
+2. **Debug assert on TSK20.** With no plans placed, a debug build aborts within 250 ticks at `world.cpp:1494`
+   ("occupancy grid diverged from the units"). This may also be what freezes serfs in game.
+3. **Release build fails under -Werror.** In `walk_connect.cpp:34`, `tiles` is unused with NDEBUG. Under -O2 there is
+   an array-bounds warning from `TerrainStyle::layeredLook`.
+
+Then the owner checks the game again, and G2 closes.
+
+## State
+
+- `main` is pushed, and every session branch is merged and pushed.
+- Not reviewed: `c45fb84..main`, now about 450 lines in `src`.
+- Stale agent worktrees under `.claude/worktrees/` are still registered.

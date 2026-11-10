@@ -107,6 +107,12 @@ the shapes differ on diagonals. Site digging starts Work1 once per tile, while R
 stay; this shows only if the Work1 frame count does not divide 11. The hover highlight (`drawHighlight`) is still a
 1 px line loop. The cursor's Block mark on unrevealed tiles waits for fog of war.
 
+**G2 fix leftovers (session 78).** Mission `ADD_WARE_TO_LAST` wares for non-store houses (barracks arms, workshop
+inputs and outputs) are skipped: the sim has no entry point for them (`World::addStoreWares` takes stores only), and
+`UNIT_ADD_TO_LAST` is unhandled. The barracks page has no ware grid and falls back to the generic lines page (Remake:
+6 columns of 11 warfare wares plus recruits, 28×38 flat buttons; the owner does not want it yet). Field work never
+resets `animStep` between its animated phases, so Work1 and Work2 start on the previous frame.
+
 ## Infrastructure and cleanup
 
 - Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.

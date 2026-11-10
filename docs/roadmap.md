@@ -37,10 +37,13 @@ z pierwszej oceny w grze ([notatka poprawek](design/economy-recon/g2-ingame-fixe
 a kopanie, drogi i pola są widoczne na ekranie. Robotnik ma animację kopania placu, a uderzenie trwa 11 ticków.
 Zakładka budowy ma płaskie przyciski, tytuł i ikony w naturalnym rozmiarze. Kursor pokazuje czerwony X i grubsze
 ramki jak w Remake, a tabliczka planu stoi przed drzwiami. Płotki i znaczniki planów mają gładkie cienie zamiast
-kratownicy. Druga ocena w grze znalazła jeszcze cztery rzeczy, opisane w notatce sesji 77: robotnik wciąż kopie drogę bez
-końca, plan domu pojawia się z mignięciem po zniknięciu kursora, strona placu jest za duża, a w panelu domu ikony są
-przesunięte, obrazek domu rozciągnięty, a sloty towarów nie reagują na kliknięcia. Następna sesja je diagnozuje
-i naprawia, potem właściciel ocenia resztę wyglądu i G2 można zamknąć.
+kratownicy. Druga ocena w grze dała sesję 78 (G2-27 do G2-32,
+[notatka](sessions/2026-11-10-economy-g2-fixes-2.md)). Plan domu pojawia się bez mignięcia, a obrazki panelu domu
+i komórki magazynu wyglądają jak w Remake. Mapy kampanii dostają towary startowe z `ADD_WARE_TO_LAST`. Robotnik
+czekający na kamień lub drewno stoi nieruchomo (dymki myśli przyjdą w G4), a gotowe pole zmienia kafel na zaoraną
+ziemię. Blokady towarów w magazynie i koszarach zostają na G5. Otwarte: na TSK20 tragarze donoszą kamień robotnikowi
+dopiero po 150–200 s mimo wolnych rąk, wersja debug przerywa TSK20 assertem siatki zajętości, a wersja release się
+nie buduje. Następna sesja naprawia te trzy rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -91,6 +94,12 @@ i naprawia, potem właściciel ocenia resztę wyglądu i G2 można zamknąć.
 | G2-24 | Zakładka budowy: płaskie przyciski, tytuł przy Wstecz, ikony w naturalnym rozmiarze, poprawka B2–B4 | ui, game | ~120 | ✓ |
 | G2-25 | Czerwony X kursora w trybach pól, tabliczka planu o kafel w prawo i w dół, poprawka W4 | game | ~15 | ✓ |
 | G2-26 | Grube, wygładzone ramki kursora (2 px × zoom), płotki i znaczniki z `GUI_a.rxx` z gładkimi cieniami | render, game | ~60 | ✓ |
+| G2-27 | Przełączenie kursora na drogę dopiero po ticku z planem domu (bez mignięcia) | game | ~15 | ✓ |
+| G2-28 | Panel domu: obrazki w naturalnym rozmiarze, wyśrodkowane, liczniki placu czcionką Grey; komórki magazynu jako płaskie przyciski | ui | ~10 | ✓ |
+| G2-29 | Import misji: `ADD_WARE_TO_LAST` do magazynu, test TSK01 i TSK20 | game, tests | ~90 | ✓ |
+| G2-30 | Czekanie robotnika drogi i winnicy na stałej klatce Work1 | sim | ~20 | ✓ |
+| G2-31 | Kafel gotowego pola z rejestru pól (bit `Field` w brudnym prostokącie) | sim, render, game | ~110 | ✓ |
+| G2-32 | Wolne donoszenie kamienia na TSK20, assert siatki zajętości, build release | sim, render | ? | ▶ |
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
