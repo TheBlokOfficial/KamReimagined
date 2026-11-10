@@ -123,7 +123,8 @@ elements.
   - relabel cost: whether `PassabilityCache::update` relabels the whole map on a stone exhaustion, to be measured
     (Open 5);
   - exhaustion ring look: side-by-side check in game, a `deviations.md` entry only if it differs (Open 2);
-  - armor slot order against `houses.dat` (Open 3);
+  - armor slot order (Open 3): resolved; Remake r16397 takes outputs from its own table
+    (`KM_ResHouses.pas:241, 252, 516, 527`), which matches `houses.json` for all four order houses;
   - mission field ages: confirm Remake sets the random-age flag on the mission load path, else F5 falls back to the
     first age of the stage (Open 1);
   - `SowCorn` on a road: the F4 fix is Internal only if the path is reachable (Open 6);

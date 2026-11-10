@@ -8,18 +8,21 @@ a decyzje w [rejestrze ADR-ów](decisions/README.md). Stan faz zmienia tylko wł
 
 Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)) i G2 ([ADR-0018](decisions/0018-economy-g2.md)) są zamknięte.
 W G3, pozostałych łańcuchach produkcji, research, projekt ([notatka](design/economy-g3-production.md)) i
-[ADR-0019](decisions/0019-economy-g3.md) są gotowe; następna jest implementacja według kolejki poniżej. Pierwszy
-plasterek od razu ożywia domy przetwórcze, każdy następny pogłębia jedną część i też jest widoczny w grze. Przed
-każdym plasterkiem `sim` idzie tani plasterek mapujący. Przed #8 trzeba potwierdzić, czy Remake losuje wiek pól
-z misji przy wczytaniu, a przed #11 jedno pytanie do researchera o kroki rybaka w domu i jego powrót po nieudanym
-połowie. Po #6 właściciel porównuje w grze wygląd terenu wokół wyczerpanego kamienia. Nowe panele składa się
-z `kr/ui/panel_kit.hpp`, a nową pracę na klatkę dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
+[ADR-0019](decisions/0019-economy-g3.md) są gotowe, implementacja trwa według kolejki poniżej. Młyn, piekarnia,
+rzeźnia, garbarnia, huta żelaza i złota oraz cztery domy broni i zbroi pracują; te ostatnie robią to, co gracz
+zamówi w panelu domu. Do sprawdzenia w grze: domy z robotnikiem z misji (szkoła dopiero w G4) i towarami
+z magazynu, przyciski −/+ zamówień (lewy ±1, prawy ±10, Shift ×100). Z #3 został blok „Costs” w panelu (11 wierszy
+w kuźni broni przy limicie 10, tekst „Costs” do znalezienia w bibliotece tekstów). Przed każdym plasterkiem `sim`
+idzie tani plasterek mapujący. Przed #8 trzeba potwierdzić, czy Remake losuje wiek pól z misji przy wczytaniu, a
+przed #11 jedno pytanie do researchera o kroki rybaka w domu i jego powrót po nieudanym połowie. Po #6 właściciel
+porównuje w grze wygląd terenu wokół wyczerpanego kamienia. Nowe panele składa się z `kr/ui/panel_kit.hpp`, a nową
+pracę na klatkę dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
 
 | # | Cel | Pliki / obszar | Szac. linii | |
 |---|---|---|---|---|
-| 1 | Reguła czasu kroków, grupy i ułamkowe powtórzenia, plany młyna, piekarni, rzeźni, garbarni, huty żelaza i złota: domy pracują i produkują | `data` work_plans, `sim` cykl pracy, `work_plans.json` | 250 | · |
-| 2 | Stan zamówień, komenda `SetWareOrder` z kodekiem i zapisem, wiersze zamówień w panelu domu | `sim` dom i komendy, `ui` panel domu | 220 | · |
-| 3 | Receptury per towar, `PickOrder`, limit sumy wyjść, `WareOrderCompleted`, plany czterech warsztatów, blok „Costs” | `data` work_plans, `sim` cykl pracy, `ui` panel domu | 280 | · |
+| 1 | Reguła czasu kroków, grupy i ułamkowe powtórzenia, plany młyna, piekarni, rzeźni, garbarni, huty żelaza i złota: domy pracują i produkują | `data` work_plans, `sim` cykl pracy, `work_plans.json` | 250 | ✓ |
+| 2 | Stan zamówień, komenda `SetWareOrder` z kodekiem i zapisem, wiersze zamówień w panelu domu | `sim` dom i komendy, `ui` panel domu | 220 | ✓ |
+| 3 | Receptury per towar, `PickOrder`, limit sumy wyjść, `WareOrderCompleted`, plany czterech warsztatów, blok „Costs” | `data` work_plans, `sim` cykl pracy, `ui` panel domu | 280 | ▶ |
 | 4 | Bajt złoża zamiast `m_ores`: import, tabela wyglądu z wariantami w renderze, położenie kopalni | `sim` teren, import mapy, render terenu | 280 | · |
 | 5 | Ogólne rodzaje celów, obszar szukania po ścieżce, kamieniarz i kopanie kamienia z wyrównaniem | `sim` praca w terenie, teren | 300 | · |
 | 6 | Wyczerpany kamień: czysty grunt, wygląd i przejścia kafli ze złożem, koszt przeliczenia przejść | `sim` teren, render terenu | 200 | · |
@@ -55,7 +58,7 @@ Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-invent
 
 Ostatni przegląd kodu: `c45fb84`. Część poprawek z niego jest wciąż otwarta
 ([sesja 45](sessions/2026-10-27-combat-review.md)), a termin następnej sesji przeglądowej, `c45fb84..main` (około
-16 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
+16,6 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
 i logistyki G1.
 
 ## Dalej
