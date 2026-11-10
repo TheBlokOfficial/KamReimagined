@@ -556,6 +556,7 @@ namespace kr::game {
                         m_ui->panel().showSpeed(m_speed, m_session.world().tickCount(), nowNs);
                     }
                     m_input.onEvents(m_session.world(), m_session.frameEvents());
+                    m_input.afterTicks(m_session, m_ui ? &m_ui->panel() : nullptr);
                     m_input.validateSelection(m_session.world());
                     m_input.march().syncCursor(m_window, m_ui.has_value());
                     m_window.setCursorConfined(cursorConfinement());

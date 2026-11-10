@@ -73,6 +73,10 @@ namespace kr::game {
         // to where it died (docs/design/combat.md E16), the first of them on a tie.
         void onEvents(const sim::World& world, std::span<const sim::WorldEvent> events);
 
+        // After the frame's ticks: a placed house plan exists now, so the build mode goes from House to Road
+        // (M5) and the panel shows it in the same frame.
+        void afterTicks(const GameSession& session, PanelUi* panel);
+
         // Selects `selection` as a click would; for a selection that does not come from the map.
         void select(const GroupSelection& selection) noexcept {
             m_selection = selection;

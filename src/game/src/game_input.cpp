@@ -101,6 +101,19 @@ namespace kr::game {
         }
     }
 
+    void GameInput::afterTicks(const GameSession& session, PanelUi* panel) {
+        // The placed plan appears at the next tick; the house cursor stays until then. The switch runs right
+        // after the ticks so the frame that first shows the plan already draws the road cursor and button.
+        if (!m_buildOpen || !m_roadSwitchTick || session.world().tickCount() <= *m_roadSwitchTick) {
+            return;
+        }
+        m_roadSwitchTick.reset();
+        m_buildMode = ui::BuildMode::Road; // M5
+        if (panel != nullptr) {
+            showBuild(*panel, session);
+        }
+    }
+
     bool GameInput::updateUi(const platform::Input& input, float seconds, PanelUi* panel,
                              GameSession& session) {
         if (panel == nullptr) {
@@ -369,11 +382,6 @@ namespace kr::game {
         validateSelection(session.world());
         // A build mode takes the left click before selection (M1) and places plans with it.
         if (m_buildOpen) {
-            // The placed plan appears at the next tick; the house cursor stays until then.
-            if (m_roadSwitchTick && session.world().tickCount() > *m_roadSwitchTick) {
-                m_roadSwitchTick.reset();
-                m_buildMode = ui::BuildMode::Road; // M5
-            }
             updateBuildClick(input, mouseCaptured, session);
         } else if (!mouseCaptured) {
             updateSelection(input, map, session);
