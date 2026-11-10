@@ -446,4 +446,42 @@ namespace kr::render {
         }
     }
 
+    std::vector<FieldGround> fieldGrounds(std::span<const sim::FieldEntry> fields,
+                                          const data::FieldStages& stages) {
+        std::vector<FieldGround> grounds;
+        grounds.reserve(fields.size());
+        for (const sim::FieldEntry& field : fields) {
+            const std::vector<data::FieldStage>& table =
+                field.kind == sim::FieldKind::Corn ? stages.corn : stages.wine;
+            if (field.stage < table.size()) {
+                grounds.push_back({.tile = field.tile, .baseTile = table[field.stage].tile});
+            }
+        }
+        return grounds;
+    }
+
+    void applyFieldGrounds(const sim::TerrainView& view, std::span<const FieldGround> fields, TileRect rect,
+                           std::span<data::TileLook> out) noexcept {
+        assert(out.size() == static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height));
+        const std::int32_t x0 = std::max(rect.x0, 0);
+        const std::int32_t y0 = std::max(rect.y0, 0);
+        const std::int32_t x1 = std::min(rect.x1, view.width);
+        const std::int32_t y1 = std::min(rect.y1, view.height);
+        if (x0 >= x1 || y0 >= y1) {
+            return;
+        }
+        const auto first = static_cast<std::uint32_t>(tileIndex(view, x0, y0));
+        const auto last = static_cast<std::uint32_t>(tileIndex(view, x1 - 1, y1 - 1));
+        for (auto it = std::ranges::lower_bound(fields, first, {}, &FieldGround::tile);
+             it != fields.end() && it->tile <= last; ++it) {
+            const auto x = static_cast<std::int32_t>(it->tile % static_cast<std::uint32_t>(view.width));
+            if (x >= x0 && x < x1) {
+                data::TileLook& look = out[it->tile];
+                look.baseTile = it->baseTile;
+                look.rotation = 0;
+                look.layers = {};
+            }
+        }
+    }
+
 }

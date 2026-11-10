@@ -96,6 +96,10 @@ namespace kr::render {
         // file's look (tileLook()); one that does not fit the view is ignored.
         void setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed, SavedTerrainLook saved = {});
 
+        // The fields' grounds (fieldGrounds()), drawn over the tiles' looks from the next setTerrain or the
+        // next update whose dirty rectangle covers them (TerrainDirtyMask::Field).
+        void setFieldGrounds(std::vector<FieldGround> grounds);
+
         // Uploads only what `dirty` covers (a size change falls back to setTerrain with the current seed and
         // drops the saved look).
         void update(const sim::TerrainView& view, const sim::TerrainDirty& dirty);

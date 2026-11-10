@@ -175,8 +175,9 @@ namespace kr::render {
         std::int32_t height = 0;
         std::uint64_t mapSeed = 0;
         SavedTerrainLook saved;
-        std::vector<data::TileLook> looks;  // effective look of every tile
-        std::vector<PackedTileLook> packed; // looks as uploaded, so dirty rectangles can be re-uploaded
+        std::vector<FieldGround> fieldGrounds; // by ascending tile, applied over the tiles' looks
+        std::vector<data::TileLook> looks;     // effective look of every tile
+        std::vector<PackedTileLook> packed;    // looks as uploaded, so dirty rectangles can be re-uploaded
         std::array<std::uint16_t, kOverlayEntryCount> overlayTexels{}; // overlayTexels()
         std::vector<std::uint16_t> overlayPacked;                      // per tile, as uploaded
 
@@ -254,6 +255,7 @@ namespace kr::render {
                 return;
             }
             computeTileLooks(view, style, saved, mapSeed, clipped, looks);
+            applyFieldGrounds(view, fieldGrounds, clipped, looks);
             for (std::int32_t y = clipped.y0; y < clipped.y1; ++y) {
                 for (std::int32_t x = clipped.x0; x < clipped.x1; ++x) {
                     const std::size_t index =
@@ -385,6 +387,10 @@ namespace kr::render {
         impl.refreshAppearance(view, {0, 0, view.width, view.height});
     }
 
+    void TerrainRenderer::setFieldGrounds(std::vector<FieldGround> grounds) {
+        m_impl->fieldGrounds = std::move(grounds);
+    }
+
     void TerrainRenderer::update(const sim::TerrainView& view, const sim::TerrainDirty& dirty) {
         Impl& impl = *m_impl;
         if (view.width != impl.width || view.height != impl.height) {
@@ -400,7 +406,8 @@ namespace kr::render {
             impl.uploadHeights(view, dirty.rect);
         }
         // A vertex is a corner of the 4 tiles around it: tiles [x0 - 1, x1) x [y0 - 1, y1).
-        if (hasAny(dirty.mask, sim::TerrainDirtyMask::Kind)) {
+        // A field's ground replaces its tile's whole look, so a field change needs the tile's look again.
+        if (hasAny(dirty.mask, sim::TerrainDirtyMask::Kind | sim::TerrainDirtyMask::Field)) {
             impl.refreshAppearance(view,
                                    {dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
         } else if (hasAny(dirty.mask, sim::TerrainDirtyMask::Overlay)) {

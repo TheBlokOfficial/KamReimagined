@@ -1005,6 +1005,10 @@ namespace kr::sim {
         } else {
             m_fields.insert(found, entry);
         }
+        // The renderer draws a field's ground from the registry; the tile's top-left corner covers the tile.
+        const auto width = static_cast<std::uint32_t>(m_terrain.width());
+        m_tickDirty.include(static_cast<std::int32_t>(entry.tile % width),
+                            static_cast<std::int32_t>(entry.tile / width), TerrainDirtyMask::Field);
     }
 
     bool World::assignWorker(EntityId<Unit> unitId, EntityId<House> houseId) {
