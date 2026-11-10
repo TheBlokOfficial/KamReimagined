@@ -1,4 +1,4 @@
-# 2026-11-10: session 78, G2 in-game fixes, round 2 (G2-27 to G2-31)
+# 2026-11-10: session 78, G2 in-game fixes, round 2 (G2-27 to G2-32)
 
 ## Scope
 
@@ -23,7 +23,13 @@ session: the storehouse page, the endless road and vineyard work, and corn field
   the field registry and the stage tables, with rotation 0 and no layers. `GameSession` passes it in, and
   `TerrainDirtyMask::Field` is set by `setField`, by the house dig and by a road over a field. The sim still stores no
   tile ids. No field growth exists yet.
-- `main` builds without warnings, and the quick suite passes 973/973.
+- **G2-32, occupancy assert** (`fix/sim-occupancy-divergence`): the debug game aborted on every map within about 50 ticks
+  ("occupancy grid diverged from the units"). `World::leaveHouse` called `startStep`, which cleared the entrance in the
+  grid even when a unit stepping in held it. The entrance's holder is now restored, so the two units pass in the
+  doorway as in Remake's WalkOut. A regression test is in `world_save_test.cpp`, and TSK20 (owner's seed), TSK01,
+  TSK10, TPR05 and TPR12 run 5000 ticks clean. Remake's `IsExchanging` visual offset for this pass is not set (visual
+  only).
+- `main` builds without warnings, and the quick suite passes 974/974.
 
 ## Decisions
 
@@ -31,7 +37,7 @@ session: the storehouse page, the endless road and vineyard work, and corn field
   inert in Remake, so ours stay inert. Thought bubbles are G4. The barracks ware grid is not wanted now (backlog).
 - The field look is derived in the renderer (option A) rather than stored as tile ids in the sim.
 
-## Open (next session, G2-32)
+## Open (next session, G2-33)
 
 1. **Slow stone delivery on TSK20.** The owner sees road builders waiting endlessly beside idle serfs. A headless
    harness on TSK20 (hand 0, store at 45,147 with 3999 stone, 6 free serfs, 3 road plans 1–3 tiles from the door,
@@ -43,9 +49,7 @@ session: the storehouse page, the endless road and vineyard work, and corn field
 
    Check Remake on the first two. The scratch harness (`loadMapFile` + `buildWorld`, plans via `World::enqueue`) was
    in the session scratchpad and may be gone, so rebuild it if needed.
-2. **Debug assert on TSK20.** With no plans placed, a debug build aborts within 250 ticks at `world.cpp:1494`
-   ("occupancy grid diverged from the units"). This may also be what freezes serfs in game.
-3. **Release build fails under -Werror.** In `walk_connect.cpp:34`, `tiles` is unused with NDEBUG. Under -O2 there is
+2. **Release build fails under -Werror.** In `walk_connect.cpp:34`, `tiles` is unused with NDEBUG. Under -O2 there is
    an array-bounds warning from `TerrainStyle::layeredLook`.
 
 Then the owner checks the game again, and G2 closes.

@@ -42,8 +42,8 @@ kratownicy. Druga ocena w grze dała sesję 78 (G2-27 do G2-32,
 i komórki magazynu wyglądają jak w Remake. Mapy kampanii dostają towary startowe z `ADD_WARE_TO_LAST`. Robotnik
 czekający na kamień lub drewno stoi nieruchomo (dymki myśli przyjdą w G4), a gotowe pole zmienia kafel na zaoraną
 ziemię. Blokady towarów w magazynie i koszarach zostają na G5. Otwarte: na TSK20 tragarze donoszą kamień robotnikowi
-dopiero po 150–200 s mimo wolnych rąk, wersja debug przerywa TSK20 assertem siatki zajętości, a wersja release się
-nie buduje. Następna sesja naprawia te trzy rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
+dopiero po 150–200 s mimo wolnych rąk, a wersja release się nie buduje. Assert siatki zajętości, który wywalał grę
+na każdej mapie, jest już naprawiony. Następna sesja naprawia te dwie rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
@@ -99,7 +99,8 @@ nie buduje. Następna sesja naprawia te trzy rzeczy, potem właściciel znów oc
 | G2-29 | Import misji: `ADD_WARE_TO_LAST` do magazynu, test TSK01 i TSK20 | game, tests | ~90 | ✓ |
 | G2-30 | Czekanie robotnika drogi i winnicy na stałej klatce Work1 | sim | ~20 | ✓ |
 | G2-31 | Kafel gotowego pola z rejestru pól (bit `Field` w brudnym prostokącie) | sim, render, game | ~110 | ✓ |
-| G2-32 | Wolne donoszenie kamienia na TSK20, assert siatki zajętości, build release | sim, render | ? | ▶ |
+| G2-32 | Assert siatki zajętości: wyjście z domu nie zwalnia wejścia zajętego przez wchodzącego | sim, tests | ~40 | ✓ |
+| G2-33 | Wolne donoszenie kamienia na TSK20, build release | sim, render | ? | ▶ |
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
