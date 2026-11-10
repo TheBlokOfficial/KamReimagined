@@ -115,6 +115,8 @@ resets `animStep` between its animated phases, so Work1 and Work2 start on the p
 
 ## Infrastructure and cleanup
 
+- Scenarios #11 and #13–#20 from the [scenario list](design/scenario-tests.md#lista-scenariuszy); #1–#10 and #12
+  exist ([ADR-0017](decisions/0017-scenario-expectations.md)).
 - Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.
 - Unify the markers and reference lines in [research/kam-remake](research/kam-remake/README.md).
 - Items deferred in the Consequences of ADRs [0007](decisions/0007-houses.md), [0008](decisions/0008-units.md),
