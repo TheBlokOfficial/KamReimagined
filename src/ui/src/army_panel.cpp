@@ -1,8 +1,8 @@
 #include <kr/ui/army_panel.hpp>
+#include <kr/ui/panel_kit.hpp>
 
 #include <algorithm>
 #include <string>
-#include <string_view>
 
 namespace kr::ui {
 
@@ -19,29 +19,13 @@ namespace kr::ui {
         constexpr Box kStackBox{62, kArmyPanelY + 92, 56, 40};
         constexpr Box kCountBox{62, kArmyPanelY + 106, 56, 20};
 
-        constexpr std::uint32_t kConditionText = 157;       // TX_UNIT_CONDITION
-        constexpr std::uint32_t kPlayerFlagHintText = 1113; // TX_PLAYER_FLAG_HINT, "Owner: %s"
+        constexpr std::uint32_t kConditionText = 157; // TX_UNIT_CONDITION
         constexpr std::int32_t kStackSprite = 43;
         constexpr std::int32_t kStackHighlightedSprite = 50;
 
         bool isRightButton(platform::MouseButton button, const platform::Modifiers& modifiers) noexcept {
             return button == platform::MouseButton::Right ||
                    (button == platform::MouseButton::Left && modifiers.alt);
-        }
-
-        // A text that names its key itself (split's "Separate troop (%s) ... (Ctrl + %s)") gets the key in
-        // place of every %s; any other gets the ` ('<key>')` suffix.
-        std::string hintWithKey(std::string text, char key) {
-            constexpr std::string_view kSlot = "%s";
-            bool named = false;
-            for (std::size_t at = text.find(kSlot); at != std::string::npos; at = text.find(kSlot, at + 1)) {
-                text.replace(at, kSlot.size(), 1, key);
-                named = true;
-            }
-            if (!named) {
-                text += std::string(" ('") + key + "')";
-            }
-            return text;
         }
 
     }
@@ -95,15 +79,12 @@ namespace kr::ui {
     }
 
     ArmyPanel::ArmyPanel(UiTree& tree, const data::LocalizedTexts& texts) {
-        m_page = tree.addPanel({0, 0, kArmyPageWidth, kArmyPanelY + 172});
-        tree.control(m_page).visible = false;
+        m_page = addPage(tree, {0, 0, kArmyPageWidth, kArmyPanelY + 172});
         m_flag = tree.addImage(kFlagBox, render::kNoUiSprite, m_page);
-        m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page);
-        tree.control(m_name).align = TextAlign::Center;
+        m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
         m_scroll = tree.addImage(kScrollBox, render::kNoUiSprite, m_page);
-        const ControlId conditionLabel =
-            tree.addLabel(kConditionLabelBox, texts.text(kConditionText), FontId::Grey, m_page);
-        tree.control(conditionLabel).align = TextAlign::Center;
+        tree.addLabel(kConditionLabelBox, texts.text(kConditionText), FontId::Grey, m_page,
+                      TextAlign::Center);
         m_bar = tree.addPercentBar(kConditionBarBox, m_page);
         m_activity = tree.addLabel(kActivityBox, {}, FontId::Grey, m_page);
         tree.control(m_activity).wrap = true;
@@ -114,30 +95,23 @@ namespace kr::ui {
         }
         m_stack =
             tree.addImageStack(kStackBox, tree.gui(kStackSprite), tree.gui(kStackHighlightedSprite), m_page);
-        m_count = tree.addLabel(kCountBox, {}, FontId::Outline, m_page);
-        tree.control(m_count).align = TextAlign::Center;
+        m_count = tree.addLabel(kCountBox, {}, FontId::Outline, m_page, TextAlign::Center);
     }
 
     void ArmyPanel::place(UiTree& tree, int x, int y) const {
-        Box& box = tree.control(m_page).box;
-        box.x = x;
-        box.y = y;
+        placePage(tree, m_page, x, y);
     }
 
     void ArmyPanel::apply(UiTree& tree, const data::LocalizedTexts& texts, const GroupPanelModel* model,
                           int flagFrame) const {
-        tree.control(m_page).visible = model != nullptr;
-        if (model == nullptr) {
+        if (!showPage(tree, m_page, model != nullptr)) {
             return;
         }
         Control& flag = tree.control(m_flag);
         flag.sprite = tree.assets().atlas.flag(flagFrame);
         flag.teamColor = model->teamColor;
         flag.interactive = true; // the hint needs the pointer
-        flag.hint = texts.text(kPlayerFlagHintText);
-        if (const std::size_t at = flag.hint.find("%s"); at != std::string::npos) {
-            flag.hint.replace(at, 2, model->ownerName);
-        }
+        flag.hint = ownerHint(texts, model->ownerName);
 
         const std::string name = texts.text(model->unitNameText);
         Control& nameLabel = tree.control(m_name);

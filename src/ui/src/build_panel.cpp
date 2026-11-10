@@ -1,8 +1,8 @@
 #include <kr/ui/build_panel.hpp>
+#include <kr/ui/panel_kit.hpp>
 
 #include <algorithm>
 #include <string>
-#include <string_view>
 
 namespace kr::ui {
 
@@ -19,8 +19,7 @@ namespace kr::ui {
         constexpr int kButtonSize = 33;
         constexpr int kButtonStep = 37;
         constexpr int kModeTop = 80;
-        constexpr int kGridTop = 120;
-        constexpr int kGridColumns = 5;
+        constexpr GridSpec kHouseGrid{0, 120, kButtonStep, kButtonStep, kButtonSize, kButtonSize, 5};
 
         constexpr std::int32_t kWoodSprite = 353;
         constexpr std::int32_t kStoneSprite = 352;
@@ -45,21 +44,6 @@ namespace kr::ui {
                                                   {BuildMode::Wine, 74, 336, 133, 134, 'E', 1, 0},
                                                   {BuildMode::Erase, 148, 340, 127, 128, 'R', 0, 0}}};
 
-        // Same format as the army panel's key hints: a text with %s gets the key there, any other gets
-        // the ` ('<key>')` suffix.
-        std::string hintWithKey(std::string text, char key) {
-            constexpr std::string_view kSlot = "%s";
-            bool named = false;
-            for (std::size_t at = text.find(kSlot); at != std::string::npos; at = text.find(kSlot, at + 1)) {
-                text.replace(at, kSlot.size(), 1, key);
-                named = true;
-            }
-            if (!named) {
-                text += std::string(" ('") + key + "')";
-            }
-            return text;
-        }
-
         std::string costText(int amount) {
             return amount > 0 ? std::to_string(amount) : "-";
         }
@@ -72,21 +56,13 @@ namespace kr::ui {
     }
 
     BuildPanel::BuildPanel(UiTree& tree) {
-        m_page = tree.addPanel(kPageBox);
-        tree.control(m_page).visible = false;
-        m_title = tree.addLabel(kTitleBox, {}, FontId::Outline, m_page);
-        tree.control(m_title).align = TextAlign::Center;
-        // No anchors: the sprite keeps its native size, centred in its box.
-        const auto addIcon = [&tree, this](Box box) {
-            const ControlId icon = tree.addImage(box, render::kNoUiSprite, m_page);
-            tree.control(icon).anchors = {false, false, false, false};
-            return icon;
-        };
-        m_selected = addIcon(kSelectedBox);
-        m_woodIcon = addIcon(kWoodIconBox);
+        m_page = addPage(tree, kPageBox);
+        m_title = tree.addLabel(kTitleBox, {}, FontId::Outline, m_page, TextAlign::Center);
+        m_selected = addIcon(tree, kSelectedBox, m_page);
+        m_woodIcon = addIcon(tree, kWoodIconBox, m_page);
         tree.control(m_woodIcon).sprite = tree.gui(kWoodSprite);
         m_woodCount = tree.addLabel(kWoodCountBox, {}, FontId::Outline, m_page);
-        m_stoneIcon = addIcon(kStoneIconBox);
+        m_stoneIcon = addIcon(tree, kStoneIconBox, m_page);
         tree.control(m_stoneIcon).sprite = tree.gui(kStoneSprite);
         m_stoneCount = tree.addLabel(kStoneCountBox, {}, FontId::Outline, m_page);
         for (std::size_t i = 0; i < kModes.size(); ++i) {
@@ -94,25 +70,18 @@ namespace kr::ui {
                                                   tree.gui(kModes[i].sprite), m_page);
         }
         for (std::size_t i = 0; i < m_houseButtons.size(); ++i) {
-            const int column = static_cast<int>(i) % kGridColumns;
-            const int row = static_cast<int>(i) / kGridColumns;
-            m_houseButtons[i] = tree.addFlatButton(
-                {column * kButtonStep, kGridTop + row * kButtonStep, kButtonSize, kButtonSize},
-                render::kNoUiSprite, m_page);
+            m_houseButtons[i] = tree.addFlatButton(gridBox(kHouseGrid, i), render::kNoUiSprite, m_page);
             tree.control(m_houseButtons[i]).visible = false;
         }
     }
 
     void BuildPanel::place(UiTree& tree, int x, int y) const {
-        Box& box = tree.control(m_page).box;
-        box.x = x;
-        box.y = y;
+        placePage(tree, m_page, x, y);
     }
 
     void BuildPanel::apply(UiTree& tree, const data::LocalizedTexts& texts,
                            const BuildPanelModel* model) const {
-        tree.control(m_page).visible = model != nullptr;
-        if (model == nullptr) {
+        if (!showPage(tree, m_page, model != nullptr)) {
             return;
         }
         std::string title;

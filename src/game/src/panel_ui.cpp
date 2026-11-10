@@ -24,11 +24,9 @@ namespace kr::game {
         m_speedClock = m_tree.addImage({kSpeedClockX, kSpeedClockY, kSpeedClockWidth, kSpeedClockHeight},
                                        m_tree.gui(kSpeedClockFirstSprite));
         const auto addCentered = [this](std::int32_t y, ui::FontId font) {
-            const ui::ControlId label = m_tree.addLabel(
-                {kSpeedLabelCenterX - kSpeedLabelWidth / 2, y, kSpeedLabelWidth, kSpeedLabelHeight}, {},
-                font);
-            m_tree.control(label).align = ui::TextAlign::Center;
-            return label;
+            return m_tree.addLabel(
+                {kSpeedLabelCenterX - kSpeedLabelWidth / 2, y, kSpeedLabelWidth, kSpeedLabelHeight}, {}, font,
+                ui::kNoControl, ui::TextAlign::Center);
         };
         m_speedLabel = addCentered(kSpeedLabelY, ui::FontId::Metal);
         m_timeLabel = addCentered(kGameTimeLabelY, ui::FontId::Outline);

@@ -38,6 +38,7 @@ namespace kr::ui {
     // The fonts a control can name; `game` and `mini` are tinted by the text colour, the rest multiplied
     // (ADR-0010 point 7).
     enum class FontId : std::uint8_t { Outline, Grey, Metal, Game, Mini, Count };
+    inline constexpr std::size_t kFontCount = static_cast<std::size_t>(FontId::Count);
 
     struct UiFont {
         const data::FntxFont* font = nullptr; // must outlive the tree
@@ -55,7 +56,7 @@ namespace kr::ui {
     struct UiAssets {
         render::UiAtlasMap atlas{0};
         std::vector<SpriteSize> spriteSizes; // by atlas slot
-        std::array<UiFont, static_cast<std::size_t>(FontId::Count)> fonts{};
+        std::array<UiFont, kFontCount> fonts{};
 
         [[nodiscard]] SpriteSize spriteSize(render::UiSpriteId sprite) const noexcept {
             return sprite < spriteSizes.size() ? spriteSizes[sprite] : SpriteSize{};
@@ -162,7 +163,8 @@ namespace kr::ui {
         ControlId addButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
         ControlId addFlatButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
         ControlId addBevel(Box box, ControlId parent = kNoControl);
-        ControlId addLabel(Box box, std::string text, FontId font, ControlId parent = kNoControl);
+        ControlId addLabel(Box box, std::string text, FontId font, ControlId parent = kNoControl,
+                           TextAlign align = TextAlign::Left);
         ControlId addPercentBar(Box box, ControlId parent = kNoControl);
         ControlId addImageStack(Box box, render::UiSpriteId sprite, render::UiSpriteId highlighted,
                                 ControlId parent = kNoControl);

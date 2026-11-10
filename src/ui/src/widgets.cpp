@@ -175,10 +175,11 @@ namespace kr::ui {
         return add(ControlKind::Bevel, box, parent);
     }
 
-    ControlId UiTree::addLabel(Box box, std::string text, FontId font, ControlId parent) {
+    ControlId UiTree::addLabel(Box box, std::string text, FontId font, ControlId parent, TextAlign align) {
         const ControlId id = add(ControlKind::Label, box, parent);
         m_controls[id].text = std::move(text);
         m_controls[id].font = font;
+        m_controls[id].align = align;
         return id;
     }
 

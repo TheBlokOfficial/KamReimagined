@@ -29,14 +29,11 @@ namespace kr::game {
     // The game side of the in-game UI: the files it reads, the renderer, the side panel's widget tree and the
     // system cursors (ADR-0010 points 4, 6, 7, 11 and 12).
 
-    // Fonts of the UI (gui-fonts.md 2): outline, grey, metal, game and mini .fntx files.
-    enum class UiFont : std::uint8_t { Outline, Grey, Metal, Game, Mini, Count };
-    inline constexpr std::size_t kUiFontCount = static_cast<std::size_t>(UiFont::Count);
-
-    using UiFonts = std::array<data::FntxFont, kUiFontCount>;
+    // Fonts of the UI (gui-fonts.md 2): outline, grey, metal, game and mini .fntx files, by ui::FontId.
+    using UiFonts = std::array<data::FntxFont, ui::kFontCount>;
 
     // What the UI reads from the KaM Remake installation. Without any of the files the game runs without UI.
-    struct UiAssets {
+    struct UiFiles {
         std::vector<data::RxxSprite> gui; // GUI.rxx
         UiFonts fonts;
         data::LocalizedTexts texts;
@@ -47,14 +44,14 @@ namespace kr::game {
 
     // GUI.rxx, locales.txt, text.<language>.libx and the five fonts (all atlases only for a locale that
     // needsFullFonts). Warns on stderr and returns nullopt when a file is missing or broken.
-    [[nodiscard]] std::optional<UiAssets> loadUiAssets(const std::filesystem::path& kamDir,
-                                                       std::string_view language);
+    [[nodiscard]] std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
+                                                      std::string_view language);
 
     class GameUi {
     public:
         // Needs the GL context. `houses` is Houses_a.rxx, for the flags of the UI atlas (may be empty).
         // Warns and returns nullopt when the renderer cannot be built.
-        [[nodiscard]] static std::optional<GameUi> create(UiAssets assets,
+        [[nodiscard]] static std::optional<GameUi> create(UiFiles assets,
                                                           std::span<const data::RxxSprite> houses);
 
         // Draws the UI over the whole framebuffer after the world; sets its own viewport. `march` is the
@@ -66,18 +63,11 @@ namespace kr::game {
         // Shows `kind` as the window's cursor. The set is built on the first call.
         void showCursor(platform::Window& window, CursorKind kind);
 
-        [[nodiscard]] const data::FntxFont& font(UiFont font) const noexcept {
-            return (*m_fonts)[static_cast<std::size_t>(font)];
-        }
-        // Page id of the font's first atlas in UiDrawList glyphs.
-        [[nodiscard]] std::uint32_t fontFirstPage(UiFont font) const noexcept {
-            return m_fontFirstPage[static_cast<std::size_t>(font)];
-        }
         [[nodiscard]] const data::LocalizedTexts& texts() const noexcept { return m_panel.texts(); }
         [[nodiscard]] const render::UiAtlasMap& atlas() const noexcept { return m_renderer.atlas(); }
 
     private:
-        GameUi(render::UiRenderer renderer, UiAssets assets, std::span<const data::RxxSprite> houses);
+        GameUi(render::UiRenderer renderer, UiFiles assets, std::span<const data::RxxSprite> houses);
 
         void buildCursors(platform::Window& window);
 
@@ -85,7 +75,6 @@ namespace kr::game {
         render::UiDrawList m_list; // reused every frame
         // On the heap: the widget tree points at the fonts, and GameUi is moved after it is built.
         std::unique_ptr<UiFonts> m_fonts;
-        std::array<std::uint32_t, kUiFontCount> m_fontFirstPage{};
         PanelUi m_panel; // holds the texts
         // The sprites of the cursors, kept until the window exists to build them on the first showCursor.
         std::array<data::RxxSprite, kCursorKindCount> m_cursorSprites;
