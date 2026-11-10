@@ -13,7 +13,7 @@ Układ houses.dat i kolejność typów: [sprites-houses.md](sprites-houses.md) �
 | `SET_HOUSE_DELIVERY_MODE` | `0..2` | tryb dostaw (tylko dla domów, które go dopuszczają) | Standard.pas:377-391 |
 | `SET_HOUSE_REPAIR_MODE` | – | włącza naprawę | Standard.pas:393-398 |
 | `SET_HOUSE_CLOSED_FOR_WORKER` | – | zamyka dom dla robotnika | Standard.pas:400-406 |
-| `ADD_WARE_TO_LAST`, `UNIT_ADD_TO_LAST` | – | towary i rekruci do ostatniego domu (poza zakresem) | Standard.pas:431, 532 |
+| `ADD_WARE_TO_LAST`, `UNIT_ADD_TO_LAST` | – | `ADD_WARE_TO_LAST typ ilość`: towar do ostatniego domu (ilość jak w `ADD_WARE`: -1 i nadmiar = 65535); dom przyjmuje go do wejścia lub wyjścia (`WareAddToEitherFromScript`), magazyn dowolny towar, koszary tylko uzbrojenie, inny dom tylko towar ze swoich slotów, reszta daje błąd; u nas tylko magazyn (reszta pominięta). `UNIT_ADD_TO_LAST`: rekrut do koszar, poza zakresem | Standard.pas:431-437 (`UNIT_ADD_TO_LAST`), 532-548, Houses.pas:1777-1818 |
 
 - **[O]** `SET_CURR_PLAYER` ustawia właściciela i zeruje „ostatni dom" (Standard.pas:236-245). Dla gracza wyłączonego komenda `SET_HOUSE` jest ignorowana po cichu (:360).
 - **[O]** Współrzędne to **pozycja domu** (`fPosition`), nie wejście: `AddHouse(..., RelativeEntrance=False)` (Standard.pas:363-364, HouseCollection.pas:134-140). Wejście: `Entrance = (Position.X + EntranceOffsetX, Position.Y)` (Houses.pas:405-406).
