@@ -84,7 +84,10 @@ namespace kr::render {
     // bearer, which whole pixels would turn into a tie (ADR-0008 pkt 5).
     inline constexpr std::int32_t kSortKeyScale = 5;
 
-    // One sprite to draw. The layout is the GPU buffer's (std430 ivec4).
+    // SpriteInstance::reveal of a sprite drawn whole (kBuildStepOne of house_build_steps.hpp).
+    inline constexpr std::uint32_t kRevealFull = 65535;
+
+    // One sprite to draw. The layout is the GPU buffer's (std430, two ivec4).
     struct SpriteInstance {
         // Top-left corner in sprite pixels from map vertex (0, 0) at height 0, y down; the terrain lift is
         // already subtracted from y.
@@ -94,10 +97,17 @@ namespace kr::render {
         std::uint32_t sprite = 0;
         // Draw order (smaller first) in kSortKeyScale units per sprite pixel; map objects use their foot y.
         std::int32_t sortKey = 0;
+        // Below kRevealFull the sprite shows only the pixels whose body mask exceeds 1 - reveal / kRevealFull
+        // (a house under construction); the mask is then no team colour. kRevealFull: drawn as it is.
+        std::uint32_t reveal = kRevealFull;
+        // Pads the second ivec4.
+        std::uint32_t reserved0 = 0;
+        std::uint32_t reserved1 = 0;
+        std::uint32_t reserved2 = 0;
 
         friend bool operator==(const SpriteInstance&, const SpriteInstance&) = default;
     };
-    static_assert(sizeof(SpriteInstance) == 16, "SpriteInstance is uploaded as an ivec4");
+    static_assert(sizeof(SpriteInstance) == 32, "SpriteInstance is uploaded as two ivec4");
 
     // Where one sprite lies in the atlas.
     struct SpriteAtlasEntry {

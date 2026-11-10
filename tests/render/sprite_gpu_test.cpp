@@ -416,3 +416,35 @@ TEST_CASE("the units archive fits the atlas next to trees and houses", "[render]
     }
     CHECK(blue > 0);
 }
+
+TEST_CASE("a revealed sprite keeps only the pixels whose mask exceeds the unrevealed share",
+          "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+
+    kr::data::RxxSprite body = solidSprite(3, 1, 255, 255);
+    body.hasMask = true;
+    body.mask = {255, 128, 64};
+    const std::vector<kr::data::RxxSprite> sprites{body};
+    SpriteRenderer renderer = createSprites(sprites);
+    const std::vector<kr::data::Rgb8> colors{{0, 255, 0}};
+    renderer.setTeamColors(colors);
+
+    // reveal 40000 / 65535 = 0.61: pixels with mask / 255 > 0.39 show, so 255 and 128 do, 64 does not.
+    // The team colour is not painted through the mask in reveal mode; reveal 65535 draws as before.
+    const std::vector<SpriteInstance> instances{{10, 70, 0, 0, 40000},
+                                                {10, 80, kr::render::spriteWithTeam(0, 1), 0, 40000},
+                                                {10, 90, kr::render::spriteWithTeam(0, 1), 0, 65535}};
+    const TerrainCamera zoom1{5.0F, 5.0F, 40.0F}; // origin (0, -50)
+    const auto pixels = target.renderWith([&] { renderer.draw(instances, zoom1, kViewport); });
+    for (const int y : {20, 30}) {
+        INFO("row " << y);
+        CHECK(pixelAt(pixels, kViewport, 10, y).r == 255);
+        CHECK(pixelAt(pixels, kViewport, 11, y).r == 255);
+        CHECK(isMagenta(pixelAt(pixels, kViewport, 12, y)));
+        CHECK(pixelAt(pixels, kViewport, 10, y).g == 0);
+    }
+    CHECK(pixelAt(pixels, kViewport, 10, 40).g == 255); // whole sprite with team colour: mask 255 is all team
+    CHECK(!isMagenta(pixelAt(pixels, kViewport, 12, 40)));
+}

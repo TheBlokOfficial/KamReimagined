@@ -1,5 +1,6 @@
 #include <kr/game/projectile_sprites.hpp>
 #include <kr/game/unit_sprites.hpp>
+#include <kr/render/house_build_steps.hpp>
 #include <kr/render/map_object_layer.hpp>
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/sim/group.hpp>
@@ -391,14 +392,35 @@ namespace kr::game {
             const auto begin = static_cast<std::uint32_t>(out.houses.size());
             houses.take(owner, [&](std::uint32_t slot) {
                 const sim::House& house = *world.houses().get(world.houses().idAt(slot));
-                // Construction sites are not drawn yet: their rendering comes with G2-17/G2-18, like the
-                // plans'.
-                if (house.buildState == sim::BuildState::Done &&
-                    isVisible(filter, context.view, {house.x, house.y})) {
-                    const sim::HouseAnimation animation = sim::houseAnimation(world, house);
-                    out.houses.push_back({house.type, house.owner, house.x, house.y, animation.state,
-                                          animation.work, animation.step, house.wareIn, house.wareOut});
+                if (!isVisible(filter, context.view, {house.x, house.y})) {
+                    return;
                 }
+                if (house.buildState != sim::BuildState::Done) {
+                    // A site shows its build steps and delivered wares, no animation or ware stacks. The
+                    // cost is the economy table's, which is the type's own or its houses.dat record's.
+                    const auto& economy = world.houseEconomy();
+                    const data::HouseBuildCost cost =
+                        house.type < economy.size() ? economy[house.type].cost : data::HouseBuildCost{};
+                    const render::HouseBuildSteps steps = render::houseBuildSteps(
+                        static_cast<std::uint32_t>(std::max(house.progress, 0)), cost.wood, cost.stone);
+                    render::HouseDrawItem item;
+                    item.type = house.type;
+                    item.owner = house.owner;
+                    item.x = house.x;
+                    item.y = house.y;
+                    item.build = house.buildState;
+                    item.woodStep = static_cast<std::uint16_t>(steps.wood);
+                    item.stoneStep = static_cast<std::uint16_t>(steps.stone);
+                    item.woodSupply =
+                        static_cast<std::uint8_t>(std::min<std::uint16_t>(house.wareIn[0], 255));
+                    item.stoneSupply =
+                        static_cast<std::uint8_t>(std::min<std::uint16_t>(house.wareIn[1], 255));
+                    out.houses.push_back(item);
+                    return;
+                }
+                const sim::HouseAnimation animation = sim::houseAnimation(world, house);
+                out.houses.push_back({house.type, house.owner, house.x, house.y, animation.state,
+                                      animation.work, animation.step, house.wareIn, house.wareOut});
             });
             closeRun(out, WorldDrawBatch::Kind::Houses, begin);
         };

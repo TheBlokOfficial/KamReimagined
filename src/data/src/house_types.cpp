@@ -452,6 +452,16 @@ namespace kr::data {
         return {};
     }
 
+    HouseBuildCost houseBuildCost(const HouseTypeDefinition& type, const HouseDatFile& file) {
+        if (type.cost) {
+            return *type.cost;
+        }
+        if (type.scriptId < file.records.size() && file.records[type.scriptId]) {
+            return {file.records[type.scriptId]->woodCost, file.records[type.scriptId]->stoneCost};
+        }
+        return {};
+    }
+
     HouseMaxHealthResult houseMaxHealthTable(const HouseTypeTable& table, const HouseDatFile& file,
                                              std::uint16_t healthPerResource) {
         HouseMaxHealthResult result;

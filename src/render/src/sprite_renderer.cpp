@@ -19,7 +19,7 @@ namespace kr::render {
 
         // Vertices are pulled from gl_VertexID: six per instance, two triangles over the sprite's rectangle.
         constexpr const char* kSpriteVertex = R"glsl(
-layout(std430, binding = 0) readonly buffer Instances { ivec4 uInstances[]; }; // SpriteInstance
+layout(std430, binding = 0) readonly buffer Instances { ivec4 uInstances[]; }; // SpriteInstance, two ivec4 each
 // Per global slot: (x | y << 16, width | height << 16, page, 0), SpriteAtlasEntry.
 layout(std430, binding = 1) readonly buffer Entries { uvec4 uEntries[]; };
 
@@ -31,11 +31,13 @@ out vec2 vTexel;            // atlas texel coordinate
 flat out ivec4 vRect;       // atlas rectangle: x0, y0, x1 - 1, y1 - 1
 flat out int vPage;
 flat out int vTeam;         // 0: no team colour
+flat out int vReveal;       // 65535: drawn whole, below: revealed by the body mask
 
 const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
 
 void main() {
-    ivec4 instance = uInstances[gl_VertexID / 6];
+    ivec4 instance = uInstances[2 * (gl_VertexID / 6)];
+    vReveal = uInstances[2 * (gl_VertexID / 6) + 1].x;
     uint slot = uint(instance.z) & 0xFFFFFFu; // kSpriteSlotMask
     uvec4 entry = slot < uint(uEntries.length()) ? uEntries[slot] : uvec4(0u);
     ivec2 size = ivec2(entry.y & 0xFFFFu, entry.y >> 16);
@@ -64,6 +66,7 @@ in vec2 vTexel;
 flat in ivec4 vRect;
 flat in int vPage;
 flat in int vTeam;
+flat in int vReveal;
 
 out vec4 fragColour;
 
@@ -72,7 +75,13 @@ void main() {
     vec4 base = texelFetch(uAtlas, texel, 0);
     float mask = 0.0;
     vec3 team = vec3(0.0);
-    if (vTeam > 0 && vTeam <= uTeamCount) {
+    if (vReveal < 65535) {
+        // A house under construction: the pixel shows when mask / 255 > 1 - reveal / 65535, in integers.
+        int maskByte = int(texelFetch(uMasks, texel, 0).r * 255.0 + 0.5);
+        if (maskByte * 65535 <= (65535 - vReveal) * 255) {
+            discard;
+        }
+    } else if (vTeam > 0 && vTeam <= uTeamCount) {
         mask = texelFetch(uMasks, texel, 0).r;
         team = unpackUnorm4x8(uTeamColours[vTeam - 1]).rgb;
     }
