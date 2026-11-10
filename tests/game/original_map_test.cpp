@@ -743,3 +743,69 @@ TEST_CASE("loadMapFile starts TSK01 with the mission next to it", "[game][missio
     CHECK(note.find("no mission script") != std::string::npos);
     CHECK(roadTiles(withoutMission) < roadTiles(withMission));
 }
+
+TEST_CASE("TSK01's ADD_WARE_TO_LAST fills the first storehouse and leaves the barracks empty",
+          "[game][mission][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path defines = fs::path(kamDir) / "data" / "defines";
+    const auto elements = kr::data::readMapElements(defines / "mapelem.dat");
+    REQUIRE(elements.ok());
+    const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
+    REQUIRE(tiles.ok());
+    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                              houseTypes(),  {},          nullptr,     nullptr};
+    const fs::path mapPath = fs::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK01" / "TSK01.map";
+    std::string note;
+    const auto result = kr::game::loadMapFile(mapPath, transitions(), &rules, note);
+    REQUIRE(result.ok());
+
+    // TSK01.dat: !SET_HOUSE 11 63 70 (a storehouse) then !ADD_WARE_TO_LAST 1 500, 2 50, 7 750, 8 70, ...
+    const auto store = houseTypes().typeOfScriptId(11);
+    REQUIRE(store.has_value());
+    const auto first = std::ranges::find_if(result.map->houses, [&](const kr::game::MissionHouse& house) {
+        return house.type == *store && house.x == 63 && house.y == 70;
+    });
+    REQUIRE(first != result.map->houses.end());
+    CHECK(first->stock[1] == 500);
+    CHECK(first->stock[2] == 50);
+    CHECK(first->stock[7] == 750);
+
+    // Other houses (a barracks gets arms) keep no stock here: that needs a sim change (World::addStoreWares
+    // takes storehouses only).
+    for (const auto& house : result.map->houses) {
+        if (house.type != *store) {
+            CHECK(std::ranges::all_of(house.stock, [](std::uint16_t n) { return n == 0; }));
+        }
+    }
+}
+
+TEST_CASE("TSK20's storehouse gets its starting stone through ADD_WARE", "[game][mission][kam]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path defines = fs::path(kamDir) / "data" / "defines";
+    const auto elements = kr::data::readMapElements(defines / "mapelem.dat");
+    REQUIRE(elements.ok());
+    const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
+    REQUIRE(tiles.ok());
+    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                              houseTypes(),  {},          nullptr,     nullptr};
+    const fs::path mapPath = fs::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK20" / "TSK20.map";
+    std::string note;
+    const auto result = kr::game::loadMapFile(mapPath, transitions(), &rules, note);
+    REQUIRE(result.ok());
+
+    // TSK20.dat: !SET_HOUSE 11 45 147 then !ADD_WARE 1 3999, 2 70, 7 100, ...
+    const auto store = houseTypes().typeOfScriptId(11);
+    REQUIRE(store.has_value());
+    const auto first = std::ranges::find_if(result.map->houses, [&](const kr::game::MissionHouse& house) {
+        return house.type == *store && house.x == 45 && house.y == 147;
+    });
+    REQUIRE(first != result.map->houses.end());
+    CHECK(first->stock[1] == 3999);
+    CHECK(first->stock[2] == 70);
+}

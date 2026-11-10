@@ -205,6 +205,10 @@ namespace kr::game::detail {
                     addStoreWare(command, name == "ADD_WARE" ? 0 : 1);
                     return;
                 }
+                if (name == "ADD_WARE_TO_LAST") {
+                    addWareToLast(command);
+                    return;
+                }
                 if (name == "SET_HOUSE_REPAIR_MODE") {
                     if (m_lastHouse) {
                         m_result.houses[*m_lastHouse].repair = true;
@@ -298,6 +302,27 @@ namespace kr::game::detail {
                         return;
                     }
                 }
+            }
+
+            // KaM Remake ADD_WARE_TO_LAST: wares into the last SET_HOUSE house, with the amount rule of
+            // ADD_WARE. Remake puts them in a recipe house's input or output slot and a barracks takes only
+            // arms; here only a storehouse holds mission wares (MissionHouse::stock), so others are skipped.
+            void addWareToLast(const data::MissionCommand& command) {
+                constexpr std::int32_t kMaxStock = 0xFFFF;
+                const auto ware = command.param(0);
+                const auto store = m_rules.houses.typeOfScriptId(kStoreScriptId);
+                if (!m_lastHouse || !ware || *ware < 0 ||
+                    static_cast<std::size_t>(*ware) >= sim::kWareCount || !store) {
+                    return;
+                }
+                MissionHouse& house = m_result.houses[*m_lastHouse];
+                if (house.type != *store) {
+                    return;
+                }
+                const std::int32_t amount = command.param(1).value_or(-1);
+                const std::int32_t count = amount < 0 ? kMaxStock : std::min(amount, kMaxStock);
+                std::uint16_t& stock = house.stock[static_cast<std::size_t>(*ware)];
+                stock = static_cast<std::uint16_t>(std::min(stock + count, kMaxStock));
             }
 
             void warn(const data::MissionCommand& command, std::string_view problem) {
