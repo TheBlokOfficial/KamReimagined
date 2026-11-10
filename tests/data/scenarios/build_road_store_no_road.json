@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "Diagnosis: build_road_work without the road in front of the store. The builder digs the road plan at (9,11) and waits for the stone; per economy-g2-construction.md L4 a builder's demand needs only a walk route from the offer, so the serf should bring the stone and the road finish. With a road tile at the store door the same file passes.",
+  "knownBug": "Road builder waits for stone forever when the store door is not on a road: logistics.cpp pairs a builder demand only with an offer whose door has the WalkRoad flag (roadOffer); spec L4 has no such condition, research RF section 4 says the offer's below-entrance must be road-walkable (to settle).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "stone": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [5, 11] },
+    { "id": "builder", "type": "builder", "owner": 0, "at": [6, 11] }
+  ],
+  "orders": [
+    { "tick": 0, "hand": 0, "fieldPlan": { "kind": "road", "at": [9, 11] } }
+  ],
+  "expect": [
+    { "by": 400, "house": "store", "outputMax": { "stone": 4 } },
+    { "by": 600, "tile": [9, 11], "overlay": "road" }
+  ]
+}
