@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <numeric>
 #include <optional>
@@ -111,16 +112,8 @@ namespace kr::data {
             return true;
         }
 
-        bool readPlan(const JsonValue& entry, HouseWorkPlan& plan, JsonError& error) {
-            std::string_view house;
-            if (!expectObject(entry, "a work plan", error) ||
-                !checkKeys(entry, {"house", "consumes", "produces", "houseSteps", "fieldWork", "fieldRange"},
-                           error) ||
-                !readKeyMember(entry, "house", house, error)) {
-                return false;
-            }
-            plan.house = house;
-            const bool consumes = readList(entry, "consumes", error, [&](const JsonValue& value) {
+        bool readConsumes(const JsonValue& owner, std::vector<WorkConsume>& consumes, JsonError& error) {
+            return readList(owner, "consumes", error, [&](const JsonValue& value) {
                 WorkConsume consume;
                 std::string_view ware;
                 if (!expectObject(value, "a consumed ware", error) ||
@@ -133,9 +126,23 @@ namespace kr::data {
                     !readIntegerMember(value, "count", consume.count, error, std::uint8_t{1})) {
                     return false;
                 }
-                plan.consumes.push_back(std::move(consume));
+                consumes.push_back(std::move(consume));
                 return true;
             });
+        }
+
+        bool readPlan(const JsonValue& entry, HouseWorkPlan& plan, JsonError& error) {
+            std::string_view house;
+            if (!expectObject(entry, "a work plan", error) ||
+                !checkKeys(
+                    entry,
+                    {"house", "consumes", "produces", "recipes", "houseSteps", "fieldWork", "fieldRange"},
+                    error) ||
+                !readKeyMember(entry, "house", house, error)) {
+                return false;
+            }
+            plan.house = house;
+            const bool consumes = readConsumes(entry, plan.consumes, error);
             const bool produces = consumes && readList(entry, "produces", error, [&](const JsonValue& value) {
                                       std::string_view ware;
                                       if (!readString(value, "a produced ware", ware, error)) {
@@ -144,7 +151,20 @@ namespace kr::data {
                                       plan.produces.emplace_back(ware);
                                       return true;
                                   });
-            const bool steps = produces && readList(entry, "houseSteps", error, [&](const JsonValue& value) {
+            const bool recipes = produces && readList(entry, "recipes", error, [&](const JsonValue& value) {
+                                     WorkRecipe recipe;
+                                     std::string_view ware;
+                                     if (!expectObject(value, "a recipe", error) ||
+                                         !checkKeys(value, {"ware", "consumes"}, error) ||
+                                         !readKeyMember(value, "ware", ware, error) ||
+                                         !readConsumes(value, recipe.consumes, error)) {
+                                         return false;
+                                     }
+                                     recipe.ware = ware;
+                                     plan.recipes.push_back(std::move(recipe));
+                                     return true;
+                                 });
+            const bool steps = recipes && readList(entry, "houseSteps", error, [&](const JsonValue& value) {
                                    return readHouseSteps(value, plan.houseSteps, error);
                                });
             const bool fieldWork =
@@ -196,6 +216,12 @@ namespace kr::data {
                 keys.push_back(consume.ware);
             }
             keys.insert(keys.end(), plan.produces.begin(), plan.produces.end());
+            for (const WorkRecipe& recipe : plan.recipes) {
+                keys.push_back(recipe.ware);
+                for (const WorkConsume& consume : recipe.consumes) {
+                    keys.push_back(consume.ware);
+                }
+            }
             for (const FieldWorkPlan& work : plan.fieldWork) {
                 if (!work.product.empty()) {
                     keys.push_back(work.product);
@@ -316,18 +342,72 @@ namespace kr::data {
                     economy.worker = unit->id;
                 }
             }
-            if (const HouseWorkPlan* plan = plans.find(type.key)) {
-                for (const WorkConsume& consume : plan->consumes) {
-                    std::vector<std::uint8_t> id;
-                    if (!resolve(consume.ware, id)) {
+            // A plan takes only from the house's inputs and makes only its outputs.
+            const auto consume = [&](const WorkConsume& input, std::vector<WareAmount>& amounts) {
+                std::vector<std::uint8_t> id;
+                if (!resolve(input.ware, id)) {
+                    return false;
+                }
+                if (std::ranges::find(economy.inputs, id.front()) == economy.inputs.end()) {
+                    result.error =
+                        "house '" + type.key + "' consumes '" + input.ware + "', not one of its inputs";
+                    return false;
+                }
+                amounts.push_back({id.front(), input.count});
+                return true;
+            };
+            const auto outputSlot = [&](const std::string& key) -> std::optional<std::size_t> {
+                std::vector<std::uint8_t> id;
+                if (!resolve(key, id)) {
+                    return std::nullopt;
+                }
+                const auto found = std::ranges::find(economy.outputs, id.front());
+                if (found == economy.outputs.end()) {
+                    result.error = "house '" + type.key + "' makes '" + key + "', not one of its outputs";
+                    return std::nullopt;
+                }
+                return static_cast<std::size_t>(found - economy.outputs.begin());
+            };
+            const HouseWorkPlan* plan = plans.find(type.key);
+            if (type.orders && (plan == nullptr || !plan->consumes.empty() || !plan->produces.empty() ||
+                                plan->recipes.size() != economy.outputs.size())) {
+                result.error =
+                    "order house '" + type.key + "' needs one recipe per output and no consumes or produces";
+                return result;
+            }
+            if (!type.orders && plan != nullptr && !plan->recipes.empty()) {
+                result.error = "house '" + type.key + "' has recipes but takes no orders";
+                return result;
+            }
+            if (plan != nullptr) {
+                // One recipe per output: as many recipes as outputs, none twice, so every slot gets one.
+                economy.recipes.resize(plan->recipes.size());
+                for (const WorkRecipe& recipe : plan->recipes) {
+                    const auto slot = outputSlot(recipe.ware);
+                    if (!slot) {
                         return result;
                     }
-                    economy.consumes.push_back({id.front(), consume.count});
+                    if (std::ranges::count(plan->recipes, recipe.ware, &WorkRecipe::ware) > 1) {
+                        result.error = "house '" + type.key + "' has two recipes for '" + recipe.ware + "'";
+                        return result;
+                    }
+                    for (const WorkConsume& input : recipe.consumes) {
+                        if (!consume(input, economy.recipes[*slot])) {
+                            return result;
+                        }
+                    }
+                }
+                for (const WorkConsume& input : plan->consumes) {
+                    if (!consume(input, economy.consumes)) {
+                        return result;
+                    }
                 }
                 for (const std::string& key : plan->produces) {
-                    if (!resolve(key, economy.produces)) {
+                    const auto slot = outputSlot(key);
+                    if (!slot) {
                         return result;
                     }
+                    economy.produces.push_back(economy.outputs[*slot]);
                 }
                 economy.houseSteps = plan->houseSteps;
                 economy.fieldRange = plan->fieldRange;

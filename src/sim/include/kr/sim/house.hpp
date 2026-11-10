@@ -86,7 +86,9 @@ namespace kr::sim {
         // Per output slot of a house type with `orders`, the pieces the player ordered (O2), set by
         // SetWareOrder; World checks that only such slots hold any.
         std::array<std::uint16_t, data::kHouseWareSlots> order{};
-        // The slot PickOrder made last; its scan starts after it (O3). 0..kHouseWareSlots.
+        // The output slot PickOrder picked last, plus 1; 0 before the first pick. Its scan starts at slot
+        // lastOrderProduced % kHouseWareSlots, the one after the last pick, and the cycle's product goes to
+        // slot lastOrderProduced - 1 (O3, O4). 0..kHouseWareSlots.
         std::uint8_t lastOrderProduced = 0;
         // WareOrderCompleted was reported since the last order change (O6).
         bool orderCompletedShown = false;

@@ -38,7 +38,9 @@ namespace kr::data {
     // houses.dat values KaM Remake patches in code: "resProduction" and "workerRest". `workerPost` (optional,
     // default true) false: no unit becomes the house's worker although houses.dat names one (KaM Remake's
     // barracks takes its recruits without a worker post, FindHome). `orders` (optional, default false) true:
-    // the house makes its outputs only to the player's ware orders (ADR-0019 §5).
+    // the house makes its outputs only to the player's ware orders (ADR-0019 §5). `outputSumLimit` (optional,
+    // default false) true: the house does not look for work while its output slots hold 5 wares together
+    // (economy-g3-production.md C7).
     // `maxBuilders` (required, 1..255) is how many builders may work on the type's construction site at once
     // (ADR-0018 §2). `releasedBy` (optional) is the key of the house type whose completion unlocks this one
     // for building (the build tree); absent: a start type, available at once. The tree must be acyclic and
@@ -88,6 +90,7 @@ namespace kr::data {
         std::string worker{};                              // unit key; empty: the house has no worker
         bool workerPost = true;
         bool orders = false;
+        bool outputSumLimit = false;
         HouseAccepts accepts = HouseAccepts::None;
         HouseDatOverrides overrides{};
         std::uint8_t maxBuilders = 1; // builders allowed on the construction site at once
