@@ -10,7 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <numeric>
 #include <optional>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -60,21 +62,43 @@ namespace kr::sim {
             return spots[index];
         }
 
-        // C1: an indoor plan, its inputs in the house and each product's output below kMaxWareOut.
-        [[nodiscard]] bool canStart(const House& house, const data::HouseEconomy& economy) noexcept {
-            if (economy.houseSteps.empty()) {
-                return false;
-            }
-            for (const data::WareAmount& input : economy.consumes) {
+        // C1, C6: `consumes` are in the house and each of `produces` has its output below kMaxWareOut.
+        [[nodiscard]] bool canMake(const House& house, const data::HouseEconomy& economy,
+                                   std::span<const data::WareAmount> consumes,
+                                   std::span<const std::uint8_t> produces) noexcept {
+            for (const data::WareAmount& input : consumes) {
                 const std::size_t slot = slotOf(economy.inputs, input.ware);
                 if (slot == data::kHouseWareSlots || house.wareIn[slot] < input.count) {
                     return false;
                 }
             }
-            return std::ranges::all_of(economy.produces, [&](std::uint8_t ware) {
+            return std::ranges::all_of(produces, [&](std::uint8_t ware) {
                 const std::size_t slot = slotOf(economy.outputs, ware);
                 return slot != data::kHouseWareSlots && house.wareOut[slot] < kMaxWareOut;
             });
+        }
+
+        // C1: an indoor plan with fixed wares that can make them now.
+        [[nodiscard]] bool canStart(const House& house, const data::HouseEconomy& economy) noexcept {
+            return !economy.houseSteps.empty() && canMake(house, economy, economy.consumes, economy.produces);
+        }
+
+        // O3: from the slot after the last pick, wrapping, the first ordered slot whose recipe can be made
+        // now; a slot that cannot is skipped, so one missing input never blocks another ware.
+        [[nodiscard]] std::optional<std::size_t> pickOrder(const House& house,
+                                                           const data::HouseEconomy& economy) noexcept {
+            if (economy.houseSteps.empty()) {
+                return std::nullopt;
+            }
+            for (std::size_t k = 0; k < data::kHouseWareSlots; ++k) {
+                // The loader gives an order house one recipe per output slot.
+                const std::size_t slot = (house.lastOrderProduced + k) % data::kHouseWareSlots;
+                if (slot < economy.recipes.size() && house.order[slot] > 0 &&
+                    canMake(house, economy, economy.recipes[slot], std::span(&economy.outputs[slot], 1))) {
+                    return slot;
+                }
+            }
+            return std::nullopt;
         }
 
         // C2: Tk = frames * repeat rounded half to even, as KaM Remake's Round does, in integers.
@@ -300,12 +324,37 @@ namespace kr::sim {
                 }
                 return;
             }
-            if (!canStart(house, economy)) {
+            // C7: a workshop does not look for work while its outputs hold kMaxWareOut wares together.
+            if (m_houseTypes.types[house.type].outputSumLimit &&
+                std::accumulate(house.wareOut.begin(), house.wareOut.end(), std::uint32_t{0}) >=
+                    kMaxWareOut) {
+                *task = WorkTask{.ticksLeft = retry};
+                return;
+            }
+            std::span<const data::WareAmount> inputs = economy.consumes;
+            if (!economy.recipes.empty()) {
+                const std::optional<std::size_t> slot = pickOrder(house, economy);
+                if (!slot) {
+                    *task = WorkTask{.ticksLeft = retry};
+                    return;
+                }
+                // O4: the order is spent when the cycle starts, even if it never ends.
+                inputs = economy.recipes[*slot];
+                --house.order[*slot];
+                house.lastOrderProduced = static_cast<std::uint8_t>(*slot + 1);
+                // O6: once after the last ordered piece is picked, until SetWareOrder clears the flag.
+                if (!house.orderCompletedShown &&
+                    std::ranges::all_of(house.order, [](std::uint16_t count) { return count == 0; })) {
+                    house.orderCompletedShown = true;
+                    m_events.emplace_back(
+                        WareOrderCompleted{.house = unit.home, .type = house.type, .owner = house.owner});
+                }
+            } else if (!canStart(house, economy)) {
                 *task = WorkTask{.ticksLeft = retry};
                 return;
             }
             // C2, C6: the inputs go now and never come back.
-            for (const data::WareAmount& input : economy.consumes) {
+            for (const data::WareAmount& input : inputs) {
                 house.wareIn[slotOf(economy.inputs, input.ware)] -= input.count;
             }
             updateInputDemand(house);
@@ -327,11 +376,19 @@ namespace kr::sim {
             task->ticksLeft = 1;
             return;
         }
-        // canStart found every product's slot.
-        for (const std::uint8_t ware : economy.produces) {
-            std::uint16_t& out = house.wareOut[slotOf(economy.outputs, ware)];
+        const auto make = [&](std::size_t slot) {
+            std::uint16_t& out = house.wareOut[slot];
             out = static_cast<std::uint16_t>(std::clamp(out + economy.resProduction, 0, 0xFFFF));
             m_logisticsDirty = true;
+        };
+        if (economy.recipes.empty()) {
+            // canStart found every product's slot.
+            for (const std::uint8_t ware : economy.produces) {
+                make(slotOf(economy.outputs, ware));
+            }
+        } else if (house.lastOrderProduced > 0) {
+            // O4: an order house makes the ware of the slot it picked at the start.
+            make(house.lastOrderProduced - 1U);
         }
         house.workState = HouseWorkState::Idle;
         *task = WorkTask{.ticksLeft = static_cast<std::uint32_t>(std::max(economy.workerRest * 10 - 1, 1))};

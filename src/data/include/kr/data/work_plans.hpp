@@ -37,6 +37,9 @@ namespace kr::data {
     // effect (default 1), `afterWorkDelay` ticks after it, and an optional `product` ware it brings home.
     // `fieldRange` (at least 1, required with `fieldWork`) is how far from the entrance, in tiles, the worker
     // looks for field work.
+    // A house that works to orders (houses.json `orders`) has `recipes` instead of `consumes` and `produces`:
+    //   "recipes": [{"ware": "sword", "consumes": [{"ware": "iron", "count": 1}, ...]}, ...]
+    // one per output, each what one cycle making that ware takes (economy-g3-production.md C5).
 
     enum class FieldWorkKind : std::uint8_t { Chop, Plant };
 
@@ -69,10 +72,16 @@ namespace kr::data {
         std::string product{}; // ware key; empty: brings nothing home
     };
 
+    struct WorkRecipe {
+        std::string ware; // the product's ware key
+        std::vector<WorkConsume> consumes{};
+    };
+
     struct HouseWorkPlan {
         std::string house; // houses.json key
         std::vector<WorkConsume> consumes{};
         std::vector<std::string> produces{}; // ware keys
+        std::vector<WorkRecipe> recipes{};
         std::vector<WorkHouseStep> houseSteps{};
         std::vector<FieldWorkPlan> fieldWork{};
         std::uint8_t fieldRange = 0; // tiles; 0 only without field work
@@ -127,6 +136,9 @@ namespace kr::data {
         std::array<std::uint8_t, 5> workFrames{}; // houses.dat Work1..Work5 frame counts
         std::vector<WareAmount> consumes;         // per cycle
         std::vector<std::uint8_t> produces;       // ware ids, each made resProduction times
+        // An order house's inputs per cycle by output slot: recipes[s] makes outputs[s], resProduction times.
+        // Empty for the other houses, which use `consumes` and `produces`.
+        std::vector<std::vector<WareAmount>> recipes;
         std::vector<WorkHouseStep> houseSteps;
         std::vector<FieldWork> fieldWork;
         std::uint8_t fieldRange = 0; // tiles from the entrance
@@ -140,7 +152,9 @@ namespace kr::data {
     };
 
     // Fails on the first house with neither a cost in houses.json nor a houses.dat record (the other numbers
-    // stay zero without a record), or on a key that is not in `wares` or `units`.
+    // stay zero without a record), on a key that is not in `wares` or `units`, on a plan that consumes a ware
+    // outside the house's inputs or makes one outside its outputs, on an order house without exactly one
+    // recipe per output or with a flat `consumes` or `produces`, and on recipes in any other house.
     [[nodiscard]] HouseEconomyResult houseEconomyTable(const HouseTypeTable& houses, const HouseDatFile& file,
                                                        const WareTable& wares, const UnitTypeTable& units,
                                                        const WorkPlanTable& plans);

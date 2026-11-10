@@ -118,6 +118,15 @@ namespace kr::sim {
 
         friend bool operator==(const HouseExhausted&, const HouseExhausted&) = default;
     };
+    // An order house picked the last ordered piece: all its orders are 0 (economy-g3-production.md O6).
+    // Once, until the player changes an order.
+    struct WareOrderCompleted {
+        EntityId<House> house;
+        std::uint8_t type = 0;
+        std::uint8_t owner = 0;
+
+        friend bool operator==(const WareOrderCompleted&, const WareOrderCompleted&) = default;
+    };
     // The plan commands' outcomes (ADR-0018 point 3, economy-g2-construction.md X2): a plan of `hand` was
     // placed, refused (by the placement query, P12, or a full pool) or removed. (x, y) is a house plan's
     // position or a field plan's tile; `type` is the house type id, 0 for a field plan.
@@ -151,6 +160,6 @@ namespace kr::sim {
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute,
                      HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted,
-                     PlanPlaced, PlanRejected, PlanRemoved>;
+                     PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted>;
 
 }

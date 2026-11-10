@@ -1,9 +1,12 @@
+#include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
+#include <kr/data/unit_types.hpp>
 #include <kr/data/ware_types.hpp>
 #include <kr/data/work_plans.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <string>
 
@@ -111,6 +114,75 @@ TEST_CASE("parseWorkPlans rejects a malformed file", "[data][houses]") {
         {"kind": "chop", "workCycle": 1, "afterWorkDelay": 0}]})"))
                     .ok()); // field work without a range
     CHECK_FALSE(parseWorkPlans(plansJson(std::string(kSawmill) + ", " + kSawmill)).ok()); // a house twice
+}
+
+TEST_CASE("parseWorkPlans reads an order house's recipes", "[data][houses]") {
+    const auto read = parseWorkPlans(plansJson(R"({"house": "armor_workshop", "recipes": [
+        {"ware": "wooden_shield", "consumes": [{"ware": "timber"}]},
+        {"ware": "leather_armor", "consumes": [{"ware": "leather", "count": 2}]}]})"));
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    const auto& recipes = read.table.plans.at(0).recipes;
+    REQUIRE(recipes.size() == 2);
+    CHECK(recipes[0].consumes.at(0).count == 1);
+    CHECK(recipes[1].ware == "leather_armor");
+    CHECK(recipes[1].consumes.at(0).ware == "leather");
+    CHECK(recipes[1].consumes.at(0).count == 2);
+    CHECK_FALSE(
+        parseWorkPlans(plansJson(R"({"house": "armor_workshop", "recipes": [{"consumes": []}]})")).ok());
+}
+
+// economy-g3-production.md C5: a plan uses only its house's slots, and an order house has one recipe per
+// output, joined by the output's slot.
+TEST_CASE("houseEconomyTable joins recipes by output slot and rejects plans off the house's slots",
+          "[data][houses]") {
+    const auto houses = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+    const auto wares = kr::data::readWares(KR_WARES_ASSETS_DIR "/wares.json");
+    const auto units = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+    const auto plans = kr::data::readWorkPlans(KR_HOUSES_ASSETS_DIR "/work_plans.json");
+    REQUIRE(houses.ok());
+    REQUIRE(wares.ok());
+    REQUIRE(units.ok());
+    REQUIRE(plans.ok());
+    kr::data::HouseDatFile dat;
+    for (std::size_t id = 0; id < dat.records.size(); ++id) {
+        if (id != kr::data::kHouseDatUnusedRecord) {
+            dat.records[id].emplace();
+        }
+    }
+    const auto economy = [&](const auto& change) {
+        kr::data::WorkPlanTable table = plans.table;
+        change(table);
+        return kr::data::houseEconomyTable(houses.table, dat, wares.table, units.table, table);
+    };
+    const auto plan = [](kr::data::WorkPlanTable& table, const char* key) -> kr::data::HouseWorkPlan& {
+        return *std::ranges::find(table.plans, key, &kr::data::HouseWorkPlan::house);
+    };
+    // houses.json: the armor workshop's outputs are wooden_shield, leather_armor.
+    const auto reversed =
+        economy([&](auto& table) { std::ranges::reverse(plan(table, "armor_workshop").recipes); });
+    INFO(reversed.error);
+    REQUIRE(reversed.ok());
+    const auto of = [&](const char* key) -> const kr::data::HouseEconomy& {
+        return reversed
+            .houses[std::ranges::find(houses.table.types, key, &kr::data::HouseTypeDefinition::key)->id];
+    };
+    REQUIRE(of("armor_workshop").recipes.size() == 2);
+    CHECK(of("armor_workshop").recipes[1].at(0).ware == *wares.table.idOfKey("leather"));
+    CHECK(of("sawmill").recipes.empty());
+
+    CHECK_FALSE(economy([&](auto& table) { plan(table, "armor_workshop").recipes[0].ware = "sword"; }).ok());
+    CHECK_FALSE(economy([&](auto& table) { plan(table, "sawmill").consumes[0].ware = "iron"; }).ok());
+    CHECK_FALSE(economy([&](auto& table) {
+                    plan(table, "weapon_workshop").recipes[0].consumes[0].ware = "iron";
+                }).ok());
+    CHECK_FALSE(economy([&](auto& table) { plan(table, "armor_smithy").recipes.pop_back(); }).ok());
+    CHECK_FALSE(economy([&](auto& table) {
+                    auto& recipes = plan(table, "armor_smithy").recipes;
+                    recipes[1].ware = recipes[0].ware;
+                }).ok());
+    CHECK_FALSE(economy([&](auto& table) { plan(table, "weapon_smithy").produces = {"sword"}; }).ok());
+    CHECK_FALSE(economy([&](auto& table) { plan(table, "sawmill").recipes = {{.ware = "timber"}}; }).ok());
 }
 
 TEST_CASE("checkWorkPlanReferences finds an unknown house or ware", "[data][houses]") {

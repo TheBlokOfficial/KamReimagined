@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -111,6 +112,18 @@ TEST_CASE("KaM Remake data gives the sawmill and the woodcutter their cycle numb
         CHECK(house.resProduction == expected.products);
         CHECK(house.worker.has_value());
         CHECK_FALSE(house.consumes.empty());
+    }
+
+    // economy-g3-production.md section 2 (indoor cycles): the order houses' action counts, one recipe per
+    // output; no research totals, so the totals are printed.
+    for (const auto& [key, actions] : {std::pair{"weapon_workshop", 11}, std::pair{"weapon_smithy", 11},
+                                       std::pair{"armor_workshop", 13}, std::pair{"armor_smithy", 14}}) {
+        INFO(key);
+        const HouseEconomy& house = of(key);
+        std::cout << key << " cycle: " << cycleTicks(house) << " ticks\n";
+        CHECK(house.houseSteps.size() == static_cast<std::size_t>(actions));
+        CHECK(house.recipes.size() == house.outputs.size());
+        CHECK(house.consumes.empty());
     }
 
     // The fisherman's overrides replace the houses.dat record's values (houses.json).
