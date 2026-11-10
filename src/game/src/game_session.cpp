@@ -200,7 +200,11 @@ namespace kr::game {
                 return;
             }
             const std::size_t number = types[plan.type].guiIcon - 50u;
-            const data::FootprintTile entrance = data::entranceTile(types[plan.type], plan.x, plan.y);
+            // Remake draws the tablet at the 1-based plan position, one tile right and down of the 0-based
+            // entrance tile (AddHouseTablet).
+            data::FootprintTile entrance = data::entranceTile(types[plan.type], plan.x, plan.y);
+            ++entrance.x;
+            ++entrance.y;
             if (number > geometry.size() || entrance.x < visible.x0 || entrance.x >= visible.x1 ||
                 entrance.y < visible.y0 || entrance.y >= visible.y1) {
                 return;
