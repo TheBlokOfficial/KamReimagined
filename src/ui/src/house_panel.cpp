@@ -1,4 +1,4 @@
-#include <kr/ui/army_panel.hpp>
+﻿#include <kr/ui/army_panel.hpp>
 #include <kr/ui/house_panel.hpp>
 #include <kr/ui/panel_kit.hpp>
 #include <kr/ui/text_layout.hpp>
@@ -27,6 +27,12 @@ namespace kr::ui {
         constexpr int kIconSize = 14;
         constexpr int kIconRight = 18; // the first icon's left edge, from the row's right edge
         constexpr std::uint32_t kRowNameColor = 0xFFE0E0E0U;
+        // economy-g3-production.md O8: an order row is the minus button, the count, the plus button and a
+        // ware row, in the row's coordinates.
+        constexpr Box kOrderMinusBox{0, 1, 20, 19};
+        constexpr Box kOrderPlusBox{46, 1, 20, 19};
+        constexpr Box kOrderNumberBox{13, 4, 40, 15};
+        constexpr Box kOrderWareBox{68, 0, 112, kRowHeight};
         constexpr int kCellWidth = 32;
         constexpr int kCellHeight = 36;
         constexpr int kCellsTop = kCommonTop + 19; // the store page starts at y=76
@@ -87,16 +93,17 @@ namespace kr::ui {
         m_destroy = tree.addButton(kDestroyBox, render::kNoUiSprite, m_page);
         m_cancel = tree.addButton(kCancelBox, render::kNoUiSprite, m_page);
         for (Line& line : m_lines) {
-            line.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
-            tree.control(line.panel).visible = false;
-            line.bevel = tree.addBevel({0, 0, kPageWidth, kRowHeight}, line.panel);
-            line.label = tree.addLabel({}, {}, FontId::Grey, line.panel);
-            // Controls draw in creation order, so the leftmost copy is created first and the rightmost lands
-            // on top.
-            for (std::size_t i = line.icons.size(); i-- > 0;) {
-                const int x = kPageWidth - kIconRight - static_cast<int>(i) * kIconSize;
-                line.icons[i] = addIcon(tree, {x, 3, kIconSize, kIconSize}, line.panel);
-            }
+            line = buildLine(tree, m_page, {0, 0, kPageWidth, kRowHeight});
+        }
+        for (OrderRow& row : m_orders) {
+            row.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
+            tree.control(row.panel).visible = false;
+            row.minus = tree.addButton(kOrderMinusBox, render::kNoUiSprite, row.panel);
+            tree.control(row.minus).text = "-";
+            row.plus = tree.addButton(kOrderPlusBox, render::kNoUiSprite, row.panel);
+            tree.control(row.plus).text = "+";
+            row.number = tree.addLabel(kOrderNumberBox, {}, FontId::Grey, row.panel, TextAlign::Center);
+            row.ware = buildLine(tree, row.panel, kOrderWareBox);
         }
         for (std::size_t i = 0; i < m_cells.size(); ++i) {
             Cell& cell = m_cells[i];
@@ -173,6 +180,19 @@ namespace kr::ui {
                 applyLine(tree, line, model->lines[i], static_cast<int>(i));
             }
         }
+        std::size_t shown = 0;
+        for (std::size_t slot = 0; slot < m_orders.size(); ++slot) {
+            const OrderRow& row = m_orders[slot];
+            const HouseOrderRow& data = model->orders[slot];
+            const bool used = data.visible && !confirm && !model->site && !store;
+            tree.control(row.panel).visible = used;
+            if (used) {
+                tree.control(row.panel).box.y =
+                    kCommonTop + kLineBase + static_cast<int>(model->orderLine + shown++) * kLineHeight;
+                tree.control(row.number).text = std::to_string(data.order);
+                fillRow(tree, row.ware, data.title, data.icon, data.count);
+            }
+        }
         for (std::size_t i = 0; i < m_cells.size(); ++i) {
             const Cell& cell = m_cells[i];
             const bool used = !confirm && i < model->store.size();
@@ -186,33 +206,76 @@ namespace kr::ui {
         }
     }
 
-    std::optional<HouseAction> HousePanel::actionOf(const UiClick& click) const {
+    std::optional<HousePanelAction> HousePanel::actionOf(const UiClick& click) const {
         if (click.control == m_repair) {
-            return HouseAction::ToggleRepair;
+            return HousePanelAction{HouseAction::ToggleRepair};
         }
         if (click.control == m_destroy) {
-            return HouseAction::ConfirmDemolish;
+            return HousePanelAction{HouseAction::ConfirmDemolish};
         }
         if (click.control == m_cancel) {
-            return HouseAction::CancelDemolish;
+            return HousePanelAction{HouseAction::CancelDemolish};
+        }
+        for (std::size_t slot = 0; slot < m_orders.size(); ++slot) {
+            if (click.control == m_orders[slot].minus) {
+                return HousePanelAction{HouseAction::OrderMinus, static_cast<std::uint8_t>(slot)};
+            }
+            if (click.control == m_orders[slot].plus) {
+                return HousePanelAction{HouseAction::OrderPlus, static_cast<std::uint8_t>(slot)};
+            }
         }
         return std::nullopt;
     }
 
+    HousePanel::Line HousePanel::buildLine(UiTree& tree, ControlId parent, const Box& box) {
+        Line line;
+        line.panel = tree.addPanel(box, parent);
+        tree.control(line.panel).visible = false;
+        line.bevel = tree.addBevel({0, 0, box.width, box.height}, line.panel);
+        line.label = tree.addLabel({}, {}, FontId::Grey, line.panel);
+        // Controls draw in creation order, so the leftmost copy is created first and the rightmost lands
+        // on top.
+        for (std::size_t i = line.icons.size(); i-- > 0;) {
+            const int x = box.width - kIconRight - static_cast<int>(i) * kIconSize;
+            line.icons[i] = addIcon(tree, {x, 3, kIconSize, kIconSize}, line.panel);
+        }
+        return line;
+    }
+
+    void HousePanel::fillRow(UiTree& tree, const Line& line, const std::string& title, std::int32_t icon,
+                             std::int32_t count) {
+        tree.control(line.bevel).visible = true;
+        tree.control(line.bevel).hint = title;
+        Control& label = tree.control(line.label);
+        label.text = title;
+        label.font = FontId::Game;
+        label.align = TextAlign::Left;
+        label.textColor = kRowNameColor;
+        label.box = Box{4, 3, tree.control(line.panel).box.width - 8, 15};
+        for (std::size_t i = 0; i < line.icons.size(); ++i) {
+            Control& control = tree.control(line.icons[i]);
+            control.visible = static_cast<std::int32_t>(i) < count;
+            control.sprite = iconOf(tree, icon);
+        }
+    }
+
     void HousePanel::applyLine(UiTree& tree, const Line& line, const HouseLine& data, int index) {
         tree.control(line.panel).box.y = kCommonTop + kLineBase + index * kLineHeight;
-        tree.control(line.bevel).visible = !data.caption;
-        tree.control(line.bevel).hint = data.caption ? std::string() : data.text;
+        if (!data.caption) {
+            fillRow(tree, line, data.text, data.icon, data.count);
+            return;
+        }
+        tree.control(line.bevel).visible = false;
+        tree.control(line.bevel).hint.clear();
         Control& label = tree.control(line.label);
         label.text = data.text;
-        label.font = data.caption ? FontId::Grey : FontId::Game;
-        label.align = data.caption ? TextAlign::Center : TextAlign::Left;
-        label.textColor = data.caption ? kWhite : kRowNameColor;
-        label.box = data.caption ? Box{0, kCaptionOffset, kPageWidth, 15} : Box{4, 3, kPageWidth - 8, 15};
-        for (std::size_t i = 0; i < line.icons.size(); ++i) {
-            Control& icon = tree.control(line.icons[i]);
-            icon.visible = !data.caption && static_cast<std::int32_t>(i) < data.count;
-            icon.sprite = iconOf(tree, data.icon);
+        label.font = FontId::Grey;
+        label.align = TextAlign::Center;
+        label.textColor = kWhite;
+        label.box = Box{0, kCaptionOffset, kPageWidth, 15};
+        for (const ControlId icon : line.icons) {
+            tree.control(icon).visible = false;
+            tree.control(icon).sprite = iconOf(tree, data.icon);
         }
     }
 

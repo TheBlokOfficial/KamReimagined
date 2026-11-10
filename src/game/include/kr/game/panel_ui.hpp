@@ -23,10 +23,14 @@ namespace kr::game {
                 kTabHeight};
     }
 
-    // A click on the house page; Shift as held at the release (it keeps the erase mode after Destroy/Cancel).
+    // A click on the house page, with the modifiers and the button as at the release: Shift keeps the erase
+    // mode after Destroy/Cancel; the order buttons take the step from all three. `slot` is the order row's.
     struct HouseClick {
         ui::HouseAction action = ui::HouseAction::ToggleRepair;
         bool shift = false;
+        std::uint8_t slot = 0;
+        platform::MouseButton button = platform::MouseButton::Left;
+        bool alt = false;
     };
 
     struct PanelUpdate {
