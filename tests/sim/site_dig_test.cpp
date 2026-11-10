@@ -149,6 +149,19 @@ TEST_CASE("Each tile takes 44 work ticks, bottom-right first (S5, S6)", "[sim][b
     CHECK(dig.world.terrain().lockAt(8, 8) == TileLock::Fenced);
 }
 
+TEST_CASE("The entrance gets its road when its own dig ends, not with the first tile (S7)", "[sim][build]") {
+    // The entrance (9, 10) is second in the dig order, after (10, 10).
+    Dig dig;
+    dig.runUntil([&] { return dig.digging() && dig.task()->tileIndex == 1; });
+    REQUIRE(dig.digging());
+    CHECK(dig.world.terrain().overlayAt(9, 10) != TileOverlay::Road);
+    dig.runUntil([&] { return dig.task()->tileIndex == 1 && dig.task()->ticksLeft == 1; });
+    CHECK(dig.world.terrain().overlayAt(9, 10) != TileOverlay::Road);
+    dig.world.tick();
+    CHECK(dig.world.terrain().lockAt(9, 10) == TileLock::Digged);
+    CHECK(dig.world.terrain().overlayAt(9, 10) == TileOverlay::Road);
+}
+
 TEST_CASE("A save mid-dig continues to the same state (S6)", "[sim][build][save]") {
     Dig dig;
     dig.runUntil([&] { return dig.digging() && dig.task()->tileIndex == 2 && dig.task()->ticksLeft == 20; });
@@ -239,7 +252,7 @@ TEST_CASE("The walk-out is deterministic and survives a save (S9, A9)", "[sim][b
 
 TEST_CASE("A builder dying mid-dig demolishes the Fenced site (S11)", "[sim][build][save]") {
     Dig dig;
-    dig.runUntil([&] { return dig.digging() && dig.task()->tileIndex == 1; });
+    dig.runUntil([&] { return dig.digging() && dig.task()->tileIndex == 2; });
     REQUIRE(dig.digging());
     REQUIRE(dig.world.terrain().overlayAt(9, 10) == TileOverlay::Road);
     const auto site = dig.task()->site;
@@ -251,8 +264,9 @@ TEST_CASE("A builder dying mid-dig demolishes the Fenced site (S11)", "[sim][bui
 }
 
 TEST_CASE("A demolished Fenced site keeps the road it was placed over (S11)", "[sim][build]") {
-    // Once the first tile recorded the road, and before it, when the dig has laid none yet.
-    for (const std::uint8_t tileIndex : {std::uint8_t{1}, std::uint8_t{0}}) {
+    // Once the entrance tile (second in the dig order) recorded the road, and before it, when the dig has
+    // laid none yet.
+    for (const std::uint8_t tileIndex : {std::uint8_t{2}, std::uint8_t{1}}) {
         Dig dig({}, true);
         dig.runUntil([&] { return dig.digging() && dig.task()->tileIndex == tileIndex; });
         REQUIRE(dig.digging());
