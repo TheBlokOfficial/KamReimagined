@@ -101,6 +101,12 @@ session. The quirk of §10 item 17 in [economy-g2-construction.md](design/econom
 during road dig2 skips phase 4) has no scenario: no layout gets a serf there in time, so it needs a setup unit that
 starts carrying a ware.
 
+**G2 fix leftovers (session 77).** `besideIn` (logistics.cpp) accepts the 8 tiles around a builder. Remake's
+radius-1 route check (KM_Terrain.pas:4107-4152) accepts the builder's own tile and its 4 orthogonal neighbours, so
+the shapes differ on diagonals. Site digging starts Work1 once per tile, while Remake restarts it on each 11-tick
+stay; this shows only if the Work1 frame count does not divide 11. The hover highlight (`drawHighlight`) is still a
+1 px line loop. The cursor's Block mark on unrevealed tiles waits for fog of war.
+
 ## Infrastructure and cleanup
 
 - Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.
