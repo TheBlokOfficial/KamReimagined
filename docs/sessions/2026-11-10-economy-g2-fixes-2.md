@@ -65,6 +65,11 @@ session: the storehouse page, the endless road and vineyard work, and corn field
    order in Remake's `TKMWaresRow` paint (`KM_ControlsWaresRow.pas`) and reverse ours (`src/ui/src/house_panel.cpp`,
    ware rows near the `addIcon` calls).
 
+5. **Entrance road appears too early on a site.** Ours lays the road texture under the future entrance once the
+   builder finishes the first dug tile. In Remake it appears only when the builder digs the entrance tile itself.
+   Diagnose against Remake's house area task (`KM_UnitTaskBuild.pas`, `TKMTaskBuildHouseArea`) and our site digging
+   (G2-7a "droga pod wejściem", `build_dig.cpp`).
+
 Then the owner checks the game again, and G2 closes.
 
 ## State

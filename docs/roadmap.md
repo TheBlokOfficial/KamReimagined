@@ -45,7 +45,8 @@ ziemię. Blokady towarów w magazynie i koszarach zostają na G5. Otwarte: na TS
 dopiero po 150–200 s mimo wolnych rąk, a wersja release się nie buduje. Assert siatki zajętości, który wywalał grę
 na każdej mapie, jest już naprawiony. Postawienie planu domu wciąż miga: ramki kursora znikają, na kaflach pojawiają
 się czerwone X, a plan dopiero po chwili. Ikony towarów w wierszu panelu domu nakładają się w złej kolejności (na
-wierzchu jest skrajna prawa). Następna sesja naprawia te cztery rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
+wierzchu jest skrajna prawa). Droga pod wejściem placu pojawia się już po pierwszym wykopanym kaflu, a w Remake
+dopiero przy kaflu drzwi. Następna sesja naprawia te pięć rzeczy, potem właściciel znów ocenia grę i G2 można zamknąć.
 
 | Wycinek | Cel | Moduły | Linie | |
 |---|---|---|---|---|
