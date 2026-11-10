@@ -15,7 +15,7 @@ zakładkę budowy z kursorem, plany domów, dróg i pól, robotników z placem, 
 w budowie, naprawę, burzenie, gruz oraz pola zboża i winnice. Ostatnie poprawki z oceny w grze opisuje
 [notatka sesji 79](sessions/2026-11-10-economy-g2-fixes-3.md).
 
-Następny jest G3, pozostałe łańcuchy produkcji: najpierw research i projekt, po slice'ach S1–S2 z warstwy UI. Funkcje spoza oryginału z G1 (tryby
+Następny jest G3, pozostałe łańcuchy produkcji: najpierw research i projekt. Funkcje spoza oryginału z G1 (tryby
 drwala, „zabierz”, flagi magazynu) czekają na decyzję właściciela w [kierunkach produktu](design/product-directions.md).
 
 | Etap | Zakres | Research | |
@@ -30,18 +30,12 @@ Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-invent
 
 ## Warstwa UI i pętla aplikacji
 
-Ocena z sesji 80: ogólna infrastruktura `sim` (pule, komendy, zapis i hash, scenariusze) jest mocna, a UI i pętla
-aplikacji mają jej tylko zalążek. Drzewo widgetów obsługuje jedynie boczny panel, schemat strony panelu i helpery
-podpowiedzi są powielone w kilku plikach, a kolejność kroków klatki jest zaszyta w `Application::run`. Ogólnego
-silnika nie budujemy; wspólne elementy wyciągamy, gdy pojawia się trzecie użycie. Dwa slice'y idą przed researchem
-G3, bo G3–G5 dokładają wiele paneli. S1 jest scalony w sesji 81: nowe panele składa się z `kr/ui/panel_kit.hpp`
-(strona, siatka, ikona, podpowiedzi), bez widocznej zmiany w grze. Kolejne kroki (maszyna stanów aplikacji, układy UI w danych,
-podział `World`) czekają w backlogu z warunkiem powrotu.
-
-| Slice | Cel | Pliki | Linie | |
-|---|---|---|---|---|
-| S1 | Toolkit UI: wspólna strona panelu, helper siatki przycisków, wyrównanie w `addLabel`, jeden zestaw fontów i `UiAssets`, usunięcie zdublowanych `addIcon` i `hintWithKey` | `src/ui/` (widgets, panele), `src/game/` (game_ui, panel_ui) | ~200 | ✓ |
-| S2 | Jawne, nazwane fazy klatki w pętli (wejście, UI, symulacja, zdarzenia, render) zamiast kolejności zaszytej w `Application::run`; aktualizacja kolejności z ADR-0010 | `src/game/src/application.cpp`, `src/game/` (game_input, game_session) | ~150 | · |
+Ogólnego silnika nie budujemy; wspólne elementy wyciągamy, gdy pojawia się trzecie użycie (ocena z sesji 80). Oba
+zaplanowane kroki są scalone w sesji 81, bez widocznej zmiany w grze. Nowe panele składa się z `kr/ui/panel_kit.hpp`
+(strona, siatka, ikona, podpowiedzi), jest jeden zestaw fontów, a `Application::run` to lista nazwanych faz klatki,
+których kolejność opisuje [ADR-0010](decisions/0010-in-game-ui.md). Właściciel może przy okazji sprawdzić, że panele
+armii, budowy i domu wyglądają jak przedtem. Kolejne kroki (maszyna stanów aplikacji, układy UI w danych, podział
+`World`) czekają w backlogu z warunkiem powrotu.
 
 ## Wojsko
 
