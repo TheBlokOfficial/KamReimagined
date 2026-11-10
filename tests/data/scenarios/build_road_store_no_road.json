@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "description": "build_road_work without any road: per economy-g2-construction.md L4 (Remake HandLogistics:1223-1225) a builder's demand needs only a walk route from the tile below the offer's entrance, no road at the store door. The serf walks on grass the same distances as on the road there, so every tick matches build_road_work: lock at 33, Dig1 at 44, Dig2 at 55, stone taken at 65, Dig3 at 147, Dig4 at 158, road and lock release at 169.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "stone": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [5, 11] },
+    { "id": "builder", "type": "builder", "owner": 0, "at": [6, 11] }
+  ],
+  "orders": [
+    { "tick": 0, "hand": 0, "fieldPlan": { "kind": "road", "at": [9, 11] } }
+  ],
+  "expect": [
+    { "during": [33, 168], "tile": [9, 11], "lock": "roadWork" },
+    { "during": [0, 43], "tile": [9, 11], "overlay": "none" },
+    { "during": [44, 54], "tile": [9, 11], "overlay": "dig1" },
+    { "during": [55, 146], "tile": [9, 11], "overlay": "dig2" },
+    { "during": [147, 157], "tile": [9, 11], "overlay": "dig3" },
+    { "during": [158, 168], "tile": [9, 11], "overlay": "dig4" },
+    { "during": [169, 200], "tile": [9, 11], "overlay": "road" },
+    { "during": [169, 200], "tile": [9, 11], "lock": "none" },
+    { "at": 65, "house": "store", "outputMax": { "stone": 4 } }
+  ]
+}

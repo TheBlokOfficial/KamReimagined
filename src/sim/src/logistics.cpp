@@ -164,11 +164,10 @@ namespace kr::sim {
                         pairs.back().extra = extra;
                         takenCounts.push_back(static_cast<std::uint16_t>(taken));
                     });
-                    // G2 L1, L4: each builder demands one piece, High4, from an offer whose door is on a
-                    // road. The flag, not the area: a lone road tile has no WalkRoad area.
-                    const bool roadOffer = m_passability.passable(from.x, from.y, Passability::WalkRoad);
+                    // G2 L1, L4: each builder demands one piece, High4, from any offer with a walk route
+                    // from the tile below its entrance; unlike a house demand, no road at the door.
                     for (const BuilderDemand& builder : builders) {
-                        if (!roadOffer || builder.ware != ware || !besideIn(builder.tile, walkArea(from))) {
+                        if (builder.ware != ware || !besideIn(builder.tile, walkArea(from))) {
                             continue;
                         }
                         const Pair pair{.source = sourceId,
