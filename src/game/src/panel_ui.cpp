@@ -145,7 +145,11 @@ namespace kr::game {
                 result.build.push_back(*action);
             }
             if (const auto action = m_house.actionOf(click)) {
-                result.house.push_back({*action, click.modifiers.shift});
+                result.house.push_back({.action = action->action,
+                                        .shift = click.modifiers.shift,
+                                        .slot = action->slot,
+                                        .button = click.button,
+                                        .alt = click.modifiers.alt});
             }
         }
         if (armyKeys && m_group) {

@@ -45,6 +45,18 @@ namespace kr::ui {
         std::string stone;
     };
 
+    // One ware order row of an order house (economy-g3-production.md O8): the output slot's ware row with the
+    // ordered count between a minus and a plus button. The row's slot is its index in the model's array.
+    struct HouseOrderRow {
+        bool visible = false;
+        std::int32_t icon = 0;
+        std::string title;
+        std::int32_t count = 0; // wares held, at most kHouseLineMaxCount icons
+        std::int32_t order = 0; // pieces ordered
+    };
+
+    inline constexpr std::size_t kHouseOrderRows = 4; // kHouseWareSlots
+
     // What the page shows. The strings are final: `ui` does not resolve them.
     struct HousePanelModel {
         std::string name;
@@ -56,15 +68,30 @@ namespace kr::ui {
         std::int32_t workerIcon = 0;         // GUI sprite of the worker's type; 0: the type has no worker
         bool hasWorker = false;              // inside or away: the icon is grey without one
         std::vector<HouseLine> lines;        // at most kHouseLineSlots
-        std::vector<StoreCell> store;        // kStoreCellCount cells; not empty: the page is a store's
-        std::optional<SitePage> site;        // set: the page is a construction site's, lines and store unused
-        std::optional<bool> repair;          // the repair button's state; none: no button (a site)
+        // The visible order rows are drawn in line slots from `orderLine` on, in slot order.
+        std::array<HouseOrderRow, kHouseOrderRows> orders{};
+        std::size_t orderLine = 0;
+        std::vector<StoreCell> store; // kStoreCellCount cells; not empty: the page is a store's
+        std::optional<SitePage> site; // set: the page is a construction site's, lines and store unused
+        std::optional<bool> repair;   // the repair button's state; none: no button (a site)
         bool confirmDemolish =
             false; // the demolish confirmation replaces the body (economy-g2-build-ui.md H4)
     };
 
     // What a click on the page asked for.
-    enum class HouseAction : std::uint8_t { ToggleRepair, ConfirmDemolish, CancelDemolish };
+    enum class HouseAction : std::uint8_t {
+        ToggleRepair,
+        ConfirmDemolish,
+        CancelDemolish,
+        OrderMinus,
+        OrderPlus
+    };
+
+    // A completed click: the order buttons also say which row's (the output slot).
+    struct HousePanelAction {
+        HouseAction action = HouseAction::ToggleRepair;
+        std::uint8_t slot = 0;
+    };
 
     // The controls of the page in a UiTree. Holds only control ids, so the tree may be moved.
     class HousePanel {
@@ -82,8 +109,8 @@ namespace kr::ui {
         void apply(UiTree& tree, const data::LocalizedTexts& texts, const HousePanelModel* model,
                    int flagFrame) const;
 
-        // The action of a completed click on the repair, Destroy or Cancel button.
-        [[nodiscard]] std::optional<HouseAction> actionOf(const UiClick& click) const;
+        // The action of a completed click on the repair, Destroy, Cancel or an order button.
+        [[nodiscard]] std::optional<HousePanelAction> actionOf(const UiClick& click) const;
 
         [[nodiscard]] ControlId page() const noexcept { return m_page; }
         [[nodiscard]] ControlId flag() const noexcept { return m_flag; }
@@ -106,20 +133,33 @@ namespace kr::ui {
         ControlId m_destroy = kNoControl;
         ControlId m_cancel = kNoControl;
         struct Line;
-        static void applyLine(UiTree& tree, const Line& line, const HouseLine& data, int index);
         struct Line {
             ControlId panel = kNoControl;
             ControlId bevel = kNoControl;
             ControlId label = kNoControl;
             std::array<ControlId, kHouseLineMaxCount> icons{};
         };
+        // A ware row filling `box` in a panel of its own under `parent`, hidden.
+        static Line buildLine(UiTree& tree, ControlId parent, const Box& box);
+        static void applyLine(UiTree& tree, const Line& line, const HouseLine& data, int index);
+        // The texts and icons of a ware row (not a caption), without placing it.
+        static void fillRow(UiTree& tree, const Line& line, const std::string& title, std::int32_t icon,
+                            std::int32_t count);
         struct Cell {
             ControlId panel = kNoControl;
             ControlId bevel = kNoControl;
             ControlId image = kNoControl;
             ControlId label = kNoControl;
         };
+        struct OrderRow {
+            ControlId panel = kNoControl;
+            ControlId minus = kNoControl;
+            ControlId plus = kNoControl;
+            ControlId number = kNoControl;
+            Line ware;
+        };
         std::array<Line, kHouseLineSlots> m_lines{};
+        std::array<OrderRow, kHouseOrderRows> m_orders{};
         std::array<Cell, kStoreCellCount> m_cells{};
     };
 

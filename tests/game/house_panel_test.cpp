@@ -32,14 +32,18 @@ namespace {
         kr::data::UnitDatFile dat;
         dat.records.resize(kr::data::kUnitDatRecordCount);
         kr::sim::UnitDefinitions definitions = kr::sim::makeUnitDefinitions(types.table, dat, {});
-        definitions.houseMaxHealth = {400, 400};
+        definitions.houseMaxHealth = {400, 400, 400};
         kr::data::HouseTypeTable houses;
         kr::data::HousePlan plan{};
         plan[3][2] = kr::data::HousePlanTile::House;
         houses.types.push_back({.id = 0, .key = "sawmill", .scriptId = 0, .plan = plan});
         houses.types.push_back(
             {.id = 1, .key = "store", .scriptId = 11, .plan = plan, .accepts = kr::data::HouseAccepts::Any});
-        std::vector<kr::data::HouseEconomy> economy(2);
+        houses.types.push_back(
+            {.id = 2, .key = "smithy", .scriptId = 0, .plan = plan, .orders = true}); // outputs in slots 0, 1
+        std::vector<kr::data::HouseEconomy> economy(3);
+        economy[2].resProduction = 1;
+        economy[2].outputs = {kTrunk, kTimber};
         economy[0].worker = 2; // a unit type id
         economy[0].resProduction = 2;
         economy[0].cost = {.wood = 3, .stone = 2};
@@ -114,6 +118,34 @@ TEST_CASE("housePanelModel: a sawmill's worker and ware rows", "[game][house]") 
     sawmill.worker = kr::sim::EntityId<kr::sim::Unit>{1, 1};
     model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
     CHECK(model->hasWorker);
+}
+
+TEST_CASE("housePanelModel: an order house of the local hand shows order rows, a foreign one not",
+          "[game][house]") {
+    kr::sim::World world = makeWorld();
+    const auto house = world.insertBuiltHouse(2, 0, 8, 8);
+    REQUIRE_FALSE(house.empty());
+    kr::sim::House& smithy = mutableHouse(world, house);
+    smithy.order = {5, 40, 0, 0};
+    smithy.wareOut[1] = 2;
+    const kr::data::LocalizedTexts texts(
+        std::vector<kr::data::TextLibrary>{kr::data::parseLibx("30:Trunk\n32:Timber\n140:Delivers\n")});
+
+    auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    REQUIRE(model);
+    CHECK(model->lines.size() == 1); // only the caption: the rows are the order rows
+    CHECK(model->orderLine == 1);
+    CHECK(model->orders[0].visible);
+    CHECK(model->orders[0].order == 5);
+    CHECK(model->orders[1].order == 40);
+    CHECK(model->orders[1].count == 2);
+    CHECK(model->orders[1].title == "Timber");
+    CHECK_FALSE(model->orders[2].visible);
+
+    model = kr::game::housePanelModel(world, house, 1, texts, std::nullopt, makeWares());
+    REQUIRE(model);
+    CHECK(model->lines.size() == 3);
+    CHECK_FALSE(model->orders[0].visible);
 }
 
 TEST_CASE("housePanelModel: a store shows 28 counters", "[game][house]") {

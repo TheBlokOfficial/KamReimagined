@@ -22,6 +22,15 @@ namespace kr::game {
         // away.
         constexpr float kMaxCameraStepSeconds = 0.1F;
 
+        // economy-g3-production.md O8: 1, right button or Alt 10, Shift times 100; the minus button negates.
+        std::int16_t orderDelta(const HouseClick& click) {
+            std::int16_t step = click.button == platform::MouseButton::Right || click.alt ? 10 : 1;
+            if (click.shift) {
+                step = static_cast<std::int16_t>(step * 100);
+            }
+            return click.action == ui::HouseAction::OrderMinus ? static_cast<std::int16_t>(-step) : step;
+        }
+
     }
 
     GameInput::GameInput(const sim::TerrainView& terrain, const MapRect& map, const Options& options)
@@ -139,6 +148,11 @@ namespace kr::game {
             }
             if (click.action == ui::HouseAction::ToggleRepair) {
                 session.enqueue(m_options.localHand, sim::SetRepair{m_house, !house->repair});
+                continue;
+            }
+            if (click.action == ui::HouseAction::OrderMinus || click.action == ui::HouseAction::OrderPlus) {
+                session.enqueue(m_options.localHand,
+                                sim::SetWareOrder{m_house, click.slot, orderDelta(click)});
                 continue;
             }
             if (click.action == ui::HouseAction::ConfirmDemolish) {

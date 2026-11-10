@@ -127,7 +127,23 @@ namespace kr::game {
             model.lines.push_back(
                 {.caption = true,
                  .text = texts.text(kDeliversText) + "(x" + std::to_string(plan.resProduction) + "):"});
-            addWareLines(model, plan.outputs, placed->wareOut, wares, texts);
+            if (types[placed->type].orders && placed->owner == localHand) {
+                // O8: the order rows replace the output lines; the slot is the row's index.
+                model.orderLine = model.lines.size();
+                for (std::size_t slot = 0; slot < plan.outputs.size() && slot < model.orders.size(); ++slot) {
+                    if (plan.outputs[slot] >= wares.types.size()) {
+                        continue;
+                    }
+                    const data::WareDefinition& ware = wares.types[plan.outputs[slot]];
+                    model.orders[slot] = {.visible = true,
+                                          .icon = ware.icon,
+                                          .title = texts.text(ware.nameText),
+                                          .count = placed->wareOut[slot],
+                                          .order = placed->order[slot]};
+                }
+            } else {
+                addWareLines(model, plan.outputs, placed->wareOut, wares, texts);
+            }
         }
         return model;
     }
