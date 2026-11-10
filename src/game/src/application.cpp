@@ -246,9 +246,11 @@ namespace kr::game {
             assets.units = std::move(units.file.sprites);
         }
 
-        // GUI.rxx again for the world layer (cursor marks); the UI parses its own copy. Optional.
+        // GUI_a.rxx again for the world layer (cursor marks, plan markup, fences, tablets); the UI parses its
+        // own copy. Its plan, fence and tablet sprites have soft shadows where GUI.rxx has a dither
+        // (sprite-soft-shadows.md). Optional.
         void loadGuiSprites(const std::filesystem::path& kamDir, StartupAssets& assets) {
-            const std::filesystem::path path = kamDir / "data" / "Sprites" / "GUI.rxx";
+            const std::filesystem::path path = kamDir / "data" / "Sprites" / "GUI_a.rxx";
             auto gui = data::readRxx(path, data::RxxLayout::Standard);
             if (!gui.ok()) {
                 std::fprintf(stderr, "warning: cannot load '%s': %s; cursor marks are not drawn\n",
