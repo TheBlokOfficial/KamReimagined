@@ -47,6 +47,19 @@ namespace kr::ui {
         constexpr std::int32_t kWoodIcon = 655; // GUI.rxx
         constexpr std::int32_t kStoneIcon = 654;
 
+        // H3 and H4, in the house page's coordinates.
+        constexpr Box kRepairBox{30, 42, 30, 30};
+        constexpr std::int32_t kRepairOnIcon = 39; // GUI.rxx
+        constexpr std::int32_t kRepairOffIcon = 40;
+        constexpr std::uint32_t kRepairHintText = 155;
+        constexpr Box kConfirmLabelBox{0, 130, kPageWidth, 50};
+        constexpr Box kDestroyBox{0, 185, kPageWidth, 30};
+        constexpr Box kCancelBox{0, 220, kPageWidth, 30};
+        constexpr std::uint32_t kConfirmText = 143;
+        constexpr std::uint32_t kDestroyText = 142;
+        constexpr std::uint32_t kDestroyHintText = 144;
+        constexpr std::uint32_t kCancelText = 135;
+
         constexpr std::uint32_t kPlayerFlagHintText = 1113; // TX_PLAYER_FLAG_HINT, "Owner: %s"
 
         render::UiSpriteId iconOf(const UiTree& tree, std::int32_t number) {
@@ -91,6 +104,12 @@ namespace kr::ui {
         };
         m_woodCount = addCount(kWoodX + kSiteIconSize / 2);
         m_stoneCount = addCount(kStoneX + kSiteIconSize / 2);
+        m_repair = tree.addButton(kRepairBox, render::kNoUiSprite, m_page);
+        m_confirmLabel = tree.addLabel(kConfirmLabelBox, {}, FontId::Grey, m_page);
+        tree.control(m_confirmLabel).align = TextAlign::Center;
+        tree.control(m_confirmLabel).wrap = true;
+        m_destroy = tree.addButton(kDestroyBox, render::kNoUiSprite, m_page);
+        m_cancel = tree.addButton(kCancelBox, render::kNoUiSprite, m_page);
         for (Line& line : m_lines) {
             line.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
             tree.control(line.panel).visible = false;
@@ -143,9 +162,25 @@ namespace kr::ui {
         bar.percent = model->health;
         bar.text = model->healthCaption;
         tree.control(m_logo).sprite = iconOf(tree, model->logoIcon);
-        const bool site = model->site.has_value();
+        const bool confirm = model->confirmDemolish;
+        const bool site = model->site.has_value() && !confirm;
         for (const ControlId id : {m_siteLabel, m_woodIcon, m_stoneIcon, m_woodCount, m_stoneCount}) {
             tree.control(id).visible = site;
+        }
+        for (const ControlId id : {m_confirmLabel, m_destroy, m_cancel}) {
+            tree.control(id).visible = confirm;
+        }
+        if (confirm) {
+            tree.control(m_confirmLabel).text = texts.text(kConfirmText);
+            tree.control(m_destroy).text = texts.text(kDestroyText);
+            tree.control(m_destroy).hint = texts.text(kDestroyHintText);
+            tree.control(m_cancel).text = texts.text(kCancelText);
+        }
+        Control& repair = tree.control(m_repair);
+        repair.visible = model->repair.has_value() && !confirm;
+        if (model->repair) {
+            repair.sprite = iconOf(tree, *model->repair ? kRepairOnIcon : kRepairOffIcon);
+            repair.hint = texts.text(kRepairHintText);
         }
         if (site) {
             tree.control(m_woodIcon).sprite = iconOf(tree, kWoodIcon);
@@ -156,12 +191,12 @@ namespace kr::ui {
         }
         const bool store = !model->store.empty();
         Control& worker = tree.control(m_worker);
-        worker.visible = (site || !store) && model->workerIcon > 0;
+        worker.visible = (model->site || !store) && model->workerIcon > 0;
         worker.sprite = iconOf(tree, model->workerIcon);
         worker.enabled = model->hasWorker;
         for (std::size_t i = 0; i < m_lines.size(); ++i) {
             const Line& line = m_lines[i];
-            const bool used = !site && !store && i < model->lines.size();
+            const bool used = !confirm && !model->site && !store && i < model->lines.size();
             tree.control(line.panel).visible = used;
             if (used) {
                 applyLine(tree, line, model->lines[i], static_cast<int>(i));
@@ -169,7 +204,7 @@ namespace kr::ui {
         }
         for (std::size_t i = 0; i < m_cells.size(); ++i) {
             const Cell& cell = m_cells[i];
-            const bool used = i < model->store.size();
+            const bool used = !confirm && i < model->store.size();
             tree.control(cell.panel).visible = used;
             if (used) {
                 const StoreCell& data = model->store[i];
@@ -178,6 +213,19 @@ namespace kr::ui {
                 tree.control(cell.label).text = data.counter;
             }
         }
+    }
+
+    std::optional<HouseAction> HousePanel::actionOf(const UiClick& click) const {
+        if (click.control == m_repair) {
+            return HouseAction::ToggleRepair;
+        }
+        if (click.control == m_destroy) {
+            return HouseAction::ConfirmDemolish;
+        }
+        if (click.control == m_cancel) {
+            return HouseAction::CancelDemolish;
+        }
+        return std::nullopt;
     }
 
     void HousePanel::applyLine(UiTree& tree, const Line& line, const HouseLine& data, int index) {

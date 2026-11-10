@@ -58,7 +58,13 @@ namespace kr::ui {
         std::vector<HouseLine> lines;        // at most kHouseLineSlots
         std::vector<StoreCell> store;        // kStoreCellCount cells; not empty: the page is a store's
         std::optional<SitePage> site;        // set: the page is a construction site's, lines and store unused
+        std::optional<bool> repair;          // the repair button's state; none: no button (a site)
+        bool confirmDemolish =
+            false; // the demolish confirmation replaces the body (economy-g2-build-ui.md H4)
     };
+
+    // What a click on the page asked for.
+    enum class HouseAction : std::uint8_t { ToggleRepair, ConfirmDemolish, CancelDemolish };
 
     // The controls of the page in a UiTree. Holds only control ids, so the tree may be moved.
     class HousePanel {
@@ -76,6 +82,9 @@ namespace kr::ui {
         void apply(UiTree& tree, const data::LocalizedTexts& texts, const HousePanelModel* model,
                    int flagFrame) const;
 
+        // The action of a completed click on the repair, Destroy or Cancel button.
+        [[nodiscard]] std::optional<HouseAction> actionOf(const UiClick& click) const;
+
         [[nodiscard]] ControlId page() const noexcept { return m_page; }
         [[nodiscard]] ControlId flag() const noexcept { return m_flag; }
         [[nodiscard]] ControlId healthBar() const noexcept { return m_bar; }
@@ -92,6 +101,10 @@ namespace kr::ui {
         ControlId m_stoneIcon = kNoControl;
         ControlId m_woodCount = kNoControl;
         ControlId m_stoneCount = kNoControl;
+        ControlId m_repair = kNoControl;
+        ControlId m_confirmLabel = kNoControl;
+        ControlId m_destroy = kNoControl;
+        ControlId m_cancel = kNoControl;
         struct Line;
         static void applyLine(UiTree& tree, const Line& line, const HouseLine& data, int index);
         struct Line {
