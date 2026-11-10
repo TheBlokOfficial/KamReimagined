@@ -25,7 +25,10 @@ flash, the ware row draw order and the site entrance road timing.
   inlined range GCC -O2 could not bound (a false `-Warray-bounds`).
 - `main` builds without warnings in debug and release, and the quick suite passes 975/975.
 
-## Slow stone delivery: not reproduced
+## Slow stone delivery: false alarm
+
+The owner confirmed that this item was never an in-game report of theirs; it came from an agent in session 78. It is
+closed.
 
 A new headless probe on TSK20 (hand 0, store at 45,147 with 3999 stone, the mission's 6 serfs and 3 builders, road
 plans 1–3 tiles from the door and rows of 12 plans up to 6 tiles away, 49 deliveries over 5 runs) paired every stone
@@ -42,9 +45,8 @@ The probe is `tests/game/stone_delivery_probe_test.cpp` in the agent worktree
 
 ## Next
 
-The owner checks the game. The game has no save from the UI yet, so if builders still wait for stone beside idle
-serfs, the owner notes the map, the match seed the game prints at start (`--seed`), where the road plans were and a
-screenshot; the next session rebuilds that situation in the probe. Then G2 closes.
+The owner checked the four fixes in game and closed G2. Next is G3 (remaining production chains): research and design
+first.
 
 ## State
 
