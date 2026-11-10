@@ -846,6 +846,41 @@ TEST_CASE("A unit with no home steps into any house, saves inside it and steps o
     CHECK(original.unitAt(original.units().get(visitor)->tile) == visitor);
 }
 
+TEST_CASE("A unit stepping out of a house passes one stepping in, each holding its own tile", "[sim]") {
+    using kr::sim::House;
+    using kr::sim::Unit;
+    World world = makeWorld();
+    const EntityId<House> house = world.insertBuiltHouse(0, 0, 14, 14);
+    REQUIRE_FALSE(house.empty());
+    const TilePos entrance{14 + world.houseTypes().types[0].entranceOffsetX(), 14};
+    const TilePos below{entrance.x, 15};
+    const EntityId<Unit> leaver = world.insertUnit(kSoldier, 0, below, Direction::S, 0);
+    REQUIRE_FALSE(leaver.empty());
+    REQUIRE(world.enterHouse(leaver, house));
+    for (int i = 0; i < 50 && !world.units().get(leaver)->insideHouse; ++i) {
+        world.tick();
+    }
+    REQUIRE(world.units().get(leaver)->insideHouse);
+    const EntityId<Unit> visitor = world.insertUnit(kSoldier, 0, below, Direction::N, 0);
+    REQUIRE_FALSE(visitor.empty());
+    REQUIRE(world.enterHouse(visitor, house));
+
+    // Every map's play broke here: the step out freed the entrance the visitor held, and the occupancy
+    // grid diverged from the units (world.cpp's debug check).
+    REQUIRE(world.leaveHouse(leaver));
+    CHECK(world.unitAt(entrance) == visitor);
+    CHECK(world.unitAt(below) == leaver);
+    for (int i = 0;
+         i < 50 && (!world.units().get(visitor)->insideHouse || world.units().get(leaver)->isStepping());
+         ++i) {
+        world.tick();
+    }
+    CHECK(world.units().get(visitor)->insideHouse);
+    CHECK(world.unitAt(entrance).empty());
+    CHECK(world.unitAt(below) == leaver);
+    CHECK(world.units().get(leaver)->tile == below);
+}
+
 TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {
     using Bytes = std::vector<std::byte>;
     const Bytes good = kr::sim::saveWorld(fixtureWorld());
