@@ -1112,6 +1112,10 @@ namespace kr::sim {
             direction = pickLeft ? Direction::SW : Direction::SE;
         }
         const data::StepTicks ticks = m_unitDefinitions.stepTicksOf(unit->type);
+        // Inside, the unit holds no tile, so its step out takes only the street tile, as in KaM Remake's
+        // WalkOut: a unit stepping in from that tile keeps the entrance it holds, and the two pass in the
+        // doorway. startStep frees the tile it starts from, so the entrance's holder is put back.
+        const std::uint32_t entranceHolder = m_occupancy.occupantAt(entrance);
         unit->insideHouse = false;
         unit->insideOf = {};
         unit->tile = entrance;
@@ -1119,6 +1123,9 @@ namespace kr::sim {
         unit->action = AbandonWalkAction{};
         startStep(id, *unit, direction,
                   std::max<std::uint16_t>(isDiagonal(direction) ? ticks.diagonal : ticks.straight, 1));
+        if (entranceHolder != 0) {
+            m_occupancy.place(entrance, entranceHolder - 1);
+        }
         return true;
     }
 
