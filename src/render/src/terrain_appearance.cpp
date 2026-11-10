@@ -377,10 +377,16 @@ namespace kr::render {
         }
         // TER_KIND_ORDER puts the base first (water and ice always at the bottom); the kind number only
         // makes a table with duplicate orders deterministic.
-        std::sort(groups.begin(), groups.begin() + static_cast<std::ptrdiff_t>(groupCount),
-                  [this](const KindCorners& a, const KindCorners& b) {
-                      return order(a.kind) != order(b.kind) ? order(a.kind) < order(b.kind) : a.kind < b.kind;
-                  });
+        // An index insertion sort (at most 4 entries) rather than std::sort: GCC -O2 cannot bound the
+        // iterator range std::sort inlines here and reports a false -Warray-bounds.
+        const auto before = [this](const KindCorners& a, const KindCorners& b) {
+            return order(a.kind) != order(b.kind) ? order(a.kind) < order(b.kind) : a.kind < b.kind;
+        };
+        for (std::size_t i = 1; i < groupCount; ++i) {
+            for (std::size_t j = i; j > 0 && before(groups[j], groups[j - 1]); --j) {
+                std::swap(groups[j], groups[j - 1]);
+            }
+        }
 
         data::TileLook look;
         look.baseTile = baseTile(groups[0].kind);
