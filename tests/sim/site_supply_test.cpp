@@ -350,14 +350,29 @@ TEST_CASE("A builder assigned to a Wood site hits it 5 times from a spot beside 
     const kr::sim::TilePos first = builder.tile;
     CHECK(besideSite(first));
     CHECK(builder.direction == facingSite(first));
-    // 5 hits of 5 + 6 + 1 ticks; the spot is given up as the last hit's 1-tick stay starts.
-    CHECK(supply.runUntil([&] { return !supply.hitting(); }) == 5 * 12 - 1);
+    // Remake (economy-construction-hit-ticks.md): on arrival a 1-tick turn, then hits of a 5-tick wind-up
+    // and a 6-tick swing, the progress landing as the swing starts.
+    const auto progressIn = [&](std::int32_t progress) {
+        return supply.runUntil([&] { return supply.siteHouse().progress == progress; });
+    };
+    CHECK(progressIn(5) == 1 + 5);
+    for (const std::int32_t progress : {10, 15, 20, 25}) {
+        CHECK(progressIn(progress) == 11);
+    }
+    // The next spot is picked as the 5th hit's swing ends, never the own cell, so the builder walks L >= 1
+    // ticks; the 6th hit lands 12 + L ticks after the 5th.
+    supply.runUntil([] { return false; }, 5);
+    CHECK(std::holds_alternative<kr::sim::StayAction>(builder.action));
+    supply.runUntil([] { return false; }, 1);
+    CHECK(std::holds_alternative<kr::sim::WalkAction>(builder.action));
     CHECK(builder.tile == first);
-    supply.runUntil([&] { return supply.hitting(); });
+    const int walk = supply.runUntil([&] { return supply.hitting(); });
     REQUIRE(supply.hitting());
+    CHECK(walk >= 1);
     CHECK(builder.tile != first);
     CHECK(besideSite(builder.tile));
     CHECK(builder.direction == facingSite(builder.tile));
+    CHECK(progressIn(30) == 1 + 5);
 }
 
 TEST_CASE("A site takes no more hitting builders than its type's maxBuilders, and its destruction frees them "
@@ -479,8 +494,9 @@ TEST_CASE("A save in the middle of a hit continues to the same state (S13)", "[s
     supply.supplyAll();
     supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
+    // In the swing of the spot's second hit.
     supply.runUntil(
-        [&] { return supply.hitting() && supply.task()->hitsLeft == 3 && supply.task()->hitStage == 2; });
+        [&] { return supply.hitting() && supply.task()->hitsLeft == 3 && supply.task()->hitStage == 0; });
     REQUIRE(supply.hitting());
     World loaded = makeWorld();
     REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(supply.world), loaded) == kr::core::ReadError::None);
@@ -822,7 +838,7 @@ TEST_CASE("A save in the middle of a repair continues to the same state (R2)", "
     repair.setRepair(0, true);
     repair.runUntil([&] {
         return repair.task() != nullptr && repair.task()->phase == kr::sim::BuildPhase::Hit &&
-               repair.task()->hitStage == 2 && repair.houseState().damage == 7;
+               repair.task()->hitStage == 0 && repair.houseState().damage == 7;
     });
     REQUIRE(repair.task() != nullptr);
     REQUIRE(repair.task()->repair);
