@@ -33,13 +33,14 @@ Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-invent
 Ocena z sesji 80: ogólna infrastruktura `sim` (pule, komendy, zapis i hash, scenariusze) jest mocna, a UI i pętla
 aplikacji mają jej tylko zalążek. Drzewo widgetów obsługuje jedynie boczny panel, schemat strony panelu i helpery
 podpowiedzi są powielone w kilku plikach, a kolejność kroków klatki jest zaszyta w `Application::run`. Ogólnego
-silnika nie budujemy; wspólne elementy wyciągamy, gdy pojawia się trzecie użycie. Dwa slice'y idą w następnej sesji,
-przed researchem G3, bo G3–G5 dokładają wiele paneli. Kolejne kroki (maszyna stanów aplikacji, układy UI w danych,
+silnika nie budujemy; wspólne elementy wyciągamy, gdy pojawia się trzecie użycie. Dwa slice'y idą przed researchem
+G3, bo G3–G5 dokładają wiele paneli. S1 jest scalony w sesji 81: nowe panele składa się z `kr/ui/panel_kit.hpp`
+(strona, siatka, ikona, podpowiedzi), bez widocznej zmiany w grze. Kolejne kroki (maszyna stanów aplikacji, układy UI w danych,
 podział `World`) czekają w backlogu z warunkiem powrotu.
 
 | Slice | Cel | Pliki | Linie | |
 |---|---|---|---|---|
-| S1 | Toolkit UI: wspólna strona panelu, helper siatki przycisków, wyrównanie w `addLabel`, jeden zestaw fontów i `UiAssets`, usunięcie zdublowanych `addIcon` i `hintWithKey` | `src/ui/` (widgets, panele), `src/game/` (game_ui, panel_ui) | ~200 | · |
+| S1 | Toolkit UI: wspólna strona panelu, helper siatki przycisków, wyrównanie w `addLabel`, jeden zestaw fontów i `UiAssets`, usunięcie zdublowanych `addIcon` i `hintWithKey` | `src/ui/` (widgets, panele), `src/game/` (game_ui, panel_ui) | ~200 | ✓ |
 | S2 | Jawne, nazwane fazy klatki w pętli (wejście, UI, symulacja, zdarzenia, render) zamiast kolejności zaszytej w `Application::run`; aktualizacja kolejności z ADR-0010 | `src/game/src/application.cpp`, `src/game/` (game_input, game_session) | ~150 | · |
 
 ## Wojsko
