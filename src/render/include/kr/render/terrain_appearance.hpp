@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/deposit_table.hpp>
 #include <kr/data/map_object_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
@@ -37,7 +38,15 @@ namespace kr::render {
         // (terrain_transitions.json) drives the look computed from corners; empty = no Combo tiles, no
         // variants and no mask layers.
         explicit TerrainStyle(std::vector<data::TerrainBaseTile> kinds,
-                              data::TerrainTransitions transitions = {});
+                              data::TerrainTransitions transitions = {}, data::DepositTable deposits = {});
+
+        [[nodiscard]] const data::DepositTable& deposits() const noexcept { return m_deposits; }
+
+        // Plain look of a deposit tile: a variant of the deposit (for stone stage 1 the entry of `ground`)
+        // and a rotation, both picked from `hash`. nullopt when the table has no tile for the deposit.
+        [[nodiscard]] std::optional<data::TileLook> depositLook(const data::Deposit& deposit,
+                                                                std::optional<std::uint8_t> ground,
+                                                                std::uint32_t hash) const noexcept;
 
         [[nodiscard]] std::uint16_t baseTile(std::uint8_t kind) const noexcept { return entry(kind).tileId; }
         [[nodiscard]] std::int16_t order(std::uint8_t kind) const noexcept { return entry(kind).order; }
@@ -70,6 +79,7 @@ namespace kr::render {
 
         std::vector<data::TerrainBaseTile> m_kinds;
         data::TerrainTransitions m_transitions;
+        data::DepositTable m_deposits;
         // Precomputed so that a full map recompute does no searching per tile.
         std::vector<std::int16_t> m_comboIndex; // [upper * kind count + lower] -> combos index, -1 none
         std::vector<std::int16_t> m_randomTilingIndex;   // [kind] -> randomTiling index, -1 none
@@ -105,7 +115,9 @@ namespace kr::render {
     // Effective look of tile (x, y) (ADR-0006, point 2): the saved look while the 4 corner kinds equal the
     // snapshot, otherwise the computed one. A tile with a Custom corner (waterfalls, bridges) is never
     // computed: it keeps its saved look whatever the corners, and without one shows tile 0. A saved look that
-    // does not fit the view counts as none. Same precondition as computedTileLook.
+    // does not fit the view counts as none. A tile with a deposit takes its look from the deposit, never from
+    // its corners: the saved look while it shows the same deposit state, else a variant picked by a hash of
+    // (x, y, mapSeed, deposit). Same precondition as computedTileLook.
     [[nodiscard]] data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
                                           const SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
                                           std::uint64_t mapSeed) noexcept;

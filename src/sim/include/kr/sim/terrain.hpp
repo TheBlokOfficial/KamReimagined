@@ -126,6 +126,7 @@ namespace kr::sim {
         std::span<const std::uint8_t> overlays;  // per tile: TileOverlay values
         std::span<const std::uint8_t> locks;     // per tile: TileLock values
         std::span<const std::uint8_t> tileBases; // per tile: kTileBaseNone or a base override
+        std::span<const std::uint8_t> deposits;  // per tile: kDepositNone or an encoded deposit
 
         [[nodiscard]] constexpr std::int32_t vertexWidth() const noexcept { return width + 1; }
         [[nodiscard]] constexpr std::int32_t vertexHeight() const noexcept { return height + 1; }
@@ -245,7 +246,8 @@ namespace kr::sim {
         [[nodiscard]] std::span<const std::uint8_t> deposits() const noexcept { return m_deposits; }
 
         [[nodiscard]] TerrainView view() const noexcept {
-            return {m_width, m_height, m_heights, m_kinds, m_objects, m_overlays, m_locks, m_tileBases};
+            return {m_width,    m_height, m_heights,   m_kinds,   m_objects,
+                    m_overlays, m_locks,  m_tileBases, m_deposits};
         }
 
         // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive,

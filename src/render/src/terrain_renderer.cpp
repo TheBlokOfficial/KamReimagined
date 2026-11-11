@@ -407,7 +407,8 @@ namespace kr::render {
         }
         // A vertex is a corner of the 4 tiles around it: tiles [x0 - 1, x1) x [y0 - 1, y1).
         // A field's ground replaces its tile's whole look, so a field change needs the tile's look again.
-        if (hasAny(dirty.mask, sim::TerrainDirtyMask::Kind | sim::TerrainDirtyMask::Field)) {
+        if (hasAny(dirty.mask, sim::TerrainDirtyMask::Kind | sim::TerrainDirtyMask::Field |
+                                   sim::TerrainDirtyMask::Deposit)) {
             impl.refreshAppearance(view,
                                    {dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
         } else if (hasAny(dirty.mask, sim::TerrainDirtyMask::Overlay)) {
