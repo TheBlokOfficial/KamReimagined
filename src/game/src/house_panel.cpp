@@ -14,6 +14,7 @@ namespace kr::game {
 
         constexpr std::uint32_t kNeedsText = 137;
         constexpr std::uint32_t kDeliversText = 140;
+        constexpr std::uint32_t kCostsText = 154;
         constexpr std::uint32_t kSiteText = 141;       // "House under construction"
         constexpr std::int32_t kCitizenIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
         constexpr std::uint32_t kStoreCounterKiloFrom = 10000;
@@ -140,6 +141,22 @@ namespace kr::game {
                                           .title = texts.text(ware.nameText),
                                           .count = placed->wareOut[slot],
                                           .order = placed->order[slot]};
+                }
+                model.costsCaption = texts.text(kCostsText);
+                for (std::size_t slot = 0; slot < plan.recipes.size() && slot < model.costs.size(); ++slot) {
+                    if (!model.orders[slot].visible) {
+                        continue;
+                    }
+                    ui::HouseCostRow& row = model.costs[slot];
+                    row = {.visible = true, .title = model.orders[slot].title};
+                    std::size_t next = 0;
+                    for (const data::WareAmount& need : plan.recipes[slot]) {
+                        for (std::uint8_t i = 0; i < need.count && next < row.icons.size(); ++i) {
+                            if (need.ware < wares.types.size()) {
+                                row.icons[next++] = wares.types[need.ware].icon;
+                            }
+                        }
+                    }
                 }
             } else {
                 addWareLines(model, plan.outputs, placed->wareOut, wares, texts);

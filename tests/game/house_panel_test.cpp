@@ -44,6 +44,7 @@ namespace {
         std::vector<kr::data::HouseEconomy> economy(3);
         economy[2].resProduction = 1;
         economy[2].outputs = {kTrunk, kTimber};
+        economy[2].recipes = {{{kTimber, 2}}, {{3, 1}, {4, 1}}};
         economy[0].worker = 2; // a unit type id
         economy[0].resProduction = 2;
         economy[0].cost = {.wood = 3, .stone = 2};
@@ -146,6 +147,29 @@ TEST_CASE("housePanelModel: an order house of the local hand shows order rows, a
     REQUIRE(model);
     CHECK(model->lines.size() == 3);
     CHECK_FALSE(model->orders[0].visible);
+    CHECK(model->costsCaption.empty());
+    CHECK_FALSE(model->costs[0].visible);
+}
+
+TEST_CASE("housePanelModel: the cost rows expand a recipe by count, only for the local hand",
+          "[game][house]") {
+    kr::sim::World world = makeWorld();
+    const auto house = world.insertBuiltHouse(2, 0, 8, 8);
+    REQUIRE_FALSE(house.empty());
+    const kr::data::LocalizedTexts texts(
+        std::vector<kr::data::TextLibrary>{kr::data::parseLibx("32:Timber\n154:Cost:\n")});
+
+    auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    REQUIRE(model);
+    CHECK(model->costsCaption == "Cost:");
+    CHECK(model->costs[0].icons == std::array<std::int32_t, 2>{351 + kTimber, 351 + kTimber}); // count 2
+    CHECK(model->costs[1].icons == std::array<std::int32_t, 2>{351 + 3, 351 + 4});
+    CHECK_FALSE(model->costs[2].visible); // no recipe
+
+    model = kr::game::housePanelModel(world, house, 1, texts, std::nullopt, makeWares());
+    REQUIRE(model);
+    CHECK(model->costsCaption.empty());
+    CHECK_FALSE(model->costs[0].visible);
 }
 
 TEST_CASE("housePanelModel: a store shows 28 counters", "[game][house]") {
