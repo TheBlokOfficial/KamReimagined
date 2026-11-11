@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "A miner digs the last stage of the one coal tile (tile 152, stage 1) inside the rect shrunk by 2: the deposit is gone and the tile's corners turn Dirt, but the ware still comes, once (economy-g3-production.md D3). Nothing is left, so no second cycle follows. Ticks are ours (ADR-0017): measured tile cleared and 1 coal in the output at 417, deadline +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "B": { "tile": 152 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".......B............",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "mine", "type": "coal_mine", "owner": 0, "at": [10, 10] } ],
+  "units": [ { "id": "miner", "type": "miner", "owner": 0, "at": [9, 11] } ],
+  "expect": [
+    { "at": 0, "tile": [7, 11], "deposit": "coal:1", "kind": "tkCoal" },
+    { "by": 500, "tile": [7, 11], "deposit": "none", "kind": "tkDirt" },
+    { "by": 500, "house": "mine", "outputMin": { "coal": 1 } },
+    { "at": 1500, "house": "mine", "outputMax": { "coal": 1 } }
+  ]
+}
