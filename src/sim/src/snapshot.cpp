@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
+#include <span>
 #include <variant>
 
 namespace kr::sim {
@@ -31,28 +32,25 @@ namespace kr::sim {
         return positionOnAxis(unit.tile.y, unit.next.y, unit);
     }
 
-    std::optional<data::UnitAction> handLayerOf(const Unit& unit, data::UnitKind kind) noexcept {
+    std::optional<data::UnitAction> handLayerOf(const Unit& unit, data::UnitKind kind,
+                                                const data::FieldWork* fieldWork) noexcept {
         using enum data::UnitAction;
         if (kind != data::UnitKind::Citizen || animationOf(unit.action) != Walk) {
             return std::nullopt;
         }
         const auto* work = std::get_if<WorkTask>(&unit.task);
-        if (work == nullptr || work->phase != WorkPhase::Field) {
+        if (work == nullptr || work->phase != WorkPhase::Field || fieldWork == nullptr) {
             return WalkArm;
         }
-        // KaM Remake's field plans: chop goes out with the axe and comes back with the trunk (the axe again
-        // after a lost cycle), plant goes out with the sapling and comes back empty-handed (WP:266-271).
+        // KaM Remake's field plans (WP:266-271): e.g. chop goes out with the axe and comes back with the
+        // trunk (the axe again after a lost cycle), plant goes out with the sapling and comes back
+        // empty-handed.
         const FieldStep step = work->fieldStep();
-        const bool out = step >= FieldStep::GoOut && step <= FieldStep::Pause;
-        if (work->field == FieldAction::Chop) {
-            if (work->carryingTrunk()) {
-                return WalkTool2;
-            }
-            if (out || step >= FieldStep::Return) {
-                return WalkBooty;
-            }
-        } else if (work->field == FieldAction::Plant && out) {
-            return WalkTool;
+        if (step >= FieldStep::GoOut && step <= FieldStep::Pause) {
+            return fieldWork->walkOut;
+        }
+        if (step >= FieldStep::Return) {
+            return work->carryingProduct() ? fieldWork->walkBack : fieldWork->walkBackEmpty;
         }
         return WalkArm;
     }
@@ -80,7 +78,8 @@ namespace kr::sim {
     }
 
     void UnitSnapshot::write(EntityId<Unit> id, const Unit& unit, const data::UnitTypeTable& types,
-                             const Pool<Delivery>& deliveries, std::uint8_t entryFlags) {
+                             const Pool<Delivery>& deliveries, const Pool<House>& houses,
+                             std::span<const data::HouseEconomy> economy, std::uint8_t entryFlags) {
         if (id.slot >= size()) {
             resize(std::size_t{id.slot} + 1);
         }
@@ -91,19 +90,28 @@ namespace kr::sim {
         direction[id.slot] = unit.direction;
         animId[id.slot] = animationOf(unit.action);
         animStep[id.slot] = unit.animStep;
-        hand[id.slot] = type < types.types.size() ? handLayerOf(unit, types.types[type].kind) : std::nullopt;
+        const data::FieldWork* fieldWork = nullptr;
+        const auto* work = std::get_if<WorkTask>(&unit.task);
+        if (const House* home = houses.get(unit.home);
+            work != nullptr && home != nullptr && home->type < economy.size()) {
+            fieldWork = fieldWorkOf(economy[home->type], work->field);
+        }
+        hand[id.slot] =
+            type < types.types.size() ? handLayerOf(unit, types.types[type].kind, fieldWork) : std::nullopt;
         carry[id.slot] = carriedWareOf(unit, deliveries);
         owner[id.slot] = unit.owner;
         flags[id.slot] = static_cast<std::uint8_t>(entryFlags | (unit.exchanging ? kExchanging : 0U));
     }
 
     void UnitSnapshot::capture(const Pool<Unit>& units, const data::UnitTypeTable& types,
-                               const Pool<Delivery>& deliveries, std::uint8_t entryFlags) {
+                               const Pool<Delivery>& deliveries, const Pool<House>& houses,
+                               std::span<const data::HouseEconomy> economy, std::uint8_t entryFlags) {
         resize(units.slotCount());
         // Freed slots must not keep the generation of their last unit.
         std::fill(generation.begin(), generation.end(), 0U);
-        units.forEach(
-            [&](EntityId<Unit> id, const Unit& unit) { write(id, unit, types, deliveries, entryFlags); });
+        units.forEach([&](EntityId<Unit> id, const Unit& unit) {
+            write(id, unit, types, deliveries, houses, economy, entryFlags);
+        });
     }
 
     void ProjectileSnapshot::capture(const Pool<Projectile>& projectiles, std::uint32_t tick) {

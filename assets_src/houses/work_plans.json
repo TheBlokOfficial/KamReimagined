@@ -41,6 +41,7 @@
      "houseSteps": [{"group": [{"action": "work2", "repeat": 1}, {"action": "work3", "repeat": 1}, {"action": "work4", "repeat": 1}], "times": 4},
                     {"action": "work2", "repeat": 1}, {"action": "work5", "repeat": 1}]},
     {"house": "woodcutter", "fieldRange": 10,
-     "fieldWork": [{"kind": "chop", "workCycle": 15, "beforeEffect": 10, "afterWorkDelay": 20, "product": "trunk"},
-                   {"kind": "plant", "workCycle": 12, "afterWorkDelay": 0}]}
+     "fieldWork": [{"kind": "chop", "workCycle": 15, "beforeEffect": 10, "afterWorkDelay": 20, "product": "trunk",
+                    "walkOut": "walk_booty", "walkBack": "walk_tool2"},
+                   {"kind": "plant", "workCycle": 12, "afterWorkDelay": 0, "walkOut": "walk_tool", "walkBackEmpty": "walk_arm"}]}
 ]}

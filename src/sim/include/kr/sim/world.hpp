@@ -802,12 +802,18 @@ namespace kr::sim {
         // C3, C4 (house_work.cpp): one step of a Field plan, inside or outside. A failure hands the worker
         // to updateGoHome without the ware.
         void updateFieldWork(EntityId<Unit> id, Unit& unit, WorkTask& task);
-        // T1-T4 (house_work.cpp): worker `id`'s chop or plant plan as a Field task, a Rest task without one;
-        // it sets or clears the house's exhausted flag (H6). With `lost`, C5's other target of the same
-        // action instead, `lost`'s target skipped, and the flag left alone.
+        // (house_work.cpp) Worker `id`'s field work plan as a Field task, a Rest task without one, from the
+        // planner of the house's field kinds. With `lost`, C5's other target of the same action instead,
+        // `lost`'s target skipped.
         [[nodiscard]] WorkTask planFieldWork(EntityId<Unit> id, House& house,
                                              const data::HouseEconomy& economy,
                                              const WorkTask* lost = nullptr);
+        // T1-T4: the woodcutter's chop or plant plan; it sets or clears the house's exhausted flag (H6),
+        // except with `lost`.
+        [[nodiscard]] WorkTask planWoodcutterWork(EntityId<Unit> id, House& house,
+                                                  const data::HouseEconomy& economy, const WorkTask* lost);
+        // The effect of a Field plan at the end of its swing, in walk area `area` (C3-C5).
+        void fieldEffect(WorkTask& task, AreaId area);
         // T2: the tile a woodcutter in walk area `area` fells the tree on `tree` from, if any; none while a
         // person in a locked action stands on one of the four tiles round its vertex the woodcutter reaches.
         [[nodiscard]] std::optional<TilePos> cuttingPoint(TilePos tree, AreaId area) const noexcept;

@@ -55,6 +55,36 @@ TEST_CASE("parseWorkPlans reads a house plan and a field plan", "[data][houses]"
     CHECK(read.table.find("quarry") == nullptr);
 }
 
+// ADR-0019 §6: every field kind by name, and the hand layers with their defaults.
+TEST_CASE("parseWorkPlans reads the field kinds and their hand layers", "[data][houses]") {
+    const auto read = parseWorkPlans(plansJson(R"({"house": "farm", "fieldRange": 6, "fieldWork": [
+        {"kind": "chop", "workCycle": 1, "afterWorkDelay": 0, "walkOut": "walk_booty", "walkBack": "walk_tool2"},
+        {"kind": "plant", "workCycle": 1, "afterWorkDelay": 0, "walkOut": "walk_tool", "walkBackEmpty": "walk_arm"},
+        {"kind": "stone", "workCycle": 1, "afterWorkDelay": 0},
+        {"kind": "fish", "workCycle": 1, "afterWorkDelay": 0},
+        {"kind": "cornCut", "workCycle": 1, "afterWorkDelay": 0},
+        {"kind": "cornSow", "workCycle": 1, "afterWorkDelay": 0},
+        {"kind": "wine", "workCycle": 1, "afterWorkDelay": 0}]})"));
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    const auto& work = read.table.plans.at(0).fieldWork;
+    REQUIRE(work.size() == 7);
+    for (std::size_t i = 0; i < work.size(); ++i) {
+        CHECK(work[i].kind == static_cast<FieldWorkKind>(i));
+    }
+    using kr::data::UnitAction;
+    CHECK(work[0].walkOut == UnitAction::WalkBooty);
+    CHECK(work[0].walkBack == UnitAction::WalkTool2);
+    CHECK(work[0].walkBackEmpty == UnitAction::WalkBooty); // defaults to walkOut
+    CHECK(work[1].walkOut == UnitAction::WalkTool);
+    CHECK(work[1].walkBackEmpty == UnitAction::WalkArm);
+    CHECK(work[2].walkOut == UnitAction::WalkArm); // the default
+    CHECK(work[2].walkBack == UnitAction::WalkArm);
+    CHECK_FALSE(parseWorkPlans(plansJson(R"({"house": "farm", "fieldRange": 6, "fieldWork": [
+        {"kind": "chop", "workCycle": 1, "afterWorkDelay": 0, "walkOut": "walk"}]})"))
+                    .ok()); // not a hand layer
+}
+
 // economy-g3-production.md C3: a group is unrolled in place and a decimal repeat stays an exact fraction.
 TEST_CASE("parseWorkPlans unrolls a step group and reads a fractional repeat", "[data][houses]") {
     const auto read = parseWorkPlans(plansJson(R"({"house": "iron_smithy", "houseSteps": [

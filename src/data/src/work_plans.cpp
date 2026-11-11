@@ -21,7 +21,24 @@ namespace kr::data {
 
         constexpr std::array<std::string_view, 5> kHouseStepNames{"work1", "work2", "work3", "work4",
                                                                   "work5"};
-        constexpr std::array<std::string_view, 2> kFieldKindNames{"chop", "plant"};
+        constexpr std::array<std::string_view, 7> kFieldKindNames{"chop",    "plant",   "stone", "fish",
+                                                                  "cornCut", "cornSow", "wine"};
+        // The hand layers, UnitAction WalkArm onwards.
+        constexpr std::array<std::string_view, 5> kHandLayerNames{"walk_arm", "walk_tool", "walk_booty",
+                                                                  "walk_tool2", "walk_booty2"};
+
+        // The optional hand layer `key`; `out` keeps its value without one.
+        bool readHandLayer(const JsonValue& entry, std::string_view key, UnitAction& out, JsonError& error) {
+            std::uint8_t layer = 0;
+            if (!entry.find(key).valid()) {
+                return true;
+            }
+            if (!readNameMember(entry, key, kHandLayerNames, layer, error)) {
+                return false;
+            }
+            out = static_cast<UnitAction>(static_cast<std::uint8_t>(UnitAction::WalkArm) + layer);
+            return true;
+        }
 
         // Reads the optional array member `key` and calls `readEntry(entryValue)` for each element.
         template <typename ReadEntry>
@@ -172,7 +189,9 @@ namespace kr::data {
                     FieldWorkPlan work;
                     std::string_view product;
                     if (!expectObject(value, "a field work", error) ||
-                        !checkKeys(value, {"kind", "workCycle", "beforeEffect", "afterWorkDelay", "product"},
+                        !checkKeys(value,
+                                   {"kind", "workCycle", "beforeEffect", "afterWorkDelay", "product",
+                                    "walkOut", "walkBack", "walkBackEmpty"},
                                    error) ||
                         !readNameMember(value, "kind", kFieldKindNames, work.kind, error) ||
                         !readIntegerMember(value, "workCycle", work.workCycle, error, std::uint8_t{1}) ||
@@ -189,6 +208,15 @@ namespace kr::data {
                             return false;
                         }
                         work.product = product;
+                    }
+                    if (!readHandLayer(value, "walkOut", work.walkOut, error)) {
+                        return false;
+                    }
+                    work.walkBack = work.walkOut;
+                    work.walkBackEmpty = work.walkOut;
+                    if (!readHandLayer(value, "walkBack", work.walkBack, error) ||
+                        !readHandLayer(value, "walkBackEmpty", work.walkBackEmpty, error)) {
+                        return false;
                     }
                     plan.fieldWork.push_back(std::move(work));
                     return true;
@@ -412,8 +440,8 @@ namespace kr::data {
                 economy.houseSteps = plan->houseSteps;
                 economy.fieldRange = plan->fieldRange;
                 for (const FieldWorkPlan& work : plan->fieldWork) {
-                    FieldWork field{work.kind, work.workCycle, work.beforeEffect, work.afterWorkDelay,
-                                    std::nullopt};
+                    FieldWork field{work.kind,    work.workCycle, work.beforeEffect, work.afterWorkDelay,
+                                    std::nullopt, work.walkOut,   work.walkBack,     work.walkBackEmpty};
                     if (!work.product.empty()) {
                         std::vector<std::uint8_t> id;
                         if (!resolve(work.product, id)) {

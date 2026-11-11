@@ -312,7 +312,8 @@ namespace kr::sim {
             m_occupancy.rebuild(m_units) && m_vertexOccupancy.rebuild(m_units);
         assert(valid && "World: units overlap");
         m_previousSnapshot = {};
-        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, m_deliveries, kNoInterpolate);
+        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, m_deliveries, m_houses, m_houseEconomy,
+                                  kNoInterpolate);
         matchSnapshotSizes();
         m_projectileSnapshot.capture(m_projectiles, m_tick);
         rebuildGrowthWheel();
@@ -459,7 +460,8 @@ namespace kr::sim {
         assert(!id.empty());
         m_occupancy.place(tile, id.slot);
         m_logisticsDirty = true;
-        m_currentSnapshot.write(id, unit, m_unitDefinitions.types, m_deliveries, kNoInterpolate);
+        m_currentSnapshot.write(id, unit, m_unitDefinitions.types, m_deliveries, m_houses, m_houseEconomy,
+                                kNoInterpolate);
         matchSnapshotSizes();
         return id;
     }
@@ -1531,7 +1533,8 @@ namespace kr::sim {
         assert((m_tick % kOccupancyCheckInterval != 1 || deliveriesMatchHouses()) &&
                "World: reservations diverged from the deliveries");
         std::swap(m_previousSnapshot, m_currentSnapshot);
-        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, m_deliveries, 0);
+        m_currentSnapshot.capture(m_units, m_unitDefinitions.types, m_deliveries, m_houses, m_houseEconomy,
+                                  0);
         matchSnapshotSizes();
         m_projectileSnapshot.capture(m_projectiles, m_tick);
     }
@@ -1712,7 +1715,7 @@ namespace kr::sim {
                         work == nullptr || work->field == FieldAction::None ||
                         (self.m_terrain.containsTile(work->target.x, work->target.y) &&
                          self.m_terrain.containsTile(work->stand.x, work->stand.y) &&
-                         (work->field == FieldAction::Chop || self.m_treeRules.isSapling(work->sapling))));
+                         (work->field != FieldAction::Plant || self.m_treeRules.isSapling(work->sapling))));
                     const auto* walk = std::get_if<WalkAction>(&unit.action);
                     ar.check(walk == nullptr || walk->house.empty() ||
                              self.m_houses.get(walk->house) != nullptr);

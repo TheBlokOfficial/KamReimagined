@@ -1,8 +1,10 @@
 #pragma once
 
 #include <kr/data/unit_dat.hpp>
+#include <kr/data/work_plans.hpp>
 #include <kr/sim/delivery.hpp>
 #include <kr/sim/direction.hpp>
+#include <kr/sim/house.hpp>
 #include <kr/sim/pool.hpp>
 #include <kr/sim/projectile.hpp>
 #include <kr/sim/unit.hpp>
@@ -10,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace kr::sim {
@@ -24,10 +27,11 @@ namespace kr::sim {
     [[nodiscard]] std::int32_t unitPositionY(const Unit& unit) noexcept;
 
     // The hand layer drawn over a citizen's Walk body (KaM Remake: WalkArm, or the walk's own
-    // WalkArm..WalkBooty2 action; economy-woodcutter-render.md Q3): the woodcutter's axe, trunk or sapling in
-    // field work, the empty hand otherwise. None over another body, for a warrior (his WalkArm is the flag)
-    // or an animal.
-    [[nodiscard]] std::optional<data::UnitAction> handLayerOf(const Unit& unit, data::UnitKind kind) noexcept;
+    // WalkArm..WalkBooty2 action; economy-woodcutter-render.md Q3): in field work the layers of `fieldWork`,
+    // the plan's entry in the home's economy (the woodcutter's axe, trunk or sapling), the empty hand
+    // otherwise. None over another body, for a warrior (his WalkArm is the flag) or an animal.
+    [[nodiscard]] std::optional<data::UnitAction> handLayerOf(const Unit& unit, data::UnitKind kind,
+                                                              const data::FieldWork* fieldWork) noexcept;
 
     // The ware a carrier holds (economy-g1-logistics.md L18): its delivery's ware from the pickup at the
     // source until the hand-over at the target, none otherwise. Drawn in place of the hand layer.
@@ -53,12 +57,15 @@ namespace kr::sim {
         // Grows every array to `slots` entries; new entries are free (generation 0, kNoInterpolate).
         void resize(std::size_t slots);
         // Writes slot `id.slot`, growing the arrays if needed; kExchanging is added to `entryFlags` from the
-        // unit. `types` gives the unit's kind, `deliveries` its carried ware.
+        // unit. `types` gives the unit's kind, `deliveries` its carried ware, `houses` and `economy` its
+        // field work's hand layers.
         void write(EntityId<Unit> id, const Unit& unit, const data::UnitTypeTable& types,
-                   const Pool<Delivery>& deliveries, std::uint8_t entryFlags);
+                   const Pool<Delivery>& deliveries, const Pool<House>& houses,
+                   std::span<const data::HouseEconomy> economy, std::uint8_t entryFlags);
         // Rewrites every slot from `units`, giving each unit `entryFlags`.
         void capture(const Pool<Unit>& units, const data::UnitTypeTable& types,
-                     const Pool<Delivery>& deliveries, std::uint8_t entryFlags);
+                     const Pool<Delivery>& deliveries, const Pool<House>& houses,
+                     std::span<const data::HouseEconomy> economy, std::uint8_t entryFlags);
     };
 
     // Read-only view for game: `previous[slot]` interpolates towards `current[slot]` when both generations
