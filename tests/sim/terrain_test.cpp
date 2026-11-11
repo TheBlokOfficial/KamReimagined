@@ -85,7 +85,7 @@ TEST_CASE("A new corner kind clears the base override of the 4 tiles sharing the
     for (std::int32_t y = 0; y < 3; ++y) {
         for (std::int32_t x = 0; x < 4; ++x) {
             terrain.setTileBase(x, y, kBase);
-            terrain.setTileOre(x, y, kr::sim::kTileOreGold);
+            terrain.setMineSite(x, y, kr::sim::kMineSiteGold);
         }
     }
     const std::uint8_t coal = kr::sim::encodeDeposit({kr::data::DepositResource::Coal, 2, false});
@@ -99,7 +99,7 @@ TEST_CASE("A new corner kind clears the base override of the 4 tiles sharing the
         for (std::int32_t x = 0; x < 4; ++x) {
             const bool shares = (x == 1 || x == 2) && (y == 0 || y == 1);
             CHECK(terrain.tileBaseAt(x, y) == (shares ? kr::sim::kTileBaseNone : kBase));
-            CHECK(terrain.oreAt(x, y) == (shares ? 0 : kr::sim::kTileOreGold));
+            CHECK(terrain.mineSiteAt(x, y) == (shares ? 0 : kr::sim::kMineSiteGold));
         }
     }
     CHECK(terrain.depositAt(1, 1) == coal); // the deposit stays (economy-g3-production.md D1)

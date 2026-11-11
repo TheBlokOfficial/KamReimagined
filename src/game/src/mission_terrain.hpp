@@ -23,8 +23,8 @@ namespace kr::game::detail {
         // Row-major by tile, one per tile (the last command on it): the fields still there after the
         // houses and roads.
         std::vector<MissionField> fields;
-        // Row-major by tile: sim::kTileOre* bits of the tiles as the mission leaves them (fields included).
-        std::vector<std::uint8_t> ores;
+        // Row-major by tile: sim::kMineSite* bits of the tiles as the mission leaves them (fields included).
+        std::vector<std::uint8_t> mineSites;
     };
 
     // Applies what a mission script lays on the terrain at mission start, in KaM Remake order

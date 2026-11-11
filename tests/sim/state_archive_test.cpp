@@ -32,7 +32,7 @@ namespace {
         terrain.setTileObject(4, 5, 17);
         terrain.setTileOverlay(2, 2, TileOverlay::Road);
         terrain.setTileBase(3, 1, kr::sim::kTileBaseSet | kr::sim::kTileBaseLayered | 0x05U);
-        terrain.setTileOre(5, 2, kr::sim::kTileOreMask);
+        terrain.setMineSite(5, 2, kr::sim::kMineSiteMask);
         terrain.setDeposit(6, 3, kGoldExhausted);
         return terrain;
     }
@@ -82,8 +82,8 @@ TEST_CASE("Terrain save, load and save give the same bytes and hash", "[sim][ter
     CHECK(loaded.overlayAt(2, 2) == TileOverlay::Road);
     CHECK(loaded.tileBaseAt(3, 1) == (kr::sim::kTileBaseSet | kr::sim::kTileBaseLayered | 0x05U));
     CHECK(loaded.tileBaseAt(0, 0) == kr::sim::kTileBaseNone);
-    CHECK(loaded.oreAt(5, 2) == kr::sim::kTileOreMask);
-    CHECK(loaded.oreAt(0, 0) == 0);
+    CHECK(loaded.mineSiteAt(5, 2) == kr::sim::kMineSiteMask);
+    CHECK(loaded.mineSiteAt(0, 0) == 0);
     CHECK(loaded.depositAt(6, 3) == kGoldExhausted);
     CHECK(loaded.depositAt(0, 0) == kr::sim::kDepositNone);
 
@@ -91,7 +91,7 @@ TEST_CASE("Terrain save, load and save give the same bytes and hash", "[sim][ter
     withoutBase.setTileBase(3, 1, kr::sim::kTileBaseNone);
     CHECK(hashOfState(withoutBase) != hashOfState(original));
     Terrain withoutGold = sampleTerrain();
-    withoutGold.setTileOre(5, 2, kr::sim::kTileOreIron);
+    withoutGold.setMineSite(5, 2, kr::sim::kMineSiteIron);
     CHECK(hashOfState(withoutGold) != hashOfState(original));
     Terrain otherDeposit = sampleTerrain();
     otherDeposit.setDeposit(6, 3, kr::sim::encodeDeposit({kr::data::DepositResource::Gold, 1, false}));

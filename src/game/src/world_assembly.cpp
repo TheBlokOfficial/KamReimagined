@@ -228,7 +228,8 @@ namespace kr::game {
                                    sim.houseTypes,
                                    importData.playerColors,
                                    importData.palette ? &*importData.palette : nullptr,
-                                   &sim.unitDefinitions};
+                                   &sim.unitDefinitions,
+                                   &sim.deposits};
     }
 
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {

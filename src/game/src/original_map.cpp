@@ -111,6 +111,31 @@ namespace kr::game {
             }
         }
 
+        // The stage is read from the base tile only when no transition layer covers it (KaM Remake reads
+        // resources from tiles without layers), so a layered tile keeps no deposit. A table indexed by tile
+        // id keeps the per-tile cost constant on 1024 x 1024 maps.
+        void setDeposits(sim::Terrain& terrain, std::span<const data::TileLook> looks,
+                         const data::DepositTable& deposits) {
+            std::vector<std::uint8_t> byTile;
+            for (const data::DepositEntry& entry : deposits.entries) {
+                const std::uint8_t raw = sim::encodeDeposit(entry.deposit);
+                for (const std::uint16_t tile : entry.tiles) {
+                    if (tile >= byTile.size()) {
+                        byTile.resize(static_cast<std::size_t>(tile) + 1, sim::kDepositNone);
+                    }
+                    byTile[tile] = raw;
+                }
+            }
+            for (std::int32_t y = 0; y < terrain.height(); ++y) {
+                for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                    const data::TileLook& look = looks[terrain.tileIndex(x, y)];
+                    if (look.layers[0].kind == 0 && look.baseTile < byTile.size()) {
+                        terrain.setDeposit(x, y, byTile[look.baseTile]);
+                    }
+                }
+            }
+        }
+
     }
 
     OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions) {
@@ -158,9 +183,12 @@ namespace kr::game {
         result.map->fields = std::move(applied.fields);
         // After the mission: its fields replace base tiles.
         setTileBases(terrain, result.map->look.looks, rules.tiles);
+        if (rules.deposits != nullptr) {
+            setDeposits(terrain, result.map->look.looks, *rules.deposits);
+        }
         for (std::int32_t y = 0; y < terrain.height(); ++y) {
             for (std::int32_t x = 0; x < terrain.width(); ++x) {
-                terrain.setTileOre(x, y, applied.ores[terrain.tileIndex(x, y)]);
+                terrain.setMineSite(x, y, applied.mineSites[terrain.tileIndex(x, y)]);
             }
         }
         for (std::int32_t y = 0; y < terrain.vertexHeight(); ++y) {
