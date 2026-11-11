@@ -275,11 +275,22 @@ namespace kr::sim {
             return {x0, y0, x0 + size, y0 + size};
         }
 
-        // A mission field's age and stubble from its mission stage (F7): the stage's first age. A later slice
-        // draws the age within the stage instead, so the conversion stays here alone.
-        FieldEntry missionFieldEntry(std::uint32_t tile, FieldKind kind,
+        // A mission field's age and stubble from its mission stage (F5, F7): the stage's first age plus a
+        // draw below its missionDraw, so the fields of one stage ripen scattered. The draw is keyed by the
+        // tile alone, so it needs no stored stream; map_objects.json keeps each draw inside its stage.
+        FieldEntry missionFieldEntry(std::uint64_t seed, std::uint32_t tile, FieldKind kind,
                                      const data::FieldStage& stage) noexcept {
-            return {.tile = tile, .kind = kind, .age = stage.fromAge, .stubble = stage.stubble};
+            std::uint8_t age = stage.fromAge;
+            if (stage.missionDraw > 0) {
+                core::RandomStream random(
+                    core::RngKey{.seed = seed,
+                                 .domain = static_cast<std::uint16_t>(RngDomain::Terrain),
+                                 .salt = 0,
+                                 .subject = tile,
+                                 .nonce = 0});
+                age = static_cast<std::uint8_t>(age + random.below(stage.missionDraw));
+            }
+            return {.tile = tile, .kind = kind, .age = age, .stubble = stage.stubble};
         }
 
     }
@@ -1026,7 +1037,7 @@ namespace kr::sim {
             return false;
         }
         const FieldEntry entry = missionFieldEntry(
-            static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)), kind, stages[stage]);
+            m_seed, static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)), kind, stages[stage]);
         // Checked against the object the mission left: a wine field needs its crop object already, which
         // placeField would write.
         if (!fieldAllowed(entry)) {
