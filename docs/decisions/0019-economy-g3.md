@@ -55,8 +55,9 @@ elements.
    no tile id. One data table serves import (original tile id → deposit) and render (deposit → drawn tile, coal
    included). A tile with a deposit takes its passability flags and drawn tile from the deposit, never from its
    corners; only tiles without one re-blend. Look variants and rotation are picked in render by a hash of
-   `(x, y, mapSeed, stage)` (ADR-0004 point 8), not by a sim draw. Mine placement and the miner's pick read the
-   deposit; every dig reports through `TerrainDirty`.
+   `(x, y, mapSeed, stage)` (ADR-0004 point 8), not by a sim draw. The miner's pick reads the deposit; mine
+   placement keeps the separate import mine-site bits, because a Remake mine stands on a mountain-edge tile with no
+   ore (amended in session 84, note D1). Every dig reports through `TerrainDirty`.
 9. **Stone and ore digs** (D2, D3, E5): the stone dig lowers the deposit one stage at W6 and runs the G2 flatten on
    that tile with the elevation rule ignored; at exhaustion the four corners take the ground kind of the tile below.
    Exhausted coal turns its corners to Dirt (sim). The mine picks its tile at cycle start in the rect centred on the
