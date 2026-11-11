@@ -64,6 +64,10 @@ namespace kr::render {
         [[nodiscard]] data::TileLook lookFromCorners(std::array<std::uint8_t, 4> corners,
                                                      std::uint32_t variantHash) const noexcept;
 
+        // True when `look` draws only terrain kind `kind`: no transition layer, and the base tile is the
+        // kind's tile or one of its random-tiling variants. False for Custom or an unknown kind.
+        [[nodiscard]] bool isPlainLookOf(const data::TileLook& look, std::uint8_t kind) const noexcept;
+
     private:
         // The Remake's mask types other than tmtNone, in its enum order; index into m_maskImages.
         static constexpr std::size_t kMaskLayoutCount = 7;
