@@ -10,13 +10,15 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)) i G2 ([ADR-0018](decisions/0
 W G3, pozostałych łańcuchach produkcji, research, projekt ([notatka](design/economy-g3-production.md)) i
 [ADR-0019](decisions/0019-economy-g3.md) są gotowe, implementacja trwa według kolejki poniżej. Młyn, piekarnia,
 rzeźnia, garbarnia, huta żelaza i złota oraz cztery domy broni i zbroi pracują; te ostatnie robią to, co gracz
-zamówi w panelu domu. Do sprawdzenia w grze: domy z robotnikiem z misji (szkoła dopiero w G4) i towarami
-z magazynu, przyciski −/+ zamówień (lewy ±1, prawy ±10, Shift ×100), blok „Cost:” pod zamówieniami oraz to, że
-kamień i rudy na mapach wyglądają tak samo jak przed #4 (teraz rysuje je bajt złoża). Kopalnię dalej stawia się na
-kaflu brzegu góry bez rudy, jak w Remake; złoże czyta tylko górnik. Przed każdym plasterkiem `sim`
-idzie tani plasterek mapujący. #5 i #6 robią kopanie kamienia po staremu (wszystkie obecne mapy tego potrzebują),
-ale skutek kopnięcia dla terenu trzymają w jednej funkcji, żeby później dołożyć „grunt pod kamieniem” z nowego
-formatu map ([kierunki produktu](design/product-directions.md)). Przed #8 trzeba potwierdzić, czy Remake losuje wiek pól z misji przy wczytaniu, a
+zamówi w panelu domu. Kamieniołom też pracuje: kamieniarz szuka kamienia w zasięgu liczonym po ścieżce, kopie go
+twarzą na północ, każde kopnięcie obniża złoże o etap i wyrównuje teren, a po powrocie praca w domu daje 3 kamienie.
+Do sprawdzenia w grze: domy z robotnikiem z misji (szkoła dopiero w G4) i towarami z magazynu, przyciski −/+
+zamówień (lewy ±1, prawy ±10, Shift ×100), blok „Cost:” pod zamówieniami, to, że kamień i rudy na mapach wyglądają
+tak samo jak przed #4, oraz kamieniarz przy górze: wybór kamienia, animacje, obniżanie góry i jej znikanie (wygląd
+wyczerpanego kamienia i przejść to jeszcze #6). Kopalnię dalej stawia się na kaflu brzegu góry bez rudy, jak
+w Remake; złoże czyta tylko górnik. Przed każdym plasterkiem `sim` idzie tani plasterek mapujący. Skutek kopnięcia
+dla terenu siedzi w jednej funkcji (`digStone`), żeby później dołożyć „grunt pod kamieniem” z nowego formatu map
+([kierunki produktu](design/product-directions.md)). Przed #8 trzeba potwierdzić, czy Remake losuje wiek pól z misji przy wczytaniu, a
 przed #11 jedno pytanie do researchera o kroki rybaka w domu i jego powrót po nieudanym połowie. Po #6 właściciel
 porównuje w grze wygląd terenu wokół wyczerpanego kamienia. Nowe panele składa się z `kr/ui/panel_kit.hpp`, a nową
 pracę na klatkę dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
@@ -27,8 +29,8 @@ pracę na klatkę dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.m
 | 2 | Stan zamówień, komenda `SetWareOrder` z kodekiem i zapisem, wiersze zamówień w panelu domu | `sim` dom i komendy, `ui` panel domu | 220 | ✓ |
 | 3 | Receptury per towar, `PickOrder`, limit sumy wyjść, `WareOrderCompleted`, plany czterech warsztatów, blok „Costs” | `data` work_plans, `sim` cykl pracy, `ui` panel domu | 280 | ✓ |
 | 4 | Bajt złoża obok bitów miejsc kopalni (`m_mineSites`): tabela `deposits.json`, zapis, przejezdność, import, wygląd z wariantami w renderze | `data`, `sim` teren, import mapy, render terenu | 280 | ✓ |
-| 5 | Ogólne rodzaje celów, obszar szukania po ścieżce, kamieniarz i kopanie kamienia z wyrównaniem | `sim` praca w terenie, teren | 300 | ▶ |
-| 6 | Wyczerpany kamień: czysty grunt, wygląd i przejścia kafli ze złożem, koszt przeliczenia przejść | `sim` teren, render terenu | 200 | · |
+| 5 | Ogólne rodzaje celów, obszar szukania po ścieżce, kamieniarz i kopanie kamienia z wyrównaniem | `sim` praca w terenie, teren | 300 | ✓ |
+| 6 | Wyczerpany kamień: czysty grunt, wygląd i przejścia kafli ze złożem, koszt przeliczenia przejść | `sim` teren, render terenu | 200 | ▶ |
 | 7 | Górnicy: wybór kafla rudy, obniżanie etapu, plany trzech kopalni | `sim` cykl pracy, `work_plans.json` | 200 | · |
 | 8 | Wiek pól i ściernisko, koło wzrostu, `cropField` z rejestru, wiek pól z misji | `sim` rejestr pól i wzrost, `map_objects.json`, import misji | 280 | · |
 | 9 | Rolnik: żniwa i siew, listy bliska i daleka, zmiana celu na siew | `sim` praca w terenie, `work_plans.json` | 220 | · |
@@ -61,7 +63,7 @@ Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-invent
 
 Ostatni przegląd kodu: `c45fb84`. Część poprawek z niego jest wciąż otwarta
 ([sesja 45](sessions/2026-10-27-combat-review.md)), a termin następnej sesji przeglądowej, `c45fb84..main` (około
-17,7 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
+18,2 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
 i logistyki G1.
 
 ## Dalej
