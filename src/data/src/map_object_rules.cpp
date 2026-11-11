@@ -125,6 +125,25 @@ namespace kr::data {
                     return false;
                 }
             }
+            // A mission field's drawn age must stay inside its stage and below the jump to ripe, or it would
+            // show another stage than the mission placed.
+            for (std::size_t i = 0; i < out.size(); ++i) {
+                const FieldStage& stage = out[i];
+                if (stage.missionDraw == 0) {
+                    continue;
+                }
+                unsigned limit = stage.stubble || stage.fromAge == 255 ? stage.fromAge + 1U : ripenAt;
+                for (std::size_t j = i + 1; j < out.size(); ++j) {
+                    if (!out[j].stubble) {
+                        limit = std::min(limit, static_cast<unsigned>(out[j].fromAge));
+                        break;
+                    }
+                }
+                if (stage.fromAge + stage.missionDraw > limit) {
+                    error = list.error(inQuotes(key) + " has a 'missionDraw' reaching past its stage");
+                    return false;
+                }
+            }
             return true;
         }
 

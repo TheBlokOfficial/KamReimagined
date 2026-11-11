@@ -213,6 +213,12 @@ TEST_CASE("parseMapObjectRules reads field stages and rejects bad ones", "[data]
     REQUIRE(drawn.ok());
     CHECK(drawn.table.fields.wine[0].missionDraw == 3);
     CHECK(drawn.table.fields.wine[1].missionDraw == 0);
+    const auto wineDraw = [&](std::string_view draw) {
+        return parse(R"({"objects": [], "fields": {"wine": [{"tile": 7, "fromAge": 1, "missionDraw": )" +
+                     std::string(draw) + R"(}, {"tile": 8, "fromAge": 255}], "ripenAt": {"wine": 25}}})");
+    };
+    CHECK(wineDraw("24"));                                        // ages 1..24, all below the jump to ripe
+    CHECK_FALSE(wineDraw("25"));                                  // age 25 would already be ripe
     CHECK_FALSE(parse(std::string(kCorn) + R"({"tile": 9}]}})")); // no stubble
     CHECK_FALSE(
         parse(std::string(kCorn) + R"({"tile": 9, "stubble": true, "fromAge": 0}]}})")); // aged stubble
