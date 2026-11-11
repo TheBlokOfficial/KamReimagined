@@ -131,7 +131,9 @@ namespace {
     { "at": 96, "house": "barracks", "exhausted": true },
     { "at": 97, "tile": [4, 2], "overlay": "dig2", "lock": "roadWork", "field": "wine", "fieldStage": 3,
       "object": 17, "houseState": "stone", "progressMin": 5, "progressMax": 9, "healthMin": 0,
-      "healthMax": 100, "plan": "none" }
+      "healthMax": 100, "plan": "none", "deposit": "stone:5", "kind": "tkStone" },
+    { "at": 98, "tile": [4, 2], "deposit": "none" },
+    { "at": 99, "tile": [4, 2], "deposit": "gold:exhausted" }
   ],
   "orders": [)");
     }
@@ -157,7 +159,7 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(s.checks.stallTicks == 300);
     CHECK(s.checks.stall);
 
-    REQUIRE(s.expect.size() == 12);
+    REQUIRE(s.expect.size() == 14);
     const auto& at = s.expect[0];
     CHECK(at.time == ScenarioTimeKind::At);
     CHECK(at.tick == 5);
@@ -236,7 +238,7 @@ TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data]
     CHECK(s.houses[0].wares[1].ware == "stone");
     CHECK(s.houses[0].wares[1].count == 2);
 
-    REQUIRE(s.expect.size() == 12);
+    REQUIRE(s.expect.size() == 14);
     const auto& wares = s.expect[7];
     CHECK(wares.subject == ScenarioSubjectKind::House);
     REQUIRE(wares.house.outputMin.size() == 2);
@@ -275,6 +277,14 @@ TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data]
     CHECK(tile.tile.healthMin == 0);
     CHECK(tile.tile.healthMax == 100);
     CHECK(tile.tile.plan == ScenarioPlan::None);
+    REQUIRE(tile.tile.deposit);
+    CHECK_FALSE(tile.tile.deposit->none);
+    CHECK(tile.tile.deposit->deposit == kr::data::Deposit{kr::data::DepositResource::Stone, 5, false});
+    CHECK(tile.tile.kind == "tkStone");
+    REQUIRE(s.expect[12].tile.deposit);
+    CHECK(s.expect[12].tile.deposit->none);
+    REQUIRE(s.expect[13].tile.deposit);
+    CHECK(s.expect[13].tile.deposit->deposit == kr::data::Deposit{kr::data::DepositResource::Gold, 0, true});
 }
 
 TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenario]") {
@@ -352,6 +362,9 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
     SECTION("tile conditions") {
         expectExpectError(R"("overlay": "dig2")", R"("overlay": "dig5")", "expect[11].overlay");
         expectExpectError(R"("plan": "none")", R"("plan": "bridge")", "expect[11].plan");
+        expectExpectError(R"("deposit": "stone:5")", R"("deposit": "stone:6")", "expect[11].deposit");
+        expectExpectError(R"("deposit": "stone:5")", R"("deposit": "coal:exhausted")", "expect[11].deposit");
+        expectExpectError(R"("deposit": "stone:5")", R"("deposit": "clay:1")", "expect[11].deposit");
         expectExpectError(R"("fieldStage": 3)", R"("fieldStage": 256)", "expect[11].fieldStage");
         expectExpectError(R"("progressMin": 5, "progressMax": 9)", R"("progressMin": 10, "progressMax": 9)",
                           "expect[11].progressMin: must not exceed progressMax");

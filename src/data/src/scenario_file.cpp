@@ -168,6 +168,10 @@ namespace kr::data {
                 out = chosen;
                 return true;
             }
+            bool optionalDeposit(const JsonValue& object, const std::string& path,
+                                 std::optional<ScenarioDepositExpect>& out);
+            bool optionalString(const JsonValue& object, std::string_view key, const std::string& path,
+                                std::optional<std::string>& out);
             bool rect(const JsonValue& value, const std::string& path, ScenarioRect& out);
             bool wareCounts(const JsonValue& value, const std::string& path, std::uint16_t lowest,
                             std::vector<ScenarioWareCount>& out);
@@ -575,6 +579,59 @@ namespace kr::data {
                         "needs exactly one of " + list + " (found " + std::to_string(count) + ")");
         }
 
+        bool Parser::optionalString(const JsonValue& object, std::string_view key, const std::string& path,
+                                    std::optional<std::string>& out) {
+            const JsonValue value = object.find(key);
+            if (!value.valid()) {
+                return true;
+            }
+            std::string_view text;
+            if (!readString(value, memberPath(path, key), text, m_error)) {
+                return false;
+            }
+            out = std::string(text);
+            return true;
+        }
+
+        // "none", "<resource>:<stage>" (stage 0..5) or "<resource>:exhausted" (iron and gold).
+        bool Parser::optionalDeposit(const JsonValue& object, const std::string& path,
+                                     std::optional<ScenarioDepositExpect>& out) {
+            static constexpr std::array<std::string_view, 4> kResources{"stone", "coal", "iron", "gold"};
+            const JsonValue value = object.find("deposit");
+            if (!value.valid()) {
+                return true;
+            }
+            const std::string where = memberPath(path, "deposit");
+            std::string_view text;
+            if (!readString(value, where, text, m_error)) {
+                return false;
+            }
+            ScenarioDepositExpect parsed;
+            if (text != "none") {
+                const std::size_t colon = text.find(':');
+                const std::string_view name = text.substr(0, colon);
+                const std::string_view stage = colon == std::string_view::npos ? "" : text.substr(colon + 1);
+                const auto resource = std::ranges::find(kResources, name);
+                const bool exhausted = stage == "exhausted";
+                const bool digit = stage.size() == 1 && stage[0] >= '0' && stage[0] <= '5';
+                const auto index = static_cast<std::size_t>(resource - kResources.begin());
+                const bool metal = index == static_cast<std::size_t>(DepositResource::Iron) ||
+                                   index == static_cast<std::size_t>(DepositResource::Gold);
+                if (resource == kResources.end() || (!digit && !(exhausted && metal))) {
+                    return fail(value, where,
+                                "expected none, <resource>:<stage 0-5> or iron|gold:exhausted, got '" +
+                                    std::string(text) + "'");
+                }
+                parsed.none = false;
+                parsed.deposit.resource = static_cast<DepositResource>(index);
+                parsed.deposit.exhausted = exhausted;
+                parsed.deposit.stage =
+                    exhausted ? std::uint8_t{0} : static_cast<std::uint8_t>(stage[0] - '0');
+            }
+            out = parsed;
+            return true;
+        }
+
         bool Parser::optionalBool(const JsonValue& object, std::string_view key, const std::string& path,
                                   std::optional<bool>& out) {
             const JsonValue value = object.find(key);
@@ -720,16 +777,16 @@ namespace kr::data {
                 "outputMin", "outputMax", "inputMin",      "inputMax"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
-            static constexpr std::array<std::string_view, 11> kTileConditions{
-                "overlay",     "lock",        "field",     "fieldStage", "object", "houseState",
-                "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
-            static constexpr std::array<std::string_view, 34> kAllConditions{
-                "alive",       "aliveMin",      "aliveMax",       "orderDone",   "onSlots",     "inside",
-                "distance",    "movedSince",    "projectilesMin", "onTile",      "insideHouse", "destroyed",
-                "exhausted",   "damageAtLeast", "damageAtMost",   "outputMin",   "outputMax",   "inputMin",
-                "inputMax",    "treesMin",      "treesMax",       "saplingsMin", "saplingsMax", "overlay",
-                "lock",        "field",         "fieldStage",     "object",      "houseState",  "progressMin",
-                "progressMax", "healthMin",     "healthMax",      "plan"};
+            static constexpr std::array<std::string_view, 13> kTileConditions{
+                "deposit",    "kind",        "overlay",     "lock",      "field",     "fieldStage", "object",
+                "houseState", "progressMin", "progressMax", "healthMin", "healthMax", "plan"};
+            static constexpr std::array<std::string_view, 36> kAllConditions{
+                "deposit",     "kind",        "alive",       "aliveMin",      "aliveMax",       "orderDone",
+                "onSlots",     "inside",      "distance",    "movedSince",    "projectilesMin", "onTile",
+                "insideHouse", "destroyed",   "exhausted",   "damageAtLeast", "damageAtMost",   "outputMin",
+                "outputMax",   "inputMin",    "inputMax",    "treesMin",      "treesMax",       "saplingsMin",
+                "saplingsMax", "overlay",     "lock",        "field",         "fieldStage",     "object",
+                "houseState",  "progressMin", "progressMax", "healthMin",     "healthMax",      "plan"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -772,6 +829,8 @@ namespace kr::data {
                                                               "saplingsMin",
                                                               "saplingsMax",
                                                               "tile",
+                                                              "deposit",
+                                                              "kind",
                                                               "overlay",
                                                               "lock",
                                                               "field",
@@ -932,7 +991,8 @@ namespace kr::data {
             case ScenarioSubjectKind::Tile: {
                 ScenarioTileExpect& t = entry.tile;
                 constexpr std::int32_t kMaxInt = std::numeric_limits<std::int32_t>::max();
-                ok = optionalName(value, "overlay", path, kOverlayNames, t.overlay) &&
+                ok = optionalDeposit(value, path, t.deposit) && optionalString(value, "kind", path, t.kind) &&
+                     optionalName(value, "overlay", path, kOverlayNames, t.overlay) &&
                      optionalName(value, "lock", path, kLockNames, t.lock) &&
                      optionalName(value, "field", path, kFieldNames, t.field) &&
                      optionalInteger(value, "fieldStage", path, t.fieldStage, std::uint8_t{0},

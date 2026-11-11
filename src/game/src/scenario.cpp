@@ -263,6 +263,14 @@ namespace kr::game {
                                              const SimData& sim, std::vector<data::ScenarioExpect>& expect) {
             for (std::size_t i = 0; i < expect.size(); ++i) {
                 data::ScenarioExpect& entry = expect[i];
+                if (entry.subject == data::ScenarioSubjectKind::Tile && entry.tile.kind) {
+                    const auto kind = sim.terrainKinds.findByName(*entry.tile.kind);
+                    if (!kind) {
+                        return fail(source, indexed("expect", i, "kind"),
+                                    "unknown terrain kind '" + *entry.tile.kind + "'");
+                    }
+                    entry.tile.kindId = *kind;
+                }
                 if (entry.subject != data::ScenarioSubjectKind::House) {
                     continue;
                 }
