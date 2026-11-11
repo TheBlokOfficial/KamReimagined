@@ -4,11 +4,13 @@
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
+#include <kr/data/work_plans.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/plan_kind.hpp>
 #include <kr/sim/terrain.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -432,7 +434,39 @@ namespace kr::sim {
         None,
         Chop,  // fell the full tree on `target`, standing on `stand` and facing the tree's vertex (T2)
         Plant, // plant object `sapling` on `target`, standing on it (`stand` == `target`)
+        Stone,
+        Fish,
+        CornCut,
+        CornSow,
+        Wine,
     };
+    // A plan's field work kind: FieldAction is data::FieldWorkKind shifted past None. `action` is not None.
+    [[nodiscard]] constexpr data::FieldWorkKind fieldWorkKind(FieldAction action) noexcept {
+        return static_cast<data::FieldWorkKind>(static_cast<std::uint8_t>(action) - 1U);
+    }
+    [[nodiscard]] constexpr FieldAction fieldAction(data::FieldWorkKind kind) noexcept {
+        return static_cast<FieldAction>(static_cast<std::uint8_t>(kind) + 1U);
+    }
+    static_assert(fieldAction(data::FieldWorkKind::Chop) == FieldAction::Chop &&
+                  fieldAction(data::FieldWorkKind::Plant) == FieldAction::Plant &&
+                  fieldAction(data::FieldWorkKind::Stone) == FieldAction::Stone &&
+                  fieldAction(data::FieldWorkKind::Fish) == FieldAction::Fish &&
+                  fieldAction(data::FieldWorkKind::CornCut) == FieldAction::CornCut &&
+                  fieldAction(data::FieldWorkKind::CornSow) == FieldAction::CornSow &&
+                  fieldAction(data::FieldWorkKind::Wine) == FieldAction::Wine);
+    static_assert(fieldWorkKind(FieldAction::Wine) == data::FieldWorkKind::Wine);
+    // Whether the kind brings a product home, so a target lost meanwhile loses the cycle (C5); sowing and
+    // planting bring nothing.
+    [[nodiscard]] constexpr bool fieldActionHarvests(FieldAction action) noexcept {
+        return action != FieldAction::None && action != FieldAction::Plant && action != FieldAction::CornSow;
+    }
+    // The field work entry of `action` in a house's economy, nullptr without one.
+    [[nodiscard]] inline const data::FieldWork* fieldWorkOf(const data::HouseEconomy& economy,
+                                                            FieldAction action) noexcept {
+        const auto found =
+            std::ranges::find(economy.fieldWork, fieldWorkKind(action), &data::FieldWork::kind);
+        return action == FieldAction::None || found == economy.fieldWork.end() ? nullptr : &*found;
+    }
     // The step of a Field plan, held in WorkTask::step (economy-g1-production.md C3, C4). Saved, so values
     // are only ever appended.
     enum class FieldStep : std::uint8_t {
@@ -467,9 +501,9 @@ namespace kr::sim {
         [[nodiscard]] bool fieldInside() const noexcept {
             return fieldStep() == FieldStep::Leave || fieldStep() >= FieldStep::Enter;
         }
-        // A chopping worker on its way back holds the trunk: a failed felling ends the plan (C3).
-        [[nodiscard]] bool carryingTrunk() const noexcept {
-            return phase == WorkPhase::Field && field == FieldAction::Chop && !lostCycle &&
+        // A harvesting worker on its way back holds the product (a chop's trunk) unless it lost the cycle.
+        [[nodiscard]] bool carryingProduct() const noexcept {
+            return phase == WorkPhase::Field && fieldActionHarvests(field) && !lostCycle &&
                    fieldStep() >= FieldStep::Return;
         }
 
@@ -482,7 +516,7 @@ namespace kr::sim {
                 (self.phase == WorkPhase::Field && self.step <= static_cast<std::uint8_t>(FieldStep::Store)));
             ar.value(self.ticksLeft);
             ar.value(self.field);
-            ar.check(self.field <= FieldAction::Plant &&
+            ar.check(self.field <= FieldAction::Wine &&
                      (self.phase == WorkPhase::Field) == (self.field != FieldAction::None));
             ar.value(self.target.x);
             ar.value(self.target.y);
@@ -490,7 +524,7 @@ namespace kr::sim {
             ar.value(self.stand.y);
             ar.value(self.sapling);
             ar.value(self.lostCycle);
-            ar.check(!self.lostCycle || self.field == FieldAction::Chop);
+            ar.check(!self.lostCycle || fieldActionHarvests(self.field));
         }
     };
     // A carrier holding a delivery record (economy-g1-logistics.md L21): the record names the source, the

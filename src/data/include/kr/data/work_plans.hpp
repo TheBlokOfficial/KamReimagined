@@ -3,6 +3,7 @@
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/json.hpp>
+#include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/data/ware_types.hpp>
 
@@ -26,7 +27,8 @@ namespace kr::data {
     //               ...]},
     //              {"house": "woodcutter", "fieldRange": 10,
     //               "fieldWork": [{"kind": "chop", "workCycle": 15, "afterWorkDelay": 20, "beforeEffect": 10,
-    //                              "product": "trunk"}, {"kind": "plant", "workCycle": 12, ...}]}]}
+    //                              "product": "trunk", "walkOut": "walk_booty", "walkBack": "walk_tool2"},
+    //                             {"kind": "plant", "workCycle": 12, ...}]}]}
     // `house` is a houses.json key, at most one plan per house. All lists are optional. `consumes` is what a
     // cycle takes from the house's input, `produces` the wares it makes (each ResProductionX times, from
     // houses.dat). A house step plays the houses.dat animation `action` ("work1".."work5") for
@@ -35,13 +37,17 @@ namespace kr::data {
     // unrolled in place; the unrolled list holds at most kMaxHouseSteps steps. A field work is done by the
     // worker outside: `workCycle` repeats of its work animation, `beforeEffect` ticks of waiting before the
     // effect (default 1), `afterWorkDelay` ticks after it, and an optional `product` ware it brings home.
+    // `kind` is one of "chop", "plant", "stone", "fish", "cornCut", "cornSow", "wine" (ADR-0019 §6). The
+    // hand layer over the walk ("walk_arm".."walk_booty2") is `walkOut` on the way out (default "walk_arm"),
+    // `walkBack` on the way back with the product and `walkBackEmpty` without it (both default `walkOut`).
     // `fieldRange` (at least 1, required with `fieldWork`) is how far from the entrance, in tiles, the worker
     // looks for field work.
     // A house that works to orders (houses.json `orders`) has `recipes` instead of `consumes` and `produces`:
     //   "recipes": [{"ware": "sword", "consumes": [{"ware": "iron", "count": 1}, ...]}, ...]
     // one per output, each what one cycle making that ware takes (economy-g3-production.md C5).
 
-    enum class FieldWorkKind : std::uint8_t { Chop, Plant };
+    // Append-only: sim's saved FieldAction follows this order.
+    enum class FieldWorkKind : std::uint8_t { Chop, Plant, Stone, Fish, CornCut, CornSow, Wine };
 
     struct WorkConsume {
         std::string ware; // ware key
@@ -69,7 +75,10 @@ namespace kr::data {
         std::uint8_t workCycle = 0;
         std::uint8_t beforeEffect = 1;
         std::uint8_t afterWorkDelay = 0;
-        std::string product{}; // ware key; empty: brings nothing home
+        std::string product{};                    // ware key; empty: brings nothing home
+        UnitAction walkOut = UnitAction::WalkArm; // hand layers, WalkArm..WalkBooty2
+        UnitAction walkBack = UnitAction::WalkArm;
+        UnitAction walkBackEmpty = UnitAction::WalkArm;
     };
 
     struct WorkRecipe {
@@ -124,6 +133,9 @@ namespace kr::data {
         std::uint8_t beforeEffect = 1;
         std::uint8_t afterWorkDelay = 0;
         std::optional<std::uint8_t> product; // ware id
+        UnitAction walkOut = UnitAction::WalkArm;
+        UnitAction walkBack = UnitAction::WalkArm;
+        UnitAction walkBackEmpty = UnitAction::WalkArm;
     };
 
     struct HouseEconomy {

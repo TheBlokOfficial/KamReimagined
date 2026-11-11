@@ -130,13 +130,27 @@ namespace kr::sim {
 
         // C3: the woodcutter faces the tree's vertex from its cutting point; C4: a planter faces N.
         [[nodiscard]] Direction workFacing(const WorkTask& task) noexcept {
-            if (task.field == FieldAction::Plant) {
+            switch (task.field) {
+            case FieldAction::Plant:
                 return Direction::N;
+            case FieldAction::None:
+            case FieldAction::Chop:
+            case FieldAction::Stone:
+            case FieldAction::Fish:
+            case FieldAction::CornCut:
+            case FieldAction::CornSow:
+            case FieldAction::Wine:
+                break;
             }
             if (task.stand.y < task.target.y) {
                 return task.stand.x < task.target.x ? Direction::SE : Direction::SW;
             }
             return task.stand.x < task.target.x ? Direction::NE : Direction::NW;
+        }
+
+        // The Work frame held from the end of the swing until the stand after the effect ends.
+        [[nodiscard]] std::uint32_t workStillFrame(FieldAction field) noexcept {
+            return field == FieldAction::Chop ? kChopStillFrame : 0;
         }
 
         // KaM Remake TileIsLocked: a person in a locked action (a woodcutter at work, a fighter) holds
@@ -193,15 +207,66 @@ namespace kr::sim {
     }
 
     bool World::canWorkAt(const WorkTask& task, AreaId area) const noexcept {
-        if (task.field == FieldAction::Chop) {
+        switch (task.field) {
+        case FieldAction::Chop:
             return fellingStand(task.target, area).has_value();
+        case FieldAction::Plant:
+            return canPlantAt(task.target, area) && !lockedAt(*this, task.target);
+        case FieldAction::None:
+        case FieldAction::Stone:
+        case FieldAction::Fish:
+        case FieldAction::CornCut:
+        case FieldAction::CornSow:
+        case FieldAction::Wine:
+            break;
         }
-        return canPlantAt(task.target, area) && !lockedAt(*this, task.target);
+        return false;
+    }
+
+    // The planner of the house's field kinds (a lost plan's kind for C5); a kind without one plans nothing.
+    WorkTask World::planFieldWork(EntityId<Unit> id, House& house, const data::HouseEconomy& economy,
+                                  const WorkTask* lost) {
+        const data::FieldWorkKind kind =
+            lost != nullptr ? fieldWorkKind(lost->field) : economy.fieldWork.front().kind;
+        switch (kind) {
+        case data::FieldWorkKind::Chop:
+        case data::FieldWorkKind::Plant:
+            return planWoodcutterWork(id, house, economy, lost);
+        case data::FieldWorkKind::Stone:
+        case data::FieldWorkKind::Fish:
+        case data::FieldWorkKind::CornCut:
+        case data::FieldWorkKind::CornSow:
+        case data::FieldWorkKind::Wine:
+            break;
+        }
+        return {};
+    }
+
+    // The effect at the end of the swing. C5: a tree felled by another meanwhile loses the cycle; C4: the
+    // sapling only on a spot that still suits.
+    void World::fieldEffect(WorkTask& task, AreaId area) {
+        switch (task.field) {
+        case FieldAction::Chop:
+            task.lostCycle = !fellTree(task.target);
+            return;
+        case FieldAction::Plant:
+            if (canPlantAt(task.target, area)) {
+                static_cast<void>(plantTree(task.target, task.sapling));
+            }
+            return;
+        case FieldAction::None:
+        case FieldAction::Stone:
+        case FieldAction::Fish:
+        case FieldAction::CornCut:
+        case FieldAction::CornSow:
+        case FieldAction::Wine:
+            return;
+        }
     }
 
     // T1-T3 over the tiles in range in row-scan order (C7).
-    WorkTask World::planFieldWork(EntityId<Unit> id, House& house, const data::HouseEconomy& economy,
-                                  const WorkTask* lost) {
+    WorkTask World::planWoodcutterWork(EntityId<Unit> id, House& house, const data::HouseEconomy& economy,
+                                       const WorkTask* lost) {
         const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
         const AreaId area = m_terrain.containsTile(door.x, door.y)
                                 ? m_passability.walkConnectAt(door.x, door.y, Passability::Walk)
@@ -409,10 +474,7 @@ namespace kr::sim {
         }
         House& house = *m_houses.get(unit.home);
         const data::HouseEconomy& economy = m_houseEconomy[house.type];
-        const auto work = std::ranges::find(economy.fieldWork,
-                                            task.field == FieldAction::Chop ? data::FieldWorkKind::Chop
-                                                                            : data::FieldWorkKind::Plant,
-                                            &data::FieldWork::kind);
+        const data::FieldWork* work = fieldWorkOf(economy, task.field);
         const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
         // Outside only: GoHome takes the worker in, without the ware (C5).
         const auto giveUp = [&unit] {
@@ -433,7 +495,7 @@ namespace kr::sim {
             next.step = static_cast<std::uint8_t>(FieldStep::ToSpot);
             task = next;
         };
-        if (work == economy.fieldWork.end()) {
+        if (work == nullptr) {
             if (task.fieldInside()) {
                 task = WorkTask{.ticksLeft = 1};
             } else {
@@ -499,18 +561,12 @@ namespace kr::sim {
         case FieldStep::Work:
             // Holds one frame of the loop until the stand after the effect ends.
             unit.action = StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Work};
-            unit.animStep = task.field == FieldAction::Chop ? kChopStillFrame : 0;
+            unit.animStep = workStillFrame(task.field);
             task.step = static_cast<std::uint8_t>(FieldStep::BeforeEffect);
             task.ticksLeft = std::max<std::uint32_t>(work->beforeEffect, 1);
             return;
         case FieldStep::BeforeEffect:
-            // C5: a tree felled by another meanwhile loses the cycle; C4: the sapling only on a spot that
-            // still suits.
-            if (task.field == FieldAction::Chop) {
-                task.lostCycle = !fellTree(task.target);
-            } else if (canPlantAt(task.target, area)) {
-                static_cast<void>(plantTree(task.target, task.sapling));
-            }
+            fieldEffect(task, area);
             task.step = static_cast<std::uint8_t>(FieldStep::AfterEffect);
             task.ticksLeft = std::max<std::uint32_t>(work->afterWorkDelay, 1);
             return;
@@ -545,7 +601,7 @@ namespace kr::sim {
             task.ticksLeft = 2;
             return;
         case FieldStep::Store:
-            if (task.carryingTrunk() && work->product) {
+            if (task.carryingProduct() && work->product) {
                 const std::size_t slot = slotOf(economy.outputs, *work->product);
                 if (slot != data::kHouseWareSlots) {
                     std::uint16_t& out = house.wareOut[slot];
