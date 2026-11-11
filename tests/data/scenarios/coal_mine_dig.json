@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "A miner at its coal mine picks his ore without walking (economy-g3-production.md D3, oreArea): the rect is centred on the tile below the entrance, so left 4 / right 5 put the rim tiles at x 5 and 14. The stage-3 tile at the left rim is picked first (class order 5,4,3,2,1); the stage-1 tile at the right rim lies outside the rect shrunk by 2, so it is never picked, and the stage-2 rim tile is outside the rect shrunk by 1, so the house runs dry after one coal. Ticks are ours (ADR-0017): measured tile dropped to stage 2 and the coal in the output at 417, deadline +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "A": { "tile": 154 }, "B": { "tile": 152 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".....A........B.....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "mine", "type": "coal_mine", "owner": 0, "at": [10, 10] } ],
+  "units": [ { "id": "miner", "type": "miner", "owner": 0, "at": [9, 11] } ],
+  "expect": [
+    { "at": 0, "tile": [5, 11], "deposit": "coal:3" },
+    { "at": 0, "tile": [14, 11], "deposit": "coal:1" },
+    { "by": 500, "tile": [5, 11], "deposit": "coal:2" },
+    { "by": 500, "house": "mine", "outputMin": { "coal": 1 } },
+    { "at": 1500, "tile": [5, 11], "deposit": "coal:2" },
+    { "at": 1500, "tile": [14, 11], "deposit": "coal:1" },
+    { "at": 1500, "house": "mine", "outputMax": { "coal": 1 } }
+  ]
+}

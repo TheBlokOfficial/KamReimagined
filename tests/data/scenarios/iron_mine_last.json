@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "A miner digs the last stage of the one iron tile (tile 148, stage 1) inside the rect shrunk by 2: the tile becomes exhausted and the ore still comes, once (economy-g3-production.md D3). The mine stands on iron-minable tiles (tile 168 under the plan). Ticks are ours (ADR-0017): measured tile exhausted and 1 iron ore in the output at 401, deadline +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "B": { "tile": 148 }, "M": { "tile": 168 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".........MMM........",
+      ".......B............",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "mine", "type": "iron_mine", "owner": 0, "at": [10, 10] } ],
+  "units": [ { "id": "miner", "type": "miner", "owner": 0, "at": [10, 11] } ],
+  "expect": [
+    { "at": 0, "tile": [7, 11], "deposit": "iron:1" },
+    { "by": 481, "tile": [7, 11], "deposit": "iron:exhausted" },
+    { "by": 481, "house": "mine", "outputMin": { "iron_ore": 1 } },
+    { "at": 1500, "house": "mine", "outputMax": { "iron_ore": 1 } }
+  ]
+}
