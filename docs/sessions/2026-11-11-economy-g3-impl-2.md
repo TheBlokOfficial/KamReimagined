@@ -41,6 +41,33 @@
 2. Optional cleanup, left over from 4c: the local variables still named `ore` in `build_query.cpp:146` and in the
    `state_archive_test` helper. A test of the stage-1 stone ground pick in render is also missing.
 
+## Ground under stone (owner direction, end of session)
+
+**The direction.** New maps (our own format, editor and generator) keep the height and terrain kind of the ground
+under a stone deposit. The stone mountain overrides those heights rather than adding to them, so a fully dug mountain
+reveals the designed plain. Old maps have no such layer and keep the Remake mechanic: each dig flattens the tile with
+the elevation rule ignored, and at exhaustion the corners take the ground kind of the tile below (note D3). This is
+recorded in `docs/design/product-directions.md`.
+
+**Model sketch, for the future ADR.** Each vertex of a map that has the layer carries a ground height and a ground
+kind. These form a sparse or optional array in `sim::Terrain`, because heights and kinds drive passability and
+building placement, so the layer is sim state and is saved when present. The mountain's surface heights stay the
+existing height array, as absolute values. A dig moves a vertex height from the mountain toward the ground height by
+the stage in integer steps. Linear interpolation over the 5 stages is the natural choice; the owner decides it with
+the format. At exhaustion the ground heights and kinds are restored exactly, so the look re-blends from the corners and
+needs no transition table. A heuristic ground layer for old maps, estimated from the surrounding terrain, would be
+possible later but is not planned.
+
+**Effect on the G3 queue.** Nothing can supply the layer until our own map format exists (phase 5 or the editor). So
+#5 and #6 implement the legacy mechanic, which every current map needs. They do it with one constraint: the dig's
+effect on terrain (lowering the deposit, changing heights, the corners at exhaustion) sits in one function behind one
+seam, so the ground-layer path can later be added as a second strategy without touching the stonemason's cycle or the
+search. #6's transition work then applies only to legacy maps, because a map with the layer re-blends from the
+restored corners. Ore deposits (#7) change no heights and are not affected. The save gains the layer only with the
+format, with a version bump then. When the map format is designed, the ADR has to settle: the deviation entry in
+`deviations.md`, the stage → height rule, whether the layer covers only stone or every deposit, and editor and
+generator support.
+
 ## State
 
 - Branch `main` pushed; the session branches are merged and pushed.

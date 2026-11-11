@@ -14,7 +14,9 @@ zamówi w panelu domu. Do sprawdzenia w grze: domy z robotnikiem z misji (szkoł
 z magazynu, przyciski −/+ zamówień (lewy ±1, prawy ±10, Shift ×100), blok „Cost:” pod zamówieniami oraz to, że
 kamień i rudy na mapach wyglądają tak samo jak przed #4 (teraz rysuje je bajt złoża). Kopalnię dalej stawia się na
 kaflu brzegu góry bez rudy, jak w Remake; złoże czyta tylko górnik. Przed każdym plasterkiem `sim`
-idzie tani plasterek mapujący. Przed #8 trzeba potwierdzić, czy Remake losuje wiek pól z misji przy wczytaniu, a
+idzie tani plasterek mapujący. #5 i #6 robią kopanie kamienia po staremu (wszystkie obecne mapy tego potrzebują),
+ale skutek kopnięcia dla terenu trzymają w jednej funkcji, żeby później dołożyć „grunt pod kamieniem” z nowego
+formatu map ([kierunki produktu](design/product-directions.md)). Przed #8 trzeba potwierdzić, czy Remake losuje wiek pól z misji przy wczytaniu, a
 przed #11 jedno pytanie do researchera o kroki rybaka w domu i jego powrót po nieudanym połowie. Po #6 właściciel
 porównuje w grze wygląd terenu wokół wyczerpanego kamienia. Nowe panele składa się z `kr/ui/panel_kit.hpp`, a nową
 pracę na klatkę dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
