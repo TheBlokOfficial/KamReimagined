@@ -4,8 +4,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -137,30 +139,75 @@ TEST_CASE("map_objects.json holds the KaM Remake field stages", "[data][objects]
     REQUIRE(read.ok());
     using kr::data::FieldStage;
     const auto& fields = read.table.fields;
-    CHECK(fields.corn == std::vector<FieldStage>{{62, true, 255},
-                                                 {61, true, 255},
-                                                 {59, false, 255},
-                                                 {60, false, 255},
-                                                 {60, false, 58},
-                                                 {60, false, 59},
-                                                 {63, false, 255}});
-    CHECK(fields.wine ==
-          std::vector<FieldStage>{{55, false, 54}, {55, false, 55}, {55, false, 56}, {55, false, 57}});
+    CHECK(fields.corn == std::vector<FieldStage>{{62, true, 255, 0, false},
+                                                 {61, true, 255, 1, false},
+                                                 {59, false, 255, 7, false},
+                                                 {60, false, 255, 11, false},
+                                                 {60, false, 58, 22, false},
+                                                 {60, false, 59, 255, false},
+                                                 {63, false, 255, 0, true}});
+    CHECK(fields.wine == std::vector<FieldStage>{{55, false, 54, 1, false},
+                                                 {55, false, 55, 8, false},
+                                                 {55, false, 56, 17, false},
+                                                 {55, false, 57, 255, false}});
+}
+
+TEST_CASE("map_objects.json maps field ages to the visual stages (economy-g3-production.md F1)",
+          "[data][objects]") {
+    const auto read = kr::data::readMapObjectRules(KR_OBJECTS_ASSETS_DIR "/map_objects.json");
+    REQUIRE(read.ok());
+    const auto& fields = read.table.fields;
+    using kr::data::fieldStageIndex;
+    using Stage = std::optional<std::size_t>;
+    const auto corn = [&](std::uint8_t age, bool stubble = false) {
+        return fieldStageIndex(fields.corn, age, stubble);
+    };
+    const auto wine = [&](std::uint8_t age) { return fieldStageIndex(fields.wine, age, false); };
+    CHECK(corn(0) == Stage{0});
+    CHECK(corn(0, true) == Stage{6});
+    CHECK(corn(1) == Stage{1});
+    CHECK(corn(6) == Stage{1});
+    CHECK(corn(7) == Stage{2});
+    CHECK(corn(10) == Stage{2});
+    CHECK(corn(11) == Stage{3});
+    CHECK(corn(21) == Stage{3});
+    CHECK(corn(22) == Stage{4});
+    CHECK(corn(254) == Stage{4});
+    CHECK(corn(255) == Stage{5});
+    CHECK(corn(5, true) == std::nullopt); // stubble lies at age 0 only
+    CHECK(wine(0) == std::nullopt);
+    CHECK(wine(1) == Stage{0});
+    CHECK(wine(7) == Stage{0});
+    CHECK(wine(8) == Stage{1});
+    CHECK(wine(24) == Stage{2});
+    CHECK(wine(255) == Stage{3});
+    CHECK(fieldStageIndex(fields.wine, 0, true) == std::nullopt);
 }
 
 TEST_CASE("parseMapObjectRules reads field stages and rejects bad ones", "[data][objects]") {
-    const auto read = kr::data::parseMapObjectRules(
-        R"({"objects": [], "fields": {"corn": [{"tile": 7, "object": "keep"}]}})");
+    constexpr std::string_view kCorn = R"({"objects": [], "fields": {"corn": [{"tile": 7, "object": "keep", )"
+                                       R"("fromAge": 0}, {"tile": 8, "fromAge": 255}, )";
+    const auto read =
+        kr::data::parseMapObjectRules(std::string(kCorn) + R"({"tile": 9, "stubble": true}]}})");
     REQUIRE(read.ok());
-    REQUIRE(read.table.fields.corn.size() == 1);
+    REQUIRE(read.table.fields.corn.size() == 3);
     CHECK(read.table.fields.corn[0].keepObject);
+    CHECK(read.table.fields.corn[2].stubble);
     CHECK(read.table.fields.wine.empty());
+    const auto parse = [](std::string_view json) { return kr::data::parseMapObjectRules(json).ok(); };
+    CHECK_FALSE(parse(std::string(kCorn) + R"({"tile": 9}]}})")); // no stubble
     CHECK_FALSE(
-        kr::data::parseMapObjectRules(R"({"objects": [], "fields": {"corn": [{"tile": 7, "object": "x"}]}})")
-            .ok());
-    CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [], "fields": {"rye": []}})").ok());
+        parse(std::string(kCorn) + R"({"tile": 9, "stubble": true, "fromAge": 0}]}})")); // aged stubble
+    CHECK_FALSE(parse(
+        R"({"objects": [], "fields": {"corn": [{"tile": 7, "fromAge": 0}, {"tile": 9, "stubble": true}]}})")); // no ripe
     CHECK_FALSE(
-        kr::data::parseMapObjectRules(R"({"objects": [], "fields": {"wine": [{"object": 54}]}})").ok());
+        parse(R"({"objects": [], "fields": {"wine": [{"tile": 7, "fromAge": 8}, {"tile": 8, "fromAge": 8}, )"
+              R"({"tile": 9, "fromAge": 255}]}})")); // not ascending
+    CHECK_FALSE(parse(
+        R"({"objects": [], "fields": {"wine": [{"tile": 7, "fromAge": 255}, {"tile": 9, "stubble": true}]}})"));
+    CHECK_FALSE(parse(R"({"objects": [], "fields": {"corn": [{"tile": 7, "object": "x"}]}})"));
+    CHECK_FALSE(parse(R"({"objects": [], "fields": {"rye": []}})"));
+    CHECK_FALSE(parse(R"({"objects": [], "fields": {"wine": [{"object": 54, "fromAge": 255}]}})"));
 }
 
 TEST_CASE("parseMapObjectRules requires ascending treeAges when trees are listed", "[data][objects]") {

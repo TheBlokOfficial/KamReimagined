@@ -112,10 +112,12 @@ namespace {
         return {species, {.age1 = 1, .age2 = 12, .age3 = 25, .full = 40}, {}, objects};
     }
 
-    // Two corn stages that keep the tile's object and two wine stages with their crop objects 54 and 55.
+    // Two corn stages that keep the tile's object and two wine stages with their crop objects 54 and 55; the
+    // second stage of each is ripe.
     kr::data::FieldStages fieldStages() {
-        return {.corn = {{.tile = 10, .keepObject = true}, {.tile = 11, .keepObject = true}},
-                .wine = {{.tile = 20, .object = 54}, {.tile = 21, .object = 55}}};
+        return {
+            .corn = {{.tile = 10, .keepObject = true}, {.tile = 11, .keepObject = true, .fromAge = 255}},
+            .wine = {{.tile = 20, .object = 54, .fromAge = 1}, {.tile = 21, .object = 55, .fromAge = 255}}};
     }
 
     World makeWorld(Terrain terrain = Terrain(16, 16)) {
@@ -286,6 +288,7 @@ namespace {
         SaveVersion{43, 0xE834'3C7F'77AF'C727ULL}, // DeliverTask aim (economy-g2-construction.md L6)
         SaveVersion{44, 0xDAA9'986D'6DF3'DB93ULL}, // House ware orders (economy-g3-production.md O2, O6)
         SaveVersion{45, 0xE4A6'8EB0'156F'7B5EULL}, // Terrain deposit byte (economy-g3-production.md D1)
+        SaveVersion{46, 0x7852'5681'9E91'A54AULL}, // Field age and stubble (economy-g3-production.md F1)
     };
 }
 
@@ -718,8 +721,8 @@ TEST_CASE(
     REQUIRE(world.insertMissionField({2, 2}, FieldKind::Corn, 0));
     REQUIRE(world.insertMissionField({2, 2}, FieldKind::Corn, 1));     // replaces the entry on its tile
     CHECK_FALSE(world.insertMissionField({6, 6}, FieldKind::Wine, 0)); // no crop object
-    const std::vector<FieldEntry> expected{{.tile = 2 * 16 + 2, .kind = FieldKind::Corn, .stage = 1},
-                                           {.tile = 5 * 16 + 5, .kind = FieldKind::Wine, .stage = 1}};
+    const std::vector<FieldEntry> expected{{.tile = 2 * 16 + 2, .kind = FieldKind::Corn, .age = 255},
+                                           {.tile = 5 * 16 + 5, .kind = FieldKind::Wine, .age = 255}};
     REQUIRE(std::ranges::equal(world.fields(), expected));
 
     const std::vector<std::byte> saved = kr::sim::saveWorld(world);
@@ -730,14 +733,15 @@ TEST_CASE(
     CHECK(stateHash(loaded) == stateHash(world));
     CHECK(stateHash(loaded) != stateHash(fieldWorld(terrain)));
 
-    // The bytes FieldEntry records take in a save: tile (u32 little-endian), kind, stage.
+    // The bytes FieldEntry records take in a save: tile (u32 little-endian), kind, age, stubble.
     const auto record = [](const FieldEntry& entry) {
         std::vector<std::byte> bytes;
         for (int shift = 0; shift < 32; shift += 8) {
             bytes.push_back(static_cast<std::byte>((entry.tile >> shift) & 0xFFU));
         }
         bytes.push_back(static_cast<std::byte>(entry.kind));
-        bytes.push_back(static_cast<std::byte>(entry.stage));
+        bytes.push_back(static_cast<std::byte>(entry.age));
+        bytes.push_back(static_cast<std::byte>(entry.stubble ? 1 : 0));
         return bytes;
     };
     const auto concat = [](std::vector<std::byte> a, const std::vector<std::byte>& b) {
@@ -753,10 +757,13 @@ TEST_CASE(
                 concat(record(expected[1]), record(expected[0])));
     CHECK(load(unsorted) == ReadError::InvalidValue);
     std::vector<std::byte> bareWine = saved;
-    const FieldEntry wine{.tile = expected[0].tile, .kind = FieldKind::Wine, .stage = 1};
+    const FieldEntry wine{.tile = expected[0].tile, .kind = FieldKind::Wine, .age = 255};
     replaceOnce(bareWine, concat(record(expected[0]), record(expected[1])),
                 concat(record(wine), record(expected[1])));
     CHECK(load(bareWine) == ReadError::InvalidValue);
+    std::vector<std::byte> youngWine = saved; // wine age 0 shows no stage
+    replaceOnce(youngWine, record(expected[1]), record({.tile = expected[1].tile, .kind = FieldKind::Wine}));
+    CHECK(load(youngWine) == ReadError::InvalidValue);
 }
 
 TEST_CASE("A worker inside its house is saved and loaded; a one-sided link is rejected (economy-g1 W6)",

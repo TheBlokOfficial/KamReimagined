@@ -486,7 +486,7 @@ TEST_CASE("computeTileLooks fills only the clipped rectangle", "[render][terrain
 TEST_CASE("A field set in the world marks its tile, and its look is the stage's tile (KaM Remake SetField)",
           "[render][terrain][field]") {
     kr::data::FieldStages stages;
-    stages.corn = {{.tile = 62, .keepObject = true}, {.tile = 61, .keepObject = true}};
+    stages.corn = {{.tile = 62, .keepObject = true}, {.tile = 61, .keepObject = true, .fromAge = 1}};
     kr::sim::World world(Terrain(6, 5), 7, {}, {}, {}, {}, {}, stages);
     REQUIRE(world.insertMissionField({2, 3}, kr::sim::FieldKind::Corn, 0));
     world.tick();

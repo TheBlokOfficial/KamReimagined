@@ -37,8 +37,20 @@ namespace kr::data {
 
         bool readStage(const JsonValue& entry, FieldStage& stage, JsonError& error) {
             if (!expectObject(entry, "a field stage", error) ||
-                !checkKeys(entry, {"tile", "object"}, error) ||
+                !checkKeys(entry, {"tile", "object", "fromAge", "stubble"}, error) ||
                 !readIntegerMember(entry, "tile", stage.tile, error)) {
+                return false;
+            }
+            if (const JsonValue stubble = entry.find("stubble");
+                stubble.valid() && !readBool(stubble, "'stubble'", stage.stubble, error)) {
+                return false;
+            }
+            if (stage.stubble) {
+                if (entry.find("fromAge").valid()) {
+                    error = entry.error("a stubble stage has no 'fromAge'");
+                    return false;
+                }
+            } else if (!readIntegerMember(entry, "fromAge", stage.fromAge, error)) {
                 return false;
             }
             const JsonValue object = entry.find("object");
@@ -63,10 +75,31 @@ namespace kr::data {
             if (!readArray(list, inQuotes(key), entries, error)) {
                 return false;
             }
+            std::size_t stubbles = 0;
+            std::optional<std::uint8_t> lastAge;
             for (const JsonValue& entry : entries) {
-                if (!readStage(entry, out.emplace_back(), error)) {
+                FieldStage& stage = out.emplace_back();
+                if (!readStage(entry, stage, error)) {
                     return false;
                 }
+                if (stage.stubble) {
+                    ++stubbles;
+                } else if (lastAge && stage.fromAge <= *lastAge) {
+                    error = entry.error("'fromAge' must be strictly ascending");
+                    return false;
+                } else {
+                    lastAge = stage.fromAge;
+                }
+            }
+            // fieldStageIndex needs a ripe stage to end the ages and one stubble stage for cut corn.
+            if (!out.empty() && lastAge != std::uint8_t{255}) {
+                error = list.error(inQuotes(key) + " must end with a stage of 'fromAge' 255 (ripe)");
+                return false;
+            }
+            if (!out.empty() && stubbles != (key == "corn" ? 1U : 0U)) {
+                error = list.error(inQuotes(key) + (key == "corn" ? " needs exactly one stubble stage"
+                                                                  : " has no stubble stage"));
+                return false;
             }
             return true;
         }
@@ -198,6 +231,21 @@ namespace kr::data {
             return result;
         }
 
+    }
+
+    std::optional<std::size_t> fieldStageIndex(std::span<const FieldStage> stages, std::uint8_t age,
+                                               bool stubble) noexcept {
+        std::optional<std::size_t> found;
+        for (std::size_t i = 0; i < stages.size(); ++i) {
+            if (stubble) {
+                if (stages[i].stubble && age == 0) {
+                    return i;
+                }
+            } else if (!stages[i].stubble && stages[i].fromAge <= age) {
+                found = i; // stages ascend by fromAge, so the last fitting one is the age's
+            }
+        }
+        return found;
     }
 
     MapObjectRulesResult parseMapObjectRules(std::string_view json) {
