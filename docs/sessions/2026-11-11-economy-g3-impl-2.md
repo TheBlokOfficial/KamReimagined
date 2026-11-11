@@ -65,8 +65,8 @@ seam, so the ground-layer path can later be added as a second strategy without t
 search. #6's transition work then applies only to legacy maps, because a map with the layer re-blends from the
 restored corners. Ore deposits (#7) change no heights and are not affected. The save gains the layer only with the
 format, with a version bump then. When the map format is designed, the ADR has to settle: the deviation entry in
-`deviations.md`, the stage → height rule, whether the layer covers only stone or every deposit, and editor and
-generator support.
+`deviations.md`, the stage → height rule, and editor and generator support. The layer covers stone only (owner):
+coal does not change passability and simply fades, and gold and iron sit in mountains with static height.
 
 ## State
 

@@ -6,7 +6,8 @@ Decyzje właściciela projektu o kierunku produktu.
 - **Edytor map:** generatory plus ręczne wykończenie ([#11](deviations.md)), wymaga własnego formatu mapy.
 - **Grunt pod kamieniem** (sesja 84): nowe mapy, z własnego formatu, edytora i generatora, pamiętają wysokość i
   rodzaj terenu pod złożem kamienia. Góra kamienia nadpisuje wysokości tego gruntu, a nie dodaje się do nich, więc
-  wykopanie jej do końca odsłania zaprojektowaną równinę zamiast nienaturalnej, często niezabudowywalnej dziury. Stare
+  wykopanie jej do końca odsłania zaprojektowaną równinę zamiast nienaturalnej, często niezabudowywalnej dziury. Tylko
+kamień: węgiel nie zmienia przechodniości i po prostu zanika, a złoto i żelazo leżą w górach o stałej wysokości. Stare
   mapy tej warstwy nie mają i zostają przy mechanice z Remake (spłaszczanie przy każdym kopnięciu). Odstępstwo do
   wpisania w deviations.md razem z formatem mapy; wpływ na kolejkę G3 opisuje
   [notatka sesji 84](../sessions/2026-11-11-economy-g3-impl-2.md).
