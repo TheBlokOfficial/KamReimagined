@@ -11,7 +11,10 @@ namespace kr::sim {
     // corners move halfway to the average of themselves and their factorable outer neighbours, except a
     // corner touching a House-locked tile; a walkable tile of the 3 x 3 around that gets too steep for
     // walking is flattened in turn. Changed vertices go into `dirty`, which refreshes passability.
+    // `ignoreElevate` drops the House rule for this flatten and the ones it starts (KaM Remake
+    // aIgnoreCanElevate, used by the stone dig to keep a mountain walkable).
     // Precondition: terrain.containsTile(tile.x, tile.y).
-    void flattenTile(Terrain& terrain, const PassabilityRules& rules, TilePos tile, TerrainDirty& dirty);
+    void flattenTile(Terrain& terrain, const PassabilityRules& rules, TilePos tile, TerrainDirty& dirty,
+                     bool ignoreElevate = false);
 
 }

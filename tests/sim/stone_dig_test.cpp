@@ -1,0 +1,115 @@
+#include <kr/data/deposit_table.hpp>
+#include <kr/data/map_elements.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/sim/passability.hpp>
+#include <kr/sim/stone_dig.hpp>
+#include <kr/sim/terrain.hpp>
+#include <kr/sim/terrain_dirty.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+
+// The stone dig's effect on terrain (economy-g3-production.md D3, D6; research terrain-resources.md Q1:
+// one stage per dig, clean ground of the tile below after stage 1, the flatten after every dig with the
+// House rule ignored).
+
+using kr::data::Deposit;
+using kr::data::DepositResource;
+using kr::sim::PassabilityRules;
+using kr::sim::Terrain;
+using kr::sim::TerrainDirty;
+using kr::sim::TerrainDirtyMask;
+using kr::sim::TerrainKind;
+
+namespace {
+
+    PassabilityRules rules() {
+        const auto kinds =
+            kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+        REQUIRE(kinds.ok());
+        const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+        return {kinds.table, objects};
+    }
+
+    std::int32_t remakeAt(const Terrain& terrain, std::int32_t x, std::int32_t y) {
+        return kr::sim::remakeHeightOf(terrain.heightAt(x, y));
+    }
+
+    void setStone(Terrain& terrain, std::int32_t x, std::int32_t y, std::uint8_t stage) {
+        terrain.setDeposit(x, y, kr::sim::encodeDeposit(Deposit{DepositResource::Stone, stage, false}));
+    }
+
+    // Tile (3, 3) with corners 20, 10 / 10, 0 on flat ground: avg = round(40 / 12) = 3 (as in
+    // terrain_flatten_test.cpp).
+    Terrain slopedTile() {
+        Terrain terrain(8, 8);
+        terrain.setVertexHeight(3, 3, kr::sim::scaleMapHeight(20));
+        terrain.setVertexHeight(4, 3, kr::sim::scaleMapHeight(10));
+        terrain.setVertexHeight(3, 4, kr::sim::scaleMapHeight(10));
+        return terrain;
+    }
+
+}
+
+TEST_CASE("A stone dig above stage 1 lowers the stage and flattens the tile", "[sim][stone]") {
+    Terrain terrain = slopedTile();
+    setStone(terrain, 3, 3, 5);
+    TerrainDirty dirty;
+    REQUIRE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
+    CHECK(kr::sim::decodeDeposit(terrain.depositAt(3, 3)) == Deposit{DepositResource::Stone, 4, false});
+    CHECK(remakeAt(terrain, 3, 3) == 12);
+    CHECK(remakeAt(terrain, 4, 3) == 6);
+    CHECK(remakeAt(terrain, 3, 4) == 6);
+    CHECK(remakeAt(terrain, 4, 4) == 2);
+    CHECK(dirty.mask == (TerrainDirtyMask::Deposit | TerrainDirtyMask::Height));
+    CHECK(dirty.rect == kr::sim::VertexRect{3, 3, 5, 5});
+}
+
+TEST_CASE("The last stone dig leaves no deposit and the stand tile's ground on all four corners",
+          "[sim][stone]") {
+    Terrain terrain(8, 8);
+    for (const auto [x, y] : std::array<std::array<std::int32_t, 2>, 4>{{{3, 3}, {4, 3}, {3, 4}, {4, 4}}}) {
+        terrain.setVertexKind(x, y, TerrainKind::Stone);
+    }
+    // Stand tile (3, 4): bottom-left is Stone, so bottom-right decides.
+    terrain.setVertexKind(3, 5, TerrainKind::Stone);
+    terrain.setVertexKind(4, 5, TerrainKind::Dirt);
+    setStone(terrain, 3, 3, 1);
+    TerrainDirty dirty;
+    REQUIRE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
+    CHECK(terrain.depositAt(3, 3) == kr::sim::kDepositNone);
+    CHECK(terrain.kindAt(3, 3) == TerrainKind::Dirt);
+    CHECK(terrain.kindAt(4, 3) == TerrainKind::Dirt);
+    CHECK(terrain.kindAt(3, 4) == TerrainKind::Dirt);
+    CHECK(terrain.kindAt(4, 4) == TerrainKind::Dirt);
+    CHECK(terrain.kindAt(3, 5) == TerrainKind::Stone);
+    CHECK(dirty.mask == (TerrainDirtyMask::Deposit | TerrainDirtyMask::Kind));
+    CHECK(dirty.rect == kr::sim::VertexRect{3, 3, 5, 5});
+}
+
+TEST_CASE("A stone dig on a tile without stone gives nothing and changes nothing", "[sim][stone]") {
+    Terrain terrain = slopedTile();
+    terrain.setDeposit(3, 3, kr::sim::encodeDeposit(Deposit{DepositResource::Coal, 3, false}));
+    const Terrain before = terrain;
+    TerrainDirty dirty;
+    CHECK_FALSE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
+    CHECK_FALSE(kr::sim::digStone(terrain, rules(), {5, 5}, dirty));
+    CHECK(std::ranges::equal(terrain.heights(), before.heights()));
+    CHECK(std::ranges::equal(terrain.kinds(), before.kinds()));
+    CHECK(std::ranges::equal(terrain.deposits(), before.deposits()));
+    CHECK(dirty.empty());
+}
+
+TEST_CASE("A stone dig flattens a corner touching a House-locked tile", "[sim][stone]") {
+    Terrain terrain = slopedTile();
+    terrain.setTileLock(2, 2, kr::sim::TileLock::House);
+    setStone(terrain, 3, 3, 2);
+    TerrainDirty dirty;
+    REQUIRE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
+    CHECK(remakeAt(terrain, 3, 3) == 12); // the plain flatten keeps 20 here
+}
