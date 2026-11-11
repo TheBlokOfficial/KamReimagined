@@ -22,7 +22,8 @@ namespace kr::sim {
           m_objects(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), kNoObject),
           m_overlays(m_objects.size(), static_cast<std::uint8_t>(TileOverlay::None)),
           m_locks(m_objects.size(), static_cast<std::uint8_t>(TileLock::None)),
-          m_tileBases(m_objects.size(), kTileBaseNone), m_ores(m_objects.size(), 0) {
+          m_tileBases(m_objects.size(), kTileBaseNone), m_ores(m_objects.size(), 0),
+          m_deposits(m_objects.size(), kDepositNone) {
     }
 
     void Terrain::setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept {
@@ -74,6 +75,11 @@ namespace kr::sim {
         m_ores[tileIndex(x, y)] = static_cast<std::uint8_t>(ore & kTileOreMask);
     }
 
+    void Terrain::setDeposit(std::int32_t x, std::int32_t y, std::uint8_t deposit) noexcept {
+        assert(isValidDeposit(deposit) && "Terrain: invalid deposit");
+        m_deposits[tileIndex(x, y)] = isValidDeposit(deposit) ? deposit : kDepositNone;
+    }
+
     // Dimensions first: they size the arrays on load, and two maps with the same byte count but a different
     // shape never collide trivially in the hash.
     template <class Ar, class Self> void Terrain::visitFields(Ar& ar, Self& self) {
@@ -96,11 +102,12 @@ namespace kr::sim {
         ar.bytes(self.m_locks, tileCount);
         ar.bytes(self.m_tileBases, tileCount);
         ar.bytes(self.m_ores, tileCount);
+        ar.bytes(self.m_deposits, tileCount);
         ar.check(self.m_heights.size() == vertexCount && self.m_kinds.size() == vertexCount &&
                  self.m_objects.size() == tileCount && self.m_overlays.size() == tileCount &&
                  self.m_locks.size() == tileCount && self.m_tileBases.size() == tileCount &&
-                 self.m_ores.size() == tileCount);
-        // Heights and objects accept every byte value; kinds, overlays, locks and base overrides do not.
+                 self.m_ores.size() == tileCount && self.m_deposits.size() == tileCount);
+        // Heights and objects accept every byte value; the other arrays do not.
         if constexpr (Ar::kLoading) {
             ar.check(std::ranges::all_of(self.m_kinds, isValidTerrainKind));
             ar.check(
@@ -109,6 +116,7 @@ namespace kr::sim {
             ar.check(std::ranges::all_of(self.m_tileBases, isValidTileBase));
             ar.check(
                 std::ranges::all_of(self.m_ores, [](std::uint8_t v) { return (v & ~kTileOreMask) == 0; }));
+            ar.check(std::ranges::all_of(self.m_deposits, isValidDeposit));
         }
     }
 

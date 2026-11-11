@@ -24,6 +24,8 @@ using kr::sim::test::saveState;
 namespace {
 
     constexpr std::uint64_t kSeed = 1; // a fixed match seed
+    constexpr std::uint8_t kGoldExhausted =
+        kr::sim::encodeDeposit({kr::data::DepositResource::Gold, 0, true});
 
     Terrain sampleTerrain() {
         Terrain terrain = generateTerrain({.width = 12, .height = 9, .seed = 3});
@@ -31,6 +33,7 @@ namespace {
         terrain.setTileOverlay(2, 2, TileOverlay::Road);
         terrain.setTileBase(3, 1, kr::sim::kTileBaseSet | kr::sim::kTileBaseLayered | 0x05U);
         terrain.setTileOre(5, 2, kr::sim::kTileOreMask);
+        terrain.setDeposit(6, 3, kGoldExhausted);
         return terrain;
     }
 
@@ -44,8 +47,8 @@ namespace {
 
     // A hand-written 1x1 terrain stream (2x2 vertices).
     std::vector<std::byte> rawTerrain(std::int32_t width, std::uint8_t kind, std::uint8_t overlay,
-                                      std::uint8_t lock = 0, std::uint8_t tileBase = 0,
-                                      std::uint8_t ore = 0) {
+                                      std::uint8_t lock = 0, std::uint8_t tileBase = 0, std::uint8_t ore = 0,
+                                      std::uint8_t deposit = 0) {
         BinaryWriter writer;
         writer.writeMarker("terrain");
         writer.writeI32(width);
@@ -59,6 +62,7 @@ namespace {
         writer.writeBytes(std::vector<std::byte>{std::byte{lock}});
         writer.writeBytes(std::vector<std::byte>{std::byte{tileBase}});
         writer.writeBytes(std::vector<std::byte>{std::byte{ore}});
+        writer.writeBytes(std::vector<std::byte>{std::byte{deposit}});
         return writer.takeBuffer();
     }
 
@@ -80,6 +84,8 @@ TEST_CASE("Terrain save, load and save give the same bytes and hash", "[sim][ter
     CHECK(loaded.tileBaseAt(0, 0) == kr::sim::kTileBaseNone);
     CHECK(loaded.oreAt(5, 2) == kr::sim::kTileOreMask);
     CHECK(loaded.oreAt(0, 0) == 0);
+    CHECK(loaded.depositAt(6, 3) == kGoldExhausted);
+    CHECK(loaded.depositAt(0, 0) == kr::sim::kDepositNone);
 
     Terrain withoutBase = sampleTerrain();
     withoutBase.setTileBase(3, 1, kr::sim::kTileBaseNone);
@@ -87,6 +93,9 @@ TEST_CASE("Terrain save, load and save give the same bytes and hash", "[sim][ter
     Terrain withoutGold = sampleTerrain();
     withoutGold.setTileOre(5, 2, kr::sim::kTileOreIron);
     CHECK(hashOfState(withoutGold) != hashOfState(original));
+    Terrain otherDeposit = sampleTerrain();
+    otherDeposit.setDeposit(6, 3, kr::sim::encodeDeposit({kr::data::DepositResource::Gold, 1, false}));
+    CHECK(hashOfState(otherDeposit) != hashOfState(original));
 }
 
 TEST_CASE("Terrain hashState is the HashArchive visit", "[sim][terrain][archive]") {
@@ -116,6 +125,12 @@ TEST_CASE("Terrain load rejects invalid content and keeps the terrain unchanged"
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0xA0), terrain) == ReadError::InvalidValue); // unused bit
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 3), terrain) == ReadError::None);         // iron and gold
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 4), terrain) == ReadError::InvalidValue); // unknown ore bit
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, kGoldExhausted), terrain) == ReadError::None);
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x1D), terrain) == ReadError::None);         // gold stage 5
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x28), terrain) == ReadError::InvalidValue); // spent coal
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x06), terrain) == ReadError::InvalidValue); // stage 6
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x18), terrain) == ReadError::InvalidValue); // stage 0
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x41), terrain) == ReadError::InvalidValue); // unused bit
     REQUIRE(loadState(before, terrain) == ReadError::None);
     CHECK(loadState(rawTerrain(2, 1, 0), terrain) == ReadError::InvalidValue); // arrays too short for 2x1
 

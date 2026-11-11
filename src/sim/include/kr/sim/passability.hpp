@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/deposit_table.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/sim/terrain.hpp>
@@ -70,11 +71,15 @@ namespace kr::sim {
     public:
         // No data: no kind or object has any flag, so nothing is passable.
         PassabilityRules() = default;
+        // A deposit missing from `deposits` leaves its tile to the base override or the corners.
         PassabilityRules(const data::TerrainKindTable& kinds,
-                         std::span<const data::MapElement, data::kMapElementCount> objects);
+                         std::span<const data::MapElement, data::kMapElementCount> objects,
+                         const data::DepositTable& deposits = {});
 
         // Kinds outside the table have no flags.
         [[nodiscard]] KindFlags kindFlags(std::uint8_t kind) const noexcept;
+        // Flags of a Terrain deposit byte; nullopt for kDepositNone and for deposits outside the table.
+        [[nodiscard]] std::optional<KindFlags> depositFlags(std::uint8_t deposit) const noexcept;
         [[nodiscard]] bool impassableCorner(std::uint8_t kind) const noexcept;
         [[nodiscard]] bool noRoadCorner(std::uint8_t kind) const noexcept;
         [[nodiscard]] std::int16_t kindOrder(std::uint8_t kind) const noexcept;
@@ -99,6 +104,7 @@ namespace kr::sim {
         std::array<bool, data::kMapElementCount> m_allBlocked{};
         std::array<bool, data::kMapElementCount> m_diagonalBlocked{};
         std::array<bool, data::kMapElementCount> m_canBeRemoved{};
+        std::array<std::optional<KindFlags>, kDepositByteLimit> m_depositFlags{}; // by deposit byte
     };
 
     // The tile's own base tile (KaM Remake Land.BaseLayer). Original tiles carry it as Terrain's tile base
@@ -136,6 +142,7 @@ namespace kr::sim {
         TileLock lock = TileLock::None;
         bool cropField = false;       // corn or wine field (KaM Remake TileIsCornField / TileIsWineField)
         std::optional<TileBase> base; // empty: derived from the corners (Terrain without an override)
+        std::uint8_t deposit = kDepositNone; // a known one replaces `base` as a plain tile
     };
 
     // KaM Remake CheckHeightPass(hpWalking): every edge and diagonal of the tile is gentle enough to walk.

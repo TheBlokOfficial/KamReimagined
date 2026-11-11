@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/build_menu.hpp>
+#include <kr/data/deposit_table.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
@@ -31,6 +32,7 @@ namespace kr::game {
     // tables would run and hide the mistake.
     struct SimData {
         data::TerrainKindTable terrainKinds;                                // terrain_kinds.json
+        data::DepositTable deposits;                                        // deposits.json
         std::array<data::MapElement, data::kMapElementCount> mapElements{}; // mapelem.dat
         data::HouseTypeTable houseTypes;                                    // houses.json
         data::BuildMenu buildMenu;                                          // build_menu.json
