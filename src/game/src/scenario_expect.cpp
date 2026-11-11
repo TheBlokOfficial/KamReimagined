@@ -367,6 +367,7 @@ namespace kr::game {
         constexpr std::array<const char*, 6> kOverlayNames{"none", "dig1", "dig2", "dig3", "dig4", "road"};
         constexpr std::array<const char*, 6> kLockNames{"none",   "house",    "fenced",
                                                         "digged", "roadWork", "fieldWork"};
+        constexpr std::array<const char*, 4> kDepositNames{"stone", "coal", "iron", "gold"};
         constexpr std::array<const char*, 3> kFieldNames{"none", "corn", "wine"};
         constexpr std::array<const char*, 5> kHouseStateNames{"none", "fenced", "wood", "stone", "done"};
         constexpr std::array<const char*, 5> kPlanNames{"none", "house", "road", "corn", "wine"};
@@ -382,6 +383,29 @@ namespace kr::game {
             const auto differs = [&](const char* what, const char* held, const char* expected) {
                 add(out, subject + what + " = " + held + ", expected " + expected);
             };
+            if (want.deposit) {
+                const std::optional<data::Deposit> held =
+                    sim::decodeDeposit(terrain.depositAt(tile.x, tile.y));
+                const data::Deposit& wanted = want.deposit->deposit;
+                if (held != (want.deposit->none ? std::optional<data::Deposit>{}
+                                                : std::optional<data::Deposit>{wanted})) {
+                    const auto text = [](const std::optional<data::Deposit>& deposit) {
+                        if (!deposit) {
+                            return std::string("none");
+                        }
+                        return std::string(kDepositNames[static_cast<std::size_t>(deposit->resource)]) + ":" +
+                               (deposit->exhausted ? "exhausted" : std::to_string(deposit->stage));
+                    };
+                    add(out, subject + "deposit = " + text(held) + ", expected " +
+                                 text(want.deposit->none ? std::optional<data::Deposit>{} : wanted));
+                }
+            }
+            if (want.kind) {
+                const auto held = static_cast<std::uint8_t>(terrain.kindAt(tile.x, tile.y));
+                if (held != want.kindId) {
+                    add(out, subject + "kind = " + std::to_string(held) + ", expected " + *want.kind);
+                }
+            }
             if (want.overlay) {
                 const auto held = static_cast<std::size_t>(terrain.overlayAt(tile.x, tile.y));
                 if (held != static_cast<std::size_t>(*want.overlay)) {

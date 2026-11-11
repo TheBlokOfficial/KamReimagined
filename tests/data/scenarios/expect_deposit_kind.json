@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "description": "The deposit and kind tile conditions on a palette mountain tile (tile 132 imports as stone stage 5, kind tkStone) next to grass; a vertex kind is read at the tile's top-left corner.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "M": "mountain" },
+    "rows": [
+      "........",
+      "..MM....",
+      "..MM....",
+      "........",
+      "........",
+      "........"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "expect": [
+    { "at": 0, "tile": [2, 1], "deposit": "stone:5", "kind": "tkStone" },
+    { "at": 0, "tile": [6, 4], "deposit": "none", "kind": "tkGrass" },
+    { "at": 5, "tile": [2, 1], "deposit": "stone:5" }
+  ]
+}

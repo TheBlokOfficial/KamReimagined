@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/deposit_table.hpp>
 #include <kr/data/json.hpp>
 #include <kr/data/unit_dat.hpp>
 
@@ -205,9 +206,19 @@ namespace kr::data {
     // The state of one tile. houseState and the progress and health bounds read the house covering the tile
     // (none, or a failure for the bounds, when no house stands there); fieldStage fails without a field;
     // plan: Plan::None means no plan of any kind, another value that a plan of that kind is on the tile.
-    // Min <= Max for each pair.
+    // Min <= Max for each pair. deposit: none, or a deposit (an exhausted one has stage 0). kind: the terrain
+    // kind name of the tile's top-left vertex (terrain_kinds.json, e.g. "tkStone"); the file parser keeps the
+    // name and `game` resolves it to kindId at load, as for ware ids.
+    struct ScenarioDepositExpect {
+        bool none = true;
+        Deposit deposit; // meaningful only when !none
+    };
+
     struct ScenarioTileExpect {
         ScenarioPoint tile;
+        std::optional<ScenarioDepositExpect> deposit;
+        std::optional<std::string> kind;
+        std::uint8_t kindId = 0; // filled at load from `kind`
         std::optional<ScenarioOverlay> overlay;
         std::optional<ScenarioLock> lock;
         std::optional<ScenarioField> field;
