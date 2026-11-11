@@ -16,7 +16,10 @@ Po ostatnim kopnięciu zostaje grunt, który ostatni kawałek kamienia już poka
 zachowują wygląd z mapy. Kopalnie węgla, żelaza i złota też pracują: górnik nie wychodzi z domu, na początku cyklu
 wybiera kafel najbogatszego etapu w prostokącie wokół wejścia, a na końcu obniża go o etap. Wyczerpany węgiel staje
 się ziemią, a żelazo i złoto zostają wyczerpaną górą. Pola mają już wiek i ściernisko zamiast etapu, a wygląd
-wynika z wieku. Rosnąć zaczną dopiero w #8b.
+wynika z wieku. Pola rosną (zboże dojrzewa po 6001–6200 tickach, wino po 4601–4800), a pola z misji dostają losowy
+wiek w swoim etapie, więc dojrzewają w rozsypce. Następna sesja: dwa błędy właściciela (błysk przy dostawie na plac
+budowy, migotanie planu drogi przy przeciąganiu), potem rolnik #9; szczegóły w
+[notatce sesji 87](sessions/2026-11-11-economy-g3-impl-5.md).
 
 Do sprawdzenia w grze: domy z robotnikiem z misji (szkoła dopiero w G4) i towarami z magazynu, przyciski −/+
 zamówień (lewy ±1, prawy ±10, Shift ×100), blok „Cost:” pod zamówieniami, kamieniarz przy górze (wybór kamienia,
@@ -43,8 +46,9 @@ dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
 | 6 | Wyczerpany kamień: czysty grunt, wygląd i przejścia kafli ze złożem, koszt przeliczenia przejść | `sim` teren, render terenu | 200 | ✓ |
 | 7 | Górnicy: wybór kafla rudy, obniżanie etapu, plany trzech kopalni | `sim` cykl pracy, `work_plans.json` | 200 | ✓ |
 | 8a | Wiek pól i ściernisko w rejestrze, wygląd z progów w `map_objects.json`, zapis 46 | `sim` rejestr pól, `data` | 200 | ✓ |
-| 8b | Koło wzrostu pól (200 kubełków, przed jednostkami), scenariusz zboża 6001–6200 i wina 4601–4800 ticków | `sim` nowy `field_growth.cpp`, `world` | 150 | · |
-| 8c | Losowy wiek pól z misji (połowa przerwy do następnego etapu, `RngKey`), `cropField` z rejestru | `game` import misji, `mission_terrain.cpp` | 140 | · |
+| 8b | Koło wzrostu pól (200 kubełków, przed jednostkami), scenariusz zboża 6001–6200 i wina 4601–4800 ticków | `sim` nowy `field_growth.cpp`, `world` | 150 | ✓ |
+| 8c | Losowy wiek pól z misji (`missionDraw`, `RngKey`) | `sim` world, `data` | 60 | ✓ |
+| 8d | `cropField` z rejestru zamiast wyglądu kafli, kontrola przy wczytaniu (F6) | `game` `mission_terrain.cpp` | 80 | · |
 | 9 | Rolnik: żniwa i siew, listy bliska i daleka, zmiana celu na siew | `sim` praca w terenie, `work_plans.json` | 220 | · |
 | 10 | Winiarz | `sim` praca w terenie, `work_plans.json` | 120 | · |
 | 11 | Rybak: cel z kierunkiem, połów z ławicy w akwenie | `sim` praca w terenie, zwierzęta | 220 | · |
