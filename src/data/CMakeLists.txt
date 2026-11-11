@@ -3,6 +3,7 @@ kr_add_module(data
         SOURCES
         src/build_menu.cpp
         src/combat_rules.cpp
+        src/deposit_table.cpp
         src/fntx_file.cpp
         src/house_dat.cpp
         src/house_types.cpp

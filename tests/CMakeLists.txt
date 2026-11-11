@@ -26,6 +26,7 @@ kr_add_tests(data
         data/json_test.cpp
         data/terrain_kinds_test.cpp
         data/kam_tiles_test.cpp
+        data/deposit_table_test.cpp
         data/terrain_transitions_test.cpp
         data/tile_look_conversion_test.cpp
         data/tile_look_kam_remake_test.cpp
