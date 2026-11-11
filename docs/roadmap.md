@@ -24,11 +24,8 @@ animacje, obniżanie i znikanie góry), wygląd terenu wokół wyczerpanego kami
 i czy grunt pasuje do ostatniego kawałka), górnicy w trzech kopalniach (wydobycie, wyczerpany węgiel jako ziemia)
 oraz to, że pola z misji wyglądają tak samo jak wcześniej.
 
-Czeka na decyzję właściciela: dojrzałe pole z misji (zboże w etapie 5, wino w etapie 3). Remake daje mu wiek tuż
-przed dojrzałością, więc da się je zebrać dopiero przy pierwszej wizycie koła wzrostu, czyli po 1–200 tickach. U nas
-wygląd wynika z wieku, więc do wyboru są dwie opcje. Pierwsza to wiek 255: wygląd dojrzały i zbiór od razu, do 20 s
-wcześniej niż w Remake. Druga to wiek jak w Remake: czas taki sam, ale do 20 s wygląd poprzedniego etapu.
-Rekomendacja: 255, bo różnica jest krótka, a pole wygląda poprawnie.
+Dojrzałe pole z misji dostaje wiek 255, więc da się je zebrać od razu. W Remake trzeba poczekać do 20 s
+(odstępstwo #36). 8c to wdraża.
 
 Przed każdym plasterkiem `sim` idzie tani plasterek mapujący. Skutek kopnięcia dla terenu siedzi w jednej funkcji
 (`digStone`), żeby później dołożyć „grunt pod kamieniem” z nowego formatu map

@@ -33,7 +33,8 @@
 
 ## Open
 
-- Owner decision (design note Open 1): a ripe mission field imports as 255 (recommended) or as Remake's 31/24.
+- Owner decision, session 86: a ripe mission field imports as 255 (deviation #36), not as Remake's 31/24. This
+  applies only to fields a mission places as ripe; growing fields ripen as in Remake. 8c implements it.
 - `fieldAllowed` rejects stubble at any age other than 0. This fits cut corn (age 0 with stubble); the farmer slice
   #9 should keep it.
 - Wine ages 25..254 never occur (25 jumps to 255). They would show stage 2.
@@ -50,7 +51,7 @@
    then a measured scenario for corn sow to ripe at 6001..6200 ticks and wine at 4601..4800. A fresh mapping slice
    comes first.
 2. **8c**: random mission ages in `missionFieldEntry` with a stateless `RngKey` (domain terrain, subject tile), and
-   the owner's ripe-field choice. F6: feed `cropField` from the registry instead of tile looks
+   ripe mission fields at 255 (deviation #36). F6: feed `cropField` from the registry instead of tile looks
    (`mission_terrain.cpp:84-87`) and add the load check. Pin the mapping with a unit test.
 3. Then #9, the farmer, which owns cut and sow (F4).
 
