@@ -43,5 +43,8 @@
     {"house": "woodcutter", "fieldRange": 10,
      "fieldWork": [{"kind": "chop", "workCycle": 15, "beforeEffect": 10, "afterWorkDelay": 20, "product": "trunk",
                     "walkOut": "walk_booty", "walkBack": "walk_tool2"},
-                   {"kind": "plant", "workCycle": 12, "afterWorkDelay": 0, "walkOut": "walk_tool", "walkBackEmpty": "walk_arm"}]}
+                   {"kind": "plant", "workCycle": 12, "afterWorkDelay": 0, "walkOut": "walk_tool", "walkBackEmpty": "walk_arm"}]},
+    {"house": "quarry", "fieldRange": 16, "produces": ["stone"],
+     "fieldWork": [{"kind": "stone", "workCycle": 8, "afterWorkDelay": 0, "walkOut": "walk_arm", "walkBack": "walk_tool"}],
+     "houseSteps": [{"action": "work1", "repeat": 1}, {"action": "work2", "repeat": 9}, {"action": "work5", "repeat": 1}]}
 ]}

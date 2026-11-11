@@ -812,6 +812,11 @@ namespace kr::sim {
         // except with `lost`.
         [[nodiscard]] WorkTask planWoodcutterWork(EntityId<Unit> id, House& house,
                                                   const data::HouseEconomy& economy, const WorkTask* lost);
+        // W1-W3, W8 (economy-g3-production.md §4): the stonemason's dig plan, a stand in the search area
+        // under a stone tile drawn uniformly; none while the stone output is full. With `lost`, a retarget
+        // that skips its stand and the output gate.
+        [[nodiscard]] WorkTask planStoneWork(EntityId<Unit> id, const House& house,
+                                             const data::HouseEconomy& economy, const WorkTask* lost);
         // The effect of a Field plan at the end of its swing, in walk area `area` (C3-C5).
         void fieldEffect(WorkTask& task, AreaId area);
         // T2: the tile a woodcutter in walk area `area` fells the tree on `tree` from, if any; none while a
