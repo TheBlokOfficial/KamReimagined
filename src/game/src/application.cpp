@@ -928,7 +928,8 @@ namespace kr::game {
         }
         auto terrainRenderer = render::TerrainRenderer::create(
             assets->tileset,
-            render::TerrainStyle(std::move(assets->baseTiles), std::move(assets->importData.transitions)),
+            render::TerrainStyle(std::move(assets->baseTiles), std::move(assets->importData.transitions),
+                                 assets->sim.deposits),
             render::TerrainTileInputs{.maskTiles = assets->maskTiles,
                                       .tiles = assets->importData.tileDefinitions,
                                       .overlays = assets->overlays ? &*assets->overlays : nullptr});

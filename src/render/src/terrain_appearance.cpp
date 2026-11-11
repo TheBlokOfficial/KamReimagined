@@ -152,8 +152,9 @@ namespace kr::render {
         return look;
     }
 
-    TerrainStyle::TerrainStyle(std::vector<data::TerrainBaseTile> kinds, data::TerrainTransitions transitions)
-        : m_kinds(std::move(kinds)), m_transitions(std::move(transitions)) {
+    TerrainStyle::TerrainStyle(std::vector<data::TerrainBaseTile> kinds, data::TerrainTransitions transitions,
+                               data::DepositTable deposits)
+        : m_kinds(std::move(kinds)), m_transitions(std::move(transitions)), m_deposits(std::move(deposits)) {
         assert(!m_kinds.empty());
         // The appearance texture packs base tile ids into 10 bits; a larger id would silently alias another
         // tile.
@@ -416,15 +417,73 @@ namespace kr::render {
         return look;
     }
 
+    std::optional<data::TileLook> TerrainStyle::depositLook(const data::Deposit& deposit,
+                                                            std::optional<std::uint8_t> ground,
+                                                            std::uint32_t hash) const noexcept {
+        const std::span<const std::uint16_t> tiles = m_deposits.tiles(deposit, ground);
+        if (tiles.empty()) {
+            return std::nullopt;
+        }
+        data::TileLook look;
+        look.baseTile = tiles[hash % tiles.size()];
+        look.rotation = static_cast<std::uint8_t>((hash >> 16U) & 3U);
+        return look;
+    }
+
     data::TileLook computedTileLook(const sim::TerrainView& view, const TerrainStyle& style, std::int32_t x,
                                     std::int32_t y, std::uint64_t mapSeed) noexcept {
         return style.lookFromCorners(cornerKinds(view, x, y), tileVariantHash(x, y, mapSeed));
+    }
+
+    namespace {
+
+        // Look of a tile with a deposit; nullopt when it has none or the table cannot draw it.
+        std::optional<data::TileLook> depositTileLook(const sim::TerrainView& view, const TerrainStyle& style,
+                                                      const SavedTerrainLook& saved, bool hasSaved,
+                                                      std::int32_t x, std::int32_t y,
+                                                      std::uint64_t mapSeed) noexcept {
+            const std::size_t index = tileIndex(view, x, y);
+            if (index >= view.deposits.size()) {
+                return std::nullopt;
+            }
+            const std::optional<data::Deposit> deposit = sim::decodeDeposit(view.deposits[index]);
+            if (!deposit) {
+                return std::nullopt;
+            }
+            // A freshly loaded map keeps its saved look; only a changed deposit state gets a new one.
+            if (hasSaved) {
+                const std::optional<data::Deposit> shown =
+                    style.deposits().fromTile(saved.looks[index].baseTile);
+                if (shown == deposit) {
+                    return saved.looks[index];
+                }
+            }
+            // The last stone piece takes its ground from the tile below.
+            std::optional<std::uint8_t> ground;
+            if (deposit->resource == data::DepositResource::Stone && deposit->stage == 1 &&
+                y + 1 < view.height) {
+                const std::array<std::uint8_t, 4> below = cornerKinds(view, x, y + 1);
+                if (std::count(below.begin(), below.end(), below[0]) == 4) {
+                    ground = below[0];
+                }
+            }
+            // Own salt per deposit state, so the pick is independent of the corner-based hash of the tile.
+            const std::uint64_t salt = (static_cast<std::uint64_t>(deposit->resource) * 8U +
+                                        (deposit->exhausted ? 7U : deposit->stage) + 1U) *
+                                       0xD6E8FEB86659FD93ULL;
+            return style.depositLook(*deposit, ground, tileVariantHash(x, y, mapSeed ^ salt));
+        }
+
     }
 
     data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
                             const SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
                             std::uint64_t mapSeed) noexcept {
         const bool hasSaved = saved.fits(view);
+        if (const std::optional<data::TileLook> deposit =
+                depositTileLook(view, style, saved, hasSaved, x, y, mapSeed)) {
+            return *deposit;
+        }
         const std::array<std::uint8_t, 4> corners = cornerKinds(view, x, y);
         if (std::find(corners.begin(), corners.end(), kCustom) != corners.end()) {
             return hasSaved ? saved.looks[tileIndex(view, x, y)] : data::TileLook{};

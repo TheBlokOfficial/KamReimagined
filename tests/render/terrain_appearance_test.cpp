@@ -1,3 +1,4 @@
+#include <kr/data/deposit_table.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/render/terrain_appearance.hpp>
@@ -51,6 +52,16 @@ namespace {
         INFO(transitions.error.toString());
         REQUIRE(transitions.ok());
         return TerrainStyle(kinds.table.baseTiles(), transitions.transitions);
+    }
+
+    kr::data::DepositTable realDeposits() {
+        const std::filesystem::path dir = KR_TERRAIN_ASSETS_DIR;
+        const auto kinds = kr::data::readTerrainKinds(dir / "terrain_kinds.json");
+        REQUIRE(kinds.ok());
+        const auto deposits = kr::data::readDeposits(dir / "deposits.json", kinds.table);
+        INFO(deposits.error.toString());
+        REQUIRE(deposits.ok());
+        return deposits.table;
     }
 
     // Kind numbers and base tiles: research terrain-mask-selection.md section 1.1-1.2.
@@ -388,6 +399,48 @@ TEST_CASE("tileLook keeps the saved look while the corners match the snapshot", 
     // Painting the original kind back restores the saved look.
     terrain.setVertexKind(2, 1, TerrainKind::Grass);
     CHECK(tileLook(terrain.view(), style, saved, 2, 1, 5) == saved.looks[5]);
+}
+
+TEST_CASE("a deposit tile draws a variant of its deposit whatever its corners",
+          "[render][terrain][deposit]") {
+    const kr::data::DepositTable table = realDeposits();
+    const TerrainStyle style(std::vector<kr::data::TerrainBaseTile>{{100, 0}, {101, 1}}, {}, table);
+    // Stone stage 5 has two variants, so the pick is observable.
+    const kr::data::Deposit gold{kr::data::DepositResource::Stone, 5, false};
+    const auto variants = table.tiles(gold);
+    REQUIRE_FALSE(variants.empty());
+    Terrain terrain(4, 4);
+    terrain.setDeposit(1, 1, kr::sim::encodeDeposit(gold));
+    const SavedTerrainLook none;
+    std::set<std::uint16_t> seen;
+    for (std::uint64_t seed = 0; seed < 32; ++seed) {
+        const TileLook look = tileLook(terrain.view(), style, none, 1, 1, seed);
+        CHECK(table.fromTile(look.baseTile) == gold);
+        CHECK(look == tileLook(terrain.view(), style, none, 1, 1, seed));
+        CHECK(look.rotation < 4);
+        seen.insert(look.baseTile);
+    }
+    CHECK(seen.size() == variants.size());
+    // A tile without a deposit is unaffected.
+    CHECK(tileLook(terrain.view(), style, none, 2, 2, 5) == computedTileLook(terrain.view(), style, 2, 2, 5));
+}
+
+TEST_CASE("tileLook keeps a saved look showing the same deposit and replaces another",
+          "[render][terrain][deposit]") {
+    const kr::data::DepositTable table = realDeposits();
+    const TerrainStyle style(std::vector<kr::data::TerrainBaseTile>{{100, 0}, {101, 1}}, {}, table);
+    const kr::data::Deposit gold4{kr::data::DepositResource::Gold, 4, false};
+    const kr::data::Deposit gold3{kr::data::DepositResource::Gold, 3, false};
+    Terrain terrain(2, 2);
+    terrain.setDeposit(0, 0, kr::sim::encodeDeposit(gold4));
+    SavedTerrainLook saved = savedFor(terrain);
+    saved.looks[0] = plainLook(table.tiles(gold4)[0], 2);
+    CHECK(tileLook(terrain.view(), style, saved, 0, 0, 9) == saved.looks[0]);
+
+    terrain.setDeposit(0, 0, kr::sim::encodeDeposit(gold3));
+    const TileLook look = tileLook(terrain.view(), style, saved, 0, 0, 9);
+    CHECK(look != saved.looks[0]);
+    CHECK(table.fromTile(look.baseTile) == gold3);
 }
 
 TEST_CASE("tileLook never computes a tile with a Custom corner", "[render][terrain]") {
