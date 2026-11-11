@@ -27,6 +27,7 @@ kr_add_module(sim
         src/jam_meter.cpp
         src/logistics.cpp
         src/occupancy.cpp
+        src/ore_dig.cpp
         src/passability.cpp
         src/pathfinder.cpp
         src/placement.cpp

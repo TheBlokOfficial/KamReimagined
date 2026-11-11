@@ -3,6 +3,7 @@
 #include <kr/core/isqrt.hpp>
 #include <kr/core/random.hpp>
 #include <kr/sim/house_animation.hpp>
+#include <kr/sim/ore_dig.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/stone_dig.hpp>
 #include <kr/sim/walk_area.hpp>
@@ -467,6 +468,31 @@ namespace kr::sim {
                 *task = WorkTask{.ticksLeft = retry};
                 return;
             }
+            // D2: a mine starts only with an ore tile picked, kept in the task until the dig at the end (D4).
+            TilePos ore{};
+            if (economy.oreArea) {
+                const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
+                                   .y = house.y + 1};
+                const std::vector<TilePos> tiles = oreCandidates(m_terrain, door, *economy.oreArea);
+                // H6 as for the woodcutter: reported once, cleared by the next ore tile found.
+                if (tiles.empty()) {
+                    if (!house.exhausted) {
+                        house.exhausted = true;
+                        m_events.emplace_back(
+                            HouseExhausted{.house = unit.home, .type = house.type, .owner = house.owner});
+                    }
+                    *task = WorkTask{.ticksLeft = retry};
+                    return;
+                }
+                house.exhausted = false;
+                core::RandomStream random(
+                    core::RngKey{.seed = m_seed,
+                                 .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                 .salt = static_cast<std::uint16_t>(WorkSalt::PlanTarget),
+                                 .subject = id.slot,
+                                 .nonce = m_tick});
+                ore = tiles[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(tiles.size())))];
+            }
             // C2, C6: the inputs go now and never come back.
             for (const data::WareAmount& input : inputs) {
                 house.wareIn[slotOf(economy.inputs, input.ware)] -= input.count;
@@ -477,7 +503,8 @@ namespace kr::sim {
             // repeats do not (KaM Remake SubActionWork, once per step); the house adds this tick's 1 after
             // the worker's zero.
             house.workAnimStart = m_tick - 1;
-            *task = WorkTask{.phase = WorkPhase::Work, .step = 0, .ticksLeft = stepWait(economy, 0)};
+            *task = WorkTask{
+                .phase = WorkPhase::Work, .step = 0, .ticksLeft = stepWait(economy, 0), .target = ore};
             return;
         }
         ++task->step;
@@ -495,7 +522,10 @@ namespace kr::sim {
             out = static_cast<std::uint16_t>(std::clamp(out + economy.resProduction, 0, 0xFFFF));
             m_logisticsDirty = true;
         };
-        if (economy.recipes.empty()) {
+        // D4: the ore leaves the deposit only now; a tile another miner spent meanwhile gives nothing.
+        if (economy.oreArea && !digOre(m_terrain, task->target, economy.oreArea->ore, m_tickDirty)) {
+            // No ware.
+        } else if (economy.recipes.empty()) {
             // canStart found every product's slot.
             for (const std::uint8_t ware : economy.produces) {
                 make(slotOf(economy.outputs, ware));
