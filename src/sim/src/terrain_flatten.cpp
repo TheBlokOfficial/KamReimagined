@@ -60,7 +60,7 @@ namespace kr::sim {
         }
 
         void flatten(Terrain& terrain, const PassabilityRules& rules, TilePos tile, std::int32_t depth,
-                     TerrainDirty& dirty) {
+                     bool ignoreElevate, TerrainDirty& dirty) {
             std::array<bool, 9> wasWalkable{};
             for (std::int32_t dy = -1; dy <= 1; ++dy) {
                 for (std::int32_t dx = -1; dx <= 1; ++dx) {
@@ -86,7 +86,7 @@ namespace kr::sim {
             for (const TilePos corner : kCorners) {
                 const std::int32_t x = tile.x + corner.x;
                 const std::int32_t y = tile.y + corner.y;
-                if (depth < kIgnoreElevateDepth && !canElevate(terrain, x, y)) {
+                if (!ignoreElevate && depth < kIgnoreElevateDepth && !canElevate(terrain, x, y)) {
                     continue;
                 }
                 const std::int32_t height = remakeAt(terrain, x, y);
@@ -106,7 +106,7 @@ namespace kr::sim {
                         !heightAllowsWalking(
                             tileSurroundings(terrain, next.x, next.y, HeightScale::Terrain).cornerHeights,
                             HeightScale::Terrain)) {
-                        flatten(terrain, rules, next, depth + 1, dirty);
+                        flatten(terrain, rules, next, depth + 1, ignoreElevate, dirty);
                     }
                 }
             }
@@ -114,8 +114,9 @@ namespace kr::sim {
 
     }
 
-    void flattenTile(Terrain& terrain, const PassabilityRules& rules, TilePos tile, TerrainDirty& dirty) {
-        flatten(terrain, rules, tile, 0, dirty);
+    void flattenTile(Terrain& terrain, const PassabilityRules& rules, TilePos tile, TerrainDirty& dirty,
+                     bool ignoreElevate) {
+        flatten(terrain, rules, tile, 0, ignoreElevate, dirty);
     }
 
     void World::flattenSiteTile(TilePos tile) {

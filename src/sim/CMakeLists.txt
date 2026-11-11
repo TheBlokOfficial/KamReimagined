@@ -33,6 +33,7 @@ kr_add_module(sim
         src/plan.cpp
         src/projectile.cpp
         src/snapshot.cpp
+        src/stone_dig.cpp
         src/storm.cpp
         src/terrain.cpp
         src/terrain_flatten.cpp

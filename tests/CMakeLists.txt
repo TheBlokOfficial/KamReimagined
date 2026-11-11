@@ -83,6 +83,7 @@ kr_add_tests(sim
         sim/field_task_test.cpp
         sim/builder_delivery_test.cpp
         sim/terrain_flatten_test.cpp
+        sim/stone_dig_test.cpp
         sim/walk_connect_test.cpp
         sim/walk_area_test.cpp
         sim/unit_test.cpp
