@@ -1,5 +1,6 @@
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/render/terrain_appearance.hpp>
+#include <kr/sim/stone_dig.hpp>
 
 #include <algorithm>
 #include <array>
@@ -298,6 +299,22 @@ namespace kr::render {
         return layeredLook(corners);
     }
 
+    bool TerrainStyle::isPlainLookOf(const data::TileLook& look, std::uint8_t kind) const noexcept {
+        if (kind == kCustom || kind >= m_kinds.size() || look.layers[0].kind != 0) {
+            return false;
+        }
+        if (look.baseTile == baseTile(kind)) {
+            return true;
+        }
+        const std::int16_t tilingIndex = m_randomTilingIndex[kind];
+        if (tilingIndex < 0) {
+            return false;
+        }
+        const data::RandomTiling& tiling = m_transitions.randomTiling[static_cast<std::size_t>(tilingIndex)];
+        return std::any_of(tiling.variants.begin(), tiling.variants.end(),
+                           [&](const data::RandomTileVariant& v) { return v.tileId == look.baseTile; });
+    }
+
     data::TileLook TerrainStyle::solidLook(std::uint8_t kind, std::uint32_t variantHash) const noexcept {
         data::TileLook look;
         look.baseTile = baseTile(kind);
@@ -459,13 +476,14 @@ namespace kr::render {
                 }
             }
             // The last stone piece takes its ground from the tile below.
+            // Sim's rule for the ground left after it, so the last piece and the exhausted tile agree.
             std::optional<std::uint8_t> ground;
             if (deposit->resource == data::DepositResource::Stone && deposit->stage == 1 &&
                 y + 1 < view.height) {
-                const std::array<std::uint8_t, 4> below = cornerKinds(view, x, y + 1);
-                if (std::count(below.begin(), below.end(), below[0]) == 4) {
-                    ground = below[0];
-                }
+                const std::array<std::uint8_t, 4> below = cornerKinds(view, x, y + 1); // TL, TR, BR, BL
+                ground = static_cast<std::uint8_t>(sim::stoneGroundOfCorners(
+                    static_cast<sim::TerrainKind>(below[3]), static_cast<sim::TerrainKind>(below[2]),
+                    static_cast<sim::TerrainKind>(below[0]), static_cast<sim::TerrainKind>(below[1])));
             }
             // Own salt per deposit state, so the pick is independent of the corner-based hash of the tile.
             const std::uint64_t salt = (static_cast<std::uint64_t>(deposit->resource) * 8U +
@@ -491,6 +509,14 @@ namespace kr::render {
         // Comparing with the snapshot instead of invalidating on change events cannot miss a change, and a
         // corner painted back to its original kind gets the original look back (ADR-0004, point 8).
         if (hasSaved && corners == snapshotKinds(view, saved, x, y)) {
+            return saved.looks[tileIndex(view, x, y)];
+        }
+        // A tile the map draws as one plain ground stays as the map has it while all its corners are still
+        // that ground, even when only the snapshot differs (a neighbour of a spent stone tile; ADR-0004,
+        // point 8).
+        if (hasSaved && style.isPlainLookOf(saved.looks[tileIndex(view, x, y)], corners[0]) &&
+            std::all_of(corners.begin(), corners.end(),
+                        [&](std::uint8_t kind) { return kind == corners[0]; })) {
             return saved.looks[tileIndex(view, x, y)];
         }
         return computedTileLook(view, style, x, y, mapSeed);

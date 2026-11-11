@@ -13,6 +13,11 @@ namespace kr::sim {
     // Precondition: terrain.containsTile(stone.x, stone.y).
     [[nodiscard]] TerrainKind stoneGroundKind(const Terrain& terrain, TilePos stone) noexcept;
 
+    // The same rule over the four corner kinds of the stand tile, for a reader that has no Terrain (render's
+    // look of the last stone piece).
+    [[nodiscard]] TerrainKind stoneGroundOfCorners(TerrainKind bottomLeft, TerrainKind bottomRight,
+                                                   TerrainKind topLeft, TerrainKind topRight) noexcept;
+
     // One stone dig on tile `stone` (economy-g3-production.md D3, D6). False, with nothing changed, when the
     // tile holds no stone deposit. Otherwise the deposit drops one stage; stage 1 leaves no deposit and sets
     // the tile's 4 corners to stoneGroundKind. Then the tile is flattened with the House rule ignored. Every

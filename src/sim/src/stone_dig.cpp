@@ -19,19 +19,24 @@ namespace kr::sim {
 
     }
 
-    TerrainKind stoneGroundKind(const Terrain& terrain, TilePos stone) noexcept {
-        const TilePos stand{stone.x, stone.y + 1};
-        if (!terrain.containsTile(stand.x, stand.y)) {
-            return TerrainKind::Grass;
-        }
-        constexpr std::array<TilePos, 4> kOrder{{{0, 1}, {1, 1}, {0, 0}, {1, 0}}};
-        for (const TilePos corner : kOrder) {
-            const TerrainKind kind = terrain.kindAt(stand.x + corner.x, stand.y + corner.y);
+    TerrainKind stoneGroundOfCorners(TerrainKind bottomLeft, TerrainKind bottomRight, TerrainKind topLeft,
+                                     TerrainKind topRight) noexcept {
+        for (const TerrainKind kind : {bottomLeft, bottomRight, topLeft, topRight}) {
             if (isStoneGround(kind)) {
                 return kind;
             }
         }
         return TerrainKind::Grass;
+    }
+
+    TerrainKind stoneGroundKind(const Terrain& terrain, TilePos stone) noexcept {
+        const TilePos stand{stone.x, stone.y + 1};
+        if (!terrain.containsTile(stand.x, stand.y)) {
+            return TerrainKind::Grass;
+        }
+        return stoneGroundOfCorners(terrain.kindAt(stand.x, stand.y + 1),
+                                    terrain.kindAt(stand.x + 1, stand.y + 1),
+                                    terrain.kindAt(stand.x, stand.y), terrain.kindAt(stand.x + 1, stand.y));
     }
 
     bool digStone(Terrain& terrain, const PassabilityRules& rules, TilePos stone, TerrainDirty& dirty) {
