@@ -46,6 +46,10 @@
 
 1. **#6**: the exhausted stone look: clean ground, transitions around tiles with a deposit, and the cost of
    recomputing them. Legacy maps only; a fresh mapping slice first. The owner then compares the look in game.
+   Owner observation from the 5c test map: at exhaustion the plain-grass tiles left and upper-left of the stone
+   change rotation, because `setVertexKind` drops the saved look of every tile sharing a changed corner and render
+   re-picks variant and rotation by hash. #6 should let a neighbour whose drawn ground does not change keep its
+   saved tile and rotation.
 
 ## State
 
