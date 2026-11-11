@@ -140,16 +140,18 @@ TEST_CASE("map_objects.json holds the KaM Remake field stages", "[data][objects]
     using kr::data::FieldStage;
     const auto& fields = read.table.fields;
     CHECK(fields.corn == std::vector<FieldStage>{{62, true, 255, 0, false},
-                                                 {61, true, 255, 1, false},
-                                                 {59, false, 255, 7, false},
-                                                 {60, false, 255, 11, false},
-                                                 {60, false, 58, 22, false},
+                                                 {61, true, 255, 1, false, 3},
+                                                 {59, false, 255, 7, false, 2},
+                                                 {60, false, 255, 11, false, 5},
+                                                 {60, false, 58, 22, false, 5},
                                                  {60, false, 59, 255, false},
                                                  {63, false, 255, 0, true}});
-    CHECK(fields.wine == std::vector<FieldStage>{{55, false, 54, 1, false},
+    CHECK(fields.wine == std::vector<FieldStage>{{55, false, 54, 1, false, 3},
                                                  {55, false, 55, 8, false},
-                                                 {55, false, 56, 17, false},
+                                                 {55, false, 56, 17, false, 4},
                                                  {55, false, 57, 255, false}});
+    CHECK(fields.cornRipenAt == 32);
+    CHECK(fields.wineRipenAt == 25);
 }
 
 TEST_CASE("map_objects.json maps field ages to the visual stages (economy-g3-production.md F1)",
@@ -187,14 +189,30 @@ TEST_CASE("map_objects.json maps field ages to the visual stages (economy-g3-pro
 TEST_CASE("parseMapObjectRules reads field stages and rejects bad ones", "[data][objects]") {
     constexpr std::string_view kCorn = R"({"objects": [], "fields": {"corn": [{"tile": 7, "object": "keep", )"
                                        R"("fromAge": 0}, {"tile": 8, "fromAge": 255}, )";
-    const auto read =
-        kr::data::parseMapObjectRules(std::string(kCorn) + R"({"tile": 9, "stubble": true}]}})");
+    const auto read = kr::data::parseMapObjectRules(
+        std::string(kCorn) + R"({"tile": 9, "stubble": true}], "ripenAt": {"corn": 32}}})");
     REQUIRE(read.ok());
+    CHECK(read.table.fields.cornRipenAt == 32);
     REQUIRE(read.table.fields.corn.size() == 3);
     CHECK(read.table.fields.corn[0].keepObject);
     CHECK(read.table.fields.corn[2].stubble);
     CHECK(read.table.fields.wine.empty());
     const auto parse = [](std::string_view json) { return kr::data::parseMapObjectRules(json).ok(); };
+    const auto withRipen = [&](std::string_view ripen) {
+        return std::string(kCorn) + R"({"tile": 9, "stubble": true}], "ripenAt": )" + std::string(ripen) +
+               "}}";
+    };
+    CHECK_FALSE(parse(std::string(kCorn) + R"({"tile": 9, "stubble": true}]}})")); // no ripenAt
+    CHECK_FALSE(parse(withRipen(R"({"wine": 25})")));                              // none for corn
+    CHECK_FALSE(parse(withRipen(R"({"corn": 255})")));
+    CHECK_FALSE(parse(withRipen(R"({"corn": 0})"))); // not above the stage at age 0
+    CHECK(parse(withRipen(R"({"corn": 1})")));
+    const auto drawn = kr::data::parseMapObjectRules(
+        R"({"objects": [], "fields": {"wine": [{"tile": 7, "fromAge": 1, "missionDraw": 3}, )"
+        R"({"tile": 8, "fromAge": 255}], "ripenAt": {"wine": 25}}})");
+    REQUIRE(drawn.ok());
+    CHECK(drawn.table.fields.wine[0].missionDraw == 3);
+    CHECK(drawn.table.fields.wine[1].missionDraw == 0);
     CHECK_FALSE(parse(std::string(kCorn) + R"({"tile": 9}]}})")); // no stubble
     CHECK_FALSE(
         parse(std::string(kCorn) + R"({"tile": 9, "stubble": true, "fromAge": 0}]}})")); // aged stubble

@@ -64,19 +64,20 @@
   "fields": {
     "corn": [
       {"tile": 62, "object": "keep", "fromAge": 0},
-      {"tile": 61, "object": "keep", "fromAge": 1},
-      {"tile": 59, "fromAge": 7},
-      {"tile": 60, "fromAge": 11},
-      {"tile": 60, "object": 58, "fromAge": 22},
+      {"tile": 61, "object": "keep", "fromAge": 1, "missionDraw": 3},
+      {"tile": 59, "fromAge": 7, "missionDraw": 2},
+      {"tile": 60, "fromAge": 11, "missionDraw": 5},
+      {"tile": 60, "object": 58, "fromAge": 22, "missionDraw": 5},
       {"tile": 60, "object": 59, "fromAge": 255},
       {"tile": 63, "stubble": true}
     ],
     "wine": [
-      {"tile": 55, "object": 54, "fromAge": 1},
+      {"tile": 55, "object": 54, "fromAge": 1, "missionDraw": 3},
       {"tile": 55, "object": 55, "fromAge": 8},
-      {"tile": 55, "object": 56, "fromAge": 17},
+      {"tile": 55, "object": 56, "fromAge": 17, "missionDraw": 4},
       {"tile": 55, "object": 57, "fromAge": 255}
-    ]
+    ],
+    "ripenAt": {"corn": 32, "wine": 25}
   },
   "trees": [
     {"age1": 88, "age2": 89, "age3": 90, "full": 90, "fall": 91, "stump": 37},

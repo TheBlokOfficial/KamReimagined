@@ -1,0 +1,51 @@
+﻿{
+  "format": 1,
+  "description": "Corn growth on the 200-bucket wheel (spec F2/F3). Setup fields at age 1 on tile (1,0) (phase 1: visits at ticks 1, 201, ...) and (0,10) = tile 200 (phase 0: visits at 200, 400, ...); a visit adds +1 age and corn jumps to 255 on reaching 32, so 31 visits: phase 1 reaches 32 at 1+30*200 = 6001 (age 31 at 6000), phase 0 at 31*200 = 6200 (age 31 at 6199). Measured: exactly these ticks, no off-by-one. Stages measured: age 7 (stage 1 to 2) at 1001, age 11 (2 to 3) at 1801, age 22 (3 to 4) at 4001 on the phase-1 tile. Unsown age 0 and stubble tiles stay at age 0.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "fields": [
+    { "at": [1, 0], "kind": "corn", "age": 1 },
+    { "at": [0, 10], "kind": "corn", "age": 1 },
+    { "at": [2, 0], "kind": "corn", "age": 0 },
+    { "at": [3, 0], "kind": "corn", "age": 0, "stubble": true }
+  ],
+  "expect": [
+    { "at": 1000, "tile": [1, 0], "fieldStage": 1 },
+    { "at": 1001, "tile": [1, 0], "fieldStage": 2 },
+    { "at": 1800, "tile": [1, 0], "fieldStage": 2 },
+    { "at": 1801, "tile": [1, 0], "fieldStage": 3 },
+    { "at": 4000, "tile": [1, 0], "fieldStage": 3 },
+    { "at": 4001, "tile": [1, 0], "fieldStage": 4 },
+    { "at": 6000, "tile": [1, 0], "fieldAge": 31 },
+    { "at": 6001, "tile": [1, 0], "fieldAge": 255 },
+    { "at": 6199, "tile": [0, 10], "fieldAge": 31 },
+    { "at": 6200, "tile": [0, 10], "fieldAge": 255 },
+    { "at": 6200, "tile": [2, 0], "fieldAge": 0 },
+    { "at": 6200, "tile": [3, 0], "fieldAge": 0 }
+  ]
+}
+
+
+

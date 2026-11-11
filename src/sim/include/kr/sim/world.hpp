@@ -57,6 +57,10 @@ namespace kr::sim {
         friend bool operator==(const FieldEntry&, const FieldEntry&) = default;
     };
 
+    // A growing field on tile index `tile` (economy-g3-production.md F2) ages once every kFieldGrowthPeriod
+    // ticks, in the tick whose number mod the period equals tile mod the period, like a tree.
+    inline constexpr std::uint32_t kFieldGrowthPeriod = 200;
+
     // Owns the simulation state and advances it one tick at a time. Commands enqueued between ticks are
     // applied at the end of the next tick, in enqueue order (ADR-0002, point 3); their effect is visible
     // right after tick().
@@ -173,8 +177,13 @@ namespace kr::sim {
         // replaces an entry on the same tile; the mission stage becomes the stage's first age. False and no
         // change for a tile off the map or locked Fenced, Digged or House, a stage outside its kind's
         // table, or a Wine tile without a wine crop object (an object of the wine stage table); with an
-        // age and stubble that show no stage, what a load checks. Writes neither the object nor the look.
+        // age and stubble that show no stage, what a load checks. Then placeField; never writes the look.
         bool insertMissionField(TilePos tile, FieldKind kind, std::uint8_t stage);
+        // A field of `age` and `stubble` on `tile`, replacing an entry on the same tile: the derived stage's
+        // object is written unless the stage keeps the tile's object, and a growing field (F2) joins the
+        // growth wheel. False and no change for a tile off the map, an age and stubble that show no stage,
+        // or a tile insertMissionField refuses with that object in place (locks).
+        bool placeField(TilePos tile, FieldKind kind, std::uint8_t age, bool stubble);
         [[nodiscard]] const data::FieldStages& fieldStages() const noexcept { return m_fieldStages; }
         [[nodiscard]] const data::WareTable& wares() const noexcept { return m_wares; }
         // A woodcutter in walk area `area` may plant on `tile` (economy-g1-production.md T5, economy-trees
@@ -518,7 +527,8 @@ namespace kr::sim {
         template <class Ar, class Self> static void visitFields(Ar& ar, Self& self);
         // insertMissionField's rules for one registry entry, the order of entries aside.
         [[nodiscard]] bool fieldAllowed(const FieldEntry& entry) const noexcept;
-        // Puts the entry into the registry, replacing one on the same tile; the caller checked it.
+        // Puts the entry into the registry, replacing one on the same tile, and a growing one on the field
+        // growth wheel; the caller checked it.
         void setField(const FieldEntry& entry);
 
         void apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept;
@@ -576,7 +586,12 @@ namespace kr::sim {
         void growTrees(TerrainDirty& dirty);
         // Ends the falls due in this tick (T6).
         void updateFallingTrees(TerrainDirty& dirty);
-        // Reports the change to `dirty` only when the tile's passability changes.
+        // Field growth (field_growth.cpp, economy-g3-production.md F2-F3): the wheel from m_fields, a
+        // growing entry onto it, and the growth phase of tick() right after the trees'.
+        void rebuildFieldWheel();
+        void queueFieldGrowth(const FieldEntry& entry);
+        void growFields(TerrainDirty& dirty);
+        // Reports the change to `dirty` only when the tile's passability changes; field growth uses it too.
         void setTreeObject(std::uint32_t tile, std::uint8_t object, TerrainDirty& dirty) noexcept;
         // Every overlay write during play goes here, so the tick's dirty rectangle tells the renderer.
         void setTileOverlay(TilePos tile, TileOverlay overlay) noexcept;
@@ -1032,6 +1047,9 @@ namespace kr::sim {
         // Bucket tick mod kTreeGrowthPeriod: the tiles of the trees younger than full that grow in that tick,
         // ascending.
         std::array<std::vector<std::uint32_t>, kTreeGrowthPeriod> m_growthWheel;
+        // Bucket tick mod kFieldGrowthPeriod: tiles of growing fields, ascending and unique. An entry whose
+        // field is gone or no longer grows is dropped when its bucket comes up.
+        std::array<std::vector<std::uint32_t>, kFieldGrowthPeriod> m_fieldWheel;
         // Work buffers only: a route never depends on an earlier search.
         Pathfinder m_pathfinder;
         LaneMask m_laneMask;

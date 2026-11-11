@@ -79,6 +79,11 @@ przekład.
 | `terrain.legend` | obiekt: znak → wpis | wymagane | patrz „Teren” | `.map` (kafle, wysokości, obiekty) |
 | `terrain.rows` | tablica tekstów | wymagane, niepusta | wiersze kafli, od góry | `.map` |
 | `roads` | tablica `[x, y]` | opcjonalne, pusta | kafle z drogą, kładzione przed domami (wejścia domów też są drogą); kafel poza siatką jest błędem przekładu (`roads[i]`) | — |
+| `fields` | tablica `{at, kind, age, stubble}` | opcjonalne, pusta | pola stawiane przy starcie, przed tikiem 1 i przed domami; wygląd wynika z wieku; kafel, który nie może mieć takiego pola, jest błędem przekładu (`fields[i]`) | `SET_FIELD_STAGED` |
+| `fields[].at` | `[x, y]` | wymagane | kafel pola | — |
+| `fields[].kind` | `corn`, `wine` | wymagane | rodzaj pola | — |
+| `fields[].age` | liczba 0–255 | wymagane | wiek pola (255: dojrzałe) | — |
+| `fields[].stubble` | `true`, `false` | opcjonalne, `false` | ścięte pole kukurydzy (z `age` 0) | — |
 | `players[].hand` | liczba 0–255, musi być < 27 | wymagane | numer ręki; duplikat jest błędem | `SET_CURR_PLAYER` |
 | `players[].allyOf` | tablica liczb 0–255 | opcjonalne, pusta | jednostronny sojusz: ta ręka widzi wymienione jako sojuszników | `SET_ALLIANCE p 1` (poprzedzone `SET_CURR_PLAYER`) |
 | `houses[].id` | tekst | opcjonalne | nazwa w `ids`; wspólna przestrzeń z `units` i `groups` | — |
@@ -287,6 +292,7 @@ Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta si�
 | `lock` | `none`, `house`, `fenced`, `digged`, `roadWork`, `fieldWork` | blokada kafla |
 | `field` | `none`, `corn`, `wine` | pole na kaflu (`none`: brak pola) |
 | `fieldStage` | liczba 0–255 | etap pola; kafel bez pola jest błędem |
+| `fieldAge` | liczba 0–255 | wiek pola (255: dojrzałe); kafel bez pola jest błędem |
 | `object` | liczba 0–255 | obiekt terenu na kaflu |
 | `houseState` | `none`, `fenced`, `wood`, `stone`, `done` | stan budowy domu pokrywającego kafel (`none`: żaden dom) |
 | `progressMin`, `progressMax` | liczba ≥ 0 | postęp budowy tego domu `>=` / `<=` n; brak domu jest błędem; `progressMin <= progressMax` |

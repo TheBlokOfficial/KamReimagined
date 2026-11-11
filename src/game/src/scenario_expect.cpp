@@ -441,6 +441,14 @@ namespace kr::game {
                     }
                 }
             }
+            if (want.fieldAge) {
+                if (!field) {
+                    add(out, subject + "has no field, fieldAge unknown");
+                } else if (field->age != *want.fieldAge) {
+                    add(out, subject + "fieldAge = " + std::to_string(field->age) + ", expected " +
+                                 std::to_string(*want.fieldAge));
+                }
+            }
             if (want.object) {
                 const std::uint8_t held = terrain.objectAt(tile.x, tile.y);
                 if (held != *want.object) {

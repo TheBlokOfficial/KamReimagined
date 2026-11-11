@@ -223,6 +223,7 @@ namespace kr::data {
         std::optional<ScenarioLock> lock;
         std::optional<ScenarioField> field;
         std::optional<std::uint8_t> fieldStage;
+        std::optional<std::uint8_t> fieldAge; // fails without a field, like fieldStage
         std::optional<std::uint8_t> object;
         std::optional<ScenarioHouseState> houseState;
         std::optional<std::int32_t> progressMin;
@@ -260,12 +261,22 @@ namespace kr::data {
         bool stall = true;                       // false: the stall check is off (excludes stallTicks)
     };
 
+    // A field placed at setup, before tick 1, with its look derived from `age`; a tile that cannot hold the
+    // field is a setup error of the importer. `kind` is Corn or Wine, never None.
+    struct ScenarioFieldSetup {
+        ScenarioPoint at;
+        ScenarioField kind = ScenarioField::Corn;
+        std::uint8_t age = 0;
+        bool stubble = false;
+    };
+
     struct ScenarioFile {
         std::string description;
         std::uint64_t seed = 0;
         std::uint8_t localHand = 0;
         ScenarioTerrain terrain;
-        std::vector<ScenarioPoint> roads; // tiles laid with a road before the houses are placed
+        std::vector<ScenarioPoint> roads;       // tiles laid with a road before the houses are placed
+        std::vector<ScenarioFieldSetup> fields; // in file order
         std::vector<ScenarioPlayer> players;
         std::vector<ScenarioHouse> houses;
         std::vector<ScenarioPlacement> units;
