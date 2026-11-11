@@ -16,6 +16,7 @@ kr_add_module(sim
         src/command_codec.cpp
         src/deliver.cpp
         src/delivery_target.cpp
+        src/field_growth.cpp
         src/formation_assignment.cpp
         src/group_combat.cpp
         src/group_lanes.cpp

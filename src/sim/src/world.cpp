@@ -324,6 +324,7 @@ namespace kr::sim {
         matchSnapshotSizes();
         m_projectileSnapshot.capture(m_projectiles, m_tick);
         rebuildGrowthWheel();
+        rebuildFieldWheel();
     }
 
     bool World::occupancyMatchesUnits() const {
@@ -1026,9 +1027,38 @@ namespace kr::sim {
         }
         const FieldEntry entry = missionFieldEntry(
             static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)), kind, stages[stage]);
+        // Checked against the object the mission left: a wine field needs its crop object already, which
+        // placeField would write.
         if (!fieldAllowed(entry)) {
             return false;
         }
+        return placeField(tile, kind, entry.age, entry.stubble);
+    }
+
+    bool World::placeField(TilePos tile, FieldKind kind, std::uint8_t age, bool stubble) {
+        if (!m_terrain.containsTile(tile.x, tile.y) || kind > FieldKind::Wine) {
+            return false;
+        }
+        const std::vector<data::FieldStage>& stages =
+            kind == FieldKind::Corn ? m_fieldStages.corn : m_fieldStages.wine;
+        const std::optional<std::size_t> stage = data::fieldStageIndex(stages, age, stubble);
+        if (!stage) {
+            return false;
+        }
+        const FieldEntry entry{.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
+                               .kind = kind,
+                               .age = age,
+                               .stubble = stubble};
+        // The rules see the stage's object, since a wine field needs one; the tile keeps its own until then.
+        const std::uint8_t before = m_terrain.objectAt(tile.x, tile.y);
+        const std::uint8_t object = stages[*stage].keepObject ? before : stages[*stage].object;
+        m_terrain.setTileObject(tile.x, tile.y, object);
+        const bool allowed = fieldAllowed(entry);
+        m_terrain.setTileObject(tile.x, tile.y, before);
+        if (!allowed) {
+            return false;
+        }
+        setTreeObject(entry.tile, object, m_tickDirty);
         setField(entry);
         return true;
     }
@@ -1040,6 +1070,7 @@ namespace kr::sim {
         } else {
             m_fields.insert(found, entry);
         }
+        queueFieldGrowth(entry);
         // The renderer draws a field's ground from the registry; the tile's top-left corner covers the tile.
         const auto width = static_cast<std::uint32_t>(m_terrain.width());
         m_tickDirty.include(static_cast<std::int32_t>(entry.tile % width),
@@ -1495,6 +1526,8 @@ namespace kr::sim {
         TerrainDirty& dirty = m_tickDirty;
         updateFallingTrees(dirty);
         growTrees(dirty);
+        // Fields grow right after the trees, before the units (economy-g3-production.md F3).
+        growFields(dirty);
         // Groups, then units (ADR-0002 point 2, phases 4-5, ADR-0009 pkt 4), projectiles after the units
         // fired this tick (ADR-0011 pkt 2, phase 7), then commands last (phase 8).
         updateGroups();

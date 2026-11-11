@@ -346,6 +346,21 @@ namespace kr::game {
             return std::nullopt;
         }
 
+        // Lays the file's fields with their ages (World::placeField); a refused one is a mistake in the file.
+        std::optional<Failure> placeFields(const data::ScenarioFile& file, const std::string& source,
+                                           sim::World& world) {
+            for (std::size_t i = 0; i < file.fields.size(); ++i) {
+                const data::ScenarioFieldSetup& field = file.fields[i];
+                const sim::FieldKind kind =
+                    field.kind == data::ScenarioField::Wine ? sim::FieldKind::Wine : sim::FieldKind::Corn;
+                if (!world.placeField({field.at.x, field.at.y}, kind, field.age, field.stubble)) {
+                    return fail(source, indexed("fields", i, "at"),
+                                "field refused (off the map, no stage for its age, or a locked tile)");
+                }
+            }
+            return std::nullopt;
+        }
+
         // The importer's warnings and rejections are mistakes in a scenario, never a quiet loss.
         std::optional<Failure> checkImport(const OriginalMapResult& imported, const data::ScenarioFile& file,
                                            const std::string& source) {
@@ -448,6 +463,10 @@ namespace kr::game {
             return result;
         }
         if ((failure = addHouseWares(file, source, sim, world, placed.houses))) {
+            result.error = std::move(failure->text);
+            return result;
+        }
+        if ((failure = placeFields(file, source, world))) {
             result.error = std::move(failure->text);
             return result;
         }
