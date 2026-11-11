@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/deposit_table.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/json.hpp>
@@ -42,6 +43,10 @@ namespace kr::data {
     // `walkBack` on the way back with the product and `walkBackEmpty` without it (both default `walkOut`).
     // `fieldRange` (at least 1, required with `fieldWork`) is how far from the entrance, in tiles, the worker
     // looks for field work.
+    // A mine has `oreArea` instead of field work: {"ore": "coal", "left": 4, "top": 5, "right": 5,
+    // "bottom": 2}. Each cycle its miner picks an ore tile of that kind inside the rect around the tile below
+    // the entrance, `left`..`bottom` tiles out (inclusive, 0..31), and works in the house
+    // (economy-g3-deposits.md DP:18-29). `ore` is "coal", "iron" or "gold"; `oreArea` excludes `fieldWork`.
     // A house that works to orders (houses.json `orders`) has `recipes` instead of `consumes` and `produces`:
     //   "recipes": [{"ware": "sword", "consumes": [{"ware": "iron", "count": 1}, ...]}, ...]
     // one per output, each what one cycle making that ware takes (economy-g3-production.md C5).
@@ -86,6 +91,15 @@ namespace kr::data {
         std::vector<WorkConsume> consumes{};
     };
 
+    // The tiles a mine's miner picks from, as distances from the tile below the entrance.
+    struct OreArea {
+        DepositResource ore = DepositResource::Coal;
+        std::uint8_t left = 0;
+        std::uint8_t top = 0;
+        std::uint8_t right = 0;
+        std::uint8_t bottom = 0;
+    };
+
     struct HouseWorkPlan {
         std::string house; // houses.json key
         std::vector<WorkConsume> consumes{};
@@ -94,6 +108,7 @@ namespace kr::data {
         std::vector<WorkHouseStep> houseSteps{};
         std::vector<FieldWorkPlan> fieldWork{};
         std::uint8_t fieldRange = 0; // tiles; 0 only without field work
+        std::optional<OreArea> oreArea{};
     };
 
     struct WorkPlanTable {
@@ -154,6 +169,7 @@ namespace kr::data {
         std::vector<WorkHouseStep> houseSteps;
         std::vector<FieldWork> fieldWork;
         std::uint8_t fieldRange = 0; // tiles from the entrance
+        std::optional<OreArea> oreArea;
     };
 
     struct HouseEconomyResult {

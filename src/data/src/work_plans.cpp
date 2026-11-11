@@ -148,13 +148,42 @@ namespace kr::data {
             });
         }
 
+        // The optional `oreArea` of a mine.
+        bool readOreArea(const JsonValue& entry, HouseWorkPlan& plan, JsonError& error) {
+            const JsonValue value = entry.find("oreArea");
+            if (!value.valid()) {
+                return true;
+            }
+            constexpr std::uint8_t kMaxSide = 31;
+            // DepositResource without Stone, in order.
+            constexpr std::array<std::string_view, 3> kOreNames{"coal", "iron", "gold"};
+            std::uint8_t ore = 0;
+            OreArea area;
+            if (!plan.fieldWork.empty()) {
+                error = value.error("'oreArea' cannot go with 'fieldWork'");
+                return false;
+            }
+            if (!expectObject(value, "'oreArea'", error) ||
+                !checkKeys(value, {"ore", "left", "top", "right", "bottom"}, error) ||
+                !readNameMember(value, "ore", kOreNames, ore, error) ||
+                !readIntegerMember(value, "left", area.left, error, std::uint8_t{0}, kMaxSide) ||
+                !readIntegerMember(value, "top", area.top, error, std::uint8_t{0}, kMaxSide) ||
+                !readIntegerMember(value, "right", area.right, error, std::uint8_t{0}, kMaxSide) ||
+                !readIntegerMember(value, "bottom", area.bottom, error, std::uint8_t{0}, kMaxSide)) {
+                return false;
+            }
+            area.ore = static_cast<DepositResource>(static_cast<std::uint8_t>(DepositResource::Coal) + ore);
+            plan.oreArea = area;
+            return true;
+        }
+
         bool readPlan(const JsonValue& entry, HouseWorkPlan& plan, JsonError& error) {
             std::string_view house;
             if (!expectObject(entry, "a work plan", error) ||
-                !checkKeys(
-                    entry,
-                    {"house", "consumes", "produces", "recipes", "houseSteps", "fieldWork", "fieldRange"},
-                    error) ||
+                !checkKeys(entry,
+                           {"house", "consumes", "produces", "recipes", "houseSteps", "fieldWork",
+                            "fieldRange", "oreArea"},
+                           error) ||
                 !readKeyMember(entry, "house", house, error)) {
                 return false;
             }
@@ -223,7 +252,8 @@ namespace kr::data {
                 });
             return fieldWork &&
                    (plan.fieldWork.empty() ||
-                    readIntegerMember(entry, "fieldRange", plan.fieldRange, error, std::uint8_t{1}));
+                    readIntegerMember(entry, "fieldRange", plan.fieldRange, error, std::uint8_t{1})) &&
+                   readOreArea(entry, plan, error);
         }
 
         WorkPlansResult failure(JsonError error) {
@@ -439,6 +469,7 @@ namespace kr::data {
                 }
                 economy.houseSteps = plan->houseSteps;
                 economy.fieldRange = plan->fieldRange;
+                economy.oreArea = plan->oreArea;
                 for (const FieldWorkPlan& work : plan->fieldWork) {
                     FieldWork field{work.kind,    work.workCycle, work.beforeEffect, work.afterWorkDelay,
                                     std::nullopt, work.walkOut,   work.walkBack,     work.walkBackEmpty};

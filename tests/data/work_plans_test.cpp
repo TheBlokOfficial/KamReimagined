@@ -8,8 +8,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
+using kr::data::DepositResource;
 using kr::data::FieldWorkKind;
 using kr::data::HouseAction;
 using kr::data::parseWorkPlans;
@@ -232,6 +234,59 @@ TEST_CASE("checkWorkPlanReferences finds an unknown house or ware", "[data][hous
     CHECK_FALSE(check(R"({"house": "woodcutter", "fieldRange": 1, "fieldWork": [
         {"kind": "chop", "workCycle": 1, "afterWorkDelay": 0, "product": "log"}]})")
                     .empty());
+}
+
+TEST_CASE("work_plans.json gives the mines their ore areas and steps", "[data][houses]") {
+    // economy-g3-deposits.md DP:18-29
+    const auto plans = kr::data::readWorkPlans(KR_HOUSES_ASSETS_DIR "/work_plans.json");
+    REQUIRE(plans.ok());
+    struct Expected {
+        const char* house;
+        DepositResource ore;
+        int left, top, right, bottom;
+        std::uint32_t work2;
+    };
+    for (const Expected& e : {Expected{"coal_mine", DepositResource::Coal, 4, 5, 5, 2, 23},
+                              Expected{"iron_mine", DepositResource::Iron, 7, 11, 5, 2, 24},
+                              Expected{"gold_mine", DepositResource::Gold, 7, 11, 6, 2, 24}}) {
+        INFO(e.house);
+        const auto* plan = plans.table.find(e.house);
+        REQUIRE(plan != nullptr);
+        REQUIRE(plan->oreArea.has_value());
+        CHECK(plan->oreArea->ore == e.ore);
+        CHECK(plan->oreArea->left == e.left);
+        CHECK(plan->oreArea->top == e.top);
+        CHECK(plan->oreArea->right == e.right);
+        CHECK(plan->oreArea->bottom == e.bottom);
+        REQUIRE(plan->houseSteps.size() == 3);
+        CHECK(plan->houseSteps[1].action == HouseAction::Work2);
+        CHECK(plan->houseSteps[1].repeat == StepRepeat{e.work2, 1});
+        CHECK(plan->fieldWork.empty());
+    }
+}
+
+TEST_CASE("parseWorkPlans rejects a malformed oreArea", "[data][houses]") {
+    const auto mine = [](const std::string& area) {
+        return plansJson(R"({"house": "coal_mine", )" + area + "}");
+    };
+    CHECK(parseWorkPlans(mine(R"("oreArea": {"ore": "coal", "left": 1, "top": 1, "right": 1, "bottom": 1})"))
+              .ok());
+    CHECK_FALSE(
+        parseWorkPlans(mine(R"("oreArea": {"ore": "stone", "left": 1, "top": 1, "right": 1, "bottom": 1})"))
+            .ok());
+    CHECK_FALSE(parseWorkPlans(mine(R"("oreArea": {"ore": "coal", "left": 1, "top": 1, "right": 1})")).ok());
+    CHECK_FALSE(
+        parseWorkPlans(mine(R"("oreArea": {"ore": "coal", "left": 32, "top": 1, "right": 1, "bottom": 1})"))
+            .ok());
+    CHECK_FALSE(
+        parseWorkPlans(
+            mine(R"("oreArea": {"ore": "coal", "left": 1, "top": 1, "right": 1, "bottom": 1, "x": 1})"))
+            .ok());
+    CHECK_FALSE(
+        parseWorkPlans(
+            mine(R"("fieldRange": 3, "fieldWork": [{"kind": "stone", "workCycle": 1, "afterWorkDelay": 0}],
+            "oreArea": {"ore": "coal", "left": 1, "top": 1, "right": 1, "bottom": 1})"))
+            .ok());
 }
 
 TEST_CASE("work_plans.json parses and agrees with houses.json and wares.json", "[data][houses]") {

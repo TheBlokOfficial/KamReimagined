@@ -488,6 +488,7 @@ namespace kr::sim {
         std::uint32_t ticksLeft = 0;
         // The plan of phase Field, None in the others.
         FieldAction field = FieldAction::None;
+        // Also a mine's ore tile in phase Work, picked at the start and dug at the end.
         TilePos target = {};
         TilePos stand = {};
         std::uint8_t sapling = 0;
