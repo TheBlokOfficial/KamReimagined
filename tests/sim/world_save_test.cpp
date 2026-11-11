@@ -285,6 +285,7 @@ namespace {
         SaveVersion{42, 0xA6D3'9B50'DAF3'98FFULL}, // Delivery targetUnit, BuildTask wareInTransit (L3)
         SaveVersion{43, 0xE834'3C7F'77AF'C727ULL}, // DeliverTask aim (economy-g2-construction.md L6)
         SaveVersion{44, 0xDAA9'986D'6DF3'DB93ULL}, // House ware orders (economy-g3-production.md O2, O6)
+        SaveVersion{45, 0xE4A6'8EB0'156F'7B5EULL}, // Terrain deposit byte (economy-g3-production.md D1)
     };
 }
 

@@ -1,10 +1,12 @@
 #pragma once
 
+#include <kr/data/deposit_table.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -63,6 +65,54 @@ namespace kr::sim {
     inline constexpr std::uint8_t kTileOreGold = 0x02;
     inline constexpr std::uint8_t kTileOreMask = kTileOreIron | kTileOreGold;
 
+    // Per-tile resource deposit (economy-g3-production.md D1, ADR-0019 point 8): sim keeps no tile id, only
+    // this byte; passability of a deposit tile comes from data::DepositTable, never from its corners, and a
+    // change of a corner kind keeps it. kDepositNone, or stage (bits 0-2) | data::DepositResource << 3 |
+    // kDepositExhausted. Only iron and gold have an exhausted state, with stage 0; spent stone and coal
+    // leave no deposit.
+    inline constexpr std::uint8_t kDepositNone = 0;
+    inline constexpr std::uint8_t kDepositStageMask = 0x07;
+    inline constexpr unsigned kDepositResourceShift = 3;
+    inline constexpr std::uint8_t kDepositResourceMask = 0x18;
+    inline constexpr std::uint8_t kDepositExhausted = 0x20;
+    inline constexpr std::size_t kDepositByteLimit = 0x40; // every valid deposit byte is below it
+    inline constexpr std::uint8_t kDepositMaxStage = 5;
+
+    [[nodiscard]] constexpr bool isValidDeposit(std::uint8_t raw) noexcept {
+        if (raw == kDepositNone) {
+            return true;
+        }
+        if (raw >= kDepositByteLimit) {
+            return false;
+        }
+        const auto stage = static_cast<std::uint8_t>(raw & kDepositStageMask);
+        const auto resource =
+            static_cast<data::DepositResource>((raw & kDepositResourceMask) >> kDepositResourceShift);
+        if ((raw & kDepositExhausted) != 0) {
+            return stage == 0 &&
+                   (resource == data::DepositResource::Iron || resource == data::DepositResource::Gold);
+        }
+        return stage >= 1 && stage <= kDepositMaxStage;
+    }
+
+    // The byte of `deposit`; an exhausted one ignores its stage. Not checked: see isValidDeposit.
+    [[nodiscard]] constexpr std::uint8_t encodeDeposit(const data::Deposit& deposit) noexcept {
+        const auto resource = static_cast<unsigned>(deposit.resource) << kDepositResourceShift;
+        return static_cast<std::uint8_t>(
+            (deposit.exhausted ? kDepositExhausted : (deposit.stage & kDepositStageMask)) |
+            (resource & kDepositResourceMask));
+    }
+
+    // nullopt for kDepositNone and for invalid bytes.
+    [[nodiscard]] constexpr std::optional<data::Deposit> decodeDeposit(std::uint8_t raw) noexcept {
+        if (raw == kDepositNone || !isValidDeposit(raw)) {
+            return std::nullopt;
+        }
+        return data::Deposit{
+            static_cast<data::DepositResource>((raw & kDepositResourceMask) >> kDepositResourceShift),
+            static_cast<std::uint8_t>(raw & kDepositStageMask), (raw & kDepositExhausted) != 0};
+    }
+
     // Read-only snapshot of the terrain for render and game code; valid until the owning Terrain is resized
     // or destroyed (tick() never resizes). Vertex arrays are row-major, (width + 1) * (height + 1) entries;
     // tile arrays are row-major, width * height entries.
@@ -109,7 +159,7 @@ namespace kr::sim {
         static constexpr std::int32_t kMaxEdge =
             1024; // largest supported map edge in tiles (ADR-0004, point 12)
 
-        // Flat terrain: height 0, kind Grass, no objects, no overlays, no locks, no base overrides.
+        // Flat terrain: height 0, kind Grass, no objects, overlays, locks, base overrides or deposits.
         // Precondition: 1 <= width, height <= kMaxEdge (asserts; release clamps).
         Terrain(std::int32_t width, std::int32_t height);
 
@@ -162,11 +212,14 @@ namespace kr::sim {
         [[nodiscard]] std::uint8_t oreAt(std::int32_t x, std::int32_t y) const noexcept {
             return m_ores[tileIndex(x, y)];
         }
+        [[nodiscard]] std::uint8_t depositAt(std::int32_t x, std::int32_t y) const noexcept {
+            return m_deposits[tileIndex(x, y)];
+        }
 
         // Every byte value is a valid height (0..kMaxHeight).
         void setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
         // A different kind clears the base override and the ore bits of the (up to) 4 tiles sharing the
-        // vertex.
+        // vertex; their deposits stay.
         void setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
         // Every byte value is accepted; kNoObject clears the tile.
         void setTileObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept;
@@ -178,6 +231,8 @@ namespace kr::sim {
         void setTileBase(std::int32_t x, std::int32_t y, std::uint8_t base) noexcept;
         // Precondition: only kTileOre* bits (asserts; release drops the others).
         void setTileOre(std::int32_t x, std::int32_t y, std::uint8_t ore) noexcept;
+        // Precondition: isValidDeposit(deposit) (asserts; release stores kDepositNone).
+        void setDeposit(std::int32_t x, std::int32_t y, std::uint8_t deposit) noexcept;
 
         [[nodiscard]] std::span<const std::uint8_t> heights() const noexcept { return m_heights; }
         [[nodiscard]] std::span<const std::uint8_t> kinds() const noexcept { return m_kinds; }
@@ -186,6 +241,7 @@ namespace kr::sim {
         [[nodiscard]] std::span<const std::uint8_t> locks() const noexcept { return m_locks; }
         [[nodiscard]] std::span<const std::uint8_t> tileBases() const noexcept { return m_tileBases; }
         [[nodiscard]] std::span<const std::uint8_t> ores() const noexcept { return m_ores; }
+        [[nodiscard]] std::span<const std::uint8_t> deposits() const noexcept { return m_deposits; }
 
         [[nodiscard]] TerrainView view() const noexcept {
             return {m_width, m_height, m_heights, m_kinds, m_objects, m_overlays, m_locks, m_tileBases};
@@ -193,8 +249,8 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive. A load is rejected unless the edges are in 1..kMaxEdge, the arrays
-        // match them and every kind, overlay, lock, base override and ore byte is valid; a failed load leaves
-        // `self` unchanged.
+        // match them and every kind, overlay, lock, base override, ore and deposit byte is valid; a failed
+        // load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -212,6 +268,7 @@ namespace kr::sim {
         std::vector<std::uint8_t> m_locks;     // per tile
         std::vector<std::uint8_t> m_tileBases; // per tile
         std::vector<std::uint8_t> m_ores;      // per tile: kTileOre* bits
+        std::vector<std::uint8_t> m_deposits;  // per tile: kDepositNone or a deposit byte
     };
 
 }

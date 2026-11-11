@@ -34,6 +34,13 @@ namespace kr::game {
         }
         data.terrainKinds = std::move(kinds.table);
 
+        auto deposits = data::readDeposits(dataDir / "terrain" / "deposits.json", data.terrainKinds);
+        if (!deposits.ok()) {
+            out.error = deposits.error.toString();
+            return out;
+        }
+        data.deposits = std::move(deposits.table);
+
         const auto elementsPath = kamDir / "data" / "defines" / "mapelem.dat";
         auto elements = data::readMapElements(elementsPath);
         if (!elements.ok()) {
@@ -226,8 +233,8 @@ namespace kr::game {
 
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
         sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
-                         sim::PassabilityRules(data.terrainKinds, data.mapElements), data.treeRules,
-                         data.houseEconomy, data.fieldStages, data.wares);
+                         sim::PassabilityRules(data.terrainKinds, data.mapElements, data.deposits),
+                         data.treeRules, data.houseEconomy, data.fieldStages, data.wares);
         const PopulateFailures failures = populateWorld(world, map, ids);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,

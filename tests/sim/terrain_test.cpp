@@ -88,6 +88,8 @@ TEST_CASE("A new corner kind clears the base override of the 4 tiles sharing the
             terrain.setTileOre(x, y, kr::sim::kTileOreGold);
         }
     }
+    const std::uint8_t coal = kr::sim::encodeDeposit({kr::data::DepositResource::Coal, 2, false});
+    terrain.setDeposit(1, 1, coal);
     CHECK(terrain.view().tileBases.size() == std::size_t{12});
     terrain.setVertexKind(2, 1, kr::sim::TerrainKind::Grass); // same kind: nothing changes
     CHECK(std::ranges::all_of(terrain.tileBases(), [](std::uint8_t b) { return b == kBase; }));
@@ -100,6 +102,7 @@ TEST_CASE("A new corner kind clears the base override of the 4 tiles sharing the
             CHECK(terrain.oreAt(x, y) == (shares ? 0 : kr::sim::kTileOreGold));
         }
     }
+    CHECK(terrain.depositAt(1, 1) == coal); // the deposit stays (economy-g3-production.md D1)
     terrain.setVertexKind(0, 0, kr::sim::TerrainKind::Water); // map corner: one tile
     CHECK(terrain.tileBaseAt(0, 0) == kr::sim::kTileBaseNone);
     CHECK(terrain.tileBaseAt(0, 1) == kBase);

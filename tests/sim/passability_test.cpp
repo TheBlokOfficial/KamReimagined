@@ -1,3 +1,4 @@
+#include <kr/data/deposit_table.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/sim/passability.hpp>
@@ -238,6 +239,32 @@ TEST_CASE("Terrain's base override wins over the corners", "[sim][passability]")
           bits({Passability::Walk}));
     const kr::sim::TileBase layered{true, kr::sim::kKindSoil | kr::sim::kKindSand};
     CHECK(kr::sim::decodeTileBase(kr::sim::encodeTileBase(layered)) == layered);
+}
+
+// economy-g3-production.md D1: a deposit tile takes its flags from deposits.json, not from its corners.
+TEST_CASE("A deposit known to the rules replaces the tile's base", "[sim][passability]") {
+    const auto kinds = kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
+    REQUIRE(kinds.ok());
+    const auto deposits =
+        kr::data::readDeposits(std::string(KR_TERRAIN_ASSETS_DIR) + "/deposits.json", kinds.table);
+    REQUIRE(deposits.ok());
+    const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
+    const kr::sim::PassabilityRules rules(kinds.table, objects, deposits.table);
+    using kr::data::DepositResource;
+
+    kr::sim::Terrain terrain(3, 1); // grass corners
+    terrain.setDeposit(0, 0, kr::sim::encodeDeposit({DepositResource::Stone, 3, false}));
+    terrain.setDeposit(1, 0, kr::sim::encodeDeposit({DepositResource::Coal, 3, false}));
+    const auto at = [&](std::int32_t x) {
+        return kr::sim::tileSurroundings(terrain, x, 0, HeightScale::Terrain);
+    };
+    CHECK(computePassability(at(0), rules) == 0);
+    CHECK_FALSE(tileRoadable(at(0), rules));
+    CHECK(computePassability(at(1), rules) == bits({Passability::Walk}));
+    CHECK(tileRoadable(at(1), rules));
+    CHECK(computePassability(at(2), rules) == kWalkWolf);
+    // Rules without the table fall back to the corners.
+    CHECK(computePassability(at(0), testRules()) == kWalkWolf);
 }
 TEST_CASE("remakeHeightOf inverts round(h * 17 / 10) on the whole Remake range", "[sim][passability]") {
     for (std::int32_t remake = 0; remake <= 150; ++remake) {
