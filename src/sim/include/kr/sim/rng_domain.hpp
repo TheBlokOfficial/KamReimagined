@@ -19,6 +19,8 @@ namespace kr::sim {
         // Economy (ADR-0015 pkt 6); nonce = tick.
         Work = 7,      // a worker's task and its house exit; subject = unit slot
         Logistics = 8, // the logistics pass
+        // Terrain (economy-g3-production.md F5); stateless, nonce = 0.
+        Terrain = 9, // a mission field's age within its stage; subject = tile index, salt = 0
     };
 
     // RngKey::salt values within RngDomain::Work (economy-g1-production.md C7); append-only like the domains.

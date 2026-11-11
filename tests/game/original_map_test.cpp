@@ -577,6 +577,52 @@ TEST_CASE("Mission fields become field registry entries; a later command wins, a
     }
 }
 
+TEST_CASE("A mission field's age is drawn within its stage from the seed and the tile (economy-g3 F5)",
+          "[game][mission]") {
+    using kr::sim::FieldEntry;
+    using kr::sim::FieldKind;
+    struct Range {
+        FieldKind kind;
+        std::uint8_t stage;
+        std::uint8_t low; // both ends inclusive
+        std::uint8_t high;
+    };
+    // economy-g3-production.md F5; corn stage 6 is stubble at age 0.
+    constexpr std::array ranges{Range{FieldKind::Corn, 0, 0, 0},    Range{FieldKind::Corn, 1, 1, 3},
+                                Range{FieldKind::Corn, 2, 7, 8},    Range{FieldKind::Corn, 3, 11, 15},
+                                Range{FieldKind::Corn, 4, 22, 26},  Range{FieldKind::Corn, 5, 255, 255},
+                                Range{FieldKind::Corn, 6, 0, 0},    Range{FieldKind::Wine, 0, 1, 3},
+                                Range{FieldKind::Wine, 1, 8, 8},    Range{FieldKind::Wine, 2, 17, 20},
+                                Range{FieldKind::Wine, 3, 255, 255}};
+    constexpr std::int32_t kSide = 16; // 256 tiles: every value of a draw below 5 shows up
+    const auto fields = [](std::uint64_t seed, FieldKind kind, std::uint8_t stage) {
+        kr::sim::Terrain terrain(kSide, kSide);
+        for (std::int32_t y = 0; kind == FieldKind::Wine && y < kSide; ++y) {
+            for (std::int32_t x = 0; x < kSide; ++x) {
+                terrain.setTileObject(x, y, 54); // a wine field needs a crop object already
+            }
+        }
+        kr::sim::World world(std::move(terrain), seed, {}, {}, {}, {}, {}, objectRules().fields);
+        for (std::int32_t y = 0; y < kSide; ++y) {
+            for (std::int32_t x = 0; x < kSide; ++x) {
+                REQUIRE(world.insertMissionField({x, y}, kind, stage));
+            }
+        }
+        return std::vector<FieldEntry>(world.fields().begin(), world.fields().end());
+    };
+    for (const Range& range : ranges) {
+        INFO("kind " << static_cast<int>(range.kind) << " stage " << int{range.stage});
+        const std::vector<FieldEntry> entries = fields(1, range.kind, range.stage);
+        const auto [low, high] = std::ranges::minmax(entries, {}, &FieldEntry::age);
+        CHECK(low.age == range.low);
+        CHECK(high.age == range.high);
+        const bool stubble = range.kind == FieldKind::Corn && range.stage == 6;
+        CHECK(std::ranges::all_of(entries, [stubble](const FieldEntry& e) { return e.stubble == stubble; }));
+    }
+    CHECK(fields(1, FieldKind::Corn, 3) == fields(1, FieldKind::Corn, 3));
+    CHECK(fields(1, FieldKind::Corn, 3) != fields(2, FieldKind::Corn, 3));
+}
+
 namespace {
 
     kr::sim::KindFlags tileFlags(const kr::data::TileDefinition& tile) {
