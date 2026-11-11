@@ -143,4 +143,19 @@ TEST_CASE("KaM Remake data gives the sawmill and the woodcutter their cycle numb
     }
     CHECK(*std::ranges::max_element(traits.workCount) > 0);
     CHECK(traits.workCount[static_cast<std::size_t>(UnitDirection::N)] > 0); // planting faces north
+
+    // economy-g3-production.md W4: the stonemason digs facing N for workCycle * frames ticks, so a missing
+    // Work loop there would silently shorten the dig to 1 tick.
+    const HouseEconomy& quarry = of("quarry");
+    REQUIRE(quarry.fieldWork.size() == 1);
+    CHECK(quarry.fieldWork[0].kind == FieldWorkKind::Stone);
+    CHECK(quarry.houseSteps.size() == 3);
+    const auto stonemason = std::ranges::find(units.table.types, "stonemason", &UnitTypeDefinition::key);
+    REQUIRE(stonemason != units.table.types.end());
+    CHECK(stonemason->datRecord == 10);
+    CHECK(quarry.worker == stonemason->id);
+    const UnitCombatTraits masonTraits = unitCombatTraits(*stonemason, unitDat.file);
+    const std::uint8_t masonNorth = masonTraits.workCount[static_cast<std::size_t>(UnitDirection::N)];
+    std::cout << "stonemason Work frames, direction N: " << int{masonNorth} << '\n';
+    CHECK(masonNorth > 0);
 }

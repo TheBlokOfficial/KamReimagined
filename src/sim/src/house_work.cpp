@@ -4,6 +4,8 @@
 #include <kr/core/random.hpp>
 #include <kr/sim/house_animation.hpp>
 #include <kr/sim/rng_domain.hpp>
+#include <kr/sim/stone_dig.hpp>
+#include <kr/sim/walk_area.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -128,14 +130,15 @@ namespace kr::sim {
             return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
         }
 
-        // C3: the woodcutter faces the tree's vertex from its cutting point; C4: a planter faces N.
+        // C3: the woodcutter faces the tree's vertex from its cutting point; C4: a planter faces N; W4: a
+        // stonemason faces the stone, N.
         [[nodiscard]] Direction workFacing(const WorkTask& task) noexcept {
             switch (task.field) {
             case FieldAction::Plant:
+            case FieldAction::Stone:
                 return Direction::N;
             case FieldAction::None:
             case FieldAction::Chop:
-            case FieldAction::Stone:
             case FieldAction::Fish:
             case FieldAction::CornCut:
             case FieldAction::CornSow:
@@ -158,6 +161,12 @@ namespace kr::sim {
         [[nodiscard]] bool lockedAt(const World& world, TilePos tile) noexcept {
             const Unit* unit = world.units().get(world.unitAt(tile));
             return unit != nullptr && unit->owner != kNatureOwner && unit->isBusy();
+        }
+
+        // W2: `tile` holds a stone stage left to dig.
+        [[nodiscard]] bool holdsStone(const Terrain& terrain, TilePos tile) noexcept {
+            const std::optional<data::Deposit> deposit = decodeDeposit(terrain.depositAt(tile.x, tile.y));
+            return deposit && deposit->resource == data::DepositResource::Stone && !deposit->exhausted;
         }
 
     }
@@ -212,8 +221,13 @@ namespace kr::sim {
             return fellingStand(task.target, area).has_value();
         case FieldAction::Plant:
             return canPlantAt(task.target, area) && !lockedAt(*this, task.target);
-        case FieldAction::None:
         case FieldAction::Stone:
+            // W5: the stone is left and its stand reachable and free.
+            return holdsStone(m_terrain, task.target) &&
+                   m_passability.passable(task.stand.x, task.stand.y, Passability::Walk) &&
+                   m_passability.walkConnectAt(task.stand.x, task.stand.y, Passability::Walk) == area &&
+                   !lockedAt(*this, task.stand);
+        case FieldAction::None:
         case FieldAction::Fish:
         case FieldAction::CornCut:
         case FieldAction::CornSow:
@@ -233,6 +247,7 @@ namespace kr::sim {
         case data::FieldWorkKind::Plant:
             return planWoodcutterWork(id, house, economy, lost);
         case data::FieldWorkKind::Stone:
+            return planStoneWork(id, house, economy, lost);
         case data::FieldWorkKind::Fish:
         case data::FieldWorkKind::CornCut:
         case data::FieldWorkKind::CornSow:
@@ -243,11 +258,14 @@ namespace kr::sim {
     }
 
     // The effect at the end of the swing. C5: a tree felled by another meanwhile loses the cycle; C4: the
-    // sapling only on a spot that still suits.
+    // sapling only on a spot that still suits; W6, D3: a stone dug out by another loses it.
     void World::fieldEffect(WorkTask& task, AreaId area) {
         switch (task.field) {
         case FieldAction::Chop:
             task.lostCycle = !fellTree(task.target);
+            return;
+        case FieldAction::Stone:
+            task.lostCycle = !digStone(m_terrain, m_passabilityRules, task.target, m_tickDirty);
             return;
         case FieldAction::Plant:
             if (canPlantAt(task.target, area)) {
@@ -255,13 +273,44 @@ namespace kr::sim {
             }
             return;
         case FieldAction::None:
-        case FieldAction::Stone:
         case FieldAction::Fish:
         case FieldAction::CornCut:
         case FieldAction::CornSow:
         case FieldAction::Wine:
             return;
         }
+    }
+
+    // W1-W3 over the walk area in its row-major order.
+    WorkTask World::planStoneWork(EntityId<Unit> id, const House& house, const data::HouseEconomy& economy,
+                                  const WorkTask* lost) {
+        // W8: a fresh search waits while the stone output is full.
+        if (lost == nullptr && !canMake(house, economy, {}, economy.produces)) {
+            return {};
+        }
+        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        std::vector<TilePos> stands;
+        for (const TilePos stand :
+             walkAreaWithin(m_passability, door, std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
+            if (stand.y >= 1 && holdsStone(m_terrain, {.x = stand.x, .y = stand.y - 1}) &&
+                !lockedAt(*this, stand) && (lost == nullptr || stand != lost->stand)) {
+                stands.push_back(stand);
+            }
+        }
+        if (stands.empty()) {
+            return {};
+        }
+        core::RandomStream random(core::RngKey{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                               .salt = static_cast<std::uint16_t>(WorkSalt::PlanTarget),
+                                               .subject = id.slot,
+                                               .nonce = m_tick});
+        const TilePos stand =
+            stands[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(stands.size())))];
+        return {.phase = WorkPhase::Field,
+                .field = FieldAction::Stone,
+                .target = {.x = stand.x, .y = stand.y - 1},
+                .stand = stand};
     }
 
     // T1-T3 over the tiles in range in row-scan order (C7).
@@ -601,6 +650,14 @@ namespace kr::sim {
             task.ticksLeft = 2;
             return;
         case FieldStep::Store:
+            // W7: a house with in-house steps makes its product at their end, on the Work phase's path; a
+            // lost cycle skips them.
+            if (task.carryingProduct() && !economy.houseSteps.empty()) {
+                house.workState = HouseWorkState::Work;
+                house.workAnimStart = m_tick - 1;
+                task = WorkTask{.phase = WorkPhase::Work, .step = 0, .ticksLeft = stepWait(economy, 0)};
+                return;
+            }
             if (task.carryingProduct() && work->product) {
                 const std::size_t slot = slotOf(economy.outputs, *work->product);
                 if (slot != data::kHouseWareSlots) {

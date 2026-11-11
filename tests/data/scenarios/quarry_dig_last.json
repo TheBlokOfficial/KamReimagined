@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "A stonemason digs the last stage of the one stone tile (tile 128, stage 1) in range 16: the deposit is gone and the tile's corners take the grass of the stand tile below (economy-g3-production.md D3); the stone still comes home. Ticks are ours (ADR-0017): measured tile cleared at 204, 3 stone in the output at 490, deadlines +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "S": { "tile": 128 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".........S..........",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "quarry", "type": "quarry", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "mason", "type": "stonemason", "owner": 0, "at": [9, 12] } ],
+  "expect": [
+    { "at": 0, "tile": [9, 4], "deposit": "stone:1", "kind": "tkStone" },
+    { "by": 245, "tile": [9, 4], "deposit": "none", "kind": "tkGrass" },
+    { "by": 588, "house": "quarry", "outputMin": { "stone": 3 } }
+  ]
+}

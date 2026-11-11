@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "A stonemason walks into its quarry, then walks out to the one stone tile (tile 131, stage 4) in range 16, digs it from the grass tile below facing north and carries the stone home, where the house steps make the stone. Ticks are ours (ADR-0017): measured inside at 21, out again at 28, stone dug to stage 3 at 204, back inside at 297, 3 stone (the quarry's resProduction) in the output at 490 after the house steps (none yet at 400, W7), deadlines +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "S": { "tile": 131 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".........S..........",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "quarry", "type": "quarry", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "mason", "type": "stonemason", "owner": 0, "at": [9, 12] } ],
+  "expect": [
+    { "at": 0, "tile": [9, 4], "deposit": "stone:4" },
+    { "by": 245, "tile": [9, 4], "deposit": "stone:3" },
+    { "at": 400, "house": "quarry", "outputMax": { "stone": 0 } },
+    { "by": 588, "house": "quarry", "outputMin": { "stone": 3 } }
+  ]
+}
