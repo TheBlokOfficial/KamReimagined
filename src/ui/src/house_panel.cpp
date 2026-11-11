@@ -33,6 +33,11 @@ namespace kr::ui {
         constexpr Box kOrderPlusBox{46, 1, 20, 19};
         constexpr Box kOrderNumberBox{13, 4, 40, 15};
         constexpr Box kOrderWareBox{68, 0, 112, kRowHeight};
+        // The "Cost:" block under the order rows: Remake packs its rows closer than the line pitch.
+        constexpr int kCostCaptionOffset = 2;
+        constexpr int kCostRowLift = 6;
+        constexpr int kCostIconWidth = 20;
+        constexpr int kCostNameTop = 4;
         constexpr int kCellWidth = 32;
         constexpr int kCellHeight = 36;
         constexpr int kCellsTop = kCommonTop + 19; // the store page starts at y=76
@@ -104,6 +109,20 @@ namespace kr::ui {
             tree.control(row.plus).text = "+";
             row.number = tree.addLabel(kOrderNumberBox, {}, FontId::Grey, row.panel, TextAlign::Center);
             row.ware = buildLine(tree, row.panel, kOrderWareBox);
+        }
+        m_costsCaption = tree.addLabel({}, {}, FontId::Grey, m_page, TextAlign::Center);
+        tree.control(m_costsCaption).visible = false;
+        for (CostRow& row : m_costs) {
+            row.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
+            tree.control(row.panel).visible = false;
+            row.bevel = tree.addBevel({0, 0, kPageWidth, kRowHeight}, row.panel);
+            row.label = tree.addLabel({0, kCostNameTop, kPageWidth - kCostIconWidth, 15}, {}, FontId::Game,
+                                      row.panel, TextAlign::Left);
+            tree.control(row.label).textColor = kRowNameColor;
+            for (std::size_t i = 0; i < row.icons.size(); ++i) {
+                const int x = kPageWidth - static_cast<int>(row.icons.size() - i) * kCostIconWidth;
+                row.icons[i] = addIcon(tree, {x, 0, kCostIconWidth, kRowHeight}, row.panel);
+            }
         }
         for (std::size_t i = 0; i < m_cells.size(); ++i) {
             Cell& cell = m_cells[i];
@@ -191,6 +210,37 @@ namespace kr::ui {
                     kCommonTop + kLineBase + static_cast<int>(model->orderLine + shown++) * kLineHeight;
                 tree.control(row.number).text = std::to_string(data.order);
                 fillRow(tree, row.ware, data.title, data.icon, data.count);
+            }
+        }
+        const bool costs = !model->costsCaption.empty() && !confirm && !model->site && !store;
+        tree.control(m_costsCaption).visible = costs;
+        if (costs) {
+            Control& caption = tree.control(m_costsCaption);
+            caption.text = model->costsCaption;
+            caption.textColor = kWhite;
+            caption.box =
+                Box{0,
+                    kCommonTop + kLineBase + static_cast<int>(model->orderLine + shown) * kLineHeight +
+                        kCostCaptionOffset,
+                    kPageWidth, 15};
+        }
+        for (std::size_t slot = 0; slot < m_costs.size(); ++slot) {
+            const CostRow& row = m_costs[slot];
+            const HouseCostRow& data = model->costs[slot];
+            const bool used = costs && data.visible;
+            tree.control(row.panel).visible = used;
+            if (used) {
+                tree.control(row.panel).box.y =
+                    kCommonTop + kLineBase +
+                    static_cast<int>(model->orderLine + shown + 1 + slot) * kLineHeight -
+                    2 * static_cast<int>(slot + 1) - kCostRowLift;
+                tree.control(row.bevel).hint = data.title;
+                tree.control(row.label).text = data.title;
+                for (std::size_t i = 0; i < row.icons.size(); ++i) {
+                    Control& icon = tree.control(row.icons[i]);
+                    icon.visible = data.icons[i] > 0;
+                    icon.sprite = iconOf(tree, data.icons[i]);
+                }
             }
         }
         for (std::size_t i = 0; i < m_cells.size(); ++i) {

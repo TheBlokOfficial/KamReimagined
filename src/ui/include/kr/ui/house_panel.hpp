@@ -57,6 +57,13 @@ namespace kr::ui {
 
     inline constexpr std::size_t kHouseOrderRows = 4; // kHouseWareSlots
 
+    // One row of the "Cost:" block of an order house: the output ware and its recipe's ingredient icons.
+    struct HouseCostRow {
+        bool visible = false;
+        std::string title;
+        std::array<std::int32_t, 2> icons{}; // GUI sprites of the ingredients; 0: none
+    };
+
     // What the page shows. The strings are final: `ui` does not resolve them.
     struct HousePanelModel {
         std::string name;
@@ -71,6 +78,9 @@ namespace kr::ui {
         // The visible order rows are drawn in line slots from `orderLine` on, in slot order.
         std::array<HouseOrderRow, kHouseOrderRows> orders{};
         std::size_t orderLine = 0;
+        // The "Cost:" block under the order rows; an empty caption hides it.
+        std::string costsCaption;
+        std::array<HouseCostRow, kHouseOrderRows> costs{};
         std::vector<StoreCell> store; // kStoreCellCount cells; not empty: the page is a store's
         std::optional<SitePage> site; // set: the page is a construction site's, lines and store unused
         std::optional<bool> repair;   // the repair button's state; none: no button (a site)
@@ -158,6 +168,14 @@ namespace kr::ui {
             ControlId number = kNoControl;
             Line ware;
         };
+        struct CostRow {
+            ControlId panel = kNoControl;
+            ControlId bevel = kNoControl;
+            ControlId label = kNoControl;
+            std::array<ControlId, 2> icons{};
+        };
+        ControlId m_costsCaption = kNoControl;
+        std::array<CostRow, kHouseOrderRows> m_costs{};
         std::array<Line, kHouseLineSlots> m_lines{};
         std::array<OrderRow, kHouseOrderRows> m_orders{};
         std::array<Cell, kStoreCellCount> m_cells{};
