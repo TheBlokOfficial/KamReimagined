@@ -275,6 +275,13 @@ namespace kr::sim {
             return {x0, y0, x0 + size, y0 + size};
         }
 
+        // A mission field's age and stubble from its mission stage (F7): the stage's first age. A later slice
+        // draws the age within the stage instead, so the conversion stays here alone.
+        FieldEntry missionFieldEntry(std::uint32_t tile, FieldKind kind,
+                                     const data::FieldStage& stage) noexcept {
+            return {.tile = tile, .kind = kind, .age = stage.fromAge, .stubble = stage.stubble};
+        }
+
     }
 
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
@@ -986,7 +993,8 @@ namespace kr::sim {
         const auto y = static_cast<std::int32_t>(entry.tile / static_cast<std::uint32_t>(m_terrain.width()));
         const std::vector<data::FieldStage>& stages =
             entry.kind == FieldKind::Corn ? m_fieldStages.corn : m_fieldStages.wine;
-        if (entry.stage >= stages.size() || (lockBit(m_terrain.lockAt(x, y)) & kFootprintLocks) != 0) {
+        if (!data::fieldStageIndex(stages, entry.age, entry.stubble) ||
+            (lockBit(m_terrain.lockAt(x, y)) & kFootprintLocks) != 0) {
             return false;
         }
         // Corn stages mostly have no object, so a corn tile lives in the saved look only (F7).
@@ -1011,12 +1019,13 @@ namespace kr::sim {
     }
 
     bool World::insertMissionField(TilePos tile, FieldKind kind, std::uint8_t stage) {
-        if (!m_terrain.containsTile(tile.x, tile.y)) {
+        const std::vector<data::FieldStage>& stages =
+            kind == FieldKind::Corn ? m_fieldStages.corn : m_fieldStages.wine;
+        if (!m_terrain.containsTile(tile.x, tile.y) || stage >= stages.size()) {
             return false;
         }
-        const FieldEntry entry{.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
-                               .kind = kind,
-                               .stage = stage};
+        const FieldEntry entry = missionFieldEntry(
+            static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)), kind, stages[stage]);
         if (!fieldAllowed(entry)) {
             return false;
         }
@@ -1660,7 +1669,8 @@ namespace kr::sim {
             auto& field = self.m_fields[i];
             ar.value(field.tile);
             ar.value(field.kind);
-            ar.value(field.stage);
+            ar.value(field.age);
+            ar.value(field.stubble);
             // The terrain (objects, locks) is loaded already.
             ar.check(self.fieldAllowed(field) && (i == 0 || self.m_fields[i - 1].tile < field.tile));
         }

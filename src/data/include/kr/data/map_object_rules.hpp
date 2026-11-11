@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -16,7 +18,8 @@ namespace kr::data {
     //
     // File format, one object per line; objects that are not listed keep every default:
     //   {"objects": [{"id": 0, "killByRoad": "nwCorner"}, ...],
-    //    "fields": {"corn": [{"tile": 62, "object": "keep"}, {"tile": 59}, {"tile": 60, "object": 58}, ...],
+    //    "fields": {"corn": [{"tile": 62, "object": "keep", "fromAge": 0}, {"tile": 59, "fromAge": 7}, ...,
+    //                        {"tile": 63, "stubble": true}],
     //               "wine": [...]},
     //    "trees": [{"age1": 88, "age2": 89, "age3": 90, "full": 90, "fall": 91, "stump": 37}, ...],
     //    "treeAges": {"age1": 1, "age2": 12, "age3": 25, "full": 40},
@@ -47,14 +50,27 @@ namespace kr::data {
         // (the key is missing).
         bool keepObject = false;
         std::uint8_t object = 255;
+        // The field age (economy-g3-production.md F1) from which the stage shows, up to the next stage's;
+        // 255 is ripe. A mission stage starts at this age. Ignored by the stubble stage, which shows a cut
+        // corn field at age 0 instead of the first stage.
+        std::uint8_t fromAge = 0;
+        bool stubble = false;
 
         friend bool operator==(const FieldStage&, const FieldStage&) = default;
     };
 
+    // File rules: a kind's stages other than stubble have strictly ascending "fromAge" ending at 255; corn
+    // has exactly one stage {"stubble": true} (no "fromAge"), wine none.
     struct FieldStages {
         std::vector<FieldStage> corn; // indexed by stage
         std::vector<FieldStage> wine;
     };
+
+    // The stage a field of `age` shows in `stages` (one kind's table): the stubble stage for `stubble` at
+    // age 0, otherwise the last other stage whose fromAge <= age. None when no stage fits, e.g. stubble at
+    // another age or below the first stage's age.
+    [[nodiscard]] std::optional<std::size_t> fieldStageIndex(std::span<const FieldStage> stages,
+                                                             std::uint8_t age, bool stubble) noexcept;
 
     // The objects of one tree species through its life (KaM Remake CHOPABLE_TREES row,
     // sprites-mapelem.md §3.1). Age3 and full may be the same object.

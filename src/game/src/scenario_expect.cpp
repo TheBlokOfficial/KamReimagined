@@ -429,9 +429,16 @@ namespace kr::game {
             if (want.fieldStage) {
                 if (!field) {
                     add(out, subject + "has no field, fieldStage unknown");
-                } else if (field->stage != *want.fieldStage) {
-                    add(out, subject + "fieldStage = " + std::to_string(field->stage) + ", expected " +
-                                 std::to_string(*want.fieldStage));
+                } else {
+                    // The visual stage the field's age and stubble show.
+                    const data::FieldStages& stages = world.fieldStages();
+                    const std::optional<std::size_t> stage =
+                        data::fieldStageIndex(field->kind == sim::FieldKind::Corn ? stages.corn : stages.wine,
+                                              field->age, field->stubble);
+                    if (stage != static_cast<std::size_t>(*want.fieldStage)) {
+                        add(out, subject + "fieldStage = " + (stage ? std::to_string(*stage) : "none") +
+                                     ", expected " + std::to_string(*want.fieldStage));
+                    }
                 }
             }
             if (want.object) {

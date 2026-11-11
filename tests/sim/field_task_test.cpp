@@ -152,7 +152,8 @@ TEST_CASE("A corn builder closes the plan, hits the tile ten times and leaves a 
     const auto field = run.world.fieldAt(kField);
     REQUIRE(field.has_value());
     CHECK(field->kind == kr::sim::FieldKind::Corn);
-    CHECK(field->stage == 0);
+    CHECK(field->age == 0);
+    CHECK_FALSE(field->stubble);
     CHECK(run.runUntil([&] { return run.task() == nullptr; }) == 5);
 }
 
@@ -199,7 +200,7 @@ TEST_CASE("A wine builder gets one wood from the store and leaves a stage 0 vine
     const auto field = run.world.fieldAt(kField);
     REQUIRE(field.has_value());
     CHECK(field->kind == FieldKind::Wine);
-    CHECK(field->stage == 0);
+    CHECK(field->age == 1); // economy-g3-production.md F7
     CHECK(run.world.terrain().objectAt(kField.x, kField.y) == kGrapes);
     CHECK(run.lock() == TileLock::None);
     CHECK(run.overlay() == TileOverlay::None);

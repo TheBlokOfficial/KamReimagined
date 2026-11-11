@@ -544,8 +544,8 @@ namespace kr::render {
         for (const sim::FieldEntry& field : fields) {
             const std::vector<data::FieldStage>& table =
                 field.kind == sim::FieldKind::Corn ? stages.corn : stages.wine;
-            if (field.stage < table.size()) {
-                grounds.push_back({.tile = field.tile, .baseTile = table[field.stage].tile});
+            if (const auto stage = data::fieldStageIndex(table, field.age, field.stubble)) {
+                grounds.push_back({.tile = field.tile, .baseTile = table[*stage].tile});
             }
         }
         return grounds;

@@ -102,17 +102,17 @@ namespace kr::sim {
             }
             unit.action = fieldStay(kCornHitTicks, data::UnitAction::Work1);
         } else if (task.step == kCornPlowStep) {
-            // Phase 3: the field at stage 0 (F7); its plowed tile is the stage's look, its object the
-            // stage's unless the stage keeps the tile's.
+            // Phase 3: the field at age 0 without stubble (F7); its plowed tile is the age's stage look, its
+            // object the stage's unless the stage keeps the tile's.
             setTileOverlay(tile, TileOverlay::None);
-            if (!m_fieldStages.corn.empty()) {
-                const data::FieldStage& stage = m_fieldStages.corn.front();
+            if (const auto index = data::fieldStageIndex(m_fieldStages.corn, 0, false)) {
+                const data::FieldStage& stage = m_fieldStages.corn[*index];
                 if (!stage.keepObject) {
                     m_terrain.setTileObject(tile.x, tile.y, stage.object);
                 }
                 setField({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
                           .kind = FieldKind::Corn,
-                          .stage = 0});
+                          .age = 0});
             }
             m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
             refreshFieldWork(tile);
@@ -151,12 +151,12 @@ namespace kr::sim {
             setTileOverlay(tile, TileOverlay::None);
             break;
         case 7:
-            // The field at stage 0 (F7): its object replaces whatever stands on the tile.
-            if (!m_fieldStages.wine.empty()) {
-                m_terrain.setTileObject(tile.x, tile.y, m_fieldStages.wine.front().object);
+            // The field at age 1 (F7): its stage's object replaces whatever stands on the tile.
+            if (const auto index = data::fieldStageIndex(m_fieldStages.wine, 1, false)) {
+                m_terrain.setTileObject(tile.x, tile.y, m_fieldStages.wine[*index].object);
                 setField({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
                           .kind = FieldKind::Wine,
-                          .stage = 0});
+                          .age = 1});
             }
             m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
             refreshFieldWork(tile);

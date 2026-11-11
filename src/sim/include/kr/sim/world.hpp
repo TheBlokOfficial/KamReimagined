@@ -46,11 +46,13 @@ namespace kr::sim {
     enum class FieldKind : std::uint8_t { Corn, Wine };
 
     // One entry of the field registry (ADR-0018 point 10, economy-g2-construction.md F7): tile index
-    // (row-major) and the stage, an index into its kind's table of data::FieldStages.
+    // (row-major), the age (economy-g3-production.md F1; 255 ripe) and whether a cut corn field lies as
+    // stubble. The visual stage derives from them (data::fieldStageIndex in its kind's table).
     struct FieldEntry {
         std::uint32_t tile = 0;
         FieldKind kind = FieldKind::Corn;
-        std::uint8_t stage = 0;
+        std::uint8_t age = 0;
+        bool stubble = false;
 
         friend bool operator==(const FieldEntry&, const FieldEntry&) = default;
     };
@@ -168,9 +170,10 @@ namespace kr::sim {
         // The entry on `tile`; none for a tile without one or off the map.
         [[nodiscard]] std::optional<FieldEntry> fieldAt(TilePos tile) const noexcept;
         // A field a mission laid (SET_FIELD, SET_WINEFIELD and their _STAGED forms) after its houses; it
-        // replaces an entry on the same tile. False and no change for a tile off the map or locked Fenced,
-        // Digged or House, a stage outside its kind's table, or a Wine tile without a wine crop object (an
-        // object of the wine stage table): what a load checks. Writes neither the object nor the look.
+        // replaces an entry on the same tile; the mission stage becomes the stage's first age. False and no
+        // change for a tile off the map or locked Fenced, Digged or House, a stage outside its kind's
+        // table, or a Wine tile without a wine crop object (an object of the wine stage table); with an
+        // age and stubble that show no stage, what a load checks. Writes neither the object nor the look.
         bool insertMissionField(TilePos tile, FieldKind kind, std::uint8_t stage);
         [[nodiscard]] const data::FieldStages& fieldStages() const noexcept { return m_fieldStages; }
         [[nodiscard]] const data::WareTable& wares() const noexcept { return m_wares; }

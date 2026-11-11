@@ -571,7 +571,9 @@ TEST_CASE("Mission fields become field registry entries; a later command wins, a
         const auto entry = world.fieldAt(field.tile);
         REQUIRE(entry.has_value());
         CHECK(entry->kind == field.kind);
-        CHECK(entry->stage == field.stage);
+        const auto& stages =
+            field.kind == FieldKind::Corn ? objectRules().fields.corn : objectRules().fields.wine;
+        CHECK(kr::data::fieldStageIndex(stages, entry->age, entry->stubble) == std::size_t{field.stage});
     }
 }
 
