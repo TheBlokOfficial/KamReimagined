@@ -135,6 +135,7 @@ namespace kr::data {
             bool readPlacementEntry(const JsonValue& value, const std::string& path, IdKind kind);
             bool readGroup(const JsonValue& value, const std::string& path);
             bool readOrder(const JsonValue& value, const std::string& path);
+            bool readFieldSetup(const JsonValue& value, const std::string& path);
             bool oneOf(const JsonValue& object, const std::string& path,
                        std::span<const std::string_view> names, std::size_t& index);
             template <std::integral T>
@@ -777,16 +778,17 @@ namespace kr::data {
                 "outputMin", "outputMax", "inputMin",      "inputMax"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
-            static constexpr std::array<std::string_view, 13> kTileConditions{
-                "deposit",    "kind",        "overlay",     "lock",      "field",     "fieldStage", "object",
-                "houseState", "progressMin", "progressMax", "healthMin", "healthMax", "plan"};
-            static constexpr std::array<std::string_view, 36> kAllConditions{
-                "deposit",     "kind",        "alive",       "aliveMin",      "aliveMax",       "orderDone",
-                "onSlots",     "inside",      "distance",    "movedSince",    "projectilesMin", "onTile",
-                "insideHouse", "destroyed",   "exhausted",   "damageAtLeast", "damageAtMost",   "outputMin",
-                "outputMax",   "inputMin",    "inputMax",    "treesMin",      "treesMax",       "saplingsMin",
-                "saplingsMax", "overlay",     "lock",        "field",         "fieldStage",     "object",
-                "houseState",  "progressMin", "progressMax", "healthMin",     "healthMax",      "plan"};
+            static constexpr std::array<std::string_view, 14> kTileConditions{
+                "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
+                "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
+            static constexpr std::array<std::string_view, 37> kAllConditions{
+                "deposit",     "kind",       "alive",       "aliveMin",      "aliveMax",       "orderDone",
+                "onSlots",     "inside",     "distance",    "movedSince",    "projectilesMin", "onTile",
+                "insideHouse", "destroyed",  "exhausted",   "damageAtLeast", "damageAtMost",   "outputMin",
+                "outputMax",   "inputMin",   "inputMax",    "treesMin",      "treesMax",       "saplingsMin",
+                "saplingsMax", "overlay",    "lock",        "field",         "fieldStage",     "fieldAge",
+                "object",      "houseState", "progressMin", "progressMax",   "healthMin",      "healthMax",
+                "plan"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -835,6 +837,7 @@ namespace kr::data {
                                                               "lock",
                                                               "field",
                                                               "fieldStage",
+                                                              "fieldAge",
                                                               "object",
                                                               "houseState",
                                                               "progressMin",
@@ -997,6 +1000,8 @@ namespace kr::data {
                      optionalName(value, "field", path, kFieldNames, t.field) &&
                      optionalInteger(value, "fieldStage", path, t.fieldStage, std::uint8_t{0},
                                      std::uint8_t{255}) &&
+                     optionalInteger(value, "fieldAge", path, t.fieldAge, std::uint8_t{0},
+                                     std::uint8_t{255}) &&
                      optionalInteger(value, "object", path, t.object, std::uint8_t{0}, std::uint8_t{255}) &&
                      optionalName(value, "houseState", path, kHouseStateNames, t.houseState) &&
                      optionalInteger(value, "progressMin", path, t.progressMin, std::int32_t{0}, kMaxInt) &&
@@ -1063,13 +1068,36 @@ namespace kr::data {
             return true;
         }
 
+        bool Parser::readFieldSetup(const JsonValue& value, const std::string& path) {
+            static constexpr std::array<std::string_view, 3> kFieldKinds{"none", "corn", "wine"};
+            ScenarioFieldSetup field;
+            JsonValue member;
+            std::optional<bool> stubble;
+            if (!isObject(value, path) || !keys(value, path, {"at", "kind", "age", "stubble"}) ||
+                !required(value, "at", path, member) || !point(member, memberPath(path, "at"), field.at) ||
+                !required(value, "kind", path, member) ||
+                !readName(member, memberPath(path, "kind"), kFieldKinds, field.kind, m_error)) {
+                return false;
+            }
+            if (field.kind == ScenarioField::None) {
+                return fail(member, memberPath(path, "kind"), "must be \"corn\" or \"wine\"");
+            }
+            if (!integerMember(value, "age", path, field.age, std::uint8_t{0}, std::uint8_t{255}) ||
+                !optionalBool(value, "stubble", path, stubble)) {
+                return false;
+            }
+            field.stubble = stubble.value_or(false);
+            m_file.fields.push_back(field);
+            return true;
+        }
+
         bool Parser::run(const JsonValue& root) {
             JsonValue terrainValue;
             int format = 0;
             if (!isObject(root, "the file") ||
                 !keys(root, "",
-                      {"format", "description", "seed", "localHand", "terrain", "roads", "players", "houses",
-                       "units", "groups", "orders", "expect", "checks", "slow", "knownBug"}) ||
+                      {"format", "description", "seed", "localHand", "terrain", "roads", "fields", "players",
+                       "houses", "units", "groups", "orders", "expect", "checks", "slow", "knownBug"}) ||
                 !integerMember(root, "format", "", format)) {
                 return false;
             }
@@ -1114,6 +1142,8 @@ namespace kr::data {
                             m_file.roads.push_back(tile);
                             return true;
                         }) &&
+                   each(root, "fields",
+                        [&](const JsonValue& v, const std::string& p) { return readFieldSetup(v, p); }) &&
                    each(root, "players",
                         [&](const JsonValue& v, const std::string& p) { return readPlayer(v, p); }) &&
                    each(root, "houses",

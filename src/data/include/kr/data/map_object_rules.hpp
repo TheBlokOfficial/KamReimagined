@@ -55,15 +55,22 @@ namespace kr::data {
         // corn field at age 0 instead of the first stage.
         std::uint8_t fromAge = 0;
         bool stubble = false;
+        // A mission field at this stage gets the age fromAge + a draw below missionDraw; 0 is exactly fromAge
+        // (KaM Remake SetField; its wine stage 1 draws below 0, hence the 0 there).
+        std::uint8_t missionDraw = 0;
 
         friend bool operator==(const FieldStage&, const FieldStage&) = default;
     };
 
     // File rules: a kind's stages other than stubble have strictly ascending "fromAge" ending at 255; corn
-    // has exactly one stage {"stubble": true} (no "fromAge"), wine none.
+    // has exactly one stage {"stubble": true} (no "fromAge"), wine none. "ripenAt" per non-empty kind is
+    // above the highest non-ripe, non-stubble "fromAge" and below 255.
     struct FieldStages {
         std::vector<FieldStage> corn; // indexed by stage
         std::vector<FieldStage> wine;
+        // The age at which a growing field jumps to 255 (ripe).
+        std::uint8_t cornRipenAt = 255;
+        std::uint8_t wineRipenAt = 255;
     };
 
     // The stage a field of `age` shows in `stages` (one kind's table): the stubble stage for `stubble` at

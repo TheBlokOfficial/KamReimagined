@@ -130,7 +130,7 @@ namespace {
     { "at": 95, "unit": "serf1", "insideHouse": true },
     { "at": 96, "house": "barracks", "exhausted": true },
     { "at": 97, "tile": [4, 2], "overlay": "dig2", "lock": "roadWork", "field": "wine", "fieldStage": 3,
-      "object": 17, "houseState": "stone", "progressMin": 5, "progressMax": 9, "healthMin": 0,
+      "fieldAge": 30, "object": 17, "houseState": "stone", "progressMin": 5, "progressMax": 9, "healthMin": 0,
       "healthMax": 100, "plan": "none", "deposit": "stone:5", "kind": "tkStone" },
     { "at": 98, "tile": [4, 2], "deposit": "none" },
     { "at": 99, "tile": [4, 2], "deposit": "gold:exhausted" }
@@ -270,6 +270,7 @@ TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data]
     CHECK(tile.tile.lock == ScenarioLock::RoadWork);
     CHECK(tile.tile.field == ScenarioField::Wine);
     CHECK(tile.tile.fieldStage == 3);
+    CHECK(tile.tile.fieldAge == 30);
     CHECK(tile.tile.object == 17);
     CHECK(tile.tile.houseState == ScenarioHouseState::Stone);
     CHECK(tile.tile.progressMin == 5);
@@ -285,6 +286,39 @@ TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data]
     CHECK(s.expect[12].tile.deposit->none);
     REQUIRE(s.expect[13].tile.deposit);
     CHECK(s.expect[13].tile.deposit->deposit == kr::data::Deposit{kr::data::DepositResource::Gold, 0, true});
+}
+
+TEST_CASE("scenario file: the fields setup list parses and rejects bad entries", "[data][scenario]") {
+    const std::string anchor = R"("players": [)";
+    const auto withFields = [&](const std::string& list) {
+        return replaced(kExample, anchor, R"("fields": )" + list + ",\n  " + anchor);
+    };
+    const auto result = parseScenario(withFields(
+        R"([ { "at": [3, 1], "kind": "corn", "age": 12 }, { "at": [4, 1], "kind": "wine", "age": 255, "stubble": false },
+             { "at": [5, 1], "kind": "corn", "age": 0, "stubble": true } ])"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& fields = result.scenario.fields;
+    REQUIRE(fields.size() == 3);
+    CHECK(fields[0].at.x == 3);
+    CHECK(fields[0].kind == ScenarioField::Corn);
+    CHECK(fields[0].age == 12);
+    CHECK_FALSE(fields[0].stubble);
+    CHECK(fields[1].kind == ScenarioField::Wine);
+    CHECK(fields[1].age == 255);
+    CHECK(fields[2].stubble);
+
+    const auto rejected = [&](const std::string& list, const std::string& expected) {
+        const auto bad = parseScenario(withFields(list));
+        INFO(bad.error.toString());
+        REQUIRE_FALSE(bad.ok());
+        CHECK(bad.error.message.find(expected) != std::string::npos);
+    };
+    rejected(R"([ { "at": [3, 1], "kind": "rye", "age": 1 } ])", "fields[0].kind");
+    rejected(R"([ { "at": [3, 1], "kind": "none", "age": 1 } ])", "fields[0].kind");
+    rejected(R"([ { "at": [3, 1], "kind": "corn", "age": 256 } ])", "fields[0].age");
+    rejected(R"([ { "at": [3, 1], "kind": "corn" } ])", "age");
+    rejected(R"([ { "at": [3, 1], "kind": "corn", "age": 1, "ripe": true } ])", "unknown key 'ripe'");
 }
 
 TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenario]") {
@@ -366,6 +400,7 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
         expectExpectError(R"("deposit": "stone:5")", R"("deposit": "coal:exhausted")", "expect[11].deposit");
         expectExpectError(R"("deposit": "stone:5")", R"("deposit": "clay:1")", "expect[11].deposit");
         expectExpectError(R"("fieldStage": 3)", R"("fieldStage": 256)", "expect[11].fieldStage");
+        expectExpectError(R"("fieldAge": 30)", R"("fieldAge": 256)", "expect[11].fieldAge");
         expectExpectError(R"("progressMin": 5, "progressMax": 9)", R"("progressMin": 10, "progressMax": 9)",
                           "expect[11].progressMin: must not exceed progressMax");
         expectExpectError(R"("healthMin": 0,)", R"("healthMin": 101,)",

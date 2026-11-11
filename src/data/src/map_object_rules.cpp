@@ -37,8 +37,13 @@ namespace kr::data {
 
         bool readStage(const JsonValue& entry, FieldStage& stage, JsonError& error) {
             if (!expectObject(entry, "a field stage", error) ||
-                !checkKeys(entry, {"tile", "object", "fromAge", "stubble"}, error) ||
+                !checkKeys(entry, {"tile", "object", "fromAge", "stubble", "missionDraw"}, error) ||
                 !readIntegerMember(entry, "tile", stage.tile, error)) {
+                return false;
+            }
+            if (const JsonValue draw = entry.find("missionDraw");
+                draw.valid() && !readInteger(draw, "'missionDraw'", stage.missionDraw, error, std::uint8_t{1},
+                                             std::uint8_t{254})) {
                 return false;
             }
             if (const JsonValue stubble = entry.find("stubble");
@@ -66,7 +71,7 @@ namespace kr::data {
         }
 
         bool readStages(const JsonValue& fields, std::string_view key, std::vector<FieldStage>& out,
-                        JsonError& error) {
+                        std::uint8_t& ripenAt, JsonError& error) {
             const JsonValue list = fields.find(key);
             std::vector<JsonValue> entries;
             if (!list.valid()) {
@@ -101,6 +106,25 @@ namespace kr::data {
                                                                   : " has no stubble stage"));
                 return false;
             }
+            if (out.empty()) {
+                return true;
+            }
+            const JsonValue ripenList = fields.find("ripenAt");
+            const JsonValue ripen = ripenList.find(key);
+            if (!ripen.valid()) {
+                error = fields.error("'ripenAt' needs a value for " + inQuotes(key));
+                return false;
+            }
+            if (!readInteger(ripen, "'ripenAt'", ripenAt, error, std::uint8_t{1}, std::uint8_t{254})) {
+                return false;
+            }
+            // The growing stages must all be reached before the field turns ripe.
+            for (const FieldStage& stage : out) {
+                if (!stage.stubble && stage.fromAge != 255 && stage.fromAge >= ripenAt) {
+                    error = ripen.error("'ripenAt' must exceed every growing stage's 'fromAge'");
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -109,8 +133,17 @@ namespace kr::data {
             if (!fields.valid()) {
                 return true;
             }
-            return expectObject(fields, "'fields'", error) && checkKeys(fields, {"corn", "wine"}, error) &&
-                   readStages(fields, "corn", out.corn, error) && readStages(fields, "wine", out.wine, error);
+            if (!expectObject(fields, "'fields'", error) ||
+                !checkKeys(fields, {"corn", "wine", "ripenAt"}, error)) {
+                return false;
+            }
+            if (const JsonValue ripen = fields.find("ripenAt");
+                ripen.valid() &&
+                (!expectObject(ripen, "'ripenAt'", error) || !checkKeys(ripen, {"corn", "wine"}, error))) {
+                return false;
+            }
+            return readStages(fields, "corn", out.corn, out.cornRipenAt, error) &&
+                   readStages(fields, "wine", out.wine, out.wineRipenAt, error);
         }
 
         bool readTreeObject(const JsonValue& entry, std::string_view key, std::uint8_t& out,
