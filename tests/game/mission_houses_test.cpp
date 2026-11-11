@@ -223,20 +223,21 @@ TEST_CASE("SET_HOUSE is rejected where KaM Remake refuses it", "[game][mission][
     record(iron, 6, 5).rotation = 1; // a rotated minable tile does not count
     CHECK_FALSE(placed(iron, "!SET_HOUSE 4 5 5"));
 
-    // The same rule gives the terrain's ore bits: a minable unrotated tile, or iron on both top corners.
+    // The same rule gives the terrain's mine-site bits: a minable unrotated tile, or iron on both top
+    // corners.
     record(iron, 2, 2).terrain = kIronTopTile;
     record(iron, 3, 2).terrain = kIronTopTile;
     record(iron, 3, 2).rotation = 2; // iron corners now at the bottom
     record(iron, 7, 2).terrain = kIronTopTile;
     record(iron, 7, 2).rotation = 1; // NW corner is now grass
     const auto loadedIron = load(iron, "");
-    const kr::sim::Terrain& ores = loadedIron.map->terrain;
-    CHECK(ores.oreAt(4, 5) == kr::sim::kTileOreIron);
-    CHECK(ores.oreAt(6, 5) == 0); // rotation 1
-    CHECK(ores.oreAt(2, 2) == kr::sim::kTileOreIron);
-    CHECK(ores.oreAt(3, 2) == 0);
-    CHECK(ores.oreAt(7, 2) == 0);
-    CHECK(std::ranges::count(ores.ores(), std::uint8_t{0}) == kEdge * kEdge - 3);
+    const kr::sim::Terrain& sites = loadedIron.map->terrain;
+    CHECK(sites.mineSiteAt(4, 5) == kr::sim::kMineSiteIron);
+    CHECK(sites.mineSiteAt(6, 5) == 0); // rotation 1
+    CHECK(sites.mineSiteAt(2, 2) == kr::sim::kMineSiteIron);
+    CHECK(sites.mineSiteAt(3, 2) == 0);
+    CHECK(sites.mineSiteAt(7, 2) == 0);
+    CHECK(std::ranges::count(sites.mineSites(), std::uint8_t{0}) == kEdge * kEdge - 3);
 
     // A second house must leave a free tile between the plans.
     const auto twoHouses = [](std::string_view second) {

@@ -76,7 +76,7 @@ namespace kr::sim {
         // P8 for a tile inside inset 1: the mine's ore instead of the house ground, and a mine's slope.
         [[nodiscard]] bool mineGroundAt(const World& world, TilePos tile, std::uint8_t ore) noexcept {
             const Terrain& terrain = world.terrain();
-            if ((terrain.oreAt(tile.x, tile.y) & ore) == 0 || !unlockedAround(terrain, tile)) {
+            if ((terrain.mineSiteAt(tile.x, tile.y) & ore) == 0 || !unlockedAround(terrain, tile)) {
                 return false;
             }
             const TileSurroundings ground = tileSurroundings(terrain, tile.x, tile.y, HeightScale::Terrain);
@@ -143,7 +143,7 @@ namespace kr::sim {
         const data::HouseTypeDefinition& definition = world.houseTypes().types[type];
         const Terrain& terrain = world.terrain();
         const bool mine = definition.mine != data::MineKind::None;
-        const std::uint8_t ore = definition.mine == data::MineKind::Iron ? kTileOreIron : kTileOreGold;
+        const std::uint8_t ore = definition.mine == data::MineKind::Iron ? kMineSiteIron : kMineSiteGold;
         const auto failedMark = [mine](data::HousePlanTile planTile) noexcept {
             return planTile == data::HousePlanTile::Entrance ? MarkerKind::BlockEntrance
                    : mine                                    ? MarkerKind::BlockMine

@@ -1,3 +1,4 @@
+#include <kr/data/deposit_table.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -281,6 +283,32 @@ namespace {
             return std::move(read.table);
         }();
         return table;
+    }
+
+    const kr::data::DepositTable& depositTable() {
+        static const kr::data::DepositTable table = [] {
+            auto read = kr::data::readDeposits(KR_ASSETS_DIR "/terrain/deposits.json", kindTable());
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
+    // The resource tiles.json gives a tile an amount of, if any.
+    std::optional<kr::data::DepositResource> resourceOf(const kr::data::TileDefinition& tile) {
+        if (tile.stone > 0) {
+            return kr::data::DepositResource::Stone;
+        }
+        if (tile.coal > 0) {
+            return kr::data::DepositResource::Coal;
+        }
+        if (tile.iron > 0) {
+            return kr::data::DepositResource::Iron;
+        }
+        if (tile.gold > 0) {
+            return kr::data::DepositResource::Gold;
+        }
+        return std::nullopt;
     }
 
     const kr::data::MapObjectRuleTable& objectRules() {
@@ -623,11 +651,14 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
         CHECK(tiles.tiles.at(stage.tile).wine);
         CHECK(elements.elements[stage.object].wineOrCorn);
     }
-    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
-                                              houseTypes(),  {},          nullptr,     nullptr};
+    const kr::game::MissionTerrainRules rules{objectRules(),     kindTable(),  tiles.tiles,
+                                              elements.elements, houseTypes(), {},
+                                              nullptr,           nullptr,      &depositTable()};
 
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
     std::size_t baseMismatches = 0;
+    std::size_t depositMismatches = 0; // economy-g3-production.md D1: deposits only on unlayered tiles
+    std::ptrdiff_t depositTiles = 0;
     ScaleComparison scales;
     std::size_t loaded = 0;
     std::size_t roads = 0;
@@ -661,10 +692,22 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
                 if (kr::sim::decodeTileBase(terrain.tileBaseAt(x, y)) != expected) {
                     ++baseMismatches;
                 }
+                // A resource amount on an unlayered tile is a deposit of that resource; any deposit is
+                // its tile's table entry.
+                const bool layered = look.layers[0].kind != 0;
+                const auto deposit = kr::sim::decodeDeposit(terrain.depositAt(x, y));
+                const auto resource = resourceOf(tiles.tiles.at(look.baseTile));
+                if ((!layered && resource && (!deposit || deposit->resource != *resource)) ||
+                    (deposit && (layered || depositTable().fromTile(look.baseTile) != deposit))) {
+                    ++depositMismatches;
+                }
             }
         }
         compareScales(terrain, passabilityRules, scales);
-        oreTiles += std::ranges::count_if(terrain.ores(), [](std::uint8_t ore) { return ore != 0; });
+        oreTiles += std::ranges::count_if(terrain.mineSites(), [](std::uint8_t site) { return site != 0; });
+        const std::ptrdiff_t mapDeposits =
+            std::ranges::count_if(terrain.deposits(), [](std::uint8_t raw) { return raw != 0; });
+        depositTiles += mapDeposits;
         kr::sim::World lockWorld(terrain, 1, houseTypes());
         for (const auto& lock : result.map->houseLocks) { // populateWorld's lock step, without its houses
             if (lock.all) {
@@ -685,18 +728,21 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
             const auto& overlays = result.map->terrain.overlays();
             tsk01 = "TSK01: " + std::to_string(result.mission.roads) + " road commands, " +
                     std::to_string(std::ranges::count(overlays, std::uint8_t{5})) + " road tiles, " +
-                    std::to_string(result.mission.fields) + " fields";
+                    std::to_string(result.mission.fields) + " fields, " + std::to_string(mapDeposits) +
+                    " deposit tiles";
         }
     }
     CHECK(loaded > 0);
     CHECK(roads > 0);
     CHECK(fields > 0);
     CHECK(oreTiles > 0);
+    CHECK(depositTiles > 0);
     CHECK(openedTypes);
     WARN(std::to_string(loaded) + " missions loaded: " + std::to_string(roads) + " road tiles, " +
-         std::to_string(fields) + " fields. " + tsk01);
+         std::to_string(fields) + " fields, " + std::to_string(depositTiles) + " deposit tiles. " + tsk01);
     // Every tile's base override is its tile id's; Terrain heights judge every tile as the Remake's do.
     CHECK(baseMismatches == 0);
+    CHECK(depositMismatches == 0);
     CHECK(scales.unmapped == 0);
     CHECK(scales.flags == std::array<std::size_t, kr::sim::kPassabilityCount>{});
     CHECK(scales.areas == std::array<std::size_t, kr::sim::kPassabilityCount>{});

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/color.hpp>
+#include <kr/data/deposit_table.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
@@ -167,6 +168,8 @@ namespace kr::game {
         const data::Palette* palette;                // pal0.bbm for SET_MAP_COLOR; null = not available
         // units.json with unit.dat (sim::makeUnitDefinitions); null = unit and group commands are ignored.
         const sim::UnitDefinitions* units;
+        // deposits.json: original tile id -> deposit byte; null = the map gets no deposits.
+        const data::DepositTable* deposits = nullptr;
     };
 
     // The same, then what `mission` (the map's .dat) lays on the terrain at mission start, as KaM Remake does
@@ -190,6 +193,8 @@ namespace kr::game {
     // ADD_WARE_TO_SECOND w n add n of ware id w to the current player's first / second storehouse placed so
     // far (economy-store.md 1.9): a negative or missing n, or one over 65535, is 65535, and the stock
     // saturates at 65535; without that storehouse or with w outside the wares the command is skipped.
+    // Every tile without transition layers whose final base tile is in rules.deposits gets that deposit
+    // (sim::Terrain::depositAt); a layered tile gets none (economy-g3-production.md D1).
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions,
                                                     const data::MissionScript& mission,

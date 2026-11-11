@@ -22,7 +22,7 @@ namespace kr::sim {
           m_objects(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), kNoObject),
           m_overlays(m_objects.size(), static_cast<std::uint8_t>(TileOverlay::None)),
           m_locks(m_objects.size(), static_cast<std::uint8_t>(TileLock::None)),
-          m_tileBases(m_objects.size(), kTileBaseNone), m_ores(m_objects.size(), 0),
+          m_tileBases(m_objects.size(), kTileBaseNone), m_mineSites(m_objects.size(), 0),
           m_deposits(m_objects.size(), kDepositNone) {
     }
 
@@ -42,7 +42,7 @@ namespace kr::sim {
             for (std::int32_t tx = x - 1; tx <= x; ++tx) {
                 if (containsTile(tx, ty)) {
                     m_tileBases[tileIndex(tx, ty)] = kTileBaseNone;
-                    m_ores[tileIndex(tx, ty)] = 0;
+                    m_mineSites[tileIndex(tx, ty)] = 0;
                 }
             }
         }
@@ -70,9 +70,9 @@ namespace kr::sim {
         m_tileBases[tileIndex(x, y)] = isValidTileBase(base) ? base : kTileBaseNone;
     }
 
-    void Terrain::setTileOre(std::int32_t x, std::int32_t y, std::uint8_t ore) noexcept {
-        assert((ore & ~kTileOreMask) == 0 && "Terrain: unknown ore bits");
-        m_ores[tileIndex(x, y)] = static_cast<std::uint8_t>(ore & kTileOreMask);
+    void Terrain::setMineSite(std::int32_t x, std::int32_t y, std::uint8_t site) noexcept {
+        assert((site & ~kMineSiteMask) == 0 && "Terrain: unknown mine-site bits");
+        m_mineSites[tileIndex(x, y)] = static_cast<std::uint8_t>(site & kMineSiteMask);
     }
 
     void Terrain::setDeposit(std::int32_t x, std::int32_t y, std::uint8_t deposit) noexcept {
@@ -101,12 +101,12 @@ namespace kr::sim {
         ar.bytes(self.m_overlays, tileCount);
         ar.bytes(self.m_locks, tileCount);
         ar.bytes(self.m_tileBases, tileCount);
-        ar.bytes(self.m_ores, tileCount);
+        ar.bytes(self.m_mineSites, tileCount);
         ar.bytes(self.m_deposits, tileCount);
         ar.check(self.m_heights.size() == vertexCount && self.m_kinds.size() == vertexCount &&
                  self.m_objects.size() == tileCount && self.m_overlays.size() == tileCount &&
                  self.m_locks.size() == tileCount && self.m_tileBases.size() == tileCount &&
-                 self.m_ores.size() == tileCount && self.m_deposits.size() == tileCount);
+                 self.m_mineSites.size() == tileCount && self.m_deposits.size() == tileCount);
         // Heights and objects accept every byte value; the other arrays do not.
         if constexpr (Ar::kLoading) {
             ar.check(std::ranges::all_of(self.m_kinds, isValidTerrainKind));
@@ -114,8 +114,8 @@ namespace kr::sim {
                 std::ranges::all_of(self.m_overlays, [](std::uint8_t v) { return v <= kTileOverlayMax; }));
             ar.check(std::ranges::all_of(self.m_locks, [](std::uint8_t v) { return v <= kTileLockMax; }));
             ar.check(std::ranges::all_of(self.m_tileBases, isValidTileBase));
-            ar.check(
-                std::ranges::all_of(self.m_ores, [](std::uint8_t v) { return (v & ~kTileOreMask) == 0; }));
+            ar.check(std::ranges::all_of(self.m_mineSites,
+                                         [](std::uint8_t v) { return (v & ~kMineSiteMask) == 0; }));
             ar.check(std::ranges::all_of(self.m_deposits, isValidDeposit));
         }
     }

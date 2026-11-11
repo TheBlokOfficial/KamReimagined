@@ -153,14 +153,14 @@ TEST_CASE("an iron mine needs iron ore on every footprint tile, not house ground
     Terrain terrain(24, 24);
     for (std::int32_t y = 8; y <= 10; ++y) {
         for (std::int32_t x = 8; x <= 10; ++x) {
-            terrain.setTileOre(x, y, kr::sim::kTileOreIron);
+            terrain.setMineSite(x, y, kr::sim::kMineSiteIron);
         }
     }
     terrain.setVertexHeight(9, 9, 40); // Remake 23: too steep for a house, not for a mine
     CHECK(kr::sim::checkHousePlan(makeWorld(terrain), {}, 0, kMine, 10, 10).valid);
     CHECK_FALSE(kr::sim::checkHousePlan(makeWorld(terrain), {}, 0, kHouse, 10, 10).valid);
 
-    terrain.setTileOre(8, 9, kr::sim::kTileOreGold); // gold ore does not serve an iron mine
+    terrain.setMineSite(8, 9, kr::sim::kMineSiteGold); // gold ore does not serve an iron mine
     const HousePlanCheck missing = kr::sim::checkHousePlan(makeWorld(terrain), {}, 0, kMine, 10, 10);
     CHECK_FALSE(missing.valid);
     CHECK(markAt(missing, {8, 9}) == MarkerKind::BlockMine);

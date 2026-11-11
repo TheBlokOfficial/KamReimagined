@@ -120,12 +120,12 @@ namespace kr::game::detail {
                 m_result.units = m_units.takeUnits();
                 m_result.groups = m_units.takeGroups();
                 m_result.groupOrders = m_units.takeGroupOrders();
-                m_result.ores.reserve(m_looks.size());
+                m_result.mineSites.reserve(m_looks.size());
                 for (std::int32_t y = 0; y < m_terrain.height(); ++y) {
                     for (std::int32_t x = 0; x < m_terrain.width(); ++x) {
-                        m_result.ores.push_back(static_cast<std::uint8_t>(
-                            (isGoodForMine({x, y}, data::MineKind::Iron) ? sim::kTileOreIron : 0U) |
-                            (isGoodForMine({x, y}, data::MineKind::Gold) ? sim::kTileOreGold : 0U)));
+                        m_result.mineSites.push_back(static_cast<std::uint8_t>(
+                            (isGoodForMine({x, y}, data::MineKind::Iron) ? sim::kMineSiteIron : 0U) |
+                            (isGoodForMine({x, y}, data::MineKind::Gold) ? sim::kMineSiteGold : 0U)));
                     }
                 }
                 return std::move(m_result);

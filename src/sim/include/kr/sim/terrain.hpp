@@ -58,12 +58,13 @@ namespace kr::sim {
         return raw == kTileBaseNone || ((raw & kTileBaseSet) != 0 && (raw & 0x20U) == 0);
     }
 
-    // Per-tile ore bits for mine placement (economy-g2-construction.md P8): the tile suits an iron or a
-    // gold mine (KaM Remake TileGoodForIronMine / TileGoodForGoldMine). The import computes them from the
-    // original tile; sim only reads them, and a change of a corner kind clears them.
-    inline constexpr std::uint8_t kTileOreIron = 0x01;
-    inline constexpr std::uint8_t kTileOreGold = 0x02;
-    inline constexpr std::uint8_t kTileOreMask = kTileOreIron | kTileOreGold;
+    // Per-tile mine-site bits for mine placement (economy-g2-construction.md P8): the tile suits an iron or
+    // a gold mine (KaM Remake TileGoodForIronMine / TileGoodForGoldMine, mountain-edge tiles). They are
+    // independent of the deposit byte: mine placement never reads the deposit. The import computes them
+    // from the original tile; sim only reads them, and a change of a corner kind clears them.
+    inline constexpr std::uint8_t kMineSiteIron = 0x01;
+    inline constexpr std::uint8_t kMineSiteGold = 0x02;
+    inline constexpr std::uint8_t kMineSiteMask = kMineSiteIron | kMineSiteGold;
 
     // Per-tile resource deposit (economy-g3-production.md D1, ADR-0019 point 8): sim keeps no tile id, only
     // this byte; passability of a deposit tile comes from data::DepositTable, never from its corners, and a
@@ -209,8 +210,8 @@ namespace kr::sim {
         [[nodiscard]] std::uint8_t tileBaseAt(std::int32_t x, std::int32_t y) const noexcept {
             return m_tileBases[tileIndex(x, y)];
         }
-        [[nodiscard]] std::uint8_t oreAt(std::int32_t x, std::int32_t y) const noexcept {
-            return m_ores[tileIndex(x, y)];
+        [[nodiscard]] std::uint8_t mineSiteAt(std::int32_t x, std::int32_t y) const noexcept {
+            return m_mineSites[tileIndex(x, y)];
         }
         [[nodiscard]] std::uint8_t depositAt(std::int32_t x, std::int32_t y) const noexcept {
             return m_deposits[tileIndex(x, y)];
@@ -218,7 +219,7 @@ namespace kr::sim {
 
         // Every byte value is a valid height (0..kMaxHeight).
         void setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
-        // A different kind clears the base override and the ore bits of the (up to) 4 tiles sharing the
+        // A different kind clears the base override and the mine-site bits of the (up to) 4 tiles sharing the
         // vertex; their deposits stay.
         void setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
         // Every byte value is accepted; kNoObject clears the tile.
@@ -229,8 +230,8 @@ namespace kr::sim {
         void setTileLock(std::int32_t x, std::int32_t y, TileLock lock) noexcept;
         // Precondition: isValidTileBase(base) (asserts; release stores kTileBaseNone).
         void setTileBase(std::int32_t x, std::int32_t y, std::uint8_t base) noexcept;
-        // Precondition: only kTileOre* bits (asserts; release drops the others).
-        void setTileOre(std::int32_t x, std::int32_t y, std::uint8_t ore) noexcept;
+        // Precondition: only kMineSite* bits (asserts; release drops the others).
+        void setMineSite(std::int32_t x, std::int32_t y, std::uint8_t site) noexcept;
         // Precondition: isValidDeposit(deposit) (asserts; release stores kDepositNone).
         void setDeposit(std::int32_t x, std::int32_t y, std::uint8_t deposit) noexcept;
 
@@ -240,7 +241,7 @@ namespace kr::sim {
         [[nodiscard]] std::span<const std::uint8_t> overlays() const noexcept { return m_overlays; }
         [[nodiscard]] std::span<const std::uint8_t> locks() const noexcept { return m_locks; }
         [[nodiscard]] std::span<const std::uint8_t> tileBases() const noexcept { return m_tileBases; }
-        [[nodiscard]] std::span<const std::uint8_t> ores() const noexcept { return m_ores; }
+        [[nodiscard]] std::span<const std::uint8_t> mineSites() const noexcept { return m_mineSites; }
         [[nodiscard]] std::span<const std::uint8_t> deposits() const noexcept { return m_deposits; }
 
         [[nodiscard]] TerrainView view() const noexcept {
@@ -249,8 +250,8 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive. A load is rejected unless the edges are in 1..kMaxEdge, the arrays
-        // match them and every kind, overlay, lock, base override, ore and deposit byte is valid; a failed
-        // load leaves `self` unchanged.
+        // match them and every kind, overlay, lock, base override, mine-site and deposit byte is valid; a
+        // failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -267,7 +268,7 @@ namespace kr::sim {
         std::vector<std::uint8_t> m_overlays;  // per tile
         std::vector<std::uint8_t> m_locks;     // per tile
         std::vector<std::uint8_t> m_tileBases; // per tile
-        std::vector<std::uint8_t> m_ores;      // per tile: kTileOre* bits
+        std::vector<std::uint8_t> m_mineSites; // per tile: kMineSite* bits
         std::vector<std::uint8_t> m_deposits;  // per tile: kDepositNone or a deposit byte
     };
 
