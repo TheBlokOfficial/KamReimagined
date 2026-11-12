@@ -157,6 +157,16 @@ namespace kr::sim {
             return field == FieldAction::Chop ? kChopStillFrame : 0;
         }
 
+        // The frames of a field kind's work animation (Work, Work1 or Work2) facing `direction`.
+        [[nodiscard]] std::uint32_t workFrames(const data::UnitCombatTraits& traits,
+                                               data::UnitAction animation, Direction direction) noexcept {
+            const auto d = static_cast<std::size_t>(direction);
+            if (animation == data::UnitAction::Work1) {
+                return traits.work1Count[d];
+            }
+            return animation == data::UnitAction::Work2 ? traits.work2Count[d] : traits.workCount[d];
+        }
+
         // KaM Remake TileIsLocked: a person in a locked action (a woodcutter at work, a fighter) holds
         // `tile`; an animal never does (economy-trees §1.2).
         [[nodiscard]] bool lockedAt(const World& world, TilePos tile) noexcept {
@@ -624,14 +634,14 @@ namespace kr::sim {
             task.ticksLeft = 1;
             return;
         case FieldStep::Pause: {
-            // E4 §1 phase 4: workCycle plays of the Work loop in the facing's direction.
+            // E4 §1 phase 4: workCycle plays of the kind's work loop in the facing's direction.
             unit.direction = workFacing(task);
             const auto type = static_cast<std::size_t>(unit.type);
             const std::vector<data::UnitCombatTraits>& traits = m_unitDefinitions.combatTraits;
             const std::uint32_t frames =
-                type < traits.size() ? traits[type].workCount[static_cast<std::size_t>(unit.direction)] : 0U;
+                type < traits.size() ? workFrames(traits[type], work->workAnimation, unit.direction) : 0U;
             unit.action =
-                StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Work, .animate = true};
+                StayAction{.ticksLeft = 0, .locked = true, .anim = work->workAnimation, .animate = true};
             unit.animStep = 0;
             task.step = static_cast<std::uint8_t>(FieldStep::Work);
             task.ticksLeft = std::max<std::uint32_t>(work->workCycle * std::max(frames, 1U), 1);
@@ -639,7 +649,7 @@ namespace kr::sim {
         }
         case FieldStep::Work:
             // Holds one frame of the loop until the stand after the effect ends.
-            unit.action = StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Work};
+            unit.action = StayAction{.ticksLeft = 0, .locked = true, .anim = work->workAnimation};
             unit.animStep = workStillFrame(task.field);
             task.step = static_cast<std::uint8_t>(FieldStep::BeforeEffect);
             task.ticksLeft = std::max<std::uint32_t>(work->beforeEffect, 1);
