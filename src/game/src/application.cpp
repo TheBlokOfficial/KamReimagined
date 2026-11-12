@@ -687,7 +687,8 @@ namespace kr::game {
                     if (m_input.buildOpen() && m_input.hover()) {
                         const sim::TilePos tile{m_input.hover()->tileX, m_input.hover()->tileY};
                         marks = cursorOverlay(m_session.world(), m_input.localHand(), m_input.buildMode(),
-                                              m_input.buildHouse(), tile, m_input.dragErase());
+                                              m_input.buildHouse(), tile,
+                                              m_input.dragErase() || m_input.planQueued(tile));
                     }
                     m_session.draw(m_map, m_input.camera().terrainCamera(),
                                    m_options.terrainEditor ? m_input.hover() : std::nullopt,

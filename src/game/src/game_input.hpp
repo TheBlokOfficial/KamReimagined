@@ -15,6 +15,7 @@
 #include <kr/sim/terrain.hpp>
 #include <kr/ui/build_panel.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -120,6 +121,10 @@ namespace kr::game {
         [[nodiscard]] ui::BuildMode buildMode() const noexcept { return m_buildMode; }
         [[nodiscard]] std::uint8_t buildHouse() const noexcept { return m_buildHouse; }
         [[nodiscard]] bool dragErase() const noexcept { return m_dragErase; }
+        // A plan command for `tile` is queued and the sim has not run it yet: the tile counts as planned.
+        [[nodiscard]] bool planQueued(sim::TilePos tile) const noexcept {
+            return std::find(m_queuedPlans.begin(), m_queuedPlans.end(), tile) != m_queuedPlans.end();
+        }
         [[nodiscard]] GroupMarch& march() noexcept { return m_march; }
         [[nodiscard]] const GroupMarch& march() const noexcept { return m_march; }
 
@@ -188,6 +193,9 @@ namespace kr::game {
         bool m_dragRemoved = false;
         sim::TilePos m_pressTile;
         std::vector<sim::TilePos> m_dragSent;
+        // Tiles whose plan command was queued at world tick m_queuedTick and has not run yet.
+        std::vector<sim::TilePos> m_queuedPlans;
+        std::uint32_t m_queuedTick = 0;
         bool m_overOwnUnit = false;
         bool m_overOwnHouse = false;
         bool m_overEnemy = false;

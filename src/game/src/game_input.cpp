@@ -113,6 +113,9 @@ namespace kr::game {
     void GameInput::afterTicks(const GameSession& session, PanelUi* panel) {
         // The placed plan appears at the next tick; the house cursor stays until then. The switch runs right
         // after the ticks so the frame that first shows the plan already draws the road cursor and button.
+        if (!m_queuedPlans.empty() && session.world().tickCount() > m_queuedTick) {
+            m_queuedPlans.clear(); // the sim has applied or rejected them
+        }
         if (!m_buildOpen || !m_roadSwitchTick || session.world().tickCount() <= *m_roadSwitchTick) {
             return;
         }
@@ -271,6 +274,11 @@ namespace kr::game {
         }
         if (command) {
             session.enqueue(hand, *command);
+            // The sim applies it at the next tick; until then the cursor must not call the tile placeable.
+            if (m_queuedPlans.empty()) {
+                m_queuedTick = world.tickCount();
+            }
+            m_queuedPlans.push_back(tile);
             m_dragRemoved = m_dragRemoved || std::holds_alternative<sim::RemoveFieldPlan>(*command) ||
                             std::holds_alternative<sim::RemoveHousePlan>(*command);
         }
