@@ -321,8 +321,8 @@ namespace kr::game {
             return std::nullopt;
         }
 
-        // Puts the wares of the file's houses into the built ones; false from the world means the house
-        // does not take that ware.
+        // Puts the wares of the file's houses into the built ones: a store's stock, another house's input
+        // slot or else its output slot; false from the world means the house has no slot for that ware.
         std::optional<Failure> addHouseWares(const data::ScenarioFile& file, const std::string& source,
                                              const SimData& sim, sim::World& world,
                                              const std::vector<sim::EntityId<sim::House>>& houses) {
@@ -336,7 +336,8 @@ namespace kr::game {
                                     "unknown ware '" + ware.ware + "'");
                     }
                     const bool added = store ? world.addStoreWares(houses[i], *id, ware.count)
-                                             : world.addInputWares(houses[i], *id, ware.count);
+                                             : world.addInputWares(houses[i], *id, ware.count) ||
+                                                   world.addOutputWares(houses[i], *id, ware.count);
                     if (!added) {
                         return fail(source, indexed("houses", i, "wares") + "." + ware.ware,
                                     "house does not accept " + ware.ware);
