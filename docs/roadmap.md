@@ -17,23 +17,30 @@ zachowują wygląd z mapy. Kopalnie węgla, żelaza i złota też pracują: gór
 wybiera kafel najbogatszego etapu w prostokącie wokół wejścia, a na końcu obniża go o etap. Wyczerpany węgiel staje
 się ziemią, a żelazo i złoto zostają wyczerpaną górą. Pola mają już wiek i ściernisko zamiast etapu, a wygląd
 wynika z wieku. Pola rosną (zboże dojrzewa po 6001–6200 tickach, wino po 4601–4800), a pola z misji dostają losowy
-wiek w swoim etapie, więc dojrzewają w rozsypce. Następna sesja: dwa błędy właściciela (błysk przy dostawie na plac
-budowy, migotanie planu drogi przy przeciąganiu), potem rolnik #9; szczegóły w
-[notatce sesji 87](sessions/2026-11-11-economy-g3-impl-5.md).
+wiek w swoim etapie, więc dojrzewają w rozsypce. Rolnik pracuje: ścina dojrzałe zboże (pole staje się
+ścierniskiem) i sieje na pustych polach, najpierw w promieniu 5 kafli, a przy 5 zbożach w domu tylko sieje.
+
+Sesja 88 poprawiła też dwa błędy właściciela i jedną całą klasę podobnych. Tragarz oddaje towar na plac budowy
+w ticku dojścia, plan drogi, pola i winnicy pojawia się w klatce przeciągnięcia, a jednostka wchodząca do domu
+działa w tym samym ticku, w którym znika w drzwiach (jak w Remake). Przez to tragarz bierze i oddaje towar w domu
+tick wcześniej, a produkt robotnika trafia do domu tick po wejściu. Porównanie z Remake jest w
+`design/handoff-timing-recon/`. Następna sesja: winiarz #10; szczegóły w
+[notatce sesji 88](sessions/2026-11-12-economy-g3-impl-6.md).
 
 Do sprawdzenia w grze: domy z robotnikiem z misji (szkoła dopiero w G4) i towarami z magazynu, przyciski −/+
 zamówień (lewy ±1, prawy ±10, Shift ×100), blok „Cost:” pod zamówieniami, kamieniarz przy górze (wybór kamienia,
 animacje, obniżanie i znikanie góry), wygląd terenu wokół wyczerpanego kamienia (czy trawa obok już nie obraca się
-i czy grunt pasuje do ostatniego kawałka), górnicy w trzech kopalniach (wydobycie, wyczerpany węgiel jako ziemia)
-oraz to, że pola z misji wyglądają tak samo jak wcześniej.
+i czy grunt pasuje do ostatniego kawałka), górnicy w trzech kopalniach (wydobycie, wyczerpany węgiel jako ziemia),
+pola z misji (wygląd jak wcześniej, dojrzewanie w rozsypce), rolnik (żniwa, siew, animacje), dostawa na plac budowy
+(czy towar znika z rąk i pojawia się na placu naraz) i przeciąganie planu drogi (czy plan pojawia się od razu).
 
 Dojrzałe pole z misji dostaje wiek 255, więc da się je zebrać od razu. W Remake trzeba poczekać do 20 s
-(odstępstwo #36). 8c to wdraża.
+(odstępstwo #36).
 
 Przed każdym plasterkiem `sim` idzie tani plasterek mapujący. Skutek kopnięcia dla terenu siedzi w jednej funkcji
 (`digStone`), żeby później dołożyć „grunt pod kamieniem” z nowego formatu map
-([kierunki produktu](design/product-directions.md)). Przed #11 trzeba jednego pytania do researchera o kroki rybaka
-w domu i jego powrót po nieudanym połowie. Nowe panele składa się z `kr/ui/panel_kit.hpp`, a nową pracę na klatkę
+([kierunki produktu](design/product-directions.md)). Rybak (#11) ma już research i ustalenia w notatce projektowej:
+trzy animacje pracy po kolei, więc jeden wpis `workAnimation` na rodzaj nie wystarczy. Nowe panele składa się z `kr/ui/panel_kit.hpp`, a nową pracę na klatkę
 dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
 
 | # | Cel | Pliki / obszar | Szac. linii | |
@@ -48,8 +55,8 @@ dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
 | 8a | Wiek pól i ściernisko w rejestrze, wygląd z progów w `map_objects.json`, zapis 46 | `sim` rejestr pól, `data` | 200 | ✓ |
 | 8b | Koło wzrostu pól (200 kubełków, przed jednostkami), scenariusz zboża 6001–6200 i wina 4601–4800 ticków | `sim` nowy `field_growth.cpp`, `world` | 150 | ✓ |
 | 8c | Losowy wiek pól z misji (`missionDraw`, `RngKey`) | `sim` world, `data` | 60 | ✓ |
-| 8d | `cropField` z rejestru zamiast wyglądu kafli, kontrola przy wczytaniu (F6) | `game` `mission_terrain.cpp` | 80 | · |
-| 9 | Rolnik: żniwa i siew, listy bliska i daleka, zmiana celu na siew | `sim` praca w terenie, `work_plans.json` | 220 | · |
+| 8d | `cropField` z rejestru zamiast wyglądu kafli, kontrola przy wczytaniu (F6) | `game` `mission_terrain.cpp` | 80 | ✓ |
+| 9 | Rolnik: żniwa i siew, listy bliska i daleka, zmiana celu na siew | `sim` praca w terenie, `work_plans.json` | 220 | ✓ |
 | 10 | Winiarz | `sim` praca w terenie, `work_plans.json` | 120 | · |
 | 11 | Rybak: cel z kierunkiem, połów z ławicy w akwenie | `sim` praca w terenie, zwierzęta | 220 | · |
 | 12 | Chlewnia i stajnia: wiek zwierząt, karmienie, wypuszczanie | `sim` cykl pracy i dom, `work_plans.json` | 180 | · |

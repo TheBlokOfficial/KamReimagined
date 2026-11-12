@@ -113,6 +113,14 @@ inputs and outputs) are skipped: the sim has no entry point for them (`World::ad
 6 columns of 11 warfare wares plus recruits, 28×38 flat buttons; the owner does not want it yet). Field work never
 resets `animStep` between its animated phases, so Work1 and Work2 start on the previous frame.
 
+**Hand-over timing leftovers (session 88).** After handing a ware to a builder Remake holds the serf 5 ticks
+(`KM_UnitTaskDelivery.pas:525`, M5 in [ware-transfers.md](design/handoff-timing-recon/ware-transfers.md)); ours frees
+him at once, and holding him needs a locked stay that also blocks `assignCarrier`. Scenarios cannot yet check what a
+unit carries or a construction site's ware count (sites from plans have no `id`), so hand-over ticks are pinned only
+indirectly. No scenario covers the farmer's cut→sow retarget: the second farmer abandons his walk while the first one
+works the tile, so it needs a way to hold a unit inside or set a field's age at a chosen tick. `woodcutter_shared_tree`
+never reaches the lost-target path (C5) its description claims and only checks one trunk in total.
+
 ## Infrastructure and cleanup
 
 - Scenarios #11 and #13–#20 from the [scenario list](design/scenario-tests.md#lista-scenariuszy); #1–#10 and #12
