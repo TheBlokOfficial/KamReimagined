@@ -91,8 +91,8 @@ One generalised target kind set replaces the hard-coded chop and plant pair (CM 
 | W2 | Candidates | Stone: walkable P with a stone stage on the tile above, P not in the top row (DP §1). Fish: pairs (walkable P, direction d) with the 8-neighbour in d being water whose Fish component holds a shoal with `fishCount > 0`, so a tile with 3 such neighbours weighs 3; only neighbours in a body with fish count (inferred reading of DP §1). Corn: registry corn tiles with no overlay; age 0 is a sow target, age 255 a cut target, both in one pool; when the farm's corn output is ≥ 5 only sow targets (FL §2). Wine: wine tiles at age 255 (FL §2). All kinds exclude a tile another unit stands on in a work step (Remake: a unit whose action is locked), and the avoid tile of a retarget (W5) | Observable |
 | W3 | Order and choice | The candidate list is in our own order (tile index, then direction for fish), built from the flood fill. Choice is one draw from a stateless `RngKey` (domain work, subject unit, nonce tick, salt purpose; ADR-0015 §6), not a shared stream. Farm and vineyard: a near list (`dx² + dy² ≤ 25` from the tile below the entrance, Remake `Sqr(range div 2)`) is drawn from first, the far list only when near is empty (FL §2). Others: uniform | Observable (distribution), Internal (draw) |
 | W4 | Stand and facing | Stone: stand on P, face north. Fish: stand on P, face d; the catch tile is one step in d. Corn: stand on the field tile, no turn (the walk-in direction, or the first direction N..NW with more than 1 frame when it has none). Wine: stand on the field tile, face north (DP §1, FL §2) | Observable |
-| W5 | Retarget | While walking, the walk is abandoned when the target tile is taken or the resource is gone; on arrival the target is re-checked (resource present, tile free, worker on it). On failure a new search runs from the house with the old target excluded and the worker walks straight on; none found: home without a ware. Corn: a cut target found at age 0 on arrival becomes a sow and walks back with `WalkTool`, not the `Walk` of a planned sow (FL §3, DP §1, WT §3) | Observable |
-| W6 | Effect moment | At the end of the work swing, once: stone dig (D3), fish catch (S2), sow, cut corn, cut grapes (F4). A failed effect (stone gone, no fish, crop not ripe) gives no ware; the trip still completes | Observable |
+| W5 | Retarget | While walking, the walk is abandoned when the target tile is taken or the resource is gone; on arrival the target is re-checked (resource present, tile free, worker on it). On failure a new search runs from the house with the old target excluded and the worker walks straight on; none found: home without a ware. For fish the retarget applies only at the arrival check; a failed catch at the effect walks home with no retarget (W6). Corn: a cut target found at age 0 on arrival becomes a sow and walks back with `WalkTool`, not the `Walk` of a planned sow (FL §3, DP §1, WT §3) | Observable |
+| W6 | Effect moment | At the end of the work swing, once: stone dig (D3), fish catch (S2), sow, cut corn, cut grapes (F4). A failed effect (stone gone, no fish, crop not ripe) gives no ware; the trip still completes. A failed fish catch plays the full work and shows a Work2 still frame at the effect, walks back with `Walk` (empty), enters the house, runs no step and spends the cycle (rest follows) | Observable |
 | W7 | Yield | `resProduction` of the house per successful trip (fisher 1 through the existing override); added after the in-house steps; a sow trip yields nothing (FL §3) | Observable |
 | W8 | Output gate | Quarry, fisher and vineyard do not search while their output is ≥ 5; the farm switches to sow-only (W2) (WT §2) | Observable |
 | W9 | Task state | `WorkTask` keeps one `target`/`stand` pair; it gains the kind (appended `FieldAction` values) and the fish direction. Append-only enums, save bounds updated | Internal |
@@ -103,12 +103,12 @@ the facing direction, at least 1):
 | Kind | Out walk | Work | Back walk (with ware) | Cycles | In-house steps | Source |
 |---|---|---|---|---|---|---|
 | Stone | Walk | Work | WalkTool | 8 | w1, w2 ×9, w5 | DP §2 |
-| Fish | Walk | Work1 throw 13 ticks, Work2, Work pull 15 ticks | WalkTool | 10 (Work2) | TODO (Open 4) | DP §2 |
+| Fish | Walk | Work1 throw 13 ticks, Work2 loop 10·n ticks (n the Work2 frame count in the facing direction), Work pull 15 ticks | WalkTool | 10 (Work2) | none; after-work delay 0; rest 50 ticks after the trip | DP §2; [fisher trip](../research/kam-remake/fisher-trip.md) |
 | Corn cut | WalkTool | Work | WalkBooty | 6 | none | FL §2-3 |
 | Corn sow | Walk | Work1 | Walk | 10 | none (no product) | FL §2-3 |
 | Wine | WalkTool2 | Work2 | WalkBooty2 | 5 | w1, w2 ×11, w5 | FL §2-3 |
 
-After-work delay is 0 for stone, corn and wine (FL §3, DP §2); the fisher's and the back walk after a failed catch are Open 4. The in-house steps use the C2 timing.
+After-work delay is 0 for stone, corn, wine and fish (FL §3, DP §2, fisher trip). The in-house steps of the other kinds use the C2 timing.
 
 ## 5. Stone and ore
 
@@ -126,7 +126,7 @@ After-work delay is 0 for stone, corn and wine (FL §3, DP §2); the fisher's an
 | # | Element | Design | Type |
 |---|---|---|---|
 | S1 | Water body | The Fish passability component of the catch tile (one step in d); the component exists (`walk_connect.cpp:130-136`) and a lone water tile has `kNoArea`, as in Remake (GP §2) | Internal |
-| S2 | Catch | Reduce `fishCount` of the shoal with the highest count in that water body by 1 (tie: lower unit-pool slot); at 0 the shoal is removed. No shoal with fish: no ware (GP §2, DP §2) | Observable |
+| S2 | Catch | Reduce `fishCount` of the shoal with the highest count in that water body by 1 (tie: lower unit-pool slot); at 0 the shoal is removed. No shoal with fish: no ware (GP §2, DP §2). The arrival check and the walk abandon (W5) count any shoal with `fishCount > 0` in the water body; only the effect takes the highest-count shoal | Observable |
 | S3 | Look | The shoal's drawn fill level follows `fishCount` as today (CM §2) | Observable |
 
 ## 7. Fields
@@ -203,7 +203,7 @@ tile, deposit at a tile, shoal `fishCount`.
 1. **Mission field ages** (F5). Confirmed in session 86: Remake randomises on the mission path, within half the stage gap. Open: a ripe mission field (corn 5, wine 3) imports as 255 (ripe look, harvestable at once, up to 200 ticks earlier than Remake) or as 31/24 (Remake's timing, but our age-derived look shows the previous stage until the first growth visit). Decided by the owner in session 86: 255, deviation #36.
 2. **Exhaustion ring look** (D3). A tile with a deposit takes flags and look from the deposit, and the ring around an exhausted stone tile blends by our vertex-kind blending instead of Remake's transition tiles. The owner compares side by side in game; a `deviations.md` entry is proposed only if it looks different.
 3. **Armor slot order.** Armor workshop wooden shield first and armor smithy iron armor first come from `houses.json`; confirm against `houses.dat` (WH Open).
-4. **Fisher details.** In-house steps, after-work delay and the walk back after a failed catch are not in the research: one researcher question before the fisher slice.
+4. **Fisher details.** Answered by the fisher trip research (§4 Fish row, W5, W6): no in-house steps, after-work delay 0, rest 50 ticks; a failed catch walks back with `Walk`.
 5. **Relabel cost.** Check whether `PassabilityCache::update` relabels the whole map (`walk_connect.cpp:102-114`). A stone exhaustion changes passability, so a full 1024²×5 relabel per dig would need measuring.
 6. **`SowCorn` on a road** (F4) is inferred from Remake's code, not seen in play; the fix is Internal only if the path is reachable.
 7. **Remake vs original feeding order** (B2): Remake feeds after the animation as an anti-abuse change; unknown for the original (FH Open). Remake's order is kept.
