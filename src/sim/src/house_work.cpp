@@ -770,20 +770,19 @@ namespace kr::sim {
             if (!unit.insideHouse) {
                 return;
             }
-            // E4 §1 phase 9: the house works for the 2 ticks before the trunk goes out (E4 §2).
+            // E4 §1 phase 9, in the tick the worker hides (finishEntry): the house works. W7: a house with
+            // in-house steps starts them now and makes its product at their end, on the Work phase's path; a
+            // lost cycle skips them. Otherwise the product goes out in the next tick (phase 35).
             house.workState = HouseWorkState::Work;
-            task.step = static_cast<std::uint8_t>(FieldStep::Store);
-            task.ticksLeft = 2;
-            return;
-        case FieldStep::Store:
-            // W7: a house with in-house steps makes its product at their end, on the Work phase's path; a
-            // lost cycle skips them.
             if (task.carryingProduct() && !economy.houseSteps.empty()) {
-                house.workState = HouseWorkState::Work;
                 house.workAnimStart = m_tick - 1;
                 task = WorkTask{.phase = WorkPhase::Work, .step = 0, .ticksLeft = stepWait(economy, 0)};
                 return;
             }
+            task.step = static_cast<std::uint8_t>(FieldStep::Store);
+            task.ticksLeft = 1;
+            return;
+        case FieldStep::Store:
             if (task.carryingProduct() && work->product) {
                 const std::size_t slot = slotOf(economy.outputs, *work->product);
                 if (slot != data::kHouseWareSlots) {

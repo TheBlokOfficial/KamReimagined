@@ -876,7 +876,7 @@ namespace kr::sim {
 
         void completeStep(Unit& unit) noexcept;
         // After the step advance: an entry step (enterHouse) that has just ended takes the unit inside.
-        void finishEntry(Unit& unit) noexcept;
+        bool finishEntry(Unit& unit) noexcept;
         // False when the walk is over: the route is done or its next step cannot be taken at all. `combat`
         // is the update's Combat stream, for the interactions.
         [[nodiscard]] bool updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk,

@@ -237,12 +237,12 @@ namespace kr::sim {
                 return;
             }
             // The carrier is free inside the target (L16) and takes an order out of it on the spot, before
-            // the next pass (L17); the inside-the-source branch above picks the piece up in this tick.
+            // the next pass (L17); the inside-the-source branch above picks the piece up in this tick, and
+            // with no order the free carrier starts out in this tick too (KaM Remake phase 8).
             const EntityId<House> here = delivery.target;
             static_cast<void>(closeDelivery(recordId));
-            if (takeOrderFrom(id, here)) {
-                updateDeliver(id, unit);
-            }
+            static_cast<void>(takeOrderFrom(id, here));
+            updateDeliver(id, unit);
             return;
         }
     }

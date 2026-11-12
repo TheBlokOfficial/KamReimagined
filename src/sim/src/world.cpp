@@ -1155,23 +1155,25 @@ namespace kr::sim {
 
     // Q1 rows 4, 6, 9: in the tick the step reaches the entrance, so that tick's snapshot no longer draws
     // the unit. A house lost during the step (destroyHouse clears insideOf) leaves the unit on the tile it
-    // lands on; so does an entry step that ends otherwise, which drops insideOf.
-    void World::finishEntry(Unit& unit) noexcept {
+    // lands on; so does an entry step that ends otherwise, which drops insideOf. True when it took the unit
+    // in.
+    bool World::finishEntry(Unit& unit) noexcept {
         if (unit.insideOf.empty() || unit.insideHouse || (unit.isStepping() && unit.step != unit.stepTotal)) {
-            return;
+            return false;
         }
         const House* house = m_houses.get(unit.insideOf);
         if (house == nullptr || unit.stepTotal == 0 || unit.step != unit.stepTotal || isDeadOrDying(unit) ||
             unit.next !=
                 TilePos{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(), .y = house->y}) {
             unit.insideOf = {};
-            return;
+            return false;
         }
         completeStep(unit);
         m_occupancy.clear(unit.tile);
         unit.insideHouse = true;
         unit.action = StayAction{};
         stand(unit);
+        return true;
     }
 
     bool World::leaveHouse(EntityId<Unit> id) {
