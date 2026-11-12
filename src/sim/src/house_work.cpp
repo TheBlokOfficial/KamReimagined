@@ -131,18 +131,38 @@ namespace kr::sim {
             return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
         }
 
+        // The frames of a field kind's work animation (Work, Work1 or Work2) facing `direction`.
+        [[nodiscard]] std::uint32_t workFrames(const data::UnitCombatTraits& traits,
+                                               data::UnitAction animation, Direction direction) noexcept {
+            const auto d = static_cast<std::size_t>(direction);
+            if (animation == data::UnitAction::Work1) {
+                return traits.work1Count[d];
+            }
+            return animation == data::UnitAction::Work2 ? traits.work2Count[d] : traits.workCount[d];
+        }
+
         // C3: the woodcutter faces the tree's vertex from its cutting point; C4: a planter faces N; W4: a
-        // stonemason faces the stone, N.
-        [[nodiscard]] Direction workFacing(const WorkTask& task) noexcept {
+        // stonemason faces the stone, N, and a farmer keeps the direction it walked in, or takes the first
+        // from N whose work animation (`traits`' `animation`) has more than one frame when that one has none.
+        [[nodiscard]] Direction workFacing(const WorkTask& task, Direction current,
+                                           const data::UnitCombatTraits* traits,
+                                           data::UnitAction animation) noexcept {
             switch (task.field) {
             case FieldAction::Plant:
             case FieldAction::Stone:
                 return Direction::N;
+            case FieldAction::CornCut:
+            case FieldAction::CornSow:
+                for (std::uint8_t d = 0;
+                     traits != nullptr && workFrames(*traits, animation, current) <= 1 && d < 8; ++d) {
+                    if (workFrames(*traits, animation, static_cast<Direction>(d)) > 1) {
+                        return static_cast<Direction>(d);
+                    }
+                }
+                return current;
             case FieldAction::None:
             case FieldAction::Chop:
             case FieldAction::Fish:
-            case FieldAction::CornCut:
-            case FieldAction::CornSow:
             case FieldAction::Wine:
                 break;
             }
@@ -157,16 +177,6 @@ namespace kr::sim {
             return field == FieldAction::Chop ? kChopStillFrame : 0;
         }
 
-        // The frames of a field kind's work animation (Work, Work1 or Work2) facing `direction`.
-        [[nodiscard]] std::uint32_t workFrames(const data::UnitCombatTraits& traits,
-                                               data::UnitAction animation, Direction direction) noexcept {
-            const auto d = static_cast<std::size_t>(direction);
-            if (animation == data::UnitAction::Work1) {
-                return traits.work1Count[d];
-            }
-            return animation == data::UnitAction::Work2 ? traits.work2Count[d] : traits.workCount[d];
-        }
-
         // KaM Remake TileIsLocked: a person in a locked action (a woodcutter at work, a fighter) holds
         // `tile`; an animal never does (economy-trees §1.2).
         [[nodiscard]] bool lockedAt(const World& world, TilePos tile) noexcept {
@@ -178,6 +188,19 @@ namespace kr::sim {
         [[nodiscard]] bool holdsStone(const Terrain& terrain, TilePos tile) noexcept {
             const std::optional<data::Deposit> deposit = decodeDeposit(terrain.depositAt(tile.x, tile.y));
             return deposit && deposit->resource == data::DepositResource::Stone && !deposit->exhausted;
+        }
+
+        // F1: a ripe field's age.
+        constexpr std::uint8_t kRipeAge = 255;
+
+        // W2: the age of the corn field on `tile` with no overlay on its ground; none for another tile.
+        [[nodiscard]] std::optional<std::uint8_t> cornAge(const World& world, TilePos tile) noexcept {
+            const std::optional<FieldEntry> field = world.fieldAt(tile);
+            if (!field || field->kind != FieldKind::Corn ||
+                world.terrain().overlayAt(tile.x, tile.y) != TileOverlay::None) {
+                return std::nullopt;
+            }
+            return field->age;
         }
 
     }
@@ -238,10 +261,15 @@ namespace kr::sim {
                    m_passability.passable(task.stand.x, task.stand.y, Passability::Walk) &&
                    m_passability.walkConnectAt(task.stand.x, task.stand.y, Passability::Walk) == area &&
                    !lockedAt(*this, task.stand);
+        case FieldAction::CornCut:
+        case FieldAction::CornSow: {
+            // W5: a cut also holds on a field cut meanwhile, which it sows on arrival.
+            const std::optional<std::uint8_t> age = cornAge(*this, task.target);
+            return age && (*age == 0 || (*age == kRipeAge && task.field == FieldAction::CornCut)) &&
+                   !lockedAt(*this, task.target);
+        }
         case FieldAction::None:
         case FieldAction::Fish:
-        case FieldAction::CornCut:
-        case FieldAction::CornSow:
         case FieldAction::Wine:
             break;
         }
@@ -259,9 +287,10 @@ namespace kr::sim {
             return planWoodcutterWork(id, house, economy, lost);
         case data::FieldWorkKind::Stone:
             return planStoneWork(id, house, economy, lost);
-        case data::FieldWorkKind::Fish:
         case data::FieldWorkKind::CornCut:
         case data::FieldWorkKind::CornSow:
+            return planFarmWork(id, house, economy, lost);
+        case data::FieldWorkKind::Fish:
         case data::FieldWorkKind::Wine:
             break;
         }
@@ -283,13 +312,64 @@ namespace kr::sim {
                 static_cast<void>(plantTree(task.target, task.sapling));
             }
             return;
+        case FieldAction::CornCut:
+            // F4: only a ripe field gives corn, leaving stubble without a crop object.
+            task.lostCycle =
+                cornAge(*this, task.target) != kRipeAge || !placeField(task.target, FieldKind::Corn, 0, true);
+            return;
+        case FieldAction::CornSow:
+            // F4: a field still cut is sown and grows again; otherwise the cycle is lost, which a sow
+            // never shows.
+            if (cornAge(*this, task.target) == 0) {
+                static_cast<void>(placeField(task.target, FieldKind::Corn, 1, false));
+            }
+            return;
         case FieldAction::None:
         case FieldAction::Fish:
-        case FieldAction::CornCut:
-        case FieldAction::CornSow:
         case FieldAction::Wine:
             return;
         }
+    }
+
+    // W1-W3, W7 over the walk area in its row-major order (tile-index order).
+    WorkTask World::planFarmWork(EntityId<Unit> id, const House& house, const data::HouseEconomy& economy,
+                                 const WorkTask* lost) {
+        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        // W2: a full corn output leaves only fields to sow.
+        const data::FieldWork* cut = fieldWorkOf(economy, FieldAction::CornCut);
+        const std::size_t slot =
+            cut != nullptr && cut->product ? slotOf(economy.outputs, *cut->product) : data::kHouseWareSlots;
+        const bool canCut = slot != data::kHouseWareSlots && house.wareOut[slot] < kMaxWareOut;
+        std::vector<TilePos> near;
+        std::vector<TilePos> far;
+        for (const TilePos tile :
+             walkAreaWithin(m_passability, door, std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
+            const std::optional<std::uint8_t> age = cornAge(*this, tile);
+            if (!age || (*age != 0 && (*age != kRipeAge || !canCut)) || lockedAt(*this, tile) ||
+                (lost != nullptr && tile == lost->target)) {
+                continue;
+            }
+            const std::int32_t dx = tile.x - door.x;
+            const std::int32_t dy = tile.y - door.y;
+            (dx * dx + dy * dy <= 25 ? near : far).push_back(tile);
+        }
+        // W3: the near fields first, the far ones only without any.
+        const std::vector<TilePos>& list = near.empty() ? far : near;
+        if (list.empty()) {
+            return {};
+        }
+        core::RandomStream random(core::RngKey{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                               .salt = static_cast<std::uint16_t>(WorkSalt::PlanTarget),
+                                               .subject = id.slot,
+                                               .nonce = m_tick});
+        const TilePos tile =
+            list[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(list.size())))];
+        // W2: the field's age decides the kind; W4: the farmer stands on it.
+        return {.phase = WorkPhase::Field,
+                .field = fieldAt(tile)->age == 0 ? FieldAction::CornSow : FieldAction::CornCut,
+                .target = tile,
+                .stand = tile};
     }
 
     // W1-W3 over the walk area in its row-major order.
@@ -622,6 +702,11 @@ namespace kr::sim {
                 replan();
                 return;
             }
+            // W5: a field cut meanwhile is sown instead; Pause takes the sow's work.
+            if (task.field == FieldAction::CornCut && cornAge(*this, task.target) == 0) {
+                task.field = FieldAction::CornSow;
+                task.retarget = true;
+            }
             // Check and Pause stand in the walk's frame 0, the tool in hand (economy-woodcutter-render.md
             // Q1).
             unit.action = StayAction{.ticksLeft = 0, .locked = true};
@@ -635,11 +720,12 @@ namespace kr::sim {
             return;
         case FieldStep::Pause: {
             // E4 §1 phase 4: workCycle plays of the kind's work loop in the facing's direction.
-            unit.direction = workFacing(task);
             const auto type = static_cast<std::size_t>(unit.type);
             const std::vector<data::UnitCombatTraits>& traits = m_unitDefinitions.combatTraits;
+            const data::UnitCombatTraits* trait = type < traits.size() ? &traits[type] : nullptr;
+            unit.direction = workFacing(task, unit.direction, trait, work->workAnimation);
             const std::uint32_t frames =
-                type < traits.size() ? workFrames(traits[type], work->workAnimation, unit.direction) : 0U;
+                trait != nullptr ? workFrames(*trait, work->workAnimation, unit.direction) : 0U;
             unit.action =
                 StayAction{.ticksLeft = 0, .locked = true, .anim = work->workAnimation, .animate = true};
             unit.animStep = 0;
