@@ -127,7 +127,10 @@ Project documents may link to this contract by its path; nothing else outside `.
 **Remake research.** Tag every finding **Observable** (visible to the player) or **Internal** (how Remake does it:
 context for design review, not a spec). Extract behaviour (rules, state machines, formulas, numbers, timings, UI and
 binary layouts), never Pascal class structure. Cite `path:line`; mark findings touched by a changelog entry after
-r16397 and describe the r16397 behaviour where possible. Dense markdown, tables over prose.
+r16397 and describe the r16397 behaviour where possible. Dense markdown, tables over prose. Every hand-over of state visible on two things (a ware leaving hands and
+appearing in a house or on a site, a tile changing while a carried ware appears, a builder using site wares) gets its
+tick sequence relative to the effect tick, so the design note pins it and the implementation adds no stand tick
+(user, session 88: a serf stood a tick at a site's door holding the ware).
 
 **Technology research.** Judge fit for a sprite-based 2D isometric RTS (thousands of sprites, tiled terrain,
 deterministic lockstep, original-looking UI), CMake and CLion integration, Windows, API quality, maintenance, licence
