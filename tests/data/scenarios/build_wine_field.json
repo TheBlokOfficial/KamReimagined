@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A wine field planned at tile (9,11), wood from the store. Ticks are ours (ADR-0017), spec F4 offsets from arrival at 33 are exact: Dig1 at +48 = 81, Dig2 at +72 = 105, overlay reset at +96 = 129. The wood is picked at 65 and handed over at 136 (serf retry), 7 ticks into the 30-tick init-wine phase, which F9 ends at once, so the 88-tick work phase runs 136 to 224: field Wine stage 0 (object 54), plan closed and lock released at 224 = arrival + 191 (the spec minimum of 219 assumes the full 30-tick phase).",
+  "description": "A wine field planned at tile (9,11), wood from the store. Ticks are ours (ADR-0017), spec F4 offsets from arrival at 33 are exact: Dig1 at +48 = 81, Dig2 at +72 = 105, overlay reset at +96 = 129. The wood is picked at 64, in the tick the serf enters the store, and handed over at 135 (serf retry), 6 ticks into the 30-tick init-wine phase, which F9 ends at once, so the 88-tick work phase runs 135 to 223: field Wine stage 0 (object 54), plan closed and lock released at 223 = arrival + 190 (the spec minimum of 219 assumes the full 30-tick phase).",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -39,18 +39,18 @@
   "expect": [
     { "during": [0, 32], "tile": [9, 11], "lock": "none" },
     { "during": [1, 32], "tile": [9, 11], "plan": "wine" },
-    { "during": [33, 223], "tile": [9, 11], "lock": "fieldWork" },
+    { "during": [33, 222], "tile": [9, 11], "lock": "fieldWork" },
     { "during": [33, 300], "tile": [9, 11], "plan": "none" },
-    { "during": [0, 223], "tile": [9, 11], "field": "none" },
-    { "during": [0, 223], "tile": [9, 11], "object": 255 },
+    { "during": [0, 222], "tile": [9, 11], "field": "none" },
+    { "during": [0, 222], "tile": [9, 11], "object": 255 },
     { "during": [0, 80], "tile": [9, 11], "overlay": "none" },
     { "during": [81, 104], "tile": [9, 11], "overlay": "dig1" },
     { "during": [105, 128], "tile": [9, 11], "overlay": "dig2" },
     { "during": [129, 300], "tile": [9, 11], "overlay": "none" },
-    { "during": [224, 300], "tile": [9, 11], "field": "wine" },
-    { "during": [224, 224], "tile": [9, 11], "fieldStage": 0 },
-    { "during": [224, 300], "tile": [9, 11], "object": 54 },
-    { "during": [224, 300], "tile": [9, 11], "lock": "none" },
-    { "at": 65, "house": "store", "outputMax": { "timber": 4 } }
+    { "during": [223, 300], "tile": [9, 11], "field": "wine" },
+    { "during": [223, 223], "tile": [9, 11], "fieldStage": 0 },
+    { "during": [223, 300], "tile": [9, 11], "object": 54 },
+    { "during": [223, 300], "tile": [9, 11], "lock": "none" },
+    { "at": 64, "house": "store", "outputMax": { "timber": 4 } }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A road built from the plan of build_road_plan, tile (9,11). Spec F1 offsets are exact (arrival + 11 Dig1, + 22 Dig2) and so are dig3 to dig4 and dig4 to road (11 each). Ticks are ours (ADR-0017): the builder arrives and locks the tile at 33, the serf takes the stone at 65 and reaches the builder at 131, after the 30-tick wait loop of phase 4 has begun, so work resumes at 136 (serf retry 5 ticks later), Dig3 at 147, Dig4 at 158, Road and lock release at 169. The overlay and the lock change in the same tick, at the start of spec phase 8.",
+  "description": "A road built from the plan of build_road_plan, tile (9,11). Spec F1 offsets are exact (arrival + 11 Dig1, + 22 Dig2) and so are dig3 to dig4 and dig4 to road (11 each). Ticks are ours (ADR-0017): the builder arrives and locks the tile at 33, the serf takes the stone at 64, in the tick he enters the store, and reaches the builder at 130, after the 30-tick wait loop of phase 4 has begun, so work resumes at 135 (serf retry 5 ticks later), Dig3 at 146, Dig4 at 157, Road and lock release at 168. The overlay and the lock change in the same tick, at the start of spec phase 8.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -40,16 +40,16 @@
     { "during": [0, 32], "tile": [9, 11], "lock": "none" },
     { "during": [0, 32], "tile": [9, 11], "overlay": "none" },
     { "during": [1, 32], "tile": [9, 11], "plan": "road" },
-    { "during": [33, 168], "tile": [9, 11], "lock": "roadWork" },
+    { "during": [33, 167], "tile": [9, 11], "lock": "roadWork" },
     { "during": [33, 200], "tile": [9, 11], "plan": "none" },
     { "during": [0, 43], "tile": [9, 11], "overlay": "none" },
     { "during": [44, 54], "tile": [9, 11], "overlay": "dig1" },
-    { "during": [55, 146], "tile": [9, 11], "overlay": "dig2" },
-    { "during": [147, 157], "tile": [9, 11], "overlay": "dig3" },
-    { "during": [158, 168], "tile": [9, 11], "overlay": "dig4" },
-    { "during": [169, 200], "tile": [9, 11], "overlay": "road" },
-    { "during": [169, 200], "tile": [9, 11], "lock": "none" },
+    { "during": [55, 145], "tile": [9, 11], "overlay": "dig2" },
+    { "during": [146, 156], "tile": [9, 11], "overlay": "dig3" },
+    { "during": [157, 167], "tile": [9, 11], "overlay": "dig4" },
+    { "during": [168, 200], "tile": [9, 11], "overlay": "road" },
+    { "during": [168, 200], "tile": [9, 11], "lock": "none" },
     { "during": [0, 200], "tile": [9, 11], "field": "none" },
-    { "at": 65, "house": "store", "outputMax": { "stone": 4 } }
+    { "at": 64, "house": "store", "outputMax": { "stone": 4 } }
   ]
 }

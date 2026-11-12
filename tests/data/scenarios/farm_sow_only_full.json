@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A farm whose corn output is full (5) leaves its ripe field and only sows (economy-g3-production.md W2): the age-0 field is sown, the ripe one stays at 255 and the output stays 5 for several later searches. Ticks are ours (ADR-0017): measured the sow at 180, pinned exactly.",
+  "description": "A farm whose corn output is full (5) leaves its ripe field and only sows (economy-g3-production.md W2): the age-0 field is sown, the ripe one stays at 255 and the output stays 5 for several later searches. Ticks are ours (ADR-0017): measured the sow at 179, pinned exactly.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -36,8 +36,8 @@
   "houses": [ { "id": "farm", "type": "farm", "owner": 0, "at": [10, 10], "wares": { "corn": 5 } } ],
   "units": [ { "id": "farmer", "type": "farmer", "owner": 0, "at": [10, 12] } ],
   "expect": [
-    { "during": [0, 179], "tile": [8, 14], "fieldAge": 0 },
-    { "at": 180, "tile": [8, 14], "fieldAge": 1 },
+    { "during": [0, 178], "tile": [8, 14], "fieldAge": 0 },
+    { "at": 179, "tile": [8, 14], "fieldAge": 1 },
     { "during": [0, 1500], "tile": [12, 14], "fieldAge": 255 },
     { "during": [0, 1500], "house": "farm", "outputMax": { "corn": 5 } }
   ]

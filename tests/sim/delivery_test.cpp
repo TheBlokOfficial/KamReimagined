@@ -450,11 +450,14 @@ TEST_CASE("A free serf steps out into Stay(60) loops, and an order during a stay
         return std::get_if<kr::sim::StayAction>(&world.units().get(serf)->action);
     };
 
+    // The free serf hides and starts out in the same tick (KaM Remake), so his step in ending on the
+    // entrance is what shows he got inside.
+    const TilePos millEntrance{.x = 5, .y = 6};
     bool wasInside = false;
     for (std::uint32_t tick = 0; tick < 100 && (!wasInside || stay() == nullptr || stay()->ticksLeft == 0);
          ++tick) {
         world.tick();
-        wasInside = wasInside || world.units().get(serf)->insideHouse;
+        wasInside = wasInside || world.units().get(serf)->tile == millEntrance;
     }
     REQUIRE(wasInside);
     REQUIRE(stay() != nullptr);

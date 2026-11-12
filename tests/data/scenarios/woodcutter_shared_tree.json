@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "Two woodcutters with one grown tree in range of both: only one trunk comes of it, the other woodcutter loses its target and goes home empty-handed (economy-g1-production.md C5, T2). Ticks are ours (ADR-0017): measured the west trunk home between 391 and 420, deadline +20 %; by 2000 saplings stand around and no second trunk exists.",
+  "description": "Two woodcutters with one grown tree in range of both: only one trunk comes of it, the other woodcutter loses its target and goes home empty-handed (economy-g1-production.md C5, T2). Ticks are ours (ADR-0017): measured the east trunk home at 643 (both woodcutters plant first, the east one then fells the tree), deadline +20 %; by 2000 saplings stand around and no second trunk exists.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -38,8 +38,8 @@
     { "id": "cutterEast", "type": "woodcutter", "owner": 0, "at": [15, 14] }
   ],
   "expect": [
-    { "by": 500, "house": "west", "outputMin": { "trunk": 1 } },
-    { "at": 2000, "house": "west", "outputMax": { "trunk": 1 } },
-    { "at": 2000, "house": "east", "outputMax": { "trunk": 0 } }
+    { "by": 770, "house": "east", "outputMin": { "trunk": 1 } },
+    { "at": 2000, "house": "east", "outputMax": { "trunk": 1 } },
+    { "at": 2000, "house": "west", "outputMax": { "trunk": 0 } }
   ]
 }
