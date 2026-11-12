@@ -2,6 +2,7 @@
 
 #include <kr/data/house_footprint.hpp>
 
+#include <algorithm>
 #include <array>
 
 namespace kr::game {
@@ -120,20 +121,34 @@ namespace kr::game {
     }
 
     void appendGroundDecals(const sim::World& world, std::uint8_t hand, const render::TileRect& visible,
-                            std::uint32_t guiBase, std::size_t guiCount,
+                            std::uint32_t guiBase, std::size_t guiCount, std::span<const QueuedPlan> queued,
                             std::vector<render::GroundDecal>& out) {
         const auto& types = world.houseTypes().types;
         const sim::TerrainView terrain = world.terrainView();
         // Fences first: they lie under the plans (W10), and the draw follows list order.
         appendFences(world, terrain, visible, guiBase, guiCount, out);
+        const auto inView = [&](sim::TilePos tile) {
+            return tile.x >= visible.x0 && tile.x < visible.x1 && tile.y >= visible.y0 && tile.y < visible.y1;
+        };
+        const auto isQueued = [&](sim::TilePos tile) {
+            return std::any_of(queued.begin(), queued.end(),
+                               [tile](const QueuedPlan& plan) { return plan.tile == tile; });
+        };
         world.fieldPlans().forEachAlive([&](sim::EntityId<sim::FieldPlan>, const sim::FieldPlan& plan) {
             const std::uint32_t number = markupNumber(plan.kind);
-            if (plan.hand != hand || number == 0 || number > guiCount || plan.tile.x < visible.x0 ||
-                plan.tile.x >= visible.x1 || plan.tile.y < visible.y0 || plan.tile.y >= visible.y1) {
+            // A queued command decides the tile's plan, so the world's one is skipped here.
+            if (plan.hand != hand || number == 0 || number > guiCount || !inView(plan.tile) ||
+                isQueued(plan.tile)) {
                 return;
             }
             out.push_back({plan.tile.x, plan.tile.y, render::DecalShape::Markup, guiBase + number - 1});
         });
+        for (const QueuedPlan& plan : queued) {
+            const std::uint32_t number = plan.kind ? markupNumber(*plan.kind) : 0;
+            if (number != 0 && number <= guiCount && inView(plan.tile)) {
+                out.push_back({plan.tile.x, plan.tile.y, render::DecalShape::Markup, guiBase + number - 1});
+            }
+        }
         world.housePlans().forEachAlive([&](sim::EntityId<sim::HousePlan>, const sim::HousePlan& plan) {
             if (plan.hand != hand || plan.type >= types.size()) {
                 return;

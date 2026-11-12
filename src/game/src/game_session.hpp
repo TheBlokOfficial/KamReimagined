@@ -75,7 +75,7 @@ namespace kr::game {
         // on the terrain, under the sprites.
         void draw(const MapRect& map, const render::TerrainCamera& camera,
                   const std::optional<render::TerrainPick>& hover, sim::EntityId<sim::Group> selectedGroup,
-                  std::span<const CursorMark> marks, std::uint8_t hand);
+                  std::span<const CursorMark> marks, std::uint8_t hand, std::span<const QueuedPlan> queued);
 
         // The unit nearest to the viewer at `point` in the last drawn frame (dying units and animals
         // skipped), or the empty id: the hit-test of the player's clicks.
@@ -99,7 +99,8 @@ namespace kr::game {
         void addPlanTablets(const sim::TerrainView& terrain, const render::TileRect& visible,
                             std::uint8_t hand);
         // Fills m_decals with the ground decals of `hand` in view and draws them.
-        void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand);
+        void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand,
+                              std::span<const QueuedPlan> queued);
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
                               sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks,
                               std::uint8_t hand);

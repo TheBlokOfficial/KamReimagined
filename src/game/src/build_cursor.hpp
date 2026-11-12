@@ -15,6 +15,13 @@ namespace kr::game {
     // a cyan wire quad and GUI 481, 479, 482, 480.
     enum class CursorMarkKind : std::uint8_t { OkQuad, Entrance, Block, BlockEntrance, BlockMine };
 
+    // A road, field or wine plan command the sim has not run yet: the tile draws as planned (kind) or, with
+    // no kind, as if its plan were already gone.
+    struct QueuedPlan {
+        sim::TilePos tile;
+        std::optional<sim::PlanKind> kind;
+    };
+
     struct CursorMark {
         sim::TilePos tile;
         CursorMarkKind kind = CursorMarkKind::OkQuad;
