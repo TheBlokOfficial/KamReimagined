@@ -470,6 +470,10 @@ namespace kr::data {
                 traits.workCount[d] =
                     static_cast<std::uint8_t>(record.anim(UnitAction::Work, direction).count);
                 traits.dieCount[d] = static_cast<std::uint8_t>(record.anim(UnitAction::Die, direction).count);
+                traits.work1Count[d] =
+                    static_cast<std::uint8_t>(record.anim(UnitAction::Work1, direction).count);
+                traits.work2Count[d] =
+                    static_cast<std::uint8_t>(record.anim(UnitAction::Work2, direction).count);
             }
         }
         return traits;

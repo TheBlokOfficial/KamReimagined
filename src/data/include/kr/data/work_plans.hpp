@@ -84,6 +84,9 @@ namespace kr::data {
         UnitAction walkOut = UnitAction::WalkArm; // hand layers, WalkArm..WalkBooty2
         UnitAction walkBack = UnitAction::WalkArm;
         UnitAction walkBackEmpty = UnitAction::WalkArm;
+        // Back from a target that turned into another kind on arrival (a corn cut on a bare field sows).
+        UnitAction walkBackRetarget = UnitAction::WalkArm;
+        UnitAction workAnimation = UnitAction::Work; // Work, Work1 or Work2; its frames time a work cycle
     };
 
     struct WorkRecipe {
@@ -151,6 +154,8 @@ namespace kr::data {
         UnitAction walkOut = UnitAction::WalkArm;
         UnitAction walkBack = UnitAction::WalkArm;
         UnitAction walkBackEmpty = UnitAction::WalkArm;
+        UnitAction walkBackRetarget = UnitAction::WalkArm;
+        UnitAction workAnimation = UnitAction::Work;
     };
 
     struct HouseEconomy {
