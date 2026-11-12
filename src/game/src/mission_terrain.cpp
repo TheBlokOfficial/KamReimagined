@@ -75,6 +75,7 @@ namespace kr::game::detail {
                            std::span<data::TileLook> looks, std::span<std::uint8_t> heights)
                 : m_rules(rules), m_terrain(terrain), m_looks(looks), m_heights(heights),
                   m_houseTiles(looks.size(), 0), m_canElevate(heights.size(), 1),
+                  m_fieldTiles(looks.size(), 0),
                   m_units(rules,
                           {.terrain = terrain,
                            .remakeHeights = heights,
@@ -83,8 +84,8 @@ namespace kr::game::detail {
                            .tiles = rules.tiles,
                            .cropField =
                                [this](sim::TilePos t) {
-                                   return isField({t.x, t.y}, FieldType::Corn) ||
-                                          isField({t.x, t.y}, FieldType::Wine);
+                                   const std::size_t index = m_terrain.tileIndex(t.x, t.y);
+                                   return m_fieldTiles[index] != 0 && m_houseTiles[index] == 0;
                                }},
                           m_result.stats) {
                 assert(looks.size() == static_cast<std::size_t>(terrain.width()) * terrain.height());
@@ -147,6 +148,9 @@ namespace kr::game::detail {
             // Per vertex: KaM Remake tpElevate as last refreshed, which during a house's flattening lags
             // behind its locks on purpose (house-placement.md §6.1).
             std::vector<std::uint8_t> m_canElevate;
+            // Per tile: 1 = a field command put an entry in m_result.fields (ADR-0019 §11: the registry, not
+            // the tile look, says what is a crop field).
+            std::vector<std::uint8_t> m_fieldTiles;
             MissionTerrainResult m_result;
             MissionUnits m_units; // after m_result: writes its stats
 
@@ -577,6 +581,7 @@ namespace kr::game::detail {
                     {.tile = {tile.x, tile.y},
                      .kind = type == FieldType::Corn ? sim::FieldKind::Corn : sim::FieldKind::Wine,
                      .stage = stage});
+                m_fieldTiles[m_terrain.tileIndex(tile.x, tile.y)] = 1;
                 const data::FieldStage& rule = list[stage];
                 // The field covers the tile's transitions: KaM Remake drops the layers and the rotation.
                 data::TileLook& tileLook = look(tile);
