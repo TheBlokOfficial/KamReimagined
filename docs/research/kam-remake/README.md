@@ -74,6 +74,7 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [economy-delivery-task.md](economy-delivery-task.md) | Dostawa (E11): fazy zadania tragarza, dostawa do jednostki i budowy, porzucenie w każdej fazie |
 | [economy-trees.md](economy-trees.md) | Drzewa i ryby (E17): wybór drzewa i miejsca sadzenia, wycinka i pień, łowiska |
 | [game-speed.md](game-speed.md) | Prędkość gry (F5-F8 = x1/x3/x6/x10): konfiguracja, interwał tiku 100 ms, nadrabianie opóźnienia (do 101 tików na wywołanie), wskaźnik w UI, pauza, MP/powtórka, zapis, tryby "jak najszybciej" |
+| [fisher-trip.md](fisher-trip.md) | Rybak (G3 #11, EN): ticki udanego połowu, kroki w domu (brak, odpoczynek 50 ticków), nieudany połów (powrót `Walk`, bez towaru) i zmiana celu |
 | [economy-house-panel-layout.md](economy-house-panel-layout.md) | Panel domu (G1-10a): nagłówek, wiersze wejść i wyjść towarów (pozycje, ikony, liczba jako ikony), panel magazynu (siatka 5 x 6, "-" i "10k"), stany i odświeżanie co 100 ms |
 | [economy-store.md](economy-store.md) | Magazyn (E18): liczniki bez limitu, flagi „nie przyjmuj/nie wydawaj”, zniszczenie, wiele magazynów |
 | [economy-construction-assign.md](economy-construction-assign.md) | Budowa (E12, EN): listy zadań budowy i ich cykl życia, przydział robotników (koszt, limity, kolejność), takt przydziału |
