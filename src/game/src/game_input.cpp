@@ -253,6 +253,22 @@ namespace kr::game {
         m_dragSent.clear();
     }
 
+    void GameInput::queuePlan(const sim::World& world, const sim::Command& command) {
+        // The sim applies it at the next tick; until then the tile draws as the command will leave it.
+        QueuedPlan plan;
+        if (const auto* add = std::get_if<sim::AddFieldPlan>(&command)) {
+            plan = {add->tile, add->kind};
+        } else if (const auto* remove = std::get_if<sim::RemoveFieldPlan>(&command)) {
+            plan = {remove->tile, std::nullopt};
+        } else {
+            return;
+        }
+        if (m_queuedPlans.empty()) {
+            m_queuedTick = world.tickCount();
+        }
+        m_queuedPlans.push_back(plan);
+    }
+
     void GameInput::visitDragTile(sim::TilePos tile, bool first, GameSession& session) {
         if (std::find(m_dragSent.begin(), m_dragSent.end(), tile) != m_dragSent.end()) {
             return;
@@ -274,11 +290,7 @@ namespace kr::game {
         }
         if (command) {
             session.enqueue(hand, *command);
-            // The sim applies it at the next tick; until then the cursor must not call the tile placeable.
-            if (m_queuedPlans.empty()) {
-                m_queuedTick = world.tickCount();
-            }
-            m_queuedPlans.push_back(tile);
+            queuePlan(world, *command);
             m_dragRemoved = m_dragRemoved || std::holds_alternative<sim::RemoveFieldPlan>(*command) ||
                             std::holds_alternative<sim::RemoveHousePlan>(*command);
         }
@@ -342,6 +354,7 @@ namespace kr::game {
                 }
             } else if (const auto command = eraseDragCommand(world, hand, *tile)) {
                 session.enqueue(hand, *command);
+                queuePlan(world, *command);
             } else {
                 // M13 sound hook: cantPlace.
             }
