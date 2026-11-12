@@ -90,7 +90,7 @@ przekład.
 | `houses[].type` | klucz z `assets_src/houses/houses.json` (np. `sawmill`, `woodcutter`) | wymagane | typ domu | `SET_HOUSE` (`scriptId`) |
 | `houses[].owner` | liczba, musi być `hand` gracza | wymagane | właściciel | `SET_CURR_PLAYER` |
 | `houses[].at` | `[x, y]` | wymagane | pozycja domu; komórka wejścia to `x + entranceOffsetX`, `y` (−1 dla magazynu i tartaku), a kafel przed drzwiami, do którego prowadzi droga, leży pod nią (`y + 1`) | `SET_HOUSE x y` |
-| `houses[].wares` | obiekt towar (klucz z `assets_src/wares/wares.json`) → liczba 1–65535, niepusty | opcjonalne | towary włożone do domu przy starcie: magazyn do zapasu, inny dom do slotów wejścia | `ADD_WARE` (magazyn) |
+| `houses[].wares` | obiekt towar (klucz z `assets_src/wares/wares.json`) → liczba 1–65535, niepusty | opcjonalne | towary włożone do domu przy starcie: magazyn do zapasu, inny dom do slotu wejścia, a towar spoza wejść do slotu wyjścia (np. pełne wyjście farmy) | `ADD_WARE` (magazyn) |
 | `houses[].construction` | — | błąd „unsupported” | stan budowy jeszcze nieobsługiwany | — |
 | `units[].id`, `units[].owner`, `units[].at` | jak dla domu | `id` opcjonalne, reszta wymagana | pojedyncza jednostka | `SET_UNIT` |
 | `units[].type` | klucz z `assets_src/units/units.json`, rodzaj inny niż `warrior` (np. `serf`) | wymagane | pojedynczy żołnierz jest błędem | `SET_UNIT` (`scriptUnitId`) |
@@ -395,7 +395,7 @@ Przekład podaje `<plik>: <miejsce>: <co>`, np. `terrain.legend.M.tile`.
 | nieznany typ jednostki; typ `warrior` albo bez `scriptUnitId` w `units` („warriors go in groups”) |
 | typ oddziału nieznany, niebędący `warrior` albo bez `scriptGroupId` |
 | `houses[].wares` lub warunek `outputMin` / `outputMax` / `inputMin` / `inputMax`: nieznany towar („unknown ware”) |
-| `houses[].wares`: dom nie przyjmuje towaru („house does not accept <ware>”: magazyn przyjmuje każdy, inny dom tylko swoje wejścia) |
+| `houses[].wares`: dom nie przyjmuje towaru („house does not accept <ware>”: magazyn przyjmuje każdy, inny dom tylko swoje wejścia i wyjścia) |
 | warunek `output*` / `input*`: towar nie jest slotem wyjścia / wejścia tego typu domu (magazyn: dowolny towar) |
 | ostrzeżenie importu (`MissionTerrainStats::warnings`), odrzucony dom, brak miejsca dla jednostki |
 | import ulokował inną liczbę domów, jednostek lub oddziałów; oddział bez wszystkich członków (`count`) |

@@ -649,6 +649,24 @@ namespace kr::sim {
         return true;
     }
 
+    bool World::addOutputWares(EntityId<House> id, std::size_t ware, std::uint16_t count) {
+        House* house = m_houses.get(id);
+        if (house == nullptr || !m_houses.isAlive(id) || house->buildState != BuildState::Done ||
+            house->type >= m_houseEconomy.size()) {
+            return false;
+        }
+        const std::vector<std::uint8_t>& outputs = m_houseEconomy[house->type].outputs;
+        const auto slot = static_cast<std::size_t>(std::ranges::find(outputs, ware) - outputs.begin());
+        if (slot >= outputs.size() || slot >= data::kHouseWareSlots) {
+            return false;
+        }
+        constexpr std::uint32_t kMaxWares = 0xFFFF;
+        house->wareOut[slot] =
+            static_cast<std::uint16_t>(std::min<std::uint32_t>(house->wareOut[slot] + count, kMaxWares));
+        m_logisticsDirty = true;
+        return true;
+    }
+
     void World::updateInputDemand(House& house) noexcept {
         // A site's slots hold build wares (L2), whose demand opens once at the walk-out end (S9) and stays.
         if (house.type >= m_houseEconomy.size() || house.buildState != BuildState::Done) {
