@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "A farmer cuts the one ripe corn field in range and carries the corn home (economy-g3-production.md W2, F4): the field turns to stubble (age 0, stubble stage 6) and the farm holds 1 corn (resProduction). Ticks are ours (ADR-0017): measured the field cut at 184 and the corn in the output at 240, pinned exactly.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "fields": [ { "at": [12, 14], "kind": "corn", "age": 255 } ],
+  "houses": [ { "id": "farm", "type": "farm", "owner": 0, "at": [10, 10] } ],
+  "units": [ { "id": "farmer", "type": "farmer", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "during": [0, 183], "tile": [12, 14], "fieldAge": 255 },
+    { "at": 184, "tile": [12, 14], "fieldAge": 0, "fieldStage": 6 },
+    { "during": [0, 239], "house": "farm", "outputMax": { "corn": 0 } },
+    { "at": 240, "house": "farm", "outputMin": { "corn": 1 }, "outputMax": { "corn": 1 } }
+  ]
+}
