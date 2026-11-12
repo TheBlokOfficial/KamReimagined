@@ -141,9 +141,12 @@ namespace kr::data {
 
     // What combat needs to know about a type beyond its stats (ADR-0011 pkt 5, 13): unit.dat the length of
     // the work (strike, shot) and die animations per direction. Whether it shoots or rides is its groupType.
+    // A worker's field work loops Work, Work1 or Work2 (work_plans.json `workAnimation`).
     struct UnitCombatTraits {
-        std::array<std::uint8_t, kUnitDirectionCount> workCount{}; // Count(Work, direction)
-        std::array<std::uint8_t, kUnitDirectionCount> dieCount{};  // Count(Die, direction)
+        std::array<std::uint8_t, kUnitDirectionCount> workCount{};  // Count(Work, direction)
+        std::array<std::uint8_t, kUnitDirectionCount> dieCount{};   // Count(Die, direction)
+        std::array<std::uint8_t, kUnitDirectionCount> work1Count{}; // Count(Work1, direction)
+        std::array<std::uint8_t, kUnitDirectionCount> work2Count{}; // Count(Work2, direction)
     };
 
     // A type whose unit.dat record is missing gets zero counts.

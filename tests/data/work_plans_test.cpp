@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 using kr::data::DepositResource;
 using kr::data::FieldWorkKind;
@@ -85,6 +86,58 @@ TEST_CASE("parseWorkPlans reads the field kinds and their hand layers", "[data][
     CHECK_FALSE(parseWorkPlans(plansJson(R"({"house": "farm", "fieldRange": 6, "fieldWork": [
         {"kind": "chop", "workCycle": 1, "afterWorkDelay": 0, "walkOut": "walk"}]})"))
                     .ok()); // not a hand layer
+}
+
+TEST_CASE("parseWorkPlans reads a field kind's work animation and retarget layer", "[data][houses]") {
+    const auto read = parseWorkPlans(plansJson(R"({"house": "farm", "fieldRange": 6, "fieldWork": [
+        {"kind": "cornCut", "workCycle": 1, "afterWorkDelay": 0, "walkOut": "walk_tool"},
+        {"kind": "cornSow", "workCycle": 1, "afterWorkDelay": 0, "workAnimation": "work1",
+         "walkBackRetarget": "walk_booty"},
+        {"kind": "wine", "workCycle": 1, "afterWorkDelay": 0, "workAnimation": "work2"}]})"));
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    const auto& work = read.table.plans.at(0).fieldWork;
+    REQUIRE(work.size() == 3);
+    using kr::data::UnitAction;
+    CHECK(work[0].workAnimation == UnitAction::Work);        // the default
+    CHECK(work[0].walkBackRetarget == UnitAction::WalkTool); // defaults to walkOut
+    CHECK(work[1].workAnimation == UnitAction::Work1);
+    CHECK(work[1].walkBackRetarget == UnitAction::WalkBooty);
+    CHECK(work[2].workAnimation == UnitAction::Work2);
+    CHECK_FALSE(parseWorkPlans(plansJson(R"({"house": "farm", "fieldRange": 6, "fieldWork": [
+        {"kind": "cornSow", "workCycle": 1, "afterWorkDelay": 0, "workAnimation": "walk"}]})"))
+                    .ok()); // not a work animation
+}
+
+// economy-g3-production.md, per-kind data: the farm cuts, then sows.
+TEST_CASE("work_plans.json gives the farm its corn cut and sow", "[data][houses]") {
+    const auto plans = kr::data::readWorkPlans(KR_HOUSES_ASSETS_DIR "/work_plans.json");
+    INFO(plans.error.toString());
+    REQUIRE(plans.ok());
+    const auto* farm = plans.table.find("farm");
+    REQUIRE(farm != nullptr);
+    CHECK(farm->fieldRange == 10);
+    CHECK(farm->produces == std::vector<std::string>{"corn"});
+    CHECK(farm->houseSteps.empty());
+    REQUIRE(farm->fieldWork.size() == 2);
+    using kr::data::UnitAction;
+    const auto& cut = farm->fieldWork[0];
+    CHECK(cut.kind == FieldWorkKind::CornCut);
+    CHECK(cut.workCycle == 6);
+    CHECK(cut.afterWorkDelay == 0);
+    CHECK(cut.product == "corn");
+    CHECK(cut.workAnimation == UnitAction::Work);
+    CHECK(cut.walkOut == UnitAction::WalkTool);
+    CHECK(cut.walkBack == UnitAction::WalkBooty);
+    CHECK(cut.walkBackRetarget == UnitAction::WalkTool); // sowed instead, back with the tool
+    const auto& sow = farm->fieldWork[1];
+    CHECK(sow.kind == FieldWorkKind::CornSow);
+    CHECK(sow.workCycle == 10);
+    CHECK(sow.afterWorkDelay == 0);
+    CHECK(sow.product.empty());
+    CHECK(sow.workAnimation == UnitAction::Work1);
+    CHECK(sow.walkOut == UnitAction::WalkArm); // plain Walk
+    CHECK(sow.walkBackEmpty == UnitAction::WalkArm);
 }
 
 // economy-g3-production.md C3: a group is unrolled in place and a decimal repeat stays an exact fraction.
