@@ -151,9 +151,11 @@ namespace kr::sim {
             const TilePos door{.x = found->x + m_houseTypes.types[found->type].entranceOffsetX(),
                                .y = found->y + 1};
             if (unit.tile == door && !toSource && found->buildState != BuildState::Done) {
-                // L5: a site is not entered; the piece goes over facing the door after one tick.
+                // L5: a site is not entered; the piece goes over facing the door in the tick the carrier
+                // reaches it, so it leaves the hands as it shows on the site (KaM Remake: one task step).
                 unit.direction = Direction::N;
-                *task = DeliverTask{.delivery = recordId, .phase = DeliverPhase::InTarget, .ticksLeft = 1};
+                *task = DeliverTask{.delivery = recordId, .phase = DeliverPhase::InTarget, .ticksLeft = 0};
+                updateDeliver(id, unit);
                 return;
             }
             if (unit.tile == door) {
