@@ -49,6 +49,9 @@ namespace kr::sim {
         if (step >= FieldStep::GoOut && step <= FieldStep::Pause) {
             return fieldWork->walkOut;
         }
+        if (step >= FieldStep::Return && work->retarget) {
+            return fieldWork->walkBackRetarget;
+        }
         if (step >= FieldStep::Return) {
             return work->carryingProduct() ? fieldWork->walkBack : fieldWork->walkBackEmpty;
         }
@@ -94,7 +97,7 @@ namespace kr::sim {
         const auto* work = std::get_if<WorkTask>(&unit.task);
         if (const House* home = houses.get(unit.home);
             work != nullptr && home != nullptr && home->type < economy.size()) {
-            fieldWork = fieldWorkOf(economy[home->type], work->field);
+            fieldWork = fieldWorkOf(economy[home->type], work->handField());
         }
         hand[id.slot] =
             type < types.types.size() ? handLayerOf(unit, types.types[type].kind, fieldWork) : std::nullopt;

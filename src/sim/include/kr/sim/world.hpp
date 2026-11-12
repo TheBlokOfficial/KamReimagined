@@ -835,6 +835,11 @@ namespace kr::sim {
         // that skips its stand and the output gate.
         [[nodiscard]] WorkTask planStoneWork(EntityId<Unit> id, const House& house,
                                              const data::HouseEconomy& economy, const WorkTask* lost);
+        // W1-W3, W7 (economy-g3-production.md §4): the farmer's cut or sow plan, a corn field without an
+        // overlay in the search area, ripe to cut or cut to sow, drawn uniformly from the near ones first;
+        // only sowing while the corn output is full. With `lost`, a retarget that skips its target.
+        [[nodiscard]] WorkTask planFarmWork(EntityId<Unit> id, const House& house,
+                                            const data::HouseEconomy& economy, const WorkTask* lost);
         // The effect of a Field plan at the end of its swing, in walk area `area` (C3-C5).
         void fieldEffect(WorkTask& task, AreaId area);
         // T2: the tile a woodcutter in walk area `area` fells the tree on `tree` from, if any; none while a

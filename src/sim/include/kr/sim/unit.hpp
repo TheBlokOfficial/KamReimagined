@@ -494,8 +494,15 @@ namespace kr::sim {
         std::uint8_t sapling = 0;
         // C5: another woodcutter felled the tree during the work, so the worker comes back empty-handed.
         bool lostCycle = false;
+        // W5: a corn cut whose field was found cut on arrival sows it instead, showing the cut's hand layers.
+        bool retarget = false;
 
         friend bool operator==(const WorkTask&, const WorkTask&) = default;
+
+        // The kind whose hand layers the worker shows (economy-g3-production.md W5).
+        [[nodiscard]] FieldAction handField() const noexcept {
+            return retarget ? FieldAction::CornCut : field;
+        }
 
         [[nodiscard]] FieldStep fieldStep() const noexcept { return static_cast<FieldStep>(step); }
         // Where a Field plan's worker is: inside before it leaves and once it is back.
@@ -526,6 +533,8 @@ namespace kr::sim {
             ar.value(self.sapling);
             ar.value(self.lostCycle);
             ar.check(!self.lostCycle || fieldActionHarvests(self.field));
+            ar.value(self.retarget);
+            ar.check(!self.retarget || self.field == FieldAction::CornSow);
         }
     };
     // A carrier holding a delivery record (economy-g1-logistics.md L21): the record names the source, the
