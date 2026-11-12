@@ -459,12 +459,20 @@ TEST_CASE("SET_UNIT_FOOD and SET_GROUP_FOOD clamp; -1 keeps the drawn condition"
     }
 }
 
-TEST_CASE("Units start with the still frame of their direction", "[game][mission][units]") {
+// economy-g3-production.md F6: the field registry, not the tile look, says what is a crop field.
+TEST_CASE("A corn-looking tile outside the field registry does not repel a wolf", "[game][mission][units]") {
     kr::data::MapFile map = flatMap();
     setTile(map, 1, 1, kCornTile);
-    const auto result = load(map, "!SET_CURR_PLAYER 0 !SET_UNIT 0 2 2 !SET_UNIT 24 8 8 !SET_UNIT 24 1 1"
-                                  " !SET_GROUP 14 5 5 0 1 1 !SET_GROUP 14 7 3 2 1 1");
-    // The wolf asked for the corn field keeps off it.
+    const auto result = load(map, "!SET_CURR_PLAYER 0 !SET_UNIT 24 1 1");
+    REQUIRE(result.map->units.size() == 1);
+    CHECK(result.map->units[0].tile == TilePos{1, 1});
+}
+
+TEST_CASE("Units start with the still frame of their direction", "[game][mission][units]") {
+    kr::data::MapFile map = flatMap();
+    const auto result = load(map, "!SET_CURR_PLAYER 0 !SET_FIELD 1 1 !SET_UNIT 0 2 2 !SET_UNIT 24 8 8"
+                                  " !SET_UNIT 24 1 1 !SET_GROUP 14 5 5 0 1 1 !SET_GROUP 14 7 3 2 1 1");
+    // The wolf asked for the registered corn field keeps off it.
     REQUIRE(result.map->units.size() == 3);
     CHECK(result.map->units[2].tile != TilePos{1, 1});
     const kr::sim::World world = populate(result);
