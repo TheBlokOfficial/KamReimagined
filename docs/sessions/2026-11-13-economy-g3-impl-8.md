@@ -24,8 +24,8 @@
 
 ## Next
 
-The G3 queue is complete. The owner chooses between G4 (people: school, hunger, inn; research E19–E21 first) and the
-code review session over `c45fb84..main`.
+G3 is closed and its slice table removed from the roadmap. The owner opened G4 (people: school, hunger, inn,
+thoughts) for the next sessions: research E19–E21 first, then the design note and an ADR with its slice list.
 
 ## Open
 
