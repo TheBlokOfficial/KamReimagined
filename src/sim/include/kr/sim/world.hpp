@@ -833,20 +833,24 @@ namespace kr::sim {
         [[nodiscard]] WorkTask planFieldWork(EntityId<Unit> id, House& house,
                                              const data::HouseEconomy& economy,
                                              const WorkTask* lost = nullptr);
-        // T1-T4: the woodcutter's chop or plant plan; it sets or clears the house's exhausted flag (H6),
+        // E1-E3 (economy-g3-production.md): sets house `home`'s exhaustion reason and reports it when it goes
+        // from none to a value; a set reason stays until `reason` is None.
+        void setExhaustion(EntityId<House> home, House& house, HouseExhaustion reason);
+        // T1-T4: the woodcutter's chop or plant plan; it sets or clears the house's "no trees" reason (H6),
         // except with `lost`.
         [[nodiscard]] WorkTask planWoodcutterWork(EntityId<Unit> id, House& house,
                                                   const data::HouseEconomy& economy, const WorkTask* lost);
         // W1-W3, W8 (economy-g3-production.md §4): the stonemason's dig plan, a stand in the search area
         // under a stone tile drawn uniformly; none while the stone output is full. With `lost`, a retarget
-        // that skips its stand and the output gate.
-        [[nodiscard]] WorkTask planStoneWork(EntityId<Unit> id, const House& house,
+        // that skips its stand and the output gate. A fresh search sets or clears the stone reason (E2).
+        [[nodiscard]] WorkTask planStoneWork(EntityId<Unit> id, House& house,
                                              const data::HouseEconomy& economy, const WorkTask* lost);
         // W1-W4 (economy-g3-production.md §4): the fisherman's catch plan, a free stand in the search area
         // and a direction to a neighbour in water holding a shoal with fish, drawn uniformly over the pairs;
         // the target is that neighbour. None while the fish output is full. With `lost`, a retarget that
-        // skips its stand and target pair and the output gate.
-        [[nodiscard]] WorkTask planFishWork(EntityId<Unit> id, const House& house,
+        // skips its stand and target pair and the output gate. A fresh search sets or clears the "too far"
+        // or "cannot catch" reason (E2).
+        [[nodiscard]] WorkTask planFishWork(EntityId<Unit> id, House& house,
                                             const data::HouseEconomy& economy, const WorkTask* lost);
         // S1, S2: the shoal with the most fish in the water body of `tile`, the lower slot on a tie; none
         // without water there or fish in it.

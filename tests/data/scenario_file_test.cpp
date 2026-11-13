@@ -128,7 +128,7 @@ namespace {
     { "at": 80, "house": "barracks", "outputMin": { "sword": 1, "axe": 0 }, "inputMax": { "leather": 3 } },
     { "at": 90, "area": [1, 1, 5, 5], "treesMin": 1, "treesMax": 4, "saplingsMax": 2 },
     { "at": 95, "unit": "serf1", "insideHouse": true },
-    { "at": 96, "house": "barracks", "exhausted": true },
+    { "at": 96, "house": "barracks", "exhausted": "fishTooFar" },
     { "at": 97, "tile": [4, 2], "overlay": "dig2", "lock": "roadWork", "field": "wine", "fieldStage": 3,
       "fieldAge": 30, "object": 17, "houseState": "stone", "progressMin": 5, "progressMax": 9, "healthMin": 0,
       "healthMax": 100, "plan": "none", "deposit": "stone:5", "kind": "tkStone" },
@@ -202,7 +202,7 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(house.house.damageAtLeast == 40);
     CHECK(house.house.damageAtMost == 90);
     CHECK_FALSE(house.house.exhausted);
-    CHECK(s.expect[10].house.exhausted == true);
+    CHECK(s.expect[10].house.exhausted == kr::data::ScenarioExhaustion::FishTooFar);
 
     CHECK(s.expect[6].group.movedSince == 10);
     CHECK(s.expect[6].group.projectilesMin == 2);
@@ -315,7 +315,7 @@ TEST_CASE("scenario file: beastAges parses on a house and as a house condition",
     const auto withAges = [](const std::string& setup, const std::string& condition) {
         return replaced(replaced(withExpect(), R"("owner": 0, "at": [4, 10] })",
                                  R"("owner": 0, "at": [4, 10], "beastAges": )" + setup + " }"),
-                        R"("house": "barracks", "exhausted": true })",
+                        R"("house": "barracks", "exhausted": "fishTooFar" })",
                         R"("house": "barracks", "beastAges": )" + condition + " }");
     };
     const auto result = parseScenario(withAges("[0, 1, 2, 3, 0]", "[3, 3, 0, 1, 2]"));
@@ -438,6 +438,8 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
         expectExpectError(R"("insideHouse": true)", R"("insideHouse": 1)", "expect[9].insideHouse");
         expectExpectError(R"("insideHouse": true)", R"("insideHouse": true, "treesMin": 1)",
                           "expect[9].treesMin: is not a condition of a unit");
+        expectExpectError(R"("exhausted": "fishTooFar")", R"("exhausted": true)", "expect[10].exhausted");
+        expectExpectError(R"("exhausted": "fishTooFar")", R"("exhausted": "fish")", "expect[10].exhausted");
     }
     SECTION("tile conditions") {
         expectExpectError(R"("overlay": "dig2")", R"("overlay": "dig5")", "expect[11].overlay");

@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "description": "A stonemason walks into its quarry and finds no stone tile in range, neither free nor busy, so the house reports \"stone\" (economy-g3-production.md E2, E3) and the mason stays and retries (E4). Ticks are ours (ADR-0017): measured the reason set at tick 26, deadline +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "quarry", "type": "quarry", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "mason", "type": "stonemason", "owner": 0, "at": [9, 12] } ],
+  "expect": [
+    { "at": 0, "house": "quarry", "exhausted": "none" },
+    { "by": 32, "house": "quarry", "exhausted": "stone" }
+  ]
+}

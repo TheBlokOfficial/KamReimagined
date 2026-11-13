@@ -189,11 +189,23 @@ namespace kr::data {
     // The four ware conditions compare per ware; each list is non-empty when given (counts >= 0, every ware
     // once). For a house with slots they read the output or input slot that holds the ware; for a store all
     // four read its stock. Min: count >= n, Max: count <= n.
+    // A house's exhaustion reason (economy-g3-production.md E1); `game` maps it to the sim enum.
+    enum class ScenarioExhaustion : std::uint8_t {
+        None,
+        NoTrees,
+        Stone,
+        Coal,
+        Iron,
+        Gold,
+        FishTooFar,
+        CannotCatch
+    };
+
     struct ScenarioHouseExpect {
         std::optional<bool> destroyed;
-        std::optional<bool> exhausted;             // the field-work house has reported "no trees" (H6)
-        std::optional<std::int32_t> damageAtLeast; // damage >= n
-        std::optional<std::int32_t> damageAtMost;  // damage <= n; with damageAtLeast: min <= max
+        std::optional<ScenarioExhaustion> exhausted; // the reason the house has reported, none: none
+        std::optional<std::int32_t> damageAtLeast;   // damage >= n
+        std::optional<std::int32_t> damageAtMost;    // damage <= n; with damageAtLeast: min <= max
         std::vector<ScenarioWareCount> outputMin;
         std::vector<ScenarioWareCount> outputMax;
         std::vector<ScenarioWareCount> inputMin;

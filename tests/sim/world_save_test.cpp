@@ -291,6 +291,7 @@ namespace {
         SaveVersion{46, 0x7852'5681'9E91'A54AULL}, // Field age and stubble (economy-g3-production.md F1)
         SaveVersion{47, 0x8487'FC88'755D'1FFAULL}, // WorkTask retarget (economy-g3-production.md W5)
         SaveVersion{48, 0x4FF1'CA2C'D559'6E4AULL}, // House beast ages (economy-g3-production.md B1)
+        SaveVersion{49, 0xEC72'0CBE'16E1'D7E6ULL}, // House exhaustion reason (economy-g3-production.md E1)
     };
 }
 
@@ -535,7 +536,7 @@ TEST_CASE("A house's economy fields are saved, loaded and range-checked (economy
     house.workState = HouseWorkState::Work;
     house.workAnimStart = 70000;
     house.unstaffedTicks = 17;
-    house.exhausted = true;
+    house.exhausted = kr::sim::HouseExhaustion::CannotCatch;
     house.order = {0, 999, 3, 0};
     house.lastOrderProduced = 4;
     house.orderCompletedShown = true;
