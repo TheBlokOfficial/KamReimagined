@@ -81,6 +81,7 @@ namespace kr::ui {
         // The "Cost:" block under the order rows; an empty caption hides it.
         std::string costsCaption;
         std::array<HouseCostRow, kHouseOrderRows> costs{};
+        std::string exhaustedText;    // why the house cannot work, under the last line; empty hides it
         std::vector<StoreCell> store; // kStoreCellCount cells; not empty: the page is a store's
         std::optional<SitePage> site; // set: the page is a construction site's, lines and store unused
         std::optional<bool> repair;   // the repair button's state; none: no button (a site)
@@ -175,6 +176,7 @@ namespace kr::ui {
             std::array<ControlId, 2> icons{};
         };
         ControlId m_costsCaption = kNoControl;
+        ControlId m_exhausted = kNoControl;
         std::array<CostRow, kHouseOrderRows> m_costs{};
         std::array<Line, kHouseLineSlots> m_lines{};
         std::array<OrderRow, kHouseOrderRows> m_orders{};

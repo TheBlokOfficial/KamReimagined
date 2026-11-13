@@ -121,6 +121,23 @@ TEST_CASE("housePanelModel: a sawmill's worker and ware rows", "[game][house]") 
     CHECK(model->hasWorker);
 }
 
+TEST_CASE("housePanelModel: the exhaustion label follows the house's reason", "[game][house]") {
+    kr::sim::World world = makeWorld();
+    const auto house = world.insertBuiltHouse(0, 0, 8, 8);
+    REQUIRE_FALSE(house.empty());
+    const kr::data::LocalizedTexts texts(
+        std::vector<kr::data::TextLibrary>{kr::data::parseLibx("178:No trees\n355:Too far\n")});
+
+    CHECK(
+        kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares())->exhaustedText.empty());
+    mutableHouse(world, house).exhausted = kr::sim::HouseExhaustion::NoTrees;
+    CHECK(kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares())->exhaustedText ==
+          "No trees");
+    mutableHouse(world, house).exhausted = kr::sim::HouseExhaustion::FishTooFar;
+    CHECK(kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares())->exhaustedText ==
+          "Too far");
+}
+
 TEST_CASE("housePanelModel: an order house of the local hand shows order rows, a foreign one not",
           "[game][house]") {
     kr::sim::World world = makeWorld();
