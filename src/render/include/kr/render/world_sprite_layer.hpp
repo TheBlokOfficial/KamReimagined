@@ -33,6 +33,7 @@ namespace kr::render {
         std::uint32_t workStep = 0;                                 // KaM Remake WorkAnimStep
         std::array<std::uint16_t, data::kHouseWareSlots> wareIn{};  // wares per input slot
         std::array<std::uint16_t, data::kHouseWareSlots> wareOut{}; // wares per output slot
+        std::array<std::uint8_t, 5> beastAge{}; // swine farm and stables: 0 none, 1..3 growth stage
         // Construction (build != Done): the wood and stone bodies' reveal in 0..kRevealFull
         // (houseBuildSteps) and the delivered, unused timber and stone shown beside the site. A site has no
         // piles, animations or state.
