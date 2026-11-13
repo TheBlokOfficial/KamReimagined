@@ -58,6 +58,41 @@ namespace kr::data {
             return std::ranges::all_of(entries, readEntry);
         }
 
+        // `workPhases`: 1..kMaxFieldWorkPhases of {"animation", "ticks" | "cycles"}.
+        bool readWorkPhases(const JsonValue& value, std::vector<FieldWorkPhase>& phases, JsonError& error) {
+            std::vector<JsonValue> entries;
+            if (!readArray(value, "'workPhases'", entries, error)) {
+                return false;
+            }
+            if (entries.empty() || entries.size() > kMaxFieldWorkPhases) {
+                error = value.error("'workPhases' must hold 1 to " + std::to_string(kMaxFieldWorkPhases) +
+                                    " phases");
+                return false;
+            }
+            for (const JsonValue& entry : entries) {
+                FieldWorkPhase phase;
+                std::uint8_t animation = 0;
+                if (!expectObject(entry, "a work phase", error) ||
+                    !checkKeys(entry, {"animation", "ticks", "cycles"}, error) ||
+                    !readNameMember(entry, "animation", kWorkAnimationNames, animation, error)) {
+                    return false;
+                }
+                phase.animation = kWorkAnimations.at(animation);
+                const bool hasTicks = entry.find("ticks").valid();
+                if (hasTicks == entry.find("cycles").valid()) {
+                    error = entry.error("a work phase needs exactly one of 'ticks' and 'cycles'");
+                    return false;
+                }
+                constexpr std::uint16_t kOne = 1;
+                if (!readIntegerMember(entry, hasTicks ? "ticks" : "cycles",
+                                       hasTicks ? phase.ticks : phase.cycles, error, kOne)) {
+                    return false;
+                }
+                phases.push_back(phase);
+            }
+            return true;
+        }
+
         // A positive decimal up to 255 with at most 3 fraction digits, read from the number's text so that
         // 0.1 stays exactly 1/10.
         bool readRepeat(const JsonValue& value, std::string_view what, StepRepeat& out, JsonError& error) {
@@ -225,11 +260,22 @@ namespace kr::data {
                         !checkKeys(value,
                                    {"kind", "workCycle", "beforeEffect", "afterWorkDelay", "product",
                                     "walkOut", "walkBack", "walkBackEmpty", "walkBackRetarget",
-                                    "workAnimation"},
+                                    "workAnimation", "workPhases"},
                                    error) ||
                         !readNameMember(value, "kind", kFieldKindNames, work.kind, error) ||
-                        !readIntegerMember(value, "workCycle", work.workCycle, error, std::uint8_t{1}) ||
                         !readIntegerMember(value, "afterWorkDelay", work.afterWorkDelay, error)) {
+                        return false;
+                    }
+                    if (const JsonValue phases = value.find("workPhases"); phases.valid()) {
+                        if (value.find("workCycle").valid() || value.find("workAnimation").valid()) {
+                            error = phases.error("'workPhases' excludes 'workCycle' and 'workAnimation'");
+                            return false;
+                        }
+                        if (!readWorkPhases(phases, work.workPhases, error)) {
+                            return false;
+                        }
+                    } else if (!readIntegerMember(value, "workCycle", work.workCycle, error,
+                                                  std::uint8_t{1})) {
                         return false;
                     }
                     if (value.find("beforeEffect").valid() &&
@@ -488,7 +534,10 @@ namespace kr::data {
                     FieldWork field{work.kind,           work.workCycle,     work.beforeEffect,
                                     work.afterWorkDelay, std::nullopt,       work.walkOut,
                                     work.walkBack,       work.walkBackEmpty, work.walkBackRetarget,
-                                    work.workAnimation};
+                                    work.workAnimation,  work.workPhases};
+                    if (field.phases.empty()) {
+                        field.phases.push_back({.animation = work.workAnimation, .cycles = work.workCycle});
+                    }
                     if (!work.product.empty()) {
                         std::vector<std::uint8_t> id;
                         if (!resolve(work.product, id)) {
