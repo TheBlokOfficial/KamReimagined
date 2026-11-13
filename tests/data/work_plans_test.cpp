@@ -109,6 +109,46 @@ TEST_CASE("parseWorkPlans reads a field kind's work animation and retarget layer
                     .ok()); // not a work animation
 }
 
+// economy-g3-production.md §4 Fish row: throw 13 ticks, loop 10 x frames, pull 15 ticks.
+TEST_CASE("work_plans.json gives the fisherman three work phases", "[data][houses]") {
+    using kr::data::FieldWorkPhase;
+    using kr::data::UnitAction;
+    const auto plans = kr::data::readWorkPlans(KR_HOUSES_ASSETS_DIR "/work_plans.json");
+    INFO(plans.error.toString());
+    REQUIRE(plans.ok());
+    const auto* fisherman = plans.table.find("fisherman");
+    REQUIRE(fisherman != nullptr);
+    CHECK(fisherman->fieldRange == 14);
+    REQUIRE(fisherman->fieldWork.size() == 1);
+    const auto& fish = fisherman->fieldWork[0];
+    CHECK(fish.kind == FieldWorkKind::Fish);
+    CHECK(fish.walkOut == UnitAction::WalkArm); // plain Walk
+    CHECK(fish.walkBack == UnitAction::WalkTool);
+    CHECK(fish.walkBackEmpty == UnitAction::WalkArm);
+    CHECK(fish.workPhases == std::vector<FieldWorkPhase>{{UnitAction::Work1, 13, 0},
+                                                         {UnitAction::Work2, 0, 10},
+                                                         {UnitAction::Work, 15, 0}});
+}
+
+TEST_CASE("parseWorkPlans rejects a malformed work phase list", "[data][houses]") {
+    const auto field = [](const std::string& members) {
+        return parseWorkPlans(plansJson(R"({"house": "fisherman", "fieldRange": 14, "fieldWork": [
+            {"kind": "fish", "afterWorkDelay": 0, )" +
+                                        members + "}]}"));
+    };
+    CHECK(field(R"("workPhases": [{"animation": "work", "ticks": 3}])").ok());
+    CHECK_FALSE(field(R"("workCycle": 2, "workPhases": [{"animation": "work", "ticks": 3}])").ok());
+    CHECK_FALSE(field(R"("workPhases": [{"animation": "work", "ticks": 3, "cycles": 1}])").ok());
+    CHECK_FALSE(field(R"("workPhases": [{"animation": "work"}])").ok());
+    CHECK_FALSE(field(R"("workPhases": [{"animation": "work", "cycles": 0}])").ok());
+    CHECK_FALSE(field(R"("workPhases": [])").ok());
+    CHECK_FALSE(field(R"("workPhases": [{"animation": "work", "ticks": 1}, {"animation": "work", "ticks": 1},
+        {"animation": "work", "ticks": 1}, {"animation": "work", "ticks": 1},
+        {"animation": "work", "ticks": 1}])")
+                    .ok());
+    CHECK_FALSE(field("").ok()); // neither workCycle nor workPhases
+}
+
 // economy-g3-production.md, per-kind data: the farm cuts, then sows.
 TEST_CASE("work_plans.json gives the farm its corn cut and sow", "[data][houses]") {
     const auto plans = kr::data::readWorkPlans(KR_HOUSES_ASSETS_DIR "/work_plans.json");
@@ -138,6 +178,40 @@ TEST_CASE("work_plans.json gives the farm its corn cut and sow", "[data][houses]
     CHECK(sow.workAnimation == UnitAction::Work1);
     CHECK(sow.walkOut == UnitAction::WalkArm); // plain Walk
     CHECK(sow.walkBackEmpty == UnitAction::WalkArm);
+}
+
+TEST_CASE("houseEconomyTable normalises a field work to a non-empty phase list", "[data][houses]") {
+    using kr::data::FieldWorkPhase;
+    using kr::data::UnitAction;
+    const auto houses = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+    const auto wares = kr::data::readWares(KR_WARES_ASSETS_DIR "/wares.json");
+    const auto units = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+    const auto plans = kr::data::readWorkPlans(KR_HOUSES_ASSETS_DIR "/work_plans.json");
+    REQUIRE(houses.ok());
+    REQUIRE(wares.ok());
+    REQUIRE(units.ok());
+    REQUIRE(plans.ok());
+    kr::data::HouseDatFile dat;
+    for (std::size_t id = 0; id < dat.records.size(); ++id) {
+        if (id != kr::data::kHouseDatUnusedRecord) {
+            dat.records[id].emplace();
+        }
+    }
+    const auto economy =
+        kr::data::houseEconomyTable(houses.table, dat, wares.table, units.table, plans.table);
+    INFO(economy.error);
+    REQUIRE(economy.ok());
+    const auto of = [&](const char* key) -> const kr::data::HouseEconomy& {
+        return economy
+            .houses[std::ranges::find(houses.table.types, key, &kr::data::HouseTypeDefinition::key)->id];
+    };
+    CHECK(of("fisherman").fieldWork.at(0).phases == std::vector<FieldWorkPhase>{{UnitAction::Work1, 13, 0},
+                                                                                {UnitAction::Work2, 0, 10},
+                                                                                {UnitAction::Work, 15, 0}});
+    // Woodcutter chop: workCycle 15 of the default work animation.
+    CHECK(of("woodcutter").fieldWork.at(0).phases == std::vector<FieldWorkPhase>{{UnitAction::Work, 0, 15}});
+    // Vineyard: workCycle 5 of work2.
+    CHECK(of("vineyard").fieldWork.at(0).phases == std::vector<FieldWorkPhase>{{UnitAction::Work2, 0, 5}});
 }
 
 // economy-g3-production.md C3: a group is unrolled in place and a decimal repeat stays an exact fraction.

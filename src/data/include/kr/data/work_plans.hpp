@@ -41,6 +41,8 @@ namespace kr::data {
     // `kind` is one of "chop", "plant", "stone", "fish", "cornCut", "cornSow", "wine" (ADR-0019 §6). The
     // hand layer over the walk ("walk_arm".."walk_booty2") is `walkOut` on the way out (default "walk_arm"),
     // `walkBack` on the way back with the product and `walkBackEmpty` without it (both default `walkOut`).
+    // Instead of `workCycle` and `workAnimation` a field work may list 1..4 `workPhases` played in order:
+    // {"animation": "work1", "ticks": 13} or {"animation": "work2", "cycles": 10} (cycles x frames).
     // `fieldRange` (at least 1, required with `fieldWork`) is how far from the entrance, in tiles, the worker
     // looks for field work.
     // A mine has `oreArea` instead of field work: {"ore": "coal", "left": 4, "top": 5, "right": 5,
@@ -75,6 +77,18 @@ namespace kr::data {
     // KaM Remake MAX_WORKPLAN: the most house steps one plan holds once its groups are unrolled.
     inline constexpr std::size_t kMaxHouseSteps = 24;
 
+    // One animation a field work plays in sequence: `ticks` fixed, or `cycles` times the animation's frame
+    // count in the facing direction (at least 1 frame). Exactly one of them is non-zero.
+    struct FieldWorkPhase {
+        UnitAction animation = UnitAction::Work; // Work, Work1 or Work2
+        std::uint16_t ticks = 0;
+        std::uint16_t cycles = 0;
+
+        friend bool operator==(const FieldWorkPhase&, const FieldWorkPhase&) = default;
+    };
+
+    inline constexpr std::size_t kMaxFieldWorkPhases = 4;
+
     struct FieldWorkPlan {
         FieldWorkKind kind = FieldWorkKind::Chop;
         std::uint8_t workCycle = 0;
@@ -87,6 +101,7 @@ namespace kr::data {
         // Back from a target that turned into another kind on arrival (a corn cut on a bare field sows).
         UnitAction walkBackRetarget = UnitAction::WalkArm;
         UnitAction workAnimation = UnitAction::Work; // Work, Work1 or Work2; its frames time a work cycle
+        std::vector<FieldWorkPhase> workPhases{};    // empty: one phase {workAnimation, workCycle cycles}
     };
 
     struct WorkRecipe {
@@ -156,6 +171,7 @@ namespace kr::data {
         UnitAction walkBackEmpty = UnitAction::WalkArm;
         UnitAction walkBackRetarget = UnitAction::WalkArm;
         UnitAction workAnimation = UnitAction::Work;
+        std::vector<FieldWorkPhase> phases{}; // never empty; the work's animations in order
     };
 
     struct HouseEconomy {
