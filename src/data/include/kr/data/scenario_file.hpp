@@ -80,6 +80,12 @@ namespace kr::data {
         std::vector<ScenarioWareCount> wares;
     };
 
+    struct ScenarioUnit : ScenarioPlacement {
+        // Fish only (the translation in `game` rejects it on another type): the shoal size, 1..255; none: the
+        // type's default, as for SET_UNIT without a fourth parameter.
+        std::optional<std::uint8_t> fishCount;
+    };
+
     struct ScenarioGroup : ScenarioPlacement { // `at` is the leader's flag tile (SET_GROUP)
         std::uint16_t count = 1;
         std::uint16_t columns = 1;
@@ -169,7 +175,8 @@ namespace kr::data {
         std::optional<bool> alive; // false: dead or removed
         std::optional<ScenarioPoint> onTile;
         std::optional<ScenarioRect> inside;
-        std::optional<bool> insideHouse; // the unit is inside a house (it has gone in and not come out)
+        std::optional<bool> insideHouse;       // the unit is inside a house (it has gone in and not come out)
+        std::optional<std::uint8_t> fishCount; // a shoal's exact fish count, 1..255 (a shoal at 0 is removed)
     };
 
     // The four ware conditions compare per ware; each list is non-empty when given (counts >= 0, every ware
@@ -279,7 +286,7 @@ namespace kr::data {
         std::vector<ScenarioFieldSetup> fields; // in file order
         std::vector<ScenarioPlayer> players;
         std::vector<ScenarioHouse> houses;
-        std::vector<ScenarioPlacement> units;
+        std::vector<ScenarioUnit> units;
         std::vector<ScenarioGroup> groups;
         std::vector<ScenarioOrder> orders;  // in file order, ticks never decrease
         std::vector<ScenarioExpect> expect; // in file order

@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "description": "A shoal of three fish placed in a three-tile pond keeps its count of 3 (scenario vocabulary units[].fishCount and the unit condition fishCount).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "~": "water" },
+    "rows": [
+      "..........",
+      "..........",
+      "...~~~....",
+      "..........",
+      ".........."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "units": [ { "id": "shoal", "type": "fish", "owner": 0, "at": [4, 2], "fishCount": 3 } ],
+  "expect": [
+    { "during": [0, 60], "unit": "shoal", "alive": true, "fishCount": 3 }
+  ]
+}

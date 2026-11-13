@@ -771,8 +771,8 @@ namespace kr::data {
             static constexpr std::array<std::string_view, 9> kGroupConditions{
                 "alive",  "aliveMin", "aliveMax",   "orderDone",     "onSlots",
                 "inside", "distance", "movedSince", "projectilesMin"};
-            static constexpr std::array<std::string_view, 4> kUnitConditions{"alive", "onTile", "inside",
-                                                                             "insideHouse"};
+            static constexpr std::array<std::string_view, 5> kUnitConditions{"alive", "onTile", "inside",
+                                                                             "insideHouse", "fishCount"};
             static constexpr std::array<std::string_view, 8> kHouseConditions{
                 "destroyed", "exhausted", "damageAtLeast", "damageAtMost",
                 "outputMin", "outputMax", "inputMin",      "inputMax"};
@@ -781,14 +781,14 @@ namespace kr::data {
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
-            static constexpr std::array<std::string_view, 37> kAllConditions{
+            static constexpr std::array<std::string_view, 38> kAllConditions{
                 "deposit",     "kind",       "alive",       "aliveMin",      "aliveMax",       "orderDone",
                 "onSlots",     "inside",     "distance",    "movedSince",    "projectilesMin", "onTile",
                 "insideHouse", "destroyed",  "exhausted",   "damageAtLeast", "damageAtMost",   "outputMin",
                 "outputMax",   "inputMin",   "inputMax",    "treesMin",      "treesMax",       "saplingsMin",
                 "saplingsMax", "overlay",    "lock",        "field",         "fieldStage",     "fieldAge",
                 "object",      "houseState", "progressMin", "progressMax",   "healthMin",      "healthMax",
-                "plan"};
+                "plan",        "fishCount"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -800,51 +800,29 @@ namespace kr::data {
             static constexpr std::array<std::string_view, 5> kPlanNames{"none", "house", "road", "corn",
                                                                         "wine"};
 
-            if (!isObject(value, path) || !keys(value, path, {"at",
-                                                              "by",
-                                                              "during",
-                                                              "group",
-                                                              "unit",
-                                                              "house",
-                                                              "area",
-                                                              "alive",
-                                                              "aliveMin",
-                                                              "aliveMax",
-                                                              "orderDone",
-                                                              "onSlots",
-                                                              "inside",
-                                                              "distance",
-                                                              "movedSince",
-                                                              "projectilesMin",
-                                                              "onTile",
-                                                              "insideHouse",
-                                                              "destroyed",
-                                                              "exhausted",
-                                                              "damageAtLeast",
-                                                              "damageAtMost",
-                                                              "outputMin",
-                                                              "outputMax",
-                                                              "inputMin",
-                                                              "inputMax",
-                                                              "treesMin",
-                                                              "treesMax",
-                                                              "saplingsMin",
-                                                              "saplingsMax",
-                                                              "tile",
-                                                              "deposit",
-                                                              "kind",
-                                                              "overlay",
-                                                              "lock",
-                                                              "field",
-                                                              "fieldStage",
-                                                              "fieldAge",
-                                                              "object",
-                                                              "houseState",
-                                                              "progressMin",
-                                                              "progressMax",
-                                                              "healthMin",
-                                                              "healthMax",
-                                                              "plan"})) {
+            if (!isObject(value, path) || !keys(value, path, {"at",           "by",
+                                                              "during",       "group",
+                                                              "unit",         "house",
+                                                              "area",         "alive",
+                                                              "aliveMin",     "aliveMax",
+                                                              "orderDone",    "onSlots",
+                                                              "inside",       "distance",
+                                                              "movedSince",   "projectilesMin",
+                                                              "onTile",       "insideHouse",
+                                                              "fishCount",    "destroyed",
+                                                              "exhausted",    "damageAtLeast",
+                                                              "damageAtMost", "outputMin",
+                                                              "outputMax",    "inputMin",
+                                                              "inputMax",     "treesMin",
+                                                              "treesMax",     "saplingsMin",
+                                                              "saplingsMax",  "tile",
+                                                              "deposit",      "kind",
+                                                              "overlay",      "lock",
+                                                              "field",        "fieldStage",
+                                                              "fieldAge",     "object",
+                                                              "houseState",   "progressMin",
+                                                              "progressMax",  "healthMin",
+                                                              "healthMax",    "plan"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -942,7 +920,9 @@ namespace kr::data {
             case ScenarioSubjectKind::Unit: {
                 ScenarioUnitExpect& u = entry.unit;
                 ok = optionalBool(value, "alive", path, u.alive) &&
-                     optionalBool(value, "insideHouse", path, u.insideHouse);
+                     optionalBool(value, "insideHouse", path, u.insideHouse) &&
+                     optionalInteger(value, "fishCount", path, u.fishCount, std::uint8_t{1},
+                                     std::uint8_t{255});
                 if (ok) {
                     if (const JsonValue tile = value.find("onTile"); tile.valid()) {
                         ok = point(tile, memberPath(path, "onTile"), u.onTile.emplace());
@@ -1060,8 +1040,11 @@ namespace kr::data {
                 m_file.houses.push_back(std::move(house));
                 return true;
             }
-            ScenarioPlacement item;
-            if (!keys(value, path, {"id", "type", "owner", "at"}) || !placement(value, path, kind, item)) {
+            ScenarioUnit item;
+            if (!keys(value, path, {"id", "type", "owner", "at", "fishCount"}) ||
+                !placement(value, path, kind, item) ||
+                !optionalInteger(value, "fishCount", path, item.fishCount, std::uint8_t{1},
+                                 std::uint8_t{255})) {
                 return false;
             }
             m_file.units.push_back(std::move(item));

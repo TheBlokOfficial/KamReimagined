@@ -288,6 +288,29 @@ TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data]
     CHECK(s.expect[13].tile.deposit->deposit == kr::data::Deposit{kr::data::DepositResource::Gold, 0, true});
 }
 
+TEST_CASE("scenario file: fishCount parses on a unit and as a unit condition", "[data][scenario]") {
+    const auto withFish = [](const std::string& count, const std::string& condition) {
+        return replaced(replaced(withExpect(), R"("owner": 0, "at": [2, 2] })",
+                                 R"("owner": 0, "at": [2, 2], "fishCount": )" + count + " }"),
+                        R"("unit": "serf1", "insideHouse": true })",
+                        R"("unit": "serf1", "fishCount": )" + condition + " }");
+    };
+    const auto result = parseScenario(withFish("3", "2"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    CHECK(result.scenario.units[0].fishCount == 3);
+    CHECK(result.scenario.expect[9].unit.fishCount == 2);
+
+    for (const char* bad : {"0", "256"}) {
+        const auto unitResult = parseScenario(withFish(bad, "2"));
+        REQUIRE_FALSE(unitResult.ok());
+        CHECK(unitResult.error.message.find("units[0].fishCount") != std::string::npos);
+        const auto conditionResult = parseScenario(withFish("3", bad));
+        REQUIRE_FALSE(conditionResult.ok());
+        CHECK(conditionResult.error.message.find("expect[9].fishCount") != std::string::npos);
+    }
+}
+
 TEST_CASE("scenario file: the fields setup list parses and rejects bad entries", "[data][scenario]") {
     const std::string anchor = R"("players": [)";
     const auto withFields = [&](const std::string& list) {
