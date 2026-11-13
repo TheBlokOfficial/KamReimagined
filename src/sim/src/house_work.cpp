@@ -150,6 +150,7 @@ namespace kr::sim {
             switch (task.field) {
             case FieldAction::Plant:
             case FieldAction::Stone:
+            case FieldAction::Wine:
                 return Direction::N;
             case FieldAction::CornCut:
             case FieldAction::CornSow:
@@ -163,7 +164,6 @@ namespace kr::sim {
             case FieldAction::None:
             case FieldAction::Chop:
             case FieldAction::Fish:
-            case FieldAction::Wine:
                 break;
             }
             if (task.stand.y < task.target.y) {
@@ -193,10 +193,11 @@ namespace kr::sim {
         // F1: a ripe field's age.
         constexpr std::uint8_t kRipeAge = 255;
 
-        // W2: the age of the corn field on `tile` with no overlay on its ground; none for another tile.
-        [[nodiscard]] std::optional<std::uint8_t> cornAge(const World& world, TilePos tile) noexcept {
+        // W2: the age of the `kind` field on `tile` with no overlay on its ground; none for another tile.
+        [[nodiscard]] std::optional<std::uint8_t> fieldAge(const World& world, TilePos tile,
+                                                           FieldKind kind) noexcept {
             const std::optional<FieldEntry> field = world.fieldAt(tile);
-            if (!field || field->kind != FieldKind::Corn ||
+            if (!field || field->kind != kind ||
                 world.terrain().overlayAt(tile.x, tile.y) != TileOverlay::None) {
                 return std::nullopt;
             }
@@ -264,13 +265,14 @@ namespace kr::sim {
         case FieldAction::CornCut:
         case FieldAction::CornSow: {
             // W5: a cut also holds on a field cut meanwhile, which it sows on arrival.
-            const std::optional<std::uint8_t> age = cornAge(*this, task.target);
+            const std::optional<std::uint8_t> age = fieldAge(*this, task.target, FieldKind::Corn);
             return age && (*age == 0 || (*age == kRipeAge && task.field == FieldAction::CornCut)) &&
                    !lockedAt(*this, task.target);
         }
+        case FieldAction::Wine:
+            return fieldAge(*this, task.target, FieldKind::Wine) == kRipeAge && !lockedAt(*this, task.target);
         case FieldAction::None:
         case FieldAction::Fish:
-        case FieldAction::Wine:
             break;
         }
         return false;
@@ -290,8 +292,9 @@ namespace kr::sim {
         case data::FieldWorkKind::CornCut:
         case data::FieldWorkKind::CornSow:
             return planFarmWork(id, house, economy, lost);
-        case data::FieldWorkKind::Fish:
         case data::FieldWorkKind::Wine:
+            return planWineWork(id, house, economy, lost);
+        case data::FieldWorkKind::Fish:
             break;
         }
         return {};
@@ -314,38 +317,38 @@ namespace kr::sim {
             return;
         case FieldAction::CornCut:
             // F4: only a ripe field gives corn, leaving stubble without a crop object.
-            task.lostCycle =
-                cornAge(*this, task.target) != kRipeAge || !placeField(task.target, FieldKind::Corn, 0, true);
+            task.lostCycle = fieldAge(*this, task.target, FieldKind::Corn) != kRipeAge ||
+                             !placeField(task.target, FieldKind::Corn, 0, true);
             return;
         case FieldAction::CornSow:
             // F4: a field still cut is sown and grows again; otherwise the cycle is lost, which a sow
             // never shows.
-            if (cornAge(*this, task.target) == 0) {
+            if (fieldAge(*this, task.target, FieldKind::Corn) == 0) {
                 static_cast<void>(placeField(task.target, FieldKind::Corn, 1, false));
             }
             return;
+        case FieldAction::Wine:
+            // W6: only a ripe vine gives grapes and grows again from its first stage.
+            task.lostCycle = fieldAge(*this, task.target, FieldKind::Wine) != kRipeAge ||
+                             !placeField(task.target, FieldKind::Wine, 1, false);
+            return;
         case FieldAction::None:
         case FieldAction::Fish:
-        case FieldAction::Wine:
             return;
         }
     }
 
     // W1-W3, W7 over the walk area in its row-major order (tile-index order).
-    WorkTask World::planFarmWork(EntityId<Unit> id, const House& house, const data::HouseEconomy& economy,
-                                 const WorkTask* lost) {
+    std::optional<TilePos> World::drawField(EntityId<Unit> id, const House& house,
+                                            const data::HouseEconomy& economy, const WorkTask* lost,
+                                            FieldKind kind, bool cut, bool ripe) {
         const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
-        // W2: a full corn output leaves only fields to sow.
-        const data::FieldWork* cut = fieldWorkOf(economy, FieldAction::CornCut);
-        const std::size_t slot =
-            cut != nullptr && cut->product ? slotOf(economy.outputs, *cut->product) : data::kHouseWareSlots;
-        const bool canCut = slot != data::kHouseWareSlots && house.wareOut[slot] < kMaxWareOut;
         std::vector<TilePos> near;
         std::vector<TilePos> far;
         for (const TilePos tile :
              walkAreaWithin(m_passability, door, std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
-            const std::optional<std::uint8_t> age = cornAge(*this, tile);
-            if (!age || (*age != 0 && (*age != kRipeAge || !canCut)) || lockedAt(*this, tile) ||
+            const std::optional<std::uint8_t> age = fieldAge(*this, tile, kind);
+            if (!age || !((*age == 0 && cut) || (*age == kRipeAge && ripe)) || lockedAt(*this, tile) ||
                 (lost != nullptr && tile == lost->target)) {
                 continue;
             }
@@ -363,13 +366,40 @@ namespace kr::sim {
                                                .salt = static_cast<std::uint16_t>(WorkSalt::PlanTarget),
                                                .subject = id.slot,
                                                .nonce = m_tick});
-        const TilePos tile =
-            list[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(list.size())))];
+        return list[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(list.size())))];
+    }
+
+    WorkTask World::planFarmWork(EntityId<Unit> id, const House& house, const data::HouseEconomy& economy,
+                                 const WorkTask* lost) {
+        // W2: a full corn output leaves only fields to sow.
+        const data::FieldWork* cut = fieldWorkOf(economy, FieldAction::CornCut);
+        const std::size_t slot =
+            cut != nullptr && cut->product ? slotOf(economy.outputs, *cut->product) : data::kHouseWareSlots;
+        const bool canCut = slot != data::kHouseWareSlots && house.wareOut[slot] < kMaxWareOut;
+        const std::optional<TilePos> tile =
+            drawField(id, house, economy, lost, FieldKind::Corn, true, canCut);
+        if (!tile) {
+            return {};
+        }
         // W2: the field's age decides the kind; W4: the farmer stands on it.
         return {.phase = WorkPhase::Field,
-                .field = fieldAt(tile)->age == 0 ? FieldAction::CornSow : FieldAction::CornCut,
-                .target = tile,
-                .stand = tile};
+                .field = fieldAt(*tile)->age == 0 ? FieldAction::CornSow : FieldAction::CornCut,
+                .target = *tile,
+                .stand = *tile};
+    }
+
+    WorkTask World::planWineWork(EntityId<Unit> id, const House& house, const data::HouseEconomy& economy,
+                                 const WorkTask* lost) {
+        // W8: a fresh search waits while the wine output is full.
+        if (lost == nullptr && !canMake(house, economy, {}, economy.produces)) {
+            return {};
+        }
+        const std::optional<TilePos> tile = drawField(id, house, economy, lost, FieldKind::Wine, false, true);
+        if (!tile) {
+            return {};
+        }
+        // W4: the vintner stands on the ripe vine.
+        return {.phase = WorkPhase::Field, .field = FieldAction::Wine, .target = *tile, .stand = *tile};
     }
 
     // W1-W3 over the walk area in its row-major order.
@@ -703,7 +733,7 @@ namespace kr::sim {
                 return;
             }
             // W5: a field cut meanwhile is sown instead; Pause takes the sow's work.
-            if (task.field == FieldAction::CornCut && cornAge(*this, task.target) == 0) {
+            if (task.field == FieldAction::CornCut && fieldAge(*this, task.target, FieldKind::Corn) == 0) {
                 task.field = FieldAction::CornSow;
                 task.retarget = true;
             }
