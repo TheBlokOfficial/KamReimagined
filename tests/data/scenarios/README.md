@@ -93,6 +93,7 @@ przekład.
 | `houses[].wares` | obiekt towar (klucz z `assets_src/wares/wares.json`) → liczba 1–65535, niepusty | opcjonalne | towary włożone do domu przy starcie: magazyn do zapasu, inny dom do slotu wejścia, a towar spoza wejść do slotu wyjścia (np. pełne wyjście farmy) | `ADD_WARE` (magazyn) |
 | `houses[].construction` | — | błąd „unsupported” | stan budowy jeszcze nieobsługiwany | — |
 | `units[].id`, `units[].owner`, `units[].at` | jak dla domu | `id` opcjonalne, reszta wymagana | pojedyncza jednostka | `SET_UNIT` |
+| `units[].fishCount` | liczba 1–255 | opcjonalne, domyślna wartość typu (10) | wielkość ławicy; tylko dla `fish` (inny typ jest błędem przekładu) | `SET_UNIT` czwarty parametr |
 | `units[].type` | klucz z `assets_src/units/units.json`, rodzaj inny niż `warrior` (np. `serf`) | wymagane | pojedynczy żołnierz jest błędem | `SET_UNIT` (`scriptUnitId`) |
 | `groups[].id`, `groups[].owner` | jak dla domu | `id` opcjonalne, reszta wymagana | oddział | `SET_CURR_PLAYER` |
 | `groups[].type` | klucz z `units.json`, rodzaj `warrior` (np. `sword_fighter`, `militia`, `bowman`) | wymagane | tylko wojskowe | `SET_GROUP` (`scriptGroupId`) |
@@ -260,8 +261,9 @@ Porównanie jest dokładne, na kwadratach (jak `houseGoalReached` w `sim`): `100
 | `onTile` | `[x, y]` | stoi na kaflu `tile` (ostatni przetworzony węzeł, nie kafel docelowy kroku) |
 | `inside` | `[x0, y0, x1, y1]` | kafel w prostokącie, brzegi włącznie |
 | `insideHouse` | `true` / `false` | jednostka jest w domu (weszła i nie wyszła) |
+| `fishCount` | liczba 1–255 | dokładna liczba ryb w ławicy (ławica z 0 rybami jest usuwana: to `alive: false`) |
 
-Jednostka niebędąca żywą nie jest na żadnym kaflu ani w żadnym domu, więc `onTile`, `inside` i `insideHouse` dla niej są błędem.
+Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu i nie ma ryb, więc `onTile`, `inside`, `insideHouse` i `fishCount` dla niej są błędem.
 
 **`"house": "<id>"`.**
 
