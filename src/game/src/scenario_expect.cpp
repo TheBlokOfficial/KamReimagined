@@ -322,6 +322,24 @@ namespace kr::game {
             checkWares(out, subject, world, house, "outputMax", want.outputMax, true, false);
             checkWares(out, subject, world, house, "inputMin", want.inputMin, false, true);
             checkWares(out, subject, world, house, "inputMax", want.inputMax, false, false);
+            if (want.beastAges) {
+                const auto text = [](const data::ScenarioBeastAges& ages) {
+                    std::string list;
+                    for (const std::uint8_t age : ages) {
+                        list += (list.empty() ? "[" : ", ") + std::to_string(age);
+                    }
+                    return list + "]";
+                };
+                const std::vector<data::HouseEconomy>& economy = world.houseEconomy();
+                if (house == nullptr) {
+                    add(out, subject + "is destroyed, beastAges unknown");
+                } else if (house->type >= economy.size() || !economy[house->type].beasts) {
+                    add(out, subject + "breeds no beasts, expected beastAges " + text(*want.beastAges));
+                } else if (house->beastAge != *want.beastAges) {
+                    add(out, subject + "beastAges = " + text(house->beastAge) + ", expected " +
+                                 text(*want.beastAges));
+                }
+            }
             return out;
         }
 

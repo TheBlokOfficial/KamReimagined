@@ -332,7 +332,8 @@ namespace kr::game {
         }
 
         // Puts the wares of the file's houses into the built ones: a store's stock, another house's input
-        // slot or else its output slot; false from the world means the house has no slot for that ware.
+        // slot or else its output slot; false from the world means the house has no slot for that ware. Sets
+        // their beast ages too.
         std::optional<Failure> addHouseWares(const data::ScenarioFile& file, const std::string& source,
                                              const SimData& sim, sim::World& world,
                                              const std::vector<sim::EntityId<sim::House>>& houses) {
@@ -352,6 +353,10 @@ namespace kr::game {
                         return fail(source, indexed("houses", i, "wares") + "." + ware.ware,
                                     "house does not accept " + ware.ware);
                     }
+                }
+                // The parser keeps ages at 0..3, so a refusal means a house that breeds no beasts.
+                if (file.houses[i].beastAges && !world.setBeastAges(houses[i], *file.houses[i].beastAges)) {
+                    return fail(source, indexed("houses", i, "beastAges"), "house breeds no beasts");
                 }
             }
             return std::nullopt;

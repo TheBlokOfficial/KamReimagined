@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "Stables whose five beasts are all 3 old (economy-g3-production.md B2, C1): the first finished cycle eats its 1 corn at the start, ages the drawn slot past 3 and releases it as 1 horse; that slot starts over at 0 and the rest stay 3. Seed 1 draws slot 4; the cycle ends at tick 168.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "stables", "type": "stables", "owner": 0, "at": [10, 10], "wares": { "corn": 1 }, "beastAges": [3, 3, 3, 3, 3] }
+  ],
+  "units": [ { "id": "breeder", "type": "animal_breeder", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "during": [0, 167], "house": "stables", "outputMax": { "horse": 0 }, "beastAges": [3, 3, 3, 3, 3] },
+    { "at": 168, "house": "stables", "outputMin": { "horse": 1 }, "beastAges": [3, 3, 3, 3, 0] },
+    { "at": 600, "house": "stables", "outputMin": { "horse": 1 }, "outputMax": { "horse": 1 }, "inputMax": { "corn": 0 }, "beastAges": [3, 3, 3, 3, 0] }
+  ]
+}

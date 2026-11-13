@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "A new swine farm, every beast 0 old (economy-g3-production.md B1, B2, C1): a finished cycle still eats its 1 corn but only ages one drawn slot to 1, releasing nothing, so no pig or skin appears. Seed 1 draws slot 4; the cycle ends at tick 284.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "farm", "type": "swine_farm", "owner": 0, "at": [10, 10], "wares": { "corn": 1 } } ],
+  "units": [ { "id": "breeder", "type": "animal_breeder", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "during": [0, 600], "house": "farm", "outputMax": { "pig": 0, "skin": 0 } },
+    { "during": [0, 283], "house": "farm", "beastAges": [0, 0, 0, 0, 0] },
+    { "at": 284, "house": "farm", "beastAges": [0, 0, 0, 0, 1] },
+    { "at": 600, "house": "farm", "inputMax": { "corn": 0 }, "beastAges": [0, 0, 0, 0, 1] }
+  ]
+}

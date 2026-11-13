@@ -4,6 +4,7 @@
 #include <kr/data/json.hpp>
 #include <kr/data/unit_dat.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -74,10 +75,16 @@ namespace kr::data {
         std::uint8_t id = 0;
     };
 
+    // The five age slots of a swine farm or stables, each 0..3.
+    using ScenarioBeastAges = std::array<std::uint8_t, 5>;
+
     struct ScenarioHouse : ScenarioPlacement {
         // Put into the house at setup: a store takes them into its stock, any other house into its input
         // slots. Never empty when given; every ware once, count >= 1.
         std::vector<ScenarioWareCount> wares;
+        // Swine farm and stables only (the translation in `game` rejects it elsewhere): the initial slot
+        // ages.
+        std::optional<ScenarioBeastAges> beastAges;
     };
 
     struct ScenarioUnit : ScenarioPlacement {
@@ -191,6 +198,7 @@ namespace kr::data {
         std::vector<ScenarioWareCount> outputMax;
         std::vector<ScenarioWareCount> inputMin;
         std::vector<ScenarioWareCount> inputMax;
+        std::optional<ScenarioBeastAges> beastAges; // swine farm and stables: the slot ages, exact match
     };
 
     // Counts over the tiles of `rect`. A tree is a tile holding a growing or full tree, a sapling included

@@ -290,6 +290,7 @@ namespace {
         SaveVersion{45, 0xE4A6'8EB0'156F'7B5EULL}, // Terrain deposit byte (economy-g3-production.md D1)
         SaveVersion{46, 0x7852'5681'9E91'A54AULL}, // Field age and stubble (economy-g3-production.md F1)
         SaveVersion{47, 0x8487'FC88'755D'1FFAULL}, // WorkTask retarget (economy-g3-production.md W5)
+        SaveVersion{48, 0x4FF1'CA2C'D559'6E4AULL}, // House beast ages (economy-g3-production.md B1)
     };
 }
 

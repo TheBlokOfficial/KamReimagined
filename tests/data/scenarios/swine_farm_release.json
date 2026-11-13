@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "A swine farm whose five beasts are all 3 old (economy-g3-production.md B2, C1): the first finished cycle eats its 1 corn at the start, ages the drawn slot past 3 and releases it, so 1 pig and 1 skin appear together, that slot starts over at 0 and the rest stay 3. Seed 1 draws slot 4; the cycle ends at tick 284.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "farm", "type": "swine_farm", "owner": 0, "at": [10, 10], "wares": { "corn": 1 }, "beastAges": [3, 3, 3, 3, 3] }
+  ],
+  "units": [ { "id": "breeder", "type": "animal_breeder", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "during": [0, 283], "house": "farm", "outputMax": { "pig": 0, "skin": 0 }, "beastAges": [3, 3, 3, 3, 3] },
+    { "at": 284, "house": "farm", "outputMin": { "pig": 1, "skin": 1 }, "beastAges": [3, 3, 3, 3, 0] },
+    { "at": 600, "house": "farm", "outputMin": { "pig": 1, "skin": 1 }, "outputMax": { "pig": 1, "skin": 1 }, "inputMax": { "corn": 0 }, "beastAges": [3, 3, 3, 3, 0] }
+  ]
+}
