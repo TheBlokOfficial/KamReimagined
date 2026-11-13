@@ -421,10 +421,11 @@ namespace kr::sim {
         if (body == kNoArea) {
             return best;
         }
-        // S2: the highest count, the lower slot on a tie (slot order).
+        // S2: the highest count, the lower slot on a tie (slot order). A shoal already vanishing (emptied or
+        // stuck) waits for its removal in its own update, so it holds no fish meanwhile.
         std::uint8_t most = 0;
         m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
-            if (unit.fishCount > most &&
+            if (unit.fishCount > most && !isDeadOrDying(unit) &&
                 m_passability.walkConnectAt(unit.tile.x, unit.tile.y, Passability::Fish) == body) {
                 best = id;
                 most = unit.fishCount;
@@ -539,7 +540,7 @@ namespace kr::sim {
         // S1: the water bodies that hold a shoal with fish.
         std::vector<AreaId> bodies;
         m_units.forEachAlive([&](EntityId<Unit> /*shoal*/, const Unit& unit) {
-            if (unit.fishCount > 0) {
+            if (unit.fishCount > 0 && !isDeadOrDying(unit)) {
                 bodies.push_back(m_passability.walkConnectAt(unit.tile.x, unit.tile.y, Passability::Fish));
             }
         });
