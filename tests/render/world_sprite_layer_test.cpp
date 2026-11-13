@@ -162,12 +162,12 @@ TEST_CASE("a working house draws its Work frame by the step, plus smoke; an idle
     working.work = HouseAction::Work2;
     working.workStep = 5; // frame (5 - 1) mod 3
     auto out = collect(terrain, {working}, 7);
-    // Body, Smoke, Flagpole, Flag1 (tick 7 mod 3), Flag3, then Work2 on top.
+    // Body, Work2, Smoke, Flagpole, Flag1 (tick 7 mod 3), Flag3.
     REQUIRE(out.size() == 6);
-    CHECK(out[5].sprite == spriteWithTeam(kBase + kWorkB, 1));
-    CHECK(out[1].sprite == spriteWithTeam(kBase + kSmoke, 1));
+    CHECK(out[1].sprite == spriteWithTeam(kBase + kWorkB, 1));
+    CHECK(out[2].sprite == spriteWithTeam(kBase + kSmoke, 1));
     working.workStep = 0; // the step before the first tick still shows frame 0
-    CHECK(collect(terrain, {working}, 7)[5].sprite == spriteWithTeam(kBase + kWorkA, 1));
+    CHECK(collect(terrain, {working}, 7)[1].sprite == spriteWithTeam(kBase + kWorkA, 1));
     working.work = std::nullopt; // no house step: smoke only
     out = collect(terrain, {working});
     REQUIRE(out.size() == 5);
