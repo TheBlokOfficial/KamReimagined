@@ -91,6 +91,7 @@ przekład.
 | `houses[].owner` | liczba, musi być `hand` gracza | wymagane | właściciel | `SET_CURR_PLAYER` |
 | `houses[].at` | `[x, y]` | wymagane | pozycja domu; komórka wejścia to `x + entranceOffsetX`, `y` (−1 dla magazynu i tartaku), a kafel przed drzwiami, do którego prowadzi droga, leży pod nią (`y + 1`) | `SET_HOUSE x y` |
 | `houses[].wares` | obiekt towar (klucz z `assets_src/wares/wares.json`) → liczba 1–65535, niepusty | opcjonalne | towary włożone do domu przy starcie: magazyn do zapasu, inny dom do slotu wejścia, a towar spoza wejść do slotu wyjścia (np. pełne wyjście farmy) | `ADD_WARE` (magazyn) |
+| `houses[].beastAges` | tablica dokładnie 5 liczb 0–3 | opcjonalne, same 0 | początkowy wiek pięciu slotów zwierząt; tylko dla farmy świń i stajni (inny dom jest błędem przekładu) | — |
 | `houses[].construction` | — | błąd „unsupported” | stan budowy jeszcze nieobsługiwany | — |
 | `units[].id`, `units[].owner`, `units[].at` | jak dla domu | `id` opcjonalne, reszta wymagana | pojedyncza jednostka | `SET_UNIT` |
 | `units[].fishCount` | liczba 1–255 | opcjonalne, domyślna wartość typu (10) | wielkość ławicy; tylko dla `fish` (inny typ jest błędem przekładu) | `SET_UNIT` czwarty parametr |
@@ -275,6 +276,7 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu i nie ma 
 | `damageAtMost` | liczba ≥ 0 | uszkodzenia domu `<= n`; zniszczony dom jest błędem; razem z `damageAtLeast` musi być `damageAtLeast <= damageAtMost` |
 | `outputMin`, `outputMax` | obiekt towar → liczba 0–65535, niepusty | zapas w slocie wyjścia z tym towarem `>= n` / `<= n`; magazyn: stan magazynu; zniszczony dom jest błędem |
 | `inputMin`, `inputMax` | jak wyżej | to samo dla slotu wejścia; towar musi być slotem wejścia / wyjścia typu domu |
+| `beastAges` | tablica dokładnie 5 liczb 0–3 | dokładny wiek pięciu slotów zwierząt (kolejność slotów jak w `houses[].beastAges`); tylko farma świń i stajnie |
 
 **`"area": [x0, y0, x1, y1]`.** Podmiot bez `id`: prostokąt kafli, brzegi włącznie (`x0 <= x1`, `y0 <= y1`).
 

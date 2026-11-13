@@ -311,6 +311,29 @@ TEST_CASE("scenario file: fishCount parses on a unit and as a unit condition", "
     }
 }
 
+TEST_CASE("scenario file: beastAges parses on a house and as a house condition", "[data][scenario]") {
+    const auto withAges = [](const std::string& setup, const std::string& condition) {
+        return replaced(replaced(withExpect(), R"("owner": 0, "at": [4, 10] })",
+                                 R"("owner": 0, "at": [4, 10], "beastAges": )" + setup + " }"),
+                        R"("house": "barracks", "exhausted": true })",
+                        R"("house": "barracks", "beastAges": )" + condition + " }");
+    };
+    const auto result = parseScenario(withAges("[0, 1, 2, 3, 0]", "[3, 3, 0, 1, 2]"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    CHECK(result.scenario.houses[0].beastAges == kr::data::ScenarioBeastAges{0, 1, 2, 3, 0});
+    CHECK(result.scenario.expect[10].house.beastAges == kr::data::ScenarioBeastAges{3, 3, 0, 1, 2});
+
+    for (const char* bad : {"[0, 1, 2, 3]", "[0, 1, 2, 3, 0, 1]", "[0, 1, 2, 3, 4]"}) {
+        const auto houseResult = parseScenario(withAges(bad, "[0, 0, 0, 0, 0]"));
+        REQUIRE_FALSE(houseResult.ok());
+        CHECK(houseResult.error.message.find("houses[0].beastAges") != std::string::npos);
+        const auto conditionResult = parseScenario(withAges("[0, 0, 0, 0, 0]", bad));
+        REQUIRE_FALSE(conditionResult.ok());
+        CHECK(conditionResult.error.message.find("expect[10].beastAges") != std::string::npos);
+    }
+}
+
 TEST_CASE("scenario file: the fields setup list parses and rejects bad entries", "[data][scenario]") {
     const std::string anchor = R"("players": [)";
     const auto withFields = [&](const std::string& list) {
