@@ -843,6 +843,18 @@ namespace kr::sim {
         // only sowing while the corn output is full. With `lost`, a retarget that skips its target.
         [[nodiscard]] WorkTask planFarmWork(EntityId<Unit> id, const House& house,
                                             const data::HouseEconomy& economy, const WorkTask* lost);
+        // W1-W3, W8: the vintner's harvest plan, a ripe wine field without an overlay in the search area,
+        // drawn as planFarmWork's; none while the wine output is full. With `lost`, a new search that skips
+        // its target and the output gate.
+        [[nodiscard]] WorkTask planWineWork(EntityId<Unit> id, const House& house,
+                                            const data::HouseEconomy& economy, const WorkTask* lost);
+        // W1-W3: a `kind` field without an overlay in the search area, cut (age 0) when `cut`, ripe when
+        // `ripe`, not under a person in a locked action nor `lost`'s target, drawn uniformly from those
+        // within 5 tiles of the door first.
+        [[nodiscard]] std::optional<TilePos> drawField(EntityId<Unit> id, const House& house,
+                                                       const data::HouseEconomy& economy,
+                                                       const WorkTask* lost, FieldKind kind, bool cut,
+                                                       bool ripe);
         // The effect of a Field plan at the end of its swing, in walk area `area` (C3-C5).
         void fieldEffect(WorkTask& task, AreaId area);
         // T2: the tile a woodcutter in walk area `area` fells the tree on `tree` from, if any; none while a
