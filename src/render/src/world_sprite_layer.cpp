@@ -162,6 +162,13 @@ namespace kr::render {
                 }
             }
         }
+        for (const data::HouseAnimLoop& anim : houseDat.beasts) {
+            for (std::size_t frame = 0; frame < anim.count; ++frame) {
+                if (const SpriteGeometry* sprite = geometryOf(sprites, anim.steps[frame])) {
+                    reach = std::max(reach, reachOf(*sprite, anim.moveX, anim.moveY));
+                }
+            }
+        }
         return reach;
     }
 
@@ -226,18 +233,42 @@ namespace kr::render {
             addPiles(record->supplyIn, house.wareIn);
             addPiles(record->supplyOut, house.wareOut);
             const auto team = static_cast<std::uint8_t>(house.owner < 255 ? house.owner + 1 : 0);
-            for (const data::HouseAction action : kHouseActions) {
-                const data::HouseAnimLoop& anim = record->anim(action);
-                if (anim.count == 0 || type.hides(action) || !drawsAction(action, house)) {
+            const auto addActions = [&](bool work) {
+                for (const data::HouseAction action : kHouseActions) {
+                    if ((action <= data::HouseAction::Work5) != work) {
+                        continue;
+                    }
+                    const data::HouseAnimLoop& anim = record->anim(action);
+                    if (anim.count == 0 || type.hides(action) || !drawsAction(action, house)) {
+                        continue;
+                    }
+                    const std::uint32_t frame =
+                        followsWorkStep(action) ? (house.workStep > 0 ? house.workStep - 1 : 0) : tick;
+                    const std::int16_t step = anim.steps[frame % anim.count];
+                    if (const SpriteGeometry* sprite = geometryOf(sprites, step)) {
+                        addLayer(place, *sprite, step, anim.moveX, anim.moveY, team, out);
+                    }
+                }
+            };
+            addActions(false);
+            // The beasts stand between the house's own animations and the breeder's Work layers.
+            const std::size_t beastHouse = type.key == "swine_farm" ? 0 : type.key == "stables" ? 1 : 2;
+            for (std::size_t slot = 0; beastHouse < 2 && slot < house.beastAge.size(); ++slot) {
+                if (house.beastAge[slot] == 0) {
                     continue;
                 }
-                const std::uint32_t frame =
-                    followsWorkStep(action) ? (house.workStep > 0 ? house.workStep - 1 : 0) : tick;
-                const std::int16_t step = anim.steps[frame % anim.count];
+                const std::size_t stage = std::min<std::size_t>(house.beastAge[slot], 3) - 1;
+                const data::HouseAnimLoop& anim =
+                    houseDat.beasts[data::houseDatBeastIndex(beastHouse, slot, stage)];
+                if (anim.count == 0) {
+                    continue;
+                }
+                const std::int16_t step = anim.steps[tick % anim.count];
                 if (const SpriteGeometry* sprite = geometryOf(sprites, step)) {
-                    addLayer(place, *sprite, step, anim.moveX, anim.moveY, team, out);
+                    addLayer(place, *sprite, step, anim.moveX, anim.moveY, 0, out);
                 }
             }
+            addActions(true);
         }
     }
 

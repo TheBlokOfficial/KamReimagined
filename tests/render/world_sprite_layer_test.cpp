@@ -46,9 +46,14 @@ namespace {
     constexpr std::int16_t kWorkC = 10;
     constexpr std::int16_t kSmoke = 11;
     constexpr std::int16_t kPile = 12;   // SupplyIn[0][n - 1] is kPile + n - 1
+    constexpr std::int16_t kBeastA = 13; // swine farm beast 1 by stage
+    constexpr std::int16_t kBeastB = 14;
+    constexpr std::int16_t kBeastC = 15;
+    constexpr std::int16_t kBeastD = 16;
     constexpr std::uint32_t kBase = 100; // archiveBase of the houses archive
     constexpr std::uint8_t kBakery = 0;  // type ids
     constexpr std::uint8_t kMarket = 1;
+    constexpr std::uint8_t kSwineFarm = 2;
     constexpr std::int32_t kKey = kr::render::kSortKeyScale; // sort key units per sprite pixel
 
     std::vector<SpriteGeometry> houseGeometry() {
@@ -89,13 +94,25 @@ namespace {
         setAnim(bakery, HouseAction::Flag1, {kFlagA, kFlagB, kFlagA}, 10, -50);
         setAnim(bakery, HouseAction::Flag3, {kFlagB}, 0, 0); // Flag2 has no frames
         HouseDatFile file;
+        // Swine farm beast 1: age 1 loops two frames, age 2 one frame, age 3 another.
+        const auto setBeast = [&file](std::size_t age, std::initializer_list<std::int16_t> steps) {
+            kr::data::HouseAnimLoop& anim = file.beasts[kr::data::houseDatBeastIndex(0, 1, age)];
+            std::copy(steps.begin(), steps.end(), anim.steps.begin());
+            anim.count = static_cast<std::uint16_t>(steps.size());
+        };
+        setBeast(0, {kBeastA, kBeastB});
+        setBeast(1, {kBeastC});
+        setBeast(2, {kBeastD});
         file.records[7] = bakery;
         return file;
     }
 
     HouseTypeTable houseTypes() {
         HouseTypeTable table;
-        table.types.resize(2);
+        table.types.resize(3);
+        table.types[kSwineFarm].id = kSwineFarm;
+        table.types[kSwineFarm].key = "swine_farm";
+        table.types[kSwineFarm].scriptId = 7; // the bakery's record stands in for the animations
         table.types[kBakery].id = kBakery;
         table.types[kBakery].scriptId = 7;
         table.types[kMarket].id = kMarket;
@@ -145,12 +162,12 @@ TEST_CASE("a working house draws its Work frame by the step, plus smoke; an idle
     working.work = HouseAction::Work2;
     working.workStep = 5; // frame (5 - 1) mod 3
     auto out = collect(terrain, {working}, 7);
-    // Body, Work2, Smoke, Flagpole, Flag1 (tick 7 mod 3), Flag3.
+    // Body, Smoke, Flagpole, Flag1 (tick 7 mod 3), Flag3, then Work2 on top.
     REQUIRE(out.size() == 6);
-    CHECK(out[1].sprite == spriteWithTeam(kBase + kWorkB, 1));
-    CHECK(out[2].sprite == spriteWithTeam(kBase + kSmoke, 1));
+    CHECK(out[5].sprite == spriteWithTeam(kBase + kWorkB, 1));
+    CHECK(out[1].sprite == spriteWithTeam(kBase + kSmoke, 1));
     working.workStep = 0; // the step before the first tick still shows frame 0
-    CHECK(collect(terrain, {working}, 7)[1].sprite == spriteWithTeam(kBase + kWorkA, 1));
+    CHECK(collect(terrain, {working}, 7)[5].sprite == spriteWithTeam(kBase + kWorkA, 1));
     working.work = std::nullopt; // no house step: smoke only
     out = collect(terrain, {working});
     REQUIRE(out.size() == 5);
@@ -164,6 +181,27 @@ TEST_CASE("a working house draws its Work frame by the step, plus smoke; an idle
     for (const SpriteInstance& sprite : out) {
         CHECK(sprite.sprite != spriteWithTeam(kBase + kSmoke, 1));
     }
+}
+
+TEST_CASE("beasts draw per grown slot at stage min(age, 3), between the house layers and Work", "[render]") {
+    const Terrain terrain = flatTerrain(0);
+    HouseDrawItem farm{kSwineFarm, 0, 3, 4};
+    farm.state = kr::sim::HouseWorkState::Work;
+    farm.work = HouseAction::Work2;
+    farm.workStep = 1;
+    // Slot 1 is the only beast in the test data. Layers: body, smoke, pole, flags (2), beast, Work2.
+    const auto draw = [&](std::uint8_t age) {
+        farm.beastAge = {0, age, 0, 0, 0};
+        return collect(terrain, {farm}, 3);
+    };
+    CHECK(draw(0).size() == 6);
+    const auto young = draw(1); // tick 3 mod 2 frames
+    REQUIRE(young.size() == 7);
+    CHECK(young[5].sprite == kBase + kBeastB);                   // no team colour
+    CHECK(young[6].sprite == spriteWithTeam(kBase + kWorkA, 1)); // the breeder stays on top
+    CHECK(draw(2)[5].sprite == kBase + kBeastC);
+    CHECK(draw(3)[5].sprite == kBase + kBeastD);
+    CHECK(draw(200)[5].sprite == kBase + kBeastD); // clamped to stage 3
 }
 
 TEST_CASE("ware piles follow the count, capped at five, without team colour", "[render]") {

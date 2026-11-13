@@ -420,7 +420,8 @@ namespace kr::game {
                 }
                 const sim::HouseAnimation animation = sim::houseAnimation(world, house);
                 out.houses.push_back({house.type, house.owner, house.x, house.y, animation.state,
-                                      animation.work, animation.step, house.wareIn, house.wareOut});
+                                      animation.work, animation.step, house.wareIn, house.wareOut,
+                                      house.beastAge});
             });
             closeRun(out, WorldDrawBatch::Kind::Houses, begin);
         };
