@@ -1,0 +1,39 @@
+﻿{
+  "format": 1,
+  "description": "A vineyard whose wine output is full (5) does not search (economy-g3-production.md W8): the ripe field stays at age 255 and the output stays 5 for a long window.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "fields": [ { "at": [12, 14], "kind": "wine", "age": 255 } ],
+  "houses": [ { "id": "vineyard", "type": "vineyard", "owner": 0, "at": [10, 10], "wares": { "wine": 5 } } ],
+  "units": [ { "id": "farmer", "type": "farmer", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "during": [0, 600], "tile": [12, 14], "fieldAge": 255 },
+    { "during": [0, 600], "house": "vineyard", "outputMin": { "wine": 5 }, "outputMax": { "wine": 5 } }
+  ]
+}
