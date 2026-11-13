@@ -131,6 +131,9 @@ namespace kr::sim {
                 for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
                     valid = valid && (house.order[slot] == 0 || (type.orders && slot < type.outputs.size()));
                 }
+                valid =
+                    valid && ((row != nullptr && row->beasts) ||
+                              std::ranges::all_of(house.beastAge, [](std::uint8_t age) { return age == 0; }));
                 const std::uint8_t allowed = footprintLocks(house.buildState);
                 forEachPlanTile(terrain, types.types[house.type].plan, house.x, house.y,
                                 [&](std::int32_t x, std::int32_t y) {
@@ -664,6 +667,17 @@ namespace kr::sim {
         house->wareOut[slot] =
             static_cast<std::uint16_t>(std::min<std::uint32_t>(house->wareOut[slot] + count, kMaxWares));
         m_logisticsDirty = true;
+        return true;
+    }
+
+    bool World::setBeastAges(EntityId<House> id, const std::array<std::uint8_t, 5>& ages) {
+        House* house = m_houses.get(id);
+        if (house == nullptr || !m_houses.isAlive(id) || house->buildState != BuildState::Done ||
+            house->type >= m_houseEconomy.size() || !m_houseEconomy[house->type].beasts ||
+            !std::ranges::all_of(ages, [](std::uint8_t age) { return age <= 3; })) {
+            return false;
+        }
+        house->beastAge = ages;
         return true;
     }
 

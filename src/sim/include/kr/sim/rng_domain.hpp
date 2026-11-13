@@ -34,6 +34,7 @@ namespace kr::sim {
         Push = 6,           // S22: the tile a bystander on a freshly Digged tile steps to
         HitSpot = 7,        // S12: the spot a builder hits a site from
         Rubble = 8,         // S21: the rubble objects of a ruin; subject = house slot
+        Beast = 9,          // B2: the beast slot that ages; subject = house slot
     };
 
     // RngKey::salt values within RngDomain::Logistics (economy-g1-logistics.md L12); append-only like the

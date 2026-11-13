@@ -92,6 +92,9 @@ namespace kr::sim {
         std::uint8_t lastOrderProduced = 0;
         // WareOrderCompleted was reported since the last order change (O6).
         bool orderCompletedShown = false;
+        // Per beast slot of a house type with `beasts`, the beast's age, 0..3 between cycles (B1): a cycle
+        // ages one slot and releases a beast that passes 3, so the product needs several cycles of corn.
+        std::array<std::uint8_t, 5> beastAge{};
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -135,6 +138,10 @@ namespace kr::sim {
             ar.value(self.lastOrderProduced);
             ar.check(self.lastOrderProduced <= data::kHouseWareSlots);
             ar.value(self.orderCompletedShown);
+            for (auto& age : self.beastAge) {
+                ar.value(age);
+                ar.check(age <= 3);
+            }
         }
     };
 

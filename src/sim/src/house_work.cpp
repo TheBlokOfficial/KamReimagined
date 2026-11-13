@@ -10,6 +10,7 @@
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -34,6 +35,21 @@ namespace kr::sim {
         // The Work frame a chop holds before and after the fall; a plant holds frame 0 (KaM Remake TM:301,
         // 303, 329; economy-woodcutter-render.md Q1).
         constexpr std::uint32_t kChopStillFrame = 5;
+        // B2: a beast older than this is released.
+        constexpr std::uint8_t kBeastReleaseAge = 3;
+
+        // B2: one drawn slot ages by 1, then the highest slot past kBeastReleaseAge is released and starts
+        // over at 0. Whether a beast was released.
+        [[nodiscard]] bool ageBeasts(std::array<std::uint8_t, 5>& ages, core::RandomStream& random) {
+            ++ages[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(ages.size())))];
+            for (std::size_t slot = ages.size(); slot-- > 0;) {
+                if (ages[slot] > kBeastReleaseAge) {
+                    ages[slot] = 0;
+                    return true;
+                }
+            }
+            return false;
+        }
 
         // A tree to fell or a spot to plant, with the tile the woodcutter stands on.
         struct FieldSpot {
@@ -793,6 +809,17 @@ namespace kr::sim {
         // D4: the ore leaves the deposit only now; a tile another miner spent meanwhile gives nothing.
         if (economy.oreArea && !digOre(m_terrain, task->target, economy.oreArea->ore, m_tickDirty)) {
             // No ware.
+        } else if (economy.beasts) {
+            core::RandomStream random(core::RngKey{.seed = m_seed,
+                                                   .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                                   .salt = static_cast<std::uint16_t>(WorkSalt::Beast),
+                                                   .subject = unit.home.slot,
+                                                   .nonce = m_tick});
+            if (ageBeasts(house.beastAge, random)) {
+                for (const std::uint8_t ware : economy.produces) {
+                    make(slotOf(economy.outputs, ware));
+                }
+            }
         } else if (economy.recipes.empty()) {
             // canStart found every product's slot.
             for (const std::uint8_t ware : economy.produces) {

@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "description": "A swine farm whose skin output is full (5) starts no cycle (economy-g3-production.md C1, C6), even though its beasts are 0 old and none would be released: the waiting corn stays 1 and no beast ages over 1200 ticks, several cycles of swine_farm_young.json.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "farm", "type": "swine_farm", "owner": 0, "at": [10, 10], "wares": { "corn": 1, "skin": 5 } } ],
+  "units": [ { "id": "breeder", "type": "animal_breeder", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "during": [0, 1200], "house": "farm", "inputMin": { "corn": 1 }, "outputMax": { "pig": 0 }, "outputMin": { "skin": 5 }, "beastAges": [0, 0, 0, 0, 0] }
+  ]
+}

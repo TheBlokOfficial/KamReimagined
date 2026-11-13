@@ -252,6 +252,10 @@ namespace kr::sim {
         // The same for the output slot that holds `ware`: a house that starts with made wares (scenario
         // setup, e.g. a full farm output).
         bool addOutputWares(EntityId<House> house, std::size_t ware, std::uint16_t count);
+        // Sets the beast slot ages of a living, finished house whose type breeds beasts
+        // (economy-g3-production.md B1); false and no change for another house or an age above 3. Scenario
+        // setup; missions start at 0.
+        bool setBeastAges(EntityId<House> house, const std::array<std::uint8_t, 5>& ages);
 
         // economy-g1-logistics.md L4: the pieces of `ware` a living house offers, wareOut - reservedOut of
         // the output slot holding it, or for a store stock - reserved; 0 for any other house or ware. A
