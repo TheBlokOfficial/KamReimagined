@@ -141,6 +141,58 @@ namespace kr::sim {
             return animation == data::UnitAction::Work2 ? traits.work2Count[d] : traits.workCount[d];
         }
 
+        [[nodiscard]] const data::UnitCombatTraits*
+        traitsOf(const std::vector<data::UnitCombatTraits>& traits, const Unit& unit) noexcept {
+            const auto type = static_cast<std::size_t>(unit.type);
+            return type < traits.size() ? &traits[type] : nullptr;
+        }
+
+        // A work phase's ticks facing `direction`: fixed, or its cycles of the animation's frames (at least
+        // 1).
+        [[nodiscard]] std::uint32_t phaseTicks(const data::FieldWorkPhase& phase,
+                                               const data::UnitCombatTraits* traits,
+                                               Direction direction) noexcept {
+            if (phase.ticks != 0) {
+                return phase.ticks;
+            }
+            const std::uint32_t frames =
+                traits != nullptr ? workFrames(*traits, phase.animation, direction) : 0U;
+            return std::uint32_t{phase.cycles} * std::max(frames, 1U);
+        }
+
+        // The ticks of all of a field kind's work phases, at least 1.
+        [[nodiscard]] std::uint32_t workTicks(const data::FieldWork& work,
+                                              const data::UnitCombatTraits* traits,
+                                              Direction direction) noexcept {
+            std::uint32_t total = 0;
+            for (const data::FieldWorkPhase& phase : work.phases) {
+                total += phaseTicks(phase, traits, direction);
+            }
+            return std::max(total, 1U);
+        }
+
+        void playWorkPhase(Unit& unit, const data::FieldWorkPhase& phase) noexcept {
+            unit.action =
+                StayAction{.ticksLeft = 0, .locked = true, .anim = phase.animation, .animate = true};
+            unit.animStep = 0;
+        }
+
+        // With `left` ticks of the Work step to go, starts the later phase that begins there, from its first
+        // frame; the first phase starts with the step.
+        void startWorkPhase(Unit& unit, const data::FieldWork& work, const data::UnitCombatTraits* traits,
+                            std::uint32_t left) noexcept {
+            std::uint32_t rest = 0;
+            for (std::size_t phase = work.phases.size(); phase-- > 1;) {
+                rest += phaseTicks(work.phases[phase], traits, unit.direction);
+                if (rest >= left) {
+                    if (rest == left) {
+                        playWorkPhase(unit, work.phases[phase]);
+                    }
+                    return;
+                }
+            }
+        }
+
         // C3: the woodcutter faces the tree's vertex from its cutting point; C4: a planter faces N; W4: a
         // stonemason faces the stone, N, and a farmer keeps the direction it walked in, or takes the first
         // from N whose work animation (`traits`' `animation`) has more than one frame when that one has none.
@@ -161,9 +213,16 @@ namespace kr::sim {
                     }
                 }
                 return current;
+            case FieldAction::Fish:
+                // W4: towards the catch tile, one step from the stand.
+                for (std::uint8_t d = 0; d < kDirectionCount; ++d) {
+                    if (neighbour(task.stand, static_cast<Direction>(d)) == task.target) {
+                        return static_cast<Direction>(d);
+                    }
+                }
+                return current;
             case FieldAction::None:
             case FieldAction::Chop:
-            case FieldAction::Fish:
                 break;
             }
             if (task.stand.y < task.target.y) {
@@ -271,8 +330,13 @@ namespace kr::sim {
         }
         case FieldAction::Wine:
             return fieldAge(*this, task.target, FieldKind::Wine) == kRipeAge && !lockedAt(*this, task.target);
-        case FieldAction::None:
         case FieldAction::Fish:
+            // W5: a shoal with fish is left in the catch tile's water and the stand is reachable and free.
+            return !fishShoal(task.target).empty() &&
+                   m_passability.passable(task.stand.x, task.stand.y, Passability::Walk) &&
+                   m_passability.walkConnectAt(task.stand.x, task.stand.y, Passability::Walk) == area &&
+                   !lockedAt(*this, task.stand);
+        case FieldAction::None:
             break;
         }
         return false;
@@ -295,7 +359,7 @@ namespace kr::sim {
         case data::FieldWorkKind::Wine:
             return planWineWork(id, house, economy, lost);
         case data::FieldWorkKind::Fish:
-            break;
+            return planFishWork(id, house, economy, lost);
         }
         return {};
     }
@@ -332,10 +396,42 @@ namespace kr::sim {
             task.lostCycle = fieldAge(*this, task.target, FieldKind::Wine) != kRipeAge ||
                              !placeField(task.target, FieldKind::Wine, 1, false);
             return;
-        case FieldAction::None:
         case FieldAction::Fish:
+            // S2: the catch takes one fish from the body's fullest shoal, which leaves once empty; W6: none
+            // left loses the cycle.
+            if (const EntityId<Unit> shoal = fishShoal(task.target); !shoal.empty()) {
+                if (--m_units.get(shoal)->fishCount == 0) {
+                    kill(shoal, kNoHand);
+                }
+                task.lostCycle = false;
+            } else {
+                task.lostCycle = true;
+            }
+            return;
+        case FieldAction::None:
             return;
         }
+    }
+
+    EntityId<Unit> World::fishShoal(TilePos tile) const noexcept {
+        const AreaId body = m_terrain.containsTile(tile.x, tile.y)
+                                ? m_passability.walkConnectAt(tile.x, tile.y, Passability::Fish)
+                                : kNoArea;
+        EntityId<Unit> best;
+        if (body == kNoArea) {
+            return best;
+        }
+        // S2: the highest count, the lower slot on a tie (slot order). A shoal already vanishing (emptied or
+        // stuck) waits for its removal in its own update, so it holds no fish meanwhile.
+        std::uint8_t most = 0;
+        m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
+            if (unit.fishCount > most && !isDeadOrDying(unit) &&
+                m_passability.walkConnectAt(unit.tile.x, unit.tile.y, Passability::Fish) == body) {
+                best = id;
+                most = unit.fishCount;
+            }
+        });
+        return best;
     }
 
     // W1-W3, W7 over the walk area in its row-major order (tile-index order).
@@ -432,6 +528,58 @@ namespace kr::sim {
                 .field = FieldAction::Stone,
                 .target = {.x = stand.x, .y = stand.y - 1},
                 .stand = stand};
+    }
+
+    // W1-W4 over the walk area in its row-major order, each stand's directions in Direction order.
+    WorkTask World::planFishWork(EntityId<Unit> id, const House& house, const data::HouseEconomy& economy,
+                                 const WorkTask* lost) {
+        // W8: a fresh search waits while the fish output is full.
+        if (lost == nullptr && !canMake(house, economy, {}, economy.produces)) {
+            return {};
+        }
+        // S1: the water bodies that hold a shoal with fish.
+        std::vector<AreaId> bodies;
+        m_units.forEachAlive([&](EntityId<Unit> /*shoal*/, const Unit& unit) {
+            if (unit.fishCount > 0 && !isDeadOrDying(unit)) {
+                bodies.push_back(m_passability.walkConnectAt(unit.tile.x, unit.tile.y, Passability::Fish));
+            }
+        });
+        if (bodies.empty()) {
+            return {};
+        }
+        std::ranges::sort(bodies);
+        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        // W2: one candidate per stand and direction towards fish water, so a stand weighs its directions.
+        std::vector<WorkTask> spots;
+        for (const TilePos stand :
+             walkAreaWithin(m_passability, door, std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
+            if (lockedAt(*this, stand)) {
+                continue;
+            }
+            for (std::uint8_t d = 0; d < kDirectionCount; ++d) {
+                const TilePos target = neighbour(stand, static_cast<Direction>(d));
+                if (!m_terrain.containsTile(target.x, target.y) ||
+                    (lost != nullptr && stand == lost->stand && target == lost->target)) {
+                    continue;
+                }
+                const AreaId body = m_passability.walkConnectAt(target.x, target.y, Passability::Fish);
+                if (body != kNoArea && std::ranges::binary_search(bodies, body)) {
+                    spots.push_back({.phase = WorkPhase::Field,
+                                     .field = FieldAction::Fish,
+                                     .target = target,
+                                     .stand = stand});
+                }
+            }
+        }
+        if (spots.empty()) {
+            return {};
+        }
+        core::RandomStream random(core::RngKey{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::Work),
+                                               .salt = static_cast<std::uint16_t>(WorkSalt::PlanTarget),
+                                               .subject = id.slot,
+                                               .nonce = m_tick});
+        return spots[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(spots.size())))];
     }
 
     // T1-T3 over the tiles in range in row-scan order (C7).
@@ -669,6 +817,14 @@ namespace kr::sim {
             return;
         }
         if (task.ticksLeft > 0 && --task.ticksLeft > 0) {
+            if (task.fieldStep() == FieldStep::Work) {
+                const data::FieldWork* work =
+                    fieldWorkOf(m_houseEconomy[m_houses.get(unit.home)->type], task.field);
+                if (work != nullptr) {
+                    startWorkPhase(unit, *work, traitsOf(m_unitDefinitions.combatTraits, unit),
+                                   task.ticksLeft);
+                }
+            }
             return;
         }
         House& house = *m_houses.get(unit.home);
@@ -741,7 +897,9 @@ namespace kr::sim {
             // Q1).
             unit.action = StayAction{.ticksLeft = 0, .locked = true};
             unit.animStep = 0;
-            task.step = static_cast<std::uint8_t>(FieldStep::Check);
+            // fisher-trip.md Q3: the fisherman throws in the tick after the check, with no pause.
+            task.step = static_cast<std::uint8_t>(task.field == FieldAction::Fish ? FieldStep::Pause
+                                                                                  : FieldStep::Check);
             task.ticksLeft = 1;
             return;
         case FieldStep::Check:
@@ -749,23 +907,30 @@ namespace kr::sim {
             task.ticksLeft = 1;
             return;
         case FieldStep::Pause: {
-            // E4 §1 phase 4: workCycle plays of the kind's work loop in the facing's direction.
-            const auto type = static_cast<std::size_t>(unit.type);
-            const std::vector<data::UnitCombatTraits>& traits = m_unitDefinitions.combatTraits;
-            const data::UnitCombatTraits* trait = type < traits.size() ? &traits[type] : nullptr;
-            unit.direction = workFacing(task, unit.direction, trait, work->workAnimation);
-            const std::uint32_t frames =
-                trait != nullptr ? workFrames(*trait, work->workAnimation, unit.direction) : 0U;
-            unit.action =
-                StayAction{.ticksLeft = 0, .locked = true, .anim = work->workAnimation, .animate = true};
-            unit.animStep = 0;
+            // E4 §1 phase 4: the kind's work phases in order, cycles counted in the facing's frames.
+            const data::UnitCombatTraits* trait = traitsOf(m_unitDefinitions.combatTraits, unit);
+            unit.direction = workFacing(task, unit.direction, trait, work->phases.front().animation);
+            playWorkPhase(unit, work->phases.front());
             task.step = static_cast<std::uint8_t>(FieldStep::Work);
-            task.ticksLeft = std::max<std::uint32_t>(work->workCycle * std::max(frames, 1U), 1);
+            task.ticksLeft = workTicks(*work, trait, unit.direction);
             return;
         }
         case FieldStep::Work:
+            if (task.field == FieldAction::Fish) {
+                // fisher-trip.md Q3, W6: the catch in the tick the pull ends, the fish in hand in the walk's
+                // still frame, or without one Work2's, for afterWorkDelay ticks (at least 1).
+                fieldEffect(task, area);
+                unit.action =
+                    StayAction{.ticksLeft = 0,
+                               .locked = true,
+                               .anim = task.lostCycle ? data::UnitAction::Work2 : data::UnitAction::Walk};
+                unit.animStep = 0;
+                task.step = static_cast<std::uint8_t>(FieldStep::AfterEffect);
+                task.ticksLeft = std::max<std::uint32_t>(work->afterWorkDelay, 1);
+                return;
+            }
             // Holds one frame of the loop until the stand after the effect ends.
-            unit.action = StayAction{.ticksLeft = 0, .locked = true, .anim = work->workAnimation};
+            unit.action = StayAction{.ticksLeft = 0, .locked = true, .anim = work->phases.back().animation};
             unit.animStep = workStillFrame(task.field);
             task.step = static_cast<std::uint8_t>(FieldStep::BeforeEffect);
             task.ticksLeft = std::max<std::uint32_t>(work->beforeEffect, 1);

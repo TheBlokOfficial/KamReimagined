@@ -162,7 +162,6 @@ namespace kr::data {
 
     struct FieldWork {
         FieldWorkKind kind = FieldWorkKind::Chop;
-        std::uint8_t workCycle = 0;
         std::uint8_t beforeEffect = 1;
         std::uint8_t afterWorkDelay = 0;
         std::optional<std::uint8_t> product; // ware id
@@ -170,7 +169,6 @@ namespace kr::data {
         UnitAction walkBack = UnitAction::WalkArm;
         UnitAction walkBackEmpty = UnitAction::WalkArm;
         UnitAction walkBackRetarget = UnitAction::WalkArm;
-        UnitAction workAnimation = UnitAction::Work;
         std::vector<FieldWorkPhase> phases{}; // never empty; the work's animations in order
     };
 

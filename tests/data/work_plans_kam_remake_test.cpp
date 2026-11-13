@@ -132,8 +132,8 @@ TEST_CASE("KaM Remake data gives the sawmill and the woodcutter their cycle numb
 
     const HouseEconomy& woodcutter = of("woodcutter");
     REQUIRE(woodcutter.fieldWork.size() == 2);
-    CHECK(woodcutter.fieldWork[0].workCycle == 15);
-    CHECK(woodcutter.fieldWork[1].workCycle == 12);
+    CHECK(woodcutter.fieldWork[0].phases.at(0).cycles == 15);
+    CHECK(woodcutter.fieldWork[1].phases.at(0).cycles == 12);
     CHECK(woodcutter.worker == units.table.types[1].id); // units.json id 1
 
     // The woodcutter's Work animation lasts workCycle * frames ticks, per direction.
