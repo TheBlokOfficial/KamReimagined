@@ -49,7 +49,9 @@ namespace kr::data {
     // "bottom": 2}. Each cycle its miner picks an ore tile of that kind inside the rect around the tile below
     // the entrance, `left`..`bottom` tiles out (inclusive, 0..31), and works in the house
     // (economy-g3-deposits.md DP:18-29). `ore` is "coal", "iron" or "gold"; `oreArea` excludes `fieldWork`.
-    // A house that works to orders (houses.json `orders`) has `recipes` instead of `consumes` and `produces`:
+    // `"beasts": true` marks a house that breeds beasts (swine farm, stables); it needs `produces` and
+    // excludes `recipes`, `fieldWork` and `oreArea`. A house that works to orders (houses.json `orders`) has
+    // `recipes` instead of `consumes` and `produces`:
     //   "recipes": [{"ware": "sword", "consumes": [{"ware": "iron", "count": 1}, ...]}, ...]
     // one per output, each what one cycle making that ware takes (economy-g3-production.md C5).
 
@@ -127,6 +129,8 @@ namespace kr::data {
         std::vector<FieldWorkPlan> fieldWork{};
         std::uint8_t fieldRange = 0; // tiles; 0 only without field work
         std::optional<OreArea> oreArea{};
+        bool beasts =
+            false; // the house breeds beasts: its product is a beast, made only when one is released
     };
 
     struct WorkPlanTable {
@@ -189,6 +193,7 @@ namespace kr::data {
         std::vector<FieldWork> fieldWork;
         std::uint8_t fieldRange = 0; // tiles from the entrance
         std::optional<OreArea> oreArea;
+        bool beasts = false; // see HouseWorkPlan::beasts
     };
 
     struct HouseEconomyResult {
