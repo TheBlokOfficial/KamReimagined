@@ -19,28 +19,31 @@ się ziemią, a żelazo i złoto zostają wyczerpaną górą. Pola mają już wi
 wynika z wieku. Pola rosną (zboże dojrzewa po 6001–6200 tickach, wino po 4601–4800), a pola z misji dostają losowy
 wiek w swoim etapie, więc dojrzewają w rozsypce. Rolnik pracuje: ścina dojrzałe zboże (pole staje się
 ścierniskiem) i sieje na pustych polach, najpierw w promieniu 5 kafli, a przy 5 zbożach w domu tylko sieje.
+Winiarz zbiera dojrzałe winogrona twarzą na północ (winorośl wraca do pierwszego etapu), a wino powstaje po pracy
+w domu. Rybak staje przy wodzie, zarzuca, czeka i wyciąga (trzy animacje po kolei), łowi z największej ławicy
+w akwenie, a pusta ławica znika. Gdy nic nie złowi, wraca z pustymi rękami. Ticki rybaka zgadzają się z Remake.
 
-Sesja 88 poprawiła też dwa błędy właściciela i jedną całą klasę podobnych. Tragarz oddaje towar na plac budowy
-w ticku dojścia, plan drogi, pola i winnicy pojawia się w klatce przeciągnięcia, a jednostka wchodząca do domu
-działa w tym samym ticku, w którym znika w drzwiach (jak w Remake). Przez to tragarz bierze i oddaje towar w domu
-tick wcześniej, a produkt robotnika trafia do domu tick po wejściu. Porównanie z Remake jest w
-`design/handoff-timing-recon/`. Następna sesja: winiarz #10; szczegóły w
-[notatce sesji 88](sessions/2026-11-12-economy-g3-impl-6.md).
+Sesja 89 zrobiła winiarza i rybaka. Chlewnia i stajnia (#12) mają gotowe dane planu i słownik wieku zwierząt
+w scenariuszach, na gałęziach jeszcze niescalonych, bo bez logiki zwierząt domy dawałyby produkt w każdym cyklu.
+Następna sesja: #12b, czyli wiek zwierząt w domu, karmienie i wypuszczanie, a potem scenariusze. Szczegóły są
+w [notatce sesji 89](sessions/2026-11-13-economy-g3-impl-7.md).
 
 Do sprawdzenia w grze: domy z robotnikiem z misji (szkoła dopiero w G4) i towarami z magazynu, przyciski −/+
 zamówień (lewy ±1, prawy ±10, Shift ×100), blok „Cost:” pod zamówieniami, kamieniarz przy górze (wybór kamienia,
 animacje, obniżanie i znikanie góry), wygląd terenu wokół wyczerpanego kamienia (czy trawa obok już nie obraca się
 i czy grunt pasuje do ostatniego kawałka), górnicy w trzech kopalniach (wydobycie, wyczerpany węgiel jako ziemia),
 pola z misji (wygląd jak wcześniej, dojrzewanie w rozsypce), rolnik (żniwa, siew, animacje), dostawa na plac budowy
-(czy towar znika z rąk i pojawia się na placu naraz) i przeciąganie planu drogi (czy plan pojawia się od razu).
+(czy towar znika z rąk i pojawia się na placu naraz), przeciąganie planu drogi (czy plan pojawia się od razu),
+winiarz (zbiór, winogrona w rękach, wino w domu) i rybak (wybór miejsca nad wodą, trzy animacje, ryba w rękach,
+malejąca i znikająca ławica).
 
 Dojrzałe pole z misji dostaje wiek 255, więc da się je zebrać od razu. W Remake trzeba poczekać do 20 s
 (odstępstwo #36).
 
 Przed każdym plasterkiem `sim` idzie tani plasterek mapujący. Skutek kopnięcia dla terenu siedzi w jednej funkcji
 (`digStone`), żeby później dołożyć „grunt pod kamieniem” z nowego formatu map
-([kierunki produktu](design/product-directions.md)). Rybak (#11) ma już research i ustalenia w notatce projektowej:
-trzy animacje pracy po kolei, więc jeden wpis `workAnimation` na rodzaj nie wystarczy. Nowe panele składa się z `kr/ui/panel_kit.hpp`, a nową pracę na klatkę
+([kierunki produktu](design/product-directions.md)). Praca w terenie ma listę faz animacji (`workPhases` w
+`work_plans.json`). Nowe panele składa się z `kr/ui/panel_kit.hpp`, a nową pracę na klatkę
 dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
 
 | # | Cel | Pliki / obszar | Szac. linii | |
@@ -57,9 +60,9 @@ dokłada się do fazy z [ADR-0010](decisions/0010-in-game-ui.md).
 | 8c | Losowy wiek pól z misji (`missionDraw`, `RngKey`) | `sim` world, `data` | 60 | ✓ |
 | 8d | `cropField` z rejestru zamiast wyglądu kafli, kontrola przy wczytaniu (F6) | `game` `mission_terrain.cpp` | 80 | ✓ |
 | 9 | Rolnik: żniwa i siew, listy bliska i daleka, zmiana celu na siew | `sim` praca w terenie, `work_plans.json` | 220 | ✓ |
-| 10 | Winiarz | `sim` praca w terenie, `work_plans.json` | 120 | · |
-| 11 | Rybak: cel z kierunkiem, połów z ławicy w akwenie | `sim` praca w terenie, zwierzęta | 220 | · |
-| 12 | Chlewnia i stajnia: wiek zwierząt, karmienie, wypuszczanie | `sim` cykl pracy i dom, `work_plans.json` | 180 | · |
+| 10 | Winiarz | `sim` praca w terenie, `work_plans.json` | 120 | ✓ |
+| 11 | Rybak: cel z kierunkiem, połów z ławicy w akwenie | `sim` praca w terenie, zwierzęta | 220 | ✓ |
+| 12 | Chlewnia i stajnia: wiek zwierząt, karmienie, wypuszczanie | `sim` cykl pracy i dom, `work_plans.json` | 180 | ▶ |
 | 13 | Render zwierząt w chlewni i stajni | render domów | 150 | · |
 | 14 | Powody wyczerpania, zdarzenie `HouseExhausted`, etykieta w panelu domu | `sim` szukanie i dom, `ui` panel domu | 200 | · |
 
@@ -86,7 +89,7 @@ Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-invent
 
 Ostatni przegląd kodu: `c45fb84`. Część poprawek z niego jest wciąż otwarta
 ([sesja 45](sessions/2026-10-27-combat-review.md)), a termin następnej sesji przeglądowej, `c45fb84..main` (około
-18,5 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
+20 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
 i logistyki G1.
 
 ## Dalej
