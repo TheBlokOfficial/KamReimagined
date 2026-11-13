@@ -36,6 +36,8 @@ namespace kr::ui {
         // The "Cost:" block under the order rows: Remake packs its rows closer than the line pitch.
         constexpr int kCostCaptionOffset = 2;
         constexpr int kCostRowLift = 6;
+        constexpr int kExhaustedOffset = 5; // under the last line, from its slot's top
+        constexpr int kExhaustedHeight = 60;
         constexpr int kCostIconWidth = 20;
         constexpr int kCostNameTop = 4;
         constexpr int kCellWidth = 32;
@@ -112,6 +114,9 @@ namespace kr::ui {
         }
         m_costsCaption = tree.addLabel({}, {}, FontId::Grey, m_page, TextAlign::Center);
         tree.control(m_costsCaption).visible = false;
+        m_exhausted = tree.addLabel({}, {}, FontId::Grey, m_page, TextAlign::Left);
+        tree.control(m_exhausted).wrap = true;
+        tree.control(m_exhausted).visible = false;
         for (CostRow& row : m_costs) {
             row.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
             tree.control(row.panel).visible = false;
@@ -223,6 +228,18 @@ namespace kr::ui {
                     kCommonTop + kLineBase + static_cast<int>(model->orderLine + shown) * kLineHeight +
                         kCostCaptionOffset,
                     kPageWidth, 15};
+        }
+        const bool exhausted = !model->exhaustedText.empty() && !confirm && !model->site && !store;
+        tree.control(m_exhausted).visible = exhausted;
+        if (exhausted) {
+            Control& label = tree.control(m_exhausted);
+            label.text = model->exhaustedText;
+            label.textColor = kWhite;
+            label.box =
+                Box{0,
+                    kCommonTop + kLineBase + static_cast<int>(model->lines.size() + shown) * kLineHeight +
+                        kExhaustedOffset,
+                    kPageWidth, kExhaustedHeight};
         }
         for (std::size_t slot = 0; slot < m_costs.size(); ++slot) {
             const CostRow& row = m_costs[slot];

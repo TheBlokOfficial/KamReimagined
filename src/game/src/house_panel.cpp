@@ -15,7 +15,30 @@ namespace kr::game {
         constexpr std::uint32_t kNeedsText = 137;
         constexpr std::uint32_t kDeliversText = 140;
         constexpr std::uint32_t kCostsText = 154;
-        constexpr std::uint32_t kSiteText = 141;       // "House under construction"
+        constexpr std::uint32_t kSiteText = 141; // "House under construction"
+        // TX ids of the exhaustion labels, the same as Remake's.
+        constexpr std::uint32_t exhaustedTextId(sim::HouseExhaustion reason) noexcept {
+            switch (reason) {
+            case sim::HouseExhaustion::NoTrees:
+                return 178;
+            case sim::HouseExhaustion::Stone:
+                return 174;
+            case sim::HouseExhaustion::Coal:
+                return 175;
+            case sim::HouseExhaustion::Iron:
+                return 176;
+            case sim::HouseExhaustion::Gold:
+                return 177;
+            case sim::HouseExhaustion::FishTooFar:
+                return 355;
+            case sim::HouseExhaustion::CannotCatch:
+                return 356;
+            case sim::HouseExhaustion::None:
+                break;
+            }
+            return 0;
+        }
+
         constexpr std::int32_t kCitizenIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
         constexpr std::uint32_t kStoreCounterKiloFrom = 10000;
 
@@ -97,6 +120,9 @@ namespace kr::game {
         }
         if (placed->owner == localHand) {
             model.repair = placed->repair;
+        }
+        if (const std::uint32_t reason = exhaustedTextId(placed->exhausted); reason != 0) {
+            model.exhaustedText = texts.text(reason);
         }
         if (types[placed->type].accepts == data::HouseAccepts::Any) {
             // The grid follows the ware ids here, which is the order of Remake's STORE_RES_ORDER.
