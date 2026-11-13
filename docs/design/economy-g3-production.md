@@ -157,7 +157,7 @@ After-work delay is 0 for stone, corn, wine and fish (FL §3, DP §2, fisher tri
 |---|---|---|---|
 | B1 | State | `beastAge[5]` (u8) per house, all 0 when built; saved and hashed; lost on destruction (FH §2) | Observable |
 | B2 | Feeding | 1 corn per cycle at the start, always. After the last house action, one `RngKey` draw (salt "beast") picks a slot that gains 1 age; then the highest slot with age > 3 is released and reset to 0. Released: swine adds 1 pig + 1 skin, stables 1 horse; otherwise no product. An interrupted cycle skips the feeding (FH §2-3) | Observable |
-| B3 | Render | Each slot with age > 0 draws its beast loop at stage `min(age, 3)` from the imported beast table (`houseDatBeastIndex`, GP §3), at house position plus the loop's move offset, frame from the house flag animation counter, over the house work animation and under the worker; only for complete houses. The beast sounds of FH §2 are audio's, from the same counter | Observable |
+| B3 | Render | Each slot with age > 0 draws its beast loop at stage `min(age, 3)` from the imported beast table (`houseDatBeastIndex`, GP §3), at house position plus the loop's move offset, frame from the house flag animation counter, after the house's other actions (smoke, flags, idle) and under the Work1-5 layers that show the breeder; only for complete houses. The beast sounds of FH §2 are audio's, from the same counter | Observable |
 
 ## 10. UI, data, save
 

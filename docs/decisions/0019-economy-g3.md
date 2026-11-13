@@ -81,8 +81,8 @@ elements.
     action one `RngKey` draw (salt "beast") ages a slot, then the highest slot over 3 is released and reset. An
     interrupted cycle skips the feeding.
 14. **Render and house panel** (B3, D4, S3, X1, X2): beasts are drawn per slot with age > 0 from the imported beast
-    table, at stage `min(age, 3)`, timed by the house flag animation counter, between the house work animation and the
-    worker, for complete houses only. `ui` builds the order rows and the Costs block with `kr/ui/panel_kit.hpp`; clicks
+    table, at stage `min(age, 3)`, timed by the house flag animation counter, after the house's other actions (smoke,
+    flags, idle) and under the Work1-5 layers that show the breeder, for complete houses only. `ui` builds the order rows and the Costs block with `kr/ui/panel_kit.hpp`; clicks
     leave as `HouseAction` values that `game` turns into `SetWareOrder`. The panel shows the exhaustion label while the
     reason is set. The UI holds no order or recipe rule of its own.
 15. **Save** (X5): one `kWorldSaveVersion` bump without migration. New state in `visit` and `hashState`: orders,
