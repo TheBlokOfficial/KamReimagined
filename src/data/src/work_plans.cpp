@@ -221,7 +221,7 @@ namespace kr::data {
             if (!expectObject(entry, "a work plan", error) ||
                 !checkKeys(entry,
                            {"house", "consumes", "produces", "recipes", "houseSteps", "fieldWork",
-                            "fieldRange", "oreArea"},
+                            "fieldRange", "oreArea", "beasts"},
                            error) ||
                 !readKeyMember(entry, "house", house, error)) {
                 return false;
@@ -310,10 +310,23 @@ namespace kr::data {
                     plan.fieldWork.push_back(std::move(work));
                     return true;
                 });
-            return fieldWork &&
-                   (plan.fieldWork.empty() ||
-                    readIntegerMember(entry, "fieldRange", plan.fieldRange, error, std::uint8_t{1})) &&
-                   readOreArea(entry, plan, error);
+            if (!(fieldWork &&
+                  (plan.fieldWork.empty() ||
+                   readIntegerMember(entry, "fieldRange", plan.fieldRange, error, std::uint8_t{1})) &&
+                  readOreArea(entry, plan, error))) {
+                return false;
+            }
+            const JsonValue beasts = entry.find("beasts");
+            if (beasts.valid() && !readBool(beasts, "'beasts'", plan.beasts, error)) {
+                return false;
+            }
+            if (plan.beasts &&
+                (!plan.recipes.empty() || !plan.fieldWork.empty() || plan.oreArea || plan.produces.empty())) {
+                error = beasts.error(
+                    "'beasts' needs 'produces' and excludes 'recipes', 'fieldWork' and 'oreArea'");
+                return false;
+            }
+            return true;
         }
 
         WorkPlansResult failure(JsonError error) {
@@ -530,6 +543,7 @@ namespace kr::data {
                 economy.houseSteps = plan->houseSteps;
                 economy.fieldRange = plan->fieldRange;
                 economy.oreArea = plan->oreArea;
+                economy.beasts = plan->beasts;
                 for (const FieldWorkPlan& work : plan->fieldWork) {
                     FieldWork field{work.kind,          work.beforeEffect,     work.afterWorkDelay,
                                     std::nullopt,       work.walkOut,          work.walkBack,

@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using kr::data::DepositResource;
@@ -414,6 +415,40 @@ TEST_CASE("parseWorkPlans rejects a malformed oreArea", "[data][houses]") {
             mine(R"("fieldRange": 3, "fieldWork": [{"kind": "stone", "workCycle": 1, "afterWorkDelay": 0}],
             "oreArea": {"ore": "coal", "left": 1, "top": 1, "right": 1, "bottom": 1})"))
             .ok());
+}
+
+TEST_CASE("work_plans.json marks the swine farm and stables as beast houses", "[data][houses]") {
+    // economy-g3-production.md: swine (w2, w3) x4 then w2; stables w1..w5; one corn per cycle
+    const auto plans = kr::data::readWorkPlans(KR_HOUSES_ASSETS_DIR "/work_plans.json");
+    REQUIRE(plans.ok());
+    for (const auto& [house, produces, steps] : {std::tuple{"swine_farm", std::size_t{2}, std::size_t{9}},
+                                                 std::tuple{"stables", std::size_t{1}, std::size_t{5}}}) {
+        INFO(house);
+        const auto* plan = plans.table.find(house);
+        REQUIRE(plan != nullptr);
+        CHECK(plan->beasts);
+        REQUIRE(plan->consumes.size() == 1);
+        CHECK(plan->consumes[0].ware == "corn");
+        CHECK(plan->consumes[0].count == 1);
+        CHECK(plan->produces.size() == produces);
+        CHECK(plan->houseSteps.size() == steps);
+    }
+    CHECK_FALSE(plans.table.find("mill")->beasts);
+}
+
+TEST_CASE("parseWorkPlans rejects 'beasts' on a plan that is not a plain producer", "[data][houses]") {
+    const auto plan = [](const std::string& body) {
+        return plansJson(R"({"house": "stables", )" + body + "}");
+    };
+    CHECK(parseWorkPlans(plan(R"("beasts": true, "produces": ["horse"])")).ok());
+    CHECK_FALSE(parseWorkPlans(plan(R"("beasts": true)")).ok());
+    CHECK_FALSE(parseWorkPlans(plan(R"("beasts": 1, "produces": ["horse"])")).ok());
+    CHECK_FALSE(parseWorkPlans(plan(R"("beasts": true, "produces": ["horse"],
+        "recipes": [{"ware": "horse", "consumes": [{"ware": "corn", "count": 1}]}])"))
+                    .ok());
+    CHECK_FALSE(parseWorkPlans(plan(R"("beasts": true, "produces": ["horse"], "fieldRange": 3,
+        "fieldWork": [{"kind": "stone", "workCycle": 1, "afterWorkDelay": 0}])"))
+                    .ok());
 }
 
 TEST_CASE("work_plans.json parses and agrees with houses.json and wares.json", "[data][houses]") {

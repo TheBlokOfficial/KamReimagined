@@ -99,9 +99,10 @@ TEST_CASE("KaM Remake data gives the sawmill and the woodcutter their cycle numb
         int ticks; // 0: no research total
         int products;
     };
-    for (const Expected& expected : {Expected{"mill", 1, 376, 1}, Expected{"bakery", 14, 356, 2},
-                                     Expected{"butchers", 19, 348, 3}, Expected{"tannery", 2, 375, 2},
-                                     Expected{"iron_smithy", 10, 0, 1}, Expected{"metallurgist", 14, 0, 2}}) {
+    for (const Expected& expected :
+         {Expected{"mill", 1, 376, 1}, Expected{"bakery", 14, 356, 2}, Expected{"butchers", 19, 348, 3},
+          Expected{"tannery", 2, 375, 2}, Expected{"swine_farm", 9, 254, 1}, Expected{"stables", 5, 142, 1},
+          Expected{"iron_smithy", 10, 0, 1}, Expected{"metallurgist", 14, 0, 2}}) {
         INFO(expected.key);
         const HouseEconomy& house = of(expected.key);
         std::cout << expected.key << " cycle: " << cycleTicks(house) << " ticks\n";
