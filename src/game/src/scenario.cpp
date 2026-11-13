@@ -203,7 +203,7 @@ namespace kr::game {
                 script.commands.push_back(command("SET_HOUSE", {type->scriptId, house.at.x, house.at.y}));
             }
             for (std::size_t i = 0; i < file.units.size(); ++i) {
-                const data::ScenarioPlacement& unit = file.units[i];
+                const data::ScenarioUnit& unit = file.units[i];
                 const data::UnitTypeDefinition* type = findUnit(sim, unit.type);
                 if (type == nullptr) {
                     return fail(source, indexed("units", i, "type"), "unknown unit type '" + unit.type + "'");
@@ -216,7 +216,17 @@ namespace kr::game {
                 if (auto failure = owner("units", i, unit)) {
                     return failure;
                 }
-                script.commands.push_back(command("SET_UNIT", {*type->scriptUnitId, unit.at.x, unit.at.y}));
+                if (!unit.fishCount) {
+                    script.commands.push_back(
+                        command("SET_UNIT", {*type->scriptUnitId, unit.at.x, unit.at.y}));
+                    continue;
+                }
+                if (sim.unitDefinitions.types.rules.fishType != type->id) {
+                    return fail(source, indexed("units", i, "fishCount"),
+                                "only a fish has a fish count, '" + unit.type + "' is not one");
+                }
+                script.commands.push_back(
+                    command("SET_UNIT", {*type->scriptUnitId, unit.at.x, unit.at.y, *unit.fishCount}));
             }
             for (std::size_t i = 0; i < file.groups.size(); ++i) {
                 const data::ScenarioGroup& group = file.groups[i];

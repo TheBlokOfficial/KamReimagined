@@ -221,7 +221,14 @@ namespace kr::game {
                 if (want.insideHouse) {
                     add(out, subject + "is not alive, so it is in no house");
                 }
+                if (want.fishCount) {
+                    add(out, subject + "is not alive, so it has no fish");
+                }
                 return out;
+            }
+            if (want.fishCount && unit->fishCount != *want.fishCount) {
+                add(out, subject + "fishCount = " + std::to_string(unit->fishCount) + ", expected " +
+                             std::to_string(*want.fishCount));
             }
             if (want.insideHouse && unit->insideHouse != *want.insideHouse) {
                 add(out, subject + "insideHouse = " + (unit->insideHouse ? "true" : "false") + ", expected " +
