@@ -33,6 +33,20 @@ namespace kr::sim {
     // KaM Remake hstEmpty/Idle/Work (economy-g1-production.md H4): Work is the only state that smokes.
     enum class HouseWorkState : std::uint8_t { Empty, Idle, Work };
 
+    // Why a house's search found nothing (economy-g3-production.md E1): the woodcutter's "no trees" (H6),
+    // the quarry's and the mines' spent deposit, the fisherman's "too far" (no water in range) and "cannot
+    // catch" (water but no fish). Values are only appended.
+    enum class HouseExhaustion : std::uint8_t {
+        None,
+        NoTrees,
+        Stone,
+        Coal,
+        Iron,
+        Gold,
+        FishTooFar,
+        CannotCatch
+    };
+
     // A construction site's stage (ADR-0018 point 4, economy-g2-construction.md S1, S2): Fenced while its
     // footprint is dug, Wood and Stone while it is built, Done for a finished house. The footprint's tile
     // locks follow it: Fenced or Digged, Digged, then House.
@@ -75,7 +89,8 @@ namespace kr::sim {
         // after its worker zeroes it; entering Idle keeps it (house-render.md §3.2). Never above the tick.
         std::uint32_t workAnimStart = 0;
         std::uint16_t unstaffedTicks = kHouseUnstaffedTicks; // ticks left to the next report (H5)
-        bool exhausted = false;                              // "no trees" reported once (H6)
+        // The reason reported once, until a search finds the resource again (E1-E3).
+        HouseExhaustion exhausted = HouseExhaustion::None;
         // Every creation path but a builder's site makes a finished house: Done with no progress (S1).
         BuildState buildState = BuildState::Done;
         std::int32_t progress = 0; // build progress, 50 per ware (S14)
@@ -125,6 +140,7 @@ namespace kr::sim {
             ar.value(self.unstaffedTicks);
             ar.check(self.unstaffedTicks <= kHouseUnstaffedTicks);
             ar.value(self.exhausted);
+            ar.check(self.exhausted <= HouseExhaustion::CannotCatch);
             ar.value(self.buildState);
             ar.check(self.buildState <= BuildState::Done);
             ar.value(self.progress);

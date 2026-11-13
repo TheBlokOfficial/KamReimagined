@@ -2,6 +2,7 @@
 
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/house.hpp>
 #include <kr/sim/plan_kind.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/walk_connect.hpp>
@@ -109,12 +110,13 @@ namespace kr::sim {
 
         friend bool operator==(const HouseUnstaffed&, const HouseUnstaffed&) = default;
     };
-    // A woodcutter set out to fell with no tree of any age in range: "no trees" (economy-g1-production.md
-    // H6). Once, until a plan finds a tree again.
+    // A house's search found nothing, for `reason` (economy-g3-production.md E1-E3, H6 for the woodcutter).
+    // Once, when its reason goes from none to a value, until a search finds the resource again.
     struct HouseExhausted {
         EntityId<House> house;
         std::uint8_t type = 0;
         std::uint8_t owner = 0;
+        HouseExhaustion reason = HouseExhaustion::None;
 
         friend bool operator==(const HouseExhausted&, const HouseExhausted&) = default;
     };

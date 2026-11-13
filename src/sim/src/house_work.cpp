@@ -4,6 +4,7 @@
 #include <kr/core/random.hpp>
 #include <kr/sim/house_animation.hpp>
 #include <kr/sim/ore_dig.hpp>
+#include <kr/sim/pathfinder.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/stone_dig.hpp>
 #include <kr/sim/walk_area.hpp>
@@ -265,6 +266,36 @@ namespace kr::sim {
             return deposit && deposit->resource == data::DepositResource::Stone && !deposit->exhausted;
         }
 
+        // E2: KaM Remake CanFindFishingWater, a water tile within diagonal distance `range` of `centre`
+        // over the tiles, whatever the walk area.
+        [[nodiscard]] bool waterWithin(const Terrain& terrain, const PassabilityCache& passability,
+                                       TilePos centre, std::int32_t range) noexcept {
+            for (std::int32_t y = centre.y - range; y <= centre.y + range; ++y) {
+                for (std::int32_t x = centre.x - range; x <= centre.x + range; ++x) {
+                    if (terrain.containsTile(x, y) &&
+                        diagLength100(centre, {.x = x, .y = y}) <= 100 * range &&
+                        passability.passable(x, y, Passability::Fish)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // E2: a mine's reason, from its ore.
+        [[nodiscard]] HouseExhaustion oreExhaustion(data::DepositResource ore) noexcept {
+            switch (ore) {
+            case data::DepositResource::Iron:
+                return HouseExhaustion::Iron;
+            case data::DepositResource::Gold:
+                return HouseExhaustion::Gold;
+            case data::DepositResource::Stone:
+            case data::DepositResource::Coal:
+                break;
+            }
+            return HouseExhaustion::Coal;
+        }
+
         // F1: a ripe field's age.
         constexpr std::uint8_t kRipeAge = 255;
 
@@ -356,6 +387,16 @@ namespace kr::sim {
             break;
         }
         return false;
+    }
+
+    void World::setExhaustion(EntityId<House> home, House& house, HouseExhaustion reason) {
+        if (reason == HouseExhaustion::None) {
+            house.exhausted = reason;
+        } else if (house.exhausted == HouseExhaustion::None) {
+            house.exhausted = reason;
+            m_events.emplace_back(
+                HouseExhausted{.house = home, .type = house.type, .owner = house.owner, .reason = reason});
+        }
     }
 
     // The planner of the house's field kinds (a lost plan's kind for C5); a kind without one plans nothing.
@@ -515,7 +556,7 @@ namespace kr::sim {
     }
 
     // W1-W3 over the walk area in its row-major order.
-    WorkTask World::planStoneWork(EntityId<Unit> id, const House& house, const data::HouseEconomy& economy,
+    WorkTask World::planStoneWork(EntityId<Unit> id, House& house, const data::HouseEconomy& economy,
                                   const WorkTask* lost) {
         // W8: a fresh search waits while the stone output is full.
         if (lost == nullptr && !canMake(house, economy, {}, economy.produces)) {
@@ -523,12 +564,22 @@ namespace kr::sim {
         }
         const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
         std::vector<TilePos> stands;
+        // E2: the search that ignores busy stands, done in the same pass; it only decides the reason.
+        bool anyBusy = false;
         for (const TilePos stand :
              walkAreaWithin(m_passability, door, std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
             if (stand.y >= 1 && holdsStone(m_terrain, {.x = stand.x, .y = stand.y - 1}) &&
-                !lockedAt(*this, stand) && (lost == nullptr || stand != lost->stand)) {
-                stands.push_back(stand);
+                (lost == nullptr || stand != lost->stand)) {
+                if (lockedAt(*this, stand)) {
+                    anyBusy = true;
+                } else {
+                    stands.push_back(stand);
+                }
             }
+        }
+        if (lost == nullptr) {
+            setExhaustion(m_units.get(id)->home, house,
+                          stands.empty() && !anyBusy ? HouseExhaustion::Stone : HouseExhaustion::None);
         }
         if (stands.empty()) {
             return {};
@@ -547,12 +598,23 @@ namespace kr::sim {
     }
 
     // W1-W4 over the walk area in its row-major order, each stand's directions in Direction order.
-    WorkTask World::planFishWork(EntityId<Unit> id, const House& house, const data::HouseEconomy& economy,
+    WorkTask World::planFishWork(EntityId<Unit> id, House& house, const data::HouseEconomy& economy,
                                  const WorkTask* lost) {
         // W8: a fresh search waits while the fish output is full.
         if (lost == nullptr && !canMake(house, economy, {}, economy.produces)) {
             return {};
         }
+        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        // E2: with neither a free nor a busy spot, "too far" without water in range, else "cannot catch".
+        const auto report = [&](bool found) {
+            if (lost == nullptr) {
+                setExhaustion(m_units.get(id)->home, house,
+                              found ? HouseExhaustion::None
+                              : waterWithin(m_terrain, m_passability, door, economy.fieldRange)
+                                  ? HouseExhaustion::CannotCatch
+                                  : HouseExhaustion::FishTooFar);
+            }
+        };
         // S1: the water bodies that hold a shoal with fish.
         std::vector<AreaId> bodies;
         m_units.forEachAlive([&](EntityId<Unit> /*shoal*/, const Unit& unit) {
@@ -561,17 +623,17 @@ namespace kr::sim {
             }
         });
         if (bodies.empty()) {
+            report(false);
             return {};
         }
         std::ranges::sort(bodies);
-        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
         // W2: one candidate per stand and direction towards fish water, so a stand weighs its directions.
         std::vector<WorkTask> spots;
+        // E2: the search that ignores busy stands, done in the same pass; it only decides the reason.
+        bool anyBusy = false;
         for (const TilePos stand :
              walkAreaWithin(m_passability, door, std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
-            if (lockedAt(*this, stand)) {
-                continue;
-            }
+            const bool busy = lockedAt(*this, stand);
             for (std::uint8_t d = 0; d < kDirectionCount; ++d) {
                 const TilePos target = neighbour(stand, static_cast<Direction>(d));
                 if (!m_terrain.containsTile(target.x, target.y) ||
@@ -579,7 +641,12 @@ namespace kr::sim {
                     continue;
                 }
                 const AreaId body = m_passability.walkConnectAt(target.x, target.y, Passability::Fish);
-                if (body != kNoArea && std::ranges::binary_search(bodies, body)) {
+                if (body == kNoArea || !std::ranges::binary_search(bodies, body)) {
+                    continue;
+                }
+                if (busy) {
+                    anyBusy = true;
+                } else {
                     spots.push_back({.phase = WorkPhase::Field,
                                      .field = FieldAction::Fish,
                                      .target = target,
@@ -587,6 +654,7 @@ namespace kr::sim {
                 }
             }
         }
+        report(!spots.empty() || anyBusy);
         if (spots.empty()) {
             return {};
         }
@@ -671,12 +739,10 @@ namespace kr::sim {
         }
         // H6: reported once when setting out to fell, cleared by any tree; no spot to plant is no exhaustion.
         if (lost == nullptr && anyTree) {
-            house.exhausted = false;
-        } else if (lost == nullptr && canChop && !plant && !house.exhausted) {
-            house.exhausted = true;
+            house.exhausted = HouseExhaustion::None;
+        } else if (lost == nullptr && canChop && !plant) {
             // The plan is the worker's at its home.
-            m_events.emplace_back(
-                HouseExhausted{.house = m_units.get(id)->home, .type = house.type, .owner = house.owner});
+            setExhaustion(m_units.get(id)->home, house, HouseExhaustion::NoTrees);
         }
         const std::vector<FieldSpot>& list = !plant ? trees : (stumps.empty() ? empty : stumps);
         if (list.empty()) {
@@ -758,17 +824,13 @@ namespace kr::sim {
                 const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
                                    .y = house.y + 1};
                 const std::vector<TilePos> tiles = oreCandidates(m_terrain, door, *economy.oreArea);
-                // H6 as for the woodcutter: reported once, cleared by the next ore tile found.
+                // E2, E3: reported once, cleared by the next ore tile found.
+                setExhaustion(unit.home, house,
+                              tiles.empty() ? oreExhaustion(economy.oreArea->ore) : HouseExhaustion::None);
                 if (tiles.empty()) {
-                    if (!house.exhausted) {
-                        house.exhausted = true;
-                        m_events.emplace_back(
-                            HouseExhausted{.house = unit.home, .type = house.type, .owner = house.owner});
-                    }
                     *task = WorkTask{.ticksLeft = retry};
                     return;
                 }
-                house.exhausted = false;
                 core::RandomStream random(
                     core::RngKey{.seed = m_seed,
                                  .domain = static_cast<std::uint16_t>(RngDomain::Work),

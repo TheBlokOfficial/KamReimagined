@@ -284,6 +284,12 @@ namespace kr::game {
             }
         }
 
+        // The data enum lists the sim one's values in the same order, so a cast maps them.
+        static_assert(static_cast<int>(sim::HouseExhaustion::CannotCatch) ==
+                      static_cast<int>(data::ScenarioExhaustion::CannotCatch));
+        constexpr std::array<const char*, 8> kExhaustionNames{"none", "noTrees", "stone",      "coal",
+                                                              "iron", "gold",    "fishTooFar", "cannotCatch"};
+
         std::string checkHouse(const sim::World& world, const std::string& name, sim::EntityId<sim::House> id,
                                const data::ScenarioHouseExpect& want) {
             std::string out;
@@ -294,11 +300,12 @@ namespace kr::game {
                              (*want.destroyed ? "true" : "false"));
             }
             if (want.exhausted) {
+                const auto held = house != nullptr ? static_cast<std::size_t>(house->exhausted) : 0;
                 if (house == nullptr) {
                     add(out, subject + "is destroyed, exhausted unknown");
-                } else if (house->exhausted != *want.exhausted) {
-                    add(out, subject + "exhausted = " + (house->exhausted ? "true" : "false") +
-                                 ", expected " + (*want.exhausted ? "true" : "false"));
+                } else if (held != static_cast<std::size_t>(*want.exhausted)) {
+                    add(out, subject + "exhausted = " + kExhaustionNames[held] + ", expected " +
+                                 kExhaustionNames[static_cast<std::size_t>(*want.exhausted)]);
                 }
             }
             const auto damage = [&](const char* what, std::int32_t bound, bool broken) {

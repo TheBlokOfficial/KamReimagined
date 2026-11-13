@@ -32,7 +32,7 @@
   "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
   "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
   "expect": [
-    { "at": 0, "house": "hut", "exhausted": false },
-    { "by": 33, "house": "hut", "exhausted": true }
+    { "at": 0, "house": "hut", "exhausted": "none" },
+    { "by": 33, "house": "hut", "exhausted": "noTrees" }
   ]
 }

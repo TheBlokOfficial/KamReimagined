@@ -827,6 +827,8 @@ namespace kr::data {
                                                                               "stone", "done"};
             static constexpr std::array<std::string_view, 5> kPlanNames{"none", "house", "road", "corn",
                                                                         "wine"};
+            static constexpr std::array<std::string_view, 8> kExhaustionNames{
+                "none", "noTrees", "stone", "coal", "iron", "gold", "fishTooFar", "cannotCatch"};
 
             if (!isObject(value, path) || !keys(value, path, {"at",           "by",
                                                               "during",       "group",
@@ -967,7 +969,7 @@ namespace kr::data {
             case ScenarioSubjectKind::House: {
                 ScenarioHouseExpect& h = entry.house;
                 ok = optionalBool(value, "destroyed", path, h.destroyed) &&
-                     optionalBool(value, "exhausted", path, h.exhausted) &&
+                     optionalName(value, "exhausted", path, kExhaustionNames, h.exhausted) &&
                      optionalInteger(value, "damageAtLeast", path, h.damageAtLeast, std::int32_t{0},
                                      std::numeric_limits<std::int32_t>::max()) &&
                      optionalInteger(value, "damageAtMost", path, h.damageAtMost, std::int32_t{0},

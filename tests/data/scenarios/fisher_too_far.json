@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "A fisherman walks into his hut; the only water, with a shoal of fish, lies 20 tiles east of the tile below the entrance, past the diagonal distance 14 of the straight-line test, so the house reports \"fish too far\" (economy-g3-production.md E2, E3) and the fisher stays and retries (E4). Ticks are ours (ADR-0017): measured the reason set at tick 30, deadline +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "~": "water" },
+    "rows": [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "...........................~~...",
+      "...........................~~...",
+      "...........................~~...",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "fisherman", "owner": 0, "at": [7, 10] } ],
+  "units": [
+    { "id": "fisher", "type": "fisher", "owner": 0, "at": [7, 12] },
+    { "id": "shoal", "type": "fish", "owner": 0, "at": [27, 11], "fishCount": 2 }
+  ],
+  "expect": [
+    { "at": 0, "house": "hut", "exhausted": "none" },
+    { "by": 36, "house": "hut", "exhausted": "fishTooFar" }
+  ]
+}

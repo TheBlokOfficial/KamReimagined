@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "description": "A fisherman walks into his hut with a pond in range that holds no shoal, so the house reports \"cannot catch\" (economy-g3-production.md E2, E3) and the fisher stays and retries (E4). Ticks are ours (ADR-0017): measured the reason set at tick 30, deadline +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "~": "water" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".............~~.....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "fisherman", "owner": 0, "at": [10, 10] } ],
+  "units": [ { "id": "fisher", "type": "fisher", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "at": 0, "house": "hut", "exhausted": "none" },
+    { "by": 36, "house": "hut", "exhausted": "cannotCatch" }
+  ]
+}
