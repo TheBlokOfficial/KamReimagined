@@ -1,0 +1,41 @@
+﻿{
+  "format": 1,
+  "description": "A vineyard farmer picks the one ripe wine field in range and carries the wine home (economy-g3-production.md W4, W6/F4, W7): the field resets to age 1 (stage 0, object 54) at the effect tick and the vineyard holds 1 wine after the in-house steps. Ticks are ours (ADR-0017): measured the reset at 179 and the wine in the output at 542, pinned exactly.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "fields": [ { "at": [12, 14], "kind": "wine", "age": 255 } ],
+  "houses": [ { "id": "vineyard", "type": "vineyard", "owner": 0, "at": [10, 10] } ],
+  "units": [ { "id": "farmer", "type": "farmer", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "during": [0, 178], "tile": [12, 14], "fieldAge": 255 },
+    { "at": 179, "tile": [12, 14], "fieldAge": 1, "fieldStage": 0 },
+    { "during": [0, 541], "house": "vineyard", "outputMax": { "wine": 0 } },
+    { "at": 542, "house": "vineyard", "outputMin": { "wine": 1 }, "outputMax": { "wine": 1 } }
+  ]
+}
