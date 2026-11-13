@@ -100,8 +100,12 @@ namespace {
         woodcutter.resProduction = 1; // houses.dat ResProductionX: one trunk a trip
         woodcutter.workerRest = 5;
         woodcutter.outputs = {kTrunk};
-        woodcutter.fieldWork = {{.kind = kr::data::FieldWorkKind::Chop, .workCycle = 15, .product = kTrunk},
-                                {.kind = kr::data::FieldWorkKind::Plant, .workCycle = 12, .product = {}}};
+        woodcutter.fieldWork = {{.kind = kr::data::FieldWorkKind::Chop,
+                                 .product = kTrunk,
+                                 .phases = {{.animation = kr::data::UnitAction::Work, .cycles = 15}}},
+                                {.kind = kr::data::FieldWorkKind::Plant,
+                                 .product = {},
+                                 .phases = {{.animation = kr::data::UnitAction::Work, .cycles = 12}}}};
         woodcutter.fieldRange = 10;
         World world(std::move(terrain), kSeed, houseTypes(), unitDefinitions(), passabilityRules(),
                     treeRules(), {woodcutter});

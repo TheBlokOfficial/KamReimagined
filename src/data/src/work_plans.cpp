@@ -531,10 +531,9 @@ namespace kr::data {
                 economy.fieldRange = plan->fieldRange;
                 economy.oreArea = plan->oreArea;
                 for (const FieldWorkPlan& work : plan->fieldWork) {
-                    FieldWork field{work.kind,           work.workCycle,     work.beforeEffect,
-                                    work.afterWorkDelay, std::nullopt,       work.walkOut,
-                                    work.walkBack,       work.walkBackEmpty, work.walkBackRetarget,
-                                    work.workAnimation,  work.workPhases};
+                    FieldWork field{work.kind,          work.beforeEffect,     work.afterWorkDelay,
+                                    std::nullopt,       work.walkOut,          work.walkBack,
+                                    work.walkBackEmpty, work.walkBackRetarget, work.workPhases};
                     if (field.phases.empty()) {
                         field.phases.push_back({.animation = work.workAnimation, .cycles = work.workCycle});
                     }
