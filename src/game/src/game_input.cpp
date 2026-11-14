@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace kr::game {
 
@@ -21,6 +22,11 @@ namespace kr::game {
         // Longest frame the camera integrates, so a stall (window drag, breakpoint) does not fling the view
         // away.
         constexpr float kMaxCameraStepSeconds = 0.1F;
+
+        // The right button or Alt: the school page's jump to the list's end, and its train button's 10.
+        bool fillsQueue(const HouseClick& click) {
+            return click.button == platform::MouseButton::Right || click.alt;
+        }
 
         // economy-g3-production.md O8: 1, right button or Alt 10, Shift times 100; the minus button negates.
         std::int16_t orderDelta(const HouseClick& click) {
@@ -158,6 +164,39 @@ namespace kr::game {
                                 sim::SetWareOrder{m_house, click.slot, orderDelta(click)});
                 continue;
             }
+            if (click.action == ui::HouseAction::SchoolPrevious ||
+                click.action == ui::HouseAction::SchoolNext || click.action == ui::HouseAction::SchoolTrain) {
+                const sim::World& world = session.world();
+                const std::vector<sim::UnitType> units = schoolUnits(world, house->type);
+                if (units.empty()) {
+                    continue;
+                }
+                const sim::UnitType shown =
+                    m_schoolChoice ? *m_schoolChoice
+                                   : world.unitChoice(m_options.localHand, sim::UnitChooser::School);
+                if (click.action == ui::HouseAction::SchoolTrain) {
+                    session.enqueue(m_options.localHand,
+                                    sim::SchoolEnqueue{m_house, static_cast<std::uint8_t>(shown),
+                                                       static_cast<std::uint8_t>(fillsQueue(click) ? 10 : 1),
+                                                       0});
+                    continue;
+                }
+                const auto at = std::ranges::find(units, shown);
+                const std::size_t index =
+                    at == units.end() ? 0 : static_cast<std::size_t>(at - units.begin());
+                const bool previous = click.action == ui::HouseAction::SchoolPrevious;
+                std::size_t target =
+                    previous ? (index > 0 ? index - 1 : 0) : std::min(index + 1, units.size() - 1);
+                if (fillsQueue(click)) {
+                    target = previous ? 0 : units.size() - 1; // GH:1378-1386: the end of the list, no step
+                }
+                if (units[target] != shown) {
+                    m_schoolChoice = units[target];
+                    session.enqueue(m_options.localHand,
+                                    sim::SetUnitChoice{sim::UnitChooser::School, units[target]});
+                }
+                continue;
+            }
             if (click.action == ui::HouseAction::ConfirmDemolish) {
                 session.enqueue(m_options.localHand, sim::DemolishHouse{m_house});
             }
@@ -197,14 +236,19 @@ namespace kr::game {
         }
         panel.showGroup(model, seconds);
         std::optional<ui::HousePanelModel> houseModel;
+        if (m_schoolChoice &&
+            *m_schoolChoice == session.world().unitChoice(m_options.localHand, sim::UnitChooser::School)) {
+            m_schoolChoice.reset(); // the sim caught up
+        }
         if (const sim::House* house = session.world().houses().get(m_house)) {
             houseModel = housePanelModel(session.world(), m_house, m_options.localHand, panel.texts(),
-                                         session.playerColor(house->owner), m_options.wares);
+                                         session.playerColor(house->owner), m_options.wares, m_schoolChoice);
         }
         if (houseModel) {
             houseModel->confirmDemolish = m_confirmDemolish;
         } else {
             m_confirmDemolish = false;
+            m_schoolChoice.reset();
         }
         panel.showHouse(houseModel ? &*houseModel : nullptr);
     }

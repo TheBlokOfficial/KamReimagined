@@ -88,6 +88,7 @@ namespace kr::game {
             m_house = house;
             m_selection.reset();
             m_confirmDemolish = false;
+            m_schoolChoice.reset();
         }
 
         // Once per simulated tick, before World::tick(): the command the world's input yields, if any.
@@ -183,6 +184,9 @@ namespace kr::game {
         std::optional<GroupSelection> m_selection;
         sim::EntityId<sim::House> m_house;
         bool m_confirmDemolish = false; // the house page asks before demolishing m_house (H4)
+        // The school choice just clicked, shown until the sim's value (applied at the end of the tick)
+        // matches.
+        std::optional<sim::UnitType> m_schoolChoice;
         bool m_buildOpen = false;
         ui::BuildMode m_buildMode = ui::BuildMode::None;
         std::uint8_t m_buildHouse = 0;

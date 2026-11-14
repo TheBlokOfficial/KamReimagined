@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace kr::game {
 
@@ -27,11 +28,16 @@ namespace kr::game {
     };
     [[nodiscard]] SiteDelivered siteDelivered(const sim::House& house, data::HouseBuildCost cost) noexcept;
 
+    // The unit types a house type trains, in the order of its `trains` list (the chooser's order); empty for
+    // a house that trains none.
+    [[nodiscard]] std::vector<sim::UnitType> schoolUnits(const sim::World& world, std::uint8_t houseType);
+
     // A house that is not Done (Fenced, Wood, Stone) gets the site page only (`model.site`), with no lines,
-    // store cells or ware rows.
+    // store cells or ware rows. A complete school of `localHand` gets the chooser (`model.school`) showing
+    // `chosen`, by default the hand's stored choice.
     [[nodiscard]] std::optional<ui::HousePanelModel>
     housePanelModel(const sim::World& world, sim::EntityId<sim::House> house, std::uint8_t localHand,
                     const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,
-                    const data::WareTable& wares);
+                    const data::WareTable& wares, std::optional<sim::UnitType> chosen = std::nullopt);
 
 }
