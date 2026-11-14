@@ -374,6 +374,7 @@ namespace kr::ui {
             // Remake's ShowImageEnabled defaults to true: a disabled button's icon stays at full brightness
             // under the black overlay below.
             image.enabled = true;
+            image.teamColor = c.teamColor;
             drawImage(list, image, {abs.x + d, abs.y + d, w, h}, false);
         }
 
@@ -406,6 +407,7 @@ namespace kr::ui {
             Control image;
             image.sprite = c.sprite;
             image.anchors = {false, false, false, false}; // centred
+            image.teamColor = c.teamColor;
             drawImage(list, image, abs, false);
         }
         if (hover) {

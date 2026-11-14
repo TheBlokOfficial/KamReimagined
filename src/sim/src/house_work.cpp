@@ -1082,7 +1082,38 @@ namespace kr::sim {
         }
     }
 
+    TrainingPhase trainingPhase(std::span<const std::uint16_t> phases, std::uint32_t elapsed) noexcept {
+        TrainingPhase at{.phase = 0, .ticks = elapsed};
+        while (at.phase + 1 < phases.size() && at.ticks >= phases[at.phase]) {
+            at.ticks -= phases[at.phase];
+            ++at.phase;
+        }
+        return at;
+    }
+
+    std::optional<TrainingPhase> trainingPhase(const World& world, const House& house) noexcept {
+        const data::HouseTypeDefinition& type = world.houseTypes().types[house.type];
+        if (type.trains.empty() || house.schoolQueue[0] == kNoTrainee) {
+            return std::nullopt;
+        }
+        return trainingPhase(type.trainPhases, world.tickCount() - house.trainingStart);
+    }
+
     HouseAnimation houseAnimation(const World& world, const House& house) noexcept {
+        if (const std::optional<TrainingPhase> training = trainingPhase(world, house)) {
+            // S10: the school has no worker, the phase picks its animation. Each work phase starts its WorkN
+            // over, as Remake resets WorkAnimStep; the idle start and end draw Idle.
+            const std::size_t phases = world.houseTypes().types[house.type].trainPhases.size();
+            if (training->phase == 0 || training->phase + 1 >= phases) {
+                return {.state = HouseWorkState::Idle, .work = std::nullopt, .step = training->ticks};
+            }
+            constexpr auto kWork1 = static_cast<std::size_t>(data::HouseAction::Work1);
+            constexpr auto kWork5 = static_cast<std::size_t>(data::HouseAction::Work5);
+            const std::size_t work = kWork1 + std::min(training->phase - 1, kWork5 - kWork1);
+            return {.state = HouseWorkState::Work,
+                    .work = static_cast<data::HouseAction>(work),
+                    .step = training->ticks};
+        }
         HouseAnimation animation{
             .state = house.workState, .work = std::nullopt, .step = world.tickCount() - house.workAnimStart};
         const Unit* worker = world.units().get(house.worker);

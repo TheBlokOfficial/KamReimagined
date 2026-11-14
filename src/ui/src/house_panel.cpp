@@ -88,6 +88,13 @@ namespace kr::ui {
         constexpr std::uint32_t kSchoolPreviousHintText = 151;
         constexpr std::uint32_t kSchoolTrainHintText = 152;
         constexpr std::uint32_t kSchoolNextHintText = 150;
+        constexpr Box kSchoolTraineeBox{0, kSchoolTop + 48, 32, 32};
+        constexpr Box kSchoolProgressBox{34, kSchoolTop + 54, 146, 20};
+        constexpr int kSchoolWaitingY = kSchoolTop + 80;
+        constexpr int kSchoolWaitingStep = 36;
+        constexpr int kSchoolWaitingSize = 32;
+        constexpr std::int32_t kSchoolNoTraineeIcon = 41; // GUI.rxx: a question mark
+        constexpr std::uint32_t kSchoolTraineeHintText = 136;
 
         render::UiSpriteId iconOf(const UiTree& tree, std::int32_t number) {
             return number > 0 ? tree.gui(number) : render::kNoUiSprite;
@@ -131,6 +138,14 @@ namespace kr::ui {
         m_schoolPrevious = addSchoolButton(0, kSchoolPreviousIcon);
         m_schoolTrain = addSchoolButton(1, kSchoolTrainIcon);
         m_schoolNext = addSchoolButton(2, kSchoolNextIcon);
+        // Clicks on the trainee and the waiting units emit no action yet (G4 slice 8 cancels them).
+        m_schoolTrainee = tree.addButton(kSchoolTraineeBox, render::kNoUiSprite, m_page);
+        m_schoolProgress = tree.addPercentBar(kSchoolProgressBox, m_page);
+        for (std::size_t i = 0; i < m_schoolWaiting.size(); ++i) {
+            m_schoolWaiting[i] = tree.addFlatButton({static_cast<int>(i) * kSchoolWaitingStep,
+                                                     kSchoolWaitingY, kSchoolWaitingSize, kSchoolWaitingSize},
+                                                    render::kNoUiSprite, m_page);
+        }
         for (Line& line : m_lines) {
             line = buildLine(tree, m_page, {0, 0, kPageWidth, kRowHeight});
         }
@@ -224,7 +239,11 @@ namespace kr::ui {
             tree.control(m_stoneCount).text = model->site->stone;
         }
         const bool school = model->school.has_value() && !confirm && !model->site;
-        for (const ControlId id : {m_schoolName, m_schoolPrevious, m_schoolTrain, m_schoolNext}) {
+        for (const ControlId id : {m_schoolName, m_schoolPrevious, m_schoolTrain, m_schoolNext,
+                                   m_schoolTrainee, m_schoolProgress}) {
+            tree.control(id).visible = school;
+        }
+        for (const ControlId id : m_schoolWaiting) {
             tree.control(id).visible = school;
         }
         for (std::size_t i = 0; i < m_schoolScrolls.size(); ++i) {
@@ -240,10 +259,24 @@ namespace kr::ui {
             Control& previous = tree.control(m_schoolPrevious);
             previous.enabled = model->school->canPrevious;
             previous.hint = texts.text(kSchoolPreviousHintText);
-            tree.control(m_schoolTrain).hint = texts.text(kSchoolTrainHintText);
+            Control& train = tree.control(m_schoolTrain);
+            train.enabled = model->school->canTrain;
+            train.hint = texts.text(kSchoolTrainHintText);
             Control& next = tree.control(m_schoolNext);
             next.enabled = model->school->canNext;
             next.hint = texts.text(kSchoolNextHintText);
+            Control& trainee = tree.control(m_schoolTrainee);
+            trainee.sprite = iconOf(tree, model->school->traineeIcon > 0 ? model->school->traineeIcon
+                                                                         : kSchoolNoTraineeIcon);
+            trainee.teamColor = model->teamColor;
+            trainee.hint = texts.text(kSchoolTraineeHintText);
+            tree.control(m_schoolProgress).percent = model->school->progress;
+            for (std::size_t i = 0; i < m_schoolWaiting.size(); ++i) {
+                Control& waiting = tree.control(m_schoolWaiting[i]);
+                waiting.sprite = iconOf(tree, model->school->waitingIcons[i]);
+                waiting.teamColor = model->teamColor;
+                waiting.hint = model->school->waitingHints[i];
+            }
         }
         const bool store = !model->store.empty();
         Control& worker = tree.control(m_worker);

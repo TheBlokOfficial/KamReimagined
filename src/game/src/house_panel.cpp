@@ -1,8 +1,10 @@
 #include <kr/game/group_panel.hpp>
 #include <kr/game/hand_name.hpp>
 #include <kr/game/house_panel.hpp>
+#include <kr/sim/house_animation.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -62,6 +64,20 @@ namespace kr::game {
                 model.lines.push_back(
                     {.text = texts.text(ware.nameText), .icon = ware.icon, .count = counts[slot]});
             }
+        }
+
+        // S7: 30 per finished work phase plus the ticks into the current one, over 30 per work phase (150);
+        // 0 in the idle start, and the idle end holds the last work phase's start (120/150), as Remake.
+        float trainingProgress(std::span<const std::uint16_t> phases, sim::TrainingPhase training) {
+            constexpr std::uint32_t kPerWorkPhase = 30;
+            const std::size_t workPhases = phases.size() > 2 ? phases.size() - 2 : 0;
+            if (training.phase == 0 || workPhases == 0) {
+                return 0.0F;
+            }
+            const std::size_t done = std::min(training.phase - 1, workPhases - 1);
+            const std::uint32_t ticks = training.phase <= workPhases ? training.ticks : 0;
+            return static_cast<float>(kPerWorkPhase * done + ticks) /
+                   static_cast<float>(kPerWorkPhase * workPhases);
         }
 
     }
@@ -188,12 +204,34 @@ namespace kr::game {
                 }
                 page.canPrevious = index > 0;
                 page.canNext = index + 1 < units.size();
+                page.canTrain = placed->schoolQueue.back() == sim::kNoTrainee;
+                const auto icon = [&unitTypes](std::uint8_t type) {
+                    return type < unitTypes.size() ? kCitizenIconBase + type : 0;
+                };
+                if (const std::optional<sim::TrainingPhase> training = sim::trainingPhase(world, *placed)) {
+                    page.traineeIcon = icon(placed->schoolQueue[0]);
+                    page.progress = trainingProgress(types[placed->type].trainPhases, *training);
+                }
+                for (std::size_t i = 0; i < page.waitingIcons.size(); ++i) {
+                    const std::uint8_t waiting = placed->schoolQueue[i + 1];
+                    page.waitingIcons[i] = icon(waiting);
+                    if (page.waitingIcons[i] > 0) {
+                        page.waitingHints[i] =
+                            texts.text(kUnitNameFirstText + static_cast<std::uint32_t>(
+                                                                record(static_cast<sim::UnitType>(waiting))));
+                    }
+                }
                 model.school = page;
             }
         }
         if (!plan.inputs.empty()) {
             model.lines.push_back({.caption = true, .text = texts.text(kNeedsText)});
-            addWareLines(model, plan.inputs, placed->wareIn, wares, texts);
+            // S4: the trainee's gold stays in slot 0 but is not shown.
+            std::array<std::uint16_t, data::kHouseWareSlots> inputs = placed->wareIn;
+            if (sim::trainingPhase(world, *placed) && inputs[0] > 0) {
+                --inputs[0];
+            }
+            addWareLines(model, plan.inputs, inputs, wares, texts);
         }
         if (!plan.outputs.empty()) {
             model.lines.push_back(
