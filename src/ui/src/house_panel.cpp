@@ -71,6 +71,24 @@ namespace kr::ui {
         constexpr std::uint32_t kDestroyHintText = 144;
         constexpr std::uint32_t kCancelText = 135;
 
+        // economy-g4-people-ui.md 1: the school's chooser, in the house page's coordinates (Remake's rows
+        // plus the common section's 76). The block is lifted by 6 so the buttons end inside the 332 px page.
+        constexpr int kSchoolLift = 6;
+        constexpr int kSchoolTop = kCommonTop - kSchoolLift;
+        constexpr Box kSchoolNameBox{0, kSchoolTop + 116, kPageWidth, 30};
+        constexpr int kSchoolScrollY = kSchoolTop + 136;
+        constexpr int kSchoolButtonY = kSchoolTop + 222;
+        constexpr int kSchoolColumnX[3] = {0, 62, 124};
+        constexpr int kSchoolScrollWidth = 54;
+        constexpr int kSchoolScrollHeight = 80;
+        constexpr int kSchoolButtonHeight = 40;
+        constexpr std::int32_t kSchoolPreviousIcon = 35; // GUI.rxx
+        constexpr std::int32_t kSchoolTrainIcon = 42;
+        constexpr std::int32_t kSchoolNextIcon = 36;
+        constexpr std::uint32_t kSchoolPreviousHintText = 151;
+        constexpr std::uint32_t kSchoolTrainHintText = 152;
+        constexpr std::uint32_t kSchoolNextHintText = 150;
+
         render::UiSpriteId iconOf(const UiTree& tree, std::int32_t number) {
             return number > 0 ? tree.gui(number) : render::kNoUiSprite;
         }
@@ -99,6 +117,20 @@ namespace kr::ui {
         tree.control(m_confirmLabel).wrap = true;
         m_destroy = tree.addButton(kDestroyBox, render::kNoUiSprite, m_page);
         m_cancel = tree.addButton(kCancelBox, render::kNoUiSprite, m_page);
+        m_schoolName = tree.addLabel(kSchoolNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
+        for (std::size_t i = 0; i < m_schoolScrolls.size(); ++i) {
+            m_schoolScrolls[i] =
+                tree.addImage({kSchoolColumnX[i], kSchoolScrollY, kSchoolScrollWidth, kSchoolScrollHeight},
+                              render::kNoUiSprite, m_page);
+        }
+        const auto addSchoolButton = [&tree, this](int column, std::int32_t icon) {
+            return tree.addButton(
+                {kSchoolColumnX[column], kSchoolButtonY, kSchoolScrollWidth, kSchoolButtonHeight},
+                iconOf(tree, icon), m_page);
+        };
+        m_schoolPrevious = addSchoolButton(0, kSchoolPreviousIcon);
+        m_schoolTrain = addSchoolButton(1, kSchoolTrainIcon);
+        m_schoolNext = addSchoolButton(2, kSchoolNextIcon);
         for (Line& line : m_lines) {
             line = buildLine(tree, m_page, {0, 0, kPageWidth, kRowHeight});
         }
@@ -191,6 +223,28 @@ namespace kr::ui {
             tree.control(m_woodCount).text = model->site->wood;
             tree.control(m_stoneCount).text = model->site->stone;
         }
+        const bool school = model->school.has_value() && !confirm && !model->site;
+        for (const ControlId id : {m_schoolName, m_schoolPrevious, m_schoolTrain, m_schoolNext}) {
+            tree.control(id).visible = school;
+        }
+        for (std::size_t i = 0; i < m_schoolScrolls.size(); ++i) {
+            Control& scroll = tree.control(m_schoolScrolls[i]);
+            scroll.visible = school && model->school->scrolls[i] > 0;
+            if (scroll.visible) {
+                scroll.sprite = iconOf(tree, model->school->scrolls[i]);
+                scroll.teamColor = model->teamColor;
+            }
+        }
+        if (school) {
+            tree.control(m_schoolName).text = model->school->unitName;
+            Control& previous = tree.control(m_schoolPrevious);
+            previous.enabled = model->school->canPrevious;
+            previous.hint = texts.text(kSchoolPreviousHintText);
+            tree.control(m_schoolTrain).hint = texts.text(kSchoolTrainHintText);
+            Control& next = tree.control(m_schoolNext);
+            next.enabled = model->school->canNext;
+            next.hint = texts.text(kSchoolNextHintText);
+        }
         const bool store = !model->store.empty();
         Control& worker = tree.control(m_worker);
         worker.visible = (model->site || !store) && model->workerIcon > 0;
@@ -282,6 +336,15 @@ namespace kr::ui {
         }
         if (click.control == m_cancel) {
             return HousePanelAction{HouseAction::CancelDemolish};
+        }
+        if (click.control == m_schoolPrevious) {
+            return HousePanelAction{HouseAction::SchoolPrevious};
+        }
+        if (click.control == m_schoolTrain) {
+            return HousePanelAction{HouseAction::SchoolTrain};
+        }
+        if (click.control == m_schoolNext) {
+            return HousePanelAction{HouseAction::SchoolNext};
         }
         for (std::size_t slot = 0; slot < m_orders.size(); ++slot) {
             if (click.control == m_orders[slot].minus) {

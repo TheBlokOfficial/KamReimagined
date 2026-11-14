@@ -64,6 +64,15 @@ namespace kr::ui {
         std::array<std::int32_t, 2> icons{}; // GUI sprites of the ingredients; 0: none
     };
 
+    // The school page's chooser (economy-g4-people-ui.md 1): the chosen unit's name and the scrolls of the
+    // previous, chosen and next unit in the school's list; the side buttons are disabled at the list's ends.
+    struct SchoolPage {
+        std::string unitName;
+        std::array<std::int32_t, 3> scrolls{}; // GUI sprites: previous, chosen, next; 0: none
+        bool canPrevious = false;
+        bool canNext = false;
+    };
+
     // What the page shows. The strings are final: `ui` does not resolve them.
     struct HousePanelModel {
         std::string name;
@@ -81,10 +90,11 @@ namespace kr::ui {
         // The "Cost:" block under the order rows; an empty caption hides it.
         std::string costsCaption;
         std::array<HouseCostRow, kHouseOrderRows> costs{};
-        std::string exhaustedText;    // why the house cannot work, under the last line; empty hides it
-        std::vector<StoreCell> store; // kStoreCellCount cells; not empty: the page is a store's
-        std::optional<SitePage> site; // set: the page is a construction site's, lines and store unused
-        std::optional<bool> repair;   // the repair button's state; none: no button (a site)
+        std::string exhaustedText;        // why the house cannot work, under the last line; empty hides it
+        std::vector<StoreCell> store;     // kStoreCellCount cells; not empty: the page is a store's
+        std::optional<SitePage> site;     // set: the page is a construction site's, lines and store unused
+        std::optional<SchoolPage> school; // set: the page has the school's unit chooser
+        std::optional<bool> repair;       // the repair button's state; none: no button (a site)
         bool confirmDemolish =
             false; // the demolish confirmation replaces the body (economy-g2-build-ui.md H4)
     };
@@ -95,7 +105,10 @@ namespace kr::ui {
         ConfirmDemolish,
         CancelDemolish,
         OrderMinus,
-        OrderPlus
+        OrderPlus,
+        SchoolPrevious,
+        SchoolTrain,
+        SchoolNext
     };
 
     // A completed click: the order buttons also say which row's (the output slot).
@@ -143,6 +156,11 @@ namespace kr::ui {
         ControlId m_confirmLabel = kNoControl;
         ControlId m_destroy = kNoControl;
         ControlId m_cancel = kNoControl;
+        ControlId m_schoolName = kNoControl;
+        std::array<ControlId, 3> m_schoolScrolls{};
+        ControlId m_schoolPrevious = kNoControl;
+        ControlId m_schoolTrain = kNoControl;
+        ControlId m_schoolNext = kNoControl;
         struct Line;
         struct Line {
             ControlId panel = kNoControl;

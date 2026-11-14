@@ -1,3 +1,4 @@
+#include <kr/game/group_panel.hpp>
 #include <kr/game/hand_name.hpp>
 #include <kr/game/house_panel.hpp>
 
@@ -76,10 +77,26 @@ namespace kr::game {
         return {.wood = house.wareIn[0] + built, .stone = house.wareIn[1]};
     }
 
+    std::vector<sim::UnitType> schoolUnits(const sim::World& world, std::uint8_t houseType) {
+        std::vector<sim::UnitType> units;
+        const auto& houses = world.houseTypes().types;
+        const auto& unitTypes = world.unitDefinitions().types.types;
+        if (houseType >= houses.size()) {
+            return units;
+        }
+        for (const std::string& key : houses[houseType].trains) {
+            const auto found = std::ranges::find(unitTypes, key, &data::UnitTypeDefinition::key);
+            if (found != unitTypes.end()) {
+                units.push_back(static_cast<sim::UnitType>(found->id));
+            }
+        }
+        return units;
+    }
+
     std::optional<ui::HousePanelModel>
     housePanelModel(const sim::World& world, sim::EntityId<sim::House> house, std::uint8_t localHand,
                     const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,
-                    const data::WareTable& wares) {
+                    const data::WareTable& wares, std::optional<sim::UnitType> chosen) {
         const sim::House* placed = world.houses().get(house);
         const auto& types = world.houseTypes().types;
         const auto& maxHealth = world.unitDefinitions().houseMaxHealth;
@@ -145,6 +162,34 @@ namespace kr::game {
         if (plan.worker) {
             model.workerIcon = kCitizenIconBase + *plan.worker;
             model.hasWorker = !placed->worker.empty();
+        }
+        if (placed->owner == localHand && !types[placed->type].trains.empty()) {
+            const std::vector<sim::UnitType> units = schoolUnits(world, placed->type);
+            if (!units.empty()) {
+                // X1: the position in the list is the chosen type's; a type outside it shows the first.
+                const sim::UnitType shown =
+                    chosen ? *chosen : world.unitChoice(localHand, sim::UnitChooser::School);
+                const auto found = std::ranges::find(units, shown);
+                const std::size_t index =
+                    found == units.end() ? 0 : static_cast<std::size_t>(found - units.begin());
+                const auto& unitTypes = world.unitDefinitions().types.types;
+                const auto record = [&unitTypes](sim::UnitType type) {
+                    return static_cast<std::int32_t>(unitTypes[static_cast<std::size_t>(type)].datRecord);
+                };
+                ui::SchoolPage page;
+                page.unitName =
+                    texts.text(kUnitNameFirstText + static_cast<std::uint32_t>(record(units[index])));
+                page.scrolls[1] = kUnitScrollFirstSprite + record(units[index]);
+                if (index > 0) {
+                    page.scrolls[0] = kUnitScrollFirstSprite + record(units[index - 1]);
+                }
+                if (index + 1 < units.size()) {
+                    page.scrolls[2] = kUnitScrollFirstSprite + record(units[index + 1]);
+                }
+                page.canPrevious = index > 0;
+                page.canNext = index + 1 < units.size();
+                model.school = page;
+            }
         }
         if (!plan.inputs.empty()) {
             model.lines.push_back({.caption = true, .text = texts.text(kNeedsText)});
