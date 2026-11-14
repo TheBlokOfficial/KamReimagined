@@ -105,6 +105,7 @@ kr_add_tests(sim
         sim/combat_hp_test.cpp
         sim/projectile_test.cpp
         sim/citizen_home_test.cpp
+        sim/unit_thought_test.cpp
         sim/house_work_test.cpp
         sim/delivery_test.cpp
         sim/woodcutter_plan_test.cpp

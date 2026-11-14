@@ -26,7 +26,9 @@ namespace {
         R"("ranged": {"x": [0, 0, 0, 0, 0, 0, 0, 0], "y": [0, 0, 0, 0, 0, 0, 0, 0]},)"
         R"("mounted": {"x": [0, 0, 0, 0, 0, 0, 0, 0], "y": [0, 0, 0, 0, 0, 0, 0, 0]}},)"
         R"("fishStages": [{"minFishCount": 5, "action": "work1"}, {"minFishCount": 1, "action": "walk"}],)"
-        R"("slide": {"straight": [0, 1], "diagonal": [0, 2]}})";
+        R"("slide": {"straight": [0, 1], "diagonal": [0, 2]},)"
+        R"("thoughts": {"frames": 8, "first": {"quest": 6298, "home": 6258, "build": 6266, "stone": 6274,)"
+        R"("wood": 6282, "eat": 6250, "death": 6290}}})";
 
     // The condition rules every rules object needs, to be appended after the fish fields.
 #define KR_CONDITION_RULES                                                                                   \
@@ -297,7 +299,9 @@ TEST_CASE("parseUnitTypes rejects a bad render section", "[data][units]") {
                               R"("mounted": {"x": [0,0,0,0,0,0,0,0], "y": [0,0,0,0,0,0,0,0]}})";
     const std::string still = R"("stillFrames": [3, 2, 2, 1, 6, 7, 6, 6])";
     const std::string fish = R"("fishStages": [{"minFishCount": 1, "action": "walk"}])";
-    const std::string slide = R"("slide": {"straight": [0, 1], "diagonal": [0, 2]})";
+    const std::string slide = R"("slide": {"straight": [0, 1], "diagonal": [0, 2]}, )"
+                              R"("thoughts": {"frames": 2, "first": {"quest": 0, "home": 2, "build": 4, )"
+                              R"("stone": 6, "wood": 8, "eat": 10, "death": 12}})";
     CHECK(withRender(R"("render": {)" + still + ", " + flags + ", " + fish + ", " + slide + "}"));
     CHECK_FALSE(withRender(R"("other": 1)"));                                             // no render
     CHECK_FALSE(withRender(R"("render": {)" + flags + ", " + fish + ", " + slide + "}")); // no stillFrames
@@ -339,9 +343,11 @@ TEST_CASE("parseUnitTypes reads the slide table and rejects a bad one", "[data][
                               R"(}, "ranged": {"x": )" + zeros + R"(, "y": )" + zeros +
                               R"(}, "mounted": {"x": )" + zeros + R"(, "y": )" + zeros + "}}";
     const std::string fish = R"("fishStages": [{"minFishCount": 1, "action": "walk"}])";
+    const std::string thoughts = R"("thoughts": {"frames": 2, "first": {"quest": 0, "home": 2, "build": 4, )"
+                                 R"("stone": 6, "wood": 8, "eat": 10, "death": 12}})";
     const auto withSlide = [&](const std::string& slide) {
-        return parses(unitsJson(citizen(), R"("render": {)" + still + ", " + flags + ", " + fish +
-                                               (slide.empty() ? "" : ", " + slide) + "}"));
+        return parses(unitsJson(citizen(), R"("render": {)" + still + ", " + flags + ", " + fish + ", " +
+                                               thoughts + (slide.empty() ? "" : ", " + slide) + "}"));
     };
     CHECK(withSlide(R"("slide": {"straight": [0, 40], "diagonal": [3]})"));
     CHECK_FALSE(withSlide(""));                                                       // no slide
@@ -350,6 +356,33 @@ TEST_CASE("parseUnitTypes reads the slide table and rejects a bad one", "[data][
     CHECK_FALSE(withSlide(R"("slide": {"straight": [0, 41], "diagonal": [0]})"));     // more than a tile
     CHECK_FALSE(withSlide(R"("slide": {"straight": [0, -1], "diagonal": [0]})"));     // negative
     CHECK_FALSE(withSlide(R"("slide": {"straight": [0], "diagonal": [0], "x": 1})")); // unknown key
+}
+
+TEST_CASE("parseUnitTypes reads the thought sprite ranges and rejects bad ones", "[data][units]") {
+    // economy-g4-people.md T4: ranges of 8 unit sprites, in sim::UnitThought order from Quest.
+    const auto read = parseUnitTypes(unitsJson(citizen()));
+    REQUIRE(read.ok());
+    const auto& thoughts = read.table.render.thoughts;
+    CHECK(thoughts.frames == 8);
+    CHECK(thoughts.first == std::array<std::int16_t, 7>{6298, 6258, 6266, 6274, 6282, 6250, 6290});
+
+    std::string render(kRender);
+    const auto withThoughts = [&](const std::string& value) {
+        std::string changed = render;
+        const std::size_t at = changed.find(R"("thoughts")");
+        changed.replace(at, changed.size() - 1 - at, value); // keeps the closing brace of render
+        return parses(unitsJson(citizen(), changed));
+    };
+    const std::string names = R"("home": 2, "build": 4, "stone": 6, "wood": 8, "eat": 10, "death": 12)";
+    CHECK(withThoughts(R"("thoughts": {"frames": 2, "first": {"quest": 0, )" + names + "}}"));
+    CHECK_FALSE(
+        withThoughts(R"("thoughts": {"frames": 3, "first": {"quest": 0, )" + names + "}}")); // overlap
+    CHECK_FALSE(withThoughts(R"("thoughts": {"frames": 1, "first": {"quest": 0, )" + names + "}}"));
+    CHECK_FALSE(withThoughts(R"("thoughts": {"frames": 2, "first": {"quest": -2, )" + names + "}}"));
+    CHECK_FALSE(withThoughts(R"("thoughts": {"frames": 2, "first": {)" + names + "}}")); // no quest
+    CHECK_FALSE(
+        withThoughts(R"("thoughts": {"frames": 2, "first": {"idea": 14, "quest": 0, )" + names + "}}"));
+    CHECK_FALSE(withThoughts(R"("thoughts": {"first": {"quest": 0, )" + names + "}}")); // no frames
 }
 
 TEST_CASE("applyStatPatches patches only the original value", "[data][units]") {
