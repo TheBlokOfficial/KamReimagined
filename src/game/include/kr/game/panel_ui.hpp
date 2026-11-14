@@ -31,6 +31,7 @@ namespace kr::game {
         std::uint8_t slot = 0;
         platform::MouseButton button = platform::MouseButton::Left;
         bool alt = false;
+        bool ctrl = false;
     };
 
     struct PanelUpdate {

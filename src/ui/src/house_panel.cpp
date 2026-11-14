@@ -138,7 +138,6 @@ namespace kr::ui {
         m_schoolPrevious = addSchoolButton(0, kSchoolPreviousIcon);
         m_schoolTrain = addSchoolButton(1, kSchoolTrainIcon);
         m_schoolNext = addSchoolButton(2, kSchoolNextIcon);
-        // Clicks on the trainee and the waiting units emit no action yet (G4 slice 8 cancels them).
         m_schoolTrainee = tree.addButton(kSchoolTraineeBox, render::kNoUiSprite, m_page);
         m_schoolProgress = tree.addPercentBar(kSchoolProgressBox, m_page);
         for (std::size_t i = 0; i < m_schoolWaiting.size(); ++i) {
@@ -378,6 +377,14 @@ namespace kr::ui {
         }
         if (click.control == m_schoolNext) {
             return HousePanelAction{HouseAction::SchoolNext};
+        }
+        if (click.control == m_schoolTrainee) {
+            return HousePanelAction{HouseAction::SchoolSlot, 0};
+        }
+        for (std::size_t i = 0; i < m_schoolWaiting.size(); ++i) {
+            if (click.control == m_schoolWaiting[i]) {
+                return HousePanelAction{HouseAction::SchoolSlot, static_cast<std::uint8_t>(i + 1)};
+            }
         }
         for (std::size_t slot = 0; slot < m_orders.size(); ++slot) {
             if (click.control == m_orders[slot].minus) {

@@ -164,6 +164,24 @@ namespace kr::game {
                                 sim::SetWareOrder{m_house, click.slot, orderDelta(click)});
                 continue;
             }
+            if (click.action == ui::HouseAction::SchoolSlot) {
+                const std::uint8_t slot = click.slot;
+                if (slot >= sim::kSchoolQueueSlots || house->schoolQueue[slot] == sim::kNoTrainee) {
+                    continue; // an empty slot
+                }
+                // GH:1457-1465: RMB/Alt removes the rest too; else Shift moves to the front, Ctrl to slot 1.
+                if (fillsQueue(click)) {
+                    session.enqueue(m_options.localHand, sim::SchoolRemove{m_house, slot, true});
+                } else if (click.shift || click.ctrl) {
+                    const std::uint8_t to = click.shift ? 0 : 1;
+                    if (to < slot) { // slot 0 and a Ctrl click on slot 1 have nowhere to go
+                        session.enqueue(m_options.localHand, sim::SchoolMove{m_house, slot, to});
+                    }
+                } else {
+                    session.enqueue(m_options.localHand, sim::SchoolRemove{m_house, slot, false});
+                }
+                continue;
+            }
             if (click.action == ui::HouseAction::SchoolPrevious ||
                 click.action == ui::HouseAction::SchoolNext || click.action == ui::HouseAction::SchoolTrain) {
                 const sim::World& world = session.world();
@@ -175,10 +193,12 @@ namespace kr::game {
                     m_schoolChoice ? *m_schoolChoice
                                    : world.unitChoice(m_options.localHand, sim::UnitChooser::School);
                 if (click.action == ui::HouseAction::SchoolTrain) {
+                    // GH:1391-1403: RMB/Alt fills; else Shift puts the unit first, Ctrl second.
+                    const bool fills = fillsQueue(click);
+                    const std::uint8_t moveTo = fills ? 0 : click.shift ? 1 : click.ctrl ? 2 : 0;
                     session.enqueue(m_options.localHand,
                                     sim::SchoolEnqueue{m_house, static_cast<std::uint8_t>(shown),
-                                                       static_cast<std::uint8_t>(fillsQueue(click) ? 10 : 1),
-                                                       0});
+                                                       static_cast<std::uint8_t>(fills ? 10 : 1), moveTo});
                     continue;
                 }
                 const auto at = std::ranges::find(units, shown);

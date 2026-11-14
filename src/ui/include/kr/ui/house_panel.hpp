@@ -115,7 +115,8 @@ namespace kr::ui {
         OrderPlus,
         SchoolPrevious,
         SchoolTrain,
-        SchoolNext
+        SchoolNext,
+        SchoolSlot // the trainee (slot 0) or a waiting unit (slot 1..kSchoolWaitingSlots)
     };
 
     // A completed click: the order buttons also say which row's (the output slot).
