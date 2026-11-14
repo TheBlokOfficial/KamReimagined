@@ -51,11 +51,12 @@ namespace kr::game {
                            const std::optional<ScreenPointer>& screen) {
         const std::optional<GroupSelection> before = m_selection;
         const sim::EntityId<sim::House> houseBefore = m_house;
+        const sim::EntityId<sim::Unit> unitBefore = m_unit;
         const bool mouseCaptured = updateUi(input, seconds, panel, session);
         updateWorld(input, terrain, map, mouseCaptured, session);
         // A tab click or a click in the map changed the selection after the page was shown: the page drawn
         // this frame shows the new one.
-        if (panel != nullptr && (m_selection != before || m_house != houseBefore)) {
+        if (panel != nullptr && (m_selection != before || m_house != houseBefore || m_unit != unitBefore)) {
             showSelection(*panel, session, 0.0F);
         }
         updateCameraStep(input, seconds, map, mouseCaptured, screen);
@@ -80,6 +81,9 @@ namespace kr::game {
         if (!m_house.empty() && !world.houses().isAlive(m_house)) {
             m_house = {};
         }
+        if (!m_unit.empty() && !isPickableUnit(world, m_unit)) {
+            m_unit = {};
+        }
     }
 
     void GameInput::onEvents(const sim::World& world, std::span<const sim::WorldEvent> events) {
@@ -91,6 +95,10 @@ namespace kr::game {
                 continue;
             }
             const auto* died = std::get_if<sim::UnitDied>(&event);
+            if (died != nullptr && died->unit == m_unit) {
+                m_unit = {};
+                continue;
+            }
             if (died == nullptr || !m_selection || died->unit != m_selection->member ||
                 !world.groups().isAlive(m_selection->group)) {
                 continue;
@@ -145,6 +153,7 @@ namespace kr::game {
         if (update.tabClicked) {
             m_selection.reset();
             m_house = {};
+            m_unit = {};
         }
         if (updateBuild(input, update)) {
             showSelection(*panel, session, 0.0F);
@@ -253,6 +262,11 @@ namespace kr::game {
             if (model) {
                 model->ownerName = handOwnerName(owner, m_options.localHand, panel.texts());
             }
+        } else if (const sim::Unit* unit = session.world().units().get(m_unit)) {
+            model = unitPanelModel(session.world(), m_unit, session.playerColor(unit->owner));
+            if (model) {
+                model->ownerName = handOwnerName(unit->owner, m_options.localHand, panel.texts());
+            }
         }
         panel.showGroup(model, seconds);
         std::optional<ui::HousePanelModel> houseModel;
@@ -297,6 +311,7 @@ namespace kr::game {
         if (!m_buildOpen) {
             m_selection.reset();
             m_house = {};
+            m_unit = {};
         }
         m_buildOpen = true;
         m_buildMode = mode;
@@ -513,6 +528,8 @@ namespace kr::game {
         if (input.wasReleased(platform::MouseButton::Left)) {
             if (const auto selected = selectionFor(world, m_options.localHand, unit)) {
                 select(*selected);
+            } else if (isSelectableCitizen(world, m_options.localHand, unit)) {
+                selectUnit(unit);
             } else if (ownHouse) {
                 selectHouse(house);
             }

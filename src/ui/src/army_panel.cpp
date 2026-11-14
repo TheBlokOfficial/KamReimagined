@@ -127,8 +127,13 @@ namespace kr::ui {
         tree.control(m_activity).text = texts.text(model->activityText);
 
         for (const ArmyButtonSpec& spec : kArmyButtons) {
-            tree.control(button(spec.kind)).enabled = armyButtonEnabled(spec.kind, *model);
+            Control& control = tree.control(button(spec.kind));
+            control.enabled = armyButtonEnabled(spec.kind, *model);
+            control.visible = model->showArmy;
         }
+        tree.control(m_activity).visible = model->showArmy;
+        tree.control(m_stack).visible = model->showArmy;
+        tree.control(m_count).visible = model->showArmy;
         Control& stack = tree.control(m_stack);
         stack.count = model->memberCount;
         stack.columns = std::max(1, model->unitsPerRow);

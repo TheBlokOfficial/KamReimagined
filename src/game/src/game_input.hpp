@@ -82,10 +82,18 @@ namespace kr::game {
         void select(const GroupSelection& selection) noexcept {
             m_selection = selection;
             m_house = {};
+            m_unit = {};
         }
-        // Selects a house; a house and a group are never selected together.
+        // Selects one citizen; exactly one of group, house and unit is selected at a time.
+        void selectUnit(sim::EntityId<sim::Unit> unit) noexcept {
+            m_unit = unit;
+            m_selection.reset();
+            m_house = {};
+        }
+        // Selects a house.
         void selectHouse(sim::EntityId<sim::House> house) noexcept {
             m_house = house;
+            m_unit = {};
             m_selection.reset();
             m_confirmDemolish = false;
             m_schoolChoice.reset();
@@ -183,7 +191,8 @@ namespace kr::game {
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
         sim::EntityId<sim::House> m_house;
-        bool m_confirmDemolish = false; // the house page asks before demolishing m_house (H4)
+        sim::EntityId<sim::Unit> m_unit; // the selected citizen, shown on the unit page
+        bool m_confirmDemolish = false;  // the house page asks before demolishing m_house (H4)
         // The school choice just clicked, shown until the sim's value (applied at the end of the tick)
         // matches.
         std::optional<sim::UnitType> m_schoolChoice;

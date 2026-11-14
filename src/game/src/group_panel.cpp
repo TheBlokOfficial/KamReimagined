@@ -108,6 +108,29 @@ namespace kr::game {
         return model;
     }
 
+    std::optional<ui::GroupPanelModel> unitPanelModel(const sim::World& world,
+                                                      sim::EntityId<sim::Unit> unitId,
+                                                      std::optional<data::Rgb8> teamColor) {
+        const sim::Unit* unit = world.units().get(unitId);
+        const auto& types = world.unitDefinitions().types;
+        if (unit == nullptr || static_cast<std::size_t>(unit->type) >= types.types.size()) {
+            return std::nullopt;
+        }
+        const std::uint8_t record = types.types[static_cast<std::size_t>(unit->type)].datRecord;
+        ui::GroupPanelModel model;
+        model.teamColor = teamColor;
+        model.unitNameText = kUnitNameFirstText + record;
+        model.scrollSprite = kUnitScrollFirstSprite + record;
+        const std::int32_t maxCondition = types.rules.maxCondition;
+        model.condition =
+            maxCondition > 0
+                ? std::clamp(static_cast<float>(unit->condition) / static_cast<float>(maxCondition), 0.0F,
+                             1.0F)
+                : 0.0F;
+        model.showArmy = false;
+        return model;
+    }
+
     std::optional<sim::Command> armyCommand(sim::EntityId<sim::Group> group, const ui::ArmyAction& action) {
         using ui::ArmyButton;
         switch (action.kind) {

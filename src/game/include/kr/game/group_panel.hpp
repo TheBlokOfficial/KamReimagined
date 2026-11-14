@@ -68,6 +68,12 @@ namespace kr::game {
     groupPanelModel(const sim::World& world, const GroupSelection& selection, std::uint8_t localHand,
                     std::optional<data::Rgb8> teamColor, bool stormCooling = false);
 
+    // What the page shows for one selected citizen: flag, name, scroll and condition only (showArmy false),
+    // or nothing when the unit is gone.
+    [[nodiscard]] std::optional<ui::GroupPanelModel> unitPanelModel(const sim::World& world,
+                                                                    sim::EntityId<sim::Unit> unit,
+                                                                    std::optional<data::Rgb8> teamColor);
+
     // The command of a button asked for: Stop halts; a rotation turns by armyRotationSteps (left minus,
     // right plus); the row buttons change the units per row by armyMultiplier (MoreRows, Remake's "Add
     // line", plus; FewerRows minus), nothing when the multiplier is 0. The other buttons have no order yet.
