@@ -31,7 +31,10 @@ G4 slices 5 to 8 of the roadmap queue ([ADR-0020](../decisions/0020-economy-g4.m
 1. Fix two school page bugs the owner found in game (a fix session before slice 9): the gold row overlaps the queue
    (layout from slice 7 on top of the 6 px lift of slice 4; compare with the Remake rows in
    `docs/research/kam-remake/economy-g4-people-ui.md` §1), and the unit scrolls left and right of the chosen one must
-   be greyed out, as in Remake. The rest of the school (bar, animation, slot clicks, Shift/Ctrl on Train) is still to
+   be greyed out, as in Remake. Third: the owner sees the bar start growing only after a while, but at once in
+   Remake (r16397). Deviation #39 (0 in the initial 10 ticks) rests on a reading of `KM_HouseSchool.pas:293-305` in the
+   reference checkout `c24539f`; recheck it, including the `fTrainProgress` field reset at `:278-279`, and whether the
+   r16397 formula differs. If Remake fills the bar from the start tick, follow it and drop or rewrite #39. The rest of the school (bar, animation, slot clicks, Shift/Ctrl on Train) is still to
    be checked in game.
 2. Slice 9 (thought bubbles). Its mapping was done and the implementer stopped before editing; rerun a short mapping
    or brief from these facts: `UnitThought{None, Quest, Home}` at `unit.hpp:696-701`, save check `<= Home` at

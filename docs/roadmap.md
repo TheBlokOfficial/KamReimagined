@@ -22,7 +22,8 @@ ją na miejsce 0 lub 1; Shift i Ctrl na przycisku szkolenia dodają jedną i od 
 plasterek 9 (bąbelki myśli), już zmapowany.
 
 **Błędy do poprawy przed plasterkiem 9:** w panelu szkoły rząd złota nachodzi na kolejkę, a zwoje jednostek po lewej
-i prawej od wybranej powinny być wyszarzone. **Do sprawdzenia w grze:** reszta szkoły z sesji 93 (pasek, animacja,
+i prawej od wybranej powinny być wyszarzone; pasek postępu rusza dopiero po chwili, a w Remake od razu (do sprawdzenia razem
+z odstępstwem #39). **Do sprawdzenia w grze:** reszta szkoły z sesji 93 (pasek, animacja,
 kliknięcia slotów), robotnicy domów z G3
 przy pracy oraz to, czy wybrana jednostka przetrwa zapis i wczytanie. W `.claude/worktrees` zostało około 40 starych
 worktree'ów agentów do sprzątnięcia, jeśli chcesz.
