@@ -29,7 +29,7 @@ Pasek postępu szkoły liczy teraz całe szkolenie od zakolejkowania i rusza od 
 karczma, jest w połowie: rdzeń (dane, stan miejsc, `EatTask`, logika w `inn.cpp`) leży na gałęzi
 `feat/sim-inn-eat` (`d281c02`, niezbudowany), brakuje podpięcia, testów i merge'a.
 
-**Do sprawdzenia w grze:** pasek szkoły rusza od razu po zakolejkowaniu i dochodzi do pełna, punkt zbiórki (prawy klik z zaznaczonymi koszarami, flaga i linia, nowy wojownik idzie do
+**Do sprawdzenia w grze:** punkt zbiórki (prawy klik z zaznaczonymi koszarami, flaga i linia, nowy wojownik idzie do
 flagi), poprawione bąbelki myśli (już nie skaczą i wiszą niżej) i brak białej ramki przy przytrzymaniu slotów szkoły,
 spichlerza i koszar. Dalej koszary (rekruci wchodzą, broń dociera, strona koszar, uzbrojenie, dołączanie nowego
 wojownika do oddziału obok). Dalej panel jednostki (klik na tragarza, robotnika albo rekruta: pasek pokazuje kondycję
