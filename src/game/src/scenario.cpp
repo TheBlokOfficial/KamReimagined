@@ -756,6 +756,13 @@ namespace kr::game {
                 }
                 return sim::EquipWarriors{*house, order.unitTypeId, order.count};
             }
+            case data::ScenarioOrderKind::RallyPoint: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::SetRallyPoint{*house, tile};
+            }
             default:
                 break;
             }

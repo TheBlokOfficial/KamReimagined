@@ -183,6 +183,7 @@ liczą się do długości biegu i punktu zapisu jak inne rozkazy.
 | `schoolRemove` | `{ "house": "<id domu>", "slot": 0-5, "following": true \| false }` | `SchoolRemove` | `following` (opcjonalne, domyślnie false): to miejsce i wszystkie następne |
 | `schoolMove` | `{ "house": "<id domu>", "from": 1-5, "to": 0-4 }` | `SchoolMove` | `to` musi być mniejsze od `from` |
 | `equip` | `{ "house": "<id domu>", "type": "<klucz jednostki>", "count": 1-100 }` | `EquipWarriors` | dom nieistniejący: rozkaz pominięty; typ spoza `equips` koszar albo brak rekrutów lub towarów: świat ogranicza lub odrzuca rozkaz |
+| `rallyPoint` | `{ "house": "<id domu>", "at": [x, y] }` | `SetRallyPoint` | dom nieistniejący: rozkaz pominięty; bramka świata (koszary, własny, ukończony) może odrzucić rozkaz |
 
 Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
 
