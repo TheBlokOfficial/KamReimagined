@@ -104,15 +104,17 @@ namespace kr::game {
 
     void GameSession::draw(const MapRect& map, const render::TerrainCamera& camera,
                            const std::optional<render::TerrainPick>& hover,
-                           sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks,
-                           std::uint8_t hand, std::span<const QueuedPlan> queued) {
+                           sim::EntityId<sim::Group> selectedGroup, sim::EntityId<sim::House> selectedHouse,
+                           std::span<const CursorMark> marks, std::uint8_t hand,
+                           std::span<const QueuedPlan> queued) {
         glViewport(map.x, 0, map.size.width, map.size.height);
         // Objects animate with the same tick as the terrain (map-objects-render.md §2).
         const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
         m_terrainRenderer.draw(camera, map.size, tick);
         if (m_sprites) {
             drawGroundDecals(camera, map.size, hand, queued);
-            drawWorldSprites(map.size, camera, tick, selectedGroup, marks, hand);
+            drawRallyLine(camera, map.size, selectedHouse);
+            drawWorldSprites(map.size, camera, tick, selectedGroup, selectedHouse, marks, hand);
         }
         m_quadTiles.clear();
         for (const CursorMark& mark : marks) {
@@ -141,6 +143,7 @@ namespace kr::game {
     // (ADR-0008 point 5). The fog of war goes into the filter's visible tiles.
     void GameSession::drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
                                        std::uint32_t tick, sim::EntityId<sim::Group> selectedGroup,
+                                       sim::EntityId<sim::House> selectedHouse,
                                        std::span<const CursorMark> marks, std::uint8_t hand) {
         const sim::TerrainView terrain = m_world.terrainView();
         const auto alphaRaw = static_cast<std::int32_t>(
@@ -163,6 +166,7 @@ namespace kr::game {
         addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);
         // The widened unit clip, so a tablet whose entrance is just off screen does not pop in at the edge.
         addPlanTablets(terrain, filter.unitClip, hand);
+        addRallyFlag(terrain, selectedHouse);
         addCursorMarks(terrain, marks);
         m_sprites->finishFrame();
     }
@@ -227,6 +231,64 @@ namespace kr::game {
                                        .sortKey = groundY * kScale});
         });
         m_sprites->addSprites(m_tabletSprites);
+    }
+
+    // The rally flag of a selected house (economy-g4-rally-flag.md): GUI sprite 249 in the owner's colour on
+    // the rally tile centre, hanging by its pivot like a cursor mark but sorted by the tile's centre line
+    // like a world object. Any selected barracks shows it, whoever owns it, as in Remake; only a barracks has
+    // a point.
+    void GameSession::addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse) {
+        constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
+        constexpr std::int32_t kScale = render::kSortKeyScale;
+        constexpr std::size_t kFlagNumber = 249;
+        const sim::House* house = m_world.houses().get(selectedHouse);
+        const std::span<const render::SpriteGeometry> geometry =
+            m_sprites->geometry(render::WorldArchive::Gui);
+        if (house == nullptr || !house->rallyPoint || kFlagNumber > geometry.size() ||
+            house->owner >= m_playerColors.size()) {
+            return;
+        }
+        const render::SpriteGeometry& sprite = geometry[kFlagNumber - 1];
+        const sim::TilePos tile = *house->rallyPoint;
+        const std::int32_t centreY = tile.y * kTile + kTile / 2;
+        const std::int32_t anchorY =
+            liftedPixelY(terrain, (tile.x * kTile + kTile / 2) * kScale, centreY * kScale);
+        const std::uint32_t slot =
+            m_sprites->archiveBase(render::WorldArchive::Gui) + static_cast<std::uint32_t>(kFlagNumber - 1);
+        const render::SpriteInstance flag{
+            .x = tile.x * kTile + kTile / 2 + sprite.pivotX,
+            // Remake anchors the flag at the tile centre plus the RX pivot (KM_RenderPool.pas:531,690-691).
+            .y = anchorY + sprite.pivotY,
+            .sprite = render::spriteWithTeam(slot, static_cast<std::uint8_t>(house->owner + 1)),
+            .sortKey = centreY * kScale};
+        m_sprites->addSprites({&flag, 1});
+    }
+
+    // The dotted connector from the entrance to the rally tile in the owner's colour, on the terrain under
+    // the sprites. Both ends are tile centres lifted by the terrain height there.
+    void GameSession::drawRallyLine(const render::TerrainCamera& camera, render::Viewport view,
+                                    sim::EntityId<sim::House> selectedHouse) {
+        const sim::House* house = m_world.houses().get(selectedHouse);
+        if (house == nullptr || !house->rallyPoint || house->owner >= m_playerColors.size()) {
+            return;
+        }
+        const sim::TerrainView terrain = m_world.terrainView();
+        const auto& type = m_world.houseTypes().types[house->type];
+        const data::FootprintTile entrance = data::entranceTile(type, house->x, house->y);
+        // Sprite pixels (40 a tile) of the centre, lifted, to the terrain's 32 texels a tile.
+        const auto centre = [&](std::int32_t tileX, std::int32_t tileY) {
+            constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
+            const std::int32_t x5 = (tileX * kTile + kTile / 2) * render::kSortKeyScale;
+            const std::int32_t y5 = (tileY * kTile + kTile / 2) * render::kSortKeyScale;
+            constexpr float kToTexels = static_cast<float>(render::kTileTexels) / static_cast<float>(kTile);
+            return std::array<float, 2>{static_cast<float>(x5) / render::kSortKeyScale * kToTexels,
+                                        static_cast<float>(liftedPixelY(terrain, x5, y5)) * kToTexels};
+        };
+        const data::Rgb8 color = m_playerColors[house->owner];
+        m_terrainRenderer.drawDashedLine(
+            camera, view, centre(entrance.x, entrance.y), centre(house->rallyPoint->x, house->rallyPoint->y),
+            {static_cast<float>(color.r) / 255.0F, static_cast<float>(color.g) / 255.0F,
+             static_cast<float>(color.b) / 255.0F, 1.0F});
     }
 
     // A mark sits on the tile centre, lifted by the terrain height there. As in the original it hangs by its

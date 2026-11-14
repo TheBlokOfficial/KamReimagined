@@ -204,6 +204,10 @@ namespace kr::sim {
         [[nodiscard]] const Pool<House>& houses() const noexcept { return m_houses; }
         // The living house whose plan covers `tile`; empty for any other tile, including one off the map.
         [[nodiscard]] EntityId<House> houseAt(TilePos tile) const noexcept;
+        // Whether SetRallyPoint{house, tile} would pass the route check, whoever issues it: a complete
+        // barracks and a walkable tile on the map that the door, or the tile beside it, reaches. The input
+        // asks it too.
+        [[nodiscard]] bool canSetRallyPoint(EntityId<House> house, TilePos tile) const noexcept;
 
         // House and field plans (ADR-0018 point 3, P1, P2), iterated by slot. State: saved and hashed.
         [[nodiscard]] const Pool<HousePlan>& housePlans() const noexcept { return m_housePlans; }

@@ -177,6 +177,8 @@ namespace kr::game {
         // attacks it (ADR-0011 pkt 15).
         void updateMarch(const platform::Input& input, const MapRect& map, bool mouseCaptured,
                          GameSession& session);
+        // The selected house is a complete barracks of the local hand: its right click sets the rally point.
+        [[nodiscard]] bool selectedOwnBarracks(const sim::World& world) const noexcept;
 
         // The centre of the pixel under the pointer, in map-rect coordinates; nothing outside the map rect.
         [[nodiscard]] static std::optional<render::ScreenPoint> mapPoint(platform::PointerPosition pointer,

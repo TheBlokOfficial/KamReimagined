@@ -690,11 +690,11 @@ namespace kr::game {
                                               m_input.buildHouse(), tile,
                                               m_input.dragErase() || m_input.planQueued(tile));
                     }
-                    m_session.draw(m_map, m_input.camera().terrainCamera(),
-                                   m_options.terrainEditor ? m_input.hover() : std::nullopt,
-                                   m_input.selection() ? m_input.selection()->group
-                                                       : sim::EntityId<sim::Group>{},
-                                   marks, m_input.localHand(), m_input.queuedPlans());
+                    m_session.draw(
+                        m_map, m_input.camera().terrainCamera(),
+                        m_options.terrainEditor ? m_input.hover() : std::nullopt,
+                        m_input.selection() ? m_input.selection()->group : sim::EntityId<sim::Group>{},
+                        m_input.houseSelection(), marks, m_input.localHand(), m_input.queuedPlans());
                     // After the world, with its own whole-window viewport.
                     if (m_ui) {
                         m_ui->draw({size.width, size.height}, m_input.march().image());

@@ -320,7 +320,10 @@ const ivec2 kQuad[6] = ivec2[](ivec2(0, -1), ivec2(1, -1), ivec2(0, 1), ivec2(0,
 
 uniform float uLineWidth; // pixels, part 2 only
 
+uniform vec4 uLine; // part 3: from and to in lifted texels
+
 out float vCover; // signed pixel distance from the line axis, part 2 only
+out float vAlong; // pixel distance from the line's start, part 3 only
 
 vec2 cornerScreen(ivec2 vertex) {
     vec2 texel = vec2(vertex) * kTileTexels - vec2(0.0, float(texelFetch(uHeights, vertex, 0).r) * kTexelsPerHeight);
@@ -329,8 +332,14 @@ vec2 cornerScreen(ivec2 vertex) {
 
 void main() {
     vCover = 0.0;
+    vAlong = 0.0;
     vec2 screen;
-    if (uPart == 2) {
+    if (uPart == 3) {
+        vec2 from = uOrigin + uLine.xy * uTexelScale;
+        vec2 to = uOrigin + uLine.zw * uTexelScale;
+        screen = (gl_VertexID == 0 ? from : to) + vec2(0.5);
+        vAlong = float(gl_VertexID) * length(to - from);
+    } else if (uPart == 2) {
         // Wide GL lines do not exist in core profile: expand each edge in screen space, a half width past both
         // ends so the corners overlap and close, plus a pixel of soft edge (what GL_LINE_SMOOTH gives).
         int edge = gl_VertexID / 6;
@@ -358,10 +367,14 @@ uniform int uPart;
 uniform float uLineWidth;
 
 in float vCover;
+in float vAlong;
 
 out vec4 oColour;
 
 void main() {
+    if (uPart == 3 && mod(vAlong, 16.0) >= 8.0) {
+        discard;
+    }
     float cover = uPart == 2 ? clamp(uLineWidth * 0.5 + 0.5 - abs(vCover),0.0, 1.0) : 1.0;
     oColour = vec4(uColour.rgb, uColour.a * cover);
 }

@@ -70,27 +70,33 @@ namespace kr::sim {
         }
     }
 
-    void World::apply(std::uint8_t hand, const SetRallyPoint& command) {
-        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
-        if (house == nullptr || house->owner != hand || house->buildState != BuildState::Done ||
-            !isBarracks(*house) || !m_terrain.containsTile(command.tile.x, command.tile.y) ||
-            !m_passability.passable(command.tile.x, command.tile.y, Passability::Walk)) {
-            return;
+    bool World::canSetRallyPoint(EntityId<House> id, TilePos tile) const noexcept {
+        const House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        if (house == nullptr || house->buildState != BuildState::Done || !isBarracks(*house) ||
+            !m_terrain.containsTile(tile.x, tile.y) ||
+            !m_passability.passable(tile.x, tile.y, Passability::Walk)) {
+            return false;
         }
         const TilePos door{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(),
                            .y = house->y + 1};
-        const AreaId area = m_passability.walkConnectAt(command.tile.x, command.tile.y, Passability::Walk);
+        const AreaId area = m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk);
         // X2: the walk may start below the door or beside that tile, in this order.
-        const bool reachable = std::ranges::any_of(
+        return std::ranges::any_of(
             std::array{door, TilePos{.x = door.x - 1, .y = door.y}, TilePos{.x = door.x + 1, .y = door.y}},
             [&](TilePos start) {
                 return m_terrain.containsTile(start.x, start.y) &&
                        m_passability.passable(start.x, start.y, Passability::Walk) &&
                        m_passability.walkConnectAt(start.x, start.y, Passability::Walk) == area;
             });
-        if (!reachable) {
+    }
+
+    void World::apply(std::uint8_t hand, const SetRallyPoint& command) {
+        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
+        if (house == nullptr || house->owner != hand || !canSetRallyPoint(command.house, command.tile)) {
             return;
         }
+        const TilePos door{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(),
+                           .y = house->y + 1};
         // Remake keeps an unset point as the door tile, so setting it there unsets it.
         house->rallyPoint = command.tile == door ? std::nullopt : std::optional{command.tile};
     }

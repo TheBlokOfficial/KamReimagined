@@ -121,6 +121,13 @@ namespace kr::render {
         void drawTileOutlines(const TerrainCamera& camera, Viewport viewport,
                               std::span<const sim::TilePos> tiles, const std::array<float, 4>& colour) const;
 
+        // Draws a dashed line between two points given in tileset texels from map vertex (0, 0) at height 0,
+        // y down and already lifted, so the caller sets the terrain height at each end. The dashes are 8
+        // screen pixels on and 8 off (GL stipple $F0F0 with factor 2), one pixel wide. Same viewport
+        // contract.
+        void drawDashedLine(const TerrainCamera& camera, Viewport viewport, std::array<float, 2> from,
+                            std::array<float, 2> to, const std::array<float, 4>& colour) const;
+
     private:
         struct Impl;
         explicit TerrainRenderer(std::unique_ptr<Impl> impl) noexcept;
