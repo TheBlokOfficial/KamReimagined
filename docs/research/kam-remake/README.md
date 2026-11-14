@@ -75,6 +75,12 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [economy-trees.md](economy-trees.md) | Drzewa i ryby (E17): wybór drzewa i miejsca sadzenia, wycinka i pień, łowiska |
 | [game-speed.md](game-speed.md) | Prędkość gry (F5-F8 = x1/x3/x6/x10): konfiguracja, interwał tiku 100 ms, nadrabianie opóźnienia (do 101 tików na wywołanie), wskaźnik w UI, pauza, MP/powtórka, zapis, tryby "jak najszybciej" |
 | [fisher-trip.md](fisher-trip.md) | Rybak (G3 #11, EN): ticki udanego połowu, kroki w domu (brak, odpoczynek 50 ticków), nieudany połów (powrót `Walk`, bez towaru) i zmiana celu |
+| [economy-g4-school.md](economy-g4-school.md) | Szkoła (E19, EN): kolejka 6 miejsc, 14 jednostek, 164 ticki szkolenia, złoto przy ukończeniu, wyjście absolwenta, anulowanie |
+| [economy-g4-barracks.md](economy-g4-barracks.md) | Koszary (G4, EN): towary wojenne, rekruci, wyposażenie i koszty, nowy oddział i punkt zbiórki, panel koszar |
+| [economy-g4-condition.md](economy-g4-condition.md) | Kondycja (E21, EN): spadek 1 na 10 ticków, kondycja startowa, progi głodu, śmierć z głodu, lista myśli |
+| [economy-g4-inn.md](economy-g4-inn.md) | Karczma (E20, EN): kiedy jednostka idzie jeść, wybór karczmy, 6 miejsc, kolejność i wartość jedzenia, 116 ticków posiłku, pętla głodnego wyjścia |
+| [economy-g4-warrior-food.md](economy-g4-warrior-food.md) | Karmienie wojska (G4, EN): rozkaz „Feed”, popyt na wojownika, dostawa tragarza, napełnienie do 2700, komunikat głodu |
+| [economy-g4-people-ui.md](economy-g4-people-ui.md) | UI G4 (EN): panel szkoły, karczma bez własnego panelu i jedzący w świecie, dymki myśli (sprite'y, animacja, położenie) |
 | [economy-house-panel-layout.md](economy-house-panel-layout.md) | Panel domu (G1-10a): nagłówek, wiersze wejść i wyjść towarów (pozycje, ikony, liczba jako ikony), panel magazynu (siatka 5 x 6, "-" i "10k"), stany i odświeżanie co 100 ms |
 | [economy-store.md](economy-store.md) | Magazyn (E18): liczniki bez limitu, flagi „nie przyjmuj/nie wydawaj”, zniszczenie, wiele magazynów |
 | [economy-construction-assign.md](economy-construction-assign.md) | Budowa (E12, EN): listy zadań budowy i ich cykl życia, przydział robotników (koszt, limity, kolejność), takt przydziału |

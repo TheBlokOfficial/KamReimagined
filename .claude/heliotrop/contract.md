@@ -35,7 +35,9 @@ possible. The first slices build a thin end-to-end path: the command, the minima
 rendering that shows the result, and the simplest sim rule behind it. Each later slice deepens one part of that path
 and stays visible in game. A sim slice that cannot be seen goes after the UI and render that make it visible, or it
 brings a minimal way to see it. Why: in G2 the build menu, cursor and site rendering (G2-15 to G2-19) came after 13 sim
-slices, so nothing could be checked in game until the end, and the bugs surfaced all at once (user, session 78).
+slices, so nothing could be checked in game until the end, and the bugs surfaced all at once (user, session 78). A slice that
+unlocks checking earlier, still unchecked work goes first: G3's houses could hardly be checked without a school
+to train their workers, so G4 opens with the school (user, session 91).
 
 **Slice size.** Research: one question area (~300–500 lines of Remake source or one data file, ≤ 3 questions,
 report ≤ 10 KB). Implementation: one change, ≤ ~300 new production lines. Tests: ≤ ~0.5 test lines per code line.

@@ -39,3 +39,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0017](0017-scenario-expectations.md) | Oczekiwania (`expect`) i wspólne kontrole w scenariuszach testowych | Accepted (2026-11-01) |
 | [0018](0018-economy-g2.md) | Gospodarka G2: plany, robotnicy, place budowy, drogi i pola, UI budowy | Accepted (2026-11-05) |
 | [0019](0019-economy-g3.md) | Gospodarka G3: łańcuchy produkcji, zamówienia, złoża, pola, zwierzęta | Accepted (2026-11-10) |
+| [0020](0020-economy-g4.md) | Gospodarka G4: szkoła, koszary, kondycja, karczma, myśli, karmienie wojska | Accepted (2026-11-14) |

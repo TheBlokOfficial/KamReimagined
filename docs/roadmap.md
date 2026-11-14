@@ -11,10 +11,45 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)), G2 ([ADR-0018](decisions/00
 rzeźnia, garbarnia, huty, warsztaty broni i zbroi na zamówienia z panelu, kamieniołom, trzy kopalnie, rolnik
 z rosnącymi polami, winiarz, rybak oraz chlewnia i stajnia z hodowlą zwierząt. Dom, któremu skończył się surowiec,
 pokazuje napis wyczerpania w panelu. Podsumowanie ostatniej sesji jest w
-[notatce sesji 90](sessions/2026-11-13-economy-g3-impl-8.md).
+[notatce sesji 91](sessions/2026-11-14-economy-g4-design.md).
 
-Następne sesje otwierają G4, czyli ludzi: szkołę, głód, karczmę i myśli. Najpierw research (E19–E21), potem notatka
-projektowa i ADR z listą plasterków.
+G4, czyli ludzie, jest zaprojektowany ([ADR-0020](decisions/0020-economy-g4.md), [notatka projektowa](design/economy-g4-people.md)):
+szkoła, głód i śmierć głodowa, karczma, myśli z bąbelkami, karmienie wojska. Zakres obejmuje też koszary i rekrutów
+(decyzja właściciela z sesji 91). Implementacja idzie według kolejki poniżej; czwarty plasterek (strona szkoły) to
+pierwszy moment, w którym właściciel wyszkoli robotników i sprawdzi domy z G3.
+
+| # | Plasterek | Moduł | ~linii | |
+|---|---|---|---|---|
+| 1 | Dane: reguły jednostek, domów i towarów | data | 150 | ▶ |
+| 2 | Słownictwo scenariuszy dla obecnego stanu | game | 150 | · |
+| 3 | Szkoła w symulacji: kolejka, szkolenie, absolwent wychodzi | sim | 290 | · |
+| 4 | Strona szkoły: wybór, przyciski szkolenia, wybór zapisany w ręce | game, ui, sim | 290 | · |
+| 5 | Szkoła: usuwanie i przesuwanie w kolejce | sim | 140 | · |
+| 6 | Słownictwo scenariuszy szkoły | game | 100 | · |
+| 7 | Strona szkoły: pasek postępu, ikony kolejki, animacja szkoły | game, ui | 200 | · |
+| 8 | Strona szkoły: LMB, RMB, Shift, Ctrl na slotach | game | 80 | · |
+| 9 | Bąbelki myśli: sprite'y, klatki, `shownThought` | game, sim | 150 | · |
+| 10 | Panel jednostki: zaznaczanie jednej jednostki, pasek kondycji | game, ui | 250 | · |
+| 11 | Rekruci wchodzą do koszar | sim | 200 | · |
+| 12 | Towary wojenne w koszarach | sim | 120 | · |
+| 13 | Uzbrajanie w symulacji: `EquipWarriors`, wojownik wychodzi | sim | 220 | · |
+| 14 | Strona koszar: siatka towarów, rekruci, przycisk uzbrojenia | game, ui | 280 | · |
+| 15 | Słownictwo scenariuszy koszar | game | 80 | · |
+| 16 | Łączenie w oddziały: dołączanie w promieniu 5 | sim | 200 | · |
+| 17 | Punkt zbiórki w symulacji | sim | 130 | · |
+| 18 | Punkt zbiórki: prawy klik i flaga | game, render | 100 | · |
+| 19 | Słownictwo scenariuszy punktu zbiórki | game | 30 | · |
+| 20 | Karczma: obywatele i rekruci jedzą | sim | 280 | · |
+| 21 | Karczma: tragarze i budowniczowie | sim | 150 | · |
+| 22 | Jedzący rysowani w karczmie | render | 150 | · |
+| 23 | Słownictwo scenariuszy karczmy | game | 60 | · |
+| 24 | Rozkaz karmienia z minimalną dostawą | sim | 220 | · |
+| 25 | Przycisk Feed aktywny dla własnego oddziału | game | 40 | · |
+| 26 | Słownictwo scenariuszy karmienia | game | 60 | · |
+| 27 | Dostawa jedzenia w pełni: priorytet, losowy wybór, śledzenie, anulowanie | sim | 250 | · |
+| 28 | Spadek kondycji i śmierć głodowa, bąbelki Eat i Death | sim, game | 220 | · |
+| 29 | Pętla wychodzenia głodnych z domu | sim | 150 | · |
+| 30 | Scenariusze ze zmierzonymi tickami | game | 0 | · |
 
 Do sprawdzenia w grze z G3: zamówienia w domach broni i zbroi (przyciski −/+, blok „Cost:”), kamieniarz i teren po
 wyczerpanym kamieniu, górnicy, pola z misji i rolnik, winiarz, rybak, zwierzęta w chlewni i stajni oraz napis
@@ -27,7 +62,7 @@ planu drogi. Jedyne znane odstępstwo G3: dojrzałe pole z misji da się zebrać
 | G1 | Towary, dom z wejściami i wyjściami, pracownik, drwal i tartak, drzewa, tragarze, magazyn, drogi cywilów, minimalny panel domu | E1–E11, E17, E18 | ✓ |
 | G2 | Budowa: plan domu, robotnicy, plac budowy, drogi i pola, menu budowy | E12–E15 | ✓ |
 | G3 | Pozostałe łańcuchy produkcji | E16, E23 | ✓ |
-| G4 | Ludzie: szkoła, głód, karczma, myśli | E19–E21 | ▶ |
+| G4 | Ludzie: szkoła, koszary, głód, karczma, myśli | E19–E21 | ▶ |
 | G5 | Rynek, dystrybucja, statystyki, pełny panel domu | E22, E24, E25 | · |
 
 Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-inventory.md).

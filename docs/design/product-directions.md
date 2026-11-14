@@ -18,3 +18,5 @@ kamień: węgiel nie zmienia przechodniości i po prostu zanika, a złoto i żel
 - **Funkcje spoza oryginału z G1** (tryby drwala, „zabierz”, flagi magazynu itp.): decyzja użytkownika później.
 - **Funkcje tylko z Remake pominięte w G3** (przełączniki przyjmowania drewna i skóry w warsztacie zbroi, suwaki
   rozdziału towarów per dom): czekają na decyzję właściciela ([notatka G3](economy-g3-production.md)).
+- **Zwalnianie z Remake'a** (dismiss): cywil idzie do najbliższej szkoły i znika, z dymkiem `thDismiss`. Nie ma go w
+  KaM ani w G4 ([notatka G4](economy-g4-people.md) §11); kandydat, decyzja właściciela później.

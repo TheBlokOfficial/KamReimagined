@@ -51,12 +51,6 @@ implemented. Test `warrior_civilian_switch` (`knownBug`).
 
 ## Economy
 
-**Recruits and the barracks.** In Remake recruits walk into the barracks without becoming its worker, any number of
-them, only with deliveries on and the accept-recruits flag set; a free watch tower always wins (barracks distance
-×1000, `KM_HouseCollection.pas:255-268`), and inside they join the barracks' recruit list. G1 gives the barracks no
-worker post (`workerPost: false` in houses.json), so until this is built a recruit with no free watch tower stays
-homeless with the `?` thought. Belongs with the barracks in G3; a deviation note if it is still open at release.
-
 **Passability relabel cost of tree growth.** A tree stage or a felled tree that changes passability marks the tile
 dirty, and any dirty tile relabels walk connectivity over the whole map; growing trees spread such changes over the
 map. Measure on a 1024×1024 map with many trees before G3 adds fields to the same wheel.
@@ -109,8 +103,8 @@ stay; this shows only if the Work1 frame count does not divide 11. The hover hig
 
 **G2 fix leftovers (session 78).** Mission `ADD_WARE_TO_LAST` wares for non-store houses (barracks arms, workshop
 inputs and outputs) are skipped: the sim has no entry point for them (`World::addStoreWares` takes stores only), and
-`UNIT_ADD_TO_LAST` is unhandled. The barracks page has no ware grid and falls back to the generic lines page (Remake:
-6 columns of 11 warfare wares plus recruits, 28×38 flat buttons; the owner does not want it yet).
+`UNIT_ADD_TO_LAST` is unhandled (barracks recruits and the barracks ware grid are in G4,
+[ADR-0020](decisions/0020-economy-g4.md); mission stock for the barracks stays here).
 
 **Hand-over timing leftovers (session 88).** After handing a ware to a builder Remake holds the serf 5 ticks
 (`KM_UnitTaskDelivery.pas:525`, M5 in [ware-transfers.md](design/handoff-timing-recon/ware-transfers.md)); ours frees
@@ -119,6 +113,11 @@ unit carries or a construction site's ware count (sites from plans have no `id`)
 indirectly. No scenario covers the farmer's cut→sow retarget: the second farmer abandons his walk while the first one
 works the tile, so it needs a way to hold a unit inside or set a field's age at a chosen tick. `woodcutter_shared_tree`
 never reaches the lost-target path (C5) its description claims and only checks one trunk in total.
+
+**Troop hunger message.** Remake shows text 180 ("This troop is really hungry...") as a group message at the group's
+position: checked every 10 ticks per group, first at once, then every 2400 ticks while a member is below 360 without a
+food request, the timer reset when none is ([economy-g4-warrior-food.md](research/kam-remake/economy-g4-warrior-food.md)
+§1). Needs a message list; until then the Eat bubble is the only signal ([G4 note](design/economy-g4-people.md) F8).
 
 ## Infrastructure and cleanup
 
