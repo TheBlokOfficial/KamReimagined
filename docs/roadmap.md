@@ -11,7 +11,7 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)), G2 ([ADR-0018](decisions/00
 rzeźnia, garbarnia, huty, warsztaty broni i zbroi na zamówienia z panelu, kamieniołom, trzy kopalnie, rolnik
 z rosnącymi polami, winiarz, rybak oraz chlewnia i stajnia z hodowlą zwierząt. Dom, któremu skończył się surowiec,
 pokazuje napis wyczerpania w panelu. Podsumowanie ostatniej sesji jest w
-[notatce sesji 96](sessions/2026-11-14-economy-g4-impl-5.md).
+[notatce sesji 97](sessions/2026-11-14-economy-g4-impl-6.md).
 
 G4, czyli ludzie, jest zaprojektowany ([ADR-0020](decisions/0020-economy-g4.md), [notatka projektowa](design/economy-g4-people.md)):
 szkoła, głód i śmierć głodowa, karczma, myśli z bąbelkami, karmienie wojska. Zakres obejmuje też koszary i rekrutów
@@ -23,16 +23,19 @@ widać bąbelki myśli (plasterek 9). Kliknięcie własnego obywatela zaznacza g
 nazwą, zwojem i paskiem kondycji (plasterek 10). Koszary działają (plasterki 11–16): rekruci bez wolnej wieży
 wchodzą do koszar, broń i zbroje trafiają do koszar zamiast do magazynu, strona koszar pokazuje siatkę towarów,
 rekrutów i wybór wojownika, a przycisk uzbrojenia wypuszcza wojownika, który dołącza do najbliższego oddziału tego
-samego rodzaju w promieniu 5 albo tworzy własny. Następny jest plasterek 17, punkt zbiórki.
+samego rodzaju w promieniu 5 albo tworzy własny. Punkt zbiórki działa (plasterki 17–19): prawy klik z zaznaczonymi
+koszarami stawia flagę z przerywaną linią od wejścia, a nowy wojownik, który tworzy własny oddział, idzie do flagi.
+Następny jest plasterek 20, karczma. Przed nim do wyjaśnienia jest pasek postępu szkoły: w Remake rusza od razu,
+u nas po około sekundzie. Formuła jest taka sama jak w Remake, więc podejrzany jest moment, w którym jednostka
+pojawia się w slocie szkolenia.
 
-**Do sprawdzenia w grze:** koszary (rekruci wchodzą, broń dociera, strona koszar, uzbrojenie, dołączanie nowego
+**Do sprawdzenia w grze:** punkt zbiórki (prawy klik z zaznaczonymi koszarami, flaga i linia, nowy wojownik idzie do
+flagi), poprawione bąbelki myśli (już nie skaczą i wiszą niżej) i brak białej ramki przy przytrzymaniu slotów szkoły,
+spichlerza i koszar. Dalej koszary (rekruci wchodzą, broń dociera, strona koszar, uzbrojenie, dołączanie nowego
 wojownika do oddziału obok). Dalej panel jednostki (klik na tragarza, robotnika albo rekruta: pasek pokazuje kondycję
-z misji, przyciski wojska są ukryte, klik na dom lub oddział przełącza panel). Dalej poprawiona strona szkoły (rząd złota nad kolejką, wyszarzone boczne zwoje). Pasek
-postępu stoi teraz na 0 w pierwszych 10 i ostatnich 9 tickach szkolenia, dokładnie jak w Remake (odstępstwo #39
-wycofane, bo opierało się na błędnym odczycie). Jeśli nadal wydaje się ruszać później niż w Remake, potrzebne jest
-porównanie obok siebie, bo kod i rysowanie są takie same. Do sprawdzenia są też bąbelki: `?` nad bezdomnymi, domek nad
+z misji, przyciski wojska są ukryte, klik na dom lub oddział przełącza panel). Dalej poprawiona strona szkoły (rząd złota nad kolejką, wyszarzone boczne zwoje). Do sprawdzenia są też bąbelki: `?` nad bezdomnymi, domek nad
 idącymi do domu i losowy `?` tragarzy. Dalej: animacja szkoły i kliknięcia slotów z sesji 93, robotnicy domów z G3
-przy pracy oraz to, czy wybrana jednostka przetrwa zapis i wczytanie. W `.claude/worktrees` zostało około 40 starych
+przy pracy oraz to, czy wybrana jednostka przetrwa zapis i wczytanie. W `.claude/worktrees` zostało około 44 starych
 worktree'ów agentów do sprzątnięcia, jeśli chcesz.
 
 | # | Plasterek | Moduł | ~linii | |
@@ -53,10 +56,10 @@ worktree'ów agentów do sprzątnięcia, jeśli chcesz.
 | 14 | Strona koszar: siatka towarów, rekruci, przycisk uzbrojenia | game, ui | 280 | ✓ |
 | 15 | Słownictwo scenariuszy koszar | game | 80 | ✓ |
 | 16 | Łączenie w oddziały: dołączanie w promieniu 5 | sim | 200 | ✓ |
-| 17 | Punkt zbiórki w symulacji | sim | 130 | ▶ |
-| 18 | Punkt zbiórki: prawy klik i flaga | game, render | 100 | · |
-| 19 | Słownictwo scenariuszy punktu zbiórki | game | 30 | · |
-| 20 | Karczma: obywatele i rekruci jedzą | sim | 280 | · |
+| 17 | Punkt zbiórki w symulacji | sim | 130 | ✓ |
+| 18 | Punkt zbiórki: prawy klik i flaga | game, render | 100 | ✓ |
+| 19 | Słownictwo scenariuszy punktu zbiórki | game | 30 | ✓ |
+| 20 | Karczma: obywatele i rekruci jedzą | sim | 280 | ▶ |
 | 21 | Karczma: tragarze i budowniczowie | sim | 150 | · |
 | 22 | Jedzący rysowani w karczmie | render | 150 | · |
 | 23 | Słownictwo scenariuszy karczmy | game | 60 | · |
@@ -97,7 +100,7 @@ Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-invent
 
 Ostatni przegląd kodu: `c45fb84`. Część poprawek z niego jest wciąż otwarta
 ([sesja 45](sessions/2026-10-27-combat-review.md)), a termin następnej sesji przeglądowej, `c45fb84..main` (około
-22 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
+23 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
 i logistyki G1.
 
 ## Dalej
