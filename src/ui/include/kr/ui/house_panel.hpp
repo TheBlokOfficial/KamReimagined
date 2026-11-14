@@ -80,6 +80,31 @@ namespace kr::ui {
         std::array<std::string, kSchoolWaitingSlots> waitingHints{};  // the units' names
     };
 
+    inline constexpr std::size_t kBarracksWareSlots =
+        11; // the arms grid: two rows of six, the last cell empty
+
+    // One cell of the barracks' arms grid.
+    struct BarracksWare {
+        std::int32_t icon = 0; // GUI sprite; 0: no cell
+        std::string counter;   // "-" for none
+        std::string hint;      // "<n> <ware name>", empty at none
+        bool pressed = false;  // the chosen warrior type needs this ware
+    };
+
+    // The barracks page (economy-g4-barracks.md 2): the arms grid with the recruits, and the chooser of the
+    // warrior type to equip, built like the school's.
+    struct BarracksPage {
+        std::vector<BarracksWare> wares; // at most kBarracksWareSlots
+        std::int32_t recruitIcon = 0;    // GUI sprite of the recruit citizen; 0: none
+        std::string recruitCounter;
+        std::string recruitHint;
+        std::string unitName;
+        std::array<std::int32_t, 3> scrolls{}; // GUI sprites: previous, chosen, next; 0: none
+        bool canPrevious = false;
+        bool canNext = false;
+        bool canEquip = false; // a recruit and every ware of the chosen type's equipment
+    };
+
     // What the page shows. The strings are final: `ui` does not resolve them.
     struct HousePanelModel {
         std::string name;
@@ -101,7 +126,8 @@ namespace kr::ui {
         std::vector<StoreCell> store;     // kStoreCellCount cells; not empty: the page is a store's
         std::optional<SitePage> site;     // set: the page is a construction site's, lines and store unused
         std::optional<SchoolPage> school; // set: the page has the school's unit chooser
-        std::optional<bool> repair;       // the repair button's state; none: no button (a site)
+        std::optional<BarracksPage> barracks; // set: the page is the barracks', lines unused
+        std::optional<bool> repair;           // the repair button's state; none: no button (a site)
         bool confirmDemolish =
             false; // the demolish confirmation replaces the body (economy-g2-build-ui.md H4)
     };
@@ -116,7 +142,10 @@ namespace kr::ui {
         SchoolPrevious,
         SchoolTrain,
         SchoolNext,
-        SchoolSlot // the trainee (slot 0) or a waiting unit (slot 1..kSchoolWaitingSlots)
+        SchoolSlot, // the trainee (slot 0) or a waiting unit (slot 1..kSchoolWaitingSlots)
+        BarracksPrevious,
+        BarracksEquip,
+        BarracksNext
     };
 
     // A completed click: the order buttons also say which row's (the output slot).
@@ -172,6 +201,11 @@ namespace kr::ui {
         ControlId m_schoolTrainee = kNoControl;
         ControlId m_schoolProgress = kNoControl;
         std::array<ControlId, kSchoolWaitingSlots> m_schoolWaiting{};
+        ControlId m_barracksName = kNoControl;
+        std::array<ControlId, 3> m_barracksScrolls{};
+        ControlId m_barracksPrevious = kNoControl;
+        ControlId m_barracksEquip = kNoControl;
+        ControlId m_barracksNext = kNoControl;
         struct Line;
         struct Line {
             ControlId panel = kNoControl;
@@ -210,6 +244,8 @@ namespace kr::ui {
         std::array<Line, kHouseLineSlots> m_lines{};
         std::array<OrderRow, kHouseOrderRows> m_orders{};
         std::array<Cell, kStoreCellCount> m_cells{};
+        std::array<Cell, kBarracksWareSlots> m_barracksWares{}; // Cell::image is the icon, `bevel` the button
+        Cell m_barracksRecruitCell;
     };
 
 }

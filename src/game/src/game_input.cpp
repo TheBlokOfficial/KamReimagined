@@ -28,6 +28,13 @@ namespace kr::game {
             return click.button == platform::MouseButton::Right || click.alt;
         }
 
+        // The barracks' equip amount: the left button 1, the right button or Alt 10, Shift times 100; the sim
+        // caps it at 100.
+        std::uint8_t equipCount(const HouseClick& click) {
+            const int step = (fillsQueue(click) ? 10 : 1) * (click.shift ? 100 : 1);
+            return static_cast<std::uint8_t>(std::min(step, 100));
+        }
+
         // economy-g3-production.md O8: 1, right button or Alt 10, Shift times 100; the minus button negates.
         std::int16_t orderDelta(const HouseClick& click) {
             std::int16_t step = click.button == platform::MouseButton::Right || click.alt ? 10 : 1;
@@ -226,6 +233,39 @@ namespace kr::game {
                 }
                 continue;
             }
+            if (click.action == ui::HouseAction::BarracksPrevious ||
+                click.action == ui::HouseAction::BarracksNext ||
+                click.action == ui::HouseAction::BarracksEquip) {
+                const sim::World& world = session.world();
+                const std::vector<sim::UnitType> units = barracksUnits(world, house->type);
+                if (units.empty()) {
+                    continue;
+                }
+                const sim::UnitType shown =
+                    m_barracksChoice ? *m_barracksChoice
+                                     : world.unitChoice(m_options.localHand, sim::UnitChooser::Barracks);
+                if (click.action == ui::HouseAction::BarracksEquip) {
+                    session.enqueue(
+                        m_options.localHand,
+                        sim::EquipWarriors{m_house, static_cast<std::uint8_t>(shown), equipCount(click)});
+                    continue;
+                }
+                const auto at = std::ranges::find(units, shown);
+                const std::size_t index =
+                    at == units.end() ? 0 : static_cast<std::size_t>(at - units.begin());
+                const bool previous = click.action == ui::HouseAction::BarracksPrevious;
+                std::size_t target =
+                    previous ? (index > 0 ? index - 1 : 0) : std::min(index + 1, units.size() - 1);
+                if (fillsQueue(click)) {
+                    target = previous ? 0 : units.size() - 1;
+                }
+                if (units[target] != shown) {
+                    m_barracksChoice = units[target];
+                    session.enqueue(m_options.localHand,
+                                    sim::SetUnitChoice{sim::UnitChooser::Barracks, units[target]});
+                }
+                continue;
+            }
             if (click.action == ui::HouseAction::ConfirmDemolish) {
                 session.enqueue(m_options.localHand, sim::DemolishHouse{m_house});
             }
@@ -274,15 +314,21 @@ namespace kr::game {
             *m_schoolChoice == session.world().unitChoice(m_options.localHand, sim::UnitChooser::School)) {
             m_schoolChoice.reset(); // the sim caught up
         }
+        if (m_barracksChoice && *m_barracksChoice == session.world().unitChoice(m_options.localHand,
+                                                                                sim::UnitChooser::Barracks)) {
+            m_barracksChoice.reset();
+        }
         if (const sim::House* house = session.world().houses().get(m_house)) {
             houseModel = housePanelModel(session.world(), m_house, m_options.localHand, panel.texts(),
-                                         session.playerColor(house->owner), m_options.wares, m_schoolChoice);
+                                         session.playerColor(house->owner), m_options.wares, m_schoolChoice,
+                                         m_barracksChoice);
         }
         if (houseModel) {
             houseModel->confirmDemolish = m_confirmDemolish;
         } else {
             m_confirmDemolish = false;
             m_schoolChoice.reset();
+            m_barracksChoice.reset();
         }
         panel.showHouse(houseModel ? &*houseModel : nullptr);
     }

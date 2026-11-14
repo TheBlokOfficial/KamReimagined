@@ -98,6 +98,24 @@ namespace kr::ui {
         constexpr std::int32_t kSchoolNoTraineeIcon = 41; // GUI.rxx: a question mark
         constexpr std::uint32_t kSchoolTraineeHintText = 136;
 
+        // economy-g4-barracks.md 2: the barracks page, in the house page's coordinates.
+        constexpr int kBarracksTop = kCommonTop;
+        constexpr int kBarracksWareX = 31;
+        constexpr int kBarracksWareY = kBarracksTop + 8;
+        constexpr int kBarracksWareStepY = 42;
+        constexpr int kBarracksWarePerRow = 6;
+        constexpr int kBarracksWareWidth = 28;
+        constexpr int kBarracksWareHeight = 38;
+        constexpr int kBarracksIconOffset = 1;
+        constexpr int kBarracksCounterTop = 24;
+        constexpr Box kBarracksRecruitBox{155, kBarracksTop + 50, kBarracksWareWidth, kBarracksWareHeight};
+        constexpr Box kBarracksNameBox{0, kBarracksTop + 96, kPageWidth, 30};
+        constexpr int kBarracksScrollY = kBarracksTop + 116;
+        constexpr int kBarracksButtonY = kBarracksTop + 222;
+        constexpr std::uint32_t kBarracksPreviousHintText = 147;
+        constexpr std::uint32_t kBarracksNextHintText = 148;
+        constexpr std::uint32_t kBarracksEquipHintText = 149;
+
         render::UiSpriteId iconOf(const UiTree& tree, std::int32_t number) {
             return number > 0 ? tree.gui(number) : render::kNoUiSprite;
         }
@@ -147,6 +165,40 @@ namespace kr::ui {
                                                      kSchoolWaitingY, kSchoolWaitingSize, kSchoolWaitingSize},
                                                     render::kNoUiSprite, m_page);
         }
+        const auto addBarracksCell = [&tree, this](const Box& box) {
+            Cell cell;
+            cell.panel = tree.addPanel(box, m_page);
+            tree.control(cell.panel).visible = false;
+            cell.bevel = tree.addFlatButton({0, 0, box.width, box.height}, render::kNoUiSprite, cell.panel);
+            cell.image =
+                addIcon(tree, {kBarracksIconOffset, kBarracksIconOffset, box.width, box.height}, cell.panel);
+            cell.label = tree.addLabel({0, kBarracksCounterTop, box.width, 14}, {}, FontId::Game, cell.panel,
+                                       TextAlign::Center);
+            return cell;
+        };
+        for (std::size_t i = 0; i < m_barracksWares.size(); ++i) {
+            const int column = static_cast<int>(i) % kBarracksWarePerRow;
+            const int row = static_cast<int>(i) / kBarracksWarePerRow;
+            m_barracksWares[i] =
+                addBarracksCell({column * kBarracksWareX, kBarracksWareY + row * kBarracksWareStepY,
+                                 kBarracksWareWidth, kBarracksWareHeight});
+        }
+        m_barracksRecruitCell = addBarracksCell(kBarracksRecruitBox);
+        tree.control(m_barracksRecruitCell.bevel).down = true;
+        m_barracksName = tree.addLabel(kBarracksNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
+        for (std::size_t i = 0; i < m_barracksScrolls.size(); ++i) {
+            m_barracksScrolls[i] =
+                tree.addImage({kSchoolColumnX[i], kBarracksScrollY, kSchoolScrollWidth, kSchoolScrollHeight},
+                              render::kNoUiSprite, m_page);
+        }
+        const auto addBarracksButton = [&tree, this](int column, std::int32_t icon) {
+            return tree.addButton(
+                {kSchoolColumnX[column], kBarracksButtonY, kSchoolScrollWidth, kSchoolButtonHeight},
+                iconOf(tree, icon), m_page);
+        };
+        m_barracksPrevious = addBarracksButton(0, kSchoolPreviousIcon);
+        m_barracksEquip = addBarracksButton(1, kSchoolTrainIcon);
+        m_barracksNext = addBarracksButton(2, kSchoolNextIcon);
         for (Line& line : m_lines) {
             line = buildLine(tree, m_page, {0, 0, kPageWidth, kRowHeight});
         }
@@ -281,6 +333,50 @@ namespace kr::ui {
                 waiting.hint = model->school->waitingHints[i];
             }
         }
+        const bool barracks = model->barracks.has_value() && !confirm && !model->site;
+        for (const ControlId id : {m_barracksName, m_barracksPrevious, m_barracksEquip, m_barracksNext}) {
+            tree.control(id).visible = barracks;
+        }
+        for (std::size_t i = 0; i < m_barracksScrolls.size(); ++i) {
+            Control& scroll = tree.control(m_barracksScrolls[i]);
+            scroll.visible = barracks && model->barracks->scrolls[i] > 0;
+            scroll.enabled = i == 1;
+            if (scroll.visible) {
+                scroll.sprite = iconOf(tree, model->barracks->scrolls[i]);
+                scroll.teamColor = model->teamColor;
+            }
+        }
+        for (std::size_t i = 0; i < m_barracksWares.size(); ++i) {
+            const Cell& cell = m_barracksWares[i];
+            const bool used = barracks && i < model->barracks->wares.size();
+            tree.control(cell.panel).visible = used;
+            if (used) {
+                const BarracksWare& data = model->barracks->wares[i];
+                tree.control(cell.bevel).hint = data.hint;
+                tree.control(cell.bevel).down = data.pressed;
+                tree.control(cell.image).sprite = iconOf(tree, data.icon);
+                tree.control(cell.label).text = data.counter;
+            }
+        }
+        tree.control(m_barracksRecruitCell.panel).visible = barracks;
+        if (barracks) {
+            const BarracksPage& page = *model->barracks;
+            tree.control(m_barracksName).text = page.unitName;
+            Control& previous = tree.control(m_barracksPrevious);
+            previous.enabled = page.canPrevious;
+            previous.hint = texts.text(kBarracksPreviousHintText);
+            Control& equip = tree.control(m_barracksEquip);
+            equip.enabled = page.canEquip;
+            equip.hint = texts.text(kBarracksEquipHintText);
+            Control& next = tree.control(m_barracksNext);
+            next.enabled = page.canNext;
+            next.hint = texts.text(kBarracksNextHintText);
+            tree.control(m_barracksRecruitCell.bevel).hint = page.recruitHint;
+            Control& recruit = tree.control(m_barracksRecruitCell.image);
+            recruit.sprite = iconOf(tree, page.recruitIcon);
+            recruit.teamColor = model->teamColor;
+            tree.control(m_barracksRecruitCell.label).text = page.recruitCounter;
+        }
         const bool store = !model->store.empty();
         Control& worker = tree.control(m_worker);
         worker.visible = (model->site || !store) && model->workerIcon > 0;
@@ -384,6 +480,15 @@ namespace kr::ui {
         }
         if (click.control == m_schoolNext) {
             return HousePanelAction{HouseAction::SchoolNext};
+        }
+        if (click.control == m_barracksPrevious) {
+            return HousePanelAction{HouseAction::BarracksPrevious};
+        }
+        if (click.control == m_barracksEquip) {
+            return HousePanelAction{HouseAction::BarracksEquip};
+        }
+        if (click.control == m_barracksNext) {
+            return HousePanelAction{HouseAction::BarracksNext};
         }
         if (click.control == m_schoolTrainee) {
             return HousePanelAction{HouseAction::SchoolSlot, 0};
