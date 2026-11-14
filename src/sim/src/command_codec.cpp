@@ -90,6 +90,10 @@ namespace kr::sim {
                 ar.value(command.count);
                 ar.value(command.moveTo);
                 ar.check(command.moveTo <= 2);
+            } else if constexpr (std::is_same_v<T, SetUnitChoice>) {
+                ar.value(command.building);
+                ar.value(command.unitType);
+                ar.check(command.building <= UnitChooser::Barracks);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }
