@@ -48,7 +48,7 @@ graduate's first idle step (§2) and the restart of the hungry walk-out loop (I8
 | S4 | Start | Slot 0 empty, slot 1 filled and ≥ 1 gold in the school: slots shift up, 1 gold is reserved (stays in the input slot, the panel shows stock − 1), training starts. The check runs on enqueue, on remove or move, on the gold delivery tick and on graduation; no gold: the queue waits (SC §2). The gold demand and the scenario `inputMin/Max` read the physical stock, so the reserved gold counts | Observable |
 | S5 | Move | A slot moves to a lower index only. Moving to 0 cancels the current training and starts the moved unit, unless it has the same type or slot 0 is empty, then it goes to 1 (SC §1). The displaced trainee goes back to slot 1 (the entries between shift down one) and its training restarts from zero when it starts again; its reserved gold is freed and the moved unit reserves 1 | Observable |
 | S6 | Duration | 164 ticks from start S to the graduate tick E: 10 initial, phases 0..4 of 29 ticks (school animation Work1..Work5), phase 5 of 9 ticks with the school idle (SC §2) | Observable |
-| S7 | Progress | Bar = (30·phase + ticks in phase) / 150 for phases 0..4, 0 with no training (UI §1); the value in the initial 10 ticks and in phase 5 is a lookup (§12) | Observable |
+| S7 | Progress | Bar = (30·phase + ticks in phase) / 150 for phases 0..4, 0 with no training (UI §1); 0 in the initial 10 ticks (deviation #39: Remake shows a stale 120/150 there after an earlier training) and a fixed 120/150 in phase 5 (`KM_HouseSchool.pas:293-305`). The page refreshes every tick, as Remake's does | Observable |
 | S8 | Trainee | No unit exists until E: the trainee is the queue entry plus `trainingStart`. At E the start condition is drawn (C2) minus the decay Remake's invisible trainee suffers in (S, E] (164 div 10 = 16), and `conditionPhase = S mod 10`, as if the unit were created at S: same numbers as Remake at no cost | Internal |
 | S9 | Destroyed | Queue cleared, training cancelled, the gold is lost with the house. A unit already created at E survives and leaves by the existing rule for units inside a destroyed house (SC §3). In the school sim slice (§10) | Observable |
 | S10 | No worker | The school has no worker; its animation is derived from the training phase (SC §2) | Observable |
@@ -256,12 +256,11 @@ in KaM and not in G4; it is a candidate in [product-directions.md](product-direc
 
 Only lookups for the mapping slices remain; each names the slice whose mapping returns it.
 
-1. **Remake lookups.** Hidden gold (S4): whether Remake's school demand counts the reserved gold (slice 3). Progress bar
-   in the initial 10 ticks and in phase 5 (S7, `KM_HouseSchool.pas:293-305`, slice 7). Displaced trainee (S5): confirm
-   slot 1 and the restart against `KM_HouseSchool.pas:180-209`; if Remake differs, Remake's rule replaces S5's (slice 5).
-   Builder thoughts Build, Stone, Wood (T4): where Remake sets them and the matching G2 build-task phases; a few lines
+1. **Remake lookups.** Hidden gold (S4): whether Remake's school demand counts the reserved gold (left to the review
+   session). The progress bar (S7) and the displaced trainee (S5, confirmed by `KM_HouseSchool.pas:185-208`) are
+   settled. Builder thoughts Build, Stone, Wood (T4): where Remake sets them and the matching G2 build-task phases; a few lines
    become a small sim slice after slice 9, more go to the backlog (slice 9).
-2. **Our code.** School and barracks: how a house's work animation is driven without a worker (S10, slice 7); units
+2. **Our code.** School and barracks: units
    inside a destroyed house (S9, C4, slice 3); barracks inputs, demand cap and input slot width (B1, X2, slice 12);
    watch tower posts for recruits (B2, slice 11); a group join API, the last order and the "formation set by the player"
    flag (B6, X2, slice 16). Units: single-unit selection and unit names (C5, slice 10); where unit sprite data lives
