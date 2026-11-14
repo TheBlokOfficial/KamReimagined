@@ -192,11 +192,13 @@ namespace {
     }
 
     // Places `type` facing `direction` at `tile`: a one-member group for warriors, a single unit otherwise.
+    // Fully fed, so no hunger or death bubble joins its sprites (economy-g4-people.md T1).
     void place(World& world, UnitType type, Direction direction, TilePos tile, std::uint8_t owner = 0) {
+        const std::int32_t fed = unitTypes().rules.maxCondition;
         if (unitTypes().types[static_cast<std::size_t>(type)].groupType) {
-            REQUIRE_FALSE(world.insertGroup(owner, direction, 1, Members{{type, tile, 0}}).empty());
+            REQUIRE_FALSE(world.insertGroup(owner, direction, 1, Members{{type, tile, fed}}).empty());
         } else {
-            REQUIRE_FALSE(world.insertUnit(type, owner, tile, direction, 0).empty());
+            REQUIRE_FALSE(world.insertUnit(type, owner, tile, direction, fed).empty());
         }
     }
 
