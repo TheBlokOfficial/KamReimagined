@@ -53,6 +53,12 @@ namespace {
              .command = kr::sim::SetWareOrder{.house = EntityId<kr::sim::House>{.slot = 302, .generation = 6},
                                               .slot = 2,
                                               .delta = -500}},
+            {.hand = 13,
+             .command =
+                 kr::sim::SchoolEnqueue{.house = EntityId<kr::sim::House>{.slot = 303, .generation = 7},
+                                        .unitType = 4,
+                                        .count = 10,
+                                        .moveTo = 2}},
         };
     }
 
@@ -93,6 +99,9 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     const auto& order = std::get<kr::sim::SetWareOrder>(decoded->at(16).command);
     CHECK((order.house == EntityId<kr::sim::House>{.slot = 302, .generation = 6} && order.slot == 2 &&
            order.delta == -500));
+    const auto& enqueue = std::get<kr::sim::SchoolEnqueue>(decoded->at(17).command);
+    CHECK((enqueue.house == EntityId<kr::sim::House>{.slot = 303, .generation = 7} && enqueue.unitType == 4 &&
+           enqueue.count == 10 && enqueue.moveTo == 2));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

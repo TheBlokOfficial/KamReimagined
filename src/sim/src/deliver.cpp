@@ -226,6 +226,7 @@ namespace kr::sim {
                            inputSlot(m_houseEconomy, m_buildWares, target, delivery.ware);
                        slot < data::kHouseWareSlots) {
                 target.wareIn[slot] = plusOne(target.wareIn[slot]);
+                startTraining(target); // S4: on the gold's delivery tick
                 if (site) {
                     // A site's demand is met for good (L2), so the record ends with no target to reopen.
                     --target.inTransitDemand[slot];

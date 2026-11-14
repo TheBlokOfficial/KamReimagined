@@ -25,6 +25,9 @@ namespace kr::sim {
     inline constexpr std::size_t kMaxLockableHouseTypes = 32;
     // The most pieces one ware order slot holds (economy-g3-production.md O2); SetWareOrder clamps to it.
     inline constexpr std::uint16_t kMaxWareOrder = 999;
+    // economy-g4-people.md S1: a school queue's slots, slot 0 in training, and the empty slot's marker.
+    inline constexpr std::size_t kSchoolQueueSlots = 6;
+    inline constexpr std::uint8_t kNoTrainee = 0xFF;
 
     // A hand's lock mode for a house type (K1, K4): Default follows the unlocked flag, Blocked never lets
     // the hand build the type, Granted always does.
@@ -110,6 +113,12 @@ namespace kr::sim {
         // Per beast slot of a house type with `beasts`, the beast's age, 0..3 between cycles (B1): a cycle
         // ages one slot and releases a beast that passes 3, so the product needs several cycles of corn.
         std::array<std::uint8_t, 5> beastAge{};
+        // School (economy-g4-people.md S1, S4, S8): the unit type per queue slot, slot 0 in training since
+        // trainingStart (0 while slot 0 is empty), kNoTrainee for an empty slot. The trainee's gold stays
+        // in input slot 0 until it graduates. World checks that only a type with `trains` holds any.
+        std::array<std::uint8_t, kSchoolQueueSlots> schoolQueue{kNoTrainee, kNoTrainee, kNoTrainee,
+                                                                kNoTrainee, kNoTrainee, kNoTrainee};
+        std::uint32_t trainingStart = 0;
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -158,6 +167,10 @@ namespace kr::sim {
                 ar.value(age);
                 ar.check(age <= 3);
             }
+            for (auto& trainee : self.schoolQueue) {
+                ar.value(trainee);
+            }
+            ar.value(self.trainingStart);
         }
     };
 

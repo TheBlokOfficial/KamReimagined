@@ -84,6 +84,12 @@ namespace kr::sim {
                 EntityId<House>::visit(ar, command.house);
                 ar.value(command.slot);
                 ar.value(command.delta);
+            } else if constexpr (std::is_same_v<T, SchoolEnqueue>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.unitType);
+                ar.value(command.count);
+                ar.value(command.moveTo);
+                ar.check(command.moveTo <= 2);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

@@ -292,6 +292,8 @@ namespace {
         SaveVersion{47, 0x8487'FC88'755D'1FFAULL}, // WorkTask retarget (economy-g3-production.md W5)
         SaveVersion{48, 0x4FF1'CA2C'D559'6E4AULL}, // House beast ages (economy-g3-production.md B1)
         SaveVersion{49, 0xEC72'0CBE'16E1'D7E6ULL}, // House exhaustion reason (economy-g3-production.md E1)
+        SaveVersion{
+            50, 0xA694'6188'2EBB'7DEBULL}, // School queue, unit condition phase (economy-g4-people.md S1, C1)
     };
 }
 
@@ -891,13 +893,17 @@ TEST_CASE("A unit stepping out of a house passes one stepping in, each holding i
     REQUIRE(world.leaveHouse(leaver));
     CHECK(world.unitAt(entrance) == visitor);
     CHECK(world.unitAt(below) == leaver);
-    for (int i = 0;
-         i < 50 && (!world.units().get(visitor)->insideHouse || world.units().get(leaver)->isStepping());
-         ++i) {
+    // The visitor is free, so it steps out again the tick after it gets in (economy-g4-people.md §2): check
+    // it in the tick it is inside.
+    for (int i = 0; i < 50 && !world.units().get(visitor)->insideHouse; ++i) {
         world.tick();
     }
     CHECK(world.units().get(visitor)->insideHouse);
     CHECK(world.unitAt(entrance).empty());
+    CHECK(world.unitAt(below) == leaver);
+    for (int i = 0; i < 50 && world.units().get(leaver)->isStepping(); ++i) {
+        world.tick();
+    }
     CHECK(world.unitAt(below) == leaver);
     CHECK(world.units().get(leaver)->tile == below);
 }
