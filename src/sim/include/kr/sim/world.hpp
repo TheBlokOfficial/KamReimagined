@@ -573,6 +573,13 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const SetUnitChoice& command);
         void apply(std::uint8_t hand, const SchoolRemove& command);
         void apply(std::uint8_t hand, const SchoolMove& command);
+        // Barracks (barracks.cpp, economy-g4-people.md B4-B6).
+        void apply(std::uint8_t hand, const EquipWarriors& command);
+        // B4: a recruit on the list and one of every cost ware of `unitType` in stock.
+        [[nodiscard]] bool canEquip(const House& house, std::uint8_t unitType) const noexcept;
+        // B6: a unit flagged joinsGroupOnExit, now on the street, becomes a one-man group facing S whose
+        // order tile is his tile; with the group pool full he stays group-less. Clears the flag.
+        void joinGroupOnExit(EntityId<Unit> id, Unit& unit);
         // The plan tile index (P3, plan.cpp): one key per plan and tile, by tile, house plans before field
         // plans, then slot; m_planOnTile holds the PlanOnTile of the key at the same position.
         struct PlanKey {
@@ -1096,6 +1103,9 @@ namespace kr::sim {
         // in UI order; empty without one.
         std::array<std::vector<UnitType>, kUnitChooserCount> m_unitChoiceTypes;
         BuildWares m_buildWares;
+        // By unit type id, the ware ids of its equip cost, one piece each (B5); kWareCount for a key that
+        // names no ware.
+        std::vector<std::vector<std::uint8_t>> m_equipCosts;
 
         Pool<House> m_houses{kMaxHouses};
         Pool<Unit> m_units{kMaxUnits};

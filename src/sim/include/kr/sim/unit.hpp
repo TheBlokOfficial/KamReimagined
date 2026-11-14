@@ -807,6 +807,9 @@ namespace kr::sim {
         // The tick in each decay period at which condition drops (economy-g4-people.md C1, S8): the creation
         // tick mod UnitRules::decayPeriod, a graduate's training start's. World checks the range.
         std::uint8_t conditionPhase = 0;
+        // A warrior the barracks equipped (economy-g4-people.md B6): still group-less, he becomes a new
+        // one-man group on the street tile his exit reaches. Cleared there.
+        bool joinsGroupOnExit = false;
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
@@ -860,6 +863,7 @@ namespace kr::sim {
             ar.check(self.thought <= UnitThought::Home);
             EntityId<House>::visit(ar, self.insideOf);
             ar.value(self.conditionPhase);
+            ar.value(self.joinsGroupOnExit);
         }
     };
 
