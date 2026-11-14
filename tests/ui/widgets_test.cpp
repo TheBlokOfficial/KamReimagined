@@ -184,3 +184,32 @@ TEST_CASE(
         CHECK(sprite.sprite == (i == 2 ? tree.gui(50) : tree.gui(43)));
     }
 }
+
+TEST_CASE("a flat button shows the white frame only for its Down field, not while the mouse holds it",
+          "[ui][widgets]") {
+    UiTree tree{UiAssets{}};
+    const ControlId button = tree.addFlatButton({10, 10, 32, 36}, kr::render::kNoUiSprite);
+    Input input;
+    const auto whiteEdges = [&tree] {
+        UiDrawList list;
+        tree.draw(list, 100);
+        int edges = 0;
+        for (const auto& command : list.commands()) {
+            const auto* rect = std::get_if<UiRect>(&command);
+            if (rect != nullptr && rect->color.r == 1.0F && rect->color.g == 1.0F && rect->color.b == 1.0F &&
+                rect->color.a == 1.0F && (rect->width == 1 || rect->height == 1)) {
+                ++edges;
+            }
+        }
+        return edges;
+    };
+
+    frame(input, 20, 20);
+    input.onMouseButton(MouseButton::Left, true);
+    static_cast<void>(tree.update(input));
+    CHECK(tree.pressed() == button);
+    CHECK(whiteEdges() == 0);
+
+    tree.control(button).down = true;
+    CHECK(whiteEdges() == 4);
+}
