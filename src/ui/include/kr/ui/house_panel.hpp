@@ -55,7 +55,8 @@ namespace kr::ui {
         std::int32_t order = 0; // pieces ordered
     };
 
-    inline constexpr std::size_t kHouseOrderRows = 4; // kHouseWareSlots
+    inline constexpr std::size_t kHouseOrderRows = 4;     // kHouseWareSlots
+    inline constexpr std::size_t kSchoolWaitingSlots = 5; // sim::kSchoolQueueSlots less the one in training
 
     // One row of the "Cost:" block of an order house: the output ware and its recipe's ingredient icons.
     struct HouseCostRow {
@@ -66,11 +67,17 @@ namespace kr::ui {
 
     // The school page's chooser (economy-g4-people-ui.md 1): the chosen unit's name and the scrolls of the
     // previous, chosen and next unit in the school's list; the side buttons are disabled at the list's ends.
+    // Above it the training (economy-g4-people-ui.md 1): the unit in training, its bar and the waiting units.
     struct SchoolPage {
         std::string unitName;
         std::array<std::int32_t, 3> scrolls{}; // GUI sprites: previous, chosen, next; 0: none
         bool canPrevious = false;
         bool canNext = false;
+        bool canTrain = false;        // the queue has a free slot
+        std::int32_t traineeIcon = 0; // GUI sprite of the unit in training; 0: none (a question mark)
+        float progress = 0.0F;        // 0..1 of the training bar
+        std::array<std::int32_t, kSchoolWaitingSlots> waitingIcons{}; // GUI sprites; 0: an empty slot
+        std::array<std::string, kSchoolWaitingSlots> waitingHints{};  // the units' names
     };
 
     // What the page shows. The strings are final: `ui` does not resolve them.
@@ -161,6 +168,9 @@ namespace kr::ui {
         ControlId m_schoolPrevious = kNoControl;
         ControlId m_schoolTrain = kNoControl;
         ControlId m_schoolNext = kNoControl;
+        ControlId m_schoolTrainee = kNoControl;
+        ControlId m_schoolProgress = kNoControl;
+        std::array<ControlId, kSchoolWaitingSlots> m_schoolWaiting{};
         struct Line;
         struct Line {
             ControlId panel = kNoControl;

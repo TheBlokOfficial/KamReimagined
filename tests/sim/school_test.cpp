@@ -5,6 +5,7 @@
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/data/work_plans.hpp>
+#include <kr/sim/house_animation.hpp>
 #include <kr/sim/world.hpp>
 #include <kr/sim/world_save.hpp>
 
@@ -229,4 +230,20 @@ TEST_CASE("A hand's school and barracks choice takes only listed types and survi
     CHECK(loaded.unitChoice(0, UnitChooser::Barracks) == UnitType{kCitizen});
     CHECK(loaded.unitChoice(1, UnitChooser::Barracks) == UnitType{kSerf});
     CHECK(stateHash(loaded) == stateHash(world));
+}
+
+TEST_CASE("training phases split the 164 ticks into 10 idle, 5 x 29 work and 9 idle", "[sim][school]") {
+    // S6, S7: houses.json school "trainPhases"; phase 0 and 6 are the idle start and end.
+    using kr::sim::TrainingPhase;
+    constexpr std::array<std::uint16_t, 7> kPhases{10, 29, 29, 29, 29, 29, 9};
+    CHECK(kr::sim::trainingPhase(kPhases, 0) == TrainingPhase{.phase = 0, .ticks = 0});
+    CHECK(kr::sim::trainingPhase(kPhases, 9) == TrainingPhase{.phase = 0, .ticks = 9});
+    CHECK(kr::sim::trainingPhase(kPhases, 10) == TrainingPhase{.phase = 1, .ticks = 0});
+    CHECK(kr::sim::trainingPhase(kPhases, 38) == TrainingPhase{.phase = 1, .ticks = 28});
+    CHECK(kr::sim::trainingPhase(kPhases, 39) == TrainingPhase{.phase = 2, .ticks = 0});
+    CHECK(kr::sim::trainingPhase(kPhases, 154) == TrainingPhase{.phase = 5, .ticks = 28});
+    CHECK(kr::sim::trainingPhase(kPhases, 155) == TrainingPhase{.phase = 6, .ticks = 0});
+    CHECK(kr::sim::trainingPhase(kPhases, 163) == TrainingPhase{.phase = 6, .ticks = 8});
+    // A full unit pool keeps the trainee in the last phase.
+    CHECK(kr::sim::trainingPhase(kPhases, 170) == TrainingPhase{.phase = 6, .ticks = 15});
 }
