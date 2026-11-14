@@ -741,6 +741,15 @@ TEST_CASE("A click selects the group of a living warrior of the local hand and n
     CHECK_FALSE(kr::game::selectionFor(world, 0, animal).has_value());
     CHECK_FALSE(kr::game::selectionFor(world, 0, {}).has_value());
 
+    // A click on an own citizen selects him alone: not a warrior, an enemy citizen or an animal.
+    const auto enemySerf = world.insertUnit(kSerf, 1, {11, 2}, Direction::S, 0);
+    REQUIRE_FALSE(enemySerf.empty());
+    CHECK(kr::game::isSelectableCitizen(world, 0, serf));
+    CHECK_FALSE(kr::game::isSelectableCitizen(world, 0, enemySerf));
+    CHECK_FALSE(kr::game::isSelectableCitizen(world, 0, animal));
+    CHECK_FALSE(kr::game::isSelectableCitizen(world, 0, second));
+    CHECK_FALSE(kr::game::isSelectableCitizen(world, 0, {}));
+
     // The Info cursor shows over any unit of the hand, a civilian included, not over an enemy or an animal.
     CHECK(kr::game::isOwnUnit(world, 0, serf));
     CHECK(kr::game::isOwnUnit(world, 0, second));

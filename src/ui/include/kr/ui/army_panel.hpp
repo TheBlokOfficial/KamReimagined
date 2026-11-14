@@ -54,6 +54,8 @@ namespace kr::ui {
         // acceptsOrders and the group may storm now (acceptsStorm: a type that may storm, not in a fight, not
         // within the run time of the last storm order).
         bool acceptsStorm = false;
+        // False for a single citizen: only the flag, name, scroll and condition show (Remake's unit page).
+        bool showArmy = true;
     };
 
     // Where a button sits on the page (relative to the page's origin), its icon, hint text and key.

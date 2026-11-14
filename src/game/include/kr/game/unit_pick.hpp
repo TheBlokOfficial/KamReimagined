@@ -102,6 +102,10 @@ namespace kr::game {
     [[nodiscard]] std::optional<GroupSelection> selectionFor(const sim::World& world, std::uint8_t hand,
                                                              sim::EntityId<sim::Unit> unit);
 
+    // A click on `unit` selects it alone: a living citizen (serf, worker, recruit, house worker) of `hand`.
+    [[nodiscard]] bool isSelectableCitizen(const sim::World& world, std::uint8_t hand,
+                                           sim::EntityId<sim::Unit> unit);
+
     // The selection still holds: its group is alive and has members.
     [[nodiscard]] bool selectionHolds(const sim::World& world, const GroupSelection& selection);
 
