@@ -325,6 +325,7 @@ namespace kr::sim {
             // The arrival above has made the step's tile the unit's, so it stands in the tick it gets there.
             unit.action = StayAction{};
             stand(unit);
+            joinGroupOnExit(id, unit);
         }
         // After the action, so a phase starts in the tick the previous one's stay ended (KaM Remake).
         updateHouseAttack(id, unit, combat);

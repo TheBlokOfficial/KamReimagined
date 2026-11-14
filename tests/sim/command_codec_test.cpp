@@ -70,6 +70,11 @@ namespace {
              .command = kr::sim::SchoolMove{.house = EntityId<kr::sim::House>{.slot = 305, .generation = 9},
                                             .from = 5,
                                             .to = 0}},
+            {.hand = 17,
+             .command =
+                 kr::sim::EquipWarriors{.house = EntityId<kr::sim::House>{.slot = 306, .generation = 10},
+                                        .unitType = 22,
+                                        .count = 100}},
         };
     }
 
@@ -121,6 +126,9 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     const auto& move = std::get<kr::sim::SchoolMove>(decoded->at(20).command);
     CHECK((move.house == EntityId<kr::sim::House>{.slot = 305, .generation = 9} && move.from == 5 &&
            move.to == 0));
+    const auto& equip = std::get<kr::sim::EquipWarriors>(decoded->at(21).command);
+    CHECK((equip.house == EntityId<kr::sim::House>{.slot = 306, .generation = 10} && equip.unitType == 22 &&
+           equip.count == 100));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 
@@ -151,8 +159,10 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
     hugeCount[3] = std::byte{0xFF};
     CHECK_FALSE(kr::sim::decodeCommands(hugeCount).has_value());
 
-    // The last command is SchoolMove: u8 from, u8 to; a move must go to a lower slot.
-    auto upward = bytes;
+    // SchoolMove alone: u8 from, u8 to; a move must go to a lower slot.
+    const std::vector<IssuedCommand> move{
+        {.hand = 0, .command = kr::sim::SchoolMove{.house = {}, .from = 5, .to = 0}}};
+    auto upward = kr::sim::encodeCommands(move);
     upward[upward.size() - 1] = std::byte{5};
     CHECK_FALSE(kr::sim::decodeCommands(upward).has_value());
 

@@ -37,7 +37,7 @@ namespace kr::sim {
             std::is_same_v<T, SetRepair> || std::is_same_v<T, DemolishHouse> ||
             std::is_same_v<T, SetWareOrder> || std::is_same_v<T, SchoolEnqueue> ||
             std::is_same_v<T, SetUnitChoice> || std::is_same_v<T, SchoolRemove> ||
-            std::is_same_v<T, SchoolMove>;
+            std::is_same_v<T, SchoolMove> || std::is_same_v<T, EquipWarriors>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -281,7 +281,8 @@ namespace kr::sim {
                         unit.hitPoints <= definitions.stats[static_cast<std::size_t>(unit.type)].hitPoints &&
                         unit.group.empty() == (listed[id.slot] == 0) &&
                         (!unit.group.empty() || !std::holds_alternative<MemberOrderTask>(unit.task)) &&
-                        (unit.group.empty() || !isDeadOrDying(unit));
+                        (unit.group.empty() || !isDeadOrDying(unit)) &&
+                        (unit.group.empty() || !unit.joinsGroupOnExit);
             });
             return valid;
         }
@@ -351,6 +352,15 @@ namespace kr::sim {
                 m_buildWares.wood = ware.id;
             } else if (ware.key == "stone") {
                 m_buildWares.stone = ware.id;
+            }
+        }
+        // B5: a key with no ware resolves past kWareCount, so the type can never be paid.
+        for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
+            std::vector<std::uint8_t>& cost = m_equipCosts.emplace_back();
+            for (const std::string& key : type.equip) {
+                const auto found = std::ranges::find(wares.types, key, &data::WareDefinition::key);
+                cost.push_back(found == wares.types.end() ? static_cast<std::uint8_t>(kWareCount)
+                                                          : found->id);
             }
         }
         deriveTrees();
@@ -512,6 +522,7 @@ namespace kr::sim {
             .insideOf = inside,
             .thought = UnitThought::None,
             .conditionPhase = static_cast<std::uint8_t>(m_tick % decayPeriod),
+            .joinsGroupOnExit = false,
         };
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());
@@ -1364,6 +1375,7 @@ namespace kr::sim {
         unit.stepTotal = 0;
         unit.action = StayAction{};
         stand(unit);
+        joinGroupOnExit(id, unit);
     }
 
     // KaM Remake places the unit in its own next update; here at once, so no saved unit is inside a house

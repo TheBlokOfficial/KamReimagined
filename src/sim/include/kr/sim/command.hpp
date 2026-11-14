@@ -157,13 +157,21 @@ namespace kr::sim {
         UnitType unitType{};
     };
 
+    // economy-g4-people.md B5: the barracks equips up to `count` (clamped to 100) warriors of `unitType`,
+    // each from its first recruit and one of every cost ware, stopping at the first that cannot be paid.
+    struct EquipWarriors {
+        EntityId<House> house;
+        std::uint8_t unitType = 0;
+        std::uint8_t count = 0;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command =
         std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
                      OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
-                     SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove>;
+                     SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

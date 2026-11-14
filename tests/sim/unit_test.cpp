@@ -439,10 +439,10 @@ TEST_CASE("Stay action fields are saved and hashed with the unit", "[sim][unit][
     const auto bytes = saveState(unit);
     // Last in the record: action index 0, ticksLeft (u16), locked, anim (u8), animate, task index 0, then
     // hpRegenFrom (u32), lastShotTick (u32), home (two u32), insideHouse, thought, insideOf (two u32) and
-    // conditionPhase.
-    REQUIRE(bytes.size() >= 34);
-    CHECK(std::vector<std::byte>(bytes.end() - 34, bytes.end()) ==
-          u8s({0, 0x34, 0x12, 1, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    // conditionPhase, joinsGroupOnExit.
+    REQUIRE(bytes.size() >= 35);
+    CHECK(std::vector<std::byte>(bytes.end() - 35, bytes.end()) ==
+          u8s({0, 0x34, 0x12, 1, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                0, 0,    0,    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
 
     Unit loaded;
@@ -458,6 +458,13 @@ TEST_CASE("Stay action fields are saved and hashed with the unit", "[sim][unit][
     Unit still = unit;
     std::get<kr::sim::StayAction>(still.action).animate = false;
     CHECK(hashOfState(still) != hashOfState(unit));
+    // B6: an equipped warrior's pending group survives a save.
+    Unit joining = unit;
+    joining.joinsGroupOnExit = true;
+    CHECK(hashOfState(joining) != hashOfState(unit));
+    Unit joiningLoaded;
+    REQUIRE(loadState(saveState(joining), joiningLoaded) == ReadError::None);
+    CHECK(joiningLoaded.joinsGroupOnExit);
 
     // A placed unit stays without a time limit, can be pushed and holds its walk frame.
     CHECK(kr::sim::StayAction{} ==

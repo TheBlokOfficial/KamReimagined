@@ -105,6 +105,10 @@ namespace kr::sim {
                 ar.value(command.from);
                 ar.value(command.to);
                 ar.check(command.from < kSchoolQueueSlots && command.to < command.from);
+            } else if constexpr (std::is_same_v<T, EquipWarriors>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.unitType);
+                ar.value(command.count);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }
