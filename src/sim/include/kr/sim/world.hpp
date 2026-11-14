@@ -248,8 +248,9 @@ namespace kr::sim {
         EntityId<House> insertBuiltHouse(std::uint8_t type, std::uint8_t owner, std::int32_t x,
                                          std::int32_t y);
         // Adds `count` of ware id `ware` to the stock of a living house whose type accepts any ware (a
-        // store), saturating at 65535 as KaM Remake's Word counter; false and no change for another house or
-        // ware. For mission start (ADD_WARE); later deliveries go through logistics.
+        // store) or, for an arms ware, a barracks, saturating at 65535 as KaM Remake's Word counter; false
+        // and no change for another house or ware. For mission start (ADD_WARE); later deliveries go through
+        // logistics.
         bool addStoreWares(EntityId<House> house, std::size_t ware, std::uint16_t count);
         // Adds `count` of ware id `ware` to the input slot that holds it in a living house, saturating at
         // 65535; false and no change for a ware that is not one of the house type's inputs. Until logistics
@@ -262,6 +263,10 @@ namespace kr::sim {
         // (economy-g3-production.md B1); false and no change for another house or an age above 3. Scenario
         // setup; missions start at 0.
         bool setBeastAges(EntityId<House> house, const std::array<std::uint8_t, 5>& ages);
+        // Puts one recruit of the house's hand inside a living, finished barracks as a finished entry leaves
+        // it (economy-g4-people.md B2): home set, on the recruit list, resting, with a drawn start condition.
+        // False and no change for another house or a full unit pool. Scenario setup.
+        bool placeRecruit(EntityId<House> house);
 
         // economy-g1-logistics.md L4: the pieces of `ware` a living house offers, wareOut - reservedOut of
         // the output slot holding it, or for a store stock - reserved; 0 for any other house or ware. A

@@ -92,6 +92,7 @@ przekład.
 | `houses[].at` | `[x, y]` | wymagane | pozycja domu; komórka wejścia to `x + entranceOffsetX`, `y` (−1 dla magazynu i tartaku), a kafel przed drzwiami, do którego prowadzi droga, leży pod nią (`y + 1`) | `SET_HOUSE x y` |
 | `houses[].wares` | obiekt towar (klucz z `assets_src/wares/wares.json`) → liczba 1–65535, niepusty | opcjonalne | towary włożone do domu przy starcie: magazyn do zapasu, inny dom do slotu wejścia, a towar spoza wejść do slotu wyjścia (np. pełne wyjście farmy) | `ADD_WARE` (magazyn) |
 | `houses[].beastAges` | tablica dokładnie 5 liczb 0–3 | opcjonalne, same 0 | początkowy wiek pięciu slotów zwierząt; tylko dla farmy świń i stajni (inny dom jest błędem przekładu) | — |
+| `houses[].recruits` | liczba 1–255 | opcjonalne, 0 | rekruci w środku koszar (`World::placeRecruit`); tylko dla dokończonych koszar (inny dom jest błędem przekładu) | — |
 | `houses[].construction` | — | błąd „unsupported” | stan budowy jeszcze nieobsługiwany | — |
 | `units[].id`, `units[].owner`, `units[].at` | jak dla domu | `id` opcjonalne, reszta wymagana | pojedyncza jednostka | `SET_UNIT` |
 | `units[].fishCount` | liczba 1–255 | opcjonalne, domyślna wartość typu (10) | wielkość ławicy; tylko dla `fish` (inny typ jest błędem przekładu) | `SET_UNIT` czwarty parametr |
@@ -181,6 +182,7 @@ liczą się do długości biegu i punktu zapisu jak inne rozkazy.
 | `schoolEnqueue` | `{ "house": "<id domu>", "type": "<klucz jednostki>", "count": 1-6, "moveTo": 0 \| 1 }` | `SchoolEnqueue` | `moveTo` (numer miejsca w kolejce, opcjonalne, tylko z `count` 1) idzie na drut jako 1 lub 2; dom nieistniejący: rozkaz pominięty, typ spoza `trains` szkoły: świat odrzuca rozkaz |
 | `schoolRemove` | `{ "house": "<id domu>", "slot": 0-5, "following": true \| false }` | `SchoolRemove` | `following` (opcjonalne, domyślnie false): to miejsce i wszystkie następne |
 | `schoolMove` | `{ "house": "<id domu>", "from": 1-5, "to": 0-4 }` | `SchoolMove` | `to` musi być mniejsze od `from` |
+| `equip` | `{ "house": "<id domu>", "type": "<klucz jednostki>", "count": 1-100 }` | `EquipWarriors` | dom nieistniejący: rozkaz pominięty; typ spoza `equips` koszar albo brak rekrutów lub towarów: świat ogranicza lub odrzuca rozkaz |
 
 Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
 
@@ -287,6 +289,7 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma r
 | `beastAges` | tablica dokładnie 5 liczb 0–3 | dokładny wiek pięciu slotów zwierząt (kolejność slotów jak w `houses[].beastAges`); tylko farma świń i stajnie |
 | `schoolQueue` | tablica 0-5 nazw jednostek | typy w miejscach oczekujących 1..5 po kolei (puste miejsca pominięte), dokładne dopasowanie; pusta tablica: nikt nie czeka |
 | `training` | nazwa jednostki lub `"none"` | typ w miejscu 0 (w szkoleniu) albo `"none"`, gdy miejsce 0 jest puste |
+| `recruits` | liczba | liczba rekrutów w środku koszar (`House::recruits`), dokładne dopasowanie |
 
 **`"area": [x0, y0, x1, y1]`.** Podmiot bez `id`: prostokąt kafli, brzegi włącznie (`x0 <= x1`, `y0 <= y1`).
 

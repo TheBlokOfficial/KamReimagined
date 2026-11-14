@@ -371,6 +371,14 @@ namespace kr::game {
                                  text(*want.beastAges));
                 }
             }
+            if (want.recruits) {
+                if (house == nullptr) {
+                    add(out, subject + "is destroyed, recruits unknown");
+                } else if (house->recruits.size() != *want.recruits) {
+                    add(out, subject + "recruits = " + std::to_string(house->recruits.size()) +
+                                 ", expected " + std::to_string(*want.recruits));
+                }
+            }
             if (want.schoolQueue || want.training) {
                 const auto traineeName = [&](std::uint8_t typeId) -> std::string {
                     if (typeId == sim::kNoTrainee) {

@@ -672,7 +672,9 @@ namespace kr::sim {
     bool World::addStoreWares(EntityId<House> id, std::size_t ware, std::uint16_t count) {
         House* house = m_houses.get(id);
         if (house == nullptr || !m_houses.isAlive(id) || ware >= kWareCount ||
-            m_houseTypes.types[house->type].accepts != data::HouseAccepts::Any) {
+            (m_houseTypes.types[house->type].accepts != data::HouseAccepts::Any &&
+             !(m_houseTypes.types[house->type].accepts == data::HouseAccepts::Arms &&
+               isArmsWare(m_wares, static_cast<std::uint8_t>(ware))))) {
             return false;
         }
         constexpr std::uint32_t kMaxStock = 0xFFFF;

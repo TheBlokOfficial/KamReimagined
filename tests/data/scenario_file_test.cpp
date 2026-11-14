@@ -724,6 +724,40 @@ TEST_CASE("scenario file: school orders parse", "[data][scenario]") {
                 "slot");
 }
 
+TEST_CASE("scenario file: barracks vocabulary parses", "[data][scenario]") {
+    const auto withRecruits = [](const std::string& setup, const std::string& condition) {
+        return replaced(replaced(withExpect(), R"("owner": 0, "at": [4, 10] })",
+                                 R"("owner": 0, "at": [4, 10], "recruits": )" + setup + " }"),
+                        R"("house": "barracks", "exhausted": "fishTooFar" })",
+                        R"("house": "barracks", "recruits": )" + condition + " }");
+    };
+    const auto result = parseScenario(withRecruits("2", "1"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    CHECK(result.scenario.houses[0].recruits == 2);
+    CHECK(result.scenario.expect[10].house.recruits == 1);
+    const auto badHouse = parseScenario(withRecruits("0", "1"));
+    REQUIRE_FALSE(badHouse.ok());
+    CHECK(badHouse.error.message.find("houses[0].recruits") != std::string::npos);
+
+    const std::string tail = R"(
+  "orders": [
+    { "tick": 1, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 5 } }
+  ]
+})";
+    const auto orders = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + tail);
+    INFO(orders.error.toString());
+    REQUIRE(orders.ok());
+    CHECK(orders.scenario.orders[0].kind == ScenarioOrderKind::EquipWarriors);
+    CHECK(orders.scenario.orders[0].target == "barracks");
+    CHECK(orders.scenario.orders[0].unitType == "axe_fighter");
+    CHECK(orders.scenario.orders[0].count == 5);
+    expectError(
+        R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })",
+        R"({ "tick": 10, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 101 } })",
+        "count");
+}
+
 TEST_CASE("scenario file: school house conditions parse", "[data][scenario]") {
     const auto withSchool = [](const std::string& condition) {
         return replaced(withExpect(), R"("house": "barracks", "exhausted": "fishTooFar" })",
