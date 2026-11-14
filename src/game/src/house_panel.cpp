@@ -73,20 +73,22 @@ namespace kr::game {
             }
         }
 
-        // S7: 30 per finished work phase plus the ticks into the current one, over 30 per work phase (150);
-        // 0 in the idle start and the idle end, as Remake: its bar reads the school's work phases, which the
-        // idle state clears. Remake's step in a work phase counts 1..29 (its house advances the animation
-        // step on the tick the phase starts), ours 0..28, hence the + 1.
+        // Elapsed training ticks (counting the enqueue tick as the first) over the whole training, idle start
+        // and end included, so the bar moves at once as the owner observed in r16397 (deviations.md #40);
+        // Remake's code reads only the work phases and holds 0 for the 10-tick idle start.
         float trainingProgress(std::span<const std::uint16_t> phases, sim::TrainingPhase training) {
-            constexpr std::uint32_t kPerWorkPhase = 30;
-            const std::size_t workPhases = phases.size() > 2 ? phases.size() - 2 : 0;
-            if (training.phase == 0 || training.phase > workPhases) {
+            std::uint32_t total = 0;
+            std::uint32_t elapsed = training.ticks + 1U;
+            for (std::size_t i = 0; i < phases.size(); ++i) {
+                total += phases[i];
+                if (i < training.phase) {
+                    elapsed += phases[i];
+                }
+            }
+            if (total == 0) {
                 return 0.0F;
             }
-            const std::size_t done = training.phase - 1;
-            const std::uint32_t ticks = training.ticks + 1U;
-            return static_cast<float>(kPerWorkPhase * done + ticks) /
-                   static_cast<float>(kPerWorkPhase * workPhases);
+            return static_cast<float>(std::min(elapsed, total)) / static_cast<float>(total);
         }
 
     }
