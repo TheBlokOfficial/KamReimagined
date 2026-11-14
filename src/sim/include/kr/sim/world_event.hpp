@@ -159,9 +159,16 @@ namespace kr::sim {
 
         friend bool operator==(const PlanRemoved&, const PlanRemoved&) = default;
     };
+    // economy-g4-people.md S2 tick E: a school's trainee came out as `unit`, inside the school.
+    struct UnitTrained {
+        EntityId<Unit> unit;
+        EntityId<House> house;
+
+        friend bool operator==(const UnitTrained&, const UnitTrained&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute,
                      HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted,
-                     PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted>;
+                     PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted, UnitTrained>;
 
 }

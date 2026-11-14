@@ -799,6 +799,9 @@ namespace kr::sim {
         // Written by the same functions as insideHouse and by destroyHouse.
         EntityId<House> insideOf;
         UnitThought thought = UnitThought::None;
+        // The tick in each decay period at which condition drops (economy-g4-people.md C1, S8): the creation
+        // tick mod UnitRules::decayPeriod, a graduate's training start's. World checks the range.
+        std::uint8_t conditionPhase = 0;
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
@@ -851,6 +854,7 @@ namespace kr::sim {
             ar.value(self.thought);
             ar.check(self.thought <= UnitThought::Home);
             EntityId<House>::visit(ar, self.insideOf);
+            ar.value(self.conditionPhase);
         }
     };
 

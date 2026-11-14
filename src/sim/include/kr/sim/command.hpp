@@ -118,13 +118,22 @@ namespace kr::sim {
         std::uint8_t slot = 0;
         std::int16_t delta = 0;
     };
+    // economy-g4-people.md S2: `count` units of `unitType` into the school's first free waiting slots.
+    // `moveTo` (0 none, 1 slot 0, 2 slot 1) is part of the wire format; World ignores it until S5 lands.
+    struct SchoolEnqueue {
+        EntityId<House> house;
+        std::uint8_t unitType = 0;
+        std::uint8_t count = 0;
+        std::uint8_t moveTo = 0;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
-    using Command = std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk,
-                                 OrderGroupHalt, OrderGroupFormation, OrderGroupAttackUnit,
-                                 OrderGroupAttackHouse, OrderGroupStorm, PlaceHousePlan, RemoveHousePlan,
-                                 AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse, SetWareOrder>;
+    using Command =
+        std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
+                     OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
+                     PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
+                     SetWareOrder, SchoolEnqueue>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

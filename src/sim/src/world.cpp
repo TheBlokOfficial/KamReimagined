@@ -34,7 +34,7 @@ namespace kr::sim {
             std::is_same_v<T, PlaceHousePlan> || std::is_same_v<T, RemoveHousePlan> ||
             std::is_same_v<T, AddFieldPlan> || std::is_same_v<T, RemoveFieldPlan> ||
             std::is_same_v<T, SetRepair> || std::is_same_v<T, DemolishHouse> ||
-            std::is_same_v<T, SetWareOrder>;
+            std::is_same_v<T, SetWareOrder> || std::is_same_v<T, SchoolEnqueue>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -451,8 +451,11 @@ namespace kr::sim {
     }
 
     EntityId<Unit> World::createUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
-                                     std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group) {
+                                     std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group,
+                                     EntityId<House> inside) {
         const auto typeIndex = static_cast<std::size_t>(type);
+        const std::uint32_t decayPeriod =
+            std::max<std::uint32_t>(m_unitDefinitions.types.rules.decayPeriod, 1);
         // Animals stand locked first (ADR-0009 pkt 9); without the rules they never move.
         const std::uint16_t initialStay = owner == kNatureOwner ? m_unitDefinitions.animal.initialStay : 0;
         const Unit unit{
@@ -474,13 +477,16 @@ namespace kr::sim {
             .hpRegenFrom = m_tick,
             .lastShotTick = 0,
             .home = {},
-            .insideHouse = false,
-            .insideOf = {},
+            .insideHouse = !inside.empty(),
+            .insideOf = inside,
             .thought = UnitThought::None,
+            .conditionPhase = static_cast<std::uint8_t>(m_tick % decayPeriod),
         };
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());
-        m_occupancy.place(tile, id.slot);
+        if (inside.empty()) {
+            m_occupancy.place(tile, id.slot);
+        }
         m_logisticsDirty = true;
         m_currentSnapshot.write(id, unit, m_unitDefinitions.types, m_deliveries, m_houses, m_houseEconomy,
                                 kNoInterpolate);
@@ -649,6 +655,7 @@ namespace kr::sim {
         house->wareIn[slot] =
             static_cast<std::uint16_t>(std::min<std::uint32_t>(house->wareIn[slot] + count, kMaxWares));
         updateInputDemand(*house);
+        startTraining(*house);
         return true;
     }
 
@@ -1578,6 +1585,7 @@ namespace kr::sim {
         updateGroups();
         updateUnits();
         updateHouses();
+        updateSchools();
         updateProjectiles();
         for (const IssuedCommand& issued : m_pending) {
             std::visit(
@@ -1812,6 +1820,8 @@ namespace kr::sim {
                              self.m_houses.get(order->targetHouse) != nullptr);
                     ar.check(order == nullptr || order->houseAttackTick <= self.m_tick);
                     ar.check(unit.lastShotTick <= self.m_tick);
+                    ar.check(unit.conditionPhase <
+                             std::max<std::uint32_t>(self.m_unitDefinitions.types.rules.decayPeriod, 1));
                 });
                 // A house's worker is a living unit of its owner and of its type's worker type whose home
                 // it is (H3, W6);
@@ -1819,6 +1829,7 @@ namespace kr::sim {
                 self.m_houses.forEach([&ar, &self](EntityId<House> id, const House& house) {
                     // The work animation's step, tick - workAnimStart, is never negative.
                     ar.check(house.workAnimStart <= self.m_tick);
+                    ar.check(self.schoolMatchesType(house) && house.trainingStart <= self.m_tick);
                     if (house.worker.empty()) {
                         return;
                     }

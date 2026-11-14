@@ -458,6 +458,12 @@ namespace kr::sim {
         // tick shows flag frame 1 after it.
         EntityId<Group> insertGroup(std::uint8_t owner, Direction direction, std::uint8_t unitsPerRow,
                                     std::span<const MemberPlacement> members);
+        // economy-g4-people.md "Spawn in a house": a unit of a known type and a player's owner inside a
+        // living house, on its entrance with no tile held, facing S, as a finished entry leaves a unit. Free
+        // and idle, it steps out in its next update (updateUnit's exit rule), so in the next tick whatever
+        // the phase it was created in. The empty id and no change otherwise.
+        EntityId<Unit> spawnInHouse(UnitType type, std::uint8_t owner, EntityId<House> house,
+                                    std::int32_t condition);
 
         // ADR-0011 pkt 9: takes `amount` hit points from a living unit, down to 0, which kills it. A hit at
         // full hit points restarts the regeneration phase. `hand` is the attacker's.
@@ -556,6 +562,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const SetRepair& command);
         void apply(std::uint8_t hand, const DemolishHouse& command);
         void apply(std::uint8_t hand, const SetWareOrder& command);
+        void apply(std::uint8_t hand, const SchoolEnqueue& command);
         // The plan tile index (P3, plan.cpp): one key per plan and tile, by tile, house plans before field
         // plans, then slot; m_planOnTile holds the PlanOnTile of the key at the same position.
         struct PlanKey {
@@ -579,9 +586,20 @@ namespace kr::sim {
         void writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height, TerrainDirty& dirty) noexcept;
 
         [[nodiscard]] bool canPlaceUnit(UnitType type, TilePos tile) const noexcept;
-        // Precondition: canPlaceUnit(type, tile) and room in the pool.
+        // Precondition: canPlaceUnit(type, tile) and room in the pool. With `inside`, the unit is inside that
+        // house on `tile`, its entrance, and holds no tile, as finishEntry leaves it.
         EntityId<Unit> createUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
-                                  std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group);
+                                  std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group,
+                                  EntityId<House> inside = {});
+        // School (school.cpp, economy-g4-people.md S1-S9): the gate of SchoolEnqueue, the start check
+        // (S4) run on every change that can start a training, and the graduation in the houses phase.
+        bool schoolEnqueue(std::uint8_t hand, const SchoolEnqueue& command);
+        void startTraining(House& house);
+        void updateSchools();
+        [[nodiscard]] bool schoolMatchesType(const House& house) const;
+        // C2: maxCondition * (startPermille +- startSpreadPermille) / 1000, rounded, drawn from the
+        // StartCondition stream of `unit` at this tick.
+        [[nodiscard]] std::int32_t startCondition(EntityId<Unit> unit) const noexcept;
         void rebuildCaches();
         void matchSnapshotSizes();
         // K3 for a house of `type` created for `owner`: every house creation path calls it.

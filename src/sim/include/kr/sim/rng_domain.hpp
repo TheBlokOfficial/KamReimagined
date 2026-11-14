@@ -21,6 +21,9 @@ namespace kr::sim {
         Logistics = 8, // the logistics pass
         // Terrain (economy-g3-production.md F5); stateless, nonce = 0.
         Terrain = 9, // a mission field's age within its stage; subject = tile index, salt = 0
+        // economy-g4-people.md C2: a created unit's start condition; subject = unit slot, salt = 0, nonce =
+        // tick.
+        StartCondition = 10,
     };
 
     // RngKey::salt values within RngDomain::Work (economy-g1-production.md C7); append-only like the domains.

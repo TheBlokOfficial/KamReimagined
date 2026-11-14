@@ -34,6 +34,7 @@ kr_add_module(sim
         src/placement.cpp
         src/plan.cpp
         src/projectile.cpp
+        src/school.cpp
         src/snapshot.cpp
         src/stone_dig.cpp
         src/storm.cpp
