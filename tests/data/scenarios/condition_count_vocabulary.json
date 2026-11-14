@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "Scenario vocabulary for unit condition and counts: two serfs placed with conditions 300 and 2000, a group of four with one condition per member, an enemy group counted apart; the unit and group condition expectations and the unit and group counts (G4 slice 2, ADR-0020 point 17). Condition does not change in today's sim, so every expectation holds at tick 1.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "units": [
+    { "id": "hungry", "type": "serf", "owner": 0, "at": [1, 1], "condition": 300 },
+    { "id": "fed", "type": "serf", "owner": 0, "at": [3, 1], "condition": 2000 }
+  ],
+  "groups": [
+    { "id": "mixed", "type": "militia", "owner": 0, "at": [4, 5], "count": 4, "columns": 2, "facing": "E", "conditions": [100, 700, 1500, 2700] },
+    { "id": "full", "type": "militia", "owner": 0, "at": [10, 5], "count": 2, "columns": 2, "facing": "E", "condition": 2700 },
+    { "id": "enemy", "type": "axe_fighter", "owner": 1, "at": [10, 8], "count": 3, "columns": 3, "facing": "W" }
+  ],
+  "expect": [
+    { "at": 1, "unit": "hungry", "condition": 300 },
+    { "at": 1, "unit": "fed", "condition": 2000 },
+    { "at": 1, "unit": "fed", "conditionMin": 1500, "conditionMax": 2700 },
+    { "at": 1, "group": "mixed", "conditionMin": 100, "conditionMax": 2700 },
+    { "at": 1, "group": "full", "conditionMin": 2700, "conditionMax": 2700 },
+    { "at": 1, "units": "serf", "owner": 0, "min": 2, "max": 2 },
+    { "at": 1, "units": "serf", "in": [0, 0, 2, 2], "min": 1, "max": 1 },
+    { "at": 1, "units": "militia", "owner": 0, "min": 6, "max": 6 },
+    { "at": 1, "units": "axe_fighter", "owner": 0, "max": 0 },
+    { "at": 1, "groups": "militia", "owner": 0, "min": 2, "max": 2 },
+    { "at": 1, "groups": "axe_fighter", "min": 1, "max": 1 },
+    { "at": 1, "groups": "militia", "in": [8, 0, 15, 9], "min": 1, "max": 1 }
+  ]
+}

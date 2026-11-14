@@ -189,6 +189,15 @@ namespace kr::game {
                                  " has not changed tile since tick " + std::to_string(*want.movedSince));
                 }
             }
+            for (const auto& [slot, unit] : living) {
+                if ((want.conditionMin && unit->condition < *want.conditionMin) ||
+                    (want.conditionMax && unit->condition > *want.conditionMax)) {
+                    add(out, subject + "member " + std::to_string(slot) +
+                                 " condition = " + std::to_string(unit->condition) + ", expected between " +
+                                 (want.conditionMin ? std::to_string(*want.conditionMin) : "0") + " and " +
+                                 (want.conditionMax ? std::to_string(*want.conditionMax) : "any"));
+                }
+            }
             if (want.projectilesMin) {
                 std::size_t flying = 0;
                 world.projectiles().forEachAlive(
@@ -224,7 +233,21 @@ namespace kr::game {
                 if (want.fishCount) {
                     add(out, subject + "is not alive, so it has no fish");
                 }
+                if (want.condition || want.conditionMin || want.conditionMax) {
+                    add(out, subject + "is not alive, so it has no condition");
+                }
                 return out;
+            }
+            if ((want.condition && unit->condition != *want.condition) ||
+                (want.conditionMin && unit->condition < *want.conditionMin) ||
+                (want.conditionMax && unit->condition > *want.conditionMax)) {
+                const auto text = [](const std::optional<std::int32_t>& bound, const char* fallback) {
+                    return bound ? std::to_string(*bound) : std::string(fallback);
+                };
+                add(out, subject + "condition = " + std::to_string(unit->condition) + ", expected " +
+                             (want.condition ? std::to_string(*want.condition)
+                                             : "between " + text(want.conditionMin, "0") + " and " +
+                                                   text(want.conditionMax, "any")));
             }
             if (want.fishCount && unit->fishCount != *want.fishCount) {
                 add(out, subject + "fishCount = " + std::to_string(unit->fishCount) + ", expected " +
@@ -381,6 +404,43 @@ namespace kr::game {
             };
             count("trees", trees, want.treesMin, want.treesMax);
             count("saplings", saplings, want.saplingsMin, want.saplingsMax);
+            return out;
+        }
+
+        // Units or groups of one type (see ScenarioCountExpect for what a group's type and place are).
+        std::string checkCount(const sim::World& world, const data::ScenarioExpect& entry) {
+            const data::ScenarioCountExpect& want = entry.count;
+            const bool groups = entry.subject == data::ScenarioSubjectKind::Groups;
+            const auto type = static_cast<sim::UnitType>(want.typeId);
+            const auto matches = [&](const sim::Unit& unit) {
+                return unit.type == type && (!want.owner || unit.owner == *want.owner) &&
+                       (!want.in || inRect(unit.tile, *want.in));
+            };
+            std::uint32_t held = 0;
+            if (groups) {
+                world.groups().forEachAlive([&](sim::EntityId<sim::Group>, const sim::Group& group) {
+                    for (const sim::EntityId<sim::Unit> member : group.members) {
+                        if (const sim::Unit* unit = livingUnit(world, member)) {
+                            held += matches(*unit) ? 1 : 0; // the first living member stands for the group
+                            return;
+                        }
+                    }
+                });
+            } else {
+                world.units().forEachAlive([&](sim::EntityId<sim::Unit>, const sim::Unit& unit) {
+                    held += !sim::isDeadOrDying(unit) && matches(unit) ? 1 : 0;
+                });
+            }
+            const std::string subject = std::string(groups ? "groups of " : "units of ") + want.type + " ";
+            std::string out;
+            if (want.min && held < *want.min) {
+                add(out, subject + "= " + std::to_string(held) + ", expected at least " +
+                             std::to_string(*want.min));
+            }
+            if (want.max && held > *want.max) {
+                add(out, subject + "= " + std::to_string(held) + ", expected at most " +
+                             std::to_string(*want.max));
+            }
             return out;
         }
 
@@ -544,6 +604,10 @@ namespace kr::game {
             if (entry.subject == data::ScenarioSubjectKind::Tile) {
                 return checkTile(world, entry.tile); // named by its position, not an id
             }
+            if (entry.subject == data::ScenarioSubjectKind::Units ||
+                entry.subject == data::ScenarioSubjectKind::Groups) {
+                return checkCount(world, entry); // named by the unit type, not an id
+            }
             const auto found = ids.find(entry.id);
             if (found == ids.end()) {
                 return "no scenario id '" + entry.id + "'";
@@ -566,6 +630,8 @@ namespace kr::game {
                 break;
             case data::ScenarioSubjectKind::Area:
             case data::ScenarioSubjectKind::Tile:
+            case data::ScenarioSubjectKind::Units:
+            case data::ScenarioSubjectKind::Groups:
                 break; // handled above
             }
             return "scenario id '" + entry.id + "' is not of the kind the entry names";

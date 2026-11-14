@@ -91,12 +91,19 @@ namespace kr::data {
         // Fish only (the translation in `game` rejects it on another type): the shoal size, 1..255; none: the
         // type's default, as for SET_UNIT without a fourth parameter.
         std::optional<std::uint8_t> fishCount;
+        // Start condition (ticks until hunger), >= 0; the translation in `game` rejects one above the type's
+        // maximum. none: the drawn default of a placed unit.
+        std::optional<std::int32_t> condition;
     };
 
     struct ScenarioGroup : ScenarioPlacement { // `at` is the leader's flag tile (SET_GROUP)
         std::uint16_t count = 1;
         std::uint16_t columns = 1;
         UnitDirection facing = UnitDirection::N;
+        // All members, or one per member in placement order (then exactly `count` of them); never both. Range
+        // as ScenarioUnit::condition; none and empty: the group's drawn default.
+        std::optional<std::int32_t> condition;
+        std::vector<std::int32_t> conditions;
     };
 
     // The first six are group orders (`group`), the rest hand orders (`hand`).
@@ -176,10 +183,17 @@ namespace kr::data {
         std::optional<std::uint32_t> movedSince;
         // At least n projectiles shot by members of the group (living or dead) are in flight.
         std::optional<std::uint16_t> projectilesMin;
+        // Every living member's condition lies within the bounds (min <= max).
+        std::optional<std::int32_t> conditionMin;
+        std::optional<std::int32_t> conditionMax;
     };
 
     struct ScenarioUnitExpect {
         std::optional<bool> alive; // false: dead or removed
+        // The unit's condition: `condition` is exact (not together with the bounds), min <= max.
+        std::optional<std::int32_t> condition;
+        std::optional<std::int32_t> conditionMin;
+        std::optional<std::int32_t> conditionMax;
         std::optional<ScenarioPoint> onTile;
         std::optional<ScenarioRect> inside;
         std::optional<bool> insideHouse;       // the unit is inside a house (it has gone in and not come out)
@@ -266,7 +280,19 @@ namespace kr::data {
         During // it holds at every tick of [tick, lastTick]
     };
 
-    enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House, Area, Tile };
+    // Counts of the living units (subject `units`) or groups (subject `groups`) of one unit type, by owner
+    // and area when given. A group is of the type of its first living member, lies in `in` when that member's
+    // tile does, and is counted while it has a living member. At least one of min and max; min <= max.
+    struct ScenarioCountExpect {
+        std::string type;        // key of units.json
+        std::uint8_t typeId = 0; // filled at load from `type`
+        std::optional<std::uint8_t> owner;
+        std::optional<ScenarioRect> in;
+        std::optional<std::uint32_t> min;
+        std::optional<std::uint32_t> max;
+    };
+
+    enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House, Area, Tile, Units, Groups };
 
     // One `expect` entry; only the conditions of its subject kind are meaningful.
     struct ScenarioExpect {
@@ -280,6 +306,7 @@ namespace kr::data {
         ScenarioHouseExpect house;
         ScenarioAreaExpect area;
         ScenarioTileExpect tile;
+        ScenarioCountExpect count; // subjects Units and Groups
     };
 
     // Overrides for the checks every scenario passes (E8); the defaults belong to the evaluator.

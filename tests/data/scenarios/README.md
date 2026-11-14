@@ -95,6 +95,7 @@ przekład.
 | `houses[].construction` | — | błąd „unsupported” | stan budowy jeszcze nieobsługiwany | — |
 | `units[].id`, `units[].owner`, `units[].at` | jak dla domu | `id` opcjonalne, reszta wymagana | pojedyncza jednostka | `SET_UNIT` |
 | `units[].fishCount` | liczba 1–255 | opcjonalne, domyślna wartość typu (10) | wielkość ławicy; tylko dla `fish` (inny typ jest błędem przekładu) | `SET_UNIT` czwarty parametr |
+| `units[].condition` | liczba ≥ 0, nie więcej niż `maxCondition` (przekład) | opcjonalne, losowana wartość startowa | kondycja startowa (ticki do głodu) | nadpisuje wynik importera |
 | `units[].type` | klucz z `assets_src/units/units.json`, rodzaj inny niż `warrior` (np. `serf`) | wymagane | pojedynczy żołnierz jest błędem | `SET_UNIT` (`scriptUnitId`) |
 | `groups[].id`, `groups[].owner` | jak dla domu | `id` opcjonalne, reszta wymagana | oddział | `SET_CURR_PLAYER` |
 | `groups[].type` | klucz z `units.json`, rodzaj `warrior` (np. `sword_fighter`, `militia`, `bowman`) | wymagane | tylko wojskowe | `SET_GROUP` (`scriptGroupId`) |
@@ -102,6 +103,8 @@ przekład.
 | `groups[].count` | liczba 1–65535 | wymagane | liczba członków | `SET_GROUP` …`count` |
 | `groups[].columns` | liczba 1–65535 | wymagane | członków w rzędzie | `SET_GROUP` …`unitsPerRow` |
 | `groups[].facing` | `N NE E SE S SW W NW` | wymagane | kierunek; indeks na liście (N = 0) jest wartością `direction` | `SET_GROUP` …`direction` |
+| `groups[].condition` | jak `units[].condition` | opcjonalne, losowana wartość startowa | kondycja wszystkich członków; nie razem z `conditions` | nadpisuje wynik importera |
+| `groups[].conditions` | tablica liczb jak wyżej, dokładnie `count` | opcjonalne | kondycja każdego członka w kolejności ustawienia (indeks = slot formacji); nie razem z `condition` | nadpisuje wynik importera |
 | `orders[]` | tablica | opcjonalne | patrz „Rozkazy” | `SEND_GROUP` (tylko `walk`, inny czas) |
 | `expect[]` | tablica | opcjonalne | warunki zaliczenia; patrz „Oczekiwania” | — |
 | `checks` | obiekt | opcjonalne | nadpisania wspólnych kontroli; patrz „Wspólne kontrole” | — |
@@ -263,8 +266,10 @@ Porównanie jest dokładne, na kwadratach (jak `houseGoalReached` w `sim`): `100
 | `inside` | `[x0, y0, x1, y1]` | kafel w prostokącie, brzegi włącznie |
 | `insideHouse` | `true` / `false` | jednostka jest w domu (weszła i nie wyszła) |
 | `fishCount` | liczba 1–255 | dokładna liczba ryb w ławicy (ławica z 0 rybami jest usuwana: to `alive: false`) |
+| `condition` | liczba ≥ 0 | dokładna kondycja; nie razem z `conditionMin` / `conditionMax` |
+| `conditionMin`, `conditionMax` | liczba ≥ 0 | kondycja `>=` / `<=` n; `conditionMin <= conditionMax` |
 
-Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu i nie ma ryb, więc `onTile`, `inside`, `insideHouse` i `fishCount` dla niej są błędem.
+Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma ryb i kondycji, więc `onTile`, `inside`, `insideHouse`, `fishCount` i `condition*` dla niej są błędem.
 
 **`"house": "<id>"`.**
 
@@ -284,6 +289,16 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu i nie ma 
 |---|---|---|
 | `treesMin`, `treesMax` | liczba ≥ 0 | liczba kafli z rosnącym lub dorosłym drzewem (sadzonka wliczona, pniak nie) `>=` / `<=` n; `treesMin <= treesMax` |
 | `saplingsMin`, `saplingsMax` | liczba ≥ 0 | liczba kafli z sadzonką `>=` / `<=` n; `saplingsMin <= saplingsMax` |
+
+**`"units": "<typ>"` i `"groups": "<typ>"`.** Podmiot bez `id`: liczba żywych jednostek albo oddziałów wojskowych danego typu (klucz z `units.json`; `groups` tylko rodzaj `warrior`). Oddział ma typ pierwszego żywego członka, leży w `in`, gdy leży tam ten członek, i liczy się, dopóki ma żywego członka. Zawsze `min` lub `max`.
+
+| Warunek | Wartość | Znaczenie |
+|---|---|---|
+| `owner` | liczba 0–255 | opcjonalne: tylko jednostki lub oddziały tej ręki |
+| `in` | `[x0, y0, x1, y1]` | opcjonalne: tylko w prostokącie, brzegi włącznie |
+| `min`, `max` | liczba ≥ 0 | liczba `>=` / `<=` n; `min <= max` |
+
+Warunki grupy: `conditionMin`, `conditionMax` (liczba ≥ 0, `conditionMin <= conditionMax`): kondycja każdego żywego członka w granicach.
 
 **`"tile": [x, y]`.** Podmiot bez `id`: jeden kafel. Kafel poza mapą jest porażką sprawdzenia, nie błędem pliku.
 Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta się przez kafel, na którym stoi.
