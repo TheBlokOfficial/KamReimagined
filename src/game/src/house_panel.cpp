@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kr::game {
@@ -45,12 +46,18 @@ namespace kr::game {
         constexpr std::int32_t kCitizenIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
         constexpr std::uint32_t kStoreCounterKiloFrom = 10000;
 
-        // IntToKStr: the number below 10000, else thousands (cut, not rounded) and 'k'; '-' for none.
-        std::string storeCounter(std::uint32_t count) {
-            if (count == 0) {
-                return "-";
+        // The unit types whose keys are `keys`, in that order; keys naming no unit are skipped.
+        std::vector<sim::UnitType> unitsOfKeys(const sim::World& world,
+                                               const std::vector<std::string>& keys) {
+            std::vector<sim::UnitType> units;
+            const auto& unitTypes = world.unitDefinitions().types.types;
+            for (const std::string& key : keys) {
+                const auto found = std::ranges::find(unitTypes, key, &data::UnitTypeDefinition::key);
+                if (found != unitTypes.end()) {
+                    units.push_back(static_cast<sim::UnitType>(found->id));
+                }
             }
-            return count < kStoreCounterKiloFrom ? std::to_string(count) : std::to_string(count / 1000) + "k";
+            return units;
         }
 
         void addWareLines(ui::HousePanelModel& model, const std::vector<std::uint8_t>& wares,
@@ -94,26 +101,31 @@ namespace kr::game {
         return {.wood = house.wareIn[0] + built, .stone = house.wareIn[1]};
     }
 
+    // IntToKStr: the number below 10000, else thousands (cut, not rounded) and 'k'; '-' for none.
+    std::string storeCounter(std::uint32_t count) {
+        if (count == 0) {
+            return "-";
+        }
+        return count < kStoreCounterKiloFrom ? std::to_string(count) : std::to_string(count / 1000) + "k";
+    }
+
     std::vector<sim::UnitType> schoolUnits(const sim::World& world, std::uint8_t houseType) {
-        std::vector<sim::UnitType> units;
         const auto& houses = world.houseTypes().types;
-        const auto& unitTypes = world.unitDefinitions().types.types;
-        if (houseType >= houses.size()) {
-            return units;
-        }
-        for (const std::string& key : houses[houseType].trains) {
-            const auto found = std::ranges::find(unitTypes, key, &data::UnitTypeDefinition::key);
-            if (found != unitTypes.end()) {
-                units.push_back(static_cast<sim::UnitType>(found->id));
-            }
-        }
-        return units;
+        return houseType < houses.size() ? unitsOfKeys(world, houses[houseType].trains)
+                                         : std::vector<sim::UnitType>{};
+    }
+
+    std::vector<sim::UnitType> barracksUnits(const sim::World& world, std::uint8_t houseType) {
+        const auto& houses = world.houseTypes().types;
+        return houseType < houses.size() ? unitsOfKeys(world, houses[houseType].equips)
+                                         : std::vector<sim::UnitType>{};
     }
 
     std::optional<ui::HousePanelModel>
     housePanelModel(const sim::World& world, sim::EntityId<sim::House> house, std::uint8_t localHand,
                     const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,
-                    const data::WareTable& wares, std::optional<sim::UnitType> chosen) {
+                    const data::WareTable& wares, std::optional<sim::UnitType> chosen,
+                    std::optional<sim::UnitType> barracksChosen) {
         const sim::House* placed = world.houses().get(house);
         const auto& types = world.houseTypes().types;
         const auto& maxHealth = world.unitDefinitions().houseMaxHealth;
@@ -179,6 +191,71 @@ namespace kr::game {
         if (plan.worker) {
             model.workerIcon = kCitizenIconBase + *plan.worker;
             model.hasWorker = !placed->worker.empty();
+        }
+        if (placed->owner == localHand && !types[placed->type].equips.empty()) {
+            const std::vector<sim::UnitType> units = barracksUnits(world, placed->type);
+            if (!units.empty()) {
+                // The arms grid, in ware id order (the order of the 'arms' group, as Remake's); the buttons
+                // the chosen type needs show pressed.
+                const sim::UnitType shown = barracksChosen
+                                                ? *barracksChosen
+                                                : world.unitChoice(localHand, sim::UnitChooser::Barracks);
+                const auto found = std::ranges::find(units, shown);
+                const std::size_t index =
+                    found == units.end() ? 0 : static_cast<std::size_t>(found - units.begin());
+                const auto& unitTypes = world.unitDefinitions().types.types;
+                const data::UnitTypeDefinition& unit = unitTypes[static_cast<std::size_t>(units[index])];
+                const auto record = [&unitTypes](sim::UnitType type) {
+                    return static_cast<std::int32_t>(unitTypes[static_cast<std::size_t>(type)].datRecord);
+                };
+                ui::BarracksPage page;
+                bool affordable = !placed->recruits.empty();
+                for (const std::string& key : unit.equip) {
+                    const auto ware = std::ranges::find(wares.types, key, &data::WareDefinition::key);
+                    affordable =
+                        affordable && ware != wares.types.end() &&
+                        static_cast<std::size_t>(ware - wares.types.begin()) < placed->stock.size() &&
+                        placed->stock[static_cast<std::size_t>(ware - wares.types.begin())] > 0;
+                }
+                for (std::size_t ware = 0; ware < wares.types.size() && ware < placed->stock.size() &&
+                                           page.wares.size() < ui::kBarracksWareSlots;
+                     ++ware) {
+                    const data::WareDefinition& definition = wares.types[ware];
+                    if (definition.group != data::WareGroup::Arms) {
+                        continue;
+                    }
+                    const std::uint32_t count = placed->stock[ware];
+                    page.wares.push_back(
+                        {.icon = definition.icon,
+                         .counter = storeCounter(count),
+                         .hint = count == 0 ? std::string()
+                                            : std::to_string(count) + " " + texts.text(definition.nameText),
+                         .pressed = std::ranges::find(unit.equip, definition.key) != unit.equip.end()});
+                }
+                page.canEquip = affordable;
+                if (plan.worker) {
+                    const auto recruits = static_cast<std::uint32_t>(placed->recruits.size());
+                    page.recruitIcon = kCitizenIconBase + *plan.worker;
+                    page.recruitCounter = storeCounter(recruits);
+                    page.recruitHint =
+                        std::to_string(recruits) + " " +
+                        texts.text(kUnitNameFirstText +
+                                   static_cast<std::uint32_t>(unitTypes[*plan.worker].datRecord));
+                }
+                page.unitName =
+                    texts.text(kUnitNameFirstText + static_cast<std::uint32_t>(record(units[index])));
+                page.scrolls[1] = kUnitScrollFirstSprite + record(units[index]);
+                if (index > 0) {
+                    page.scrolls[0] = kUnitScrollFirstSprite + record(units[index - 1]);
+                }
+                if (index + 1 < units.size()) {
+                    page.scrolls[2] = kUnitScrollFirstSprite + record(units[index + 1]);
+                }
+                page.canPrevious = index > 0;
+                page.canNext = index + 1 < units.size();
+                model.barracks = std::move(page);
+                return model;
+            }
         }
         if (placed->owner == localHand && !types[placed->type].trains.empty()) {
             const std::vector<sim::UnitType> units = schoolUnits(world, placed->type);
