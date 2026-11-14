@@ -268,7 +268,7 @@ namespace kr::sim {
         // house's input is no offer.
         [[nodiscard]] std::uint16_t offeredWares(EntityId<House> house, std::uint8_t ware) const noexcept;
         // L5, L6: the open demand of a living house for `ware`, openDemand of the input slot holding it, or
-        // kUnlimitedDemand for a store; 0 for any other house or ware.
+        // kUnlimitedDemand for a store and for a complete barracks' arms ware; 0 for any other house or ware.
         [[nodiscard]] std::uint16_t openDemand(EntityId<House> house, std::uint8_t ware) const noexcept;
         // Iterated by slot, like houses().
         [[nodiscard]] const Pool<Delivery>& deliveries() const noexcept { return m_deliveries; }
@@ -649,6 +649,10 @@ namespace kr::sim {
         // type that equips warriors; hostsRecruit adds that its resident type is `type`.
         [[nodiscard]] bool isBarracks(const House& house) const noexcept;
         [[nodiscard]] bool hostsRecruit(const House& house, UnitType type) const noexcept;
+        // The hand has a complete barracks; storeBarred adds that `ware` is an arms ware, which then goes to
+        // none of the hand's stores.
+        [[nodiscard]] bool ownsBarracks(std::uint8_t owner) const;
+        [[nodiscard]] bool storeBarred(std::uint8_t owner, std::uint8_t ware) const;
         // Takes the unit off the house's recruit list, if it is there; no change for an empty id.
         void dropRecruit(EntityId<House> house, EntityId<Unit> unit);
         // L21: the living deliveries name houses of the pool, holding the ware at the source and the target,

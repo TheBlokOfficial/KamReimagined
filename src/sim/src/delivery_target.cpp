@@ -46,7 +46,8 @@ namespace kr::sim {
             return length ? std::optional<std::int64_t>(*length + candidate.extra) : std::nullopt;
         };
         // Another house demanding the ware first, a store only without one; G1 stores have no flags, so
-        // every standing store accepts.
+        // every standing store accepts, but no arms ware while the hand has a barracks.
+        const bool barred = storeBarred(carrier.owner, delivery.ware);
         for (const bool stores : {false, true}) {
             candidates.clear();
             bids.clear();
@@ -54,7 +55,7 @@ namespace kr::sim {
                 const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
                                    .y = house.y + 1};
                 if (house.owner != carrier.owner || id == delivery.target ||
-                    isStore(m_houseTypes, house) != stores ||
+                    isStore(m_houseTypes, house) != stores || (stores && barred) ||
                     (!stores && openDemand(id, delivery.ware) == 0) ||
                     !m_terrain.containsTile(door.x, door.y) ||
                     m_passability.walkConnectAt(door.x, door.y, Passability::Walk) != area) {
@@ -93,6 +94,7 @@ namespace kr::sim {
         // L19: every demand of the ware with importance >= the current one's (a site's High4 over Norm,
         // L7), stores too, under the pass's pair rules and extras (L9-L12), the carrier left out of the cost.
         const detail::DemandImportance current = detail::demandImportance(*m_houses.get(delivery.target));
+        const bool barred = storeBarred(source.owner, delivery.ware);
         m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
             const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
                                .y = house.y + 1};
@@ -101,8 +103,8 @@ namespace kr::sim {
             // The old demand competes as if this delivery were not booked against it.
             const bool old = id == delivery.target;
             if (house.owner != source.owner || id == delivery.source || (storeSource && storeTarget) ||
-                importance > current || (!old && openDemand(id, delivery.ware) == 0) ||
-                !roadConnected(from, door)) {
+                (storeTarget && barred) || importance > current ||
+                (!old && openDemand(id, delivery.ware) == 0) || !roadConnected(from, door)) {
                 return;
             }
             const core::RngKey key{.seed = m_seed,
@@ -110,14 +112,9 @@ namespace kr::sim {
                                    .salt = static_cast<std::uint16_t>(LogisticsSalt::BetterTarget),
                                    .subject = (delivery.source.slot << 16) | id.slot,
                                    .nonce = m_tick};
-            std::int32_t extra = core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile;
-            if (storeSource || storeTarget) {
-                extra += detail::kStoreExtra;
-            }
-            if (const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, house, delivery.ware);
-                !storeTarget && slot < data::kHouseWareSlots) {
-                extra += detail::kWareInExtra * house.wareIn[slot];
-            }
+            const std::int32_t extra = core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile +
+                                       detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares,
+                                                         storeSource, house, delivery.ware);
             // The old demand wins a tie: another must be strictly better.
             bids.push_back({.importance = importance,
                             .cost = std::int64_t{diagLength100(from, door)} + extra,
@@ -158,16 +155,8 @@ namespace kr::sim {
                                    .salt = static_cast<std::uint16_t>(LogisticsSalt::Pass),
                                    .subject = (houseId.slot << 16) | targetId.slot,
                                    .nonce = m_tick};
-            std::int32_t extra = core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile;
-            const bool storeTarget = isStore(m_houseTypes, target);
-            if (storeSource || storeTarget) {
-                extra += detail::kStoreExtra;
-            }
-            if (const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, target, ware);
-                !storeTarget && slot < data::kHouseWareSlots) {
-                extra += detail::kWareInExtra * target.wareIn[slot];
-            }
-            return extra;
+            return core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile +
+                   detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares, storeSource, target, ware);
         };
         const auto doorOf = [this](EntityId<House> id) {
             const House& house = *m_houses.get(id);
@@ -181,13 +170,17 @@ namespace kr::sim {
         };
         std::vector<Order> orders;
         std::vector<detail::Bid> bids;
+        const bool armsBarred = ownsBarracks(source.owner); // no arms ware to a store then
         for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
             if (offeredWares(houseId, ware) == 0) {
                 continue;
             }
+            const bool barred = armsBarred && isArmsWare(m_wares, ware);
             m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
+                const bool storeTarget = isStore(m_houseTypes, house);
                 if (house.owner != source.owner || id == houseId || openDemand(id, ware) == 0 ||
-                    (storeSource && isStore(m_houseTypes, house)) || !roadConnected(from, doorOf(id))) {
+                    (storeSource && storeTarget) || (storeTarget && barred) ||
+                    !roadConnected(from, doorOf(id))) {
                     return;
                 }
                 const std::int32_t extra = extraOf(id, ware);

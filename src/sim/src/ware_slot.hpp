@@ -2,6 +2,7 @@
 
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
+#include <kr/data/ware_types.hpp>
 #include <kr/data/work_plans.hpp>
 #include <kr/sim/house.hpp>
 
@@ -48,6 +49,22 @@ namespace kr::sim {
     [[nodiscard]] inline bool isStore(const data::HouseTypeTable& types, const House& house) noexcept {
         return house.buildState == BuildState::Done &&
                types.types[house.type].accepts == data::HouseAccepts::Any;
+    }
+
+    // A barracks stocks every arms ware without a cap and offers none; a barracks site is not one yet.
+    [[nodiscard]] inline bool isBarracks(const data::HouseTypeTable& types, const House& house) noexcept {
+        return house.buildState == BuildState::Done &&
+               types.types[house.type].accepts == data::HouseAccepts::Arms;
+    }
+
+    // A store or a barracks: an unlimited demand with no input slot, a delivered piece goes to its stock.
+    [[nodiscard]] inline bool isStockTarget(const data::HouseTypeTable& types, const House& house) noexcept {
+        return isStore(types, house) || isBarracks(types, house);
+    }
+
+    // A ware of the `arms` group, what a barracks accepts.
+    [[nodiscard]] inline bool isArmsWare(const data::WareTable& wares, std::uint8_t ware) noexcept {
+        return ware < wares.types.size() && wares.types[ware].group == data::WareGroup::Arms;
     }
 
 }

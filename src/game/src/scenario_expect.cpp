@@ -268,10 +268,11 @@ namespace kr::game {
             return out;
         }
 
-        // The count a house holds of `ware`: its stock for a store, else the slot that holds the ware.
+        // The count a house holds of `ware`: its stock for a store or a barracks, else the slot that holds
+        // the ware.
         std::optional<std::uint16_t> wareCount(const sim::World& world, const sim::House& house,
                                                std::uint8_t ware, bool output) {
-            if (world.houseTypes().types[house.type].accepts == data::HouseAccepts::Any) {
+            if (world.houseTypes().types[house.type].accepts != data::HouseAccepts::None) {
                 return house.stock[ware];
             }
             if (house.type >= world.houseEconomy().size()) {

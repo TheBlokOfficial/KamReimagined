@@ -441,9 +441,9 @@ namespace kr::sim {
                 return;
             }
             const std::size_t in = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
-            if (!isStore(m_houseTypes, *target) && in < data::kHouseWareSlots) {
+            if (!isStockTarget(m_houseTypes, *target) && in < data::kHouseWareSlots) {
                 ++expected[delivery.target.slot].inTransit[in];
-            } else if (!isStore(m_houseTypes, *target)) {
+            } else if (!isStockTarget(m_houseTypes, *target)) {
                 valid = false;
             }
         });
@@ -770,6 +770,9 @@ namespace kr::sim {
         if (isStore(m_houseTypes, *house)) {
             return kUnlimitedDemand;
         }
+        if (sim::isBarracks(m_houseTypes, *house)) {
+            return isArmsWare(m_wares, ware) ? kUnlimitedDemand : std::uint16_t{0};
+        }
         const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *house, ware);
         return slot < data::kHouseWareSlots ? house->openDemand[slot] : std::uint16_t{0};
     }
@@ -784,7 +787,7 @@ namespace kr::sim {
         House& target = *m_houses.get(targetId);
         const bool storeSource = isStore(m_houseTypes, source);
         const bool storeTarget = isStore(m_houseTypes, target);
-        if (storeSource && storeTarget) {
+        if ((storeSource && storeTarget) || (storeTarget && storeBarred(target.owner, ware))) {
             return {};
         }
         const EntityId<Delivery> id =
@@ -797,7 +800,7 @@ namespace kr::sim {
         } else {
             ++source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
         }
-        if (!storeTarget) {
+        if (!isStockTarget(m_houseTypes, target)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, target, ware);
             --target.openDemand[slot];
             ++target.inTransitDemand[slot];
@@ -820,7 +823,7 @@ namespace kr::sim {
             }
         }
         if (House* target = m_houses.get(delivery.target);
-            target != nullptr && !isStore(m_houseTypes, *target)) {
+            target != nullptr && !isStockTarget(m_houseTypes, *target)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
             --target->inTransitDemand[slot];
             releaseDemand(*target, slot);
@@ -841,7 +844,8 @@ namespace kr::sim {
     void World::retargetDelivery(EntityId<Delivery> id, EntityId<House> targetId) {
         Delivery& delivery = *m_deliveries.get(id);
         // get, not isAlive: a house destroyed this tick still holds the demand the record moved.
-        if (House* old = m_houses.get(delivery.target); old != nullptr && !isStore(m_houseTypes, *old)) {
+        if (House* old = m_houses.get(delivery.target);
+            old != nullptr && !isStockTarget(m_houseTypes, *old)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *old, delivery.ware);
             --old->inTransitDemand[slot];
             releaseDemand(*old, slot);
@@ -849,7 +853,8 @@ namespace kr::sim {
         releaseBuilderBooking(delivery.targetUnit);
         delivery.targetUnit = {};
         delivery.target = targetId;
-        if (House* target = m_houses.get(targetId); target != nullptr && !isStore(m_houseTypes, *target)) {
+        if (House* target = m_houses.get(targetId);
+            target != nullptr && !isStockTarget(m_houseTypes, *target)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
             --target->openDemand[slot];
             ++target->inTransitDemand[slot];
@@ -1239,6 +1244,18 @@ namespace kr::sim {
 
     bool World::isBarracks(const House& house) const noexcept {
         return house.type < m_houseTypes.types.size() && !m_houseTypes.types[house.type].equips.empty();
+    }
+
+    bool World::ownsBarracks(std::uint8_t owner) const {
+        bool owns = false;
+        m_houses.forEachAlive([&](EntityId<House>, const House& house) {
+            owns = owns || (house.owner == owner && sim::isBarracks(m_houseTypes, house));
+        });
+        return owns;
+    }
+
+    bool World::storeBarred(std::uint8_t owner, std::uint8_t ware) const {
+        return isArmsWare(m_wares, ware) && ownsBarracks(owner);
     }
 
     bool World::hostsRecruit(const House& house, UnitType type) const noexcept {
