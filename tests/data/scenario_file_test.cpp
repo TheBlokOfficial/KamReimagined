@@ -311,6 +311,68 @@ TEST_CASE("scenario file: fishCount parses on a unit and as a unit condition", "
     }
 }
 
+TEST_CASE("scenario file: condition and count vocabulary", "[data][scenario]") {
+    const auto file = [](const std::string& units, const std::string& groups, const std::string& expect) {
+        return R"({ "format": 1, "description": "x", "seed": 1, "localHand": 0,
+  "terrain": { "legend": { ".": "grass" }, "rows": [ "...." ] }, "players": [ { "hand": 0 } ],
+  "units": [)" +
+               units + R"(], "groups": [)" + groups + R"(], "expect": [)" + expect + "] }";
+    };
+    const std::string serf = R"({ "id": "s", "type": "serf", "owner": 0, "at": [1, 1])";
+    const std::string group = R"({ "id": "g", "type": "militia", "owner": 0, "at": [2, 2], "count": 3,
+        "columns": 1, "facing": "N")";
+    const std::string unitExpect = R"({ "at": 1, "unit": "s", )";
+    const std::string groupExpect = R"({ "at": 1, "group": "g", )";
+
+    const auto result = parseScenario(file(
+        serf + R"(, "condition": 300 })", group + R"(, "conditions": [1, 2, 3] })",
+        unitExpect + R"("condition": 300 }, )" + unitExpect + R"("conditionMin": 1, "conditionMax": 5 }, )" +
+            groupExpect + R"("conditionMin": 1, "conditionMax": 5 }, )" +
+            R"({ "at": 1, "units": "serf", "owner": 0, "in": [0, 0, 3, 3], "min": 1, "max": 2 }, )" +
+            R"({ "at": 1, "groups": "militia", "min": 1 })"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& s = result.scenario;
+    CHECK(s.units[0].condition == 300);
+    CHECK_FALSE(s.groups[0].condition);
+    CHECK(s.groups[0].conditions == std::vector<std::int32_t>{1, 2, 3});
+    CHECK(s.expect[0].unit.condition == 300);
+    CHECK(s.expect[1].unit.conditionMin == 1);
+    CHECK(s.expect[1].unit.conditionMax == 5);
+    CHECK(s.expect[2].group.conditionMax == 5);
+    CHECK(s.expect[3].subject == ScenarioSubjectKind::Units);
+    CHECK(s.expect[3].count.type == "serf");
+    CHECK(s.expect[3].count.owner == 0);
+    CHECK(s.expect[3].count.in->x1 == 3);
+    CHECK(s.expect[3].count.max == 2);
+    CHECK(s.expect[4].subject == ScenarioSubjectKind::Groups);
+    CHECK_FALSE(s.expect[4].count.max);
+
+    const auto rejects = [&](const std::string& units, const std::string& groups, const std::string& expect,
+                             const std::string& expected) {
+        const auto bad = parseScenario(file(units, groups, expect));
+        REQUIRE_FALSE(bad.ok());
+        INFO(bad.error.toString());
+        CHECK(bad.error.message.find(expected) != std::string::npos);
+    };
+    const std::string okExpect = unitExpect + R"("alive": true })";
+    rejects(serf + R"(, "condition": -1 })", "", okExpect, "units[0].condition");
+    rejects(serf + " }", group + R"(, "conditions": [1, 2] })", okExpect, "groups[0].conditions");
+    rejects(serf + " }", group + R"(, "conditions": [1, 2, -3] })", okExpect, "groups[0].conditions[2]");
+    rejects(serf + " }", group + R"(, "condition": 5, "conditions": [1, 2, 3] })", okExpect,
+            "groups[0].conditions: cannot go with condition");
+    rejects(serf + " }", "", unitExpect + R"("condition": 5, "conditionMin": 1 })", "expect[0].condition");
+    rejects(serf + " }", "", unitExpect + R"("conditionMin": 9, "conditionMax": 1 })",
+            "expect[0].conditionMin: must not exceed conditionMax");
+    rejects(serf + " }", group + " }", groupExpect + R"("conditionMin": 9, "conditionMax": 1 })",
+            "expect[0].conditionMin: must not exceed conditionMax");
+    rejects(serf + " }", "", R"({ "at": 1, "units": "serf", "owner": 0 })", "expect[0]: needs min or max");
+    rejects(serf + " }", "", R"({ "at": 1, "units": "serf", "min": 3, "max": 2 })",
+            "expect[0].min: must not exceed max");
+    rejects(serf + " }", "", R"({ "at": 1, "units": "serf", "min": 1, "condition": 5 })",
+            "expect[0].condition: is not a condition of a units");
+}
+
 TEST_CASE("scenario file: beastAges parses on a house and as a house condition", "[data][scenario]") {
     const auto withAges = [](const std::string& setup, const std::string& condition) {
         return replaced(replaced(withExpect(), R"("owner": 0, "at": [4, 10] })",
@@ -372,8 +434,9 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
         expectExpectError(R"("alive": 9,)", R"("alive": 9, "colour": 1,)", "expect[0]: unknown key 'colour'");
     }
     SECTION("two subjects or two time keys") {
-        expectExpectError(R"({ "at": 5, "group": "west",)", R"({ "at": 5, "group": "west", "unit": "serf1",)",
-                          "expect[0]: needs exactly one of group, unit, house, area, tile (found 2)");
+        expectExpectError(
+            R"({ "at": 5, "group": "west",)", R"({ "at": 5, "group": "west", "unit": "serf1",)",
+            "expect[0]: needs exactly one of group, unit, house, area, tile, units, groups (found 2)");
         expectExpectError(R"({ "at": 5, "group": "west",)", R"({ "at": 5, "by": 6, "group": "west",)",
                           "expect[0]: needs exactly one of at, by, during (found 2)");
     }

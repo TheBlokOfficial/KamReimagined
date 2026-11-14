@@ -281,6 +281,21 @@ namespace kr::game {
                     }
                     entry.tile.kindId = *kind;
                 }
+                if (entry.subject == data::ScenarioSubjectKind::Units ||
+                    entry.subject == data::ScenarioSubjectKind::Groups) {
+                    const bool groups = entry.subject == data::ScenarioSubjectKind::Groups;
+                    const data::UnitTypeDefinition* type = findUnit(sim, entry.count.type);
+                    if (type == nullptr) {
+                        return fail(source, indexed("expect", i, groups ? "groups" : "units"),
+                                    "unknown unit type '" + entry.count.type + "'");
+                    }
+                    if (groups && type->kind != data::UnitKind::Warrior) {
+                        return fail(source, indexed("expect", i, "groups"),
+                                    "'" + entry.count.type + "' is not a warrior");
+                    }
+                    entry.count.typeId = static_cast<std::uint8_t>(type->id);
+                    continue;
+                }
                 if (entry.subject != data::ScenarioSubjectKind::House) {
                     continue;
                 }
@@ -408,6 +423,46 @@ namespace kr::game {
             return std::nullopt;
         }
 
+        // Overrides the drawn start conditions of the importer's units and group members with the file's.
+        // Group members are in placement order; the importer checked the counts (checkImport).
+        std::optional<Failure> applyConditions(const data::ScenarioFile& file, const std::string& source,
+                                               const SimData& sim, OriginalMap& map) {
+            const std::int32_t most = sim.unitDefinitions.types.rules.maxCondition;
+            const auto within = [&](std::int32_t condition,
+                                    const std::string& where) -> std::optional<Failure> {
+                if (condition > most) {
+                    return fail(source, where, "above the maximum condition " + std::to_string(most));
+                }
+                return std::nullopt;
+            };
+            for (std::size_t i = 0; i < file.units.size(); ++i) {
+                if (!file.units[i].condition) {
+                    continue;
+                }
+                if (auto failure = within(*file.units[i].condition, indexed("units", i, "condition"))) {
+                    return failure;
+                }
+                map.units[i].condition = *file.units[i].condition;
+            }
+            for (std::size_t i = 0; i < file.groups.size(); ++i) {
+                const data::ScenarioGroup& group = file.groups[i];
+                auto& members = map.groups[i].members;
+                for (std::size_t j = 0; j < members.size(); ++j) {
+                    const bool each = !group.conditions.empty();
+                    if (!each && !group.condition) {
+                        break;
+                    }
+                    const std::int32_t condition = each ? group.conditions[j] : *group.condition;
+                    if (auto failure =
+                            within(condition, indexed("groups", i, each ? "conditions" : "condition"))) {
+                        return failure;
+                    }
+                    members[j].condition = condition;
+                }
+            }
+            return std::nullopt;
+        }
+
         // `orders` is a copy of the file's; a hand order needs a player with that hand, and a house plan
         // gets its type id.
         std::optional<Failure> resolveOrders(const data::ScenarioFile& file, const std::string& source,
@@ -465,6 +520,11 @@ namespace kr::game {
         const MissionTerrainRules rules = makeMissionRules(sim, importData);
         OriginalMapResult imported = loadOriginalMap(mapFile, importData.transitions, script, rules);
         if ((failure = checkImport(imported, file, source))) {
+            result.error = std::move(failure->text);
+            return result;
+        }
+
+        if ((failure = applyConditions(file, source, sim, *imported.map))) {
             result.error = std::move(failure->text);
             return result;
         }

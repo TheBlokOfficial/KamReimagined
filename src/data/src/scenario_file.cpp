@@ -379,13 +379,40 @@ namespace kr::data {
             ScenarioGroup group;
             JsonValue facing;
             if (!isObject(value, path) ||
-                !keys(value, path, {"id", "type", "owner", "at", "count", "columns", "facing"}) ||
+                !keys(
+                    value, path,
+                    {"id", "type", "owner", "at", "count", "columns", "facing", "condition", "conditions"}) ||
                 !placement(value, path, IdKind::Group, group) ||
                 !integerMember(value, "count", path, group.count, std::uint16_t{1}) ||
                 !integerMember(value, "columns", path, group.columns, std::uint16_t{1}) ||
                 !required(value, "facing", path, facing) ||
-                !readName(facing, memberPath(path, "facing"), kFacingNames, group.facing, m_error)) {
+                !readName(facing, memberPath(path, "facing"), kFacingNames, group.facing, m_error) ||
+                !optionalInteger(value, "condition", path, group.condition, std::int32_t{0},
+                                 std::numeric_limits<std::int32_t>::max())) {
                 return false;
+            }
+            if (const JsonValue list = value.find("conditions"); list.valid()) {
+                const std::string listPath = memberPath(path, "conditions");
+                if (group.condition) {
+                    return fail(list, listPath, "cannot go with condition");
+                }
+                std::vector<JsonValue> items;
+                if (!readArray(list, listPath, items, m_error)) {
+                    return false;
+                }
+                if (items.size() != group.count) {
+                    return fail(list, listPath,
+                                "needs one condition per member (count is " + std::to_string(group.count) +
+                                    ")");
+                }
+                for (std::size_t i = 0; i < items.size(); ++i) {
+                    std::int32_t condition = 0;
+                    if (!integer(items[i], indexPath(listPath, i), condition, std::int32_t{0},
+                                 std::numeric_limits<std::int32_t>::max())) {
+                        return false;
+                    }
+                    group.conditions.push_back(condition);
+                }
             }
             m_file.groups.push_back(std::move(group));
             return true;
@@ -793,14 +820,17 @@ namespace kr::data {
         }
 
         bool Parser::readExpect(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 5> kSubjectKeys{"group", "unit", "house", "area",
-                                                                          "tile"};
+            static constexpr std::array<std::string_view, 7> kSubjectKeys{"group", "unit",  "house", "area",
+                                                                          "tile",  "units", "groups"};
             // The conditions of each subject kind; every other condition key is an error for it.
-            static constexpr std::array<std::string_view, 9> kGroupConditions{
-                "alive",  "aliveMin", "aliveMax",   "orderDone",     "onSlots",
-                "inside", "distance", "movedSince", "projectilesMin"};
-            static constexpr std::array<std::string_view, 5> kUnitConditions{"alive", "onTile", "inside",
-                                                                             "insideHouse", "fishCount"};
+            static constexpr std::array<std::string_view, 11> kGroupConditions{
+                "alive",    "aliveMin",   "aliveMax",       "orderDone",    "onSlots",     "inside",
+                "distance", "movedSince", "projectilesMin", "conditionMin", "conditionMax"};
+            static constexpr std::array<std::string_view, 8> kUnitConditions{
+                "alive",     "onTile",    "inside",       "insideHouse",
+                "fishCount", "condition", "conditionMin", "conditionMax"};
+            // `owner` and `in` narrow the count, `min` and `max` bound it.
+            static constexpr std::array<std::string_view, 4> kCountConditions{"owner", "in", "min", "max"};
             static constexpr std::array<std::string_view, 9> kHouseConditions{
                 "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin",
                 "outputMax", "inputMin",  "inputMax",      "beastAges"};
@@ -809,14 +839,17 @@ namespace kr::data {
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
-            static constexpr std::array<std::string_view, 39> kAllConditions{
-                "deposit",     "kind",       "alive",       "aliveMin",      "aliveMax",       "orderDone",
-                "onSlots",     "inside",     "distance",    "movedSince",    "projectilesMin", "onTile",
-                "insideHouse", "destroyed",  "exhausted",   "damageAtLeast", "damageAtMost",   "outputMin",
-                "outputMax",   "inputMin",   "inputMax",    "treesMin",      "treesMax",       "saplingsMin",
-                "saplingsMax", "overlay",    "lock",        "field",         "fieldStage",     "fieldAge",
-                "object",      "houseState", "progressMin", "progressMax",   "healthMin",      "healthMax",
-                "plan",        "fishCount",  "beastAges"};
+            static constexpr std::array<std::string_view, 46> kAllConditions{
+                "condition",   "conditionMin", "conditionMax",   "owner",        "in",
+                "min",         "max",          "deposit",        "kind",         "alive",
+                "aliveMin",    "aliveMax",     "orderDone",      "onSlots",      "inside",
+                "distance",    "movedSince",   "projectilesMin", "onTile",       "insideHouse",
+                "destroyed",   "exhausted",    "damageAtLeast",  "damageAtMost", "outputMin",
+                "outputMax",   "inputMin",     "inputMax",       "treesMin",     "treesMax",
+                "saplingsMin", "saplingsMax",  "overlay",        "lock",         "field",
+                "fieldStage",  "fieldAge",     "object",         "houseState",   "progressMin",
+                "progressMax", "healthMin",    "healthMax",      "plan",         "fishCount",
+                "beastAges"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -853,7 +886,11 @@ namespace kr::data {
                                                               "houseState",   "progressMin",
                                                               "progressMax",  "healthMin",
                                                               "healthMax",    "plan",
-                                                              "beastAges"})) {
+                                                              "beastAges",    "units",
+                                                              "groups",       "condition",
+                                                              "conditionMin", "conditionMax",
+                                                              "owner",        "in",
+                                                              "min",          "max"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -875,6 +912,14 @@ namespace kr::data {
                 if (!point(idValue, idPath, entry.tile.tile)) {
                     return false;
                 }
+            } else if (entry.subject == ScenarioSubjectKind::Units ||
+                       entry.subject == ScenarioSubjectKind::Groups) {
+                // A count is named by the unit type key; whether the type exists is checked in `game`.
+                std::string_view type;
+                if (!readString(idValue, idPath, type, m_error)) {
+                    return false;
+                }
+                entry.count.type = std::string(type);
             } else {
                 std::string_view id;
                 if (!readString(idValue, idPath, id, m_error)) {
@@ -890,8 +935,9 @@ namespace kr::data {
             }
 
             // Indexed like kSubjectKeys.
-            const std::array<std::span<const std::string_view>, 5> conditionsOf{
-                kGroupConditions, kUnitConditions, kHouseConditions, kAreaConditions, kTileConditions};
+            const std::array<std::span<const std::string_view>, 7> conditionsOf{
+                kGroupConditions, kUnitConditions,  kHouseConditions, kAreaConditions,
+                kTileConditions,  kCountConditions, kCountConditions};
             const std::span<const std::string_view> allowed = conditionsOf[subject];
             std::size_t conditions = 0;
             for (const std::string_view key : kAllConditions) {
@@ -923,7 +969,16 @@ namespace kr::data {
                      optionalBool(value, "onSlots", path, g.onSlots) &&
                      optionalInteger(value, "movedSince", path, g.movedSince, std::uint32_t{0},
                                      std::numeric_limits<std::uint32_t>::max()) &&
-                     optionalInteger(value, "projectilesMin", path, g.projectilesMin, std::uint16_t{1}, kMax);
+                     optionalInteger(value, "projectilesMin", path, g.projectilesMin, std::uint16_t{1},
+                                     kMax) &&
+                     optionalInteger(value, "conditionMin", path, g.conditionMin, std::int32_t{0},
+                                     std::numeric_limits<std::int32_t>::max()) &&
+                     optionalInteger(value, "conditionMax", path, g.conditionMax, std::int32_t{0},
+                                     std::numeric_limits<std::int32_t>::max());
+                if (ok && g.conditionMin && g.conditionMax && *g.conditionMin > *g.conditionMax) {
+                    return fail(value.find("conditionMin"), memberPath(path, "conditionMin"),
+                                "must not exceed conditionMax");
+                }
                 if (ok && g.movedSince && *g.movedSince > entry.lastTick) {
                     return fail(value.find("movedSince"), memberPath(path, "movedSince"),
                                 "must not be after the last tick of the entry");
@@ -953,7 +1008,21 @@ namespace kr::data {
                 ok = optionalBool(value, "alive", path, u.alive) &&
                      optionalBool(value, "insideHouse", path, u.insideHouse) &&
                      optionalInteger(value, "fishCount", path, u.fishCount, std::uint8_t{1},
-                                     std::uint8_t{255});
+                                     std::uint8_t{255}) &&
+                     optionalInteger(value, "condition", path, u.condition, std::int32_t{0},
+                                     std::numeric_limits<std::int32_t>::max()) &&
+                     optionalInteger(value, "conditionMin", path, u.conditionMin, std::int32_t{0},
+                                     std::numeric_limits<std::int32_t>::max()) &&
+                     optionalInteger(value, "conditionMax", path, u.conditionMax, std::int32_t{0},
+                                     std::numeric_limits<std::int32_t>::max());
+                if (ok && u.condition && (u.conditionMin || u.conditionMax)) {
+                    return fail(value.find("condition"), memberPath(path, "condition"),
+                                "is the exact value; conditionMin and conditionMax cannot go with it");
+                }
+                if (ok && u.conditionMin && u.conditionMax && *u.conditionMin > *u.conditionMax) {
+                    return fail(value.find("conditionMin"), memberPath(path, "conditionMin"),
+                                "must not exceed conditionMax");
+                }
                 if (ok) {
                     if (const JsonValue tile = value.find("onTile"); tile.valid()) {
                         ok = point(tile, memberPath(path, "onTile"), u.onTile.emplace());
@@ -1000,6 +1069,26 @@ namespace kr::data {
                 if (ok && a.saplingsMin && a.saplingsMax && *a.saplingsMin > *a.saplingsMax) {
                     return fail(value.find("saplingsMin"), memberPath(path, "saplingsMin"),
                                 "must not exceed saplingsMax");
+                }
+                break;
+            }
+            case ScenarioSubjectKind::Units:
+            case ScenarioSubjectKind::Groups: {
+                ScenarioCountExpect& c = entry.count;
+                constexpr std::uint32_t kMaxCount = std::numeric_limits<std::uint32_t>::max();
+                ok = optionalInteger(value, "owner", path, c.owner, std::uint8_t{0}, std::uint8_t{255}) &&
+                     optionalInteger(value, "min", path, c.min, std::uint32_t{0}, kMaxCount) &&
+                     optionalInteger(value, "max", path, c.max, std::uint32_t{0}, kMaxCount);
+                if (ok) {
+                    if (const JsonValue in = value.find("in"); in.valid()) {
+                        ok = rect(in, memberPath(path, "in"), c.in.emplace());
+                    }
+                }
+                if (ok && !c.min && !c.max) {
+                    return fail(value, path, "needs min or max");
+                }
+                if (ok && c.min && c.max && *c.min > *c.max) {
+                    return fail(value.find("min"), memberPath(path, "min"), "must not exceed max");
                 }
                 break;
             }
@@ -1074,10 +1163,12 @@ namespace kr::data {
                 return true;
             }
             ScenarioUnit item;
-            if (!keys(value, path, {"id", "type", "owner", "at", "fishCount"}) ||
+            if (!keys(value, path, {"id", "type", "owner", "at", "fishCount", "condition"}) ||
                 !placement(value, path, kind, item) ||
                 !optionalInteger(value, "fishCount", path, item.fishCount, std::uint8_t{1},
-                                 std::uint8_t{255})) {
+                                 std::uint8_t{255}) ||
+                !optionalInteger(value, "condition", path, item.condition, std::int32_t{0},
+                                 std::numeric_limits<std::int32_t>::max())) {
                 return false;
             }
             m_file.units.push_back(std::move(item));
