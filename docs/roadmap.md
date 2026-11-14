@@ -11,20 +11,26 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)), G2 ([ADR-0018](decisions/00
 rzeźnia, garbarnia, huty, warsztaty broni i zbroi na zamówienia z panelu, kamieniołom, trzy kopalnie, rolnik
 z rosnącymi polami, winiarz, rybak oraz chlewnia i stajnia z hodowlą zwierząt. Dom, któremu skończył się surowiec,
 pokazuje napis wyczerpania w panelu. Podsumowanie ostatniej sesji jest w
-[notatce sesji 91](sessions/2026-11-14-economy-g4-design.md).
+[notatce sesji 92](sessions/2026-11-14-economy-g4-impl-1.md).
 
 G4, czyli ludzie, jest zaprojektowany ([ADR-0020](decisions/0020-economy-g4.md), [notatka projektowa](design/economy-g4-people.md)):
 szkoła, głód i śmierć głodowa, karczma, myśli z bąbelkami, karmienie wojska. Zakres obejmuje też koszary i rekrutów
-(decyzja właściciela z sesji 91). Implementacja idzie według kolejki poniżej; czwarty plasterek (strona szkoły) to
-pierwszy moment, w którym właściciel wyszkoli robotników i sprawdzi domy z G3.
+(decyzja właściciela z sesji 91). Implementacja idzie według kolejki poniżej. Szkoła już szkoli: w panelu własnej
+szkoły wybiera się jednostkę strzałkami, lewy klik na przycisku szkolenia dodaje jedną do kolejki, prawy wypełnia
+kolejkę. Absolwent wychodzi po 164 tickach od startu, jeśli w szkole jest złoto. Kolejki i paska postępu jeszcze nie
+widać (plasterek 7).
+
+**Do sprawdzenia w grze teraz:** wyszkolić budowniczego i robotników domów z G3 (szkoła musi mieć złoto), zobaczyć, że
+wychodzą i idą do pracy, oraz że wybrana jednostka przetrwa zapis i wczytanie. Układ strony (nazwa, zwoje, przyciski)
+jest niesprawdzony; implementer podniósł go o 6 px, żeby zmieścił się w ramce panelu.
 
 | # | Plasterek | Moduł | ~linii | |
 |---|---|---|---|---|
-| 1 | Dane: reguły jednostek, domów i towarów | data | 150 | ▶ |
-| 2 | Słownictwo scenariuszy dla obecnego stanu | game | 150 | · |
-| 3 | Szkoła w symulacji: kolejka, szkolenie, absolwent wychodzi | sim | 290 | · |
-| 4 | Strona szkoły: wybór, przyciski szkolenia, wybór zapisany w ręce | game, ui, sim | 290 | · |
-| 5 | Szkoła: usuwanie i przesuwanie w kolejce | sim | 140 | · |
+| 1 | Dane: reguły jednostek, domów i towarów | data | 150 | ✓ |
+| 2 | Słownictwo scenariuszy dla obecnego stanu | game | 150 | ✓ |
+| 3 | Szkoła w symulacji: kolejka, szkolenie, absolwent wychodzi | sim | 290 | ✓ |
+| 4 | Strona szkoły: wybór, przyciski szkolenia, wybór zapisany w ręce | game, ui, sim | 290 | ✓ |
+| 5 | Szkoła: usuwanie i przesuwanie w kolejce | sim | 140 | ▶ |
 | 6 | Słownictwo scenariuszy szkoły | game | 100 | · |
 | 7 | Strona szkoły: pasek postępu, ikony kolejki, animacja szkoły | game, ui | 200 | · |
 | 8 | Strona szkoły: LMB, RMB, Shift, Ctrl na slotach | game | 80 | · |
@@ -80,7 +86,7 @@ Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-invent
 
 Ostatni przegląd kodu: `c45fb84`. Część poprawek z niego jest wciąż otwarta
 ([sesja 45](sessions/2026-10-27-combat-review.md)), a termin następnej sesji przeglądowej, `c45fb84..main` (około
-19,6 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
+20,5 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
 i logistyki G1.
 
 ## Dalej
