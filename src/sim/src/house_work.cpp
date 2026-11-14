@@ -765,7 +765,8 @@ namespace kr::sim {
             updateFieldWork(id, unit, *field);
             return;
         }
-        if (!unit.insideHouse || unit.home.empty()) {
+        // A recruit only rests in its barracks (B2): it has no work cycle.
+        if (!unit.insideHouse || unit.home.empty() || m_houses.get(unit.home)->worker != id) {
             return;
         }
         if (std::holds_alternative<NoTask>(unit.task)) {

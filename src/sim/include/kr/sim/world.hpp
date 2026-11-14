@@ -289,7 +289,8 @@ namespace kr::sim {
         // The only writers of the worker link (economy-g1-production.md W6), which keep house.worker == u
         // <=> u.home == house. assignWorker links a living, not dying unit without a home to a living house
         // of its owner that has no worker and whose type's worker type is the unit's type; false and no
-        // change otherwise. releaseWorker clears the unit's link, if any, and leaves insideHouse as it is.
+        // change otherwise. releaseWorker clears the unit's link, if any, and leaves insideHouse as it is; a
+        // barracks' recruit (B2, no worker link) loses its home and leaves the recruit list.
         bool assignWorker(EntityId<Unit> unit, EntityId<House> house);
         void releaseWorker(EntityId<Unit> unit);
         // The only writer of the builder link (ADR-0018 point 3, A7), which keeps plan.builder == u <=> u's
@@ -636,8 +637,20 @@ namespace kr::sim {
         // Every overlay write during play goes here, so the tick's dirty rectangle tells the renderer.
         void setTileOverlay(TilePos tile, TileOverlay overlay) noexcept;
         [[nodiscard]] bool occupancyMatchesUnits() const;
-        // house.worker == u <=> u.home == house (W6), for the debug check in tick().
+        // house.worker == u <=> u.home == house (W6), but for a barracks' recruits (B2), for the debug check
+        // in tick().
         [[nodiscard]] bool workerLinksHold() const;
+        // The unit's home is empty, has it as the worker, or is a barracks of its hand hosting its type with
+        // the unit on the recruit list while inside it (B2).
+        [[nodiscard]] bool homeLinkHolds(EntityId<Unit> id, const Unit& unit) const;
+        // Every id on the house's recruit list, if any, is a barracks' living resident inside it, once.
+        [[nodiscard]] bool recruitsHold(EntityId<House> id, const House& house) const;
+        // A barracks hosts any number of its hand's recruits (economy-g4-people.md B2): found by data, a
+        // type that equips warriors; hostsRecruit adds that its resident type is `type`.
+        [[nodiscard]] bool isBarracks(const House& house) const noexcept;
+        [[nodiscard]] bool hostsRecruit(const House& house, UnitType type) const noexcept;
+        // Takes the unit off the house's recruit list, if it is there; no change for an empty id.
+        void dropRecruit(EntityId<House> house, EntityId<Unit> unit);
         // L21: the living deliveries name houses of the pool, holding the ware at the source and the target,
         // and reservedOut, reserved and inTransitDemand are exactly what they reserve; for tick() and loads.
         [[nodiscard]] bool deliveriesMatchHouses() const;
@@ -937,8 +950,9 @@ namespace kr::sim {
         void updateStorm(EntityId<Unit> id, Unit& unit, StormAction& storm, core::RandomStream& combat);
 
         void completeStep(Unit& unit) noexcept;
-        // After the step advance: an entry step (enterHouse) that has just ended takes the unit inside.
-        bool finishEntry(Unit& unit) noexcept;
+        // After the step advance: an entry step (enterHouse) that has just ended takes the unit inside, and
+        // onto its barracks' recruit list when that is its home.
+        bool finishEntry(EntityId<Unit> id, Unit& unit);
         // False when the walk is over: the route is done or its next step cannot be taken at all. `combat`
         // is the update's Combat stream, for the interactions.
         [[nodiscard]] bool updateWalk(EntityId<Unit> id, Unit& unit, WalkAction& walk,

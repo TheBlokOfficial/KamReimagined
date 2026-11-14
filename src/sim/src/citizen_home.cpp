@@ -16,6 +16,8 @@ namespace kr::sim {
         constexpr std::uint16_t kSeekEvery = 20;
         constexpr std::uint16_t kNoRouteWait = 60;
         constexpr std::uint16_t kRestAfterEntry = 5;
+        // economy-g4-people.md B2: a barracks' squared distance counts this many times in the search.
+        constexpr std::int64_t kBarracksDistanceFactor = 1000;
 
         [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
             const auto* stay = std::get_if<StayAction>(&unit.action);
@@ -28,7 +30,8 @@ namespace kr::sim {
     void World::updateGoHome(EntityId<Unit> id, Unit& unit) {
         if (unit.owner == kNatureOwner || !unit.group.empty() || isDeadOrDying(unit) ||
             std::ranges::none_of(m_houseEconomy, [&unit](const data::HouseEconomy& economy) {
-                return economy.worker == static_cast<std::uint8_t>(unit.type);
+                return economy.worker == static_cast<std::uint8_t>(unit.type) ||
+                       economy.resident == static_cast<std::uint8_t>(unit.type);
             })) {
             return;
         }
@@ -68,12 +71,15 @@ namespace kr::sim {
             }
             break;
         case HomePhase::Enter:
-            // Once the step in has ended: the thought goes and the house turns idle (W7).
+            // Once the step in has ended: the thought goes and the house turns idle (W7); a recruit only
+            // rests in its barracks (B2).
             if (!unit.insideHouse) {
                 break;
             }
             unit.thought = UnitThought::None;
-            m_houses.get(unit.home)->workState = HouseWorkState::Idle;
+            if (House& home = *m_houses.get(unit.home); home.worker == id) {
+                home.workState = HouseWorkState::Idle;
+            }
             *task = GoHomeTask{.phase = HomePhase::Rest, .ticksLeft = kRestAfterEntry};
             break;
         case HomePhase::Rest:
@@ -106,28 +112,40 @@ namespace kr::sim {
         const Passability passability = passabilityOf(unit.type);
         const AreaId area = m_passability.walkConnectAt(unit.tile.x, unit.tile.y, passability);
         EntityId<House> best;
+        bool bestBarracks = false;
         std::int64_t bestDistance = std::numeric_limits<std::int64_t>::max();
         m_houses.forEachAlive([&](EntityId<House> houseId, const House& house) {
             // A site would be picked, refused by assignWorker and sought again every time.
-            if (house.owner != unit.owner || !house.worker.empty() || house.buildState != BuildState::Done ||
-                house.type >= m_houseEconomy.size() ||
-                m_houseEconomy[house.type].worker != static_cast<std::uint8_t>(unit.type)) {
+            if (house.owner != unit.owner || house.buildState != BuildState::Done ||
+                house.type >= m_houseEconomy.size()) {
+                return;
+            }
+            // B2: a barracks takes any number of recruits, so it has no free post to check.
+            const bool barracks = hostsRecruit(house, unit.type);
+            if (!barracks && (!house.worker.empty() ||
+                              m_houseEconomy[house.type].worker != static_cast<std::uint8_t>(unit.type))) {
                 return;
             }
             const std::int64_t dx = house.x - unit.tile.x;
             const std::int64_t dy = house.y - unit.tile.y;
+            // B2: a free post wins over a barracks, whose distance counts a thousand times.
+            const std::int64_t distance = (dx * dx + dy * dy) * (barracks ? kBarracksDistanceFactor : 1);
             const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
                                .y = house.y + 1};
             const bool reachable =
                 door == unit.tile || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
                                       m_passability.walkConnectAt(door.x, door.y, passability) == area);
-            if (dx * dx + dy * dy < bestDistance && reachable) {
+            if (distance < bestDistance && reachable) {
                 best = houseId;
-                bestDistance = dx * dx + dy * dy;
+                bestBarracks = barracks;
+                bestDistance = distance;
             }
         });
-        // W3: the house is taken in this tick, so the next citizen's search skips it.
-        if (best.empty() || !assignWorker(id, best)) {
+        // W3: the house is taken in this tick, so the next citizen's search skips it. A recruit joins the
+        // barracks' list only once inside (finishEntry).
+        if (bestBarracks) {
+            unit.home = best;
+        } else if (best.empty() || !assignWorker(id, best)) {
             unit.thought = UnitThought::Quest;
             task.ticksLeft = kSeekEvery;
             return;

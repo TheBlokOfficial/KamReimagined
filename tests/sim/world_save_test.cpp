@@ -296,6 +296,7 @@ namespace {
             50, 0xA694'6188'2EBB'7DEBULL}, // School queue, unit condition phase (economy-g4-people.md S1, C1)
         SaveVersion{51,
                     0x5BB2'FE02'EFE0'04CFULL}, // Hand school and barracks choice (economy-g4-people.md X1)
+        SaveVersion{52, 0xEDDD'17DF'D210'8E9FULL}, // Barracks recruit list (economy-g4-people.md B2)
     };
 }
 

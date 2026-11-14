@@ -121,6 +121,7 @@ namespace kr::sim {
 
     void World::removeUnit(EntityId<Unit> id, const Unit& unit) {
         // A unit removed without dying (evicted from a destroyed house with no room around).
+        releaseWorker(id);
         dropDelivery(unit);
         dropBuild(id);
         m_events.emplace_back(

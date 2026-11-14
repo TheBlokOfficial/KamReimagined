@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace kr::sim {
 
@@ -28,6 +29,8 @@ namespace kr::sim {
     // economy-g4-people.md S1: a school queue's slots, slot 0 in training, and the empty slot's marker.
     inline constexpr std::size_t kSchoolQueueSlots = 6;
     inline constexpr std::uint8_t kNoTrainee = 0xFF;
+    // The most recruits a barracks' list holds on load: every unit the world can hold (World::kMaxUnits).
+    inline constexpr std::uint32_t kMaxBarracksRecruits = 1U << 18U;
 
     // A hand's lock mode for a house type (K1, K4): Default follows the unlocked flag, Blocked never lets
     // the hand build the type, Granted always does.
@@ -119,6 +122,10 @@ namespace kr::sim {
         std::array<std::uint8_t, kSchoolQueueSlots> schoolQueue{kNoTrainee, kNoTrainee, kNoTrainee,
                                                                 kNoTrainee, kNoTrainee, kNoTrainee};
         std::uint32_t trainingStart = 0;
+        // Barracks (economy-g4-people.md B2): the recruits of its hand inside, in the order they went in. A
+        // recruit leaves the list when it steps out or dies; World checks each is a living unit inside whose
+        // home this is.
+        std::vector<EntityId<Unit>> recruits{};
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -171,6 +178,14 @@ namespace kr::sim {
                 ar.value(trainee);
             }
             ar.value(self.trainingStart);
+            auto recruitCount = static_cast<std::uint32_t>(self.recruits.size());
+            ar.count(recruitCount, kMaxBarracksRecruits);
+            if constexpr (Ar::kLoading) {
+                self.recruits.resize(recruitCount);
+            }
+            for (auto& recruit : self.recruits) {
+                EntityId<Unit>::visit(ar, recruit);
+            }
         }
     };
 
