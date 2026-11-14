@@ -45,6 +45,10 @@ namespace kr::data {
     // (ADR-0018 §2). `releasedBy` (optional) is the key of the house type whose completion unlocks this one
     // for building (the build tree); absent: a start type, available at once. The tree must be acyclic and
     // every type reachable from a start type.
+    // `trains` (optional, not empty) lists the citizen unit keys a school trains in UI order and goes with
+    // `trainPhases`, the ticks of each training phase (1..65535 each); `equips` (optional, not empty) lists
+    // the warrior unit keys a barracks equips in UI order. `eaterSlots` (1..255), `mealTicks` (1..65535) and
+    // `mealsPerVisit` (1..255) come together and make a house an inn.
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -75,6 +79,13 @@ namespace kr::data {
         std::optional<std::int16_t> workerRest;
     };
 
+    // The inn's eating rules (economy-g4-people.md I5..I7); the eating order is its `inputs` order.
+    struct HouseInnRules {
+        std::uint8_t eaterSlots = 0;    // units eating at once
+        std::uint16_t mealTicks = 0;    // ticks of one meal
+        std::uint8_t mealsPerVisit = 0; // meals a unit eats before it leaves
+    };
+
     struct HouseTypeDefinition {
         std::uint8_t id = 0;       // index into HouseTypeTable::types
         std::string key;           // snake_case, e.g. "swine_farm"
@@ -95,7 +106,11 @@ namespace kr::data {
         HouseDatOverrides overrides{};
         std::uint8_t maxBuilders = 1; // builders allowed on the construction site at once
         std::optional<std::uint8_t>
-            releasedBy{}; // id of the house type that unlocks this one; none: start type
+            releasedBy{};                  // id of the house type that unlocks this one; none: start type
+        std::vector<std::string> trains{}; // school: citizen unit keys it trains, UI order
+        std::vector<std::uint16_t> trainPhases{}; // school: ticks of each training phase, in order
+        std::vector<std::string> equips{};        // barracks: warrior unit keys it equips, UI order
+        std::optional<HouseInnRules> inn{};       // the inn only
 
         [[nodiscard]] bool hides(HouseAction action) const noexcept {
             return (hiddenActions >> static_cast<std::uint32_t>(action) & 1U) != 0;
@@ -130,7 +145,8 @@ namespace kr::data {
     [[nodiscard]] HouseTypesResult readHouseTypes(const std::filesystem::path& path);
 
     // Checks the keys the types hold against other files: every ware of `inputs` and `outputs` is in `wares`
-    // and every `worker` is a citizen type of `units`. Returns the first problem, empty when there is none.
+    // and every `worker` and `trains` entry is a citizen type and every `equips` entry a warrior type of
+    // `units`. Returns the first problem, empty when there is none.
     [[nodiscard]] std::string checkHouseReferences(const HouseTypeTable& table, const WareTable& wares,
                                                    const UnitTypeTable& units);
 

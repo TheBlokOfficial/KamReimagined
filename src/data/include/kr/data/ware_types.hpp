@@ -20,7 +20,8 @@ namespace kr::data {
     // `id` is the ware saved in game state, so it never changes once given: ids are unique and cover 0..N-1,
     // in any file order. `nameText` is the index of the ware's name in the game texts, `icon` its GUI sprite.
     // `group` (optional) is "food" (what the inn serves) or "arms" (what the barracks accepts, horse
-    // included). KaM's pseudo-wares for the UI (all, warfare, food) are not wares and have no entry.
+    // included). `foodRestore` (1..65535, food group only, required there) is the condition one meal of the
+    // ware restores. KaM's pseudo-wares for the UI (all, warfare, food) are not wares and have no entry.
 
     enum class WareGroup : std::uint8_t { None, Food, Arms };
 
@@ -30,6 +31,7 @@ namespace kr::data {
         std::uint16_t nameText = 0;
         std::uint16_t icon = 0;
         WareGroup group = WareGroup::None;
+        std::uint16_t foodRestore = 0; // condition one meal gives; only for the food group
     };
 
     struct WareTable {

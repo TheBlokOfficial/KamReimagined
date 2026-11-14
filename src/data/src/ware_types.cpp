@@ -37,10 +37,19 @@ namespace kr::data {
         bool readWare(const JsonValue& entry, WareDefinition& ware, JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a ware", error) ||
-                !checkKeys(entry, {"id", "key", "nameText", "icon", "group"}, error) ||
+                !checkKeys(entry, {"id", "key", "nameText", "icon", "group", "foodRestore"}, error) ||
                 !readIntegerMember(entry, "id", ware.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readIntegerMember(entry, "nameText", ware.nameText, error) ||
                 !readIntegerMember(entry, "icon", ware.icon, error) || !readGroup(entry, ware.group, error)) {
+                return false;
+            }
+            const JsonValue restore = entry.find("foodRestore");
+            if (restore.valid() != (ware.group == WareGroup::Food)) {
+                error = entry.error("'foodRestore' is required for food wares and allowed only for them");
+                return false;
+            }
+            if (restore.valid() &&
+                !readInteger(restore, "'foodRestore'", ware.foodRestore, error, std::uint16_t{1})) {
                 return false;
             }
             ware.key = key;

@@ -3,6 +3,7 @@
 #include <kr/data/anim_loop.hpp>
 #include <kr/data/json.hpp>
 #include <kr/data/unit_dat.hpp>
+#include <kr/data/ware_types.hpp>
 
 #include <array>
 #include <cstddef>
@@ -26,7 +27,8 @@ namespace kr::data {
     //    "render": {"stillFrames": [8 x frame], "flagOffsets": {"melee": {"x": [8], "y": [8]}, ...},
     //               "fishStages": [{"minFishCount": 9, "action": "work1"}, ...],
     //               "slide": {"straight": [0, 0, 1, ...], "diagonal": [0, 0, 1, ...]}},
-    //    "rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish"}}
+    //    "rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish", "hungryBelow": 360,
+    //    ...}}
     // `id` is the unit type saved in game state (sim::UnitType), so it never changes once given: ids are
     // unique and cover 0..N-1, in any file order; `units` is not empty and `key` matches [a-z][a-z0-9_]*.
     // `datRecord` is the unit.dat slot; `nonUnitDatRecords` lists the slots that are not unit types (siege
@@ -34,7 +36,11 @@ namespace kr::data {
     // `scriptGroupId` (SET_GROUP, 0..37) are two separate numberings, both optional. `groupType` is required
     // for warriors and not allowed for others. `statPatches` (optional) apply only when unit.dat holds
     // `from`. Arrays per direction are in UnitDirection order N..NW. `rules.fishType` (optional) is the key
-    // of an animal type. A `slide` row is not empty and holds 0..40 pixels per entry.
+    // of an animal type. A `slide` row is not empty and holds 0..40 pixels per entry. A warrior's `equip`
+    // (optional, not empty) lists the ware keys (wares.json) the barracks spends on him, one of each. The
+    // condition rules are all required: `hungryBelow`, `deathThoughtAtMost`, `innServesBelow`, `feedBelow`,
+    // `trainedCondition` (0..maxCondition), `decayTicks` (1..255), `startPermille` and `startSpreadPermille`
+    // (the school's start condition in thousandths of maxCondition, a spread that stays within 0..1000).
 
     inline constexpr std::uint8_t kUnitScriptUnitIdCount = 32;  // SET_UNIT ids 0..31
     inline constexpr std::uint8_t kUnitScriptGroupIdCount = 38; // SET_GROUP ids 0..37
@@ -68,6 +74,7 @@ namespace kr::data {
         UnitPassability passability = UnitPassability::Walk;
         std::optional<UnitGroupType> groupType; // warriors only
         std::vector<UnitStatPatch> statPatches;
+        std::vector<std::string> equip; // ware keys the barracks spends, 1 each; warriors only, may be empty
     };
 
     struct UnitFlagOffset {
@@ -112,6 +119,17 @@ namespace kr::data {
         std::uint8_t defaultFishCount = 0; // a shoal's fish count when SET_UNIT gives no valid one
         // The type that carries a fish count and draws the fishStages action of it; none: no such type.
         std::optional<std::uint8_t> fishType;
+
+        // Condition rules (economy-g4-people.md C1..C3), in condition points of 0..maxCondition.
+        std::int32_t hungryBelow = 0;        // a unit below this looks for an inn
+        std::int32_t deathThoughtAtMost = 0; // the death thought shows at or below this
+        std::int32_t innServesBelow = 0;     // the inn feeds a unit while it is below this
+        std::int32_t feedBelow = 0;          // the Feed button refills a warrior below this
+        std::int32_t trainedCondition = 0;   // a warrior the barracks equips starts with this
+        std::uint8_t decayPeriod = 1;        // ticks per 1 point of condition lost
+        // A unit from the school starts with maxCondition * (startPermille +- startSpreadPermille) / 1000.
+        std::int32_t startPermille = 0;
+        std::int32_t startSpreadPermille = 0;
     };
 
     struct UnitTypeTable {
@@ -138,6 +156,10 @@ namespace kr::data {
 
     // Reads `path` from disk and parses it; the error's `file` is set to the path.
     [[nodiscard]] UnitTypesResult readUnitTypes(const std::filesystem::path& path);
+
+    // Checks that every ware key of an `equip` list is in `wares`. Returns the first problem, empty when
+    // there is none.
+    [[nodiscard]] std::string checkUnitReferences(const UnitTypeTable& table, const WareTable& wares);
 
     // What combat needs to know about a type beyond its stats (ADR-0011 pkt 5, 13): unit.dat the length of
     // the work (strike, shot) and die animations per direction. Whether it shoots or rides is its groupType.

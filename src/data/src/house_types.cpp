@@ -248,14 +248,65 @@ namespace kr::data {
             return true;
         }
 
+        bool readTraining(const JsonValue& entry, HouseTypeDefinition& type, JsonError& error) {
+            if (!readKeyList(entry, "trains", type.trains, error)) {
+                return false;
+            }
+            const JsonValue phases = entry.find("trainPhases");
+            if (phases.valid() != !type.trains.empty()) {
+                error = entry.error("'trains' and 'trainPhases' must be given together");
+                return false;
+            }
+            if (!phases.valid()) {
+                return true;
+            }
+            std::vector<JsonValue> items;
+            if (!readArray(phases, "'trainPhases'", items, error) || items.empty()) {
+                if (items.empty() && error.empty()) {
+                    error = phases.error("'trainPhases' must not be empty");
+                }
+                return false;
+            }
+            for (const JsonValue& item : items) {
+                if (!readInteger(item, "'trainPhases'", type.trainPhases.emplace_back(), error,
+                                 std::uint16_t{1})) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool readInn(const JsonValue& entry, std::optional<HouseInnRules>& inn, JsonError& error) {
+            const std::array<std::string_view, 3> members{"eaterSlots", "mealTicks", "mealsPerVisit"};
+            const auto given = std::ranges::count_if(
+                members, [&](std::string_view member) { return entry.find(member).valid(); });
+            if (given == 0) {
+                return true; // optional, default none
+            }
+            if (given != 3) {
+                error = entry.error("'eaterSlots', 'mealTicks' and 'mealsPerVisit' must be given together");
+                return false;
+            }
+            HouseInnRules rules;
+            if (!readIntegerMember(entry, "eaterSlots", rules.eaterSlots, error, std::uint8_t{1}) ||
+                !readIntegerMember(entry, "mealTicks", rules.mealTicks, error, std::uint16_t{1}) ||
+                !readIntegerMember(entry, "mealsPerVisit", rules.mealsPerVisit, error, std::uint8_t{1})) {
+                return false;
+            }
+            inn = rules;
+            return true;
+        }
+
         bool readType(const JsonValue& entry, HouseTypeDefinition& type, std::string& releasedKey,
                       JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a house type", error) ||
                 !checkKeys(entry,
-                           {"id", "key", "scriptId", "guiIcon", "plan", "mine", "hiddenActions", "woodCost",
-                            "stoneCost", "inputs", "outputs", "orders", "outputSumLimit", "worker",
-                            "workerPost", "accepts", "overrides", "maxBuilders", "releasedBy"},
+                           {"id",          "key",           "scriptId",       "guiIcon",    "plan",
+                            "mine",        "hiddenActions", "woodCost",       "stoneCost",  "inputs",
+                            "outputs",     "orders",        "outputSumLimit", "worker",     "workerPost",
+                            "accepts",     "overrides",     "maxBuilders",    "releasedBy", "trains",
+                            "trainPhases", "equips",        "eaterSlots",     "mealTicks",  "mealsPerVisit"},
                            error) ||
                 !readIntegerMember(entry, "maxBuilders", type.maxBuilders, error, std::uint8_t{1}) ||
                 !readReleasedBy(entry, releasedKey, error) ||
@@ -271,7 +322,9 @@ namespace kr::data {
                 !readOrders(entry, type.orders, error) ||
                 !readOutputSumLimit(entry, type.outputSumLimit, error) ||
                 !readWorker(entry, type.worker, error) || !readWorkerPost(entry, type.workerPost, error) ||
-                !readAccepts(entry, type.accepts, error) || !readOverrides(entry, type.overrides, error)) {
+                !readAccepts(entry, type.accepts, error) || !readOverrides(entry, type.overrides, error) ||
+                !readTraining(entry, type, error) || !readKeyList(entry, "equips", type.equips, error) ||
+                !readInn(entry, type.inn, error)) {
                 return false;
             }
             if (type.scriptId == kHouseScriptIdUnused) {
@@ -453,13 +506,23 @@ namespace kr::data {
                     }
                 }
             }
-            if (type.worker.empty()) {
-                continue;
-            }
-            const auto unit = std::ranges::find(units.types, type.worker, &UnitTypeDefinition::key);
-            if (unit == units.types.end() || unit->kind != UnitKind::Citizen) {
+            const auto kindOf = [&](const std::string& key) {
+                const auto unit = std::ranges::find(units.types, key, &UnitTypeDefinition::key);
+                return unit == units.types.end() ? std::nullopt : std::optional(unit->kind);
+            };
+            if (!type.worker.empty() && kindOf(type.worker) != UnitKind::Citizen) {
                 return "house '" + type.key + "' has worker '" + type.worker +
                        "', which is not a citizen type";
+            }
+            for (const std::string& unit : type.trains) {
+                if (kindOf(unit) != UnitKind::Citizen) {
+                    return "house '" + type.key + "' trains '" + unit + "', which is not a citizen type";
+                }
+            }
+            for (const std::string& unit : type.equips) {
+                if (kindOf(unit) != UnitKind::Warrior) {
+                    return "house '" + type.key + "' equips '" + unit + "', which is not a warrior type";
+                }
             }
         }
         return {};

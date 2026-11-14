@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using kr::data::parseUnitTypes;
 using kr::data::UnitAction;
@@ -27,7 +28,13 @@ namespace {
         R"("fishStages": [{"minFishCount": 5, "action": "work1"}, {"minFishCount": 1, "action": "walk"}],)"
         R"("slide": {"straight": [0, 1], "diagonal": [0, 2]}})";
 
-    constexpr std::string_view kRules = R"("rules": {"maxCondition": 2700, "defaultFishCount": 10})";
+    // The condition rules every rules object needs, to be appended after the fish fields.
+#define KR_CONDITION_RULES                                                                                   \
+    R"("hungryBelow": 360, "deathThoughtAtMost": 120, "innServesBelow": 2430, "feedBelow": 1485,)"           \
+    R"("trainedCondition": 1620, "decayTicks": 10, "startPermille": 600, "startSpreadPermille": 100)"
+
+    constexpr std::string_view kRules =
+        R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, )" KR_CONDITION_RULES "}";
 
     constexpr std::string_view kNonUnitSlots = R"("nonUnitDatRecords": [28, 29, 38, 39, 40])";
 
@@ -216,9 +223,10 @@ TEST_CASE("parseUnitTypes rejects repeated and gapped ids", "[data][units]") {
 TEST_CASE("parseUnitTypes reads the unit rules and resolves the fish type", "[data][units]") {
     const std::string animal =
         R"({"id": 1, "key": "fish", "kind": "animal", "datRecord": 31, "passability": "fish"})";
-    const auto read = parseUnitTypes(
-        unitsJson(citizen() + ", " + animal, kRender,
-                  R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish"})"));
+    const auto read = parseUnitTypes(unitsJson(
+        citizen() + ", " + animal, kRender,
+        R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish", )" KR_CONDITION_RULES
+        "}"));
     INFO(read.error.toString());
     REQUIRE(read.ok());
     CHECK(read.table.rules.maxCondition == 2700);
@@ -232,16 +240,53 @@ TEST_CASE("parseUnitTypes reads the unit rules and resolves the fish type", "[da
     const auto withRules = [&](const std::string& rules) {
         return parses(unitsJson(citizen() + ", " + animal, kRender, rules));
     };
+    CHECK_FALSE(withRules(R"("other": 1)")); // no rules
+    const std::string cond = KR_CONDITION_RULES;
+    const auto rulesWith = [&](const std::string& head) {
+        return R"("rules": {)" + head + ", " + cond + "}";
+    };
     CHECK_FALSE(withRules(R"("other": 1)"));                                           // no rules
-    CHECK_FALSE(withRules(R"("rules": {"defaultFishCount": 10})"));                    // no maxCondition
-    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700})"));                      // no defaultFishCount
-    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 0, "defaultFishCount": 10})")); // below 1
-    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 0})"));
-    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 256})"));
-    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "shark"})"));
+    CHECK_FALSE(withRules(rulesWith(R"("defaultFishCount": 10)")));                    // no maxCondition
+    CHECK_FALSE(withRules(rulesWith(R"("maxCondition": 2700)")));                      // no defaultFishCount
+    CHECK_FALSE(withRules(rulesWith(R"("maxCondition": 0, "defaultFishCount": 10)"))); // below 1
+    CHECK_FALSE(withRules(rulesWith(R"("maxCondition": 2700, "defaultFishCount": 0)")));
+    CHECK_FALSE(withRules(rulesWith(R"("maxCondition": 2700, "defaultFishCount": 256)")));
+    CHECK_FALSE(withRules(rulesWith(R"("maxCondition": 2700, "defaultFishCount": 10, "fishType": "shark")")));
     CHECK_FALSE(
-        withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "a"})")); // citizen
-    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "speed": 1})"));
+        withRules(rulesWith(R"("maxCondition": 2700, "defaultFishCount": 10, "fishType": "a")"))); // citizen
+    CHECK_FALSE(withRules(rulesWith(R"("maxCondition": 2700, "defaultFishCount": 10, "speed": 1)")));
+    // The condition rules are required, bounded by maxCondition and the start spread stays within 0..1000.
+    CHECK_FALSE(withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 10})"));
+    CHECK_FALSE(withRules(rulesWith(R"("maxCondition": 360, "defaultFishCount": 10)"))); // 2430 > max
+    const auto spread = [&](const std::string& permille) {
+        return withRules(R"("rules": {"maxCondition": 2700, "defaultFishCount": 10, "hungryBelow": 360,)"
+                         R"("deathThoughtAtMost": 120, "innServesBelow": 2430, "feedBelow": 1485,)"
+                         R"("trainedCondition": 1620, "decayTicks": 10, )" +
+                         permille + "}");
+    };
+    CHECK(spread(R"("startPermille": 600, "startSpreadPermille": 100)"));
+    CHECK_FALSE(spread(R"("startPermille": 950, "startSpreadPermille": 100)"));
+    CHECK_FALSE(spread(R"("startPermille": 50, "startSpreadPermille": 100)"));
+}
+
+TEST_CASE("parseUnitTypes reads a warrior's equip list and allows it only for warriors", "[data][units]") {
+    const auto warrior = [](const std::string& extra) {
+        return R"({"id": 0, "key": "w", "kind": "warrior", "datRecord": 0, "passability": "walk",)"
+               R"("groupType": "melee")" +
+               extra + "}";
+    };
+    const auto read = parseUnitTypes(unitsJson(warrior(R"(, "equip": ["axe", "horse"])")));
+    REQUIRE(read.ok());
+    CHECK(read.table.types[0].equip == std::vector<std::string>{"axe", "horse"});
+    CHECK_FALSE(parses(unitsJson(warrior(R"(, "equip": [])"))));
+    CHECK_FALSE(parses(unitsJson(warrior(R"(, "equip": ["axe", "axe"])"))));
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "equip": ["axe"])"))));
+
+    kr::data::WareTable wares;
+    wares.types.push_back({.id = 0, .key = "axe"});
+    CHECK(kr::data::checkUnitReferences(read.table, wares).find("horse") != std::string::npos);
+    wares.types.push_back({.id = 1, .key = "horse"});
+    CHECK(kr::data::checkUnitReferences(read.table, wares).empty());
 }
 
 TEST_CASE("parseUnitTypes rejects a bad render section", "[data][units]") {

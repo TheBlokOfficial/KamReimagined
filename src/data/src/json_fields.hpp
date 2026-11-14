@@ -183,4 +183,34 @@ namespace kr::data::json_fields {
         return true;
     }
 
+    // An optional array of distinct keys of another file's entries (`keys` stays empty when the member is
+    // absent); whether they exist is checked once both files are read.
+    inline bool readKeyList(const JsonValue& object, std::string_view member, std::vector<std::string>& keys,
+                            JsonError& error) {
+        const JsonValue value = object.find(member);
+        if (!value.valid()) {
+            return true;
+        }
+        std::vector<JsonValue> elements;
+        if (!readArray(value, inQuotes(member), elements, error)) {
+            return false;
+        }
+        if (elements.empty()) {
+            error = value.error(inQuotes(member) + " must not be empty");
+            return false;
+        }
+        for (const JsonValue& element : elements) {
+            std::string_view name;
+            if (!readString(element, inQuotes(member), name, error)) {
+                return false;
+            }
+            if (std::ranges::find(keys, name) != keys.end()) {
+                error = element.error("'" + std::string(name) + "' is listed twice in " + inQuotes(member));
+                return false;
+            }
+            keys.emplace_back(name);
+        }
+        return true;
+    }
+
 }

@@ -14,15 +14,15 @@
     {"id": 11, "key": "smith", "kind": "citizen", "datRecord": 11, "scriptUnitId": 11, "scriptGroupId": 11, "passability": "walk"},
     {"id": 12, "key": "metallurgist", "kind": "citizen", "datRecord": 12, "scriptUnitId": 12, "scriptGroupId": 12, "passability": "walk"},
     {"id": 13, "key": "recruit", "kind": "citizen", "datRecord": 13, "scriptUnitId": 13, "scriptGroupId": 13, "passability": "walk"},
-    {"id": 14, "key": "militia", "kind": "warrior", "datRecord": 14, "scriptUnitId": 14, "scriptGroupId": 14, "passability": "walk", "groupType": "melee"},
-    {"id": 15, "key": "axe_fighter", "kind": "warrior", "datRecord": 15, "scriptUnitId": 15, "scriptGroupId": 15, "passability": "walk", "groupType": "melee"},
-    {"id": 16, "key": "sword_fighter", "kind": "warrior", "datRecord": 16, "scriptUnitId": 16, "scriptGroupId": 16, "passability": "walk", "groupType": "melee"},
-    {"id": 17, "key": "bowman", "kind": "warrior", "datRecord": 17, "scriptUnitId": 17, "scriptGroupId": 17, "passability": "walk", "groupType": "ranged"},
-    {"id": 18, "key": "crossbowman", "kind": "warrior", "datRecord": 18, "scriptUnitId": 18, "scriptGroupId": 18, "passability": "walk", "groupType": "ranged"},
-    {"id": 19, "key": "lance_carrier", "kind": "warrior", "datRecord": 19, "scriptUnitId": 19, "scriptGroupId": 19, "passability": "walk", "groupType": "antiHorse", "statPatches": [{"field": "attackHorse", "from": 55, "to": 60}]},
-    {"id": 20, "key": "pikeman", "kind": "warrior", "datRecord": 20, "scriptUnitId": 20, "scriptGroupId": 20, "passability": "walk", "groupType": "antiHorse"},
-    {"id": 21, "key": "scout", "kind": "warrior", "datRecord": 21, "scriptUnitId": 21, "scriptGroupId": 21, "passability": "walk", "groupType": "mounted", "statPatches": [{"field": "sight", "from": 9, "to": 13}, {"field": "speed", "from": 39, "to": 40}]},
-    {"id": 22, "key": "knight", "kind": "warrior", "datRecord": 22, "scriptUnitId": 22, "scriptGroupId": 22, "passability": "walk", "groupType": "mounted", "statPatches": [{"field": "speed", "from": 39, "to": 40}]},
+    {"id": 14, "key": "militia", "kind": "warrior", "datRecord": 14, "scriptUnitId": 14, "scriptGroupId": 14, "passability": "walk", "groupType": "melee", "equip": ["axe"]},
+    {"id": 15, "key": "axe_fighter", "kind": "warrior", "datRecord": 15, "scriptUnitId": 15, "scriptGroupId": 15, "passability": "walk", "groupType": "melee", "equip": ["wooden_shield", "leather_armor", "axe"]},
+    {"id": 16, "key": "sword_fighter", "kind": "warrior", "datRecord": 16, "scriptUnitId": 16, "scriptGroupId": 16, "passability": "walk", "groupType": "melee", "equip": ["iron_shield", "iron_armor", "sword"]},
+    {"id": 17, "key": "bowman", "kind": "warrior", "datRecord": 17, "scriptUnitId": 17, "scriptGroupId": 17, "passability": "walk", "groupType": "ranged", "equip": ["leather_armor", "bow"]},
+    {"id": 18, "key": "crossbowman", "kind": "warrior", "datRecord": 18, "scriptUnitId": 18, "scriptGroupId": 18, "passability": "walk", "groupType": "ranged", "equip": ["iron_armor", "crossbow"]},
+    {"id": 19, "key": "lance_carrier", "kind": "warrior", "datRecord": 19, "scriptUnitId": 19, "scriptGroupId": 19, "passability": "walk", "groupType": "antiHorse", "statPatches": [{"field": "attackHorse", "from": 55, "to": 60}], "equip": ["leather_armor", "lance"]},
+    {"id": 20, "key": "pikeman", "kind": "warrior", "datRecord": 20, "scriptUnitId": 20, "scriptGroupId": 20, "passability": "walk", "groupType": "antiHorse", "equip": ["iron_armor", "pike"]},
+    {"id": 21, "key": "scout", "kind": "warrior", "datRecord": 21, "scriptUnitId": 21, "scriptGroupId": 21, "passability": "walk", "groupType": "mounted", "statPatches": [{"field": "sight", "from": 9, "to": 13}, {"field": "speed", "from": 39, "to": 40}], "equip": ["wooden_shield", "leather_armor", "axe", "horse"]},
+    {"id": 22, "key": "knight", "kind": "warrior", "datRecord": 22, "scriptUnitId": 22, "scriptGroupId": 22, "passability": "walk", "groupType": "mounted", "statPatches": [{"field": "speed", "from": 39, "to": 40}], "equip": ["iron_shield", "iron_armor", "sword", "horse"]},
     {"id": 23, "key": "barbarian", "kind": "warrior", "datRecord": 23, "scriptUnitId": 23, "scriptGroupId": 23, "passability": "walk", "groupType": "melee"},
     {"id": 24, "key": "rebel", "kind": "warrior", "datRecord": 24, "scriptGroupId": 24, "passability": "walk", "groupType": "antiHorse", "statPatches": [{"field": "attackHorse", "from": 60, "to": 50}]},
     {"id": 25, "key": "rogue", "kind": "warrior", "datRecord": 25, "scriptGroupId": 25, "passability": "walk", "groupType": "ranged"},
@@ -58,5 +58,5 @@
       "diagonal": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 6, 6, 6, 5, 5, 5, 4, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 0]
     }
   },
-  "rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish"}
+  "rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish", "hungryBelow": 360, "deathThoughtAtMost": 120, "innServesBelow": 2430, "feedBelow": 1485, "trainedCondition": 1620, "decayTicks": 10, "startPermille": 600, "startSpreadPermille": 100}
 }

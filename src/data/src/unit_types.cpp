@@ -98,7 +98,7 @@ namespace kr::data {
             if (!expectObject(entry, "a unit type", error) ||
                 !checkKeys(entry,
                            {"id", "key", "kind", "datRecord", "scriptUnitId", "scriptGroupId", "passability",
-                            "groupType", "statPatches"},
+                            "groupType", "statPatches", "equip"},
                            error) ||
                 !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readNameMember(entry, "kind", kKindNames, type.kind, error) ||
@@ -107,7 +107,12 @@ namespace kr::data {
                 !readOptionalId(entry, "scriptUnitId", kUnitScriptUnitIdCount, type.scriptUnitId, error) ||
                 !readOptionalId(entry, "scriptGroupId", kUnitScriptGroupIdCount, type.scriptGroupId, error) ||
                 !readNameMember(entry, "passability", kPassabilityNames, type.passability, error) ||
-                !readStatPatches(entry, type.statPatches, error)) {
+                !readStatPatches(entry, type.statPatches, error) ||
+                !readKeyList(entry, "equip", type.equip, error)) {
+                return false;
+            }
+            if (!type.equip.empty() && type.kind != UnitKind::Warrior) {
+                error = entry.find("equip").error("'equip' is allowed only for warriors");
                 return false;
             }
             if (std::ranges::find(nonUnitSlots, type.datRecord) != nonUnitSlots.end()) {
@@ -292,10 +297,36 @@ namespace kr::data {
                        JsonError& error) {
             JsonValue value;
             if (!requireMember(root, "rules", value, error) || !expectObject(value, "'rules'", error) ||
-                !checkKeys(value, {"maxCondition", "defaultFishCount", "fishType"}, error) ||
+                !checkKeys(value,
+                           {"maxCondition", "defaultFishCount", "fishType", "hungryBelow",
+                            "deathThoughtAtMost", "innServesBelow", "feedBelow", "trainedCondition",
+                            "decayTicks", "startPermille", "startSpreadPermille"},
+                           error) ||
                 !readIntegerMember(value, "maxCondition", rules.maxCondition, error, std::int32_t{1}) ||
                 !readIntegerMember(value, "defaultFishCount", rules.defaultFishCount, error,
                                    std::uint8_t{1})) {
+                return false;
+            }
+            const std::int32_t top = rules.maxCondition;
+            if (!readIntegerMember(value, "hungryBelow", rules.hungryBelow, error, std::int32_t{0}, top) ||
+                !readIntegerMember(value, "deathThoughtAtMost", rules.deathThoughtAtMost, error,
+                                   std::int32_t{0}, top) ||
+                !readIntegerMember(value, "innServesBelow", rules.innServesBelow, error, std::int32_t{0},
+                                   top) ||
+                !readIntegerMember(value, "feedBelow", rules.feedBelow, error, std::int32_t{0}, top) ||
+                !readIntegerMember(value, "trainedCondition", rules.trainedCondition, error, std::int32_t{0},
+                                   top) ||
+                !readIntegerMember(value, "decayTicks", rules.decayPeriod, error, std::uint8_t{1}) ||
+                !readIntegerMember(value, "startPermille", rules.startPermille, error, std::int32_t{0},
+                                   std::int32_t{1000}) ||
+                !readIntegerMember(value, "startSpreadPermille", rules.startSpreadPermille, error,
+                                   std::int32_t{0}, std::int32_t{1000})) {
+                return false;
+            }
+            if (rules.startSpreadPermille > rules.startPermille ||
+                rules.startPermille + rules.startSpreadPermille > 1000) {
+                error = value.find("startSpreadPermille")
+                            .error("'startPermille' +- 'startSpreadPermille' must stay within 0..1000");
                 return false;
             }
             const JsonValue fish = value.find("fishType");
@@ -432,6 +463,17 @@ namespace kr::data {
             result.error.file = path.string();
         }
         return result;
+    }
+
+    std::string checkUnitReferences(const UnitTypeTable& table, const WareTable& wares) {
+        for (const UnitTypeDefinition& type : table.types) {
+            for (const std::string& ware : type.equip) {
+                if (!wares.idOfKey(ware)) {
+                    return "unit '" + type.key + "' equips with unknown ware '" + ware + "'";
+                }
+            }
+        }
+        return {};
     }
 
     std::vector<std::string> applyStatPatches(const UnitTypeTable& table, UnitDatFile& file) {

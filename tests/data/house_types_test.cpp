@@ -279,6 +279,51 @@ TEST_CASE("houses.json keys resolve against wares.json and units.json", "[data][
     CHECK_FALSE(kr::data::checkHouseReferences(broken, wares.table, units.table).empty());
 }
 
+TEST_CASE("houses.json school, barracks and inn data loads and its unit keys resolve", "[data][houses]") {
+    const auto types = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+    const auto wares = kr::data::readWares(KR_WARES_ASSETS_DIR "/wares.json");
+    const auto units = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+    INFO(types.error.toString() + wares.error.toString() + units.error.toString());
+    REQUIRE((types.ok() && wares.ok() && units.ok()));
+    CHECK(kr::data::checkUnitReferences(units.table, wares.table).empty());
+    CHECK(kr::data::checkHouseReferences(types.table, wares.table, units.table).empty());
+
+    const auto byKey = [&](const std::string& key) -> const kr::data::HouseTypeDefinition& {
+        for (const auto& type : types.table.types) {
+            if (type.key == key) {
+                return type;
+            }
+        }
+        FAIL("no house " + key);
+        return types.table.types[0];
+    };
+    CHECK(byKey("school").trains.size() == 14);
+    CHECK(byKey("barracks").equips.size() == 9);
+    CHECK(byKey("inn").inn.has_value());
+
+    auto broken = types.table;
+    for (auto& type : broken.types) {
+        if (type.key == "school") {
+            type.trains[0] = "zzz";
+        }
+    }
+    CHECK(kr::data::checkHouseReferences(broken, wares.table, units.table).find("zzz") != std::string::npos);
+    for (auto& type : broken.types) {
+        if (type.key == "school") {
+            type.trains[0] = "militia"; // a warrior
+        }
+    }
+    CHECK(kr::data::checkHouseReferences(broken, wares.table, units.table).find("militia") !=
+          std::string::npos);
+    broken = types.table;
+    for (auto& type : broken.types) {
+        if (type.key == "barracks") {
+            type.equips[0] = "serf"; // a citizen
+        }
+    }
+    CHECK_FALSE(kr::data::checkHouseReferences(broken, wares.table, units.table).empty());
+}
+
 TEST_CASE("parseHouseTypes reads maxBuilders and releasedBy", "[data][houses]") {
     const auto two = [](const std::string& firstExtra, const std::string& secondExtra) {
         const std::string plan = R"("plan": ["0000", "0000", "0000", "0002"])";

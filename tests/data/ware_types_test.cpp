@@ -61,6 +61,15 @@ TEST_CASE("parseWares reads a ware", "[data][wares]") {
     CHECK(plain.table.types[0].group == WareGroup::None);
 }
 
+TEST_CASE("foodRestore belongs to food wares only and is required there", "[data][wares]") {
+    const std::string base = R"({"id": 0, "key": "a", "nameText": 1, "icon": 2)";
+    CHECK(parseWares(waresJson(base + R"(, "group": "food", "foodRestore": 810})")).ok());
+    CHECK_FALSE(parseWares(waresJson(base + R"(, "foodRestore": 810})")).ok());                  // no group
+    CHECK_FALSE(parseWares(waresJson(base + R"(, "group": "arms", "foodRestore": 810})")).ok()); // not food
+    CHECK_FALSE(parseWares(waresJson(base + R"(, "group": "food"})")).ok());                     // missing
+    CHECK_FALSE(parseWares(waresJson(base + R"(, "group": "food", "foodRestore": 0})")).ok());
+}
+
 TEST_CASE("parseWares rejects a malformed file", "[data][wares]") {
     const auto one = [](const std::string& fields) { return parseWares(waresJson("{" + fields + "}")); };
     const auto two = [](const std::string& a, const std::string& b) {

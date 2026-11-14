@@ -133,6 +133,11 @@ namespace kr::game {
                         std::to_string(data.wares.types.size());
             return out;
         }
+        if (const std::string problem = data::checkUnitReferences(types.table, data.wares);
+            !problem.empty()) {
+            out.error = "cannot load '" + typesPath.string() + "': " + problem;
+            return out;
+        }
         if (const std::string problem = data::checkHouseReferences(data.houseTypes, data.wares, types.table);
             !problem.empty()) {
             out.error = "cannot load '" + houseTypesPath.string() + "': " + problem;
