@@ -149,7 +149,8 @@ namespace kr::game {
                                         .shift = click.modifiers.shift,
                                         .slot = action->slot,
                                         .button = click.button,
-                                        .alt = click.modifiers.alt});
+                                        .alt = click.modifiers.alt,
+                                        .ctrl = click.modifiers.ctrl});
             }
         }
         if (armyKeys && m_group) {
