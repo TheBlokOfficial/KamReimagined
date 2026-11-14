@@ -690,8 +690,34 @@ namespace kr::sim {
             ar.check(!self.wareInTransit || self.wareDemand);
         }
     };
+    // A hungry citizen's or recruit's inn visit (economy-g4-people.md I1-I9, ADR-0020 §9). Saved, so values
+    // are only ever appended.
+    enum class EatPhase : std::uint8_t {
+        Walk,  // out of its house if inside, then to the tile below the inn's entrance
+        Enter, // stepping in; inside, it takes a free slot or leaves (I7)
+        Eat,   // inside, holding eater slot `slot`; the meal's end follows from the slot (I5)
+        Leave, // the slot freed, steps out in the next update that finds the door free
+    };
+    struct EatTask {
+        EntityId<House> inn = {};
+        EatPhase phase = EatPhase::Walk;
+        std::uint8_t slot = 0;
+        std::uint8_t mealsEaten = 0;
+
+        friend bool operator==(const EatTask&, const EatTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            EntityId<House>::visit(ar, self.inn);
+            ar.value(self.phase);
+            ar.check(self.phase <= EatPhase::Leave && !self.inn.empty());
+            ar.value(self.slot);
+            ar.value(self.mealsEaten);
+            ar.check(self.phase == EatPhase::Eat ? self.mealsEaten > 0
+                                                 : self.slot == 0 && (self.phase == EatPhase::Leave ||
+                                                                      self.mealsEaten == 0));
+        }
+    };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,
-                                  DeliverTask, BuildTask>;
+                                  DeliverTask, BuildTask, EatTask>;
 
     // The bubble over a citizen (KaM Remake TKMUnitThought). Saved, so values are only ever appended.
     enum class UnitThought : std::uint8_t {

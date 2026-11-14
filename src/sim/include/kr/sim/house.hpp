@@ -1,6 +1,6 @@
 #pragma once
 
-#include <kr/data/house_dat.hpp>
+#include <kr/data/house_types.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 
@@ -64,6 +64,15 @@ namespace kr::sim {
     struct BuildWares {
         std::optional<std::uint8_t> wood;
         std::optional<std::uint8_t> stone;
+    };
+
+    // One seat of an inn (House::eaters).
+    struct InnEater {
+        EntityId<Unit> unit{};
+        std::uint32_t mealStart = 0;
+        std::uint8_t ware = 0;
+
+        friend bool operator==(const InnEater&, const InnEater&) = default;
     };
 
     // A house or a construction site (ADR-0007 point 2, ADR-0018 point 4). `type` is the id of
@@ -130,6 +139,10 @@ namespace kr::sim {
         // Barracks (economy-g4-people.md B6): where a new group of its warriors walks on forming; unset sends
         // nobody anywhere, as does a point on the door tile, which SetRallyPoint stores as unset.
         std::optional<TilePos> rallyPoint{};
+        // Inn (economy-g4-people.md I5, ADR-0020 §9): per eater slot the unit eating (empty: free), the
+        // tick its current meal started and that meal's ware. The meal ends at mealStart + mealTicks. World
+        // checks that each held slot's unit holds it in its EatTask.
+        std::array<InnEater, data::kMaxInnEaterSlots> eaters{};
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -198,6 +211,12 @@ namespace kr::sim {
             ar.check(hasRallyPoint || rallyPoint == TilePos{});
             if constexpr (Ar::kLoading) {
                 self.rallyPoint = hasRallyPoint ? std::optional{rallyPoint} : std::nullopt;
+            }
+            for (auto& eater : self.eaters) {
+                EntityId<Unit>::visit(ar, eater.unit);
+                ar.value(eater.mealStart);
+                ar.value(eater.ware);
+                ar.check(!eater.unit.empty() || (eater.mealStart == 0 && eater.ware == 0));
             }
         }
     };

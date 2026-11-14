@@ -26,6 +26,7 @@ kr_add_module(sim
         src/house_work.cpp
         src/group_order_gate.cpp
         src/group_ranged.cpp
+        src/inn.cpp
         src/jam_meter.cpp
         src/logistics.cpp
         src/occupancy.cpp
