@@ -20,9 +20,8 @@ szkoły wybiera się jednostkę strzałkami, lewy klik na przycisku szkolenia do
 kolejkę. Absolwent wychodzi po 164 tickach od startu, jeśli w szkole jest złoto. Kolejki i paska postępu jeszcze nie
 widać (plasterek 7).
 
-**Do sprawdzenia w grze teraz:** wyszkolić budowniczego i robotników domów z G3 (szkoła musi mieć złoto), zobaczyć, że
-wychodzą i idą do pracy, oraz że wybrana jednostka przetrwa zapis i wczytanie. Układ strony (nazwa, zwoje, przyciski)
-jest niesprawdzony; implementer podniósł go o 6 px, żeby zmieścił się w ramce panelu.
+Właściciel potwierdził w grze, że szkoła szkoli cywilów. **Do sprawdzenia w grze:** robotnicy domów z G3 przy pracy
+oraz to, czy wybrana jednostka przetrwa zapis i wczytanie.
 
 | # | Plasterek | Moduł | ~linii | |
 |---|---|---|---|---|
@@ -32,7 +31,7 @@ jest niesprawdzony; implementer podniósł go o 6 px, żeby zmieścił się w ra
 | 4 | Strona szkoły: wybór, przyciski szkolenia, wybór zapisany w ręce | game, ui, sim | 290 | ✓ |
 | 5 | Szkoła: usuwanie i przesuwanie w kolejce | sim | 140 | ▶ |
 | 6 | Słownictwo scenariuszy szkoły | game | 100 | · |
-| 7 | Strona szkoły: pasek postępu, ikony kolejki, animacja szkoły | game, ui | 200 | · |
+| 7 | Strona szkoły: pasek postępu, ikony kolejki, przycisk szkolenia wyłączony przy pełnej kolejce, animacja szkoły | game, ui | 200 | · |
 | 8 | Strona szkoły: LMB, RMB, Shift, Ctrl na slotach | game | 80 | · |
 | 9 | Bąbelki myśli: sprite'y, klatki, `shownThought` | game, sim | 150 | · |
 | 10 | Panel jednostki: zaznaczanie jednej jednostki, pasek kondycji | game, ui | 250 | · |
