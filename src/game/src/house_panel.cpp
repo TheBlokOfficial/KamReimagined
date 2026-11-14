@@ -67,15 +67,16 @@ namespace kr::game {
         }
 
         // S7: 30 per finished work phase plus the ticks into the current one, over 30 per work phase (150);
-        // 0 in the idle start, and the idle end holds the last work phase's start (120/150), as Remake.
+        // 0 in the idle start and the idle end, as Remake: its bar reads the school's work phases, which the
+        // idle state clears.
         float trainingProgress(std::span<const std::uint16_t> phases, sim::TrainingPhase training) {
             constexpr std::uint32_t kPerWorkPhase = 30;
             const std::size_t workPhases = phases.size() > 2 ? phases.size() - 2 : 0;
-            if (training.phase == 0 || workPhases == 0) {
+            if (training.phase == 0 || training.phase > workPhases) {
                 return 0.0F;
             }
-            const std::size_t done = std::min(training.phase - 1, workPhases - 1);
-            const std::uint32_t ticks = training.phase <= workPhases ? training.ticks : 0;
+            const std::size_t done = training.phase - 1;
+            const std::uint32_t ticks = training.ticks;
             return static_cast<float>(kPerWorkPhase * done + ticks) /
                    static_cast<float>(kPerWorkPhase * workPhases);
         }
