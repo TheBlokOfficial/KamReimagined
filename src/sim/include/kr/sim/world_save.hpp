@@ -17,7 +17,7 @@ namespace kr::sim {
     inline constexpr std::uint32_t kWorldSaveMagic = 0x5357'524BU;
     // Bumped whenever the layout World::visit writes changes (worldSchemaFingerprint() differs); the version
     // test in tests/sim/world_save_test.cpp keeps the history.
-    inline constexpr std::uint32_t kWorldSaveVersion = 53;
+    inline constexpr std::uint32_t kWorldSaveVersion = 54;
 
     [[nodiscard]] std::vector<std::byte> saveWorld(const World& world);
 

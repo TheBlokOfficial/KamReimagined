@@ -810,6 +810,10 @@ namespace kr::sim {
         // A warrior the barracks equipped (economy-g4-people.md B6): still group-less, he becomes a new
         // one-man group on the street tile his exit reaches. Cleared there.
         bool joinsGroupOnExit = false;
+        // The barracks that equipped him, set and cleared with joinsGroupOnExit: his exit clears insideOf
+        // before the new group looks up the rally point (B7). It may die meanwhile, so only a living one
+        // counts.
+        EntityId<House> equippedIn;
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
@@ -864,6 +868,8 @@ namespace kr::sim {
             EntityId<House>::visit(ar, self.insideOf);
             ar.value(self.conditionPhase);
             ar.value(self.joinsGroupOnExit);
+            EntityId<House>::visit(ar, self.equippedIn);
+            ar.check(self.joinsGroupOnExit || self.equippedIn.empty());
         }
     };
 

@@ -2,6 +2,7 @@
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -52,7 +53,9 @@ namespace kr::sim {
             if (warrior.empty()) {
                 return;
             }
-            m_units.get(warrior)->joinsGroupOnExit = true;
+            Unit& equipped = *m_units.get(warrior);
+            equipped.joinsGroupOnExit = true;
+            equipped.equippedIn = command.house;
             for (const std::uint8_t ware : m_equipCosts[command.unitType]) {
                 --house->stock[ware];
             }
@@ -65,6 +68,31 @@ namespace kr::sim {
             vanish(recruit, removed);
             m_events.emplace_back(UnitTrained{.unit = warrior, .house = command.house});
         }
+    }
+
+    void World::apply(std::uint8_t hand, const SetRallyPoint& command) {
+        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
+        if (house == nullptr || house->owner != hand || house->buildState != BuildState::Done ||
+            !isBarracks(*house) || !m_terrain.containsTile(command.tile.x, command.tile.y) ||
+            !m_passability.passable(command.tile.x, command.tile.y, Passability::Walk)) {
+            return;
+        }
+        const TilePos door{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(),
+                           .y = house->y + 1};
+        const AreaId area = m_passability.walkConnectAt(command.tile.x, command.tile.y, Passability::Walk);
+        // X2: the walk may start below the door or beside that tile, in this order.
+        const bool reachable = std::ranges::any_of(
+            std::array{door, TilePos{.x = door.x - 1, .y = door.y}, TilePos{.x = door.x + 1, .y = door.y}},
+            [&](TilePos start) {
+                return m_terrain.containsTile(start.x, start.y) &&
+                       m_passability.passable(start.x, start.y, Passability::Walk) &&
+                       m_passability.walkConnectAt(start.x, start.y, Passability::Walk) == area;
+            });
+        if (!reachable) {
+            return;
+        }
+        // Remake keeps an unset point as the door tile, so setting it there unsets it.
+        house->rallyPoint = command.tile == door ? std::nullopt : std::optional{command.tile};
     }
 
     bool World::placeRecruit(EntityId<House> id) {
@@ -90,6 +118,8 @@ namespace kr::sim {
             return;
         }
         unit.joinsGroupOnExit = false;
+        const EntityId<House> barracksId = unit.equippedIn;
+        unit.equippedIn = {};
         if (!unit.group.empty() || isDeadOrDying(unit)) {
             return;
         }
@@ -121,6 +151,13 @@ namespace kr::sim {
                                            .orderFacing = true,
                                            .orderTileSet = true,
                                            .targetHouse = {}});
+        // B7: in the tick the group forms, with no stand first; a joiner follows his group instead.
+        const House* barracks = m_houses.isAlive(barracksId) ? m_houses.get(barracksId) : nullptr;
+        if (barracks != nullptr && isBarracks(*barracks) && barracks->rallyPoint &&
+            canGroupWalkTo(unit.group, *barracks->rallyPoint)) {
+            static_cast<void>(orderGroupWalk(unit.group, *barracks->rallyPoint, std::nullopt,
+                                             orderSourceOf(m_handControllers[unit.owner])));
+        }
     }
 
     EntityId<Group> World::nearestJoinableGroup(EntityId<Unit> id, const Unit& unit) const {

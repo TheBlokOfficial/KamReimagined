@@ -75,6 +75,10 @@ namespace {
                  kr::sim::EquipWarriors{.house = EntityId<kr::sim::House>{.slot = 306, .generation = 10},
                                         .unitType = 22,
                                         .count = 100}},
+            {.hand = 18,
+             .command =
+                 kr::sim::SetRallyPoint{.house = EntityId<kr::sim::House>{.slot = 307, .generation = 11},
+                                        .tile = {-3, 70000}}},
         };
     }
 
@@ -129,6 +133,9 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     const auto& equip = std::get<kr::sim::EquipWarriors>(decoded->at(21).command);
     CHECK((equip.house == EntityId<kr::sim::House>{.slot = 306, .generation = 10} && equip.unitType == 22 &&
            equip.count == 100));
+    const auto& rally = std::get<kr::sim::SetRallyPoint>(decoded->at(22).command);
+    CHECK((rally.house == EntityId<kr::sim::House>{.slot = 307, .generation = 11} &&
+           rally.tile == kr::sim::TilePos{-3, 70000}));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

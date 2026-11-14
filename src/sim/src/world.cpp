@@ -37,7 +37,8 @@ namespace kr::sim {
             std::is_same_v<T, SetRepair> || std::is_same_v<T, DemolishHouse> ||
             std::is_same_v<T, SetWareOrder> || std::is_same_v<T, SchoolEnqueue> ||
             std::is_same_v<T, SetUnitChoice> || std::is_same_v<T, SchoolRemove> ||
-            std::is_same_v<T, SchoolMove> || std::is_same_v<T, EquipWarriors>;
+            std::is_same_v<T, SchoolMove> || std::is_same_v<T, EquipWarriors> ||
+            std::is_same_v<T, SetRallyPoint>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -523,6 +524,7 @@ namespace kr::sim {
             .thought = UnitThought::None,
             .conditionPhase = static_cast<std::uint8_t>(m_tick % decayPeriod),
             .joinsGroupOnExit = false,
+            .equippedIn = {},
         };
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());

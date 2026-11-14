@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/house_dat.hpp>
+#include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 
 #include <array>
@@ -126,6 +127,9 @@ namespace kr::sim {
         // recruit leaves the list when it steps out or dies; World checks each is a living unit inside whose
         // home this is.
         std::vector<EntityId<Unit>> recruits{};
+        // Barracks (economy-g4-people.md B6): where a new group of its warriors walks on forming; unset sends
+        // nobody anywhere, as does a point on the door tile, which SetRallyPoint stores as unset.
+        std::optional<TilePos> rallyPoint{};
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -185,6 +189,15 @@ namespace kr::sim {
             }
             for (auto& recruit : self.recruits) {
                 EntityId<Unit>::visit(ar, recruit);
+            }
+            bool hasRallyPoint = self.rallyPoint.has_value();
+            TilePos rallyPoint = self.rallyPoint.value_or(TilePos{});
+            ar.value(hasRallyPoint);
+            ar.value(rallyPoint.x);
+            ar.value(rallyPoint.y);
+            ar.check(hasRallyPoint || rallyPoint == TilePos{});
+            if constexpr (Ar::kLoading) {
+                self.rallyPoint = hasRallyPoint ? std::optional{rallyPoint} : std::nullopt;
             }
         }
     };
