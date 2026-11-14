@@ -419,11 +419,11 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 16> kKindKeys{
+            static constexpr std::array<std::string_view, 17> kKindKeys{
                 "walk",   "halt",      "formation",     "attackUnit",      "attackHouse",
                 "storm",  "housePlan", "fieldPlan",     "removeHousePlan", "removeFieldPlan",
                 "repair", "demolish",  "schoolEnqueue", "schoolRemove",    "schoolMove",
-                "equip"};
+                "equip",  "rallyPoint"};
             static constexpr std::size_t kFirstHandKind = 6;
             static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
             if (!isObject(value, path) || !keys(value, path,
@@ -446,7 +446,8 @@ namespace kr::data {
                                                  "schoolEnqueue",
                                                  "schoolRemove",
                                                  "schoolMove",
-                                                 "equip"})) {
+                                                 "equip",
+                                                 "rallyPoint"})) {
                 return false;
             }
             ScenarioOrder order;
@@ -656,6 +657,19 @@ namespace kr::data {
                     if (order.to >= order.from) {
                         return fail(to, memberPath(bodyPath, "to"), "must be below from");
                     }
+                }
+                break;
+            }
+            case ScenarioOrderKind::RallyPoint: {
+                if (!isObject(body, bodyPath) || !keys(body, bodyPath, {"house", "at"}) ||
+                    !stringMember(body, "house", bodyPath, order.target) ||
+                    !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
+                             {IdKind::House})) {
+                    return false;
+                }
+                JsonValue at;
+                if (!required(body, "at", bodyPath, at) || !point(at, memberPath(bodyPath, "at"), order.at)) {
+                    return false;
                 }
                 break;
             }

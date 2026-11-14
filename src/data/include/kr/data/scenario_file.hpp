@@ -125,7 +125,8 @@ namespace kr::data {
         SchoolEnqueue,
         SchoolRemove,
         SchoolMove,
-        EquipWarriors
+        EquipWarriors,
+        RallyPoint
     };
 
     // Names in sim::PlanKind order after House.
@@ -139,6 +140,7 @@ namespace kr::data {
             hand; // the issuing hand of a hand order (checked against players in game)
         ScenarioOrderKind kind = ScenarioOrderKind::Halt;
         ScenarioPoint at; // plan orders: PlaceHousePlan: house position (as houses[].at); others: the tile
+                          // (RallyPoint too)
         std::string houseType; // PlaceHousePlan: key of houses.json
         std::uint8_t houseTypeId =
             0; // PlaceHousePlan: the parser leaves 0, the translation in `game` fills it

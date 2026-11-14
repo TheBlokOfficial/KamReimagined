@@ -1,0 +1,49 @@
+﻿{
+  "format": 1,
+  "description": "Barracks rally point (G4 slice 19, economy-g4-people.md B6): a warrior equipped after a rally point is set forms a new group on the street and walks to the rally tile; a second warrior equipped while the first group exists joins it (one group, two members) and does not walk.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "recruits": 2,
+      "wares": { "wooden_shield": 2, "leather_armor": 2, "axe": 2 }
+    }
+  ],
+  "orders": [
+    { "tick": 5, "hand": 0, "rallyPoint": { "house": "barracks", "at": [8, 10] } },
+    { "tick": 10, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } },
+    { "tick": 400, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 5, "units": "axe_fighter", "max": 0 },
+    { "at": 20, "units": "axe_fighter", "max": 0, "in": [7, 9, 9, 11] },
+    { "at": 390, "units": "axe_fighter", "min": 1, "max": 1, "in": [7, 9, 9, 11] },
+    { "at": 390, "groups": "axe_fighter", "min": 1, "max": 1 },
+    { "at": 800, "units": "axe_fighter", "min": 2, "max": 2 },
+    { "at": 800, "groups": "axe_fighter", "min": 1, "max": 1 },
+    { "at": 800, "units": "axe_fighter", "min": 2, "max": 2, "in": [3, 8, 9, 11] },
+    { "at": 800, "house": "barracks", "recruits": 0 }
+  ]
+}

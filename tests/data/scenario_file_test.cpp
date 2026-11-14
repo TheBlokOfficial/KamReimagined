@@ -756,6 +756,18 @@ TEST_CASE("scenario file: barracks vocabulary parses", "[data][scenario]") {
         R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })",
         R"({ "tick": 10, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 101 } })",
         "count");
+
+    const std::string rally = R"(
+  "orders": [
+    { "tick": 1, "hand": 0, "rallyPoint": { "house": "barracks", "at": [9, 3] } }
+  ]
+})";
+    const auto rallyOrders = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + rally);
+    INFO(rallyOrders.error.toString());
+    REQUIRE(rallyOrders.ok());
+    CHECK(rallyOrders.scenario.orders[0].kind == ScenarioOrderKind::RallyPoint);
+    CHECK(rallyOrders.scenario.orders[0].target == "barracks");
+    CHECK((rallyOrders.scenario.orders[0].at.x == 9 && rallyOrders.scenario.orders[0].at.y == 3));
 }
 
 TEST_CASE("scenario file: school house conditions parse", "[data][scenario]") {
