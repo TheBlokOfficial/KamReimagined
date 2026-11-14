@@ -36,7 +36,8 @@ namespace kr::sim {
             std::is_same_v<T, AddFieldPlan> || std::is_same_v<T, RemoveFieldPlan> ||
             std::is_same_v<T, SetRepair> || std::is_same_v<T, DemolishHouse> ||
             std::is_same_v<T, SetWareOrder> || std::is_same_v<T, SchoolEnqueue> ||
-            std::is_same_v<T, SetUnitChoice>;
+            std::is_same_v<T, SetUnitChoice> || std::is_same_v<T, SchoolRemove> ||
+            std::is_same_v<T, SchoolMove>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>

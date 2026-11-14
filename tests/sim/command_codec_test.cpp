@@ -62,6 +62,14 @@ namespace {
             {.hand = 14,
              .command = kr::sim::SetUnitChoice{.building = kr::sim::UnitChooser::Barracks,
                                                .unitType = kr::sim::UnitType{21}}},
+            {.hand = 15,
+             .command = kr::sim::SchoolRemove{.house = EntityId<kr::sim::House>{.slot = 304, .generation = 8},
+                                              .slot = 3,
+                                              .andFollowing = true}},
+            {.hand = 16,
+             .command = kr::sim::SchoolMove{.house = EntityId<kr::sim::House>{.slot = 305, .generation = 9},
+                                            .from = 5,
+                                            .to = 0}},
         };
     }
 
@@ -107,6 +115,12 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
            enqueue.count == 10 && enqueue.moveTo == 2));
     const auto& choice = std::get<kr::sim::SetUnitChoice>(decoded->at(18).command);
     CHECK((choice.building == kr::sim::UnitChooser::Barracks && choice.unitType == kr::sim::UnitType{21}));
+    const auto& remove = std::get<kr::sim::SchoolRemove>(decoded->at(19).command);
+    CHECK((remove.house == EntityId<kr::sim::House>{.slot = 304, .generation = 8} && remove.slot == 3 &&
+           remove.andFollowing));
+    const auto& move = std::get<kr::sim::SchoolMove>(decoded->at(20).command);
+    CHECK((move.house == EntityId<kr::sim::House>{.slot = 305, .generation = 9} && move.from == 5 &&
+           move.to == 0));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 
@@ -137,8 +151,15 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
     hugeCount[3] = std::byte{0xFF};
     CHECK_FALSE(kr::sim::decodeCommands(hugeCount).has_value());
 
-    // The last command is SetUnitChoice: u8 chooser, u8 unit type.
-    auto chooser = bytes;
+    // The last command is SchoolMove: u8 from, u8 to; a move must go to a lower slot.
+    auto upward = bytes;
+    upward[upward.size() - 1] = std::byte{5};
+    CHECK_FALSE(kr::sim::decodeCommands(upward).has_value());
+
+    // SetUnitChoice alone: u8 chooser, u8 unit type.
+    const std::vector<IssuedCommand> choice{
+        {.hand = 0, .command = kr::sim::SetUnitChoice{.building = kr::sim::UnitChooser::School}}};
+    auto chooser = kr::sim::encodeCommands(choice);
     chooser[chooser.size() - 2] = std::byte{2};
     CHECK_FALSE(kr::sim::decodeCommands(chooser).has_value());
 }
