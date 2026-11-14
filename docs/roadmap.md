@@ -11,20 +11,21 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)), G2 ([ADR-0018](decisions/00
 rzeźnia, garbarnia, huty, warsztaty broni i zbroi na zamówienia z panelu, kamieniołom, trzy kopalnie, rolnik
 z rosnącymi polami, winiarz, rybak oraz chlewnia i stajnia z hodowlą zwierząt. Dom, któremu skończył się surowiec,
 pokazuje napis wyczerpania w panelu. Podsumowanie ostatniej sesji jest w
-[notatce sesji 93](sessions/2026-11-14-economy-g4-impl-2.md).
+[notatce sesji 94](sessions/2026-11-14-economy-g4-impl-3.md).
 
 G4, czyli ludzie, jest zaprojektowany ([ADR-0020](decisions/0020-economy-g4.md), [notatka projektowa](design/economy-g4-people.md)):
 szkoła, głód i śmierć głodowa, karczma, myśli z bąbelkami, karmienie wojska. Zakres obejmuje też koszary i rekrutów
 (decyzja właściciela z sesji 91). Implementacja idzie według kolejki poniżej. Szkoła jest kompletna: panel pokazuje
 szkolonego, pasek postępu, pięć slotów kolejki i złoto pomniejszone o zarezerwowaną sztukę, a budynek animuje się
 w fazach szkolenia. Lewy klik na slocie usuwa jednostkę, prawy usuwa ją i wszystkie za nią, Shift i Ctrl przesuwają
-ją na miejsce 0 lub 1; Shift i Ctrl na przycisku szkolenia dodają jedną i od razu ją przesuwają. Następny jest
-plasterek 9 (bąbelki myśli), już zmapowany.
+ją na miejsce 0 lub 1; Shift i Ctrl na przycisku szkolenia dodają jedną i od razu ją przesuwają. Nad jednostkami
+widać bąbelki myśli (plasterek 9). Następny jest plasterek 10, panel jednostki.
 
-**Błędy do poprawy przed plasterkiem 9:** w panelu szkoły rząd złota nachodzi na kolejkę, a zwoje jednostek po lewej
-i prawej od wybranej powinny być wyszarzone; pasek postępu rusza dopiero po chwili, a w Remake od razu (do sprawdzenia razem
-z odstępstwem #39). **Do sprawdzenia w grze:** reszta szkoły z sesji 93 (pasek, animacja,
-kliknięcia slotów), robotnicy domów z G3
+**Do sprawdzenia w grze:** poprawiona strona szkoły (rząd złota nad kolejką, wyszarzone boczne zwoje). Pasek
+postępu stoi teraz na 0 w pierwszych 10 i ostatnich 9 tickach szkolenia, dokładnie jak w Remake (odstępstwo #39
+wycofane, bo opierało się na błędnym odczycie). Jeśli nadal wydaje się ruszać później niż w Remake, potrzebne jest
+porównanie obok siebie, bo kod i rysowanie są takie same. Do sprawdzenia są też bąbelki: `?` nad bezdomnymi, domek nad
+idącymi do domu i losowy `?` tragarzy. Dalej: animacja szkoły i kliknięcia slotów z sesji 93, robotnicy domów z G3
 przy pracy oraz to, czy wybrana jednostka przetrwa zapis i wczytanie. W `.claude/worktrees` zostało około 40 starych
 worktree'ów agentów do sprzątnięcia, jeśli chcesz.
 
@@ -38,8 +39,8 @@ worktree'ów agentów do sprzątnięcia, jeśli chcesz.
 | 6 | Słownictwo scenariuszy szkoły | game | 100 | ✓ |
 | 7 | Strona szkoły: pasek postępu, ikony kolejki, przycisk szkolenia wyłączony przy pełnej kolejce, animacja szkoły | game, ui | 200 | ✓ |
 | 8 | Strona szkoły: LMB, RMB, Shift, Ctrl na slotach | game | 80 | ✓ |
-| 9 | Bąbelki myśli: sprite'y, klatki, `shownThought` | game, sim | 150 | ▶ |
-| 10 | Panel jednostki: zaznaczanie jednej jednostki, pasek kondycji | game, ui | 250 | · |
+| 9 | Bąbelki myśli: sprite'y, klatki, `shownThought` | game, sim | 150 | ✓ |
+| 10 | Panel jednostki: zaznaczanie jednej jednostki, pasek kondycji | game, ui | 250 | ▶ |
 | 11 | Rekruci wchodzą do koszar | sim | 200 | · |
 | 12 | Towary wojenne w koszarach | sim | 120 | · |
 | 13 | Uzbrajanie w symulacji: `EquipWarriors`, wojownik wychodzi | sim | 220 | · |
