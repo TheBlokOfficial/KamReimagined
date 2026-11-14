@@ -4,6 +4,7 @@
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <numeric>
 
@@ -22,30 +23,97 @@ namespace kr::sim {
 
     }
 
+    House* World::schoolOf(std::uint8_t hand, EntityId<House> id) {
+        House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        const bool school = house != nullptr && house->owner == hand &&
+                            house->buildState == BuildState::Done &&
+                            !m_houseTypes.types[house->type].trains.empty();
+        return school ? house : nullptr;
+    }
+
     bool World::schoolEnqueue(std::uint8_t hand, const SchoolEnqueue& command) {
-        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
-        if (house == nullptr || house->owner != hand || house->buildState != BuildState::Done ||
-            command.count == 0) {
+        House* house = schoolOf(hand, command.house);
+        if (house == nullptr || command.count == 0 ||
+            !trains(m_houseTypes.types[house->type], command.unitType, m_unitDefinitions.types)) {
             return false;
         }
-        const data::HouseTypeDefinition& type = m_houseTypes.types[house->type];
-        if (type.trains.empty() || !trains(type, command.unitType, m_unitDefinitions.types)) {
-            return false;
-        }
-        // S2: the first free waiting slots; a full queue ignores the rest. moveTo waits for S5.
+        // S2: the first free waiting slots; a full queue ignores the rest.
         std::uint8_t left = command.count;
+        std::size_t added = 0;
         for (std::size_t slot = 1; slot < kSchoolQueueSlots && left > 0; ++slot) {
             if (house->schoolQueue[slot] == kNoTrainee) {
                 house->schoolQueue[slot] = command.unitType;
+                added = slot;
                 --left;
             }
         }
+        const bool idle = house->schoolQueue[0] == kNoTrainee;
         startTraining(*house);
+        // Remake's add-then-move: the added unit moves from where the start check left it. One that is
+        // already training (old position 0) stays, as SchoolMove ignores slot 0.
+        if (command.count == 1 && command.moveTo != 0 && added != 0) {
+            if (idle && house->schoolQueue[0] != kNoTrainee) {
+                --added;
+            }
+            if (added != 0) {
+                moveTrainee(*house, added, command.moveTo == 1 ? 0 : 1);
+            }
+        }
         return true;
     }
 
     void World::apply(std::uint8_t hand, const SchoolEnqueue& command) {
         static_cast<void>(schoolEnqueue(hand, command));
+    }
+
+    void World::apply(std::uint8_t hand, const SchoolRemove& command) {
+        House* house = schoolOf(hand, command.house);
+        if (house == nullptr || command.slot >= kSchoolQueueSlots ||
+            house->schoolQueue[command.slot] == kNoTrainee) {
+            return;
+        }
+        // S3: the waiting slots above the removed ones shift down. Slot 0 cancels the training at any time;
+        // the gold it held stays in input slot 0 for the next start.
+        auto& queue = house->schoolQueue;
+        std::size_t first = command.slot;
+        std::size_t removed = 1;
+        if (first == 0) {
+            queue[0] = kNoTrainee;
+            house->trainingStart = 0;
+            first = 1;
+            removed = 0;
+        }
+        if (command.andFollowing) {
+            removed = kSchoolQueueSlots - first;
+        }
+        std::shift_left(queue.begin() + first, queue.end(), static_cast<std::ptrdiff_t>(removed));
+        std::fill(queue.end() - removed, queue.end(), kNoTrainee);
+        startTraining(*house);
+    }
+
+    void World::apply(std::uint8_t hand, const SchoolMove& command) {
+        House* house = schoolOf(hand, command.house);
+        if (house != nullptr) {
+            moveTrainee(*house, command.from, command.to);
+        }
+    }
+
+    void World::moveTrainee(House& house, std::size_t from, std::size_t to) {
+        auto& queue = house.schoolQueue;
+        if (from == 0 || from >= kSchoolQueueSlots || to >= from || queue[from] == kNoTrainee) {
+            return;
+        }
+        // S5: slot 0 takes only a unit that replaces a different trainee; otherwise it goes to slot 1.
+        if (to == 0 && (queue[0] == kNoTrainee || queue[0] == queue[from])) {
+            to = 1;
+        }
+        // The entries from `to` up to `from` shift up one; with `to` 0 that puts the displaced trainee in
+        // slot 1, to restart from zero later, and the moved unit starts at once on the gold it held.
+        std::rotate(queue.begin() + to, queue.begin() + from, queue.begin() + from + 1);
+        if (to == 0) {
+            house.trainingStart = m_tick;
+        }
+        startTraining(house);
     }
 
     void World::startTraining(House& house) {

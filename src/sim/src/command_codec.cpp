@@ -1,6 +1,7 @@
 #include <kr/core/archive.hpp>
 #include <kr/core/binary_stream.hpp>
 #include <kr/sim/command_codec.hpp>
+#include <kr/sim/house.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -94,6 +95,16 @@ namespace kr::sim {
                 ar.value(command.building);
                 ar.value(command.unitType);
                 ar.check(command.building <= UnitChooser::Barracks);
+            } else if constexpr (std::is_same_v<T, SchoolRemove>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.slot);
+                ar.value(command.andFollowing);
+                ar.check(command.slot < kSchoolQueueSlots);
+            } else if constexpr (std::is_same_v<T, SchoolMove>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.from);
+                ar.value(command.to);
+                ar.check(command.from < kSchoolQueueSlots && command.to < command.from);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

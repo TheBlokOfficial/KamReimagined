@@ -120,12 +120,27 @@ namespace kr::sim {
         std::int16_t delta = 0;
     };
     // economy-g4-people.md S2: `count` units of `unitType` into the school's first free waiting slots.
-    // `moveTo` (0 none, 1 slot 0, 2 slot 1) is part of the wire format; World ignores it until S5 lands.
+    // `moveTo` (0 none, 1 slot 0, 2 slot 1) then moves the added unit as SchoolMove does, only with
+    // `count` 1.
     struct SchoolEnqueue {
         EntityId<House> house;
         std::uint8_t unitType = 0;
         std::uint8_t count = 0;
         std::uint8_t moveTo = 0;
+    };
+    // economy-g4-people.md S3: empties school queue slot `slot` (0 cancels the training), with `andFollowing`
+    // every slot after it too; the waiting slots above close the gap. An empty slot drops it.
+    struct SchoolRemove {
+        EntityId<House> house;
+        std::uint8_t slot = 0;
+        bool andFollowing = false;
+    };
+    // economy-g4-people.md S5: moves waiting slot `from` (1..5) to the lower slot `to`. Slot 0 cancels the
+    // current training and starts the moved unit, unless slot 0 is empty or holds the same type: then slot 1.
+    struct SchoolMove {
+        EntityId<House> house;
+        std::uint8_t from = 0;
+        std::uint8_t to = 0;
     };
 
     enum class UnitType : std::uint8_t; // unit.hpp
@@ -148,7 +163,7 @@ namespace kr::sim {
         std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
                      OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
-                     SetWareOrder, SchoolEnqueue, SetUnitChoice>;
+                     SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

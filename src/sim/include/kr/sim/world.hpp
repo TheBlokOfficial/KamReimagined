@@ -570,6 +570,8 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const SetWareOrder& command);
         void apply(std::uint8_t hand, const SchoolEnqueue& command);
         void apply(std::uint8_t hand, const SetUnitChoice& command);
+        void apply(std::uint8_t hand, const SchoolRemove& command);
+        void apply(std::uint8_t hand, const SchoolMove& command);
         // The plan tile index (P3, plan.cpp): one key per plan and tile, by tile, house plans before field
         // plans, then slot; m_planOnTile holds the PlanOnTile of the key at the same position.
         struct PlanKey {
@@ -598,9 +600,13 @@ namespace kr::sim {
         EntityId<Unit> createUnit(UnitType type, std::uint8_t owner, TilePos tile, Direction direction,
                                   std::int32_t condition, std::uint8_t fishCount, EntityId<Group> group,
                                   EntityId<House> inside = {});
-        // School (school.cpp, economy-g4-people.md S1-S9): the gate of SchoolEnqueue, the start check
-        // (S4) run on every change that can start a training, and the graduation in the houses phase.
+        // School (school.cpp, economy-g4-people.md S1-S9): the gate of the school commands (the hand's
+        // complete house whose type trains), SchoolEnqueue, the move of S5 shared by SchoolMove and
+        // SchoolEnqueue::moveTo, the start check (S4) run on every change that can start a training, and the
+        // graduation in the houses phase.
+        [[nodiscard]] House* schoolOf(std::uint8_t hand, EntityId<House> id);
         bool schoolEnqueue(std::uint8_t hand, const SchoolEnqueue& command);
+        void moveTrainee(House& house, std::size_t from, std::size_t to);
         void startTraining(House& house);
         void updateSchools();
         [[nodiscard]] bool schoolMatchesType(const House& house) const;
