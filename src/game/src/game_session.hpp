@@ -73,9 +73,11 @@ namespace kr::game {
         // whatever is drawn after it (the UI) must set its own. `marks` is the build cursor: GUI sprites on
         // top of the world sprites, wire quads on top of those. The road, corn and wine plans of `hand` lie
         // on the terrain, under the sprites.
+        // A selected barracks with a rally point (`selectedHouse`) shows its flag and the line to it.
         void draw(const MapRect& map, const render::TerrainCamera& camera,
                   const std::optional<render::TerrainPick>& hover, sim::EntityId<sim::Group> selectedGroup,
-                  std::span<const CursorMark> marks, std::uint8_t hand, std::span<const QueuedPlan> queued);
+                  sim::EntityId<sim::House> selectedHouse, std::span<const CursorMark> marks,
+                  std::uint8_t hand, std::span<const QueuedPlan> queued);
 
         // The unit nearest to the viewer at `point` in the last drawn frame (dying units and animals
         // skipped), or the empty id: the hit-test of the player's clicks.
@@ -95,6 +97,9 @@ namespace kr::game {
         void observeExpectations();
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
+        void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
+        void drawRallyLine(const render::TerrainCamera& camera, render::Viewport view,
+                           sim::EntityId<sim::House> selectedHouse);
         // Tablets with the house icon on the house plans of `hand` in view, sorted with the objects.
         void addPlanTablets(const sim::TerrainView& terrain, const render::TileRect& visible,
                             std::uint8_t hand);
@@ -102,7 +107,8 @@ namespace kr::game {
         void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand,
                               std::span<const QueuedPlan> queued);
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
-                              sim::EntityId<sim::Group> selectedGroup, std::span<const CursorMark> marks,
+                              sim::EntityId<sim::Group> selectedGroup,
+                              sim::EntityId<sim::House> selectedHouse, std::span<const CursorMark> marks,
                               std::uint8_t hand);
 
         bool m_smoothUnits;

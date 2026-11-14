@@ -166,6 +166,7 @@ namespace kr::render {
             GLint viewport = -1;
             GLint colour = -1;
             GLint lineWidth = -1;
+            GLint line = -1;
         };
         GlProgram highlightProgram;
         HighlightLocations highlight;
@@ -331,7 +332,8 @@ namespace kr::render {
                            glGetUniformLocation(highlightProgram, "uTexelScale"),
                            glGetUniformLocation(highlightProgram, "uViewportSize"),
                            glGetUniformLocation(highlightProgram, "uColour"),
-                           glGetUniformLocation(highlightProgram, "uLineWidth")};
+                           glGetUniformLocation(highlightProgram, "uLineWidth"),
+                           glGetUniformLocation(highlightProgram, "uLine")};
         const GLuint program = impl->program.get();
         impl->mapSizeLocation = glGetUniformLocation(program, "uMapSize");
         impl->firstTileLocation = glGetUniformLocation(program, "uFirstTile");
@@ -521,6 +523,31 @@ namespace kr::render {
             glDrawArrays(GL_TRIANGLES, 0, 24);
         }
         glDisable(GL_BLEND);
+        glBindVertexArray(0);
+        glUseProgram(0);
+    }
+
+    void TerrainRenderer::drawDashedLine(const TerrainCamera& camera, Viewport viewport,
+                                         std::array<float, 2> from, std::array<float, 2> to,
+                                         const std::array<float, 4>& colour) const {
+        const Impl& impl = *m_impl;
+        if (!(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 || viewport.height <= 0) {
+            return;
+        }
+        const ScreenPoint origin = terrainOrigin(camera, viewport);
+        const GLuint program = impl.highlightProgram.get();
+        const Impl::HighlightLocations& at = impl.highlight;
+        glProgramUniform2f(program, at.origin, origin.x, origin.y);
+        glProgramUniform1f(program, at.texelScale, camera.texelScale());
+        glProgramUniform2f(program, at.viewport, static_cast<float>(viewport.width),
+                           static_cast<float>(viewport.height));
+        glProgramUniform1i(program, at.part, 3);
+        glProgramUniform4f(program, at.line, from[0], from[1], to[0], to[1]);
+        glProgramUniform4f(program, at.colour, colour[0], colour[1], colour[2], colour[3]);
+
+        glUseProgram(program);
+        glBindVertexArray(impl.emptyVao.get());
+        glDrawArrays(GL_LINES, 0, 2);
         glBindVertexArray(0);
         glUseProgram(0);
     }

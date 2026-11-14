@@ -582,6 +582,13 @@ namespace kr::game {
         }
     }
 
+    bool GameInput::selectedOwnBarracks(const sim::World& world) const noexcept {
+        const sim::House* house = world.houses().get(m_house);
+        return house != nullptr && house->owner == m_options.localHand &&
+               house->buildState == sim::BuildState::Done &&
+               world.houseTypes().types[house->type].accepts == data::HouseAccepts::Arms;
+    }
+
     void GameInput::updateMarch(const platform::Input& input, const MapRect& map, bool mouseCaptured,
                                 GameSession& session) {
         std::optional<MarchPress> press;
@@ -591,9 +598,19 @@ namespace kr::game {
             point ? std::optional(render::screenToPickPoint(m_camera.terrainCamera(), map.size, *point))
                   : std::nullopt;
         if (at && !mouseCaptured && input.wasPressed(platform::MouseButton::Right)) {
-            press = MarchPress{marchTargetTile(m_hover, *at, terrain.width, terrain.height), m_hover,
-                               session.unitAt(*at)};
-            m_rightDownInMap = true;
+            const sim::TilePos tile = marchTargetTile(m_hover, *at, terrain.width, terrain.height);
+            // The selected house is what the player sees selected (a click selects exactly one thing), so a
+            // selected own barracks takes the press: it sets the rally point and never orders a group.
+            if (selectedOwnBarracks(session.world())) {
+                if (session.world().canSetRallyPoint(m_house, tile)) {
+                    session.enqueue(m_options.localHand, sim::SetRallyPoint{m_house, tile});
+                } else {
+                    // M13 sound hook: cantPlace.
+                }
+            } else {
+                press = MarchPress{tile, m_hover, session.unitAt(*at)};
+                m_rightDownInMap = true;
+            }
         }
         if (const auto order =
                 m_march.update(input, session.world(), m_options.localHand, m_selection, press)) {
