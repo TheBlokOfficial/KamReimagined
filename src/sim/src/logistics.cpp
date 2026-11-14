@@ -19,16 +19,11 @@ namespace kr::sim {
     using detail::kNoiseRange;
     using detail::kStoreExtra;
     using detail::kTile;
-    using detail::kWareInExtra;
     using detail::Pair;
 
     void World::updateLogistics() {
         const auto doorOf = [this](const House& house) {
             return TilePos{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
-        };
-        const auto wareInOf = [this](const House& house, std::uint8_t ware) -> std::int32_t {
-            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, house, ware);
-            return slot < data::kHouseWareSlots ? house.wareIn[slot] : 0;
         };
         const auto walkArea = [this](TilePos tile) {
             return m_terrain.containsTile(tile.x, tile.y)
@@ -94,6 +89,7 @@ namespace kr::sim {
             if (carriers.empty()) {
                 continue;
             }
+            const bool armsBarred = ownsBarracks(owner); // no arms ware to a store then
             const auto reaches = [&carriers](const Pair& pair) {
                 return std::ranges::any_of(
                     carriers, [&](const FreeCarrier& c) { return !c.taken && c.area == pair.area; });
@@ -119,7 +115,9 @@ namespace kr::sim {
                         const bool storeTarget = isStore(m_houseTypes, target);
                         const std::uint16_t demand = openDemand(targetId, ware);
                         if (target.owner != owner || targetId == sourceId || demand == 0 ||
-                            (storeSource && storeTarget) || !roadConnected(from, to)) {
+                            (storeSource && storeTarget) ||
+                            (storeTarget && armsBarred && isArmsWare(m_wares, ware)) ||
+                            !roadConnected(from, to)) {
                             return;
                         }
                         const Pair pair{.source = sourceId,
@@ -133,7 +131,7 @@ namespace kr::sim {
                             return;
                         }
                         std::int32_t taken = 0;
-                        if (storeTarget) {
+                        if (isStockTarget(m_houseTypes, target)) {
                             taken = remaining;
                         } else {
                             std::int32_t untaken = demand;
@@ -153,15 +151,10 @@ namespace kr::sim {
                                                .salt = static_cast<std::uint16_t>(LogisticsSalt::Pass),
                                                .subject = (sourceId.slot << 16) | targetId.slot,
                                                .nonce = m_tick};
-                        std::int32_t extra = core::RandomStream(key).below(kNoiseRange) * kTile;
-                        if (storeSource || storeTarget) {
-                            extra += kStoreExtra;
-                        }
-                        if (!storeTarget) {
-                            extra += kWareInExtra * wareInOf(target, ware);
-                        }
                         pairs.push_back(pair);
-                        pairs.back().extra = extra;
+                        pairs.back().extra = core::RandomStream(key).below(kNoiseRange) * kTile +
+                                             detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares,
+                                                               storeSource, target, ware);
                         takenCounts.push_back(static_cast<std::uint16_t>(taken));
                     });
                     // G2 L1, L4: each builder demands one piece, High4, from any offer with a walk route

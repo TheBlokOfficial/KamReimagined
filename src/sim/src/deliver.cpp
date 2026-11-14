@@ -220,7 +220,7 @@ namespace kr::sim {
             // recomputes the demand (L5) with it counted, so every counter changes exactly once (L21).
             House& target = *m_houses.get(delivery.target);
             const bool site = target.buildState != BuildState::Done;
-            if (isStore(m_houseTypes, target)) {
+            if (isStockTarget(m_houseTypes, target)) {
                 target.stock[delivery.ware] = plusOne(target.stock[delivery.ware]);
             } else if (const std::size_t slot =
                            inputSlot(m_houseEconomy, m_buildWares, target, delivery.ware);

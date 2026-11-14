@@ -330,7 +330,7 @@ namespace kr::game {
                 if (type == nullptr) {
                     continue; // the parser checked the id; an unknown type was reported with the houses
                 }
-                const bool store = type->accepts == data::HouseAccepts::Any;
+                const bool store = type->accepts != data::HouseAccepts::None; // its stock, any ware
                 const std::size_t typeIndex = static_cast<std::size_t>(type - sim.houseTypes.types.data());
                 const data::HouseEconomy* economy =
                     typeIndex < sim.houseEconomy.size() ? &sim.houseEconomy[typeIndex] : nullptr;

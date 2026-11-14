@@ -1,11 +1,14 @@
 #pragma once
 
+#include "ware_slot.hpp"
+
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <tuple>
 #include <vector>
 
@@ -26,6 +29,26 @@ namespace kr::sim::detail {
     inline constexpr std::int32_t kWareInExtra = 2000;  // +20 per piece already in the target
     inline constexpr std::int32_t kNoiseRange = 10;     // Rnd(10)
     inline constexpr std::int32_t kTile = 100;
+    inline constexpr std::int32_t kBarracksFullExtra = 1000000; // +10000 from a store into a full barracks
+    inline constexpr std::uint16_t kBarracksFull = 50; // pieces of the ware a barracks may hold first
+
+    // L12 without its noise, for a pair out of a house (`storeSource` when it is a store) into `target`: a
+    // store at either end +1000 and each piece already in a house target +20. A barracks target is a warfare
+    // demand, which takes neither, but +10000 from a store once it holds more than 50 of the ware.
+    [[nodiscard]] inline std::int32_t pairExtra(const data::HouseTypeTable& types,
+                                                std::span<const data::HouseEconomy> economy,
+                                                const BuildWares& build, bool storeSource,
+                                                const House& target, std::uint8_t ware) noexcept {
+        if (isBarracks(types, target)) {
+            return storeSource && target.stock[ware] > kBarracksFull ? kBarracksFullExtra : 0;
+        }
+        if (isStore(types, target)) {
+            return kStoreExtra;
+        }
+        const std::size_t slot = inputSlot(economy, build, target, ware);
+        return (storeSource ? kStoreExtra : 0) +
+               (slot < data::kHouseWareSlots ? kWareInExtra * target.wareIn[slot] : 0);
+    }
 
     struct FreeCarrier {
         EntityId<Unit> id;

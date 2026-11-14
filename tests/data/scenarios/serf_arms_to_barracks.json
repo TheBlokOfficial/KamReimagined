@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "Warfare goes to the barracks (G4 slice 12): an axe in a weapon workshop's output and two in a store all end in the hand's complete barracks, whose demand for arms is unlimited; with the barracks standing the store takes none back. Ticks are ours, deadlines generous; it exists mainly for the delivery rule and the replay and save/load checks.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "axe": 2 } },
+    { "id": "workshop", "type": "weapon_workshop", "owner": 0, "at": [10, 10], "wares": { "axe": 1 } },
+    { "id": "barracks", "type": "barracks", "owner": 0, "at": [16, 10] }
+  ],
+  "units": [
+    { "id": "serf1", "type": "serf", "owner": 0, "at": [6, 11] },
+    { "id": "serf2", "type": "serf", "owner": 0, "at": [12, 11] }
+  ],
+  "expect": [
+    { "by": 1500, "house": "barracks", "outputMin": { "axe": 3 } },
+    { "by": 1500, "house": "store", "outputMax": { "axe": 0 } },
+    { "by": 1500, "house": "workshop", "outputMax": { "axe": 0 } }
+  ]
+}
