@@ -577,9 +577,15 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const EquipWarriors& command);
         // B4: a recruit on the list and one of every cost ware of `unitType` in stock.
         [[nodiscard]] bool canEquip(const House& house, std::uint8_t unitType) const noexcept;
-        // B6: a unit flagged joinsGroupOnExit, now on the street, becomes a one-man group facing S whose
-        // order tile is his tile; with the group pool full he stays group-less. Clears the flag.
+        // B6: a unit flagged joinsGroupOnExit, now on the street, joins the nearest group of his hand and
+        // group type within radius 5 (nearestJoinableGroup); else he becomes a one-man group facing S whose
+        // order tile is his tile, or with the group pool full stays group-less. Clears the flag.
         void joinGroupOnExit(EntityId<Unit> id, Unit& unit);
+        // B6: the group of the nearest grouped warrior (squared tile distance <= 25, ties to the lower group
+        // id by slot then generation) of the joiner's hand and group type, outside houses; empty if none.
+        [[nodiscard]] EntityId<Group> nearestJoinableGroup(EntityId<Unit> id, const Unit& unit) const;
+        // B6: appends the unit, re-squares an unmanual formation and repeats the order to bring him in.
+        void addGroupMember(EntityId<Group> groupId, EntityId<Unit> id, Unit& unit);
         // The plan tile index (P3, plan.cpp): one key per plan and tile, by tile, house plans before field
         // plans, then slot; m_planOnTile holds the PlanOnTile of the key at the same position.
         struct PlanKey {

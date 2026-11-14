@@ -1,8 +1,13 @@
+#include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 // The barracks equips its recruits as warriors (economy-g4-people.md B4-B6): the recruit goes without a
@@ -14,6 +19,8 @@ namespace kr::sim {
 
         // B5: the most warriors one command equips.
         constexpr std::uint8_t kMaxEquipCount = 100;
+        // B6: how far, in tiles, a warrior on the street looks for a group of his kind to join.
+        constexpr std::int32_t kJoinRadius = 5;
 
     }
 
@@ -65,7 +72,14 @@ namespace kr::sim {
             return;
         }
         unit.joinsGroupOnExit = false;
-        if (!unit.group.empty() || isDeadOrDying(unit) || m_groups.capacityLeft() == 0) {
+        if (!unit.group.empty() || isDeadOrDying(unit)) {
+            return;
+        }
+        if (const EntityId<Group> nearest = nearestJoinableGroup(id, unit); !nearest.empty()) {
+            addGroupMember(nearest, id, unit);
+            return;
+        }
+        if (m_groups.capacityLeft() == 0) {
             return;
         }
         unit.group = m_groups.create(Group{.owner = unit.owner,
@@ -89,6 +103,74 @@ namespace kr::sim {
                                            .orderFacing = true,
                                            .orderTileSet = true,
                                            .targetHouse = {}});
+    }
+
+    EntityId<Group> World::nearestJoinableGroup(EntityId<Unit> id, const Unit& unit) const {
+        const auto& types = m_unitDefinitions.types.types;
+        const std::optional<data::UnitGroupType> groupType =
+            types[static_cast<std::size_t>(unit.type)].groupType;
+        if (!groupType) {
+            return {};
+        }
+        const TilePos from = unit.tile;
+        const std::int32_t x0 = std::max(from.x - kJoinRadius, 0);
+        const std::int32_t x1 = std::min(from.x + kJoinRadius, m_passability.width() - 1);
+        const std::int32_t y0 = std::max(from.y - kJoinRadius, 0);
+        const std::int32_t y1 = std::min(from.y + kJoinRadius, m_passability.height() - 1);
+        EntityId<Group> best;
+        std::int32_t bestDistance = kJoinRadius * kJoinRadius + 1;
+        // A unit stepping between two tiles is seen on each; the strict (distance, slot, generation) order
+        // keeps the pick independent of the scan order.
+        for (std::int32_t y = y0; y <= y1; ++y) {
+            for (std::int32_t x = x0; x <= x1; ++x) {
+                const EntityId<Unit> otherId = unitAt({x, y});
+                const Unit* other = otherId.empty() || otherId == id ? nullptr : m_units.get(otherId);
+                if (other == nullptr || other->owner != unit.owner || other->group.empty() ||
+                    other->insideHouse || isDeadOrDying(*other) ||
+                    types[static_cast<std::size_t>(other->type)].groupType != groupType) {
+                    continue;
+                }
+                const Group* group = m_groups.isAlive(other->group) ? m_groups.get(other->group) : nullptr;
+                if (group == nullptr || group->members.size() >= Group::kMaxMembers) {
+                    continue;
+                }
+                const std::int32_t dx = x - from.x;
+                const std::int32_t dy = y - from.y;
+                const std::int32_t distance = dx * dx + dy * dy;
+                const EntityId<Group> candidate = other->group;
+                if (distance < bestDistance ||
+                    (distance == bestDistance &&
+                     (candidate.slot < best.slot ||
+                      (candidate.slot == best.slot && candidate.generation < best.generation)))) {
+                    best = candidate;
+                    bestDistance = distance;
+                }
+            }
+        }
+        return best;
+    }
+
+    void World::addGroupMember(EntityId<Group> groupId, EntityId<Unit> id, Unit& unit) {
+        Group& group = *m_groups.get(groupId);
+        group.members.push_back(id);
+        unit.group = groupId;
+        if (!group.manualFormation) {
+            const std::size_t count = group.members.size();
+            std::size_t perRow = 1;
+            while (perRow * perRow < count) {
+                ++perRow;
+            }
+            const std::size_t limit = std::min<std::size_t>({count, std::numeric_limits<std::uint8_t>::max(),
+                                                             static_cast<std::size_t>(kMaxGroupParameter)});
+            group.unitsPerRow = static_cast<std::uint8_t>(std::clamp<std::size_t>(perRow, 1, limit));
+        }
+        groupMembersChanged(group);
+        orderRepeat(group, false);
+        // A repeat that gives no orders (a storm, a target gone) still sends the newcomer to his slot.
+        if (!std::holds_alternative<MemberOrderTask>(unit.task)) {
+            const auto slot = std::ranges::find(group.members, id);
+            orderMember(group, static_cast<std::size_t>(slot - group.members.begin()), false, false);
+        }
     }
 
 }
