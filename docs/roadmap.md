@@ -11,7 +11,7 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)), G2 ([ADR-0018](decisions/00
 rzeźnia, garbarnia, huty, warsztaty broni i zbroi na zamówienia z panelu, kamieniołom, trzy kopalnie, rolnik
 z rosnącymi polami, winiarz, rybak oraz chlewnia i stajnia z hodowlą zwierząt. Dom, któremu skończył się surowiec,
 pokazuje napis wyczerpania w panelu. Podsumowanie ostatniej sesji jest w
-[notatce sesji 97](sessions/2026-11-14-economy-g4-impl-6.md).
+[notatce sesji 98](sessions/2026-11-14-economy-g4-impl-7.md).
 
 G4, czyli ludzie, jest zaprojektowany ([ADR-0020](decisions/0020-economy-g4.md), [notatka projektowa](design/economy-g4-people.md)):
 szkoła, głód i śmierć głodowa, karczma, myśli z bąbelkami, karmienie wojska. Zakres obejmuje też koszary i rekrutów
@@ -25,11 +25,11 @@ wchodzą do koszar, broń i zbroje trafiają do koszar zamiast do magazynu, stro
 rekrutów i wybór wojownika, a przycisk uzbrojenia wypuszcza wojownika, który dołącza do najbliższego oddziału tego
 samego rodzaju w promieniu 5 albo tworzy własny. Punkt zbiórki działa (plasterki 17–19): prawy klik z zaznaczonymi
 koszarami stawia flagę z przerywaną linią od wejścia, a nowy wojownik, który tworzy własny oddział, idzie do flagi.
-Następny jest plasterek 20, karczma. Przed nim do wyjaśnienia jest pasek postępu szkoły: w Remake rusza od razu,
-u nas po około sekundzie. Formuła jest taka sama jak w Remake, więc podejrzany jest moment, w którym jednostka
-pojawia się w slocie szkolenia.
+Pasek postępu szkoły liczy teraz całe szkolenie od zakolejkowania i rusza od razu (odstępstwo #40). Plasterek 20,
+karczma, jest w połowie: rdzeń (dane, stan miejsc, `EatTask`, logika w `inn.cpp`) leży na gałęzi
+`feat/sim-inn-eat` (`d281c02`, niezbudowany), brakuje podpięcia, testów i merge'a.
 
-**Do sprawdzenia w grze:** punkt zbiórki (prawy klik z zaznaczonymi koszarami, flaga i linia, nowy wojownik idzie do
+**Do sprawdzenia w grze:** pasek szkoły rusza od razu po zakolejkowaniu i dochodzi do pełna, punkt zbiórki (prawy klik z zaznaczonymi koszarami, flaga i linia, nowy wojownik idzie do
 flagi), poprawione bąbelki myśli (już nie skaczą i wiszą niżej) i brak białej ramki przy przytrzymaniu slotów szkoły,
 spichlerza i koszar. Dalej koszary (rekruci wchodzą, broń dociera, strona koszar, uzbrojenie, dołączanie nowego
 wojownika do oddziału obok). Dalej panel jednostki (klik na tragarza, robotnika albo rekruta: pasek pokazuje kondycję
