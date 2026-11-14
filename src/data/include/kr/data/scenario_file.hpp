@@ -85,6 +85,8 @@ namespace kr::data {
         // Swine farm and stables only (the translation in `game` rejects it elsewhere): the initial slot
         // ages.
         std::optional<ScenarioBeastAges> beastAges;
+        // Barracks only (the translation in `game` rejects it elsewhere): recruits placed inside, 1..255.
+        std::optional<std::uint8_t> recruits;
     };
 
     struct ScenarioUnit : ScenarioPlacement {
@@ -122,7 +124,8 @@ namespace kr::data {
         Demolish,
         SchoolEnqueue,
         SchoolRemove,
-        SchoolMove
+        SchoolMove,
+        EquipWarriors
     };
 
     // Names in sim::PlanKind order after House.
@@ -147,9 +150,9 @@ namespace kr::data {
         std::int16_t rows = 0;                             // Formation: change of units per row
         std::string target; // AttackUnit: id of a unit or group; AttackHouse, Repair, Demolish and the school
                             // orders: id of a house
-        std::string unitType;        // SchoolEnqueue: key of units.json
-        std::uint8_t unitTypeId = 0; // SchoolEnqueue: the parser leaves 0, `game` fills it
-        std::uint8_t count = 1;      // SchoolEnqueue: 1..6
+        std::string unitType;        // SchoolEnqueue, EquipWarriors: key of units.json
+        std::uint8_t unitTypeId = 0; // SchoolEnqueue, EquipWarriors: the parser leaves 0, `game` fills it
+        std::uint8_t count = 1;      // SchoolEnqueue: 1..6; EquipWarriors: 1..100
         std::optional<std::uint8_t>
             moveTo;             // SchoolEnqueue: the slot (0 or 1) the unit then moves to; needs count 1
         std::uint8_t slot = 0;  // SchoolRemove: 0..5
@@ -243,7 +246,8 @@ namespace kr::data {
         std::vector<std::uint8_t> schoolQueueIds; // filled at load from `schoolQueue`
         // School: the unit type in slot 0 ("none": the slot is empty, stored as an empty key).
         std::optional<std::string> training;
-        std::uint8_t trainingId = 0xFF; // filled at load; 0xFF (sim::kNoTrainee) for none
+        std::uint8_t trainingId = 0xFF;        // filled at load; 0xFF (sim::kNoTrainee) for none
+        std::optional<std::uint16_t> recruits; // barracks: the recruits inside (House::recruits.size())
     };
 
     // Counts over the tiles of `rect`. A tree is a tile holding a growing or full tree, a sapling included

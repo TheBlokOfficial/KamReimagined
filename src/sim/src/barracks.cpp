@@ -60,6 +60,24 @@ namespace kr::sim {
         }
     }
 
+    bool World::placeRecruit(EntityId<House> id) {
+        House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        if (house == nullptr || house->buildState != BuildState::Done || !isBarracks(*house) ||
+            house->type >= m_houseEconomy.size() || !m_houseEconomy[house->type].resident) {
+            return false;
+        }
+        const EntityId<Unit> recruit =
+            spawnInHouse(static_cast<UnitType>(*m_houseEconomy[house->type].resident), house->owner, id, 0);
+        if (recruit.empty()) {
+            return false;
+        }
+        Unit& placed = *m_units.get(recruit);
+        placed.condition = startCondition(recruit);
+        placed.home = id;
+        house->recruits.push_back(recruit);
+        return true;
+    }
+
     void World::joinGroupOnExit(EntityId<Unit> id, Unit& unit) {
         if (!unit.joinsGroupOnExit) {
             return;

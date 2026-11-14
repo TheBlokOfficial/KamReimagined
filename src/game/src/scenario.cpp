@@ -380,15 +380,17 @@ namespace kr::game {
             for (std::size_t i = 0; i < file.houses.size(); ++i) {
                 const data::HouseTypeDefinition* type = findHouse(sim, file.houses[i].type);
                 const bool store = type != nullptr && type->accepts == data::HouseAccepts::Any;
+                const bool barracks = type != nullptr && type->accepts == data::HouseAccepts::Arms;
                 for (const data::ScenarioWareCount& ware : file.houses[i].wares) {
                     const auto id = sim.wares.idOfKey(ware.ware);
                     if (!id) {
                         return fail(source, indexed("houses", i, "wares") + "." + ware.ware,
                                     "unknown ware '" + ware.ware + "'");
                     }
-                    const bool added = store ? world.addStoreWares(houses[i], *id, ware.count)
-                                             : world.addInputWares(houses[i], *id, ware.count) ||
-                                                   world.addOutputWares(houses[i], *id, ware.count);
+                    const bool added = store || barracks
+                                           ? world.addStoreWares(houses[i], *id, ware.count)
+                                           : world.addInputWares(houses[i], *id, ware.count) ||
+                                                 world.addOutputWares(houses[i], *id, ware.count);
                     if (!added) {
                         return fail(source, indexed("houses", i, "wares") + "." + ware.ware,
                                     "house does not accept " + ware.ware);
@@ -397,6 +399,14 @@ namespace kr::game {
                 // The parser keeps ages at 0..3, so a refusal means a house that breeds no beasts.
                 if (file.houses[i].beastAges && !world.setBeastAges(houses[i], *file.houses[i].beastAges)) {
                     return fail(source, indexed("houses", i, "beastAges"), "house breeds no beasts");
+                }
+                if (file.houses[i].recruits) {
+                    for (std::uint8_t n = 0; n < *file.houses[i].recruits; ++n) {
+                        if (!world.placeRecruit(houses[i])) {
+                            return fail(source, indexed("houses", i, "recruits"),
+                                        "house is not a finished barracks, or the unit pool is full");
+                        }
+                    }
                 }
             }
             return std::nullopt;
@@ -514,10 +524,15 @@ namespace kr::game {
                     }
                     order.houseTypeId = type->id;
                 }
-                if (order.kind == data::ScenarioOrderKind::SchoolEnqueue) {
+                if (order.kind == data::ScenarioOrderKind::SchoolEnqueue ||
+                    order.kind == data::ScenarioOrderKind::EquipWarriors) {
                     const data::UnitTypeDefinition* type = findUnit(sim, order.unitType);
                     if (type == nullptr) {
-                        return fail(source, indexed("orders", i, "schoolEnqueue.type"),
+                        return fail(source,
+                                    indexed("orders", i,
+                                            order.kind == data::ScenarioOrderKind::EquipWarriors
+                                                ? "equip.type"
+                                                : "schoolEnqueue.type"),
                                     "unknown unit type '" + order.unitType + "'");
                     }
                     order.unitTypeId = static_cast<std::uint8_t>(type->id);
@@ -733,6 +748,13 @@ namespace kr::game {
                 // The wire value: 0 none, 1 slot 0, 2 slot 1.
                 const auto moveTo = static_cast<std::uint8_t>(order.moveTo ? *order.moveTo + 1 : 0);
                 return sim::SchoolEnqueue{*house, order.unitTypeId, order.count, moveTo};
+            }
+            case data::ScenarioOrderKind::EquipWarriors: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::EquipWarriors{*house, order.unitTypeId, order.count};
             }
             default:
                 break;

@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "Scenario vocabulary for the barracks (G4 slice 15, economy-g4-people.md B4-B6): a barracks with two recruits inside and the stock for one axe fighter equips one. The first recruit and one of each cost ware are spent and the warrior steps out as a group on the street; the second recruit stays.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "recruits": 2,
+      "wares": { "wooden_shield": 1, "leather_armor": 1, "axe": 1 }
+    }
+  ],
+  "orders": [
+    { "tick": 5, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 1, "house": "barracks", "recruits": 2 },
+    { "at": 1, "units": "axe_fighter", "max": 0 },
+    { "at": 100, "house": "barracks", "recruits": 1, "outputMax": { "wooden_shield": 0, "leather_armor": 0, "axe": 0 } },
+    { "at": 100, "units": "recruit", "min": 1, "max": 1 },
+    { "at": 100, "units": "axe_fighter", "min": 1, "max": 1 },
+    { "at": 100, "groups": "axe_fighter", "min": 1, "max": 1 }
+  ]
+}
