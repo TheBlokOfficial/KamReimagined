@@ -26,7 +26,8 @@ namespace kr::data {
     //    "nonUnitDatRecords": [28, 29, 38, 39, 40],
     //    "render": {"stillFrames": [8 x frame], "flagOffsets": {"melee": {"x": [8], "y": [8]}, ...},
     //               "fishStages": [{"minFishCount": 9, "action": "work1"}, ...],
-    //               "slide": {"straight": [0, 0, 1, ...], "diagonal": [0, 0, 1, ...]}},
+    //               "slide": {"straight": [0, 0, 1, ...], "diagonal": [0, 0, 1, ...]},
+    //               "thoughts": {"frames": 8, "first": {"quest": 6298, "home": 6258, ...}}},
     //    "rules": {"maxCondition": 2700, "defaultFishCount": 10, "fishType": "fish", "hungryBelow": 360,
     //    ...}}
     // `id` is the unit type saved in game state (sim::UnitType), so it never changes once given: ids are
@@ -36,7 +37,9 @@ namespace kr::data {
     // `scriptGroupId` (SET_GROUP, 0..37) are two separate numberings, both optional. `groupType` is required
     // for warriors and not allowed for others. `statPatches` (optional) apply only when unit.dat holds
     // `from`. Arrays per direction are in UnitDirection order N..NW. `rules.fishType` (optional) is the key
-    // of an animal type. A `slide` row is not empty and holds 0..40 pixels per entry. A warrior's `equip`
+    // of an animal type. A `slide` row is not empty and holds 0..40 pixels per entry. `thoughts.first` gives
+    // the first unit sprite slot (0-based, as unit.dat steps) of each of the seven thoughts, all required;
+    // `frames` (2..255) is the length of every range, and ranges do not overlap. A warrior's `equip`
     // (optional, not empty) lists the ware keys (wares.json) the barracks spends on him, one of each. The
     // condition rules are all required: `hungryBelow`, `deathThoughtAtMost`, `innServesBelow`, `feedBelow`,
     // `trainedCondition` (0..maxCondition), `decayTicks` (1..255), `startPermille` and `startSpreadPermille`
@@ -98,11 +101,22 @@ namespace kr::data {
         [[nodiscard]] std::int32_t pixels(bool isDiagonal, std::int32_t index) const noexcept;
     };
 
+    // Thoughts that have a bubble, in sim::UnitThought order from Quest (that enum's None has none).
+    inline constexpr std::size_t kUnitThoughtCount = 7;
+
+    // KaM Remake's THOUGHT_BOUNDS: each bubble is `frames` unit sprites from its first slot
+    // (economy-g4-people.md T4).
+    struct ThoughtSprites {
+        std::uint8_t frames = 0;
+        std::array<std::int16_t, kUnitThoughtCount> first{}; // quest, home, build, stone, wood, eat, death
+    };
+
     struct UnitRenderData {
         std::array<std::uint8_t, kUnitDirectionCount> stillFrames{}; // walk loop step of a standing unit
         std::array<std::array<UnitFlagOffset, kUnitDirectionCount>, kUnitGroupTypeCount> flagOffsets{};
         std::vector<FishStage> fishStages; // minFishCount strictly descending, the last one is 1
         SlideTable slide;
+        ThoughtSprites thoughts;
 
         [[nodiscard]] const UnitFlagOffset& flagOffset(UnitGroupType group,
                                                        UnitDirection direction) const noexcept {

@@ -28,6 +28,10 @@ namespace kr::game {
         constexpr std::int32_t kFlagShift5 = kTileFifths / 100;
         constexpr std::int32_t kFlagLeft = kTile / 2;
         constexpr std::int32_t kFlagUp = kTile * 9 / 4;
+        // A thought bubble's bottom stands 1.5 tiles over the feet and sorts 0.02 tile after its unit, past
+        // the flag's shift (economy-g4-people.md T6).
+        constexpr std::int32_t kThoughtUp = kTile * 3 / 2;
+        constexpr std::int32_t kThoughtShift5 = kTileFifths / 50;
         // Terrain lift of one height step in sprite pixels, kLiftNum / kLiftDen (as map_object_layer.cpp).
         constexpr std::int64_t kLiftNum = std::int64_t{render::kLiftTexelsPerHeightNum} * kTile;
         constexpr std::int64_t kLiftDen = std::int64_t{render::kLiftTexelsPerHeightDen} * render::kTileTexels;
@@ -164,6 +168,29 @@ namespace kr::game {
             context.out.spriteUnits.push_back(unit);
         }
 
+        // All bubbles run on the world tick, in phase. Each range plays backwards from its last sprite and
+        // never reaches its first (economy-g4-people.md T5).
+        void addThought(const Context& context, const sim::Unit& unit, const Pose& pose,
+                        std::int32_t sortKey) {
+            const data::UnitTypeTable& types = context.world.unitDefinitions().types;
+            const data::ThoughtSprites& sprites = types.render.thoughts;
+            const sim::UnitThought thought = sim::shownThought(unit, types.rules);
+            if (thought == sim::UnitThought::None || sprites.frames < 2) {
+                return;
+            }
+            static_assert(static_cast<std::size_t>(sim::UnitThought::Death) == data::kUnitThoughtCount);
+            const std::uint32_t frame = context.world.tickCount() % (sprites.frames - 1U) + 1U;
+            const auto step = static_cast<std::int16_t>(sprites.first[static_cast<std::size_t>(thought) - 1] +
+                                                        static_cast<std::int32_t>(sprites.frames - frame));
+            const render::SpriteGeometry* sprite = geometryOf(context.archive.sprites, step);
+            if (sprite == nullptr) {
+                return;
+            }
+            const std::int32_t bottom = liftedPixelY(context.view, pose.footX5, pose.footY5) - kThoughtUp;
+            push(context, roundFifths(pose.footX5) + sprite->pivotX, bottom - sprite->height, step, kNoTeam,
+                 sortKey + kThoughtShift5, {});
+        }
+
         void addUnit(const Context& context, sim::EntityId<sim::Unit> id, const sim::Unit& unit) {
             const std::optional<Placement> place = placementOf(context, id, unit);
             if (!place) {
@@ -181,6 +208,7 @@ namespace kr::game {
             const std::int32_t x = roundFifths(pose.footX5);
             const std::int32_t y = liftedPixelY(context.view, pose.footX5, pose.footY5);
             push(context, x + sprite->pivotX, y + sprite->pivotY, step, team, place->sortKey, id);
+            addThought(context, unit, pose, place->sortKey);
 
             // The hand layer: the body's step and direction, drawn just over the body (economy-woodcutter-
             // render.md Q3).

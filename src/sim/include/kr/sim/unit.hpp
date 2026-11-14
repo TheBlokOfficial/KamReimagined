@@ -698,6 +698,11 @@ namespace kr::sim {
         None,
         Quest, // "?": homeless (W4)
         Home,  // walking home (W7)
+        Build, // G2 build tasks
+        Stone,
+        Wood,
+        Eat,   // never stored: shownThought reads it from the condition (T1)
+        Death, // never stored, as Eat
     };
 
     // Animation loop (data::UnitAction) an action draws from.
@@ -861,6 +866,22 @@ namespace kr::sim {
     // Whether the unit is dying or dead (ADR-0011 pkt 1): it has left its group and takes no part in fights.
     [[nodiscard]] inline bool isDeadOrDying(const Unit& unit) noexcept {
         return std::holds_alternative<DieTask>(unit.task) || std::holds_alternative<VanishTask>(unit.task);
+    }
+
+    // The bubble drawn over a unit (economy-g4-people.md T1): hunger and death come from its condition, so
+    // they are read here rather than stored. None while dying and for animals, which have no condition (C1).
+    [[nodiscard]] inline UnitThought shownThought(const Unit& unit, const data::UnitRules& rules) noexcept {
+        if (unit.owner == kNatureOwner || isDeadOrDying(unit)) {
+            return UnitThought::None;
+        }
+        if (unit.condition <= rules.deathThoughtAtMost) {
+            return UnitThought::Death;
+        }
+        if (unit.condition < rules.hungryBelow &&
+            (unit.thought == UnitThought::None || unit.thought == UnitThought::Quest)) {
+            return UnitThought::Eat;
+        }
+        return unit.thought;
     }
 
 }

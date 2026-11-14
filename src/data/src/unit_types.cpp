@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <limits>
 #include <optional>
 #include <string>
@@ -25,6 +26,8 @@ namespace kr::data {
         constexpr std::array<std::string_view, kUnitActionCount> kActionNames{
             "walk", "work",     "special",   "die",        "work1",      "work2",       "work_end",
             "eat",  "walk_arm", "walk_tool", "walk_booty", "walk_tool2", "walk_booty2", "unknown"};
+        constexpr std::array<std::string_view, kUnitThoughtCount> kThoughtNames{
+            "quest", "home", "build", "stone", "wood", "eat", "death"};
 
         bool readOptionalId(const JsonValue& entry, std::string_view key, std::uint8_t count,
                             std::optional<std::uint8_t>& out, JsonError& error) {
@@ -283,14 +286,45 @@ namespace kr::data {
                    readSlideRow(slide, "diagonal", table.diagonal, error);
         }
 
+        bool readThoughts(const JsonValue& render, ThoughtSprites& sprites, JsonError& error) {
+            JsonValue thoughts;
+            JsonValue first;
+            if (!requireMember(render, "thoughts", thoughts, error) ||
+                !expectObject(thoughts, "'thoughts'", error) ||
+                !checkKeys(thoughts, {"frames", "first"}, error) ||
+                !readIntegerMember(thoughts, "frames", sprites.frames, error, std::uint8_t{2}) ||
+                !requireMember(thoughts, "first", first, error) || !expectObject(first, "'first'", error) ||
+                !checkKeySpan(first, kThoughtNames, error)) {
+                return false;
+            }
+            const auto lastFirst =
+                static_cast<std::int16_t>(std::numeric_limits<std::int16_t>::max() - (sprites.frames - 1));
+            for (std::size_t t = 0; t < kUnitThoughtCount; ++t) {
+                if (!readIntegerMember(first, kThoughtNames[t], sprites.first[t], error, std::int16_t{0},
+                                       lastFirst)) {
+                    return false;
+                }
+                for (std::size_t other = 0; other < t; ++other) {
+                    if (std::abs(sprites.first[t] - sprites.first[other]) < sprites.frames) {
+                        error = first.find(kThoughtNames[t])
+                                    .error("the '" + std::string(kThoughtNames[t]) + "' range overlaps '" +
+                                           std::string(kThoughtNames[other]) + "'");
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
         bool readRender(const JsonValue& root, UnitRenderData& data, JsonError& error) {
             JsonValue render;
             return requireMember(root, "render", render, error) && expectObject(render, "'render'", error) &&
-                   checkKeys(render, {"stillFrames", "flagOffsets", "fishStages", "slide"}, error) &&
+                   checkKeys(render, {"stillFrames", "flagOffsets", "fishStages", "slide", "thoughts"},
+                             error) &&
                    readDirections(render, "stillFrames", data.stillFrames, std::uint8_t{0},
                                   static_cast<std::uint8_t>(kAnimLoopMaxSteps - 1), error) &&
                    readFlagOffsets(render, data, error) && readFishStages(render, data.fishStages, error) &&
-                   readSlide(render, data.slide, error);
+                   readSlide(render, data.slide, error) && readThoughts(render, data.thoughts, error);
         }
 
         bool readRules(const JsonValue& root, const std::vector<UnitTypeDefinition>& types, UnitRules& rules,
