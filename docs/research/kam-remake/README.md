@@ -77,6 +77,7 @@ Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` d
 | [fisher-trip.md](fisher-trip.md) | Rybak (G3 #11, EN): ticki udanego połowu, kroki w domu (brak, odpoczynek 50 ticków), nieudany połów (powrót `Walk`, bez towaru) i zmiana celu |
 | [economy-g4-school.md](economy-g4-school.md) | Szkoła (E19, EN): kolejka 6 miejsc, 14 jednostek, 164 ticki szkolenia, złoto przy ukończeniu, wyjście absolwenta, anulowanie |
 | [economy-g4-barracks.md](economy-g4-barracks.md) | Koszary (G4, EN): towary wojenne, rekruci, wyposażenie i koszty, nowy oddział i punkt zbiórki, panel koszar |
+| [economy-g4-rally-flag.md](economy-g4-rally-flag.md) | Punkt zbiórki koszar (G4, EN): sprite 249 rxGui, kropkowana linia, tylko przy zaznaczeniu, PPM i dźwięk błędu, kasowanie przez kafel pod wejściem |
 | [economy-g4-condition.md](economy-g4-condition.md) | Kondycja (E21, EN): spadek 1 na 10 ticków, kondycja startowa, progi głodu, śmierć z głodu, lista myśli |
 | [economy-g4-inn.md](economy-g4-inn.md) | Karczma (E20, EN): kiedy jednostka idzie jeść, wybór karczmy, 6 miejsc, kolejność i wartość jedzenia, 116 ticków posiłku, pętla głodnego wyjścia |
 | [economy-g4-warrior-food.md](economy-g4-warrior-food.md) | Karmienie wojska (G4, EN): rozkaz „Feed”, popyt na wojownika, dostawa tragarza, napełnienie do 2700, komunikat głodu |

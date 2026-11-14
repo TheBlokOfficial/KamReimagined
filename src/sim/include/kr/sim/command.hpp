@@ -165,13 +165,21 @@ namespace kr::sim {
         std::uint8_t count = 0;
     };
 
+    // economy-g4-people.md B7: the barracks' new groups walk to `tile`; the tile below the entrance unsets
+    // the point. Refused unless a walk from the door reaches the tile.
+    struct SetRallyPoint {
+        EntityId<House> house;
+        TilePos tile;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command =
         std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
                      OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
-                     SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors>;
+                     SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
+                     SetRallyPoint>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

@@ -580,11 +580,14 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const SchoolMove& command);
         // Barracks (barracks.cpp, economy-g4-people.md B4-B6).
         void apply(std::uint8_t hand, const EquipWarriors& command);
+        // B7: a finished barracks of the hand takes a rally point a foot walk from its door reaches.
+        void apply(std::uint8_t hand, const SetRallyPoint& command);
         // B4: a recruit on the list and one of every cost ware of `unitType` in stock.
         [[nodiscard]] bool canEquip(const House& house, std::uint8_t unitType) const noexcept;
         // B6: a unit flagged joinsGroupOnExit, now on the street, joins the nearest group of his hand and
         // group type within radius 5 (nearestJoinableGroup); else he becomes a one-man group facing S whose
-        // order tile is his tile, or with the group pool full stays group-less. Clears the flag.
+        // order tile is his tile, or with the group pool full stays group-less. Clears the flag. A new group
+        // walks at once to the rally point of his living barracks if it can (B7).
         void joinGroupOnExit(EntityId<Unit> id, Unit& unit);
         // B6: the group of the nearest grouped warrior (squared tile distance <= 25, ties to the lower group
         // id by slot then generation) of the joiner's hand and group type, outside houses; empty if none.
