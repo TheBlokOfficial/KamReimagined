@@ -370,6 +370,45 @@ namespace kr::game {
                                  text(*want.beastAges));
                 }
             }
+            if (want.schoolQueue || want.training) {
+                const auto traineeName = [&](std::uint8_t typeId) -> std::string {
+                    if (typeId == sim::kNoTrainee) {
+                        return "none";
+                    }
+                    const auto& types = world.unitDefinitions().types.types;
+                    const auto found = std::ranges::find_if(
+                        types, [typeId](const data::UnitTypeDefinition& type) { return type.id == typeId; });
+                    return found != types.end() ? found->key : "#" + std::to_string(typeId);
+                };
+                if (house == nullptr) {
+                    add(out, subject + "is destroyed, school queue unknown");
+                } else {
+                    if (want.training) {
+                        const std::uint8_t held = house->schoolQueue[0];
+                        if (held != want.trainingId) {
+                            add(out, subject + "training = " + traineeName(held) + ", expected " +
+                                         traineeName(want.trainingId));
+                        }
+                    }
+                    if (want.schoolQueue) {
+                        std::string held;
+                        for (std::size_t slot = 1; slot < house->schoolQueue.size(); ++slot) {
+                            if (house->schoolQueue[slot] != sim::kNoTrainee) {
+                                held += (held.empty() ? "[" : ", ") + traineeName(house->schoolQueue[slot]);
+                            }
+                        }
+                        std::string wanted;
+                        for (const std::string& type : *want.schoolQueue) {
+                            wanted += (wanted.empty() ? "[" : ", ") + type;
+                        }
+                        held += held.empty() ? "[]" : "]";
+                        wanted += wanted.empty() ? "[]" : "]";
+                        if (held != wanted) {
+                            add(out, subject + "schoolQueue = " + held + ", expected " + wanted);
+                        }
+                    }
+                }
+            }
             return out;
         }
 

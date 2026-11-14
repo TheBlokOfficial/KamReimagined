@@ -299,6 +299,31 @@ namespace kr::game {
                 if (entry.subject != data::ScenarioSubjectKind::House) {
                     continue;
                 }
+                const auto unitId = [&](const std::string& key, std::uint8_t& id,
+                                        const std::string& where) -> std::optional<Failure> {
+                    const data::UnitTypeDefinition* unit = findUnit(sim, key);
+                    if (unit == nullptr) {
+                        return fail(source, where, "unknown unit type '" + key + "'");
+                    }
+                    id = static_cast<std::uint8_t>(unit->id);
+                    return std::nullopt;
+                };
+                if (entry.house.training && !entry.house.training->empty()) {
+                    if (auto failure = unitId(*entry.house.training, entry.house.trainingId,
+                                              indexed("expect", i, "training"))) {
+                        return failure;
+                    }
+                }
+                if (entry.house.schoolQueue) {
+                    entry.house.schoolQueueIds.assign(entry.house.schoolQueue->size(), 0);
+                    for (std::size_t q = 0; q < entry.house.schoolQueue->size(); ++q) {
+                        if (auto failure =
+                                unitId((*entry.house.schoolQueue)[q], entry.house.schoolQueueIds[q],
+                                       indexed("expect", i, "schoolQueue"))) {
+                            return failure;
+                        }
+                    }
+                }
                 const auto house = std::ranges::find(file.houses, entry.id, &data::ScenarioHouse::id);
                 const data::HouseTypeDefinition* type =
                     house == file.houses.end() ? nullptr : findHouse(sim, house->type);
@@ -488,6 +513,14 @@ namespace kr::game {
                                     "unknown house type '" + order.houseType + "'");
                     }
                     order.houseTypeId = type->id;
+                }
+                if (order.kind == data::ScenarioOrderKind::SchoolEnqueue) {
+                    const data::UnitTypeDefinition* type = findUnit(sim, order.unitType);
+                    if (type == nullptr) {
+                        return fail(source, indexed("orders", i, "schoolEnqueue.type"),
+                                    "unknown unit type '" + order.unitType + "'");
+                    }
+                    order.unitTypeId = static_cast<std::uint8_t>(type->id);
                 }
             }
             return std::nullopt;
@@ -683,6 +716,23 @@ namespace kr::game {
                     return std::nullopt;
                 }
                 return sim::DemolishHouse{*house};
+            }
+            case data::ScenarioOrderKind::SchoolEnqueue:
+            case data::ScenarioOrderKind::SchoolRemove:
+            case data::ScenarioOrderKind::SchoolMove: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                if (order.kind == data::ScenarioOrderKind::SchoolRemove) {
+                    return sim::SchoolRemove{*house, order.slot, order.following};
+                }
+                if (order.kind == data::ScenarioOrderKind::SchoolMove) {
+                    return sim::SchoolMove{*house, order.from, order.to};
+                }
+                // The wire value: 0 none, 1 slot 0, 2 slot 1.
+                const auto moveTo = static_cast<std::uint8_t>(order.moveTo ? *order.moveTo + 1 : 0);
+                return sim::SchoolEnqueue{*house, order.unitTypeId, order.count, moveTo};
             }
             default:
                 break;

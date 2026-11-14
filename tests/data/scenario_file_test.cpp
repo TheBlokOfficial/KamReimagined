@@ -682,3 +682,65 @@ TEST_CASE("scenario file: plan order errors name the JSON path", "[data][scenari
     expectError(walk, R"({ "tick": 10, "hand": 0, "removeFieldPlan": { "at": [1, 1], "kind": "road" } })",
                 "unknown key 'kind'");
 }
+
+TEST_CASE("scenario file: school orders parse", "[data][scenario]") {
+    const std::string tail = R"(
+  "orders": [
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "barracks", "type": "serf", "count": 3 } },
+    { "tick": 2, "hand": 0, "schoolEnqueue": { "house": "barracks", "type": "builder", "count": 1, "moveTo": 1 } },
+    { "tick": 3, "hand": 0, "schoolRemove": { "house": "barracks", "slot": 2, "following": true } },
+    { "tick": 4, "hand": 0, "schoolRemove": { "house": "barracks", "slot": 0 } },
+    { "tick": 5, "hand": 0, "schoolMove": { "house": "barracks", "from": 4, "to": 1 } }
+  ]
+})";
+    const auto result = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + tail);
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& orders = result.scenario.orders;
+    REQUIRE(orders.size() == 5);
+    CHECK(orders[0].kind == ScenarioOrderKind::SchoolEnqueue);
+    CHECK(orders[0].target == "barracks");
+    CHECK(orders[0].unitType == "serf");
+    CHECK(orders[0].count == 3);
+    CHECK_FALSE(orders[0].moveTo.has_value());
+    CHECK(orders[1].moveTo == 1);
+    CHECK(orders[2].kind == ScenarioOrderKind::SchoolRemove);
+    CHECK(orders[2].slot == 2);
+    CHECK(orders[2].following);
+    CHECK_FALSE(orders[3].following);
+    CHECK(orders[4].kind == ScenarioOrderKind::SchoolMove);
+    CHECK(orders[4].from == 4);
+    CHECK(orders[4].to == 1);
+
+    const std::string walk = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
+    expectError(walk,
+                R"({ "tick": 10, "hand": 0, "schoolMove": { "house": "barracks", "from": 2, "to": 2 } })",
+                "must be below from");
+    expectError(
+        walk,
+        R"({ "tick": 10, "hand": 0, "schoolEnqueue": { "house": "barracks", "type": "serf", "count": 2, "moveTo": 0 } })",
+        "needs count 1");
+    expectError(walk, R"({ "tick": 10, "hand": 0, "schoolRemove": { "house": "barracks", "slot": 6 } })",
+                "slot");
+}
+
+TEST_CASE("scenario file: school house conditions parse", "[data][scenario]") {
+    const auto withSchool = [](const std::string& condition) {
+        return replaced(withExpect(), R"("house": "barracks", "exhausted": "fishTooFar" })",
+                        R"("house": "barracks", )" + condition + " }");
+    };
+    const auto result =
+        parseScenario(withSchool(R"("schoolQueue": ["serf", "builder"], "training": "none")"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& house = result.scenario.expect[10].house;
+    REQUIRE(house.schoolQueue.has_value());
+    CHECK(*house.schoolQueue == std::vector<std::string>{"serf", "builder"});
+    CHECK(house.training == std::string());
+
+    CHECK(parseScenario(withSchool(R"("training": "serf")")).scenario.expect[10].house.training == "serf");
+    const auto tooLong =
+        parseScenario(withSchool(R"("schoolQueue": ["serf", "serf", "serf", "serf", "serf", "serf"])"));
+    REQUIRE_FALSE(tooLong.ok());
+    CHECK(tooLong.error.message.find("expect[10].schoolQueue") != std::string::npos);
+}

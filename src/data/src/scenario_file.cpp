@@ -419,16 +419,17 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 12> kKindKeys{
-                "walk",      "halt",      "formation",       "attackUnit",      "attackHouse", "storm",
-                "housePlan", "fieldPlan", "removeHousePlan", "removeFieldPlan", "repair",      "demolish"};
+            static constexpr std::array<std::string_view, 15> kKindKeys{
+                "walk",   "halt",      "formation",     "attackUnit",      "attackHouse",
+                "storm",  "housePlan", "fieldPlan",     "removeHousePlan", "removeFieldPlan",
+                "repair", "demolish",  "schoolEnqueue", "schoolRemove",    "schoolMove"};
             static constexpr std::size_t kFirstHandKind = 6;
             static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
             if (!isObject(value, path) ||
                 !keys(value, path,
                       {"tick", "group", "hand", "facing", "walk", "halt", "formation", "attackUnit",
                        "attackHouse", "storm", "housePlan", "fieldPlan", "removeHousePlan", "removeFieldPlan",
-                       "repair", "demolish"})) {
+                       "repair", "demolish", "schoolEnqueue", "schoolRemove", "schoolMove"})) {
                 return false;
             }
             ScenarioOrder order;
@@ -468,7 +469,8 @@ namespace kr::data {
                 return fail(
                     value, path,
                     "needs exactly one of walk, halt, formation, attackUnit, attackHouse, storm, housePlan, "
-                    "fieldPlan, removeHousePlan, removeFieldPlan, repair, demolish (found " +
+                    "fieldPlan, removeHousePlan, removeFieldPlan, repair, demolish, schoolEnqueue, "
+                    "schoolRemove, schoolMove (found " +
                         std::to_string(kindCount) + ")");
             }
             const JsonValue body = value.find(kKindKeys[kindIndex]);
@@ -581,6 +583,62 @@ namespace kr::data {
                 if (!required(body, "at", bodyPath, member) ||
                     !point(member, memberPath(bodyPath, "at"), order.at)) {
                     return false;
+                }
+                break;
+            }
+            case ScenarioOrderKind::SchoolEnqueue:
+            case ScenarioOrderKind::SchoolRemove:
+            case ScenarioOrderKind::SchoolMove: {
+                const bool enqueue = order.kind == ScenarioOrderKind::SchoolEnqueue;
+                const bool remove = order.kind == ScenarioOrderKind::SchoolRemove;
+                if (!isObject(body, bodyPath) ||
+                    !keys(body, bodyPath,
+                          enqueue
+                              ? std::initializer_list<std::string_view>{"house", "type", "count", "moveTo"}
+                          : remove ? std::initializer_list<std::string_view>{"house", "slot", "following"}
+                                   : std::initializer_list<std::string_view>{"house", "from", "to"}) ||
+                    !stringMember(body, "house", bodyPath, order.target) ||
+                    !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
+                             {IdKind::House})) {
+                    return false;
+                }
+                if (enqueue) {
+                    if (!stringMember(body, "type", bodyPath, order.unitType) ||
+                        !integerMember(body, "count", bodyPath, order.count, std::uint8_t{1},
+                                       std::uint8_t{6}) ||
+                        !optionalInteger(body, "moveTo", bodyPath, order.moveTo, std::uint8_t{0},
+                                         std::uint8_t{1})) {
+                        return false;
+                    }
+                    if (order.moveTo && order.count != 1) {
+                        return fail(body.find("moveTo"), memberPath(bodyPath, "moveTo"), "needs count 1");
+                    }
+                } else if (remove) {
+                    JsonValue member;
+                    if (!required(body, "slot", bodyPath, member) ||
+                        !integer(member, memberPath(bodyPath, "slot"), order.slot, std::uint8_t{0},
+                                 std::uint8_t{5})) {
+                        return false;
+                    }
+                    if (const JsonValue flag = body.find("following");
+                        flag.valid() &&
+                        !readBool(flag, memberPath(bodyPath, "following"), order.following, m_error)) {
+                        return false;
+                    }
+                } else {
+                    JsonValue from;
+                    JsonValue to;
+                    if (!required(body, "from", bodyPath, from) ||
+                        !integer(from, memberPath(bodyPath, "from"), order.from, std::uint8_t{1},
+                                 std::uint8_t{5}) ||
+                        !required(body, "to", bodyPath, to) ||
+                        !integer(to, memberPath(bodyPath, "to"), order.to, std::uint8_t{0},
+                                 std::uint8_t{4})) {
+                        return false;
+                    }
+                    if (order.to >= order.from) {
+                        return fail(to, memberPath(bodyPath, "to"), "must be below from");
+                    }
                 }
                 break;
             }
@@ -831,15 +889,15 @@ namespace kr::data {
                 "fishCount", "condition", "conditionMin", "conditionMax"};
             // `owner` and `in` narrow the count, `min` and `max` bound it.
             static constexpr std::array<std::string_view, 4> kCountConditions{"owner", "in", "min", "max"};
-            static constexpr std::array<std::string_view, 9> kHouseConditions{
-                "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin",
-                "outputMax", "inputMin",  "inputMax",      "beastAges"};
+            static constexpr std::array<std::string_view, 11> kHouseConditions{
+                "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin", "outputMax",
+                "inputMin",  "inputMax",  "beastAges",     "schoolQueue",  "training"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
-            static constexpr std::array<std::string_view, 46> kAllConditions{
+            static constexpr std::array<std::string_view, 48> kAllConditions{
                 "condition",   "conditionMin", "conditionMax",   "owner",        "in",
                 "min",         "max",          "deposit",        "kind",         "alive",
                 "aliveMin",    "aliveMax",     "orderDone",      "onSlots",      "inside",
@@ -849,7 +907,7 @@ namespace kr::data {
                 "saplingsMin", "saplingsMax",  "overlay",        "lock",         "field",
                 "fieldStage",  "fieldAge",     "object",         "houseState",   "progressMin",
                 "progressMax", "healthMin",    "healthMax",      "plan",         "fishCount",
-                "beastAges"};
+                "beastAges",   "schoolQueue",  "training"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -890,7 +948,8 @@ namespace kr::data {
                                                               "groups",       "condition",
                                                               "conditionMin", "conditionMax",
                                                               "owner",        "in",
-                                                              "min",          "max"})) {
+                                                              "min",          "max",
+                                                              "schoolQueue",  "training"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -1048,6 +1107,29 @@ namespace kr::data {
                      optionalWareCounts(value, "inputMin", path, 0, h.inputMin) &&
                      optionalWareCounts(value, "inputMax", path, 0, h.inputMax) &&
                      optionalBeastAges(value, path, h.beastAges);
+                if (ok) {
+                    if (const JsonValue queue = value.find("schoolQueue"); queue.valid()) {
+                        const std::string where = memberPath(path, "schoolQueue");
+                        std::vector<JsonValue> parts;
+                        ok = readArray(queue, where, parts, m_error);
+                        if (ok && parts.size() > 5) {
+                            return fail(queue, where, "has at most 5 waiting slots");
+                        }
+                        h.schoolQueue.emplace();
+                        for (std::size_t i = 0; ok && i < parts.size(); ++i) {
+                            std::string_view type;
+                            ok = readString(parts[i], indexPath(where, i), type, m_error);
+                            h.schoolQueue->emplace_back(type);
+                        }
+                    }
+                }
+                if (ok) {
+                    if (const JsonValue training = value.find("training"); training.valid()) {
+                        std::string_view type;
+                        ok = readString(training, memberPath(path, "training"), type, m_error);
+                        h.training = type == "none" ? std::string() : std::string(type);
+                    }
+                }
                 if (ok && h.damageAtLeast && h.damageAtMost && *h.damageAtLeast > *h.damageAtMost) {
                     return fail(value.find("damageAtLeast"), memberPath(path, "damageAtLeast"),
                                 "must not exceed damageAtMost");

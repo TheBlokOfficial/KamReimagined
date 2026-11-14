@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "Scenario vocabulary for the school (G4 slice 6, economy-g4-people.md S2-S5): a school with 6 gold gets a serf, two builders and a woodcutter moved to slot 1 on enqueue (it starts the serf at once and keeps the rest waiting); then a waiting slot is removed, a waiting unit is moved to slot 0 (it replaces the serf, who goes back to slot 1), and slot 0 is removed with its followers. The expectations only name the queue contents, so no timing is pinned.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "school", "type": "school", "owner": 0, "at": [8, 8], "wares": { "gold": 6 } }
+  ],
+  "orders": [
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "serf", "count": 1 } },
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "builder", "count": 2 } },
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "woodcutter", "count": 1, "moveTo": 1 } },
+    { "tick": 10, "hand": 0, "schoolRemove": { "house": "school", "slot": 3 } },
+    { "tick": 20, "hand": 0, "schoolMove": { "house": "school", "from": 2, "to": 0 } },
+    { "tick": 30, "hand": 0, "schoolRemove": { "house": "school", "slot": 0, "following": true } }
+  ],
+  "expect": [
+    { "at": 0, "house": "school", "training": "none", "schoolQueue": [] },
+    { "at": 5, "house": "school", "training": "serf", "schoolQueue": ["woodcutter", "builder", "builder"] },
+    { "at": 15, "house": "school", "training": "serf", "schoolQueue": ["woodcutter", "builder"] },
+    { "at": 25, "house": "school", "training": "builder", "schoolQueue": ["serf", "woodcutter"] },
+    { "at": 35, "house": "school", "training": "none", "schoolQueue": [] }
+  ]
+}
