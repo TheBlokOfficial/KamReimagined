@@ -471,6 +471,8 @@ namespace kr::data {
                 }
                 if (type.workerPost) {
                     economy.worker = unit->id;
+                } else {
+                    economy.resident = unit->id;
                 }
             }
             // A plan takes only from the house's inputs and makes only its outputs.

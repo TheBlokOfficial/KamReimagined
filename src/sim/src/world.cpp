@@ -382,13 +382,12 @@ namespace kr::sim {
 
     bool World::workerLinksHold() const {
         bool valid = true;
-        m_units.forEach([&](EntityId<Unit> id, const Unit& unit) {
-            const House* home = m_houses.get(unit.home);
-            valid = valid && (unit.home.empty() || (home != nullptr && home->worker == id));
-        });
+        m_units.forEach(
+            [&](EntityId<Unit> id, const Unit& unit) { valid = valid && homeLinkHolds(id, unit); });
         m_houses.forEach([&](EntityId<House> id, const House& house) {
             const Unit* worker = m_units.get(house.worker);
-            valid = valid && (house.worker.empty() || (worker != nullptr && worker->home == id));
+            valid = valid && (house.worker.empty() || (worker != nullptr && worker->home == id)) &&
+                    recruitsHold(id, house);
         });
         return valid;
     }
@@ -1180,8 +1179,13 @@ namespace kr::sim {
         }
         // A Dying house still resolves: destroyHouse releases its worker after the kill.
         House* house = m_houses.get(unit->home);
-        assert(house != nullptr && house->worker == unitId && "World: worker link broken");
-        house->worker = {};
+        assert(house != nullptr && (house->worker == unitId || isBarracks(*house)) &&
+               "World: worker link broken");
+        if (house->worker == unitId) {
+            house->worker = {};
+        } else {
+            dropRecruit(unit->home, unitId); // a barracks' recruit (B2)
+        }
         unit->home = {};
     }
 
@@ -1210,11 +1214,11 @@ namespace kr::sim {
     // the unit. A house lost during the step (destroyHouse clears insideOf) leaves the unit on the tile it
     // lands on; so does an entry step that ends otherwise, which drops insideOf. True when it took the unit
     // in.
-    bool World::finishEntry(Unit& unit) noexcept {
+    bool World::finishEntry(EntityId<Unit> id, Unit& unit) {
         if (unit.insideOf.empty() || unit.insideHouse || (unit.isStepping() && unit.step != unit.stepTotal)) {
             return false;
         }
-        const House* house = m_houses.get(unit.insideOf);
+        House* house = m_houses.get(unit.insideOf);
         if (house == nullptr || unit.stepTotal == 0 || unit.step != unit.stepTotal || isDeadOrDying(unit) ||
             unit.next !=
                 TilePos{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(), .y = house->y}) {
@@ -1224,9 +1228,61 @@ namespace kr::sim {
         completeStep(unit);
         m_occupancy.clear(unit.tile);
         unit.insideHouse = true;
+        // B2: a recruit joins its barracks' list in the tick it is inside.
+        if (unit.home == unit.insideOf && house->worker != id && isBarracks(*house)) {
+            house->recruits.push_back(id);
+        }
         unit.action = StayAction{};
         stand(unit);
         return true;
+    }
+
+    bool World::isBarracks(const House& house) const noexcept {
+        return house.type < m_houseTypes.types.size() && !m_houseTypes.types[house.type].equips.empty();
+    }
+
+    bool World::hostsRecruit(const House& house, UnitType type) const noexcept {
+        return isBarracks(house) && house.type < m_houseEconomy.size() &&
+               m_houseEconomy[house.type].resident == static_cast<std::uint8_t>(type);
+    }
+
+    void World::dropRecruit(EntityId<House> houseId, EntityId<Unit> unit) {
+        if (House* house = m_houses.get(houseId); house != nullptr) {
+            if (const auto found = std::ranges::find(house->recruits, unit); found != house->recruits.end()) {
+                house->recruits.erase(found);
+            }
+        }
+    }
+
+    bool World::homeLinkHolds(EntityId<Unit> id, const Unit& unit) const {
+        const House* home = m_houses.get(unit.home);
+        if (unit.home.empty() || (home != nullptr && home->worker == id)) {
+            return true;
+        }
+        // A barracks' recruit (B2): of its hand, and on its list while inside.
+        return home != nullptr && hostsRecruit(*home, unit.type) && home->owner == unit.owner &&
+               (!unit.insideHouse || unit.insideOf != unit.home ||
+                std::ranges::find(home->recruits, id) != home->recruits.end());
+    }
+
+    bool World::recruitsHold(EntityId<House> id, const House& house) const {
+        if (house.recruits.empty()) {
+            return true;
+        }
+        if (!isBarracks(house)) {
+            return false;
+        }
+        std::vector<std::uint32_t> slots;
+        slots.reserve(house.recruits.size());
+        for (const EntityId<Unit> recruit : house.recruits) {
+            const Unit* unit = m_units.get(recruit);
+            if (!m_units.isAlive(recruit) || unit->home != id || !unit->insideHouse || unit->insideOf != id) {
+                return false;
+            }
+            slots.push_back(recruit.slot);
+        }
+        std::ranges::sort(slots);
+        return std::ranges::adjacent_find(slots) == slots.end();
     }
 
     bool World::leaveHouse(EntityId<Unit> id) {
@@ -1266,6 +1322,7 @@ namespace kr::sim {
         // WalkOut: a unit stepping in from that tile keeps the entrance it holds, and the two pass in the
         // doorway. startStep frees the tile it starts from, so the entrance's holder is put back.
         const std::uint32_t entranceHolder = m_occupancy.occupantAt(entrance);
+        dropRecruit(unit->insideOf, id);
         unit->insideHouse = false;
         unit->insideOf = {};
         unit->tile = entrance;
@@ -1281,6 +1338,7 @@ namespace kr::sim {
 
     void World::standOutside(EntityId<Unit> id, Unit& unit, TilePos tile) {
         m_occupancy.place(tile, id.slot);
+        dropRecruit(unit.insideOf, id);
         unit.insideHouse = false;
         unit.insideOf = {};
         unit.tile = tile;
@@ -1404,7 +1462,9 @@ namespace kr::sim {
         }
         const House destroyed = *house;
         // P1: the link goes now; a worker outside ends its walk and task in its update (citizen_home.cpp).
+        // B8: so does every recruit's, inside or on its way; the units loop below clears their homes.
         releaseWorker(destroyed.worker);
+        m_houses.get(id)->recruits.clear();
         // L21: the records end and their carriers are free where they stand (L17, L23). L20: a carrier
         // outside with the piece keeps it; without a target it picks a new one in its update (deliver.cpp).
         // One inside the house loses the piece with it (L22).
@@ -1489,6 +1549,10 @@ namespace kr::sim {
         // A unit stepping in lands outside (finishEntry); one inside is put out below.
         std::vector<EntityId<Unit>> inside;
         m_units.forEach([this, id, &inside](EntityId<Unit> unitId, Unit& unit) {
+            // Only recruits are left with this home: releaseWorker cleared the worker's.
+            if (unit.home == id) {
+                unit.home = {};
+            }
             if (unit.insideOf == id) {
                 if (unit.insideHouse) {
                     inside.push_back(unitId);
@@ -1850,9 +1914,10 @@ namespace kr::sim {
                 // A walk to a house and a member's attack on one name one of the world's (ADR-0011 pkt
                 // 13); tick - lastShotTick and tick - houseAttackTick are never negative (ADR-0011 pkt 6).
                 self.m_units.forEach([&ar, &self](EntityId<Unit> id, const Unit& unit) {
-                    // The worker link holds both ways (W6), and an inside unit stands.
+                    // The worker link holds both ways (W6), or the unit is a barracks' recruit (B2), and an
+                    // inside unit stands.
                     const House* home = self.m_houses.get(unit.home);
-                    ar.check(unit.home.empty() || (home != nullptr && home->worker == id));
+                    ar.check(self.homeLinkHolds(id, unit));
                     // destroyHouse puts its inside units out at once (P2) and drops it from those stepping
                     // in, so insideOf names a house; outside it is set only during the entry step, which a
                     // dying unit may not end (finishEntry). A worker inside is inside its home.
@@ -1898,6 +1963,8 @@ namespace kr::sim {
                     // The work animation's step, tick - workAnimStart, is never negative.
                     ar.check(house.workAnimStart <= self.m_tick);
                     ar.check(self.schoolMatchesType(house) && house.trainingStart <= self.m_tick);
+                    // A barracks' recruits are its living residents inside, each once (B2).
+                    ar.check(self.recruitsHold(id, house));
                     if (house.worker.empty()) {
                         return;
                     }

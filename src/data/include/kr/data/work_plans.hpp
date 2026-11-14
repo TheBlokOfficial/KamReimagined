@@ -181,7 +181,10 @@ namespace kr::data {
         std::int8_t resProduction = 0;      // wares per `produces` entry and cycle
         std::int16_t workerRest = 0;        // in units of 10 ticks
         std::optional<std::uint8_t> worker; // unit type id; none without a worker post
-        std::vector<std::uint8_t> inputs;   // ware ids, houses.dat slot order
+        // Unit type id of a house's `worker` without a worker post: any number of them live there (a
+        // barracks' recruits).
+        std::optional<std::uint8_t> resident;
+        std::vector<std::uint8_t> inputs; // ware ids, houses.dat slot order
         std::vector<std::uint8_t> outputs;
         std::array<std::uint8_t, 5> workFrames{}; // houses.dat Work1..Work5 frame counts
         std::vector<WareAmount> consumes;         // per cycle

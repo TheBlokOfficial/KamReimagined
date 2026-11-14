@@ -1,0 +1,46 @@
+﻿{
+  "format": 1,
+  "description": "Three homeless recruits seek a home (economy-g4-people.md B2). The first is nearer to the barracks than to the free watch tower, but a barracks' squared distance counts a thousand times, so it takes the tower; the other two find the tower taken and both go into the one barracks (entrance at 4,8). Deadlines are generous: the test pins the choice and the shared barracks, not the walk's ticks.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8] },
+    { "id": "tower", "type": "watch_tower", "owner": 0, "at": [14, 8] }
+  ],
+  "units": [
+    { "id": "r1", "type": "recruit", "owner": 0, "at": [7, 12] },
+    { "id": "r2", "type": "recruit", "owner": 0, "at": [8, 13] },
+    { "id": "r3", "type": "recruit", "owner": 0, "at": [9, 13] }
+  ],
+  "expect": [
+    { "by": 400, "unit": "r1", "insideHouse": true, "onTile": [14, 8] },
+    { "by": 400, "unit": "r2", "insideHouse": true, "onTile": [4, 8] },
+    { "by": 400, "unit": "r3", "insideHouse": true, "onTile": [4, 8] }
+  ]
+}
