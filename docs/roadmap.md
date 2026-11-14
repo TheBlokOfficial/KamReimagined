@@ -21,7 +21,9 @@ w fazach szkolenia. Lewy klik na slocie usuwa jednostkę, prawy usuwa ją i wszy
 ją na miejsce 0 lub 1; Shift i Ctrl na przycisku szkolenia dodają jedną i od razu ją przesuwają. Następny jest
 plasterek 9 (bąbelki myśli), już zmapowany.
 
-**Do sprawdzenia w grze:** cała szkoła z sesji 93 (ikony, pasek, animacja, kliknięcia slotów), robotnicy domów z G3
+**Błędy do poprawy przed plasterkiem 9:** w panelu szkoły rząd złota nachodzi na kolejkę, a zwoje jednostek po lewej
+i prawej od wybranej powinny być wyszarzone. **Do sprawdzenia w grze:** reszta szkoły z sesji 93 (pasek, animacja,
+kliknięcia slotów), robotnicy domów z G3
 przy pracy oraz to, czy wybrana jednostka przetrwa zapis i wczytanie. W `.claude/worktrees` zostało około 40 starych
 worktree'ów agentów do sprzątnięcia, jeśli chcesz.
 
