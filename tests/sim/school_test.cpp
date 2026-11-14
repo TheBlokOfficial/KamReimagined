@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <variant>
 
 // economy-g4-people.md S1-S8: a school turns a queued type and 1 gold into a unit that steps out of its door.
@@ -86,13 +87,21 @@ namespace {
         return {kinds.table, objects};
     }
 
-    World makeWorld() {
+    World makeWorld(kr::data::HouseTypeTable types = houseTypes()) {
         kr::data::HouseEconomy school;
         school.inputs = {kGold};
         kr::data::HouseEconomy store;
         store.inputs = {kGold};
-        return World(Terrain(24, 24), kSeed, houseTypes(), unitDefinitions(), passabilityRules(), {},
+        return World(Terrain(24, 24), kSeed, std::move(types), unitDefinitions(), passabilityRules(), {},
                      {school, store});
+    }
+
+    // houseTypes() and a barracks equipping serf, then citizen (only the order matters to the sim).
+    kr::data::HouseTypeTable withBarracks() {
+        kr::data::HouseTypeTable table = houseTypes();
+        table.types.push_back({.id = 2, .key = "barracks", .scriptId = 2, .plan = table.types[0].plan});
+        table.types.back().equips = {"serf", "citizen"};
+        return table;
     }
 
     std::uint64_t stateHash(const World& world) {
@@ -194,4 +203,30 @@ TEST_CASE("A school saved mid-training continues as the uninterrupted run (S4, S
     CHECK(first == second);
     CHECK(loaded.tickCount() == original.tickCount());
     CHECK(stateHash(loaded) == stateHash(original));
+}
+
+TEST_CASE("A hand's school and barracks choice takes only listed types and survives a save (X1)",
+          "[sim][economy][school][save]") {
+    using kr::sim::SetUnitChoice;
+    using kr::sim::UnitChooser;
+    using kr::sim::UnitType;
+    World world = makeWorld(withBarracks());
+    // The first entry of each list, as in KaM Remake.
+    CHECK(world.unitChoice(0, UnitChooser::School) == UnitType{kCitizen});
+    CHECK(world.unitChoice(0, UnitChooser::Barracks) == UnitType{kSerf});
+    world.enqueue(0, SetUnitChoice{.building = UnitChooser::School, .unitType = UnitType{kSerf}});
+    world.enqueue(0, SetUnitChoice{.building = UnitChooser::Barracks, .unitType = UnitType{kCitizen}});
+    world.enqueue(1, SetUnitChoice{.building = UnitChooser::Barracks, .unitType = UnitType{200}});
+    world.enqueue(kr::sim::kNoHand,
+                  SetUnitChoice{.building = UnitChooser::Barracks, .unitType = UnitType{kCitizen}});
+    world.tick();
+    CHECK(world.unitChoice(0, UnitChooser::School) == UnitType{kCitizen});
+    CHECK(world.unitChoice(0, UnitChooser::Barracks) == UnitType{kCitizen});
+    CHECK(world.unitChoice(1, UnitChooser::Barracks) == UnitType{kSerf});
+
+    World loaded = makeWorld(withBarracks());
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == ReadError::None);
+    CHECK(loaded.unitChoice(0, UnitChooser::Barracks) == UnitType{kCitizen});
+    CHECK(loaded.unitChoice(1, UnitChooser::Barracks) == UnitType{kSerf});
+    CHECK(stateHash(loaded) == stateHash(world));
 }

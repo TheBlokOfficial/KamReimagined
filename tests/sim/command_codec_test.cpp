@@ -59,6 +59,9 @@ namespace {
                                         .unitType = 4,
                                         .count = 10,
                                         .moveTo = 2}},
+            {.hand = 14,
+             .command = kr::sim::SetUnitChoice{.building = kr::sim::UnitChooser::Barracks,
+                                               .unitType = kr::sim::UnitType{21}}},
         };
     }
 
@@ -102,6 +105,8 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     const auto& enqueue = std::get<kr::sim::SchoolEnqueue>(decoded->at(17).command);
     CHECK((enqueue.house == EntityId<kr::sim::House>{.slot = 303, .generation = 7} && enqueue.unitType == 4 &&
            enqueue.count == 10 && enqueue.moveTo == 2));
+    const auto& choice = std::get<kr::sim::SetUnitChoice>(decoded->at(18).command);
+    CHECK((choice.building == kr::sim::UnitChooser::Barracks && choice.unitType == kr::sim::UnitType{21}));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 
@@ -131,4 +136,9 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
     auto hugeCount = bytes;
     hugeCount[3] = std::byte{0xFF};
     CHECK_FALSE(kr::sim::decodeCommands(hugeCount).has_value());
+
+    // The last command is SetUnitChoice: u8 chooser, u8 unit type.
+    auto chooser = bytes;
+    chooser[chooser.size() - 2] = std::byte{2};
+    CHECK_FALSE(kr::sim::decodeCommands(chooser).has_value());
 }

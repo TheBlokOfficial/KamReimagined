@@ -5,6 +5,7 @@
 #include <kr/sim/plan_kind.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <variant>
@@ -127,13 +128,27 @@ namespace kr::sim {
         std::uint8_t moveTo = 0;
     };
 
+    enum class UnitType : std::uint8_t; // unit.hpp
+
+    // The page whose chosen unit type SetUnitChoice sets; one choice of each per hand.
+    enum class UnitChooser : std::uint8_t { School, Barracks };
+    inline constexpr std::size_t kUnitChooserCount = 2;
+
+    // economy-g4-people.md X1: the unit type the hand's school or barracks page shows, run as
+    // World::apply; a type outside the school type's `trains` (School) or the barracks type's `equips`
+    // (Barracks) list drops it. Per hand, so no house is named.
+    struct SetUnitChoice {
+        UnitChooser building = UnitChooser::School;
+        UnitType unitType{};
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command =
         std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
                      OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
-                     SetWareOrder, SchoolEnqueue>;
+                     SetWareOrder, SchoolEnqueue, SetUnitChoice>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

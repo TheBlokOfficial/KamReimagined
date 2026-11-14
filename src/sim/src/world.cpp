@@ -14,6 +14,7 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -34,7 +35,8 @@ namespace kr::sim {
             std::is_same_v<T, PlaceHousePlan> || std::is_same_v<T, RemoveHousePlan> ||
             std::is_same_v<T, AddFieldPlan> || std::is_same_v<T, RemoveFieldPlan> ||
             std::is_same_v<T, SetRepair> || std::is_same_v<T, DemolishHouse> ||
-            std::is_same_v<T, SetWareOrder> || std::is_same_v<T, SchoolEnqueue>;
+            std::is_same_v<T, SetWareOrder> || std::is_same_v<T, SchoolEnqueue> ||
+            std::is_same_v<T, SetUnitChoice>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -187,6 +189,19 @@ namespace kr::sim {
             return unlocked;
         }
 
+        // The unit types `keys` name, in order; a key that names no type is skipped.
+        std::vector<UnitType> unitTypesOf(const std::vector<std::string>& keys,
+                                          const data::UnitTypeTable& units) {
+            std::vector<UnitType> types;
+            for (const std::string& key : keys) {
+                const auto found = std::ranges::find(units.types, key, &data::UnitTypeDefinition::key);
+                if (found != units.types.end()) {
+                    types.push_back(static_cast<UnitType>(found->id));
+                }
+            }
+            return types;
+        }
+
         [[nodiscard]] bool isUnitOwner(std::uint8_t owner) noexcept {
             return owner < kMaxPlayers || owner == kNatureOwner;
         }
@@ -312,6 +327,22 @@ namespace kr::sim {
                 m_serfType = static_cast<UnitType>(type.id);
             } else if (type.key == "builder") {
                 m_builderType = static_cast<UnitType>(type.id);
+            }
+        }
+        auto& schoolTypes = m_unitChoiceTypes[static_cast<std::size_t>(UnitChooser::School)];
+        auto& barracksTypes = m_unitChoiceTypes[static_cast<std::size_t>(UnitChooser::Barracks)];
+        for (const data::HouseTypeDefinition& type : m_houseTypes.types) {
+            if (schoolTypes.empty()) {
+                schoolTypes = unitTypesOf(type.trains, m_unitDefinitions.types);
+            }
+            if (barracksTypes.empty()) {
+                barracksTypes = unitTypesOf(type.equips, m_unitDefinitions.types);
+            }
+        }
+        // X1: every hand starts on the first entry, a hand >= kMaxPlayers being unitChoice()'s start.
+        for (auto& choices : m_unitChoices) {
+            for (std::size_t chooser = 0; chooser < kUnitChooserCount; ++chooser) {
+                choices[chooser] = unitChoice(kMaxPlayers, static_cast<UnitChooser>(chooser));
             }
         }
         for (const data::WareDefinition& ware : wares.types) {
@@ -1566,6 +1597,36 @@ namespace kr::sim {
         return ((m_houseUnlocked[hand] >> type) & 1U) != 0;
     }
 
+    UnitType World::unitChoice(std::uint8_t hand, UnitChooser chooser) const noexcept {
+        const auto index = static_cast<std::size_t>(chooser);
+        if (index >= kUnitChooserCount) {
+            return UnitType{};
+        }
+        if (hand < kMaxPlayers) {
+            return m_unitChoices[hand][index];
+        }
+        const std::vector<UnitType>& types = m_unitChoiceTypes[index];
+        return types.empty() ? UnitType{} : types.front();
+    }
+
+    bool World::isUnitChoice(UnitChooser chooser, UnitType type) const noexcept {
+        const auto index = static_cast<std::size_t>(chooser);
+        if (index >= kUnitChooserCount) {
+            return false;
+        }
+        const std::vector<UnitType>& types = m_unitChoiceTypes[index];
+        return types.empty() ? type == UnitType{} : std::ranges::find(types, type) != types.end();
+    }
+
+    void World::apply(std::uint8_t hand, const SetUnitChoice& command) {
+        const auto index = static_cast<std::size_t>(command.building);
+        // Without a list there is no page to choose on.
+        if (hand < kMaxPlayers && index < kUnitChooserCount && !m_unitChoiceTypes[index].empty() &&
+            isUnitChoice(command.building, command.unitType)) {
+            m_unitChoices[hand][index] = command.unitType;
+        }
+    }
+
     void World::tick() {
         ++m_tick;
         m_events.clear();
@@ -1703,6 +1764,12 @@ namespace kr::sim {
             for (auto& mode : self.m_houseLocks[hand]) {
                 ar.value(mode);
                 ar.check(mode <= HouseLock::Granted);
+            }
+        }
+        for (auto& choices : self.m_unitChoices) {
+            for (std::size_t chooser = 0; chooser < kUnitChooserCount; ++chooser) {
+                ar.value(choices[chooser]);
+                ar.check(self.isUnitChoice(static_cast<UnitChooser>(chooser), choices[chooser]));
             }
         }
         Terrain::visit(ar, self.m_terrain);

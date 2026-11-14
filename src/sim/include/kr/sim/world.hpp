@@ -139,6 +139,12 @@ namespace kr::sim {
         // or an unknown type.
         [[nodiscard]] bool houseUnlocked(std::uint8_t hand, std::uint8_t type) const noexcept;
 
+        // The unit type `hand`'s school or barracks page shows (economy-g4-people.md X1), set by
+        // SetUnitChoice. Each starts as the first entry of the school type's `trains` or the barracks type's
+        // `equips` list (serf, militia, as in KaM Remake), or type 0 without such a list; that start for a
+        // hand >= kMaxPlayers, type 0 for an unknown chooser. State: saved and hashed.
+        [[nodiscard]] UnitType unitChoice(std::uint8_t hand, UnitChooser chooser) const noexcept;
+
         // The order gate's view of a group (ADR-0009 pkt 7), for command execution and UI; all false for a
         // group that is not alive. Ranged comes from the leader's units.json groupType.
         [[nodiscard]] GroupOrderContext groupOrderContext(EntityId<Group> id) const noexcept;
@@ -563,6 +569,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const DemolishHouse& command);
         void apply(std::uint8_t hand, const SetWareOrder& command);
         void apply(std::uint8_t hand, const SchoolEnqueue& command);
+        void apply(std::uint8_t hand, const SetUnitChoice& command);
         // The plan tile index (P3, plan.cpp): one key per plan and tile, by tile, house plans before field
         // plans, then slot; m_planOnTile holds the PlanOnTile of the key at the same position.
         struct PlanKey {
@@ -597,6 +604,8 @@ namespace kr::sim {
         void startTraining(House& house);
         void updateSchools();
         [[nodiscard]] bool schoolMatchesType(const House& house) const;
+        // Whether `type` is on `chooser`'s list (X1); an empty list allows only the start, type 0.
+        [[nodiscard]] bool isUnitChoice(UnitChooser chooser, UnitType type) const noexcept;
         // C2: maxCondition * (startPermille +- startSpreadPermille) / 1000, rounded, drawn from the
         // StartCondition stream of `unit` at this tick.
         [[nodiscard]] std::int32_t startCondition(EntityId<Unit> unit) const noexcept;
@@ -1059,6 +1068,9 @@ namespace kr::sim {
         std::optional<UnitType> m_serfType;
         // The type keyed `builder` (A1); none, no builders.
         std::optional<UnitType> m_builderType;
+        // By UnitChooser, the types of the first house type with `trains` (School) or `equips` (Barracks),
+        // in UI order; empty without one.
+        std::array<std::vector<UnitType>, kUnitChooserCount> m_unitChoiceTypes;
         BuildWares m_buildWares;
 
         Pool<House> m_houses{kMaxHouses};
@@ -1076,6 +1088,8 @@ namespace kr::sim {
         // Per hand, bit `type` set once the type is unlocked (K1, K3); no bit at or past the type count.
         std::array<std::uint32_t, kMaxPlayers> m_houseUnlocked{};
         std::array<std::array<HouseLock, kMaxLockableHouseTypes>, kMaxPlayers> m_houseLocks{};
+        // Per hand, by UnitChooser (X1).
+        std::array<std::array<UnitType, kUnitChooserCount>, kMaxPlayers> m_unitChoices{};
         JamMeter m_jam;                          // per tile of m_terrain
         std::vector<TreeAge> m_trees;            // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order
