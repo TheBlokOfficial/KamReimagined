@@ -11,7 +11,7 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)), G2 ([ADR-0018](decisions/00
 rzeźnia, garbarnia, huty, warsztaty broni i zbroi na zamówienia z panelu, kamieniołom, trzy kopalnie, rolnik
 z rosnącymi polami, winiarz, rybak oraz chlewnia i stajnia z hodowlą zwierząt. Dom, któremu skończył się surowiec,
 pokazuje napis wyczerpania w panelu. Podsumowanie ostatniej sesji jest w
-[notatce sesji 95](sessions/2026-11-14-economy-g4-impl-4.md).
+[notatce sesji 96](sessions/2026-11-14-economy-g4-impl-5.md).
 
 G4, czyli ludzie, jest zaprojektowany ([ADR-0020](decisions/0020-economy-g4.md), [notatka projektowa](design/economy-g4-people.md)):
 szkoła, głód i śmierć głodowa, karczma, myśli z bąbelkami, karmienie wojska. Zakres obejmuje też koszary i rekrutów
@@ -20,9 +20,13 @@ szkolonego, pasek postępu, pięć slotów kolejki i złoto pomniejszone o zarez
 w fazach szkolenia. Lewy klik na slocie usuwa jednostkę, prawy usuwa ją i wszystkie za nią, Shift i Ctrl przesuwają
 ją na miejsce 0 lub 1; Shift i Ctrl na przycisku szkolenia dodają jedną i od razu ją przesuwają. Nad jednostkami
 widać bąbelki myśli (plasterek 9). Kliknięcie własnego obywatela zaznacza go i pokazuje panel jednostki z flagą,
-nazwą, zwojem i paskiem kondycji (plasterek 10). Następny jest plasterek 11, rekruci wchodzą do koszar.
+nazwą, zwojem i paskiem kondycji (plasterek 10). Koszary działają (plasterki 11–16): rekruci bez wolnej wieży
+wchodzą do koszar, broń i zbroje trafiają do koszar zamiast do magazynu, strona koszar pokazuje siatkę towarów,
+rekrutów i wybór wojownika, a przycisk uzbrojenia wypuszcza wojownika, który dołącza do najbliższego oddziału tego
+samego rodzaju w promieniu 5 albo tworzy własny. Następny jest plasterek 17, punkt zbiórki.
 
-**Do sprawdzenia w grze:** panel jednostki (klik na tragarza, robotnika albo rekruta: pasek pokazuje kondycję
+**Do sprawdzenia w grze:** koszary (rekruci wchodzą, broń dociera, strona koszar, uzbrojenie, dołączanie nowego
+wojownika do oddziału obok). Dalej panel jednostki (klik na tragarza, robotnika albo rekruta: pasek pokazuje kondycję
 z misji, przyciski wojska są ukryte, klik na dom lub oddział przełącza panel). Dalej poprawiona strona szkoły (rząd złota nad kolejką, wyszarzone boczne zwoje). Pasek
 postępu stoi teraz na 0 w pierwszych 10 i ostatnich 9 tickach szkolenia, dokładnie jak w Remake (odstępstwo #39
 wycofane, bo opierało się na błędnym odczycie). Jeśli nadal wydaje się ruszać później niż w Remake, potrzebne jest
@@ -43,13 +47,13 @@ worktree'ów agentów do sprzątnięcia, jeśli chcesz.
 | 8 | Strona szkoły: LMB, RMB, Shift, Ctrl na slotach | game | 80 | ✓ |
 | 9 | Bąbelki myśli: sprite'y, klatki, `shownThought` | game, sim | 150 | ✓ |
 | 10 | Panel jednostki: zaznaczanie jednej jednostki, pasek kondycji | game, ui | 250 | ✓ |
-| 11 | Rekruci wchodzą do koszar | sim | 200 | ▶ |
-| 12 | Towary wojenne w koszarach | sim | 120 | · |
-| 13 | Uzbrajanie w symulacji: `EquipWarriors`, wojownik wychodzi | sim | 220 | · |
-| 14 | Strona koszar: siatka towarów, rekruci, przycisk uzbrojenia | game, ui | 280 | · |
-| 15 | Słownictwo scenariuszy koszar | game | 80 | · |
-| 16 | Łączenie w oddziały: dołączanie w promieniu 5 | sim | 200 | · |
-| 17 | Punkt zbiórki w symulacji | sim | 130 | · |
+| 11 | Rekruci wchodzą do koszar | sim | 200 | ✓ |
+| 12 | Towary wojenne w koszarach | sim | 120 | ✓ |
+| 13 | Uzbrajanie w symulacji: `EquipWarriors`, wojownik wychodzi | sim | 220 | ✓ |
+| 14 | Strona koszar: siatka towarów, rekruci, przycisk uzbrojenia | game, ui | 280 | ✓ |
+| 15 | Słownictwo scenariuszy koszar | game | 80 | ✓ |
+| 16 | Łączenie w oddziały: dołączanie w promieniu 5 | sim | 200 | ✓ |
+| 17 | Punkt zbiórki w symulacji | sim | 130 | ▶ |
 | 18 | Punkt zbiórki: prawy klik i flaga | game, render | 100 | · |
 | 19 | Słownictwo scenariuszy punktu zbiórki | game | 30 | · |
 | 20 | Karczma: obywatele i rekruci jedzą | sim | 280 | · |
@@ -93,7 +97,7 @@ Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-invent
 
 Ostatni przegląd kodu: `c45fb84`. Część poprawek z niego jest wciąż otwarta
 ([sesja 45](sessions/2026-10-27-combat-review.md)), a termin następnej sesji przeglądowej, `c45fb84..main` (około
-21 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
+22 tys. dodanych linii w `src`), wybiera właściciel. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji
 i logistyki G1.
 
 ## Dalej
