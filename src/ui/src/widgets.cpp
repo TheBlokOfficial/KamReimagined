@@ -483,7 +483,8 @@ namespace kr::ui {
             break;
         case ControlKind::Button:
             if (c.flat) {
-                drawFlatButton(list, c, abs, over, c.down || (over && m_pressed == id));
+                // TKMButtonFlat reads only its Down field, never the mouse-pressed state.
+                drawFlatButton(list, c, abs, over, c.down);
             } else {
                 drawButton(list, c, abs, over, c.down || (over && m_pressed == id));
             }
