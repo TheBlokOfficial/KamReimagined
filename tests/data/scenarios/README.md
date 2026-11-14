@@ -178,6 +178,9 @@ liczą się do długości biegu i punktu zapisu jak inne rozkazy.
 | `removeFieldPlan` | `{ "at": [x, y] }` | `RemoveFieldPlan` | |
 | `repair` | `{ "house": "<id domu>", "on": true \| false }` | `SetRepair` | dom nie istnieje w czasie biegu: rozkaz pominięty |
 | `demolish` | `{ "house": "<id domu>" }` | `DemolishHouse` | jak `repair`; dom innej ręki: świat odrzuca rozkaz |
+| `schoolEnqueue` | `{ "house": "<id domu>", "type": "<klucz jednostki>", "count": 1-6, "moveTo": 0 \| 1 }` | `SchoolEnqueue` | `moveTo` (numer miejsca w kolejce, opcjonalne, tylko z `count` 1) idzie na drut jako 1 lub 2; dom nieistniejący: rozkaz pominięty, typ spoza `trains` szkoły: świat odrzuca rozkaz |
+| `schoolRemove` | `{ "house": "<id domu>", "slot": 0-5, "following": true \| false }` | `SchoolRemove` | `following` (opcjonalne, domyślnie false): to miejsce i wszystkie następne |
+| `schoolMove` | `{ "house": "<id domu>", "from": 1-5, "to": 0-4 }` | `SchoolMove` | `to` musi być mniejsze od `from` |
 
 Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
 
@@ -282,6 +285,8 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma r
 | `outputMin`, `outputMax` | obiekt towar → liczba 0–65535, niepusty | zapas w slocie wyjścia z tym towarem `>= n` / `<= n`; magazyn: stan magazynu; zniszczony dom jest błędem |
 | `inputMin`, `inputMax` | jak wyżej | to samo dla slotu wejścia; towar musi być slotem wejścia / wyjścia typu domu |
 | `beastAges` | tablica dokładnie 5 liczb 0–3 | dokładny wiek pięciu slotów zwierząt (kolejność slotów jak w `houses[].beastAges`); tylko farma świń i stajnie |
+| `schoolQueue` | tablica 0-5 nazw jednostek | typy w miejscach oczekujących 1..5 po kolei (puste miejsca pominięte), dokładne dopasowanie; pusta tablica: nikt nie czeka |
+| `training` | nazwa jednostki lub `"none"` | typ w miejscu 0 (w szkoleniu) albo `"none"`, gdy miejsce 0 jest puste |
 
 **`"area": [x0, y0, x1, y1]`.** Podmiot bez `id`: prostokąt kafli, brzegi włącznie (`x0 <= x1`, `y0 <= y1`).
 

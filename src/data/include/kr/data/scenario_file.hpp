@@ -119,7 +119,10 @@ namespace kr::data {
         RemoveHousePlan,
         RemoveFieldPlan,
         Repair,
-        Demolish
+        Demolish,
+        SchoolEnqueue,
+        SchoolRemove,
+        SchoolMove
     };
 
     // Names in sim::PlanKind order after House.
@@ -142,7 +145,17 @@ namespace kr::data {
         std::optional<UnitDirection> facing;               // Walk: none keeps the group's direction
         std::int8_t turn = 0;                              // Formation: 45-degree steps clockwise
         std::int16_t rows = 0;                             // Formation: change of units per row
-        std::string target; // AttackUnit: id of a unit or group; AttackHouse, Repair, Demolish: id of a house
+        std::string target; // AttackUnit: id of a unit or group; AttackHouse, Repair, Demolish and the school
+                            // orders: id of a house
+        std::string unitType;        // SchoolEnqueue: key of units.json
+        std::uint8_t unitTypeId = 0; // SchoolEnqueue: the parser leaves 0, `game` fills it
+        std::uint8_t count = 1;      // SchoolEnqueue: 1..6
+        std::optional<std::uint8_t>
+            moveTo;             // SchoolEnqueue: the slot (0 or 1) the unit then moves to; needs count 1
+        std::uint8_t slot = 0;  // SchoolRemove: 0..5
+        bool following = false; // SchoolRemove: and every slot after it
+        std::uint8_t from = 1;  // SchoolMove: waiting slot, 1..5
+        std::uint8_t to = 0;    // SchoolMove: a lower slot, 0..4
     };
 
     // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the
@@ -225,6 +238,12 @@ namespace kr::data {
         std::vector<ScenarioWareCount> inputMin;
         std::vector<ScenarioWareCount> inputMax;
         std::optional<ScenarioBeastAges> beastAges; // swine farm and stables: the slot ages, exact match
+        // School: the unit types in the waiting slots 1..5 in order, exact match (an empty list: none wait).
+        std::optional<std::vector<std::string>> schoolQueue;
+        std::vector<std::uint8_t> schoolQueueIds; // filled at load from `schoolQueue`
+        // School: the unit type in slot 0 ("none": the slot is empty, stored as an empty key).
+        std::optional<std::string> training;
+        std::uint8_t trainingId = 0xFF; // filled at load; 0xFF (sim::kNoTrainee) for none
     };
 
     // Counts over the tiles of `rect`. A tree is a tile holding a growing or full tree, a sapling included
