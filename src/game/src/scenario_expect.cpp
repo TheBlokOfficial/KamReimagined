@@ -1,6 +1,7 @@
 #include <kr/game/scenario_expect.hpp>
 #include <kr/sim/house_cells.hpp>
 #include <kr/sim/placement.hpp>
+#include <kr/sim/snapshot.hpp>
 
 #include <algorithm>
 #include <array>
@@ -197,6 +198,11 @@ namespace kr::game {
                                  (want.conditionMin ? std::to_string(*want.conditionMin) : "0") + " and " +
                                  (want.conditionMax ? std::to_string(*want.conditionMax) : "any"));
                 }
+                if (want.foodRequested && unit->foodRequested != *want.foodRequested) {
+                    add(out, subject + "member " + std::to_string(slot) +
+                                 " foodRequested = " + (unit->foodRequested ? "true" : "false") +
+                                 ", expected " + (*want.foodRequested ? "true" : "false"));
+                }
             }
             if (want.projectilesMin) {
                 std::size_t flying = 0;
@@ -239,7 +245,17 @@ namespace kr::game {
                 if (want.eatingIn) {
                     add(out, subject + "is not alive, so it eats nowhere");
                 }
+                if (want.carrying) {
+                    add(out, subject + "is not alive, so it carries nothing");
+                }
                 return out;
+            }
+            if (want.carrying) {
+                const auto held = sim::carriedWareOf(*unit, world.deliveries());
+                if (held != (want.carryingId == 0xFF ? std::nullopt : std::optional(want.carryingId))) {
+                    add(out, subject + "carrying " + (held ? "ware " + std::to_string(*held) : "nothing") +
+                                 ", expected " + *want.carrying);
+                }
             }
             if ((want.condition && unit->condition != *want.condition) ||
                 (want.conditionMin && unit->condition < *want.conditionMin) ||

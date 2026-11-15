@@ -281,6 +281,15 @@ namespace kr::game {
                     }
                     entry.tile.kindId = *kind;
                 }
+                if (entry.subject == data::ScenarioSubjectKind::Unit && entry.unit.carrying &&
+                    *entry.unit.carrying != "none") {
+                    const auto ware = sim.wares.idOfKey(*entry.unit.carrying);
+                    if (!ware) {
+                        return fail(source, indexed("expect", i, "carrying"),
+                                    "unknown ware '" + *entry.unit.carrying + "'");
+                    }
+                    entry.unit.carryingId = static_cast<std::uint8_t>(*ware);
+                }
                 if (entry.subject == data::ScenarioSubjectKind::Units ||
                     entry.subject == data::ScenarioSubjectKind::Groups) {
                     const bool groups = entry.subject == data::ScenarioSubjectKind::Groups;
@@ -666,6 +675,8 @@ namespace kr::game {
                 return sim::OrderGroupFormation{group, order.turn, order.rows};
             case data::ScenarioOrderKind::Storm:
                 return sim::OrderGroupStorm{group};
+            case data::ScenarioOrderKind::Feed:
+                return sim::OrderGroupFeed{group};
             case data::ScenarioOrderKind::AttackUnit: {
                 const auto found = ids.find(order.target);
                 if (found == ids.end()) {

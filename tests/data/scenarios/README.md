@@ -164,6 +164,7 @@ Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj.
 | `attackUnit` | id jednostki lub oddziału | — | oddział = jego lider w chwili kolejkowania | — |
 | `attackHouse` | id domu | — | — | — |
 | `storm` | `true` | — | jak `halt` | — |
+| `feed` | `true` | — | jak `halt`; komenda `OrderGroupFeed`: każdy żywy członek prosi o jedzenie (`foodRequested`), gdy jego kondycja jest poniżej progu | — |
 
 `facing` jest dozwolone tylko przy `walk`. Ticki nie mogą maleć; równe są dozwolone i idą w kolejności pliku.
 
@@ -252,6 +253,7 @@ którym wpis może jeszcze zostać rozstrzygnięty.
 | `distance` | obiekt, patrz niżej | odległość każdego żywego członka od celu leży w przedziale |
 | `movedSince` | liczba ticków `t` | każdy żywy członek zmienił kafel co najmniej raz po ticku `t`; ruch śledzony od ticku `t` (kafel z obserwacji w `t` jest punktem wyjścia, członek, który dołączył później, liczy się od pierwszej obserwacji); `t` nie później niż ostatni tick wpisu; przed tickiem `t` warunek nie zachodzi; oddział bez żywych członków spełnia go trywialnie. Użycie: „każdy żołnierz rusza w ciągu N ticków od rozkazu”, czyli `"by": t+N, "movedSince": t` dla rozkazu z `tick: t` |
 | `projectilesMin` | liczba 1–65535 | w locie jest co najmniej tyle pocisków wystrzelonych przez członków oddziału, także tych, którzy już nie żyją; członkowie są zapamiętywani od pierwszej obserwacji wpisu, więc pocisk strzelca martwego przed nią się nie liczy |
+| `foodRequested` | `true` / `false` | flaga `foodRequested` każdego żywego członka (rozkaz `feed` poprosił o jedzenie, jeszcze nic nie oddano) ma tę wartość |
 
 `distance`: dokładnie jeden cel, `"house": "<id>"` albo `"tile": [x, y]`, oraz `min100`, `max100` albo oba.
 
@@ -275,6 +277,7 @@ Porównanie jest dokładne, na kwadratach (jak `houseGoalReached` w `sim`): `100
 | `condition` | liczba ≥ 0 | dokładna kondycja; nie razem z `conditionMin` / `conditionMax` |
 | `conditionMin`, `conditionMax` | liczba ≥ 0 | kondycja `>=` / `<=` n; `conditionMin <= conditionMax` |
 | `eatingIn` | id domu | jednostka zajmuje miejsce przy stole tego domu (karczmy); id innego rodzaju niż dom jest błędem; martwa jednostka jest błędem |
+| `carrying` | klucz towaru z `wares.json` lub `"none"` | jednostka niesie ten towar (dostawa od odbioru w źródle do oddania w celu), `"none"`: nic; martwa jednostka jest błędem |
 
 Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma ryb i kondycji, więc `onTile`, `inside`, `insideHouse`, `fishCount` i `condition*` dla niej są błędem.
 

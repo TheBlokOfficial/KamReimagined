@@ -108,7 +108,7 @@ namespace kr::data {
         std::vector<std::int32_t> conditions;
     };
 
-    // The first six are group orders (`group`), the rest hand orders (`hand`).
+    // The first seven are group orders (`group`), the rest hand orders (`hand`).
     enum class ScenarioOrderKind : std::uint8_t {
         Walk,
         Halt,
@@ -116,6 +116,7 @@ namespace kr::data {
         AttackUnit,
         AttackHouse,
         Storm,
+        Feed,
         PlaceHousePlan,
         AddFieldPlan,
         RemoveHousePlan,
@@ -204,6 +205,9 @@ namespace kr::data {
         // Every living member's condition lies within the bounds (min <= max).
         std::optional<std::int32_t> conditionMin;
         std::optional<std::int32_t> conditionMax;
+        // Every living member's foodRequested flag equals it (the Feed order asked food, none handed over
+        // yet).
+        std::optional<bool> foodRequested;
     };
 
     struct ScenarioUnitExpect {
@@ -217,6 +221,8 @@ namespace kr::data {
         std::optional<bool> insideHouse;       // the unit is inside a house (it has gone in and not come out)
         std::optional<std::uint8_t> fishCount; // a shoal's exact fish count, 1..255 (a shoal at 0 is removed)
         std::optional<std::string> eatingIn;   // id of an inn; the unit occupies a seat of it
+        std::optional<std::string> carrying;   // ware key the unit carries, or "none"
+        std::uint8_t carryingId = 0xFF;        // filled at load; 0xFF for "none"
     };
 
     // The four ware conditions compare per ware; each list is non-empty when given (counts >= 0, every ware
