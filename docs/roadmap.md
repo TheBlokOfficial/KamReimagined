@@ -11,7 +11,7 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)), G2 ([ADR-0018](decisions/00
 rzeźnia, garbarnia, huty, warsztaty broni i zbroi na zamówienia z panelu, kamieniołom, trzy kopalnie, rolnik
 z rosnącymi polami, winiarz, rybak oraz chlewnia i stajnia z hodowlą zwierząt. Dom, któremu skończył się surowiec,
 pokazuje napis wyczerpania w panelu. Podsumowanie ostatniej sesji jest w
-[notatce sesji 98](sessions/2026-11-14-economy-g4-impl-7.md).
+[notatce sesji 99](sessions/2026-11-15-economy-g4-impl-8.md).
 
 G4, czyli ludzie, jest zaprojektowany ([ADR-0020](decisions/0020-economy-g4.md), [notatka projektowa](design/economy-g4-people.md)):
 szkoła, głód i śmierć głodowa, karczma, myśli z bąbelkami, karmienie wojska. Zakres obejmuje też koszary i rekrutów
@@ -25,11 +25,19 @@ wchodzą do koszar, broń i zbroje trafiają do koszar zamiast do magazynu, stro
 rekrutów i wybór wojownika, a przycisk uzbrojenia wypuszcza wojownika, który dołącza do najbliższego oddziału tego
 samego rodzaju w promieniu 5 albo tworzy własny. Punkt zbiórki działa (plasterki 17–19): prawy klik z zaznaczonymi
 koszarami stawia flagę z przerywaną linią od wejścia, a nowy wojownik, który tworzy własny oddział, idzie do flagi.
-Pasek postępu szkoły liczy teraz całe szkolenie od zakolejkowania i rusza od razu (odstępstwo #40). Plasterek 20,
-karczma, jest w połowie: rdzeń (dane, stan miejsc, `EatTask`, logika w `inn.cpp`) leży na gałęzi
-`feat/sim-inn-eat` (`d281c02`, niezbudowany), brakuje podpięcia, testów i merge'a.
+Pasek postępu szkoły liczy teraz całe szkolenie od zakolejkowania i rusza od razu (odstępstwo #40). Karczma działa
+(plasterki 20–23): głodni obywatele, rekruci, tragarze i budowniczowie idą do najbliższej karczmy z jedzeniem i wolnym
+miejscem, jedzą do dwóch posiłków po 116 ticków i wracają do pracy, a tragarz, który przyniósł jedzenie do karczmy,
+zostaje i je od razu. Jedzący są rysowani przy karczmie. Następny jest plasterek 24, rozkaz karmienia wojska.
 
-**Do sprawdzenia w grze:** punkt zbiórki (prawy klik z zaznaczonymi koszarami, flaga i linia, nowy wojownik idzie do
+**Karczma, której nie da się postawić:** diagnoza nie znalazła błędu w kodzie. Karczmę odblokowuje magazyn, a na
+wszystkich 196 mapach z instalacji jest odblokowana i da się ją postawić. Najpewniej gra była uruchomiona ze starego
+exe (sprzed plasterka 22 dane domów się nie wczytają) albo gracz nie miał magazynu. Po świeżym buildzie sprawdź
+jeszcze raz, a jeśli dalej się nie da, podaj nazwę misji i czy ikona karczmy jest szara (zablokowana).
+
+**Do sprawdzenia w grze:** karczma (głodni idą jeść, jedzący widoczni przy karczmie i nie zasłonięci przez budynek,
+tragarz z jedzeniem zostaje w środku), odstęp pod nagłówkiem „W zapasie:” na stronie szkoły (teraz 19 px jak
+w Remake). Dalej punkt zbiórki (prawy klik z zaznaczonymi koszarami, flaga i linia, nowy wojownik idzie do
 flagi), poprawione bąbelki myśli (już nie skaczą i wiszą niżej) i brak białej ramki przy przytrzymaniu slotów szkoły,
 spichlerza i koszar. Dalej koszary (rekruci wchodzą, broń dociera, strona koszar, uzbrojenie, dołączanie nowego
 wojownika do oddziału obok). Dalej panel jednostki (klik na tragarza, robotnika albo rekruta: pasek pokazuje kondycję
@@ -59,11 +67,11 @@ worktree'ów agentów do sprzątnięcia, jeśli chcesz.
 | 17 | Punkt zbiórki w symulacji | sim | 130 | ✓ |
 | 18 | Punkt zbiórki: prawy klik i flaga | game, render | 100 | ✓ |
 | 19 | Słownictwo scenariuszy punktu zbiórki | game | 30 | ✓ |
-| 20 | Karczma: obywatele i rekruci jedzą | sim | 280 | ▶ |
-| 21 | Karczma: tragarze i budowniczowie | sim | 150 | · |
-| 22 | Jedzący rysowani w karczmie | render | 150 | · |
-| 23 | Słownictwo scenariuszy karczmy | game | 60 | · |
-| 24 | Rozkaz karmienia z minimalną dostawą | sim | 220 | · |
+| 20 | Karczma: obywatele i rekruci jedzą | sim | 280 | ✓ |
+| 21 | Karczma: tragarze i budowniczowie | sim | 150 | ✓ |
+| 22 | Jedzący rysowani w karczmie | render | 150 | ✓ |
+| 23 | Słownictwo scenariuszy karczmy | game | 60 | ✓ |
+| 24 | Rozkaz karmienia z minimalną dostawą | sim | 220 | ▶ |
 | 25 | Przycisk Feed aktywny dla własnego oddziału | game | 40 | · |
 | 26 | Słownictwo scenariuszy karmienia | game | 60 | · |
 | 27 | Dostawa jedzenia w pełni: priorytet, losowy wybór, śledzenie, anulowanie | sim | 250 | · |
