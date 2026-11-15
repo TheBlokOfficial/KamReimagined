@@ -55,6 +55,14 @@ namespace kr::sim {
             return pair.targetUnit.empty() ? pair.target.slot
                                            : (std::uint32_t{1} << 16) | pair.targetUnit.slot;
         };
+        // Last tie-break of a site's demands: its slot, so timber before stone, as KaM Remake creates the
+        // wood demand first and builders use wood first. Other demands keep 0.
+        const auto siteSlot = [this](const Pair& pair) -> std::uint32_t {
+            const House* site = pair.targetUnit.empty() ? m_houses.get(pair.target) : nullptr;
+            return site != nullptr && site->buildState != BuildState::Done
+                       ? static_cast<std::uint32_t>(inputSlot(m_houseEconomy, m_buildWares, *site, pair.ware))
+                       : 0;
+        };
         // G2 L4: a walkable tile next to the builder, not its own, in the offer's Walk area.
         const auto besideIn = [&](TilePos tile, AreaId area) {
             for (std::int32_t dy = -1; dy <= 1; ++dy) {
@@ -274,7 +282,8 @@ namespace kr::sim {
                                  .pair = p,
                                  .carrier = c,
                                  .key0 = pair.source.slot,
-                                 .key1 = demandKey(pair)});
+                                 .key1 = demandKey(pair),
+                                 .key2 = siteSlot(pair)});
                         }
                     }
                     const std::optional<Bid> best =
@@ -304,7 +313,8 @@ namespace kr::sim {
                                         .cost = std::int64_t{diagLength100(pair.from, pair.to)} + pair.extra,
                                         .pair = p,
                                         .key0 = pair.source.slot,
-                                        .key1 = demandKey(pair)});
+                                        .key1 = demandKey(pair),
+                                        .key2 = siteSlot(pair)});
                     }
                 }
                 const std::optional<Bid> bestPair =
