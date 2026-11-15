@@ -1,0 +1,41 @@
+﻿{
+  "format": 1,
+  "description": "A warrior made by barracks equip has condition exactly 1620 (0.6 x 2700, no draw; G4, economy-g4-people.md B5 and C3). Measured ticks: the axe fighter exists from tick 15 and holds 1620 at ticks 15 and 20; it has decayed by tick 25 (slice test/game-g4-thresholds).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "recruits": 1,
+      "wares": { "wooden_shield": 1, "leather_armor": 1, "axe": 1 }
+    }
+  ],
+  "orders": [
+    { "tick": 10, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 15, "units": "axe_fighter", "conditionMin": 1620, "conditionMax": 1620, "min": 1, "max": 1 },
+    { "at": 20, "units": "axe_fighter", "conditionMin": 1620, "conditionMax": 1620, "min": 1, "max": 1 }
+  ]
+}

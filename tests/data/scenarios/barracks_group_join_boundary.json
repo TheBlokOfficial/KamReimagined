@@ -1,0 +1,43 @@
+﻿{
+  "format": 1,
+  "description": "A new warrior joins an own same-kind group on the boundary of radius 5 (G4, economy-g4-people.md B6): the metric is Euclidean, distance squared <= 25 from the street tile where the warrior steps out. Measured: the axe fighter stands on street tile (4, 9); the sword fighter group at (8, 12) is dx 4, dy 3, distance squared 25, so the axe fighter joins it and no group of its own forms (slice test/game-g4-thresholds).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "recruits": 1,
+      "wares": { "wooden_shield": 1, "leather_armor": 1, "axe": 1 }
+    }
+  ],
+  "groups": [ { "id": "near", "type": "sword_fighter", "owner": 0, "at": [8, 12], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 10, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 200, "units": "axe_fighter", "min": 1, "max": 1 },
+    { "at": 200, "groups": "axe_fighter", "max": 0 },
+    { "at": 200, "groups": "sword_fighter", "min": 1, "max": 1 }
+  ]
+}

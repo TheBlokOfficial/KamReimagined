@@ -1,0 +1,32 @@
+﻿{
+  "format": 1,
+  "description": "The Death thought shows at condition 120 or less and not above (G4, economy-g4-people.md C3 and T1: Death at 120, not at 121). A serf placed at 121 decays 1 per 10 ticks: Eat at 121 (tick 9), Death at 120 (tick 10). Measured ticks: condition drops at tick 10 (slice test/game-g4-thresholds).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [5, 5], "condition": 121 }
+  ],
+  "expect": [
+    { "at": 9, "unit": "serf", "condition": 121 },
+    { "at": 9, "unit": "serf", "thought": "eat" },
+    { "at": 10, "unit": "serf", "condition": 120 },
+    { "at": 10, "unit": "serf", "thought": "death" },
+    { "at": 11, "unit": "serf", "thought": "death" }
+  ]
+}
