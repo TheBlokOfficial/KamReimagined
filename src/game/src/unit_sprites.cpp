@@ -194,6 +194,52 @@ namespace kr::game {
                  sortKey + kThoughtShift5, {});
         }
 
+        // The units eating in an inn, drawn at its entrance tile (economy-g4-people.md I11): slot mod 3 picks
+        // the offset (-0.5, 0, +0.5 tile across, -0.05, 0, +0.05 down), the meal's input the base facing and
+        // slot div 3 the turn clockwise from it. Seated units are `insideHouse`, so addUnit skips them.
+        // Eaters are not selectable. The key lies on the bottom edge of the position row, below the inn's own
+        // key (half a tile above that edge: houseSortKey) and above everything on its row, so they draw over
+        // the inn; the slot's y offset and number keep them in front-to-back order.
+        void addEaters(const Context& context, const sim::House& house, const WorldDrawFilter& filter) {
+            const data::HouseTypeDefinition& type = context.world.houseTypes().types[house.type];
+            const auto& economy = context.world.houseEconomy();
+            if (!type.inn || house.type >= economy.size()) {
+                return;
+            }
+            const sim::TilePos tile{house.x + type.entranceOffsetX(), house.y};
+            if (!inClip(filter.unitClip, tile) || !isVisible(filter, context.view, tile)) {
+                return;
+            }
+            const std::vector<std::uint8_t>& inputs = economy[house.type].inputs;
+            const std::uint32_t tick = context.world.tickCount();
+            for (std::size_t slot = 0; slot < type.inn->eaterSlots; ++slot) {
+                const sim::InnEater& eater = house.eaters[slot];
+                const sim::Unit* unit = context.world.units().get(eater.unit);
+                const data::UnitDatRecord* record = unit != nullptr ? recordOf(context, unit->type) : nullptr;
+                const auto input =
+                    static_cast<std::size_t>(std::ranges::find(inputs, eater.ware) - inputs.begin());
+                if (record == nullptr || input >= type.inn->eaterFacing.size()) {
+                    continue;
+                }
+                const auto direction = static_cast<data::UnitDirection>(
+                    (static_cast<std::size_t>(type.inn->eaterFacing[input]) + slot / 3) % 8);
+                const std::int16_t step =
+                    loopStep(record->anim(data::UnitAction::Eat, direction), tick - eater.mealStart);
+                const render::SpriteGeometry* sprite = geometryOf(context.archive.sprites, step);
+                if (sprite == nullptr) {
+                    continue;
+                }
+                const auto column = static_cast<std::int32_t>(slot % 3) - 1;
+                const std::int32_t footX5 = tile.x * kTileFifths + kFootX5 + column * kTileFifths / 2;
+                const std::int32_t offsetY5 = column * kTileFifths / 20;
+                const std::int32_t footY5 = tile.y * kTileFifths + kFootY5 + offsetY5;
+                push(context, roundFifths(footX5) + sprite->pivotX,
+                     liftedPixelY(context.view, footX5, footY5) + sprite->pivotY, step,
+                     static_cast<std::uint8_t>(unit->owner + 1),
+                     (tile.y + 1) * kTileFifths + offsetY5 + static_cast<std::int32_t>(slot), {});
+            }
+        }
+
         void addUnit(const Context& context, sim::EntityId<sim::Unit> id, const sim::Unit& unit) {
             const std::optional<Placement> place = placementOf(context, id, unit);
             if (!place) {
@@ -464,6 +510,13 @@ namespace kr::game {
             addHouses(owner);
         }
         addUnits(sim::kNatureOwner);
+        const auto eatersBegin = static_cast<std::uint32_t>(out.sprites.size());
+        world.houses().forEachAlive([&](sim::EntityId<sim::House>, const sim::House& house) {
+            if (house.buildState == sim::BuildState::Done) {
+                addEaters(context, house, filter);
+            }
+        });
+        closeRun(out, WorldDrawBatch::Kind::Sprites, eatersBegin);
         // Shots come last, so a tie of the stable sort goes to the shot (combat-projectiles.md §11).
         const auto shotsBegin = static_cast<std::uint32_t>(out.sprites.size());
         addProjectiles(context, filter);

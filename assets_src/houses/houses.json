@@ -26,7 +26,7 @@
     {"id": 23, "key": "siege_workshop", "scriptId": 23, "guiIcon": 324, "maxBuilders": 8, "releasedBy": "iron_smithy", "plan": ["0000", "0000", "0111", "0211"], "inputs": ["timber", "iron"], "outputs": [], "worker": "carpenter"},
     {"id": 24, "key": "butchers", "scriptId": 24, "guiIcon": 325, "maxBuilders": 8, "releasedBy": "swine_farm", "plan": ["0000", "0110", "0111", "0112"], "inputs": ["pig"], "outputs": ["sausage"], "worker": "butcher"},
     {"id": 25, "key": "tannery", "scriptId": 25, "guiIcon": 326, "maxBuilders": 8, "releasedBy": "swine_farm", "plan": ["0000", "0000", "0111", "0121"], "hiddenActions": ["flag3"], "inputs": ["skin"], "outputs": ["leather"], "worker": "butcher"},
-    {"id": 26, "key": "inn", "scriptId": 27, "guiIcon": 328, "maxBuilders": 10, "releasedBy": "store", "plan": ["0000", "0111", "1111", "1211"], "inputs": ["bread", "sausage", "wine", "fish"], "outputs": [], "eaterSlots": 6, "mealTicks": 116, "mealsPerVisit": 2},
+    {"id": 26, "key": "inn", "scriptId": 27, "guiIcon": 328, "maxBuilders": 10, "releasedBy": "store", "plan": ["0000", "0111", "1111", "1211"], "inputs": ["bread", "sausage", "wine", "fish"], "outputs": [], "eaterSlots": 6, "mealTicks": 116, "mealsPerVisit": 2, "eaterFacing": ["E", "S", "N", "W"]},
     {"id": 27, "key": "vineyard", "scriptId": 28, "guiIcon": 329, "maxBuilders": 8, "releasedBy": "sawmill", "plan": ["0000", "0000", "0111", "0112"], "inputs": [], "outputs": ["wine"], "worker": "farmer"},
     {"id": 28, "key": "marketplace", "scriptId": 29, "guiIcon": 327, "maxBuilders": 10, "releasedBy": "sawmill", "plan": ["0000", "0111", "1111", "1112"], "woodCost": 5, "stoneCost": 6}
   ]
