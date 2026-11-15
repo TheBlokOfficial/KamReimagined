@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A hungry warrior (condition 1000, below the 1485 threshold) is ordered to feed: he asks for food at once, a serf brings bread from the store and the hand-over restores him to maxCondition 2700 (ADR-0020). Probed: the hand-over lands between ticks 120 and 140; the bound is 600 so the test pins the order, not the timing.",
+  "description": "A hungry warrior (condition 1000, below the 1485 threshold) is ordered to feed: he asks for food at once, a serf brings bread from the store and the hand-over restores him to maxCondition 2700 (ADR-0020). Measured ticks (slice 30b, economy-g4-people.md F2-F4): the order of tick 5 acts on tick 6, the serf picks the bread up on tick 41 and the hand-over refills on tick 125.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -40,8 +40,13 @@
     { "tick": 5, "group": "army", "feed": true }
   ],
   "expect": [
-    { "at": 10, "group": "army", "foodRequested": true, "conditionMax": 1100 },
-    { "by": 600, "group": "army", "foodRequested": false, "conditionMin": 2700 },
+    { "during": [0, 5], "group": "army", "foodRequested": false },
+    { "during": [6, 124], "group": "army", "foodRequested": true, "conditionMax": 1000 },
+    { "at": 40, "house": "store", "inputMin": { "bread": 3 } },
+    { "at": 41, "house": "store", "inputMax": { "bread": 2 } },
+    { "during": [41, 124], "unit": "serf", "carrying": "bread" },
+    { "at": 125, "group": "army", "foodRequested": false, "conditionMin": 2700 },
+    { "at": 125, "unit": "serf", "carrying": "none" },
     { "at": 1500, "house": "store", "inputMax": { "bread": 2 } },
     { "at": 1500, "unit": "serf", "carrying": "none" }
   ]

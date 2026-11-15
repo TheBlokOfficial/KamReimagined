@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A hungry serf (condition 300) walks to a finished inn holding one bread and one sausage, takes both meals (116 ticks each) and leaves restored (economy-g4-people.md, inn). Ticks are not measured yet: every bound is generous and the test pins the order, not the timings.",
+  "description": "A hungry serf (condition 300) walks to a finished inn holding one bread and one sausage, takes both meals (116 ticks each) and leaves restored to 2700 after 232 ticks at the table, with no decay while eating (economy-g4-people.md I5, I6). Measured ticks (slice 30b): seated 56-287, the bread meal gives 1375 (arrival at 295 plus 1080), the sausage meal caps at 2700 on tick 172, the serf is outside from tick 289 and decays again from tick 290.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -36,9 +36,14 @@
     { "id": "serf", "type": "serf", "owner": 0, "at": [10, 13], "condition": 300 }
   ],
   "expect": [
-    { "by": 600, "unit": "serf", "eatingIn": "inn" },
-    { "by": 600, "house": "inn", "eaters": 1 },
-    { "at": 1500, "house": "inn", "inputMax": { "bread": 0, "sausage": 0 }, "eaters": 0 },
-    { "at": 1500, "unit": "serf", "conditionMin": 2000, "insideHouse": false }
+    { "at": 55, "house": "inn", "eaters": 0 },
+    { "during": [56, 287], "house": "inn", "eaters": 1 },
+    { "during": [56, 287], "unit": "serf", "eatingIn": "inn" },
+    { "at": 288, "house": "inn", "eaters": 0 },
+    { "during": [56, 171], "unit": "serf", "condition": 1375 },
+    { "during": [172, 289], "unit": "serf", "condition": 2700 },
+    { "at": 290, "unit": "serf", "condition": 2699 },
+    { "at": 288, "house": "inn", "inputMax": { "bread": 0, "sausage": 0 } },
+    { "at": 289, "unit": "serf", "insideHouse": false }
   ]
 }

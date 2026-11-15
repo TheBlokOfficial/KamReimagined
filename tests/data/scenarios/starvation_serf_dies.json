@@ -1,6 +1,6 @@
-﻿{
+{
   "format": 1,
-  "description": "A serf with condition 25 and no inn or food loses 1 condition every 10 ticks and dies about tick 250 (G4 slice 28a, units.json decayPeriod 10). Bounds are generous.",
+  "description": "A serf with condition 25 and no inn or food loses 1 condition every 10 ticks and dies on tick 250 (G4 slice 28a, units.json decayPeriod 10; economy-g4-people.md C1, C4 death at 0). Measured ticks. The Eat and Death thoughts (C3) need a unit `thought` read the scenario vocabulary lacks.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -26,7 +26,11 @@
   ],
   "checks": { "stall": false },
   "expect": [
-    { "at": 100, "unit": "serf", "alive": true, "conditionMin": 12, "conditionMax": 16 },
-    { "at": 300, "unit": "serf", "alive": false }
+    { "at": 9, "unit": "serf", "condition": 25 },
+    { "at": 10, "unit": "serf", "condition": 24 },
+    { "at": 100, "unit": "serf", "condition": 15 },
+    { "during": [0, 249], "unit": "serf", "alive": true },
+    { "at": 249, "unit": "serf", "condition": 1 },
+    { "at": 250, "unit": "serf", "alive": false }
   ]
 }
