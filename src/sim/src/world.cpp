@@ -351,6 +351,10 @@ namespace kr::sim {
                 barracksTypes = unitTypesOf(type.equips, m_unitDefinitions.types);
             }
         }
+        for (HandStats& stats : m_handStats) {
+            stats.houses.resize(m_houseTypes.types.size());
+            stats.units.resize(m_unitDefinitions.types.types.size());
+        }
         // X1: every hand starts on the first entry, a hand >= kMaxPlayers being unitChoice()'s start.
         for (auto& choices : m_unitChoices) {
             for (std::size_t chooser = 0; chooser < kUnitChooserCount; ++chooser) {
@@ -639,6 +643,9 @@ namespace kr::sim {
         m_passability.update(m_terrain, m_passabilityRules, planRect(x, y));
         updateInputDemand(*m_houses.get(id));
         unlockReleasedHouses(owner, type);
+        HouseStats& stats = m_handStats[owner].houses[type];
+        ++stats.quantity;
+        ++stats.open;
         m_logisticsDirty = true;
         return id;
     }
@@ -652,6 +659,10 @@ namespace kr::sim {
                "World: build demand left at Done");
         updateInputDemand(site);
         unlockReleasedHouses(site.owner, site.type);
+        HouseStats& stats = m_handStats[site.owner].houses[site.type];
+        --stats.wip;
+        ++stats.quantity;
+        ++stats.open;
         // Research 2.13: a diagonal step from the entrance to either side of the tile below it crosses the
         // object of the lower-right tile of the two (canStepDiagonal); a blocking one goes unless a tree,
         // corn or wine.
@@ -1604,6 +1615,13 @@ namespace kr::sim {
         });
         m_logisticsDirty = true;
         static_cast<void>(m_houses.kill(id));
+        HouseStats& stats = m_handStats[destroyed.owner].houses[destroyed.type];
+        if (destroyed.buildState == BuildState::Done) {
+            --stats.quantity;
+            --stats.open;
+        } else {
+            --stats.wip;
+        }
         const data::HouseTypeDefinition& type = m_houseTypes.types[destroyed.type];
         // S11, S21: a Fenced site leaves no rubble but the Dig3 overlay on its tiles. A road the site was
         // placed over stays (research 1.13): the dig records it when it digs the entrance tile, and before
@@ -1951,6 +1969,19 @@ namespace kr::sim {
                 ar.value(choices[chooser]);
                 ar.check(self.isUnitChoice(static_cast<UnitChooser>(chooser), choices[chooser]));
             }
+        }
+        // Sized by the type tables; a save of other data does not load.
+        auto houseTypeCount = static_cast<std::uint32_t>(self.m_houseTypes.types.size());
+        auto unitTypeCount = static_cast<std::uint32_t>(self.m_unitDefinitions.types.types.size());
+        ar.count(houseTypeCount, houseTypeCount);
+        ar.count(unitTypeCount, unitTypeCount);
+        ar.check(houseTypeCount == self.m_houseTypes.types.size() &&
+                 unitTypeCount == self.m_unitDefinitions.types.types.size());
+        if (!ar.ok()) {
+            return;
+        }
+        for (auto& stats : self.m_handStats) {
+            HandStats::visit(ar, stats);
         }
         Terrain::visit(ar, self.m_terrain);
         if (!ar.ok()) {

@@ -308,6 +308,7 @@ namespace {
         SaveVersion{58, 0x50D5'F4EC'8AA8'5A8AULL}, // HungryWalkTask (economy-g4-people.md I8)
         SaveVersion{59, 0xE279'03D1'3A50'3EC2ULL}, // Market state (economy-g5-market-panel.md M5)
         SaveVersion{60, 0x6A2A'F0F6'D4EB'7D5AULL}, // Market Out reservations, in-flight count (M8, M10)
+        SaveVersion{61, 0xD54D'C18C'3BC0'5D82ULL}, // HandStats (economy-g5-market-panel.md ST1)
     };
 }
 
