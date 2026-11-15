@@ -19,12 +19,13 @@ namespace kr::sim {
         struct Candidate {
             EntityId<House> house;
             TilePos door;
+            EntityId<Unit> unit{};  // a warrior's food demand instead, `door` its tile (ADR-0020 F5)
             std::int32_t extra = 0; // L12, drawn once, so the exact phase keeps it
         };
 
     }
 
-    EntityId<House> World::findNewTarget(EntityId<Unit> carrierId, const Delivery& delivery) {
+    World::DeliveryTarget World::findNewTarget(EntityId<Unit> carrierId, const Delivery& delivery) {
         const Unit& carrier = *m_units.get(carrierId);
         const TilePos from = carrier.tile;
         if (!m_terrain.containsTile(from.x, from.y)) {
@@ -40,7 +41,9 @@ namespace kr::sim {
         // the noise is added, neither the store extra nor the pieces already in the target (rules 5-8).
         const auto exact = [&](const detail::Bid& bid) -> std::optional<std::int64_t> {
             const Candidate& candidate = candidates[bid.pair];
-            const RouteMode mode = roadConnected(from, candidate.door) ? RouteMode::Road : RouteMode::Free;
+            const RouteMode mode = candidate.unit.empty() && roadConnected(from, candidate.door)
+                                       ? RouteMode::Road
+                                       : RouteMode::Free;
             const std::optional<std::int64_t> length = detail::exactLength(
                 from, candidate.door, [&] { return routeLength100(from, candidate.door, mode); });
             return length ? std::optional<std::int64_t>(*length + candidate.extra) : std::nullopt;
@@ -71,10 +74,30 @@ namespace kr::sim {
                                 .cost = std::int64_t{diagLength100(from, door)} + noise,
                                 .pair = candidates.size(),
                                 .key1 = id.slot});
-                candidates.push_back({.house = id, .door = door, .extra = noise});
+                candidates.push_back({.house = id, .door = door, .unit = {}, .extra = noise});
             });
+            // ADR-0020 F5 (WF §2, KaM Remake DeliveryFindBestDemand): food may go to another warrior's open
+            // demand, High2 so above every house, walked to off road, costed as a house is from here.
+            for (const EntityId<Unit> warriorId : m_foodDemands) {
+                const Unit& warrior = *m_units.get(warriorId);
+                if (stores || !isFoodWare(m_wares, delivery.ware) || warrior.owner != carrier.owner ||
+                    m_passability.walkConnectAt(warrior.tile.x, warrior.tile.y, Passability::Walk) != area) {
+                    continue;
+                }
+                const core::RngKey key{.seed = m_seed,
+                                       .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
+                                       .salt = static_cast<std::uint16_t>(LogisticsSalt::NewTargetUnit),
+                                       .subject = (carrierId.slot << 16) | warriorId.slot,
+                                       .nonce = m_tick};
+                const std::int32_t noise = core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile;
+                bids.push_back({.importance = detail::DemandImportance::High2,
+                                .cost = std::int64_t{diagLength100(from, warrior.tile)} + noise,
+                                .pair = candidates.size(),
+                                .key1 = (std::uint32_t{1} << 16) | warriorId.slot});
+                candidates.push_back({.house = {}, .door = warrior.tile, .unit = warriorId, .extra = noise});
+            }
             if (const std::optional<detail::Bid> best = detail::chooseBest(bids, exact)) {
-                return candidates[best->pair].house;
+                return {.house = candidates[best->pair].house, .unit = candidates[best->pair].unit};
             }
         }
         return {};

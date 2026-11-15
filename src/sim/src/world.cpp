@@ -863,7 +863,7 @@ namespace kr::sim {
         return true;
     }
 
-    void World::retargetDelivery(EntityId<Delivery> id, EntityId<House> targetId) {
+    void World::retargetDelivery(EntityId<Delivery> id, EntityId<House> targetId, EntityId<Unit> targetUnit) {
         Delivery& delivery = *m_deliveries.get(id);
         // get, not isAlive: a house destroyed this tick still holds the demand the record moved.
         if (House* old = m_houses.get(delivery.target);
@@ -873,8 +873,10 @@ namespace kr::sim {
             releaseDemand(*old, slot);
         }
         releaseBuilderBooking(delivery.targetUnit);
-        delivery.targetUnit = {};
+        delivery.targetUnit = targetUnit;
         delivery.target = targetId;
+        // As openBuilderDelivery books it: the warrior's demand is no longer open.
+        std::erase(m_foodDemands, targetUnit);
         if (House* target = m_houses.get(targetId);
             target != nullptr && !isStockTarget(m_houseTypes, *target)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
