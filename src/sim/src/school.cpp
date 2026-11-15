@@ -175,18 +175,22 @@ namespace kr::sim {
                              : house.buildState == BuildState::Done && house.wareIn[0] >= 1);
     }
 
-    std::int32_t World::startCondition(EntityId<Unit> unit) const noexcept {
-        const data::UnitRules& rules = m_unitDefinitions.types.rules;
+    std::int32_t startCondition(std::uint64_t seed, std::uint32_t subject, std::uint32_t nonce,
+                                const data::UnitRules& rules) noexcept {
         core::RandomStream random(
-            core::RngKey{.seed = m_seed,
+            core::RngKey{.seed = seed,
                          .domain = static_cast<std::uint16_t>(RngDomain::StartCondition),
                          .salt = 0,
-                         .subject = unit.slot,
-                         .nonce = m_tick});
+                         .subject = subject,
+                         .nonce = nonce});
         const core::Fixed fraction =
             core::Fixed::fromRatio(rules.startPermille, 1000) +
             random.signedFixed(core::Fixed::fromRatio(rules.startSpreadPermille, 1000));
         return (rules.maxCondition * fraction).roundToInt();
+    }
+
+    std::int32_t World::startCondition(EntityId<Unit> unit) const noexcept {
+        return sim::startCondition(m_seed, unit.slot, m_tick, m_unitDefinitions.types.rules);
     }
 
     EntityId<Unit> World::spawnInHouse(UnitType type, std::uint8_t owner, EntityId<House> house,

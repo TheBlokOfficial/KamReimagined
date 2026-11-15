@@ -932,4 +932,10 @@ namespace kr::sim {
         return unit.thought;
     }
 
+    // C2: maxCondition * (startPermille +- startSpreadPermille) / 1000, rounded, drawn from the
+    // StartCondition stream of (seed, subject, nonce). Pure, so the mission importer draws it before any unit
+    // exists; the school and barracks pass the unit slot and the tick.
+    [[nodiscard]] std::int32_t startCondition(std::uint64_t seed, std::uint32_t subject, std::uint32_t nonce,
+                                              const data::UnitRules& rules) noexcept;
+
 }

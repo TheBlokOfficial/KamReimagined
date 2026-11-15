@@ -644,8 +644,7 @@ namespace kr::sim {
         [[nodiscard]] bool schoolMatchesType(const House& house) const;
         // Whether `type` is on `chooser`'s list (X1); an empty list allows only the start, type 0.
         [[nodiscard]] bool isUnitChoice(UnitChooser chooser, UnitType type) const noexcept;
-        // C2: maxCondition * (startPermille +- startSpreadPermille) / 1000, rounded, drawn from the
-        // StartCondition stream of `unit` at this tick.
+        // C2: sim::startCondition keyed by `unit`'s slot and this tick.
         [[nodiscard]] std::int32_t startCondition(EntityId<Unit> unit) const noexcept;
         void rebuildCaches();
         void matchSnapshotSizes();
