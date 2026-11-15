@@ -281,6 +281,11 @@ namespace kr::sim {
         [[nodiscard]] std::uint16_t openDemand(EntityId<House> house, std::uint8_t ware) const noexcept;
         // Iterated by slot, like houses().
         [[nodiscard]] const Pool<Delivery>& deliveries() const noexcept { return m_deliveries; }
+        // ADR-0020 §10: the warriors waiting for food with no delivery booked yet, in unit id order. A
+        // warrior with foodRequested is here or named by exactly one delivery record.
+        [[nodiscard]] const std::vector<EntityId<Unit>>& foodDemands() const noexcept {
+            return m_foodDemands;
+        }
         // L21, the only writers of the reservations: openDelivery reserves one offered piece of `ware` at
         // `source` and, at a house target, moves one of its open demand to inTransitDemand. Empty id and no
         // change unless both houses live, differ and are not both stores, the source offers the ware and the
@@ -570,6 +575,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const OrderGroupAttackUnit& command);
         void apply(std::uint8_t hand, const OrderGroupAttackHouse& command);
         void apply(std::uint8_t hand, const OrderGroupStorm& command);
+        void apply(std::uint8_t hand, const OrderGroupFeed& command);
         // Plan commands (plan.cpp).
         void apply(std::uint8_t hand, const PlaceHousePlan& command);
         void apply(std::uint8_t hand, const RemoveHousePlan& command);
@@ -727,8 +733,18 @@ namespace kr::sim {
         // G2 L7: the builder's task ends, so its deliveries end as a destroyed house's do: a carrier holding
         // the piece keeps it without a target, any other record closes.
         void releaseBuilderDeliveries(EntityId<Unit> builder);
-        // A record naming `builder` ends or moves: a demand still wanted is open again.
-        void releaseBuilderBooking(EntityId<Unit> builder) noexcept;
+        // A record naming `builder` ends or moves: a demand still wanted is open again, a warrior's food
+        // demand included.
+        void releaseBuilderBooking(EntityId<Unit> builder);
+        // ADR-0020 F3: the warrior is in foodDemands(); with `ware` a food ware for foodDemandOpen.
+        [[nodiscard]] bool foodDemandListed(EntityId<Unit> warrior) const noexcept;
+        [[nodiscard]] bool foodDemandOpen(EntityId<Unit> warrior, std::uint8_t ware) const noexcept;
+        // Puts the requesting warrior into foodDemands() at its id's place.
+        void openFoodDemand(EntityId<Unit> warrior);
+        // ADR-0020 §10: a dying or removed warrior's request ends and its deliveries are released.
+        void dropFoodDemand(EntityId<Unit> id);
+        // Load check: foodDemands() is ascending and holds only living warriors with foodRequested.
+        [[nodiscard]] bool foodDemandsHold() const;
         // L20 (delivery_target.cpp): the new target for the piece `carrier` holds, costed from its tile: a
         // house of its owner demanding the ware, other than the record's target, else a store; empty for
         // none.
@@ -1150,6 +1166,7 @@ namespace kr::sim {
         Pool<Group> m_groups{kMaxGroups};
         Pool<Projectile> m_projectiles{kMaxProjectiles};
         Pool<Delivery> m_deliveries{kMaxDeliveries};
+        std::vector<EntityId<Unit>> m_foodDemands; // foodDemands()
         Pool<HousePlan> m_housePlans{kMaxHousePlans};
         Pool<FieldPlan> m_fieldPlans{kMaxFieldPlans};
         std::uint32_t m_tick = 0;

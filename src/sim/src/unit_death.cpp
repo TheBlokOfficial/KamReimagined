@@ -42,6 +42,7 @@ namespace kr::sim {
         dropDelivery(*unit);
         // S4: death on the way reopens the plan.
         dropBuild(id);
+        dropFoodDemand(id);
         // I9: the inn slot is free again.
         releaseInnSlot(id, *unit);
         if (unit->owner == kNatureOwner) {
@@ -126,6 +127,7 @@ namespace kr::sim {
         releaseWorker(id);
         dropDelivery(unit);
         dropBuild(id);
+        dropFoodDemand(id);
         releaseInnSlot(id, unit);
         m_events.emplace_back(
             UnitRemoved{.unit = id, .type = unit.type, .owner = unit.owner, .tile = unit.next});

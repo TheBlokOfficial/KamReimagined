@@ -94,6 +94,7 @@ namespace {
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         definitions.walk.closestTileDepth = closestTileDepth;
         definitions.group = kShippedGroup;
+        definitions.types.rules.feedBelow = 1485; // units.json rules (ADR-0020 F2)
         definitions.interaction = interaction;
         // combat.json's ranged ranges, for the station of a ranged group's attack.
         definitions.combat.ranged.minRange100 = 400;
@@ -1450,4 +1451,35 @@ TEST_CASE("A pushed member gives up its walk for a storm and runs with its row's
         return hashes;
     };
     CHECK(run() == run());
+}
+
+TEST_CASE("The feed order lists the hungry members once and survives a save (ADR-0020 F2, pkt 10)",
+          "[sim][group][feed]") {
+    World world = makeWorld();
+    const std::array<World::MemberPlacement, 3> members{
+        {{.type = kSoldier, .tile = {5, 5}, .condition = 100},
+         {.type = kSoldier, .tile = {6, 5}, .condition = 1485},
+         {.type = kSoldier, .tile = {7, 5}, .condition = 1484}}};
+    const EntityId<Group> id = world.insertGroup(0, Direction::S, 3, members);
+    REQUIRE_FALSE(id.empty());
+    const std::vector<EntityId<Unit>> group = groupOf(world, id).members;
+    world.enqueue(0, kr::sim::OrderGroupFeed{id});
+    world.tick();
+    // Only the members below feedBelow (1485) ask, in unit id order.
+    std::vector<EntityId<Unit>> hungry{group[0], group[2]};
+    std::ranges::sort(hungry, {}, &EntityId<Unit>::slot);
+    CHECK(world.foodDemands() == hungry);
+    CHECK(unitOf(world, group[0]).foodRequested);
+    CHECK_FALSE(unitOf(world, group[1]).foodRequested);
+
+    // A second press adds nothing for the members still waiting.
+    world.enqueue(0, kr::sim::OrderGroupFeed{id});
+    world.tick();
+    CHECK(world.foodDemands() == hungry);
+
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    CHECK(loaded.foodDemands() == hungry);
+    CHECK(unitOf(loaded, group[2]).foodRequested);
+    CHECK(hashOfState(loaded) == hashOfState(world));
 }

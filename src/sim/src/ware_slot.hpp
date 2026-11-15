@@ -67,4 +67,8 @@ namespace kr::sim {
         return ware < wares.types.size() && wares.types[ware].group == data::WareGroup::Arms;
     }
 
+    [[nodiscard]] inline bool isFoodWare(const data::WareTable& wares, std::uint8_t ware) noexcept {
+        return ware < wares.types.size() && wares.types[ware].group == data::WareGroup::Food;
+    }
+
 }

@@ -38,7 +38,7 @@ namespace kr::sim {
             std::is_same_v<T, SetWareOrder> || std::is_same_v<T, SchoolEnqueue> ||
             std::is_same_v<T, SetUnitChoice> || std::is_same_v<T, SchoolRemove> ||
             std::is_same_v<T, SchoolMove> || std::is_same_v<T, EquipWarriors> ||
-            std::is_same_v<T, SetRallyPoint>;
+            std::is_same_v<T, SetRallyPoint> || std::is_same_v<T, OrderGroupFeed>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -423,6 +423,10 @@ namespace kr::sim {
             const auto* build = builder == nullptr ? nullptr : std::get_if<BuildTask>(&builder->task);
             const bool builderValid = build != nullptr && build->phase == BuildPhase::FieldWork &&
                                       build->wareInTransit && buildDemandWare(*build) == delivery.ware;
+            // ADR-0020 F3: or a warrior's food, booked so no longer listed.
+            const bool warriorValid = builder != nullptr && builder->foodRequested &&
+                                      isFoodWare(m_wares, delivery.ware) &&
+                                      !foodDemandListed(delivery.targetUnit);
             if (builder != nullptr) {
                 ++toBuilder[delivery.targetUnit.slot];
             }
@@ -433,7 +437,8 @@ namespace kr::sim {
                 (source != nullptr && target != nullptr && delivery.source != delivery.target &&
                  !(isStore(m_houseTypes, *source) && isStore(m_houseTypes, *target)));
             if (!pairValid || (target == nullptr && !delivery.target.empty()) ||
-                (!delivery.targetUnit.empty() && (!builderValid || !delivery.target.empty())) ||
+                (!delivery.targetUnit.empty() &&
+                 ((!builderValid && !warriorValid) || !delivery.target.empty())) ||
                 (!delivery.carrier.empty() && (task == nullptr || task->delivery != id)) ||
                 (task != nullptr && delivery.pickedUp != (task->phase >= DeliverPhase::InSource))) {
                 valid = false;
@@ -477,7 +482,8 @@ namespace kr::sim {
             const auto* build = std::get_if<BuildTask>(&unit.task);
             const bool inTransit =
                 build != nullptr && build->phase == BuildPhase::FieldWork && build->wareInTransit;
-            valid = valid && toBuilder[id.slot] == (inTransit ? 1U : 0U);
+            const bool fedInTransit = unit.foodRequested && !foodDemandListed(id);
+            valid = valid && toBuilder[id.slot] == (inTransit || fedInTransit ? 1U : 0U);
         });
         return valid;
     }
@@ -880,7 +886,8 @@ namespace kr::sim {
 
     EntityId<Delivery> World::openBuilderDelivery(EntityId<House> sourceId, std::uint8_t ware,
                                                   EntityId<Unit> builder) {
-        if (offeredWares(sourceId, ware) == 0 || !builderDemandOpen(builder, ware)) {
+        const bool food = foodDemandOpen(builder, ware);
+        if (offeredWares(sourceId, ware) == 0 || (!food && !builderDemandOpen(builder, ware))) {
             return {};
         }
         const EntityId<Delivery> id =
@@ -894,17 +901,62 @@ namespace kr::sim {
         } else {
             ++source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
         }
-        std::get<BuildTask>(m_units.get(builder)->task).wareInTransit = true;
+        if (food) {
+            std::erase(m_foodDemands, builder);
+        } else {
+            std::get<BuildTask>(m_units.get(builder)->task).wareInTransit = true;
+        }
         return id;
     }
 
-    void World::releaseBuilderBooking(EntityId<Unit> builder) noexcept {
+    void World::releaseBuilderBooking(EntityId<Unit> builder) {
         Unit* unit = m_units.get(builder);
         auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
         if (task != nullptr && task->phase == BuildPhase::FieldWork && task->wareInTransit) {
             task->wareInTransit = false;
             m_logisticsDirty = true;
+        } else if (unit != nullptr && unit->foodRequested) {
+            openFoodDemand(builder);
         }
+    }
+
+    bool World::foodDemandListed(EntityId<Unit> warrior) const noexcept {
+        const auto at = std::ranges::lower_bound(m_foodDemands, warrior.slot, {}, &EntityId<Unit>::slot);
+        return at != m_foodDemands.end() && *at == warrior;
+    }
+
+    bool World::foodDemandOpen(EntityId<Unit> warrior, std::uint8_t ware) const noexcept {
+        return isFoodWare(m_wares, ware) && foodDemandListed(warrior);
+    }
+
+    void World::openFoodDemand(EntityId<Unit> warrior) {
+        m_foodDemands.insert(std::ranges::lower_bound(m_foodDemands, warrior.slot, {}, &EntityId<Unit>::slot),
+                             warrior);
+        m_logisticsDirty = true;
+    }
+
+    void World::dropFoodDemand(EntityId<Unit> id) {
+        Unit* unit = m_units.get(id);
+        if (unit == nullptr || !unit->foodRequested) {
+            return;
+        }
+        // Cleared first, so the released records do not list the warrior again.
+        unit->foodRequested = false;
+        std::erase(m_foodDemands, id);
+        releaseBuilderDeliveries(id);
+        m_logisticsDirty = true;
+    }
+
+    bool World::foodDemandsHold() const {
+        for (std::size_t i = 0; i < m_foodDemands.size(); ++i) {
+            const EntityId<Unit> id = m_foodDemands[i];
+            const Unit* unit = m_units.isAlive(id) ? m_units.get(id) : nullptr;
+            if (unit == nullptr || !unit->foodRequested || isDeadOrDying(*unit) ||
+                (i > 0 && m_foodDemands[i - 1].slot >= id.slot)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     void World::releaseBuilderDeliveries(EntityId<Unit> builder) {
@@ -2038,6 +2090,23 @@ namespace kr::sim {
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
                 ar.check(self.plansMatchWorld());
+            }
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        // Before the records, so deliveriesMatchHouses checks each requesting warrior is listed or booked.
+        auto foodDemands = static_cast<std::uint32_t>(self.m_foodDemands.size());
+        ar.count(foodDemands, kMaxUnits);
+        if constexpr (Ar::kLoading) {
+            self.m_foodDemands.resize(foodDemands);
+        }
+        for (auto& warrior : self.m_foodDemands) {
+            EntityId<Unit>::visit(ar, warrior);
+        }
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                ar.check(self.foodDemandsHold());
             }
         }
         if (!ar.ok()) {

@@ -439,11 +439,11 @@ TEST_CASE("Stay action fields are saved and hashed with the unit", "[sim][unit][
     const auto bytes = saveState(unit);
     // Last in the record: action index 0, ticksLeft (u16), locked, anim (u8), animate, task index 0, then
     // hpRegenFrom (u32), lastShotTick (u32), home (two u32), insideHouse, thought, insideOf (two u32) and
-    // conditionPhase, joinsGroupOnExit, equippedIn (two u32).
-    REQUIRE(bytes.size() >= 43);
-    CHECK(std::vector<std::byte>(bytes.end() - 43, bytes.end()) ==
+    // conditionPhase, joinsGroupOnExit, equippedIn (two u32), foodRequested.
+    REQUIRE(bytes.size() >= 44);
+    CHECK(std::vector<std::byte>(bytes.end() - 44, bytes.end()) ==
           u8s({0, 0x34, 0x12, 1, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-               0, 0,    0,    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
+               0, 0,    0,    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
 
     Unit loaded;
     REQUIRE(loadState(bytes, loaded) == ReadError::None);
