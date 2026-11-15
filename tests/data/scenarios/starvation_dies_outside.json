@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A woodcutter with condition 4 walks into its house and starves there: it steps out first and dies once it stands on the street, not inside (G4 slice 29, economy-g4-people.md C4). Ticks are not measured yet (slice 30); the checks sit well inside each phase.",
+  "description": "A woodcutter with condition 4 walks into its house and starves there: it steps out first and dies once it stands on the street, not inside (G4 slice 29, economy-g4-people.md C4). Measured ticks (slice 30b): condition 4 falls to 0 on tick 40, which sends the unit out of the house on that tick; it dies on tick 51 where it stands.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -33,8 +33,11 @@
   "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12], "condition": 4 } ],
   "checks": { "stall": false },
   "expect": [
-    { "at": 25, "unit": "cutter", "alive": true, "insideHouse": true },
-    { "at": 45, "unit": "cutter", "alive": true, "insideHouse": false },
-    { "at": 80, "unit": "cutter", "alive": false }
+    { "during": [0, 9], "unit": "cutter", "condition": 4 },
+    { "during": [30, 39], "unit": "cutter", "condition": 1 },
+    { "during": [21, 39], "unit": "cutter", "alive": true, "insideHouse": true },
+    { "during": [40, 50], "unit": "cutter", "alive": true, "insideHouse": false },
+    { "at": 40, "unit": "cutter", "condition": 0 },
+    { "at": 51, "unit": "cutter", "alive": false }
   ]
 }

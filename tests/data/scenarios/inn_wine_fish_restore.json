@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "A hungry serf at 305 (300 on arrival after 5 decays) takes wine then fish: +810 and +1350 give 2460, kept to the leaving tick, then decay resumes (economy-g4-people.md I6). Measured ticks (slice 30b): seated 56-287, 1110 after the wine meal, 2460 from tick 172.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "inn", "type": "inn", "owner": 0, "at": [10, 8], "wares": { "wine": 1, "fish": 1 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [10, 13], "condition": 305 }
+  ],
+  "expect": [
+    { "at": 55, "unit": "serf", "condition": 300 },
+    { "during": [56, 171], "unit": "serf", "condition": 1110 },
+    { "during": [172, 289], "unit": "serf", "condition": 2460 },
+    { "at": 290, "unit": "serf", "condition": 2459 },
+    { "during": [56, 287], "house": "inn", "eaters": 1 },
+    { "at": 288, "house": "inn", "eaters": 0, "inputMax": { "wine": 0, "fish": 0 } }
+  ]
+}

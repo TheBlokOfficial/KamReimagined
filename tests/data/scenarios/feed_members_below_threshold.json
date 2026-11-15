@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "description": "A group of four (conditions 1000, 1484, 1485, 2000) is ordered to feed on tick 5 and again on tick 6: only the two members below 1485 ask for food and are refilled to 2700, the second press adds nothing, so one of three bread stays in the store and the 1485 member (decayed to 1455 by tick 300) is not fed (economy-g4-people.md F2). The group read is over members, so conditionMin 1455 is the unfed member.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [6, 6], "wares": { "bread": 3 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 9], "condition": 2700 }
+  ],
+  "groups": [ { "id": "army", "type": "sword_fighter", "owner": 0, "at": [12, 10], "count": 4, "columns": 2, "facing": "E", "conditions": [1000, 1484, 1485, 2000] } ],
+  "orders": [
+    { "tick": 5, "group": "army", "feed": true },
+    { "tick": 6, "group": "army", "feed": true }
+  ],
+  "expect": [
+    { "at": 300, "group": "army", "foodRequested": false, "conditionMin": 1455, "conditionMax": 2699 },
+    { "during": [300, 900], "house": "store", "inputMin": { "bread": 1 }, "inputMax": { "bread": 1 } },
+    { "at": 900, "unit": "serf", "carrying": "none" }
+  ]
+}

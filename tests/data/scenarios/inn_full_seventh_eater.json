@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "description": "Seven hungry serfs and an inn with 7 fish and six seats: the seventh to arrive (s4) finds every seat taken and leaves without eating, so the seventh fish stays untouched while six eat (deviation #37; Remake lets it eat fish without a seat, so the stock would reach 0). Measured ticks (slice 30b): six seated from tick 120, s4 untouched (condition only falls). It sits down later when a seat frees.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "inn", "type": "inn", "owner": 0, "at": [10, 8], "wares": { "fish": 7 } }
+  ],
+  "units": [
+    { "id": "s0", "type": "serf", "owner": 0, "at": [7, 12], "condition": 305 },
+    { "id": "s1", "type": "serf", "owner": 0, "at": [8, 12], "condition": 305 },
+    { "id": "s2", "type": "serf", "owner": 0, "at": [9, 12], "condition": 305 },
+    { "id": "s3", "type": "serf", "owner": 0, "at": [10, 12], "condition": 305 },
+    { "id": "s4", "type": "serf", "owner": 0, "at": [11, 12], "condition": 305 },
+    { "id": "s5", "type": "serf", "owner": 0, "at": [12, 12], "condition": 305 },
+    { "id": "s6", "type": "serf", "owner": 0, "at": [10, 18], "condition": 305 }
+  ],
+  "expect": [
+    { "at": 120, "house": "inn", "eaters": 6 },
+    { "during": [120, 140], "house": "inn", "inputMin": { "fish": 1 }, "inputMax": { "fish": 1 } },
+    { "at": 120, "unit": "s4", "condition": 293 },
+    { "at": 130, "unit": "s4", "condition": 292 },
+    { "at": 140, "unit": "s4", "condition": 291 }
+  ]
+}

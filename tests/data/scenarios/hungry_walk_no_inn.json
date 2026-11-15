@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A hungry woodcutter (condition 300) with no trees and no inn walks into its house, then loops: stays 20 inside, steps out, stands 4, steps back in, stays 20 + below(10), and again (G4 slice 29, economy-g4-people.md I8). Ticks are not measured yet (slice 30); the checks sit well inside each phase.",
+  "description": "A hungry woodcutter (condition 300) with no trees and no inn walks into its house, then loops: stays 20 inside, steps out, stands 4, steps back in, stays 20 + below(10), and again (G4 slice 29, economy-g4-people.md I8). Measured ticks (slice 30b): the unit is in the house from tick 21 to 45, out 46-68, in 69-113, out 114-136, in again from 137 to 184 and out from 185; the two stays differ because the second is 20 + below(10) plus the loop restart stay of 20 on the tick it ends.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -32,8 +32,12 @@
   "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
   "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12], "condition": 300 } ],
   "expect": [
-    { "at": 35, "unit": "cutter", "insideHouse": true },
-    { "at": 55, "unit": "cutter", "insideHouse": false },
-    { "at": 80, "unit": "cutter", "insideHouse": true }
+    { "during": [0, 20], "unit": "cutter", "insideHouse": false },
+    { "during": [21, 45], "unit": "cutter", "insideHouse": true },
+    { "during": [46, 68], "unit": "cutter", "insideHouse": false },
+    { "during": [69, 113], "unit": "cutter", "insideHouse": true },
+    { "during": [114, 136], "unit": "cutter", "insideHouse": false },
+    { "during": [137, 184], "unit": "cutter", "insideHouse": true },
+    { "at": 185, "unit": "cutter", "insideHouse": false }
   ]
 }
