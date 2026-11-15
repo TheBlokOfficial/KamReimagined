@@ -57,8 +57,11 @@ TEST_CASE("armyCommand: Storm orders the group to storm", "[game][army]") {
     CHECK(std::holds_alternative<kr::sim::OrderGroupStorm>(*command));
 }
 
-TEST_CASE("armyCommand: split, join and feed have no order yet", "[game][army]") {
-    for (const ArmyButton kind : {ArmyButton::Split, ArmyButton::Join, ArmyButton::Feed}) {
+TEST_CASE("armyCommand: split and join have no order yet, feed orders the group", "[game][army]") {
+    for (const ArmyButton kind : {ArmyButton::Split, ArmyButton::Join}) {
         CHECK_FALSE(armyCommand({}, ArmyAction{kind, MouseButton::Left, {}}));
     }
+    const auto feed = armyCommand({}, ArmyAction{ArmyButton::Feed, MouseButton::Left, {}});
+    REQUIRE(feed);
+    CHECK(std::holds_alternative<kr::sim::OrderGroupFeed>(*feed));
 }

@@ -153,9 +153,10 @@ namespace kr::game {
         }
         case ArmyButton::Storm:
             return sim::OrderGroupStorm{group};
+        case ArmyButton::Feed:
+            return sim::OrderGroupFeed{group};
         case ArmyButton::Split:
         case ArmyButton::Join:
-        case ArmyButton::Feed:
         case ArmyButton::Count:
             break;
         }
