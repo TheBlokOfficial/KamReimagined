@@ -274,6 +274,7 @@ Porównanie jest dokładne, na kwadratach (jak `houseGoalReached` w `sim`): `100
 | `fishCount` | liczba 1–255 | dokładna liczba ryb w ławicy (ławica z 0 rybami jest usuwana: to `alive: false`) |
 | `condition` | liczba ≥ 0 | dokładna kondycja; nie razem z `conditionMin` / `conditionMax` |
 | `conditionMin`, `conditionMax` | liczba ≥ 0 | kondycja `>=` / `<=` n; `conditionMin <= conditionMax` |
+| `eatingIn` | id domu | jednostka zajmuje miejsce przy stole tego domu (karczmy); id innego rodzaju niż dom jest błędem; martwa jednostka jest błędem |
 
 Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma ryb i kondycji, więc `onTile`, `inside`, `insideHouse`, `fishCount` i `condition*` dla niej są błędem.
 
@@ -291,6 +292,7 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma r
 | `schoolQueue` | tablica 0-5 nazw jednostek | typy w miejscach oczekujących 1..5 po kolei (puste miejsca pominięte), dokładne dopasowanie; pusta tablica: nikt nie czeka |
 | `training` | nazwa jednostki lub `"none"` | typ w miejscu 0 (w szkoleniu) albo `"none"`, gdy miejsce 0 jest puste |
 | `recruits` | liczba | liczba rekrutów w środku koszar (`House::recruits`), dokładne dopasowanie |
+| `eaters` | liczba 0–255 | liczba zajętych miejsc przy stole karczmy (`House::eaters`), dokładne dopasowanie; 0 dla domu bez stołu; zniszczony dom jest błędem |
 
 **`"area": [x0, y0, x1, y1]`.** Podmiot bez `id`: prostokąt kafli, brzegi włącznie (`x0 <= x1`, `y0 <= y1`).
 
