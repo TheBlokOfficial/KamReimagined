@@ -14,6 +14,7 @@
 #include <kr/sim/command.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/ui/build_panel.hpp>
+#include <kr/ui/stats_panel.hpp>
 
 #include <algorithm>
 #include <cstdint>
@@ -151,6 +152,9 @@ namespace kr::game {
         // Fills the build page's model for this frame (locked houses re-evaluated) and shows it, or hides the
         // page while the tab is closed.
         void showBuild(PanelUi& panel, const GameSession& session);
+        // Fills the statistics page's model from the local hand's counters and shows it, or hides the page
+        // while the tab is closed.
+        void showStats(PanelUi& panel, const GameSession& session);
         // Opens the tab with `mode` selected; the selection pages give way to it.
         void openBuild(ui::BuildMode mode) noexcept;
         void leaveBuild() noexcept;
@@ -206,6 +210,8 @@ namespace kr::game {
         // A house plan was queued at this world tick; the switch to Road waits until the tick has run.
         std::optional<std::uint32_t> m_roadSwitchTick;
         ui::BuildPanelModel m_buildModel;
+        bool m_statsOpen = false; // the statistics tab is open; closes like the build tab does
+        ui::StatsPanelModel m_statsModel;
         // The left button went down in the map with the tab open; its tile, whether the drag erases, whether
         // it removed anything, and the tiles it already handled.
         bool m_buildDown = false;

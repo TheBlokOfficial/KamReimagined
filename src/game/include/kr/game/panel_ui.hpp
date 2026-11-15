@@ -7,6 +7,7 @@
 #include <kr/ui/army_panel.hpp>
 #include <kr/ui/build_panel.hpp>
 #include <kr/ui/house_panel.hpp>
+#include <kr/ui/stats_panel.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
@@ -40,6 +41,7 @@ namespace kr::game {
         bool captured = false;
         bool tabClicked = false;      // a tab was clicked with either button
         bool buildTabClicked = false; // ... and it was the Build tab
+        bool statsTabClicked = false; // ... and it was the Stats tab
         bool backClicked = false;     // the Back button of the build page
         // What the player asked of the build page by click, in the order they happened.
         std::vector<ui::BuildAction> build;
@@ -55,6 +57,7 @@ namespace kr::game {
     // The Build tab is the first of the four; its page replaces the tab row with a Back button (GUI 443,
     // hint 106) in the box of tab 0 (economy-g2-build-ui.md B11).
     inline constexpr std::int32_t kBuildTab = 0;
+    inline constexpr std::int32_t kStatsTab = 2;
     inline constexpr std::int32_t kBackButtonSprite = 443;
     inline constexpr std::uint32_t kBackHintText = 106;
     // Label_MenuTitle: text 107 beside Back, 45 px right of its box (Remake 54,4 against 9), 138 x 36.
@@ -89,6 +92,10 @@ namespace kr::game {
         // Back button and hides the group and house pages. Call after showGroup() and showHouse().
         void showBuild(const ui::BuildPanelModel* model);
 
+        // Shows the statistics page for `model`, or hides it for none. A model hides the group and house
+        // pages; the tabs stay. Call after showGroup() and showHouse().
+        void showStats(const ui::StatsPanelModel* model);
+
         // The speed indicator: the clock, the speed label and the game time, shown while `speed` is not x1.
         // `realNs` is a monotonic real-time clock (not scaled by the speed) that turns the clock and paces
         // the time label.
@@ -117,6 +124,7 @@ namespace kr::game {
         ui::ArmyPanel m_army;
         ui::HousePanel m_house;
         ui::BuildPanel m_build;
+        ui::StatsPanel m_stats;
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_buildTitle = ui::kNoControl;
         std::optional<ui::GroupPanelModel> m_group;

@@ -9,8 +9,10 @@
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -22,6 +24,29 @@ namespace kr::game {
         // Longest frame the camera integrates, so a stall (window drag, breakpoint) does not fling the view
         // away.
         constexpr float kMaxCameraStepSeconds = 0.1F;
+
+        // The statistics page's rows (economy-g5-stats.md Q1): house keys, then the citizen units; the first
+        // eleven rows check for a shortage of workers (ST7).
+        struct StatsPlanRow {
+            std::array<std::string_view, 4> houses;
+            std::array<std::string_view, 2> units;
+        };
+        constexpr std::array<StatsPlanRow, 13> kStatsPlan{
+            {{{"quarry"}, {"stonemason"}},
+             {{"woodcutter"}, {"woodcutter"}},
+             {{"fisherman"}, {"fisher"}},
+             {{"farm", "vineyard"}, {"farmer"}},
+             {{"mill", "bakery"}, {"baker"}},
+             {{"swine_farm", "stables"}, {"animal_breeder"}},
+             {{"butchers", "tannery"}, {"butcher"}},
+             {{"metallurgist", "iron_smithy"}, {"metallurgist"}},
+             {{"armor_smithy", "weapon_smithy"}, {"smith"}},
+             {{"coal_mine", "iron_mine", "gold_mine"}, {"miner"}},
+             {{"sawmill", "weapon_workshop", "armor_workshop"}, {"carpenter"}},
+             {{"barracks", "town_hall", "watch_tower"}, {"recruit"}},
+             {{"store", "school", "inn", "marketplace"}, {"serf", "builder"}}}};
+        constexpr std::size_t kStatsShortageRows = 11;
+        constexpr std::int32_t kStatsUnitIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
 
         // The right button or Alt: the school page's jump to the list's end, and its train button's 10.
         bool fillsQueue(const HouseClick& click) {
@@ -156,17 +181,25 @@ namespace kr::game {
         }
         // The page shows the selection as it is this frame, and its buttons are enabled before the mouse is
         // tested against them. With the editor there is no selection.
+        if (m_statsOpen && (m_selection || !m_house.empty() || !m_unit.empty())) {
+            m_statsOpen = false; // selecting something in the map gives the page to the selection
+        }
         showSelection(*panel, session, seconds);
         showBuild(*panel, session);
+        showStats(*panel, session);
         const PanelUpdate update = panel->update(input, !m_march.active());
         if (update.tabClicked) {
             m_selection.reset();
             m_house = {};
             m_unit = {};
+            m_statsOpen = update.statsTabClicked;
+            showSelection(*panel, session, 0.0F);
+            showStats(*panel, session);
         }
         if (updateBuild(input, update)) {
             showSelection(*panel, session, 0.0F);
             showBuild(*panel, session); // the page drawn this frame shows the new state
+            showStats(*panel, session);
         }
         for (const HouseClick& click : update.house) {
             const sim::House* house = session.world().houses().get(m_house);
@@ -366,7 +399,63 @@ namespace kr::game {
         panel.showBuild(&m_buildModel);
     }
 
+    void GameInput::showStats(PanelUi& panel, const GameSession& session) {
+        if (!m_statsOpen) {
+            panel.showStats(nullptr);
+            return;
+        }
+        const sim::World& world = session.world();
+        const sim::HandStats& stats = world.handStats(m_options.localHand);
+        const auto& houseTypes = world.houseTypes().types;
+        const auto& unitTypes = world.unitDefinitions().types.types;
+        const auto houseOf = [&](std::string_view key) -> std::optional<std::size_t> {
+            const auto found = std::ranges::find(houseTypes, key, &data::HouseTypeDefinition::key);
+            return found == houseTypes.end() ? std::nullopt
+                                             : std::optional<std::size_t>(found - houseTypes.begin());
+        };
+        const auto unitOf = [&](std::string_view key) -> std::optional<std::size_t> {
+            const auto found = std::ranges::find(unitTypes, key, &data::UnitTypeDefinition::key);
+            return found == unitTypes.end() ? std::nullopt
+                                            : std::optional<std::size_t>(found - unitTypes.begin());
+        };
+        m_statsModel.rows.clear();
+        m_statsModel.teamColor = session.playerColor(m_options.localHand);
+        for (std::size_t r = 0; r < kStatsPlan.size(); ++r) {
+            ui::StatsRow& row = m_statsModel.rows.emplace_back();
+            row.checksShortage = r < kStatsShortageRows;
+            for (const std::string_view key : kStatsPlan[r].houses) {
+                const auto type = key.empty() ? std::nullopt : houseOf(key);
+                if (!type) {
+                    continue;
+                }
+                const sim::HouseStats counts =
+                    *type < stats.houses.size() ? stats.houses[*type] : sim::HouseStats{};
+                row.houses.push_back({.icon = houseTypes[*type].guiIcon,
+                                      .name = panel.texts().text(houseTypes[*type].scriptId),
+                                      .quantity = counts.quantity,
+                                      .wip = counts.wip,
+                                      .open = counts.open});
+            }
+            for (const std::string_view key : kStatsPlan[r].units) {
+                const auto type = key.empty() ? std::nullopt : unitOf(key);
+                if (!type) {
+                    continue;
+                }
+                // Slice 14b fills the unit counters; until then they read zero.
+                const sim::UnitStats counts =
+                    *type < stats.units.size() ? stats.units[*type] : sim::UnitStats{};
+                row.units.push_back(
+                    {.icon = kStatsUnitIconBase + static_cast<std::int32_t>(*type),
+                     .name = panel.texts().text(kUnitNameFirstText + unitTypes[*type].datRecord),
+                     .quantity = counts.quantity,
+                     .training = counts.training});
+            }
+        }
+        panel.showStats(&m_statsModel);
+    }
+
     void GameInput::openBuild(ui::BuildMode mode) noexcept {
+        m_statsOpen = false;
         if (!m_buildOpen) {
             m_selection.reset();
             m_house = {};

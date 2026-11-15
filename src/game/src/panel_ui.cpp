@@ -36,6 +36,7 @@ namespace kr::game {
         m_army = ui::ArmyPanel(m_tree, m_texts); // above the background, so created after it
         m_house = ui::HousePanel(m_tree);
         m_build = ui::BuildPanel(m_tree);
+        m_stats = ui::StatsPanel(m_tree);
         m_back = m_tree.addButton(tabBox(kBuildTab, 0), m_tree.gui(kBackButtonSprite));
         m_tree.control(m_back).hint = m_texts.text(kBackHintText);
         m_tree.control(m_back).visible = false;
@@ -63,6 +64,7 @@ namespace kr::game {
         m_army.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_house.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_build.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
+        m_stats.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         const ui::Box back = tabBox(kBuildTab, windowHeight);
         m_tree.control(m_back).box = back;
         m_tree.control(m_buildTitle).box = {back.x + kBuildTitleOffsetX, back.y, kBuildTitleWidth,
@@ -82,6 +84,15 @@ namespace kr::game {
         for (const ui::ControlId id : m_tabs) {
             m_tree.control(id).visible = !open;
         }
+    }
+
+    void PanelUi::showStats(const ui::StatsPanelModel* model) {
+        if (model != nullptr) {
+            m_group.reset();
+            m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
+            m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
+        }
+        m_stats.apply(m_tree, model);
     }
 
     void PanelUi::showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds) {
@@ -137,6 +148,7 @@ namespace kr::game {
         for (const ui::UiClick& click : update.clicks) {
             result.tabClicked = result.tabClicked || std::ranges::find(m_tabs, click.control) != m_tabs.end();
             result.buildTabClicked = result.buildTabClicked || click.control == tab(kBuildTab);
+            result.statsTabClicked = result.statsTabClicked || click.control == tab(kStatsTab);
             result.backClicked = result.backClicked || click.control == m_back;
             if (const auto action = m_army.actionOf(click)) {
                 result.army.push_back(*action);
