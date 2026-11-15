@@ -54,6 +54,7 @@ namespace kr::ui {
         case ArmyButton::Stop:
         case ArmyButton::RotateLeft:
         case ArmyButton::RotateRight:
+        case ArmyButton::Feed:
             return model.acceptsOrders;
         case ArmyButton::FewerRows:
         case ArmyButton::MoreRows:
@@ -62,7 +63,6 @@ namespace kr::ui {
             return model.acceptsStorm;
         case ArmyButton::Split:
         case ArmyButton::Join:
-        case ArmyButton::Feed:
         case ArmyButton::Count:
             break;
         }

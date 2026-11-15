@@ -93,7 +93,8 @@ TEST_CASE("armyButtonEnabled: orders need a group that takes them, rows also mor
     }
     CHECK_FALSE(armyButtonEnabled(ArmyButton::Storm, model(true, 9)));
     CHECK(armyButtonEnabled(ArmyButton::Storm, model(true, 9, true)));
-    for (const ArmyButton button : {ArmyButton::Split, ArmyButton::Join, ArmyButton::Feed}) {
+    CHECK(armyButtonEnabled(ArmyButton::Feed, model(true, 1)));
+    for (const ArmyButton button : {ArmyButton::Split, ArmyButton::Join}) {
         CHECK_FALSE(armyButtonEnabled(button, model(true, 9, true)));
     }
 }
