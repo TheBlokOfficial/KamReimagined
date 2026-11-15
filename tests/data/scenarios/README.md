@@ -93,6 +93,8 @@ przekład.
 | `houses[].wares` | obiekt towar (klucz z `assets_src/wares/wares.json`) → liczba 1–65535, niepusty | opcjonalne | towary włożone do domu przy starcie: magazyn do zapasu, inny dom do slotu wejścia, a towar spoza wejść do slotu wyjścia (np. pełne wyjście farmy) | `ADD_WARE` (magazyn) |
 | `houses[].beastAges` | tablica dokładnie 5 liczb 0–3 | opcjonalne, same 0 | początkowy wiek pięciu slotów zwierząt; tylko dla farmy świń i stajni (inny dom jest błędem przekładu) | — |
 | `houses[].recruits` | liczba 1–255 | opcjonalne, 0 | rekruci w środku koszar (`World::placeRecruit`); tylko dla dokończonych koszar (inny dom jest błędem przekładu) | — |
+| `houses[].market` | `{ "from": "<towar>", "to": "<towar>", "amount": 0–999 }`, każde pole opcjonalne | opcjonalne, brak handlu | handel targowiska (`World::setMarketTrade`): towar oddawany, kupowany i liczba pozostałych wymian; sam stan, bez wymiany, którą `SetMarketAmount` robi od razu; ten sam towar po obu stronach, amount > 0 bez obu towarów z kursem albo inny dom niż dokończone targowisko są błędem przekładu | — |
+| `houses[].marketIn`, `houses[].marketOut` | obiekt towar → liczba ≥ 1, niepusty | opcjonalne, puste | zapas wejścia (`House::stock`) i wyjścia (`House::marketOut`) targowiska (`World::addMarketWares`), ustawiany po `market`; wejście przyjmuje tylko towar From trwającego handlu (amount > 0), jak w grze; żadna wymiana nie rusza; inny dom jest błędem przekładu | — |
 | `houses[].construction` | — | błąd „unsupported” | stan budowy jeszcze nieobsługiwany | — |
 | `units[].id`, `units[].owner`, `units[].at` | jak dla domu | `id` opcjonalne, reszta wymagana | pojedyncza jednostka | `SET_UNIT` |
 | `units[].fishCount` | liczba 1–255 | opcjonalne, domyślna wartość typu (10) | wielkość ławicy; tylko dla `fish` (inny typ jest błędem przekładu) | `SET_UNIT` czwarty parametr |
@@ -185,6 +187,8 @@ liczą się do długości biegu i punktu zapisu jak inne rozkazy.
 | `schoolMove` | `{ "house": "<id domu>", "from": 1-5, "to": 0-4 }` | `SchoolMove` | `to` musi być mniejsze od `from` |
 | `equip` | `{ "house": "<id domu>", "type": "<klucz jednostki>", "count": 1-100 }` | `EquipWarriors` | dom nieistniejący: rozkaz pominięty; typ spoza `equips` koszar albo brak rekrutów lub towarów: świat ogranicza lub odrzuca rozkaz |
 | `rallyPoint` | `{ "house": "<id domu>", "at": [x, y] }` | `SetRallyPoint` | dom nieistniejący: rozkaz pominięty; bramka świata (koszary, własny, ukończony) może odrzucić rozkaz |
+| `setMarketWares` | `{ "house": "<id domu>", "from": "<towar>", "to": "<towar>" }`, co najmniej jedno z `from`, `to`, różne | `SetMarketWares` na każdą podaną stronę, najpierw From | nieznany towar jest błędem przekładu; dom nieistniejący: rozkaz pominięty; świat odrzuca zmianę, póki zostały wymiany |
+| `setMarketAmount` | `{ "house": "<id domu>", "delta": -999–999 }` | `SetMarketAmount` | zmiana liczby wymian, przycinana do 0–999, po niej od razu wymiana z zapasu; dom nieistniejący: rozkaz pominięty; świat odrzuca rozkaz bez obu towarów |
 
 Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
 
@@ -296,6 +300,7 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma r
 | `training` | nazwa jednostki lub `"none"` | typ w miejscu 0 (w szkoleniu) albo `"none"`, gdy miejsce 0 jest puste |
 | `recruits` | liczba | liczba rekrutów w środku koszar (`House::recruits`), dokładne dopasowanie |
 | `eaters` | liczba 0–255 | liczba zajętych miejsc przy stole karczmy (`House::eaters`), dokładne dopasowanie; 0 dla domu bez stołu; zniszczony dom jest błędem |
+| `marketIn`, `marketOut` | obiekt towar → liczba 0–65535, niepusty | zapas wejścia (`House::stock`) i wyjścia (`House::marketOut`) targowiska, dokładne dopasowanie; dom innego typu jest błędem przekładu, zniszczony błędem warunku |
 
 **`"area": [x0, y0, x1, y1]`.** Podmiot bez `id`: prostokąt kafli, brzegi włącznie (`x0 <= x1`, `y0 <= y1`).
 

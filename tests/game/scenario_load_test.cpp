@@ -143,6 +143,40 @@ TEST_CASE("house wares with an unknown ware or one the house does not accept are
                 "house does not accept trunk");
 }
 
+TEST_CASE("a market's trade and stock are set as plain state and its orders get ware ids",
+          "[game][scenario]") {
+    std::string text = replaced(kScenario, R"("type": "barracks", "owner": 0, "at": [3, 11] })",
+                                R"("type": "marketplace", "owner": 0, "at": [3, 11],
+            "market": { "from": "stone", "to": "trunk", "amount": 3 },
+            "marketIn": { "stone": 4 }, "marketOut": { "trunk": 2, "timber": 1 } })");
+    text = replaced(text, R"({ "tick": 4, "group": "west", "halt": true })",
+                    R"({ "tick": 4, "hand": 0, "setMarketWares": { "house": "barracks", "to": "timber" } })");
+    const auto result = build(text);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    const kr::game::Scenario& scenario = *result.scenario;
+    const auto id = std::get<kr::sim::EntityId<kr::sim::House>>(scenario.ids.find("barracks")->second);
+    const kr::sim::House& house = *scenario.world.houses().get(id);
+    CHECK(house.marketFrom == 1); // stone
+    CHECK(house.marketTo == 0);   // trunk
+    CHECK(house.marketAmount == 3);
+    // Setup runs no exchange, although In pays for a trade.
+    CHECK(house.stock[1] == 4);
+    CHECK(house.marketOut[0] == 2);
+    CHECK(house.marketOut[2] == 1);
+    REQUIRE(scenario.orders.size() == 1);
+    CHECK(scenario.orders[0].toWareId == 2); // timber
+    CHECK(scenario.orders[0].fromWare.empty());
+
+    // Market stock on another house, and In of a ware that is not From, are errors naming the path.
+    expectError(R"("at": [3, 11])", R"("at": [3, 11], "marketOut": { "trunk": 1 })",
+                "houses[0].marketOut.trunk");
+    std::string notFrom = replaced(text, R"("marketIn": { "stone": 4 })", R"("marketIn": { "trunk": 4 })");
+    const auto refused = build(notFrom);
+    REQUIRE_FALSE(refused.ok());
+    CHECK(refused.error.find("houses[0].marketIn.trunk") != std::string::npos);
+}
+
 TEST_CASE("a house the importer rejects is an error, not a missing house", "[game][scenario]") {
     // The barracks' plan lies on the mountain column.
     expectError(R"("at": [3, 11])", R"("at": [9, 11])", "house");

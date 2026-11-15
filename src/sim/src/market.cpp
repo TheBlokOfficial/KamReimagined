@@ -109,6 +109,35 @@ namespace kr::sim {
         return source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
     }
 
+    bool World::setMarketTrade(EntityId<House> id, std::uint8_t from, std::uint8_t to, std::uint16_t amount) {
+        const House* found = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        House* house = found == nullptr ? nullptr : marketOf(found->owner, id);
+        const auto valid = [](std::uint8_t ware) { return ware < kWareCount || ware == kNoWare; };
+        if (house == nullptr || !valid(from) || !valid(to) || (from == to && from != kNoWare) ||
+            amount > kMaxMarketAmount || (amount > 0 && marketRatio(from, to) == nullptr)) {
+            return false;
+        }
+        house->marketFrom = from;
+        house->marketTo = to;
+        house->marketAmount = amount;
+        m_logisticsDirty = true;
+        return true;
+    }
+
+    bool World::addMarketWares(EntityId<House> id, std::uint8_t ware, std::uint16_t count, bool out) {
+        const House* found = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        House* house = found == nullptr ? nullptr : marketOf(found->owner, id);
+        if (house == nullptr || ware >= kWareCount ||
+            (!out && (ware != house->marketFrom || house->marketAmount == 0))) {
+            return false;
+        }
+        std::uint16_t& held = out ? house->marketOut[ware] : house->stock[ware];
+        held = static_cast<std::uint16_t>(
+            std::min<std::uint32_t>(held + count, std::numeric_limits<std::uint16_t>::max()));
+        m_logisticsDirty = true;
+        return true;
+    }
+
     void World::apply(std::uint8_t hand, const SetMarketWares& command) {
         House* house = marketOf(hand, command.house);
         // M6: the wares stay while trades are left; From and To never hold the same ware.

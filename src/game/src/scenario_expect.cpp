@@ -402,6 +402,21 @@ namespace kr::game {
             checkWares(out, subject, world, house, "outputMax", want.outputMax, true, false);
             checkWares(out, subject, world, house, "inputMin", want.inputMin, false, true);
             checkWares(out, subject, world, house, "inputMax", want.inputMax, false, false);
+            // A market's In is its stock, its Out a list of its own; the load checked the type.
+            for (const bool marketOut : {false, true}) {
+                const std::string key = marketOut ? "marketOut" : "marketIn";
+                for (const data::ScenarioWareCount& ware : marketOut ? want.marketOut : want.marketIn) {
+                    if (house == nullptr) {
+                        add(out, subject + key + " " + ware.ware + ": the house is destroyed, wares unknown");
+                        continue;
+                    }
+                    const std::uint16_t held = marketOut ? house->marketOut[ware.id] : house->stock[ware.id];
+                    if (held != ware.count) {
+                        add(out, subject + key + " " + ware.ware + " = " + std::to_string(held) +
+                                     ", expected " + std::to_string(ware.count));
+                    }
+                }
+            }
             if (want.beastAges) {
                 const auto text = [](const data::ScenarioBeastAges& ages) {
                     std::string list;

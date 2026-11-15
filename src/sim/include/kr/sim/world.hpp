@@ -285,6 +285,15 @@ namespace kr::sim {
         // it (economy-g4-people.md B2): home set, on the recruit list, resting, with a drawn start condition.
         // False and no change for another house or a full unit pool. Scenario setup.
         bool placeRecruit(EntityId<House> house);
+        // Sets the trade of a finished market (economy-g5-market-panel.md M5-M7) as the commands would leave
+        // it, without the exchange SetMarketAmount runs: wares are ids or kNoWare and never the same, the
+        // amount is at most kMaxMarketAmount and above 0 only for a pair with ratios. False and no change
+        // otherwise. Scenario setup.
+        bool setMarketTrade(EntityId<House> house, std::uint8_t from, std::uint8_t to, std::uint16_t amount);
+        // Adds `count` of ware id `ware` to a finished market's Out (`out`) or In (`stock`), saturating at
+        // 65535. In holds only the From ware of a running trade (M11 moves it to Out otherwise); false and no
+        // change for another house or ware. Scenario setup, after setMarketTrade.
+        bool addMarketWares(EntityId<House> house, std::uint8_t ware, std::uint16_t count, bool out);
 
         // economy-g1-logistics.md L4: the pieces of `ware` a living house offers, wareOut - reservedOut of
         // the output slot holding it, or for a store stock - reserved; 0 for any other house or ware. A

@@ -78,6 +78,13 @@ namespace kr::data {
     // The five age slots of a swine farm or stables, each 0..3.
     using ScenarioBeastAges = std::array<std::uint8_t, 5>;
 
+    // A marketplace's trade: ware keys (empty: unset) and the trades left, 0..999.
+    struct ScenarioMarket {
+        std::string from;
+        std::string to;
+        std::uint16_t amount = 0;
+    };
+
     struct ScenarioHouse : ScenarioPlacement {
         // Put into the house at setup: a store takes them into its stock, any other house into its input
         // slots. Never empty when given; every ware once, count >= 1.
@@ -87,6 +94,11 @@ namespace kr::data {
         std::optional<ScenarioBeastAges> beastAges;
         // Barracks only (the translation in `game` rejects it elsewhere): recruits placed inside, 1..255.
         std::optional<std::uint8_t> recruits;
+        // Marketplace only (the translation in `game` rejects it elsewhere): the trade as set and the wares
+        // in its In and Out.
+        std::optional<ScenarioMarket> market;
+        std::vector<ScenarioWareCount> marketIn;
+        std::vector<ScenarioWareCount> marketOut;
     };
 
     struct ScenarioUnit : ScenarioPlacement {
@@ -127,7 +139,9 @@ namespace kr::data {
         SchoolRemove,
         SchoolMove,
         EquipWarriors,
-        RallyPoint
+        RallyPoint,
+        SetMarketWares,
+        SetMarketAmount
     };
 
     // Names in sim::PlanKind order after House.
@@ -162,6 +176,13 @@ namespace kr::data {
         bool following = false; // SchoolRemove: and every slot after it
         std::uint8_t from = 1;  // SchoolMove: waiting slot, 1..5
         std::uint8_t to = 0;    // SchoolMove: a lower slot, 0..4
+        // SetMarketWares: ware keys of the sides to set, at least one (empty: that side unchanged); the
+        // parser leaves the ids 0, `game` fills them.
+        std::string fromWare;
+        std::string toWare;
+        std::uint8_t fromWareId = 0;
+        std::uint8_t toWareId = 0;
+        std::int16_t delta = 0; // SetMarketAmount: change of the trades left, -999..999
     };
 
     // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the
@@ -262,6 +283,9 @@ namespace kr::data {
         std::uint8_t trainingId = 0xFF;        // filled at load; 0xFF (sim::kNoTrainee) for none
         std::optional<std::uint16_t> recruits; // barracks: the recruits inside (House::recruits.size())
         std::optional<std::uint8_t> eaters;    // inn: the occupied seats (0 for any other house)
+        // Marketplace: the count of each ware in In (stock) and Out, exact match.
+        std::vector<ScenarioWareCount> marketIn;
+        std::vector<ScenarioWareCount> marketOut;
     };
 
     // Counts over the tiles of `rect`. A tree is a tile holding a growing or full tree, a sapling included

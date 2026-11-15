@@ -376,6 +376,66 @@ namespace kr::game {
                 if (auto failure = resolve("inputMax", entry.house.inputMax, false)) {
                     return failure;
                 }
+                for (const bool out : {false, true}) {
+                    const char* key = out ? "marketOut" : "marketIn";
+                    std::vector<data::ScenarioWareCount>& wares =
+                        out ? entry.house.marketOut : entry.house.marketIn;
+                    if (wares.empty()) {
+                        continue;
+                    }
+                    if (!type->market) {
+                        return fail(source, indexed("expect", i, key), "'" + type->key + "' is no market");
+                    }
+                    if (auto failure = resolveWares(wares, source, sim, indexed("expect", i, key))) {
+                        return failure;
+                    }
+                }
+            }
+            return std::nullopt;
+        }
+
+        // Sets a placed market's trade, then its In and Out, as plain state: no exchange runs, unlike after
+        // SetMarketAmount (economy-g5-market-panel.md §2).
+        std::optional<Failure> setUpMarket(const data::ScenarioHouse& entry, std::size_t i,
+                                           const std::string& source, const SimData& sim, sim::World& world,
+                                           sim::EntityId<sim::House> house) {
+            const auto wareId = [&](const std::string& key) -> std::optional<std::uint8_t> {
+                if (key.empty()) {
+                    return sim::kNoWare;
+                }
+                const auto id = sim.wares.idOfKey(key);
+                return id ? std::optional<std::uint8_t>(static_cast<std::uint8_t>(*id)) : std::nullopt;
+            };
+            if (entry.market) {
+                const auto from = wareId(entry.market->from);
+                const auto to = wareId(entry.market->to);
+                if (!from || !to) {
+                    return fail(source, indexed("houses", i, "market"),
+                                "unknown ware '" + (from ? entry.market->to : entry.market->from) + "'");
+                }
+                if (!world.setMarketTrade(house, *from, *to, entry.market->amount)) {
+                    return fail(
+                        source, indexed("houses", i, "market"),
+                        "house is not a finished market, the wares are the same, or an amount above 0 "
+                        "has no ratio");
+                }
+            }
+            for (const bool out : {false, true}) {
+                const char* key = out ? "marketOut" : "marketIn";
+                for (const data::ScenarioWareCount& ware : out ? entry.marketOut : entry.marketIn) {
+                    const auto id = sim.wares.idOfKey(ware.ware);
+                    if (!id) {
+                        return fail(source, indexed("houses", i, key) + "." + ware.ware,
+                                    "unknown ware '" + ware.ware + "'");
+                    }
+                    if (!world.addMarketWares(house, static_cast<std::uint8_t>(*id), ware.count, out)) {
+                        return fail(
+                            source, indexed("houses", i, key) + "." + ware.ware,
+                            out ? "house is not a finished market"
+                                : "house is not a finished market, or the ware is not From of a running "
+                                  "trade");
+                    }
+                }
             }
             return std::nullopt;
         }
@@ -416,6 +476,9 @@ namespace kr::game {
                                         "house is not a finished barracks, or the unit pool is full");
                         }
                     }
+                }
+                if (auto failure = setUpMarket(file.houses[i], i, source, sim, world, houses[i])) {
+                    return failure;
                 }
             }
             return std::nullopt;
@@ -545,6 +608,22 @@ namespace kr::game {
                                     "unknown unit type '" + order.unitType + "'");
                     }
                     order.unitTypeId = static_cast<std::uint8_t>(type->id);
+                }
+                if (order.kind == data::ScenarioOrderKind::SetMarketWares) {
+                    for (const bool to : {false, true}) {
+                        const std::string& key = to ? order.toWare : order.fromWare;
+                        if (key.empty()) {
+                            continue;
+                        }
+                        const auto id = sim.wares.idOfKey(key);
+                        if (!id) {
+                            return fail(
+                                source,
+                                indexed("orders", i, to ? "setMarketWares.to" : "setMarketWares.from"),
+                                "unknown ware '" + key + "'");
+                        }
+                        (to ? order.toWareId : order.fromWareId) = static_cast<std::uint8_t>(*id);
+                    }
                 }
             }
             return std::nullopt;
@@ -774,10 +853,33 @@ namespace kr::game {
                 }
                 return sim::SetRallyPoint{*house, tile};
             }
+            case data::ScenarioOrderKind::SetMarketAmount: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::SetMarketAmount{*house, order.delta};
+            }
             default:
                 break;
             }
             return std::nullopt;
+        }
+
+        // SetMarketWares is one command per side, as two clicks in the panel: From first, so a swap of the
+        // two wares ends with both set.
+        void enqueueMarketWares(sim::World& world, const data::ScenarioOrder& order, const ScenarioIds& ids) {
+            const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+            if (!house || world.houses().get(*house) == nullptr) {
+                return;
+            }
+            if (!order.fromWare.empty()) {
+                world.enqueue(*order.hand,
+                              sim::SetMarketWares{*house, sim::MarketSide::From, order.fromWareId});
+            }
+            if (!order.toWare.empty()) {
+                world.enqueue(*order.hand, sim::SetMarketWares{*house, sim::MarketSide::To, order.toWareId});
+            }
         }
 
     }
@@ -787,6 +889,10 @@ namespace kr::game {
         for (; cursor < orders.size() && orders[cursor].tick <= world.tickCount(); ++cursor) {
             const data::ScenarioOrder& order = orders[cursor];
             if (order.tick < world.tickCount()) {
+                continue;
+            }
+            if (order.hand && order.kind == data::ScenarioOrderKind::SetMarketWares) {
+                enqueueMarketWares(world, order, ids);
                 continue;
             }
             if (order.hand) {

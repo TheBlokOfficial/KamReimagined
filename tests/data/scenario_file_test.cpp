@@ -814,6 +814,65 @@ TEST_CASE("scenario file: barracks vocabulary parses", "[data][scenario]") {
     CHECK((rallyOrders.scenario.orders[0].at.x == 9 && rallyOrders.scenario.orders[0].at.y == 3));
 }
 
+TEST_CASE("scenario file: market vocabulary parses", "[data][scenario]") {
+    const auto withMarket = [](const std::string& setup, const std::string& condition) {
+        return replaced(replaced(withExpect(), R"("owner": 0, "at": [4, 10] })",
+                                 R"("owner": 0, "at": [4, 10], )" + setup + " }"),
+                        R"("house": "barracks", "exhausted": "fishTooFar" })",
+                        R"("house": "barracks", )" + condition + " }");
+    };
+    const auto result = parseScenario(
+        withMarket(R"("market": { "from": "stone", "to": "trunk", "amount": 3 }, "marketIn": { "stone": 4 },
+                      "marketOut": { "trunk": 2 })",
+                   R"("marketIn": { "stone": 0 }, "marketOut": { "trunk": 5 })"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const kr::data::ScenarioHouse& house = result.scenario.houses[0];
+    REQUIRE(house.market.has_value());
+    CHECK(house.market->from == "stone");
+    CHECK(house.market->to == "trunk");
+    CHECK(house.market->amount == 3);
+    REQUIRE(house.marketIn.size() == 1);
+    CHECK((house.marketIn[0].ware == "stone" && house.marketIn[0].count == 4));
+    REQUIRE(house.marketOut.size() == 1);
+    CHECK((house.marketOut[0].ware == "trunk" && house.marketOut[0].count == 2));
+    REQUIRE(result.scenario.expect[10].house.marketOut.size() == 1);
+    CHECK(result.scenario.expect[10].house.marketOut[0].count == 5);
+    CHECK(result.scenario.expect[10].house.marketIn[0].count == 0);
+    const auto badKey =
+        parseScenario(withMarket(R"("market": { "from": "stone", "ratio": 2 })", R"("eaters": 0)"));
+    REQUIRE_FALSE(badKey.ok());
+    CHECK(badKey.error.message.find("ratio") != std::string::npos);
+    const auto badAmount = parseScenario(withMarket(R"("market": { "amount": 1000 })", R"("eaters": 0)"));
+    REQUIRE_FALSE(badAmount.ok());
+    CHECK(badAmount.error.message.find("amount") != std::string::npos);
+
+    const std::string tail = R"(
+  "orders": [
+    { "tick": 1, "hand": 0, "setMarketWares": { "house": "barracks", "from": "stone", "to": "trunk" } },
+    { "tick": 2, "hand": 0, "setMarketAmount": { "house": "barracks", "delta": -5 } }
+  ]
+})";
+    const auto orders = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + tail);
+    INFO(orders.error.toString());
+    REQUIRE(orders.ok());
+    CHECK(orders.scenario.orders[0].kind == ScenarioOrderKind::SetMarketWares);
+    CHECK(orders.scenario.orders[0].target == "barracks");
+    CHECK(orders.scenario.orders[0].fromWare == "stone");
+    CHECK(orders.scenario.orders[0].toWare == "trunk");
+    CHECK(orders.scenario.orders[1].kind == ScenarioOrderKind::SetMarketAmount);
+    CHECK(orders.scenario.orders[1].delta == -5);
+    const std::string order = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
+    expectError(order, R"({ "tick": 10, "hand": 0, "setMarketWares": { "house": "barracks" } })", "from, to");
+    expectError(
+        order,
+        R"({ "tick": 10, "hand": 0, "setMarketWares": { "house": "barracks", "from": "stone", "to": "stone" } })",
+        "differ");
+    expectError(order,
+                R"({ "tick": 10, "hand": 0, "setMarketAmount": { "house": "barracks", "delta": 1000 } })",
+                "delta");
+}
+
 TEST_CASE("scenario file: school house conditions parse", "[data][scenario]") {
     const auto withSchool = [](const std::string& condition) {
         return replaced(withExpect(), R"("house": "barracks", "exhausted": "fishTooFar" })",
