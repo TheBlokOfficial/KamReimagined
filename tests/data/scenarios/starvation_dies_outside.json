@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "A woodcutter with condition 4 walks into its house and starves there: it steps out first and dies once it stands on the street, not inside (G4 slice 29, economy-g4-people.md C4). Ticks are not measured yet (slice 30); the checks sit well inside each phase.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12], "condition": 4 } ],
+  "checks": { "stall": false },
+  "expect": [
+    { "at": 25, "unit": "cutter", "alive": true, "insideHouse": true },
+    { "at": 45, "unit": "cutter", "alive": true, "insideHouse": false },
+    { "at": 80, "unit": "cutter", "alive": false }
+  ]
+}

@@ -19,6 +19,12 @@ namespace kr::sim {
 
     namespace {
 
+        // economy-g4-people.md I8: the walk-out's stays inside, the extra ticks of the last one, its stand
+        // outside.
+        constexpr std::uint16_t kHungryStayTicks = 20;
+        constexpr std::int32_t kHungryStayExtraTicks = 10;
+        constexpr std::uint16_t kHungryStandTicks = 4;
+
         [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
             const auto* stay = std::get_if<StayAction>(&unit.action);
             return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
@@ -45,8 +51,8 @@ namespace kr::sim {
             // Idle outside, or resting in its home with no task (a recruit in its barracks); a worker resting
             // in its WorkTask asks in updateWork.
             if (std::holds_alternative<NoTask>(unit.task) && isIdle(unit) &&
-                (!unit.insideHouse || unit.insideOf == unit.home)) {
-                static_cast<void>(startEat(id, unit));
+                (!unit.insideHouse || unit.insideOf == unit.home) && !startEat(id, unit)) {
+                static_cast<void>(startHungryWalk(unit));
             }
             return;
         }
@@ -203,6 +209,85 @@ namespace kr::sim {
             stay->ticksLeft = 0;
         }
         return true;
+    }
+
+    bool World::startHungryWalk(Unit& unit) {
+        if (!unit.insideHouse || unit.home.empty() || unit.insideOf != unit.home ||
+            unit.condition >= m_unitDefinitions.types.rules.hungryBelow ||
+            !eatsAtInn(m_houseEconomy, m_serfType, m_builderType, unit)) {
+            return false;
+        }
+        unit.task = HungryWalkTask{.phase = HungryPhase::Stay1, .ticksLeft = kHungryStayTicks};
+        return true;
+    }
+
+    void World::updateHungryWalk(EntityId<Unit> id, Unit& unit) {
+        auto* task = std::get_if<HungryWalkTask>(&unit.task);
+        if (task == nullptr) {
+            return;
+        }
+        // The home destroyed: destroyHouse put a unit inside out with no task; outside, the loop ends where
+        // the unit stands, at its step.
+        if (unit.home.empty()) {
+            if (!std::holds_alternative<WalkAction>(unit.action) || abandonWalk(id)) {
+                unit.task = NoTask{};
+            }
+            return;
+        }
+        if (task->ticksLeft > 0 && --task->ticksLeft > 0) {
+            return;
+        }
+        const House& home = *m_houses.get(unit.home);
+        switch (task->phase) {
+        case HungryPhase::Stay1:
+            if (leaveHouse(id)) {
+                *task = HungryWalkTask{.phase = HungryPhase::Out};
+            }
+            return;
+        case HungryPhase::Out:
+            // The step out ended in this tick's action, so the stand starts on arrival.
+            if (isIdle(unit)) {
+                *task = HungryWalkTask{.phase = HungryPhase::Stand, .ticksLeft = kHungryStandTicks};
+            }
+            return;
+        case HungryPhase::Stand:
+            task->phase = HungryPhase::In;
+            [[fallthrough]];
+        case HungryPhase::In: {
+            if (unit.insideHouse) {
+                // Drawn when the stay starts, in the tick the unit hides (finishEntry).
+                core::RandomStream random(
+                    core::RngKey{.seed = m_seed,
+                                 .domain = static_cast<std::uint16_t>(RngDomain::HungryWalk),
+                                 .salt = 0,
+                                 .subject = id.slot,
+                                 .nonce = m_tick});
+                *task = HungryWalkTask{
+                    .phase = HungryPhase::Stay2,
+                    .ticksLeft = static_cast<std::uint16_t>(
+                        kHungryStayTicks + static_cast<std::uint32_t>(random.below(kHungryStayExtraTicks)))};
+                return;
+            }
+            if (!isIdle(unit)) {
+                return;
+            }
+            // A side step out (Q1 row 8) leaves the unit beside the door, so it walks back below it.
+            const TilePos door{.x = home.x + m_houseTypes.types[home.type].entranceOffsetX(),
+                               .y = home.y + 1};
+            if (unit.tile == door) {
+                static_cast<void>(enterHouse(id, unit.home));
+            } else if (!walkUnitTo(id, RouteGoal{.target = door}, RouteMode::RoadLeadIn)) {
+                unit.task = NoTask{}; // updateGoHome takes over
+            }
+            return;
+        }
+        case HungryPhase::Stay2:
+            // The loop restarts in the tick the stay ends (deviation #38); an inn found now comes first.
+            if (!startEat(id, unit) && !startHungryWalk(unit)) {
+                unit.task = NoTask{};
+            }
+            return;
+        }
     }
 
     bool World::innSeats(const House& house) const {

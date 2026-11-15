@@ -716,8 +716,28 @@ namespace kr::sim {
                          : self.slot == 0 && (self.phase == EatPhase::Leave || self.mealsEaten == 0));
         }
     };
+    // A hungry citizen's or recruit's walk out of its home and back while no inn is in reach
+    // (economy-g4-people.md I8, ADR-0020). Saved, so values are only ever appended.
+    enum class HungryPhase : std::uint8_t {
+        Stay1, // inside for ticksLeft ticks, then steps out, again while its door is blocked
+        Out,   // stepping out of its home
+        Stand, // outside for ticksLeft ticks
+        In,    // to the tile below its home's door and in, again while the entrance is held
+        Stay2, // inside for ticksLeft ticks, then checks hunger and the inns again
+    };
+    struct HungryWalkTask {
+        HungryPhase phase = HungryPhase::Stay1;
+        std::uint16_t ticksLeft = 0;
+
+        friend bool operator==(const HungryWalkTask&, const HungryWalkTask&) = default;
+        template <class Ar, class Self> static void visit(Ar& ar, Self& self) {
+            ar.value(self.phase);
+            ar.check(self.phase <= HungryPhase::Stay2);
+            ar.value(self.ticksLeft);
+        }
+    };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,
-                                  DeliverTask, BuildTask, EatTask>;
+                                  DeliverTask, BuildTask, EatTask, HungryWalkTask>;
 
     // The bubble over a citizen (KaM Remake TKMUnitThought). Saved, so values are only ever appended.
     enum class UnitThought : std::uint8_t {

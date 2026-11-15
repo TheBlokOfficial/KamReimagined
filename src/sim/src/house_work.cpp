@@ -780,8 +780,9 @@ namespace kr::sim {
         // assignWorker gave the unit this home only for a type with an economy entry.
         const data::HouseEconomy& economy = m_houseEconomy[house.type];
         if (task->phase == WorkPhase::Rest) {
-            // I2: between two cycles a hungry worker goes to an inn first.
-            if (startEat(id, unit)) {
+            // I2: between two cycles a hungry worker goes to an inn first; with none in reach it walks out
+            // and back (I8).
+            if (startEat(id, unit) || startHungryWalk(unit)) {
                 return;
             }
             const std::uint32_t retry =

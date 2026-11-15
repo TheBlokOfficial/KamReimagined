@@ -863,7 +863,8 @@ namespace kr::sim {
         void updateUnits();
         void updateUnit(EntityId<Unit> id, Unit& unit);
         // C1, C4: a person's condition drops by 1 at its phase of each decay period, not while it holds an
-        // inn slot; at 0 or below it dies with no killer, also when it starts there. True if it died.
+        // inn slot; at 0 or below it dies with no killer, also when it starts there. A unit inside a house
+        // walks out first and dies once it stands outside, running no task meanwhile. True if it died.
         bool starve(EntityId<Unit> id, Unit& unit);
         // ADR-0011 pkt 13 (combat.md E14, house_attack.cpp): the next phase of a member's attack on a house,
         // once its action is over; in phase 0 the march to the house and its retry. `combat` is the update's
@@ -878,6 +879,12 @@ namespace kr::sim {
         // I2, I4: a hungry citizen, recruit, serf or builder between tasks takes the nearest fitting inn and
         // sets out for it; false, with nothing changed, when it is not hungry or no inn fits.
         bool startEat(EntityId<Unit> id, Unit& unit);
+        // I8 (inn.cpp): a hungry citizen or recruit inside its home with no inn in reach (startEat failed)
+        // starts the walk-out loop; false, with nothing changed, otherwise.
+        bool startHungryWalk(Unit& unit);
+        // I8: runs a unit's HungryWalkTask; before updateEat, so a loop restarted or ended this tick runs
+        // only from the next.
+        void updateHungryWalk(EntityId<Unit> id, Unit& unit);
         // I2: startEat for a free serf or builder before the logistics or builder pass gives it work; a
         // success ends its idle stay.
         bool sendToEat(EntityId<Unit> id, Unit& unit);

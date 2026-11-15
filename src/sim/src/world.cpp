@@ -2029,6 +2029,10 @@ namespace kr::sim {
                     ar.check(!unit.insideHouse || unit.home.empty() || unit.insideOf == unit.home ||
                              (eat != nullptr && unit.insideOf == eat->inn));
                     ar.check(self.eatTaskHolds(id, unit));
+                    // The walk-out's stays are inside, its other phases outside or stepping in (I8).
+                    const auto* hungry = std::get_if<HungryWalkTask>(&unit.task);
+                    ar.check(hungry == nullptr || (hungry->phase == HungryPhase::Stay1 ||
+                                                   hungry->phase == HungryPhase::Stay2) == unit.insideHouse);
                     // Entering and resting happen inside (W6, W7), after the step in (Q1 row 4).
                     const auto* goHome = std::get_if<GoHomeTask>(&unit.task);
                     ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse ||
