@@ -608,6 +608,10 @@ namespace kr::sim {
         [[nodiscard]] const data::MarketRatio* marketRatio(std::uint8_t from, std::uint8_t to) const noexcept;
         // M9: runs as many trades of market `id` as its In of From pays for, up to its amount.
         void exchangeMarket(EntityId<House> id, House& house);
+        // M8: the From wares market `house` still orders, live from its amount, stock and deliveries.
+        [[nodiscard]] std::uint16_t marketDemand(const House& house, std::uint8_t ware) const noexcept;
+        // The counter of `source` that an open delivery of `ware` out of it reserves (L21).
+        [[nodiscard]] std::uint16_t& sourceReservation(House& source, std::uint8_t ware) noexcept;
         // B6: a unit flagged joinsGroupOnExit, now on the street, joins the nearest group of his hand and
         // group type within radius 5 (nearestJoinableGroup); else he becomes a one-man group facing S whose
         // order tile is his tile, or with the group pool full stays group-less. Clears the flag. A new group

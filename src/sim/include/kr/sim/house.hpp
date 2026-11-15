@@ -34,6 +34,8 @@ namespace kr::sim {
     inline constexpr std::uint8_t kNoWare = 0xFF;
     // The most trades a market has still to do (economy-g5-market-panel.md M5, M7).
     inline constexpr std::uint16_t kMaxMarketAmount = 999;
+    // The most From wares on their way to a market (economy-g5-market-panel.md M8).
+    inline constexpr std::uint8_t kMaxMarketInFlight = 10;
     // The most recruits a barracks' list holds on load: every unit the world can hold (World::kMaxUnits).
     inline constexpr std::uint32_t kMaxBarracksRecruits = 1U << 18U;
 
@@ -156,6 +158,10 @@ namespace kr::sim {
         std::uint8_t marketTo = kNoWare;
         std::uint16_t marketAmount = 0;
         std::array<std::uint16_t, kWareCount> marketOut{};
+        // By ware id, the pieces of `marketOut` open deliveries take away (L21), and the deliveries on their
+        // way to the market (M8); World checks both against the delivery list.
+        std::array<std::uint16_t, kWareCount> marketOutReserved{};
+        std::uint8_t marketInFlight = 0;
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -239,9 +245,12 @@ namespace kr::sim {
             ar.value(self.marketAmount);
             ar.check(self.marketAmount <= kMaxMarketAmount &&
                      (self.marketAmount == 0 || (self.marketFrom != kNoWare && self.marketTo != kNoWare)));
-            for (auto& pieces : self.marketOut) {
-                ar.value(pieces);
+            for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                ar.value(self.marketOut[ware]);
+                ar.value(self.marketOutReserved[ware]);
+                ar.check(self.marketOutReserved[ware] <= self.marketOut[ware]);
             }
+            ar.value(self.marketInFlight);
         }
     };
 

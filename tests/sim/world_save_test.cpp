@@ -307,6 +307,7 @@ namespace {
         SaveVersion{57, 0x489C'7CB1'2AE0'B814ULL}, // Unit deliveryHold after a food hand-over (ADR-0020 §10)
         SaveVersion{58, 0x50D5'F4EC'8AA8'5A8AULL}, // HungryWalkTask (economy-g4-people.md I8)
         SaveVersion{59, 0xE279'03D1'3A50'3EC2ULL}, // Market state (economy-g5-market-panel.md M5)
+        SaveVersion{60, 0x6A2A'F0F6'D4EB'7D5AULL}, // Market Out reservations, in-flight count (M8, M10)
     };
 }
 
@@ -590,6 +591,8 @@ TEST_CASE("A market's state is saved, loaded and range-checked (economy-g5-marke
     house.marketTo = 27;
     house.marketAmount = kr::sim::kMaxMarketAmount;
     house.marketOut[27] = 65535;
+    house.marketOutReserved[27] = 7;
+    house.marketInFlight = kr::sim::kMaxMarketInFlight;
     const auto load = [](const House& saved, House& loaded) {
         kr::core::BinaryWriter writer;
         kr::core::SaveArchive save(writer);
@@ -615,6 +618,9 @@ TEST_CASE("A market's state is saved, loaded and range-checked (economy-g5-marke
     House amountWithoutPair = house; // M7: an amount only with both wares set
     amountWithoutPair.marketTo = kr::sim::kNoWare;
     CHECK(load(amountWithoutPair, loaded) == ReadError::InvalidValue);
+    House overReserved = house; // L21: an Out reservation never exceeds Out
+    overReserved.marketOutReserved[3] = 1;
+    CHECK(load(overReserved, loaded) == ReadError::InvalidValue);
 }
 
 TEST_CASE("A construction site is saved and hashed; load checks its footprint locks (ADR-0018 pkt 4-5)",

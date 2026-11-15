@@ -102,6 +102,9 @@ namespace kr::sim {
                 if (toSource && isStore(m_houseTypes, house)) {
                     --house.stock[delivery.ware];
                     --house.reserved[delivery.ware];
+                } else if (toSource && isMarket(m_houseTypes, house)) {
+                    --house.marketOut[delivery.ware];
+                    --house.marketOutReserved[delivery.ware];
                 } else if (const std::size_t slot =
                                wareSlot(m_houseEconomy, house.type, false, delivery.ware);
                            toSource && slot < data::kHouseWareSlots) {
@@ -184,6 +187,13 @@ namespace kr::sim {
                 updateDeliver(id, unit);
                 return;
             }
+            if (unit.tile == door && !toSource && isMarket(m_houseTypes, *found) &&
+                (found->marketAmount == 0 || found->marketFrom != delivery.ware)) {
+                // M10: a market takes only its From while trades are left; checked at the door, so a serf
+                // already inside when the trade stops still hands the piece over (to Out).
+                abandon();
+                return;
+            }
             if (unit.tile == door) {
                 // Retried each tick while the entrance tile is held.
                 static_cast<void>(enterHouse(id, houseId));
@@ -246,7 +256,15 @@ namespace kr::sim {
             // recomputes the demand (L5) with it counted, so every counter changes exactly once (L21).
             House& target = *m_houses.get(delivery.target);
             const bool site = target.buildState != BuildState::Done;
-            if (isStockTarget(m_houseTypes, target)) {
+            // M9, M10: From while trades are left goes to In and trades on this tick; any other piece goes
+            // to Out, offered at once.
+            const bool traded = isMarket(m_houseTypes, target) && target.marketAmount > 0 &&
+                                target.marketFrom == delivery.ware;
+            if (traded) {
+                target.stock[delivery.ware] = plusOne(target.stock[delivery.ware]);
+            } else if (isMarket(m_houseTypes, target)) {
+                target.marketOut[delivery.ware] = plusOne(target.marketOut[delivery.ware]);
+            } else if (isStockTarget(m_houseTypes, target)) {
                 target.stock[delivery.ware] = plusOne(target.stock[delivery.ware]);
             } else if (const std::size_t slot =
                            inputSlot(m_houseEconomy, m_buildWares, target, delivery.ware);
@@ -268,6 +286,9 @@ namespace kr::sim {
             // with no order the free carrier starts out in this tick too (KaM Remake phase 8).
             const EntityId<House> here = delivery.target;
             static_cast<void>(closeDelivery(recordId));
+            if (traded) {
+                exchangeMarket(here, target);
+            }
             if (unit.condition >= m_unitDefinitions.types.rules.hungryBelow) {
                 static_cast<void>(takeOrderFrom(id, here));
             } else if (innSeats(target)) {
