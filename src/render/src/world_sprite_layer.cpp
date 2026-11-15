@@ -120,13 +120,28 @@ namespace kr::render {
 
     }
 
-    std::int32_t houseSpriteReach(const data::HouseDatFile& houseDat,
-                                  std::span<const SpriteGeometry> sprites) {
+    std::int32_t houseSpriteReach(const data::HouseDatFile& houseDat, std::span<const SpriteGeometry> sprites,
+                                  const data::MarketLook* market) {
         std::int32_t reach = 0;
+        std::vector<const data::HouseDatRecord*> all;
         for (const std::optional<data::HouseDatRecord>& record : houseDat.records) {
-            if (!record.has_value()) {
-                continue;
+            if (record.has_value()) {
+                all.push_back(&*record);
             }
+        }
+        std::optional<data::HouseDatRecord> marketRecord;
+        if (market != nullptr) {
+            marketRecord = market->asRecord();
+            all.push_back(&*marketRecord);
+            for (std::size_t ware = 0; ware < market->wares.size(); ++ware) {
+                for (std::uint32_t n = 1; n <= market->wares[ware].count; ++n) {
+                    if (const SpriteGeometry* sprite = geometryOf(sprites, market->wareSlot(ware, n))) {
+                        reach = std::max(reach, reachOf(*sprite, market->wareOffsetX, market->wareOffsetY));
+                    }
+                }
+            }
+        }
+        for (const data::HouseDatRecord* record : all) {
             if (const SpriteGeometry* body = geometryOf(sprites, record->stonePic)) {
                 reach = std::max(reach, reachOf(*body, 0, 0));
             }
@@ -185,17 +200,29 @@ namespace kr::render {
     void collectHouses(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
                        const data::HouseDatFile& houseDat, const data::HouseTypeTable& houseTypes,
                        std::span<const SpriteGeometry> sprites, std::uint32_t archiveBase,
-                       const TileRect& clip, std::uint32_t tick, std::vector<SpriteInstance>& out) {
+                       const TileRect& clip, std::uint32_t tick, std::vector<SpriteInstance>& out,
+                       const data::MarketLook* market) {
+        // The marketplace has no houses.dat record; its body and site run through the same code from one
+        // built out of market.json.
+        std::optional<data::HouseDatRecord> marketRecord;
+        if (market != nullptr) {
+            marketRecord = market->asRecord();
+        }
         for (const HouseDrawItem& house : houses) {
-            if (house.x < clip.x0 || house.x >= clip.x1 || house.y < clip.y0 || house.y >= clip.y1) {
+            if (house.x < clip.x0 || house.x >= clip.x1 || house.y < clip.y0 || house.y >= clip.y1 ||
+                house.type >= houseTypes.types.size()) {
                 continue;
             }
+            const data::HouseTypeDefinition& type = houseTypes.types[house.type];
             const data::HouseDatRecord* record = recordOf(houseDat, houseTypes, house.type);
+            const bool isMarket = record == nullptr && marketRecord.has_value() && type.market;
+            if (isMarket) {
+                record = &*marketRecord;
+            }
             const SpriteGeometry* body = record != nullptr ? geometryOf(sprites, record->stonePic) : nullptr;
             if (body == nullptr) {
                 continue;
             }
-            const data::HouseTypeDefinition& type = houseTypes.types[house.type];
             // One height for the whole house: the bottom left vertex of the position tile, LandExt[Y + 1, X]
             // (house-render.md §1), sampled exactly at the vertex so nothing is interpolated.
             const std::int32_t lift = spriteLiftAt(view, 2 * house.x * kTile, (house.y + 1) * kTile);
@@ -215,6 +242,16 @@ namespace kr::render {
                 continue;
             }
             addLayer(place, *body, record->stonePic, 0, 0, 0, out);
+            if (isMarket) {
+                // One stack: the ware with the most In + Out, none when the market holds nothing.
+                if (const std::int32_t slot = market->wareSlot(house.marketWare, house.marketCount);
+                    slot >= 0) {
+                    if (const SpriteGeometry* stack = geometryOf(sprites, slot)) {
+                        addLayer(place, *stack, slot, market->wareOffsetX, market->wareOffsetY, 0, out);
+                    }
+                }
+                continue;
+            }
             // Piles: the stack rule for every slot. The workshops' 5-place output shelf waits for G3.
             const auto addPiles = [&](const data::HouseWareSprites& table,
                                       const std::array<std::uint16_t, data::kHouseWareSlots>& counts) {
@@ -299,11 +336,13 @@ namespace kr::render {
 
     WorldSpriteLayer::WorldSpriteLayer(SpriteRenderer renderer, WorldArchiveGeometry archives,
                                        const MapElementTable& elements, data::HouseDatFile houseDat,
-                                       data::HouseTypeTable houseTypes)
+                                       data::HouseTypeTable houseTypes,
+                                       std::optional<data::MarketLook> market)
         : m_renderer(std::move(renderer)), m_archives(std::move(archives)), m_elements(elements),
-          m_houseDat(std::move(houseDat)), m_houseTypes(std::move(houseTypes)),
+          m_houseDat(std::move(houseDat)), m_houseTypes(std::move(houseTypes)), m_market(std::move(market)),
           m_objectExtent(mapObjectSpriteExtent(m_elements, geometry(WorldArchive::Trees))),
-          m_houseReach(houseSpriteReach(m_houseDat, geometry(WorldArchive::Houses))) {
+          m_houseReach(
+              houseSpriteReach(m_houseDat, geometry(WorldArchive::Houses), m_market ? &*m_market : nullptr)) {
         assert(m_renderer.archiveCount() == kWorldArchiveCount);
         // collectMapObjects emits archive slots, which are global slots only for the first archive.
         assert(m_renderer.archiveBase(static_cast<std::size_t>(WorldArchive::Trees)) == 0);
@@ -349,7 +388,7 @@ namespace kr::render {
         collectHouses(view, houses, m_houseDat, m_houseTypes, geometry(WorldArchive::Houses),
                       archiveBase(WorldArchive::Houses),
                       houseClip(m_frame.camera, m_frame.viewport, view.width, view.height, m_houseReach),
-                      m_frame.tick, m_instances);
+                      m_frame.tick, m_instances, m_market ? &*m_market : nullptr);
     }
 
     std::uint32_t WorldSpriteLayer::addSprites(std::span<const SpriteInstance> sprites) {

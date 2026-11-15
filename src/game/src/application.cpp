@@ -384,7 +384,7 @@ namespace kr::game {
                 std::move(*sprites.renderer),
                 {render::spriteGeometry(assets.trees), render::spriteGeometry(assets.houses),
                  render::spriteGeometry(assets.units), render::spriteGeometry(assets.gui)},
-                assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes);
+                assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes, assets.sim.marketLook);
         }
 
         // player_colors.json's colours, for a world without a mission to set them; black past its list.

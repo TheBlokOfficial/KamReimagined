@@ -149,6 +149,21 @@ namespace kr::game {
             }
         }
         data.marketRatios = std::move(ratios.table);
+
+        const auto lookPath = dataDir / "houses" / "market.json";
+        auto look = data::readMarketLook(lookPath);
+        if (!look.ok()) {
+            out.error = look.error.toString();
+            return out;
+        }
+        for (std::size_t id = 0; id < look.look.wares.size(); ++id) {
+            if (data.wares.types[id].key != look.look.wares[id].key) {
+                out.error = "cannot load '" + lookPath.string() + "': ware " + std::to_string(id) + " is '" +
+                            look.look.wares[id].key + "', wares.json has '" + data.wares.types[id].key + "'";
+                return out;
+            }
+        }
+        data.marketLook = std::move(look.look);
         if (const std::string problem = data::checkUnitReferences(types.table, data.wares);
             !problem.empty()) {
             out.error = "cannot load '" + typesPath.string() + "': " + problem;

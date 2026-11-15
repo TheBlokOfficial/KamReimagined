@@ -3,6 +3,7 @@
 #include <kr/data/color.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
+#include <kr/data/market_look.hpp>
 #include <kr/render/map_object_layer.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_appearance.hpp>
@@ -42,12 +43,16 @@ namespace kr::render {
         std::uint16_t stoneStep = static_cast<std::uint16_t>(kRevealFull);
         std::uint8_t woodSupply = 0;
         std::uint8_t stoneSupply = 0;
+        // Marketplace: the ware (id) with the most In + Out and that count; marketWare 0xFF = none.
+        std::uint8_t marketWare = 0xFF;
+        std::uint16_t marketCount = 0;
     };
 
     // How far, in sprite pixels, any layer collectHouses can draw reaches from its house's anchor in any
-    // direction, the input of houseClip.
+    // direction, the input of houseClip; includes the marketplace's layers when `market` is given.
     [[nodiscard]] std::int32_t houseSpriteReach(const data::HouseDatFile& houseDat,
-                                                std::span<const SpriteGeometry> sprites);
+                                                std::span<const SpriteGeometry> sprites,
+                                                const data::MarketLook* market = nullptr);
 
     // Positions whose house can show in the view, clipped to the map: mapObjectClip with `reach` as the
     // sprite extent, widened by `reach` (rounded up to tiles) to the left, right and top as well.
@@ -70,10 +75,14 @@ namespace kr::render {
     // slots: `archiveBase` + houses.dat sprite index, `sprites` being the houses archive. Skipped: unknown
     // types, types without a houses.dat record (marketplace), houses without a body sprite, animations the
     // type hides (HouseTypeDefinition::hiddenActions) and frames whose slot is negative or empty.
+    // `market` (optional) is the marketplace's look: a type with HouseTypeDefinition::market is drawn from it
+    // as if it had a record, its body and site as above, then the one ware stack (marketWare, marketCount)
+    // at the ware offset; it has no piles or animations. Without it the marketplace is skipped.
     void collectHouses(const sim::TerrainView& view, std::span<const HouseDrawItem> houses,
                        const data::HouseDatFile& houseDat, const data::HouseTypeTable& houseTypes,
                        std::span<const SpriteGeometry> sprites, std::uint32_t archiveBase,
-                       const TileRect& clip, std::uint32_t tick, std::vector<SpriteInstance>& out);
+                       const TileRect& clip, std::uint32_t tick, std::vector<SpriteInstance>& out,
+                       const data::MarketLook* market = nullptr);
 
     // Stable sort by sortKey: ties keep the order of addition, which is KaM Remake's tie rule. The buffers
     // are kept between calls, so sorting a list no longer than an earlier one allocates nothing.
@@ -111,7 +120,8 @@ namespace kr::render {
         // their geometry.
         WorldSpriteLayer(SpriteRenderer renderer, WorldArchiveGeometry archives,
                          const MapElementTable& elements, data::HouseDatFile houseDat,
-                         data::HouseTypeTable houseTypes);
+                         data::HouseTypeTable houseTypes,
+                         std::optional<data::MarketLook> market = std::nullopt);
 
         // Player colours in owner order, then the two selection colours (withSelectionColors).
         void setTeamColors(std::span<const data::Rgb8> colors);
@@ -165,6 +175,7 @@ namespace kr::render {
         MapElementTable m_elements;
         data::HouseDatFile m_houseDat;
         data::HouseTypeTable m_houseTypes;
+        std::optional<data::MarketLook> m_market;
         std::int32_t m_objectExtent = 0;
         std::int32_t m_houseReach = 0;
         Frame m_frame;

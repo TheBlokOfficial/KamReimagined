@@ -1,0 +1,42 @@
+{
+  "comment": "The marketplace has no houses.dat record; these are the numbers KaM Remake hard-codes for its look (docs/research/kam-remake/sprites-houses.md). Sprites are 0-based Houses.rxx slots, as in houses.dat. A ware's sprite is slot wareBase + off + min(n, count) - 1; 'wares' is in the order of wares.json; count 0 = not drawn as a stack (the horses are animated).",
+  "stonePic": 150,
+  "woodPic": 151,
+  "buildSupply": {
+    "timber": [[-55, 15], [-62, 15], [-81, 15], [-81, 15], [-81, 14], [-81, 11]],
+    "stone": [[28, 20], [28, 20], [21, 20], [21, 16], [12, 16], [12, 16]]
+  },
+  "wareBase": 1724,
+  "wareOffsetX": -93,
+  "wareOffsetY": -88,
+  "wares": [
+    {"ware": "trunk", "off": 237, "count": 20},
+    {"ware": "stone", "off": 47, "count": 36},
+    {"ware": "timber", "off": 94, "count": 19},
+    {"ware": "iron_ore", "off": 113, "count": 11},
+    {"ware": "gold_ore", "off": 135, "count": 12},
+    {"ware": "coal", "off": 207, "count": 11},
+    {"ware": "iron", "off": 130, "count": 5},
+    {"ware": "gold", "off": 147, "count": 9},
+    {"ware": "wine", "off": 1, "count": 23},
+    {"ware": "corn", "off": 24, "count": 23},
+    {"ware": "bread", "off": 218, "count": 12},
+    {"ware": "flour", "off": 186, "count": 12},
+    {"ware": "leather", "off": 156, "count": 9},
+    {"ware": "sausage", "off": 283, "count": 16},
+    {"ware": "pig", "off": 299, "count": 6},
+    {"ware": "skin", "off": 230, "count": 7},
+    {"ware": "wooden_shield", "off": 85, "count": 9},
+    {"ware": "iron_shield", "off": 127, "count": 3},
+    {"ware": "leather_armor", "off": 165, "count": 6},
+    {"ware": "iron_armor", "off": 124, "count": 3},
+    {"ware": "axe", "off": 201, "count": 6},
+    {"ware": "sword", "off": 183, "count": 3},
+    {"ware": "lance", "off": 171, "count": 6},
+    {"ware": "pike", "off": 198, "count": 3},
+    {"ware": "bow", "off": 177, "count": 6},
+    {"ware": "crossbow", "off": 83, "count": 2},
+    {"ware": "horse", "off": 257, "count": 0},
+    {"ware": "fish", "off": 305, "count": 19}
+  ]
+}
