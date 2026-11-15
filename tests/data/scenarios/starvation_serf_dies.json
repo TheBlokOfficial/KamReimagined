@@ -1,0 +1,32 @@
+﻿{
+  "format": 1,
+  "description": "A serf with condition 25 and no inn or food loses 1 condition every 10 ticks and dies about tick 250 (G4 slice 28a, units.json decayPeriod 10). Bounds are generous.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 6], "condition": 25 }
+  ],
+  "checks": { "stall": false },
+  "expect": [
+    { "at": 100, "unit": "serf", "alive": true, "conditionMin": 12, "conditionMax": 16 },
+    { "at": 300, "unit": "serf", "alive": false }
+  ]
+}

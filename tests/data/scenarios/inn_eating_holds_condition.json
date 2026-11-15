@@ -1,0 +1,36 @@
+﻿{
+  "format": 1,
+  "description": "A serf at condition 300 eating in an inn does not lose condition while it sits at the table (G4 slice 28a: decay paused while eating).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "inn", "type": "inn", "owner": 0, "at": [6, 4], "wares": { "bread": 1 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 9], "condition": 300 }
+  ],
+  "expect": [
+    { "by": 100, "unit": "serf", "eatingIn": "inn" },
+    { "during": [100, 140], "unit": "serf", "eatingIn": "inn", "condition": 1375 }
+  ]
+}
+
+

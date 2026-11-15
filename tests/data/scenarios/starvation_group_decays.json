@@ -1,0 +1,28 @@
+﻿{
+  "format": 1,
+  "description": "A sword fighter group with condition 300 and no food loses condition over time: at most 291 by tick 100 and not below 280 (G4 slice 28a).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "groups": [ { "id": "g", "type": "sword_fighter", "owner": 0, "at": [6, 6], "count": 4, "columns": 2, "facing": "E", "condition": 300 } ],
+  "expect": [
+    { "at": 100, "group": "g", "aliveMin": 4, "conditionMax": 291, "conditionMin": 280 }
+  ]
+}
