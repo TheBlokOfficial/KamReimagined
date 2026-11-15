@@ -5,6 +5,7 @@
 #include "ware_slot.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -42,7 +43,8 @@ namespace kr::sim {
         const auto open = [this](const Pair& pair) {
             return offeredWares(pair.source, pair.ware) > 0 &&
                    (pair.targetUnit.empty() ? openDemand(pair.target, pair.ware) > 0
-                                            : builderDemandOpen(pair.targetUnit, pair.ware));
+                                            : builderDemandOpen(pair.targetUnit, pair.ware) ||
+                                                  foodDemandOpen(pair.targetUnit, pair.ware));
         };
         // G2 L4: the carrier leaves the road for a builder, so that leg is on foot.
         const auto demandLeg = [&](const Pair& pair) {
@@ -87,6 +89,12 @@ namespace kr::sim {
                     builders.push_back({.id = id, .tile = unit.tile, .ware = *ware});
                 }
             });
+            std::vector<BuilderDemand> warriors; // ADR-0020 §10: open food demands in unit id order
+            for (const EntityId<Unit> id : m_foodDemands) {
+                if (const Unit& unit = *m_units.get(id); unit.owner == owner) {
+                    warriors.push_back({.id = id, .tile = unit.tile});
+                }
+            }
             if (carriers.empty()) {
                 continue;
             }
@@ -106,8 +114,10 @@ namespace kr::sim {
                     return;
                 }
                 const bool storeSource = isStore(m_houseTypes, source);
+                std::array<std::int32_t, kWareCount> left{}; // per ware: offered pieces no pair took
                 for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
-                    std::int32_t remaining = offeredWares(sourceId, ware);
+                    std::int32_t& remaining = left[ware];
+                    remaining = offeredWares(sourceId, ware);
                     if (remaining == 0) {
                         continue;
                     }
@@ -193,6 +203,49 @@ namespace kr::sim {
                                              (storeSource ? kStoreExtra : 0);
                         takenCounts.push_back(static_cast<std::uint16_t>(taken));
                     }
+                }
+                // ADR-0020 F3, §10: one pair per offer and warrior, walked to like a builder, for the first
+                // food ware with pieces left, else the first offered (the FoodPreference cost is slice 27).
+                for (const BuilderDemand& warrior : warriors) {
+                    std::optional<std::uint8_t> food;
+                    for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
+                        if (isFoodWare(m_wares, ware) && offeredWares(sourceId, ware) > 0 &&
+                            (!food || (left[*food] == 0 && left[ware] > 0))) {
+                            food = ware;
+                        }
+                    }
+                    if (!food || !besideIn(warrior.tile, walkArea(from))) {
+                        continue;
+                    }
+                    const Pair pair{.source = sourceId,
+                                    .targetUnit = warrior.id,
+                                    .ware = *food,
+                                    .from = from,
+                                    .to = warrior.tile,
+                                    .area = walkArea(from),
+                                    .importance = detail::DemandImportance::High4};
+                    if (!reaches(pair)) {
+                        continue;
+                    }
+                    std::int32_t untaken = 1;
+                    for (std::size_t i = 0; i < pairs.size(); ++i) {
+                        if (pairs[i].targetUnit == warrior.id) {
+                            untaken -= takenCounts[i];
+                        }
+                    }
+                    const std::int32_t taken = std::min(left[*food], std::max(untaken, 0));
+                    left[*food] -= taken;
+                    possible += taken;
+                    // A warrior's slot is never a builder's, so the builders' salt keeps the keys apart.
+                    const core::RngKey key{.seed = m_seed,
+                                           .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
+                                           .salt = static_cast<std::uint16_t>(LogisticsSalt::PassBuilder),
+                                           .subject = (sourceId.slot << 16) | warrior.id.slot,
+                                           .nonce = m_tick};
+                    pairs.push_back(pair);
+                    pairs.back().extra =
+                        core::RandomStream(key).below(kNoiseRange) * kTile + (storeSource ? kStoreExtra : 0);
+                    takenCounts.push_back(static_cast<std::uint16_t>(taken));
                 }
             });
             const auto assign = [&](const Pair& pair, FreeCarrier& carrier) {

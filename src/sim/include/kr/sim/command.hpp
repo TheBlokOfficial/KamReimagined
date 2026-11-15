@@ -172,6 +172,12 @@ namespace kr::sim {
         TilePos tile;
     };
 
+    // ADR-0020 F2: every member below the feed threshold without a pending request asks for one piece of
+    // food; a repeat adds nothing for members still waiting.
+    struct OrderGroupFeed {
+        EntityId<Group> group;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command =
@@ -179,7 +185,7 @@ namespace kr::sim {
                      OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
-                     SetRallyPoint>;
+                     SetRallyPoint, OrderGroupFeed>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

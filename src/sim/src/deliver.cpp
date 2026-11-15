@@ -204,7 +204,12 @@ namespace kr::sim {
                 }
                 // F9: taken from the dig2 swing on and consumed with the record, with no refund; retried
                 // every five ticks before it.
-                if (handOverBuildWare(delivery.targetUnit, delivery.ware)) {
+                if (Unit& target = *m_units.get(delivery.targetUnit); target.foodRequested) {
+                    // ADR-0020 F4: any food fills the warrior up.
+                    target.condition = m_unitDefinitions.types.rules.maxCondition;
+                    target.foodRequested = false;
+                    static_cast<void>(closeDelivery(recordId));
+                } else if (handOverBuildWare(delivery.targetUnit, delivery.ware)) {
                     static_cast<void>(closeDelivery(recordId));
                 } else {
                     task->ticksLeft = kDeliveryStayTicks;

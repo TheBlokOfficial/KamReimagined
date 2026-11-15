@@ -840,6 +840,9 @@ namespace kr::sim {
         // before the new group looks up the rally point (B7). It may die meanwhile, so only a living one
         // counts.
         EntityId<House> equippedIn;
+        // ADR-0020 F2: the Feed order asked food for this warrior and none was handed over yet; World keeps
+        // it consistent with World::foodDemands(). Travels with the warrior on a split or merge (F7).
+        bool foodRequested = false;
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
@@ -896,6 +899,7 @@ namespace kr::sim {
             ar.value(self.joinsGroupOnExit);
             EntityId<House>::visit(ar, self.equippedIn);
             ar.check(self.joinsGroupOnExit || self.equippedIn.empty());
+            ar.value(self.foodRequested);
         }
     };
 

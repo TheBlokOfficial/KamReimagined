@@ -495,6 +495,25 @@ namespace kr::sim {
         }
     }
 
+    void World::apply(std::uint8_t hand, const OrderGroupFeed& command) {
+        if (!mayOrderGroup(hand, command.group)) {
+            return;
+        }
+        Group& group = *m_groups.get(command.group);
+        // ADR-0011 pkt 12: the order clears the offenders as every player order does.
+        group.offenders.clear();
+        group.pruneGrace = false;
+        group.pushbackCount = 0;
+        const std::int32_t feedBelow = m_unitDefinitions.types.rules.feedBelow;
+        for (const EntityId<Unit> member : group.members) {
+            Unit& unit = *m_units.get(member);
+            if (!unit.foodRequested && unit.condition < feedBelow) {
+                unit.foodRequested = true;
+                openFoodDemand(member);
+            }
+        }
+    }
+
     void World::issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                                GroupOrderKind kind, bool forced) {
         group.orderKind = kind;

@@ -113,6 +113,8 @@ namespace kr::sim {
                 EntityId<House>::visit(ar, command.house);
                 ar.value(command.tile.x);
                 ar.value(command.tile.y);
+            } else if constexpr (std::is_same_v<T, OrderGroupFeed>) {
+                EntityId<Group>::visit(ar, command.group);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }
