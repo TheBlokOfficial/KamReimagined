@@ -780,6 +780,10 @@ namespace kr::sim {
         // assignWorker gave the unit this home only for a type with an economy entry.
         const data::HouseEconomy& economy = m_houseEconomy[house.type];
         if (task->phase == WorkPhase::Rest) {
+            // I2: between two cycles a hungry worker goes to an inn first.
+            if (startEat(id, unit)) {
+                return;
+            }
             const std::uint32_t retry =
                 static_cast<std::uint32_t>(std::max<std::int32_t>(economy.workerRest, 1)) * 10;
             // C1: a house with field work plans first (T3); the plan's only product gate is T3's.

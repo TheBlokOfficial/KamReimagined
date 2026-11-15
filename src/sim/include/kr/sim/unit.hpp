@@ -711,9 +711,9 @@ namespace kr::sim {
             ar.check(self.phase <= EatPhase::Leave && !self.inn.empty());
             ar.value(self.slot);
             ar.value(self.mealsEaten);
-            ar.check(self.phase == EatPhase::Eat ? self.mealsEaten > 0
-                                                 : self.slot == 0 && (self.phase == EatPhase::Leave ||
-                                                                      self.mealsEaten == 0));
+            ar.check(self.phase == EatPhase::Eat
+                         ? self.mealsEaten > 0
+                         : self.slot == 0 && (self.phase == EatPhase::Leave || self.mealsEaten == 0));
         }
     };
     using UnitTask = std::variant<NoTask, VanishTask, MemberOrderTask, DieTask, GoHomeTask, WorkTask,

@@ -662,8 +662,8 @@ namespace kr::sim {
         // Every overlay write during play goes here, so the tick's dirty rectangle tells the renderer.
         void setTileOverlay(TilePos tile, TileOverlay overlay) noexcept;
         [[nodiscard]] bool occupancyMatchesUnits() const;
-        // house.worker == u <=> u.home == house (W6), but for a barracks' recruits (B2), for the debug check
-        // in tick().
+        // house.worker == u <=> u.home == house (W6), but for a barracks' recruits (B2), and the inn slots
+        // agree with their eaters (I5), for the debug check in tick().
         [[nodiscard]] bool workerLinksHold() const;
         // The unit's home is empty, has it as the worker, or is a barracks of its hand hosting its type with
         // the unit on the recruit list while inside it (B2).

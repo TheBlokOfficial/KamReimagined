@@ -92,7 +92,8 @@ namespace kr::sim {
                 const std::uint32_t slot = (first + i) % count;
                 if (inn.eaters[slot].unit.empty()) {
                     inn.eaters[slot].unit = id;
-                    *task = EatTask{.inn = task->inn, .phase = EatPhase::Eat, .slot = static_cast<std::uint8_t>(slot)};
+                    *task = EatTask{
+                        .inn = task->inn, .phase = EatPhase::Eat, .slot = static_cast<std::uint8_t>(slot)};
                     serveEater(id, unit, *task, inn);
                     return;
                 }
@@ -106,7 +107,8 @@ namespace kr::sim {
             }
             return;
         case EatPhase::Leave:
-            // I5: the tick after the slot was freed, as a graduate steps out at E+1; blocked, it waits inside.
+            // I5: the tick after the slot was freed, as a graduate steps out at E+1; blocked, it waits
+            // inside.
             if (leaveHouse(id)) {
                 unit.task = NoTask{};
             }
@@ -121,7 +123,8 @@ namespace kr::sim {
         InnEater& eater = inn.eaters[task.slot];
         // Each food is checked once, in the inputs' order; one skipped costs no tick (deviation #38).
         std::size_t food = task.mealsEaten == 0 ? 0 : slotOf(foods, eater.ware) + 1;
-        for (; food < foods.size() && food < data::kHouseWareSlots && task.mealsEaten < mealsPerVisit; ++food) {
+        for (; food < foods.size() && food < data::kHouseWareSlots && task.mealsEaten < mealsPerVisit;
+             ++food) {
             if (unit.condition >= rules.innServesBelow || inn.wareIn[food] == 0) {
                 continue;
             }
@@ -129,8 +132,9 @@ namespace kr::sim {
             const std::uint8_t ware = foods[food];
             --inn.wareIn[food];
             updateInputDemand(inn);
-            unit.condition = std::min(unit.condition + static_cast<std::int32_t>(m_wares.types[ware].foodRestore),
-                                      rules.maxCondition);
+            unit.condition =
+                std::min(unit.condition + static_cast<std::int32_t>(m_wares.types[ware].foodRestore),
+                         rules.maxCondition);
             eater = InnEater{.unit = id, .mealStart = m_tick, .ware = ware};
             ++task.mealsEaten;
             return;
@@ -163,17 +167,20 @@ namespace kr::sim {
                 house.type >= m_houseEconomy.size()) {
                 return;
             }
-            const std::size_t foods = std::min(m_houseEconomy[house.type].inputs.size(), data::kHouseWareSlots);
-            const bool food = std::any_of(house.wareIn.begin(), house.wareIn.begin() + static_cast<std::ptrdiff_t>(foods),
-                                          [](std::uint16_t count) { return count > 0; });
+            const std::size_t foods =
+                std::min(m_houseEconomy[house.type].inputs.size(), data::kHouseWareSlots);
+            const bool food =
+                std::any_of(house.wareIn.begin(), house.wareIn.begin() + static_cast<std::ptrdiff_t>(foods),
+                            [](std::uint16_t count) { return count > 0; });
             const bool seat = std::any_of(house.eaters.begin(), house.eaters.begin() + type.inn->eaterSlots,
                                           [](const InnEater& eater) { return eater.unit.empty(); });
             const std::int64_t dx = house.x - from.x;
             const std::int64_t dy = house.y - from.y;
             const std::int64_t distance = dx * dx + dy * dy;
             const TilePos door{.x = house.x + type.entranceOffsetX(), .y = house.y + 1};
-            const bool reachable = door == from || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
-                                                    m_passability.walkConnectAt(door.x, door.y, passability) == area);
+            const bool reachable =
+                door == from || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
+                                 m_passability.walkConnectAt(door.x, door.y, passability) == area);
             if (food && seat && distance < bestDistance && reachable) {
                 best = innId;
                 bestDistance = distance;
@@ -215,7 +222,10 @@ namespace kr::sim {
         case EatPhase::Walk:
             return !unit.insideHouse || (!unit.home.empty() && unit.insideOf == unit.home);
         case EatPhase::Enter:
-            return !unit.insideHouse && unit.insideOf == task->inn && unit.isStepping();
+            // Stepping in, or the step just ended outside (the next update ends the task).
+            return !unit.insideHouse &&
+                   (unit.insideOf == task->inn ? unit.isStepping()
+                                               : unit.insideOf.empty() && !unit.isStepping());
         case EatPhase::Eat: {
             if (!inside || task->slot >= m_houseTypes.types[inn->type].inn->eaterSlots ||
                 task->mealsEaten > m_houseTypes.types[inn->type].inn->mealsPerVisit) {
@@ -223,7 +233,8 @@ namespace kr::sim {
             }
             const InnEater& eater = inn->eaters[task->slot];
             return eater.unit == id && eater.mealStart <= m_tick &&
-                   slotOf(m_houseEconomy[inn->type].inputs, eater.ware) < m_houseEconomy[inn->type].inputs.size();
+                   slotOf(m_houseEconomy[inn->type].inputs, eater.ware) <
+                       m_houseEconomy[inn->type].inputs.size();
         }
         case EatPhase::Leave:
             return inside;
@@ -239,7 +250,8 @@ namespace kr::sim {
                 continue;
             }
             const Unit* unit = m_units.get(eater);
-            const auto* task = unit != nullptr && m_units.isAlive(eater) ? std::get_if<EatTask>(&unit->task) : nullptr;
+            const auto* task =
+                unit != nullptr && m_units.isAlive(eater) ? std::get_if<EatTask>(&unit->task) : nullptr;
             if (!type.inn || slot >= type.inn->eaterSlots || task == nullptr || task->inn != id ||
                 task->phase != EatPhase::Eat || task->slot != slot) {
                 return false;
