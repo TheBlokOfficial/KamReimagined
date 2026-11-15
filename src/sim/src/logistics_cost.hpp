@@ -94,7 +94,7 @@ namespace kr::sim::detail {
     }
 
     // L10: higher importance, then lower cost; ties by the offer's, the demand's, then the carrier's
-    // slot.
+    // slot (a delivery bid's key2 is the site's ware slot instead).
     [[nodiscard]] inline bool better(const Bid& a, const Bid& b) noexcept {
         return std::tuple(a.importance, a.cost, a.key0, a.key1, a.key2) <
                std::tuple(b.importance, b.cost, b.key0, b.key1, b.key2);
