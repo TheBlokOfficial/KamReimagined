@@ -62,6 +62,17 @@ namespace kr::sim {
         return isStore(types, house) || isBarracks(types, house);
     }
 
+    // A market's demand and offer are its trade (economy-g5-market-panel.md M8), not slots; a market site is
+    // not one yet.
+    [[nodiscard]] inline bool isMarket(const data::HouseTypeTable& types, const House& house) noexcept {
+        return house.buildState == BuildState::Done && types.types[house.type].market;
+    }
+
+    // A target whose demand is kept per input slot (openDemand, inTransitDemand): a house or a site.
+    [[nodiscard]] inline bool usesDemandSlot(const data::HouseTypeTable& types, const House& house) noexcept {
+        return !isStockTarget(types, house) && !isMarket(types, house);
+    }
+
     // A ware of the `arms` group, what a barracks accepts.
     [[nodiscard]] inline bool isArmsWare(const data::WareTable& wares, std::uint8_t ware) noexcept {
         return ware < wares.types.size() && wares.types[ware].group == data::WareGroup::Arms;

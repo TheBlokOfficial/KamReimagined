@@ -1,3 +1,5 @@
+#include "ware_slot.hpp"
+
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -33,11 +35,12 @@ namespace kr::sim {
         if (ratio == nullptr) {
             return;
         }
-        // Stock pieces open deliveries took are not the market's to trade (L21). M9 counts Out of From too;
-        // it joins here with the Out offers (slices 2b and 4).
-        const auto available =
+        // M9 counts In and Out of From; pieces open deliveries took are not the market's to trade (L21).
+        const auto inFree =
             static_cast<std::uint32_t>(house.stock[house.marketFrom] - house.reserved[house.marketFrom]);
-        std::uint32_t trades = std::min<std::uint32_t>(available / ratio->from, house.marketAmount);
+        const auto outFree = static_cast<std::uint32_t>(house.marketOut[house.marketFrom] -
+                                                        house.marketOutReserved[house.marketFrom]);
+        std::uint32_t trades = std::min<std::uint32_t>((inFree + outFree) / ratio->from, house.marketAmount);
         // Out is a u16 count: trades that would overflow it wait for Out to empty.
         trades = std::min<std::uint32_t>(
             trades,
@@ -45,12 +48,39 @@ namespace kr::sim {
         if (trades == 0) {
             return;
         }
-        house.stock[house.marketFrom] =
-            static_cast<std::uint16_t>(house.stock[house.marketFrom] - trades * ratio->from);
+        // In goes first, then Out of From, so the Out offers stay as long as In can pay.
+        const std::uint32_t spent = trades * ratio->from;
+        const std::uint32_t fromIn = std::min(spent, inFree);
+        house.stock[house.marketFrom] = static_cast<std::uint16_t>(house.stock[house.marketFrom] - fromIn);
+        house.marketOut[house.marketFrom] =
+            static_cast<std::uint16_t>(house.marketOut[house.marketFrom] - (spent - fromIn));
         house.marketAmount = static_cast<std::uint16_t>(house.marketAmount - trades);
         house.marketOut[house.marketTo] =
             static_cast<std::uint16_t>(house.marketOut[house.marketTo] + trades * ratio->to);
         m_events.emplace_back(MarketTraded{.house = id});
+        m_logisticsDirty = true;
+    }
+
+    std::uint16_t World::marketDemand(const House& house, std::uint8_t ware) const noexcept {
+        const data::MarketRatio* ratio = marketRatio(house.marketFrom, house.marketTo);
+        if (ratio == nullptr || ware != house.marketFrom || house.marketAmount == 0) {
+            return 0;
+        }
+        // Live, so lowering the amount drops the demand no delivery has taken at once.
+        const std::int32_t required = std::int32_t{house.marketAmount} * ratio->from - house.stock[ware] -
+                                      house.marketOut[ware] - house.marketInFlight;
+        const std::int32_t room = std::int32_t{kMaxMarketInFlight} - house.marketInFlight;
+        return static_cast<std::uint16_t>(std::max(std::min(required, room), 0));
+    }
+
+    std::uint16_t& World::sourceReservation(House& source, std::uint8_t ware) noexcept {
+        if (isStore(m_houseTypes, source)) {
+            return source.reserved[ware];
+        }
+        if (isMarket(m_houseTypes, source)) {
+            return source.marketOutReserved[ware];
+        }
+        return source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
     }
 
     void World::apply(std::uint8_t hand, const SetMarketWares& command) {
@@ -66,6 +96,7 @@ namespace kr::sim {
             other = kNoWare;
         }
         side = command.ware;
+        m_logisticsDirty = true;
     }
 
     void World::apply(std::uint8_t hand, const SetMarketAmount& command) {
@@ -78,6 +109,7 @@ namespace kr::sim {
             std::clamp(house->marketAmount + command.delta, 0, static_cast<int>(kMaxMarketAmount)));
         // M9: the exchange runs on every amount command, a 0 delta included.
         exchangeMarket(command.house, *house);
+        m_logisticsDirty = true;
     }
 
 }

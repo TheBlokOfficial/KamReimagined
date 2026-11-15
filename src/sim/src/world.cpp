@@ -418,6 +418,8 @@ namespace kr::sim {
             std::array<std::uint32_t, data::kHouseWareSlots> out{};
             std::array<std::uint32_t, kWareCount> stock{};
             std::array<std::uint32_t, data::kHouseWareSlots> inTransit{};
+            std::array<std::uint32_t, kWareCount> marketOut{};
+            std::uint32_t marketInFlight = 0;
         };
         std::vector<Reserved> expected(m_houses.slotCount());
         std::vector<std::uint32_t> toBuilder(m_units.slotCount()); // records naming each unit (G2 L3)
@@ -458,6 +460,8 @@ namespace kr::sim {
             } else if (const std::size_t out = wareSlot(m_houseEconomy, source->type, false, delivery.ware);
                        isStore(m_houseTypes, *source)) {
                 ++expected[delivery.source.slot].stock[delivery.ware];
+            } else if (isMarket(m_houseTypes, *source)) {
+                ++expected[delivery.source.slot].marketOut[delivery.ware];
             } else if (out < data::kHouseWareSlots) {
                 ++expected[delivery.source.slot].out[out];
             } else {
@@ -467,9 +471,11 @@ namespace kr::sim {
                 return;
             }
             const std::size_t in = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
-            if (!isStockTarget(m_houseTypes, *target) && in < data::kHouseWareSlots) {
+            if (isMarket(m_houseTypes, *target)) {
+                ++expected[delivery.target.slot].marketInFlight;
+            } else if (usesDemandSlot(m_houseTypes, *target) && in < data::kHouseWareSlots) {
                 ++expected[delivery.target.slot].inTransit[in];
-            } else if (!isStockTarget(m_houseTypes, *target)) {
+            } else if (usesDemandSlot(m_houseTypes, *target)) {
                 valid = false;
             }
         });
@@ -480,8 +486,10 @@ namespace kr::sim {
                         house.inTransitDemand[slot] == reserved.inTransit[slot];
             }
             for (std::size_t ware = 0; ware < kWareCount; ++ware) {
-                valid = valid && house.reserved[ware] == reserved.stock[ware];
+                valid = valid && house.reserved[ware] == reserved.stock[ware] &&
+                        house.marketOutReserved[ware] == reserved.marketOut[ware];
             }
+            valid = valid && house.marketInFlight == reserved.marketInFlight;
         });
         m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
             if (const auto* task = std::get_if<DeliverTask>(&unit.task); task != nullptr) {
@@ -786,6 +794,9 @@ namespace kr::sim {
         if (isStore(m_houseTypes, *house)) {
             return static_cast<std::uint16_t>(house->stock[ware] - house->reserved[ware]);
         }
+        if (isMarket(m_houseTypes, *house)) {
+            return static_cast<std::uint16_t>(house->marketOut[ware] - house->marketOutReserved[ware]);
+        }
         const std::size_t slot = wareSlot(m_houseEconomy, house->type, false, ware);
         return slot < data::kHouseWareSlots
                    ? static_cast<std::uint16_t>(house->wareOut[slot] - house->reservedOut[slot])
@@ -803,6 +814,9 @@ namespace kr::sim {
         }
         if (sim::isBarracks(m_houseTypes, *house)) {
             return isArmsWare(m_wares, ware) ? kUnlimitedDemand : std::uint16_t{0};
+        }
+        if (isMarket(m_houseTypes, *house)) {
+            return marketDemand(*house, ware);
         }
         const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *house, ware);
         return slot < data::kHouseWareSlots ? house->openDemand[slot] : std::uint16_t{0};
@@ -826,12 +840,10 @@ namespace kr::sim {
         if (id.empty()) {
             return id;
         }
-        if (storeSource) {
-            ++source.reserved[ware];
-        } else {
-            ++source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
-        }
-        if (!isStockTarget(m_houseTypes, target)) {
+        ++sourceReservation(source, ware);
+        if (isMarket(m_houseTypes, target)) {
+            ++target.marketInFlight;
+        } else if (usesDemandSlot(m_houseTypes, target)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, target, ware);
             --target.openDemand[slot];
             ++target.inTransitDemand[slot];
@@ -847,14 +859,12 @@ namespace kr::sim {
         // get, not isAlive: a house killed this tick still holds what the record reserved. A picked-up
         // piece spent its reservation on pickup and is lost with the record (L22).
         if (House* source = m_houses.get(delivery.source); source != nullptr && !delivery.pickedUp) {
-            if (isStore(m_houseTypes, *source)) {
-                --source->reserved[delivery.ware];
-            } else {
-                --source->reservedOut[wareSlot(m_houseEconomy, source->type, false, delivery.ware)];
-            }
+            --sourceReservation(*source, delivery.ware);
         }
         if (House* target = m_houses.get(delivery.target);
-            target != nullptr && !isStockTarget(m_houseTypes, *target)) {
+            target != nullptr && isMarket(m_houseTypes, *target)) {
+            --target->marketInFlight;
+        } else if (target != nullptr && usesDemandSlot(m_houseTypes, *target)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
             --target->inTransitDemand[slot];
             releaseDemand(*target, slot);
@@ -875,8 +885,9 @@ namespace kr::sim {
     void World::retargetDelivery(EntityId<Delivery> id, EntityId<House> targetId, EntityId<Unit> targetUnit) {
         Delivery& delivery = *m_deliveries.get(id);
         // get, not isAlive: a house destroyed this tick still holds the demand the record moved.
-        if (House* old = m_houses.get(delivery.target);
-            old != nullptr && !isStockTarget(m_houseTypes, *old)) {
+        if (House* old = m_houses.get(delivery.target); old != nullptr && isMarket(m_houseTypes, *old)) {
+            --old->marketInFlight;
+        } else if (old != nullptr && usesDemandSlot(m_houseTypes, *old)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *old, delivery.ware);
             --old->inTransitDemand[slot];
             releaseDemand(*old, slot);
@@ -886,8 +897,9 @@ namespace kr::sim {
         delivery.target = targetId;
         // As openBuilderDelivery books it: the warrior's demand is no longer open.
         std::erase(m_foodDemands, targetUnit);
-        if (House* target = m_houses.get(targetId);
-            target != nullptr && !isStockTarget(m_houseTypes, *target)) {
+        if (House* target = m_houses.get(targetId); target != nullptr && isMarket(m_houseTypes, *target)) {
+            ++target->marketInFlight;
+        } else if (target != nullptr && usesDemandSlot(m_houseTypes, *target)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
             --target->openDemand[slot];
             ++target->inTransitDemand[slot];
@@ -906,12 +918,7 @@ namespace kr::sim {
         if (id.empty()) {
             return id;
         }
-        House& source = *m_houses.get(sourceId);
-        if (isStore(m_houseTypes, source)) {
-            ++source.reserved[ware];
-        } else {
-            ++source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
-        }
+        ++sourceReservation(*m_houses.get(sourceId), ware);
         if (food) {
             std::erase(m_foodDemands, builder);
         } else {
