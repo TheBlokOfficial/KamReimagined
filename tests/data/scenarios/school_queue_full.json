@@ -1,0 +1,37 @@
+﻿{
+  "format": 1,
+  "description": "A full queue rejects a further train order (G4 slice 30a, economy-g4-people.md S1, S2). The school has no gold, so slot 0 stays empty and the waiting slots 1..5 hold the queue: a serf and four builders fill them, a following woodcutter order and a count 3 order are ignored.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "school", "type": "school", "owner": 0, "at": [8, 8] }
+  ],
+  "orders": [
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "serf", "count": 1 } },
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "builder", "count": 4 } },
+    { "tick": 5, "hand": 0, "schoolEnqueue": { "house": "school", "type": "woodcutter", "count": 1 } },
+    { "tick": 6, "hand": 0, "schoolEnqueue": { "house": "school", "type": "miner", "count": 3 } }
+  ],
+  "expect": [
+    { "at": 3, "house": "school", "training": "none", "schoolQueue": ["serf", "builder", "builder", "builder", "builder"] },
+    { "at": 10, "house": "school", "training": "none", "schoolQueue": ["serf", "builder", "builder", "builder", "builder"] }
+  ]
+}

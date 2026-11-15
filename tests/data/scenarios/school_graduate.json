@@ -1,0 +1,39 @@
+﻿{
+  "format": 1,
+  "description": "School graduate timing (G4 slice 30a, economy-g4-people.md S4, S6, S8; spec rows S6 and the tick table of section 2). A school with 1 gold gets a serf ordered at tick 1; slot 0 is occupied from tick 2 (S = 2), the reserved gold stays in the input slot until E = S + 164 = 166, when it leaves and the graduate exists inside. The graduate stands at the door tile (7, 8) from E, so it is on the door at S + 165 = 167 and does not move off it by then.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "school", "type": "school", "owner": 0, "at": [8, 8], "wares": { "gold": 1 } }
+  ],
+  "orders": [
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "serf", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 1, "house": "school", "training": "none" },
+    { "at": 2, "house": "school", "training": "serf" },
+    { "at": 165, "house": "school", "training": "serf", "inputMin": { "gold": 1 } },
+    { "at": 165, "units": "serf", "max": 0 },
+    { "at": 166, "house": "school", "training": "none", "inputMax": { "gold": 0 } },
+    { "at": 166, "units": "serf", "min": 1, "max": 1 },
+    { "at": 167, "units": "serf", "min": 1, "max": 1, "in": [7, 8, 7, 8] }
+  ]
+}

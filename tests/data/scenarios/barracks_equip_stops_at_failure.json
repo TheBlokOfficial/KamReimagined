@@ -1,0 +1,43 @@
+﻿{
+  "format": 1,
+  "description": "An equip order stops at the first failure of its count (G4 slice 30a, economy-g4-people.md B4, B5). Three recruits and the wares of two axe fighters, plus a spare shield and armor but no axe left for the third: one order for five makes exactly two warriors, spends two recruits and keeps the third recruit and the leftover wares.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "recruits": 3,
+      "wares": { "wooden_shield": 3, "leather_armor": 3, "axe": 2 }
+    }
+  ],
+  "orders": [
+    { "tick": 5, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 5 } }
+  ],
+  "expect": [
+    { "at": 4, "house": "barracks", "recruits": 3, "inputMin": { "axe": 2 } },
+    { "at": 100, "house": "barracks", "recruits": 1, "outputMax": { "axe": 0, "wooden_shield": 1, "leather_armor": 1 } },
+    { "at": 100, "units": "axe_fighter", "min": 2, "max": 2 },
+    { "at": 100, "units": "recruit", "min": 1, "max": 1 }
+  ]
+}

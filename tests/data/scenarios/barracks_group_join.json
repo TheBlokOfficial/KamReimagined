@@ -1,0 +1,50 @@
+﻿{
+  "format": 1,
+  "description": "A new warrior joins a group of the same kind within radius 5, else forms a new group and walks to the rally point (G4 slice 30a, economy-g4-people.md B6). A sword fighter group stands 4 tiles from the barracks door street. An axe fighter (same melee kind, different type) joins it: still one group. A bowman (ranged kind) forms a second group and walks to the rally tile (8, 10); the joined axe fighter does not walk there.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "recruits": 2,
+      "wares": { "wooden_shield": 1, "leather_armor": 2, "axe": 1, "bow": 1 }
+    }
+  ],
+  "groups": [ { "id": "veterans", "type": "sword_fighter", "owner": 0, "at": [8, 8], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "hand": 0, "rallyPoint": { "house": "barracks", "at": [8, 12] } },
+    { "tick": 10, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } },
+    { "tick": 300, "hand": 0, "equip": { "house": "barracks", "type": "bowman", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 290, "units": "axe_fighter", "min": 1, "max": 1 },
+    { "at": 290, "groups": "axe_fighter", "max": 0 },
+    { "at": 290, "groups": "sword_fighter", "min": 1, "max": 1 },
+    { "at": 290, "units": "axe_fighter", "max": 0, "in": [7, 11, 9, 13] },
+    { "at": 700, "groups": "bowman", "min": 1, "max": 1 },
+    { "at": 700, "units": "bowman", "min": 1, "max": 1, "in": [7, 11, 9, 13] },
+    { "at": 700, "units": "axe_fighter", "max": 0, "in": [7, 11, 9, 13] },
+    { "at": 700, "house": "barracks", "recruits": 0 }
+  ]
+}
