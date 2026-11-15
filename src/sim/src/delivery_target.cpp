@@ -38,7 +38,8 @@ namespace kr::sim {
         std::vector<Candidate> candidates;
         std::vector<detail::Bid> bids;
         // L11 from the carrier's tile: by road where it stands on the door's network, else on foot. L20: only
-        // the noise is added, neither the store extra nor the pieces already in the target (rules 5-8).
+        // the noise (a site's terms instead) is added, neither the store extra nor the pieces already in the
+        // target (rules 5-8).
         const auto exact = [&](const detail::Bid& bid) -> std::optional<std::int64_t> {
             const Candidate& candidate = candidates[bid.pair];
             const RouteMode mode = candidate.unit.empty() && roadConnected(from, candidate.door)
@@ -69,7 +70,8 @@ namespace kr::sim {
                                        .salt = static_cast<std::uint16_t>(LogisticsSalt::NewTarget),
                                        .subject = (carrierId.slot << 16) | id.slot,
                                        .nonce = m_tick};
-                const std::int32_t noise = core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile;
+                const std::int32_t noise =
+                    detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, house, delivery.ware, key);
                 bids.push_back({.importance = detail::demandImportance(house),
                                 .cost = std::int64_t{diagLength100(from, door)} + noise,
                                 .pair = candidates.size(),
@@ -135,9 +137,10 @@ namespace kr::sim {
                                    .salt = static_cast<std::uint16_t>(LogisticsSalt::BetterTarget),
                                    .subject = (delivery.source.slot << 16) | id.slot,
                                    .nonce = m_tick};
-            const std::int32_t extra = core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile +
-                                       detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares,
-                                                         storeSource, house, delivery.ware);
+            const std::int32_t extra =
+                detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, house, delivery.ware, key) +
+                detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares, storeSource, house,
+                                  delivery.ware);
             // The old demand wins a tie: another must be strictly better.
             bids.push_back({.importance = importance,
                             .cost = std::int64_t{diagLength100(from, door)} + extra,
@@ -178,7 +181,7 @@ namespace kr::sim {
                                    .salt = static_cast<std::uint16_t>(LogisticsSalt::Pass),
                                    .subject = (houseId.slot << 16) | targetId.slot,
                                    .nonce = m_tick};
-            return core::RandomStream(key).below(detail::kNoiseRange) * detail::kTile +
+            return detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, target, ware, key) +
                    detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares, storeSource, target, ware);
         };
         const auto doorOf = [this](EntityId<House> id) {

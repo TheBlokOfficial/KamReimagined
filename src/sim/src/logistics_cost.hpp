@@ -1,5 +1,6 @@
 #pragma once
 
+#include "build_progress.hpp"
 #include "ware_slot.hpp"
 
 #include <kr/core/random.hpp>
@@ -53,9 +54,39 @@ namespace kr::sim::detail {
         if (isStore(types, target)) {
             return kStoreExtra;
         }
+        // KaM Remake reads a finished house's inputs here, which a site never has.
         const std::size_t slot = inputSlot(economy, build, target, ware);
         return (storeSource ? kStoreExtra : 0) +
-               (slot < data::kHouseWareSlots ? kWareInExtra * target.wareIn[slot] : 0);
+               (slot < data::kHouseWareSlots && target.buildState == BuildState::Done
+                    ? kWareInExtra * target.wareIn[slot]
+                    : 0);
+    }
+
+    // KaM Remake's bid into a construction site has no noise: stone +0.1 tile, so timber wins at equal
+    // distance, and -4 x the share of the build wares delivered (lying on the site or built in), so a nearly
+    // finished site comes first. The share term is truncated toward zero.
+    [[nodiscard]] inline std::int32_t siteExtra(std::span<const data::HouseEconomy> economy,
+                                                const BuildWares& build, const House& site,
+                                                std::uint8_t ware) noexcept {
+        const data::HouseBuildCost cost =
+            site.type < economy.size() ? economy[site.type].cost : data::HouseBuildCost{};
+        const std::int32_t total = std::int32_t{cost.wood} + cost.stone;
+        std::int32_t delivered = 0;
+        if (site.buildState == BuildState::Wood || site.buildState == BuildState::Stone) {
+            // A band's ware is taken at its first hit, so the pieces built in round the progress up.
+            const std::int32_t builtIn = (site.progress + kProgressPerWare - 1) / kProgressPerWare;
+            delivered = (site.buildState == BuildState::Wood ? site.wareIn[0] : 0) + site.wareIn[1] + builtIn;
+        }
+        const std::int32_t share = total > 0 ? 4 * kTile * delivered / total : 0;
+        return (build.stone == ware ? kTile / 10 : 0) - share;
+    }
+
+    // L12's noise for a finished house, drawn from `key`; a site takes siteExtra instead.
+    [[nodiscard]] inline std::int32_t noiseOrSiteExtra(std::span<const data::HouseEconomy> economy,
+                                                       const BuildWares& build, const House& target,
+                                                       std::uint8_t ware, const core::RngKey& key) noexcept {
+        return target.buildState == BuildState::Done ? core::RandomStream(key).below(kNoiseRange) * kTile
+                                                     : siteExtra(economy, build, target, ware);
     }
 
     struct FreeCarrier {

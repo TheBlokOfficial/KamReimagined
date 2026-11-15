@@ -163,7 +163,7 @@ namespace kr::sim {
                         }
                         remaining -= taken;
                         possible += taken;
-                        // L12: the noise of a finished house (all G1 houses are); the proportion noise
+                        // L12: the noise of a finished house, a site's terms instead; the proportion noise
                         // Rnd(16 - 3 * 5) = Rnd(1) is always 0 and is skipped.
                         const core::RngKey key{.seed = m_seed,
                                                .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
@@ -171,9 +171,10 @@ namespace kr::sim {
                                                .subject = (sourceId.slot << 16) | targetId.slot,
                                                .nonce = m_tick};
                         pairs.push_back(pair);
-                        pairs.back().extra = core::RandomStream(key).below(kNoiseRange) * kTile +
-                                             detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares,
-                                                               storeSource, target, ware);
+                        pairs.back().extra =
+                            detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, target, ware, key) +
+                            detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares, storeSource, target,
+                                              ware);
                         takenCounts.push_back(static_cast<std::uint16_t>(taken));
                     });
                     // G2 L1, L4: each builder demands one piece, High4, from any offer with a walk route

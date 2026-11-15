@@ -103,10 +103,17 @@ namespace kr::game::testing {
             return found;
         }
 
+        // S5-S9: a builder digs standing on the site's locked footprint and then steps off it.
+        static bool onOwnDig(const sim::Unit& unit) {
+            const auto* task = std::get_if<sim::BuildTask>(&unit.task);
+            return task != nullptr &&
+                   (task->phase == sim::BuildPhase::Dig || task->phase == sim::BuildPhase::WalkOut);
+        }
+
         void checkTerrain(const sim::World& world, std::uint32_t tick, sim::EntityId<sim::Unit> id,
                           const sim::Unit& unit) {
             // Once per unit: a unit that stands on a bad tile does so for many ticks.
-            if (m_terrainReported[id.slot] || onOwnEntrance(world, unit)) {
+            if (m_terrainReported[id.slot] || onOwnEntrance(world, unit) || onOwnDig(unit)) {
                 return;
             }
             // World::passabilityOf is private; this is its definition.
