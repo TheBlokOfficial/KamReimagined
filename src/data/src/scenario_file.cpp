@@ -927,20 +927,21 @@ namespace kr::data {
             static constexpr std::array<std::string_view, 11> kGroupConditions{
                 "alive",    "aliveMin",   "aliveMax",       "orderDone",    "onSlots",     "inside",
                 "distance", "movedSince", "projectilesMin", "conditionMin", "conditionMax"};
-            static constexpr std::array<std::string_view, 8> kUnitConditions{
-                "alive",     "onTile",    "inside",       "insideHouse",
-                "fishCount", "condition", "conditionMin", "conditionMax"};
+            static constexpr std::array<std::string_view, 9> kUnitConditions{
+                "alive",     "onTile",       "inside",       "insideHouse", "fishCount",
+                "condition", "conditionMin", "conditionMax", "eatingIn"};
             // `owner` and `in` narrow the count, `min` and `max` bound it.
             static constexpr std::array<std::string_view, 4> kCountConditions{"owner", "in", "min", "max"};
-            static constexpr std::array<std::string_view, 12> kHouseConditions{
-                "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin", "outputMax",
-                "inputMin",  "inputMax",  "beastAges",     "schoolQueue",  "training",  "recruits"};
+            static constexpr std::array<std::string_view, 13> kHouseConditions{
+                "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin",
+                "outputMax", "inputMin",  "inputMax",      "beastAges",    "schoolQueue",
+                "training",  "recruits",  "eaters"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
-            static constexpr std::array<std::string_view, 49> kAllConditions{
+            static constexpr std::array<std::string_view, 51> kAllConditions{
                 "condition",   "conditionMin", "conditionMax",   "owner",        "in",
                 "min",         "max",          "deposit",        "kind",         "alive",
                 "aliveMin",    "aliveMax",     "orderDone",      "onSlots",      "inside",
@@ -950,7 +951,8 @@ namespace kr::data {
                 "saplingsMin", "saplingsMax",  "overlay",        "lock",         "field",
                 "fieldStage",  "fieldAge",     "object",         "houseState",   "progressMin",
                 "progressMax", "healthMin",    "healthMax",      "plan",         "fishCount",
-                "beastAges",   "schoolQueue",  "training",       "recruits"};
+                "beastAges",   "schoolQueue",  "training",       "recruits",     "eaters",
+                "eatingIn"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -993,7 +995,8 @@ namespace kr::data {
                                                               "owner",        "in",
                                                               "min",          "max",
                                                               "schoolQueue",  "training",
-                                                              "recruits"})) {
+                                                              "recruits",     "eaters",
+                                                              "eatingIn"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -1110,6 +1113,7 @@ namespace kr::data {
                 ScenarioUnitExpect& u = entry.unit;
                 ok = optionalBool(value, "alive", path, u.alive) &&
                      optionalBool(value, "insideHouse", path, u.insideHouse) &&
+                     optionalString(value, "eatingIn", path, u.eatingIn) &&
                      optionalInteger(value, "fishCount", path, u.fishCount, std::uint8_t{1},
                                      std::uint8_t{255}) &&
                      optionalInteger(value, "condition", path, u.condition, std::int32_t{0},
@@ -1118,6 +1122,11 @@ namespace kr::data {
                                      std::numeric_limits<std::int32_t>::max()) &&
                      optionalInteger(value, "conditionMax", path, u.conditionMax, std::int32_t{0},
                                      std::numeric_limits<std::int32_t>::max());
+                if (ok && u.eatingIn &&
+                    !checkId(value.find("eatingIn"), memberPath(path, "eatingIn"), *u.eatingIn,
+                             {IdKind::House})) {
+                    return false;
+                }
                 if (ok && u.condition && (u.conditionMin || u.conditionMax)) {
                     return fail(value.find("condition"), memberPath(path, "condition"),
                                 "is the exact value; conditionMin and conditionMax cannot go with it");
@@ -1174,8 +1183,10 @@ namespace kr::data {
                         h.training = type == "none" ? std::string() : std::string(type);
                     }
                 }
-                ok = ok && optionalInteger(value, "recruits", path, h.recruits, std::uint16_t{0},
-                                           std::uint16_t{65535});
+                ok = ok &&
+                     optionalInteger(value, "recruits", path, h.recruits, std::uint16_t{0},
+                                     std::uint16_t{65535}) &&
+                     optionalInteger(value, "eaters", path, h.eaters, std::uint8_t{0}, std::uint8_t{255});
                 if (ok && h.damageAtLeast && h.damageAtMost && *h.damageAtLeast > *h.damageAtMost) {
                     return fail(value.find("damageAtLeast"), memberPath(path, "damageAtLeast"),
                                 "must not exceed damageAtMost");

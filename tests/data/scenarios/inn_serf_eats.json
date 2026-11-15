@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "A hungry serf (condition 300) walks to a finished inn holding one bread and one sausage, takes both meals (116 ticks each) and leaves restored (economy-g4-people.md, inn). Ticks are not measured yet: every bound is generous and the test pins the order, not the timings.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "inn", "type": "inn", "owner": 0, "at": [10, 8], "wares": { "bread": 1, "sausage": 1 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [10, 13], "condition": 300 }
+  ],
+  "expect": [
+    { "by": 600, "unit": "serf", "eatingIn": "inn" },
+    { "by": 600, "house": "inn", "eaters": 1 },
+    { "at": 1500, "house": "inn", "inputMax": { "bread": 0, "sausage": 0 }, "eaters": 0 },
+    { "at": 1500, "unit": "serf", "conditionMin": 2000, "insideHouse": false }
+  ]
+}

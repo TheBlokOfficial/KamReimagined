@@ -214,8 +214,8 @@ namespace kr::game {
             return out;
         }
 
-        std::string checkUnit(const sim::World& world, const std::string& name, sim::EntityId<sim::Unit> id,
-                              const data::ScenarioUnitExpect& want) {
+        std::string checkUnit(const sim::World& world, const ScenarioIds& ids, const std::string& name,
+                              sim::EntityId<sim::Unit> id, const data::ScenarioUnitExpect& want) {
             std::string out;
             const std::string subject = "unit " + name + " ";
             const sim::Unit* unit = livingUnit(world, id);
@@ -235,6 +235,9 @@ namespace kr::game {
                 }
                 if (want.condition || want.conditionMin || want.conditionMax) {
                     add(out, subject + "is not alive, so it has no condition");
+                }
+                if (want.eatingIn) {
+                    add(out, subject + "is not alive, so it eats nowhere");
                 }
                 return out;
             }
@@ -256,6 +259,19 @@ namespace kr::game {
             if (want.insideHouse && unit->insideHouse != *want.insideHouse) {
                 add(out, subject + "insideHouse = " + (unit->insideHouse ? "true" : "false") + ", expected " +
                              (*want.insideHouse ? "true" : "false"));
+            }
+            if (want.eatingIn) {
+                const auto found = ids.find(*want.eatingIn);
+                const auto* houseId =
+                    found == ids.end() ? nullptr : std::get_if<sim::EntityId<sim::House>>(&found->second);
+                const sim::House* inn = houseId != nullptr ? world.houses().get(*houseId) : nullptr;
+                const bool seated =
+                    inn != nullptr && std::ranges::any_of(inn->eaters, [id](const sim::InnEater& eater) {
+                        return eater.unit == id;
+                    });
+                if (!seated) {
+                    add(out, subject + "has no seat in " + *want.eatingIn);
+                }
             }
             if (want.onTile && unit->tile != sim::TilePos{want.onTile->x, want.onTile->y}) {
                 add(out, subject + "at " + tileText(unit->tile) + ", expected " +
@@ -377,6 +393,19 @@ namespace kr::game {
                 } else if (house->recruits.size() != *want.recruits) {
                     add(out, subject + "recruits = " + std::to_string(house->recruits.size()) +
                                  ", expected " + std::to_string(*want.recruits));
+                }
+            }
+            if (want.eaters) {
+                const auto seats = house == nullptr
+                                       ? 0
+                                       : std::ranges::count_if(house->eaters, [](const sim::InnEater& eater) {
+                                             return !eater.unit.empty();
+                                         });
+                if (house == nullptr) {
+                    add(out, subject + "is destroyed, eaters unknown");
+                } else if (seats != *want.eaters) {
+                    add(out, subject + "eaters = " + std::to_string(seats) + ", expected " +
+                                 std::to_string(*want.eaters));
                 }
             }
             if (want.schoolQueue || want.training) {
@@ -668,7 +697,7 @@ namespace kr::game {
                 break;
             case data::ScenarioSubjectKind::Unit:
                 if (const auto* id = std::get_if<sim::EntityId<sim::Unit>>(&found->second)) {
-                    return checkUnit(world, entry.id, *id, entry.unit);
+                    return checkUnit(world, ids, entry.id, *id, entry.unit);
                 }
                 break;
             case data::ScenarioSubjectKind::House:

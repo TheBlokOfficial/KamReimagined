@@ -724,6 +724,22 @@ TEST_CASE("scenario file: school orders parse", "[data][scenario]") {
                 "slot");
 }
 
+TEST_CASE("scenario file: inn vocabulary parses", "[data][scenario]") {
+    const auto withInn = [](const std::string& unitExpect, const std::string& houseExpect) {
+        return replaced(replaced(withExpect(), R"("house": "barracks", "exhausted": "fishTooFar" })",
+                                 R"("house": "barracks", )" + houseExpect + " }"),
+                        R"("unit": "serf1", "insideHouse": true })",
+                        R"("unit": "serf1", )" + unitExpect + " }");
+    };
+    const auto result = parseScenario(withInn(R"("eatingIn": "barracks")", R"("eaters": 2)"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    CHECK(result.scenario.expect[10].house.eaters == 2);
+    const auto wrongKind = parseScenario(withInn(R"("eatingIn": "serf1")", R"("eaters": 2)"));
+    REQUIRE_FALSE(wrongKind.ok());
+    CHECK(wrongKind.error.message.find("eatingIn") != std::string::npos);
+}
+
 TEST_CASE("scenario file: barracks vocabulary parses", "[data][scenario]") {
     const auto withRecruits = [](const std::string& setup, const std::string& condition) {
         return replaced(replaced(withExpect(), R"("owner": 0, "at": [4, 10] })",

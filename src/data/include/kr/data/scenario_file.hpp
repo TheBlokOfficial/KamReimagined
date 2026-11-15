@@ -216,6 +216,7 @@ namespace kr::data {
         std::optional<ScenarioRect> inside;
         std::optional<bool> insideHouse;       // the unit is inside a house (it has gone in and not come out)
         std::optional<std::uint8_t> fishCount; // a shoal's exact fish count, 1..255 (a shoal at 0 is removed)
+        std::optional<std::string> eatingIn;   // id of an inn; the unit occupies a seat of it
     };
 
     // The four ware conditions compare per ware; each list is non-empty when given (counts >= 0, every ware
@@ -250,6 +251,7 @@ namespace kr::data {
         std::optional<std::string> training;
         std::uint8_t trainingId = 0xFF;        // filled at load; 0xFF (sim::kNoTrainee) for none
         std::optional<std::uint16_t> recruits; // barracks: the recruits inside (House::recruits.size())
+        std::optional<std::uint8_t> eaters;    // inn: the occupied seats (0 for any other house)
     };
 
     // Counts over the tiles of `rect`. A tree is a tile holding a growing or full tree, a sapling included
