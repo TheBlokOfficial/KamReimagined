@@ -220,6 +220,12 @@ namespace kr::game {
             return out;
         }
 
+        // The names of data::ScenarioThought, which lists sim::UnitThought in the same order.
+        static_assert(static_cast<int>(sim::UnitThought::Death) ==
+                      static_cast<int>(data::ScenarioThought::Death));
+        constexpr std::array<const char*, 8> kThoughtNames{"none",  "quest", "home", "build",
+                                                           "stone", "wood",  "eat",  "death"};
+
         std::string checkUnit(const sim::World& world, const ScenarioIds& ids, const std::string& name,
                               sim::EntityId<sim::Unit> id, const data::ScenarioUnitExpect& want) {
             std::string out;
@@ -241,6 +247,9 @@ namespace kr::game {
                 }
                 if (want.condition || want.conditionMin || want.conditionMax) {
                     add(out, subject + "is not alive, so it has no condition");
+                }
+                if (want.thought) {
+                    add(out, subject + "is not alive, so it shows no thought");
                 }
                 if (want.eatingIn) {
                     add(out, subject + "is not alive, so it eats nowhere");
@@ -267,6 +276,14 @@ namespace kr::game {
                              (want.condition ? std::to_string(*want.condition)
                                              : "between " + text(want.conditionMin, "0") + " and " +
                                                    text(want.conditionMax, "any")));
+            }
+            if (want.thought) {
+                const auto shown = static_cast<data::ScenarioThought>(
+                    sim::shownThought(*unit, world.unitDefinitions().types.rules));
+                if (shown != *want.thought) {
+                    add(out, subject + "thought = " + kThoughtNames[static_cast<std::size_t>(shown)] +
+                                 ", expected " + kThoughtNames[static_cast<std::size_t>(*want.thought)]);
+                }
             }
             if (want.fishCount && unit->fishCount != *want.fishCount) {
                 add(out, subject + "fishCount = " + std::to_string(unit->fishCount) + ", expected " +
@@ -505,9 +522,14 @@ namespace kr::game {
             const data::ScenarioCountExpect& want = entry.count;
             const bool groups = entry.subject == data::ScenarioSubjectKind::Groups;
             const auto type = static_cast<sim::UnitType>(want.typeId);
+            const data::UnitRules& rules = world.unitDefinitions().types.rules;
             const auto matches = [&](const sim::Unit& unit) {
                 return unit.type == type && (!want.owner || unit.owner == *want.owner) &&
-                       (!want.in || inRect(unit.tile, *want.in));
+                       (!want.in || inRect(unit.tile, *want.in)) &&
+                       (!want.conditionMin || unit.condition >= *want.conditionMin) &&
+                       (!want.conditionMax || unit.condition <= *want.conditionMax) &&
+                       (!want.thought ||
+                        sim::shownThought(unit, rules) == static_cast<sim::UnitThought>(*want.thought));
             };
             std::uint32_t held = 0;
             if (groups) {
