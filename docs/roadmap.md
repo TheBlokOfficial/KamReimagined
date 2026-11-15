@@ -17,9 +17,11 @@ oraz scenariusze ze zmierzonymi tickami. Odstępstwa G4 to #37, #38 i #40. Przy 
 w Remake, najpierw wszystkie deski. Szczegóły ostatniej sesji są w
 [notatce sesji 101](sessions/2026-11-15-economy-g4-impl-10.md).
 
-**Następny krok:** mały plasterek słownictwa scenariuszy (odczyt bąbelka myśli i kondycji jednostek bez `id`)
-i brakujące scenariusze: progi bąbelków Eat i Death, kondycja 1620 po uzbrojeniu oraz reguła „od 2430 karczma nic nie
-podaje”. Potem właściciel zamyka G4 i zaczyna się projekt G5.
+Scenariusze przypinają też progi bąbelków Eat (< 360) i Death (≤ 120), kondycję 1620 żołnierza z koszar oraz granicę
+dołączania do oddziału (odległość² ≤ 25 od wyjścia z koszar). Reguła „od 2430 karczma nic nie podaje” zostaje bez
+scenariusza, bo głodna jednostka nie może do niej dojść. Kondycja nie wpływa na walkę, tak jak w Remake.
+
+**Następny krok:** właściciel zamyka G4, potem projekt G5.
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
