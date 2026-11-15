@@ -720,8 +720,9 @@ namespace kr::sim {
         // L19, L20: moves a record at or after pickup to `target`, empty for none until its carrier picks
         // one: the old house target's demand goes back to open (L5), the new one's open demand to
         // inTransitDemand; stores keep no counters. Precondition: a living record; `target` empty or alive
-        // and demanding the ware.
-        void retargetDelivery(EntityId<Delivery> id, EntityId<House> target);
+        // and demanding the ware. A non-empty `targetUnit` (with `target` empty) books that warrior's open
+        // food demand instead (ADR-0020 F5).
+        void retargetDelivery(EntityId<Delivery> id, EntityId<House> target, EntityId<Unit> targetUnit = {});
         // G2 L1, L3 (build_field.cpp): the ware a builder's task demands, none for a kind without one.
         [[nodiscard]] std::optional<std::uint8_t> buildDemandWare(const BuildTask& task) const noexcept;
         // The builder's FieldWork task demands `ware` and no delivery is booked for it yet.
@@ -745,10 +746,15 @@ namespace kr::sim {
         void dropFoodDemand(EntityId<Unit> id);
         // Load check: foodDemands() is ascending and holds only living warriors with foodRequested.
         [[nodiscard]] bool foodDemandsHold() const;
+        // A delivery's destination: a house, else a unit (a warrior's food demand); both empty for none.
+        struct DeliveryTarget {
+            EntityId<House> house;
+            EntityId<Unit> unit;
+        };
         // L20 (delivery_target.cpp): the new target for the piece `carrier` holds, costed from its tile: a
-        // house of its owner demanding the ware, other than the record's target, else a store; empty for
-        // none.
-        [[nodiscard]] EntityId<House> findNewTarget(EntityId<Unit> carrier, const Delivery& delivery);
+        // house of its owner demanding the ware, other than the record's target, or for food an open warrior
+        // demand of its owner (High2, ADR-0020 F5), else a store; empty for none.
+        [[nodiscard]] DeliveryTarget findNewTarget(EntityId<Unit> carrier, const Delivery& delivery);
         // L19 (delivery_target.cpp): at pickup, a demand for the ware rated strictly better than the record's
         // target, by the source-to-demand cost with fresh noise; empty to keep the target.
         [[nodiscard]] EntityId<House> findBetterTarget(const Delivery& delivery);

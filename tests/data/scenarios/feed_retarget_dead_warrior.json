@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "description": "ADR-0020 F5, F6 (WF §2, KaM Remake DeliveryFindBestDemand): a serf carries the store's only bread to the hungry warrior 'near'; once he holds it, a second hungry group 'far' asks for food and enemies kill 'near'. The serf keeps the bread and retargets it to the open food demand of 'far' (High2, above any store), so the store never gets it back and 'far' is fed. Margins, not pins.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [6, 6], "wares": { "bread": 1 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 9], "condition": 2700 }
+  ],
+  "groups": [
+    { "id": "near", "type": "militia", "owner": 0, "at": [24, 8], "count": 1, "columns": 1, "facing": "E", "condition": 1000 },
+    { "id": "far", "type": "sword_fighter", "owner": 0, "at": [6, 26], "count": 1, "columns": 1, "facing": "N", "condition": 1000 },
+    { "id": "foe", "type": "sword_fighter", "owner": 1, "at": [27, 8], "count": 3, "columns": 1, "facing": "W" }
+  ],
+  "orders": [
+    { "tick": 5, "group": "near", "feed": true },
+    { "tick": 80, "group": "far", "feed": true },
+    { "tick": 80, "group": "foe", "attackUnit": "near" }
+  ],
+  "expect": [
+    { "by": 80, "unit": "serf", "carrying": "bread" },
+    { "during": [0, 85], "group": "near", "alive": 1 },
+    { "by": 400, "group": "near", "alive": 0 },
+    { "by": 900, "group": "far", "foodRequested": false, "conditionMin": 2700 },
+    { "during": [81, 900], "house": "store", "inputMax": { "bread": 0 } }
+  ]
+}

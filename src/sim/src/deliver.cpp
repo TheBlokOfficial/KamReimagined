@@ -75,12 +75,12 @@ namespace kr::sim {
         // at the source. With the piece, a new target costed from here and a pause with `?`, then the walk
         // on from here; with none the piece is lost.
         const auto abandon = [&] {
-            const EntityId<House> next = delivery.pickedUp ? findNewTarget(id, delivery) : EntityId<House>{};
-            if (next.empty()) {
+            const DeliveryTarget next = delivery.pickedUp ? findNewTarget(id, delivery) : DeliveryTarget{};
+            if (next.house.empty() && next.unit.empty()) {
                 static_cast<void>(closeDelivery(recordId));
                 return;
             }
-            retargetDelivery(recordId, next);
+            retargetDelivery(recordId, next.house, next.unit);
             unit.thought = UnitThought::Quest;
             *task =
                 DeliverTask{.delivery = recordId, .phase = DeliverPhase::Rethink, .ticksLeft = kRethinkTicks};

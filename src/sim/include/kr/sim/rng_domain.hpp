@@ -49,11 +49,12 @@ namespace kr::sim {
     // RngKey::salt values within RngDomain::Logistics (economy-g1-logistics.md L12); append-only like the
     // domains.
     enum class LogisticsSalt : std::uint16_t {
-        Pass = 0,         // L15: the noise of a pair in the assignment pass
-        BetterTarget = 1, // L19: the new noise of a demand re-rated at pickup
-        NewTarget = 2,    // L20: the noise of a new target for an abandoned delivery
-        IdleThought = 3,  // L23: the `?` of a free carrier's Stay(60); subject = unit slot
-        PassBuilder = 4,  // G2 L4: Pass for a builder's demand; subject = source slot << 16 | unit slot
+        Pass = 0,          // L15: the noise of a pair in the assignment pass
+        BetterTarget = 1,  // L19: the new noise of a demand re-rated at pickup
+        NewTarget = 2,     // L20: the noise of a new target for an abandoned delivery
+        IdleThought = 3,   // L23: the `?` of a free carrier's Stay(60); subject = unit slot
+        PassBuilder = 4,   // G2 L4: Pass for a builder's demand; subject = source slot << 16 | unit slot
+        NewTargetUnit = 5, // ADR-0020 F5: NewTarget for a warrior's demand; subject = carrier << 16 | warrior
     };
 
 }
