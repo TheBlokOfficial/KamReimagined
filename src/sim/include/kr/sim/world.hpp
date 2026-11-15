@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/house_types.hpp>
+#include <kr/data/market_ratios.hpp>
 #include <kr/data/ware_types.hpp>
 #include <kr/data/work_plans.hpp>
 #include <kr/sim/combat_policy.hpp>
@@ -98,10 +99,12 @@ namespace kr::sim {
         // a type past its end has no slots and no worker. `fieldStages` (definitions) are the corn and wine
         // stage tables the field registry's stages index; without them no field can be inserted or loaded.
         // `wares` (definitions) name the build wares, `timber` and `stone`; without them no site takes wares.
+        // `marketRatios` (definitions) are the market's trade ratios; a pair with a 0 ratio (the default
+        // table) does not trade, so its market commands are ignored.
         World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
               UnitDefinitions units = {}, PassabilityRules passabilityRules = {}, TreeRules treeRules = {},
               std::vector<data::HouseEconomy> houseEconomy = {}, data::FieldStages fieldStages = {},
-              const data::WareTable& wares = {});
+              const data::WareTable& wares = {}, data::MarketRatios marketRatios = {});
 
         // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
         // enqueued this way is rejected.
@@ -200,6 +203,7 @@ namespace kr::sim {
         [[nodiscard]] std::uint8_t pickSapling(EntityId<Unit> id, TreeType type) const noexcept;
 
         [[nodiscard]] const data::HouseTypeTable& houseTypes() const noexcept { return m_houseTypes; }
+        [[nodiscard]] const data::MarketRatios& marketRatios() const noexcept { return m_marketRatios; }
         // Iterated by slot (Pool::forEach), so the order never depends on addresses.
         [[nodiscard]] const Pool<House>& houses() const noexcept { return m_houses; }
         // The living house whose plan covers `tile`; empty for any other tile, including one off the map.
@@ -594,6 +598,16 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const SetRallyPoint& command);
         // B4: a recruit on the list and one of every cost ware of `unitType` in stock.
         [[nodiscard]] bool canEquip(const House& house, std::uint8_t unitType) const noexcept;
+        // Market (market.cpp, economy-g5-market-panel.md M6, M7, M9).
+        void apply(std::uint8_t hand, const SetMarketWares& command);
+        void apply(std::uint8_t hand, const SetMarketAmount& command);
+        // X1: the hand's complete market `id` while the world has market ratios; null otherwise.
+        [[nodiscard]] House* marketOf(std::uint8_t hand, EntityId<House> id) noexcept;
+        // The ratio of trading `from` for `to`: null unless both are wares, they differ and neither side of
+        // the ratio is 0.
+        [[nodiscard]] const data::MarketRatio* marketRatio(std::uint8_t from, std::uint8_t to) const noexcept;
+        // M9: runs as many trades of market `id` as its In of From pays for, up to its amount.
+        void exchangeMarket(EntityId<House> id, House& house);
         // B6: a unit flagged joinsGroupOnExit, now on the street, joins the nearest group of his hand and
         // group type within radius 5 (nearestJoinableGroup); else he becomes a one-man group facing S whose
         // order tile is his tile, or with the group pool full stays group-less. Clears the flag. A new group
@@ -1164,6 +1178,7 @@ namespace kr::sim {
         std::vector<data::HouseEconomy> m_houseEconomy;
         data::FieldStages m_fieldStages;
         data::WareTable m_wares;
+        data::MarketRatios m_marketRatios;
         // The type keyed `serf`, the only carrier (L16); none, no logistics.
         std::optional<UnitType> m_serfType;
         // The type keyed `builder` (A1); none, no builders.

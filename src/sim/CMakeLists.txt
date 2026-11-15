@@ -29,6 +29,7 @@ kr_add_module(sim
         src/inn.cpp
         src/jam_meter.cpp
         src/logistics.cpp
+        src/market.cpp
         src/occupancy.cpp
         src/ore_dig.cpp
         src/passability.cpp

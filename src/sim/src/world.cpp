@@ -38,7 +38,8 @@ namespace kr::sim {
             std::is_same_v<T, SetWareOrder> || std::is_same_v<T, SchoolEnqueue> ||
             std::is_same_v<T, SetUnitChoice> || std::is_same_v<T, SchoolRemove> ||
             std::is_same_v<T, SchoolMove> || std::is_same_v<T, EquipWarriors> ||
-            std::is_same_v<T, SetRallyPoint> || std::is_same_v<T, OrderGroupFeed>;
+            std::is_same_v<T, SetRallyPoint> || std::is_same_v<T, OrderGroupFeed> ||
+            std::is_same_v<T, SetMarketWares> || std::is_same_v<T, SetMarketAmount>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -98,7 +99,8 @@ namespace kr::sim {
         // The invariants insertBuiltHouse and the build steps keep, for a loaded world: known types, owners
         // below kMaxPlayers, and Fenced, Digged and House locks on exactly the plan tiles of the houses, each
         // a lock its build state allows (where plans overlap, one both allow). Wares and demand only in the
-        // slots the type has, stock only in a house that accepts wares without a recipe, no more reserved
+        // slots the type has, stock only in a house that accepts wares without a recipe or a market, market
+        // state only in a market, no more reserved
         // than stored (L21), a worker only in a type with one (the worker itself is checked once the units
         // are loaded), ware orders only in the output slots of a type with orders (O2).
         bool housesMatchTerrain(const Terrain& terrain, const Pool<House>& houses,
@@ -125,8 +127,14 @@ namespace kr::sim {
                     valid = valid && (slot < outputs || house.wareOut[slot] == 0) &&
                             house.reservedOut[slot] <= house.wareOut[slot];
                 }
+                const auto none = [](const auto& counts) {
+                    return std::ranges::all_of(counts, [](auto n) { return n == 0; });
+                };
                 valid = valid && (types.types[house.type].accepts != data::HouseAccepts::None ||
-                                  std::ranges::all_of(house.stock, [](std::uint16_t n) { return n == 0; }));
+                                  types.types[house.type].market || none(house.stock));
+                valid = valid && (types.types[house.type].market ||
+                                  (house.marketFrom == kNoWare && house.marketTo == kNoWare &&
+                                   house.marketAmount == 0 && none(house.marketOut)));
                 for (std::size_t ware = 0; ware < kWareCount; ++ware) {
                     valid = valid && house.reserved[ware] <= house.stock[ware];
                 }
@@ -319,12 +327,13 @@ namespace kr::sim {
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
                  PassabilityRules passabilityRules, TreeRules treeRules,
                  std::vector<data::HouseEconomy> houseEconomy, data::FieldStages fieldStages,
-                 const data::WareTable& wares)
+                 const data::WareTable& wares, data::MarketRatios marketRatios)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)),
           m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)),
-          m_fieldStages(std::move(fieldStages)), m_wares(wares), m_seed(seed), m_enemies(defaultEnemies()),
-          m_houseUnlocked(startUnlocked(m_houseTypes)), m_jam(m_terrain.locks().size()) {
+          m_fieldStages(std::move(fieldStages)), m_wares(wares), m_marketRatios(std::move(marketRatios)),
+          m_seed(seed), m_enemies(defaultEnemies()), m_houseUnlocked(startUnlocked(m_houseTypes)),
+          m_jam(m_terrain.locks().size()) {
         for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
             if (type.key == "serf") {
                 m_serfType = static_cast<UnitType>(type.id);
