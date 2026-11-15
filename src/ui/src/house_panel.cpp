@@ -75,8 +75,10 @@ namespace kr::ui {
         // plus the common section's 76). Like Remake, the buttons end at 338, past the 332 px page: the
         // toolkit neither clips nor hit-tests children against the page box.
         constexpr int kSchoolTop = kCommonTop;
-        constexpr int kSchoolCaptionY = kSchoolTop + 2; // the "house needs" caption
-        constexpr int kSchoolGoldY = kSchoolTop + 21;   // the gold ware row
+        // The "house needs" caption: Remake's label sits at y=2 with no offset, ours draws kCaptionOffset
+        // below its line panel.
+        constexpr int kSchoolCaptionY = kSchoolTop + 2 - kCaptionOffset;
+        constexpr int kSchoolGoldY = kSchoolTop + 21; // the gold ware row
         constexpr Box kSchoolNameBox{0, kSchoolTop + 116, kPageWidth, 30};
         constexpr int kSchoolScrollY = kSchoolTop + 136;
         constexpr int kSchoolButtonY = kSchoolTop + 222;
