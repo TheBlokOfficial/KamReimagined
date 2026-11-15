@@ -37,7 +37,7 @@ TEST_CASE("market.json holds the Remake marketplace look in wares.json order", "
     // sprites-houses.md section 3: wine's first stack frame is id 1725 = slot 1724, stone has 36 frames,
     // and a count past the table shows the last frame.
     CHECK(read.look.wareSlot(*wares.table.idOfKey("wine"), 1) == 1724);
-    CHECK(read.look.wareSlot(*wares.table.idOfKey("stone"), 99) == 1724 + 47 + 36 - 1);
+    CHECK(read.look.wareSlot(*wares.table.idOfKey("stone"), 99) == 1805); // id 1806, the last of 1771..1806
     CHECK(read.look.wareSlot(*wares.table.idOfKey("wine"), 0) == -1);
 }
 
