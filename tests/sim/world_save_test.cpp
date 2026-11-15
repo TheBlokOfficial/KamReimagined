@@ -305,6 +305,7 @@ namespace {
         SaveVersion{55, 0xA0B6'2201'25B8'A264ULL}, // Inn eaters, EatTask (I5)
         SaveVersion{56, 0x4992'35BF'90A3'43ACULL}, // Food demands, Unit foodRequested (ADR-0020 §10)
         SaveVersion{57, 0x489C'7CB1'2AE0'B814ULL}, // Unit deliveryHold after a food hand-over (ADR-0020 §10)
+        SaveVersion{58, 0x50D5'F4EC'8AA8'5A8AULL}, // HungryWalkTask (economy-g4-people.md I8)
     };
 }
 

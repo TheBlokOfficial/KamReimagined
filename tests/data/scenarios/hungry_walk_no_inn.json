@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "A hungry woodcutter (condition 300) with no trees and no inn walks into its house, then loops: stays 20 inside, steps out, stands 4, steps back in, stays 20 + below(10), and again (G4 slice 29, economy-g4-people.md I8). Ticks are not measured yet (slice 30); the checks sit well inside each phase.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12], "condition": 300 } ],
+  "expect": [
+    { "at": 35, "unit": "cutter", "insideHouse": true },
+    { "at": 55, "unit": "cutter", "insideHouse": false },
+    { "at": 80, "unit": "cutter", "insideHouse": true }
+  ]
+}
