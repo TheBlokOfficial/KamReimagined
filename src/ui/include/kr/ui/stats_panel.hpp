@@ -1,0 +1,96 @@
+#pragma once
+
+#include <kr/data/color.hpp>
+#include <kr/ui/widgets.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace kr::ui {
+
+    // The statistics tab of the side panel (docs/research/kam-remake/economy-g5-stats.md Q1): one block per
+    // row of the stats plan, house icons then unit icons, each with a "+N" work-in-progress label over a
+    // quantity label. Like the build page it knows only a model; `game` fills it from the hand's counters.
+
+    struct StatsHouse {
+        std::int32_t icon = 0; // GUI sprite of the house's logo
+        std::string name;      // the hint
+        std::uint16_t quantity = 0;
+        std::uint16_t wip = 0;
+        std::uint16_t open = 0; // completed and open for work, for the shortage check
+    };
+
+    struct StatsUnit {
+        std::int32_t icon = 0;
+        std::string name;
+        std::uint16_t quantity = 0;
+        std::uint16_t training = 0; // shown as the "+N" label
+    };
+
+    struct StatsRow {
+        std::vector<StatsHouse> houses;
+        std::vector<StatsUnit> units;
+        // Rows of workshops: the first unit's quantity turns orange when the open houses outnumber its
+        // quantity plus training (ST7). Off for the recruit and serf rows.
+        bool checksShortage = false;
+    };
+
+    struct StatsPanelModel {
+        std::vector<StatsRow> rows;
+        std::optional<data::Rgb8> teamColor; // tints the unit icons
+    };
+
+    inline constexpr int kStatsPageWidth = 180;
+    inline constexpr int kStatsPageHeight = 332;
+    inline constexpr int kStatsPad = 4;
+    inline constexpr int kStatsHouseWidth = 30;
+    inline constexpr int kStatsUnitWidth = 26;
+    inline constexpr int kStatsBlockHeight = 30;
+    inline constexpr int kStatsLineHeight = kStatsBlockHeight + kStatsPad;
+    inline constexpr int kStatsLines = kStatsPageHeight / kStatsLineHeight;
+    inline constexpr std::uint32_t kStatsShortageColor = 0xFF0080FFU; // ABGR of RGB FF8000
+
+    struct StatsSpot {
+        int line = 0;
+        int x = 0;
+    };
+
+    // Packs blocks of the given widths left to right: a block ends its line when it is the last, when the
+    // blocks after it fit one per remaining line, or when the next one would overflow `pageWidth`.
+    [[nodiscard]] std::vector<StatsSpot> packStatsBlocks(std::span<const int> widths, int pageWidth,
+                                                         int lines);
+
+    // The controls of the page in a UiTree. Holds only control ids, so the tree may be moved.
+    class StatsPanel {
+    public:
+        StatsPanel() = default;
+        // Adds the page (hidden) to `tree`.
+        explicit StatsPanel(UiTree& tree);
+
+        void place(UiTree& tree, int x, int y) const;
+
+        // Shows `model`; no model hides the page.
+        void apply(UiTree& tree, const StatsPanelModel* model) const;
+
+        [[nodiscard]] ControlId page() const noexcept { return m_page; }
+
+    private:
+        static constexpr std::size_t kMaxBlocks = 16;
+        static constexpr std::size_t kMaxIcons = 48;
+        struct Cell {
+            ControlId icon = kNoControl;
+            ControlId wip = kNoControl;
+            ControlId quantity = kNoControl;
+        };
+
+        ControlId m_page = kNoControl;
+        std::array<ControlId, kMaxBlocks> m_bevels{};
+        std::array<Cell, kMaxIcons> m_cells{};
+    };
+
+}
