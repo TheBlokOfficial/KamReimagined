@@ -40,3 +40,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0018](0018-economy-g2.md) | Gospodarka G2: plany, robotnicy, place budowy, drogi i pola, UI budowy | Accepted (2026-11-05) |
 | [0019](0019-economy-g3.md) | Gospodarka G3: łańcuchy produkcji, zamówienia, złoża, pola, zwierzęta | Accepted (2026-11-10) |
 | [0020](0020-economy-g4.md) | Gospodarka G4: szkoła, koszary, kondycja, karczma, myśli, karmienie wojska | Accepted (2026-11-14) |
+| [0021](0021-economy-g5.md) | Gospodarka G5: targ, rozdział towarów, statystyki, pełny panel domu | Accepted (2026-11-15) |

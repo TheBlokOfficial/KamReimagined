@@ -15,8 +15,11 @@ zamknięty: szkoła, koszary z uzbrajaniem i punktem zbiórki, karczma, karmieni
 myśli i panel jednostki, wszystko przypięte scenariuszami ze zmierzonymi tickami. Odstępstwa G4 to #37, #38 i #40.
 Jedyna reguła bez scenariusza to „od 2430 karczma nic nie podaje”, bo głodna jednostka nie może do niej dojść.
 
-**Następny krok:** projekt G5 (rynek, dystrybucja, statystyki, pełny panel domu): research E22, E24 i E25, notatka
-projektowa, przegląd i ADR.
+G5 ([ADR-0021](decisions/0021-economy-g5.md), [notatka projektowa](design/economy-g5-market-panel.md)): projekt gotowy
+(rynek w wersji Remake'a, dystrybucja z kartą proporcji, statystyki, pełny panel domu). Przycisk szczegółowych
+statystyk jest wycięty (#41). Rynek zostanie później przebudowany, G5 się na to nie przygotowuje.
+
+**Następny krok:** start implementacji G5 od slice 1 (narzędzie i tabela proporcji rynku) razem z jego slice mapującym.
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
@@ -24,15 +27,39 @@ projektowa, przegląd i ADR.
 | G2 | Budowa: plan domu, robotnicy, plac budowy, drogi i pola, menu budowy | E12–E15 | ✓ |
 | G3 | Pozostałe łańcuchy produkcji | E16, E23 | ✓ |
 | G4 | Ludzie: szkoła, koszary, głód, karczma, myśli | E19–E21 | ✓ |
-| G5 | Rynek, dystrybucja, statystyki, pełny panel domu | E22, E24, E25 | · |
+| G5 | Rynek, dystrybucja, statystyki, pełny panel domu | E22, E24, E25 | ▶ |
 
 Numery E odsyłają do [inwentarza researchu](design/economy-recon/remake-inventory.md).
+
+Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed każdym slice'em sim idzie slice mapujący.
+
+| Slice | Cel | |
+|---|---|---|
+| 1 | Narzędzie i tabela proporcji rynku, test par | · |
+| 2a, 3 | Rynek: stan i komendy, strona rynku | · |
+| 2b, 4 | Rynek: dostawy, wymiana, anulowanie, towar w świecie | · |
+| 5a, 5b | Rynek: słownik i scenariusze | · |
+| 6a, 6b | Tryb dostaw: komenda, przycisk (dostawa, zamknięty) | · |
+| 7 | Tragarze w drodze, źródło magazyn i koszary | · |
+| 8a | Reguły przyjmowania per typ domu | · |
+| 8b | „Zabierz” (czeka na właściciela) | · |
+| 9a, 9b | Tryb dostaw: słownik i scenariusze | · |
+| 23, 24 | Flagi przyjmowania: magazyn, koszary (w tym rekruci) | · |
+| 10, 11 | Dystrybucja: tabela i komenda, strona proporcji | · |
+| 12 | Szum ofert wg proporcji, przypadek A | · |
+| 13a, 13b | Dystrybucja: słownik i scenariusze | · |
+| 25 | Przełącznik towaru w warsztacie zbroi | · |
+| 14a, 15, 14b, 16 | Statystyki: liczniki, strona, jednostki, klik | · |
+| 17a, 17b | Statystyki: słownik i scenariusze | · |
+| 18, 19, 20 | Zamknięcie dla pracownika, reakcja pracownika, kontrola paneli | · |
+| 21 | Tryby drwala (czeka na właściciela) | · |
+| 22a, 22b | Słownik i scenariusze: pracownik, drwal, panel | · |
 
 ## Czeka na właściciela
 
 - Karczma na TSK20: misja ją blokuje, a odblokowuje dopiero skrypt misji, który działa dopiero w fazie 4. Czy wcześniej
   dodać namiastkę (tabelę odblokowań misji w danych)?
-- Funkcje spoza oryginału z G1 (tryby drwala, „zabierz”, flagi magazynu) w
+- Tryb dostaw „zabierz” (slice 8b) i tryby drwala, tylko ścinanie i tylko sadzenie (slice 21), w
   [kierunkach produktu](design/product-directions.md).
 - Decyzja o [odstępstwach szturmu](design/combat-recon/storm-collision.md).
 - Termin sesji przeglądu kodu (niżej).

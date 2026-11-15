@@ -15,8 +15,12 @@ kamień: węgiel nie zmienia przechodniości i po prostu zanika, a złoto i żel
   widoczny), czytana przez widok tylko do odczytu, bez flagi w encjach.
 - **Miękkie reguły rozgrywki:** jak w oryginale, ale każda to jedna wymienna funkcja lub parametr danych.
 - **Ruch:** najpierw szukać błędu portu lub researchu; bez nowych mechanik (pasy, mapy kosztów).
-- **Funkcje spoza oryginału z G1** (tryby drwala, „zabierz”, flagi magazynu itp.): decyzja użytkownika później.
-- **Funkcje tylko z Remake pominięte w G3** (przełączniki przyjmowania drewna i skóry w warsztacie zbroi, suwaki
-  rozdziału towarów per dom): czekają na decyzję właściciela ([notatka G3](economy-g3-production.md)).
+- **Funkcje tylko z Remake z G1 i G3:** suwaki rozdziału towarów (oryginał miał kartę dystrybucji) oraz przełączniki
+  przyjmowania w magazynie, koszarach i warsztacie zbroi są przyjęte do G5 ([ADR-0021](../decisions/0021-economy-g5.md)).
+  Tryb „zabierz” i tryby drwala (tylko ścinanie, tylko sadzenie) wciąż czekają na decyzję właściciela.
+- **Rynek** (sesja 103): G5 buduje rynek Remake'a. Później rynek zostanie przebudowany, z nowym panelem i nową
+  mechaniką, np. handel między graczami albo losowe „paczki” z konkretnymi ofertami zamiast wymiany na żądanie.
+- **Przycisk szczegółowych statystyk:** wycięty, bez budowy ([#41](deviations.md)); widok wyników po końcu gry
+  powstanie później.
 - **Zwalnianie z Remake'a** (dismiss): cywil idzie do najbliższej szkoły i znika, z dymkiem `thDismiss`. Nie ma go w
   KaM ani w G4 ([notatka G4](economy-g4-people.md) §11); kandydat, decyzja właściciela później.

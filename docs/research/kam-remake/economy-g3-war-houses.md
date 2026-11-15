@@ -51,7 +51,7 @@ Confirmed against §4 of economy-work-plan: every row matches. Details §4 left 
 | Player toggles a flag by clicking the Timber or Leather row of the "needs" list (command `gicHouseArmorWSDeliveryToggle`). A refusing ware shows a red marker (image 49) at the row's right edge | O | `GH:541-557, 1475-1488`, `KM_GameInputProcess.pas:1053` |
 | A ware not accepted is not delivered: `ShouldAbandonDeliveryTo` = base rule or not accepted, so queued demand and deliveries on the way are dropped. Only wares delivered later are affected; stock already inside is still used, and `PickOrder` ignores the flags | O (effect of the hook), inference for demand matching | `KM_HouseArmorWorkshop.pas:66-79`, `KM_HandLogistics.pas:1231, 1794`, `KM_UnitTaskDelivery.pas:195` |
 | Independent of orders: refusing Leather does not remove the Leather Armor order, it only starves it. Orders (slots 1..2) use the standard order rows | O | `GH:841-855` |
-| The Remake also has a per-house ware distribution slider (timber share for the armor workshop, `fWareDistribution[3,1]`). Not read here; a separate Remake feature, likely not in the original | O (unchecked) | `KM_WareDistribution.pas:61, 81` |
+| The Remake also has a per-house ware distribution slider (timber share for the armor workshop, `fWareDistribution[3,1]`). Not read here; a separate feature. Correction (owner, 2026-11-15): the original KaM had the distribution tab, so it is not Remake-only; it is in G5 ([ADR-0021](../../decisions/0021-economy-g5.md)) | O (unchecked) | `KM_WareDistribution.pas:61, 81` |
 
 ## 3. No work and panel
 
