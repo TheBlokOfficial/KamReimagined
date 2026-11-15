@@ -56,7 +56,7 @@ dumping content. Why: duplicate reads were 14.6% of session cost and mapped brie
 `doc-writer`. A slice kind goes back to opus when it starts producing more bugs.
 
 **Returns.** Every brief asks for a short return: a slice that went to plan returns three lines (status, branch and
-commit, check result), and only a departure from the brief, a blocker or an open decision adds an "Attention" part.
+commit, check result) plus one line of changed paths without descriptions, and only a departure from the brief, a blocker or an open decision adds an "Attention" part.
 Mapping slices keep their design-findings summary, with the excerpts in a file. Merges run with `--quiet`. Why: in
 session 100 about two thirds of the returned text was never used later (owner, session 100).
 
