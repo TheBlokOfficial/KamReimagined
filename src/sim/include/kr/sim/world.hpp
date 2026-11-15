@@ -11,6 +11,7 @@
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/group.hpp>
 #include <kr/sim/group_order_gate.hpp>
+#include <kr/sim/hand_stats.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/jam_meter.hpp>
 #include <kr/sim/occupancy.hpp>
@@ -147,6 +148,15 @@ namespace kr::sim {
         // `equips` list (serf, militia, as in KaM Remake), or type 0 without such a list; that start for a
         // hand >= kMaxPlayers, type 0 for an unknown chooser. State: saved and hashed.
         [[nodiscard]] UnitType unitChoice(std::uint8_t hand, UnitChooser chooser) const noexcept;
+
+        // `hand`'s statistics (economy-g5-market-panel.md ST1, ST2): one entry per house type and per unit
+        // type of this world, changed in the tick of the event they follow (a plan placed or removed, a site
+        // created, completed or destroyed, a completed house inserted or destroyed); a plan becoming a site
+        // changes nothing. Unit counters stay 0 for now. State: saved and hashed. Precondition: hand <
+        // kMaxPlayers.
+        [[nodiscard]] const HandStats& handStats(std::uint8_t hand) const noexcept {
+            return m_handStats[hand];
+        }
 
         // The order gate's view of a group (ADR-0009 pkt 7), for command execution and UI; all false for a
         // group that is not alive. Ranged comes from the leader's units.json groupType.
@@ -1213,6 +1223,8 @@ namespace kr::sim {
         std::array<std::array<HouseLock, kMaxLockableHouseTypes>, kMaxPlayers> m_houseLocks{};
         // Per hand, by UnitChooser (X1).
         std::array<std::array<UnitType, kUnitChooserCount>, kMaxPlayers> m_unitChoices{};
+        // handStats()
+        std::array<HandStats, kMaxPlayers> m_handStats;
         JamMeter m_jam;                          // per tile of m_terrain
         std::vector<TreeAge> m_trees;            // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order

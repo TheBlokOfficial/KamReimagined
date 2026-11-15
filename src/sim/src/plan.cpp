@@ -195,6 +195,7 @@ namespace kr::sim {
         }
         forEachHousePlanKey(id.slot, *m_housePlans.get(id),
                             [&](PlanKey key) { indexPlan(key, {.kind = PlanKind::House, .hand = hand}); });
+        ++m_handStats[hand].houses[type].wip;
         m_events.emplace_back(
             PlanPlaced{.hand = hand, .kind = PlanKind::House, .x = x, .y = y, .type = type});
         return id;
@@ -228,7 +229,7 @@ namespace kr::sim {
             return;
         }
         m_housePlans.get(planId)->builder = {};
-        m_housePlans.kill(planId);
+        m_housePlans.kill(planId); // the site takes the plan's place in wip (ST2): no counter changes
         const data::HouseTypeDefinition& type = m_houseTypes.types[plan.type];
         data::forEachFootprintTile(type, plan.x, plan.y, [&](data::FootprintTile at, data::HousePlanTile) {
             m_terrain.setTileLock(at.x, at.y, TileLock::Fenced);
@@ -276,6 +277,7 @@ namespace kr::sim {
             releasePlanBuilder(plan.builder);
             forEachHousePlanKey(id.slot, plan, [&](PlanKey key) { unindexPlan(key); });
             m_housePlans.kill(id);
+            --m_handStats[hand].houses[plan.type].wip;
             m_events.emplace_back(PlanRemoved{
                 .hand = hand, .kind = PlanKind::House, .x = plan.x, .y = plan.y, .type = plan.type});
             return true;

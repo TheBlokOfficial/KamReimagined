@@ -229,6 +229,33 @@ namespace {
         return alongX || alongY;
     }
 
+    // What handStats must equal at any moment (economy-g5-market-panel.md ST2, §7): per hand and type,
+    // living Done houses as quantity and open, living plans and sites as wip.
+    [[nodiscard]] bool statsMatchRecount(const World& world) {
+        const std::size_t types = world.houseTypes().types.size();
+        std::vector<kr::sim::HouseStats> counted(kr::sim::kMaxPlayers * types);
+        world.houses().forEachAlive([&](EntityId<House>, const House& house) {
+            kr::sim::HouseStats& stats = counted[(house.owner * types) + house.type];
+            if (house.buildState == BuildState::Done) {
+                ++stats.quantity;
+                ++stats.open;
+            } else {
+                ++stats.wip;
+            }
+        });
+        world.housePlans().forEachAlive([&](EntityId<kr::sim::HousePlan>, const kr::sim::HousePlan& plan) {
+            ++counted[(plan.hand * types) + plan.type].wip;
+        });
+        for (std::uint8_t hand = 0; hand < kr::sim::kMaxPlayers; ++hand) {
+            for (std::size_t type = 0; type < types; ++type) {
+                if (world.handStats(hand).houses[type] != counted[(hand * types) + type]) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     [[nodiscard]] kr::sim::Direction facingSite(kr::sim::TilePos tile) {
         using kr::sim::Direction;
         return tile.y == 7    ? Direction::S
@@ -596,6 +623,68 @@ TEST_CASE("Completing a site frees every builder hitting it and saves and loads 
     World loaded = makeWorld();
     REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(supply.world), loaded) == kr::core::ReadError::None);
     CHECK(hashOfState(loaded) == hashOfState(supply.world));
+}
+
+TEST_CASE("Hand statistics equal a recount of houses and plans through plans, sites, completion and "
+          "destruction, and load from a save (ST2)",
+          "[sim][build][save]") {
+    using kr::sim::HouseStats;
+    Supply supply(kQuarry); // a mission store, and a quarry plan its builder dug into a Wood site
+    World& world = supply.world;
+    const auto stats = [&](std::uint8_t type) { return world.handStats(0).houses[type]; };
+    bool recounted = true;
+    const auto checkedUntil = [&](auto done) {
+        supply.runUntil([&] {
+            recounted = recounted && statsMatchRecount(world);
+            return done();
+        });
+    };
+    CHECK(statsMatchRecount(world));
+    CHECK(stats(kStore) == HouseStats{.quantity = 1, .wip = 0, .open = 1});
+    CHECK(stats(kQuarry) == HouseStats{.quantity = 0, .wip = 1, .open = 0});
+
+    const EntityId<kr::sim::HousePlan> kept = world.placeHousePlan(0, kSawmill, 15, 10);
+    REQUIRE_FALSE(kept.empty());
+    REQUIRE_FALSE(world.placeHousePlan(0, kSawmill, 5, 17).empty());
+    CHECK(stats(kSawmill).wip == 2);
+    REQUIRE(world.removeHousePlan(0, {5, 17}));
+    CHECK(stats(kSawmill).wip == 1);
+    CHECK(statsMatchRecount(world));
+
+    checkedUntil([&] { return supply.supplied(kQuarryWood, kQuarryStone) && records(world).empty(); });
+    supply.hire();
+    REQUIRE(world.assignBuilder(supply.builder, supply.site));
+    checkedUntil([&] { return supply.siteHouse().buildState == BuildState::Done; });
+    REQUIRE(supply.siteHouse().buildState == BuildState::Done);
+    CHECK(stats(kQuarry) == HouseStats{.quantity = 1, .wip = 0, .open = 1});
+
+    // The plan becoming a site leaves wip at 1 on every tick, with no dip.
+    static_cast<void>(world.assignBuilder(supply.builder, kept));
+    bool steady = true;
+    checkedUntil([&] {
+        steady = steady && stats(kSawmill).wip == 1;
+        return !world.housePlans().isAlive(kept);
+    });
+    CHECK(steady);
+    const EntityId<House> sawmill = world.houseAt({15, 10});
+    REQUIRE_FALSE(sawmill.empty());
+    REQUIRE(world.houses().get(sawmill)->buildState != BuildState::Done);
+    CHECK(stats(kSawmill) == HouseStats{.quantity = 0, .wip = 1, .open = 0});
+
+    world.destroyHouse(sawmill, kr::sim::kNoHand);
+    CHECK(stats(kSawmill) == HouseStats{});
+    REQUIRE(world.demolishHouse(0, supply.store));
+    CHECK(stats(kStore) == HouseStats{});
+    CHECK(stats(kQuarry) == HouseStats{.quantity = 1, .wip = 0, .open = 1});
+    CHECK(statsMatchRecount(world));
+    CHECK(recounted);
+
+    world.tick(); // a save holds no house killed in the same tick
+    CHECK(statsMatchRecount(world));
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == kr::core::ReadError::None);
+    CHECK(loaded.handStats(0) == world.handStats(0));
+    CHECK(hashOfState(loaded) == hashOfState(world));
 }
 
 TEST_CASE("A builder on a site with no ware of its phase ends its task, and a delivery makes it a job again "
