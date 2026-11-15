@@ -12,6 +12,32 @@
 
 namespace kr::sim {
 
+    namespace {
+
+        // M11: a cancelled trade offers its whole From stock (hauled to a store, not refunded in place);
+        // pieces open deliveries took stay for them. Out is a u16 count, so what would overflow it stays In.
+        void moveInToOut(House& house) noexcept {
+            const std::uint8_t from = house.marketFrom;
+            const auto free = static_cast<std::uint32_t>(house.stock[from] - house.reserved[from]);
+            const std::uint32_t room = std::numeric_limits<std::uint16_t>::max() - house.marketOut[from];
+            const std::uint32_t moved = std::min(free, room);
+            house.stock[from] = static_cast<std::uint16_t>(house.stock[from] - moved);
+            house.marketOut[from] = static_cast<std::uint16_t>(house.marketOut[from] + moved);
+        }
+
+        // M11: a trade whose From already waits in Out (left from a cancel) takes back what it still needs
+        // In; the demand already counts Out as held, so only the offer drops.
+        void moveOutToIn(House& house, std::uint8_t ratioFrom) noexcept {
+            const std::uint8_t from = house.marketFrom;
+            const std::int32_t outFree = std::int32_t{house.marketOut[from]} - house.marketOutReserved[from];
+            const std::int32_t needed = std::int32_t{house.marketAmount} * ratioFrom - house.stock[from];
+            const std::int32_t moved = std::max(std::min(outFree, needed), 0);
+            house.marketOut[from] = static_cast<std::uint16_t>(house.marketOut[from] - moved);
+            house.stock[from] = static_cast<std::uint16_t>(house.stock[from] + moved);
+        }
+
+    }
+
     House* World::marketOf(std::uint8_t hand, EntityId<House> id) noexcept {
         House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
         // A world without the ratio table (the default) has no market.
@@ -107,8 +133,14 @@ namespace kr::sim {
         }
         house->marketAmount = static_cast<std::uint16_t>(
             std::clamp(house->marketAmount + command.delta, 0, static_cast<int>(kMaxMarketAmount)));
+        if (house->marketAmount > 0) {
+            moveOutToIn(*house, marketRatio(house->marketFrom, house->marketTo)->from);
+        }
         // M9: the exchange runs on every amount command, a 0 delta included.
         exchangeMarket(command.house, *house);
+        if (house->marketAmount == 0) {
+            moveInToOut(*house);
+        }
         m_logisticsDirty = true;
     }
 
