@@ -30,10 +30,9 @@ Pasek postępu szkoły liczy teraz całe szkolenie od zakolejkowania i rusza od 
 miejscem, jedzą do dwóch posiłków po 116 ticków i wracają do pracy, a tragarz, który przyniósł jedzenie do karczmy,
 zostaje i je od razu. Jedzący są rysowani przy karczmie. Następny jest plasterek 24, rozkaz karmienia wojska.
 
-**Karczma, której nie da się postawić:** diagnoza nie znalazła błędu w kodzie. Karczmę odblokowuje magazyn, a na
-wszystkich 196 mapach z instalacji jest odblokowana i da się ją postawić. Najpewniej gra była uruchomiona ze starego
-exe (sprzed plasterka 22 dane domów się nie wczytają) albo gracz nie miał magazynu. Po świeżym buildzie sprawdź
-jeszcze raz, a jeśli dalej się nie da, podaj nazwę misji i czy ikona karczmy jest szara (zablokowana).
+**Karczma na TSK20:** to nie błąd odblokowania. Misja blokuje karczmę (`BLOCK_HOUSE 27`), a odblokowuje ją dopiero
+skrypt Pascala misji (`TSK20.script`, „szkoła odblokowuje karczmę”), którego nasza gra jeszcze nie wykonuje. Skrypty
+są w fazie 4; do decyzji właściciela, czy wcześniej dodać ich namiastkę (tabelę odblokowań misji w danych).
 
 **Do sprawdzenia w grze:** karczma (głodni idą jeść, jedzący widoczni przy karczmie i nie zasłonięci przez budynek,
 tragarz z jedzeniem zostaje w środku), odstęp pod nagłówkiem „W zapasie:” na stronie szkoły (teraz 19 px jak

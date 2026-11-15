@@ -22,9 +22,10 @@ inn that could not be built. The session stopped at the 150k context notice, bef
   `inn_no_food.json`. A probe run seated the serf around tick 56–60 and let it out around 285–290 (two 116-tick meals).
 - **School caption** (`e8d7f0d`): the caption above the gold row stood 6 px too low (gap 13 px, Remake 19 px per
   `KM_GUIGameHouse.pas:370-372`); fixed in `src/ui/src/house_panel.cpp`.
-- **Inn not buildable**: no code defect found. The inn is unlocked by a store, unlocked and placeable for hand 0 on all
-  196 installed maps, and mission script id 27 maps to it. Likely a stale exe (an exe built before slice 22 rejects
-  `houses.json` with `eaterFacing`) or a hand without a store. Waits for the owner to retry on a fresh build.
+- **Inn not buildable on TSK20**: no code defect. `TSK20.dat` blocks the inn (`BLOCK_HOUSE 27`) and `TSK20.script`
+  calls `LockBuildings(0)`, then `TraditionalUnlock` on every built house (school → `HouseUnlock(27)`). We run no
+  mission scripts (`economy-recon/g2-5-locks-map.md:22`), so the inn stays Blocked. Built and mission-placed houses
+  do unlock released types (`world.cpp:618`, `:631`). Whether to add a stand-in before phase 4 is the owner's call.
 
 ## Known and unverified
 
