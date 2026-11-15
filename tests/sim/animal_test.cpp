@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/core/archive.hpp>
 #include <kr/data/map_elements.hpp>
@@ -64,6 +65,7 @@ namespace {
         definitions.types.types[2].kind = kr::data::UnitKind::Animal;
         definitions.types.types[2].passability = kr::data::UnitPassability::Crab;
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(3);
         definitions.stepTicks = {{10, 14, 7, 9}, wolfTicks, wolfTicks};
         definitions.animal = animal;
@@ -100,8 +102,10 @@ namespace {
         for (std::int32_t code = 0; code < kr::sim::kDirectionCount; ++code) {
             const auto direction = static_cast<Direction>(code);
             if (std::find(free.begin(), free.end(), direction) == free.end()) {
-                REQUIRE_FALSE(
-                    world.insertUnit(kSerf, 0, kr::sim::neighbour(tile, direction), Direction::S, 0).empty());
+                REQUIRE_FALSE(world
+                                  .insertUnit(kSerf, 0, kr::sim::neighbour(tile, direction), Direction::S,
+                                              kFedCondition)
+                                  .empty());
             }
         }
     }
@@ -114,14 +118,14 @@ namespace {
     // Idle people on every neighbour of (4, 4) and (5, 5) but each other, so a wolf placed on (4, 4) paces
     // that diagonal. The two people on the other diagonal of its vertex come first, in slot order.
     Crossers holdAroundPacing(World& world) {
-        const Crossers crossers{.leaving = world.insertUnit(kSerf, 0, {4, 5}, Direction::S, 0),
-                                .crossing = world.insertUnit(kSerf, 0, {5, 4}, Direction::S, 0)};
+        const Crossers crossers{.leaving = world.insertUnit(kSerf, 0, {4, 5}, Direction::S, kFedCondition),
+                                .crossing = world.insertUnit(kSerf, 0, {5, 4}, Direction::S, kFedCondition)};
         REQUIRE_FALSE(crossers.leaving.empty());
         REQUIRE_FALSE(crossers.crossing.empty());
         for (const TilePos tile :
              {TilePos{3, 3}, TilePos{4, 3}, TilePos{5, 3}, TilePos{3, 4}, TilePos{6, 4}, TilePos{3, 5},
               TilePos{6, 5}, TilePos{4, 6}, TilePos{5, 6}, TilePos{6, 6}}) {
-            REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, 0).empty());
+            REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, kFedCondition).empty());
         }
         return crossers;
     }
@@ -197,7 +201,7 @@ TEST_CASE("T13: only a U-turn along the diagonal just walked waits a tick, with 
     for (const TilePos tile :
          {TilePos{3, 3}, TilePos{4, 3}, TilePos{5, 3}, TilePos{3, 4}, TilePos{5, 4}, TilePos{6, 4},
           TilePos{3, 5}, TilePos{4, 5}, TilePos{6, 5}, TilePos{4, 6}, TilePos{5, 6}, TilePos{6, 6}}) {
-        REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, 0).empty());
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, kFedCondition).empty());
     }
     // (5, 4) -> (4, 5) crosses the vertex the wolf's diagonal crosses.
     const auto crossingFree = [&] { return world.vertexOccupancy().canCross({5, 4}, {4, 5}); };
@@ -309,12 +313,12 @@ TEST_CASE("T13: a diagonal after a diagonal in the same direction starts in the 
     for (const TilePos tile :
          {TilePos{3, 3}, TilePos{4, 3}, TilePos{5, 3}, TilePos{3, 4}, TilePos{5, 4}, TilePos{6, 4},
           TilePos{3, 5}, TilePos{4, 5}, TilePos{6, 5}, TilePos{4, 6}, TilePos{5, 6}}) {
-        REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, 0).empty());
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, kFedCondition).empty());
     }
     ticks(world, 11);
     REQUIRE(unitOf(world, wolf).next == TilePos{5, 5});
     // The tile it left is taken, so the step from (5, 5) can only go on to (6, 6).
-    REQUIRE_FALSE(world.insertUnit(kSerf, 0, {4, 4}, Direction::S, 0).empty());
+    REQUIRE_FALSE(world.insertUnit(kSerf, 0, {4, 4}, Direction::S, kFedCondition).empty());
     ticks(world, 8); // 19: arrived
     world.tick();    // 20
     CHECK(unitOf(world, wolf).tile == TilePos{5, 5});
@@ -366,7 +370,7 @@ TEST_CASE("T14: a turn weighs the two 45 degree neighbours 6 and the rest 1", "[
     for (std::int64_t seed = 0; seed < kWorlds; ++seed) {
         World world = makeWorld(10, static_cast<std::uint64_t>(seed));
         const EntityId<Unit> wolf = placeWolf(world, {5, 5});
-        REQUIRE_FALSE(world.insertUnit(kSerf, 0, {5, 6}, Direction::S, 0).empty());
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, {5, 6}, Direction::S, kFedCondition).empty());
         ticks(world, 11);
         REQUIRE(unitOf(world, wolf).isStepping());
         ++chosen[static_cast<std::size_t>(unitOf(world, wolf).direction)];
@@ -410,7 +414,7 @@ TEST_CASE("T14: a vanishing animal frees its tile for the units updated after it
     // Placed a tick later, its stay ends in tick 11, when `doomed` (a lower slot) is killed before it.
     const EntityId<Unit> later = placeWolf(world, {5, 4});
     for (const TilePos tile : {TilePos{6, 3}, TilePos{6, 4}, TilePos{6, 5}}) {
-        REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, 0).empty());
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, tile, Direction::S, kFedCondition).empty());
     }
     ticks(world, 9); // 10
     REQUIRE(std::holds_alternative<VanishTask>(unitOf(world, doomed).task));
@@ -426,7 +430,7 @@ TEST_CASE("T14: an animal blocked for more than 200 ticks dies", "[sim][animal]"
     surround(world, {4, 4}, {Direction::N});
     ticks(world, 10); // the stuck test passes: N is free
     REQUIRE(std::holds_alternative<SteerAction>(unitOf(world, wolf).action));
-    REQUIRE_FALSE(world.insertUnit(kSerf, 0, {4, 3}, Direction::S, 0).empty());
+    REQUIRE_FALSE(world.insertUnit(kSerf, 0, {4, 3}, Direction::S, kFedCondition).empty());
 
     ticks(world, 200); // ticks 11..210: stuckFor 1..200
     CHECK(std::get<SteerAction>(unitOf(world, wolf).action).stuckFor == 200);

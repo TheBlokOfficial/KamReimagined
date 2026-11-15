@@ -1,3 +1,5 @@
+#include "unit_condition.hpp"
+
 #include <kr/core/fixed.hpp>
 #include <kr/core/isqrt.hpp>
 #include <kr/core/state_hasher.hpp>
@@ -66,6 +68,7 @@ namespace {
         bowman.groupType = kr::data::UnitGroupType::Ranged;
         definitions.types.types.push_back(bowman);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         return definitions;
     }
@@ -75,7 +78,7 @@ namespace {
     }
 
     EntityId<Unit> place(World& world, std::uint8_t owner, TilePos tile) {
-        const EntityId<Unit> id = world.insertUnit(kBowman, owner, tile, Direction::E, 100);
+        const EntityId<Unit> id = world.insertUnit(kBowman, owner, tile, Direction::E, kFedCondition);
         REQUIRE_FALSE(id.empty());
         return id;
     }

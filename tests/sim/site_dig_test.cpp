@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
@@ -68,6 +69,7 @@ namespace {
         units.stepTicks = {{10, 14, 7, 9}};
         units.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         units.walk.closestTileDepth = 256;
+        units.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
         kr::data::FieldStages stages;
         stages.corn.resize(1);
@@ -86,7 +88,8 @@ namespace {
 
         explicit Dig(std::vector<kr::data::HouseEconomy> economy = {}, bool entranceRoad = false)
             : world(makeWorld(std::move(economy), entranceRoad)) {
-            builder = world.insertUnit(kr::sim::UnitType{0}, 0, {9, 13}, kr::sim::Direction::N, 0);
+            builder =
+                world.insertUnit(kr::sim::UnitType{0}, 0, {9, 13}, kr::sim::Direction::N, kFedCondition);
             plan = world.placeHousePlan(0, kHouse, 10, 10);
         }
 
@@ -215,7 +218,8 @@ TEST_CASE("A bystander on the footprint ends off the dug tiles (S22)", "[sim][bu
     const auto site = dig.task()->site;
     // A second, idle builder (the carpenter has no step ticks here). (9, 9) has only footprint tiles
     // around, which a plain push refuses.
-    const auto bystander = dig.world.insertUnit(kr::sim::UnitType{0}, 0, {9, 9}, kr::sim::Direction::N, 0);
+    const auto bystander =
+        dig.world.insertUnit(kr::sim::UnitType{0}, 0, {9, 9}, kr::sim::Direction::N, kFedCondition);
     dig.runUntil([&] { return dig.task() == nullptr; });
     REQUIRE(dig.task() == nullptr);
     CHECK(dig.world.houses().get(site)->buildState == BuildState::Wood);
@@ -305,8 +309,8 @@ TEST_CASE("An unfinished site is no home, workplace or ware source and target (S
     CHECK_FALSE(dig.world.addInputWares(site, 0, 1));
     CHECK(dig.world.openDemand(site, 0) == 0);
     CHECK(dig.world.offeredWares(site, 1) == 0);
-    const auto carpenter =
-        dig.world.insertUnit(kr::sim::UnitType{kCarpenter}, 0, {20, 20}, kr::sim::Direction::N, 0);
+    const auto carpenter = dig.world.insertUnit(kr::sim::UnitType{kCarpenter}, 0, {20, 20},
+                                                kr::sim::Direction::N, kFedCondition);
     bool unstaffed = false;
     for (std::uint32_t tick = 0; tick <= kr::sim::kHouseUnstaffedTicks; ++tick) {
         dig.world.tick();

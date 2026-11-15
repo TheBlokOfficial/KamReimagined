@@ -1,3 +1,5 @@
+#include "unit_condition.hpp"
+
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
@@ -55,6 +57,7 @@ namespace {
         type.key = "citizen";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
@@ -84,7 +87,7 @@ namespace {
         REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 6, 6).empty());
         REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 18, 6).empty());
         for (const TilePos tile : {TilePos{5, 18}, TilePos{17, 18}, TilePos{11, 21}}) {
-            REQUIRE_FALSE(world.insertUnit(kCitizen, 0, tile, Direction::S, 0).empty());
+            REQUIRE_FALSE(world.insertUnit(kCitizen, 0, tile, Direction::S, kFedCondition).empty());
         }
         return world;
     }
@@ -187,7 +190,7 @@ TEST_CASE("An unstaffed house reports at tick 2400 and again 2400 later, a staff
     const EntityId<House> vacant = world.insertBuiltHouse(0, 0, 6, 6);
     const EntityId<House> staffed = world.insertBuiltHouse(0, 0, 18, 6);
     // Next to the staffed house, so the vacant one is never the nearer.
-    REQUIRE_FALSE(world.insertUnit(kCitizen, 0, {17, 9}, Direction::S, 0).empty());
+    REQUIRE_FALSE(world.insertUnit(kCitizen, 0, {17, 9}, Direction::S, kFedCondition).empty());
     std::vector<std::uint32_t> reports;
     for (std::uint32_t tick = 1; tick <= 4800; ++tick) {
         world.tick();

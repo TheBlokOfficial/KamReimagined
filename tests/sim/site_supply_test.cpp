@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
@@ -116,6 +117,7 @@ namespace {
         units.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}};
         units.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         units.walk.closestTileDepth = 256;
+        units.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
 
         kr::data::WareTable wares;
         wares.types = {
@@ -162,8 +164,8 @@ namespace {
             for (const std::uint8_t ware : {kTrunk, kStone, kTimber}) {
                 REQUIRE(world.addStoreWares(store, ware, kStocked));
             }
-            serf = world.insertUnit(kSerf, 0, {16, 21}, kr::sim::Direction::S, 0);
-            builder = world.insertUnit(kBuilder, 0, {9, 13}, kr::sim::Direction::N, 0);
+            serf = world.insertUnit(kSerf, 0, {16, 21}, kr::sim::Direction::S, kFedCondition);
+            builder = world.insertUnit(kBuilder, 0, {9, 13}, kr::sim::Direction::N, kFedCondition);
             REQUIRE_FALSE(world.placeHousePlan(0, type, 10, 10).empty());
             runUntil([&] { return task() != nullptr && !task()->site.empty(); });
             REQUIRE(task() != nullptr);
@@ -174,7 +176,9 @@ namespace {
         }
 
         // A free builder east of the site, not yet assigned.
-        void hire() { builder = world.insertUnit(kBuilder, 0, {13, 13}, kr::sim::Direction::N, 0); }
+        void hire() {
+            builder = world.insertUnit(kBuilder, 0, {13, 13}, kr::sim::Direction::N, kFedCondition);
+        }
 
         [[nodiscard]] const BuildTask* task() const {
             return std::get_if<BuildTask>(&world.units().get(builder)->task);
@@ -380,7 +384,8 @@ TEST_CASE("A site takes no more hitting builders than its type's maxBuilders, an
           "[sim][build]") {
     Supply supply;
     supply.supplyAll();
-    const EntityId<Unit> second = supply.world.insertUnit(kBuilder, 0, {14, 13}, kr::sim::Direction::N, 0);
+    const EntityId<Unit> second =
+        supply.world.insertUnit(kBuilder, 0, {14, 13}, kr::sim::Direction::N, kFedCondition);
     supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     CHECK_FALSE(supply.world.assignBuilder(second, supply.site));
@@ -515,7 +520,8 @@ TEST_CASE("Hits build a supplied site 5 at a time, a ware per 50, wood before st
     Supply supply;
     supply.supplyAll();
     // S22: a unit left on the footprint, away from the door.
-    const EntityId<Unit> stray = supply.world.insertUnit(kBuilder, 0, {8, 8}, kr::sim::Direction::N, 0);
+    const EntityId<Unit> stray =
+        supply.world.insertUnit(kBuilder, 0, {8, 8}, kr::sim::Direction::N, kFedCondition);
     REQUIRE_FALSE(stray.empty());
     supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
@@ -571,7 +577,8 @@ TEST_CASE("Completing a site frees every builder hitting it and saves and loads 
     supply.runUntil(
         [&] { return supply.supplied(kQuarryWood, kQuarryStone) && records(supply.world).empty(); });
     REQUIRE(supply.supplied(kQuarryWood, kQuarryStone));
-    const EntityId<Unit> second = supply.world.insertUnit(kBuilder, 0, {14, 13}, kr::sim::Direction::N, 0);
+    const EntityId<Unit> second =
+        supply.world.insertUnit(kBuilder, 0, {14, 13}, kr::sim::Direction::N, kFedCondition);
     supply.hire();
     REQUIRE(supply.world.assignBuilder(supply.builder, supply.site));
     REQUIRE(supply.world.assignBuilder(second, supply.site));
@@ -638,7 +645,8 @@ TEST_CASE("The assignment pass gives a supplied site no more builders than its t
     REQUIRE(supply.supplied(kQuarryWood, kQuarryStone));
     std::vector<EntityId<Unit>> builders;
     for (const std::int32_t x : {12, 13, 14}) {
-        builders.push_back(supply.world.insertUnit(kBuilder, 0, {x, 13}, kr::sim::Direction::N, 0));
+        builders.push_back(
+            supply.world.insertUnit(kBuilder, 0, {x, 13}, kr::sim::Direction::N, kFedCondition));
     }
     const auto hittingCount = [&] {
         return std::ranges::count_if(builders, [&](EntityId<Unit> id) {
@@ -657,7 +665,8 @@ TEST_CASE("The assignment pass spreads builders over sites by +500 per builder a
           "[sim][build]") {
     // Site A at (10, 10) is the quarry of Supply; site B at (14, 20) has its door (13, 21) on the road.
     Supply supply(kQuarry);
-    const EntityId<Unit> digger = supply.world.insertUnit(kBuilder, 0, {13, 16}, kr::sim::Direction::N, 0);
+    const EntityId<Unit> digger =
+        supply.world.insertUnit(kBuilder, 0, {13, 16}, kr::sim::Direction::N, kFedCondition);
     REQUIRE_FALSE(supply.world.placeHousePlan(0, kQuarry, 14, 20).empty());
     supply.runUntil([&] {
         return taskOf(supply.world, digger) != nullptr && !taskOf(supply.world, digger)->site.empty();
@@ -676,8 +685,10 @@ TEST_CASE("The assignment pass spreads builders over sites by +500 per builder a
     REQUIRE(suppliedBoth());
     // Costs x 100 to A and B: from (12, 13) 382 and 782, from (11, 14) 441 and 723, so both prefer A, and
     // the second only takes B with A's +500 for the first.
-    const EntityId<Unit> first = supply.world.insertUnit(kBuilder, 0, {12, 13}, kr::sim::Direction::N, 0);
-    const EntityId<Unit> second = supply.world.insertUnit(kBuilder, 0, {11, 14}, kr::sim::Direction::N, 0);
+    const EntityId<Unit> first =
+        supply.world.insertUnit(kBuilder, 0, {12, 13}, kr::sim::Direction::N, kFedCondition);
+    const EntityId<Unit> second =
+        supply.world.insertUnit(kBuilder, 0, {11, 14}, kr::sim::Direction::N, kFedCondition);
     supply.runUntil(
         [&] { return taskOf(supply.world, first) != nullptr && taskOf(supply.world, second) != nullptr; }, 2);
     REQUIRE(taskOf(supply.world, first) != nullptr);
@@ -691,7 +702,8 @@ TEST_CASE(
     "[sim][build]") {
     using kr::sim::TileLock;
     World world = makeWorld();
-    const EntityId<Unit> builder = world.insertUnit(kBuilder, 0, {9, 13}, kr::sim::Direction::N, 0);
+    const EntityId<Unit> builder =
+        world.insertUnit(kBuilder, 0, {9, 13}, kr::sim::Direction::N, kFedCondition);
     REQUIRE_FALSE(world.placeHousePlan(0, kSplit, 10, 10).empty());
     const auto runUntil = [&](auto done) {
         for (int ticks = 0; !done() && ticks < 5000; ++ticks) {
@@ -731,8 +743,8 @@ TEST_CASE(
         for (const std::uint8_t ware : {kTrunk, kStone, kTimber}) {
             REQUIRE(world.addStoreWares(store, ware, kStocked));
         }
-        REQUIRE_FALSE(world.insertUnit(kSerf, 0, {16, 21}, kr::sim::Direction::S, 0).empty());
-        REQUIRE_FALSE(world.insertUnit(kBuilder, 0, {9, 13}, kr::sim::Direction::N, 0).empty());
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, {16, 21}, kr::sim::Direction::S, kFedCondition).empty());
+        REQUIRE_FALSE(world.insertUnit(kBuilder, 0, {9, 13}, kr::sim::Direction::N, kFedCondition).empty());
         REQUIRE_FALSE(world.placeHousePlan(0, kSawmill, 10, 10).empty());
         const auto done = [&] {
             bool found = false;
@@ -764,7 +776,7 @@ namespace {
         explicit Repair(std::uint16_t damage) {
             house = world.insertBuiltHouse(kSawmill, 0, 10, 10);
             world.damageHouse(house, damage, 1);
-            builder = world.insertUnit(kBuilder, 0, {13, 13}, kr::sim::Direction::N, 0);
+            builder = world.insertUnit(kBuilder, 0, {13, 13}, kr::sim::Direction::N, kFedCondition);
         }
 
         [[nodiscard]] const BuildTask* task() const {

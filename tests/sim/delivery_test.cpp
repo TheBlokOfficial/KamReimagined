@@ -1,3 +1,5 @@
+#include "unit_condition.hpp"
+
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
@@ -75,6 +77,7 @@ namespace {
         unit.key = "serf";
         definitions.types.types.push_back(unit);
         definitions.stats.resize(2);
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         // Without step ticks a walk ends before its first step.
         definitions.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}};
         Terrain terrain(24, 24);
@@ -135,8 +138,9 @@ namespace {
         EntityId<Unit> carrier;
     };
     Carried carriedDelivery(World& world, const Houses& houses) {
-        const Carried carried{world.openDelivery(houses.store, kGrain, houses.mill),
-                              world.insertUnit(kSerf, 0, {.x = 2, .y = 15}, kr::sim::Direction::S, 0)};
+        const Carried carried{
+            world.openDelivery(houses.store, kGrain, houses.mill),
+            world.insertUnit(kSerf, 0, {.x = 2, .y = 15}, kr::sim::Direction::S, kFedCondition)};
         REQUIRE_FALSE(carried.delivery.empty());
         REQUIRE_FALSE(carried.carrier.empty());
         const_cast<Delivery&>(*world.deliveries().get(carried.delivery)).carrier = carried.carrier;
@@ -152,8 +156,9 @@ namespace {
         EntityId<Unit> serf;
     };
     Retarget walkingWithGrain(World& world) {
-        const Retarget setup{world.insertBuiltHouse(0, 0, 20, 20), world.insertBuiltHouse(1, 0, 6, 6),
-                             world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0)};
+        const Retarget setup{
+            world.insertBuiltHouse(0, 0, 20, 20), world.insertBuiltHouse(1, 0, 6, 6),
+            world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, kFedCondition)};
         REQUIRE(world.addStoreWares(setup.store, kGrain, 1));
         std::uint32_t tick = 0;
         for (; tick < 300; ++tick) {
@@ -327,8 +332,8 @@ TEST_CASE("The logistics pass run every tick gives the state of the pass run onl
     for (World* world : {&dirtyOnly, &everyTick}) {
         houses = stockedHouses(*world);
         // On the road and off it; 4 possible deliveries for 2 carriers, so each carrier picks its own.
-        world->insertUnit(kSerf, 0, {.x = 10, .y = 7}, kr::sim::Direction::S, 0);
-        world->insertUnit(kSerf, 0, {.x = 2, .y = 15}, kr::sim::Direction::S, 0);
+        world->insertUnit(kSerf, 0, {.x = 10, .y = 7}, kr::sim::Direction::S, kFedCondition);
+        world->insertUnit(kSerf, 0, {.x = 2, .y = 15}, kr::sim::Direction::S, kFedCondition);
     }
     for (std::int32_t i = 5; i <= 21; ++i) {
         CHECK(dirtyOnly.passability().passable(i, 7, kr::sim::Passability::Walk));
@@ -342,7 +347,7 @@ TEST_CASE("The logistics pass run every tick gives the state of the pass run onl
     for (; tick <= 40; ++tick) {
         if (tick == 10) { // a later change: a third carrier takes one of the two deliveries left
             for (World* world : {&dirtyOnly, &everyTick}) {
-                world->insertUnit(kSerf, 0, {.x = 14, .y = 10}, kr::sim::Direction::S, 0);
+                world->insertUnit(kSerf, 0, {.x = 14, .y = 10}, kr::sim::Direction::S, kFedCondition);
             }
         }
         dirtyOnly.tick();
@@ -381,7 +386,8 @@ TEST_CASE("A carrier holding its ware saves and loads with the same hash, and a 
           "[sim][economy][logistics][save]") {
     const auto holding = [](World& world) {
         const Houses houses = stockedHouses(world);
-        REQUIRE_FALSE(world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0).empty());
+        REQUIRE_FALSE(
+            world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, kFedCondition).empty());
         for (std::uint32_t tick = 0; tick < 300; ++tick) {
             world.tick();
             const auto list = records(world);
@@ -422,7 +428,8 @@ TEST_CASE("A world saved after the pass assigned its carriers loads with the sam
     static_cast<void>(stockedHouses(original));
     // 5 carriers for 4 possible deliveries: the pass assigns one per round.
     for (std::int32_t x = 8; x <= 16; x += 2) {
-        REQUIRE_FALSE(original.insertUnit(kSerf, 0, {.x = x, .y = 10}, kr::sim::Direction::S, 0).empty());
+        REQUIRE_FALSE(
+            original.insertUnit(kSerf, 0, {.x = x, .y = 10}, kr::sim::Direction::S, kFedCondition).empty());
     }
     original.tick();
     REQUIRE(carriedCount(original) == 4);
@@ -444,7 +451,7 @@ TEST_CASE("A free serf steps out into Stay(60) loops, and an order during a stay
     const Houses houses{world.insertBuiltHouse(0, 0, 20, 20), world.insertBuiltHouse(1, 0, 6, 6),
                         world.insertBuiltHouse(2, 0, 12, 6)};
     const TilePos millDoor{.x = 5, .y = 7};
-    const EntityId<Unit> serf = world.insertUnit(kSerf, 0, millDoor, kr::sim::Direction::N, 0);
+    const EntityId<Unit> serf = world.insertUnit(kSerf, 0, millDoor, kr::sim::Direction::N, kFedCondition);
     REQUIRE(world.enterHouse(serf, houses.mill));
     const auto stay = [&world, serf] {
         return std::get_if<kr::sim::StayAction>(&world.units().get(serf)->action);
@@ -539,7 +546,8 @@ TEST_CASE("A nearer demand that appears before pickup takes the delivery at pick
     World world = makeWorld(true);
     const EntityId<House> store = world.insertBuiltHouse(0, 0, 20, 20);
     const EntityId<House> far = world.insertBuiltHouse(1, 0, 6, 6);
-    const EntityId<Unit> serf = world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0);
+    const EntityId<Unit> serf =
+        world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, kFedCondition);
     REQUIRE(world.addStoreWares(store, kGrain, 1));
     std::uint32_t tick = 0;
     for (; tick < 20 && records(world).empty(); ++tick) {
@@ -603,7 +611,8 @@ TEST_CASE("A carrier that hands a ware over takes the order out of that house on
     REQUIRE(world.addStoreWares(store, kGrain, 1));
     edit(world, mill).wareOut[0] = 1; // a finished flour
     // Nearer the store, so the pass sends it with the grain first.
-    const EntityId<Unit> serf = world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0);
+    const EntityId<Unit> serf =
+        world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, kFedCondition);
     const auto inMill = [&] {
         const Unit& unit = *world.units().get(serf);
         return unit.insideHouse && unit.insideOf == mill;
@@ -635,8 +644,10 @@ TEST_CASE("A carrier with no order out of the house it handed over to takes over
     const EntityId<House> store = world.insertBuiltHouse(0, 0, 20, 20);
     const EntityId<House> mill = world.insertBuiltHouse(1, 0, 6, 6);
     REQUIRE(world.addStoreWares(store, kGrain, 1));
-    const EntityId<Unit> serf = world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, 0);
-    const EntityId<Unit> walker = world.insertUnit(kSerf, 0, {.x = 2, .y = 22}, kr::sim::Direction::S, 0);
+    const EntityId<Unit> serf =
+        world.insertUnit(kSerf, 0, {.x = 16, .y = 21}, kr::sim::Direction::S, kFedCondition);
+    const EntityId<Unit> walker =
+        world.insertUnit(kSerf, 0, {.x = 2, .y = 22}, kr::sim::Direction::S, kFedCondition);
     const auto inMill = [&] {
         const Unit& unit = *world.units().get(serf);
         return unit.insideHouse && unit.insideOf == mill;

@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/core/random.hpp>
 #include <kr/data/map_elements.hpp>
@@ -59,6 +60,7 @@ namespace {
         type.key = "serf";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.interaction = shipped().interaction;
@@ -79,7 +81,7 @@ namespace {
     }
 
     EntityId<Unit> place(World& world, TilePos tile, std::uint8_t owner = 0) {
-        const EntityId<Unit> id = world.insertUnit(kSerf, owner, tile, Direction::S, 100);
+        const EntityId<Unit> id = world.insertUnit(kSerf, owner, tile, Direction::S, kFedCondition);
         REQUIRE_FALSE(id.empty());
         return id;
     }

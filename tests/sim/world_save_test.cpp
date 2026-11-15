@@ -1,3 +1,5 @@
+#include "unit_condition.hpp"
+
 #include <kr/core/archive.hpp>
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
@@ -63,6 +65,7 @@ namespace {
         definitions.types.types[1].kind = kr::data::UnitKind::Animal;
         definitions.types.types[1].passability = kr::data::UnitPassability::Wolf;
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(2);
         definitions.stepTicks = {{10, 14, 7, 9}, {6, 9, 4, 6}};
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
@@ -129,7 +132,7 @@ namespace {
     void surround(World& world, TilePos tile) {
         for (std::int32_t code = 0; code < kr::sim::kDirectionCount; ++code) {
             const TilePos around = kr::sim::neighbour(tile, static_cast<Direction>(code));
-            REQUIRE_FALSE(world.insertUnit(kSoldier, 0, around, Direction::S, 0).empty());
+            REQUIRE_FALSE(world.insertUnit(kSoldier, 0, around, Direction::S, kFedCondition).empty());
         }
     }
 
@@ -410,7 +413,7 @@ TEST_CASE("An attack order marches on the target's next tile and survives a roun
     const std::vector<World::MemberPlacement> members{
         {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
     const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
-    const EntityId<kr::sim::Unit> enemy = world.insertUnit(kSoldier, 1, {8, 4}, Direction::S, 0);
+    const EntityId<kr::sim::Unit> enemy = world.insertUnit(kSoldier, 1, {8, 4}, Direction::S, kFedCondition);
     REQUIRE_FALSE(enemy.empty());
     world.tick();
     REQUIRE(world.orderGroupAttackUnit(group, enemy, OrderSource::Player));
@@ -688,7 +691,8 @@ TEST_CASE("A builder walking to its plan is saved and loaded; a one-sided or sha
                      treeRules());
     };
     World world = builderWorld();
-    const EntityId<kr::sim::Unit> builder = world.insertUnit(kSoldier, 0, {12, 12}, Direction::S, 0);
+    const EntityId<kr::sim::Unit> builder =
+        world.insertUnit(kSoldier, 0, {12, 12}, Direction::S, kFedCondition);
     const EntityId<HousePlan> plan = world.placeHousePlan(0, 0, 6, 6);
     const EntityId<HousePlan> other = world.placeHousePlan(0, 0, 12, 6);
     REQUIRE(world.assignBuilder(builder, plan));
@@ -795,7 +799,7 @@ TEST_CASE("A worker inside its house is saved and loaded; a one-sided link is re
         const EntityId<House> house = world.insertBuiltHouse(0, 0, 14, 14);
         REQUIRE_FALSE(house.empty());
         const TilePos below{14 + world.houseTypes().types[0].entranceOffsetX(), 15};
-        const EntityId<Unit> worker = world.insertUnit(kSoldier, 0, below, Direction::S, 0);
+        const EntityId<Unit> worker = world.insertUnit(kSoldier, 0, below, Direction::S, kFedCondition);
         REQUIRE_FALSE(worker.empty());
         if (link) {
             REQUIRE(world.assignWorker(worker, house));
@@ -849,7 +853,7 @@ TEST_CASE("A unit with no home steps into any house, saves inside it and steps o
     const EntityId<House> house = original.insertBuiltHouse(0, 0, 14, 14);
     REQUIRE_FALSE(house.empty());
     const TilePos below{14 + original.houseTypes().types[0].entranceOffsetX(), 15};
-    const EntityId<Unit> visitor = original.insertUnit(kSoldier, 0, below, Direction::S, 0);
+    const EntityId<Unit> visitor = original.insertUnit(kSoldier, 0, below, Direction::S, kFedCondition);
     REQUIRE_FALSE(visitor.empty());
     REQUIRE(original.enterHouse(visitor, house));
     CHECK(original.units().get(visitor)->insideOf == house);
@@ -885,14 +889,14 @@ TEST_CASE("A unit stepping out of a house passes one stepping in, each holding i
     REQUIRE_FALSE(house.empty());
     const TilePos entrance{14 + world.houseTypes().types[0].entranceOffsetX(), 14};
     const TilePos below{entrance.x, 15};
-    const EntityId<Unit> leaver = world.insertUnit(kSoldier, 0, below, Direction::S, 0);
+    const EntityId<Unit> leaver = world.insertUnit(kSoldier, 0, below, Direction::S, kFedCondition);
     REQUIRE_FALSE(leaver.empty());
     REQUIRE(world.enterHouse(leaver, house));
     for (int i = 0; i < 50 && !world.units().get(leaver)->insideHouse; ++i) {
         world.tick();
     }
     REQUIRE(world.units().get(leaver)->insideHouse);
-    const EntityId<Unit> visitor = world.insertUnit(kSoldier, 0, below, Direction::N, 0);
+    const EntityId<Unit> visitor = world.insertUnit(kSoldier, 0, below, Direction::N, kFedCondition);
     REQUIRE_FALSE(visitor.empty());
     REQUIRE(world.enterHouse(visitor, house));
 
@@ -967,7 +971,8 @@ TEST_CASE("A walk to a house is saved, loaded and checked against the houses (AD
         World world = makeWorld();
         const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 0, 14, 14);
         REQUIRE_FALSE(house.empty());
-        const EntityId<kr::sim::Unit> soldier = world.insertUnit(kSoldier, 0, {8, 13}, Direction::S, 0);
+        const EntityId<kr::sim::Unit> soldier =
+            world.insertUnit(kSoldier, 0, {8, 13}, Direction::S, kFedCondition);
         REQUIRE_FALSE(soldier.empty());
         REQUIRE(world.walkUnitTo(soldier, house, distance100));
         return std::pair{std::move(world), std::pair{house, soldier}};
@@ -1016,7 +1021,8 @@ TEST_CASE("A walk to a house is saved, loaded and checked against the houses (AD
 TEST_CASE("A unit abandoning its walk mid-step is saved and loaded, and stands in the same tick",
           "[sim][save]") {
     World original = makeWorld();
-    const EntityId<kr::sim::Unit> soldier = original.insertUnit(kSoldier, 0, {8, 13}, Direction::S, 0);
+    const EntityId<kr::sim::Unit> soldier =
+        original.insertUnit(kSoldier, 0, {8, 13}, Direction::S, kFedCondition);
     REQUIRE_FALSE(soldier.empty());
     const std::array route{Direction::E, Direction::E, Direction::E};
     REQUIRE(original.walkUnit(soldier, route));
@@ -1083,7 +1089,8 @@ TEST_CASE("A destroyed house frees its tiles, ends the walks to it and the save 
     World world = makeLimited();
     const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 0, 14, 14);
     REQUIRE_FALSE(house.empty());
-    const EntityId<kr::sim::Unit> soldier = world.insertUnit(kSoldier, 0, {8, 13}, Direction::S, 0);
+    const EntityId<kr::sim::Unit> soldier =
+        world.insertUnit(kSoldier, 0, {8, 13}, Direction::S, kFedCondition);
     REQUIRE(world.walkUnitTo(soldier, house, 100));
     world.tick();
     REQUIRE(world.units().get(soldier)->isStepping());

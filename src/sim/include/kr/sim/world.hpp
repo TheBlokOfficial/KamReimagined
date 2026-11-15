@@ -863,6 +863,9 @@ namespace kr::sim {
         // Unit phase of tick() (unit_walk.cpp).
         void updateUnits();
         void updateUnit(EntityId<Unit> id, Unit& unit);
+        // C1, C4: a person's condition drops by 1 at its phase of each decay period, not while it holds an
+        // inn slot; at 0 or below it dies with no killer, also when it starts there. True if it died.
+        bool starve(EntityId<Unit> id, Unit& unit);
         // ADR-0011 pkt 13 (combat.md E14, house_attack.cpp): the next phase of a member's attack on a house,
         // once its action is over; in phase 0 the march to the house and its retry. `combat` is the update's
         // Combat stream, for a shooter's aim.

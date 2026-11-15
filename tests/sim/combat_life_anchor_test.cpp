@@ -1,5 +1,7 @@
 // Anchor tests from ADR-0011 point 18 not covered by the implementation slices: HP and regeneration (E10),
 // death (E11) and the group in a fight (E12).
+#include "unit_condition.hpp"
+
 #include <kr/data/combat_rules.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/movement_rules.hpp>
@@ -60,6 +62,7 @@ namespace {
         type.key = "champion";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         kr::data::UnitStats militia;
         militia.hitPoints = 3;
         militia.attack = 35;
@@ -107,7 +110,7 @@ namespace {
                                const std::vector<TilePos>& tiles) {
         std::vector<World::MemberPlacement> members;
         for (const TilePos tile : tiles) {
-            members.push_back({.type = type, .tile = tile, .condition = 100});
+            members.push_back({.type = type, .tile = tile, .condition = kFedCondition});
         }
         const EntityId<Group> id = world.insertGroup(owner, Direction::S, perRow, members);
         REQUIRE_FALSE(id.empty());
@@ -129,7 +132,7 @@ namespace {
 // C44, F Â§7: a hit at full HP starts the phase; +1 HP at T+100 (a choice from 99-100) and T+200.
 TEST_CASE("Regeneration gives one HP per restorePace ticks from the hit at full HP", "[sim][combat]") {
     World world = makeWorld(100);
-    const EntityId<Unit> id = world.insertUnit(kMilitia, 0, {5, 5}, Direction::S, 100);
+    const EntityId<Unit> id = world.insertUnit(kMilitia, 0, {5, 5}, Direction::S, kFedCondition);
     tick(world, 5);
     world.hit(id, 2, 1);
     tick(world, 99);
@@ -145,7 +148,7 @@ TEST_CASE("Regeneration gives one HP per restorePace ticks from the hit at full 
 // C45: a hit below full HP does not move the phase.
 TEST_CASE("A hit below full HP does not move the regeneration phase", "[sim][combat]") {
     World world = makeWorld(100);
-    const EntityId<Unit> id = world.insertUnit(kMilitia, 0, {5, 5}, Direction::S, 100);
+    const EntityId<Unit> id = world.insertUnit(kMilitia, 0, {5, 5}, Direction::S, kFedCondition);
     world.hit(id, 1, 1);
     tick(world, 50);
     world.hit(id, 1, 1);
@@ -159,13 +162,13 @@ TEST_CASE("A hit below full HP does not move the regeneration phase", "[sim][com
 // dying time.
 TEST_CASE("Regeneration is off at pace 0 and never revives a corpse", "[sim][combat]") {
     World off = makeWorld(0);
-    const EntityId<Unit> hurt = off.insertUnit(kMilitia, 0, {5, 5}, Direction::S, 100);
+    const EntityId<Unit> hurt = off.insertUnit(kMilitia, 0, {5, 5}, Direction::S, kFedCondition);
     off.hit(hurt, 2, 1);
     tick(off, 300);
     CHECK(hitPointsOf(off, hurt) == 1);
 
     World world = makeWorld(2);
-    const EntityId<Unit> corpse = world.insertUnit(kMilitia, 0, {5, 5}, Direction::S, 100);
+    const EntityId<Unit> corpse = world.insertUnit(kMilitia, 0, {5, 5}, Direction::S, kFedCondition);
     world.tick();
     world.hit(corpse, 3, 1);
     int ticks = 0;
