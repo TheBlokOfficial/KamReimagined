@@ -7,6 +7,7 @@
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_object_rules.hpp>
+#include <kr/data/market_ratios.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -39,6 +40,7 @@ namespace kr::game {
         data::HouseDatFile houseDat;                                        // houses.dat, also for drawing
         data::UnitDatFile unitDat;                                          // unit.dat, also for drawing
         data::WareTable wares;                                              // wares.json
+        data::MarketRatios marketRatios;                                    // market_ratios.json
         data::WorkPlanTable workPlans;                                      // work_plans.json
         std::vector<data::HouseEconomy> houseEconomy; // by house type id: houses.json + houses.dat + plans
         sim::UnitDefinitions unitDefinitions;         // units.json + unit.dat + movement.json + combat.json

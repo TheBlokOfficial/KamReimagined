@@ -133,6 +133,22 @@ namespace kr::game {
                         std::to_string(data.wares.types.size());
             return out;
         }
+
+        const auto ratiosPath = dataDir / "wares" / "market_ratios.json";
+        auto ratios = data::readMarketRatios(ratiosPath);
+        if (!ratios.ok()) {
+            out.error = ratios.error.toString();
+            return out;
+        }
+        for (std::size_t id = 0; id < ratios.table.wareKeys.size(); ++id) {
+            if (data.wares.types[id].key != ratios.table.wareKeys[id]) {
+                out.error = "cannot load '" + ratiosPath.string() + "': ware " + std::to_string(id) +
+                            " is '" + ratios.table.wareKeys[id] + "', wares.json has '" +
+                            data.wares.types[id].key + "'";
+                return out;
+            }
+        }
+        data.marketRatios = std::move(ratios.table);
         if (const std::string problem = data::checkUnitReferences(types.table, data.wares);
             !problem.empty()) {
             out.error = "cannot load '" + typesPath.string() + "': " + problem;
