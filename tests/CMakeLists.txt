@@ -41,6 +41,7 @@ kr_add_tests(data
         data/units_kam_remake_test.cpp
         data/unit_types_test.cpp
         data/unit_types_kam_remake_test.cpp
+        data/market_ratios_test.cpp
         data/ware_types_test.cpp
         data/work_plans_test.cpp
         data/work_plans_kam_remake_test.cpp

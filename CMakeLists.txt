@@ -27,6 +27,7 @@ include(KrRuntime)
 include(Dependencies)
 
 add_subdirectory(src)
+add_subdirectory(tools/market_ratios)
 
 if(KR_BUILD_TESTS)
     enable_testing()

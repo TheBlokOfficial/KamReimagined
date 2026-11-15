@@ -8,6 +8,8 @@ Narzędzia pomocnicze projektu.
 
 `analyze_transcripts.py` (`tools/agent_usage/`): liczy koszt tokenów z transkryptów sesji i agentów Claude Code (świeże wejście, zapis i odczyt cache, wyjście), przypisuje koszt kontekstu kategoriom treści i wykrywa powtórne odczyty plików; ceny w `pricing.json`; uruchomienie: `python tools/agent_usage/analyze_transcripts.py --projects <katalog sesji> --out <katalog>`, wynik to CSV-y, `summary.json` i `summary.md`.
 
+`market_ratios` (`tools/market_ratios/`): odtwarza offline wzór cen Remake w arytmetyce float32 i zapisuje tabelę przeliczników targu `assets_src/wares/market_ratios.json` wraz z raportem bliskich remisów; uruchomienie: `market_ratios <plik.json>` po zbudowaniu celu `market_ratios`.
+
 Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 
 ## Archiwum
