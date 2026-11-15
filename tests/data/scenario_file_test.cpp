@@ -12,6 +12,7 @@ using kr::data::ScenarioOrderKind;
 using kr::data::ScenarioOverlay;
 using kr::data::ScenarioPlan;
 using kr::data::ScenarioSubjectKind;
+using kr::data::ScenarioThought;
 using kr::data::ScenarioTimeKind;
 using kr::data::UnitDirection;
 
@@ -329,7 +330,8 @@ TEST_CASE("scenario file: condition and count vocabulary", "[data][scenario]") {
         unitExpect + R"("condition": 300 }, )" + unitExpect + R"("conditionMin": 1, "conditionMax": 5 }, )" +
             groupExpect + R"("conditionMin": 1, "conditionMax": 5 }, )" +
             R"({ "at": 1, "units": "serf", "owner": 0, "in": [0, 0, 3, 3], "min": 1, "max": 2 }, )" +
-            R"({ "at": 1, "groups": "militia", "min": 1 })"));
+            R"({ "at": 1, "groups": "militia", "min": 1 }, )" + unitExpect + R"("thought": "eat" }, )" +
+            R"({ "at": 1, "units": "serf", "conditionMin": 1, "conditionMax": 359, "thought": "death", "min": 0 })"));
     INFO(result.error.toString());
     REQUIRE(result.ok());
     const auto& s = result.scenario;
@@ -347,6 +349,9 @@ TEST_CASE("scenario file: condition and count vocabulary", "[data][scenario]") {
     CHECK(s.expect[3].count.max == 2);
     CHECK(s.expect[4].subject == ScenarioSubjectKind::Groups);
     CHECK_FALSE(s.expect[4].count.max);
+    CHECK(s.expect[5].unit.thought == ScenarioThought::Eat);
+    CHECK(s.expect[6].count.thought == ScenarioThought::Death);
+    CHECK(s.expect[6].count.conditionMax == 359);
 
     const auto rejects = [&](const std::string& units, const std::string& groups, const std::string& expect,
                              const std::string& expected) {
@@ -365,6 +370,14 @@ TEST_CASE("scenario file: condition and count vocabulary", "[data][scenario]") {
     rejects(serf + " }", "", unitExpect + R"("conditionMin": 9, "conditionMax": 1 })",
             "expect[0].conditionMin: must not exceed conditionMax");
     rejects(serf + " }", group + " }", groupExpect + R"("conditionMin": 9, "conditionMax": 1 })",
+            "expect[0].conditionMin: must not exceed conditionMax");
+    rejects(serf + " }", "", unitExpect + R"("thought": "hungry" })", "expect[0].thought");
+    rejects(serf + " }", "", R"({ "at": 1, "units": "serf", "thought": "sad", "min": 1 })",
+            "expect[0].thought");
+    rejects(serf + " }", group + " }", groupExpect + R"("thought": "eat" })",
+            "expect[0].thought: is not a condition");
+    rejects(serf + " }", "",
+            R"({ "at": 1, "units": "serf", "conditionMin": 9, "conditionMax": 1, "min": 1 })",
             "expect[0].conditionMin: must not exceed conditionMax");
     rejects(serf + " }", "", R"({ "at": 1, "units": "serf", "owner": 0 })", "expect[0]: needs min or max");
     rejects(serf + " }", "", R"({ "at": 1, "units": "serf", "min": 3, "max": 2 })",

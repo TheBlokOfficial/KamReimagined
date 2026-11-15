@@ -926,11 +926,12 @@ namespace kr::data {
             static constexpr std::array<std::string_view, 12> kGroupConditions{
                 "alive",    "aliveMin",   "aliveMax",       "orderDone",    "onSlots",      "inside",
                 "distance", "movedSince", "projectilesMin", "conditionMin", "conditionMax", "foodRequested"};
-            static constexpr std::array<std::string_view, 10> kUnitConditions{
-                "alive",     "onTile",       "inside",       "insideHouse", "fishCount",
-                "condition", "conditionMin", "conditionMax", "eatingIn",    "carrying"};
+            static constexpr std::array<std::string_view, 11> kUnitConditions{
+                "alive",        "onTile",       "inside",   "insideHouse", "fishCount", "condition",
+                "conditionMin", "conditionMax", "eatingIn", "carrying",    "thought"};
             // `owner` and `in` narrow the count, `min` and `max` bound it.
-            static constexpr std::array<std::string_view, 4> kCountConditions{"owner", "in", "min", "max"};
+            static constexpr std::array<std::string_view, 7> kCountConditions{
+                "owner", "in", "min", "max", "conditionMin", "conditionMax", "thought"};
             static constexpr std::array<std::string_view, 13> kHouseConditions{
                 "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin",
                 "outputMax", "inputMin",  "inputMax",      "beastAges",    "schoolQueue",
@@ -940,7 +941,7 @@ namespace kr::data {
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
-            static constexpr std::array<std::string_view, 53> kAllConditions{
+            static constexpr std::array<std::string_view, 54> kAllConditions{
                 "condition",   "conditionMin",  "conditionMax",   "owner",        "in",
                 "min",         "max",           "deposit",        "kind",         "alive",
                 "aliveMin",    "aliveMax",      "orderDone",      "onSlots",      "inside",
@@ -951,7 +952,7 @@ namespace kr::data {
                 "fieldStage",  "fieldAge",      "object",         "houseState",   "progressMin",
                 "progressMax", "healthMin",     "healthMax",      "plan",         "fishCount",
                 "beastAges",   "schoolQueue",   "training",       "recruits",     "eaters",
-                "eatingIn",    "foodRequested", "carrying"};
+                "eatingIn",    "foodRequested", "carrying",       "thought"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -964,6 +965,8 @@ namespace kr::data {
                                                                         "wine"};
             static constexpr std::array<std::string_view, 8> kExhaustionNames{
                 "none", "noTrees", "stone", "coal", "iron", "gold", "fishTooFar", "cannotCatch"};
+            static constexpr std::array<std::string_view, 8> kThoughtNames{"none",  "quest", "home", "build",
+                                                                           "stone", "wood",  "eat",  "death"};
 
             if (!isObject(value, path) || !keys(value, path, {"at",           "by",
                                                               "during",       "group",
@@ -996,7 +999,7 @@ namespace kr::data {
                                                               "schoolQueue",  "training",
                                                               "recruits",     "eaters",
                                                               "eatingIn",     "foodRequested",
-                                                              "carrying"})) {
+                                                              "carrying",     "thought"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -1114,6 +1117,7 @@ namespace kr::data {
                 ScenarioUnitExpect& u = entry.unit;
                 ok = optionalBool(value, "alive", path, u.alive) &&
                      optionalBool(value, "insideHouse", path, u.insideHouse) &&
+                     optionalName(value, "thought", path, kThoughtNames, u.thought) &&
                      optionalString(value, "eatingIn", path, u.eatingIn) &&
                      optionalString(value, "carrying", path, u.carrying) &&
                      optionalInteger(value, "fishCount", path, u.fishCount, std::uint8_t{1},
@@ -1219,7 +1223,16 @@ namespace kr::data {
                 constexpr std::uint32_t kMaxCount = std::numeric_limits<std::uint32_t>::max();
                 ok = optionalInteger(value, "owner", path, c.owner, std::uint8_t{0}, std::uint8_t{255}) &&
                      optionalInteger(value, "min", path, c.min, std::uint32_t{0}, kMaxCount) &&
-                     optionalInteger(value, "max", path, c.max, std::uint32_t{0}, kMaxCount);
+                     optionalInteger(value, "max", path, c.max, std::uint32_t{0}, kMaxCount) &&
+                     optionalInteger(value, "conditionMin", path, c.conditionMin, std::int32_t{0},
+                                     std::numeric_limits<std::int32_t>::max()) &&
+                     optionalInteger(value, "conditionMax", path, c.conditionMax, std::int32_t{0},
+                                     std::numeric_limits<std::int32_t>::max()) &&
+                     optionalName(value, "thought", path, kThoughtNames, c.thought);
+                if (ok && c.conditionMin && c.conditionMax && *c.conditionMin > *c.conditionMax) {
+                    return fail(value.find("conditionMin"), memberPath(path, "conditionMin"),
+                                "must not exceed conditionMax");
+                }
                 if (ok) {
                     if (const JsonValue in = value.find("in"); in.valid()) {
                         ok = rect(in, memberPath(path, "in"), c.in.emplace());

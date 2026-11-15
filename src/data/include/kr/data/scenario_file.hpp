@@ -210,8 +210,12 @@ namespace kr::data {
         std::optional<bool> foodRequested;
     };
 
+    // The thought a unit shows (sim::shownThought), in sim::UnitThought order; `game` maps it by cast.
+    enum class ScenarioThought : std::uint8_t { None, Quest, Home, Build, Stone, Wood, Eat, Death };
+
     struct ScenarioUnitExpect {
-        std::optional<bool> alive; // false: dead or removed
+        std::optional<bool> alive;              // false: dead or removed
+        std::optional<ScenarioThought> thought; // the shown thought, a dead unit has none to show
         // The unit's condition: `condition` is exact (not together with the bounds), min <= max.
         std::optional<std::int32_t> condition;
         std::optional<std::int32_t> conditionMin;
@@ -316,11 +320,15 @@ namespace kr::data {
     // Counts of the living units (subject `units`) or groups (subject `groups`) of one unit type, by owner
     // and area when given. A group is of the type of its first living member, lies in `in` when that member's
     // tile does, and is counted while it has a living member. At least one of min and max; min <= max.
+    // conditionMin/conditionMax and thought narrow the count further (for a group: its first living member).
     struct ScenarioCountExpect {
         std::string type;        // key of units.json
         std::uint8_t typeId = 0; // filled at load from `type`
         std::optional<std::uint8_t> owner;
         std::optional<ScenarioRect> in;
+        std::optional<std::int32_t> conditionMin;
+        std::optional<std::int32_t> conditionMax;
+        std::optional<ScenarioThought> thought;
         std::optional<std::uint32_t> min;
         std::optional<std::uint32_t> max;
     };
