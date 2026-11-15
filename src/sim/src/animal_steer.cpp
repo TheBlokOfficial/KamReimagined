@@ -152,6 +152,10 @@ namespace kr::sim {
         if (!unit.insideHouse) {
             m_occupancy.clear(unit.next);
         }
+        // A unit leaving without a death (eviction, an equipped recruit); kill() counted the dead out.
+        if (unit.owner < kMaxPlayers && !isDeadOrDying(unit)) {
+            --m_handStats[unit.owner].units[static_cast<std::size_t>(unit.type)].quantity;
+        }
         m_units.kill(id);
     }
 

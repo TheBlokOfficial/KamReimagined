@@ -178,6 +178,15 @@ TEST_CASE("SchoolEnqueue takes only its school's trainable types (S1, S2)", "[si
     CHECK(house.schoolQueue == std::array<std::uint8_t, kr::sim::kSchoolQueueSlots>{
                                    kr::sim::kNoTrainee, kCitizen, kCitizen, kCitizen, kCitizen, kCitizen});
     CHECK(house.trainingStart == 0);
+
+    // ST3: every queued trainee counts as training until it leaves the queue.
+    const auto training = [&] { return world.handStats(0).units[kCitizen].training; };
+    CHECK(training() == 5);
+    world.enqueue(0, kr::sim::SchoolRemove{.house = school, .slot = 2, .andFollowing = false});
+    world.tick();
+    CHECK(training() == 4);
+    world.destroyHouse(school, kr::sim::kNoHand);
+    CHECK(training() == 0);
 }
 
 TEST_CASE("A school saved mid-training continues as the uninterrupted run (S4, S6, S8)",
@@ -193,6 +202,7 @@ TEST_CASE("A school saved mid-training continues as the uninterrupted run (S4, S
     CHECK(start == original.tickCount());
     // S4: the reserved gold stays in the input slot.
     CHECK(house.wareIn[0] == 1);
+    CHECK(original.handStats(0).units[kCitizen] == kr::sim::UnitStats{.quantity = 0, .training = 1});
     run(original, 80);
 
     const auto bytes = kr::sim::saveWorld(original);
@@ -202,6 +212,8 @@ TEST_CASE("A school saved mid-training continues as the uninterrupted run (S4, S
     const EntityId<Unit> first = graduate(original, id, start);
     const EntityId<Unit> second = graduate(loaded, id, start);
     CHECK(first == second);
+    // ST3: the graduate moves from training to quantity.
+    CHECK(loaded.handStats(0).units[kCitizen] == kr::sim::UnitStats{.quantity = 1, .training = 0});
     CHECK(loaded.tickCount() == original.tickCount());
     CHECK(stateHash(loaded) == stateHash(original));
 }

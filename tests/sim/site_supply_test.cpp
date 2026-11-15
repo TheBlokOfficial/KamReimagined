@@ -246,9 +246,29 @@ namespace {
         world.housePlans().forEachAlive([&](EntityId<kr::sim::HousePlan>, const kr::sim::HousePlan& plan) {
             ++counted[(plan.hand * types) + plan.type].wip;
         });
+        // ST3: owned units that are not dead or dying, and trainees in the queues of living houses.
+        const std::size_t unitTypes = world.unitDefinitions().types.types.size();
+        std::vector<kr::sim::UnitStats> units(kr::sim::kMaxPlayers * unitTypes);
+        world.units().forEachAlive([&](EntityId<kr::sim::Unit>, const kr::sim::Unit& unit) {
+            if (unit.owner < kr::sim::kMaxPlayers && !kr::sim::isDeadOrDying(unit)) {
+                ++units[(unit.owner * unitTypes) + static_cast<std::size_t>(unit.type)].quantity;
+            }
+        });
+        world.houses().forEachAlive([&](EntityId<House>, const House& house) {
+            for (const std::uint8_t trainee : house.schoolQueue) {
+                if (trainee != kr::sim::kNoTrainee) {
+                    ++units[(house.owner * unitTypes) + trainee].training;
+                }
+            }
+        });
         for (std::uint8_t hand = 0; hand < kr::sim::kMaxPlayers; ++hand) {
             for (std::size_t type = 0; type < types; ++type) {
                 if (world.handStats(hand).houses[type] != counted[(hand * types) + type]) {
+                    return false;
+                }
+            }
+            for (std::size_t type = 0; type < unitTypes; ++type) {
+                if (world.handStats(hand).units[type] != units[(hand * unitTypes) + type]) {
                     return false;
                 }
             }
@@ -670,6 +690,14 @@ TEST_CASE("Hand statistics equal a recount of houses and plans through plans, si
     REQUIRE_FALSE(sawmill.empty());
     REQUIRE(world.houses().get(sawmill)->buildState != BuildState::Done);
     CHECK(stats(kSawmill) == HouseStats{.quantity = 0, .wip = 1, .open = 0});
+
+    // ST3: a death leaves the count at the death tick, while the corpse still lies there.
+    const auto builderType = static_cast<std::size_t>(world.units().get(supply.builder)->type);
+    const std::uint16_t builders = world.handStats(0).units[builderType].quantity;
+    REQUIRE(builders > 0);
+    world.kill(supply.builder, kr::sim::kNoHand);
+    CHECK(world.handStats(0).units[builderType].quantity == builders - 1);
+    CHECK(statsMatchRecount(world));
 
     world.destroyHouse(sawmill, kr::sim::kNoHand);
     CHECK(stats(kSawmill) == HouseStats{});

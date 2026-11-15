@@ -47,6 +47,8 @@ namespace kr::sim {
                 --left;
             }
         }
+        std::uint16_t& training = m_handStats[house->owner].units[command.unitType].training;
+        training = static_cast<std::uint16_t>(training + command.count - left);
         const bool idle = house->schoolQueue[0] == kNoTrainee;
         startTraining(*house);
         // Remake's add-then-move: the added unit moves from where the start check left it. One that is
@@ -75,6 +77,8 @@ namespace kr::sim {
         // S3: the waiting slots above the removed ones shift down. Slot 0 cancels the training at any time;
         // the gold it held stays in input slot 0 for the next start.
         auto& queue = house->schoolQueue;
+        // The removed slots may hold different types, so the whole queue is counted out and back in.
+        countTraining(*house, -1);
         std::size_t first = command.slot;
         std::size_t removed = 1;
         if (first == 0) {
@@ -88,6 +92,7 @@ namespace kr::sim {
         }
         std::shift_left(queue.begin() + first, queue.end(), static_cast<std::ptrdiff_t>(removed));
         std::fill(queue.end() - removed, queue.end(), kNoTrainee);
+        countTraining(*house, 1);
         startTraining(*house);
     }
 
@@ -127,6 +132,18 @@ namespace kr::sim {
         house.trainingStart = m_tick;
     }
 
+    void World::countTraining(const House& house, std::int32_t sign) {
+        if (house.owner >= kMaxPlayers) {
+            return;
+        }
+        std::vector<UnitStats>& units = m_handStats[house.owner].units;
+        for (const std::uint8_t trainee : house.schoolQueue) {
+            if (trainee != kNoTrainee && trainee < units.size()) {
+                units[trainee].training = static_cast<std::uint16_t>(units[trainee].training + sign);
+            }
+        }
+    }
+
     void World::updateSchools() {
         m_houses.forEachAlive([this](EntityId<House> id, House& house) {
             const data::HouseTypeDefinition& type = m_houseTypes.types[house.type];
@@ -151,6 +168,8 @@ namespace kr::sim {
             graduate.condition =
                 std::max(startCondition(unit) - static_cast<std::int32_t>(duration / period), 0);
             graduate.conditionPhase = static_cast<std::uint8_t>(house.trainingStart % period);
+            // createUnit counted the graduate's quantity.
+            --m_handStats[house.owner].units[house.schoolQueue[0]].training;
             house.schoolQueue[0] = kNoTrainee;
             house.trainingStart = 0;
             --house.wareIn[0];

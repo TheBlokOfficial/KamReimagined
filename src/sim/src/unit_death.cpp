@@ -33,6 +33,10 @@ namespace kr::sim {
         // Before the group's GroupDied, and on the tile the corpse will hold.
         m_events.emplace_back(UnitDied{
             .unit = id, .type = unit->type, .owner = unit->owner, .killerHand = hand, .tile = unit->next});
+        // The count drops at the death tick, not when the corpse goes (ST3); vanish() skips the dead.
+        if (unit->owner < kMaxPlayers) {
+            --m_handStats[unit->owner].units[static_cast<std::size_t>(unit->type)].quantity;
+        }
         if (!unit->group.empty()) {
             leaveGroup(id, *unit);
         }
