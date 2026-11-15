@@ -324,6 +324,23 @@ TEST_CASE("houses.json school, barracks and inn data loads and its unit keys res
     CHECK_FALSE(kr::data::checkHouseReferences(broken, wares.table, units.table).empty());
 }
 
+TEST_CASE("parseHouseTypes reads the inn's eater facing and rejects a wrong length", "[data][houses]") {
+    const auto inn = [](const std::string& facing) {
+        return houseJson(
+            R"({"id": 0, "key": "a", "scriptId": 0, "maxBuilders": 1, "plan": ["0000", "0111", "1111", "1211"],)"
+            R"( "inputs": ["bread", "wine"], "eaterSlots": 6, "mealTicks": 116, "mealsPerVisit": 2,)"
+            R"( "eaterFacing": )" +
+            facing + "}");
+    };
+    const auto good = parseHouseTypes(inn(R"(["E", "N"])"));
+    REQUIRE(good.ok());
+    REQUIRE(good.table.types[0].inn.has_value());
+    CHECK(good.table.types[0].inn->eaterFacing ==
+          std::vector{kr::data::UnitDirection::E, kr::data::UnitDirection::N});
+    CHECK_FALSE(parseHouseTypes(inn(R"(["E"])")).ok());
+    CHECK_FALSE(parseHouseTypes(inn(R"(["E", "up"])")).ok());
+}
+
 TEST_CASE("parseHouseTypes reads maxBuilders and releasedBy", "[data][houses]") {
     const auto two = [](const std::string& firstExtra, const std::string& secondExtra) {
         const std::string plan = R"("plan": ["0000", "0000", "0000", "0002"])";

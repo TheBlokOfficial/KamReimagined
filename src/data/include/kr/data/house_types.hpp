@@ -2,6 +2,7 @@
 
 #include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
+#include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/data/ware_types.hpp>
 
@@ -48,7 +49,8 @@ namespace kr::data {
     // `trains` (optional, not empty) lists the citizen unit keys a school trains in UI order and goes with
     // `trainPhases`, the ticks of each training phase (1..65535 each); `equips` (optional, not empty) lists
     // the warrior unit keys a barracks equips in UI order. `eaterSlots` (1..6), `mealTicks` (1..65535) and
-    // `mealsPerVisit` (1..255) come together and make a house an inn.
+    // `mealsPerVisit` (1..255) come together with `eaterFacing`, one compass name ("N".."NW") per input in
+    // `inputs` order, and make a house an inn.
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -87,6 +89,9 @@ namespace kr::data {
         std::uint8_t eaterSlots = 0;    // units eating at once
         std::uint16_t mealTicks = 0;    // ticks of one meal
         std::uint8_t mealsPerVisit = 0; // meals a unit eats before it leaves
+        // Base facing of an eater per input, parallel to `inputs`; the second row of slots faces the next
+        // direction clockwise (economy-g4-people.md I11).
+        std::vector<UnitDirection> eaterFacing{};
     };
 
     struct HouseTypeDefinition {

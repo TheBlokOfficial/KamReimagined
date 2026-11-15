@@ -276,18 +276,52 @@ namespace kr::data {
             return true;
         }
 
-        bool readInn(const JsonValue& entry, std::optional<HouseInnRules>& inn, JsonError& error) {
-            const std::array<std::string_view, 3> members{"eaterSlots", "mealTicks", "mealsPerVisit"};
+        // One compass name per input, in `inputs` order.
+        bool readEaterFacing(const JsonValue& entry, std::size_t inputCount,
+                             std::vector<UnitDirection>& facing, JsonError& error) {
+            constexpr std::array<std::string_view, 8> names{"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+            const JsonValue value = entry.find("eaterFacing");
+            std::vector<JsonValue> elements;
+            if (!readArray(value, "'eaterFacing'", elements, error)) {
+                return false;
+            }
+            if (elements.size() != inputCount) {
+                error = value.error("'eaterFacing' must name one direction per input");
+                return false;
+            }
+            for (const JsonValue& element : elements) {
+                std::string_view name;
+                if (!readString(element, "a direction", name, error)) {
+                    return false;
+                }
+                const auto found = std::ranges::find(names, name);
+                if (found == names.end()) {
+                    error = element.error("unknown direction '" + std::string(name) + "'");
+                    return false;
+                }
+                facing.push_back(static_cast<UnitDirection>(found - names.begin()));
+            }
+            return true;
+        }
+
+        bool readInn(const JsonValue& entry, const std::vector<std::string>& inputs,
+                     std::optional<HouseInnRules>& inn, JsonError& error) {
+            const std::array<std::string_view, 4> members{"eaterSlots", "mealTicks", "mealsPerVisit",
+                                                          "eaterFacing"};
             const auto given = std::ranges::count_if(
                 members, [&](std::string_view member) { return entry.find(member).valid(); });
             if (given == 0) {
                 return true; // optional, default none
             }
-            if (given != 3) {
-                error = entry.error("'eaterSlots', 'mealTicks' and 'mealsPerVisit' must be given together");
+            if (given != 4) {
+                error = entry.error(
+                    "'eaterSlots', 'mealTicks', 'mealsPerVisit' and 'eaterFacing' must be given together");
                 return false;
             }
             HouseInnRules rules;
+            if (!readEaterFacing(entry, inputs.size(), rules.eaterFacing, error)) {
+                return false;
+            }
             if (!readIntegerMember(entry, "eaterSlots", rules.eaterSlots, error, std::uint8_t{1},
                                    kMaxInnEaterSlots) ||
                 !readIntegerMember(entry, "mealTicks", rules.mealTicks, error, std::uint16_t{1}) ||
@@ -307,7 +341,8 @@ namespace kr::data {
                             "mine",        "hiddenActions", "woodCost",       "stoneCost",  "inputs",
                             "outputs",     "orders",        "outputSumLimit", "worker",     "workerPost",
                             "accepts",     "overrides",     "maxBuilders",    "releasedBy", "trains",
-                            "trainPhases", "equips",        "eaterSlots",     "mealTicks",  "mealsPerVisit"},
+                            "trainPhases", "equips",        "eaterSlots",     "mealTicks",  "mealsPerVisit",
+                            "eaterFacing"},
                            error) ||
                 !readIntegerMember(entry, "maxBuilders", type.maxBuilders, error, std::uint8_t{1}) ||
                 !readReleasedBy(entry, releasedKey, error) ||
@@ -325,7 +360,7 @@ namespace kr::data {
                 !readWorker(entry, type.worker, error) || !readWorkerPost(entry, type.workerPost, error) ||
                 !readAccepts(entry, type.accepts, error) || !readOverrides(entry, type.overrides, error) ||
                 !readTraining(entry, type, error) || !readKeyList(entry, "equips", type.equips, error) ||
-                !readInn(entry, type.inn, error)) {
+                !readInn(entry, type.inputs, type.inn, error)) {
                 return false;
             }
             if (type.scriptId == kHouseScriptIdUnused) {
