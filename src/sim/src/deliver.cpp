@@ -34,6 +34,18 @@ namespace kr::sim {
     void World::updateDeliver(EntityId<Unit> id, Unit& unit) {
         auto* task = std::get_if<DeliverTask>(&unit.task);
         if (task == nullptr) {
+            // ADR-0020 §10: the stay after a food hand-over at T ends at T + 5; hungry, the serf goes to eat,
+            // else it is free from this tick.
+            if (unit.deliveryHold > 0 && std::holds_alternative<NoTask>(unit.task)) {
+                if (--unit.deliveryHold > 0) {
+                    return;
+                }
+                unit.action = StayAction{};
+                m_logisticsDirty = true;
+                if (sendToEat(id, unit)) {
+                    return;
+                }
+            }
             if (!isFreeCarrier(unit) || !isIdle(unit)) {
                 return;
             }
@@ -120,6 +132,20 @@ namespace kr::sim {
                     static_cast<void>(leaveHouse(id));
                     return;
                 }
+                // ADR-0020 F4, F6, tick T: food goes over the tick the walk ends within 1.5 of the warrior,
+                // fed meanwhile or not, and fills him up; the serf then stays locked 5 ticks.
+                if (Unit& warrior = *m_units.get(delivery.targetUnit);
+                    isFoodWare(m_wares, delivery.ware) &&
+                    m_unitDefinitions.types.types[static_cast<std::size_t>(warrior.type)].kind ==
+                        data::UnitKind::Warrior &&
+                    diagLength100(unit.tile, builder) <= kBuilderMoved100) {
+                    warrior.condition = m_unitDefinitions.types.rules.maxCondition;
+                    warrior.foodRequested = false; // first, so closing the record does not list him again
+                    static_cast<void>(closeDelivery(recordId));
+                    unit.deliveryHold = kDeliveryStayTicks;
+                    unit.action = StayAction{.locked = true};
+                    return;
+                }
                 if (diagLength100(unit.tile, builder) <= kBesideBuilder100) {
                     *task = DeliverTask{.delivery = recordId,
                                         .phase = DeliverPhase::InTarget,
@@ -204,12 +230,7 @@ namespace kr::sim {
                 }
                 // F9: taken from the dig2 swing on and consumed with the record, with no refund; retried
                 // every five ticks before it.
-                if (Unit& target = *m_units.get(delivery.targetUnit); target.foodRequested) {
-                    // ADR-0020 F4: any food fills the warrior up.
-                    target.condition = m_unitDefinitions.types.rules.maxCondition;
-                    target.foodRequested = false;
-                    static_cast<void>(closeDelivery(recordId));
-                } else if (handOverBuildWare(delivery.targetUnit, delivery.ware)) {
+                if (handOverBuildWare(delivery.targetUnit, delivery.ware)) {
                     static_cast<void>(closeDelivery(recordId));
                 } else {
                     task->ticksLeft = kDeliveryStayTicks;

@@ -2,6 +2,7 @@
 
 #include "ware_slot.hpp"
 
+#include <kr/core/random.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -17,8 +18,9 @@
 // tiles, so they are scaled by 100 too.
 namespace kr::sim::detail {
 
-    // L7: a construction site's demand is High4, every other one Norm (G2 L1). Lower is more important.
-    enum class DemandImportance : std::uint8_t { High4 = 0, Norm = 1 };
+    // L7: a construction site's demand is High4, every other one Norm (G2 L1); a warrior's food is High2,
+    // above both (ADR-0020 F3, KaM Remake diHigh2). Lower is more important.
+    enum class DemandImportance : std::uint8_t { High2 = 0, High4 = 1, Norm = 2 };
     [[nodiscard]] inline DemandImportance demandImportance(const House& target) noexcept {
         return target.buildState != BuildState::Done ? DemandImportance::High4 : DemandImportance::Norm;
     }
@@ -31,6 +33,12 @@ namespace kr::sim::detail {
     inline constexpr std::int32_t kTile = 100;
     inline constexpr std::int32_t kBarracksFullExtra = 1000000; // +10000 from a store into a full barracks
     inline constexpr std::uint16_t kBarracksFull = 50; // pieces of the ware a barracks may hold first
+
+    // ADR-0020 F3 (WF §2): the extra of a food bid in tiles, Rnd(5 + 100 div count) for `count` pieces of the
+    // ware at the offer, Rnd(155) for none, so a plentiful ware wins more often. One draw per key.
+    [[nodiscard]] inline std::int32_t foodPreference(const core::RngKey& key, std::int32_t count) noexcept {
+        return core::RandomStream(key).below(count > 0 ? 5 + 100 / count : 155);
+    }
 
     // L12 without its noise, for a pair out of a house (`storeSource` when it is a store) into `target`: a
     // store at either end +1000 and each piece already in a house target +20. A barracks target is a warfare

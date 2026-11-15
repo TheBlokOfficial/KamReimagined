@@ -1000,7 +1000,7 @@ namespace kr::sim {
     bool World::isFreeCarrier(const Unit& unit) const noexcept {
         return m_serfType.has_value() && unit.type == *m_serfType &&
                std::holds_alternative<NoTask>(unit.task) && !isDeadOrDying(unit) &&
-               unit.owner != kNatureOwner && unit.group.empty();
+               unit.owner != kNatureOwner && unit.group.empty() && unit.deliveryHold == 0;
     }
 
     bool World::assignBuilder(EntityId<Unit> unit, EntityId<HousePlan> planId) {

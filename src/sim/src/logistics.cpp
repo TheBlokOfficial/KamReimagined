@@ -212,17 +212,34 @@ namespace kr::sim {
                         takenCounts.push_back(static_cast<std::uint16_t>(taken));
                     }
                 }
-                // ADR-0020 F3, §10: one pair per offer and warrior, walked to like a builder, for the first
-                // food ware with pieces left, else the first offered (the FoodPreference cost is slice 27).
+                // ADR-0020 F3, §10: one pair per offer and warrior, walked to like a builder, High2. Of the
+                // offered food the ware with pieces left and the lowest preference goes; drawn per offer,
+                // ware and warrior with the tick as nonce, so every recomputation in a tick costs the same.
                 for (const BuilderDemand& warrior : warriors) {
+                    if (!besideIn(warrior.tile, walkArea(from))) {
+                        continue;
+                    }
                     std::optional<std::uint8_t> food;
+                    std::int32_t preference = 0;
                     for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
-                        if (isFoodWare(m_wares, ware) && offeredWares(sourceId, ware) > 0 &&
-                            (!food || (left[*food] == 0 && left[ware] > 0))) {
+                        const std::uint16_t count = offeredWares(sourceId, ware);
+                        if (!isFoodWare(m_wares, ware) || count == 0) {
+                            continue;
+                        }
+                        const core::RngKey key{
+                            .seed = m_seed,
+                            .domain = static_cast<std::uint16_t>(RngDomain::FoodPreference),
+                            .salt = static_cast<std::uint16_t>(sourceId.slot * kWareCount + ware),
+                            .subject = warrior.id.slot,
+                            .nonce = m_tick};
+                        const std::int32_t draw = detail::foodPreference(key, count);
+                        if (!food ||
+                            std::tuple(left[ware] == 0, draw) < std::tuple(left[*food] == 0, preference)) {
                             food = ware;
+                            preference = draw;
                         }
                     }
-                    if (!food || !besideIn(warrior.tile, walkArea(from))) {
+                    if (!food) {
                         continue;
                     }
                     const Pair pair{.source = sourceId,
@@ -231,7 +248,7 @@ namespace kr::sim {
                                     .from = from,
                                     .to = warrior.tile,
                                     .area = walkArea(from),
-                                    .importance = detail::DemandImportance::High4};
+                                    .importance = detail::DemandImportance::High2};
                     if (!reaches(pair)) {
                         continue;
                     }
@@ -244,15 +261,8 @@ namespace kr::sim {
                     const std::int32_t taken = std::min(left[*food], std::max(untaken, 0));
                     left[*food] -= taken;
                     possible += taken;
-                    // A warrior's slot is never a builder's, so the builders' salt keeps the keys apart.
-                    const core::RngKey key{.seed = m_seed,
-                                           .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
-                                           .salt = static_cast<std::uint16_t>(LogisticsSalt::PassBuilder),
-                                           .subject = (sourceId.slot << 16) | warrior.id.slot,
-                                           .nonce = m_tick};
                     pairs.push_back(pair);
-                    pairs.back().extra =
-                        core::RandomStream(key).below(kNoiseRange) * kTile + (storeSource ? kStoreExtra : 0);
+                    pairs.back().extra = preference * kTile + (storeSource ? kStoreExtra : 0);
                     takenCounts.push_back(static_cast<std::uint16_t>(taken));
                 }
             });

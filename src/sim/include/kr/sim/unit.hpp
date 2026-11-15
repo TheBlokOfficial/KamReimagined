@@ -843,6 +843,9 @@ namespace kr::sim {
         // ADR-0020 F2: the Feed order asked food for this warrior and none was handed over yet; World keeps
         // it consistent with World::foodDemands(). Travels with the warrior on a split or merge (F7).
         bool foodRequested = false;
+        // ADR-0020 §10: ticks a serf still stays after handing food to a warrior, its record closed; not a
+        // free carrier meanwhile (World::isFreeCarrier). Then it goes to eat if hungry, else it is free.
+        std::uint8_t deliveryHold = 0;
 
         friend bool operator==(const Unit&, const Unit&) = default;
 
@@ -900,6 +903,11 @@ namespace kr::sim {
             EntityId<House>::visit(ar, self.equippedIn);
             ar.check(self.joinsGroupOnExit || self.equippedIn.empty());
             ar.value(self.foodRequested);
+            ar.value(self.deliveryHold);
+            ar.check(self.deliveryHold <= kDeliveryStayTicks);
+            ar.check(self.deliveryHold == 0 || std::holds_alternative<NoTask>(self.task) ||
+                     std::holds_alternative<DieTask>(self.task) ||
+                     std::holds_alternative<VanishTask>(self.task));
         }
     };
 
