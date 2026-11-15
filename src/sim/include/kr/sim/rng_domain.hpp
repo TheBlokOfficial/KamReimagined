@@ -27,6 +27,9 @@ namespace kr::sim {
         // economy-g4-people.md I5: the first inn slot a visitor tries; subject = unit slot, salt = 0, nonce =
         // tick.
         InnSlot = 11,
+        // ADR-0020 F3: a food bid's preference; salt = offer house slot * kWareCount + ware (wraps), subject
+        // = warrior slot, nonce = tick.
+        FoodPreference = 12,
     };
 
     // RngKey::salt values within RngDomain::Work (economy-g1-production.md C7); append-only like the domains.
