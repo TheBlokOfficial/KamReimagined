@@ -141,3 +141,7 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
   first text input field, whichever comes first.
 - UI layouts in data files instead of `constexpr` pixel boxes. Gain is moderate, since KaM layouts are fixed-pixel.
   Decide when the phase 5 menus are designed.
+- Food for warriors at pickup: Remake lets a serf heading for a house switch to an open warrior food demand when it
+  picks the ware up (`KM_HandLogistics.pas:1656-1690`). We retarget a food ware to another warrior only when its
+  warrior target is gone (G4 slice 27b). Drawing the `FoodPreference` key in `findBetterTarget` in the same tick as the
+  pairing pass may trip the debug duplicate-key guard, so it needs a small design first.

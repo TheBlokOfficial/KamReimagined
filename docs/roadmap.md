@@ -11,7 +11,7 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)), G2 ([ADR-0018](decisions/00
 rzeźnia, garbarnia, huty, warsztaty broni i zbroi na zamówienia z panelu, kamieniołom, trzy kopalnie, rolnik
 z rosnącymi polami, winiarz, rybak oraz chlewnia i stajnia z hodowlą zwierząt. Dom, któremu skończył się surowiec,
 pokazuje napis wyczerpania w panelu. Podsumowanie ostatniej sesji jest w
-[notatce sesji 99](sessions/2026-11-15-economy-g4-impl-8.md).
+[notatce sesji 100](sessions/2026-11-15-economy-g4-impl-9.md).
 
 G4, czyli ludzie, jest zaprojektowany ([ADR-0020](decisions/0020-economy-g4.md), [notatka projektowa](design/economy-g4-people.md)):
 szkoła, głód i śmierć głodowa, karczma, myśli z bąbelkami, karmienie wojska. Zakres obejmuje też koszary i rekrutów
@@ -28,13 +28,27 @@ koszarami stawia flagę z przerywaną linią od wejścia, a nowy wojownik, któr
 Pasek postępu szkoły liczy teraz całe szkolenie od zakolejkowania i rusza od razu (odstępstwo #40). Karczma działa
 (plasterki 20–23): głodni obywatele, rekruci, tragarze i budowniczowie idą do najbliższej karczmy z jedzeniem i wolnym
 miejscem, jedzą do dwóch posiłków po 116 ticków i wracają do pracy, a tragarz, który przyniósł jedzenie do karczmy,
-zostaje i je od razu. Jedzący są rysowani przy karczmie. Następny jest plasterek 24, rozkaz karmienia wojska.
+zostaje i je od razu. Jedzący są rysowani przy karczmie. Karmienie wojska działa (plasterki 24–27): przycisk Feed
+w panelu oddziału zamawia jedzenie dla wojowników z kondycją poniżej 1485, tragarz niesie chleb, kiełbasę, wino albo
+rybę (częściej to, czego jest dużo) z wyższym priorytetem niż budowa, idzie za wojownikiem, przy dojściu kondycja
+skacze do 2700, a tragarz stoi jeszcze 5 ticków i idzie jeść, jeśli jest głodny. Gdy wojownik zginie po drodze, jedzenie
+trafia do innego oddziału, który go potrzebuje. Kondycja spada (plasterek 28): −1 co 10 ticków, bez spadku podczas
+posiłku w karczmie, zwierzęta nie głodują, przy zerze jednostka umiera. Kondycja startowa jednostek z misji pochodzi
+z tej samej funkcji co szkolna, a cały oddział z misji dostaje jedną wspólną. Na placu budowy przy remisie kosztu
+pierwsze przychodzą deski. Zostały plasterki 29 (pętla wychodzenia głodnych z domu i wyjście umierającego z domu) i 30
+(scenariusze ze zmierzonymi tickami).
+
+**Deski na placu budowy:** do ustalenia z właścicielem, czy w Remake najpierw przychodzą wszystkie deski, a dopiero
+potem kamień, czy tylko pierwsza deska. Teraz wygrywa tylko remis, a dalej towary idą mniej więcej na zmianę, bo każda
+sztuka już na placu podnosi koszt kolejnej tego samego towaru.
 
 **Karczma na TSK20:** to nie błąd odblokowania. Misja blokuje karczmę (`BLOCK_HOUSE 27`), a odblokowuje ją dopiero
 skrypt Pascala misji (`TSK20.script`, „szkoła odblokowuje karczmę”), którego nasza gra jeszcze nie wykonuje. Skrypty
 są w fazie 4; do decyzji właściciela, czy wcześniej dodać ich namiastkę (tabelę odblokowań misji w danych).
 
-**Do sprawdzenia w grze:** karczma (głodni idą jeść, jedzący widoczni przy karczmie i nie zasłonięci przez budynek,
+**Do sprawdzenia w grze:** karmienie wojska (Feed na głodnym oddziale, tragarz z jedzeniem idzie za maszerującym
+oddziałem, pasek kondycji się wypełnia), głód (jednostki tracą kondycję, bąbelki Eat i Death, śmierć głodowa po
+długiej grze), deski przed kamieniem na nowym placu budowy. Dalej karczma (głodni idą jeść, jedzący widoczni przy karczmie i nie zasłonięci przez budynek,
 tragarz z jedzeniem zostaje w środku), odstęp pod nagłówkiem „W zapasie:” na stronie szkoły (teraz 19 px jak
 w Remake). Dalej punkt zbiórki (prawy klik z zaznaczonymi koszarami, flaga i linia, nowy wojownik idzie do
 flagi), poprawione bąbelki myśli (już nie skaczą i wiszą niżej) i brak białej ramki przy przytrzymaniu slotów szkoły,
@@ -70,12 +84,12 @@ worktree'ów agentów do sprzątnięcia, jeśli chcesz.
 | 21 | Karczma: tragarze i budowniczowie | sim | 150 | ✓ |
 | 22 | Jedzący rysowani w karczmie | render | 150 | ✓ |
 | 23 | Słownictwo scenariuszy karczmy | game | 60 | ✓ |
-| 24 | Rozkaz karmienia z minimalną dostawą | sim | 220 | ▶ |
-| 25 | Przycisk Feed aktywny dla własnego oddziału | game | 40 | · |
-| 26 | Słownictwo scenariuszy karmienia | game | 60 | · |
-| 27 | Dostawa jedzenia w pełni: priorytet, losowy wybór, śledzenie, anulowanie | sim | 250 | · |
-| 28 | Spadek kondycji i śmierć głodowa, bąbelki Eat i Death | sim, game | 220 | · |
-| 29 | Pętla wychodzenia głodnych z domu | sim | 150 | · |
+| 24 | Rozkaz karmienia z minimalną dostawą | sim | 220 | ✓ |
+| 25 | Przycisk Feed aktywny dla własnego oddziału | game | 40 | ✓ |
+| 26 | Słownictwo scenariuszy karmienia | game | 60 | ✓ |
+| 27 | Dostawa jedzenia w pełni: priorytet, losowy wybór, śledzenie, przekierowanie | sim | 250 | ✓ |
+| 28 | Spadek kondycji i śmierć głodowa, wspólna kondycja startowa | sim, game | 220 | ✓ |
+| 29 | Pętla wychodzenia głodnych z domu, wyjście umierającego z domu | sim | 200 | ▶ |
 | 30 | Scenariusze ze zmierzonymi tickami | game | 0 | · |
 
 Do sprawdzenia w grze z G3: zamówienia w domach broni i zbroi (przyciski −/+, blok „Cost:”), kamieniarz i teren po
