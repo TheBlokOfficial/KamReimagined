@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
+#include <limits>
 #include <optional>
 
 namespace kr::game {
@@ -496,9 +497,20 @@ namespace kr::game {
                     return;
                 }
                 const sim::HouseAnimation animation = sim::houseAnimation(world, house);
-                out.houses.push_back({house.type, house.owner, house.x, house.y, animation.state,
-                                      animation.work, animation.step, house.wareIn, house.wareOut,
-                                      house.beastAge});
+                render::HouseDrawItem item{house.type,      house.owner,    house.x,        house.y,
+                                           animation.state, animation.work, animation.step, house.wareIn,
+                                           house.wareOut,   house.beastAge};
+                // The marketplace shows the one ware with the most In + Out (lowest id on a tie).
+                for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
+                    const auto total = static_cast<std::uint16_t>(
+                        std::min<std::uint32_t>(std::uint32_t{house.stock[ware]} + house.marketOut[ware],
+                                                std::numeric_limits<std::uint16_t>::max()));
+                    if (total > item.marketCount) {
+                        item.marketWare = static_cast<std::uint8_t>(ware);
+                        item.marketCount = total;
+                    }
+                }
+                out.houses.push_back(item);
             });
             closeRun(out, WorldDrawBatch::Kind::Houses, begin);
         };

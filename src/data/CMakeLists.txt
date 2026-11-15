@@ -14,6 +14,7 @@ kr_add_module(data
         src/map_elements.cpp
         src/map_file.cpp
         src/map_object_rules.cpp
+        src/market_look.cpp
         src/market_ratios.cpp
         src/mission_script.cpp
         src/movement_rules.cpp
