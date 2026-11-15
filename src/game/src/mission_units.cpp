@@ -1,8 +1,7 @@
 #include "mission_units.hpp"
 
-#include <kr/core/random.hpp>
 #include <kr/sim/placement.hpp>
-#include <kr/sim/rng_domain.hpp>
+#include <kr/sim/unit.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -12,28 +11,16 @@ namespace kr::game::detail {
     namespace {
 
         constexpr std::uint8_t kCustomKind = 0;
-        // KaM Remake's start condition Round(2700 * (0.6 + KaMRandomS2(0.1))) with KaMRandomS2(0.1) =
-        // n / 10000 - 0.1, n in 0..2000, is 1350 + 0.27 n: 1350..1890 (unit-placement.md §5).
-        constexpr std::int32_t kConditionBase = 1350;
-        constexpr std::int32_t kConditionDraws = 2001;
-        // The mission start is the same in every match, so its streams use one fixed seed (ADR-0002 point 5,
-        // MapInit); only the command number tells them apart.
-        constexpr std::uint64_t kMapInitSeed = 0;
+        // The mission start is the same in every match, so its start conditions use one fixed seed (ADR-0002
+        // point 5); the command number is the subject, as no unit slot exists yet (economy-g4-people.md C2).
+        constexpr std::uint64_t kMissionSeed = 0;
         constexpr std::int32_t kMaxFishCount = 255;
         constexpr std::int32_t kMaxUnitsPerRow = 255; // sim::Group stores it in a byte
 
-        core::RandomStream conditionStream(std::uint32_t commandNumber) noexcept {
-            return core::RandomStream(
-                core::RngKey{.seed = kMapInitSeed,
-                             .domain = static_cast<std::uint16_t>(sim::RngDomain::MapInit),
-                             .salt = 0,
-                             .subject = commandNumber,
-                             .nonce = 0});
-        }
-
-        std::int32_t drawCondition(core::RandomStream& stream) noexcept {
-            const std::int32_t n = stream.below(kConditionDraws);
-            return kConditionBase + (27 * n + 50) / 100;
+        // `index` tells apart the units one command places with their own condition.
+        std::int32_t missionCondition(const data::UnitRules& rules, std::uint32_t commandNumber,
+                                      std::uint32_t index = 0) noexcept {
+            return sim::startCondition(kMissionSeed, commandNumber, index, rules);
         }
 
         sim::Passability passabilityOf(data::UnitPassability passability) noexcept {
@@ -215,7 +202,6 @@ namespace kr::game::detail {
             return; // people need a current player, as every command but animals
         }
         refreshPassability();
-        core::RandomStream stream = conditionStream(number);
         std::uint8_t fishCount = 0;
         const data::UnitRules& rules = m_rules.units->types.rules;
         if (rules.fishType == *type) {
@@ -229,7 +215,7 @@ namespace kr::game::detail {
                                 .owner = animal ? sim::kNatureOwner : static_cast<std::uint8_t>(*hand),
                                 .tile = {*x, *y},
                                 .direction = sim::Direction::S,
-                                .condition = drawCondition(stream),
+                                .condition = missionCondition(rules, number),
                                 .fishCount = fishCount});
     }
 
@@ -249,14 +235,13 @@ namespace kr::game::detail {
             return;
         }
         refreshPassability();
-        core::RandomStream stream = conditionStream(number);
         m_lastUnit = placeUnit(command, hand,
                                {.command = number,
                                 .type = static_cast<sim::UnitType>(*type),
                                 .owner = static_cast<std::uint8_t>(hand),
                                 .tile = {storeEntrance->x, storeEntrance->y + 1},
                                 .direction = sim::Direction::S,
-                                .condition = drawCondition(stream),
+                                .condition = missionCondition(m_rules.units->types.rules, number),
                                 .fishCount = 0});
     }
 
@@ -302,7 +287,6 @@ namespace kr::game::detail {
         const sim::TilePos origin{*x, *y};
         if (definition.kind == data::UnitKind::Citizen) {
             // Citizens come as `count` single units facing south, each with its own condition.
-            core::RandomStream stream = conditionStream(number);
             for (std::int32_t i = 0; i < count; ++i) {
                 static_cast<void>(placeUnit(command, hand,
                                             {.command = number,
@@ -310,7 +294,8 @@ namespace kr::game::detail {
                                              .owner = static_cast<std::uint8_t>(hand),
                                              .tile = origin,
                                              .direction = sim::Direction::S,
-                                             .condition = drawCondition(stream),
+                                             .condition = missionCondition(m_rules.units->types.rules, number,
+                                                                           static_cast<std::uint32_t>(i)),
                                              .fishCount = 0}));
             }
             return;
@@ -329,8 +314,7 @@ namespace kr::game::detail {
     void MissionUnits::placeGroup(const data::MissionCommand& command, std::int32_t hand, MissionGroup group,
                                   std::size_t type, sim::TilePos origin, std::int32_t count,
                                   std::int32_t unitsPerRow) {
-        core::RandomStream stream = conditionStream(group.command);
-        const std::int32_t condition = drawCondition(stream);
+        const std::int32_t condition = missionCondition(m_rules.units->types.rules, group.command);
         const sim::AreaId area = walkAreaOf(origin);
         for (std::int32_t i = 0; i < count; ++i) {
             const sim::GroupPosition position = sim::positionInGroup(
