@@ -9,10 +9,11 @@
 #include <cstdint>
 #include <limits>
 #include <numeric>
+#include <optional>
 #include <variant>
 
-// The inn (economy-g4-people.md I1-I9, ADR-0020 §9): a hungry citizen or recruit between tasks walks to the
-// nearest own inn with food and a free slot, eats in the inputs' order and leaves.
+// The inn (economy-g4-people.md I1-I9, ADR-0020 §9): a hungry citizen, recruit, serf or builder between tasks
+// walks to the nearest own inn with food and a free slot, eats in the inputs' order and leaves.
 
 namespace kr::sim {
 
@@ -23,13 +24,16 @@ namespace kr::sim {
             return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
         }
 
-        // I1: a house type's worker or a barracks' resident; serfs, builders and warriors are neither.
-        [[nodiscard]] bool eatsAtInn(std::span<const data::HouseEconomy> economy, const Unit& unit) {
+        // I1: a house type's worker, a barracks' resident, a serf or a builder; never a warrior.
+        [[nodiscard]] bool eatsAtInn(std::span<const data::HouseEconomy> economy,
+                                     std::optional<UnitType> serf, std::optional<UnitType> builder,
+                                     const Unit& unit) {
             return unit.owner != kNatureOwner && unit.group.empty() && !isDeadOrDying(unit) &&
-                   std::ranges::any_of(economy, [&unit](const data::HouseEconomy& entry) {
-                       return entry.worker == static_cast<std::uint8_t>(unit.type) ||
-                              entry.resident == static_cast<std::uint8_t>(unit.type);
-                   });
+                   (unit.type == serf || unit.type == builder ||
+                    std::ranges::any_of(economy, [&unit](const data::HouseEconomy& entry) {
+                        return entry.worker == static_cast<std::uint8_t>(unit.type) ||
+                               entry.resident == static_cast<std::uint8_t>(unit.type);
+                    }));
         }
 
     }
@@ -145,7 +149,8 @@ namespace kr::sim {
     }
 
     bool World::startEat(EntityId<Unit> id, Unit& unit) {
-        if (unit.condition >= m_unitDefinitions.types.rules.hungryBelow || !eatsAtInn(m_houseEconomy, unit)) {
+        if (unit.condition >= m_unitDefinitions.types.rules.hungryBelow ||
+            !eatsAtInn(m_houseEconomy, m_serfType, m_builderType, unit)) {
             return false;
         }
         // I2: from its home, the search starts on the tile below the door.
@@ -162,18 +167,10 @@ namespace kr::sim {
         EntityId<House> best;
         std::int64_t bestDistance = std::numeric_limits<std::int64_t>::max();
         m_houses.forEachAlive([&](EntityId<House> innId, const House& house) {
-            const data::HouseTypeDefinition& type = m_houseTypes.types[house.type];
-            if (house.owner != unit.owner || house.buildState != BuildState::Done || !type.inn ||
-                house.type >= m_houseEconomy.size()) {
+            if (house.owner != unit.owner || !innSeats(house)) {
                 return;
             }
-            const std::size_t foods =
-                std::min(m_houseEconomy[house.type].inputs.size(), data::kHouseWareSlots);
-            const bool food =
-                std::any_of(house.wareIn.begin(), house.wareIn.begin() + static_cast<std::ptrdiff_t>(foods),
-                            [](std::uint16_t count) { return count > 0; });
-            const bool seat = std::any_of(house.eaters.begin(), house.eaters.begin() + type.inn->eaterSlots,
-                                          [](const InnEater& eater) { return eater.unit.empty(); });
+            const data::HouseTypeDefinition& type = m_houseTypes.types[house.type];
             const std::int64_t dx = house.x - from.x;
             const std::int64_t dy = house.y - from.y;
             const std::int64_t distance = dx * dx + dy * dy;
@@ -181,7 +178,7 @@ namespace kr::sim {
             const bool reachable =
                 door == from || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
                                  m_passability.walkConnectAt(door.x, door.y, passability) == area);
-            if (food && seat && distance < bestDistance && reachable) {
+            if (distance < bestDistance && reachable) {
                 best = innId;
                 bestDistance = distance;
             }
@@ -195,6 +192,29 @@ namespace kr::sim {
             static_cast<void>(leaveHouse(id));
         }
         return true;
+    }
+
+    bool World::sendToEat(EntityId<Unit> id, Unit& unit) {
+        if (!startEat(id, unit)) {
+            return false;
+        }
+        // As an order does (assignCarrier), the decision ends the idle stay.
+        if (auto* stay = std::get_if<StayAction>(&unit.action)) {
+            stay->ticksLeft = 0;
+        }
+        return true;
+    }
+
+    bool World::innSeats(const House& house) const {
+        const data::HouseTypeDefinition& type = m_houseTypes.types[house.type];
+        if (house.buildState != BuildState::Done || !type.inn || house.type >= m_houseEconomy.size()) {
+            return false;
+        }
+        const std::size_t foods = std::min(m_houseEconomy[house.type].inputs.size(), data::kHouseWareSlots);
+        return std::any_of(house.wareIn.begin(), house.wareIn.begin() + static_cast<std::ptrdiff_t>(foods),
+                           [](std::uint16_t count) { return count > 0; }) &&
+               std::any_of(house.eaters.begin(), house.eaters.begin() + type.inn->eaterSlots,
+                           [](const InnEater& eater) { return eater.unit.empty(); });
     }
 
     void World::releaseInnSlot(EntityId<Unit> id, const Unit& unit) {
@@ -220,7 +240,8 @@ namespace kr::sim {
         const bool inside = unit.insideHouse && unit.insideOf == task->inn;
         switch (task->phase) {
         case EatPhase::Walk:
-            return !unit.insideHouse || (!unit.home.empty() && unit.insideOf == unit.home);
+            // From its home, or a free serf from the house of its last hand-over, while its door is held.
+            return !unit.insideHouse || !unit.insideOf.empty();
         case EatPhase::Enter:
             // Stepping in, or the step just ended outside (the next update ends the task).
             return !unit.insideHouse &&

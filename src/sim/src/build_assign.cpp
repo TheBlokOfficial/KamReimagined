@@ -142,8 +142,9 @@ namespace kr::sim {
         std::vector<IdleBuilder> idle;
         std::vector<std::uint32_t> siteBuilders(m_houses.slotCount(), 0);
         std::vector<bool> digging(m_houses.slotCount(), false);
-        m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
-            if (isFreeBuilder(unit) && isStanding(unit)) {
+        m_units.forEachAlive([&](EntityId<Unit> id, Unit& unit) {
+            // I2, I8: a hungry free builder with an inn to go to eats first; with none it works on.
+            if (isFreeBuilder(unit) && isStanding(unit) && !sendToEat(id, unit)) {
                 const TilePos tile =
                     unit.insideHouse ? TilePos{.x = unit.next.x, .y = unit.next.y + 1} : unit.next;
                 idle.push_back({.id = id, .hand = unit.owner, .tile = tile, .area = standArea(tile)});

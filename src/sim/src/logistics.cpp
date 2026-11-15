@@ -73,8 +73,9 @@ namespace kr::sim {
         for (std::uint8_t owner = 0; owner < kMaxPlayers; ++owner) {
             std::vector<FreeCarrier> carriers;
             std::vector<BuilderDemand> builders; // G2 L3: open builder demands in slot order
-            m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
-                if (unit.owner == owner && isFreeCarrier(unit)) {
+            m_units.forEachAlive([&](EntityId<Unit> id, Unit& unit) {
+                // I2, I8: a hungry free serf with an inn to go to eats first; with none it works on.
+                if (unit.owner == owner && isFreeCarrier(unit) && !sendToEat(id, unit)) {
                     const TilePos start =
                         unit.insideHouse ? TilePos{.x = unit.next.x, .y = unit.next.y + 1} : unit.next;
                     carriers.push_back({.id = id, .start = start, .area = walkArea(start)});
