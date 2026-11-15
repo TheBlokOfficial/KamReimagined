@@ -47,7 +47,7 @@ namespace kr::data {
     // every type reachable from a start type.
     // `trains` (optional, not empty) lists the citizen unit keys a school trains in UI order and goes with
     // `trainPhases`, the ticks of each training phase (1..65535 each); `equips` (optional, not empty) lists
-    // the warrior unit keys a barracks equips in UI order. `eaterSlots` (1..255), `mealTicks` (1..65535) and
+    // the warrior unit keys a barracks equips in UI order. `eaterSlots` (1..6), `mealTicks` (1..65535) and
     // `mealsPerVisit` (1..255) come together and make a house an inn.
 
     inline constexpr std::size_t kHousePlanSize = 4;
@@ -78,6 +78,9 @@ namespace kr::data {
         std::optional<std::int8_t> resProduction;
         std::optional<std::int16_t> workerRest;
     };
+
+    // The most units an inn seats at once: the sim keeps a fixed slot array per house (ADR-0020 §9).
+    inline constexpr std::uint8_t kMaxInnEaterSlots = 6;
 
     // The inn's eating rules (economy-g4-people.md I5..I7); the eating order is its `inputs` order.
     struct HouseInnRules {

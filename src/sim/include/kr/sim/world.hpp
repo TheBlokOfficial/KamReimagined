@@ -662,8 +662,8 @@ namespace kr::sim {
         // Every overlay write during play goes here, so the tick's dirty rectangle tells the renderer.
         void setTileOverlay(TilePos tile, TileOverlay overlay) noexcept;
         [[nodiscard]] bool occupancyMatchesUnits() const;
-        // house.worker == u <=> u.home == house (W6), but for a barracks' recruits (B2), for the debug check
-        // in tick().
+        // house.worker == u <=> u.home == house (W6), but for a barracks' recruits (B2), and the inn slots
+        // agree with their eaters (I5), for the debug check in tick().
         [[nodiscard]] bool workerLinksHold() const;
         // The unit's home is empty, has it as the worker, or is a barracks of its hand hosting its type with
         // the unit on the recruit list while inside it (B2).
@@ -848,6 +848,18 @@ namespace kr::sim {
         // economy-g1-production.md W1-W8 (citizen_home.cpp): a citizen some house type employs, outside a
         // group, finds a vacant house, walks to it and goes in, once its action is over.
         void updateGoHome(EntityId<Unit> id, Unit& unit);
+        // economy-g4-people.md I1-I9 (inn.cpp): runs a unit's EatTask, and a hungry citizen or recruit idle
+        // outside or resting in its barracks starts one; before updateGoHome, so the inn comes first.
+        void updateEat(EntityId<Unit> id, Unit& unit);
+        // I2, I4: a hungry citizen or recruit between tasks takes the nearest fitting inn and sets out for
+        // it; false, with nothing changed, when it is not hungry or no inn fits.
+        bool startEat(EntityId<Unit> id, Unit& unit);
+        // I9: a dying unit gives its inn slot back.
+        void releaseInnSlot(EntityId<Unit> id, const Unit& unit);
+        // Load check: an EatTask's inn, phase and slot agree with the unit and the inn.
+        [[nodiscard]] bool eatTaskHolds(EntityId<Unit> id, const Unit& unit) const;
+        // Load check: every held slot of a house is an inn slot of a living unit whose EatTask holds it.
+        [[nodiscard]] bool innSlotsHold(EntityId<House> id, const House& house) const;
         // C1, C2 (house_work.cpp): a worker inside its home with no task or a WorkTask runs its house's
         // indoor cycle, after updateGoHome; a house with field work makes a plan instead.
         void updateWork(EntityId<Unit> id, Unit& unit);
@@ -968,6 +980,9 @@ namespace kr::sim {
         void seekHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task);
         // W4, W6: enters on the tile below the entrance, else walks there or waits for a route.
         void walkHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task);
+        // I5: the food checks from the one after the slot's last meal; the next meal, or the slot freed and
+        // the Leave phase.
+        void serveEater(EntityId<Unit> id, Unit& unit, EatTask& task, House& inn);
         // A shooter's phases of it, the house alive and the previous action over.
         void updateRangedHouseAttack(EntityId<Unit> id, Unit& unit, MemberOrderTask& order,
                                      const House& house, core::RandomStream& combat);

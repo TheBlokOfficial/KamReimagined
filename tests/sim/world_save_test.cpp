@@ -299,6 +299,7 @@ namespace {
         SaveVersion{52, 0xEDDD'17DF'D210'8E9FULL}, // Barracks recruit list (economy-g4-people.md B2)
         SaveVersion{53, 0xD573'B90A'E405'AFB7ULL}, // Equipped warrior joins a group on exit (B6)
         SaveVersion{54, 0x70DB'9146'7B83'1363ULL}, // Barracks rally point, warrior's barracks (B7)
+        SaveVersion{55, 0xA0B6'2201'25B8'A264ULL}, // Inn eaters, EatTask (I5)
     };
 }
 

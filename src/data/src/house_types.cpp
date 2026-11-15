@@ -288,7 +288,8 @@ namespace kr::data {
                 return false;
             }
             HouseInnRules rules;
-            if (!readIntegerMember(entry, "eaterSlots", rules.eaterSlots, error, std::uint8_t{1}) ||
+            if (!readIntegerMember(entry, "eaterSlots", rules.eaterSlots, error, std::uint8_t{1},
+                                   kMaxInnEaterSlots) ||
                 !readIntegerMember(entry, "mealTicks", rules.mealTicks, error, std::uint16_t{1}) ||
                 !readIntegerMember(entry, "mealsPerVisit", rules.mealsPerVisit, error, std::uint8_t{1})) {
                 return false;

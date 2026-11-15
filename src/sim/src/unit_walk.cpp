@@ -338,6 +338,7 @@ namespace kr::sim {
             !unit.isStepping()) {
             static_cast<void>(leaveHouse(id));
         }
+        updateEat(id, unit);
         updateGoHome(id, unit);
         updateWork(id, unit);
         updateDeliver(id, unit);
@@ -360,6 +361,7 @@ namespace kr::sim {
         if (finishEntry(id, unit)) {
             // KaM Remake runs the task in the update its go-in ends (KM_Units.pas UpdateState), so the phase
             // inside starts in the tick the unit hides (handoff-timing-recon M1, M2; field work 1, 2).
+            updateEat(id, unit);
             updateGoHome(id, unit);
             updateWork(id, unit);
             updateDeliver(id, unit);

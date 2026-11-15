@@ -393,12 +393,13 @@ namespace kr::sim {
 
     bool World::workerLinksHold() const {
         bool valid = true;
-        m_units.forEach(
-            [&](EntityId<Unit> id, const Unit& unit) { valid = valid && homeLinkHolds(id, unit); });
+        m_units.forEach([&](EntityId<Unit> id, const Unit& unit) {
+            valid = valid && homeLinkHolds(id, unit) && eatTaskHolds(id, unit);
+        });
         m_houses.forEach([&](EntityId<House> id, const House& house) {
             const Unit* worker = m_units.get(house.worker);
             valid = valid && (house.worker.empty() || (worker != nullptr && worker->home == id)) &&
-                    recruitsHold(id, house);
+                    recruitsHold(id, house) && innSlotsHold(id, house);
         });
         return valid;
     }
@@ -1498,6 +1499,8 @@ namespace kr::sim {
         // B8: so does every recruit's, inside or on its way; the units loop below clears their homes.
         releaseWorker(destroyed.worker);
         m_houses.get(id)->recruits.clear();
+        // I9: the inn's eaters end their visits in the units loop below.
+        m_houses.get(id)->eaters = {};
         // L21: the records end and their carriers are free where they stand (L17, L23). L20: a carrier
         // outside with the piece keeps it; without a target it picks a new one in its update (deliver.cpp).
         // One inside the house loses the piece with it (L22).
@@ -1607,6 +1610,15 @@ namespace kr::sim {
                 if (std::holds_alternative<StayAction>(unit.action)) {
                     unit.action = StayAction{};
                 } else {
+                    static_cast<void>(abandonWalk(unitId));
+                }
+            }
+            // I9: a visit to a destroyed inn ends, the food eaten stays eaten; an eater inside is put out
+            // below, one stepping in lands outside (finishEntry), one on the way stops at its step.
+            if (const auto* eat = std::get_if<EatTask>(&unit.task); eat != nullptr && eat->inn == id) {
+                const bool walking = eat->phase == EatPhase::Walk;
+                unit.task = NoTask{};
+                if (walking && std::holds_alternative<WalkAction>(unit.action)) {
                     static_cast<void>(abandonWalk(unitId));
                 }
             }
@@ -1958,7 +1970,11 @@ namespace kr::sim {
                     ar.check(!unit.insideHouse || (!unit.isStepping() && !unit.insideOf.empty()));
                     ar.check(unit.insideHouse || unit.insideOf.empty() || unit.isStepping() ||
                              isDeadOrDying(unit));
-                    ar.check(!unit.insideHouse || unit.home.empty() || unit.insideOf == unit.home);
+                    // An eater inside is in its inn (I5).
+                    const auto* eat = std::get_if<EatTask>(&unit.task);
+                    ar.check(!unit.insideHouse || unit.home.empty() || unit.insideOf == unit.home ||
+                             (eat != nullptr && unit.insideOf == eat->inn));
+                    ar.check(self.eatTaskHolds(id, unit));
                     // Entering and resting happen inside (W6, W7), after the step in (Q1 row 4).
                     const auto* goHome = std::get_if<GoHomeTask>(&unit.task);
                     ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse ||
@@ -1998,6 +2014,8 @@ namespace kr::sim {
                     ar.check(self.schoolMatchesType(house) && house.trainingStart <= self.m_tick);
                     // A barracks' recruits are its living residents inside, each once (B2).
                     ar.check(self.recruitsHold(id, house));
+                    // Every held inn slot is its eater's (I5).
+                    ar.check(self.innSlotsHold(id, house));
                     if (house.worker.empty()) {
                         return;
                     }

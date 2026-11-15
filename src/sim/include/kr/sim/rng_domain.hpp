@@ -24,6 +24,9 @@ namespace kr::sim {
         // economy-g4-people.md C2: a created unit's start condition; subject = unit slot, salt = 0, nonce =
         // tick.
         StartCondition = 10,
+        // economy-g4-people.md I5: the first inn slot a visitor tries; subject = unit slot, salt = 0, nonce =
+        // tick.
+        InnSlot = 11,
     };
 
     // RngKey::salt values within RngDomain::Work (economy-g1-production.md C7); append-only like the domains.
