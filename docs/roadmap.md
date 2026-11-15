@@ -38,9 +38,10 @@ z tej samej funkcji co szkolna, a cały oddział z misji dostaje jedną wspóln�
 pierwsze przychodzą deski. Zostały plasterki 29 (pętla wychodzenia głodnych z domu i wyjście umierającego z domu) i 30
 (scenariusze ze zmierzonymi tickami).
 
-**Deski na placu budowy:** do ustalenia z właścicielem, czy w Remake najpierw przychodzą wszystkie deski, a dopiero
-potem kamień, czy tylko pierwsza deska. Teraz wygrywa tylko remis, a dalej towary idą mniej więcej na zmianę, bo każda
-sztuka już na placu podnosi koszt kolejnej tego samego towaru.
+**Deski na placu budowy:** w Remake najpierw przychodzą wszystkie deski: przy pustym placu i kilku tragarzach każdy
+idzie po deski (właściciel, sesja 100). U nas wygrywa tylko pierwszy remis, a dalej towary idą mniej więcej na zmianę,
+bo każda sztuka już na placu podnosi koszt kolejnej tego samego towaru. Robimy jak w Remake: przed plasterkiem 29
+zwiad w Remake ustala regułę (także co się dzieje, gdy deska już leży na placu), potem mała poprawka w logistyce.
 
 **Karczma na TSK20:** to nie błąd odblokowania. Misja blokuje karczmę (`BLOCK_HOUSE 27`), a odblokowuje ją dopiero
 skrypt Pascala misji (`TSK20.script`, „szkoła odblokowuje karczmę”), którego nasza gra jeszcze nie wykonuje. Skrypty

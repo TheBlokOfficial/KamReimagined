@@ -43,10 +43,14 @@ session stopped at the 150k context notice, before slice 29.
 
 ## Next steps
 
-1. Slice 29: mapping slice (hungry walk-out loop `HungryWalkTask`, `RngDomain::HungryWalk`, the no-inn rescan every
+1. Site timber first, as Remake: the owner confirmed that in Remake an empty site with several serfs gets all timber
+   first. A cheap Remake research slice pins the rule (also with a plank already on site), then a small logistics fix.
+2. Slice 29: mapping slice (hungry walk-out loop `HungryWalkTask`, `RngDomain::HungryWalk`, the no-inn rescan every
    tick from session 99, dying unit walks out of a house before `kill`), then one opus implementer.
-2. Slice 30: measured scenario ticks.
-3. Owner's in-game check (roadmap list) and the answer on the site ware order.
+3. Slice 30: measured scenario ticks.
+4. Owner's in-game check (roadmap list).
+
+The short-return rule proposed below was accepted and added to the contract's Workflow (`**Returns.**`).
 
 ## Subagent returns: how much the orchestrator needs
 
