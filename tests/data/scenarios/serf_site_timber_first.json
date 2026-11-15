@@ -1,0 +1,40 @@
+﻿{
+  "format": 1,
+  "description": "Two idle serfs supply a dug school site from a store holding timber and stone (one door, so equal distance). KaM Remake (KM_HandLogistics.pas 1550-1585): a site bid has no noise and no +20 per piece, stone +0.1 tile, so every timber piece goes before the first stone. Ticks are ours.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "timber": 20, "stone": 20 } } ],
+  "units": [
+    { "id": "builder", "type": "builder", "owner": 0, "at": [8, 13] },
+    { "id": "serf1", "type": "serf", "owner": 0, "at": [6, 12] },
+    { "id": "serf2", "type": "serf", "owner": 0, "at": [7, 12] }
+  ],
+  "orders": [ { "tick": 0, "hand": 0, "housePlan": { "type": "school", "at": [12, 10] } } ],
+  "expect": [
+    { "during": [0, 1205], "house": "store", "outputMin": { "stone": 20 } },
+    { "at": 1205, "house": "store", "outputMax": { "timber": 14 } }
+  ]
+}
