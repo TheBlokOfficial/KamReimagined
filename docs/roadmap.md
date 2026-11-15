@@ -11,7 +11,7 @@ Etapy G1 ([ADR-0015](decisions/0015-economy-g1.md)), G2 ([ADR-0018](decisions/00
 rzeźnia, garbarnia, huty, warsztaty broni i zbroi na zamówienia z panelu, kamieniołom, trzy kopalnie, rolnik
 z rosnącymi polami, winiarz, rybak oraz chlewnia i stajnia z hodowlą zwierząt. Dom, któremu skończył się surowiec,
 pokazuje napis wyczerpania w panelu. Podsumowanie ostatniej sesji jest w
-[notatce sesji 100](sessions/2026-11-15-economy-g4-impl-9.md).
+[notatce sesji 101](sessions/2026-11-15-economy-g4-impl-10.md).
 
 G4, czyli ludzie, jest zaprojektowany ([ADR-0020](decisions/0020-economy-g4.md), [notatka projektowa](design/economy-g4-people.md)):
 szkoła, głód i śmierć głodowa, karczma, myśli z bąbelkami, karmienie wojska. Zakres obejmuje też koszary i rekrutów
@@ -34,22 +34,28 @@ rybę (częściej to, czego jest dużo) z wyższym priorytetem niż budowa, idzi
 skacze do 2700, a tragarz stoi jeszcze 5 ticków i idzie jeść, jeśli jest głodny. Gdy wojownik zginie po drodze, jedzenie
 trafia do innego oddziału, który go potrzebuje. Kondycja spada (plasterek 28): −1 co 10 ticków, bez spadku podczas
 posiłku w karczmie, zwierzęta nie głodują, przy zerze jednostka umiera. Kondycja startowa jednostek z misji pochodzi
-z tej samej funkcji co szkolna, a cały oddział z misji dostaje jedną wspólną. Na placu budowy przy remisie kosztu
-pierwsze przychodzą deski. Zostały plasterki 29 (pętla wychodzenia głodnych z domu i wyjście umierającego z domu) i 30
-(scenariusze ze zmierzonymi tickami).
+z tej samej funkcji co szkolna, a cały oddział z misji dostaje jedną wspólną. Głodny obywatel albo rekrut w domu bez
+dostępnej karczmy wychodzi z domu i wraca w pętli (plasterek 29), a jednostka umierająca z głodu w domu najpierw z niego
+wychodzi. Plasterek 30 dodał scenariusze ze zmierzonymi tickami szkoły, koszar, głodu, karczmy i karmienia. Kolejka G4
+jest wykonana; zamknięcie etapu należy do właściciela.
 
-**Deski na placu budowy:** w Remake najpierw przychodzą wszystkie deski: przy pustym placu i kilku tragarzach każdy
-idzie po deski (właściciel, sesja 100). U nas wygrywa tylko pierwszy remis, a dalej towary idą mniej więcej na zmianę,
-bo każda sztuka już na placu podnosi koszt kolejnej tego samego towaru. Robimy jak w Remake: przed plasterkiem 29
-zwiad w Remake ustala regułę (także co się dzieje, gdy deska już leży na placu), potem mała poprawka w logistyce.
+**Deski na placu budowy:** jak w Remake, tragarze najpierw noszą wszystkie deski. Oferty na plac budowy nie mają już
+losowego szumu ani kary za towar leżący na placu; kamień ma tylko +0,1 kafla, a bliższy plac (bardziej zaopatrzony)
+wygrywa. To przywrócenie zachowania Remake, nie odstępstwo.
+
+**Luki scenariuszy:** słownictwo nie odczytuje bąbelka myśli ani kondycji jednostek bez `id` (np. świeżo uzbrojonego
+wojownika, 1620), więc progi bąbelków Eat i Death oraz kondycja po uzbrojeniu nie są przypięte scenariuszem. Reguła
+„od 2430 karczma nic nie podaje” też nie ma scenariusza, bo nie da się wysłać do karczmy jednostki z tak wysoką
+kondycją. Mały plasterek słownictwa i te scenariusze to następny krok.
 
 **Karczma na TSK20:** to nie błąd odblokowania. Misja blokuje karczmę (`BLOCK_HOUSE 27`), a odblokowuje ją dopiero
 skrypt Pascala misji (`TSK20.script`, „szkoła odblokowuje karczmę”), którego nasza gra jeszcze nie wykonuje. Skrypty
 są w fazie 4; do decyzji właściciela, czy wcześniej dodać ich namiastkę (tabelę odblokowań misji w danych).
 
-**Do sprawdzenia w grze:** karmienie wojska (Feed na głodnym oddziale, tragarz z jedzeniem idzie za maszerującym
+**Do sprawdzenia w grze:** głodni bez karczmy wychodzą z domu i wracają, umierający z głodu wychodzi z domu, nowy
+plac budowy dostaje najpierw wszystkie deski. Dalej karmienie wojska (Feed na głodnym oddziale, tragarz z jedzeniem idzie za maszerującym
 oddziałem, pasek kondycji się wypełnia), głód (jednostki tracą kondycję, bąbelki Eat i Death, śmierć głodowa po
-długiej grze), deski przed kamieniem na nowym placu budowy. Dalej karczma (głodni idą jeść, jedzący widoczni przy karczmie i nie zasłonięci przez budynek,
+długiej grze). Dalej karczma (głodni idą jeść, jedzący widoczni przy karczmie i nie zasłonięci przez budynek,
 tragarz z jedzeniem zostaje w środku), odstęp pod nagłówkiem „W zapasie:” na stronie szkoły (teraz 19 px jak
 w Remake). Dalej punkt zbiórki (prawy klik z zaznaczonymi koszarami, flaga i linia, nowy wojownik idzie do
 flagi), poprawione bąbelki myśli (już nie skaczą i wiszą niżej) i brak białej ramki przy przytrzymaniu slotów szkoły,
@@ -90,8 +96,8 @@ worktree'ów agentów do sprzątnięcia, jeśli chcesz.
 | 26 | Słownictwo scenariuszy karmienia | game | 60 | ✓ |
 | 27 | Dostawa jedzenia w pełni: priorytet, losowy wybór, śledzenie, przekierowanie | sim | 250 | ✓ |
 | 28 | Spadek kondycji i śmierć głodowa, wspólna kondycja startowa | sim, game | 220 | ✓ |
-| 29 | Pętla wychodzenia głodnych z domu, wyjście umierającego z domu | sim | 200 | ▶ |
-| 30 | Scenariusze ze zmierzonymi tickami | game | 0 | · |
+| 29 | Pętla wychodzenia głodnych z domu, wyjście umierającego z domu | sim | 200 | ✓ |
+| 30 | Scenariusze ze zmierzonymi tickami | game | 0 | ✓ |
 
 Do sprawdzenia w grze z G3: zamówienia w domach broni i zbroi (przyciski −/+, blok „Cost:”), kamieniarz i teren po
 wyczerpanym kamieniu, górnicy, pola z misji i rolnik, winiarz, rybak, zwierzęta w chlewni i stajni oraz napis
