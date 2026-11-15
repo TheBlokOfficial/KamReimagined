@@ -51,6 +51,19 @@ implemented. Test `warrior_civilian_switch` (`knownBug`).
 
 ## Economy
 
+**Marketplace look leftovers.** The market draws its body, site and largest ware stack (data in
+`assets_src/houses/market.json`), but not its flags, fires or the two animated horses (`sprites-houses.md` around
+:176 and :202). Horses have no stack sprite, so a market whose largest pile is horses shows no ware; Remake's choice
+there is unchecked. The From and To selection frames on the market page are 1-px coloured outlines standing in for an
+original sprite that was not found. The ware stack slot base (1723) is derived from research ids, not yet seen in game.
+
+**Market leftover after the last trade.** When the last trade completes on a ware's arrival, any From left in In stays
+there and is not offered; only the amount command moves In to Out. Check against Remake (MK §1.5).
+
+**Saving in the same tick as a house destruction.** A save made right after `destroyHouse` within the same tick (before
+the sweep) fails to load (found while writing the 14a recount test, not investigated). Real saves are taken between
+ticks, so it may only affect tests.
+
 **Passability relabel cost of tree growth.** A tree stage or a felled tree that changes passability marks the tile
 dirty, and any dirty tile relabels walk connectivity over the whole map; growing trees spread such changes over the
 map. Measure on a 1024×1024 map with many trees before G3 adds fields to the same wheel.

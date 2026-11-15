@@ -19,7 +19,15 @@ G5 ([ADR-0021](decisions/0021-economy-g5.md), [notatka projektowa](design/econom
 (rynek w wersji Remake'a, dystrybucja z kartą proporcji, statystyki, pełny panel domu). Przycisk szczegółowych
 statystyk jest wycięty (#41). Rynek zostanie później przebudowany, G5 się na to nie przygotowuje.
 
-**Następny krok:** start implementacji G5 od slice 1 (narzędzie i tabela proporcji rynku) razem z jego slice mapującym.
+Rynek działa od początku do końca (sesja 104): tabela proporcji, stan i komendy, strona rynku w panelu, dostawy do
+rynku z limitem 10 w drodze, oferty wyjścia, wymiana, anulowanie i rysowanie rynku w świecie (korpus, budowa i
+najliczniejszy towar). Są też liczniki statystyk domów (14a), na razie bez strony. Ramki wyboru towaru na stronie rynku
+to zastępcze kolorowe obwódki, bo nie znalazłem oryginalnego sprite'a.
+
+**Czeka na sprawdzenie w grze:** postaw rynek, wybierz towary, ustaw ilość, tragarze przynoszą towar i pojawia się
+wynik, anulowanie odsyła towar do magazynu, rynek i jego towar są widoczne na mapie.
+
+**Następny krok:** strona statystyk (15), potem słownik i scenariusze rynku (5a, 5b).
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
@@ -35,9 +43,11 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 
 | Slice | Cel | |
 |---|---|---|
-| 1 | Narzędzie i tabela proporcji rynku, test par | · |
-| 2a, 3 | Rynek: stan i komendy, strona rynku | · |
-| 2b, 4 | Rynek: dostawy, wymiana, anulowanie, towar w świecie | · |
+| 1 | Narzędzie i tabela proporcji rynku, test par | ✓ |
+| 2a, 3 | Rynek: stan i komendy, strona rynku | ✓ |
+| 2b, 4 | Rynek: dostawy, wymiana, anulowanie, rysowanie rynku | ✓ |
+| 14a | Statystyki: liczniki domów (przed kolejką, bez zależności) | ✓ |
+| 15 | Statystyki: strona (para z 14a) | ▶ |
 | 5a, 5b | Rynek: słownik i scenariusze | · |
 | 6a, 6b | Tryb dostaw: komenda, przycisk (dostawa, zamknięty) | · |
 | 7 | Tragarze w drodze, źródło magazyn i koszary | · |
@@ -49,7 +59,7 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 | 12 | Szum ofert wg proporcji, przypadek A | · |
 | 13a, 13b | Dystrybucja: słownik i scenariusze | · |
 | 25 | Przełącznik towaru w warsztacie zbroi | · |
-| 14a, 15, 14b, 16 | Statystyki: liczniki, strona, jednostki, klik | · |
+| 14b, 16 | Statystyki: jednostki, klik | · |
 | 17a, 17b | Statystyki: słownik i scenariusze | · |
 | 18, 19, 20 | Zamknięcie dla pracownika, reakcja pracownika, kontrola paneli | · |
 | 21 | Tryby drwala (czeka na właściciela) | · |
