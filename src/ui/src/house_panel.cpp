@@ -118,6 +118,30 @@ namespace kr::ui {
         constexpr std::uint32_t kBarracksNextHintText = 148;
         constexpr std::uint32_t kBarracksEquipHintText = 149;
 
+        // economy-g5-market-panel.md Panel (MK 3): the market page, in the house page's coordinates.
+        constexpr int kMarketCellWidth = 26;
+        constexpr int kMarketCellHeight = 31;
+        constexpr int kMarketFrameHeight = 30;
+        constexpr int kMarketPerRow = 6;
+        constexpr int kMarketCellStepX = 31;
+        constexpr int kMarketCellStepY = 35;
+        constexpr int kMarketCellsTop = kCommonTop + 12;
+        constexpr int kMarketRatioY = kCommonTop + 187;
+        constexpr int kMarketSlotY = kCommonTop + 207;
+        constexpr int kMarketSlotRightX = 144;
+        constexpr int kMarketSlotWidth = 36;
+        constexpr int kMarketSlotHeight = 40;
+        constexpr int kMarketButtonY = kCommonTop + 217;
+        constexpr int kMarketButtonSize = 20;
+        constexpr int kMarketAmountWidth = 50;
+        constexpr int kMarketAmountCentres[2] = {53, 127};
+        constexpr std::uint32_t kMarketFromFrameColor = 0xFF00FF00U; // ABGR: green
+        constexpr std::uint32_t kMarketToFrameColor = 0xFFFF8000U;   // blue
+        constexpr std::uint32_t kMarketFromHintText = 364;
+        constexpr std::uint32_t kMarketToHintText = 365;
+        constexpr std::uint32_t kMarketPlusHintText = 603;
+        constexpr std::uint32_t kMarketMinusHintText = 604;
+
         render::UiSpriteId iconOf(const UiTree& tree, std::int32_t number) {
             return number > 0 ? tree.gui(number) : render::kNoUiSprite;
         }
@@ -241,6 +265,52 @@ namespace kr::ui {
             cell.label = tree.addLabel({0, kCounterTop, kCellWidth, 14}, {}, FontId::Game, cell.panel,
                                        TextAlign::Center);
         }
+        // The market page. Remake's frames are TKMShape outlines; the toolkit has no sprite for them.
+        const auto addMarketCell = [&tree, this](const Box& box, int iconHeight) {
+            Cell cell;
+            cell.panel = tree.addPanel(box, m_page);
+            tree.control(cell.panel).visible = false;
+            cell.bevel = tree.addFlatButton({0, 0, box.width, box.height}, render::kNoUiSprite, cell.panel);
+            cell.image = addIcon(tree, {0, -kCellIconLift, box.width, iconHeight}, cell.panel);
+            cell.label = tree.addLabel({0, box.height - 14, box.width, 14}, {}, FontId::Game, cell.panel,
+                                       TextAlign::Center);
+            return cell;
+        };
+        for (std::size_t i = 0; i < m_marketWares.size(); ++i) {
+            const int column = static_cast<int>(i) % kMarketPerRow;
+            const int row = static_cast<int>(i) / kMarketPerRow;
+            m_marketWares[i] =
+                addMarketCell({column * kMarketCellStepX, kMarketCellsTop + row * kMarketCellStepY,
+                               kMarketCellWidth, kMarketCellHeight},
+                              kMarketCellHeight);
+        }
+        m_marketFromFrame = tree.addFrame({0, 0, kMarketCellWidth, kMarketFrameHeight}, m_page);
+        tree.control(m_marketFromFrame).frameColor = kMarketFromFrameColor;
+        tree.control(m_marketFromFrame).visible = false;
+        m_marketToFrame = tree.addFrame({0, 0, kMarketCellWidth, kMarketFrameHeight}, m_page);
+        tree.control(m_marketToFrame).frameColor = kMarketToFrameColor;
+        tree.control(m_marketToFrame).visible = false;
+        m_marketFromRatio =
+            tree.addLabel({0, kMarketRatioY, kPageWidth / 2, 15}, {}, FontId::Grey, m_page, TextAlign::Left);
+        m_marketToRatio = tree.addLabel({kPageWidth / 2, kMarketRatioY, kPageWidth / 2, 15}, {}, FontId::Grey,
+                                        m_page, TextAlign::Right);
+        m_marketFromSlot =
+            addMarketCell({0, kMarketSlotY, kMarketSlotWidth, kMarketSlotHeight}, kMarketSlotHeight);
+        m_marketToSlot = addMarketCell({kMarketSlotRightX, kMarketSlotY, kMarketSlotWidth, kMarketSlotHeight},
+                                       kMarketSlotHeight);
+        const auto addAmount = [&tree, this](int centre) {
+            return tree.addLabel(
+                {centre - kMarketAmountWidth / 2, kMarketButtonY + 3, kMarketAmountWidth, 15}, {},
+                FontId::Grey, m_page, TextAlign::Center);
+        };
+        m_marketFromAmount = addAmount(kMarketAmountCentres[0]);
+        m_marketToAmount = addAmount(kMarketAmountCentres[1]);
+        m_marketMinus = tree.addButton({70, kMarketButtonY, kMarketButtonSize, kMarketButtonSize},
+                                       render::kNoUiSprite, m_page);
+        tree.control(m_marketMinus).text = "-";
+        m_marketPlus = tree.addButton({90, kMarketButtonY, kMarketButtonSize, kMarketButtonSize},
+                                      render::kNoUiSprite, m_page);
+        tree.control(m_marketPlus).text = "+";
     }
 
     void HousePanel::place(UiTree& tree, int x, int y) const {
@@ -379,7 +449,60 @@ namespace kr::ui {
             recruit.teamColor = model->teamColor;
             tree.control(m_barracksRecruitCell.label).text = page.recruitCounter;
         }
-        const bool store = !model->store.empty();
+        const bool market = model->market.has_value() && !confirm && !model->site;
+        for (const ControlId id : {m_marketFromRatio, m_marketToRatio, m_marketFromAmount, m_marketToAmount,
+                                   m_marketMinus, m_marketPlus}) {
+            tree.control(id).visible = market;
+        }
+        for (std::size_t i = 0; i < m_marketWares.size(); ++i) {
+            const Cell& cell = m_marketWares[i];
+            const bool used = market && i < model->market->cells.size();
+            tree.control(cell.panel).visible = used;
+            if (used) {
+                const StoreCell& data = model->market->cells[i];
+                const bool chosen = static_cast<std::int32_t>(i) == model->market->from ||
+                                    static_cast<std::int32_t>(i) == model->market->to;
+                tree.control(cell.bevel).hint = data.hint;
+                tree.control(cell.bevel).enabled = !model->market->locked || chosen;
+                tree.control(cell.image).sprite = iconOf(tree, data.icon);
+                tree.control(cell.label).text = data.counter;
+            }
+        }
+        const auto applyFrame = [&](ControlId frame, std::int32_t ware) {
+            Control& control = tree.control(frame);
+            control.visible = market && ware >= 0 && static_cast<std::size_t>(ware) < m_marketWares.size();
+            if (control.visible) {
+                const Box& cell = tree.control(m_marketWares[static_cast<std::size_t>(ware)].panel).box;
+                control.box = Box{cell.x, cell.y, kMarketCellWidth, kMarketFrameHeight};
+            }
+        };
+        const auto applySlot = [&](const Cell& slot, std::int32_t icon, const std::string& counter,
+                                   std::uint32_t hintText) {
+            tree.control(slot.panel).visible = market;
+            tree.control(slot.bevel).hint = texts.text(hintText);
+            tree.control(slot.image).sprite = iconOf(tree, icon);
+            tree.control(slot.label).text = counter;
+        };
+        applyFrame(m_marketFromFrame, market ? model->market->from : -1);
+        applyFrame(m_marketToFrame, market ? model->market->to : -1);
+        applySlot(m_marketFromSlot, market ? model->market->fromIcon : 0,
+                  market ? model->market->fromCounter : std::string(), kMarketFromHintText);
+        applySlot(m_marketToSlot, market ? model->market->toIcon : 0,
+                  market ? model->market->toCounter : std::string(), kMarketToHintText);
+        if (market) {
+            const MarketPage& page = *model->market;
+            tree.control(m_marketFromRatio).text = page.fromRatio;
+            tree.control(m_marketToRatio).text = page.toRatio;
+            tree.control(m_marketFromAmount).text = page.fromAmount;
+            tree.control(m_marketToAmount).text = page.toAmount;
+            Control& minus = tree.control(m_marketMinus);
+            minus.enabled = page.canAmount;
+            minus.hint = texts.text(kMarketMinusHintText);
+            Control& plus = tree.control(m_marketPlus);
+            plus.enabled = page.canAmount;
+            plus.hint = texts.text(kMarketPlusHintText);
+        }
+        const bool store = !model->store.empty() || market;
         Control& worker = tree.control(m_worker);
         worker.visible = (model->site || !store) && model->workerIcon > 0;
         worker.sprite = iconOf(tree, model->workerIcon);
@@ -498,6 +621,17 @@ namespace kr::ui {
         for (std::size_t i = 0; i < m_schoolWaiting.size(); ++i) {
             if (click.control == m_schoolWaiting[i]) {
                 return HousePanelAction{HouseAction::SchoolSlot, static_cast<std::uint8_t>(i + 1)};
+            }
+        }
+        if (click.control == m_marketMinus) {
+            return HousePanelAction{HouseAction::MarketMinus};
+        }
+        if (click.control == m_marketPlus) {
+            return HousePanelAction{HouseAction::MarketPlus};
+        }
+        for (std::size_t ware = 0; ware < m_marketWares.size(); ++ware) {
+            if (click.control == m_marketWares[ware].bevel) {
+                return HousePanelAction{HouseAction::MarketWare, static_cast<std::uint8_t>(ware)};
             }
         }
         for (std::size_t slot = 0; slot < m_orders.size(); ++slot) {

@@ -175,6 +175,10 @@ namespace kr::ui {
         return add(ControlKind::Bevel, box, parent);
     }
 
+    ControlId UiTree::addFrame(Box box, ControlId parent) {
+        return add(ControlKind::Frame, box, parent);
+    }
+
     ControlId UiTree::addLabel(Box box, std::string text, FontId font, ControlId parent, TextAlign align) {
         const ControlId id = add(ControlKind::Label, box, parent);
         m_controls[id].text = std::move(text);
@@ -514,6 +518,14 @@ namespace kr::ui {
         case ControlKind::ImageStack:
             drawImageStack(list, c, abs);
             break;
+        case ControlKind::Frame: {
+            const UiColor color = colorOf(c.frameColor);
+            list.fillRect({abs.x, abs.y, abs.width, 1, color});
+            list.fillRect({abs.x, abs.y + abs.height - 1, abs.width, 1, color});
+            list.fillRect({abs.x, abs.y + 1, 1, abs.height - 2, color});
+            list.fillRect({abs.x + abs.width - 1, abs.y + 1, 1, abs.height - 2, color});
+            break;
+        }
         }
     }
 

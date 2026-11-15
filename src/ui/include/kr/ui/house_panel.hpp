@@ -105,6 +105,24 @@ namespace kr::ui {
         bool canEquip = false; // a recruit and every ware of the chosen type's equipment
     };
 
+    // The market page (economy-g5-market-panel.md Panel): the 28 ware cells in ware id order, the chosen From
+    // and To wares with their ratios and the amount of trades left. Cells hold the ware's In + Out count.
+    struct MarketPage {
+        std::vector<StoreCell> cells; // kStoreCellCount, ware id order
+        std::int32_t from = -1;       // ware id of the From side; -1: none
+        std::int32_t to = -1;
+        std::int32_t fromIcon = 0; // GUI sprites of the chosen wares; 0: none
+        std::int32_t toIcon = 0;
+        std::string fromCounter;
+        std::string toCounter;
+        std::string fromRatio;  // "From xN"
+        std::string toRatio;    // "To xN"
+        std::string fromAmount; // wares consumed by the trades left
+        std::string toAmount;
+        bool locked = false;    // trades are left: only the From and To cells stay enabled
+        bool canAmount = false; // both wares are set
+    };
+
     // What the page shows. The strings are final: `ui` does not resolve them.
     struct HousePanelModel {
         std::string name;
@@ -127,6 +145,7 @@ namespace kr::ui {
         std::optional<SitePage> site;     // set: the page is a construction site's, lines and store unused
         std::optional<SchoolPage> school; // set: the page has the school's unit chooser
         std::optional<BarracksPage> barracks; // set: the page is the barracks', lines unused
+        std::optional<MarketPage> market;     // set: the page is the market's, lines unused
         std::optional<bool> repair;           // the repair button's state; none: no button (a site)
         bool confirmDemolish =
             false; // the demolish confirmation replaces the body (economy-g2-build-ui.md H4)
@@ -145,7 +164,10 @@ namespace kr::ui {
         SchoolSlot, // the trainee (slot 0) or a waiting unit (slot 1..kSchoolWaitingSlots)
         BarracksPrevious,
         BarracksEquip,
-        BarracksNext
+        BarracksNext,
+        MarketWare, // a ware cell (slot: the ware id); the button says the side
+        MarketMinus,
+        MarketPlus
     };
 
     // A completed click: the order buttons also say which row's (the output slot).
@@ -246,6 +268,17 @@ namespace kr::ui {
         std::array<Cell, kStoreCellCount> m_cells{};
         std::array<Cell, kBarracksWareSlots> m_barracksWares{}; // Cell::image is the icon, `bevel` the button
         Cell m_barracksRecruitCell;
+        std::array<Cell, kStoreCellCount> m_marketWares{};
+        Cell m_marketFromSlot;
+        Cell m_marketToSlot;
+        ControlId m_marketFromFrame = kNoControl;
+        ControlId m_marketToFrame = kNoControl;
+        ControlId m_marketFromRatio = kNoControl;
+        ControlId m_marketToRatio = kNoControl;
+        ControlId m_marketFromAmount = kNoControl;
+        ControlId m_marketToAmount = kNoControl;
+        ControlId m_marketMinus = kNoControl;
+        ControlId m_marketPlus = kNoControl;
     };
 
 }
