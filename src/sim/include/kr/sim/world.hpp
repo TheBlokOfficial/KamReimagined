@@ -668,6 +668,8 @@ namespace kr::sim {
         bool schoolEnqueue(std::uint8_t hand, const SchoolEnqueue& command);
         void moveTrainee(House& house, std::size_t from, std::size_t to);
         void startTraining(House& house);
+        // Adds (+1) or takes (-1) every queued trainee of `house` to its owner's training counters (ST3).
+        void countTraining(const House& house, std::int32_t sign);
         void updateSchools();
         [[nodiscard]] bool schoolMatchesType(const House& house) const;
         // Whether `type` is on `chooser`'s list (X1); an empty list allows only the start, type 0.

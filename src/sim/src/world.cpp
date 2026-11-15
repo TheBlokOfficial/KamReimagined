@@ -556,6 +556,9 @@ namespace kr::sim {
         };
         const EntityId<Unit> id = m_units.create(unit);
         assert(!id.empty());
+        if (owner < kMaxPlayers) {
+            ++m_handStats[owner].units[typeIndex].quantity;
+        }
         if (inside.empty()) {
             m_occupancy.place(tile, id.slot);
         }
@@ -1622,6 +1625,8 @@ namespace kr::sim {
         } else {
             --stats.wip;
         }
+        // The queue goes with the school, trainee in slot 0 included.
+        countTraining(destroyed, -1);
         const data::HouseTypeDefinition& type = m_houseTypes.types[destroyed.type];
         // S11, S21: a Fenced site leaves no rubble but the Dig3 overlay on its tiles. A road the site was
         // placed over stays (research 1.13): the dig records it when it digs the entrance tile, and before
