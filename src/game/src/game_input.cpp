@@ -41,7 +41,9 @@ namespace kr::game {
             if (click.shift) {
                 step = static_cast<std::int16_t>(step * 100);
             }
-            return click.action == ui::HouseAction::OrderMinus ? static_cast<std::int16_t>(-step) : step;
+            const bool minus =
+                click.action == ui::HouseAction::OrderMinus || click.action == ui::HouseAction::MarketMinus;
+            return minus ? static_cast<std::int16_t>(-step) : step;
         }
 
     }
@@ -178,6 +180,17 @@ namespace kr::game {
             if (click.action == ui::HouseAction::OrderMinus || click.action == ui::HouseAction::OrderPlus) {
                 session.enqueue(m_options.localHand,
                                 sim::SetWareOrder{m_house, click.slot, orderDelta(click)});
+                continue;
+            }
+            if (click.action == ui::HouseAction::MarketMinus || click.action == ui::HouseAction::MarketPlus) {
+                session.enqueue(m_options.localHand, sim::SetMarketAmount{m_house, orderDelta(click)});
+                continue;
+            }
+            if (click.action == ui::HouseAction::MarketWare) {
+                const bool to = click.button == platform::MouseButton::Right;
+                session.enqueue(m_options.localHand,
+                                sim::SetMarketWares{m_house, to ? sim::MarketSide::To : sim::MarketSide::From,
+                                                    click.slot});
                 continue;
             }
             if (click.action == ui::HouseAction::SchoolSlot) {

@@ -17,6 +17,8 @@ namespace kr::game {
     namespace {
 
         constexpr std::uint32_t kNeedsText = 137;
+        constexpr std::uint32_t kMarketFromText = 366; // "From x%d"
+        constexpr std::uint32_t kMarketToText = 367;   // "To x%d"
         constexpr std::uint32_t kDeliversText = 140;
         constexpr std::uint32_t kCostsText = 154;
         constexpr std::uint32_t kSiteText = 141; // "House under construction"
@@ -112,6 +114,60 @@ namespace kr::game {
         return count < kStoreCounterKiloFrom ? std::to_string(count) : std::to_string(count / 1000) + "k";
     }
 
+    // The market's counter: '-' for none, the number below 1000, else thousands (cut) and 'k'.
+    std::string marketCounter(std::uint32_t count) {
+        if (count == 0) {
+            return "-";
+        }
+        return count < 1000 ? std::to_string(count) : std::to_string(count / 1000) + "k";
+    }
+
+    // A text with a "%d" ("From x%d") with `value` in its place.
+    std::string withNumber(std::string text, std::uint32_t value) {
+        if (const std::size_t at = text.find("%d"); at != std::string::npos) {
+            text.replace(at, 2, std::to_string(value));
+        }
+        return text;
+    }
+
+    ui::MarketPage marketPage(const sim::World& world, const sim::House& house,
+                              const data::LocalizedTexts& texts, const data::WareTable& wares) {
+        ui::MarketPage page;
+        const auto total = [&house](std::size_t ware) {
+            return static_cast<std::uint32_t>(house.stock[ware]) + house.marketOut[ware];
+        };
+        for (std::size_t ware = 0; ware < wares.types.size() && ware < house.stock.size(); ++ware) {
+            const std::uint32_t count = total(ware);
+            page.cells.push_back(
+                {.icon = wares.types[ware].icon,
+                 .counter = marketCounter(count),
+                 .hint = count == 0 ? std::string()
+                                    : std::to_string(count) + " " + texts.text(wares.types[ware].nameText)});
+        }
+        const bool hasFrom = house.marketFrom < page.cells.size();
+        const bool hasTo = house.marketTo < page.cells.size();
+        if (hasFrom) {
+            page.from = house.marketFrom;
+            page.fromIcon = wares.types[house.marketFrom].icon;
+            page.fromCounter = page.cells[house.marketFrom].counter;
+        }
+        if (hasTo) {
+            page.to = house.marketTo;
+            page.toIcon = wares.types[house.marketTo].icon;
+            page.toCounter = page.cells[house.marketTo].counter;
+        }
+        page.canAmount = hasFrom && hasTo;
+        page.locked = house.marketAmount > 0;
+        const data::MarketRatio ratio = page.canAmount
+                                            ? world.marketRatios().ratio(house.marketFrom, house.marketTo)
+                                            : data::MarketRatio{0, 0};
+        page.fromRatio = withNumber(texts.text(kMarketFromText), ratio.from);
+        page.toRatio = withNumber(texts.text(kMarketToText), ratio.to);
+        page.fromAmount = std::to_string(ratio.from * house.marketAmount);
+        page.toAmount = std::to_string(ratio.to * house.marketAmount);
+        return page;
+    }
+
     std::vector<sim::UnitType> schoolUnits(const sim::World& world, std::uint8_t houseType) {
         const auto& houses = world.houseTypes().types;
         return houseType < houses.size() ? unitsOfKeys(world, houses[houseType].trains)
@@ -172,6 +228,10 @@ namespace kr::game {
         }
         if (const std::uint32_t reason = exhaustedTextId(placed->exhausted); reason != 0) {
             model.exhaustedText = texts.text(reason);
+        }
+        if (types[placed->type].market) {
+            model.market = marketPage(world, *placed, texts, wares);
+            return model;
         }
         if (types[placed->type].accepts == data::HouseAccepts::Any) {
             // The grid follows the ware ids here, which is the order of Remake's STORE_RES_ORDER.

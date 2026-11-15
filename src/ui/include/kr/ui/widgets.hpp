@@ -71,7 +71,16 @@ namespace kr::ui {
     using ControlId = std::size_t;
     inline constexpr ControlId kNoControl = static_cast<ControlId>(-1);
 
-    enum class ControlKind : std::uint8_t { Panel, Image, Button, Bevel, Label, PercentBar, ImageStack };
+    enum class ControlKind : std::uint8_t {
+        Panel,
+        Image,
+        Button,
+        Bevel,
+        Label,
+        PercentBar,
+        ImageStack,
+        Frame
+    };
 
     struct Anchors {
         bool left = true;
@@ -121,6 +130,9 @@ namespace kr::ui {
         float edgeAlpha = 0.75F;
         float backAlpha = 0.4F;
 
+        // Frame: a one pixel outline, as an ABGR colour like `textColor`; never takes the pointer.
+        std::uint32_t frameColor = kWhite;
+
         float percent = 0.0F; // PercentBar, 0..1; its `text` is the caption over the bar, none when empty
 
         // ImageStack: `count` icons in `columns` columns, icon `highlight` drawn with sprite2.
@@ -163,6 +175,7 @@ namespace kr::ui {
         ControlId addButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
         ControlId addFlatButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
         ControlId addBevel(Box box, ControlId parent = kNoControl);
+        ControlId addFrame(Box box, ControlId parent = kNoControl);
         ControlId addLabel(Box box, std::string text, FontId font, ControlId parent = kNoControl,
                            TextAlign align = TextAlign::Left);
         ControlId addPercentBar(Box box, ControlId parent = kNoControl);
