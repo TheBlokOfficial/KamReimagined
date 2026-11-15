@@ -38,6 +38,7 @@ namespace {
     constexpr std::uint64_t kSeed = 7;
     constexpr std::uint8_t kInn = 0;
     constexpr std::uint8_t kWorkshop = 1; // employs the citizen; none is built, so it stays homeless
+    constexpr std::uint8_t kStore = 2;
     constexpr std::uint8_t kBread = 0;
     constexpr std::uint8_t kSausage = 1;
     constexpr std::uint8_t kWine = 2;
@@ -58,6 +59,8 @@ namespace {
         table.types.back().inn =
             kr::data::HouseInnRules{.eaterSlots = 6, .mealTicks = kMealTicks, .mealsPerVisit = 2};
         table.types.push_back({.id = kWorkshop, .key = "workshop", .scriptId = 1, .plan = plan});
+        table.types.push_back({.id = kStore, .key = "store", .scriptId = 2, .plan = plan});
+        table.types.back().accepts = kr::data::HouseAccepts::Any;
         return table;
     }
 
@@ -81,7 +84,7 @@ namespace {
         definitions.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}};
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         definitions.walk.closestTileDepth = 256;
-        definitions.houseMaxHealth = {10, 10};
+        definitions.houseMaxHealth = {10, 10, 10};
         return definitions;
     }
 
@@ -107,13 +110,18 @@ namespace {
         return table;
     }
 
-    World makeWorld() {
+    // With `road`, a road joins the doors of an inn at (6, 6) and a store at (16, 6).
+    World makeWorld(bool road = false) {
         kr::data::HouseEconomy inn;
         inn.inputs = {kBread, kSausage, kWine, kFish};
         kr::data::HouseEconomy workshop;
         workshop.worker = kCitizen;
-        return World(Terrain(24, 24), kSeed, houseTypes(), unitDefinitions(), passabilityRules(), {},
-                     {inn, workshop}, {}, wares());
+        Terrain terrain(24, 24);
+        for (std::int32_t x = 5; road && x <= 15; ++x) {
+            terrain.setTileOverlay(x, 7, kr::sim::TileOverlay::Road);
+        }
+        return World(std::move(terrain), kSeed, houseTypes(), unitDefinitions(), passabilityRules(), {},
+                     {inn, workshop, {}}, {}, wares());
     }
 
     std::uint64_t stateHash(const World& world) {
@@ -171,4 +179,33 @@ TEST_CASE("A citizen saved mid-meal finishes its visit as the uninterrupted run 
     CHECK(house.wareIn[3] == 3);
     // I6: capped at 2700 by the sausage, less a few points of decay since.
     CHECK((unit.condition > 2700 - 100 && unit.condition <= 2700));
+}
+
+TEST_CASE(
+    "A hungry serf delivering bread into an inn with a free slot eats on the delivery tick (I2, I3, I8)",
+    "[sim][economy][inn]") {
+    World world = makeWorld(true);
+    const EntityId<House> inn = world.insertBuiltHouse(kInn, 0, 6, 6);
+    const EntityId<House> store = world.insertBuiltHouse(kStore, 0, 16, 6);
+    REQUIRE(world.addStoreWares(store, kBread, 1));
+    const EntityId<Unit> id = world.insertUnit(static_cast<kr::sim::UnitType>(kSerf), 0, TilePos{12, 12},
+                                               kr::sim::Direction::S, 300);
+    REQUIRE(!id.empty());
+    const Unit& unit = *world.units().get(id);
+    const House& house = *world.houses().get(inn);
+    // I8: no inn has food, so the hungry serf takes the bread to the inn.
+    bool delivering = false;
+    for (int i = 0; i < 600 && !std::holds_alternative<EatTask>(unit.task); ++i) {
+        delivering = std::holds_alternative<kr::sim::DeliverTask>(unit.task);
+        world.tick();
+    }
+    REQUIRE(delivering);
+    const auto* eat = std::get_if<EatTask>(&unit.task);
+    REQUIRE(eat != nullptr);
+    CHECK(eat->phase == EatPhase::Eat);
+    CHECK((unit.insideHouse && unit.insideOf == inn));
+    CHECK(house.eaters[eat->slot].unit == id);
+    CHECK(house.eaters[eat->slot].ware == kBread);
+    CHECK(house.wareIn[0] == 0);
+    CHECK(unit.condition > 1080);
 }

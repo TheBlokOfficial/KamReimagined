@@ -851,9 +851,14 @@ namespace kr::sim {
         // economy-g4-people.md I1-I9 (inn.cpp): runs a unit's EatTask, and a hungry citizen or recruit idle
         // outside or resting in its barracks starts one; before updateGoHome, so the inn comes first.
         void updateEat(EntityId<Unit> id, Unit& unit);
-        // I2, I4: a hungry citizen or recruit between tasks takes the nearest fitting inn and sets out for
-        // it; false, with nothing changed, when it is not hungry or no inn fits.
+        // I2, I4: a hungry citizen, recruit, serf or builder between tasks takes the nearest fitting inn and
+        // sets out for it; false, with nothing changed, when it is not hungry or no inn fits.
         bool startEat(EntityId<Unit> id, Unit& unit);
+        // I2: startEat for a free serf or builder before the logistics or builder pass gives it work; a
+        // success ends its idle stay.
+        bool sendToEat(EntityId<Unit> id, Unit& unit);
+        // I4: a Done inn with food in an input slot and a free eater slot.
+        [[nodiscard]] bool innSeats(const House& house) const;
         // I9: a dying unit gives its inn slot back.
         void releaseInnSlot(EntityId<Unit> id, const Unit& unit);
         // Load check: an EatTask's inn, phase and slot agree with the unit and the inn.

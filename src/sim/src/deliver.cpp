@@ -242,7 +242,16 @@ namespace kr::sim {
             // with no order the free carrier starts out in this tick too (KaM Remake phase 8).
             const EntityId<House> here = delivery.target;
             static_cast<void>(closeDelivery(recordId));
-            static_cast<void>(takeOrderFrom(id, here));
+            if (unit.condition >= m_unitDefinitions.types.rules.hungryBelow) {
+                static_cast<void>(takeOrderFrom(id, here));
+            } else if (innSeats(target)) {
+                // I2, I3: hungry, it takes no order out; in an inn that seats it, it eats from this tick,
+                // the piece just handed over already in stock.
+                unit.task = EatTask{.inn = here, .phase = EatPhase::Enter};
+                unit.thought = UnitThought::None;
+                updateEat(id, unit);
+                return;
+            }
             updateDeliver(id, unit);
             return;
         }
