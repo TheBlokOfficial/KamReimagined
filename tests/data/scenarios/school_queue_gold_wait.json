@@ -1,0 +1,42 @@
+﻿{
+  "format": 1,
+  "description": "The school queue waits without gold and starts on the tick gold is delivered (G4 slice 30a, economy-g4-people.md S4). A serf is ordered at tick 1 into a school with no gold; a store holds gold and a serf carries it along the road. Until the delivery nothing trains; at the tick the gold appears in the school (132) the training starts, the same tick.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "gold": 3 } },
+    { "id": "school", "type": "school", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [ { "id": "carrier", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "builder", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 2, "house": "school", "training": "none", "schoolQueue": ["builder"], "inputMax": { "gold": 0 } },
+    { "at": 131, "house": "school", "training": "none", "schoolQueue": ["builder"], "inputMax": { "gold": 0 } },
+    { "at": 132, "house": "school", "training": "builder", "schoolQueue": [], "inputMin": { "gold": 1 } }
+  ]
+}

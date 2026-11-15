@@ -1,0 +1,62 @@
+﻿{
+  "format": 1,
+  "description": "Equip of each of the nine warrior types (G4 slice 30a, economy-g4-people.md B3-B5). A barracks holds 9 recruits and exactly the summed cost wares of one warrior of every type (assets_src/units equip lists); one equip order per type spends every ware and one recruit each, so afterwards the stock is empty, no recruit is left and one warrior of each type exists. The start condition 1620 cannot be expressed yet: conditions are only checked for units and groups with an id.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "recruits": 9,
+      "wares": {
+        "axe": 3, "wooden_shield": 2, "leather_armor": 4, "iron_shield": 2, "iron_armor": 4,
+        "sword": 2, "bow": 1, "crossbow": 1, "lance": 1, "pike": 1, "horse": 2
+      }
+    }
+  ],
+  "orders": [
+    { "tick": 5, "hand": 0, "equip": { "house": "barracks", "type": "militia", "count": 1 } },
+    { "tick": 6, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } },
+    { "tick": 7, "hand": 0, "equip": { "house": "barracks", "type": "sword_fighter", "count": 1 } },
+    { "tick": 8, "hand": 0, "equip": { "house": "barracks", "type": "bowman", "count": 1 } },
+    { "tick": 9, "hand": 0, "equip": { "house": "barracks", "type": "crossbowman", "count": 1 } },
+    { "tick": 10, "hand": 0, "equip": { "house": "barracks", "type": "lance_carrier", "count": 1 } },
+    { "tick": 11, "hand": 0, "equip": { "house": "barracks", "type": "pikeman", "count": 1 } },
+    { "tick": 12, "hand": 0, "equip": { "house": "barracks", "type": "scout", "count": 1 } },
+    { "tick": 13, "hand": 0, "equip": { "house": "barracks", "type": "knight", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 4, "house": "barracks", "recruits": 9 },
+    { "at": 100, "house": "barracks", "recruits": 0, "outputMax": { "axe": 0, "wooden_shield": 0, "leather_armor": 0, "iron_shield": 0, "iron_armor": 0, "sword": 0, "bow": 0, "crossbow": 0, "lance": 0, "pike": 0, "horse": 0 } },
+    { "at": 100, "units": "militia", "min": 1, "max": 1 },
+    { "at": 100, "units": "axe_fighter", "min": 1, "max": 1 },
+    { "at": 100, "units": "sword_fighter", "min": 1, "max": 1 },
+    { "at": 100, "units": "bowman", "min": 1, "max": 1 },
+    { "at": 100, "units": "crossbowman", "min": 1, "max": 1 },
+    { "at": 100, "units": "lance_carrier", "min": 1, "max": 1 },
+    { "at": 100, "units": "pikeman", "min": 1, "max": 1 },
+    { "at": 100, "units": "scout", "min": 1, "max": 1 },
+    { "at": 100, "units": "knight", "min": 1, "max": 1 },
+    { "at": 100, "units": "recruit", "max": 0 }
+  ]
+}

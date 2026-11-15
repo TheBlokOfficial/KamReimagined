@@ -1,0 +1,37 @@
+﻿{
+  "format": 1,
+  "description": "Cancelling slot 0 keeps the gold and starts the next unit (G4 slice 30a, economy-g4-people.md S3). A school with 1 gold trains a serf (slot 0) with a builder waiting. The order of tick 50 removes slot 0 (effect at tick 51): the gold is still in the school and the builder starts on it at once.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "school", "type": "school", "owner": 0, "at": [8, 8], "wares": { "gold": 1 } }
+  ],
+  "orders": [
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "serf", "count": 1 } },
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "builder", "count": 1 } },
+    { "tick": 50, "hand": 0, "schoolRemove": { "house": "school", "slot": 0 } }
+  ],
+  "expect": [
+    { "at": 50, "house": "school", "training": "serf", "schoolQueue": ["builder"], "inputMin": { "gold": 1 } },
+    { "at": 51, "house": "school", "training": "builder", "schoolQueue": [], "inputMin": { "gold": 1 }, "inputMax": { "gold": 1 } },
+    { "at": 200, "house": "school", "training": "builder", "inputMin": { "gold": 1 } }
+  ]
+}
