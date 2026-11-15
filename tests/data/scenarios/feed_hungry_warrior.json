@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "description": "A hungry warrior (condition 1000, below the 1485 threshold) is ordered to feed: he asks for food at once, a serf brings bread from the store and the hand-over restores him to maxCondition 2700 (ADR-0020). Probed: the hand-over lands between ticks 120 and 140; the bound is 600 so the test pins the order, not the timing.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [6, 6], "wares": { "bread": 3 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 9], "condition": 2700 }
+  ],
+  "groups": [ { "id": "army", "type": "sword_fighter", "owner": 0, "at": [12, 10], "count": 1, "columns": 1, "facing": "E", "condition": 1000 } ],
+  "orders": [
+    { "tick": 5, "group": "army", "feed": true }
+  ],
+  "expect": [
+    { "at": 10, "group": "army", "foodRequested": true, "conditionMax": 1100 },
+    { "by": 600, "group": "army", "foodRequested": false, "conditionMin": 2700 },
+    { "at": 1500, "house": "store", "inputMax": { "bread": 2 } },
+    { "at": 1500, "unit": "serf", "carrying": "none" }
+  ]
+}

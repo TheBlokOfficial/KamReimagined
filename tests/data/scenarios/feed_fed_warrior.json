@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "description": "A warrior at condition 2000 (at or above the 1485 threshold) is ordered to feed: no food is requested and no bread leaves the store.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [6, 6], "wares": { "bread": 3 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 9], "condition": 2700 }
+  ],
+  "groups": [ { "id": "army", "type": "sword_fighter", "owner": 0, "at": [12, 10], "count": 1, "columns": 1, "facing": "E", "condition": 2000 } ],
+  "orders": [
+    { "tick": 5, "group": "army", "feed": true }
+  ],
+  "expect": [
+    { "at": 10, "group": "army", "foodRequested": false },
+    { "at": 1500, "group": "army", "foodRequested": false, "conditionMax": 2000 },
+    { "at": 1500, "house": "store", "inputMin": { "bread": 3 } },
+    { "at": 1500, "unit": "serf", "carrying": "none" }
+  ]
+}

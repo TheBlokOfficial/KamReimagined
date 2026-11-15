@@ -740,6 +740,21 @@ TEST_CASE("scenario file: inn vocabulary parses", "[data][scenario]") {
     CHECK(wrongKind.error.message.find("eatingIn") != std::string::npos);
 }
 
+TEST_CASE("scenario file: feed order and food expectations parse", "[data][scenario]") {
+    const auto fed =
+        replaced(replaced(replaced(withExpect(), R"({ "tick": 40, "group": "west", "storm": true })",
+                                   R"({ "tick": 40, "group": "west", "feed": true })"),
+                          R"("by": 30, "group": "west", "movedSince": 10, "projectilesMin": 2)",
+                          R"("by": 30, "group": "west", "foodRequested": true)"),
+                 R"("unit": "serf1", "insideHouse": true })", R"("unit": "serf1", "carrying": "bread" })");
+    const auto result = parseScenario(fed);
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    CHECK(result.scenario.orders[5].kind == ScenarioOrderKind::Feed);
+    CHECK(result.scenario.expect[6].group.foodRequested == true);
+    CHECK(*result.scenario.expect[9].unit.carrying == "bread");
+}
+
 TEST_CASE("scenario file: barracks vocabulary parses", "[data][scenario]") {
     const auto withRecruits = [](const std::string& setup, const std::string& condition) {
         return replaced(replaced(withExpect(), R"("owner": 0, "at": [4, 10] })",
