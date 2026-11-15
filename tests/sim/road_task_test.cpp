@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_object_rules.hpp>
@@ -60,6 +61,7 @@ namespace {
         units.stepTicks = {{10, 14, 7, 9}};
         units.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         units.walk.closestTileDepth = 256;
+        units.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         return World(std::move(terrain), kSeed, {}, std::move(units), {kinds.table, elements},
                      kr::sim::TreeRules({}, {}, {}, elements, objectRules), {}, stages, wares);
     }
@@ -74,7 +76,8 @@ namespace {
             if (cropField) {
                 REQUIRE(world.insertMissionField(kRoad, kr::sim::FieldKind::Corn, 0));
             }
-            builder = world.insertUnit(kr::sim::UnitType{0}, 0, {5, 10}, kr::sim::Direction::S, 0);
+            builder =
+                world.insertUnit(kr::sim::UnitType{0}, 0, {5, 10}, kr::sim::Direction::S, kFedCondition);
             REQUIRE_FALSE(world.addFieldPlan(0, kRoad, PlanKind::Road).empty());
         }
 

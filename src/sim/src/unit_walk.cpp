@@ -5,6 +5,7 @@
 #include <kr/sim/placement.hpp>
 #include <kr/sim/world.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -269,6 +270,9 @@ namespace kr::sim {
         if (std::holds_alternative<DieTask>(unit.task) && !updateDying(id, unit)) {
             return;
         }
+        if (unit.owner != kNatureOwner && !isDeadOrDying(unit) && starve(id, unit)) {
+            return;
+        }
         // A VanishTask given by this update's action did its first phase on creation, like TKMTaskDie.Create;
         // its kill waits for the next tick.
         const bool vanishing = std::holds_alternative<VanishTask>(unit.task);
@@ -370,6 +374,21 @@ namespace kr::sim {
         if (vanishing) {
             removeUnit(id, unit);
         }
+    }
+
+    bool World::starve(EntityId<Unit> id, Unit& unit) {
+        const std::uint32_t period = std::max<std::uint32_t>(m_unitDefinitions.types.rules.decayPeriod, 1);
+        const auto* eat = std::get_if<EatTask>(&unit.task);
+        const bool eating = eat != nullptr && eat->phase == EatPhase::Eat;
+        if (m_tick % period == unit.conditionPhase && unit.condition > 0 && !eating) {
+            --unit.condition;
+        }
+        // KaM Remake tests every update, not only on a decrement, so a unit placed at 0 dies at once.
+        if (unit.condition > 0) {
+            return false;
+        }
+        kill(id, kNoHand);
+        return true;
     }
 
     bool World::checkForEnemy(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {

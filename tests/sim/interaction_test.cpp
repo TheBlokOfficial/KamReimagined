@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/core/random.hpp>
 #include <kr/data/map_elements.hpp>
@@ -73,6 +74,7 @@ namespace {
         type.key = "serf";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.interaction = rules;
@@ -106,7 +108,7 @@ namespace {
     }
 
     EntityId<Unit> place(World& world, TilePos tile, std::uint8_t owner = 0) {
-        const EntityId<Unit> id = world.insertUnit(kSerf, owner, tile, Direction::S, 100);
+        const EntityId<Unit> id = world.insertUnit(kSerf, owner, tile, Direction::S, kFedCondition);
         REQUIRE_FALSE(id.empty());
         return id;
     }
@@ -314,7 +316,8 @@ TEST_CASE("A walker behind a unit stepping off the tile counts from the first ti
 // for the swap, and redirects the member on the node of the step it has started (ChangeWalkTo).
 TEST_CASE("A group order waits for an agreed exchange", "[sim][unit][interaction][group]") {
     World world = makeWorldWithoutSolutions();
-    const std::array<World::MemberPlacement, 1> members{{{.type = kSerf, .tile = {3, 2}, .condition = 100}}};
+    const std::array<World::MemberPlacement, 1> members{
+        {{.type = kSerf, .tile = {3, 2}, .condition = kFedCondition}}};
     const EntityId<kr::sim::Group> group = world.insertGroup(0, Direction::S, 1, members);
     REQUIRE_FALSE(group.empty());
     const EntityId<Unit> member = world.groups().get(group)->members[0];
@@ -1077,7 +1080,8 @@ TEST_CASE("A re-route after a new obstacle drops the interaction status", "[sim]
 TEST_CASE("A side step followed by a new goal survives a save and load",
           "[sim][unit][interaction][archive]") {
     World world = makeWorldWithSideSteps();
-    const std::array<World::MemberPlacement, 1> members{{{.type = kSerf, .tile = {1, 2}, .condition = 100}}};
+    const std::array<World::MemberPlacement, 1> members{
+        {{.type = kSerf, .tile = {1, 2}, .condition = kFedCondition}}};
     const auto group = world.insertGroup(0, Direction::E, 1, members);
     REQUIRE_FALSE(group.empty());
     const EntityId<Unit> member = world.groups().get(group)->members[0];

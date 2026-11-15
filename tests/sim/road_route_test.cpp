@@ -1,3 +1,5 @@
+#include "unit_condition.hpp"
+
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/map_elements.hpp>
@@ -47,6 +49,7 @@ namespace {
         type.key = "walker";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
@@ -112,7 +115,7 @@ TEST_CASE("A walk in each route mode survives a round trip and continues the sam
                           Case{RouteMode::RoadLeadIn, {2, 2}}}) {
         CAPTURE(static_cast<int>(c.mode));
         World world = makeWorld();
-        const EntityId<Unit> id = world.insertUnit(kWalker, 0, c.start, kr::sim::Direction::S, 100);
+        const EntityId<Unit> id = world.insertUnit(kWalker, 0, c.start, kr::sim::Direction::S, kFedCondition);
         REQUIRE_FALSE(id.empty());
         REQUIRE(world.walkUnitTo(id, RouteGoal{.target = {12, 9}}, c.mode));
         for (int i = 0; i < 25; ++i) {
@@ -177,7 +180,7 @@ TEST_CASE("roadConnected joins roads through edges, not corners", "[sim][road]")
 TEST_CASE("A unit on a road route never leaves the road", "[sim][road]") {
     const auto walk = [](RouteMode mode) {
         World world = makeWorld();
-        const EntityId<Unit> id = world.insertUnit(kWalker, 0, {2, 5}, kr::sim::Direction::S, 100);
+        const EntityId<Unit> id = world.insertUnit(kWalker, 0, {2, 5}, kr::sim::Direction::S, kFedCondition);
         REQUIRE_FALSE(id.empty());
         REQUIRE(world.walkUnitTo(id, RouteGoal{.target = {12, 9}}, mode));
         bool offRoad = false;

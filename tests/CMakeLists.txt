@@ -111,6 +111,7 @@ kr_add_tests(sim
         sim/woodcutter_plan_test.cpp
         sim/school_test.cpp
         sim/inn_test.cpp)
+target_include_directories(kr_sim_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support)
 target_compile_definitions(kr_sim_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units")
@@ -194,7 +195,7 @@ kr_add_tests(game
         game/feed_hold_save_test.cpp
         game/world_assembly_test.cpp)
 # game_input_test.cpp drives GameInput, which has no public header.
-target_include_directories(kr_game_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/game/src)
+target_include_directories(kr_game_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/game/src ${CMAKE_CURRENT_SOURCE_DIR}/support)
 target_compile_definitions(kr_game_tests PRIVATE
     KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"

@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
@@ -74,6 +75,7 @@ namespace {
         type.key = "builder";
         definitions.types.types.push_back(type);
         definitions.stats.resize(1);
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stepTicks = {{10, 14, 7, 9}}; // without them a walk ends before its first step
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         definitions.walk.closestTileDepth = 256;
@@ -187,7 +189,8 @@ TEST_CASE("Removing a plan frees its builder, the same on two worlds (economy-g2
           "[sim][plan][command]") {
     const auto run = [] {
         World world = makeWorld(builderDefinitions());
-        const auto builder = world.insertUnit(kr::sim::UnitType{0}, 0, {20, 20}, kr::sim::Direction::S, 0);
+        const auto builder =
+            world.insertUnit(kr::sim::UnitType{0}, 0, {20, 20}, kr::sim::Direction::S, kFedCondition);
         const auto plan = world.placeHousePlan(0, kHouse, 10, 10);
         REQUIRE(world.assignBuilder(builder, plan));
         world.tick();
@@ -208,7 +211,7 @@ TEST_CASE("Removing a plan frees its builder, the same on two worlds (economy-g2
 namespace {
 
     kr::sim::EntityId<kr::sim::Unit> addBuilder(World& world, TilePos tile) {
-        return world.insertUnit(kr::sim::UnitType{0}, 0, tile, kr::sim::Direction::S, 0);
+        return world.insertUnit(kr::sim::UnitType{0}, 0, tile, kr::sim::Direction::S, kFedCondition);
     }
 
     const kr::sim::BuildTask* buildTaskOf(const World& world, kr::sim::EntityId<kr::sim::Unit> builder) {

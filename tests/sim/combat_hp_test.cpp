@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -55,6 +56,7 @@ namespace {
         type.key = "soldier";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         definitions.stats[0].hitPoints = kMaxHitPoints;
         definitions.stepTicks = {{10, 14, 7, 9}};
@@ -81,7 +83,7 @@ namespace {
     EntityId<Group> placeGroup(World& world, const std::vector<TilePos>& tiles) {
         std::vector<World::MemberPlacement> members;
         for (const TilePos tile : tiles) {
-            members.push_back({.type = kSoldier, .tile = tile, .condition = 100});
+            members.push_back({.type = kSoldier, .tile = tile, .condition = kFedCondition});
         }
         const EntityId<Group> id = world.insertGroup(0, Direction::S, 2, members);
         REQUIRE_FALSE(id.empty());
@@ -96,7 +98,7 @@ namespace {
 
         Battle() {
             group = placeGroup(world, {{3, 3}, {4, 3}, {3, 4}, {4, 4}});
-            lone = world.insertUnit(kSoldier, 1, {12, 12}, Direction::N, 100);
+            lone = world.insertUnit(kSoldier, 1, {12, 12}, Direction::N, kFedCondition);
             REQUIRE_FALSE(lone.empty());
             REQUIRE(world.orderGroupWalk(group, {10, 6}, Direction::E, OrderSource::Player));
             for (int i = 0; i < 4; ++i) {
@@ -140,7 +142,7 @@ TEST_CASE("World with a death in a group is deterministic", "[sim][combat]") {
 TEST_CASE("World frees a corpse's tile exactly Count(Die) ticks after the kill", "[sim][combat]") {
     World world = makeWorld();
     const TilePos tile{5, 5};
-    const EntityId<Unit> id = world.insertUnit(kSoldier, 0, tile, Direction::S, 100);
+    const EntityId<Unit> id = world.insertUnit(kSoldier, 0, tile, Direction::S, kFedCondition);
     world.tick();
     world.kill(id, 1);
     const std::uint32_t dieTicks = 3 + static_cast<std::uint32_t>(Direction::S);
@@ -190,7 +192,7 @@ TEST_CASE("World reports UnitDied before GroupDied when a group's last member di
 TEST_CASE("World animates a corpse and reports UnitRemoved when it closes", "[sim][combat]") {
     World world = makeWorld();
     const TilePos tile{5, 5};
-    const EntityId<Unit> id = world.insertUnit(kSoldier, 0, tile, Direction::S, 100);
+    const EntityId<Unit> id = world.insertUnit(kSoldier, 0, tile, Direction::S, kFedCondition);
     world.tick();
     world.kill(id, 1);
     REQUIRE(kr::sim::animationOf(world.units().get(id)->action) == kr::data::UnitAction::Die);
@@ -212,7 +214,7 @@ TEST_CASE("World animates a corpse and reports UnitRemoved when it closes", "[si
 TEST_CASE("World reports UnitDied then UnitRemoved for a death without a corpse", "[sim][combat]") {
     World world = makeWorld(false);
     const TilePos tile{5, 5};
-    const EntityId<Unit> id = world.insertUnit(kSoldier, 0, tile, Direction::S, 100);
+    const EntityId<Unit> id = world.insertUnit(kSoldier, 0, tile, Direction::S, kFedCondition);
     world.kill(id, 2);
     const auto events = world.lastEvents();
     REQUIRE(events.size() == 2);

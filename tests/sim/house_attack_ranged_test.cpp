@@ -1,6 +1,8 @@
 // A ranged group's attack on a house (ADR-0011 pkt 13, combat.md E14 tests C64, C65, C67; research
 // combat-house-attack.md §2.2).
 
+#include "unit_condition.hpp"
+
 #include <kr/data/combat_rules.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
@@ -67,6 +69,7 @@ namespace {
         type.key = "rogue";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         kr::data::UnitStats militia;
         militia.hitPoints = 3;
         militia.attack = 35;
@@ -139,7 +142,8 @@ namespace {
     }
 
     EntityId<kr::sim::Group> placeMember(World& world, std::uint8_t owner, TilePos tile, UnitType type) {
-        const std::array members{World::MemberPlacement{.type = type, .tile = tile, .condition = 100}};
+        const std::array members{
+            World::MemberPlacement{.type = type, .tile = tile, .condition = kFedCondition}};
         const EntityId<kr::sim::Group> group = world.insertGroup(owner, Direction::S, 1, members);
         REQUIRE_FALSE(group.empty());
         return group;

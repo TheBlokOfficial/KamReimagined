@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/core/random.hpp>
 #include <kr/data/combat_rules.hpp>
@@ -95,6 +96,7 @@ namespace {
         addType("bowman", kr::data::UnitKind::Warrior, kr::data::UnitGroupType::Ranged);
         addType("serf", kr::data::UnitKind::Citizen, std::nullopt);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(3);
         return World(std::move(terrain), kSeed, {}, std::move(definitions), passabilityRules());
     }
@@ -107,7 +109,7 @@ namespace {
 
     EntityId<Unit> place(World& world, UnitType type, std::uint8_t owner, TilePos tile,
                          Direction direction = Direction::S) {
-        const EntityId<Unit> id = world.insertUnit(type, owner, tile, direction, 100);
+        const EntityId<Unit> id = world.insertUnit(type, owner, tile, direction, kFedCondition);
         REQUIRE_FALSE(id.empty());
         return id;
     }
@@ -119,7 +121,8 @@ namespace {
 
     // A one-member group of `type`: only units in a group look for enemies.
     EntityId<Unit> placeMember(World& world, UnitType type, std::uint8_t owner, TilePos tile) {
-        const std::array members{World::MemberPlacement{.type = type, .tile = tile, .condition = 100}};
+        const std::array members{
+            World::MemberPlacement{.type = type, .tile = tile, .condition = kFedCondition}};
         const EntityId<kr::sim::Group> group = world.insertGroup(owner, Direction::S, 1, members);
         REQUIRE_FALSE(group.empty());
         return world.unitAt(tile);

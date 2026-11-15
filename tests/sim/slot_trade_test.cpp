@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/data/map_elements.hpp>
 #include <kr/data/movement_rules.hpp>
@@ -59,6 +60,7 @@ namespace {
         type.key = "soldier";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         definitions.stepTicks = {{10, 14, 7, 9}};
         const auto movement =
@@ -77,7 +79,7 @@ namespace {
                                const std::vector<TilePos>& tiles) {
         std::vector<World::MemberPlacement> members;
         for (const TilePos tile : tiles) {
-            members.push_back({.type = kSoldier, .tile = tile, .condition = 100});
+            members.push_back({.type = kSoldier, .tile = tile, .condition = kFedCondition});
         }
         const EntityId<Group> id = world.insertGroup(0, direction, unitsPerRow, members);
         REQUIRE_FALSE(id.empty());

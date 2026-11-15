@@ -2,6 +2,7 @@
 // docs/research/kam-remake/pathfinding.md (Q2 costs, Q3 goals, Q4 corners and WalkConnect, L1b route shape).
 
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
@@ -297,6 +298,7 @@ namespace {
         type.key = "walker";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.pathCost = costs;
@@ -314,7 +316,7 @@ namespace {
 
 TEST_CASE("walkUnitTo walks the Pathfinder's route", "[sim][pathfinder][walk]") {
     World world = makeWorld(Terrain(16, 16));
-    const EntityId<Unit> id = world.insertUnit(kWalker, 0, {3, 3}, Direction::S, 100);
+    const EntityId<Unit> id = world.insertUnit(kWalker, 0, {3, 3}, Direction::S, kFedCondition);
     REQUIRE(world.walkUnitTo(id, {.target = {8, 5}}));
     const auto& walk = std::get<WalkAction>(unitOf(world, id).action);
     CHECK(walk.route == std::vector<std::uint8_t>{2, 2, 2, 3, 3}); // E, E, E, SE, SE
@@ -335,7 +337,7 @@ TEST_CASE("walkUnitTo walks the Pathfinder's route", "[sim][pathfinder][walk]") 
         world.walkUnitTo(id, {.target = {4, WalkAction::kMaxTargetCoordinate + 1}, .distance100 = 100}));
     CHECK_FALSE(world.walkUnitTo(EntityId<Unit>{}, {.target = {8, 5}}));
     World noCosts = makeWorld(Terrain(16, 16), {});
-    const EntityId<Unit> idle = noCosts.insertUnit(kWalker, 0, {3, 3}, Direction::S, 100);
+    const EntityId<Unit> idle = noCosts.insertUnit(kWalker, 0, {3, 3}, Direction::S, kFedCondition);
     CHECK_FALSE(noCosts.walkUnitTo(idle, {.target = {8, 5}}));
     CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(noCosts, idle).action));
 }
@@ -350,7 +352,7 @@ TEST_CASE("A walk to a distance ends on a diagonal neighbour A* would not stop o
     }
     World world = makeWorld(std::move(terrain));
     const RouteGoal near{.target = {8, 8}, .distance100 = 100};
-    const EntityId<Unit> id = world.insertUnit(kWalker, 0, {2, 2}, Direction::S, 100);
+    const EntityId<Unit> id = world.insertUnit(kWalker, 0, {2, 2}, Direction::S, kFedCondition);
     REQUIRE(world.walkUnitTo(id, near));
     const auto route = std::get<WalkAction>(unitOf(world, id).action).route;
     TilePos end{2, 2};
@@ -365,7 +367,7 @@ TEST_CASE("A walk to a distance ends on a diagonal neighbour A* would not stop o
     CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, id).action));
 
     // Already on a diagonal neighbour: the walk ends at once, without a step.
-    const EntityId<Unit> close = world.insertUnit(kWalker, 0, {7, 9}, Direction::S, 100);
+    const EntityId<Unit> close = world.insertUnit(kWalker, 0, {7, 9}, Direction::S, kFedCondition);
     REQUIRE(world.walkUnitTo(close, near));
     CHECK(std::get<WalkAction>(unitOf(world, close).action).route.empty());
     world.tick();
@@ -403,7 +405,7 @@ TEST_CASE("A ranged unit too close to a house walks out into its band (ADR-0011 
     CHECK(kr::sim::walkGoalReached({7, 11}, band));
 
     // One tile from the house: the walk ends on a tile of the band, a plain tile goal.
-    const EntityId<Unit> close = world.insertUnit(kWalker, 0, {9, 11}, Direction::S, 100);
+    const EntityId<Unit> close = world.insertUnit(kWalker, 0, {9, 11}, Direction::S, kFedCondition);
     REQUIRE(world.walkUnitToHouseBand(close, house, 400, 1099));
     const auto walk = std::get<WalkAction>(unitOf(world, close).action);
     CHECK_FALSE(walk.route.empty());
@@ -417,13 +419,13 @@ TEST_CASE("A ranged unit too close to a house walks out into its band (ADR-0011 
     CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, close).action));
 
     // Already in the band: the walk ends at once, without a step.
-    const EntityId<Unit> placed = world.insertUnit(kWalker, 0, {5, 11}, Direction::S, 100);
+    const EntityId<Unit> placed = world.insertUnit(kWalker, 0, {5, 11}, Direction::S, kFedCondition);
     REQUIRE(world.walkUnitToHouseBand(placed, house, 400, 1099));
     CHECK(std::get<WalkAction>(unitOf(world, placed).action).route.empty());
     CHECK(std::get<WalkAction>(unitOf(world, placed).action).target == TilePos{5, 11});
 
     // A band upside down or a house that does not resolve leaves the unit as it is.
-    const EntityId<Unit> idle = world.insertUnit(kWalker, 0, {9, 13}, Direction::S, 100);
+    const EntityId<Unit> idle = world.insertUnit(kWalker, 0, {9, 13}, Direction::S, kFedCondition);
     CHECK_FALSE(world.walkUnitToHouseBand(idle, house, 500, 400));
     CHECK_FALSE(world.walkUnitToHouseBand(idle, EntityId<kr::sim::House>{}, 400, 1099));
     CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, idle).action));
@@ -445,7 +447,7 @@ TEST_CASE("walkUnitTo is deterministic: the same orders give the same state hash
             {{4, 13}, {.target = {13, 2}, .distance100 = 300}},
         }};
         for (const auto& [from, goal] : orders) {
-            const EntityId<Unit> id = world.insertUnit(kWalker, 0, from, Direction::S, 100);
+            const EntityId<Unit> id = world.insertUnit(kWalker, 0, from, Direction::S, kFedCondition);
             REQUIRE(world.walkUnitTo(id, goal));
         }
         std::vector<std::uint64_t> hashes;
@@ -469,10 +471,10 @@ TEST_CASE(
 
     SECTION("the target itself, another unit's tile is skipped, the walker's own is not") {
         World world = makeWorld(Terrain(32, 32));
-        const EntityId<Unit> walker = world.insertUnit(kWalker, 0, home, Direction::S, 100);
+        const EntityId<Unit> walker = world.insertUnit(kWalker, 0, home, Direction::S, kFedCondition);
         CHECK(world.closestTile(walker, target) == target);
         CHECK(world.closestTile(walker, home) == home);
-        REQUIRE(world.insertUnit(kWalker, 0, target, Direction::S, 100) != EntityId<Unit>{});
+        REQUIRE(world.insertUnit(kWalker, 0, target, Direction::S, kFedCondition) != EntityId<Unit>{});
         CHECK(world.closestTile(walker, target) == positionFromIndex(target, 1));
         CHECK(world.closestTile(EntityId<Unit>{}, target) == std::nullopt);
     }
@@ -484,7 +486,7 @@ TEST_CASE(
             terrain.setTileObject(wall.x, wall.y, kWall);
         }
         World world = makeWorld(std::move(terrain));
-        const EntityId<Unit> walker = world.insertUnit(kWalker, 0, home, Direction::S, 100);
+        const EntityId<Unit> walker = world.insertUnit(kWalker, 0, home, Direction::S, kFedCondition);
         CHECK(world.closestTile(walker, target) == TilePos{16, 13});
     }
     SECTION("the search stops after 256 tiles, then the walker stays") {
@@ -495,7 +497,7 @@ TEST_CASE(
                 terrain.setTileObject(wall.x, wall.y, kWall);
             }
             World world = makeWorld(std::move(terrain));
-            const EntityId<Unit> walker = world.insertUnit(kWalker, 0, home, Direction::S, 100);
+            const EntityId<Unit> walker = world.insertUnit(kWalker, 0, home, Direction::S, kFedCondition);
             INFO("first free index " << free);
             CHECK(world.closestTile(walker, target) == (free < 256 ? positionFromIndex(target, free) : home));
         }

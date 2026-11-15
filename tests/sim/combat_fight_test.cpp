@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/data/combat_rules.hpp>
 #include <kr/data/map_elements.hpp>
@@ -93,6 +94,7 @@ namespace {
         type.groupType = kr::data::UnitGroupType::Ranged;
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         kr::data::UnitStats champion = militiaStats(10);
         champion.hitPoints = 30;
         champion.attack = 100;
@@ -133,7 +135,8 @@ namespace {
     }
 
     void placeMember(World& world, std::uint8_t owner, TilePos tile, UnitType type = kMilitia) {
-        const std::array members{World::MemberPlacement{.type = type, .tile = tile, .condition = 100}};
+        const std::array members{
+            World::MemberPlacement{.type = type, .tile = tile, .condition = kFedCondition}};
         REQUIRE_FALSE(world.insertGroup(owner, Direction::S, 1, members).empty());
     }
 
@@ -387,9 +390,10 @@ TEST_CASE("MemberOrderTask fight fields survive a save; a bad pending order is r
 TEST_CASE("World group help walks to the offender and keeps it through a save", "[sim][combat][save]") {
     World original = makeWorld(true);
     placeMember(original, 1, {8, 5}, UnitType{1});
-    const std::array members{World::MemberPlacement{.type = kMilitia, .tile = {7, 5}, .condition = 100},
-                             World::MemberPlacement{.type = kMilitia, .tile = {5, 9}, .condition = 100},
-                             World::MemberPlacement{.type = kMilitia, .tile = {4, 9}, .condition = 100}};
+    const std::array members{
+        World::MemberPlacement{.type = kMilitia, .tile = {7, 5}, .condition = kFedCondition},
+        World::MemberPlacement{.type = kMilitia, .tile = {5, 9}, .condition = kFedCondition},
+        World::MemberPlacement{.type = kMilitia, .tile = {4, 9}, .condition = kFedCondition}};
     REQUIRE_FALSE(original.insertGroup(0, Direction::S, 3, members).empty());
     const EntityId<Unit> champion = original.unitAt({8, 5});
     const EntityId<Unit> helper = original.unitAt({5, 9});

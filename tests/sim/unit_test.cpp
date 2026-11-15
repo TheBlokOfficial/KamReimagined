@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/core/fixed.hpp>
 #include <kr/data/house_types.hpp>
@@ -228,7 +229,8 @@ TEST_CASE("insertGroup is all or nothing", "[sim][world][unit][group]") {
 
 TEST_CASE("A group placed before the first tick shows flag frame 1 after it", "[sim][world][group]") {
     World world = makeWorld();
-    const EntityId<Group> id = world.insertGroup(0, Direction::S, 1, Members{{kMilitia, {3, 3}, 0}});
+    const EntityId<Group> id =
+        world.insertGroup(0, Direction::S, 1, Members{{kMilitia, {3, 3}, kFedCondition}});
     REQUIRE_FALSE(id.empty());
     world.tick();
     CHECK(world.groups().get(id)->flagFrame(world.tickCount()) == 1);
@@ -236,7 +238,8 @@ TEST_CASE("A group placed before the first tick shows flag frame 1 after it", "[
     CHECK(world.groups().get(id)->flagFrame(world.tickCount()) == 2);
 
     // A group placed later starts from its own tick.
-    const EntityId<Group> later = world.insertGroup(0, Direction::S, 1, Members{{kMilitia, {6, 6}, 0}});
+    const EntityId<Group> later =
+        world.insertGroup(0, Direction::S, 1, Members{{kMilitia, {6, 6}, kFedCondition}});
     world.tick();
     CHECK(world.groups().get(later)->flagFrame(world.tickCount()) == 1);
 }
@@ -363,7 +366,7 @@ TEST_CASE("The passability cache follows houses and terrain edits", "[sim][world
 
 TEST_CASE("Inserted units enter the snapshot flagged kNoInterpolate", "[sim][world][unit][snapshot]") {
     World world = makeWorld();
-    const EntityId<Unit> id = world.insertUnit(kMilitia, 4, {2, 7}, Direction::NW, 0);
+    const EntityId<Unit> id = world.insertUnit(kMilitia, 4, {2, 7}, Direction::NW, kFedCondition);
     REQUIRE_FALSE(id.empty());
 
     const kr::sim::UnitSnapshot& current = world.unitSnapshot().current;
@@ -397,7 +400,7 @@ TEST_CASE("The previous snapshot always covers every slot of the current one",
           "[sim][world][unit][snapshot]") {
     World world = makeWorld();
     world.tick();
-    const EntityId<Unit> id = world.insertUnit(kSerf, 0, {1, 1}, Direction::N, 0);
+    const EntityId<Unit> id = world.insertUnit(kSerf, 0, {1, 1}, Direction::N, kFedCondition);
     REQUIRE(id.slot == 0);
     const kr::sim::UnitSnapshotView view = world.unitSnapshot();
     REQUIRE(view.current.size() == 1);
@@ -407,7 +410,10 @@ TEST_CASE("The previous snapshot always covers every slot of the current one",
 
     // Same after a group grows the pool by several slots within a tick's gap.
     REQUIRE_FALSE(
-        world.insertGroup(0, Direction::N, 2, Members{{kMilitia, {3, 3}, 0}, {kMilitia, {4, 3}, 0}}).empty());
+        world
+            .insertGroup(0, Direction::N, 2,
+                         Members{{kMilitia, {3, 3}, kFedCondition}, {kMilitia, {4, 3}, kFedCondition}})
+            .empty());
     CHECK(world.unitSnapshot().previous.size() == world.unitSnapshot().current.size());
     world.tick();
     CHECK(world.unitSnapshot().previous.size() == world.unitSnapshot().current.size());

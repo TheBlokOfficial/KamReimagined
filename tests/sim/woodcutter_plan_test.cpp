@@ -1,3 +1,5 @@
+#include "unit_condition.hpp"
+
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
@@ -61,6 +63,7 @@ namespace {
         type.key = "citizen";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
@@ -113,7 +116,8 @@ namespace {
         // On the tile below the entrance (5, 6), GoHome takes it in through enterHouse, a step N
         // (economy-house-go-in-out.md Q1), and lets it rest until its first ask for work; a bare enterHouse
         // would leave it without a task outside, so GoHome would start a walk home under it.
-        const EntityId<Unit> worker = world.insertUnit(kCitizen, 0, TilePos{5, 7}, Direction::S, 0);
+        const EntityId<Unit> worker =
+            world.insertUnit(kCitizen, 0, TilePos{5, 7}, Direction::S, kFedCondition);
         REQUIRE(world.assignWorker(worker, house));
         const auto ready = [&] {
             const Unit& unit = *world.units().get(worker);

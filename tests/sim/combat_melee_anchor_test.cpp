@@ -1,5 +1,7 @@
 // Anchor tests from ADR-0011 point 18 not covered by the implementation slices: enemy detection and the melee
 // cycle (combat.md E4-E6, anchors C9, C11, C13, C16, C18, C19, C22-C26).
+#include "unit_condition.hpp"
+
 #include <kr/core/random.hpp>
 #include <kr/data/combat_rules.hpp>
 #include <kr/data/map_elements.hpp>
@@ -84,6 +86,8 @@ namespace {
         type.key = "b";
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod =
+            255; // the duels run up to 150 000 ticks; at 10 the fighters would starve
         definitions.stats = {statsOf(a.attack, a.defence, 0, a.hp), statsOf(b.attack, b.defence, 0, b.hp)};
         definitions.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}};
         definitions.combat.detect.enemyCheckEvery = 6;
@@ -108,8 +112,8 @@ namespace {
     }
 
     EntityId<Unit> member(World& world, std::uint8_t owner, TilePos tile, std::uint8_t type = 0) {
-        const std::array members{
-            World::MemberPlacement{.type = kr::sim::UnitType{type}, .tile = tile, .condition = 100}};
+        const std::array members{World::MemberPlacement{
+            .type = kr::sim::UnitType{type}, .tile = tile, .condition = kFedCondition}};
         REQUIRE_FALSE(world.insertGroup(owner, Direction::S, 1, members).empty());
         return world.unitAt(tile);
     }
@@ -195,13 +199,16 @@ TEST_CASE("Melee detection reach follows PositionF", "[sim][combat]") {
     };
     for (const auto& [x, y, found] : {std::array<int, 3>{6, 5, 1}, {6, 6, 1}, {7, 5, 0}}) {
         World world = makeWorld(11);
-        const EntityId<Unit> seeker = world.insertUnit(kr::sim::UnitType{0}, 0, {5, 5}, Direction::S, 100);
-        world.insertUnit(kr::sim::UnitType{0}, 1, {x, y}, Direction::S, 100);
+        const EntityId<Unit> seeker =
+            world.insertUnit(kr::sim::UnitType{0}, 0, {5, 5}, Direction::S, kFedCondition);
+        world.insertUnit(kr::sim::UnitType{0}, 1, {x, y}, Direction::S, kFedCondition);
         CHECK(find(world, seeker) == (found == 1));
     }
     World world = makeWorld(11);
-    const EntityId<Unit> seeker = world.insertUnit(kr::sim::UnitType{0}, 0, {5, 5}, Direction::S, 100);
-    const EntityId<Unit> walker = world.insertUnit(kr::sim::UnitType{0}, 1, {2, 5}, Direction::E, 100);
+    const EntityId<Unit> seeker =
+        world.insertUnit(kr::sim::UnitType{0}, 0, {5, 5}, Direction::S, kFedCondition);
+    const EntityId<Unit> walker =
+        world.insertUnit(kr::sim::UnitType{0}, 1, {2, 5}, Direction::E, kFedCondition);
     REQUIRE(world.walkUnit(walker, std::array{Direction::E, Direction::E}));
     int seen = 0;
     for (int i = 0; i < 60; ++i) {
@@ -216,9 +223,11 @@ TEST_CASE("Melee detection reach follows PositionF", "[sim][combat]") {
 // C11: two warriors in range are each chosen half of the time (10 000 seeds, +-2 %).
 TEST_CASE("Two warriors in range are chosen evenly", "[sim][combat]") {
     World world = makeWorld(11);
-    const EntityId<Unit> seeker = world.insertUnit(kr::sim::UnitType{0}, 0, {5, 5}, Direction::S, 100);
-    const EntityId<Unit> west = world.insertUnit(kr::sim::UnitType{0}, 1, {4, 5}, Direction::S, 100);
-    world.insertUnit(kr::sim::UnitType{0}, 1, {6, 5}, Direction::S, 100);
+    const EntityId<Unit> seeker =
+        world.insertUnit(kr::sim::UnitType{0}, 0, {5, 5}, Direction::S, kFedCondition);
+    const EntityId<Unit> west =
+        world.insertUnit(kr::sim::UnitType{0}, 1, {4, 5}, Direction::S, kFedCondition);
+    world.insertUnit(kr::sim::UnitType{0}, 1, {6, 5}, Direction::S, kFedCondition);
     int chosenWest = 0;
     for (std::uint32_t nonce = 0; nonce < 10000; ++nonce) {
         auto rng = kr::core::RandomStream(

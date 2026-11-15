@@ -1,3 +1,5 @@
+#include "unit_condition.hpp"
+
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
@@ -66,6 +68,7 @@ namespace {
         units.stepTicks = {{10, 14, 7, 9}, {10, 14, 7, 9}};
         units.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         units.walk.closestTileDepth = 256;
+        units.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         kr::data::WareTable wares;
         wares.types = {{.id = kStone, .key = "stone"}};
         kr::sim::Terrain terrain(24, 24);
@@ -104,9 +107,9 @@ namespace {
         explicit BuilderRun(bool fullRoad = true) : world(makeWorld(fullRoad)) {
             store = world.insertBuiltHouse(0, 0, 12, 6);
             REQUIRE(world.addStoreWares(store, kStone, 3));
-            builder = world.insertUnit(kBuilder, 0, {5, 10}, kr::sim::Direction::S, 0);
-            REQUIRE_FALSE(world.insertUnit(kSerf, 0, {14, 8}, kr::sim::Direction::S, 0).empty());
-            REQUIRE_FALSE(world.insertUnit(kSerf, 0, {13, 9}, kr::sim::Direction::S, 0).empty());
+            builder = world.insertUnit(kBuilder, 0, {5, 10}, kr::sim::Direction::S, kFedCondition);
+            REQUIRE_FALSE(world.insertUnit(kSerf, 0, {14, 8}, kr::sim::Direction::S, kFedCondition).empty());
+            REQUIRE_FALSE(world.insertUnit(kSerf, 0, {13, 9}, kr::sim::Direction::S, kFedCondition).empty());
             REQUIRE_FALSE(world.addFieldPlan(0, kRoad, PlanKind::Road).empty());
         }
 

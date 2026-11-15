@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "unit_condition.hpp"
 
 #include <kr/core/archive.hpp>
 #include <kr/data/map_elements.hpp>
@@ -89,6 +90,7 @@ namespace {
             definitions.types.types.push_back(type);
         }
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(2);
         definitions.stepTicks = {{10, 14, 7, 9}, {}};
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
@@ -106,7 +108,7 @@ namespace {
                                const std::vector<TilePos>& tiles, std::uint8_t owner = 0) {
         std::vector<World::MemberPlacement> members;
         for (const TilePos tile : tiles) {
-            members.push_back({.type = kSoldier, .tile = tile, .condition = 100});
+            members.push_back({.type = kSoldier, .tile = tile, .condition = kFedCondition});
         }
         const EntityId<Group> id = world.insertGroup(owner, direction, unitsPerRow, members);
         REQUIRE_FALSE(id.empty());
@@ -218,8 +220,9 @@ TEST_CASE("A group checks its order every 7 ticks from bornTick and turns member
 // the order ends anyway and the member turns with the rest (group-orders.md Q2 steps 3 to 5).
 TEST_CASE("A group gives up on a member after pushbackLimit corrections", "[sim][group]") {
     World world = makeWorld();
-    const std::array<World::MemberPlacement, 2> members{{{.type = kSoldier, .tile = {5, 5}, .condition = 100},
-                                                         {.type = kStill, .tile = {5, 6}, .condition = 100}}};
+    const std::array<World::MemberPlacement, 2> members{
+        {{.type = kSoldier, .tile = {5, 5}, .condition = kFedCondition},
+         {.type = kStill, .tile = {5, 6}, .condition = kFedCondition}}};
     const EntityId<Group> id = world.insertGroup(0, Direction::N, 1, members);
     REQUIRE_FALSE(id.empty());
     REQUIRE(world.orderGroupWalk(id, {8, 5}, Direction::S, OrderSource::Player));
@@ -480,7 +483,7 @@ TEST_CASE("A pushed member takes a new order on the tile it is pushed to", "[sim
     World world = makeWorld();
     const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{5, 8}});
     const EntityId<Unit> member = groupOf(world, id).members[0];
-    const EntityId<Unit> pusher = world.insertUnit(kSoldier, 1, {4, 8}, Direction::E, 100);
+    const EntityId<Unit> pusher = world.insertUnit(kSoldier, 1, {4, 8}, Direction::E, kFedCondition);
     REQUIRE_FALSE(pusher.empty());
     const std::array east{Direction::E};
     REQUIRE(world.walkUnit(pusher, east));
@@ -696,7 +699,7 @@ TEST_CASE("Group orders replay to the same state hash and survive a save", "[sim
 TEST_CASE("A load rejects group order state the orders cannot produce", "[sim][group]") {
     World world = makeWorld();
     const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{4, 4}, {4, 3}});
-    const EntityId<Unit> loner = world.insertUnit(kSoldier, 1, {9, 9}, Direction::S, 100);
+    const EntityId<Unit> loner = world.insertUnit(kSoldier, 1, {9, 9}, Direction::S, kFedCondition);
     REQUIRE_FALSE(loner.empty());
     const auto bytes = saveState(world);
 
@@ -1028,7 +1031,7 @@ TEST_CASE("A group following a walking target gives the same state for the same 
     const auto run = [] {
         World world = makeWorld();
         const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{2, 13}, {3, 13}, {4, 13}});
-        const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {2, 2}, Direction::E, 0);
+        const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {2, 2}, Direction::E, kFedCondition);
         REQUIRE_FALSE(enemy.empty());
         REQUIRE(world.walkUnitTo(enemy, {.target = {14, 2}, .distance100 = 0}));
         world.tick();
@@ -1051,7 +1054,7 @@ TEST_CASE("A ranged group's attack stations it on its leader's tile when the tar
           "[sim][group]") {
     World world = makeWorld(256, true);
     const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{3, 10}, {4, 10}, {5, 10}});
-    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 3}, Direction::S, 0);
+    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 3}, Direction::S, kFedCondition);
     REQUIRE_FALSE(enemy.empty());
     const TilePos leaderTile = unitOf(world, groupOf(world, id).members.front()).tile;
     REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
@@ -1067,7 +1070,7 @@ namespace {
     // A ranged group 13 tiles south of an enemy, out of its 10.99 range; returns the group.
     EntityId<Group> archersFarFrom(World& world, EntityId<Unit>& enemy) {
         const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{3, 14}, {4, 14}, {5, 14}});
-        enemy = world.insertUnit(kSoldier, 1, {3, 1}, Direction::S, 0);
+        enemy = world.insertUnit(kSoldier, 1, {3, 1}, Direction::S, kFedCondition);
         REQUIRE_FALSE(enemy.empty());
         return id;
     }
@@ -1123,7 +1126,7 @@ TEST_CASE("A ranged group's attack without a route ends the order with RangedAtt
 TEST_CASE("A ranged group keeps its station while its target moves within range", "[sim][group]") {
     World world = makeWorld(256, true);
     const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{3, 14}, {4, 14}, {5, 14}});
-    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 5}, Direction::S, 0);
+    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 5}, Direction::S, kFedCondition);
     REQUIRE_FALSE(enemy.empty());
     REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
     REQUIRE(groupOf(world, id).orderTile == TilePos{3, 14});
@@ -1147,7 +1150,7 @@ TEST_CASE("A ranged group turned away from its target faces it and its members i
           "[sim][group]") {
     World world = makeWorld(256, true);
     const EntityId<Group> id = placeGroup(world, Direction::S, 3, {{3, 14}, {4, 14}, {5, 14}});
-    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 5}, Direction::S, 0);
+    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 5}, Direction::S, kFedCondition);
     REQUIRE_FALSE(enemy.empty());
     std::vector<TilePos> before;
     for (const EntityId<Unit> member : groupOf(world, id).members) {
@@ -1172,7 +1175,7 @@ TEST_CASE("A ranged group turned away from its target faces it and its members i
 TEST_CASE("A ranged group re-stations once its target leaves the range", "[sim][group]") {
     World world = makeWorld(256, true);
     const EntityId<Group> id = placeGroup(world, Direction::N, 3, {{3, 14}, {4, 14}, {5, 14}});
-    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 5}, Direction::S, 0);
+    const EntityId<Unit> enemy = world.insertUnit(kSoldier, 1, {3, 5}, Direction::S, kFedCondition);
     REQUIRE_FALSE(enemy.empty());
     REQUIRE(world.orderGroupAttackUnit(id, enemy, OrderSource::Player));
     REQUIRE(groupOf(world, id).orderTile == TilePos{3, 14});
@@ -1220,6 +1223,7 @@ namespace {
         type.groupType = groupType;
         definitions.types.types.push_back(type);
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
+        definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(1);
         definitions.stepTicks = {{10, 14, 7, 9}};
         definitions.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
@@ -1414,7 +1418,7 @@ TEST_CASE("A pushed member gives up its walk for a storm and runs with its row's
         const EntityId<Group> id = placeGroup(world, Direction::N, 1, {{5, 8}, {5, 9}});
         const EntityId<Unit> member = groupOf(world, id).members[1];
         REQUIRE(unitOf(world, member).tile == TilePos{5, 9});
-        const EntityId<Unit> pusher = world.insertUnit(kSoldier, 0, {4, 9}, Direction::E, 100);
+        const EntityId<Unit> pusher = world.insertUnit(kSoldier, 0, {4, 9}, Direction::E, kFedCondition);
         REQUIRE_FALSE(pusher.empty());
         const std::array east{Direction::E};
         REQUIRE(world.walkUnit(pusher, east));
