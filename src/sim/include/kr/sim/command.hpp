@@ -178,6 +178,23 @@ namespace kr::sim {
         EntityId<Group> group;
     };
 
+    // The side of a market trade SetMarketWares sets: the ware traded away or the ware bought.
+    enum class MarketSide : std::uint8_t { From, To };
+
+    // economy-g5-market-panel.md M6: sets side `side` of the hand's complete market to `ware` (a ware id, or
+    // kNoWare to unset it) and unsets the same ware on the other side. Dropped while trades are left.
+    struct SetMarketWares {
+        EntityId<House> house;
+        MarketSide side = MarketSide::From;
+        std::uint8_t ware = 0;
+    };
+    // economy-g5-market-panel.md M7, M9: adds `delta` to the trades the market has still to do, clamped to
+    // 0..kMaxMarketAmount, then trades what its stock pays for. Dropped unless both wares are set.
+    struct SetMarketAmount {
+        EntityId<House> house;
+        std::int16_t delta = 0;
+    };
+
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
     using Command =
@@ -185,7 +202,7 @@ namespace kr::sim {
                      OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
-                     SetRallyPoint, OrderGroupFeed>;
+                     SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

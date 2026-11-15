@@ -166,9 +166,15 @@ namespace kr::sim {
 
         friend bool operator==(const UnitTrained&, const UnitTrained&) = default;
     };
+    // economy-g5-market-panel.md M9: market `house` ran at least one trade (the game plays its sound).
+    struct MarketTraded {
+        EntityId<House> house;
+
+        friend bool operator==(const MarketTraded&, const MarketTraded&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute,
                      HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted,
-                     PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted, UnitTrained>;
+                     PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded>;
 
 }

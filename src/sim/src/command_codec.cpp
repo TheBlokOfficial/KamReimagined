@@ -115,6 +115,15 @@ namespace kr::sim {
                 ar.value(command.tile.y);
             } else if constexpr (std::is_same_v<T, OrderGroupFeed>) {
                 EntityId<Group>::visit(ar, command.group);
+            } else if constexpr (std::is_same_v<T, SetMarketWares>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.side);
+                ar.value(command.ware);
+                ar.check(command.side <= MarketSide::To);
+                ar.check(command.ware < kWareCount || command.ware == kNoWare);
+            } else if constexpr (std::is_same_v<T, SetMarketAmount>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.delta);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

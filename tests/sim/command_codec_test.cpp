@@ -82,6 +82,15 @@ namespace {
             {.hand = 19,
              .command =
                  kr::sim::OrderGroupFeed{.group = EntityId<kr::sim::Group>{.slot = 308, .generation = 12}}},
+            {.hand = 20,
+             .command =
+                 kr::sim::SetMarketWares{.house = EntityId<kr::sim::House>{.slot = 309, .generation = 13},
+                                         .side = kr::sim::MarketSide::To,
+                                         .ware = 27}},
+            {.hand = 21,
+             .command =
+                 kr::sim::SetMarketAmount{.house = EntityId<kr::sim::House>{.slot = 310, .generation = 14},
+                                          .delta = -1000}},
         };
     }
 
@@ -141,6 +150,11 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
            rally.tile == kr::sim::TilePos{-3, 70000}));
     CHECK(std::get<kr::sim::OrderGroupFeed>(decoded->at(23).command).group ==
           EntityId<kr::sim::Group>{.slot = 308, .generation = 12});
+    const auto& wares = std::get<kr::sim::SetMarketWares>(decoded->at(24).command);
+    CHECK((wares.house == EntityId<kr::sim::House>{.slot = 309, .generation = 13} &&
+           wares.side == kr::sim::MarketSide::To && wares.ware == 27));
+    const auto& amount = std::get<kr::sim::SetMarketAmount>(decoded->at(25).command);
+    CHECK((amount.house == EntityId<kr::sim::House>{.slot = 310, .generation = 14} && amount.delta == -1000));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

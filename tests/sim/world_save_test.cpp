@@ -306,6 +306,7 @@ namespace {
         SaveVersion{56, 0x4992'35BF'90A3'43ACULL}, // Food demands, Unit foodRequested (ADR-0020 §10)
         SaveVersion{57, 0x489C'7CB1'2AE0'B814ULL}, // Unit deliveryHold after a food hand-over (ADR-0020 §10)
         SaveVersion{58, 0x50D5'F4EC'8AA8'5A8AULL}, // HungryWalkTask (economy-g4-people.md I8)
+        SaveVersion{59, 0xE279'03D1'3A50'3EC2ULL}, // Market state (economy-g5-market-panel.md M5)
     };
 }
 
@@ -579,6 +580,41 @@ TEST_CASE("A house's economy fields are saved, loaded and range-checked (economy
     House badLast = house;
     badLast.lastOrderProduced = 5;
     CHECK(load(badLast, loaded) == ReadError::InvalidValue);
+}
+
+TEST_CASE("A market's state is saved, loaded and range-checked (economy-g5-market-panel M5)", "[sim][save]") {
+    using kr::sim::House;
+    House house{.type = 28, .owner = 2};
+    house.stock[3] = 40;
+    house.marketFrom = 3;
+    house.marketTo = 27;
+    house.marketAmount = kr::sim::kMaxMarketAmount;
+    house.marketOut[27] = 65535;
+    const auto load = [](const House& saved, House& loaded) {
+        kr::core::BinaryWriter writer;
+        kr::core::SaveArchive save(writer);
+        House::visit(save, saved);
+        kr::core::BinaryReader reader(writer.buffer());
+        kr::core::LoadArchive archive(reader);
+        House::visit(archive, loaded);
+        return reader.error();
+    };
+    House loaded;
+    REQUIRE(load(house, loaded) == ReadError::None);
+    CHECK(loaded == house);
+
+    House badAmount = house;
+    badAmount.marketAmount = kr::sim::kMaxMarketAmount + 1;
+    CHECK(load(badAmount, loaded) == ReadError::InvalidValue);
+    House sameWare = house; // M6: From and To differ
+    sameWare.marketTo = 3;
+    CHECK(load(sameWare, loaded) == ReadError::InvalidValue);
+    House badWare = house;
+    badWare.marketFrom = kr::sim::kWareCount;
+    CHECK(load(badWare, loaded) == ReadError::InvalidValue);
+    House amountWithoutPair = house; // M7: an amount only with both wares set
+    amountWithoutPair.marketTo = kr::sim::kNoWare;
+    CHECK(load(amountWithoutPair, loaded) == ReadError::InvalidValue);
 }
 
 TEST_CASE("A construction site is saved and hashed; load checks its footprint locks (ADR-0018 pkt 4-5)",

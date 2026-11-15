@@ -188,6 +188,11 @@ namespace kr::data {
                    readBool(value, "'outputSumLimit'", limit, error); // optional, default false
         }
 
+        bool readMarket(const JsonValue& entry, bool& market, JsonError& error) {
+            const JsonValue value = entry.find("market");
+            return !value.valid() || readBool(value, "'market'", market, error); // optional, default false
+        }
+
         bool readAccepts(const JsonValue& entry, HouseAccepts& accepts, JsonError& error) {
             const JsonValue value = entry.find("accepts");
             if (!value.valid()) {
@@ -342,7 +347,7 @@ namespace kr::data {
                             "outputs",     "orders",        "outputSumLimit", "worker",     "workerPost",
                             "accepts",     "overrides",     "maxBuilders",    "releasedBy", "trains",
                             "trainPhases", "equips",        "eaterSlots",     "mealTicks",  "mealsPerVisit",
-                            "eaterFacing"},
+                            "eaterFacing", "market"},
                            error) ||
                 !readIntegerMember(entry, "maxBuilders", type.maxBuilders, error, std::uint8_t{1}) ||
                 !readReleasedBy(entry, releasedKey, error) ||
@@ -357,9 +362,10 @@ namespace kr::data {
                 !readWareKeys(entry, "outputs", type.outputs, error) ||
                 !readOrders(entry, type.orders, error) ||
                 !readOutputSumLimit(entry, type.outputSumLimit, error) ||
-                !readWorker(entry, type.worker, error) || !readWorkerPost(entry, type.workerPost, error) ||
-                !readAccepts(entry, type.accepts, error) || !readOverrides(entry, type.overrides, error) ||
-                !readTraining(entry, type, error) || !readKeyList(entry, "equips", type.equips, error) ||
+                !readMarket(entry, type.market, error) || !readWorker(entry, type.worker, error) ||
+                !readWorkerPost(entry, type.workerPost, error) || !readAccepts(entry, type.accepts, error) ||
+                !readOverrides(entry, type.overrides, error) || !readTraining(entry, type, error) ||
+                !readKeyList(entry, "equips", type.equips, error) ||
                 !readInn(entry, type.inputs, type.inn, error)) {
                 return false;
             }

@@ -30,6 +30,10 @@ namespace kr::sim {
     // economy-g4-people.md S1: a school queue's slots, slot 0 in training, and the empty slot's marker.
     inline constexpr std::size_t kSchoolQueueSlots = 6;
     inline constexpr std::uint8_t kNoTrainee = 0xFF;
+    // A ware field that holds no ware (KaM Remake wtNone), e.g. an unset market side.
+    inline constexpr std::uint8_t kNoWare = 0xFF;
+    // The most trades a market has still to do (economy-g5-market-panel.md M5, M7).
+    inline constexpr std::uint16_t kMaxMarketAmount = 999;
     // The most recruits a barracks' list holds on load: every unit the world can hold (World::kMaxUnits).
     inline constexpr std::uint32_t kMaxBarracksRecruits = 1U << 18U;
 
@@ -94,7 +98,8 @@ namespace kr::sim {
         // Per input slot, the demand logistics has not matched yet and the deliveries on their way (H2).
         std::array<std::uint8_t, data::kHouseWareSlots> openDemand{};
         std::array<std::uint8_t, data::kHouseWareSlots> inTransitDemand{};
-        // By ware id; only a house that accepts wares without a recipe (store, barracks) holds any.
+        // By ware id; only a house that accepts wares without a recipe (store, barracks) or a market (its In,
+        // economy-g5-market-panel.md M5) holds any.
         std::array<std::uint16_t, kWareCount> stock{};
         // By ware id, the pieces of `stock` open deliveries take away (L24, L21).
         std::array<std::uint16_t, kWareCount> reserved{};
@@ -143,6 +148,14 @@ namespace kr::sim {
         // tick its current meal started and that meal's ware. The meal ends at mealStart + mealTicks. World
         // checks that each held slot's unit holds it in its EatTask.
         std::array<InnEater, data::kMaxInnEaterSlots> eaters{};
+        // Market (economy-g5-market-panel.md M5): the ware traded away and the ware bought (kNoWare: unset,
+        // never the same ware), the trades still to do (0..kMaxMarketAmount, only with both set) and per
+        // ware id the bought wares waiting to leave (Out; In is `stock`), set by SetMarketWares and
+        // SetMarketAmount. World checks that only a type with `market` holds any.
+        std::uint8_t marketFrom = kNoWare;
+        std::uint8_t marketTo = kNoWare;
+        std::uint16_t marketAmount = 0;
+        std::array<std::uint16_t, kWareCount> marketOut{};
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -217,6 +230,17 @@ namespace kr::sim {
                 ar.value(eater.mealStart);
                 ar.value(eater.ware);
                 ar.check(!eater.unit.empty() || (eater.mealStart == 0 && eater.ware == 0));
+            }
+            ar.value(self.marketFrom);
+            ar.value(self.marketTo);
+            ar.check((self.marketFrom < kWareCount || self.marketFrom == kNoWare) &&
+                     (self.marketTo < kWareCount || self.marketTo == kNoWare) &&
+                     (self.marketFrom != self.marketTo || self.marketFrom == kNoWare));
+            ar.value(self.marketAmount);
+            ar.check(self.marketAmount <= kMaxMarketAmount &&
+                     (self.marketAmount == 0 || (self.marketFrom != kNoWare && self.marketTo != kNoWare)));
+            for (auto& pieces : self.marketOut) {
+                ar.value(pieces);
             }
         }
     };
