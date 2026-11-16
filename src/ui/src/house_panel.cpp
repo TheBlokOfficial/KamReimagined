@@ -46,6 +46,9 @@ namespace kr::ui {
         constexpr GridSpec kCellGrid{2, kCellsTop, 36, 42, kCellWidth, kCellHeight, 5};
         constexpr int kCellIconLift = 6; // the icon rises over the counter
         constexpr int kCounterTop = 22;
+        // Image_Store_NotAccept: a 12x12 red triangle at (20, 0) of a refused cell (D8).
+        constexpr Box kRefusedBox{20, 0, 12, 12};
+        constexpr std::int32_t kRefusedIcon = 49;
 
         // economy-g2-build-ui.md H1: the site page, in the house page's coordinates.
         constexpr Box kSiteLabelBox{0, 110, kPageWidth, 15};
@@ -268,6 +271,8 @@ namespace kr::ui {
             cell.image = addIcon(tree, {0, -kCellIconLift, kCellWidth, kCellHeight}, cell.panel);
             cell.label = tree.addLabel({0, kCounterTop, kCellWidth, 14}, {}, FontId::Game, cell.panel,
                                        TextAlign::Center);
+            // No hint, so clicks pass to the cell as through Remake's non-hitable image.
+            cell.refused = tree.addImage(kRefusedBox, iconOf(tree, kRefusedIcon), cell.panel);
         }
         // The market page. Remake's frames are TKMShape outlines; the toolkit has no sprite for them.
         const auto addMarketCell = [&tree, this](const Box& box, int iconHeight) {
@@ -593,6 +598,7 @@ namespace kr::ui {
                 tree.control(cell.bevel).hint = data.hint;
                 tree.control(cell.image).sprite = iconOf(tree, data.icon);
                 tree.control(cell.label).text = data.counter;
+                tree.control(cell.refused).visible = data.notAccept;
             }
         }
     }
@@ -645,6 +651,11 @@ namespace kr::ui {
         for (std::size_t ware = 0; ware < m_marketWares.size(); ++ware) {
             if (click.control == m_marketWares[ware].bevel) {
                 return HousePanelAction{HouseAction::MarketWare, static_cast<std::uint8_t>(ware)};
+            }
+        }
+        for (std::size_t ware = 0; ware < m_cells.size(); ++ware) {
+            if (click.control == m_cells[ware].bevel) {
+                return HousePanelAction{HouseAction::StoreWare, static_cast<std::uint8_t>(ware)};
             }
         }
         for (std::size_t slot = 0; slot < m_orders.size(); ++slot) {

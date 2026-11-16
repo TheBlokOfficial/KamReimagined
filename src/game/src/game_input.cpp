@@ -285,6 +285,18 @@ namespace kr::game {
                                                     click.slot});
                 continue;
             }
+            if (click.action == ui::HouseAction::StoreWare) {
+                // D8 (GH:1550-1569): left flips the ware, Shift + left gives every ware the flipped state;
+                // the right button's take-out flag is not in yet.
+                if (click.button == platform::MouseButton::Left && click.slot < sim::kWareCount) {
+                    session.enqueue(m_options.localHand,
+                                    sim::SetStoreAccept{.house = m_house,
+                                                        .ware = click.slot,
+                                                        .accept = house->notAccept[click.slot],
+                                                        .all = click.shift});
+                }
+                continue;
+            }
             if (click.action == ui::HouseAction::SchoolSlot) {
                 const std::uint8_t slot = click.slot;
                 if (slot >= sim::kSchoolQueueSlots || house->schoolQueue[slot] == sim::kNoTrainee) {
