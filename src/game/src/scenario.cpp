@@ -860,6 +860,15 @@ namespace kr::game {
                 }
                 return sim::SetMarketAmount{*house, order.delta};
             }
+            case data::ScenarioOrderKind::SetDeliveryMode: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                static_assert(static_cast<int>(sim::DeliveryMode::TakeOut) ==
+                              static_cast<int>(data::ScenarioDeliveryMode::TakeOut));
+                return sim::SetDeliveryMode{*house, static_cast<sim::DeliveryMode>(order.mode)};
+            }
             default:
                 break;
             }

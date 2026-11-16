@@ -189,6 +189,7 @@ liczą się do długości biegu i punktu zapisu jak inne rozkazy.
 | `rallyPoint` | `{ "house": "<id domu>", "at": [x, y] }` | `SetRallyPoint` | dom nieistniejący: rozkaz pominięty; bramka świata (koszary, własny, ukończony) może odrzucić rozkaz |
 | `setMarketWares` | `{ "house": "<id domu>", "from": "<towar>", "to": "<towar>" }`, co najmniej jedno z `from`, `to`, różne | `SetMarketWares` na każdą podaną stronę, najpierw From | nieznany towar jest błędem przekładu; dom nieistniejący: rozkaz pominięty; świat odrzuca zmianę, póki zostały wymiany |
 | `setMarketAmount` | `{ "house": "<id domu>", "delta": -999–999 }` | `SetMarketAmount` | zmiana liczby wymian, przycinana do 0–999, po niej od razu wymiana z zapasu; dom nieistniejący: rozkaz pominięty; świat odrzuca rozkaz bez obu towarów |
+| `setDeliveryMode` | `{ "house": "<id domu>", "mode": "delivery" \| "closed" \| "takeOut" }` | `SetDeliveryMode` | tryb przełącza się po 10 tickach, drugi rozkaz restartuje czas; dom nieistniejący: rozkaz pominięty; świat na razie odrzuca `takeOut` |
 
 Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
 
@@ -301,6 +302,7 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma r
 | `recruits` | liczba | liczba rekrutów w środku koszar (`House::recruits`), dokładne dopasowanie |
 | `eaters` | liczba 0–255 | liczba zajętych miejsc przy stole karczmy (`House::eaters`), dokładne dopasowanie; 0 dla domu bez stołu; zniszczony dom jest błędem |
 | `marketIn`, `marketOut` | obiekt towar → liczba 0–65535, niepusty | zapas wejścia (`House::stock`) i wyjścia (`House::marketOut`) targowiska, dokładne dopasowanie; dom innego typu jest błędem przekładu, zniszczony błędem warunku |
+| `deliveryMode`, `pendingMode` | `"delivery"`, `"closed"` lub `"takeOut"` | rzeczywisty tryb dostaw (`House::deliveryMode`) i oczekujący na przełączenie (`House::pendingMode`), dokładne dopasowanie; zniszczony dom jest błędem warunku |
 
 **`"area": [x0, y0, x1, y1]`.** Podmiot bez `id`: prostokąt kafli, brzegi włącznie (`x0 <= x1`, `y0 <= y1`).
 

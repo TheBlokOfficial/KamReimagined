@@ -141,8 +141,12 @@ namespace kr::data {
         EquipWarriors,
         RallyPoint,
         SetMarketWares,
-        SetMarketAmount
+        SetMarketAmount,
+        SetDeliveryMode
     };
+
+    // A house's delivery mode (economy-g5-market-panel.md D2); `game` maps it to the sim enum.
+    enum class ScenarioDeliveryMode : std::uint8_t { Delivery, Closed, TakeOut };
 
     // Names in sim::PlanKind order after House.
     enum class ScenarioFieldKind : std::uint8_t { Road, Corn, Wine };
@@ -183,6 +187,7 @@ namespace kr::data {
         std::uint8_t fromWareId = 0;
         std::uint8_t toWareId = 0;
         std::int16_t delta = 0; // SetMarketAmount: change of the trades left, -999..999
+        ScenarioDeliveryMode mode = ScenarioDeliveryMode::Delivery; // SetDeliveryMode
     };
 
     // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the
@@ -286,6 +291,8 @@ namespace kr::data {
         // Marketplace: the count of each ware in In (stock) and Out, exact match.
         std::vector<ScenarioWareCount> marketIn;
         std::vector<ScenarioWareCount> marketOut;
+        std::optional<ScenarioDeliveryMode> deliveryMode; // the real mode
+        std::optional<ScenarioDeliveryMode> pendingMode;  // the mode waiting for its flip
     };
 
     // Counts over the tiles of `rect`. A tree is a tile holding a growing or full tree, a sapling included
