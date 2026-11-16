@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "A serf carries trunks from the store to a sawmill. The sawmill is ordered to Closed while the serf is on the way; the real mode flips only 10 ticks later (D6), so the delivery already under way lands inside that window.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 20 } },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 125, "hand": 0, "setDeliveryMode": { "house": "mill", "mode": "closed" } }
+  ],
+  "expect": [
+    { "at": 125, "unit": "serf", "carrying": "trunk" },
+    { "at": 126, "house": "mill", "pendingMode": "closed", "deliveryMode": "delivery" },
+    { "at": 131, "house": "mill", "inputMax": { "trunk": 0 } },
+    { "at": 132, "house": "mill", "inputMin": { "trunk": 1 } },
+    { "at": 135, "house": "mill", "deliveryMode": "delivery" },
+    { "at": 136, "house": "mill", "deliveryMode": "closed" }
+  ]
+}
