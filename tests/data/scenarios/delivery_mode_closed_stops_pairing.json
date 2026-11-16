@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "description": "A store with trunks, one serf and two sawmills. The first sawmill is closed at tick 1 (flip at 11, before the first trip is paired), so only the second gets trunks. After the first is set back to Delivery at tick 1000 its queued demand pairs again and it receives its first trunk by tick 1300 (D4).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 20 } },
+    { "id": "closed", "type": "sawmill", "owner": 0, "at": [10, 10] },
+    { "id": "open", "type": "sawmill", "owner": 0, "at": [16, 10] }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 1, "hand": 0, "setDeliveryMode": { "house": "closed", "mode": "closed" } },
+    { "tick": 1000, "hand": 0, "setDeliveryMode": { "house": "closed", "mode": "delivery" } }
+  ],
+  "expect": [
+    { "at": 12, "house": "closed", "deliveryMode": "closed" },
+    { "at": 400, "house": "open", "inputMin": { "trunk": 1 } },
+    { "at": 400, "house": "closed", "inputMax": { "trunk": 0 } },
+    { "at": 1000, "house": "open", "inputMin": { "trunk": 3 } },
+    { "at": 1000, "house": "closed", "inputMax": { "trunk": 0 } },
+    { "at": 1011, "house": "closed", "deliveryMode": "delivery", "inputMax": { "trunk": 0 } },
+    { "at": 1300, "house": "closed", "inputMin": { "trunk": 1 } }
+  ]
+}

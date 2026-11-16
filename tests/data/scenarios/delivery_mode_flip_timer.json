@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "A sawmill ordered to Closed at tick 100: the pending mode is Closed at once, the real mode flips only at tick 110 (D2, D3). A second order at tick 105 restarts the wait, so the flip comes at 115, not 110.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [],
+  "orders": [
+    { "tick": 100, "hand": 0, "setDeliveryMode": { "house": "mill", "mode": "closed" } },
+    { "tick": 105, "hand": 0, "setDeliveryMode": { "house": "mill", "mode": "closed" } }
+  ],
+  "expect": [
+    { "at": 100, "house": "mill", "deliveryMode": "delivery", "pendingMode": "delivery" },
+    { "at": 101, "house": "mill", "deliveryMode": "delivery", "pendingMode": "closed" },
+    { "at": 110, "house": "mill", "deliveryMode": "delivery" },
+    { "at": 111, "house": "mill", "deliveryMode": "delivery" },
+    { "at": 115, "house": "mill", "deliveryMode": "delivery" },
+    { "at": 116, "house": "mill", "deliveryMode": "closed" }
+  ]
+}
