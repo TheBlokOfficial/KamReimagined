@@ -126,6 +126,12 @@ namespace kr::data {
             return (hiddenActions >> static_cast<std::uint32_t>(action) & 1U) != 0;
         }
 
+        // A type serfs deliver wares to (store, barracks, market, a type with inputs): the one whose
+        // finished house has a delivery mode (economy-g5-market-panel.md D1).
+        [[nodiscard]] bool acceptsWares() const noexcept {
+            return accepts != HouseAccepts::None || market || !inputs.empty();
+        }
+
         // 0-based column of the entrance in the bottom row.
         [[nodiscard]] std::size_t entranceColumn() const noexcept;
 

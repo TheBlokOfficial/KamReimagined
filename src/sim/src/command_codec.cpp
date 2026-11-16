@@ -124,6 +124,10 @@ namespace kr::sim {
             } else if constexpr (std::is_same_v<T, SetMarketAmount>) {
                 EntityId<House>::visit(ar, command.house);
                 ar.value(command.delta);
+            } else if constexpr (std::is_same_v<T, SetDeliveryMode>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.mode);
+                ar.check(command.mode <= DeliveryMode::TakeOut);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

@@ -65,6 +65,12 @@ namespace kr::sim {
     // locks follow it: Fenced or Digged, Digged, then House.
     enum class BuildState : std::uint8_t { Fenced, Wood, Stone, Done };
 
+    // A house's delivery mode (economy-g5-market-panel.md D1-D4): Delivery takes wares, Closed takes none,
+    // TakeOut also offers its stock. Values are only appended.
+    enum class DeliveryMode : std::uint8_t { Delivery, Closed, TakeOut };
+    // Ticks from SetDeliveryMode to the flip of the real mode (KaM Remake UPDATE_DELIVERY_MODE_DELAY, D2).
+    inline constexpr std::uint32_t kDeliveryModeDelay = 10;
+
     // The ware ids a construction site takes in slots 0 and 1 (economy-g2-construction.md L2), resolved from
     // the ware keys `timber` and `stone`; none, no site takes wares.
     struct BuildWares {
@@ -162,6 +168,12 @@ namespace kr::sim {
         // way to the market (M8); World checks both against the delivery list.
         std::array<std::uint16_t, kWareCount> marketOutReserved{};
         std::uint8_t marketInFlight = 0;
+        // Delivery mode (D2-D4): the real mode the pairing reads, and the mode SetDeliveryMode chose, which
+        // becomes real in the houses update of tick modeAt (0: no change pending). World checks that only a
+        // finished type that accepts wares leaves Delivery.
+        DeliveryMode deliveryMode = DeliveryMode::Delivery;
+        DeliveryMode pendingMode = DeliveryMode::Delivery;
+        std::uint32_t modeAt = 0;
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -251,6 +263,12 @@ namespace kr::sim {
                 ar.check(self.marketOutReserved[ware] <= self.marketOut[ware]);
             }
             ar.value(self.marketInFlight);
+            ar.value(self.deliveryMode);
+            ar.value(self.pendingMode);
+            ar.value(self.modeAt);
+            ar.check(self.deliveryMode <= DeliveryMode::TakeOut &&
+                     self.pendingMode <= DeliveryMode::TakeOut &&
+                     (self.modeAt != 0 || self.pendingMode == self.deliveryMode));
         }
     };
 

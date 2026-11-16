@@ -620,6 +620,10 @@ namespace kr::sim {
         // Market (market.cpp, economy-g5-market-panel.md M6, M7, M9).
         void apply(std::uint8_t hand, const SetMarketWares& command);
         void apply(std::uint8_t hand, const SetMarketAmount& command);
+        // D2: the hand's complete house of a type that accepts wares; TakeOut is dropped for now.
+        void apply(std::uint8_t hand, const SetDeliveryMode& command);
+        // D3: a pending mode becomes real in the houses update of its tick; the pass pairs it at once (D4).
+        void updateDeliveryMode(House& house) noexcept;
         // X1: the hand's complete market `id` while the world has market ratios; null otherwise.
         [[nodiscard]] House* marketOf(std::uint8_t hand, EntityId<House> id) noexcept;
         // The ratio of trading `from` for `to`: null unless both are wares, they differ and neither side of
