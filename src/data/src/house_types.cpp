@@ -193,6 +193,24 @@ namespace kr::data {
             return !value.valid() || readBool(value, "'market'", market, error); // optional, default false
         }
 
+        bool readMaxGold(const JsonValue& entry, std::size_t inputs, std::optional<std::uint16_t>& maxGold,
+                         JsonError& error) {
+            const JsonValue value = entry.find("maxGold");
+            if (!value.valid()) {
+                return true; // optional, absent: not a town hall
+            }
+            std::uint16_t count = 0;
+            if (!readIntegerMember(entry, "maxGold", count, error)) {
+                return false;
+            }
+            if (inputs != 1) {
+                error = value.error("'maxGold' needs exactly one input");
+                return false;
+            }
+            maxGold = count;
+            return true;
+        }
+
         bool readAccepts(const JsonValue& entry, HouseAccepts& accepts, JsonError& error) {
             const JsonValue value = entry.find("accepts");
             if (!value.valid()) {
@@ -347,7 +365,7 @@ namespace kr::data {
                             "outputs",     "orders",        "outputSumLimit", "worker",     "workerPost",
                             "accepts",     "overrides",     "maxBuilders",    "releasedBy", "trains",
                             "trainPhases", "equips",        "eaterSlots",     "mealTicks",  "mealsPerVisit",
-                            "eaterFacing", "market"},
+                            "eaterFacing", "market",        "maxGold"},
                            error) ||
                 !readIntegerMember(entry, "maxBuilders", type.maxBuilders, error, std::uint8_t{1}) ||
                 !readReleasedBy(entry, releasedKey, error) ||
@@ -366,7 +384,8 @@ namespace kr::data {
                 !readWorkerPost(entry, type.workerPost, error) || !readAccepts(entry, type.accepts, error) ||
                 !readOverrides(entry, type.overrides, error) || !readTraining(entry, type, error) ||
                 !readKeyList(entry, "equips", type.equips, error) ||
-                !readInn(entry, type.inputs, type.inn, error)) {
+                !readInn(entry, type.inputs, type.inn, error) ||
+                !readMaxGold(entry, type.inputs.size(), type.maxGold, error)) {
                 return false;
             }
             if (type.scriptId == kHouseScriptIdUnused) {

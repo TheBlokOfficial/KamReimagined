@@ -174,7 +174,19 @@ namespace kr::sim {
             // source keeps giving; TakeOut (D5) will end a walk to a store or barracks source here.
             const bool closed = !toSource && !task->forced && found != nullptr && !unit.insideHouse &&
                                 found->deliveryMode != DeliveryMode::Delivery;
-            if (closed && task->walking && std::holds_alternative<WalkAction>(unit.action)) {
+            // D8, while walking and at the door: a town hall turns gold back once its stock and the gold
+            // taken for it, this piece included, pass its max (economy-g5-townhall-gold.md §2), unless
+            // forced.
+            const bool overMax = [&] {
+                if (toSource || task->forced || found == nullptr || unit.insideHouse ||
+                    found->buildState != BuildState::Done || !m_houseTypes.types[found->type].maxGold) {
+                    return false;
+                }
+                const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *found, delivery.ware);
+                return slot < data::kHouseWareSlots && found->wareIn[slot] + found->inTransitDemand[slot] >
+                                                           *m_houseTypes.types[found->type].maxGold;
+            }();
+            if ((closed || overMax) && task->walking && std::holds_alternative<WalkAction>(unit.action)) {
                 // The step under way ends first; retried while an exchange or a push holds the walk.
                 static_cast<void>(abandonWalk(id));
                 return;
@@ -193,8 +205,9 @@ namespace kr::sim {
             }
             const TilePos door{.x = found->x + m_houseTypes.types[found->type].entranceOffsetX(),
                                .y = found->y + 1};
-            // D6: a redirect of the piece; at the door the serf delivers.
-            if (closed && unit.tile != door) {
+            // D6: a redirect of the piece; at the door the serf delivers. D8: past a town hall's max, at the
+            // door too.
+            if ((closed && unit.tile != door) || overMax) {
                 abandon();
                 return;
             }

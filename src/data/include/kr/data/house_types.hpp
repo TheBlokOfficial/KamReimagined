@@ -52,6 +52,9 @@ namespace kr::data {
     // the warrior unit keys a barracks equips in UI order. `eaterSlots` (1..6), `mealTicks` (1..65535) and
     // `mealsPerVisit` (1..255) come together with `eaterFacing`, one compass name ("N".."NW") per input in
     // `inputs` order, and make a house an inn.
+    // `maxGold` (optional, 0..65535, needs exactly one input) makes a house the town hall: it asks for its
+    // input (gold) up to this count, stock and gold en route together, and turns back a delivery past it
+    // (economy-g5-townhall-gold.md: Max(5, highest town hall troop gold cost) in KaM Remake).
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -121,6 +124,7 @@ namespace kr::data {
         std::vector<std::uint16_t> trainPhases{}; // school: ticks of each training phase, in order
         std::vector<std::string> equips{};        // barracks: warrior unit keys it equips, UI order
         std::optional<HouseInnRules> inn{};       // the inn only
+        std::optional<std::uint16_t> maxGold{};   // the town hall only
 
         [[nodiscard]] bool hides(HouseAction action) const noexcept {
             return (hiddenActions >> static_cast<std::uint32_t>(action) & 1U) != 0;

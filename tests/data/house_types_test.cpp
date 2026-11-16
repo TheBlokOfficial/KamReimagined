@@ -376,6 +376,26 @@ TEST_CASE("parseHouseTypes reads maxBuilders and releasedBy", "[data][houses]") 
     CHECK(detached.error.message.find("cycle") != std::string::npos);
 }
 
+TEST_CASE("parseHouseTypes reads maxGold, only for a house with one input", "[data][houses]") {
+    const auto house = [](const std::string& extra) {
+        return parseHouseTypes(houseJson(R"({"id": 0, "key": "a", "scriptId": 0, "maxBuilders": 1, )"
+                                         R"("plan": ["0000", "0000", "0000", "0002"], )" +
+                                         extra + "}"));
+    };
+    const auto read = house(R"("inputs": ["gold"], "maxGold": 8)");
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    CHECK(read.table.types[0].maxGold == std::optional<std::uint16_t>{8});
+    CHECK_FALSE(house(R"("inputs": ["gold"])").table.types[0].maxGold);
+    CHECK(house(R"("inputs": ["gold"], "maxGold": 0)").ok());
+    CHECK(house(R"("inputs": ["gold"], "maxGold": 65535)").ok());
+    CHECK_FALSE(house(R"("inputs": ["gold"], "maxGold": 65536)").ok());
+    CHECK_FALSE(house(R"("inputs": ["gold"], "maxGold": -1)").ok());
+    CHECK_FALSE(house(R"("inputs": ["gold"], "maxGold": "8")").ok());
+    CHECK_FALSE(house(R"("maxGold": 8)").ok());
+    CHECK_FALSE(house(R"("inputs": ["coal", "iron"], "maxGold": 8)").ok());
+}
+
 TEST_CASE("houses.json build tree is acyclic and fully reachable from the store", "[data][houses]") {
     const auto read = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
     INFO(read.error.toString()); // the parser rejects a cycle or an unreachable type

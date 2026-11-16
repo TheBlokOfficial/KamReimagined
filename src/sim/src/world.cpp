@@ -172,6 +172,8 @@ namespace kr::sim {
 
         // L5: Z, the pieces of an input a house wants in stock, queued and on their way together.
         constexpr std::int32_t kInputDemandCap = 5;
+        // D8: the town hall's limit of gold asked for and not yet in stock; its total is its maxGold.
+        constexpr std::int32_t kTownHallQueuedCap = 30;
 
         // A bit per hand in a World::m_enemies row.
         constexpr std::uint32_t kAllHands = (1U << kMaxPlayers) - 1U;
@@ -783,10 +785,13 @@ namespace kr::sim {
             return;
         }
         const std::size_t inputs = std::min(m_houseEconomy[house.type].inputs.size(), data::kHouseWareSlots);
+        const std::optional<std::uint16_t> maxGold = m_houseTypes.types[house.type].maxGold;
+        const std::int32_t queuedCap = maxGold ? kTownHallQueuedCap : kInputDemandCap;
+        const std::int32_t totalCap = maxGold ? std::int32_t{*maxGold} : kInputDemandCap;
         for (std::size_t slot = 0; slot < inputs; ++slot) {
             const std::int32_t queued = house.openDemand[slot] + house.inTransitDemand[slot];
             const std::int32_t change =
-                std::min(kInputDemandCap - queued, kInputDemandCap - (house.wareIn[slot] + queued));
+                std::min(queuedCap - queued, totalCap - (house.wareIn[slot] + queued));
             // A negative change (wares added past the demand, as a mission's ADD_WARE does) cancels only
             // demand no delivery has taken yet.
             const std::int32_t open = house.openDemand[slot];
