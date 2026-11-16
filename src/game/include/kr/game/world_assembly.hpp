@@ -43,6 +43,7 @@ namespace kr::game {
         data::WareTable wares;                                              // wares.json
         data::MarketRatios marketRatios;                                    // market_ratios.json
         data::MarketLook marketLook;                                        // market.json, for drawing
+        data::WareDistribution wareDistribution;                            // ware_distribution.json
         data::WorkPlanTable workPlans;                                      // work_plans.json
         std::vector<data::HouseEconomy> houseEconomy; // by house type id: houses.json + houses.dat + plans
         sim::UnitDefinitions unitDefinitions;         // units.json + unit.dat + movement.json + combat.json

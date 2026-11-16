@@ -41,7 +41,7 @@ namespace kr::sim {
             std::is_same_v<T, SetRallyPoint> || std::is_same_v<T, OrderGroupFeed> ||
             std::is_same_v<T, SetMarketWares> || std::is_same_v<T, SetMarketAmount> ||
             std::is_same_v<T, SetDeliveryMode> || std::is_same_v<T, SetHouseAccept> ||
-            std::is_same_v<T, SetBarracksRecruitAccept>;
+            std::is_same_v<T, SetBarracksRecruitAccept> || std::is_same_v<T, SetWareDistribution>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -337,13 +337,14 @@ namespace kr::sim {
     World::World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes, UnitDefinitions units,
                  PassabilityRules passabilityRules, TreeRules treeRules,
                  std::vector<data::HouseEconomy> houseEconomy, data::FieldStages fieldStages,
-                 const data::WareTable& wares, data::MarketRatios marketRatios)
+                 const data::WareTable& wares, data::MarketRatios marketRatios,
+                 data::WareDistribution wareDistribution)
         : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
           m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)),
           m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)),
           m_fieldStages(std::move(fieldStages)), m_wares(wares), m_marketRatios(std::move(marketRatios)),
-          m_seed(seed), m_enemies(defaultEnemies()), m_houseUnlocked(startUnlocked(m_houseTypes)),
-          m_jam(m_terrain.locks().size()) {
+          m_wareDistribution(std::move(wareDistribution)), m_seed(seed), m_enemies(defaultEnemies()),
+          m_houseUnlocked(startUnlocked(m_houseTypes)), m_jam(m_terrain.locks().size()) {
         for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
             if (type.key == "serf") {
                 m_serfType = static_cast<UnitType>(type.id);
@@ -369,6 +370,16 @@ namespace kr::sim {
         for (auto& choices : m_unitChoices) {
             for (std::size_t chooser = 0; chooser < kUnitChooserCount; ++chooser) {
                 choices[chooser] = unitChoice(kMaxPlayers, static_cast<UnitChooser>(chooser));
+            }
+        }
+        // R1: every hand starts on the table's defaults; a table larger than the state keeps only what fits.
+        for (DistributionValues& values : m_distribution) {
+            for (std::size_t row = 0; row < std::min(m_wareDistribution.rows.size(), data::kDistributionRows);
+                 ++row) {
+                const auto& slots = m_wareDistribution.rows[row].slots;
+                for (std::size_t slot = 0; slot < std::min(slots.size(), data::kDistributionSlots); ++slot) {
+                    values[row][slot] = slots[slot].initial;
+                }
             }
         }
         for (const data::WareDefinition& ware : wares.types) {
@@ -488,7 +499,8 @@ namespace kr::sim {
             if (isMarket(m_houseTypes, *target)) {
                 ++expected[delivery.target.slot].marketInFlight;
             } else if (usesDemandSlot(m_houseTypes, *target) && in < data::kHouseWareSlots) {
-                ++expected[delivery.target.slot].inTransit[in];
+                // R4: a closing piece no longer holds the target's demand.
+                expected[delivery.target.slot].inTransit[in] += delivery.closing ? 0 : 1;
             } else if (usesDemandSlot(m_houseTypes, *target)) {
                 valid = false;
             }
@@ -804,17 +816,38 @@ namespace kr::sim {
         const std::size_t inputs = std::min(m_houseEconomy[house.type].inputs.size(), data::kHouseWareSlots);
         const std::optional<std::uint16_t> maxGold = m_houseTypes.types[house.type].maxGold;
         const std::int32_t queuedCap = maxGold ? kTownHallQueuedCap : kInputDemandCap;
-        const std::int32_t totalCap = maxGold ? std::int32_t{*maxGold} : kInputDemandCap;
         for (std::size_t slot = 0; slot < inputs; ++slot) {
+            const std::uint8_t ware = m_houseEconomy[house.type].inputs[slot];
+            const std::int32_t totalCap = maxGold
+                                              ? std::int32_t{*maxGold}
+                                              : std::int32_t{distributionCap(house.owner, ware, house.type)};
             const std::int32_t queued = house.openDemand[slot] + house.inTransitDemand[slot];
             const std::int32_t change =
                 std::min(queuedCap - queued, totalCap - (house.wareIn[slot] + queued));
-            // A negative change (wares added past the demand, as a mission's ADD_WARE does) cancels only
-            // demand no delivery has taken yet.
+            // A negative change (a lowered distribution value, or wares added past the demand as a mission's
+            // ADD_WARE does) cancels demand no delivery has taken yet first.
             const std::int32_t open = house.openDemand[slot];
             house.openDemand[slot] =
                 static_cast<std::uint8_t>(change > 0 ? open + change : open - std::min(open, -change));
             m_logisticsDirty = m_logisticsDirty || change > 0;
+            if (!maxGold && change < -open) {
+                markClosing(house, ware, slot, -change - open);
+            }
+        }
+    }
+
+    void World::markClosing(House& house, std::uint8_t ware, std::size_t slot, std::int32_t count) noexcept {
+        // R4: Remake scans its demands newest first; the highest record slot first stands in for it.
+        for (std::uint32_t index = m_deliveries.slotCount(); index > 0 && count > 0; --index) {
+            const EntityId<Delivery> id = m_deliveries.idAt(index - 1);
+            Delivery* delivery = m_deliveries.isAlive(id) ? m_deliveries.get(id) : nullptr;
+            if (delivery == nullptr || delivery->closing || delivery->ware != ware ||
+                m_houses.get(delivery->target) != &house) {
+                continue;
+            }
+            delivery->closing = true;
+            --house.inTransitDemand[slot];
+            --count;
         }
     }
 
@@ -897,7 +930,7 @@ namespace kr::sim {
         if (!m_deliveries.isAlive(id)) {
             return false;
         }
-        const Delivery& delivery = *m_deliveries.get(id);
+        Delivery& delivery = *m_deliveries.get(id);
         // get, not isAlive: a house killed this tick still holds what the record reserved. A picked-up
         // piece spent its reservation on pickup and is lost with the record (L22).
         if (House* source = m_houses.get(delivery.source); source != nullptr && !delivery.pickedUp) {
@@ -908,7 +941,12 @@ namespace kr::sim {
             --target->marketInFlight;
         } else if (target != nullptr && usesDemandSlot(m_houseTypes, *target)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
-            --target->inTransitDemand[slot];
+            // R4: a closing piece gave its demand up when it was marked. Marked now, so the recompute cannot
+            // mark this record again.
+            if (!delivery.closing) {
+                --target->inTransitDemand[slot];
+            }
+            delivery.closing = true;
             releaseDemand(*target, slot);
         }
         releaseBuilderBooking(delivery.targetUnit);
@@ -931,9 +969,13 @@ namespace kr::sim {
             --old->marketInFlight;
         } else if (old != nullptr && usesDemandSlot(m_houseTypes, *old)) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *old, delivery.ware);
-            --old->inTransitDemand[slot];
+            if (!delivery.closing) {
+                --old->inTransitDemand[slot];
+            }
+            delivery.closing = true; // as in closeDelivery
             releaseDemand(*old, slot);
         }
+        delivery.closing = false; // R4: the new target holds its demand again
         releaseBuilderBooking(delivery.targetUnit);
         delivery.targetUnit = targetUnit;
         delivery.target = targetId;
@@ -1166,6 +1208,23 @@ namespace kr::sim {
         }
         // D7: immediate; seekHome skips the barracks and a recruit walking there seeks again (updateGoHome).
         house->notAcceptRecruit = !command.accept;
+    }
+
+    void World::apply(std::uint8_t hand, const SetWareDistribution& command) {
+        if (hand >= kMaxPlayers ||
+            command.ware >= std::min(m_wareDistribution.rows.size(), data::kDistributionRows) ||
+            command.house >=
+                std::min(m_wareDistribution.rows[command.ware].slots.size(), data::kDistributionSlots) ||
+            command.value > data::kMaxDistribution) {
+            return;
+        }
+        m_distribution[hand][command.ware][command.house] = command.value;
+        // R2, R3: at once and in the same call, every house of the hand asks anew; R4 for a lowering.
+        m_houses.forEachAlive([&](EntityId<House>, House& house) {
+            if (house.owner == hand) {
+                updateInputDemand(house);
+            }
+        });
     }
 
     void World::updateDeliveryMode(House& house) noexcept {
@@ -1894,6 +1953,33 @@ namespace kr::sim {
         return types.empty() ? UnitType{} : types.front();
     }
 
+    std::uint8_t World::wareDistribution(std::uint8_t hand, std::size_t row,
+                                         std::size_t slot) const noexcept {
+        if (hand >= kMaxPlayers || row >= std::min(m_wareDistribution.rows.size(), data::kDistributionRows) ||
+            slot >= std::min(m_wareDistribution.rows[row].slots.size(), data::kDistributionSlots)) {
+            return data::kMaxDistribution;
+        }
+        return m_distribution[hand][row][slot];
+    }
+
+    std::uint8_t World::distributionCap(std::uint8_t hand, std::uint8_t ware,
+                                        std::uint8_t type) const noexcept {
+        const std::size_t rows = std::min(m_wareDistribution.rows.size(), data::kDistributionRows);
+        for (std::size_t row = 0; row < rows; ++row) {
+            const data::DistributionRow& entry = m_wareDistribution.rows[row];
+            if (entry.id != ware) {
+                continue;
+            }
+            const std::size_t slots = std::min(entry.slots.size(), data::kDistributionSlots);
+            for (std::size_t slot = 0; slot < slots; ++slot) {
+                if (entry.slots[slot].houseType == type) {
+                    return wareDistribution(hand, row, slot);
+                }
+            }
+        }
+        return data::kMaxDistribution;
+    }
+
     bool World::isUnitChoice(UnitChooser chooser, UnitType type) const noexcept {
         const auto index = static_cast<std::size_t>(chooser);
         if (index >= kUnitChooserCount) {
@@ -2055,6 +2141,15 @@ namespace kr::sim {
             for (std::size_t chooser = 0; chooser < kUnitChooserCount; ++chooser) {
                 ar.value(choices[chooser]);
                 ar.check(self.isUnitChoice(static_cast<UnitChooser>(chooser), choices[chooser]));
+            }
+        }
+        // R1: all 16 values per hand, those past the table included (always 0).
+        for (auto& values : self.m_distribution) {
+            for (auto& row : values) {
+                for (auto& value : row) {
+                    ar.value(value);
+                    ar.check(value <= data::kMaxDistribution);
+                }
             }
         }
         // Sized by the type tables; a save of other data does not load.
@@ -2276,7 +2371,7 @@ namespace kr::sim {
             // The seed and the movement mode are read with the rest of the state.
             World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
                          self.m_passabilityRules, self.m_treeRules, self.m_houseEconomy, self.m_fieldStages,
-                         self.m_wares, self.m_marketRatios);
+                         self.m_wares, self.m_marketRatios, self.m_wareDistribution);
             visitFields(ar, loaded);
             if (ar.ok()) {
                 loaded.rebuildCaches();

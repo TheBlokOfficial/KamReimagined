@@ -217,6 +217,14 @@ namespace kr::sim {
         EntityId<House> house;
         bool accept = true;
     };
+    // economy-g5-market-panel.md R2: the hand's distribution value of slot `house` of row `ware` of
+    // World::wareDistribution() becomes `value`; a slot outside the table or a value above
+    // data::kMaxDistribution is dropped. Every house of the hand asks anew in the same call.
+    struct SetWareDistribution {
+        std::uint8_t ware = 0;
+        std::uint8_t house = 0;
+        std::uint8_t value = 0;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -226,7 +234,7 @@ namespace kr::sim {
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
-                     SetHouseAccept, SetBarracksRecruitAccept>;
+                     SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

@@ -105,6 +105,7 @@ namespace {
              .command =
                  kr::sim::SetBarracksRecruitAccept{
                      .house = EntityId<kr::sim::House>{.slot = 313, .generation = 17}, .accept = false}},
+            {.hand = 25, .command = kr::sim::SetWareDistribution{.ware = 3, .house = 2, .value = 4}},
         };
     }
 
@@ -177,6 +178,8 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
            !accept.accept && accept.all));
     const auto& recruits = std::get<kr::sim::SetBarracksRecruitAccept>(decoded->at(28).command);
     CHECK((recruits.house == EntityId<kr::sim::House>{.slot = 313, .generation = 17} && !recruits.accept));
+    const auto& distribution = std::get<kr::sim::SetWareDistribution>(decoded->at(29).command);
+    CHECK((distribution.ware == 3 && distribution.house == 2 && distribution.value == 4));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

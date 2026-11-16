@@ -22,6 +22,10 @@ namespace kr::sim {
         // picked-up piece has neither while its carrier picks a new target. The builder's BuildTask holds the
         // booking.
         EntityId<Unit> targetUnit{};
+        // economy-g5-market-panel.md R4: the target lowered its demand below what is on the way, so this
+        // piece holds no inTransitDemand any more; it still completes and enters the house. Cleared when the
+        // record moves to another target.
+        bool closing = false;
 
         friend bool operator==(const Delivery&, const Delivery&) = default;
 
@@ -36,6 +40,8 @@ namespace kr::sim {
             ar.check(!self.pickedUp || !self.carrier.empty());
             EntityId<Unit>::visit(ar, self.targetUnit);
             ar.check(self.target.empty() || self.targetUnit.empty());
+            ar.value(self.closing);
+            ar.check(!self.closing || !self.target.empty());
         }
     };
 
