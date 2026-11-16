@@ -285,6 +285,24 @@ namespace kr::sim {
         // it (economy-g4-people.md B2): home set, on the recruit list, resting, with a drawn start condition.
         // False and no change for another house or a full unit pool. Scenario setup.
         bool placeRecruit(EntityId<House> house);
+        // Sets a living house's starting delivery terms as plain state, real and pending mode alike with no
+        // flip timer, and the accept flags (economy-g5-market-panel.md D2, D7, D8); the caller checks that
+        // the house type fits them. False and no change for a dead house. Scenario setup, since a command
+        // takes effect only after its delay.
+        bool setHouseTerms(EntityId<House> house, DeliveryMode mode,
+                           const std::array<bool, kWareCount>& notAccept, bool notAcceptRecruit) {
+            House* target = m_houses.isAlive(house) ? m_houses.get(house) : nullptr;
+            if (target == nullptr) {
+                return false;
+            }
+            target->deliveryMode = mode;
+            target->pendingMode = mode;
+            target->modeAt = 0;
+            target->notAccept = notAccept;
+            target->notAcceptRecruit = notAcceptRecruit;
+            m_logisticsDirty = true;
+            return true;
+        }
         // Sets the trade of a finished market (economy-g5-market-panel.md M5-M7) as the commands would leave
         // it, without the exchange SetMarketAmount runs: wares are ids or kNoWare and never the same, the
         // amount is at most kMaxMarketAmount and above 0 only for a pair with ratios. False and no change
