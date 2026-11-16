@@ -14,6 +14,7 @@
 #include <kr/sim/command.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/ui/build_panel.hpp>
+#include <kr/ui/ratios_panel.hpp>
 #include <kr/ui/stats_panel.hpp>
 
 #include <algorithm>
@@ -158,6 +159,7 @@ namespace kr::game {
         // Fills the statistics page's model from the local hand's counters and shows it, or hides the page
         // while the tab is closed.
         void showStats(PanelUi& panel, const GameSession& session);
+        void showRatios(PanelUi& panel, const GameSession& session);
         // Opens the tab with `mode` selected; the selection pages give way to it.
         void openBuild(ui::BuildMode mode) noexcept;
         void leaveBuild() noexcept;
@@ -215,6 +217,9 @@ namespace kr::game {
         ui::BuildPanelModel m_buildModel;
         bool m_statsOpen = false; // the statistics tab is open; closes like the build tab does
         ui::StatsPanelModel m_statsModel;
+        bool m_ratiosOpen = false;   // the ratios tab is open; closes like the statistics tab
+        std::size_t m_ratiosTab = 0; // the ware tab shown last, kept while the page is closed
+        ui::RatiosPanelModel m_ratiosModel;
         // The house a statistics click selected: it keeps the page open, unlike a selection made in the map.
         sim::EntityId<sim::House> m_statsHouse;
         std::vector<std::int32_t> m_statsCycle; // by house type: position of the last one shown, -1 before

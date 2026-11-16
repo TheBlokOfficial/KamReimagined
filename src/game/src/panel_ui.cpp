@@ -37,6 +37,7 @@ namespace kr::game {
         m_house = ui::HousePanel(m_tree);
         m_build = ui::BuildPanel(m_tree);
         m_stats = ui::StatsPanel(m_tree);
+        m_ratios = ui::RatiosPanel(m_tree);
         m_back = m_tree.addButton(tabBox(kBuildTab, 0), m_tree.gui(kBackButtonSprite));
         m_tree.control(m_back).hint = m_texts.text(kBackHintText);
         m_tree.control(m_back).visible = false;
@@ -65,6 +66,7 @@ namespace kr::game {
         m_house.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_build.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_stats.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
+        m_ratios.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         const ui::Box back = tabBox(kBuildTab, windowHeight);
         m_tree.control(m_back).box = back;
         m_tree.control(m_buildTitle).box = {back.x + kBuildTitleOffsetX, back.y, kBuildTitleWidth,
@@ -94,6 +96,16 @@ namespace kr::game {
         }
         m_stats.apply(m_tree, model);
         m_statsShown = model;
+    }
+
+    void PanelUi::showRatios(const ui::RatiosPanelModel* model) {
+        if (model != nullptr) {
+            m_group.reset();
+            m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
+            m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
+        }
+        m_ratios.apply(m_tree, model);
+        m_ratiosShown = model;
     }
 
     void PanelUi::showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds) {
@@ -150,6 +162,7 @@ namespace kr::game {
             result.tabClicked = result.tabClicked || std::ranges::find(m_tabs, click.control) != m_tabs.end();
             result.buildTabClicked = result.buildTabClicked || click.control == tab(kBuildTab);
             result.statsTabClicked = result.statsTabClicked || click.control == tab(kStatsTab);
+            result.ratiosTabClicked = result.ratiosTabClicked || click.control == tab(kRatiosTab);
             result.backClicked = result.backClicked || click.control == m_back;
             if (const auto action = m_army.actionOf(click)) {
                 result.army.push_back(*action);
@@ -168,6 +181,18 @@ namespace kr::game {
             if (m_statsShown != nullptr && click.button == platform::MouseButton::Left) {
                 if (const auto type = m_stats.houseOf(click, *m_statsShown)) {
                     result.stats.push_back(*type);
+                }
+            }
+            if (m_ratiosShown != nullptr && click.button == platform::MouseButton::Left) {
+                if (const auto ware = m_ratios.tabOf(click)) {
+                    result.ratioTabs.push_back(*ware);
+                }
+            }
+        }
+        if (m_ratiosShown != nullptr) {
+            for (const ui::UiChange& change : update.changes) {
+                if (const auto ratio = m_ratios.changeOf(change, *m_ratiosShown)) {
+                    result.ratioChanges.push_back(*ratio);
                 }
             }
         }

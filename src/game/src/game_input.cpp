@@ -93,6 +93,7 @@ namespace kr::game {
         if (panel != nullptr && (m_selection != before || m_house != houseBefore || m_unit != unitBefore)) {
             showSelection(*panel, session, 0.0F);
             showStats(*panel, session); // a selection from the statistics page leaves that page shown
+            showRatios(*panel, session);
         }
         updateCameraStep(input, seconds, map, mouseCaptured, screen);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
@@ -230,23 +231,41 @@ namespace kr::game {
             (m_selection || !m_unit.empty() || (!m_house.empty() && m_house != m_statsHouse))) {
             m_statsOpen = false; // selecting something in the map gives the page to the selection
         }
+        if (m_ratiosOpen && (m_selection || !m_unit.empty() || !m_house.empty())) {
+            m_ratiosOpen = false;
+        }
         showSelection(*panel, session, seconds);
         showBuild(*panel, session);
         showStats(*panel, session);
+        showRatios(*panel, session);
         const PanelUpdate update = panel->update(input, !m_march.active());
+        if (!update.ratioTabs.empty()) {
+            m_ratiosTab = update.ratioTabs.back();
+        }
+        for (const ui::RatioChange& change : update.ratioChanges) {
+            // The sim drops a value outside 0..5 and a slot outside the table; replay and spectate enqueue
+            // nothing, as for every other command.
+            session.enqueue(m_options.localHand,
+                            sim::SetWareDistribution{static_cast<std::uint8_t>(change.row),
+                                                     static_cast<std::uint8_t>(change.slot),
+                                                     static_cast<std::uint8_t>(change.value)});
+        }
         if (update.tabClicked) {
             m_selection.reset();
             m_house = {};
             m_unit = {};
             m_statsHouse = {};
             m_statsOpen = update.statsTabClicked;
+            m_ratiosOpen = update.ratiosTabClicked;
             showSelection(*panel, session, 0.0F);
             showStats(*panel, session);
+            showRatios(*panel, session);
         }
         if (updateBuild(input, update)) {
             showSelection(*panel, session, 0.0F);
             showBuild(*panel, session); // the page drawn this frame shows the new state
             showStats(*panel, session);
+            showRatios(*panel, session);
         }
         for (const std::uint8_t type : update.stats) {
             cycleHouse(type, map, session);
@@ -546,8 +565,38 @@ namespace kr::game {
         panel.showStats(&m_statsModel);
     }
 
+    void GameInput::showRatios(PanelUi& panel, const GameSession& session) {
+        if (!m_ratiosOpen) {
+            panel.showRatios(nullptr);
+            return;
+        }
+        const sim::World& world = session.world();
+        const auto& houseTypes = world.houseTypes().types;
+        const auto& wares = world.wares().types;
+        const data::WareDistribution& table = world.wareDistribution();
+        m_ratiosModel.wares.clear();
+        m_ratiosModel.selected = std::min(m_ratiosTab, table.rows.size() > 0 ? table.rows.size() - 1 : 0);
+        for (std::size_t r = 0; r < table.rows.size(); ++r) {
+            const data::DistributionRow& row = table.rows[r];
+            ui::RatiosWare& ware = m_ratiosModel.wares.emplace_back();
+            if (row.id < wares.size()) {
+                ware.icon = wares[row.id].icon;
+                ware.title = panel.texts().text(wares[row.id].nameText);
+            }
+            for (std::size_t s = 0; s < row.slots.size(); ++s) {
+                const std::uint8_t type = row.slots[s].houseType;
+                ware.slots.push_back(
+                    {.icon = type < houseTypes.size() ? houseTypes[type].guiIcon : 0,
+                     .name = type < houseTypes.size() ? panel.texts().text(houseTypes[type].scriptId) : "",
+                     .value = world.wareDistribution(m_options.localHand, r, s)});
+            }
+        }
+        panel.showRatios(&m_ratiosModel);
+    }
+
     void GameInput::openBuild(ui::BuildMode mode) noexcept {
         m_statsOpen = false;
+        m_ratiosOpen = false;
         if (!m_buildOpen) {
             m_selection.reset();
             m_house = {};
