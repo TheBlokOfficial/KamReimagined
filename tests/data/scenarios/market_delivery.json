@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A store with 20 stone, a serf and a marketplace trading stone for timber (ratio 6:1), one trade left. The market's demand (M8) has the serf carry 6 stone from the store; the last piece in runs the trade (M9) and the serf at the door takes the new timber straight back to the store. Pins that a world saved mid-run keeps its market demand and trade after loading (the loaded world keeps the market ratios).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "stone": 20 } },
+    { "id": "market", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 1 } }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [],
+  "expect": [
+    { "at": 1100, "house": "market", "marketIn": { "stone": 5 }, "marketOut": { "timber": 0 } },
+    { "by": 1260, "unit": "serf", "carrying": "timber" },
+    { "by": 1400, "house": "store", "outputMin": { "timber": 1 } },
+    { "at": 1400, "house": "market", "marketIn": { "stone": 0 }, "marketOut": { "stone": 0, "timber": 0 } },
+    { "at": 1400, "house": "store", "outputMax": { "stone": 14 } }
+  ]
+}

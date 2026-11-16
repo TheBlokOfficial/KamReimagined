@@ -2194,7 +2194,7 @@ namespace kr::sim {
             // The seed and the movement mode are read with the rest of the state.
             World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
                          self.m_passabilityRules, self.m_treeRules, self.m_houseEconomy, self.m_fieldStages,
-                         self.m_wares);
+                         self.m_wares, self.m_marketRatios);
             visitFields(ar, loaded);
             if (ar.ok()) {
                 loaded.rebuildCaches();
