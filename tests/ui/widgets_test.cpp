@@ -213,3 +213,67 @@ TEST_CASE("a flat button shows the white frame only for its Down field, not whil
     tree.control(button).down = true;
     CHECK(whiteEdges() == 4);
 }
+
+TEST_CASE("a track bar maps the pointer to its value on press and drag, and reports only real changes",
+          "[ui][widgets][trackbar]") {
+    // No fonts, so the thumb is 24 px wide: value = round((x - 12) / 72 * 5) for a 100 px bar.
+    UiTree tree{UiAssets{}};
+    const ControlId bar = tree.addTrackBar({10, 10, 100, 40}, 5);
+    tree.control(bar).text = "House";
+    Input input;
+
+    // The bar strip is y 30..49; the caption strip above it does not start a drag.
+    frame(input, 100, 15);
+    input.onMouseButton(MouseButton::Left, true);
+    auto update = tree.update(input);
+    CHECK(update.changes.empty());
+    CHECK(tree.pressed() == kr::ui::kNoControl);
+    frame(input, 100, 15);
+    input.onMouseButton(MouseButton::Left, false);
+    static_cast<void>(tree.update(input));
+
+    frame(input, 10 + 84, 35); // 84 px into the bar: the top of the range
+    input.onMouseButton(MouseButton::Left, true);
+    update = tree.update(input);
+    REQUIRE(update.changes.size() == 1);
+    CHECK(update.changes[0].control == bar);
+    CHECK(update.changes[0].value == 5);
+    CHECK(update.captured);
+
+    frame(input, 10 + 84, 36); // held, same value: nothing reported
+    CHECK(tree.update(input).changes.empty());
+
+    frame(input, 10 + 47, 36); // 2.49 rounds to 2
+    update = tree.update(input);
+    REQUIRE(update.changes.size() == 1);
+    CHECK(update.changes[0].value == 2);
+
+    frame(input, 10 + 48, 36); // 2.5 rounds up
+    CHECK(tree.update(input).changes[0].value == 3);
+
+    frame(input, 0, 36); // left of the bar clamps to 0
+    CHECK(tree.update(input).changes[0].value == 0);
+
+    frame(input, 10 + 60, 5); // out of the strip's rows while held: no change
+    CHECK(tree.update(input).changes.empty());
+
+    frame(input, 10 + 60, 36);
+    input.onMouseButton(MouseButton::Left, false);
+    static_cast<void>(tree.update(input));
+    CHECK(tree.control(bar).value == 0); // the release itself does not move it
+    CHECK(tree.pressed() == kr::ui::kNoControl);
+
+    // The wheel over the bar steps by one, up raises, and stops at the ends.
+    frame(input, 50, 35);
+    input.onScroll({0.0F, 1.0F});
+    update = tree.update(input);
+    REQUIRE(update.changes.size() == 1);
+    CHECK(update.changes[0].value == 1);
+    frame(input, 50, 35);
+    input.onScroll({0.0F, -1.0F});
+    CHECK(tree.update(input).changes[0].value == 0);
+    tree.control(bar).value = 5;
+    frame(input, 50, 35);
+    input.onScroll({0.0F, 1.0F});
+    CHECK(tree.update(input).changes.empty());
+}

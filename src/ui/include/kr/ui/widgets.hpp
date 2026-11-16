@@ -79,7 +79,8 @@ namespace kr::ui {
         Label,
         PercentBar,
         ImageStack,
-        Frame
+        Frame,
+        TrackBar
     };
 
     struct Anchors {
@@ -139,6 +140,11 @@ namespace kr::ui {
         int count = 0;
         int columns = 1;
         int highlight = -1;
+
+        // TrackBar: the value 0..maxValue, set by the mouse (press, drag, wheel) or by the page. A non-empty
+        // `text` is the caption strip (20 px, grey font) above the 20 px bar strip, so the box is 40 high.
+        int value = 0;
+        int maxValue = 5;
     };
 
     // A completed click: the button was pressed and released over the same control.
@@ -148,11 +154,18 @@ namespace kr::ui {
         platform::Modifiers modifiers; // as held at the release
     };
 
+    // A track bar whose value the mouse changed this frame; reported only when the value really differs.
+    struct UiChange {
+        ControlId control = kNoControl;
+        int value = 0;
+    };
+
     struct UiUpdate {
         // The mouse belongs to the UI this frame: the pointer is over a control, or a press that began on a
         // control is going on or has just ended. The world must not see the mouse then.
         bool captured = false;
         std::vector<UiClick> clicks;
+        std::vector<UiChange> changes;
     };
 
     class UiTree {
@@ -179,6 +192,8 @@ namespace kr::ui {
         ControlId addLabel(Box box, std::string text, FontId font, ControlId parent = kNoControl,
                            TextAlign align = TextAlign::Left);
         ControlId addPercentBar(Box box, ControlId parent = kNoControl);
+        // A track bar of range 0..maxValue, step 1; give it a caption through Control::text.
+        ControlId addTrackBar(Box box, int maxValue, ControlId parent = kNoControl);
         ControlId addImageStack(Box box, render::UiSpriteId sprite, render::UiSpriteId highlighted,
                                 ControlId parent = kNoControl);
 
@@ -191,7 +206,10 @@ namespace kr::ui {
         // Reads this frame's mouse. The pointer is in framebuffer pixels, which are the UI's pixels
         // (ADR-0010), truncated to whole ones. A click happens on the release of the left or right button
         // over the control the press began on; a disabled control cannot start a press, a lost window focus
-        // cancels one. Middle button and presses begun elsewhere are ignored.
+        // cancels one. Middle button and presses begun elsewhere are ignored. A track bar is not clicked: a
+        // left press in its bar strip sets the value, it follows the pointer while the button is held and the
+        // pointer is in the strip, and the wheel over it steps by one (up raises); `changes` lists the new
+        // values.
         [[nodiscard]] UiUpdate update(const platform::Input& input);
 
         // Appends the tree to `list` in tree order and the hint bar last; `windowHeight` is the window's
@@ -213,12 +231,17 @@ namespace kr::ui {
         [[nodiscard]] bool shown(ControlId id) const;
         [[nodiscard]] ControlId hitTest(int x, int y) const;
         [[nodiscard]] bool clickable(ControlId id) const;
+        [[nodiscard]] int trackThumbWidth() const;
+        [[nodiscard]] int trackValueAt(const Control& c, Box abs, int x) const;
+        [[nodiscard]] static Box trackStrip(const Control& c, Box abs);
+        void setTrackValue(ControlId id, int value, UiUpdate& result);
 
         void drawControl(render::UiDrawList& list, ControlId id) const;
         void drawImage(render::UiDrawList& list, const Control& c, Box abs, bool hover) const;
         void drawButton(render::UiDrawList& list, const Control& c, Box abs, bool hover, bool down) const;
         void drawFlatButton(render::UiDrawList& list, const Control& c, Box abs, bool hover, bool down) const;
         void drawImageStack(render::UiDrawList& list, const Control& c, Box abs) const;
+        void drawTrackBar(render::UiDrawList& list, const Control& c, Box abs) const;
         void drawBarCaption(render::UiDrawList& list, const Control& c, Box abs) const;
         void drawText(render::UiDrawList& list, FontId font, std::string_view text, int x, int y,
                       const TextOptions& options, int clipWidth = 0) const;
