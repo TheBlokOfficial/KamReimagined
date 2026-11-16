@@ -91,6 +91,8 @@ namespace kr::sim {
     // E5 §2.2: after the units, so a home taken in this tick (W3) counts as staffed.
     void World::updateHouses() {
         m_houses.forEachAlive([this](EntityId<House> id, House& house) {
+            // Before the staffing check: a store or market has no worker but flips too (D3).
+            updateDeliveryMode(house);
             // A construction site has no workplace yet, so it cannot be unstaffed.
             if (house.buildState != BuildState::Done || house.type >= m_houseEconomy.size() ||
                 !m_houseEconomy[house.type].worker.has_value()) {

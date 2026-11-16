@@ -91,6 +91,10 @@ namespace {
              .command =
                  kr::sim::SetMarketAmount{.house = EntityId<kr::sim::House>{.slot = 310, .generation = 14},
                                           .delta = -1000}},
+            {.hand = 22,
+             .command =
+                 kr::sim::SetDeliveryMode{.house = EntityId<kr::sim::House>{.slot = 311, .generation = 15},
+                                          .mode = kr::sim::DeliveryMode::TakeOut}},
         };
     }
 
@@ -155,6 +159,9 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
            wares.side == kr::sim::MarketSide::To && wares.ware == 27));
     const auto& amount = std::get<kr::sim::SetMarketAmount>(decoded->at(25).command);
     CHECK((amount.house == EntityId<kr::sim::House>{.slot = 310, .generation = 14} && amount.delta == -1000));
+    const auto& delivery = std::get<kr::sim::SetDeliveryMode>(decoded->at(26).command);
+    CHECK((delivery.house == EntityId<kr::sim::House>{.slot = 311, .generation = 15} &&
+           delivery.mode == kr::sim::DeliveryMode::TakeOut));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 
@@ -198,4 +205,10 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
     auto chooser = kr::sim::encodeCommands(choice);
     chooser[chooser.size() - 2] = std::byte{2};
     CHECK_FALSE(kr::sim::decodeCommands(chooser).has_value());
+
+    // SetDeliveryMode alone: u8 mode last, Delivery..TakeOut.
+    const std::vector<IssuedCommand> delivery{{.hand = 0, .command = kr::sim::SetDeliveryMode{}}};
+    auto mode = kr::sim::encodeCommands(delivery);
+    mode[mode.size() - 1] = std::byte{3};
+    CHECK_FALSE(kr::sim::decodeCommands(mode).has_value());
 }

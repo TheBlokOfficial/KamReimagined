@@ -309,6 +309,7 @@ namespace {
         SaveVersion{59, 0xE279'03D1'3A50'3EC2ULL}, // Market state (economy-g5-market-panel.md M5)
         SaveVersion{60, 0x6A2A'F0F6'D4EB'7D5AULL}, // Market Out reservations, in-flight count (M8, M10)
         SaveVersion{61, 0xD54D'C18C'3BC0'5D82ULL}, // HandStats (economy-g5-market-panel.md ST1)
+        SaveVersion{62, 0x4501'D55A'CE11'EB26ULL}, // House delivery mode (economy-g5-market-panel.md D2)
     };
 }
 
@@ -622,6 +623,35 @@ TEST_CASE("A market's state is saved, loaded and range-checked (economy-g5-marke
     House overReserved = house; // L21: an Out reservation never exceeds Out
     overReserved.marketOutReserved[3] = 1;
     CHECK(load(overReserved, loaded) == ReadError::InvalidValue);
+}
+
+TEST_CASE("A house's delivery mode is saved, loaded and range-checked (economy-g5-market-panel D2)",
+          "[sim][save]") {
+    using kr::sim::DeliveryMode;
+    using kr::sim::House;
+    House house{.type = 11, .owner = 1};
+    house.deliveryMode = DeliveryMode::Closed;
+    house.pendingMode = DeliveryMode::Delivery;
+    house.modeAt = 70000;
+    const auto load = [](const House& saved, House& loaded) {
+        kr::core::BinaryWriter writer;
+        kr::core::SaveArchive save(writer);
+        House::visit(save, saved);
+        kr::core::BinaryReader reader(writer.buffer());
+        kr::core::LoadArchive archive(reader);
+        House::visit(archive, loaded);
+        return reader.error();
+    };
+    House loaded;
+    REQUIRE(load(house, loaded) == ReadError::None);
+    CHECK(loaded == house);
+
+    House badMode = house;
+    badMode.pendingMode = static_cast<DeliveryMode>(3);
+    CHECK(load(badMode, loaded) == ReadError::InvalidValue);
+    House pendingWithoutTick = house; // a pending change always has its tick
+    pendingWithoutTick.modeAt = 0;
+    CHECK(load(pendingWithoutTick, loaded) == ReadError::InvalidValue);
 }
 
 TEST_CASE("A construction site is saved and hashed; load checks its footprint locks (ADR-0018 pkt 4-5)",

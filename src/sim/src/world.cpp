@@ -39,7 +39,8 @@ namespace kr::sim {
             std::is_same_v<T, SetUnitChoice> || std::is_same_v<T, SchoolRemove> ||
             std::is_same_v<T, SchoolMove> || std::is_same_v<T, EquipWarriors> ||
             std::is_same_v<T, SetRallyPoint> || std::is_same_v<T, OrderGroupFeed> ||
-            std::is_same_v<T, SetMarketWares> || std::is_same_v<T, SetMarketAmount>;
+            std::is_same_v<T, SetMarketWares> || std::is_same_v<T, SetMarketAmount> ||
+            std::is_same_v<T, SetDeliveryMode>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -135,6 +136,10 @@ namespace kr::sim {
                 valid = valid && (types.types[house.type].market ||
                                   (house.marketFrom == kNoWare && house.marketTo == kNoWare &&
                                    house.marketAmount == 0 && none(house.marketOut)));
+                valid = valid &&
+                        ((house.buildState == BuildState::Done && types.types[house.type].acceptsWares()) ||
+                         (house.deliveryMode == DeliveryMode::Delivery &&
+                          house.pendingMode == DeliveryMode::Delivery && house.modeAt == 0));
                 for (std::size_t ware = 0; ware < kWareCount; ++ware) {
                     valid = valid && house.reserved[ware] <= house.stock[ware];
                 }
@@ -1095,6 +1100,27 @@ namespace kr::sim {
 
     void World::apply(std::uint8_t hand, const SetRepair& command) {
         static_cast<void>(setRepair(hand, command.house, command.on));
+    }
+
+    void World::apply(std::uint8_t hand, const SetDeliveryMode& command) {
+        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
+        if (house == nullptr || house->owner != hand || house->buildState != BuildState::Done ||
+            !m_houseTypes.types[house->type].acceptsWares() || command.mode > DeliveryMode::Closed) {
+            return;
+        }
+        house->pendingMode = command.mode;
+        house->modeAt = m_tick + kDeliveryModeDelay;
+    }
+
+    void World::updateDeliveryMode(House& house) noexcept {
+        if (house.modeAt == 0 || m_tick < house.modeAt) {
+            return;
+        }
+        house.modeAt = 0;
+        if (house.pendingMode != house.deliveryMode) {
+            house.deliveryMode = house.pendingMode;
+            m_logisticsDirty = true;
+        }
     }
 
     bool World::setWareOrder(std::uint8_t hand, EntityId<House> id, std::uint8_t slot, std::int16_t delta) {

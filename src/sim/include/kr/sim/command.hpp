@@ -2,6 +2,7 @@
 
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/house.hpp>
 #include <kr/sim/plan_kind.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
@@ -194,6 +195,13 @@ namespace kr::sim {
         EntityId<House> house;
         std::int16_t delta = 0;
     };
+    // economy-g5-market-panel.md D2: the hand's complete house of a type that accepts wares changes to
+    // `mode` kDeliveryModeDelay ticks later; a second command restarts the wait. TakeOut is dropped until
+    // the owner decides it (§9 question 9).
+    struct SetDeliveryMode {
+        EntityId<House> house;
+        DeliveryMode mode = DeliveryMode::Delivery;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -202,7 +210,7 @@ namespace kr::sim {
                      OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
-                     SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount>;
+                     SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;
