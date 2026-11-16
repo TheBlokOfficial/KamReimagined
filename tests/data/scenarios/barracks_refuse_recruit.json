@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "G5 D8. A barracks placed refusing recruits leaves the recruit outside; setRecruitAccept true at tick 400 lets it walk in (entrance 4,8).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "refuseRecruits": true }
+  ],
+  "units": [
+    { "id": "r1", "type": "recruit", "owner": 0, "at": [7, 12] }
+  ],
+  "orders": [
+    { "tick": 400, "hand": 0, "setRecruitAccept": { "house": "barracks", "accept": true } }
+  ],
+  "expect": [
+    { "at": 400, "unit": "r1", "insideHouse": false },
+    { "at": 400, "house": "barracks", "recruits": 0 },
+    { "by": 1000, "unit": "r1", "insideHouse": true, "onTile": [4, 8] },
+    { "at": 1000, "house": "barracks", "recruits": 1 }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "G5 D7 (economy-g5-market-panel.md section 5). A sawmill holds two timber in its output; the near store is placed refusing timber, so both go to the far store.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11], [18, 11], [19, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "saw", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "timber": 2 } },
+    { "id": "near", "type": "store", "owner": 0, "at": [4, 10], "refuse": ["timber"] },
+    { "id": "far", "type": "store", "owner": 0, "at": [16, 10] }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [11, 11] }
+  ],
+  "orders": [
+
+  ],
+  "expect": [
+    { "by": 1500, "house": "far", "outputMin": { "timber": 2 } },
+    { "at": 1500, "house": "near", "outputMax": { "timber": 0 } },
+    { "at": 1500, "house": "saw", "outputMax": { "timber": 0 } }
+  ]
+}
