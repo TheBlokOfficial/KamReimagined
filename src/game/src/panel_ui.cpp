@@ -93,6 +93,7 @@ namespace kr::game {
             m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
         }
         m_stats.apply(m_tree, model);
+        m_statsShown = model;
     }
 
     void PanelUi::showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds) {
@@ -163,6 +164,11 @@ namespace kr::game {
                                         .button = click.button,
                                         .alt = click.modifiers.alt,
                                         .ctrl = click.modifiers.ctrl});
+            }
+            if (m_statsShown != nullptr && click.button == platform::MouseButton::Left) {
+                if (const auto type = m_stats.houseOf(click, *m_statsShown)) {
+                    result.stats.push_back(*type);
+                }
             }
         }
         if (armyKeys && m_group) {

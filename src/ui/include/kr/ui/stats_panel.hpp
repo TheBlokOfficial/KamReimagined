@@ -23,6 +23,7 @@ namespace kr::ui {
         std::uint16_t quantity = 0;
         std::uint16_t wip = 0;
         std::uint16_t open = 0; // completed and open for work, for the shortage check
+        std::uint8_t type = 0;  // house type id, named by a click on the icon (ST8)
     };
 
     struct StatsUnit {
@@ -76,6 +77,11 @@ namespace kr::ui {
 
         // Shows `model`; no model hides the page.
         void apply(UiTree& tree, const StatsPanelModel* model) const;
+
+        // The house type whose icon `click` hit, given the model last applied; only icons that can be
+        // clicked (quantity + wip > 0) answer. Unit icons and labels do nothing (ST8).
+        [[nodiscard]] std::optional<std::uint8_t> houseOf(const UiClick& click,
+                                                          const StatsPanelModel& model) const;
 
         [[nodiscard]] ControlId page() const noexcept { return m_page; }
 
