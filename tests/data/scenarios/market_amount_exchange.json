@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "A marketplace trades stone for timber (ratio 6:1), one trade left, 12 stone In. Order setMarketAmount +1 at tick 5: the amount command runs the exchange at once (economy-g5-market-panel.md M9), both trades take the 12 stone and put 2 timber into Out. Pins that a world saved before the order still trades after loading (the loaded world keeps the market ratios).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "market", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 1 }, "marketIn": { "stone": 12 } }
+  ],
+  "units": [  ],
+  "orders": [
+    { "tick": 5, "hand": 0, "setMarketAmount": { "house": "market", "delta": 1 } }
+  ],
+  "expect": [
+    { "at": 5, "house": "market", "marketIn": { "stone": 12 }, "marketOut": { "timber": 0 } },
+    { "at": 6, "house": "market", "marketIn": { "stone": 0 }, "marketOut": { "timber": 2 } }
+  ]
+}
