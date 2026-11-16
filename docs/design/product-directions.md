@@ -17,7 +17,8 @@ kamień: węgiel nie zmienia przechodniości i po prostu zanika, a złoto i żel
 - **Ruch:** najpierw szukać błędu portu lub researchu; bez nowych mechanik (pasy, mapy kosztów).
 - **Funkcje tylko z Remake z G1 i G3:** suwaki rozdziału towarów (oryginał miał kartę dystrybucji) oraz przełączniki
   przyjmowania w magazynie, koszarach i warsztacie zbroi są przyjęte do G5 ([ADR-0021](../decisions/0021-economy-g5.md)).
-  Tryb „zabierz” i tryby drwala (tylko ścinanie, tylko sadzenie) wciąż czekają na decyzję właściciela.
+  Tryb „zabierz” razem z flagą „nie wywoź” w magazynie (prawy klik) też jest przyjęty (właściciel, 2026-11-16).
+  Tryby drwala (tylko ścinanie, tylko sadzenie) wciąż czekają na decyzję właściciela.
 - **Rynek** (sesja 103): G5 buduje rynek Remake'a. Później rynek zostanie przebudowany, z nowym panelem i nową
   mechaniką, np. handel między graczami albo losowe „paczki” z konkretnymi ofertami zamiast wymiany na żądanie.
 - **Przycisk szczegółowych statystyk:** wycięty, bez budowy ([#41](deviations.md)); widok wyników po końcu gry

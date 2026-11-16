@@ -37,9 +37,12 @@ their scenarios, the distribution sim and the track bar widget. Ended at the con
 
 ## Next steps
 
-1. Slice 11b: the ratios page on the track bar (map `slice11-map.md`: tab index 1, `ratiosTabClicked`, model with row and
+1. Slice 8b, accepted by the owner at the end of this session: TakeOut (D5, third state of the delivery button) with the
+   store's right-click "no take-out" flag (yellow triangle, Remake `NotAllowTakeOutFlag`, hint 1260); needs a mapping
+   slice first, and a check whether the flag also blocks normal supply outside TakeOut.
+2. Slice 11b: the ratios page on the track bar (map `slice11-map.md`: tab index 1, `ratiosTabClicked`, model with row and
    slot indices). Unverified there: header y, sprite 132 size, wheel sign.
-2. Slices 12, 13a, 13b: bid noise, distribution vocabulary and scenarios; R3 and R4 have no test yet.
-3. Accept-flag hints 1259, 1261, 1602 are not checked in `LocalizedTexts`; the cells keep their old hints.
-4. Owner checks in game: market, stats, delivery button, accept flags.
-5. Many stale agent worktrees under `.claude/worktrees/`; removing them is the owner's call.
+3. Slices 12, 13a, 13b: bid noise, distribution vocabulary and scenarios; R3 and R4 have no test yet.
+4. Accept-flag hints 1259, 1261, 1602 are not checked in `LocalizedTexts`; the cells keep their old hints.
+5. Owner checks in game: market, stats, delivery button, accept flags.
+6. Many stale agent worktrees under `.claude/worktrees/`; removing them is the owner's call.

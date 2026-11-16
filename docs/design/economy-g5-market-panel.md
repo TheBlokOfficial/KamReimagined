@@ -287,7 +287,8 @@ none is entered here.
    is in G5 and is not a deviation.
 8. **Page positions and sprites** of the market, ratios and statistics pages are Remake's GUI code; the original's pixels
    are compared in the game in each page slice.
-9. **TakeOut delivery mode and woodcutter modes.** Pending owner, unanswered. They are Remake-only features: TakeOut
+9. **TakeOut delivery mode and woodcutter modes.** TakeOut accepted (owner, 2026-11-16), together with the store's
+   right-click "no take-out" flag (yellow triangle); slice 8b builds both. Woodcutter modes still pending. They are Remake-only features: TakeOut
    (slice 8b, the third state of the delivery button) and the woodcutter modes fell only and plant only (slice 21).
    Until decided, the button cycles Delivery and Closed and the woodcutter page is not built.
 

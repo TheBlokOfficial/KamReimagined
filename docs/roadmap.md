@@ -43,7 +43,8 @@ przechodzi przez domy, place budowy i plany); przycisk trybu dostaw (po 1 s dom 
 drodze zawraca z towarem do innego domu albo magazynu); flagi przyjmowania magazynu i koszar (trójkąt, Shift, tragarze
 przestają nosić dany towar, rekruci omijają koszary).
 
-**Następny krok:** strona proporcji (11b) na gotowym suwaku, potem szum ofert (12) i scenariusze dystrybucji (13a, 13b).
+**Następny krok:** tryb „zabierz” z flagą „nie wywoź” w magazynie (8b, przyjęte przez właściciela), strona proporcji
+(11b) na gotowym suwaku, potem szum ofert (12) i scenariusze dystrybucji (13a, 13b).
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
@@ -71,7 +72,7 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 | 6a, 6b | Tryb dostaw: komenda, przycisk (dostawa, zamknięty) | ✓ |
 | 7 | Tragarze w drodze, pominięcie zamkniętej szkoły i koszar | ✓ |
 | 8a | Reguły przyjmowania per typ domu (brakowało tylko ratusza) | ✓ |
-| 8b | „Zabierz” (czeka na właściciela) | · |
+| 8b | „Zabierz” z flagą „nie wywoź” w magazynie (przyjęte, następna sesja) | · |
 | 9a, 9b | Tryb dostaw: słownik i scenariusze | ✓ |
 | 23, 24 | Flagi przyjmowania: magazyn, koszary (w tym rekruci), słownik i scenariusze | ✓ |
 | 10, 11a | Dystrybucja: tabela i komenda, suwak w UI | ✓ |
@@ -89,7 +90,7 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 
 - Karczma na TSK20: misja ją blokuje, a odblokowuje dopiero skrypt misji, który działa dopiero w fazie 4. Czy wcześniej
   dodać namiastkę (tabelę odblokowań misji w danych)?
-- Tryb dostaw „zabierz” (slice 8b) i tryby drwala, tylko ścinanie i tylko sadzenie (slice 21), w
+- Tryby drwala, tylko ścinanie i tylko sadzenie (slice 21), w
   [kierunkach produktu](design/product-directions.md).
 - Decyzja o [odstępstwach szturmu](design/combat-recon/storm-collision.md).
 - Termin sesji przeglądu kodu (niżej).
