@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "description": "A store with 100 stone, twelve serfs and a marketplace trading stone for timber (6:1) with 20 trades left (120 stone needed). Pins M8 (economy-g5-market-panel.md): at most 10 wares are in flight, so between ticks 210 and 230 (after the pickups, before the first delivery) exactly 10 stone have left the store and the other two serfs stand idle.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "stone": 100 } },
+    { "id": "market", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 20 } }
+  ],
+  "units": [ { "id": "s1", "type": "serf", "owner": 0, "at": [3, 11] },
+    { "id": "s2", "type": "serf", "owner": 0, "at": [3, 11] },
+    { "id": "s3", "type": "serf", "owner": 0, "at": [4, 11] },
+    { "id": "s4", "type": "serf", "owner": 0, "at": [4, 11] },
+    { "id": "s5", "type": "serf", "owner": 0, "at": [5, 11] },
+    { "id": "s6", "type": "serf", "owner": 0, "at": [5, 11] },
+    { "id": "s7", "type": "serf", "owner": 0, "at": [6, 11] },
+    { "id": "s8", "type": "serf", "owner": 0, "at": [6, 11] },
+    { "id": "s9", "type": "serf", "owner": 0, "at": [7, 11] },
+    { "id": "s10", "type": "serf", "owner": 0, "at": [7, 11] },
+    { "id": "s11", "type": "serf", "owner": 0, "at": [8, 11] },
+    { "id": "s12", "type": "serf", "owner": 0, "at": [8, 11] } ],
+  "orders": [
+
+  ],
+  "expect": [
+    { "at": 210, "house": "store", "outputMin": { "stone": 90 }, "outputMax": { "stone": 90 } },
+    { "at": 230, "house": "store", "outputMin": { "stone": 90 }, "outputMax": { "stone": 90 } }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A store with 20 stone, a serf and a marketplace trading stone for timber (6:1) with 1 trade left. The serf carries a stone to the market; the cancel at tick 60 (amount command -1, no stock to trade) leaves no trade for it. Pins M10 and M11 (economy-g5-market-panel.md): the late ware goes to Out and is offered, then hauled back, so in the end no trade ran, the market is empty and the store has its 20 stone again.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "stone": 20 } },
+    { "id": "market", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 1 } }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 60, "hand": 0, "setMarketAmount": { "house": "market", "delta": -1 } }
+  ],
+  "expect": [
+    { "at": 60, "house": "store", "outputMin": { "stone": 19 }, "outputMax": { "stone": 19 } },
+    { "at": 2500, "house": "market", "marketIn": { "stone": 0 }, "marketOut": { "stone": 0, "timber": 0 } },
+    { "at": 2500, "house": "store", "outputMin": { "stone": 20, "timber": 0 }, "outputMax": { "stone": 20, "timber": 0 } }
+  ]
+}
