@@ -40,7 +40,7 @@ namespace kr::sim {
             std::is_same_v<T, SchoolMove> || std::is_same_v<T, EquipWarriors> ||
             std::is_same_v<T, SetRallyPoint> || std::is_same_v<T, OrderGroupFeed> ||
             std::is_same_v<T, SetMarketWares> || std::is_same_v<T, SetMarketAmount> ||
-            std::is_same_v<T, SetDeliveryMode>;
+            std::is_same_v<T, SetDeliveryMode> || std::is_same_v<T, SetStoreAccept>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -140,6 +140,7 @@ namespace kr::sim {
                         ((house.buildState == BuildState::Done && types.types[house.type].acceptsWares()) ||
                          (house.deliveryMode == DeliveryMode::Delivery &&
                           house.pendingMode == DeliveryMode::Delivery && house.modeAt == 0));
+                valid = valid && (isStore(types, house) || none(house.notAccept));
                 for (std::size_t ware = 0; ware < kWareCount; ++ware) {
                     valid = valid && house.reserved[ware] <= house.stock[ware];
                 }
@@ -668,6 +669,17 @@ namespace kr::sim {
                site.openDemand[1] == 0 && site.inTransitDemand[0] == 0 && site.inTransitDemand[1] == 0 &&
                "World: build demand left at Done");
         updateInputDemand(site);
+        if (isStore(m_houseTypes, site)) {
+            // Research 3.7: a new store copies the accept flags of the hand's first store, once.
+            bool inherited = false;
+            m_houses.forEachAlive([&](EntityId<House>, const House& store) {
+                if (!inherited && &store != &site && store.owner == site.owner &&
+                    isStore(m_houseTypes, store)) {
+                    site.notAccept = store.notAccept;
+                    inherited = true;
+                }
+            });
+        }
         unlockReleasedHouses(site.owner, site.type);
         HouseStats& stats = m_handStats[site.owner].houses[site.type];
         --stats.wip;
@@ -834,7 +846,8 @@ namespace kr::sim {
             return 0;
         }
         if (isStore(m_houseTypes, *house)) {
-            return kUnlimitedDemand;
+            // D8: a refused ware has no demand, so neither the pairing nor a retarget picks this store.
+            return house->notAccept[ware] ? std::uint16_t{0} : kUnlimitedDemand;
         }
         if (sim::isBarracks(m_houseTypes, *house)) {
             return isArmsWare(m_wares, ware) ? kUnlimitedDemand : std::uint16_t{0};
@@ -1115,6 +1128,21 @@ namespace kr::sim {
         }
         house->pendingMode = command.mode;
         house->modeAt = m_tick + kDeliveryModeDelay;
+    }
+
+    void World::apply(std::uint8_t hand, const SetStoreAccept& command) {
+        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
+        if (house == nullptr || house->owner != hand || !isStore(m_houseTypes, *house) ||
+            command.ware >= kWareCount) {
+            return;
+        }
+        // D8: immediate, unlike the delivery mode; the next pass drops deliveries the store now refuses.
+        if (command.all) {
+            house->notAccept.fill(!command.accept);
+        } else {
+            house->notAccept[command.ware] = !command.accept;
+        }
+        m_logisticsDirty = true;
     }
 
     void World::updateDeliveryMode(House& house) noexcept {

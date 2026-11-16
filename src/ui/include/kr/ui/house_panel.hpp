@@ -30,8 +30,9 @@ namespace kr::ui {
     // One cell of the store page.
     struct StoreCell {
         std::int32_t icon = 0;
-        std::string counter; // '-', the number, or n/1000 and 'k'
-        std::string hint;    // "N Title", empty at 0
+        std::string counter;    // '-', the number, or n/1000 and 'k'
+        std::string hint;       // "N Title", empty at 0
+        bool notAccept = false; // a store refusing the ware: the red triangle (D8); a market cell never
     };
 
     inline constexpr std::int32_t kHouseLineMaxCount = 5; // MAX_WARES_IN_HOUSE
@@ -171,7 +172,8 @@ namespace kr::ui {
         BarracksNext,
         MarketWare, // a ware cell (slot: the ware id); the button says the side
         MarketMinus,
-        MarketPlus
+        MarketPlus,
+        StoreWare // a store cell (slot: the ware id); Shift says all wares
     };
 
     // A completed click: the order buttons also say which row's (the output slot).
@@ -251,6 +253,7 @@ namespace kr::ui {
             ControlId bevel = kNoControl;
             ControlId image = kNoControl;
             ControlId label = kNoControl;
+            ControlId refused = kNoControl; // a store cell's red triangle
         };
         struct OrderRow {
             ControlId panel = kNoControl;

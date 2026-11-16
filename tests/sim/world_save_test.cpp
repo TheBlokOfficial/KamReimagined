@@ -311,6 +311,7 @@ namespace {
         SaveVersion{61, 0xD54D'C18C'3BC0'5D82ULL}, // HandStats (economy-g5-market-panel.md ST1)
         SaveVersion{62, 0x4501'D55A'CE11'EB26ULL}, // House delivery mode (economy-g5-market-panel.md D2)
         SaveVersion{63, 0x44C0'9948'9AAD'F2EEULL}, // DeliverTask forced (economy-g5-market-panel.md D6)
+        SaveVersion{64, 0xFF22'C5D5'D7E3'D8FEULL}, // Store accept flags (economy-g5-market-panel.md D8)
     };
 }
 

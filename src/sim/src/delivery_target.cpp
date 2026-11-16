@@ -60,10 +60,11 @@ namespace kr::sim {
                 const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
                                    .y = house.y + 1};
                 const bool open = house.deliveryMode == DeliveryMode::Delivery;
-                // The store just closed may be the last resort itself, then forced (D6).
+                // The store just closed may be the last resort itself, then forced (D6); a store refusing
+                // the ware has no demand and is never one (D8).
                 if (house.owner != carrier.owner || (id == delivery.target && round < 2) ||
                     isStore(m_houseTypes, house) != stores || (stores && barred) || (round < 2 && !open) ||
-                    (round == 2 && open) || (!stores && openDemand(id, delivery.ware) == 0) ||
+                    (round == 2 && open) || openDemand(id, delivery.ware) == 0 ||
                     !m_terrain.containsTile(door.x, door.y) ||
                     m_passability.walkConnectAt(door.x, door.y, Passability::Walk) != area) {
                     return;
@@ -130,10 +131,11 @@ namespace kr::sim {
             const detail::DemandImportance importance = detail::demandImportance(house);
             // The old demand competes as if this delivery were not booked against it.
             const bool old = id == delivery.target;
-            // D6: a target not in Delivery takes nothing, the old one included.
+            // D6: a target not in Delivery takes nothing, the old one included; nor does an old store that
+            // now refuses the ware (D8).
             if (house.owner != source.owner || house.deliveryMode != DeliveryMode::Delivery ||
                 id == delivery.source || (storeSource && storeTarget) || (storeTarget && barred) ||
-                importance > current || (!old && openDemand(id, delivery.ware) == 0) ||
+                importance > current || ((!old || storeTarget) && openDemand(id, delivery.ware) == 0) ||
                 !roadConnected(from, door)) {
                 return;
             }

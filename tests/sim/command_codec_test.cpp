@@ -95,6 +95,12 @@ namespace {
              .command =
                  kr::sim::SetDeliveryMode{.house = EntityId<kr::sim::House>{.slot = 311, .generation = 15},
                                           .mode = kr::sim::DeliveryMode::TakeOut}},
+            {.hand = 23,
+             .command =
+                 kr::sim::SetStoreAccept{.house = EntityId<kr::sim::House>{.slot = 312, .generation = 16},
+                                         .ware = 27,
+                                         .accept = false,
+                                         .all = true}},
         };
     }
 
@@ -162,6 +168,9 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     const auto& delivery = std::get<kr::sim::SetDeliveryMode>(decoded->at(26).command);
     CHECK((delivery.house == EntityId<kr::sim::House>{.slot = 311, .generation = 15} &&
            delivery.mode == kr::sim::DeliveryMode::TakeOut));
+    const auto& accept = std::get<kr::sim::SetStoreAccept>(decoded->at(27).command);
+    CHECK((accept.house == EntityId<kr::sim::House>{.slot = 312, .generation = 16} && accept.ware == 27 &&
+           !accept.accept && accept.all));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 
@@ -211,4 +220,10 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
     auto mode = kr::sim::encodeCommands(delivery);
     mode[mode.size() - 1] = std::byte{3};
     CHECK_FALSE(kr::sim::decodeCommands(mode).has_value());
+
+    // SetStoreAccept alone: u8 ware, bool accept, bool all; the ware must be a ware id.
+    const std::vector<IssuedCommand> accept{{.hand = 0, .command = kr::sim::SetStoreAccept{}}};
+    auto ware = kr::sim::encodeCommands(accept);
+    ware[ware.size() - 3] = std::byte{28};
+    CHECK_FALSE(kr::sim::decodeCommands(ware).has_value());
 }

@@ -622,6 +622,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const SetMarketAmount& command);
         // D2: the hand's complete house of a type that accepts wares; TakeOut is dropped for now.
         void apply(std::uint8_t hand, const SetDeliveryMode& command);
+        void apply(std::uint8_t hand, const SetStoreAccept& command);
         // D3: a pending mode becomes real in the houses update of its tick; the pass pairs it at once (D4).
         void updateDeliveryMode(House& house) noexcept;
         // X1: the hand's complete market `id` while the world has market ratios; null otherwise.
