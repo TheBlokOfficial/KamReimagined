@@ -86,10 +86,12 @@ namespace kr::ui {
 
     // One cell of the barracks' arms grid.
     struct BarracksWare {
-        std::int32_t icon = 0; // GUI sprite; 0: no cell
-        std::string counter;   // "-" for none
-        std::string hint;      // "<n> <ware name>", empty at none
-        bool pressed = false;  // the chosen warrior type needs this ware
+        std::int32_t icon = 0;  // GUI sprite; 0: no cell
+        std::string counter;    // "-" for none
+        std::string hint;       // "<n> <ware name>", empty at none
+        bool pressed = false;   // the chosen warrior type needs this ware
+        std::uint8_t ware = 0;  // the ware id, the click's slot
+        bool notAccept = false; // the barracks refuses the ware: the red triangle (D8)
     };
 
     // The barracks page (economy-g4-barracks.md 2): the arms grid with the recruits, and the chooser of the
@@ -99,6 +101,7 @@ namespace kr::ui {
         std::int32_t recruitIcon = 0;    // GUI sprite of the recruit citizen; 0: none
         std::string recruitCounter;
         std::string recruitHint;
+        bool recruitRefused = false; // recruits may not enter: the red triangle on the recruit cell (D7)
         std::string unitName;
         std::array<std::int32_t, 3> scrolls{}; // GUI sprites: previous, chosen, next; 0: none
         bool canPrevious = false;
@@ -173,7 +176,9 @@ namespace kr::ui {
         MarketWare, // a ware cell (slot: the ware id); the button says the side
         MarketMinus,
         MarketPlus,
-        StoreWare // a store cell (slot: the ware id); Shift says all wares
+        StoreWare,      // a store cell (slot: the ware id); Shift says all wares
+        BarracksWare,   // an arms cell (slot: the ware id); Shift says all wares
+        BarracksRecruit // the recruit cell
     };
 
     // A completed click: the order buttons also say which row's (the output slot).
@@ -275,6 +280,8 @@ namespace kr::ui {
         std::array<OrderRow, kHouseOrderRows> m_orders{};
         std::array<Cell, kStoreCellCount> m_cells{};
         std::array<Cell, kBarracksWareSlots> m_barracksWares{}; // Cell::image is the icon, `bevel` the button
+        // Of the shown cells, written by the const apply like the control tree it mirrors.
+        mutable std::array<std::uint8_t, kBarracksWareSlots> m_barracksWareIds{};
         Cell m_barracksRecruitCell;
         std::array<Cell, kStoreCellCount> m_marketWares{};
         Cell m_marketFromSlot;

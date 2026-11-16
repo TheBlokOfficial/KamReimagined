@@ -297,9 +297,12 @@ namespace kr::game {
                          .counter = storeCounter(count),
                          .hint = count == 0 ? std::string()
                                             : std::to_string(count) + " " + texts.text(definition.nameText),
-                         .pressed = std::ranges::find(unit.equip, definition.key) != unit.equip.end()});
+                         .pressed = std::ranges::find(unit.equip, definition.key) != unit.equip.end(),
+                         .ware = static_cast<std::uint8_t>(ware),
+                         .notAccept = placed->notAccept[ware]});
                 }
                 page.canEquip = affordable;
+                page.recruitRefused = placed->notAcceptRecruit;
                 if (plan.worker) {
                     const auto recruits = static_cast<std::uint32_t>(placed->recruits.size());
                     page.recruitIcon = kCitizenIconBase + *plan.worker;
