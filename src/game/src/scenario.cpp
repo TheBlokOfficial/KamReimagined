@@ -440,6 +440,52 @@ namespace kr::game {
             return std::nullopt;
         }
 
+        // Sets a placed house's starting delivery mode and accept flags (World::setHouseTerms); a house the
+        // fields do not fit is a mistake in the file.
+        std::optional<Failure> setUpTerms(const data::ScenarioHouse& entry, std::size_t i,
+                                          const std::string& source, const SimData& sim, sim::World& world,
+                                          sim::EntityId<sim::House> house) {
+            if (!entry.deliveryMode && entry.refuse.empty() && !entry.refuseRecruits) {
+                return std::nullopt;
+            }
+            const data::HouseTypeDefinition* type = findHouse(sim, entry.type);
+            if (type == nullptr) {
+                return std::nullopt; // an unknown type was reported with the houses
+            }
+            const bool store = type->accepts == data::HouseAccepts::Any;
+            const bool barracks = type->accepts == data::HouseAccepts::Arms;
+            if (entry.deliveryMode && !type->acceptsWares()) {
+                return fail(source, indexed("houses", i, "deliveryMode"),
+                            "'" + type->key + "' accepts no wares, so has no delivery mode");
+            }
+            if (entry.refuseRecruits && !barracks) {
+                return fail(source, indexed("houses", i, "refuseRecruits"),
+                            "'" + type->key + "' is not a barracks");
+            }
+            std::array<bool, sim::kWareCount> notAccept{};
+            for (const std::string& key : entry.refuse) {
+                const std::string where = indexed("houses", i, "refuse") + "." + key;
+                const auto id = sim.wares.idOfKey(key);
+                if (!id) {
+                    return fail(source, where, "unknown ware '" + key + "'");
+                }
+                if (!store && !barracks) {
+                    return fail(source, where, "'" + type->key + "' is no store or barracks");
+                }
+                // A barracks takes only arms wares, so only they carry a flag.
+                if (barracks && sim.wares.types[*id].group != data::WareGroup::Arms) {
+                    return fail(source, where, "a barracks takes only arms wares");
+                }
+                notAccept[*id] = true;
+            }
+            const auto mode = entry.deliveryMode ? static_cast<sim::DeliveryMode>(*entry.deliveryMode)
+                                                 : sim::DeliveryMode::Delivery;
+            if (!world.setHouseTerms(house, mode, notAccept, entry.refuseRecruits)) {
+                return fail(source, indexed("houses", i, "deliveryMode"), "house is not alive");
+            }
+            return std::nullopt;
+        }
+
         // Puts the wares of the file's houses into the built ones: a store's stock, another house's input
         // slot or else its output slot; false from the world means the house has no slot for that ware. Sets
         // their beast ages too.
@@ -478,6 +524,9 @@ namespace kr::game {
                     }
                 }
                 if (auto failure = setUpMarket(file.houses[i], i, source, sim, world, houses[i])) {
+                    return failure;
+                }
+                if (auto failure = setUpTerms(file.houses[i], i, source, sim, world, houses[i])) {
                     return failure;
                 }
             }
@@ -608,6 +657,14 @@ namespace kr::game {
                                     "unknown unit type '" + order.unitType + "'");
                     }
                     order.unitTypeId = static_cast<std::uint8_t>(type->id);
+                }
+                if (order.kind == data::ScenarioOrderKind::SetHouseAccept) {
+                    const auto id = sim.wares.idOfKey(order.fromWare);
+                    if (!id) {
+                        return fail(source, indexed("orders", i, "setHouseAccept.ware"),
+                                    "unknown ware '" + order.fromWare + "'");
+                    }
+                    order.fromWareId = static_cast<std::uint8_t>(*id);
                 }
                 if (order.kind == data::ScenarioOrderKind::SetMarketWares) {
                     for (const bool to : {false, true}) {
@@ -868,6 +925,20 @@ namespace kr::game {
                 static_assert(static_cast<int>(sim::DeliveryMode::TakeOut) ==
                               static_cast<int>(data::ScenarioDeliveryMode::TakeOut));
                 return sim::SetDeliveryMode{*house, static_cast<sim::DeliveryMode>(order.mode)};
+            }
+            case data::ScenarioOrderKind::SetHouseAccept: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::SetHouseAccept{*house, order.fromWareId, order.accept, order.all};
+            }
+            case data::ScenarioOrderKind::SetRecruitAccept: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::SetBarracksRecruitAccept{*house, order.accept};
             }
             default:
                 break;

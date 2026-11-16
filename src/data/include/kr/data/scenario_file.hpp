@@ -85,6 +85,9 @@ namespace kr::data {
         std::uint16_t amount = 0;
     };
 
+    // A house's delivery mode (economy-g5-market-panel.md D2); `game` maps it to the sim enum.
+    enum class ScenarioDeliveryMode : std::uint8_t { Delivery, Closed, TakeOut };
+
     struct ScenarioHouse : ScenarioPlacement {
         // Put into the house at setup: a store takes them into its stock, any other house into its input
         // slots. Never empty when given; every ware once, count >= 1.
@@ -99,6 +102,12 @@ namespace kr::data {
         std::optional<ScenarioMarket> market;
         std::vector<ScenarioWareCount> marketIn;
         std::vector<ScenarioWareCount> marketOut;
+        // Store and barracks only for refuse and refuseRecruits (the translation in `game` rejects them
+        // elsewhere; deliveryMode needs a house that accepts wares): the starting state at placement, as if
+        // the orders had run long before tick 1. deliveryMode sets the real and the pending mode.
+        std::optional<ScenarioDeliveryMode> deliveryMode;
+        std::vector<std::string> refuse; // ware keys put in House::notAccept
+        bool refuseRecruits = false;     // House::notAcceptRecruit
     };
 
     struct ScenarioUnit : ScenarioPlacement {
@@ -142,11 +151,10 @@ namespace kr::data {
         RallyPoint,
         SetMarketWares,
         SetMarketAmount,
-        SetDeliveryMode
+        SetDeliveryMode,
+        SetHouseAccept,
+        SetRecruitAccept
     };
-
-    // A house's delivery mode (economy-g5-market-panel.md D2); `game` maps it to the sim enum.
-    enum class ScenarioDeliveryMode : std::uint8_t { Delivery, Closed, TakeOut };
 
     // Names in sim::PlanKind order after House.
     enum class ScenarioFieldKind : std::uint8_t { Road, Corn, Wine };
@@ -188,6 +196,10 @@ namespace kr::data {
         std::uint8_t toWareId = 0;
         std::int16_t delta = 0; // SetMarketAmount: change of the trades left, -999..999
         ScenarioDeliveryMode mode = ScenarioDeliveryMode::Delivery; // SetDeliveryMode
+        // SetHouseAccept: the ware is fromWare (key) and fromWareId (`game` fills it); `all` applies the flag
+        // to every ware the house takes. SetRecruitAccept: accept only.
+        bool accept = true;
+        bool all = false;
     };
 
     // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the

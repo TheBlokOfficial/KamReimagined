@@ -419,7 +419,7 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 21> kKindKeys{"walk",
+            static constexpr std::array<std::string_view, 23> kKindKeys{"walk",
                                                                         "halt",
                                                                         "formation",
                                                                         "attackUnit",
@@ -439,16 +439,38 @@ namespace kr::data {
                                                                         "rallyPoint",
                                                                         "setMarketWares",
                                                                         "setMarketAmount",
-                                                                        "setDeliveryMode"};
+                                                                        "setDeliveryMode",
+                                                                        "setHouseAccept",
+                                                                        "setRecruitAccept"};
             static constexpr std::size_t kFirstHandKind = 7;
             static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
-            if (!isObject(value, path) ||
-                !keys(value, path,
-                      {"tick",   "group",      "hand",           "facing",          "walk",
-                       "halt",   "formation",  "attackUnit",     "attackHouse",     "storm",
-                       "feed",   "housePlan",  "fieldPlan",      "removeHousePlan", "removeFieldPlan",
-                       "repair", "demolish",   "schoolEnqueue",  "schoolRemove",    "schoolMove",
-                       "equip",  "rallyPoint", "setMarketWares", "setMarketAmount", "setDeliveryMode"})) {
+            if (!isObject(value, path) || !keys(value, path, {"tick",
+                                                              "group",
+                                                              "hand",
+                                                              "facing",
+                                                              "walk",
+                                                              "halt",
+                                                              "formation",
+                                                              "attackUnit",
+                                                              "attackHouse",
+                                                              "storm",
+                                                              "feed",
+                                                              "housePlan",
+                                                              "fieldPlan",
+                                                              "removeHousePlan",
+                                                              "removeFieldPlan",
+                                                              "repair",
+                                                              "demolish",
+                                                              "schoolEnqueue",
+                                                              "schoolRemove",
+                                                              "schoolMove",
+                                                              "equip",
+                                                              "rallyPoint",
+                                                              "setMarketWares",
+                                                              "setMarketAmount",
+                                                              "setDeliveryMode",
+                                                              "setHouseAccept",
+                                                              "setRecruitAccept"})) {
                 return false;
             }
             ScenarioOrder order;
@@ -490,7 +512,7 @@ namespace kr::data {
                             "feed, housePlan, "
                             "fieldPlan, removeHousePlan, removeFieldPlan, repair, demolish, schoolEnqueue, "
                             "schoolRemove, schoolMove, equip, rallyPoint, setMarketWares, setMarketAmount, "
-                            "setDeliveryMode "
+                            "setDeliveryMode, setHouseAccept, setRecruitAccept "
                             "(found " +
                                 std::to_string(kindCount) + ")");
             }
@@ -730,6 +752,34 @@ namespace kr::data {
                              {IdKind::House}) ||
                     !required(body, "mode", bodyPath, modeValue) ||
                     !readName(modeValue, memberPath(bodyPath, "mode"), kModeNames, order.mode, m_error)) {
+                    return false;
+                }
+                break;
+            }
+            case ScenarioOrderKind::SetHouseAccept: {
+                JsonValue acceptValue;
+                std::optional<bool> all;
+                if (!isObject(body, bodyPath) || !keys(body, bodyPath, {"house", "ware", "accept", "all"}) ||
+                    !stringMember(body, "house", bodyPath, order.target) ||
+                    !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
+                             {IdKind::House}) ||
+                    !stringMember(body, "ware", bodyPath, order.fromWare) ||
+                    !required(body, "accept", bodyPath, acceptValue) ||
+                    !readBool(acceptValue, memberPath(bodyPath, "accept"), order.accept, m_error) ||
+                    !optionalBool(body, "all", bodyPath, all)) {
+                    return false;
+                }
+                order.all = all.value_or(false);
+                break;
+            }
+            case ScenarioOrderKind::SetRecruitAccept: {
+                JsonValue acceptValue;
+                if (!isObject(body, bodyPath) || !keys(body, bodyPath, {"house", "accept"}) ||
+                    !stringMember(body, "house", bodyPath, order.target) ||
+                    !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
+                             {IdKind::House}) ||
+                    !required(body, "accept", bodyPath, acceptValue) ||
+                    !readBool(acceptValue, memberPath(bodyPath, "accept"), order.accept, m_error)) {
                     return false;
                 }
                 break;
@@ -1364,20 +1414,45 @@ namespace kr::data {
                 return false;
             }
             if (kind == IdKind::House) {
+                static constexpr std::array<std::string_view, 3> kDeliveryModeNames{"delivery", "closed",
+                                                                                    "takeOut"};
                 ScenarioHouse house;
                 if (!unsupported(value, path, {"construction"}) ||
                     !keys(value, path,
                           {"id", "type", "owner", "at", "wares", "beastAges", "recruits", "market",
-                           "marketIn", "marketOut"}) ||
+                           "marketIn", "marketOut", "deliveryMode", "refuse", "refuseRecruits"}) ||
                     !placement(value, path, kind, house) ||
                     !optionalWareCounts(value, "wares", path, 1, house.wares) ||
                     !optionalBeastAges(value, path, house.beastAges) ||
                     !optionalInteger(value, "recruits", path, house.recruits, std::uint8_t{1},
                                      std::uint8_t{255}) ||
                     !optionalWareCounts(value, "marketIn", path, 1, house.marketIn) ||
-                    !optionalWareCounts(value, "marketOut", path, 1, house.marketOut)) {
+                    !optionalWareCounts(value, "marketOut", path, 1, house.marketOut) ||
+                    !optionalName(value, "deliveryMode", path, kDeliveryModeNames, house.deliveryMode)) {
                     return false;
                 }
+                if (const JsonValue refuse = value.find("refuse"); refuse.valid()) {
+                    const std::string where = memberPath(path, "refuse");
+                    std::vector<JsonValue> parts;
+                    if (!readArray(refuse, where, parts, m_error)) {
+                        return false;
+                    }
+                    if (parts.empty()) {
+                        return fail(refuse, where, "must not be empty");
+                    }
+                    for (std::size_t i = 0; i < parts.size(); ++i) {
+                        std::string_view ware;
+                        if (!readString(parts[i], indexPath(where, i), ware, m_error)) {
+                            return false;
+                        }
+                        house.refuse.emplace_back(ware);
+                    }
+                }
+                std::optional<bool> refuseRecruits;
+                if (!optionalBool(value, "refuseRecruits", path, refuseRecruits)) {
+                    return false;
+                }
+                house.refuseRecruits = refuseRecruits.value_or(false);
                 if (const JsonValue market = value.find("market"); market.valid()) {
                     const std::string where = memberPath(path, "market");
                     std::optional<std::string> from;

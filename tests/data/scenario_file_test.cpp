@@ -906,6 +906,49 @@ TEST_CASE("scenario file: delivery mode order and conditions parse", "[data][sce
     CHECK(conditions.scenario.expect[10].house.pendingMode == ScenarioDeliveryMode::TakeOut);
 }
 
+TEST_CASE("scenario file: accept flag orders and house start fields parse", "[data][scenario]") {
+    const auto withSetup = [](const std::string& setup) {
+        return replaced(kExample, R"("owner": 0, "at": [4, 10] })",
+                        R"("owner": 0, "at": [4, 10], )" + setup + " }");
+    };
+    const auto placed = parseScenario(
+        withSetup(R"("deliveryMode": "takeOut", "refuse": ["stone", "trunk"], "refuseRecruits": true)"));
+    INFO(placed.error.toString());
+    REQUIRE(placed.ok());
+    const auto& house = placed.scenario.houses[0];
+    CHECK(house.deliveryMode == ScenarioDeliveryMode::TakeOut);
+    CHECK(house.refuse == std::vector<std::string>{"stone", "trunk"});
+    CHECK(house.refuseRecruits);
+    CHECK_FALSE(parseScenario(kExample).scenario.houses[0].deliveryMode.has_value());
+
+    const std::string tail = R"(
+  "orders": [
+    { "tick": 1, "hand": 0, "setHouseAccept": { "house": "barracks", "ware": "stone", "accept": false } },
+    { "tick": 2, "hand": 0, "setHouseAccept": { "house": "barracks", "ware": "stone", "accept": true, "all": true } },
+    { "tick": 3, "hand": 0, "setRecruitAccept": { "house": "barracks", "accept": false } }
+  ]
+})";
+    const auto orders = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + tail);
+    INFO(orders.error.toString());
+    REQUIRE(orders.ok());
+    CHECK(orders.scenario.orders[0].kind == ScenarioOrderKind::SetHouseAccept);
+    CHECK(orders.scenario.orders[0].fromWare == "stone");
+    CHECK_FALSE(orders.scenario.orders[0].accept);
+    CHECK_FALSE(orders.scenario.orders[0].all);
+    CHECK(orders.scenario.orders[1].accept);
+    CHECK(orders.scenario.orders[1].all);
+    CHECK(orders.scenario.orders[2].kind == ScenarioOrderKind::SetRecruitAccept);
+    CHECK_FALSE(orders.scenario.orders[2].accept);
+
+    const std::string order = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
+    expectError(order,
+                R"({ "tick": 10, "hand": 0, "setHouseAccept": { "house": "barracks", "ware": "stone" } })",
+                "accept");
+    expectError(order, R"({ "tick": 10, "hand": 0, "setRecruitAccept": { "house": "barracks" } })", "accept");
+    CHECK_FALSE(parseScenario(withSetup(R"("deliveryMode": "open")")).ok());
+    CHECK_FALSE(parseScenario(withSetup(R"("refuse": [])")).ok());
+}
+
 TEST_CASE("scenario file: school house conditions parse", "[data][scenario]") {
     const auto withSchool = [](const std::string& condition) {
         return replaced(withExpect(), R"("house": "barracks", "exhausted": "fishTooFar" })",
