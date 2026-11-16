@@ -202,13 +202,20 @@ namespace kr::sim {
         EntityId<House> house;
         DeliveryMode mode = DeliveryMode::Delivery;
     };
-    // economy-g5-market-panel.md D8: the hand's complete store accepts `ware` (or every ware with `all`)
-    // from the command's tick on, or refuses it. Absolute, not a toggle, so a stale panel cannot invert it.
-    struct SetStoreAccept {
+    // economy-g5-market-panel.md D8: the hand's complete store or barracks accepts `ware` (or every ware it
+    // takes with `all`) from the command's tick on, or refuses it. A barracks takes only arms wares.
+    // Absolute, not a toggle, so a stale panel cannot invert it.
+    struct SetHouseAccept {
         EntityId<House> house;
         std::uint8_t ware = 0;
         bool accept = true;
         bool all = false;
+    };
+    // economy-g5-market-panel.md D7, D8: the hand's complete barracks lets recruits in from the command's
+    // tick on, or turns them away (recruits already inside stay). Absolute, like SetHouseAccept.
+    struct SetBarracksRecruitAccept {
+        EntityId<House> house;
+        bool accept = true;
     };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
@@ -219,7 +226,7 @@ namespace kr::sim {
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
-                     SetStoreAccept>;
+                     SetHouseAccept, SetBarracksRecruitAccept>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

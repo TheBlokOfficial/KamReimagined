@@ -172,10 +172,10 @@ namespace kr::sim {
             }
             // D6, every step while outside: a target stops taking from its real mode, unless forced. A Closed
             // source keeps giving; TakeOut (D5) will end a walk to a store or barracks source here.
-            // D8: a store refusing the ware stops taking it like a Closed one, a forced walk too, since the
-            // any-store fallback never picks a store that refuses the ware.
+            // D8: a store or barracks refusing the ware stops taking it like a Closed one, a forced walk too,
+            // since the any-store fallback never picks a store that refuses the ware.
             const bool refused = !toSource && found != nullptr && !unit.insideHouse &&
-                                 isStore(m_houseTypes, *found) && found->notAccept[delivery.ware];
+                                 isStockTarget(m_houseTypes, *found) && found->notAccept[delivery.ware];
             const bool closed = (!toSource && !task->forced && found != nullptr && !unit.insideHouse &&
                                  found->deliveryMode != DeliveryMode::Delivery) ||
                                 refused;

@@ -56,6 +56,17 @@ namespace kr::sim {
             unit.thought = UnitThought::None;
             return;
         }
+        // D7, KM_Units.pas:542-598: a recruit outside on its way to a barracks that now turns recruits away
+        // gives up the walk and seeks again; one inside stays. Closed mode turns no one back.
+        if (task->phase == HomePhase::Walk && !unit.insideHouse &&
+            m_houses.get(unit.home)->notAcceptRecruit) {
+            if (!std::holds_alternative<WalkAction>(unit.action) || abandonWalk(id)) {
+                unit.home = {};
+                *task = GoHomeTask{};
+            }
+            unit.thought = UnitThought::None;
+            return;
+        }
         if (task->ticksLeft > 0) {
             return;
         }
@@ -128,9 +139,10 @@ namespace kr::sim {
                               m_houseEconomy[house.type].worker != static_cast<std::uint8_t>(unit.type))) {
                 return;
             }
-            // D7: a school or barracks not in Delivery is skipped.
-            if ((barracks || !m_houseTypes.types[house.type].trains.empty()) &&
-                house.deliveryMode != DeliveryMode::Delivery) {
+            // D7: a school or barracks not in Delivery is skipped, so is a barracks turning recruits away.
+            if (((barracks || !m_houseTypes.types[house.type].trains.empty()) &&
+                 house.deliveryMode != DeliveryMode::Delivery) ||
+                (barracks && house.notAcceptRecruit)) {
                 return;
             }
             const std::int64_t dx = house.x - unit.tile.x;

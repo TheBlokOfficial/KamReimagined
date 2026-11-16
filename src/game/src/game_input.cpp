@@ -290,7 +290,7 @@ namespace kr::game {
                 // the right button's take-out flag is not in yet.
                 if (click.button == platform::MouseButton::Left && click.slot < sim::kWareCount) {
                     session.enqueue(m_options.localHand,
-                                    sim::SetStoreAccept{.house = m_house,
+                                    sim::SetHouseAccept{.house = m_house,
                                                         .ware = click.slot,
                                                         .accept = house->notAccept[click.slot],
                                                         .all = click.shift});

@@ -40,7 +40,8 @@ namespace kr::sim {
             std::is_same_v<T, SchoolMove> || std::is_same_v<T, EquipWarriors> ||
             std::is_same_v<T, SetRallyPoint> || std::is_same_v<T, OrderGroupFeed> ||
             std::is_same_v<T, SetMarketWares> || std::is_same_v<T, SetMarketAmount> ||
-            std::is_same_v<T, SetDeliveryMode> || std::is_same_v<T, SetStoreAccept>;
+            std::is_same_v<T, SetDeliveryMode> || std::is_same_v<T, SetHouseAccept> ||
+            std::is_same_v<T, SetBarracksRecruitAccept>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -140,7 +141,8 @@ namespace kr::sim {
                         ((house.buildState == BuildState::Done && types.types[house.type].acceptsWares()) ||
                          (house.deliveryMode == DeliveryMode::Delivery &&
                           house.pendingMode == DeliveryMode::Delivery && house.modeAt == 0));
-                valid = valid && (isStore(types, house) || none(house.notAccept));
+                valid = valid && (isStockTarget(types, house) || none(house.notAccept)) &&
+                        (isBarracks(types, house) || !house.notAcceptRecruit);
                 for (std::size_t ware = 0; ware < kWareCount; ++ware) {
                     valid = valid && house.reserved[ware] <= house.stock[ware];
                 }
@@ -669,13 +671,16 @@ namespace kr::sim {
                site.openDemand[1] == 0 && site.inTransitDemand[0] == 0 && site.inTransitDemand[1] == 0 &&
                "World: build demand left at Done");
         updateInputDemand(site);
-        if (isStore(m_houseTypes, site)) {
-            // Research 3.7: a new store copies the accept flags of the hand's first store, once.
+        if (isStockTarget(m_houseTypes, site)) {
+            // Research 3.7, KM_HouseBarracks.pas:122-140: a new store or barracks copies the accept flags of
+            // the hand's first complete house of its kind, once (isStore and isBarracks skip a site).
+            const bool barracks = sim::isBarracks(m_houseTypes, site);
             bool inherited = false;
-            m_houses.forEachAlive([&](EntityId<House>, const House& store) {
-                if (!inherited && &store != &site && store.owner == site.owner &&
-                    isStore(m_houseTypes, store)) {
-                    site.notAccept = store.notAccept;
+            m_houses.forEachAlive([&](EntityId<House>, const House& first) {
+                if (!inherited && &first != &site && first.owner == site.owner &&
+                    (barracks ? sim::isBarracks(m_houseTypes, first) : isStore(m_houseTypes, first))) {
+                    site.notAccept = first.notAccept;
+                    site.notAcceptRecruit = first.notAcceptRecruit;
                     inherited = true;
                 }
             });
@@ -850,7 +855,7 @@ namespace kr::sim {
             return house->notAccept[ware] ? std::uint16_t{0} : kUnlimitedDemand;
         }
         if (sim::isBarracks(m_houseTypes, *house)) {
-            return isArmsWare(m_wares, ware) ? kUnlimitedDemand : std::uint16_t{0};
+            return isArmsWare(m_wares, ware) && !house->notAccept[ware] ? kUnlimitedDemand : std::uint16_t{0};
         }
         if (isMarket(m_houseTypes, *house)) {
             return marketDemand(*house, ware);
@@ -1130,19 +1135,37 @@ namespace kr::sim {
         house->modeAt = m_tick + kDeliveryModeDelay;
     }
 
-    void World::apply(std::uint8_t hand, const SetStoreAccept& command) {
+    void World::apply(std::uint8_t hand, const SetHouseAccept& command) {
         House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
-        if (house == nullptr || house->owner != hand || !isStore(m_houseTypes, *house) ||
+        if (house == nullptr || house->owner != hand || !isStockTarget(m_houseTypes, *house) ||
             command.ware >= kWareCount) {
             return;
         }
-        // D8: immediate, unlike the delivery mode; the next pass drops deliveries the store now refuses.
+        const bool barracks = sim::isBarracks(m_houseTypes, *house);
+        // A barracks takes only arms wares, so only they carry a flag (KM_HouseBarracks.pas:259-271).
+        if (barracks && !isArmsWare(m_wares, command.ware)) {
+            return;
+        }
+        // D8: immediate, unlike the delivery mode; the next pass drops deliveries the house now refuses.
         if (command.all) {
-            house->notAccept.fill(!command.accept);
+            for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
+                if (!barracks || isArmsWare(m_wares, ware)) {
+                    house->notAccept[ware] = !command.accept;
+                }
+            }
         } else {
             house->notAccept[command.ware] = !command.accept;
         }
         m_logisticsDirty = true;
+    }
+
+    void World::apply(std::uint8_t hand, const SetBarracksRecruitAccept& command) {
+        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
+        if (house == nullptr || house->owner != hand || !sim::isBarracks(m_houseTypes, *house)) {
+            return;
+        }
+        // D7: immediate; seekHome skips the barracks and a recruit walking there seeks again (updateGoHome).
+        house->notAcceptRecruit = !command.accept;
     }
 
     void World::updateDeliveryMode(House& house) noexcept {

@@ -174,9 +174,13 @@ namespace kr::sim {
         DeliveryMode deliveryMode = DeliveryMode::Delivery;
         DeliveryMode pendingMode = DeliveryMode::Delivery;
         std::uint32_t modeAt = 0;
-        // Store accept flags by ware id (D8), set by SetStoreAccept: a refused ware gets no new delivery,
-        // wares already stored stay. World checks that only a store refuses any.
+        // Store and barracks accept flags by ware id (D8), set by SetHouseAccept: a refused ware gets no new
+        // delivery, wares already stored stay. World checks that only a store or a barracks (arms wares only)
+        // refuses any.
         std::array<bool, kWareCount> notAccept{};
+        // A barracks turning recruits away (D7, D8), set by SetBarracksRecruitAccept: no recruit picks it as
+        // home and one walking there seeks again; recruits inside stay.
+        bool notAcceptRecruit = false;
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -275,6 +279,7 @@ namespace kr::sim {
             for (auto& refused : self.notAccept) {
                 ar.value(refused);
             }
+            ar.value(self.notAcceptRecruit);
         }
     };
 
