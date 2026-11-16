@@ -49,18 +49,20 @@ namespace kr::sim {
                 from, candidate.door, [&] { return routeLength100(from, candidate.door, mode); });
             return length ? std::optional<std::int64_t>(*length + candidate.extra) : std::nullopt;
         };
-        // Another house demanding the ware first, a store only without one; G1 stores have no flags, so
-        // every standing store accepts, but no arms ware while the hand has a barracks.
+        // Another house in Delivery demanding the ware first, then a store in Delivery, then any store (D6),
+        // but no arms ware to a store while the hand has a barracks.
         const bool barred = storeBarred(carrier.owner, delivery.ware);
-        for (const bool stores : {false, true}) {
+        for (const int round : {0, 1, 2}) {
+            const bool stores = round > 0;
             candidates.clear();
             bids.clear();
             m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
                 const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
                                    .y = house.y + 1};
+                const bool open = house.deliveryMode == DeliveryMode::Delivery;
                 if (house.owner != carrier.owner || id == delivery.target ||
-                    isStore(m_houseTypes, house) != stores || (stores && barred) ||
-                    (!stores && openDemand(id, delivery.ware) == 0) ||
+                    isStore(m_houseTypes, house) != stores || (stores && barred) || (round < 2 && !open) ||
+                    (round == 2 && open) || (!stores && openDemand(id, delivery.ware) == 0) ||
                     !m_terrain.containsTile(door.x, door.y) ||
                     m_passability.walkConnectAt(door.x, door.y, Passability::Walk) != area) {
                     return;
@@ -127,9 +129,11 @@ namespace kr::sim {
             const detail::DemandImportance importance = detail::demandImportance(house);
             // The old demand competes as if this delivery were not booked against it.
             const bool old = id == delivery.target;
-            if (house.owner != source.owner || id == delivery.source || (storeSource && storeTarget) ||
-                (storeTarget && barred) || importance > current ||
-                (!old && openDemand(id, delivery.ware) == 0) || !roadConnected(from, door)) {
+            // D6: a target not in Delivery takes nothing, the old one included.
+            if (house.owner != source.owner || house.deliveryMode != DeliveryMode::Delivery ||
+                id == delivery.source || (storeSource && storeTarget) || (storeTarget && barred) ||
+                importance > current || (!old && openDemand(id, delivery.ware) == 0) ||
+                !roadConnected(from, door)) {
                 return;
             }
             const core::RngKey key{.seed = m_seed,
@@ -204,7 +208,8 @@ namespace kr::sim {
             const bool barred = armsBarred && isArmsWare(m_wares, ware);
             m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
                 const bool storeTarget = isStore(m_houseTypes, house);
-                if (house.owner != source.owner || id == houseId || openDemand(id, ware) == 0 ||
+                if (house.owner != source.owner || id == houseId ||
+                    house.deliveryMode != DeliveryMode::Delivery || openDemand(id, ware) == 0 ||
                     (storeSource && storeTarget) || (storeTarget && barred) ||
                     !roadConnected(from, doorOf(id))) {
                     return;
@@ -233,6 +238,10 @@ namespace kr::sim {
                 assignCarrier(carrierId, delivery);
             }
             return !delivery.empty();
+        }
+        // D6: a store or barracks gives nothing from the mode just chosen, so its walking carriers turn back.
+        if (isStockTarget(m_houseTypes, source) && source.pendingMode != DeliveryMode::Delivery) {
+            return false;
         }
         // L17 takeover: a delivery out of this house whose carrier still walks to it, by the fast cost with
         // this carrier (its leg 0), no exact phase.

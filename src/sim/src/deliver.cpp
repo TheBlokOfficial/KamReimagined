@@ -165,6 +165,19 @@ namespace kr::sim {
                 task->aim = builder;
                 return;
             }
+            // D6, every step while outside: a store or barracks stops giving from the mode just chosen, a
+            // target stops taking from its real mode. A store target is exempt, as the last resort for a
+            // carried piece (any store, findNewTarget) is one.
+            const bool closed =
+                found != nullptr && !unit.insideHouse &&
+                (toSource
+                     ? isStockTarget(m_houseTypes, *found) && found->pendingMode != DeliveryMode::Delivery
+                     : !isStore(m_houseTypes, *found) && found->deliveryMode != DeliveryMode::Delivery);
+            if (closed && task->walking && std::holds_alternative<WalkAction>(unit.action)) {
+                // The step under way ends first; retried while an exchange or a push holds the walk.
+                static_cast<void>(abandonWalk(id));
+                return;
+            }
             if (!isIdle(unit)) {
                 return;
             }
@@ -179,6 +192,12 @@ namespace kr::sim {
             }
             const TilePos door{.x = found->x + m_houseTypes.types[found->type].entranceOffsetX(),
                                .y = found->y + 1};
+            // D6: before pickup the record ends and the demand stays queued; with the piece, a redirect. At
+            // the target's door the serf delivers.
+            if (closed && (toSource || unit.tile != door)) {
+                abandon();
+                return;
+            }
             if (unit.tile == door && !toSource && found->buildState != BuildState::Done) {
                 // L5: a site is not entered; the piece goes over facing the door in the tick the carrier
                 // reaches it, so it leaves the hands as it shows on the site (KaM Remake: one task step).
