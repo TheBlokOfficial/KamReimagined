@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "Two marketplaces, no serfs. Pins M9 (economy-g5-market-panel.md, trade command tick sequence): the exchange runs in the amount command's own tick with n = min(stock div RatioFrom, amount). A trades stone for timber (6:1), amount 2, 20 stone In, command +2: amount 4, stock allows 3, so 3 timber and 2 stone left (stock-limited). B trades fish for stone (1:2), amount 3, 10 fish In, command +1: amount 4, so n = 4 and 8 stone appear in Out (amount-limited).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "a", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 2 }, "marketIn": { "stone": 20 } },
+    { "id": "b", "type": "marketplace", "owner": 0, "at": [10, 5], "market": { "from": "fish", "to": "stone", "amount": 3 }, "marketIn": { "fish": 10 } }
+  ],
+  "units": [  ],
+  "orders": [
+    { "tick": 5, "hand": 0, "setMarketAmount": { "house": "a", "delta": 2 } },
+    { "tick": 5, "hand": 0, "setMarketAmount": { "house": "b", "delta": 1 } }
+  ],
+  "expect": [
+    { "at": 5, "house": "a", "marketIn": { "stone": 20 }, "marketOut": { "timber": 0 } },
+    { "at": 5, "house": "b", "marketIn": { "fish": 10 }, "marketOut": { "stone": 0 } },
+    { "at": 6, "house": "a", "marketIn": { "stone": 2 }, "marketOut": { "timber": 3 } },
+    { "at": 6, "house": "b", "marketOut": { "stone": 8 } }
+  ]
+}

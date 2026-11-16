@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "A marketplace trading stone for timber (6:1) with 3 trades left, 12 stone In and 3 wine in Out, a store and a serf nearby. Pins M13 (economy-g5-market-panel.md): demolishing the market at tick 5 destroys it with everything in and out; nothing is hauled out of it, the store stays empty.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10] },
+    { "id": "market", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 3 }, "marketIn": { "stone": 12 }, "marketOut": { "wine": 3 } }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 5, "hand": 0, "demolish": { "house": "market" } }
+  ],
+  "expect": [
+    { "at": 5, "house": "market", "destroyed": false },
+    { "at": 6, "house": "market", "destroyed": true },
+    { "at": 1500, "house": "store", "outputMax": { "stone": 0, "wine": 0, "timber": 0 } },
+    { "at": 1500, "unit": "serf", "carrying": "none" }
+  ]
+}

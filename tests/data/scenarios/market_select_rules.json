@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "A marketplace trading stone for timber (6:1), one trade left, 6 stone In. Pins M6 (economy-g5-market-panel.md): setMarketWares is ignored while amount > 0 (tick 3, wine for corn), so the last trade at tick 5 (amount command, delta 0) still trades stone for timber; once the amount is 0 a ware chosen as To clears the same ware on From (tick 7), so the amount command at tick 8 is ignored, and with From set to wine (tick 9) the amount command at tick 10 trades the 1 wine in Out for 1 stone (1:1) at once.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "market", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 1 }, "marketIn": { "stone": 6 }, "marketOut": { "wine": 1 } }
+  ],
+  "units": [  ],
+  "orders": [
+    { "tick": 3, "hand": 0, "setMarketWares": { "house": "market", "from": "wine", "to": "corn" } },
+    { "tick": 5, "hand": 0, "setMarketAmount": { "house": "market", "delta": 0 } },
+    { "tick": 7, "hand": 0, "setMarketWares": { "house": "market", "to": "stone" } },
+    { "tick": 8, "hand": 0, "setMarketAmount": { "house": "market", "delta": 1 } },
+    { "tick": 9, "hand": 0, "setMarketWares": { "house": "market", "from": "wine" } },
+    { "tick": 10, "hand": 0, "setMarketAmount": { "house": "market", "delta": 1 } }
+  ],
+  "expect": [
+    { "at": 5, "house": "market", "marketIn": { "stone": 6 }, "marketOut": { "timber": 0, "corn": 0 } },
+    { "at": 6, "house": "market", "marketIn": { "stone": 0 }, "marketOut": { "timber": 1, "wine": 1, "stone": 0 } },
+    { "at": 10, "house": "market", "marketOut": { "timber": 1, "wine": 1, "stone": 0 } },
+    { "at": 11, "house": "market", "marketIn": { "wine": 0 }, "marketOut": { "timber": 1, "wine": 0, "stone": 1 } }
+  ]
+}

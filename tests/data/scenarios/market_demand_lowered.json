@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A store with 100 stone, two serfs and a marketplace trading stone for timber (6:1) with 3 trades left (18 stone needed). The amount command -2 at tick 60 leaves 1 trade (6 stone). Pins M8 (economy-g5-market-panel.md): the unstarted demands drop at once while the two serfs already walking deliver, so in the end exactly 6 stone left the store and the trade ran once (nothing is left In or in Out of the market, 1 timber is back in the store).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "stone": 100 } },
+    { "id": "market", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 3 } }
+  ],
+  "units": [ { "id": "s1", "type": "serf", "owner": 0, "at": [5, 11] }, { "id": "s2", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 60, "hand": 0, "setMarketAmount": { "house": "market", "delta": -2 } }
+  ],
+  "expect": [
+    { "at": 60, "house": "store", "outputMin": { "stone": 98 }, "outputMax": { "stone": 98 } },
+    { "at": 2500, "house": "market", "marketIn": { "stone": 0 }, "marketOut": { "stone": 0, "timber": 0 } },
+    { "at": 2500, "house": "store", "outputMin": { "stone": 94, "timber": 1 }, "outputMax": { "stone": 94, "timber": 1 } }
+  ]
+}

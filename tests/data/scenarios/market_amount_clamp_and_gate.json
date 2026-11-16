@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "Two marketplaces. Pins M7 (economy-g5-market-panel.md): A trades stone for timber (6:1) with amount 998 and 6000 stone In; the amount command +5 clamps the amount to 999, so exactly 999 trades run (999 timber; unclamped it would be 1000). B has From stone and no To, 12 stone in Out: the amount command at tick 5 is ignored without both wares, so after choosing timber the command at tick 7 sets the amount to 1 and trades once (1 timber; with the ignored +5 kept it would trade twice).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "a", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 998 }, "marketIn": { "stone": 6000 } },
+    { "id": "b", "type": "marketplace", "owner": 0, "at": [10, 5], "market": { "from": "stone" }, "marketOut": { "stone": 12 } }
+  ],
+  "units": [  ],
+  "orders": [
+    { "tick": 3, "hand": 0, "setMarketAmount": { "house": "a", "delta": 5 } },
+    { "tick": 5, "hand": 0, "setMarketAmount": { "house": "b", "delta": 5 } },
+    { "tick": 6, "hand": 0, "setMarketWares": { "house": "b", "to": "timber" } },
+    { "tick": 7, "hand": 0, "setMarketAmount": { "house": "b", "delta": 1 } }
+  ],
+  "expect": [
+    { "at": 3, "house": "a", "marketIn": { "stone": 6000 }, "marketOut": { "timber": 0 } },
+    { "at": 4, "house": "a", "marketOut": { "timber": 999 } },
+    { "at": 7, "house": "b", "marketIn": { "stone": 0 }, "marketOut": { "stone": 12, "timber": 0 } },
+    { "at": 8, "house": "b", "marketOut": { "timber": 1 } }
+  ]
+}
