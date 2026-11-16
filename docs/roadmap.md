@@ -25,15 +25,18 @@ najliczniejszy towar). Ramki wyboru towaru na stronie rynku to zastępcze koloro
 oryginalnego sprite'a. W sesji 105 doszła strona statystyk (trzecia zakładka) z licznikami domów i jednostek oraz
 słownik scenariuszy rynku.
 
-**Znaleziony błąd:** zapis i wczytanie gry z działającym handlem na rynku nie jest deterministyczne (hash po wczytaniu
-różni się od ciągłej gry). Przez to scenariusze rynku (5b) czekają na poprawkę.
+W sesji 106 naprawiony został zapis gry z rynkiem (wczytany świat tracił tabelę proporcji), rynek dostał scenariusze,
+klik w ikonę domu na stronie statystyk przełącza kolejne domy tego typu i przesuwa widok, a tryb dostaw działa:
+przycisk w panelu domu (dostawa albo zamknięty, zmiana po 1 s), tragarze w drodze do zamkniętego domu niosą towar
+gdzie indziej, a zamknięta szkoła i koszary nie przyjmują nowych mieszkańców. Ratusz przyjmuje złoto najwyżej do 8 sztuk,
+licząc to w drodze. Zamknięty magazyn nadal wydaje towary.
 
-**Czeka na sprawdzenie w grze:** postaw rynek, wybierz towary, ustaw ilość, tragarze przynoszą towar i pojawia się
-wynik, anulowanie odsyła towar do magazynu, rynek i jego towar są widoczne na mapie. Strona statystyk: postaw dom,
-widać `+1`, po ukończeniu liczba; szkolenie podnosi liczbę jednostek przy ukończeniu nauki; pusty warsztat bez
-pracownika zmienia liczbę jednostki na pomarańczową.
+**Czeka na sprawdzenie w grze:** rynek (wybór towarów, ilość, dostawy, wynik, anulowanie, widok na mapie); strona
+statystyk (`+1`, liczby, pomarańczowy brak pracownika, klik w ikonę domu przesuwa widok i przy kolejnych klikach
+przechodzi przez domy, place budowy i plany); przycisk trybu dostaw (po 1 s dom przestaje dostawać towary, tragarz w
+drodze zawraca z towarem do innego domu albo magazynu).
 
-**Następny krok:** poprawka zapisu rynku, potem scenariusze rynku (5b).
+**Następny krok:** słownik i scenariusze trybu dostaw (9a, 9b), potem flagi przyjmowania magazynu i koszar (23, 24).
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
@@ -55,20 +58,20 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 | 14a | Statystyki: liczniki domów (przed kolejką, bez zależności) | ✓ |
 | 15 | Statystyki: strona (para z 14a) | ✓ |
 | 5a | Rynek: słownik scenariuszy | ✓ |
-| — | Poprawka: zapis i wczytanie rynku | ▶ |
-| 5b | Rynek: scenariusze | · |
-| 6a, 6b | Tryb dostaw: komenda, przycisk (dostawa, zamknięty) | · |
-| 7 | Tragarze w drodze, źródło magazyn i koszary | · |
-| 8a | Reguły przyjmowania per typ domu | · |
+| — | Poprawka: zapis i wczytanie rynku | ✓ |
+| 5b | Rynek: scenariusze | ✓ |
+| 16 | Statystyki: klik | ✓ |
+| 6a, 6b | Tryb dostaw: komenda, przycisk (dostawa, zamknięty) | ✓ |
+| 7 | Tragarze w drodze, pominięcie zamkniętej szkoły i koszar | ✓ |
+| 8a | Reguły przyjmowania per typ domu (brakowało tylko ratusza) | ✓ |
 | 8b | „Zabierz” (czeka na właściciela) | · |
-| 9a, 9b | Tryb dostaw: słownik i scenariusze | · |
+| 9a, 9b | Tryb dostaw: słownik i scenariusze | ▶ |
 | 23, 24 | Flagi przyjmowania: magazyn, koszary (w tym rekruci) | · |
 | 10, 11 | Dystrybucja: tabela i komenda, strona proporcji | · |
 | 12 | Szum ofert wg proporcji, przypadek A | · |
 | 13a, 13b | Dystrybucja: słownik i scenariusze | · |
 | 25 | Przełącznik towaru w warsztacie zbroi | · |
 | 14b | Statystyki: liczniki jednostek | ✓ |
-| 16 | Statystyki: klik | · |
 | 17a, 17b | Statystyki: słownik i scenariusze | · |
 | 18, 19, 20 | Zamknięcie dla pracownika, reakcja pracownika, kontrola paneli | · |
 | 21 | Tryby drwala (czeka na właściciela) | · |
@@ -86,7 +89,7 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 ## Przegląd kodu
 
 Ostatni przegląd kodu: `c45fb84`. Część poprawek z niego jest wciąż otwarta
-([sesja 45](sessions/2026-10-27-combat-review.md)). Nieprzejrzany zakres `c45fb84..main` to około 23 tys. dodanych
+([sesja 45](sessions/2026-10-27-combat-review.md)). Nieprzejrzany zakres `c45fb84..main` to około 25 tys. dodanych
 linii w `src`. Ta sesja napisze też testy logiki z §10 i §11 notatek produkcji i logistyki G1.
 
 ## Dalej
