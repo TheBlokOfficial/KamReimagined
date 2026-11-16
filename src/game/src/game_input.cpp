@@ -297,6 +297,26 @@ namespace kr::game {
                 }
                 continue;
             }
+            if (click.action == ui::HouseAction::BarracksWare) {
+                // D8: as the store; Shift writes the arms wares only (the sim decides).
+                if (click.button == platform::MouseButton::Left && click.slot < sim::kWareCount) {
+                    session.enqueue(m_options.localHand,
+                                    sim::SetHouseAccept{.house = m_house,
+                                                        .ware = click.slot,
+                                                        .accept = house->notAccept[click.slot],
+                                                        .all = click.shift});
+                }
+                continue;
+            }
+            if (click.action == ui::HouseAction::BarracksRecruit) {
+                // D7: left flips the recruit flag; Shift adds nothing.
+                if (click.button == platform::MouseButton::Left) {
+                    session.enqueue(
+                        m_options.localHand,
+                        sim::SetBarracksRecruitAccept{.house = m_house, .accept = house->notAcceptRecruit});
+                }
+                continue;
+            }
             if (click.action == ui::HouseAction::SchoolSlot) {
                 const std::uint8_t slot = click.slot;
                 if (slot >= sim::kSchoolQueueSlots || house->schoolQueue[slot] == sim::kNoTrainee) {

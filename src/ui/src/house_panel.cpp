@@ -117,6 +117,7 @@ namespace kr::ui {
         constexpr int kBarracksIconOffset = 1;
         constexpr int kBarracksCounterTop = 24;
         constexpr Box kBarracksRecruitBox{155, kBarracksTop + 50, kBarracksWareWidth, kBarracksWareHeight};
+        constexpr Box kBarracksRefusedBox{16, 0, 12, 12}; // the red triangle of a refused cell (D8)
         constexpr Box kBarracksNameBox{0, kBarracksTop + 96, kPageWidth, 30};
         constexpr int kBarracksScrollY = kBarracksTop + 116;
         constexpr int kBarracksButtonY = kBarracksTop + 222;
@@ -207,6 +208,7 @@ namespace kr::ui {
                 addIcon(tree, {kBarracksIconOffset, kBarracksIconOffset, box.width, box.height}, cell.panel);
             cell.label = tree.addLabel({0, kBarracksCounterTop, box.width, 14}, {}, FontId::Game, cell.panel,
                                        TextAlign::Center);
+            cell.refused = tree.addImage(kBarracksRefusedBox, iconOf(tree, kRefusedIcon), cell.panel);
             return cell;
         };
         for (std::size_t i = 0; i < m_barracksWares.size(); ++i) {
@@ -443,6 +445,8 @@ namespace kr::ui {
                 tree.control(cell.bevel).down = data.pressed;
                 tree.control(cell.image).sprite = iconOf(tree, data.icon);
                 tree.control(cell.label).text = data.counter;
+                tree.control(cell.refused).visible = data.notAccept;
+                m_barracksWareIds[i] = data.ware;
             }
         }
         tree.control(m_barracksRecruitCell.panel).visible = barracks;
@@ -463,6 +467,7 @@ namespace kr::ui {
             recruit.sprite = iconOf(tree, page.recruitIcon);
             recruit.teamColor = model->teamColor;
             tree.control(m_barracksRecruitCell.label).text = page.recruitCounter;
+            tree.control(m_barracksRecruitCell.refused).visible = page.recruitRefused;
         }
         const bool market = model->market.has_value() && !confirm && !model->site;
         for (const ControlId id : {m_marketFromRatio, m_marketToRatio, m_marketFromAmount, m_marketToAmount,
@@ -633,6 +638,14 @@ namespace kr::ui {
         }
         if (click.control == m_barracksNext) {
             return HousePanelAction{HouseAction::BarracksNext};
+        }
+        for (std::size_t i = 0; i < m_barracksWares.size(); ++i) {
+            if (click.control == m_barracksWares[i].bevel) {
+                return HousePanelAction{HouseAction::BarracksWare, m_barracksWareIds[i]};
+            }
+        }
+        if (click.control == m_barracksRecruitCell.bevel) {
+            return HousePanelAction{HouseAction::BarracksRecruit};
         }
         if (click.control == m_schoolTrainee) {
             return HousePanelAction{HouseAction::SchoolSlot, 0};
