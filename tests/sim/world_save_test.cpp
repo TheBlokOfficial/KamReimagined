@@ -310,6 +310,7 @@ namespace {
         SaveVersion{60, 0x6A2A'F0F6'D4EB'7D5AULL}, // Market Out reservations, in-flight count (M8, M10)
         SaveVersion{61, 0xD54D'C18C'3BC0'5D82ULL}, // HandStats (economy-g5-market-panel.md ST1)
         SaveVersion{62, 0x4501'D55A'CE11'EB26ULL}, // House delivery mode (economy-g5-market-panel.md D2)
+        SaveVersion{63, 0x44C0'9948'9AAD'F2EEULL}, // DeliverTask forced (economy-g5-market-panel.md D6)
     };
 }
 

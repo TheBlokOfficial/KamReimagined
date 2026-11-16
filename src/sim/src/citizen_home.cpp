@@ -128,6 +128,11 @@ namespace kr::sim {
                               m_houseEconomy[house.type].worker != static_cast<std::uint8_t>(unit.type))) {
                 return;
             }
+            // D7: a school or barracks not in Delivery is skipped.
+            if ((barracks || !m_houseTypes.types[house.type].trains.empty()) &&
+                house.deliveryMode != DeliveryMode::Delivery) {
+                return;
+            }
             const std::int64_t dx = house.x - unit.tile.x;
             const std::int64_t dy = house.y - unit.tile.y;
             // B2: a free post wins over a barracks, whose distance counts a thousand times.

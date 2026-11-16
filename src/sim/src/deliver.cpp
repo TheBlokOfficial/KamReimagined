@@ -82,8 +82,13 @@ namespace kr::sim {
             }
             retargetDelivery(recordId, next.house, next.unit);
             unit.thought = UnitThought::Quest;
-            *task =
-                DeliverTask{.delivery = recordId, .phase = DeliverPhase::Rethink, .ticksLeft = kRethinkTicks};
+            // D6: only the any-store fallback picks a store not in Delivery.
+            const bool forced =
+                !next.house.empty() && m_houses.get(next.house)->deliveryMode != DeliveryMode::Delivery;
+            *task = DeliverTask{.delivery = recordId,
+                                .phase = DeliverPhase::Rethink,
+                                .ticksLeft = kRethinkTicks,
+                                .forced = forced};
         };
         switch (task->phase) {
         case DeliverPhase::ToSource:
@@ -165,6 +170,15 @@ namespace kr::sim {
                 task->aim = builder;
                 return;
             }
+            // D6, every step while outside: a target stops taking from its real mode, unless forced. A Closed
+            // source keeps giving; TakeOut (D5) will end a walk to a store or barracks source here.
+            const bool closed = !toSource && !task->forced && found != nullptr && !unit.insideHouse &&
+                                found->deliveryMode != DeliveryMode::Delivery;
+            if (closed && task->walking && std::holds_alternative<WalkAction>(unit.action)) {
+                // The step under way ends first; retried while an exchange or a push holds the walk.
+                static_cast<void>(abandonWalk(id));
+                return;
+            }
             if (!isIdle(unit)) {
                 return;
             }
@@ -179,6 +193,11 @@ namespace kr::sim {
             }
             const TilePos door{.x = found->x + m_houseTypes.types[found->type].entranceOffsetX(),
                                .y = found->y + 1};
+            // D6: a redirect of the piece; at the door the serf delivers.
+            if (closed && unit.tile != door) {
+                abandon();
+                return;
+            }
             if (unit.tile == door && !toSource && found->buildState != BuildState::Done) {
                 // L5: a site is not entered; the piece goes over facing the door in the tick the carrier
                 // reaches it, so it leaves the hands as it shows on the site (KaM Remake: one task step).
@@ -216,7 +235,8 @@ namespace kr::sim {
                 return;
             }
             unit.thought = UnitThought::None;
-            *task = DeliverTask{.delivery = recordId, .phase = DeliverPhase::ToTarget};
+            *task =
+                DeliverTask{.delivery = recordId, .phase = DeliverPhase::ToTarget, .forced = task->forced};
             updateDeliver(id, unit); // the walk starts in the tick the pause ends
             return;
         case DeliverPhase::InSource:
