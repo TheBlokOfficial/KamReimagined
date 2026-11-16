@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "G5 D7. A serf carries timber from the sawmill toward the near store; the store stops accepting timber mid-walk (setHouseAccept at tick 40), so the serf is redirected to the far store. Wares already stored stay (the near store keeps its one timber).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11], [18, 11], [19, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "saw", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "timber": 1 } },
+    { "id": "near", "type": "store", "owner": 0, "at": [4, 10], "wares": { "timber": 1 } },
+    { "id": "far", "type": "store", "owner": 0, "at": [18, 10] }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [9, 11] }
+  ],
+  "orders": [
+    { "tick": 40, "hand": 0, "setHouseAccept": { "house": "near", "ware": "timber", "accept": false } }
+  ],
+  "expect": [
+    { "by": 1500, "house": "far", "outputMin": { "timber": 1 } },
+    { "at": 1500, "house": "near", "outputMin": { "timber": 1 }, "outputMax": { "timber": 1 } },
+    { "at": 1500, "unit": "serf", "carrying": "none" }
+  ]
+}

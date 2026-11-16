@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "G5 D8. A recruit already walking to the barracks turns back when it starts refusing recruits (order at tick 30, the walk is longer than that); it stays outside to the end.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8] }
+  ],
+  "units": [
+    { "id": "r1", "type": "recruit", "owner": 0, "at": [15, 14] }
+  ],
+  "orders": [
+    { "tick": 30, "hand": 0, "setRecruitAccept": { "house": "barracks", "accept": false } }
+  ],
+  "expect": [
+    { "at": 800, "unit": "r1", "insideHouse": false },
+    { "at": 800, "house": "barracks", "recruits": 0 }
+  ]
+}

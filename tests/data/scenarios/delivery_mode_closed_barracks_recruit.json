@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "G5 D8 (economy-g5-market-panel.md section 5). A recruit skips a barracks placed closed and stays outside; after setDeliveryMode delivery at tick 400 (real from 410) it walks in (entrance 4,8). Deadlines generous.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "deliveryMode": "closed" }
+  ],
+  "units": [
+    { "id": "r1", "type": "recruit", "owner": 0, "at": [7, 12] }
+  ],
+  "orders": [
+    { "tick": 400, "hand": 0, "setDeliveryMode": { "house": "barracks", "mode": "delivery" } }
+  ],
+  "expect": [
+    { "at": 400, "unit": "r1", "insideHouse": false },
+    { "at": 400, "house": "barracks", "recruits": 0 },
+    { "by": 1000, "unit": "r1", "insideHouse": true, "onTile": [4, 8] },
+    { "at": 1000, "house": "barracks", "recruits": 1 }
+  ]
+}
