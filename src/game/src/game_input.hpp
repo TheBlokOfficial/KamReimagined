@@ -145,8 +145,11 @@ namespace kr::game {
         // The UI step; true when the UI holds the mouse this frame. The group page shows the selection, and
         // its buttons and shortcuts (not while a direction is being chosen) enqueue orders. A click on a tab
         // deselects the group (Remake's SwitchPage).
-        [[nodiscard]] bool updateUi(const platform::Input& input, float seconds, PanelUi* panel,
-                                    GameSession& session);
+        [[nodiscard]] bool updateUi(const platform::Input& input, float seconds, const MapRect& map,
+                                    PanelUi* panel, GameSession& session);
+        // A click on a statistics house icon (ST8): selects the next house or site of `type` of the local
+        // hand, then its plans, wrapping, and centres the view on its entrance. A plan only centres.
+        void cycleHouse(std::uint8_t type, const MapRect& map, const GameSession& session);
         // Shows the selection, if it still holds, on the group page; `seconds` turns the flag.
         void showSelection(PanelUi& panel, const GameSession& session, float seconds);
         // Fills the build page's model for this frame (locked houses re-evaluated) and shows it, or hides the
@@ -212,6 +215,9 @@ namespace kr::game {
         ui::BuildPanelModel m_buildModel;
         bool m_statsOpen = false; // the statistics tab is open; closes like the build tab does
         ui::StatsPanelModel m_statsModel;
+        // The house a statistics click selected: it keeps the page open, unlike a selection made in the map.
+        sim::EntityId<sim::House> m_statsHouse;
+        std::vector<std::int32_t> m_statsCycle; // by house type: position of the last one shown, -1 before
         // The left button went down in the map with the tab open; its tile, whether the drag erases, whether
         // it removed anything, and the tiles it already handled.
         bool m_buildDown = false;

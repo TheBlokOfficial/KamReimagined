@@ -91,7 +91,7 @@ namespace kr::ui {
         std::size_t cellIndex = 0;
         const auto putCell = [&](int x, int y, int width, std::int32_t sprite, const std::string& hint,
                                  int wip, const std::string& quantity, std::uint32_t quantityColor,
-                                 const std::optional<data::Rgb8>& tint) {
+                                 const std::optional<data::Rgb8>& tint, bool clickable) {
             if (cellIndex >= m_cells.size()) {
                 return;
             }
@@ -101,6 +101,7 @@ namespace kr::ui {
             icon.sprite = tree.gui(sprite);
             icon.hint = hint;
             icon.teamColor = tint;
+            icon.interactive = clickable; // hover lift and the click
             icon.visible = true;
             Control& top = tree.control(cell.wip);
             top.box = {x, y, width, kLabelHeight};
@@ -127,7 +128,7 @@ namespace kr::ui {
             // Build locks plug in here: a locked house shows sprite 41 and text 156 instead (ST5).
             for (const StatsHouse& house : row.houses) {
                 putCell(x, y, kStatsHouseWidth, house.icon, house.name, house.wip,
-                        quantityText(house.quantity), kWhite, std::nullopt);
+                        quantityText(house.quantity), kWhite, std::nullopt, house.quantity + house.wip > 0);
                 x += kStatsHouseWidth;
             }
             const bool lacking = shortage(row);
@@ -137,7 +138,7 @@ namespace kr::ui {
                 const bool orange = lacking && first;
                 putCell(x, y, kStatsUnitWidth, unit.icon, unit.name, unit.training,
                         orange ? "0" : quantityText(unit.quantity), orange ? kStatsShortageColor : kWhite,
-                        model->teamColor);
+                        model->teamColor, false);
                 first = false;
                 x += kStatsUnitWidth;
             }
@@ -148,6 +149,25 @@ namespace kr::ui {
                 tree.control(id).visible = false;
             }
         }
+    }
+
+    std::optional<std::uint8_t> StatsPanel::houseOf(const UiClick& click,
+                                                    const StatsPanelModel& model) const {
+        // Cells are handed out in apply's order: rows, then each row's houses and units.
+        std::size_t cellIndex = 0;
+        for (std::size_t i = 0; i < model.rows.size() && i < m_bevels.size(); ++i) {
+            for (const StatsHouse& house : model.rows[i].houses) {
+                if (cellIndex >= m_cells.size()) {
+                    return std::nullopt;
+                }
+                if (m_cells[cellIndex++].icon == click.control) {
+                    return house.quantity + house.wip > 0 ? std::optional<std::uint8_t>(house.type)
+                                                          : std::nullopt;
+                }
+            }
+            cellIndex += model.rows[i].units.size();
+        }
+        return std::nullopt;
     }
 
 }

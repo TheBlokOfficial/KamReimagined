@@ -49,6 +49,8 @@ namespace kr::game {
         std::vector<ui::ArmyAction> army;
         // What the player asked of the house page by click.
         std::vector<HouseClick> house;
+        // House types whose statistics icon was clicked with the left button, in the order they happened.
+        std::vector<std::uint8_t> stats;
     };
 
     // The group page's origin below the tab row: (9, Top + 44) (ADR-0010 point 4).
@@ -125,6 +127,7 @@ namespace kr::game {
         ui::HousePanel m_house;
         ui::BuildPanel m_build;
         ui::StatsPanel m_stats;
+        const ui::StatsPanelModel* m_statsShown = nullptr; // the model last shown, to name a clicked icon
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_buildTitle = ui::kNoControl;
         std::optional<ui::GroupPanelModel> m_group;

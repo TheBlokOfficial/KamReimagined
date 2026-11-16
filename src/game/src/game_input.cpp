@@ -86,12 +86,13 @@ namespace kr::game {
         const std::optional<GroupSelection> before = m_selection;
         const sim::EntityId<sim::House> houseBefore = m_house;
         const sim::EntityId<sim::Unit> unitBefore = m_unit;
-        const bool mouseCaptured = updateUi(input, seconds, panel, session);
+        const bool mouseCaptured = updateUi(input, seconds, map, panel, session);
         updateWorld(input, terrain, map, mouseCaptured, session);
         // A tab click or a click in the map changed the selection after the page was shown: the page drawn
         // this frame shows the new one.
         if (panel != nullptr && (m_selection != before || m_house != houseBefore || m_unit != unitBefore)) {
             showSelection(*panel, session, 0.0F);
+            showStats(*panel, session); // a selection from the statistics page leaves that page shown
         }
         updateCameraStep(input, seconds, map, mouseCaptured, screen);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
@@ -174,14 +175,59 @@ namespace kr::game {
         }
     }
 
-    bool GameInput::updateUi(const platform::Input& input, float seconds, PanelUi* panel,
+    void GameInput::cycleHouse(std::uint8_t type, const MapRect& map, const GameSession& session) {
+        const sim::World& world = session.world();
+        const std::uint8_t hand = m_options.localHand;
+        // Completed houses, then sites, then plans; each in pool slot order.
+        struct Entry {
+            sim::EntityId<sim::House> house;
+            sim::TilePos pos;
+        };
+        std::vector<Entry> entries;
+        const auto collect = [&](bool done) {
+            world.houses().forEachAlive([&](sim::EntityId<sim::House> id, const sim::House& house) {
+                if (house.owner == hand && house.type == type &&
+                    (house.buildState == sim::BuildState::Done) == done) {
+                    entries.push_back({id, {house.x, house.y}});
+                }
+            });
+        };
+        collect(true);
+        collect(false);
+        world.housePlans().forEachAlive([&](auto, const sim::HousePlan& plan) {
+            if (plan.hand == hand && plan.type == type) {
+                entries.push_back({{}, {plan.x, plan.y}});
+            }
+        });
+        if (entries.empty()) {
+            return;
+        }
+        if (m_statsCycle.size() <= type) {
+            m_statsCycle.resize(type + 1U, -1);
+        }
+        std::int32_t& last = m_statsCycle[type];
+        last = (last + 1) % static_cast<std::int32_t>(entries.size());
+        const Entry& entry = entries[static_cast<std::size_t>(last)];
+        if (!entry.house.empty()) {
+            selectHouse(entry.house);
+            m_statsHouse = entry.house;
+        }
+        // A tile i spans [i, i + 1), so its centre is i + 0.5.
+        const int entranceX = entry.pos.x + world.houseTypes().types[type].entranceOffsetX();
+        m_camera.centreX = static_cast<float>(entranceX) + 0.5F;
+        m_camera.centreY = static_cast<float>(entry.pos.y) + 0.5F;
+        clampCamera(m_camera, m_cameraMap, map.size);
+    }
+
+    bool GameInput::updateUi(const platform::Input& input, float seconds, const MapRect& map, PanelUi* panel,
                              GameSession& session) {
         if (panel == nullptr) {
             return false;
         }
         // The page shows the selection as it is this frame, and its buttons are enabled before the mouse is
         // tested against them. With the editor there is no selection.
-        if (m_statsOpen && (m_selection || !m_house.empty() || !m_unit.empty())) {
+        if (m_statsOpen &&
+            (m_selection || !m_unit.empty() || (!m_house.empty() && m_house != m_statsHouse))) {
             m_statsOpen = false; // selecting something in the map gives the page to the selection
         }
         showSelection(*panel, session, seconds);
@@ -192,6 +238,7 @@ namespace kr::game {
             m_selection.reset();
             m_house = {};
             m_unit = {};
+            m_statsHouse = {};
             m_statsOpen = update.statsTabClicked;
             showSelection(*panel, session, 0.0F);
             showStats(*panel, session);
@@ -200,6 +247,9 @@ namespace kr::game {
             showSelection(*panel, session, 0.0F);
             showBuild(*panel, session); // the page drawn this frame shows the new state
             showStats(*panel, session);
+        }
+        for (const std::uint8_t type : update.stats) {
+            cycleHouse(type, map, session);
         }
         for (const HouseClick& click : update.house) {
             const sim::House* house = session.world().houses().get(m_house);
@@ -434,7 +484,8 @@ namespace kr::game {
                                       .name = panel.texts().text(houseTypes[*type].scriptId),
                                       .quantity = counts.quantity,
                                       .wip = counts.wip,
-                                      .open = counts.open});
+                                      .open = counts.open,
+                                      .type = static_cast<std::uint8_t>(*type)});
             }
             for (const std::string_view key : kStatsPlan[r].units) {
                 const auto type = key.empty() ? std::nullopt : unitOf(key);
