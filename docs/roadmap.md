@@ -31,12 +31,19 @@ przycisk w panelu domu (dostawa albo zamknięty, zmiana po 1 s), tragarze w drod
 gdzie indziej, a zamknięta szkoła i koszary nie przyjmują nowych mieszkańców. Ratusz przyjmuje złoto najwyżej do 8 sztuk,
 licząc to w drodze. Zamknięty magazyn nadal wydaje towary.
 
+W sesji 107 tryb dostaw dostał scenariusze, a magazyn i koszary flagi przyjmowania: klik w towar na stronie magazynu
+lub koszar zakazuje jego dostaw (czerwony trójkąt, Shift ustawia wszystkie), klik w pole rekrutów koszar zakazuje
+przyjmowania rekrutów, a rekrut w drodze do takich koszar zawraca. Nowy magazyn i nowe koszary przejmują flagi
+pierwszego ukończonego. Gotowa jest też symulacja dystrybucji (tabela proporcji gracza, komenda, limit zamówień domu
+i obniżanie) oraz suwak w UI; samej strony proporcji jeszcze nie ma, więc dystrybucji nie da się jeszcze zmienić w grze.
+
 **Czeka na sprawdzenie w grze:** rynek (wybór towarów, ilość, dostawy, wynik, anulowanie, widok na mapie); strona
 statystyk (`+1`, liczby, pomarańczowy brak pracownika, klik w ikonę domu przesuwa widok i przy kolejnych klikach
 przechodzi przez domy, place budowy i plany); przycisk trybu dostaw (po 1 s dom przestaje dostawać towary, tragarz w
-drodze zawraca z towarem do innego domu albo magazynu).
+drodze zawraca z towarem do innego domu albo magazynu); flagi przyjmowania magazynu i koszar (trójkąt, Shift, tragarze
+przestają nosić dany towar, rekruci omijają koszary).
 
-**Następny krok:** słownik i scenariusze trybu dostaw (9a, 9b), potem flagi przyjmowania magazynu i koszar (23, 24).
+**Następny krok:** strona proporcji (11b) na gotowym suwaku, potem szum ofert (12) i scenariusze dystrybucji (13a, 13b).
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
@@ -65,9 +72,10 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 | 7 | Tragarze w drodze, pominięcie zamkniętej szkoły i koszar | ✓ |
 | 8a | Reguły przyjmowania per typ domu (brakowało tylko ratusza) | ✓ |
 | 8b | „Zabierz” (czeka na właściciela) | · |
-| 9a, 9b | Tryb dostaw: słownik i scenariusze | ▶ |
-| 23, 24 | Flagi przyjmowania: magazyn, koszary (w tym rekruci) | · |
-| 10, 11 | Dystrybucja: tabela i komenda, strona proporcji | · |
+| 9a, 9b | Tryb dostaw: słownik i scenariusze | ✓ |
+| 23, 24 | Flagi przyjmowania: magazyn, koszary (w tym rekruci), słownik i scenariusze | ✓ |
+| 10, 11a | Dystrybucja: tabela i komenda, suwak w UI | ✓ |
+| 11b | Dystrybucja: strona proporcji | ▶ |
 | 12 | Szum ofert wg proporcji, przypadek A | · |
 | 13a, 13b | Dystrybucja: słownik i scenariusze | · |
 | 25 | Przełącznik towaru w warsztacie zbroi | · |
