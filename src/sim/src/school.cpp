@@ -94,6 +94,7 @@ namespace kr::sim {
         std::fill(queue.end() - removed, queue.end(), kNoTrainee);
         countTraining(*house, 1);
         startTraining(*house);
+        m_logisticsDirty = true; // D5: a cancel in TakeOut offers the gold it unlocked
     }
 
     void World::apply(std::uint8_t hand, const SchoolMove& command) {
@@ -124,7 +125,7 @@ namespace kr::sim {
     void World::startTraining(House& house) {
         if (house.buildState != BuildState::Done || m_houseTypes.types[house.type].trains.empty() ||
             house.schoolQueue[0] != kNoTrainee || house.schoolQueue[1] == kNoTrainee ||
-            house.wareIn[0] == 0) {
+            house.wareIn[0] == house.reservedIn[0]) { // D5: reserved gold leaves in TakeOut
             return;
         }
         std::shift_left(house.schoolQueue.begin(), house.schoolQueue.end(), 1);
@@ -189,9 +190,9 @@ namespace kr::sim {
             valid = valid && (slot < 2 || trainee == kNoTrainee || house.schoolQueue[slot - 1] != kNoTrainee);
         }
         // A trainee in slot 0 holds its gold; an empty slot 0 has no start (S4).
-        return valid && (house.schoolQueue[0] == kNoTrainee
-                             ? house.trainingStart == 0
-                             : house.buildState == BuildState::Done && house.wareIn[0] >= 1);
+        return valid && (house.schoolQueue[0] == kNoTrainee ? house.trainingStart == 0
+                                                            : house.buildState == BuildState::Done &&
+                                                                  house.wareIn[0] >= 1 + house.reservedIn[0]);
     }
 
     std::int32_t startCondition(std::uint64_t seed, std::uint32_t subject, std::uint32_t nonce,

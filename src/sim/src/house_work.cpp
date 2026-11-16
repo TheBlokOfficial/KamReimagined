@@ -88,7 +88,9 @@ namespace kr::sim {
                                    std::span<const std::uint8_t> produces) noexcept {
             for (const data::WareAmount& input : consumes) {
                 const std::size_t slot = slotOf(economy.inputs, input.ware);
-                if (slot == data::kHouseWareSlots || house.wareIn[slot] < input.count) {
+                // Pieces reserved for a TakeOut pickup (D5) are not the house's to use.
+                if (slot == data::kHouseWareSlots ||
+                    house.wareIn[slot] - house.reservedIn[slot] < input.count) {
                     return false;
                 }
             }

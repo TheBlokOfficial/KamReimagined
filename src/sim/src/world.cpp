@@ -441,6 +441,7 @@ namespace kr::sim {
     bool World::deliveriesMatchHouses() const {
         struct Reserved {
             std::array<std::uint32_t, data::kHouseWareSlots> out{};
+            std::array<std::uint32_t, data::kHouseWareSlots> in{};
             std::array<std::uint32_t, kWareCount> stock{};
             std::array<std::uint32_t, data::kHouseWareSlots> inTransit{};
             std::array<std::uint32_t, kWareCount> marketOut{};
@@ -489,6 +490,9 @@ namespace kr::sim {
                 ++expected[delivery.source.slot].marketOut[delivery.ware];
             } else if (out < data::kHouseWareSlots) {
                 ++expected[delivery.source.slot].out[out];
+            } else if (const std::size_t in = wareSlot(m_houseEconomy, source->type, true, delivery.ware);
+                       in < data::kHouseWareSlots) {
+                ++expected[delivery.source.slot].in[in];
             } else {
                 valid = false;
             }
@@ -509,11 +513,16 @@ namespace kr::sim {
             const Reserved& reserved = expected[id.slot];
             for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
                 valid = valid && house.reservedOut[slot] == reserved.out[slot] &&
+                        house.reservedIn[slot] == reserved.in[slot] &&
                         house.inTransitDemand[slot] == reserved.inTransit[slot];
             }
+            // A market's Out and In reservations are interchangeable (sourceReservation).
+            const bool market = isMarket(m_houseTypes, house);
             for (std::size_t ware = 0; ware < kWareCount; ++ware) {
-                valid = valid && house.reserved[ware] == reserved.stock[ware] &&
-                        house.marketOutReserved[ware] == reserved.marketOut[ware];
+                valid = valid && (market ? house.reserved[ware] + house.marketOutReserved[ware] ==
+                                               reserved.marketOut[ware]
+                                         : house.reserved[ware] == reserved.stock[ware] &&
+                                               house.marketOutReserved[ware] == reserved.marketOut[ware]);
             }
             valid = valid && house.marketInFlight == reserved.marketInFlight;
         });
@@ -821,6 +830,7 @@ namespace kr::sim {
             const std::int32_t totalCap = maxGold
                                               ? std::int32_t{*maxGold}
                                               : std::int32_t{distributionCap(house.owner, ware, house.type)};
+            // wareIn counts pieces reserved for a TakeOut pickup until they leave (Remake re-asks then).
             const std::int32_t queued = house.openDemand[slot] + house.inTransitDemand[slot];
             const std::int32_t change =
                 std::min(queuedCap - queued, totalCap - (house.wareIn[slot] + queued));
@@ -868,13 +878,24 @@ namespace kr::sim {
         if (isStore(m_houseTypes, *house)) {
             return static_cast<std::uint16_t>(house->stock[ware] - house->reserved[ware]);
         }
+        const bool takeOut = house->deliveryMode == DeliveryMode::TakeOut;
         if (isMarket(m_houseTypes, *house)) {
-            return static_cast<std::uint16_t>(house->marketOut[ware] - house->marketOutReserved[ware]);
+            // D5, M12: in TakeOut the In stock is offered too.
+            const std::int32_t in = takeOut ? house->stock[ware] - house->reserved[ware] : 0;
+            return static_cast<std::uint16_t>(house->marketOut[ware] - house->marketOutReserved[ware] + in);
         }
         const std::size_t slot = wareSlot(m_houseEconomy, house->type, false, ware);
-        return slot < data::kHouseWareSlots
-                   ? static_cast<std::uint16_t>(house->wareOut[slot] - house->reservedOut[slot])
-                   : std::uint16_t{0};
+        if (slot < data::kHouseWareSlots) {
+            return static_cast<std::uint16_t>(house->wareOut[slot] - house->reservedOut[slot]);
+        }
+        // D5: in TakeOut each unlocked input piece is offered; a school's gold in training is locked.
+        const std::size_t in = wareSlot(m_houseEconomy, house->type, true, ware);
+        if (!takeOut || in >= data::kHouseWareSlots || sim::isBarracks(m_houseTypes, *house)) {
+            return 0;
+        }
+        const std::int32_t locked = in == 0 && house->schoolQueue[0] != kNoTrainee ? 1 : 0;
+        return static_cast<std::uint16_t>(
+            std::max(std::int32_t{house->wareIn[in]} - house->reservedIn[in] - locked, 0));
     }
 
     std::uint16_t World::openDemand(EntityId<House> id, std::uint8_t ware) const noexcept {
@@ -934,7 +955,7 @@ namespace kr::sim {
         // get, not isAlive: a house killed this tick still holds what the record reserved. A picked-up
         // piece spent its reservation on pickup and is lost with the record (L22).
         if (House* source = m_houses.get(delivery.source); source != nullptr && !delivery.pickedUp) {
-            --sourceReservation(*source, delivery.ware);
+            --sourceReservation(*source, delivery.ware, true);
         }
         if (House* target = m_houses.get(delivery.target);
             target != nullptr && isMarket(m_houseTypes, *target)) {
@@ -1170,7 +1191,7 @@ namespace kr::sim {
     void World::apply(std::uint8_t hand, const SetDeliveryMode& command) {
         House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
         if (house == nullptr || house->owner != hand || house->buildState != BuildState::Done ||
-            !m_houseTypes.types[house->type].acceptsWares() || command.mode > DeliveryMode::Closed) {
+            !m_houseTypes.types[house->type].acceptsWares() || command.mode > DeliveryMode::TakeOut) {
             return;
         }
         house->pendingMode = command.mode;
