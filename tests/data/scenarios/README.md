@@ -195,6 +195,7 @@ liczą się do długości biegu i punktu zapisu jak inne rozkazy.
 | `setDeliveryMode` | `{ "house": "<id domu>", "mode": "delivery" \| "closed" \| "takeOut" }` | `SetDeliveryMode` | tryb przełącza się po 10 tickach, drugi rozkaz restartuje czas; dom nieistniejący: rozkaz pominięty; świat na razie odrzuca `takeOut` |
 | `setHouseAccept` | `{ "house": "<id domu>", "ware": "<towar>", "accept": true \| false, "all": true \| false }`, `all` opcjonalne, `false` | `SetHouseAccept` | flaga działa od ticku rozkazu; `all` obejmuje każdy towar domu, ale `ware` jest zawsze wymagany (koszary tylko towar uzbrojenia); nieznany towar jest błędem przekładu; dom nieistniejący: rozkaz pominięty; świat pomija rozkaz dla domu innego niż skład lub koszary |
 | `setRecruitAccept` | `{ "house": "<id domu>", "accept": true \| false }` | `SetBarracksRecruitAccept` | działa od ticku rozkazu, rekruci już w środku zostają; dom nieistniejący: rozkaz pominięty; świat pomija rozkaz dla domu innego niż koszary |
+| `setWareDistribution` | `{ "ware": "<towar>", "house": "<typ domu>", "value": 0–255 }` | `SetWareDistribution` | ustawia wartość tabeli rozdziału ręki rozkazu dla pary towar/typ domu (bez id domu: tabela jest na rękę i typ domu); para spoza `ware_distribution.json` jest błędem przekładu („no distribution for ...”); wartość powyżej 5 przechodzi do świata, który ją odrzuca |
 
 Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
 
