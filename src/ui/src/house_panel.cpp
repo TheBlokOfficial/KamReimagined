@@ -63,6 +63,9 @@ namespace kr::ui {
         constexpr std::int32_t kRepairOnIcon = 39; // GUI.rxx
         constexpr std::int32_t kRepairOffIcon = 40;
         constexpr std::uint32_t kRepairHintText = 155;
+        constexpr Box kDeliveryBox{0, 42, 30, 30};
+        constexpr std::array<std::int32_t, 3> kDeliveryIcons{37, 38, 664}; // Delivery, Closed, TakeOut
+        constexpr std::uint32_t kDeliveryHintText = 153;
         constexpr Box kConfirmLabelBox{0, 130, kPageWidth, 50};
         constexpr Box kDestroyBox{0, 185, kPageWidth, 30};
         constexpr Box kCancelBox{0, 220, kPageWidth, 30};
@@ -166,6 +169,7 @@ namespace kr::ui {
         m_woodCount = addCount(kWoodX + kSiteIconSize / 2);
         m_stoneCount = addCount(kStoneX + kSiteIconSize / 2);
         m_repair = tree.addButton(kRepairBox, render::kNoUiSprite, m_page);
+        m_delivery = tree.addButton(kDeliveryBox, render::kNoUiSprite, m_page);
         m_confirmLabel = tree.addLabel(kConfirmLabelBox, {}, FontId::Grey, m_page, TextAlign::Center);
         tree.control(m_confirmLabel).wrap = true;
         m_destroy = tree.addButton(kDestroyBox, render::kNoUiSprite, m_page);
@@ -355,6 +359,12 @@ namespace kr::ui {
         if (model->repair) {
             repair.sprite = iconOf(tree, *model->repair ? kRepairOnIcon : kRepairOffIcon);
             repair.hint = texts.text(kRepairHintText);
+        }
+        Control& delivery = tree.control(m_delivery);
+        delivery.visible = model->delivery.has_value() && !confirm;
+        if (model->delivery) {
+            delivery.sprite = iconOf(tree, kDeliveryIcons[std::min<std::size_t>(*model->delivery, 2)]);
+            delivery.hint = texts.text(kDeliveryHintText);
         }
         if (site) {
             tree.control(m_woodIcon).sprite = iconOf(tree, kWoodIcon);
@@ -590,6 +600,9 @@ namespace kr::ui {
     std::optional<HousePanelAction> HousePanel::actionOf(const UiClick& click) const {
         if (click.control == m_repair) {
             return HousePanelAction{HouseAction::ToggleRepair};
+        }
+        if (click.control == m_delivery) {
+            return HousePanelAction{HouseAction::CycleDelivery};
         }
         if (click.control == m_destroy) {
             return HousePanelAction{HouseAction::ConfirmDemolish};
