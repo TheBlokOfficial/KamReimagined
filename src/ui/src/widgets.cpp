@@ -191,6 +191,13 @@ namespace kr::ui {
         return add(ControlKind::PercentBar, box, parent);
     }
 
+    ControlId UiTree::addTrackBar(Box box, int maxValue, ControlId parent) {
+        const ControlId id = add(ControlKind::TrackBar, box, parent);
+        m_controls[id].maxValue = std::max(maxValue, 1);
+        m_controls[id].font = FontId::Grey;
+        return id;
+    }
+
     ControlId UiTree::addImageStack(Box box, render::UiSpriteId sprite, render::UiSpriteId highlighted,
                                     ControlId parent) {
         const ControlId id = add(ControlKind::ImageStack, box, parent);
@@ -235,12 +242,49 @@ namespace kr::ui {
             const ControlId id = *it;
             const Control& c = m_controls[id];
             const bool takes =
-                c.enabled && (c.kind == ControlKind::Button || c.interactive || !c.hint.empty());
+                c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
+                              c.interactive || !c.hint.empty());
             if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
                 return id;
             }
         }
         return kNoControl;
+    }
+
+    // TKMTrackBar: the thumb is as wide as the digit in the metal font plus 24 px.
+    int UiTree::trackThumbWidth() const {
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(FontId::Metal)];
+        const int digit = source.font != nullptr ? measureText(*source.font, source.atlasSet, "5").width : 0;
+        return digit + 24;
+    }
+
+    // The 20 px bar strip; under the 20 px caption strip when there is a caption.
+    Box UiTree::trackStrip(const Control& c, Box abs) {
+        const int top = c.text.empty() ? 0 : 20;
+        return {abs.x, abs.y + top, abs.width, 20};
+    }
+
+    // round((x - thumb / 2) / (width - thumb - 4) * max) in integers, halves up, clamped to the range.
+    int UiTree::trackValueAt(const Control& c, Box abs, int x) const {
+        const int thumb = trackThumbWidth();
+        const int span = abs.width - thumb - 4;
+        if (span <= 0) {
+            return c.maxValue;
+        }
+        const long long numerator = static_cast<long long>(2 * (x - abs.x) - thumb) * c.maxValue;
+        if (numerator <= 0) {
+            return 0;
+        }
+        return ensureRange(static_cast<int>((numerator + span) / (2LL * span)), 0, c.maxValue);
+    }
+
+    void UiTree::setTrackValue(ControlId id, int value, UiUpdate& result) {
+        Control& c = m_controls[id];
+        value = ensureRange(value, 0, c.maxValue);
+        if (value != c.value) {
+            c.value = value;
+            result.changes.push_back({id, value});
+        }
     }
 
     UiUpdate UiTree::update(const platform::Input& input) {
@@ -255,6 +299,33 @@ namespace kr::ui {
         m_hovered = input.pointerInside() ? hitTest(static_cast<int>(std::floor(pointer.x)),
                                                     static_cast<int>(std::floor(pointer.y)))
                                           : kNoControl;
+
+        // Track bars: a left press in the bar strip starts a drag, the value follows the pointer while the
+        // button is held and the pointer is within the strip's rows, the wheel steps by one.
+        const int pointerX = static_cast<int>(std::floor(pointer.x));
+        const int pointerY = static_cast<int>(std::floor(pointer.y));
+        const auto isTrackBar = [this](ControlId id) {
+            return id != kNoControl && m_controls[id].kind == ControlKind::TrackBar;
+        };
+        if (!input.focusLost()) {
+            if (m_pressed == kNoControl && input.wasPressed(MouseButton::Left) && isTrackBar(m_hovered) &&
+                trackStrip(m_controls[m_hovered], absoluteBox(m_hovered)).contains(pointerX, pointerY)) {
+                m_pressed = m_hovered;
+                m_pressedButton = MouseButton::Left;
+            }
+            if (isTrackBar(m_pressed) && m_controls[m_pressed].enabled &&
+                (input.wasPressed(MouseButton::Left) || input.isDown(MouseButton::Left))) {
+                const Box abs = absoluteBox(m_pressed);
+                const Box strip = trackStrip(m_controls[m_pressed], abs);
+                if (pointerY >= strip.y && pointerY < strip.y + strip.height) {
+                    setTrackValue(m_pressed, trackValueAt(m_controls[m_pressed], abs, pointerX), result);
+                }
+            } else if (m_pressed == kNoControl && isTrackBar(m_hovered) && input.scroll().y != 0.0F) {
+                // Wheel up raises; Remake's direction is not verified.
+                setTrackValue(m_hovered, m_controls[m_hovered].value + (input.scroll().y > 0.0F ? 1 : -1),
+                              result);
+            }
+        }
 
         for (const MouseButton button : {MouseButton::Left, MouseButton::Right}) {
             if (!input.focusLost() && m_pressed == kNoControl && input.wasPressed(button) &&
@@ -475,6 +546,39 @@ namespace kr::ui {
         drawText(list, FontId::Mini, c.text, abs.x + 1, y, options);
     }
 
+    // TKMTrackBar: the caption on top, a bevel over the bar strip (2 px inset top and bottom), the thumb
+    // (GUI sprite 132) slid along the strip with the value centred on it in the metal font.
+    void UiTree::drawTrackBar(render::UiDrawList& list, const Control& c, Box abs) const {
+        if (!c.text.empty()) {
+            TextOptions options;
+            options.boxWidth = abs.width;
+            options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+            drawText(list, c.font, c.text, abs.x, abs.y, options, abs.width);
+        }
+        const Box strip = trackStrip(c, abs);
+        drawBevel(list, {strip.x, strip.y + 2, strip.width, strip.height - 4}, c.edgeAlpha, c.backAlpha);
+
+        const int thumb = trackThumbWidth();
+        const int range = std::max(c.maxValue, 1);
+        const int value = ensureRange(c.value, 0, range);
+        const int thumbX = strip.x + (2 * (strip.width - thumb) * value + range) / (2 * range);
+        const render::UiSpriteId sprite = gui(132);
+        render::UiSprite thumbSprite;
+        thumbSprite.sprite = sprite;
+        thumbSprite.x = thumbX;
+        thumbSprite.y = strip.y;
+        thumbSprite.drawWidth = thumb;
+        thumbSprite.drawHeight = m_assets.spriteSize(sprite).height;
+        thumbSprite.enabled = c.enabled;
+        list.sprite(thumbSprite);
+
+        TextOptions options;
+        options.align = TextAlign::Center;
+        options.boxWidth = thumb;
+        options.defaultColor = c.enabled ? kWhite : kLabelDisabled;
+        drawText(list, FontId::Metal, std::to_string(value), thumbX, strip.y + 3, options);
+    }
+
     void UiTree::drawControl(render::UiDrawList& list, ControlId id) const {
         const Control& c = m_controls[id];
         const Box abs = absoluteBox(id);
@@ -517,6 +621,9 @@ namespace kr::ui {
             break;
         case ControlKind::ImageStack:
             drawImageStack(list, c, abs);
+            break;
+        case ControlKind::TrackBar:
+            drawTrackBar(list, c, abs);
             break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);
