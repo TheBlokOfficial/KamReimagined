@@ -559,6 +559,9 @@ namespace kr::sim {
         std::uint8_t ticksLeft = 0; // In* and Rethink phases
         // To* phases: the walk to the door was given, so standing idle away from the door abandons it (L20).
         bool walking = false;
+        // Rethink and ToTarget: the target is a store not in Delivery, the last resort for a carried piece,
+        // so its mode is not checked on the way (D6).
+        bool forced = false;
         // ToTarget to a builder: its tile when the walk was given, to follow it once it moved away (G2 L6).
         TilePos aim = {};
 
@@ -571,6 +574,7 @@ namespace kr::sim {
             ar.value(self.ticksLeft);
             ar.check(self.ticksLeft <= kDeliveryStayTicks);
             ar.value(self.walking);
+            ar.value(self.forced);
             ar.value(self.aim.x);
             ar.value(self.aim.y);
             ar.check(WalkAction::targetInBounds(self.aim));

@@ -795,7 +795,8 @@ namespace kr::sim {
         };
         // L20 (delivery_target.cpp): the new target for the piece `carrier` holds, costed from its tile: a
         // house of its owner demanding the ware, other than the record's target, or for food an open warrior
-        // demand of its owner (High2, ADR-0020 F5), else a store; empty for none.
+        // demand of its owner (High2, ADR-0020 F5), else a store in Delivery, else any store (D6, the
+        // record's own target included); empty for none.
         [[nodiscard]] DeliveryTarget findNewTarget(EntityId<Unit> carrier, const Delivery& delivery);
         // L19 (delivery_target.cpp): at pickup, a demand for the ware rated strictly better than the record's
         // target, by the source-to-demand cost with fresh noise; empty to keep the target.

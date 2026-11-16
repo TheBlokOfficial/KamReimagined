@@ -49,8 +49,8 @@ namespace kr::sim {
                 from, candidate.door, [&] { return routeLength100(from, candidate.door, mode); });
             return length ? std::optional<std::int64_t>(*length + candidate.extra) : std::nullopt;
         };
-        // Another house in Delivery demanding the ware first, then a store in Delivery, then any store (D6),
-        // but no arms ware to a store while the hand has a barracks.
+        // Another house in Delivery demanding the ware first, then a store in Delivery, then any store
+        // (D6), but no arms ware to a store while the hand has a barracks.
         const bool barred = storeBarred(carrier.owner, delivery.ware);
         for (const int round : {0, 1, 2}) {
             const bool stores = round > 0;
@@ -60,7 +60,8 @@ namespace kr::sim {
                 const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
                                    .y = house.y + 1};
                 const bool open = house.deliveryMode == DeliveryMode::Delivery;
-                if (house.owner != carrier.owner || id == delivery.target ||
+                // The store just closed may be the last resort itself, then forced (D6).
+                if (house.owner != carrier.owner || (id == delivery.target && round < 2) ||
                     isStore(m_houseTypes, house) != stores || (stores && barred) || (round < 2 && !open) ||
                     (round == 2 && open) || (!stores && openDemand(id, delivery.ware) == 0) ||
                     !m_terrain.containsTile(door.x, door.y) ||
@@ -238,10 +239,6 @@ namespace kr::sim {
                 assignCarrier(carrierId, delivery);
             }
             return !delivery.empty();
-        }
-        // D6: a store or barracks gives nothing from the mode just chosen, so its walking carriers turn back.
-        if (isStockTarget(m_houseTypes, source) && source.pendingMode != DeliveryMode::Delivery) {
-            return false;
         }
         // L17 takeover: a delivery out of this house whose carrier still walks to it, by the fast cost with
         // this carrier (its leg 0), no exact phase.
