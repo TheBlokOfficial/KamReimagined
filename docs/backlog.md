@@ -85,10 +85,11 @@ rows 9–13 are not checked against `mapelem.dat`.
 weapon and armor smithies and workshops show their outputs on 5 shelf places instead
 ([sprites-houses.md](research/kam-remake/sprites-houses.md) §4, rule summarised only). Needed with those houses in G3.
 
-**House panel leftovers.** The panel has no delivery-mode or repair button, no closed triangle, no hungry-worker,
-under-construction or demolish states and no woodcutter page
-([economy-house-panel-layout.md](research/kam-remake/economy-house-panel-layout.md)). They need G2 construction and
-G5 distribution. The magnifier cursor ignores the build, road and delete cursor modes, for units and houses alike.
+**House panel leftovers.** The panel has no closed triangle, no hungry-worker, under-construction or demolish states
+and no woodcutter page ([economy-house-panel-layout.md](research/kam-remake/economy-house-panel-layout.md)). The town
+hall has no −/+ row for its max gold, which stays at the data default
+([economy-g5-townhall-gold.md](research/kam-remake/economy-g5-townhall-gold.md)). The magnifier cursor ignores the
+build, road and delete cursor modes, for units and houses alike.
 
 **Carrier switching targets.** After repeated walk failures a carrier with a ware can switch between two targets
 forever, with a 5-tick `Rethink` pause each time. Not seen in game yet.
