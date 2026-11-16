@@ -4,6 +4,8 @@
 #include "ware_slot.hpp"
 
 #include <kr/core/random.hpp>
+#include <kr/data/ware_distribution.hpp>
+#include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -81,12 +83,48 @@ namespace kr::sim::detail {
         return (build.stone == ware ? kTile / 10 : 0) - share;
     }
 
-    // L12's noise for a finished house, drawn from `key`; a site takes siteExtra instead.
+    // economy-g5-market-panel.md R5, R8: Rnd(16 - 3 x distr) tiles for the demand of a house, finished or a
+    // site, whose distribution value for the ware is below 5. Drawn under its own salt, so the Rnd(10) of
+    // `key` keeps its numbers; distr 5 draws nothing (KaM Remake's Rnd(1) is always 0).
+    [[nodiscard]] inline std::int32_t distributionNoise(std::uint8_t distr, core::RngKey key) noexcept {
+        if (distr >= data::kMaxDistribution) {
+            return 0;
+        }
+        key.salt = static_cast<std::uint16_t>(LogisticsSalt::Distribution);
+        return core::RandomStream(key).below(16 - 3 * std::int32_t{distr}) * kTile;
+    }
+
+    // L12's noise for a finished house, drawn from `key`; a site takes siteExtra instead. Both add the noise
+    // of the distribution value `distr` of the ware and the house's final type (R5, R7).
     [[nodiscard]] inline std::int32_t noiseOrSiteExtra(std::span<const data::HouseEconomy> economy,
                                                        const BuildWares& build, const House& target,
-                                                       std::uint8_t ware, const core::RngKey& key) noexcept {
-        return target.buildState == BuildState::Done ? core::RandomStream(key).below(kNoiseRange) * kTile
-                                                     : siteExtra(economy, build, target, ware);
+                                                       std::uint8_t ware, const core::RngKey& key,
+                                                       std::uint8_t distr = data::kMaxDistribution) noexcept {
+        return (target.buildState == BuildState::Done ? core::RandomStream(key).below(kNoiseRange) * kTile
+                                                      : siteExtra(economy, build, target, ware)) +
+               distributionNoise(distr, key);
+    }
+
+    // R6, case A of KaM Remake's bid: a finished house that takes orders, or the iron smithy, holding at most
+    // 1 of the ware, with an offer of at most 2 pieces (little to share around). Its bid ignores the distance
+    // from the offer to the demand, in the fast and the exact phase alike.
+    [[nodiscard]] inline bool sharesScarceOffer(const data::HouseTypeTable& types,
+                                                std::span<const data::HouseEconomy> economy,
+                                                const BuildWares& build,
+                                                std::optional<std::size_t> ironSmithy, const House& target,
+                                                std::uint8_t ware, std::int32_t offered) noexcept {
+        if (target.buildState != BuildState::Done || offered > 2 ||
+            (!types.types[target.type].orders && target.type != ironSmithy)) {
+            return false;
+        }
+        const std::size_t slot = inputSlot(economy, build, target, ware);
+        return slot >= data::kHouseWareSlots || target.wareIn[slot] <= 1;
+    }
+
+    // R6: the base that replaces case A's distance, 5 + (5 - distr) x 4 tiles; its Rnd(16 - 3 x distr) is
+    // distributionNoise.
+    [[nodiscard]] inline std::int32_t sharedShareBase(std::uint8_t distr) noexcept {
+        return (5 + (data::kMaxDistribution - std::int32_t{distr}) * 4) * kTile;
     }
 
     struct FreeCarrier {
@@ -108,6 +146,7 @@ namespace kr::sim::detail {
         AreaId area = kNoArea; // Walk area of the offer's door
         DemandImportance importance = DemandImportance::Norm;
         std::int32_t extra = 0;
+        bool noDistance = false; // R6 case A: `extra` holds the whole offer-to-demand cost
     };
 
     struct Bid {

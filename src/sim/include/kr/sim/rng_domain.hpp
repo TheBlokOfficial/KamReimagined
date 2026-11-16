@@ -58,6 +58,7 @@ namespace kr::sim {
         IdleThought = 3,   // L23: the `?` of a free carrier's Stay(60); subject = unit slot
         PassBuilder = 4,   // G2 L4: Pass for a builder's demand; subject = source slot << 16 | unit slot
         NewTargetUnit = 5, // ADR-0020 F5: NewTarget for a warrior's demand; subject = carrier << 16 | warrior
+        Distribution = 6,  // G5 R5: the distribution-value noise, subject and nonce of the bid it adds to
     };
 
 }
