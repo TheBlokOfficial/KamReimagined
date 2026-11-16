@@ -174,6 +174,19 @@ namespace kr::game {
             out.error = "cannot load '" + houseTypesPath.string() + "': " + problem;
             return out;
         }
+        const auto distributionPath = dataDir / "houses" / "ware_distribution.json";
+        auto distribution = data::readWareDistribution(distributionPath);
+        if (!distribution.ok()) {
+            out.error = distribution.error.toString();
+            return out;
+        }
+        if (const std::string problem =
+                data::resolveWareDistribution(distribution.table, data.wares, data.houseTypes);
+            !problem.empty()) {
+            out.error = "cannot load '" + distributionPath.string() + "': " + problem;
+            return out;
+        }
+        data.wareDistribution = std::move(distribution.table);
 
         const auto plansPath = dataDir / "houses" / "work_plans.json";
         auto plans = data::readWorkPlans(plansPath);
@@ -271,7 +284,8 @@ namespace kr::game {
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
         sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
                          sim::PassabilityRules(data.terrainKinds, data.mapElements, data.deposits),
-                         data.treeRules, data.houseEconomy, data.fieldStages, data.wares, data.marketRatios);
+                         data.treeRules, data.houseEconomy, data.fieldStages, data.wares, data.marketRatios,
+                         data.wareDistribution);
         const PopulateFailures failures = populateWorld(world, map, ids);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,

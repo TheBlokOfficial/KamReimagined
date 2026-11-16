@@ -2,6 +2,7 @@
 
 #include <kr/data/house_types.hpp>
 #include <kr/data/market_ratios.hpp>
+#include <kr/data/ware_distribution.hpp>
 #include <kr/data/ware_types.hpp>
 #include <kr/data/work_plans.hpp>
 #include <kr/sim/combat_policy.hpp>
@@ -102,10 +103,14 @@ namespace kr::sim {
         // `wares` (definitions) name the build wares, `timber` and `stone`; without them no site takes wares.
         // `marketRatios` (definitions) are the market's trade ratios; a pair with a 0 ratio (the default
         // table) does not trade, so its market commands are ignored.
+        // `wareDistribution` (definitions, resolved: data::resolveWareDistribution) are the rationed (ware,
+        // house type) pairs and their starting values (economy-g5-market-panel.md R1); every other pair
+        // reads data::kMaxDistribution.
         World(Terrain terrain, std::uint64_t seed, data::HouseTypeTable houseTypes = {},
               UnitDefinitions units = {}, PassabilityRules passabilityRules = {}, TreeRules treeRules = {},
               std::vector<data::HouseEconomy> houseEconomy = {}, data::FieldStages fieldStages = {},
-              const data::WareTable& wares = {}, data::MarketRatios marketRatios = {});
+              const data::WareTable& wares = {}, data::MarketRatios marketRatios = {},
+              data::WareDistribution wareDistribution = {});
 
         // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
         // enqueued this way is rejected.
@@ -148,6 +153,20 @@ namespace kr::sim {
         // `equips` list (serf, militia, as in KaM Remake), or type 0 without such a list; that start for a
         // hand >= kMaxPlayers, type 0 for an unknown chooser. State: saved and hashed.
         [[nodiscard]] UnitType unitChoice(std::uint8_t hand, UnitChooser chooser) const noexcept;
+
+        // `hand`'s distribution value of slot `slot` of row `row` of wareDistribution() (economy-g5-market-
+        // panel.md R1), set by SetWareDistribution; 0..data::kMaxDistribution, starting at the slot's
+        // default. kMaxDistribution for a hand >= kMaxPlayers or a slot outside the table. State: saved and
+        // hashed.
+        [[nodiscard]] std::uint8_t wareDistribution(std::uint8_t hand, std::size_t row,
+                                                    std::size_t slot) const noexcept;
+        // R3: the most of `ware` (stock and en route together) `hand`'s house of `type` asks for: the table's
+        // value for a listed pair, kMaxDistribution for any other.
+        [[nodiscard]] std::uint8_t distributionCap(std::uint8_t hand, std::uint8_t ware,
+                                                   std::uint8_t type) const noexcept;
+        [[nodiscard]] const data::WareDistribution& wareDistribution() const noexcept {
+            return m_wareDistribution;
+        }
 
         // `hand`'s statistics (economy-g5-market-panel.md ST1, ST2): one entry per house type and per unit
         // type of this world, changed in the tick of the event they follow (a plan placed or removed, a site
@@ -642,6 +661,8 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const SetDeliveryMode& command);
         void apply(std::uint8_t hand, const SetHouseAccept& command);
         void apply(std::uint8_t hand, const SetBarracksRecruitAccept& command);
+        // R2: sets the hand's value, then recomputes the demand of every house of the hand.
+        void apply(std::uint8_t hand, const SetWareDistribution& command);
         // D3: a pending mode becomes real in the houses update of its tick; the pass pairs it at once (D4).
         void updateDeliveryMode(House& house) noexcept;
         // X1: the hand's complete market `id` while the world has market ratios; null otherwise.
@@ -832,9 +853,14 @@ namespace kr::sim {
         // A2-A9 (build_assign.cpp): every hand's idle builders take its open jobs, every tick before the
         // logistics pass; changes state only through assignBuilder.
         void updateBuilderAssignment();
-        // L5 with C = 0 and Z = 5, after every change of a house's inputs or open/in-transit demand; a
-        // negative change cancels open demand only, never what is in transit.
+        // L5 with C = 0 and Z = 5, after every change of a house's inputs or open/in-transit demand; the
+        // total is the distribution cap (R3) or a town hall's maxGold. A negative change cancels open demand
+        // first; what it still lacks marks deliveries in transit as closing (R4): they leave inTransitDemand
+        // but still complete. A town hall never marks one.
         void updateInputDemand(House& house) noexcept;
+        // R4: marks up to `count` not yet closing deliveries of `ware` to `house` (input `slot`) as closing,
+        // each taking one off the slot's inTransitDemand.
+        void markClosing(House& house, std::uint8_t ware, std::size_t slot, std::int32_t count) noexcept;
         // A delivery to `house` slot `slot` ends without its piece: a site's demand reopens (L2: it is never
         // recomputed), a done house recomputes its own (L5).
         void releaseDemand(House& house, std::size_t slot) noexcept;
@@ -1229,6 +1255,7 @@ namespace kr::sim {
         data::FieldStages m_fieldStages;
         data::WareTable m_wares;
         data::MarketRatios m_marketRatios;
+        data::WareDistribution m_wareDistribution;
         // The type keyed `serf`, the only carrier (L16); none, no logistics.
         std::optional<UnitType> m_serfType;
         // The type keyed `builder` (A1); none, no builders.
@@ -1259,6 +1286,10 @@ namespace kr::sim {
         std::array<std::array<HouseLock, kMaxLockableHouseTypes>, kMaxPlayers> m_houseLocks{};
         // Per hand, by UnitChooser (X1).
         std::array<std::array<UnitType, kUnitChooserCount>, kMaxPlayers> m_unitChoices{};
+        // Per hand, [row][slot] of m_wareDistribution (R1); 0 past the table.
+        using DistributionValues =
+            std::array<std::array<std::uint8_t, data::kDistributionSlots>, data::kDistributionRows>;
+        std::array<DistributionValues, kMaxPlayers> m_distribution{};
         // handStats()
         std::array<HandStats, kMaxPlayers> m_handStats;
         JamMeter m_jam;                          // per tile of m_terrain

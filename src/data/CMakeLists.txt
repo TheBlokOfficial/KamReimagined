@@ -29,6 +29,7 @@ kr_add_module(data
         src/tile_look_conversion.cpp
         src/unit_dat.cpp
         src/unit_types.cpp
+        src/ware_distribution.cpp
         src/ware_types.cpp
         src/work_plans.cpp
         src/zlib_inflater.cpp)

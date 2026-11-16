@@ -1,0 +1,11 @@
+{
+  "comment": "Ware distribution (economy-g5-market-panel.md R1): the rationed (ware, house type) pairs in page order and each hand's starting value 0..5, as KaM Remake KM_WareDistribution. Any other pair reads 5.",
+  "rows": [
+    {"ware": "iron", "slots": [{"house": "weapon_smithy", "default": 5}, {"house": "armor_smithy", "default": 5}]},
+    {"ware": "coal", "slots": [{"house": "iron_smithy", "default": 3}, {"house": "metallurgist", "default": 5},
+                               {"house": "weapon_smithy", "default": 3}, {"house": "armor_smithy", "default": 3}]},
+    {"ware": "timber", "slots": [{"house": "armor_workshop", "default": 2}, {"house": "weapon_workshop", "default": 5}]},
+    {"ware": "corn", "slots": [{"house": "mill", "default": 4}, {"house": "swine_farm", "default": 5},
+                               {"house": "stables", "default": 3}]}
+  ]
+}

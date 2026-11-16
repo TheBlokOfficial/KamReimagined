@@ -314,6 +314,8 @@ namespace {
         SaveVersion{64, 0xFF22'C5D5'D7E3'D8FEULL}, // Store accept flags (economy-g5-market-panel.md D8)
         SaveVersion{65,
                     0x3A1A'A83A'3120'DEFAULL}, // Barracks recruit accept flag (economy-g5-market-panel.md D7)
+        SaveVersion{66, 0xC47E'D477'B4A1'EDEAULL}, // Ware distribution, delivery closing
+                                                   // (economy-g5-market-panel.md R1, R4)
     };
 }
 
