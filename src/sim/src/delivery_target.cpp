@@ -131,11 +131,12 @@ namespace kr::sim {
             const detail::DemandImportance importance = detail::demandImportance(house);
             // The old demand competes as if this delivery were not booked against it.
             const bool old = id == delivery.target;
-            // D6: a target not in Delivery takes nothing, the old one included; nor does an old store that
-            // now refuses the ware (D8).
+            // D6: a target not in Delivery takes nothing, the old one included; nor does an old store or
+            // barracks that now refuses the ware (D8).
             if (house.owner != source.owner || house.deliveryMode != DeliveryMode::Delivery ||
                 id == delivery.source || (storeSource && storeTarget) || (storeTarget && barred) ||
-                importance > current || ((!old || storeTarget) && openDemand(id, delivery.ware) == 0) ||
+                importance > current ||
+                ((!old || isStockTarget(m_houseTypes, house)) && openDemand(id, delivery.ware) == 0) ||
                 !roadConnected(from, door)) {
                 return;
             }

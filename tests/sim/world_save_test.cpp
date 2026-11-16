@@ -312,6 +312,8 @@ namespace {
         SaveVersion{62, 0x4501'D55A'CE11'EB26ULL}, // House delivery mode (economy-g5-market-panel.md D2)
         SaveVersion{63, 0x44C0'9948'9AAD'F2EEULL}, // DeliverTask forced (economy-g5-market-panel.md D6)
         SaveVersion{64, 0xFF22'C5D5'D7E3'D8FEULL}, // Store accept flags (economy-g5-market-panel.md D8)
+        SaveVersion{65,
+                    0x3A1A'A83A'3120'DEFAULL}, // Barracks recruit accept flag (economy-g5-market-panel.md D7)
     };
 }
 

@@ -128,12 +128,15 @@ namespace kr::sim {
                 EntityId<House>::visit(ar, command.house);
                 ar.value(command.mode);
                 ar.check(command.mode <= DeliveryMode::TakeOut);
-            } else if constexpr (std::is_same_v<T, SetStoreAccept>) {
+            } else if constexpr (std::is_same_v<T, SetHouseAccept>) {
                 EntityId<House>::visit(ar, command.house);
                 ar.value(command.ware);
                 ar.value(command.accept);
                 ar.value(command.all);
                 ar.check(command.ware < kWareCount);
+            } else if constexpr (std::is_same_v<T, SetBarracksRecruitAccept>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.accept);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }
