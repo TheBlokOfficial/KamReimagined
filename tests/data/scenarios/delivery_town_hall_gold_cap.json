@@ -1,0 +1,46 @@
+﻿{
+  "format": 1,
+  "description": "G5 D8 (economy-g5-market-panel.md section 5). A store holds 20 gold and serfs feed a town hall, which takes gold only and refuses above its maximum of 8 counting wares en route: it ends with 8, the store keeps 12 and no serf is left carrying.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "gold": 20 } },
+    { "id": "hall", "type": "town_hall", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [
+    { "id": "s1", "type": "serf", "owner": 0, "at": [6, 11] },
+    { "id": "s2", "type": "serf", "owner": 0, "at": [7, 11] },
+    { "id": "s3", "type": "serf", "owner": 0, "at": [8, 11] }
+  ],
+  "orders": [],
+  "expect": [
+    { "at": 3000, "house": "hall", "inputMin": { "gold": 8 }, "inputMax": { "gold": 8 } },
+    { "at": 3000, "house": "store", "outputMin": { "gold": 12 }, "outputMax": { "gold": 12 } },
+    { "at": 3000, "unit": "s1", "carrying": "none" },
+    { "at": 3000, "unit": "s2", "carrying": "none" },
+    { "at": 3000, "unit": "s3", "carrying": "none" }
+  ]
+}

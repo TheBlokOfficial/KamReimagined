@@ -1,0 +1,47 @@
+﻿{
+  "format": 1,
+  "description": "G5 D6 (economy-g5-market-panel.md section 5). A store holds one trunk and a serf carries it toward the near sawmill; the sawmill is closed mid-walk (real mode from order tick + 10), so the serf is redirected to the other, still accepting sawmill and delivers there. Pinned by end-state counts.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 1 } },
+    { "id": "near", "type": "sawmill", "owner": 0, "at": [10, 10] },
+    { "id": "far", "type": "sawmill", "owner": 0, "at": [16, 10] }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 70, "hand": 0, "setDeliveryMode": { "house": "near", "mode": "closed" } }
+  ],
+  "expect": [
+    { "at": 71, "house": "near", "deliveryMode": "delivery", "pendingMode": "closed" },
+    { "at": 81, "house": "near", "deliveryMode": "closed" },
+    { "by": 400, "house": "far", "inputMin": { "trunk": 1 } },
+    { "at": 400, "house": "near", "inputMax": { "trunk": 0 } },
+    { "at": 400, "house": "store", "outputMax": { "trunk": 0 } },
+    { "at": 400, "unit": "serf", "carrying": "none" }
+  ]
+}
+
