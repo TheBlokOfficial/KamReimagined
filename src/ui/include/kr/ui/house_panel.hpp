@@ -147,6 +147,9 @@ namespace kr::ui {
         std::optional<BarracksPage> barracks; // set: the page is the barracks', lines unused
         std::optional<MarketPage> market;     // set: the page is the market's, lines unused
         std::optional<bool> repair;           // the repair button's state; none: no button (a site)
+        // The delivery button's pending mode (sim::DeliveryMode: 0 Delivery, 1 Closed, 2 TakeOut); none: no
+        // button.
+        std::optional<std::uint8_t> delivery;
         bool confirmDemolish =
             false; // the demolish confirmation replaces the body (economy-g2-build-ui.md H4)
     };
@@ -154,6 +157,7 @@ namespace kr::ui {
     // What a click on the page asked for.
     enum class HouseAction : std::uint8_t {
         ToggleRepair,
+        CycleDelivery, // the mouse button says the direction
         ConfirmDemolish,
         CancelDemolish,
         OrderMinus,
@@ -212,6 +216,7 @@ namespace kr::ui {
         ControlId m_woodCount = kNoControl;
         ControlId m_stoneCount = kNoControl;
         ControlId m_repair = kNoControl;
+        ControlId m_delivery = kNoControl;
         ControlId m_confirmLabel = kNoControl;
         ControlId m_destroy = kNoControl;
         ControlId m_cancel = kNoControl;

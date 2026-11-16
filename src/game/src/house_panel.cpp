@@ -225,6 +225,9 @@ namespace kr::game {
         }
         if (placed->owner == localHand) {
             model.repair = placed->repair;
+            if (types[placed->type].acceptsWares()) {
+                model.delivery = static_cast<std::uint8_t>(placed->pendingMode);
+            }
         }
         if (const std::uint32_t reason = exhaustedTextId(placed->exhausted); reason != 0) {
             model.exhaustedText = texts.text(reason);

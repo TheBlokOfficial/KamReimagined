@@ -260,6 +260,15 @@ namespace kr::game {
                 session.enqueue(m_options.localHand, sim::SetRepair{m_house, !house->repair});
                 continue;
             }
+            if (click.action == ui::HouseAction::CycleDelivery) {
+                // TakeOut is pending the owner (D1): the cycle is Delivery and Closed, so both buttons
+                // toggle.
+                const sim::DeliveryMode next = house->pendingMode == sim::DeliveryMode::Delivery
+                                                   ? sim::DeliveryMode::Closed
+                                                   : sim::DeliveryMode::Delivery;
+                session.enqueue(m_options.localHand, sim::SetDeliveryMode{m_house, next});
+                continue;
+            }
             if (click.action == ui::HouseAction::OrderMinus || click.action == ui::HouseAction::OrderPlus) {
                 session.enqueue(m_options.localHand,
                                 sim::SetWareOrder{m_house, click.slot, orderDelta(click)});
