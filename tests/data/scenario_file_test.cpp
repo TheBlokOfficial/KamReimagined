@@ -5,6 +5,7 @@
 #include <string>
 
 using kr::data::parseScenario;
+using kr::data::ScenarioDeliveryMode;
 using kr::data::ScenarioField;
 using kr::data::ScenarioHouseState;
 using kr::data::ScenarioLock;
@@ -871,6 +872,38 @@ TEST_CASE("scenario file: market vocabulary parses", "[data][scenario]") {
     expectError(order,
                 R"({ "tick": 10, "hand": 0, "setMarketAmount": { "house": "barracks", "delta": 1000 } })",
                 "delta");
+}
+
+TEST_CASE("scenario file: delivery mode order and conditions parse", "[data][scenario]") {
+    const std::string tail = R"(
+  "orders": [
+    { "tick": 1, "hand": 0, "setDeliveryMode": { "house": "barracks", "mode": "delivery" } },
+    { "tick": 2, "hand": 0, "setDeliveryMode": { "house": "barracks", "mode": "closed" } },
+    { "tick": 3, "hand": 0, "setDeliveryMode": { "house": "barracks", "mode": "takeOut" } }
+  ]
+})";
+    const auto orders = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + tail);
+    INFO(orders.error.toString());
+    REQUIRE(orders.ok());
+    CHECK(orders.scenario.orders[0].kind == ScenarioOrderKind::SetDeliveryMode);
+    CHECK(orders.scenario.orders[0].target == "barracks");
+    CHECK(orders.scenario.orders[0].mode == ScenarioDeliveryMode::Delivery);
+    CHECK(orders.scenario.orders[1].mode == ScenarioDeliveryMode::Closed);
+    CHECK(orders.scenario.orders[2].mode == ScenarioDeliveryMode::TakeOut);
+    const std::string order = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
+    expectError(order,
+                R"({ "tick": 10, "hand": 0, "setDeliveryMode": { "house": "barracks", "mode": "open" } })",
+                "mode");
+    expectError(order, R"({ "tick": 10, "hand": 0, "setDeliveryMode": { "house": "barracks" } })", "mode");
+
+    const auto conditions =
+        parseScenario(replaced(withExpect(), R"("house": "barracks", "exhausted": "fishTooFar" })",
+                               R"("house": "barracks", "deliveryMode": "closed", )"
+                               R"("pendingMode": "takeOut" })"));
+    INFO(conditions.error.toString());
+    REQUIRE(conditions.ok());
+    CHECK(conditions.scenario.expect[10].house.deliveryMode == ScenarioDeliveryMode::Closed);
+    CHECK(conditions.scenario.expect[10].house.pendingMode == ScenarioDeliveryMode::TakeOut);
 }
 
 TEST_CASE("scenario file: school house conditions parse", "[data][scenario]") {

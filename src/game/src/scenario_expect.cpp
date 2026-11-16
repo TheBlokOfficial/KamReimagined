@@ -362,6 +362,11 @@ namespace kr::game {
                       static_cast<int>(data::ScenarioExhaustion::CannotCatch));
         constexpr std::array<const char*, 8> kExhaustionNames{"none", "noTrees", "stone",      "coal",
                                                               "iron", "gold",    "fishTooFar", "cannotCatch"};
+        static_assert(static_cast<int>(sim::DeliveryMode::Closed) ==
+                          static_cast<int>(data::ScenarioDeliveryMode::Closed) &&
+                      static_cast<int>(sim::DeliveryMode::TakeOut) ==
+                          static_cast<int>(data::ScenarioDeliveryMode::TakeOut));
+        constexpr std::array<const char*, 3> kDeliveryModeNames{"delivery", "closed", "takeOut"};
 
         std::string checkHouse(const sim::World& world, const std::string& name, sim::EntityId<sim::House> id,
                                const data::ScenarioHouseExpect& want) {
@@ -415,6 +420,23 @@ namespace kr::game {
                         add(out, subject + key + " " + ware.ware + " = " + std::to_string(held) +
                                      ", expected " + std::to_string(ware.count));
                     }
+                }
+            }
+            for (const bool pending : {false, true}) {
+                const auto& wanted = pending ? want.pendingMode : want.deliveryMode;
+                if (!wanted) {
+                    continue;
+                }
+                const std::string key = pending ? "pendingMode" : "deliveryMode";
+                if (house == nullptr) {
+                    add(out, subject + "is destroyed, " + key + " unknown");
+                    continue;
+                }
+                const auto held =
+                    static_cast<std::size_t>(pending ? house->pendingMode : house->deliveryMode);
+                if (held != static_cast<std::size_t>(*wanted)) {
+                    add(out, subject + key + " = " + kDeliveryModeNames[held] + ", expected " +
+                                 kDeliveryModeNames[static_cast<std::size_t>(*wanted)]);
                 }
             }
             if (want.beastAges) {

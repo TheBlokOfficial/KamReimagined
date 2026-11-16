@@ -419,7 +419,7 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 20> kKindKeys{"walk",
+            static constexpr std::array<std::string_view, 21> kKindKeys{"walk",
                                                                         "halt",
                                                                         "formation",
                                                                         "attackUnit",
@@ -438,7 +438,8 @@ namespace kr::data {
                                                                         "equip",
                                                                         "rallyPoint",
                                                                         "setMarketWares",
-                                                                        "setMarketAmount"};
+                                                                        "setMarketAmount",
+                                                                        "setDeliveryMode"};
             static constexpr std::size_t kFirstHandKind = 7;
             static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
             if (!isObject(value, path) ||
@@ -447,7 +448,7 @@ namespace kr::data {
                        "halt",   "formation",  "attackUnit",     "attackHouse",     "storm",
                        "feed",   "housePlan",  "fieldPlan",      "removeHousePlan", "removeFieldPlan",
                        "repair", "demolish",   "schoolEnqueue",  "schoolRemove",    "schoolMove",
-                       "equip",  "rallyPoint", "setMarketWares", "setMarketAmount"})) {
+                       "equip",  "rallyPoint", "setMarketWares", "setMarketAmount", "setDeliveryMode"})) {
                 return false;
             }
             ScenarioOrder order;
@@ -488,7 +489,8 @@ namespace kr::data {
                             "needs exactly one of walk, halt, formation, attackUnit, attackHouse, storm, "
                             "feed, housePlan, "
                             "fieldPlan, removeHousePlan, removeFieldPlan, repair, demolish, schoolEnqueue, "
-                            "schoolRemove, schoolMove, equip, rallyPoint, setMarketWares, setMarketAmount "
+                            "schoolRemove, schoolMove, equip, rallyPoint, setMarketWares, setMarketAmount, "
+                            "setDeliveryMode "
                             "(found " +
                                 std::to_string(kindCount) + ")");
             }
@@ -715,6 +717,19 @@ namespace kr::data {
                              {IdKind::House}) ||
                     !integerMember(body, "delta", bodyPath, order.delta, std::int16_t{-999},
                                    std::int16_t{999})) {
+                    return false;
+                }
+                break;
+            }
+            case ScenarioOrderKind::SetDeliveryMode: {
+                static constexpr std::array<std::string_view, 3> kModeNames{"delivery", "closed", "takeOut"};
+                JsonValue modeValue;
+                if (!isObject(body, bodyPath) || !keys(body, bodyPath, {"house", "mode"}) ||
+                    !stringMember(body, "house", bodyPath, order.target) ||
+                    !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
+                             {IdKind::House}) ||
+                    !required(body, "mode", bodyPath, modeValue) ||
+                    !readName(modeValue, memberPath(bodyPath, "mode"), kModeNames, order.mode, m_error)) {
                     return false;
                 }
                 break;
@@ -967,16 +982,16 @@ namespace kr::data {
             // `owner` and `in` narrow the count, `min` and `max` bound it.
             static constexpr std::array<std::string_view, 7> kCountConditions{
                 "owner", "in", "min", "max", "conditionMin", "conditionMax", "thought"};
-            static constexpr std::array<std::string_view, 15> kHouseConditions{
-                "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin",
-                "outputMax", "inputMin",  "inputMax",      "beastAges",    "schoolQueue",
-                "training",  "recruits",  "eaters",        "marketIn",     "marketOut"};
+            static constexpr std::array<std::string_view, 17> kHouseConditions{
+                "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin",  "outputMax",
+                "inputMin",  "inputMax",  "beastAges",     "schoolQueue",  "training",   "recruits",
+                "eaters",    "marketIn",  "marketOut",     "deliveryMode", "pendingMode"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
-            static constexpr std::array<std::string_view, 56> kAllConditions{
+            static constexpr std::array<std::string_view, 58> kAllConditions{
                 "condition",   "conditionMin",  "conditionMax",   "owner",        "in",
                 "min",         "max",           "deposit",        "kind",         "alive",
                 "aliveMin",    "aliveMax",      "orderDone",      "onSlots",      "inside",
@@ -988,7 +1003,7 @@ namespace kr::data {
                 "progressMax", "healthMin",     "healthMax",      "plan",         "fishCount",
                 "beastAges",   "schoolQueue",   "training",       "recruits",     "eaters",
                 "eatingIn",    "foodRequested", "carrying",       "thought",      "marketIn",
-                "marketOut"};
+                "marketOut",   "deliveryMode",  "pendingMode"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -1001,6 +1016,8 @@ namespace kr::data {
                                                                         "wine"};
             static constexpr std::array<std::string_view, 8> kExhaustionNames{
                 "none", "noTrees", "stone", "coal", "iron", "gold", "fishTooFar", "cannotCatch"};
+            static constexpr std::array<std::string_view, 3> kDeliveryModeNames{"delivery", "closed",
+                                                                                "takeOut"};
             static constexpr std::array<std::string_view, 8> kThoughtNames{"none",  "quest", "home", "build",
                                                                            "stone", "wood",  "eat",  "death"};
 
@@ -1036,7 +1053,8 @@ namespace kr::data {
                                                               "recruits",     "eaters",
                                                               "eatingIn",     "foodRequested",
                                                               "carrying",     "thought",
-                                                              "marketIn",     "marketOut"})) {
+                                                              "marketIn",     "marketOut",
+                                                              "deliveryMode", "pendingMode"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -1231,7 +1249,9 @@ namespace kr::data {
                                      std::uint16_t{65535}) &&
                      optionalInteger(value, "eaters", path, h.eaters, std::uint8_t{0}, std::uint8_t{255}) &&
                      optionalWareCounts(value, "marketIn", path, 0, h.marketIn) &&
-                     optionalWareCounts(value, "marketOut", path, 0, h.marketOut);
+                     optionalWareCounts(value, "marketOut", path, 0, h.marketOut) &&
+                     optionalName(value, "deliveryMode", path, kDeliveryModeNames, h.deliveryMode) &&
+                     optionalName(value, "pendingMode", path, kDeliveryModeNames, h.pendingMode);
                 if (ok && h.damageAtLeast && h.damageAtMost && *h.damageAtLeast > *h.damageAtMost) {
                     return fail(value.find("damageAtLeast"), memberPath(path, "damageAtLeast"),
                                 "must not exceed damageAtMost");
