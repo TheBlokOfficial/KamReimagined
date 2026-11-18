@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "A carpenter working in its sawmill (trunk 1, work cycle started by tick 30) when the house is closed for worker at tick 40 (G5 slice 22b, economy-g5-market-panel.md D10, D12): the flag shows at 41, the worker reacts one tick later, so at 42 the house is empty with no worker, the carpenter is out of the house and has no home, and the cut work step gives no timber. Reaction ticks measured in our sim (ADR-0017). Statistics: open 1 before, 0 once closed.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "trunk": 1 } } ],
+  "units": [ { "id": "carpenter", "type": "carpenter", "owner": 0, "at": [10, 12] } ],
+  "orders": [ { "tick": 40, "hand": 0, "setClosedForWorker": { "house": "mill" } } ],
+  "expect": [
+    { "at": 40, "house": "mill", "closedForWorker": false, "hasWorker": true, "workState": "work" },
+    { "at": 40, "unit": "carpenter", "insideHouse": true },
+    { "at": 40, "hand": 0, "statsHouses": { "sawmill": { "quantity": 1, "open": 1 } } },
+    { "at": 41, "house": "mill", "closedForWorker": true, "hasWorker": true, "workState": "work" },
+    { "at": 41, "hand": 0, "statsHouses": { "sawmill": { "quantity": 1, "open": 0 } } },
+    { "at": 42, "house": "mill", "closedForWorker": true, "hasWorker": false, "workState": "empty" },
+    { "at": 42, "unit": "carpenter", "insideHouse": false },
+    { "at": 1500, "unit": "carpenter", "hasHome": false },
+    { "at": 1500, "house": "mill", "hasWorker": false },
+    { "during": [0, 1500], "house": "mill", "outputMax": { "timber": 0 } }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "A farmer cutting a ripe corn field when the farm is closed for worker at tick 150 (economy-g5-market-panel.md D10): the farm cut the field at 183 in an open run, so the order lands while the farmer is out working. It drops its home and task, so at tick 1500 the farm has no worker and the farmer has no home. Settled check, ticks ours (ADR-0017).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "fields": [ { "at": [12, 14], "kind": "corn", "age": 255 } ],
+  "houses": [ { "id": "farm", "type": "farm", "owner": 0, "at": [10, 10] } ],
+  "units": [ { "id": "farmer", "type": "farmer", "owner": 0, "at": [10, 12] } ],
+  "orders": [ { "tick": 150, "hand": 0, "setClosedForWorker": { "house": "farm" } } ],
+  "expect": [
+    { "at": 150, "unit": "farmer", "insideHouse": false, "hasHome": true },
+    { "at": 1500, "unit": "farmer", "hasHome": false },
+    { "at": 1500, "house": "farm", "closedForWorker": true, "hasWorker": false, "workState": "empty" }
+  ]
+}

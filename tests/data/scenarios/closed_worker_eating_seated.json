@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "A carpenter (condition 380, home reached first) gets hungry at about tick 210, walks to the inn and is seated about 360 to 470 (measured in our sim in an open run, ADR-0017). Its sawmill is closed for worker at tick 400 while it sits at the table (economy-g5-market-panel.md D10): the meal is not interrupted, it eats the bread (condition above 1000 at 700) and only then has no home.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 6] },
+    { "id": "inn", "type": "inn", "owner": 0, "at": [10, 14], "wares": { "bread": 1 } }
+  ],
+  "units": [ { "id": "carpenter", "type": "carpenter", "owner": 0, "at": [10, 8], "condition": 380 } ],
+  "orders": [ { "tick": 400, "hand": 0, "setClosedForWorker": { "house": "mill" } } ],
+  "expect": [
+    { "at": 400, "unit": "carpenter", "hasHome": true, "eatingIn": "inn" },
+    { "during": [401, 460], "unit": "carpenter", "eatingIn": "inn" },
+    { "at": 700, "unit": "carpenter", "hasHome": false, "conditionMin": 1000 },
+    { "at": 700, "house": "mill", "hasWorker": false },
+    { "at": 700, "house": "inn", "inputMax": { "bread": 0 } }
+  ]
+}
