@@ -1,0 +1,41 @@
+﻿{
+  "format": 1,
+  "description": "A store with 20 coal, a weapon smithy (no workers) and two serfs. The default coal distribution for the weapon smithy is 3; setWareDistribution raises it to 5 at tick 1, and later a value of 6 (above the cap) is dropped. In the end the smithy holds exactly 5 coal in its input. Pins the order vocabulary and the command's drop of out-of-range values.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "coal": 20 } },
+    { "id": "smithy", "type": "weapon_smithy", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [ { "id": "s1", "type": "serf", "owner": 0, "at": [5, 11] }, { "id": "s2", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 1, "hand": 0, "setWareDistribution": { "ware": "coal", "house": "weapon_smithy", "value": 5 } },
+    { "tick": 1500, "hand": 0, "setWareDistribution": { "ware": "coal", "house": "weapon_smithy", "value": 6 } }
+  ],
+  "expect": [
+    { "at": 2500, "house": "smithy", "inputMin": { "coal": 5 }, "inputMax": { "coal": 5 } }
+  ]
+}

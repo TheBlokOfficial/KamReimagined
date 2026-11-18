@@ -143,6 +143,26 @@ TEST_CASE("house wares with an unknown ware or one the house does not accept are
                 "house does not accept trunk");
 }
 
+TEST_CASE("a distribution order gets its table row and slot, and a pair outside the table is an error",
+          "[game][scenario]") {
+    const std::string halt = R"({ "tick": 4, "group": "west", "halt": true })";
+    const auto order = [](const std::string& ware, const std::string& house) {
+        return R"({ "tick": 4, "hand": 0, "setWareDistribution": { "ware": ")" + ware + R"(", "house": ")" +
+               house + R"(", "value": 4 } })";
+    };
+    // Row 1 (coal), slot 2 (weapon_smithy) of ware_distribution.json.
+    const auto result = build(replaced(kScenario, halt, order("coal", "weapon_smithy")));
+    INFO(result.error);
+    REQUIRE(result.ok());
+    REQUIRE(result.scenario->orders.size() == 1);
+    CHECK(result.scenario->orders[0].row == 1);
+    CHECK(result.scenario->orders[0].slot == 2);
+
+    // Timber has no slot for the weapon smithy.
+    expectError(halt, order("timber", "weapon_smithy"), "orders[0].setWareDistribution");
+    expectError(halt, order("stone", "weapon_smithy"), "no distribution for");
+}
+
 TEST_CASE("a market's trade and stock are set as plain state and its orders get ware ids",
           "[game][scenario]") {
     std::string text = replaced(kScenario, R"("type": "barracks", "owner": 0, "at": [3, 11] })",
