@@ -334,6 +334,12 @@ namespace kr::game {
                                                         .ware = click.slot,
                                                         .accept = house->notAccept[click.slot],
                                                         .all = click.shift});
+                } else if (click.button == platform::MouseButton::Right && click.slot < sim::kWareCount) {
+                    session.enqueue(m_options.localHand,
+                                    sim::SetHouseTakeOut{.house = m_house,
+                                                         .ware = click.slot,
+                                                         .allow = house->notTakeOut[click.slot],
+                                                         .all = click.shift});
                 }
                 continue;
             }

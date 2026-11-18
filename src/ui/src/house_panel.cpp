@@ -218,6 +218,8 @@ namespace kr::ui {
             cell.label = tree.addLabel({0, kBarracksCounterTop, box.width, 14}, {}, FontId::Game, cell.panel,
                                        TextAlign::Center);
             cell.refused = tree.addImage(kBarracksRefusedBox, iconOf(tree, kRefusedIcon), cell.panel);
+            cell.noTakeOut = tree.addImage(kNoTakeOutBox, iconOf(tree, kNoTakeOutIcon), cell.panel);
+            tree.control(cell.noTakeOut).visible = false; // the recruit cell never shows it
             return cell;
         };
         for (std::size_t i = 0; i < m_barracksWares.size(); ++i) {
@@ -456,6 +458,7 @@ namespace kr::ui {
                 tree.control(cell.image).sprite = iconOf(tree, data.icon);
                 tree.control(cell.label).text = data.counter;
                 tree.control(cell.refused).visible = data.notAccept;
+                tree.control(cell.noTakeOut).visible = data.notTakeOut;
                 m_barracksWareIds[i] = data.ware;
             }
         }
