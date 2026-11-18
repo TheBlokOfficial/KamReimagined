@@ -153,6 +153,10 @@ namespace kr::sim {
                 ar.value(command.allow);
                 ar.value(command.all);
                 ar.check(command.ware < kWareCount);
+            } else if constexpr (std::is_same_v<T, SetWoodcutterMode>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.mode);
+                ar.check(command.mode <= WoodcutterMode::PlantOnly);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

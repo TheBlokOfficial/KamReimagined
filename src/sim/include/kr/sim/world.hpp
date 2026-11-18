@@ -665,6 +665,8 @@ namespace kr::sim {
         // R2: sets the hand's value, then recomputes the demand of every house of the hand.
         void apply(std::uint8_t hand, const SetWareDistribution& command);
         void apply(std::uint8_t hand, const SetClosedForWorker& command);
+        // P10: immediate, no RNG draw; the woodcutter's next plan reads the mode.
+        void apply(std::uint8_t hand, const SetWoodcutterMode& command);
         // D3: a pending mode becomes real in the houses update of its tick; the pass pairs it at once (D4).
         void updateDeliveryMode(House& house) noexcept;
         // X1: the hand's complete market `id` while the world has market ratios; null otherwise.

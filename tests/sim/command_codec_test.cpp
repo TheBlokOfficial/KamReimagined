@@ -115,6 +115,10 @@ namespace {
                                           .ware = 26,
                                           .allow = false,
                                           .all = true}},
+            {.hand = 28,
+             .command =
+                 kr::sim::SetWoodcutterMode{.house = EntityId<kr::sim::House>{.slot = 316, .generation = 20},
+                                            .mode = kr::sim::WoodcutterMode::PlantOnly}},
         };
     }
 
@@ -194,6 +198,9 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     const auto& takeOut = std::get<kr::sim::SetHouseTakeOut>(decoded->at(31).command);
     CHECK((takeOut.house == EntityId<kr::sim::House>{.slot = 315, .generation = 19} && takeOut.ware == 26 &&
            !takeOut.allow && takeOut.all));
+    const auto& woodcutter = std::get<kr::sim::SetWoodcutterMode>(decoded->at(32).command);
+    CHECK((woodcutter.house == EntityId<kr::sim::House>{.slot = 316, .generation = 20} &&
+           woodcutter.mode == kr::sim::WoodcutterMode::PlantOnly));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 
@@ -249,4 +256,10 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
     auto ware = kr::sim::encodeCommands(accept);
     ware[ware.size() - 3] = std::byte{28};
     CHECK_FALSE(kr::sim::decodeCommands(ware).has_value());
+
+    // SetWoodcutterMode alone: u8 mode last, PlantAndFell..PlantOnly.
+    const std::vector<IssuedCommand> woodcutter{{.hand = 0, .command = kr::sim::SetWoodcutterMode{}}};
+    auto woodcutterMode = kr::sim::encodeCommands(woodcutter);
+    woodcutterMode[woodcutterMode.size() - 1] = std::byte{3};
+    CHECK_FALSE(kr::sim::decodeCommands(woodcutterMode).has_value());
 }
