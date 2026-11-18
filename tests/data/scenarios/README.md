@@ -195,6 +195,7 @@ liczą się do długości biegu i punktu zapisu jak inne rozkazy.
 | `setDeliveryMode` | `{ "house": "<id domu>", "mode": "delivery" \| "closed" \| "takeOut" }` | `SetDeliveryMode` | tryb przełącza się po 10 tickach, drugi rozkaz restartuje czas; dom nieistniejący: rozkaz pominięty; w `takeOut` zwykły dom, rynek i szkoła oddają towary wejściowe, magazyn i koszary ewakuują zapas do magazynu lub koszar w trybie dostaw (koszary do rynku w każdym trybie) |
 | `setHouseAccept` | `{ "house": "<id domu>", "ware": "<towar>", "accept": true \| false, "all": true \| false }`, `all` opcjonalne, `false` | `SetHouseAccept` | flaga działa od ticku rozkazu; `all` obejmuje każdy towar domu, ale `ware` jest zawsze wymagany (koszary tylko towar uzbrojenia); nieznany towar jest błędem przekładu; dom nieistniejący: rozkaz pominięty; świat pomija rozkaz dla domu innego niż skład lub koszary |
 | `setRecruitAccept` | `{ "house": "<id domu>", "accept": true \| false }` | `SetBarracksRecruitAccept` | działa od ticku rozkazu, rekruci już w środku zostają; dom nieistniejący: rozkaz pominięty; świat pomija rozkaz dla domu innego niż koszary |
+| `setClosedForWorker` | `{ "house": "<id domu>" }` | `SetClosedForWorker` | przełącza `closedForWorker` domu (bez wartości, jak przycisk panelu); dom nieistniejący: rozkaz pominięty; świat pomija rozkaz dla domu bez przycisku zamknięcia |
 | `setWareDistribution` | `{ "ware": "<towar>", "house": "<typ domu>", "value": 0–255 }` | `SetWareDistribution` | ustawia wartość tabeli rozdziału ręki rozkazu dla pary towar/typ domu (bez id domu: tabela jest na rękę i typ domu); para spoza `ware_distribution.json` jest błędem przekładu („no distribution for ...”); wartość powyżej 5 przechodzi do świata, który ją odrzuca |
 
 Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
@@ -284,6 +285,7 @@ Porównanie jest dokładne, na kwadratach (jak `houseGoalReached` w `sim`): `100
 | `onTile` | `[x, y]` | stoi na kaflu `tile` (ostatni przetworzony węzeł, nie kafel docelowy kroku) |
 | `inside` | `[x0, y0, x1, y1]` | kafel w prostokącie, brzegi włącznie |
 | `insideHouse` | `true` / `false` | jednostka jest w domu (weszła i nie wyszła) |
+| `hasHome` | `true` / `false` | jednostka ma przypisany dom (`Unit::home`) |
 | `fishCount` | liczba 1–255 | dokładna liczba ryb w ławicy (ławica z 0 rybami jest usuwana: to `alive: false`) |
 | `condition` | liczba ≥ 0 | dokładna kondycja; nie razem z `conditionMin` / `conditionMax` |
 | `conditionMin`, `conditionMax` | liczba ≥ 0 | kondycja `>=` / `<=` n; `conditionMin <= conditionMax` |
@@ -309,6 +311,8 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma r
 | `eaters` | liczba 0–255 | liczba zajętych miejsc przy stole karczmy (`House::eaters`), dokładne dopasowanie; 0 dla domu bez stołu; zniszczony dom jest błędem |
 | `marketIn`, `marketOut` | obiekt towar → liczba 0–65535, niepusty | zapas wejścia (`House::stock`) i wyjścia (`House::marketOut`) targowiska, dokładne dopasowanie; dom innego typu jest błędem przekładu, zniszczony błędem warunku |
 | `deliveryMode`, `pendingMode` | `"delivery"`, `"closed"` lub `"takeOut"` | rzeczywisty tryb dostaw (`House::deliveryMode`) i oczekujący na przełączenie (`House::pendingMode`), dokładne dopasowanie; zniszczony dom jest błędem warunku |
+| `closedForWorker`, `hasWorker` | `true` / `false` | dom zamknięty dla pracownika (`House::closedForWorker`); dom ma przypisanego pracownika (`House::worker`); zniszczony dom jest błędem warunku |
+| `workState` | `"empty"`, `"idle"` lub `"work"` | stan animacji domu (`House::workState`), dokładne dopasowanie; zniszczony dom jest błędem warunku |
 
 **`"area": [x0, y0, x1, y1]`.** Podmiot bez `id`: prostokąt kafli, brzegi włącznie (`x0 <= x1`, `y0 <= y1`).
 
