@@ -242,6 +242,9 @@ namespace kr::game {
                 if (want.insideHouse) {
                     add(out, subject + "is not alive, so it is in no house");
                 }
+                if (want.hasHome) {
+                    add(out, subject + "is not alive, so it has no home");
+                }
                 if (want.fishCount) {
                     add(out, subject + "is not alive, so it has no fish");
                 }
@@ -292,6 +295,10 @@ namespace kr::game {
             if (want.insideHouse && unit->insideHouse != *want.insideHouse) {
                 add(out, subject + "insideHouse = " + (unit->insideHouse ? "true" : "false") + ", expected " +
                              (*want.insideHouse ? "true" : "false"));
+            }
+            if (want.hasHome && !unit->home.empty() != *want.hasHome) {
+                add(out, subject + "hasHome = " + (unit->home.empty() ? "false" : "true") + ", expected " +
+                             (*want.hasHome ? "true" : "false"));
             }
             if (want.eatingIn) {
                 const auto found = ids.find(*want.eatingIn);
@@ -367,6 +374,9 @@ namespace kr::game {
                       static_cast<int>(sim::DeliveryMode::TakeOut) ==
                           static_cast<int>(data::ScenarioDeliveryMode::TakeOut));
         constexpr std::array<const char*, 3> kDeliveryModeNames{"delivery", "closed", "takeOut"};
+        static_assert(static_cast<int>(sim::HouseWorkState::Work) ==
+                      static_cast<int>(data::ScenarioWorkState::Work));
+        constexpr std::array<const char*, 3> kWorkStateNames{"empty", "idle", "work"};
 
         std::string checkHouse(const sim::World& world, const std::string& name, sim::EntityId<sim::House> id,
                                const data::ScenarioHouseExpect& want) {
@@ -376,6 +386,24 @@ namespace kr::game {
             if (want.destroyed && (house == nullptr) != *want.destroyed) {
                 add(out, subject + "destroyed = " + (house == nullptr ? "true" : "false") + ", expected " +
                              (*want.destroyed ? "true" : "false"));
+            }
+            if (house == nullptr && (want.closedForWorker || want.hasWorker || want.workState)) {
+                add(out, subject + "is destroyed, closedForWorker, hasWorker and workState unknown");
+            } else if (house != nullptr) {
+                const auto flag = [&](const char* key, const std::optional<bool>& wanted, bool held) {
+                    if (wanted && held != *wanted) {
+                        add(out, subject + key + " = " + (held ? "true" : "false") + ", expected " +
+                                     (*wanted ? "true" : "false"));
+                    }
+                };
+                flag("closedForWorker", want.closedForWorker, house->closedForWorker);
+                flag("hasWorker", want.hasWorker, !house->worker.empty());
+                if (want.workState &&
+                    static_cast<std::size_t>(house->workState) != static_cast<std::size_t>(*want.workState)) {
+                    add(out, subject + "workState = " +
+                                 kWorkStateNames[static_cast<std::size_t>(house->workState)] + ", expected " +
+                                 kWorkStateNames[static_cast<std::size_t>(*want.workState)]);
+                }
             }
             if (want.exhausted) {
                 const auto held = house != nullptr ? static_cast<std::size_t>(house->exhausted) : 0;

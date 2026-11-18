@@ -154,7 +154,8 @@ namespace kr::data {
         SetDeliveryMode,
         SetHouseAccept,
         SetRecruitAccept,
-        SetWareDistribution
+        SetWareDistribution,
+        SetClosedForWorker
     };
 
     // Names in sim::PlanKind order after House.
@@ -267,6 +268,7 @@ namespace kr::data {
         std::optional<ScenarioPoint> onTile;
         std::optional<ScenarioRect> inside;
         std::optional<bool> insideHouse;       // the unit is inside a house (it has gone in and not come out)
+        std::optional<bool> hasHome;           // the unit has a home house assigned
         std::optional<std::uint8_t> fishCount; // a shoal's exact fish count, 1..255 (a shoal at 0 is removed)
         std::optional<std::string> eatingIn;   // id of an inn; the unit occupies a seat of it
         std::optional<std::string> carrying;   // ware key the unit carries, or "none"
@@ -288,8 +290,14 @@ namespace kr::data {
         CannotCatch
     };
 
+    // The animation state a house shows, in sim::HouseWorkState order; `game` maps it by cast.
+    enum class ScenarioWorkState : std::uint8_t { Empty, Idle, Work };
+
     struct ScenarioHouseExpect {
         std::optional<bool> destroyed;
+        std::optional<bool> closedForWorker; // the house is closed for its worker
+        std::optional<bool> hasWorker;       // a worker is assigned to the house
+        std::optional<ScenarioWorkState> workState;
         std::optional<ScenarioExhaustion> exhausted; // the reason the house has reported, none: none
         std::optional<std::int32_t> damageAtLeast;   // damage >= n
         std::optional<std::int32_t> damageAtMost;    // damage <= n; with damageAtLeast: min <= max

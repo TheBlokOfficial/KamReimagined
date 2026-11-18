@@ -423,7 +423,7 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 24> kKindKeys{"walk",
+            static constexpr std::array<std::string_view, 25> kKindKeys{"walk",
                                                                         "halt",
                                                                         "formation",
                                                                         "attackUnit",
@@ -446,7 +446,8 @@ namespace kr::data {
                                                                         "setDeliveryMode",
                                                                         "setHouseAccept",
                                                                         "setRecruitAccept",
-                                                                        "setWareDistribution"};
+                                                                        "setWareDistribution",
+                                                                        "setClosedForWorker"};
             static constexpr std::size_t kFirstHandKind = 7;
             static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
             if (!isObject(value, path) || !keys(value, path,
@@ -477,7 +478,8 @@ namespace kr::data {
                                                  "setDeliveryMode",
                                                  "setHouseAccept",
                                                  "setRecruitAccept",
-                                                 "setWareDistribution"})) {
+                                                 "setWareDistribution",
+                                                 "setClosedForWorker"})) {
                 return false;
             }
             ScenarioOrder order;
@@ -519,8 +521,8 @@ namespace kr::data {
                             "feed, housePlan, "
                             "fieldPlan, removeHousePlan, removeFieldPlan, repair, demolish, schoolEnqueue, "
                             "schoolRemove, schoolMove, equip, rallyPoint, setMarketWares, setMarketAmount, "
-                            "setDeliveryMode, setHouseAccept, setRecruitAccept, setWareDistribution "
-                            "(found " +
+                            "setDeliveryMode, setHouseAccept, setRecruitAccept, setWareDistribution, "
+                            "setClosedForWorker (found " +
                                 std::to_string(kindCount) + ")");
             }
             const JsonValue body = value.find(kKindKeys[kindIndex]);
@@ -787,6 +789,15 @@ namespace kr::data {
                              {IdKind::House}) ||
                     !required(body, "accept", bodyPath, acceptValue) ||
                     !readBool(acceptValue, memberPath(bodyPath, "accept"), order.accept, m_error)) {
+                    return false;
+                }
+                break;
+            }
+            case ScenarioOrderKind::SetClosedForWorker: {
+                if (!isObject(body, bodyPath) || !keys(body, bodyPath, {"house"}) ||
+                    !stringMember(body, "house", bodyPath, order.target) ||
+                    !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
+                             {IdKind::House})) {
                     return false;
                 }
                 break;
@@ -1077,35 +1088,87 @@ namespace kr::data {
             static constexpr std::array<std::string_view, 12> kGroupConditions{
                 "alive",    "aliveMin",   "aliveMax",       "orderDone",    "onSlots",      "inside",
                 "distance", "movedSince", "projectilesMin", "conditionMin", "conditionMax", "foodRequested"};
-            static constexpr std::array<std::string_view, 11> kUnitConditions{
+            static constexpr std::array<std::string_view, 12> kUnitConditions{
                 "alive",        "onTile",       "inside",   "insideHouse", "fishCount", "condition",
-                "conditionMin", "conditionMax", "eatingIn", "carrying",    "thought"};
+                "conditionMin", "conditionMax", "eatingIn", "carrying",    "thought",   "hasHome"};
             // `owner` and `in` narrow the count, `min` and `max` bound it.
             static constexpr std::array<std::string_view, 7> kCountConditions{
                 "owner", "in", "min", "max", "conditionMin", "conditionMax", "thought"};
-            static constexpr std::array<std::string_view, 17> kHouseConditions{
-                "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin",  "outputMax",
-                "inputMin",  "inputMax",  "beastAges",     "schoolQueue",  "training",   "recruits",
-                "eaters",    "marketIn",  "marketOut",     "deliveryMode", "pendingMode"};
+            static constexpr std::array<std::string_view, 20> kHouseConditions{
+                "destroyed",    "exhausted",   "damageAtLeast",   "damageAtMost", "outputMin",
+                "outputMax",    "inputMin",    "inputMax",        "beastAges",    "schoolQueue",
+                "training",     "recruits",    "eaters",          "marketIn",     "marketOut",
+                "deliveryMode", "pendingMode", "closedForWorker", "hasWorker",    "workState"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
             static constexpr std::array<std::string_view, 2> kHandConditions{"statsHouses", "statsUnits"};
-            static constexpr std::array<std::string_view, 60> kAllConditions{
-                "condition",   "conditionMin",  "conditionMax",   "owner",        "in",
-                "min",         "max",           "deposit",        "kind",         "alive",
-                "aliveMin",    "aliveMax",      "orderDone",      "onSlots",      "inside",
-                "distance",    "movedSince",    "projectilesMin", "onTile",       "insideHouse",
-                "destroyed",   "exhausted",     "damageAtLeast",  "damageAtMost", "outputMin",
-                "outputMax",   "inputMin",      "inputMax",       "treesMin",     "treesMax",
-                "saplingsMin", "saplingsMax",   "overlay",        "lock",         "field",
-                "fieldStage",  "fieldAge",      "object",         "houseState",   "progressMin",
-                "progressMax", "healthMin",     "healthMax",      "plan",         "fishCount",
-                "beastAges",   "schoolQueue",   "training",       "recruits",     "eaters",
-                "eatingIn",    "foodRequested", "carrying",       "thought",      "marketIn",
-                "marketOut",   "deliveryMode",  "pendingMode",    "statsHouses",  "statsUnits"};
+            static constexpr std::array<std::string_view, 64> kAllConditions{"condition",
+                                                                             "conditionMin",
+                                                                             "conditionMax",
+                                                                             "owner",
+                                                                             "in",
+                                                                             "min",
+                                                                             "max",
+                                                                             "deposit",
+                                                                             "kind",
+                                                                             "alive",
+                                                                             "aliveMin",
+                                                                             "aliveMax",
+                                                                             "orderDone",
+                                                                             "onSlots",
+                                                                             "inside",
+                                                                             "distance",
+                                                                             "movedSince",
+                                                                             "projectilesMin",
+                                                                             "onTile",
+                                                                             "insideHouse",
+                                                                             "destroyed",
+                                                                             "exhausted",
+                                                                             "damageAtLeast",
+                                                                             "damageAtMost",
+                                                                             "outputMin",
+                                                                             "outputMax",
+                                                                             "inputMin",
+                                                                             "inputMax",
+                                                                             "treesMin",
+                                                                             "treesMax",
+                                                                             "saplingsMin",
+                                                                             "saplingsMax",
+                                                                             "overlay",
+                                                                             "lock",
+                                                                             "field",
+                                                                             "fieldStage",
+                                                                             "fieldAge",
+                                                                             "object",
+                                                                             "houseState",
+                                                                             "progressMin",
+                                                                             "progressMax",
+                                                                             "healthMin",
+                                                                             "healthMax",
+                                                                             "plan",
+                                                                             "fishCount",
+                                                                             "beastAges",
+                                                                             "schoolQueue",
+                                                                             "training",
+                                                                             "recruits",
+                                                                             "eaters",
+                                                                             "eatingIn",
+                                                                             "foodRequested",
+                                                                             "carrying",
+                                                                             "thought",
+                                                                             "marketIn",
+                                                                             "marketOut",
+                                                                             "deliveryMode",
+                                                                             "pendingMode",
+                                                                             "statsHouses",
+                                                                             "statsUnits",
+                                                                             "hasHome",
+                                                                             "closedForWorker",
+                                                                             "hasWorker",
+                                                                             "workState"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -1120,45 +1183,86 @@ namespace kr::data {
                 "none", "noTrees", "stone", "coal", "iron", "gold", "fishTooFar", "cannotCatch"};
             static constexpr std::array<std::string_view, 3> kDeliveryModeNames{"delivery", "closed",
                                                                                 "takeOut"};
+            static constexpr std::array<std::string_view, 3> kWorkStateNames{"empty", "idle", "work"};
             static constexpr std::array<std::string_view, 8> kThoughtNames{"none",  "quest", "home", "build",
                                                                            "stone", "wood",  "eat",  "death"};
 
-            if (!isObject(value, path) || !keys(value, path, {"at",           "by",
-                                                              "during",       "group",
-                                                              "unit",         "house",
-                                                              "area",         "alive",
-                                                              "aliveMin",     "aliveMax",
-                                                              "orderDone",    "onSlots",
-                                                              "inside",       "distance",
-                                                              "movedSince",   "projectilesMin",
-                                                              "onTile",       "insideHouse",
-                                                              "fishCount",    "destroyed",
-                                                              "exhausted",    "damageAtLeast",
-                                                              "damageAtMost", "outputMin",
-                                                              "outputMax",    "inputMin",
-                                                              "inputMax",     "treesMin",
-                                                              "treesMax",     "saplingsMin",
-                                                              "saplingsMax",  "tile",
-                                                              "deposit",      "kind",
-                                                              "overlay",      "lock",
-                                                              "field",        "fieldStage",
-                                                              "fieldAge",     "object",
-                                                              "houseState",   "progressMin",
-                                                              "progressMax",  "healthMin",
-                                                              "healthMax",    "plan",
-                                                              "beastAges",    "units",
-                                                              "groups",       "condition",
-                                                              "conditionMin", "conditionMax",
-                                                              "owner",        "in",
-                                                              "min",          "max",
-                                                              "schoolQueue",  "training",
-                                                              "recruits",     "eaters",
-                                                              "eatingIn",     "foodRequested",
-                                                              "carrying",     "thought",
-                                                              "marketIn",     "marketOut",
-                                                              "deliveryMode", "pendingMode",
-                                                              "hand",         "statsHouses",
-                                                              "statsUnits"})) {
+            if (!isObject(value, path) || !keys(value, path,
+                                                {"at",
+                                                 "by",
+                                                 "during",
+                                                 "group",
+                                                 "unit",
+                                                 "house",
+                                                 "area",
+                                                 "alive",
+                                                 "aliveMin",
+                                                 "aliveMax",
+                                                 "orderDone",
+                                                 "onSlots",
+                                                 "inside",
+                                                 "distance",
+                                                 "movedSince",
+                                                 "projectilesMin",
+                                                 "onTile",
+                                                 "insideHouse",
+                                                 "fishCount",
+                                                 "destroyed",
+                                                 "exhausted",
+                                                 "damageAtLeast",
+                                                 "damageAtMost",
+                                                 "outputMin",
+                                                 "outputMax",
+                                                 "inputMin",
+                                                 "inputMax",
+                                                 "treesMin",
+                                                 "treesMax",
+                                                 "saplingsMin",
+                                                 "saplingsMax",
+                                                 "tile",
+                                                 "deposit",
+                                                 "kind",
+                                                 "overlay",
+                                                 "lock",
+                                                 "field",
+                                                 "fieldStage",
+                                                 "fieldAge",
+                                                 "object",
+                                                 "houseState",
+                                                 "progressMin",
+                                                 "progressMax",
+                                                 "healthMin",
+                                                 "healthMax",
+                                                 "plan",
+                                                 "beastAges",
+                                                 "units",
+                                                 "groups",
+                                                 "condition",
+                                                 "conditionMin",
+                                                 "conditionMax",
+                                                 "owner",
+                                                 "in",
+                                                 "min",
+                                                 "max",
+                                                 "schoolQueue",
+                                                 "training",
+                                                 "recruits",
+                                                 "eaters",
+                                                 "eatingIn",
+                                                 "foodRequested",
+                                                 "carrying",
+                                                 "thought",
+                                                 "marketIn",
+                                                 "marketOut",
+                                                 "deliveryMode",
+                                                 "pendingMode",
+                                                 "hand",
+                                                 "statsHouses",
+                                                 "statsUnits",
+                                                 "hasHome",
+                                                 "closedForWorker",
+                                                 "hasWorker",
+                                                 "workState"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -1281,6 +1385,7 @@ namespace kr::data {
                 ScenarioUnitExpect& u = entry.unit;
                 ok = optionalBool(value, "alive", path, u.alive) &&
                      optionalBool(value, "insideHouse", path, u.insideHouse) &&
+                     optionalBool(value, "hasHome", path, u.hasHome) &&
                      optionalName(value, "thought", path, kThoughtNames, u.thought) &&
                      optionalString(value, "eatingIn", path, u.eatingIn) &&
                      optionalString(value, "carrying", path, u.carrying) &&
@@ -1320,6 +1425,9 @@ namespace kr::data {
             case ScenarioSubjectKind::House: {
                 ScenarioHouseExpect& h = entry.house;
                 ok = optionalBool(value, "destroyed", path, h.destroyed) &&
+                     optionalBool(value, "closedForWorker", path, h.closedForWorker) &&
+                     optionalBool(value, "hasWorker", path, h.hasWorker) &&
+                     optionalName(value, "workState", path, kWorkStateNames, h.workState) &&
                      optionalName(value, "exhausted", path, kExhaustionNames, h.exhausted) &&
                      optionalInteger(value, "damageAtLeast", path, h.damageAtLeast, std::int32_t{0},
                                      std::numeric_limits<std::int32_t>::max()) &&

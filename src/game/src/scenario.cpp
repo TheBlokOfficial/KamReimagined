@@ -977,6 +977,13 @@ namespace kr::game {
                 }
                 return sim::SetBarracksRecruitAccept{*house, order.accept};
             }
+            case data::ScenarioOrderKind::SetClosedForWorker: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::SetClosedForWorker{*house};
+            }
             case data::ScenarioOrderKind::SetWareDistribution:
                 return sim::SetWareDistribution{order.row, order.slot, order.value};
             default:

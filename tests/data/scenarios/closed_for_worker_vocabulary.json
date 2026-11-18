@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "Vocabulary proof for setClosedForWorker (G5 slice 22a): a woodcutter and its mission-placed house; the house starts open with a worker, is closed at tick 10, and from tick 50 reports closedForWorker with no worker and the worker has no home. No measured ticks, 50 is a settle tick of ours (ADR-0017).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
+  "orders": [ { "tick": 10, "hand": 0, "setClosedForWorker": { "house": "hut" } } ],
+  "expect": [
+    { "at": 5, "house": "hut", "closedForWorker": false, "hasWorker": true },
+    { "at": 5, "unit": "cutter", "hasHome": true },
+    { "at": 50, "house": "hut", "closedForWorker": true, "hasWorker": false, "workState": "empty" },
+    { "at": 50, "unit": "cutter", "hasHome": false }
+  ]
+}
