@@ -152,16 +152,18 @@ namespace kr::sim {
             break;
         case 4:
             // Init wine: Remake lays the plowed soil (stage 0's tile) without grapes; the sim stores no
-            // tile ids, so only the overlay goes.
-            setTileOverlay(tile, TileOverlay::None);
+            // tile ids, so an overlay carries it until the field's own ground takes over at step 7.
+            setTileOverlay(tile, TileOverlay::WineSoil);
             unit.thought = UnitThought::Wood;
             break;
         case 6:
             unit.thought = UnitThought::None;
             break;
         case 7:
-            // The field at age 1 (F7): its stage's object replaces whatever stands on the tile.
+            // The field at age 1 (F7): its stage's object replaces whatever stands on the tile, and its
+            // ground replaces the soil overlay (a field with an overlay is not worked, W2).
             if (const auto index = data::fieldStageIndex(m_fieldStages.wine, 1, false)) {
+                setTileOverlay(tile, TileOverlay::None);
                 m_terrain.setTileObject(tile.x, tile.y, m_fieldStages.wine[*index].object);
                 setField({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
                           .kind = FieldKind::Wine,

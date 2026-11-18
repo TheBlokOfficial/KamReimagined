@@ -680,8 +680,8 @@ namespace kr::game {
         }
 
         // The data enums list the same values in the same order as the sim ones, so a cast maps them.
-        static_assert(static_cast<int>(sim::TileOverlay::Road) ==
-                      static_cast<int>(data::ScenarioOverlay::Road));
+        static_assert(static_cast<int>(sim::TileOverlay::WineSoil) ==
+                      static_cast<int>(data::ScenarioOverlay::WineSoil));
         static_assert(static_cast<int>(sim::TileLock::FieldWork) ==
                       static_cast<int>(data::ScenarioLock::FieldWork));
         static_assert(static_cast<int>(sim::FieldKind::Wine) + 1 ==
@@ -691,7 +691,8 @@ namespace kr::game {
         static_assert(static_cast<int>(sim::PlanKind::Wine) + 1 ==
                       static_cast<int>(data::ScenarioPlan::Wine));
 
-        constexpr std::array<const char*, 6> kOverlayNames{"none", "dig1", "dig2", "dig3", "dig4", "road"};
+        constexpr std::array<const char*, 7> kOverlayNames{"none", "dig1", "dig2",    "dig3",
+                                                           "dig4", "road", "wineSoil"};
         constexpr std::array<const char*, 6> kLockNames{"none",   "house",    "fenced",
                                                         "digged", "roadWork", "fieldWork"};
         constexpr std::array<const char*, 4> kDepositNames{"stone", "coal", "iron", "gold"};

@@ -116,7 +116,8 @@ TEST_CASE("Terrain load rejects invalid content and keeps the terrain unchanged"
     CHECK(loadState(rawTerrain(0, 1, 0), terrain) == ReadError::InvalidValue);
     CHECK(loadState(rawTerrain(Terrain::kMaxEdge + 1, 1, 0), terrain) == ReadError::InvalidValue);
     CHECK(loadState(rawTerrain(1, 30, 0), terrain) == ReadError::InvalidValue);         // unknown kind
-    CHECK(loadState(rawTerrain(1, 1, 6), terrain) == ReadError::InvalidValue);          // unknown overlay
+    CHECK(loadState(rawTerrain(1, 1, 6), terrain) == ReadError::None);                  // WineSoil overlay
+    CHECK(loadState(rawTerrain(1, 1, 7), terrain) == ReadError::InvalidValue);          // unknown overlay
     CHECK(loadState(rawTerrain(1, 1, 0, 1), terrain) == ReadError::None);               // House lock
     CHECK(loadState(rawTerrain(1, 1, 0, 5), terrain) == ReadError::None);               // FieldWork lock
     CHECK(loadState(rawTerrain(1, 1, 0, 6), terrain) == ReadError::InvalidValue);       // unknown lock

@@ -17,7 +17,9 @@ namespace kr::core {
 namespace kr::sim {
 
     // What lies on a tile's ground (KaM Remake TKMTileOverlay, tile-overlays.md): dig stages of a
-    // construction site or a road. Values are the overlay byte of KaM Remake .map files.
+    // construction site or a road. Values up to Road are the overlay byte of KaM Remake .map files.
+    // WineSoil is the plowed soil a vineyard's builder lays at its init step (Remake changes the terrain
+    // tile, which the sim does not store): drawn as the wine field's ground, otherwise like None.
     enum class TileOverlay : std::uint8_t {
         None = 0,
         Dig1 = 1,
@@ -25,9 +27,10 @@ namespace kr::sim {
         Dig3 = 3,
         Dig4 = 4,
         Road = 5,
+        WineSoil = 6,
     };
 
-    inline constexpr std::uint8_t kTileOverlayMax = static_cast<std::uint8_t>(TileOverlay::Road);
+    inline constexpr std::uint8_t kTileOverlayMax = static_cast<std::uint8_t>(TileOverlay::WineSoil);
 
     // What occupies a tile (KaM Remake TKMTileLock, ADR-0007 point 2, ADR-0018 point 5). Fenced, Digged and
     // House lie exactly on the footprints of houses in the build state that allows them (World's load check);

@@ -41,6 +41,7 @@ namespace kr::render {
         case sim::TileOverlay::Road:
             return data::kDigStageCount + roadNeighbours(view, x, y);
         case sim::TileOverlay::None:
+        case sim::TileOverlay::WineSoil: // a ground, drawn with the tile's look (applyWineSoil)
             break;
         }
         return std::nullopt;

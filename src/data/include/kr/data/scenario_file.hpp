@@ -339,7 +339,7 @@ namespace kr::data {
     };
 
     // The names of the tile conditions' values; `game` maps them to the sim enums (data does not see sim).
-    enum class ScenarioOverlay : std::uint8_t { None, Dig1, Dig2, Dig3, Dig4, Road };
+    enum class ScenarioOverlay : std::uint8_t { None, Dig1, Dig2, Dig3, Dig4, Road, WineSoil };
     enum class ScenarioLock : std::uint8_t { None, House, Fenced, Digged, RoadWork, FieldWork };
     enum class ScenarioField : std::uint8_t { None, Corn, Wine };
     enum class ScenarioHouseState : std::uint8_t { None, Fenced, Wood, Stone, Done };

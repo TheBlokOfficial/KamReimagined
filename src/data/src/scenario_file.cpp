@@ -1189,8 +1189,8 @@ namespace kr::data {
                                                                              "workState",
                                                                              "noTakeOut"};
             // The names of the tile values, indexed by the enum value.
-            static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
-                                                                           "dig3", "dig4", "road"};
+            static constexpr std::array<std::string_view, 7> kOverlayNames{"none", "dig1", "dig2",    "dig3",
+                                                                           "dig4", "road", "wineSoil"};
             static constexpr std::array<std::string_view, 6> kLockNames{"none",   "house",    "fenced",
                                                                         "digged", "roadWork", "fieldWork"};
             static constexpr std::array<std::string_view, 3> kFieldNames{"none", "corn", "wine"};

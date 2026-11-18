@@ -163,4 +163,14 @@ namespace kr::render {
     void applyFieldGrounds(const sim::TerrainView& view, std::span<const FieldGround> fields, TileRect rect,
                            std::span<data::TileLook> out) noexcept;
 
+    // The plowed soil a vineyard's builder lays before the field exists (sim::TileOverlay::WineSoil): the
+    // ground of the age-1 wine stage, which the field keeps; none when the table has no such stage.
+    [[nodiscard]] std::optional<std::uint16_t> wineSoilTile(const data::FieldStages& stages) noexcept;
+
+    // Overwrites out[] for every WineSoil tile in `rect` (clipped to the map) with `tile`, rotation 0 and no
+    // transition layers, as a field's ground is laid; field grounds applied afterwards win. Precondition:
+    // out.size() equals width * height of the view.
+    void applyWineSoil(const sim::TerrainView& view, std::uint16_t tile, TileRect rect,
+                       std::span<data::TileLook> out) noexcept;
+
 }

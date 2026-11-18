@@ -100,6 +100,10 @@ namespace kr::render {
         // next update whose dirty rectangle covers them (TerrainDirtyMask::Field).
         void setFieldGrounds(std::vector<FieldGround> grounds);
 
+        // The tile drawn for sim::TileOverlay::WineSoil (wineSoilTile()), under the field grounds; none draws
+        // the tile's own look. Applies from the next setTerrain or update.
+        void setWineSoilTile(std::optional<std::uint16_t> tile);
+
         // Uploads only what `dirty` covers (a size change falls back to setTerrain with the current seed and
         // drops the saved look).
         void update(const sim::TerrainView& view, const sim::TerrainDirty& dirty);

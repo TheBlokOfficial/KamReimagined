@@ -575,4 +575,34 @@ namespace kr::render {
         }
     }
 
+    std::optional<std::uint16_t> wineSoilTile(const data::FieldStages& stages) noexcept {
+        if (const auto stage = data::fieldStageIndex(stages.wine, 1, false)) {
+            return stages.wine[*stage].tile;
+        }
+        return std::nullopt;
+    }
+
+    void applyWineSoil(const sim::TerrainView& view, std::uint16_t tile, TileRect rect,
+                       std::span<data::TileLook> out) noexcept {
+        assert(out.size() == static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height));
+        if (view.overlays.size() != out.size()) {
+            return;
+        }
+        const std::int32_t x0 = std::max(rect.x0, 0);
+        const std::int32_t y0 = std::max(rect.y0, 0);
+        const std::int32_t x1 = std::min(rect.x1, view.width);
+        const std::int32_t y1 = std::min(rect.y1, view.height);
+        for (std::int32_t y = y0; y < y1; ++y) {
+            for (std::int32_t x = x0; x < x1; ++x) {
+                const std::size_t index = tileIndex(view, x, y);
+                if (view.overlays[index] == static_cast<std::uint8_t>(sim::TileOverlay::WineSoil)) {
+                    data::TileLook& look = out[index];
+                    look.baseTile = tile;
+                    look.rotation = 0;
+                    look.layers = {};
+                }
+            }
+        }
+    }
+
 }

@@ -347,7 +347,7 @@ Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta si�
 |---|---|---|
 | `deposit` | `none`, `<zasób>:<etap>`, `iron:exhausted`, `gold:exhausted` | złoże na kaflu; zasób `stone`, `coal`, `iron`, `gold`, etap 0–5 (wyczerpane żelazo i złoto mają etap 0) |
 | `kind` | nazwa rodzaju terenu, np. `tkStone` | rodzaj terenu lewego górnego wierzchołka kafla (nazwy z `terrain_kinds.json`; nieznana nazwa jest błędem wczytania sceny, nie parsera) |
-| `overlay` | `none`, `dig1`–`dig4`, `road` | nakładka kafla (kopanie, droga) |
+| `overlay` | `none`, `dig1`–`dig4`, `road`, `wineSoil` | nakładka kafla (kopanie, droga, zaorana ziemia winnicy przed polem) |
 | `lock` | `none`, `house`, `fenced`, `digged`, `roadWork`, `fieldWork` | blokada kafla |
 | `field` | `none`, `corn`, `wine` | pole na kaflu (`none`: brak pola) |
 | `fieldStage` | liczba 0–255 | etap pola; kafel bez pola jest błędem |
