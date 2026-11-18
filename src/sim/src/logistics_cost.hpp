@@ -127,6 +127,17 @@ namespace kr::sim::detail {
         return (5 + (data::kMaxDistribution - std::int32_t{distr}) * 4) * kTile;
     }
 
+    // R6: the one case A house that takes no orders, found by key since its id follows the data file.
+    [[nodiscard]] inline std::optional<std::size_t> ironSmithyType(const data::HouseTypeTable& types) {
+        std::optional<std::size_t> found;
+        for (std::size_t type = 0; type < types.types.size(); ++type) {
+            if (types.types[type].key == "iron_smithy") {
+                found = type;
+            }
+        }
+        return found;
+    }
+
     struct FreeCarrier {
         EntityId<Unit> id;
         TilePos start; // L16: a carrier inside a house counts from the tile below its entrance

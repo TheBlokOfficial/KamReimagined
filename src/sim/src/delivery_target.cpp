@@ -19,8 +19,9 @@ namespace kr::sim {
         struct Candidate {
             EntityId<House> house;
             TilePos door;
-            EntityId<Unit> unit{};  // a warrior's food demand instead, `door` its tile (ADR-0020 F5)
-            std::int32_t extra = 0; // L12, drawn once, so the exact phase keeps it
+            EntityId<Unit> unit{};   // a warrior's food demand instead, `door` its tile (ADR-0020 F5)
+            std::int32_t extra = 0;  // L12, drawn once, so the exact phase keeps it
+            bool noDistance = false; // G5 R6 case A: `extra` is the whole cost to the demand
         };
 
     }
@@ -42,6 +43,9 @@ namespace kr::sim {
         // target (rules 5-8).
         const auto exact = [&](const detail::Bid& bid) -> std::optional<std::int64_t> {
             const Candidate& candidate = candidates[bid.pair];
+            if (candidate.noDistance) {
+                return candidate.extra;
+            }
             const RouteMode mode = candidate.unit.empty() && roadConnected(from, candidate.door)
                                        ? RouteMode::Road
                                        : RouteMode::Free;
@@ -52,6 +56,7 @@ namespace kr::sim {
         // Another house in Delivery demanding the ware first, then a store in Delivery, then any store
         // (D6), but no arms ware to a store while the hand has a barracks.
         const bool barred = storeBarred(carrier.owner, delivery.ware);
+        const std::optional<std::size_t> ironSmithy = detail::ironSmithyType(m_houseTypes);
         for (const int round : {0, 1, 2}) {
             const bool stores = round > 0;
             candidates.clear();
@@ -74,13 +79,19 @@ namespace kr::sim {
                                        .salt = static_cast<std::uint16_t>(LogisticsSalt::NewTarget),
                                        .subject = (carrierId.slot << 16) | id.slot,
                                        .nonce = m_tick};
+                // G5 R5, R6 as the pass bids; the piece in hand is an offer of one (KaM Remake passes 1).
+                const std::uint8_t distr = distributionCap(carrier.owner, delivery.ware, house.type);
+                const bool noDistance = detail::sharesScarceOffer(m_houseTypes, m_houseEconomy, m_buildWares,
+                                                                  ironSmithy, house, delivery.ware, 1);
                 const std::int32_t noise =
-                    detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, house, delivery.ware, key);
+                    detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, house, delivery.ware, key, distr) +
+                    (noDistance ? detail::sharedShareBase(distr) : 0);
                 bids.push_back({.importance = detail::demandImportance(house),
-                                .cost = std::int64_t{diagLength100(from, door)} + noise,
+                                .cost = (noDistance ? 0 : std::int64_t{diagLength100(from, door)}) + noise,
                                 .pair = candidates.size(),
                                 .key1 = id.slot});
-                candidates.push_back({.house = id, .door = door, .unit = {}, .extra = noise});
+                candidates.push_back(
+                    {.house = id, .door = door, .unit = {}, .extra = noise, .noDistance = noDistance});
             });
             // ADR-0020 F5 (WF §2, KaM Remake DeliveryFindBestDemand): food may go to another warrior's open
             // demand, High2 so above every house, walked to off road, costed as a house is from here.
@@ -124,6 +135,8 @@ namespace kr::sim {
         // L7), stores too, under the pass's pair rules and extras (L9-L12), the carrier left out of the cost.
         const detail::DemandImportance current = detail::demandImportance(*m_houses.get(delivery.target));
         const bool barred = storeBarred(source.owner, delivery.ware);
+        const std::optional<std::size_t> ironSmithy = detail::ironSmithyType(m_houseTypes);
+        const std::int32_t offered = offeredWares(delivery.source, delivery.ware);
         m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
             const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
                                .y = house.y + 1};
@@ -146,20 +159,28 @@ namespace kr::sim {
                                    .salt = static_cast<std::uint16_t>(LogisticsSalt::BetterTarget),
                                    .subject = (delivery.source.slot << 16) | id.slot,
                                    .nonce = m_tick};
+            // G5 R5, R6 as the pass bids, with the source's offer as it stands (KaM Remake's offer count).
+            const std::uint8_t distr = distributionCap(source.owner, delivery.ware, house.type);
+            const bool noDistance = detail::sharesScarceOffer(m_houseTypes, m_houseEconomy, m_buildWares,
+                                                              ironSmithy, house, delivery.ware, offered);
             const std::int32_t extra =
-                detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, house, delivery.ware, key) +
+                detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, house, delivery.ware, key, distr) +
                 detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares, storeSource, house,
-                                  delivery.ware);
+                                  delivery.ware) +
+                (noDistance ? detail::sharedShareBase(distr) : 0);
             // The old demand wins a tie: another must be strictly better.
             bids.push_back({.importance = importance,
-                            .cost = std::int64_t{diagLength100(from, door)} + extra,
+                            .cost = (noDistance ? 0 : std::int64_t{diagLength100(from, door)}) + extra,
                             .pair = candidates.size(),
                             .key1 = old ? 0 : id.slot + 1});
-            candidates.push_back({.house = id, .door = door, .extra = extra});
+            candidates.push_back({.house = id, .door = door, .extra = extra, .noDistance = noDistance});
         });
         const std::optional<detail::Bid> best =
             detail::chooseBest(bids, [&](const detail::Bid& bid) -> std::optional<std::int64_t> {
                 const Candidate& candidate = candidates[bid.pair];
+                if (candidate.noDistance) {
+                    return candidate.extra;
+                }
                 const std::optional<std::int64_t> length = detail::exactLength(from, candidate.door, [&] {
                     return routeLength100(from, candidate.door, RouteMode::Road);
                 });
@@ -182,7 +203,13 @@ namespace kr::sim {
             return false;
         }
         const bool storeSource = isStore(m_houseTypes, source);
-        // L12 as the pass draws it, so the order and the takeover rate a pair as the pass does.
+        // L12 and G5 R5, R6 as the pass draws them, so the order and the takeover rate a pair as the pass
+        // does.
+        struct Extra {
+            std::int32_t extra = 0;
+            bool noDistance = false; // R6 case A: `extra` is the whole cost to the demand
+        };
+        const std::optional<std::size_t> ironSmithy = detail::ironSmithyType(m_houseTypes);
         const auto extraOf = [&](EntityId<House> targetId, std::uint8_t ware) {
             const House& target = *m_houses.get(targetId);
             const core::RngKey key{.seed = m_seed,
@@ -190,18 +217,29 @@ namespace kr::sim {
                                    .salt = static_cast<std::uint16_t>(LogisticsSalt::Pass),
                                    .subject = (houseId.slot << 16) | targetId.slot,
                                    .nonce = m_tick};
-            return detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, target, ware, key) +
-                   detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares, storeSource, target, ware);
+            const std::uint8_t distr = distributionCap(source.owner, ware, target.type);
+            const bool noDistance =
+                detail::sharesScarceOffer(m_houseTypes, m_houseEconomy, m_buildWares, ironSmithy, target,
+                                          ware, offeredWares(houseId, ware));
+            return Extra{
+                .extra =
+                    detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, target, ware, key, distr) +
+                    detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares, storeSource, target, ware) +
+                    (noDistance ? detail::sharedShareBase(distr) : 0),
+                .noDistance = noDistance};
         };
         const auto doorOf = [this](EntityId<House> id) {
             const House& house = *m_houses.get(id);
             return TilePos{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
         };
+        const auto fastCost = [&](EntityId<House> targetId, const Extra& extra) {
+            return (extra.noDistance ? 0 : std::int64_t{diagLength100(from, doorOf(targetId))}) + extra.extra;
+        };
         // L17 own order: the pass's pairs (L9-L12) out of this house, the carrier's leg 0 as it stands in it.
         struct Order {
             EntityId<House> target;
             std::uint8_t ware = 0;
-            std::int32_t extra = 0;
+            Extra extra;
         };
         std::vector<Order> orders;
         std::vector<detail::Bid> bids;
@@ -219,9 +257,9 @@ namespace kr::sim {
                     !roadConnected(from, doorOf(id))) {
                     return;
                 }
-                const std::int32_t extra = extraOf(id, ware);
+                const Extra extra = extraOf(id, ware);
                 bids.push_back({.importance = detail::demandImportance(house),
-                                .cost = std::int64_t{diagLength100(from, doorOf(id))} + extra,
+                                .cost = fastCost(id, extra),
                                 .pair = orders.size(),
                                 .key0 = houseId.slot,
                                 .key1 = id.slot,
@@ -231,10 +269,14 @@ namespace kr::sim {
         }
         const std::optional<detail::Bid> best =
             detail::chooseBest(bids, [&](const detail::Bid& bid) -> std::optional<std::int64_t> {
+                const Extra& extra = orders[bid.pair].extra;
+                if (extra.noDistance) {
+                    return extra.extra;
+                }
                 const TilePos to = doorOf(orders[bid.pair].target);
                 const std::optional<std::int64_t> length =
                     detail::exactLength(from, to, [&] { return routeLength100(from, to, RouteMode::Road); });
-                return length ? std::optional<std::int64_t>(*length + orders[bid.pair].extra) : std::nullopt;
+                return length ? std::optional<std::int64_t>(*length + extra.extra) : std::nullopt;
             });
         if (best) {
             const EntityId<Delivery> delivery =
@@ -260,8 +302,7 @@ namespace kr::sim {
                 return;
             }
             const detail::Bid bid{.importance = detail::demandImportance(*m_houses.get(delivery.target)),
-                                  .cost = std::int64_t{diagLength100(from, doorOf(delivery.target))} +
-                                          extraOf(delivery.target, delivery.ware),
+                                  .cost = fastCost(delivery.target, extraOf(delivery.target, delivery.ware)),
                                   .key1 = delivery.target.slot,
                                   .key2 = id.slot};
             if (!takenBid || detail::better(bid, *takenBid)) {

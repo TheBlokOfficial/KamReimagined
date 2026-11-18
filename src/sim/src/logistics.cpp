@@ -56,12 +56,7 @@ namespace kr::sim {
         const auto fastDemandLeg = [](const Pair& pair) {
             return pair.noDistance ? 0 : diagLength100(pair.from, pair.to);
         };
-        std::optional<std::size_t> ironSmithy; // the one case A house that takes no orders
-        for (std::size_t type = 0; type < m_houseTypes.types.size(); ++type) {
-            if (m_houseTypes.types[type].key == "iron_smithy") {
-                ironSmithy = type;
-            }
-        }
+        const std::optional<std::size_t> ironSmithy = detail::ironSmithyType(m_houseTypes);
         // Tie-break key of the demand; a builder's never equals a house's.
         const auto demandKey = [](const Pair& pair) {
             return pair.targetUnit.empty() ? pair.target.slot
