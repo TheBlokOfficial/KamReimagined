@@ -1,3 +1,5 @@
+#include "populate_failures_string.hpp"
+
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
