@@ -147,6 +147,12 @@ namespace kr::sim {
                 ar.check(command.ware < data::kDistributionRows && command.house < data::kDistributionSlots);
             } else if constexpr (std::is_same_v<T, SetClosedForWorker>) {
                 EntityId<House>::visit(ar, command.house);
+            } else if constexpr (std::is_same_v<T, SetHouseTakeOut>) {
+                EntityId<House>::visit(ar, command.house);
+                ar.value(command.ware);
+                ar.value(command.allow);
+                ar.value(command.all);
+                ar.check(command.ware < kWareCount);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

@@ -109,6 +109,12 @@ namespace {
             {.hand = 26,
              .command = kr::sim::SetClosedForWorker{.house = EntityId<kr::sim::House>{.slot = 314,
                                                                                       .generation = 18}}},
+            {.hand = 27,
+             .command =
+                 kr::sim::SetHouseTakeOut{.house = EntityId<kr::sim::House>{.slot = 315, .generation = 19},
+                                          .ware = 26,
+                                          .allow = false,
+                                          .all = true}},
         };
     }
 
@@ -185,6 +191,9 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     CHECK((distribution.ware == 3 && distribution.house == 2 && distribution.value == 4));
     const auto& closed = std::get<kr::sim::SetClosedForWorker>(decoded->at(30).command);
     CHECK(closed.house == EntityId<kr::sim::House>{.slot = 314, .generation = 18});
+    const auto& takeOut = std::get<kr::sim::SetHouseTakeOut>(decoded->at(31).command);
+    CHECK((takeOut.house == EntityId<kr::sim::House>{.slot = 315, .generation = 19} && takeOut.ware == 26 &&
+           !takeOut.allow && takeOut.all));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

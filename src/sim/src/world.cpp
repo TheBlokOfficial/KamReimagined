@@ -42,7 +42,7 @@ namespace kr::sim {
             std::is_same_v<T, SetMarketWares> || std::is_same_v<T, SetMarketAmount> ||
             std::is_same_v<T, SetDeliveryMode> || std::is_same_v<T, SetHouseAccept> ||
             std::is_same_v<T, SetBarracksRecruitAccept> || std::is_same_v<T, SetWareDistribution> ||
-            std::is_same_v<T, SetClosedForWorker>;
+            std::is_same_v<T, SetClosedForWorker> || std::is_same_v<T, SetHouseTakeOut>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -142,10 +142,12 @@ namespace kr::sim {
                         ((house.buildState == BuildState::Done && types.types[house.type].acceptsWares()) ||
                          (house.deliveryMode == DeliveryMode::Delivery &&
                           house.pendingMode == DeliveryMode::Delivery && house.modeAt == 0));
-                valid = valid && (isStockTarget(types, house) || none(house.notAccept)) &&
+                valid = valid &&
+                        (isStockTarget(types, house) || (none(house.notAccept) && none(house.notTakeOut))) &&
                         (isBarracks(types, house) || !house.notAcceptRecruit);
+                // Equipping may use a barracks' reserved pieces (House::reserved).
                 for (std::size_t ware = 0; ware < kWareCount; ++ware) {
-                    valid = valid && house.reserved[ware] <= house.stock[ware];
+                    valid = valid && (isBarracks(types, house) || house.reserved[ware] <= house.stock[ware]);
                 }
                 valid = valid && (house.worker.empty() || (row != nullptr && row->worker.has_value()));
                 const data::HouseTypeDefinition& type = types.types[house.type];
@@ -469,11 +471,13 @@ namespace kr::sim {
                 ++toBuilder[delivery.targetUnit.slot];
             }
             // L20: a piece in hand needs no source, and has no target while its carrier rethinks; it may go
-            // to any store, its own source too.
+            // to any store, its own source too. A store or barracks evacuation (D5) stays valid until its
+            // serf sees the source leave TakeOut, so only the pairs no mode allows are invalid.
             const bool pairValid =
                 delivery.pickedUp || (source != nullptr && !delivery.targetUnit.empty()) ||
                 (source != nullptr && target != nullptr && delivery.source != delivery.target &&
-                 !(isStore(m_houseTypes, *source) && isStore(m_houseTypes, *target)));
+                 (!sim::isBarracks(m_houseTypes, *source) || isMarket(m_houseTypes, *target) ||
+                  isStockTarget(m_houseTypes, *target)));
             if (!pairValid || (target == nullptr && !delivery.target.empty()) ||
                 (!delivery.targetUnit.empty() &&
                  ((!builderValid && !warriorValid) || !delivery.target.empty())) ||
@@ -485,7 +489,7 @@ namespace kr::sim {
             if (delivery.pickedUp) {
                 // The piece is in the carrier's hands: the source holds nothing for it.
             } else if (const std::size_t out = wareSlot(m_houseEconomy, source->type, false, delivery.ware);
-                       isStore(m_houseTypes, *source)) {
+                       isStockTarget(m_houseTypes, *source)) {
                 ++expected[delivery.source.slot].stock[delivery.ware];
             } else if (isMarket(m_houseTypes, *source)) {
                 ++expected[delivery.source.slot].marketOut[delivery.ware];
@@ -694,14 +698,16 @@ namespace kr::sim {
                "World: build demand left at Done");
         updateInputDemand(site);
         if (isStockTarget(m_houseTypes, site)) {
-            // Research 3.7, KM_HouseBarracks.pas:122-140: a new store or barracks copies the accept flags of
-            // the hand's first complete house of its kind, once (isStore and isBarracks skip a site).
+            // Research 3.7, KM_HouseBarracks.pas:122-140: a new store or barracks copies the accept and
+            // take-out flags of the hand's first complete house of its kind, once (isStore and isBarracks
+            // skip a site).
             const bool barracks = sim::isBarracks(m_houseTypes, site);
             bool inherited = false;
             m_houses.forEachAlive([&](EntityId<House>, const House& first) {
                 if (!inherited && &first != &site && first.owner == site.owner &&
                     (barracks ? sim::isBarracks(m_houseTypes, first) : isStore(m_houseTypes, first))) {
                     site.notAccept = first.notAccept;
+                    site.notTakeOut = first.notTakeOut;
                     site.notAcceptRecruit = first.notAcceptRecruit;
                     inherited = true;
                 }
@@ -876,8 +882,9 @@ namespace kr::sim {
         if (house == nullptr || ware >= kWareCount || house->buildState != BuildState::Done) {
             return 0;
         }
-        if (isStore(m_houseTypes, *house)) {
-            return static_cast<std::uint16_t>(house->stock[ware] - house->reserved[ware]);
+        // D5: a barracks offers in every mode too; stockPairAllowed limits where the pieces go.
+        if (isStockTarget(m_houseTypes, *house)) {
+            return static_cast<std::uint16_t>(std::max(house->stock[ware] - house->reserved[ware], 0));
         }
         const bool takeOut = house->deliveryMode == DeliveryMode::TakeOut;
         if (isMarket(m_houseTypes, *house)) {
@@ -892,7 +899,7 @@ namespace kr::sim {
         // D5: in TakeOut each unlocked input piece is offered. Production may consume reserved pieces, so
         // reservations can exceed the stock; the serfs too many abandon at the source check (deliver.cpp).
         const std::size_t in = wareSlot(m_houseEconomy, house->type, true, ware);
-        if (!takeOut || in >= data::kHouseWareSlots || sim::isBarracks(m_houseTypes, *house)) {
+        if (!takeOut || in >= data::kHouseWareSlots) {
             return 0;
         }
         return static_cast<std::uint16_t>(std::max(takeOutInput(*house, in) - house->reservedIn[in], 0));
@@ -932,9 +939,8 @@ namespace kr::sim {
         }
         House& source = *m_houses.get(sourceId);
         House& target = *m_houses.get(targetId);
-        const bool storeSource = isStore(m_houseTypes, source);
-        const bool storeTarget = isStore(m_houseTypes, target);
-        if ((storeSource && storeTarget) || (storeTarget && storeBarred(target.owner, ware))) {
+        if (!stockPairAllowed(source, target, ware, source.deliveryMode) ||
+            (isStore(m_houseTypes, target) && storeBarred(target.owner, ware))) {
             return {};
         }
         const EntityId<Delivery> id =
@@ -1224,6 +1230,26 @@ namespace kr::sim {
             }
         } else {
             house->notAccept[command.ware] = !command.accept;
+        }
+        m_logisticsDirty = true;
+    }
+
+    void World::apply(std::uint8_t hand, const SetHouseTakeOut& command) {
+        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
+        if (house == nullptr || house->owner != hand || !isStockTarget(m_houseTypes, *house) ||
+            command.ware >= kWareCount) {
+            return;
+        }
+        const bool barracks = sim::isBarracks(m_houseTypes, *house);
+        if (barracks && !isArmsWare(m_wares, command.ware)) {
+            return;
+        }
+        // D5: immediate; the next pass pairs by it, and a serf walking for a kept ware abandons
+        // (deliver.cpp).
+        for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
+            if (command.all ? !barracks || isArmsWare(m_wares, ware) : ware == command.ware) {
+                house->notTakeOut[ware] = !command.allow;
+            }
         }
         m_logisticsDirty = true;
     }
@@ -1542,6 +1568,15 @@ namespace kr::sim {
 
     bool World::storeBarred(std::uint8_t owner, std::uint8_t ware) const {
         return isArmsWare(m_wares, ware) && ownsBarracks(owner);
+    }
+
+    bool World::stockPairAllowed(const House& source, const House& target, std::uint8_t ware,
+                                 DeliveryMode mode) const noexcept {
+        const bool evacuates = mode == DeliveryMode::TakeOut && ware < kWareCount && !source.notTakeOut[ware];
+        if (sim::isBarracks(m_houseTypes, source)) {
+            return isMarket(m_houseTypes, target) || (evacuates && isStockTarget(m_houseTypes, target));
+        }
+        return !isStore(m_houseTypes, source) || !isStore(m_houseTypes, target) || evacuates;
     }
 
     bool World::hostsRecruit(const House& house, UnitType type) const noexcept {

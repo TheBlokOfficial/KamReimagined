@@ -333,8 +333,8 @@ namespace kr::sim {
         bool addMarketWares(EntityId<House> house, std::uint8_t ware, std::uint16_t count, bool out);
 
         // economy-g1-logistics.md L4: the pieces of `ware` a living house offers, wareOut - reservedOut of
-        // the output slot holding it, or for a store stock - reserved; 0 for any other house or ware. A
-        // house's input is no offer.
+        // the output slot holding it, or for a store or barracks stock - reserved (at least 0); 0 for any
+        // other house or ware. A house's input is no offer but in TakeOut (D5).
         [[nodiscard]] std::uint16_t offeredWares(EntityId<House> house, std::uint8_t ware) const noexcept;
         // L5, L6: the open demand of a living house for `ware`, openDemand of the input slot holding it, or
         // kUnlimitedDemand for a store and for a complete barracks' arms ware; 0 for any other house or ware.
@@ -657,9 +657,10 @@ namespace kr::sim {
         // Market (market.cpp, economy-g5-market-panel.md M6, M7, M9).
         void apply(std::uint8_t hand, const SetMarketWares& command);
         void apply(std::uint8_t hand, const SetMarketAmount& command);
-        // D2: the hand's complete house of a type that accepts wares; TakeOut is dropped for now.
+        // D2: the hand's complete house of a type that accepts wares.
         void apply(std::uint8_t hand, const SetDeliveryMode& command);
         void apply(std::uint8_t hand, const SetHouseAccept& command);
+        void apply(std::uint8_t hand, const SetHouseTakeOut& command);
         void apply(std::uint8_t hand, const SetBarracksRecruitAccept& command);
         // R2: sets the hand's value, then recomputes the demand of every house of the hand.
         void apply(std::uint8_t hand, const SetWareDistribution& command);
@@ -773,6 +774,11 @@ namespace kr::sim {
         // none of the hand's stores.
         [[nodiscard]] bool ownsBarracks(std::uint8_t owner) const;
         [[nodiscard]] bool storeBarred(std::uint8_t owner, std::uint8_t ware) const;
+        // D5, D8 (Remake ShouldAbandonDeliveryFromTo): a store gives to another store, and a barracks to a
+        // store or barracks, only while `mode` is TakeOut and the ware is not notTakeOut; a barracks gives
+        // to a market in any mode and to no other house. Always true for any other source.
+        [[nodiscard]] bool stockPairAllowed(const House& source, const House& target, std::uint8_t ware,
+                                            DeliveryMode mode) const noexcept;
         // Takes the unit off the house's recruit list, if it is there; no change for an empty id.
         void dropRecruit(EntityId<House> house, EntityId<Unit> unit);
         // L21: the living deliveries name houses of the pool, holding the ware at the source and the target,

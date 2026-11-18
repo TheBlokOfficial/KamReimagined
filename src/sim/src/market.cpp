@@ -100,7 +100,7 @@ namespace kr::sim {
     }
 
     std::uint16_t& World::sourceReservation(House& source, std::uint8_t ware, bool release) noexcept {
-        if (isStore(m_houseTypes, source)) {
+        if (isStockTarget(m_houseTypes, source)) {
             return source.reserved[ware];
         }
         if (isMarket(m_houseTypes, source)) {

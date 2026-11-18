@@ -147,7 +147,8 @@ namespace kr::sim {
                         const std::uint16_t demand = openDemand(targetId, ware);
                         // D4: a house not in Delivery keeps its demands but gets no serf.
                         if (target.owner != owner || targetId == sourceId || demand == 0 ||
-                            target.deliveryMode != DeliveryMode::Delivery || (storeSource && storeTarget) ||
+                            target.deliveryMode != DeliveryMode::Delivery ||
+                            !stockPairAllowed(source, target, ware, source.deliveryMode) ||
                             (storeTarget && armsBarred && isArmsWare(m_wares, ware)) ||
                             !roadConnected(from, to)) {
                             return;

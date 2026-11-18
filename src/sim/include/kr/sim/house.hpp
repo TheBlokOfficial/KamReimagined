@@ -109,7 +109,8 @@ namespace kr::sim {
         // By ware id; only a house that accepts wares without a recipe (store, barracks) or a market (its In,
         // economy-g5-market-panel.md M5) holds any.
         std::array<std::uint16_t, kWareCount> stock{};
-        // By ware id, the pieces of `stock` open deliveries take away (L24, L21).
+        // By ware id, the pieces of `stock` open deliveries take away (L24, L21). Equipping may use reserved
+        // pieces, so in a barracks this may pass `stock`; a serf finding none abandons before the pickup.
         std::array<std::uint16_t, kWareCount> reserved{};
         EntityId<Unit> worker{}; // empty: none; set from the reservation on (H3, H5)
         HouseWorkState workState = HouseWorkState::Empty;
@@ -178,6 +179,9 @@ namespace kr::sim {
         // delivery, wares already stored stay. World checks that only a store or a barracks (arms wares only)
         // refuses any.
         std::array<bool, kWareCount> notAccept{};
+        // Store and barracks take-out flags by ware id (D5, D8), set by SetHouseTakeOut: a kept ware does not
+        // leave in a TakeOut evacuation to a store or barracks; read nowhere else. Same check as notAccept.
+        std::array<bool, kWareCount> notTakeOut{};
         // A barracks turning recruits away (D7, D8), set by SetBarracksRecruitAccept: no recruit picks it as
         // home and one walking there seeks again; recruits inside stay.
         bool notAcceptRecruit = false;
@@ -291,6 +295,9 @@ namespace kr::sim {
                 ar.value(self.reservedIn[slot]);
             }
             ar.value(self.closedForWorker);
+            for (auto& kept : self.notTakeOut) {
+                ar.value(kept);
+            }
         }
     };
 

@@ -105,9 +105,12 @@ namespace kr::sim {
                     ? wareSlot(m_houseEconomy, found->type, true, delivery.ware)
                     : data::kHouseWareSlots;
             // D5 (Remake ShouldAbandonDeliveryFrom): production may consume a reserved input piece; with none
-            // left the serf gives up. Several serfs for fewer pieces go on until one finds none.
+            // left the serf gives up. Several serfs for fewer pieces go on until one finds none. So does
+            // equipping with a barracks' reserved piece (House::reserved).
             const bool consumed =
-                takeOutSlot < data::kHouseWareSlots && takeOutInput(*found, takeOutSlot) < 1;
+                (takeOutSlot < data::kHouseWareSlots && takeOutInput(*found, takeOutSlot) < 1) ||
+                (toSource && found != nullptr && sim::isBarracks(m_houseTypes, *found) &&
+                 found->stock[delivery.ware] < 1);
             if (found != nullptr && unit.insideHouse && unit.insideOf == houseId) {
                 House& house = *found;
                 // Consumed while the serf went in: it steps out free (L23).
@@ -120,7 +123,7 @@ namespace kr::sim {
                     !better.empty()) {
                     retargetDelivery(recordId, better);
                 }
-                if (toSource && isStore(m_houseTypes, house)) {
+                if (toSource && isStockTarget(m_houseTypes, house)) {
                     --house.stock[delivery.ware];
                     --house.reserved[delivery.ware];
                 } else if (toSource && isMarket(m_houseTypes, house)) {
@@ -197,7 +200,8 @@ namespace kr::sim {
             }
             // D6, every step while outside: a target stops taking from its real mode, unless forced. A Closed
             // source keeps giving; a source whose pending mode left TakeOut ends a walk to a TakeOut piece
-            // (D5, an input piece or a market's In), at its door too. A store or barracks source: slice 8b-2.
+            // (D5, an input piece or a market's In), at its door too, as does a store or barracks evacuation
+            // whose ware the owner keeps in (stockPairAllowed).
             // D8: a store or barracks refusing the ware stops taking it like a Closed one, a forced walk too,
             // since the any-store fallback never picks a store that refuses the ware.
             const bool refused = !toSource && found != nullptr && !unit.insideHouse &&
@@ -210,6 +214,9 @@ namespace kr::sim {
                 ((found->pendingMode != DeliveryMode::TakeOut &&
                   (isMarket(m_houseTypes, *found) ? found->reserved[delivery.ware] > 0
                                                   : takeOutSlot < data::kHouseWareSlots)) ||
+                 (m_houses.isAlive(delivery.target) &&
+                  !stockPairAllowed(*found, *m_houses.get(delivery.target), delivery.ware,
+                                    found->pendingMode)) ||
                  consumed);
             // D8, while walking and at the door: a town hall turns gold back once its stock and the gold
             // taken for it, this piece included, pass its max (economy-g5-townhall-gold.md §2), unless
