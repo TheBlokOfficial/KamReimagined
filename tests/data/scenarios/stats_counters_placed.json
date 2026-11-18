@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "A mission-placed finished store and one serf for hand 0, nothing planned or queued. The statistics counters read quantity 1, wip 0 and open 1 for the store, quantity 1 for the serf and training 0 for the builder, and zero for an untouched type. Pins the hand expectation vocabulary statsHouses and statsUnits (economy-g5-market-panel.md ST1-ST3).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [4, 10] } ],
+  "units": [ { "id": "s1", "type": "serf", "owner": 0, "at": [5, 11] } ],
+  "expect": [
+    {
+      "at": 5,
+      "hand": 0,
+      "statsHouses": { "store": { "quantity": 1, "wip": 0, "open": 1 }, "school": { "quantity": 0, "open": 0 } },
+      "statsUnits": { "serf": { "quantity": 1, "training": 0 }, "builder": { "quantity": 0, "training": 0 } }
+    }
+  ]
+}

@@ -184,6 +184,10 @@ namespace kr::data {
             // Exactly kBeastSlots integers 0..3 (a slot at 4 would have released its beast).
             bool optionalBeastAges(const JsonValue& object, const std::string& path,
                                    std::optional<ScenarioBeastAges>& out);
+            // An object type key -> counters; houses read quantity, wip and open, units quantity and
+            // training.
+            bool statCounts(const JsonValue& value, const std::string& path, bool houses,
+                            std::vector<ScenarioStatCount>& out);
             bool distance(const JsonValue& value, const std::string& path, ScenarioDistance& out);
             bool readTime(const JsonValue& value, const std::string& path, ScenarioExpect& out);
             bool readExpect(const JsonValue& value, const std::string& path);
@@ -961,6 +965,40 @@ namespace kr::data {
             return true;
         }
 
+        bool Parser::statCounts(const JsonValue& value, const std::string& path, bool houses,
+                                std::vector<ScenarioStatCount>& out) {
+            if (!isObject(value, path)) {
+                return false;
+            }
+            for (const JsonMember& member : value.members()) {
+                const std::string memberText = memberPath(path, member.key);
+                ScenarioStatCount entry;
+                entry.type = std::string(member.key);
+                constexpr std::uint16_t kMax = 65535;
+                const bool ok =
+                    isObject(member.value, memberText) &&
+                    (houses ? keys(member.value, memberText, {"quantity", "wip", "open"})
+                            : keys(member.value, memberText, {"quantity", "training"})) &&
+                    optionalInteger(member.value, "quantity", memberText, entry.quantity, std::uint16_t{0},
+                                    kMax) &&
+                    optionalInteger(member.value, "wip", memberText, entry.wip, std::uint16_t{0}, kMax) &&
+                    optionalInteger(member.value, "open", memberText, entry.open, std::uint16_t{0}, kMax) &&
+                    optionalInteger(member.value, "training", memberText, entry.training, std::uint16_t{0},
+                                    kMax);
+                if (!ok) {
+                    return false;
+                }
+                if (!entry.quantity && !entry.wip && !entry.open && !entry.training) {
+                    return fail(member.value, memberText, "needs at least one counter");
+                }
+                out.push_back(std::move(entry));
+            }
+            if (out.empty()) {
+                return fail(value, path, "must not be empty");
+            }
+            return true;
+        }
+
         bool Parser::distance(const JsonValue& value, const std::string& path, ScenarioDistance& out) {
             static constexpr std::array<std::string_view, 2> kTargetKeys{"house", "tile"};
             constexpr std::uint32_t kMax = 1'000'000; // 10000 tiles; far above any map, squares fit 64 bits
@@ -1033,8 +1071,8 @@ namespace kr::data {
         }
 
         bool Parser::readExpect(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 7> kSubjectKeys{"group", "unit",  "house", "area",
-                                                                          "tile",  "units", "groups"};
+            static constexpr std::array<std::string_view, 8> kSubjectKeys{"group", "unit",  "house",  "area",
+                                                                          "tile",  "units", "groups", "hand"};
             // The conditions of each subject kind; every other condition key is an error for it.
             static constexpr std::array<std::string_view, 12> kGroupConditions{
                 "alive",    "aliveMin",   "aliveMax",       "orderDone",    "onSlots",      "inside",
@@ -1054,7 +1092,8 @@ namespace kr::data {
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
-            static constexpr std::array<std::string_view, 58> kAllConditions{
+            static constexpr std::array<std::string_view, 2> kHandConditions{"statsHouses", "statsUnits"};
+            static constexpr std::array<std::string_view, 60> kAllConditions{
                 "condition",   "conditionMin",  "conditionMax",   "owner",        "in",
                 "min",         "max",           "deposit",        "kind",         "alive",
                 "aliveMin",    "aliveMax",      "orderDone",      "onSlots",      "inside",
@@ -1066,7 +1105,7 @@ namespace kr::data {
                 "progressMax", "healthMin",     "healthMax",      "plan",         "fishCount",
                 "beastAges",   "schoolQueue",   "training",       "recruits",     "eaters",
                 "eatingIn",    "foodRequested", "carrying",       "thought",      "marketIn",
-                "marketOut",   "deliveryMode",  "pendingMode"};
+                "marketOut",   "deliveryMode",  "pendingMode",    "statsHouses",  "statsUnits"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -1117,7 +1156,9 @@ namespace kr::data {
                                                               "eatingIn",     "foodRequested",
                                                               "carrying",     "thought",
                                                               "marketIn",     "marketOut",
-                                                              "deliveryMode", "pendingMode"})) {
+                                                              "deliveryMode", "pendingMode",
+                                                              "hand",         "statsHouses",
+                                                              "statsUnits"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -1137,6 +1178,11 @@ namespace kr::data {
             } else if (entry.subject == ScenarioSubjectKind::Tile) {
                 // A tile is named by its position; whether it lies on the map is checked with the entry.
                 if (!point(idValue, idPath, entry.tile.tile)) {
+                    return false;
+                }
+            } else if (entry.subject == ScenarioSubjectKind::Hand) {
+                // A hand is named by its number; one beyond the world's players fails in the evaluator.
+                if (!integer(idValue, idPath, entry.hand.hand, std::uint8_t{0}, std::uint8_t{255})) {
                     return false;
                 }
             } else if (entry.subject == ScenarioSubjectKind::Units ||
@@ -1162,9 +1208,9 @@ namespace kr::data {
             }
 
             // Indexed like kSubjectKeys.
-            const std::array<std::span<const std::string_view>, 7> conditionsOf{
+            const std::array<std::span<const std::string_view>, 8> conditionsOf{
                 kGroupConditions, kUnitConditions,  kHouseConditions, kAreaConditions,
-                kTileConditions,  kCountConditions, kCountConditions};
+                kTileConditions,  kCountConditions, kCountConditions, kHandConditions};
             const std::span<const std::string_view> allowed = conditionsOf[subject];
             std::size_t conditions = 0;
             for (const std::string_view key : kAllConditions) {
@@ -1365,6 +1411,15 @@ namespace kr::data {
                 }
                 if (ok && c.min && c.max && *c.min > *c.max) {
                     return fail(value.find("min"), memberPath(path, "min"), "must not exceed max");
+                }
+                break;
+            }
+            case ScenarioSubjectKind::Hand: {
+                if (const JsonValue houses = value.find("statsHouses"); houses.valid()) {
+                    ok = statCounts(houses, memberPath(path, "statsHouses"), true, entry.hand.houses);
+                }
+                if (const JsonValue units = value.find("statsUnits"); ok && units.valid()) {
+                    ok = statCounts(units, memberPath(path, "statsUnits"), false, entry.hand.units);
                 }
                 break;
             }

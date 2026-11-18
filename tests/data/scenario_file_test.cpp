@@ -450,7 +450,7 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
     SECTION("two subjects or two time keys") {
         expectExpectError(
             R"({ "at": 5, "group": "west",)", R"({ "at": 5, "group": "west", "unit": "serf1",)",
-            "expect[0]: needs exactly one of group, unit, house, area, tile, units, groups (found 2)");
+            "expect[0]: needs exactly one of group, unit, house, area, tile, units, groups, hand (found 2)");
         expectExpectError(R"({ "at": 5, "group": "west",)", R"({ "at": 5, "by": 6, "group": "west",)",
                           "expect[0]: needs exactly one of at, by, during (found 2)");
     }
@@ -990,4 +990,33 @@ TEST_CASE("scenario file: school house conditions parse", "[data][scenario]") {
         parseScenario(withSchool(R"("schoolQueue": ["serf", "serf", "serf", "serf", "serf", "serf"])"));
     REQUIRE_FALSE(tooLong.ok());
     CHECK(tooLong.error.message.find("expect[10].schoolQueue") != std::string::npos);
+}
+
+TEST_CASE("scenario file: hand statistics vocabulary parses", "[data][scenario]") {
+    const std::string last = R"({ "at": 99, "tile": [4, 2], "deposit": "gold:exhausted" })";
+    const auto withHand = [&](const std::string& entry) { return replaced(withExpect(), last, entry); };
+    const auto result = parseScenario(withHand(
+        R"({ "at": 99, "hand": 2, "statsHouses": { "school": { "quantity": 1, "wip": 0, "open": 1 } },
+             "statsUnits": { "serf": { "training": 3 } } })"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& hand = result.scenario.expect[13].hand;
+    CHECK(result.scenario.expect[13].subject == ScenarioSubjectKind::Hand);
+    CHECK(hand.hand == 2);
+    REQUIRE(hand.houses.size() == 1);
+    CHECK(hand.houses[0].type == "school");
+    CHECK(hand.houses[0].open == 1);
+    REQUIRE(hand.units.size() == 1);
+    CHECK(hand.units[0].training == 3);
+    CHECK_FALSE(hand.units[0].quantity.has_value());
+
+    // A house counter on a unit, an empty counter object and a foreign condition are errors.
+    const auto bad = [&](const std::string& body, const std::string& expected) {
+        const auto failed = parseScenario(withHand(R"({ "at": 99, "hand": 0, )" + body + " }"));
+        REQUIRE_FALSE(failed.ok());
+        CHECK(failed.error.message.find(expected) != std::string::npos);
+    };
+    bad(R"("statsUnits": { "serf": { "open": 1 } })", "expect[13].statsUnits.serf");
+    bad(R"("statsHouses": { "school": {} })", "needs at least one counter");
+    bad(R"("min": 1)", "is not a condition of a hand");
 }

@@ -596,6 +596,37 @@ namespace kr::game {
             return out;
         }
 
+        // The hand's statistics counters (economy-g5-market-panel.md ST1-ST3), exact values.
+        std::string checkHand(const sim::World& world, const data::ScenarioHandExpect& want) {
+            const std::string subject = "hand " + std::to_string(want.hand) + " ";
+            if (want.hand >= sim::kMaxPlayers) {
+                return subject + "is not a player slot";
+            }
+            const sim::HandStats& stats = world.handStats(want.hand);
+            std::string out;
+            const auto counter = [&](const std::string& what, std::uint16_t held,
+                                     const std::optional<std::uint16_t>& expected) {
+                if (expected && held != *expected) {
+                    add(out, subject + what + " = " + std::to_string(held) + ", expected " +
+                                 std::to_string(*expected));
+                }
+            };
+            for (const data::ScenarioStatCount& stat : want.houses) {
+                const sim::HouseStats& held = stats.houses[stat.typeId];
+                const std::string what = "house " + stat.type + " ";
+                counter(what + "quantity", held.quantity, stat.quantity);
+                counter(what + "wip", held.wip, stat.wip);
+                counter(what + "open", held.open, stat.open);
+            }
+            for (const data::ScenarioStatCount& stat : want.units) {
+                const sim::UnitStats& held = stats.units[stat.typeId];
+                const std::string what = "unit " + stat.type + " ";
+                counter(what + "quantity", held.quantity, stat.quantity);
+                counter(what + "training", held.training, stat.training);
+            }
+            return out;
+        }
+
         // The data enums list the same values in the same order as the sim ones, so a cast maps them.
         static_assert(static_cast<int>(sim::TileOverlay::Road) ==
                       static_cast<int>(data::ScenarioOverlay::Road));
@@ -756,6 +787,9 @@ namespace kr::game {
             if (entry.subject == data::ScenarioSubjectKind::Tile) {
                 return checkTile(world, entry.tile); // named by its position, not an id
             }
+            if (entry.subject == data::ScenarioSubjectKind::Hand) {
+                return checkHand(world, entry.hand); // named by its number, not an id
+            }
             if (entry.subject == data::ScenarioSubjectKind::Units ||
                 entry.subject == data::ScenarioSubjectKind::Groups) {
                 return checkCount(world, entry); // named by the unit type, not an id
@@ -784,6 +818,7 @@ namespace kr::game {
             case data::ScenarioSubjectKind::Tile:
             case data::ScenarioSubjectKind::Units:
             case data::ScenarioSubjectKind::Groups:
+            case data::ScenarioSubjectKind::Hand:
                 break; // handled above
             }
             return "scenario id '" + entry.id + "' is not of the kind the entry names";
