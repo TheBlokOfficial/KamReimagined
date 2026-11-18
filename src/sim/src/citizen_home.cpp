@@ -135,7 +135,8 @@ namespace kr::sim {
             }
             // B2: a barracks takes any number of recruits, so it has no free post to check.
             const bool barracks = hostsRecruit(house, unit.type);
-            if (!barracks && (!house.worker.empty() ||
+            // D9: a house closed for its worker gets none until it is reopened.
+            if (!barracks && (!house.worker.empty() || house.closedForWorker ||
                               m_houseEconomy[house.type].worker != static_cast<std::uint8_t>(unit.type))) {
                 return;
             }

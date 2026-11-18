@@ -230,7 +230,7 @@ namespace {
     }
 
     // What handStats must equal at any moment (economy-g5-market-panel.md ST2, §7): per hand and type,
-    // living Done houses as quantity and open, living plans and sites as wip.
+    // living Done houses as quantity and, unless closed for the worker, open; living plans and sites as wip.
     [[nodiscard]] bool statsMatchRecount(const World& world) {
         const std::size_t types = world.houseTypes().types.size();
         std::vector<kr::sim::HouseStats> counted(kr::sim::kMaxPlayers * types);
@@ -238,7 +238,9 @@ namespace {
             kr::sim::HouseStats& stats = counted[(house.owner * types) + house.type];
             if (house.buildState == BuildState::Done) {
                 ++stats.quantity;
-                ++stats.open;
+                if (!house.closedForWorker) {
+                    ++stats.open;
+                }
             } else {
                 ++stats.wip;
             }

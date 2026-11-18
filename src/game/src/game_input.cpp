@@ -279,6 +279,10 @@ namespace kr::game {
                 session.enqueue(m_options.localHand, sim::SetRepair{m_house, !house->repair});
                 continue;
             }
+            if (click.action == ui::HouseAction::ToggleClosed) {
+                session.enqueue(m_options.localHand, sim::SetClosedForWorker{m_house});
+                continue;
+            }
             if (click.action == ui::HouseAction::CycleDelivery) {
                 // TakeOut is pending the owner (D1): the cycle is Delivery and Closed, so both buttons
                 // toggle.

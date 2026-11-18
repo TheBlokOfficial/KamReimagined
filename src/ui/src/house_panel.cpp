@@ -69,6 +69,10 @@ namespace kr::ui {
         constexpr Box kDeliveryBox{0, 42, 30, 30};
         constexpr std::array<std::int32_t, 3> kDeliveryIcons{37, 38, 664}; // Delivery, Closed, TakeOut
         constexpr std::uint32_t kDeliveryHintText = 153;
+        // economy-g5-market-panel.md D9: the worker button replaces the worker icon on a complete house, with
+        // the refused triangle at its top right while the house is closed for its worker.
+        constexpr Box kCloseWorkerBox{60, 42, 30, 30};
+        constexpr Box kClosedMarkBox{78, 42, 12, 12};
         constexpr Box kConfirmLabelBox{0, 130, kPageWidth, 50};
         constexpr Box kDestroyBox{0, 185, kPageWidth, 30};
         constexpr Box kCancelBox{0, 220, kPageWidth, 30};
@@ -174,6 +178,8 @@ namespace kr::ui {
         m_stoneCount = addCount(kStoneX + kSiteIconSize / 2);
         m_repair = tree.addButton(kRepairBox, render::kNoUiSprite, m_page);
         m_delivery = tree.addButton(kDeliveryBox, render::kNoUiSprite, m_page);
+        m_closeWorker = tree.addButton(kCloseWorkerBox, render::kNoUiSprite, m_page);
+        m_closedMark = tree.addImage(kClosedMarkBox, iconOf(tree, kRefusedIcon), m_page); // over the button
         m_confirmLabel = tree.addLabel(kConfirmLabelBox, {}, FontId::Grey, m_page, TextAlign::Center);
         tree.control(m_confirmLabel).wrap = true;
         m_destroy = tree.addButton(kDestroyBox, render::kNoUiSprite, m_page);
@@ -524,9 +530,20 @@ namespace kr::ui {
         }
         const bool store = !model->store.empty() || market;
         Control& worker = tree.control(m_worker);
-        worker.visible = (model->site || !store) && model->workerIcon > 0;
+        const bool closeButton = model->closedForWorker.has_value() && !confirm && !model->site;
+        worker.visible = (model->site || !store) && model->workerIcon > 0 && !closeButton;
         worker.sprite = iconOf(tree, model->workerIcon);
         worker.enabled = model->hasWorker;
+        Control& closeWorker = tree.control(m_closeWorker);
+        closeWorker.visible = closeButton;
+        tree.control(m_closedMark).visible = closeButton && *model->closedForWorker;
+        if (closeButton) {
+            closeWorker.sprite = iconOf(tree, model->workerIcon);
+            closeWorker.teamColor = model->teamColor;
+            // D9: grey while closed and while open without a worker.
+            closeWorker.imageEnabled = !*model->closedForWorker && model->hasWorker;
+            closeWorker.hint = model->workerHint;
+        }
         for (std::size_t i = 0; i < m_lines.size(); ++i) {
             const Line& line = m_lines[i];
             const bool used = !confirm && !model->site && !store && i < model->lines.size();
@@ -614,6 +631,9 @@ namespace kr::ui {
         }
         if (click.control == m_delivery) {
             return HousePanelAction{HouseAction::CycleDelivery};
+        }
+        if (click.control == m_closeWorker) {
+            return HousePanelAction{HouseAction::ToggleClosed};
         }
         if (click.control == m_destroy) {
             return HousePanelAction{HouseAction::ConfirmDemolish};

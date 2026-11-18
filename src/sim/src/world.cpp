@@ -41,7 +41,8 @@ namespace kr::sim {
             std::is_same_v<T, SetRallyPoint> || std::is_same_v<T, OrderGroupFeed> ||
             std::is_same_v<T, SetMarketWares> || std::is_same_v<T, SetMarketAmount> ||
             std::is_same_v<T, SetDeliveryMode> || std::is_same_v<T, SetHouseAccept> ||
-            std::is_same_v<T, SetBarracksRecruitAccept> || std::is_same_v<T, SetWareDistribution>;
+            std::is_same_v<T, SetBarracksRecruitAccept> || std::is_same_v<T, SetWareDistribution> ||
+            std::is_same_v<T, SetClosedForWorker>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -1236,6 +1237,23 @@ namespace kr::sim {
         house->notAcceptRecruit = !command.accept;
     }
 
+    void World::apply(std::uint8_t hand, const SetClosedForWorker& command) {
+        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
+        if (house == nullptr || house->owner != hand || house->buildState != BuildState::Done ||
+            house->type >= m_houseEconomy.size() || !m_houseEconomy[house->type].worker.has_value() ||
+            sim::isBarracks(m_houseTypes, *house)) {
+            return;
+        }
+        // D9: immediate; seekHome skips a closed house, so a reopened one is findable from the next tick.
+        house->closedForWorker = !house->closedForWorker;
+        HouseStats& stats = m_handStats[house->owner].houses[house->type];
+        if (house->closedForWorker) {
+            --stats.open;
+        } else {
+            ++stats.open;
+        }
+    }
+
     void World::apply(std::uint8_t hand, const SetWareDistribution& command) {
         if (hand >= kMaxPlayers ||
             command.ware >= std::min(m_wareDistribution.rows.size(), data::kDistributionRows) ||
@@ -1435,7 +1453,8 @@ namespace kr::sim {
         House* house = m_houses.get(houseId);
         if (unit == nullptr || !m_units.isAlive(unitId) || isDeadOrDying(*unit) || !unit->home.empty() ||
             house == nullptr || !m_houses.isAlive(houseId) || house->buildState != BuildState::Done ||
-            !house->worker.empty() || house->owner != unit->owner || house->type >= m_houseEconomy.size() ||
+            !house->worker.empty() || house->closedForWorker || house->owner != unit->owner ||
+            house->type >= m_houseEconomy.size() ||
             m_houseEconomy[house->type].worker != static_cast<std::size_t>(unit->type)) {
             return false;
         }
@@ -1788,7 +1807,10 @@ namespace kr::sim {
         HouseStats& stats = m_handStats[destroyed.owner].houses[destroyed.type];
         if (destroyed.buildState == BuildState::Done) {
             --stats.quantity;
-            --stats.open;
+            // A closed house left `open` when it was closed (ST2).
+            if (!destroyed.closedForWorker) {
+                --stats.open;
+            }
         } else {
             --stats.wip;
         }

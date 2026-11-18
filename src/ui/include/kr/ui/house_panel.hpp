@@ -154,6 +154,10 @@ namespace kr::ui {
         // The delivery button's pending mode (sim::DeliveryMode: 0 Delivery, 1 Closed, 2 TakeOut); none: no
         // button.
         std::optional<std::uint8_t> delivery;
+        // economy-g5-market-panel.md D9: whether the house is closed for its worker; set: the worker icon is
+        // a button with `workerHint` (the owner's complete house whose type has a worker, not the barracks).
+        std::optional<bool> closedForWorker;
+        std::string workerHint;
         bool confirmDemolish =
             false; // the demolish confirmation replaces the body (economy-g2-build-ui.md H4)
     };
@@ -176,9 +180,10 @@ namespace kr::ui {
         MarketWare, // a ware cell (slot: the ware id); the button says the side
         MarketMinus,
         MarketPlus,
-        StoreWare,      // a store cell (slot: the ware id); Shift says all wares
-        BarracksWare,   // an arms cell (slot: the ware id); Shift says all wares
-        BarracksRecruit // the recruit cell
+        StoreWare,       // a store cell (slot: the ware id); Shift says all wares
+        BarracksWare,    // an arms cell (slot: the ware id); Shift says all wares
+        BarracksRecruit, // the recruit cell
+        ToggleClosed     // the worker button (D9)
     };
 
     // A completed click: the order buttons also say which row's (the output slot).
@@ -224,6 +229,8 @@ namespace kr::ui {
         ControlId m_stoneCount = kNoControl;
         ControlId m_repair = kNoControl;
         ControlId m_delivery = kNoControl;
+        ControlId m_closeWorker = kNoControl;
+        ControlId m_closedMark = kNoControl;
         ControlId m_confirmLabel = kNoControl;
         ControlId m_destroy = kNoControl;
         ControlId m_cancel = kNoControl;

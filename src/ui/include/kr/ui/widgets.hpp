@@ -118,6 +118,8 @@ namespace kr::ui {
         std::optional<data::Rgb8> teamColor;
         // Image: clickable, and lit by +0.4 under the pointer while enabled. A Button always is.
         bool interactive = false;
+        // Button: false greys the icon while the button stays clickable (Remake's ShowImageEnabled).
+        bool imageEnabled = true;
 
         // Label, and the caption of a Button (drawn when it has no icon).
         std::string text;

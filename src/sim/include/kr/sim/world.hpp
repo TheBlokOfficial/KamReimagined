@@ -663,6 +663,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const SetBarracksRecruitAccept& command);
         // R2: sets the hand's value, then recomputes the demand of every house of the hand.
         void apply(std::uint8_t hand, const SetWareDistribution& command);
+        void apply(std::uint8_t hand, const SetClosedForWorker& command);
         // D3: a pending mode becomes real in the houses update of its tick; the pass pairs it at once (D4).
         void updateDeliveryMode(House& house) noexcept;
         // X1: the hand's complete market `id` while the world has market ratios; null otherwise.
