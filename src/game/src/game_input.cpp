@@ -284,11 +284,11 @@ namespace kr::game {
                 continue;
             }
             if (click.action == ui::HouseAction::CycleDelivery) {
-                // The panel cycle is Delivery and Closed until it gets TakeOut (G5 slice 8b-3), so both
-                // buttons toggle.
-                const sim::DeliveryMode next = house->pendingMode == sim::DeliveryMode::Delivery
-                                                   ? sim::DeliveryMode::Closed
-                                                   : sim::DeliveryMode::Delivery;
+                // Delivery, Closed, TakeOut for the left button, the reverse for the right
+                // (HP 1.1, 1.2, 1.4).
+                const int mode = static_cast<int>(house->pendingMode);
+                const int step = click.button == platform::MouseButton::Right ? 2 : 1;
+                const auto next = static_cast<sim::DeliveryMode>((mode + step) % 3);
                 session.enqueue(m_options.localHand, sim::SetDeliveryMode{m_house, next});
                 continue;
             }
@@ -310,13 +310,19 @@ namespace kr::game {
             }
             if (click.action == ui::HouseAction::StoreWare) {
                 // D8 (GH:1550-1569): left flips the ware, Shift + left gives every ware the flipped state;
-                // the right button's take-out flag is not in yet.
+                // right flips the take-out flag the same way (Shift: all wares).
                 if (click.button == platform::MouseButton::Left && click.slot < sim::kWareCount) {
                     session.enqueue(m_options.localHand,
                                     sim::SetHouseAccept{.house = m_house,
                                                         .ware = click.slot,
                                                         .accept = house->notAccept[click.slot],
                                                         .all = click.shift});
+                } else if (click.button == platform::MouseButton::Right && click.slot < sim::kWareCount) {
+                    session.enqueue(m_options.localHand,
+                                    sim::SetHouseTakeOut{.house = m_house,
+                                                         .ware = click.slot,
+                                                         .allow = house->notTakeOut[click.slot],
+                                                         .all = click.shift});
                 }
                 continue;
             }

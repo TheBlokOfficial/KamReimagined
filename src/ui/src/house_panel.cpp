@@ -49,6 +49,9 @@ namespace kr::ui {
         // Image_Store_NotAccept: a 12x12 red triangle at (20, 0) of a refused cell (D8).
         constexpr Box kRefusedBox{20, 0, 12, 12};
         constexpr std::int32_t kRefusedIcon = 49;
+        // Image_Store_NotAllowTakeOut: a 12x12 orange triangle at (0, 0) of a cell whose take-out is refused.
+        constexpr Box kNoTakeOutBox{0, 0, 12, 12};
+        constexpr std::int32_t kNoTakeOutIcon = 676;
 
         // economy-g2-build-ui.md H1: the site page, in the house page's coordinates.
         constexpr Box kSiteLabelBox{0, 110, kPageWidth, 15};
@@ -281,6 +284,7 @@ namespace kr::ui {
                                        TextAlign::Center);
             // No hint, so clicks pass to the cell as through Remake's non-hitable image.
             cell.refused = tree.addImage(kRefusedBox, iconOf(tree, kRefusedIcon), cell.panel);
+            cell.noTakeOut = tree.addImage(kNoTakeOutBox, iconOf(tree, kNoTakeOutIcon), cell.panel);
         }
         // The market page. Remake's frames are TKMShape outlines; the toolkit has no sprite for them.
         const auto addMarketCell = [&tree, this](const Box& box, int iconHeight) {
@@ -621,6 +625,7 @@ namespace kr::ui {
                 tree.control(cell.image).sprite = iconOf(tree, data.icon);
                 tree.control(cell.label).text = data.counter;
                 tree.control(cell.refused).visible = data.notAccept;
+                tree.control(cell.noTakeOut).visible = data.notTakeOut;
             }
         }
     }

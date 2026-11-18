@@ -247,7 +247,8 @@ namespace kr::game {
                      .counter = storeCounter(count),
                      .hint = count == 0 ? std::string()
                                         : std::to_string(count) + " " + texts.text(definition.nameText),
-                     .notAccept = placed->notAccept[ware]});
+                     .notAccept = placed->notAccept[ware],
+                     .notTakeOut = placed->notTakeOut[ware]});
             }
             return model;
         }
