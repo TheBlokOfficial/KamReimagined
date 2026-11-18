@@ -97,8 +97,24 @@ namespace kr::sim {
             const EntityId<House> houseId = toSource ? delivery.source : delivery.target;
             // Not alive: the target was destroyed after the pickup (World::destroyHouse).
             House* const found = m_houses.isAlive(houseId) ? m_houses.get(houseId) : nullptr;
+            // D5: the input slot of a TakeOut piece out of an ordinary house, else kHouseWareSlots.
+            const std::size_t takeOutSlot =
+                toSource && found != nullptr && !isStockTarget(m_houseTypes, *found) &&
+                        !isMarket(m_houseTypes, *found) &&
+                        wareSlot(m_houseEconomy, found->type, false, delivery.ware) >= data::kHouseWareSlots
+                    ? wareSlot(m_houseEconomy, found->type, true, delivery.ware)
+                    : data::kHouseWareSlots;
+            // D5 (Remake ShouldAbandonDeliveryFrom): production may consume a reserved input piece; with none
+            // left the serf gives up. Several serfs for fewer pieces go on until one finds none.
+            const bool consumed =
+                takeOutSlot < data::kHouseWareSlots && takeOutInput(*found, takeOutSlot) < 1;
             if (found != nullptr && unit.insideHouse && unit.insideOf == houseId) {
                 House& house = *found;
+                // Consumed while the serf went in: it steps out free (L23).
+                if (consumed) {
+                    static_cast<void>(closeDelivery(recordId));
+                    return;
+                }
                 // L18, L19: a better target, then the piece comes off the source as the stay inside starts.
                 if (const EntityId<House> better = toSource ? findBetterTarget(delivery) : EntityId<House>{};
                     !better.empty()) {
@@ -108,13 +124,22 @@ namespace kr::sim {
                     --house.stock[delivery.ware];
                     --house.reserved[delivery.ware];
                 } else if (toSource && isMarket(m_houseTypes, house)) {
-                    --house.marketOut[delivery.ware];
-                    --house.marketOutReserved[delivery.ware];
+                    // D5: a TakeOut In piece first, as sourceReservation gives it back.
+                    const bool in =
+                        &sourceReservation(house, delivery.ware, true) == &house.reserved[delivery.ware];
+                    --(in ? house.stock : house.marketOut)[delivery.ware];
+                    --(in ? house.reserved : house.marketOutReserved)[delivery.ware];
                 } else if (const std::size_t slot =
                                wareSlot(m_houseEconomy, house.type, false, delivery.ware);
                            toSource && slot < data::kHouseWareSlots) {
                     --house.wareOut[slot];
                     --house.reservedOut[slot];
+                } else if (const std::size_t in = wareSlot(m_houseEconomy, house.type, true, delivery.ware);
+                           toSource && in < data::kHouseWareSlots) {
+                    // D5: a TakeOut input piece; the house asks for it again (Remake WareTakeFromIn).
+                    --house.wareIn[in];
+                    --house.reservedIn[in];
+                    updateInputDemand(house);
                 }
                 delivery.pickedUp = delivery.pickedUp || toSource;
                 *task = DeliverTask{.delivery = recordId,
@@ -171,7 +196,8 @@ namespace kr::sim {
                 return;
             }
             // D6, every step while outside: a target stops taking from its real mode, unless forced. A Closed
-            // source keeps giving; TakeOut (D5) will end a walk to a store or barracks source here.
+            // source keeps giving; a source whose pending mode left TakeOut ends a walk to a TakeOut piece
+            // (D5, an input piece or a market's In), at its door too. A store or barracks source: slice 8b-2.
             // D8: a store or barracks refusing the ware stops taking it like a Closed one, a forced walk too,
             // since the any-store fallback never picks a store that refuses the ware.
             const bool refused = !toSource && found != nullptr && !unit.insideHouse &&
@@ -179,6 +205,12 @@ namespace kr::sim {
             const bool closed = (!toSource && !task->forced && found != nullptr && !unit.insideHouse &&
                                  found->deliveryMode != DeliveryMode::Delivery) ||
                                 refused;
+            const bool withdrawn =
+                toSource && found != nullptr && !unit.insideHouse &&
+                ((found->pendingMode != DeliveryMode::TakeOut &&
+                  (isMarket(m_houseTypes, *found) ? found->reserved[delivery.ware] > 0
+                                                  : takeOutSlot < data::kHouseWareSlots)) ||
+                 consumed);
             // D8, while walking and at the door: a town hall turns gold back once its stock and the gold
             // taken for it, this piece included, pass its max (economy-g5-townhall-gold.md §2), unless
             // forced.
@@ -191,7 +223,8 @@ namespace kr::sim {
                 return slot < data::kHouseWareSlots && found->wareIn[slot] + found->inTransitDemand[slot] >
                                                            *m_houseTypes.types[found->type].maxGold;
             }();
-            if ((closed || overMax) && task->walking && std::holds_alternative<WalkAction>(unit.action)) {
+            if ((closed || overMax || withdrawn) && task->walking &&
+                std::holds_alternative<WalkAction>(unit.action)) {
                 // The step under way ends first; retried while an exchange or a push holds the walk.
                 static_cast<void>(abandonWalk(id));
                 return;
@@ -212,7 +245,7 @@ namespace kr::sim {
                                .y = found->y + 1};
             // D6: a redirect of the piece; at the door the serf delivers. D8: past a town hall's max, at the
             // door too.
-            if ((closed && unit.tile != door) || overMax) {
+            if ((closed && unit.tile != door) || overMax || withdrawn) {
                 abandon();
                 return;
             }

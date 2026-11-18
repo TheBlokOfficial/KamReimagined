@@ -181,6 +181,10 @@ namespace kr::sim {
         // A barracks turning recruits away (D7, D8), set by SetBarracksRecruitAccept: no recruit picks it as
         // home and one walking there seeks again; recruits inside stay.
         bool notAcceptRecruit = false;
+        // Per input slot, the pieces of `wareIn` open deliveries take away in TakeOut (D5), so no two serfs
+        // come for one piece. Production, meals and training still use them (as Remake), so this may pass
+        // `wareIn`; a serf finding no piece left abandons before the pickup.
+        std::array<std::uint16_t, data::kHouseWareSlots> reservedIn{};
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -280,6 +284,9 @@ namespace kr::sim {
                 ar.value(refused);
             }
             ar.value(self.notAcceptRecruit);
+            for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
+                ar.value(self.reservedIn[slot]);
+            }
         }
     };
 

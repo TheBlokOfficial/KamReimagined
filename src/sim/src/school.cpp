@@ -94,6 +94,7 @@ namespace kr::sim {
         std::fill(queue.end() - removed, queue.end(), kNoTrainee);
         countTraining(*house, 1);
         startTraining(*house);
+        m_logisticsDirty = true; // D5: a cancel in TakeOut offers the gold it unlocked
     }
 
     void World::apply(std::uint8_t hand, const SchoolMove& command) {

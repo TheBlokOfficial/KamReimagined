@@ -99,14 +99,20 @@ namespace kr::sim {
         return static_cast<std::uint16_t>(std::max(std::min(required, room), 0));
     }
 
-    std::uint16_t& World::sourceReservation(House& source, std::uint8_t ware) noexcept {
+    std::uint16_t& World::sourceReservation(House& source, std::uint8_t ware, bool release) noexcept {
         if (isStore(m_houseTypes, source)) {
             return source.reserved[ware];
         }
         if (isMarket(m_houseTypes, source)) {
-            return source.marketOutReserved[ware];
+            const bool in = release ? source.reserved[ware] > 0
+                                    : source.marketOut[ware] == source.marketOutReserved[ware];
+            return in ? source.reserved[ware] : source.marketOutReserved[ware];
         }
-        return source.reservedOut[wareSlot(m_houseEconomy, source.type, false, ware)];
+        // D5: a ware the type does not make is a TakeOut input piece.
+        const std::size_t out = wareSlot(m_houseEconomy, source.type, false, ware);
+        return out < data::kHouseWareSlots
+                   ? source.reservedOut[out]
+                   : source.reservedIn[wareSlot(m_houseEconomy, source.type, true, ware)];
     }
 
     bool World::setMarketTrade(EntityId<House> id, std::uint8_t from, std::uint8_t to, std::uint16_t amount) {
