@@ -97,8 +97,24 @@ namespace kr::sim {
             const EntityId<House> houseId = toSource ? delivery.source : delivery.target;
             // Not alive: the target was destroyed after the pickup (World::destroyHouse).
             House* const found = m_houses.isAlive(houseId) ? m_houses.get(houseId) : nullptr;
+            // D5: the input slot of a TakeOut piece out of an ordinary house, else kHouseWareSlots.
+            const std::size_t takeOutSlot =
+                toSource && found != nullptr && !isStockTarget(m_houseTypes, *found) &&
+                        !isMarket(m_houseTypes, *found) &&
+                        wareSlot(m_houseEconomy, found->type, false, delivery.ware) >= data::kHouseWareSlots
+                    ? wareSlot(m_houseEconomy, found->type, true, delivery.ware)
+                    : data::kHouseWareSlots;
+            // D5 (Remake ShouldAbandonDeliveryFrom): production may consume a reserved input piece; with none
+            // left the serf gives up. Several serfs for fewer pieces go on until one finds none.
+            const bool consumed =
+                takeOutSlot < data::kHouseWareSlots && takeOutInput(*found, takeOutSlot) < 1;
             if (found != nullptr && unit.insideHouse && unit.insideOf == houseId) {
                 House& house = *found;
+                // Consumed while the serf went in: it steps out free (L23).
+                if (consumed) {
+                    static_cast<void>(closeDelivery(recordId));
+                    return;
+                }
                 // L18, L19: a better target, then the piece comes off the source as the stay inside starts.
                 if (const EntityId<House> better = toSource ? findBetterTarget(delivery) : EntityId<House>{};
                     !better.empty()) {
@@ -191,10 +207,10 @@ namespace kr::sim {
                                 refused;
             const bool withdrawn =
                 toSource && found != nullptr && !unit.insideHouse &&
-                found->pendingMode != DeliveryMode::TakeOut && !isStockTarget(m_houseTypes, *found) &&
-                (isMarket(m_houseTypes, *found)
-                     ? found->reserved[delivery.ware] > 0
-                     : wareSlot(m_houseEconomy, found->type, false, delivery.ware) >= data::kHouseWareSlots);
+                ((found->pendingMode != DeliveryMode::TakeOut &&
+                  (isMarket(m_houseTypes, *found) ? found->reserved[delivery.ware] > 0
+                                                  : takeOutSlot < data::kHouseWareSlots)) ||
+                 consumed);
             // D8, while walking and at the door: a town hall turns gold back once its stock and the gold
             // taken for it, this piece included, pass its max (economy-g5-townhall-gold.md §2), unless
             // forced.

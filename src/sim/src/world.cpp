@@ -888,14 +888,19 @@ namespace kr::sim {
         if (slot < data::kHouseWareSlots) {
             return static_cast<std::uint16_t>(house->wareOut[slot] - house->reservedOut[slot]);
         }
-        // D5: in TakeOut each unlocked input piece is offered; a school's gold in training is locked.
+        // D5: in TakeOut each unlocked input piece is offered. Production may consume reserved pieces, so
+        // reservations can exceed the stock; the serfs too many abandon at the source check (deliver.cpp).
         const std::size_t in = wareSlot(m_houseEconomy, house->type, true, ware);
         if (!takeOut || in >= data::kHouseWareSlots || sim::isBarracks(m_houseTypes, *house)) {
             return 0;
         }
-        const std::int32_t locked = in == 0 && house->schoolQueue[0] != kNoTrainee ? 1 : 0;
-        return static_cast<std::uint16_t>(
-            std::max(std::int32_t{house->wareIn[in]} - house->reservedIn[in] - locked, 0));
+        return static_cast<std::uint16_t>(std::max(takeOutInput(*house, in) - house->reservedIn[in], 0));
+    }
+
+    std::int32_t World::takeOutInput(const House& house, std::size_t slot) const noexcept {
+        // A school's gold in training is locked (Remake WareInLocked).
+        const std::int32_t locked = slot == 0 && house.schoolQueue[0] != kNoTrainee ? 1 : 0;
+        return std::int32_t{house.wareIn[slot]} - locked;
     }
 
     std::uint16_t World::openDemand(EntityId<House> id, std::uint8_t ware) const noexcept {

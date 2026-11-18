@@ -125,7 +125,7 @@ namespace kr::sim {
     void World::startTraining(House& house) {
         if (house.buildState != BuildState::Done || m_houseTypes.types[house.type].trains.empty() ||
             house.schoolQueue[0] != kNoTrainee || house.schoolQueue[1] == kNoTrainee ||
-            house.wareIn[0] == house.reservedIn[0]) { // D5: reserved gold leaves in TakeOut
+            house.wareIn[0] == 0) {
             return;
         }
         std::shift_left(house.schoolQueue.begin(), house.schoolQueue.end(), 1);
@@ -190,9 +190,9 @@ namespace kr::sim {
             valid = valid && (slot < 2 || trainee == kNoTrainee || house.schoolQueue[slot - 1] != kNoTrainee);
         }
         // A trainee in slot 0 holds its gold; an empty slot 0 has no start (S4).
-        return valid && (house.schoolQueue[0] == kNoTrainee ? house.trainingStart == 0
-                                                            : house.buildState == BuildState::Done &&
-                                                                  house.wareIn[0] >= 1 + house.reservedIn[0]);
+        return valid && (house.schoolQueue[0] == kNoTrainee
+                             ? house.trainingStart == 0
+                             : house.buildState == BuildState::Done && house.wareIn[0] >= 1);
     }
 
     std::int32_t startCondition(std::uint64_t seed, std::uint32_t subject, std::uint32_t nonce,

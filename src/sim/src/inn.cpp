@@ -135,7 +135,7 @@ namespace kr::sim {
         std::size_t food = task.mealsEaten == 0 ? 0 : slotOf(foods, eater.ware) + 1;
         for (; food < foods.size() && food < data::kHouseWareSlots && task.mealsEaten < mealsPerVisit;
              ++food) {
-            if (unit.condition >= rules.innServesBelow || inn.wareIn[food] == inn.reservedIn[food]) {
+            if (unit.condition >= rules.innServesBelow || inn.wareIn[food] == 0) {
                 continue;
             }
             // §3: the ware leaves the inn and the condition rises in the meal's first tick.
@@ -296,13 +296,10 @@ namespace kr::sim {
             return false;
         }
         const std::size_t foods = std::min(m_houseEconomy[house.type].inputs.size(), data::kHouseWareSlots);
-        // Pieces reserved for a TakeOut pickup (D5) are not served.
-        bool food = false;
-        for (std::size_t slot = 0; slot < foods; ++slot) {
-            food = food || house.wareIn[slot] > house.reservedIn[slot];
-        }
-        return food && std::any_of(house.eaters.begin(), house.eaters.begin() + type.inn->eaterSlots,
-                                   [](const InnEater& eater) { return eater.unit.empty(); });
+        return std::any_of(house.wareIn.begin(), house.wareIn.begin() + static_cast<std::ptrdiff_t>(foods),
+                           [](std::uint16_t count) { return count > 0; }) &&
+               std::any_of(house.eaters.begin(), house.eaters.begin() + type.inn->eaterSlots,
+                           [](const InnEater& eater) { return eater.unit.empty(); });
     }
 
     void World::releaseInnSlot(EntityId<Unit> id, const Unit& unit) {

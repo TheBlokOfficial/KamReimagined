@@ -679,6 +679,8 @@ namespace kr::sim {
         // first, In is given back first.
         [[nodiscard]] std::uint16_t& sourceReservation(House& source, std::uint8_t ware,
                                                        bool release = false) noexcept;
+        // D5: the pieces of input `slot` a TakeOut pickup may take, reserved ones included.
+        [[nodiscard]] std::int32_t takeOutInput(const House& house, std::size_t slot) const noexcept;
         // B6: a unit flagged joinsGroupOnExit, now on the street, joins the nearest group of his hand and
         // group type within radius 5 (nearestJoinableGroup); else he becomes a one-man group facing S whose
         // order tile is his tile, or with the group pool full stays group-less. Clears the flag. A new group
