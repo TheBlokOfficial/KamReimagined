@@ -353,6 +353,17 @@ namespace kr::game {
                         }
                     }
                 }
+                if (entry.house.noTakeOut) {
+                    entry.house.noTakeOutIds.assign(entry.house.noTakeOut->size(), 0);
+                    for (std::size_t w = 0; w < entry.house.noTakeOut->size(); ++w) {
+                        const auto id = sim.wares.idOfKey((*entry.house.noTakeOut)[w]);
+                        if (!id) {
+                            return fail(source, indexed("expect", i, "noTakeOut"),
+                                        "unknown ware '" + (*entry.house.noTakeOut)[w] + "'");
+                        }
+                        entry.house.noTakeOutIds[w] = static_cast<std::uint8_t>(*id);
+                    }
+                }
                 const auto house = std::ranges::find(file.houses, entry.id, &data::ScenarioHouse::id);
                 const data::HouseTypeDefinition* type =
                     house == file.houses.end() ? nullptr : findHouse(sim, house->type);
@@ -686,6 +697,14 @@ namespace kr::game {
                     }
                     order.fromWareId = static_cast<std::uint8_t>(*id);
                 }
+                if (order.kind == data::ScenarioOrderKind::SetHouseTakeOut) {
+                    const auto id = sim.wares.idOfKey(order.fromWare);
+                    if (!id) {
+                        return fail(source, indexed("orders", i, "setHouseTakeOut.ware"),
+                                    "unknown ware '" + order.fromWare + "'");
+                    }
+                    order.fromWareId = static_cast<std::uint8_t>(*id);
+                }
                 if (order.kind == data::ScenarioOrderKind::SetWareDistribution) {
                     const auto& rows = sim.wareDistribution.rows;
                     const auto row = std::ranges::find_if(
@@ -969,6 +988,13 @@ namespace kr::game {
                     return std::nullopt;
                 }
                 return sim::SetHouseAccept{*house, order.fromWareId, order.accept, order.all};
+            }
+            case data::ScenarioOrderKind::SetHouseTakeOut: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                return sim::SetHouseTakeOut{*house, order.fromWareId, order.allow, order.all};
             }
             case data::ScenarioOrderKind::SetRecruitAccept: {
                 const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);

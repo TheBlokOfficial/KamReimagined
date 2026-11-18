@@ -423,7 +423,7 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 25> kKindKeys{"walk",
+            static constexpr std::array<std::string_view, 26> kKindKeys{"walk",
                                                                         "halt",
                                                                         "formation",
                                                                         "attackUnit",
@@ -447,7 +447,8 @@ namespace kr::data {
                                                                         "setHouseAccept",
                                                                         "setRecruitAccept",
                                                                         "setWareDistribution",
-                                                                        "setClosedForWorker"};
+                                                                        "setClosedForWorker",
+                                                                        "setHouseTakeOut"};
             static constexpr std::size_t kFirstHandKind = 7;
             static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
             if (!isObject(value, path) || !keys(value, path,
@@ -479,7 +480,8 @@ namespace kr::data {
                                                  "setHouseAccept",
                                                  "setRecruitAccept",
                                                  "setWareDistribution",
-                                                 "setClosedForWorker"})) {
+                                                 "setClosedForWorker",
+                                                 "setHouseTakeOut"})) {
                 return false;
             }
             ScenarioOrder order;
@@ -522,7 +524,7 @@ namespace kr::data {
                             "fieldPlan, removeHousePlan, removeFieldPlan, repair, demolish, schoolEnqueue, "
                             "schoolRemove, schoolMove, equip, rallyPoint, setMarketWares, setMarketAmount, "
                             "setDeliveryMode, setHouseAccept, setRecruitAccept, setWareDistribution, "
-                            "setClosedForWorker (found " +
+                            "setClosedForWorker, setHouseTakeOut (found " +
                                 std::to_string(kindCount) + ")");
             }
             const JsonValue body = value.find(kKindKeys[kindIndex]);
@@ -775,6 +777,22 @@ namespace kr::data {
                     !stringMember(body, "ware", bodyPath, order.fromWare) ||
                     !required(body, "accept", bodyPath, acceptValue) ||
                     !readBool(acceptValue, memberPath(bodyPath, "accept"), order.accept, m_error) ||
+                    !optionalBool(body, "all", bodyPath, all)) {
+                    return false;
+                }
+                order.all = all.value_or(false);
+                break;
+            }
+            case ScenarioOrderKind::SetHouseTakeOut: {
+                JsonValue allowValue;
+                std::optional<bool> all;
+                if (!isObject(body, bodyPath) || !keys(body, bodyPath, {"house", "ware", "allow", "all"}) ||
+                    !stringMember(body, "house", bodyPath, order.target) ||
+                    !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
+                             {IdKind::House}) ||
+                    !stringMember(body, "ware", bodyPath, order.fromWare) ||
+                    !required(body, "allow", bodyPath, allowValue) ||
+                    !readBool(allowValue, memberPath(bodyPath, "allow"), order.allow, m_error) ||
                     !optionalBool(body, "all", bodyPath, all)) {
                     return false;
                 }
@@ -1094,18 +1112,18 @@ namespace kr::data {
             // `owner` and `in` narrow the count, `min` and `max` bound it.
             static constexpr std::array<std::string_view, 7> kCountConditions{
                 "owner", "in", "min", "max", "conditionMin", "conditionMax", "thought"};
-            static constexpr std::array<std::string_view, 20> kHouseConditions{
-                "destroyed",    "exhausted",   "damageAtLeast",   "damageAtMost", "outputMin",
-                "outputMax",    "inputMin",    "inputMax",        "beastAges",    "schoolQueue",
-                "training",     "recruits",    "eaters",          "marketIn",     "marketOut",
-                "deliveryMode", "pendingMode", "closedForWorker", "hasWorker",    "workState"};
+            static constexpr std::array<std::string_view, 21> kHouseConditions{
+                "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin",   "outputMax",
+                "inputMin",  "inputMax",  "beastAges",     "schoolQueue",  "training",    "recruits",
+                "eaters",    "marketIn",  "marketOut",     "deliveryMode", "pendingMode", "closedForWorker",
+                "hasWorker", "workState", "noTakeOut"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
             static constexpr std::array<std::string_view, 2> kHandConditions{"statsHouses", "statsUnits"};
-            static constexpr std::array<std::string_view, 64> kAllConditions{"condition",
+            static constexpr std::array<std::string_view, 65> kAllConditions{"condition",
                                                                              "conditionMin",
                                                                              "conditionMax",
                                                                              "owner",
@@ -1168,7 +1186,8 @@ namespace kr::data {
                                                                              "hasHome",
                                                                              "closedForWorker",
                                                                              "hasWorker",
-                                                                             "workState"};
+                                                                             "workState",
+                                                                             "noTakeOut"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 6> kOverlayNames{"none", "dig1", "dig2",
                                                                            "dig3", "dig4", "road"};
@@ -1262,7 +1281,8 @@ namespace kr::data {
                                                  "hasHome",
                                                  "closedForWorker",
                                                  "hasWorker",
-                                                 "workState"})) {
+                                                 "workState",
+                                                 "noTakeOut"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -1451,6 +1471,19 @@ namespace kr::data {
                             std::string_view type;
                             ok = readString(parts[i], indexPath(where, i), type, m_error);
                             h.schoolQueue->emplace_back(type);
+                        }
+                    }
+                }
+                if (ok) {
+                    if (const JsonValue list = value.find("noTakeOut"); list.valid()) {
+                        const std::string where = memberPath(path, "noTakeOut");
+                        std::vector<JsonValue> parts;
+                        ok = readArray(list, where, parts, m_error);
+                        h.noTakeOut.emplace();
+                        for (std::size_t i = 0; ok && i < parts.size(); ++i) {
+                            std::string_view ware;
+                            ok = readString(parts[i], indexPath(where, i), ware, m_error);
+                            h.noTakeOut->emplace_back(ware);
                         }
                     }
                 }

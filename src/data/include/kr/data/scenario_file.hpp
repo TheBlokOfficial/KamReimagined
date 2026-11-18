@@ -155,7 +155,8 @@ namespace kr::data {
         SetHouseAccept,
         SetRecruitAccept,
         SetWareDistribution,
-        SetClosedForWorker
+        SetClosedForWorker,
+        SetHouseTakeOut
     };
 
     // Names in sim::PlanKind order after House.
@@ -202,6 +203,9 @@ namespace kr::data {
         // to every ware the house takes. SetRecruitAccept: accept only.
         bool accept = true;
         bool all = false;
+        // SetHouseTakeOut: the ware as for SetHouseAccept; `allow` false keeps it in a TakeOut evacuation;
+        // `all` as above.
+        bool allow = true;
         // SetWareDistribution: the ware is fromWare and the house type houseType (keys); `game` fills `row`
         // and `slot` from the distribution table. `value` is not range-checked here, so a scenario can pin
         // the command's drop of values above the cap.
@@ -298,6 +302,9 @@ namespace kr::data {
         std::optional<bool> closedForWorker; // the house is closed for its worker
         std::optional<bool> hasWorker;       // a worker is assigned to the house
         std::optional<ScenarioWorkState> workState;
+        // Store and barracks: the wares flagged "no take-out", exact set (an empty list: none flagged).
+        std::optional<std::vector<std::string>> noTakeOut;
+        std::vector<std::uint8_t> noTakeOutIds;      // filled at load from `noTakeOut`
         std::optional<ScenarioExhaustion> exhausted; // the reason the house has reported, none: none
         std::optional<std::int32_t> damageAtLeast;   // damage >= n
         std::optional<std::int32_t> damageAtMost;    // damage <= n; with damageAtLeast: min <= max

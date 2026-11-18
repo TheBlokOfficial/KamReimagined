@@ -405,6 +405,30 @@ namespace kr::game {
                                  kWorkStateNames[static_cast<std::size_t>(*want.workState)]);
                 }
             }
+            if (want.noTakeOut) {
+                if (house == nullptr) {
+                    add(out, subject + "is destroyed, noTakeOut unknown");
+                } else {
+                    std::vector<std::uint8_t> wanted = want.noTakeOutIds;
+                    std::ranges::sort(wanted);
+                    std::vector<std::uint8_t> held;
+                    for (std::size_t ware = 0; ware < house->notTakeOut.size(); ++ware) {
+                        if (house->notTakeOut[ware]) {
+                            held.push_back(static_cast<std::uint8_t>(ware));
+                        }
+                    }
+                    if (held != wanted) {
+                        const auto text = [&](const std::vector<std::uint8_t>& ids) {
+                            std::string list;
+                            for (const std::uint8_t ware : ids) {
+                                list += (list.empty() ? "[" : ", ") + world.wares().types[ware].key;
+                            }
+                            return list.empty() ? std::string("[]") : list + "]";
+                        };
+                        add(out, subject + "noTakeOut = " + text(held) + ", expected " + text(wanted));
+                    }
+                }
+            }
             if (want.exhausted) {
                 const auto held = house != nullptr ? static_cast<std::size_t>(house->exhausted) : 0;
                 if (house == nullptr) {

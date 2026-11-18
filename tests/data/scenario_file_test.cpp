@@ -971,6 +971,35 @@ TEST_CASE("scenario file: accept flag orders and house start fields parse", "[da
     CHECK_FALSE(parseScenario(withSetup(R"("refuse": [])")).ok());
 }
 
+TEST_CASE("scenario file: take-out order and condition parse", "[data][scenario]") {
+    const std::string tail = R"(
+  "orders": [
+    { "tick": 1, "hand": 0, "setHouseTakeOut": { "house": "barracks", "ware": "stone", "allow": false } },
+    { "tick": 2, "hand": 0, "setHouseTakeOut": { "house": "barracks", "ware": "stone", "allow": true, "all": true } }
+  ]
+})";
+    const auto orders = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + tail);
+    INFO(orders.error.toString());
+    REQUIRE(orders.ok());
+    CHECK(orders.scenario.orders[0].kind == ScenarioOrderKind::SetHouseTakeOut);
+    CHECK(orders.scenario.orders[0].fromWare == "stone");
+    CHECK_FALSE(orders.scenario.orders[0].allow);
+    CHECK_FALSE(orders.scenario.orders[0].all);
+    CHECK(orders.scenario.orders[1].allow);
+    CHECK(orders.scenario.orders[1].all);
+    const std::string order = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
+    expectError(order,
+                R"({ "tick": 10, "hand": 0, "setHouseTakeOut": { "house": "barracks", "ware": "stone" } })",
+                "allow");
+
+    const auto conditions =
+        parseScenario(replaced(withExpect(), R"("house": "barracks", "exhausted": "fishTooFar" })",
+                               R"("house": "barracks", "noTakeOut": ["stone", "trunk"] })"));
+    INFO(conditions.error.toString());
+    REQUIRE(conditions.ok());
+    CHECK(conditions.scenario.expect[10].house.noTakeOut == std::vector<std::string>{"stone", "trunk"});
+}
+
 TEST_CASE("scenario file: school house conditions parse", "[data][scenario]") {
     const auto withSchool = [](const std::string& condition) {
         return replaced(withExpect(), R"("house": "barracks", "exhausted": "fishTooFar" })",
