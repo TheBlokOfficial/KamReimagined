@@ -243,12 +243,11 @@ namespace kr::sim {
         };
         std::vector<Order> orders;
         std::vector<detail::Bid> bids;
-        const bool armsBarred = ownsBarracks(source.owner); // no arms ware to a store then
         for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
             if (offeredWares(houseId, ware) == 0) {
                 continue;
             }
-            const bool barred = armsBarred && isArmsWare(m_wares, ware);
+            const bool barred = storeBarred(source.owner, ware);
             m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
                 const bool storeTarget = isStore(m_houseTypes, house);
                 if (house.owner != source.owner || id == houseId ||

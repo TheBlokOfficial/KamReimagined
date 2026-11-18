@@ -770,9 +770,8 @@ namespace kr::sim {
         // type that equips warriors; hostsRecruit adds that its resident type is `type`.
         [[nodiscard]] bool isBarracks(const House& house) const noexcept;
         [[nodiscard]] bool hostsRecruit(const House& house, UnitType type) const noexcept;
-        // The hand has a complete barracks; storeBarred adds that `ware` is an arms ware, which then goes to
-        // none of the hand's stores.
-        [[nodiscard]] bool ownsBarracks(std::uint8_t owner) const;
+        // An arms `ware` goes to none of the hand's stores while a complete barracks of the hand is in
+        // Delivery (its real mode) and accepts that ware; the source does not matter.
         [[nodiscard]] bool storeBarred(std::uint8_t owner, std::uint8_t ware) const;
         // D5, D8 (Remake ShouldAbandonDeliveryFromTo): a store gives to another store, and a barracks to a
         // store or barracks, only while `mode` is TakeOut and the ware is not notTakeOut; a barracks gives
