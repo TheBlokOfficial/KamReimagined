@@ -225,6 +225,11 @@ namespace kr::sim {
         std::uint8_t house = 0;
         std::uint8_t value = 0;
     };
+    // economy-g5-market-panel.md D9: toggles House::closedForWorker of the hand's complete house whose type
+    // has a worker (not the barracks); the worker search skips a closed house.
+    struct SetClosedForWorker {
+        EntityId<House> house;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -234,7 +239,7 @@ namespace kr::sim {
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
-                     SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution>;
+                     SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

@@ -318,6 +318,7 @@ namespace {
                                                    // (economy-g5-market-panel.md R1, R4)
         SaveVersion{67,
                     0x42D5'16BA'5D32'561AULL}, // TakeOut input reservations (economy-g5-market-panel.md D5)
+        SaveVersion{68, 0xAE0E'DBC1'4604'8036ULL}, // House closed for worker (economy-g5-market-panel.md D9)
     };
 }
 

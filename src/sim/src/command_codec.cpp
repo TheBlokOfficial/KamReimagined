@@ -145,6 +145,8 @@ namespace kr::sim {
                 // The table is data the codec cannot see; World::apply bounds the slot against it and drops
                 // a value out of range, as the script actions do.
                 ar.check(command.ware < data::kDistributionRows && command.house < data::kDistributionSlots);
+            } else if constexpr (std::is_same_v<T, SetClosedForWorker>) {
+                EntityId<House>::visit(ar, command.house);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

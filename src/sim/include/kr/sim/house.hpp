@@ -181,6 +181,9 @@ namespace kr::sim {
         // A barracks turning recruits away (D7, D8), set by SetBarracksRecruitAccept: no recruit picks it as
         // home and one walking there seeks again; recruits inside stay.
         bool notAcceptRecruit = false;
+        // The owner closed the house for its worker (D9), toggled by SetClosedForWorker: the worker search
+        // skips it, and it does not count as open in HandStats.
+        bool closedForWorker = false;
         // Per input slot, the pieces of `wareIn` open deliveries take away in TakeOut (D5), so no two serfs
         // come for one piece. Production, meals and training still use them (as Remake), so this may pass
         // `wareIn`; a serf finding no piece left abandons before the pickup.
@@ -287,6 +290,7 @@ namespace kr::sim {
             for (std::size_t slot = 0; slot < data::kHouseWareSlots; ++slot) {
                 ar.value(self.reservedIn[slot]);
             }
+            ar.value(self.closedForWorker);
         }
     };
 

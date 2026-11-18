@@ -46,6 +46,7 @@ namespace kr::game {
         }
 
         constexpr std::int32_t kCitizenIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
+        constexpr std::uint32_t kClosedForWorkerHintText = 1029; // %s: the worker's unit name (D9)
         constexpr std::uint32_t kStoreCounterKiloFrom = 10000;
 
         // The unit types whose keys are `keys`, in that order; keys naming no unit are skipped.
@@ -258,6 +259,17 @@ namespace kr::game {
         if (plan.worker) {
             model.workerIcon = kCitizenIconBase + *plan.worker;
             model.hasWorker = !placed->worker.empty();
+            // D9: the owner may close the house for its worker; the barracks has no such button.
+            const auto& unitTypes = world.unitDefinitions().types.types;
+            if (placed->owner == localHand && types[placed->type].accepts != data::HouseAccepts::Arms &&
+                *plan.worker < unitTypes.size()) {
+                model.closedForWorker = placed->closedForWorker;
+                model.workerHint = texts.text(kClosedForWorkerHintText);
+                if (const std::size_t at = model.workerHint.find("%s"); at != std::string::npos) {
+                    model.workerHint.replace(
+                        at, 2, texts.text(kUnitNameFirstText + unitTypes[*plan.worker].datRecord));
+                }
+            }
         }
         if (placed->owner == localHand && !types[placed->type].equips.empty()) {
             const std::vector<sim::UnitType> units = barracksUnits(world, placed->type);
