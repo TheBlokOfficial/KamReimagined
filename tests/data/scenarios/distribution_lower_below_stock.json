@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "A store with 20 coal, a weapon smithy (no workers, default coal distribution 3) and two serfs. At tick 0 the two serfs are paired with two of the three demands and carry coal. At tick 1 the value drops to 1, below the 2 pieces already on the way: both are delivered (stock above the ratio, nothing thrown out) and nothing more is ordered. Ends with 2 coal.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "coal": 20 } },
+    { "id": "smithy", "type": "weapon_smithy", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [ { "id": "s1", "type": "serf", "owner": 0, "at": [5, 11] }, { "id": "s2", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 1, "hand": 0, "setWareDistribution": { "ware": "coal", "house": "weapon_smithy", "value": 1 } }
+  ],
+  "expect": [
+    { "at": 2500, "house": "smithy", "inputMin": { "coal": 2 }, "inputMax": { "coal": 2 } }
+  ]
+}
