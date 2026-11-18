@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "Statistics counters for the school queue (economy-g5-market-panel.md ST3): a serf and two builders are queued at tick 1, so training counts 1 serf and 2 builders from the tick after the order. Removing slot 1 (a builder) at tick 50 lowers the builder training count by 1 on the next tick; the serf graduating at tick 166 moves from training to quantity on the same tick it appears, while the remaining builder keeps counting as training. Tick offsets measured in our sim.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "school", "type": "school", "owner": 0, "at": [8, 8], "wares": { "gold": 3 } } ],
+  "orders": [
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "serf", "count": 1 } },
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "builder", "count": 2 } },
+    { "tick": 50, "hand": 0, "schoolRemove": { "house": "school", "slot": 1 } }
+  ],
+  "expect": [
+    { "at": 1, "hand": 0, "statsUnits": { "serf": { "quantity": 0, "training": 0 }, "builder": { "quantity": 0, "training": 0 } } },
+    { "at": 2, "hand": 0, "statsUnits": { "serf": { "quantity": 0, "training": 1 }, "builder": { "quantity": 0, "training": 2 } } },
+    { "at": 50, "hand": 0, "statsUnits": { "serf": { "quantity": 0, "training": 1 }, "builder": { "quantity": 0, "training": 2 } } },
+    { "at": 51, "hand": 0, "statsUnits": { "serf": { "quantity": 0, "training": 1 }, "builder": { "quantity": 0, "training": 1 } } },
+    { "at": 165, "hand": 0, "statsUnits": { "serf": { "quantity": 0, "training": 1 }, "builder": { "quantity": 0, "training": 1 } } },
+    { "at": 166, "hand": 0, "statsUnits": { "serf": { "quantity": 1, "training": 0 }, "builder": { "quantity": 0, "training": 1 } } }
+  ]
+}

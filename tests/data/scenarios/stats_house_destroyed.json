@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "description": "Statistics counters for a completed house without its worker and its destruction (economy-g5-market-panel.md ST2, ST3, ST6): a mission-placed woodcutter hut with no woodcutter counts quantity 1 and open 1 while the woodcutter unit counts 0 quantity and 0 training, so open exceeds quantity plus training (the shortage the market panel shows). Demolishing it lowers quantity and open to 0 on the tick after the order. Tick offsets measured in our sim.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "orders": [ { "tick": 10, "hand": 0, "demolish": { "house": "hut" } } ],
+  "expect": [
+    { "at": 5, "hand": 0, "statsHouses": { "woodcutter": { "quantity": 1, "wip": 0, "open": 1 } }, "statsUnits": { "woodcutter": { "quantity": 0, "training": 0 } } },
+    { "at": 10, "hand": 0, "statsHouses": { "woodcutter": { "quantity": 1, "wip": 0, "open": 1 } } },
+    { "at": 11, "hand": 0, "statsHouses": { "woodcutter": { "quantity": 0, "wip": 0, "open": 0 } } }
+  ]
+}

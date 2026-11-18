@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "Statistics counters for a house plan (economy-g5-market-panel.md ST2): placing a school plan raises wip to 1 on the tick after the order (orders of tick N take effect at N + 1), nothing else changes, cancelling it lowers wip to 0 on the tick after the order. A mission-placed store releases the school; no builder, so the plan stays a plan. Tick offsets measured in our sim.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [4, 10] } ],
+  "orders": [
+    { "tick": 5, "hand": 0, "housePlan": { "type": "school", "at": [12, 10] } },
+    { "tick": 20, "hand": 0, "removeHousePlan": { "at": [12, 10] } }
+  ],
+  "expect": [
+    { "at": 5, "hand": 0, "statsHouses": { "school": { "quantity": 0, "wip": 0, "open": 0 }, "store": { "quantity": 1 } } },
+    { "at": 6, "hand": 0, "statsHouses": { "school": { "quantity": 0, "wip": 1, "open": 0 } } },
+    { "at": 20, "hand": 0, "statsHouses": { "school": { "quantity": 0, "wip": 1, "open": 0 } } },
+    { "at": 21, "hand": 0, "statsHouses": { "school": { "quantity": 0, "wip": 0, "open": 0 }, "store": { "quantity": 1 } } }
+  ]
+}
