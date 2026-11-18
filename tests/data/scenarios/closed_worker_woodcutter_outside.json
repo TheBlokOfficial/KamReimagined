@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A woodcutter walking out to fell a tree when its hut is closed for worker at tick 100 (economy-g5-market-panel.md D10): it drops its home and its task, so at tick 1500 the hut has no worker, the woodcutter has no home and the tree it was sent to still stands (five grown trees, none felled and none carried home). Settled check, ticks ours (ADR-0017).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "T": { "tile": "grass", "object": "grown_tree" } },
+    "rows": [
+      "....T...............",
+      "..T.................",
+      "........T...........",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...............T....",
+      "....................",
+      "....................",
+      "....................",
+      "..............T.....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
+  "orders": [ { "tick": 100, "hand": 0, "setClosedForWorker": { "house": "hut" } } ],
+  "expect": [
+    { "at": 100, "unit": "cutter", "insideHouse": false, "hasHome": true },
+    { "at": 1500, "unit": "cutter", "hasHome": false },
+    { "at": 1500, "house": "hut", "closedForWorker": true, "hasWorker": false, "workState": "empty" },
+    { "at": 1500, "area": [0, 0, 19, 19], "treesMin": 5 },
+    { "during": [0, 1500], "house": "hut", "outputMax": { "trunk": 0 } }
+  ]
+}
