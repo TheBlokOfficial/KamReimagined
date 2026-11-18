@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "description": "G5 slice 8b-1, D3 and D5 (economy-g5-market-panel.md section 5). A sawmill without a worker holds 3 trunks and is ordered to TakeOut at tick 100; the real mode flips at tick 111 (order tick + 11 as seen, as in delivery_mode_flip_timer). A serf carries the pieces to a store. Flip tick and settled stock are measured in our sim (the pieces left the mill at ticks 152 to 492, the store had all three at 582); only the flip is pinned exactly.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10] },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "trunk": 3 } }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 100, "hand": 0, "setDeliveryMode": { "house": "mill", "mode": "takeOut" } }
+  ],
+  "expect": [
+    { "at": 100, "house": "mill", "deliveryMode": "delivery", "pendingMode": "delivery" },
+    { "at": 101, "house": "mill", "deliveryMode": "delivery", "pendingMode": "takeOut" },
+    { "at": 110, "house": "mill", "deliveryMode": "delivery", "pendingMode": "takeOut" },
+    { "at": 111, "house": "mill", "deliveryMode": "takeOut", "pendingMode": "takeOut" },
+    { "at": 100, "house": "mill", "inputMin": { "trunk": 3 }, "inputMax": { "trunk": 3 } },
+    { "at": 800, "house": "mill", "inputMax": { "trunk": 0 } },
+    { "at": 800, "house": "store", "outputMin": { "trunk": 3 }, "outputMax": { "trunk": 3 } },
+    { "at": 800, "unit": "serf", "carrying": "none" }
+  ]
+}
+
+
+

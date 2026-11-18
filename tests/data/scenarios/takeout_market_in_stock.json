@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "G5 slice 8b-1, M12 and D5 (economy-g5-market-panel.md). A marketplace trading stone for timber (6:1, 3 trades left) holds 5 stone, too few for one trade. Ordered to TakeOut at tick 100 it gives up its In stock: a serf carries all 5 stone to the store and the trade keeps its amount. Settled state measured in our sim (the last stone is in the store at tick 1122).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10] },
+    { "id": "market", "type": "marketplace", "owner": 0, "at": [10, 10], "market": { "from": "stone", "to": "timber", "amount": 3 }, "marketIn": { "stone": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] }
+  ],
+  "orders": [
+    { "tick": 100, "hand": 0, "setDeliveryMode": { "house": "market", "mode": "takeOut" } }
+  ],
+  "expect": [
+    { "at": 100, "house": "market", "marketIn": { "stone": 5 } },
+    { "at": 1400, "house": "market", "marketIn": { "stone": 0 }, "marketOut": { "stone": 0, "timber": 0 } },
+    { "at": 1400, "house": "store", "outputMin": { "stone": 5 }, "outputMax": { "stone": 5 } }
+  ]
+}
+
+
