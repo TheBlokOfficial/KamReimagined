@@ -284,8 +284,8 @@ namespace kr::game {
                 continue;
             }
             if (click.action == ui::HouseAction::CycleDelivery) {
-                // TakeOut is pending the owner (D1): the cycle is Delivery and Closed, so both buttons
-                // toggle.
+                // The panel cycle is Delivery and Closed until it gets TakeOut (G5 slice 8b-3), so both
+                // buttons toggle.
                 const sim::DeliveryMode next = house->pendingMode == sim::DeliveryMode::Delivery
                                                    ? sim::DeliveryMode::Closed
                                                    : sim::DeliveryMode::Delivery;

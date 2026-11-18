@@ -51,7 +51,8 @@ namespace kr::sim {
                types.types[house.type].accepts == data::HouseAccepts::Any;
     }
 
-    // A barracks stocks every arms ware without a cap and offers none; a barracks site is not one yet.
+    // A barracks stocks every arms ware without a cap and offers it as World::stockPairAllowed lets it; a
+    // barracks site is not one yet.
     [[nodiscard]] inline bool isBarracks(const data::HouseTypeTable& types, const House& house) noexcept {
         return house.buildState == BuildState::Done &&
                types.types[house.type].accepts == data::HouseAccepts::Arms;

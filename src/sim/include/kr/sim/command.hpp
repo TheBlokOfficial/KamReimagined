@@ -196,8 +196,7 @@ namespace kr::sim {
         std::int16_t delta = 0;
     };
     // economy-g5-market-panel.md D2: the hand's complete house of a type that accepts wares changes to
-    // `mode` kDeliveryModeDelay ticks later; a second command restarts the wait. TakeOut is dropped until
-    // the owner decides it (§9 question 9).
+    // `mode` kDeliveryModeDelay ticks later; a second command restarts the wait.
     struct SetDeliveryMode {
         EntityId<House> house;
         DeliveryMode mode = DeliveryMode::Delivery;
@@ -230,6 +229,15 @@ namespace kr::sim {
     struct SetClosedForWorker {
         EntityId<House> house;
     };
+    // economy-g5-market-panel.md D5, D8: the hand's complete store or barracks lets `ware` (or every ware
+    // it takes with `all`) out in a TakeOut evacuation from the command's tick on, or keeps it in. A
+    // barracks takes only arms wares. Absolute, like SetHouseAccept.
+    struct SetHouseTakeOut {
+        EntityId<House> house;
+        std::uint8_t ware = 0;
+        bool allow = true;
+        bool all = false;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -239,7 +247,8 @@ namespace kr::sim {
                      PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
-                     SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker>;
+                     SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker,
+                     SetHouseTakeOut>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

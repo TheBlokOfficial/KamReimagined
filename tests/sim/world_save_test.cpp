@@ -319,6 +319,7 @@ namespace {
         SaveVersion{67,
                     0x42D5'16BA'5D32'561AULL}, // TakeOut input reservations (economy-g5-market-panel.md D5)
         SaveVersion{68, 0xAE0E'DBC1'4604'8036ULL}, // House closed for worker (economy-g5-market-panel.md D9)
+        SaveVersion{69, 0x931B'17BB'EA62'2506ULL}, // Store and barracks take-out flags (D5, D8)
     };
 }
 

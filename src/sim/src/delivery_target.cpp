@@ -134,8 +134,9 @@ namespace kr::sim {
             // D6: a target not in Delivery takes nothing, the old one included; nor does an old store or
             // barracks that now refuses the ware (D8).
             if (house.owner != source.owner || house.deliveryMode != DeliveryMode::Delivery ||
-                id == delivery.source || (storeSource && storeTarget) || (storeTarget && barred) ||
-                importance > current ||
+                id == delivery.source ||
+                !stockPairAllowed(source, house, delivery.ware, source.deliveryMode) ||
+                (storeTarget && barred) || importance > current ||
                 ((!old || isStockTarget(m_houseTypes, house)) && openDemand(id, delivery.ware) == 0) ||
                 !roadConnected(from, door)) {
                 return;
@@ -214,7 +215,7 @@ namespace kr::sim {
                 const bool storeTarget = isStore(m_houseTypes, house);
                 if (house.owner != source.owner || id == houseId ||
                     house.deliveryMode != DeliveryMode::Delivery || openDemand(id, ware) == 0 ||
-                    (storeSource && storeTarget) || (storeTarget && barred) ||
+                    !stockPairAllowed(source, house, ware, source.deliveryMode) || (storeTarget && barred) ||
                     !roadConnected(from, doorOf(id))) {
                     return;
                 }
