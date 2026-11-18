@@ -336,6 +336,8 @@ namespace kr::sim {
         if (!starved) {
             // After the action, so a phase starts in the tick the previous one's stay ended (KaM Remake).
             updateHouseAttack(id, unit, combat);
+            // D10: before the step out below, so a worker inside a closed house starts out in this update.
+            leaveClosedHome(id, unit);
             // A free unit inside a house that is not its home steps out, a graduate at E+1
             // (economy-g4-people.md §2); blocked, it waits inside and tries again next tick. Its arrival on
             // the street turns the walk into a stay above, so the tasks below run its idle logic in the

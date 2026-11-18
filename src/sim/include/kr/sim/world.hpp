@@ -969,6 +969,10 @@ namespace kr::sim {
         // economy-g1-production.md W1-W8 (citizen_home.cpp): a citizen some house type employs, outside a
         // group, finds a vacant house, walks to it and goes in, once its action is over.
         void updateGoHome(EntityId<Unit> id, Unit& unit);
+        // economy-g5-market-panel.md D10, D12 (citizen_home.cpp): the worker of a house closed for worker
+        // drops the home and its task, unless it is eating; a walk is abandoned first, and on a refused
+        // abandon (pushed, exchanging) the worker tries again next tick.
+        void leaveClosedHome(EntityId<Unit> id, Unit& unit);
         // economy-g4-people.md I1-I9 (inn.cpp): runs a unit's EatTask, and a hungry citizen or recruit idle
         // outside or resting in its barracks starts one; before updateGoHome, so the inn comes first.
         void updateEat(EntityId<Unit> id, Unit& unit);

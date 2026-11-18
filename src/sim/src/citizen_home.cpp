@@ -41,6 +41,8 @@ namespace kr::sim {
             if (!std::holds_alternative<NoTask>(unit.task) || unit.insideHouse) {
                 return;
             }
+            // D10: a worker back from the inn to a closed house seeks at once, with no walk toward it.
+            leaveClosedHome(id, unit);
             unit.task = GoHomeTask{.phase = unit.home.empty() ? HomePhase::Seek : HomePhase::Walk};
             task = &std::get<GoHomeTask>(unit.task);
         }
@@ -114,10 +116,39 @@ namespace kr::sim {
             } else if (house.unstaffedTicks > 1) {
                 --house.unstaffedTicks;
             } else {
-                m_events.emplace_back(HouseUnstaffed{.house = id, .type = house.type, .owner = house.owner});
+                // D11: a house closed for worker is left empty on purpose, so it reports nothing.
+                if (!house.closedForWorker) {
+                    m_events.emplace_back(
+                        HouseUnstaffed{.house = id, .type = house.type, .owner = house.owner});
+                }
                 house.unstaffedTicks = kHouseUnstaffedTicks;
             }
         });
+    }
+
+    // D10, D12: a cut work step keeps what it consumed and makes nothing (the inputs, a felled trunk, a
+    // caught fish are lost). A worker inside, now homeless with no task, steps out in the same update.
+    void World::leaveClosedHome(EntityId<Unit> id, Unit& unit) {
+        if (unit.owner == kNatureOwner || !unit.group.empty() || isDeadOrDying(unit) || unit.home.empty() ||
+            std::holds_alternative<EatTask>(unit.task)) {
+            return;
+        }
+        House* home = m_houses.get(unit.home);
+        if (home == nullptr || !home->closedForWorker || home->worker != id) {
+            return;
+        }
+        if (std::holds_alternative<WalkAction>(unit.action) && !abandonWalk(id)) {
+            return;
+        }
+        home->workState = HouseWorkState::Empty;
+        releaseWorker(id);
+        unit.task = NoTask{};
+        unit.thought = UnitThought::None;
+        // A work stay may hold a locked pose or a count; the unit is idle from now on.
+        if (std::holds_alternative<StayAction>(unit.action) && !unit.isStepping()) {
+            unit.action = StayAction{};
+            stand(unit);
+        }
     }
 
     // W1, W2, W5: a full scan of the houses by slot, so a tie goes to the lower slot.
