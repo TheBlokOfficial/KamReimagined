@@ -382,7 +382,25 @@ namespace kr::data {
         std::optional<std::uint32_t> max;
     };
 
-    enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House, Area, Tile, Units, Groups };
+    // One type's statistics counters (subject `hand`); only the given ones are compared, exactly. Houses
+    // read quantity, wip and open, units quantity and training. `game` fills typeId from `type`.
+    struct ScenarioStatCount {
+        std::string type; // key of houses.json or units.json
+        std::uint8_t typeId = 0;
+        std::optional<std::uint16_t> quantity;
+        std::optional<std::uint16_t> wip;
+        std::optional<std::uint16_t> open;
+        std::optional<std::uint16_t> training;
+    };
+
+    // The counters of one hand (sim::HandStats): statsHouses and statsUnits, in file order.
+    struct ScenarioHandExpect {
+        std::uint8_t hand = 0;
+        std::vector<ScenarioStatCount> houses;
+        std::vector<ScenarioStatCount> units;
+    };
+
+    enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House, Area, Tile, Units, Groups, Hand };
 
     // One `expect` entry; only the conditions of its subject kind are meaningful.
     struct ScenarioExpect {
@@ -397,6 +415,7 @@ namespace kr::data {
         ScenarioAreaExpect area;
         ScenarioTileExpect tile;
         ScenarioCountExpect count; // subjects Units and Groups
+        ScenarioHandExpect hand;   // subject Hand
     };
 
     // Overrides for the checks every scenario passes (E8); the defaults belong to the evaluator.

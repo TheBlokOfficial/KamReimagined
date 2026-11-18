@@ -291,6 +291,25 @@ namespace kr::game {
                     }
                     entry.unit.carryingId = static_cast<std::uint8_t>(*ware);
                 }
+                if (entry.subject == data::ScenarioSubjectKind::Hand) {
+                    for (const bool houses : {true, false}) {
+                        const char* key = houses ? "statsHouses" : "statsUnits";
+                        for (data::ScenarioStatCount& stat : houses ? entry.hand.houses : entry.hand.units) {
+                            const data::HouseTypeDefinition* house =
+                                houses ? findHouse(sim, stat.type) : nullptr;
+                            const data::UnitTypeDefinition* unit =
+                                houses ? nullptr : findUnit(sim, stat.type);
+                            if (house == nullptr && unit == nullptr) {
+                                return fail(source, indexed("expect", i, key) + "." + stat.type,
+                                            std::string("unknown ") + (houses ? "house" : "unit") +
+                                                " type '" + stat.type + "'");
+                            }
+                            stat.typeId = static_cast<std::uint8_t>(
+                                houses ? house - sim.houseTypes.types.data() : unit->id);
+                        }
+                    }
+                    continue;
+                }
                 if (entry.subject == data::ScenarioSubjectKind::Units ||
                     entry.subject == data::ScenarioSubjectKind::Groups) {
                     const bool groups = entry.subject == data::ScenarioSubjectKind::Groups;

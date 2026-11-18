@@ -327,6 +327,13 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma r
 
 Warunki grupy: `conditionMin`, `conditionMax` (liczba ≥ 0, `conditionMin <= conditionMax`): kondycja każdego żywego członka w granicach.
 
+**`"hand": <numer>`.** Podmiot bez `id`: liczniki statystyk ręki (`HandStats`, economy-g5-market-panel.md ST1–ST3). Ręka spoza slotów graczy jest porażką sprawdzenia. Wartości są dokładne, a typ jest kluczem z `houses.json` lub `units.json` (nieznany typ jest błędem wczytania sceny).
+
+| Warunek | Wartość | Znaczenie |
+|---|---|---|
+| `statsHouses` | obiekt typ domu → `{ "quantity", "wip", "open" }`, co najmniej jedno pole, niepusty | ukończone domy, plany i place budowy, ukończone domy niezamknięte dla pracownika |
+| `statsUnits` | obiekt typ jednostki → `{ "quantity", "training" }`, co najmniej jedno pole, niepusty | żywe jednostki, jednostki w kolejkach szkół |
+
 **`"tile": [x, y]`.** Podmiot bez `id`: jeden kafel. Kafel poza mapą jest porażką sprawdzenia, nie błędem pliku.
 Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta się przez kafel, na którym stoi.
 
