@@ -238,6 +238,13 @@ namespace kr::sim {
         bool allow = true;
         bool all = false;
     };
+    // economy-g5-market-panel.md P10: the hand's complete woodcutter (field work with Chop and Plant) works
+    // in `mode` from its worker's next plan on; a running action is not interrupted. A switch to FellOnly or
+    // PlantOnly clears its exhausted state, so the message can come again.
+    struct SetWoodcutterMode {
+        EntityId<House> house;
+        WoodcutterMode mode = WoodcutterMode::PlantAndFell;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -248,7 +255,7 @@ namespace kr::sim {
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
                      SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker,
-                     SetHouseTakeOut>;
+                     SetHouseTakeOut, SetWoodcutterMode>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

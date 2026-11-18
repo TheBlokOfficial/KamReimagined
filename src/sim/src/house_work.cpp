@@ -677,11 +677,13 @@ namespace kr::sim {
             return std::ranges::find(economy.fieldWork, kind, &data::FieldWork::kind) !=
                    economy.fieldWork.end();
         };
-        // C5: a new target keeps the lost plan's action.
-        const bool canChop =
-            lost != nullptr ? lost->field == FieldAction::Chop : work(data::FieldWorkKind::Chop);
-        const bool canPlant =
-            lost != nullptr ? lost->field == FieldAction::Plant : work(data::FieldWorkKind::Plant);
+        // C5: a new target keeps the lost plan's action; otherwise the mode (P10) limits it.
+        const bool canChop = lost != nullptr ? lost->field == FieldAction::Chop
+                                             : work(data::FieldWorkKind::Chop) &&
+                                                   house.woodcutterMode != WoodcutterMode::PlantOnly;
+        const bool canPlant = lost != nullptr ? lost->field == FieldAction::Plant
+                                              : work(data::FieldWorkKind::Plant) &&
+                                                    house.woodcutterMode != WoodcutterMode::FellOnly;
         bool anyTree = false;
         std::vector<FieldSpot> trees;
         std::vector<FieldSpot> stumps;
@@ -722,30 +724,37 @@ namespace kr::sim {
                                                    .nonce = m_tick});
         };
         // T3: a full trunk output forces planting; felling wins above 8 trees, with no spot, or with
-        // probability n / (n + p/15).
+        // probability n / (n + p/15). P10: FellOnly never plants and PlantOnly always does, with no draw.
         const std::size_t spots = stumps.size() + empty.size();
         const auto trunk =
             std::ranges::find(economy.fieldWork, data::FieldWorkKind::Chop, &data::FieldWork::kind);
         const std::size_t trunkSlot = trunk != economy.fieldWork.end() && trunk->product
                                           ? slotOf(economy.outputs, *trunk->product)
                                           : data::kHouseWareSlots;
-        bool plant = lost != nullptr
-                         ? lost->field == FieldAction::Plant
-                         : trunkSlot != data::kHouseWareSlots && house.wareOut[trunkSlot] >= kMaxWareOut;
+        const bool trunksFull = trunkSlot != data::kHouseWareSlots && house.wareOut[trunkSlot] >= kMaxWareOut;
+        bool plant =
+            lost != nullptr ? lost->field == FieldAction::Plant : canPlant && (!canChop || trunksFull);
         if (lost == nullptr && !plant && trees.size() <= kChopAlwaysAbove && spots > 0) {
             const auto chopShare = static_cast<std::int32_t>(15 * trees.size());
             plant = random(WorkSalt::ChopOrPlant).below(chopShare + static_cast<std::int32_t>(spots)) >=
                     chopShare;
         }
-        // H6: reported once when setting out to fell, cleared by any tree; no spot to plant is no exhaustion.
-        if (lost == nullptr && anyTree) {
+        // The plan is the worker's at its home.
+        const EntityId<House> home = m_units.get(id)->home;
+        if (lost == nullptr && !canChop) {
+            // P10: PlantOnly reports no spot to plant as exhaustion (Remake KM_UnitWorkPlan.pas:280-281) and
+            // clears it on finding one.
+            setExhaustion(home, house, spots > 0 ? HouseExhaustion::None : HouseExhaustion::NoTrees);
+        } else if (lost == nullptr && anyTree) {
+            // H6: reported once when setting out to fell, cleared by any tree; no spot to plant is no
+            // exhaustion.
             house.exhausted = HouseExhaustion::None;
         } else if (lost == nullptr && canChop && !plant) {
-            // The plan is the worker's at its home.
-            setExhaustion(m_units.get(id)->home, house, HouseExhaustion::NoTrees);
+            setExhaustion(home, house, HouseExhaustion::NoTrees);
         }
+        // FellOnly with a full trunk output waits, as no plan may overfill it (C1).
         const std::vector<FieldSpot>& list = !plant ? trees : (stumps.empty() ? empty : stumps);
-        if (list.empty()) {
+        if (list.empty() || (lost == nullptr && !plant && trunksFull)) {
             return {};
         }
         core::RandomStream targetRandom = random(WorkSalt::PlanTarget);
