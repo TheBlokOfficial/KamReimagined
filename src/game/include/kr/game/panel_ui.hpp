@@ -7,6 +7,7 @@
 #include <kr/ui/army_panel.hpp>
 #include <kr/ui/build_panel.hpp>
 #include <kr/ui/house_panel.hpp>
+#include <kr/ui/ratios_panel.hpp>
 #include <kr/ui/stats_panel.hpp>
 #include <kr/ui/widgets.hpp>
 
@@ -39,10 +40,11 @@ namespace kr::game {
         // The world must not see the mouse: the pointer is over a control or in the panel column (x < 224),
         // or a press that began on a control is going on.
         bool captured = false;
-        bool tabClicked = false;      // a tab was clicked with either button
-        bool buildTabClicked = false; // ... and it was the Build tab
-        bool statsTabClicked = false; // ... and it was the Stats tab
-        bool backClicked = false;     // the Back button of the build page
+        bool tabClicked = false;       // a tab was clicked with either button
+        bool buildTabClicked = false;  // ... and it was the Build tab
+        bool statsTabClicked = false;  // ... and it was the Stats tab
+        bool ratiosTabClicked = false; // ... and it was the Ratios tab
+        bool backClicked = false;      // the Back button of the build page
         // What the player asked of the build page by click, in the order they happened.
         std::vector<ui::BuildAction> build;
         // What the player asked of the shown group, by click and by shortcut, in the order they happened.
@@ -51,6 +53,10 @@ namespace kr::game {
         std::vector<HouseClick> house;
         // House types whose statistics icon was clicked with the left button, in the order they happened.
         std::vector<std::uint8_t> stats;
+        // Ware tabs of the ratios page clicked, and the track bars the mouse moved, in the order they
+        // happened.
+        std::vector<std::size_t> ratioTabs;
+        std::vector<ui::RatioChange> ratioChanges;
     };
 
     // The group page's origin below the tab row: (9, Top + 44) (ADR-0010 point 4).
@@ -59,6 +65,7 @@ namespace kr::game {
     // The Build tab is the first of the four; its page replaces the tab row with a Back button (GUI 443,
     // hint 106) in the box of tab 0 (economy-g2-build-ui.md B11).
     inline constexpr std::int32_t kBuildTab = 0;
+    inline constexpr std::int32_t kRatiosTab = 1;
     inline constexpr std::int32_t kStatsTab = 2;
     inline constexpr std::int32_t kBackButtonSprite = 443;
     inline constexpr std::uint32_t kBackHintText = 106;
@@ -98,6 +105,9 @@ namespace kr::game {
         // pages; the tabs stay. Call after showGroup() and showHouse().
         void showStats(const ui::StatsPanelModel* model);
 
+        // Shows the ratios page for `model`, or hides it for none; otherwise as showStats().
+        void showRatios(const ui::RatiosPanelModel* model);
+
         // The speed indicator: the clock, the speed label and the game time, shown while `speed` is not x1.
         // `realNs` is a monotonic real-time clock (not scaled by the speed) that turns the clock and paces
         // the time label.
@@ -128,6 +138,8 @@ namespace kr::game {
         ui::BuildPanel m_build;
         ui::StatsPanel m_stats;
         const ui::StatsPanelModel* m_statsShown = nullptr; // the model last shown, to name a clicked icon
+        ui::RatiosPanel m_ratios;
+        const ui::RatiosPanelModel* m_ratiosShown = nullptr; // likewise, to name a moved bar
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_buildTitle = ui::kNoControl;
         std::optional<ui::GroupPanelModel> m_group;

@@ -4,6 +4,7 @@ kr_add_module(ui
         src/army_panel.cpp
         src/build_panel.cpp
         src/house_panel.cpp
+        src/ratios_panel.cpp
         src/stats_panel.cpp
         src/text_layout.cpp
         src/widgets.cpp)

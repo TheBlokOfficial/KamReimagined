@@ -940,10 +940,32 @@ TEST_CASE("scenario file: accept flag orders and house start fields parse", "[da
     CHECK(orders.scenario.orders[2].kind == ScenarioOrderKind::SetRecruitAccept);
     CHECK_FALSE(orders.scenario.orders[2].accept);
 
+    const std::string distribution = R"(
+  "orders": [
+    { "tick": 1, "hand": 0, "setWareDistribution": { "ware": "coal", "house": "weapon_smithy", "value": 5 } },
+    { "tick": 2, "hand": 1, "setWareDistribution": { "ware": "coal", "house": "weapon_smithy", "value": 200 } }
+  ]
+})";
+    const auto dist = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + distribution);
+    INFO(dist.error.toString());
+    REQUIRE(dist.ok());
+    CHECK(dist.scenario.orders[0].kind == ScenarioOrderKind::SetWareDistribution);
+    CHECK(dist.scenario.orders[0].fromWare == "coal");
+    CHECK(dist.scenario.orders[0].houseType == "weapon_smithy");
+    CHECK(dist.scenario.orders[0].value == 5);
+    CHECK(dist.scenario.orders[1].value == 200);
+
     const std::string order = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
     expectError(order,
                 R"({ "tick": 10, "hand": 0, "setHouseAccept": { "house": "barracks", "ware": "stone" } })",
                 "accept");
+    expectError(order,
+                R"({ "tick": 10, "hand": 0, "setWareDistribution": { "ware": "coal", "house": "x" } })",
+                "value");
+    expectError(
+        order,
+        R"({ "tick": 10, "hand": 0, "setWareDistribution": { "ware": "coal", "house": "x", "value": 256 } })",
+        "value");
     expectError(order, R"({ "tick": 10, "hand": 0, "setRecruitAccept": { "house": "barracks" } })", "accept");
     CHECK_FALSE(parseScenario(withSetup(R"("deliveryMode": "open")")).ok());
     CHECK_FALSE(parseScenario(withSetup(R"("refuse": [])")).ok());

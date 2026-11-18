@@ -419,7 +419,7 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 23> kKindKeys{"walk",
+            static constexpr std::array<std::string_view, 24> kKindKeys{"walk",
                                                                         "halt",
                                                                         "formation",
                                                                         "attackUnit",
@@ -441,36 +441,39 @@ namespace kr::data {
                                                                         "setMarketAmount",
                                                                         "setDeliveryMode",
                                                                         "setHouseAccept",
-                                                                        "setRecruitAccept"};
+                                                                        "setRecruitAccept",
+                                                                        "setWareDistribution"};
             static constexpr std::size_t kFirstHandKind = 7;
             static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
-            if (!isObject(value, path) || !keys(value, path, {"tick",
-                                                              "group",
-                                                              "hand",
-                                                              "facing",
-                                                              "walk",
-                                                              "halt",
-                                                              "formation",
-                                                              "attackUnit",
-                                                              "attackHouse",
-                                                              "storm",
-                                                              "feed",
-                                                              "housePlan",
-                                                              "fieldPlan",
-                                                              "removeHousePlan",
-                                                              "removeFieldPlan",
-                                                              "repair",
-                                                              "demolish",
-                                                              "schoolEnqueue",
-                                                              "schoolRemove",
-                                                              "schoolMove",
-                                                              "equip",
-                                                              "rallyPoint",
-                                                              "setMarketWares",
-                                                              "setMarketAmount",
-                                                              "setDeliveryMode",
-                                                              "setHouseAccept",
-                                                              "setRecruitAccept"})) {
+            if (!isObject(value, path) || !keys(value, path,
+                                                {"tick",
+                                                 "group",
+                                                 "hand",
+                                                 "facing",
+                                                 "walk",
+                                                 "halt",
+                                                 "formation",
+                                                 "attackUnit",
+                                                 "attackHouse",
+                                                 "storm",
+                                                 "feed",
+                                                 "housePlan",
+                                                 "fieldPlan",
+                                                 "removeHousePlan",
+                                                 "removeFieldPlan",
+                                                 "repair",
+                                                 "demolish",
+                                                 "schoolEnqueue",
+                                                 "schoolRemove",
+                                                 "schoolMove",
+                                                 "equip",
+                                                 "rallyPoint",
+                                                 "setMarketWares",
+                                                 "setMarketAmount",
+                                                 "setDeliveryMode",
+                                                 "setHouseAccept",
+                                                 "setRecruitAccept",
+                                                 "setWareDistribution"})) {
                 return false;
             }
             ScenarioOrder order;
@@ -512,7 +515,7 @@ namespace kr::data {
                             "feed, housePlan, "
                             "fieldPlan, removeHousePlan, removeFieldPlan, repair, demolish, schoolEnqueue, "
                             "schoolRemove, schoolMove, equip, rallyPoint, setMarketWares, setMarketAmount, "
-                            "setDeliveryMode, setHouseAccept, setRecruitAccept "
+                            "setDeliveryMode, setHouseAccept, setRecruitAccept, setWareDistribution "
                             "(found " +
                                 std::to_string(kindCount) + ")");
             }
@@ -780,6 +783,16 @@ namespace kr::data {
                              {IdKind::House}) ||
                     !required(body, "accept", bodyPath, acceptValue) ||
                     !readBool(acceptValue, memberPath(bodyPath, "accept"), order.accept, m_error)) {
+                    return false;
+                }
+                break;
+            }
+            case ScenarioOrderKind::SetWareDistribution: {
+                if (!isObject(body, bodyPath) || !keys(body, bodyPath, {"ware", "house", "value"}) ||
+                    !stringMember(body, "ware", bodyPath, order.fromWare) ||
+                    !stringMember(body, "house", bodyPath, order.houseType) ||
+                    !integerMember(body, "value", bodyPath, order.value, std::uint8_t{0},
+                                   std::uint8_t{255})) {
                     return false;
                 }
                 break;

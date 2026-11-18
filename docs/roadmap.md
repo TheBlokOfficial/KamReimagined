@@ -41,10 +41,17 @@ i obniżanie) oraz suwak w UI; samej strony proporcji jeszcze nie ma, więc dyst
 statystyk (`+1`, liczby, pomarańczowy brak pracownika, klik w ikonę domu przesuwa widok i przy kolejnych klikach
 przechodzi przez domy, place budowy i plany); przycisk trybu dostaw (po 1 s dom przestaje dostawać towary, tragarz w
 drodze zawraca z towarem do innego domu albo magazynu); flagi przyjmowania magazynu i koszar (trójkąt, Shift, tragarze
-przestają nosić dany towar, rekruci omijają koszary).
+przestają nosić dany towar, rekruci omijają koszary); strona proporcji (suwaki, położenie nagłówka zgadnięte).
 
-**Następny krok:** tryb „zabierz” z flagą „nie wywoź” w magazynie (8b, przyjęte przez właściciela), strona proporcji
-(11b) na gotowym suwaku, potem szum ofert (12) i scenariusze dystrybucji (13a, 13b).
+W sesji 108 doszła strona proporcji (11b, scalona). Na trzech wypchniętych, jeszcze nie scalonych gałęziach leżą:
+„zabierz” dla zwykłych domów, rynku i szkoły (8b-1, bez scenariusza), szum ofert wg proporcji z przypadkiem A (12a) i
+słownik scenariuszy dystrybucji (13a). Szczegóły w [notatce sesji 108](sessions/2026-11-16-economy-g5-impl-5.md).
+
+**Czeka na decyzję:** w Remake'u produkcja może zużyć towar wystawiony do wywozu („zabierz”), a tragarz wtedy
+rezygnuje; gałąź 8b-1 rezerwuje go i produkcja go nie rusza. Rekomendacja: zrobić jak w Remake'u.
+
+**Następny krok:** decyzja o rezerwacji, scalenie trzech gałęzi, scenariusz „zabierz”, potem 8b-2 (wywóz z magazynu i
+koszar z flagą „nie wywoź”), 8b-3 (UI), 12b i scenariusze dystrybucji (13b).
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
@@ -72,13 +79,16 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 | 6a, 6b | Tryb dostaw: komenda, przycisk (dostawa, zamknięty) | ✓ |
 | 7 | Tragarze w drodze, pominięcie zamkniętej szkoły i koszar | ✓ |
 | 8a | Reguły przyjmowania per typ domu (brakowało tylko ratusza) | ✓ |
-| 8b | „Zabierz” z flagą „nie wywoź” w magazynie (przyjęte, następna sesja) | · |
+| 8b-1 | „Zabierz”: zwykłe domy, rynek, szkoła (gałąź, bez scenariusza) | ▶ |
+| 8b-2, 8b-3 | „Zabierz”: wywóz z magazynu i koszar, flaga „nie wywoź”, UI | · |
 | 9a, 9b | Tryb dostaw: słownik i scenariusze | ✓ |
 | 23, 24 | Flagi przyjmowania: magazyn, koszary (w tym rekruci), słownik i scenariusze | ✓ |
 | 10, 11a | Dystrybucja: tabela i komenda, suwak w UI | ✓ |
-| 11b | Dystrybucja: strona proporcji | ▶ |
-| 12 | Szum ofert wg proporcji, przypadek A | · |
-| 13a, 13b | Dystrybucja: słownik i scenariusze | · |
+| 11b | Dystrybucja: strona proporcji | ✓ |
+| 12a | Szum ofert wg proporcji, przypadek A (gałąź) | ▶ |
+| 12b | Szum ofert w wyborze celu tragarza (po 8b-2) | · |
+| 13a | Dystrybucja: słownik (gałąź) | ▶ |
+| 13b | Dystrybucja: scenariusze | · |
 | 25 | Przełącznik towaru w warsztacie zbroi | · |
 | 14b | Statystyki: liczniki jednostek | ✓ |
 | 17a, 17b | Statystyki: słownik i scenariusze | · |

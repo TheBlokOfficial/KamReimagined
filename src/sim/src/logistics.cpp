@@ -46,10 +46,22 @@ namespace kr::sim {
                                             : builderDemandOpen(pair.targetUnit, pair.ware) ||
                                                   foodDemandOpen(pair.targetUnit, pair.ware));
         };
-        // G2 L4: the carrier leaves the road for a builder, so that leg is on foot.
+        // G2 L4: the carrier leaves the road for a builder, so that leg is on foot. A case A pair has no such
+        // leg (G5 R6, KaM Remake skips it in the exact phase too); the pass required a road there already.
         const auto demandLeg = [&](const Pair& pair) {
-            return exactLeg(pair.from, pair.to, pair.targetUnit.empty() ? RouteMode::Road : RouteMode::Free);
+            return pair.noDistance ? std::optional<std::int64_t>(0)
+                                   : exactLeg(pair.from, pair.to,
+                                              pair.targetUnit.empty() ? RouteMode::Road : RouteMode::Free);
         };
+        const auto fastDemandLeg = [](const Pair& pair) {
+            return pair.noDistance ? 0 : diagLength100(pair.from, pair.to);
+        };
+        std::optional<std::size_t> ironSmithy; // the one case A house that takes no orders
+        for (std::size_t type = 0; type < m_houseTypes.types.size(); ++type) {
+            if (m_houseTypes.types[type].key == "iron_smithy") {
+                ironSmithy = type;
+            }
+        }
         // Tie-break key of the demand; a builder's never equals a house's.
         const auto demandKey = [](const Pair& pair) {
             return pair.targetUnit.empty() ? pair.target.slot
@@ -164,18 +176,23 @@ namespace kr::sim {
                         }
                         remaining -= taken;
                         possible += taken;
-                        // L12: the noise of a finished house, a site's terms instead; the proportion noise
-                        // Rnd(16 - 3 * 5) = Rnd(1) is always 0 and is skipped.
+                        // L12: the noise of a finished house, a site's terms instead, both with the noise of
+                        // the distribution value (G5 R5); case A replaces the distance with a base (R6).
                         const core::RngKey key{.seed = m_seed,
                                                .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
                                                .salt = static_cast<std::uint16_t>(LogisticsSalt::Pass),
                                                .subject = (sourceId.slot << 16) | targetId.slot,
                                                .nonce = m_tick};
+                        const std::uint8_t distr = distributionCap(owner, ware, target.type);
                         pairs.push_back(pair);
+                        pairs.back().noDistance =
+                            detail::sharesScarceOffer(m_houseTypes, m_houseEconomy, m_buildWares, ironSmithy,
+                                                      target, ware, offeredWares(sourceId, ware));
                         pairs.back().extra =
-                            detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, target, ware, key) +
+                            detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, target, ware, key, distr) +
                             detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares, storeSource, target,
-                                              ware);
+                                              ware) +
+                            (pairs.back().noDistance ? detail::sharedShareBase(distr) : 0);
                         takenCounts.push_back(static_cast<std::uint16_t>(taken));
                     });
                     // G2 L1, L4: each builder demands one piece, High4, from any offer with a walk route
@@ -290,7 +307,7 @@ namespace kr::sim {
                             bids.push_back(
                                 {.importance = pair.importance,
                                  .cost = std::int64_t{diagLength100(carriers[c].start, pair.from)} +
-                                         diagLength100(pair.from, pair.to) + pair.extra,
+                                         fastDemandLeg(pair) + pair.extra,
                                  .pair = p,
                                  .carrier = c,
                                  .key0 = pair.source.slot,
@@ -322,7 +339,7 @@ namespace kr::sim {
                     const Pair& pair = pairs[p];
                     if (open(pair) && reaches(pair)) {
                         bids.push_back({.importance = pair.importance,
-                                        .cost = std::int64_t{diagLength100(pair.from, pair.to)} + pair.extra,
+                                        .cost = std::int64_t{fastDemandLeg(pair)} + pair.extra,
                                         .pair = p,
                                         .key0 = pair.source.slot,
                                         .key1 = demandKey(pair),

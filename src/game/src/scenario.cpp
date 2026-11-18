@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <initializer_list>
 #include <set>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -666,6 +667,23 @@ namespace kr::game {
                     }
                     order.fromWareId = static_cast<std::uint8_t>(*id);
                 }
+                if (order.kind == data::ScenarioOrderKind::SetWareDistribution) {
+                    const auto& rows = sim.wareDistribution.rows;
+                    const auto row = std::ranges::find_if(
+                        rows, [&](const data::DistributionRow& r) { return r.ware == order.fromWare; });
+                    const auto slots = row == rows.end()
+                                           ? std::span<const data::DistributionSlot>{}
+                                           : std::span<const data::DistributionSlot>{row->slots};
+                    const auto slot = std::ranges::find_if(
+                        slots, [&](const data::DistributionSlot& s) { return s.house == order.houseType; });
+                    if (slot == slots.end()) {
+                        return fail(source, indexed("orders", i, "setWareDistribution"),
+                                    "no distribution for ware '" + order.fromWare + "' and house '" +
+                                        order.houseType + "'");
+                    }
+                    order.row = static_cast<std::uint8_t>(row - rows.begin());
+                    order.slot = static_cast<std::uint8_t>(slot - slots.begin());
+                }
                 if (order.kind == data::ScenarioOrderKind::SetMarketWares) {
                     for (const bool to : {false, true}) {
                         const std::string& key = to ? order.toWare : order.fromWare;
@@ -940,6 +958,8 @@ namespace kr::game {
                 }
                 return sim::SetBarracksRecruitAccept{*house, order.accept};
             }
+            case data::ScenarioOrderKind::SetWareDistribution:
+                return sim::SetWareDistribution{order.row, order.slot, order.value};
             default:
                 break;
             }

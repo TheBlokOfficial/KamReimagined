@@ -153,7 +153,8 @@ namespace kr::data {
         SetMarketAmount,
         SetDeliveryMode,
         SetHouseAccept,
-        SetRecruitAccept
+        SetRecruitAccept,
+        SetWareDistribution
     };
 
     // Names in sim::PlanKind order after House.
@@ -200,6 +201,11 @@ namespace kr::data {
         // to every ware the house takes. SetRecruitAccept: accept only.
         bool accept = true;
         bool all = false;
+        // SetWareDistribution: the ware is fromWare and the house type houseType (keys); `game` fills `row`
+        // and `slot` from the distribution table. `value` is not range-checked here, so a scenario can pin
+        // the command's drop of values above the cap.
+        std::uint8_t row = 0;
+        std::uint8_t value = 0;
     };
 
     // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the
