@@ -103,7 +103,8 @@ namespace kr::sim {
             unit.action = fieldStay(kCornHitTicks, data::UnitAction::Work1);
         } else if (task.step == kCornPlowStep) {
             // Phase 3: the field at age 0 without stubble (F7); its plowed tile is the age's stage look, its
-            // object the stage's unless the stage keeps the tile's.
+            // object the stage's unless the stage keeps the tile's. The build thought lasts until here.
+            unit.thought = UnitThought::None;
             setTileOverlay(tile, TileOverlay::None);
             if (const auto index = data::fieldStageIndex(m_fieldStages.corn, 0, false)) {
                 const data::FieldStage& stage = m_fieldStages.corn[*index];
@@ -120,6 +121,7 @@ namespace kr::sim {
         } else {
             unit.action = StayAction{};
             unit.task = NoTask{};
+            unit.thought = UnitThought::None;
             return;
         }
         ++task.step;
@@ -130,10 +132,13 @@ namespace kr::sim {
         if (task.step > kWineTicks.size()) {
             unit.action = StayAction{};
             unit.task = NoTask{};
+            unit.thought = UnitThought::None;
             return;
         }
+        // Remake thinks of building only on the walk, of the wood from the init until the hand-over.
         switch (task.step) {
         case 1:
+            unit.thought = UnitThought::None;
             m_terrain.setTileLock(tile.x, tile.y, TileLock::FieldWork);
             setTileOverlay(tile, TileOverlay::None);
             refreshFieldWork(tile);
@@ -149,6 +154,10 @@ namespace kr::sim {
             // Init wine: Remake lays the plowed soil (stage 0's tile) without grapes; the sim stores no
             // tile ids, so only the overlay goes.
             setTileOverlay(tile, TileOverlay::None);
+            unit.thought = UnitThought::Wood;
+            break;
+        case 6:
+            unit.thought = UnitThought::None;
             break;
         case 7:
             // The field at age 1 (F7): its stage's object replaces whatever stands on the tile.
@@ -196,8 +205,10 @@ namespace kr::sim {
             unit.action = fieldStay(ticks, anim);
         };
         const auto refresh = [&] { refreshFieldWork(tile); };
+        // Remake thinks of building only on the walk, of the stone through the wait.
         switch (task.step) {
         case 1:
+            unit.thought = UnitThought::None;
             m_terrain.setTileLock(tile.x, tile.y, TileLock::RoadWork);
             refresh();
             task.wareDemand = true;
@@ -215,8 +226,10 @@ namespace kr::sim {
         case kRoadWaitStep:
             // The step stays: only the hand-over moves it on (F9).
             waitStay(unit, kRoadWaitTicks);
+            unit.thought = UnitThought::Stone;
             return;
         case 5:
+            unit.thought = UnitThought::None;
             stay(kRoadPhaseTicks, data::UnitAction::Work2);
             break;
         case 6:
@@ -250,6 +263,7 @@ namespace kr::sim {
         default:
             unit.action = StayAction{};
             unit.task = NoTask{};
+            unit.thought = UnitThought::None;
             return;
         }
         ++task.step;

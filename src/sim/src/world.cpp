@@ -1351,7 +1351,8 @@ namespace kr::sim {
             *builder = id;
         }
         unit->task = task;
-        unit->thought = UnitThought::None;
+        // Remake thinks of building on the walk to a plan and through a site's hits; a dig is thoughtless.
+        unit->thought = task.phase == BuildPhase::Dig ? UnitThought::None : UnitThought::Build;
         if (auto* stay = std::get_if<StayAction>(&unit->action)) {
             stay->ticksLeft = 0;
         }
@@ -1924,6 +1925,7 @@ namespace kr::sim {
             if (const auto* build = std::get_if<BuildTask>(&unit.task);
                 build != nullptr && build->site == id) {
                 unit.task = NoTask{};
+                unit.thought = UnitThought::None;
                 if (std::holds_alternative<StayAction>(unit.action)) {
                     unit.action = StayAction{};
                 } else {

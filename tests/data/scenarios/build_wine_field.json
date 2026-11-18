@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A wine field planned at tile (9,11), wood from the store. Ticks are ours (ADR-0017), spec F4 offsets from arrival at 33 are exact: Dig1 at +48 = 81, Dig2 at +72 = 105, overlay reset at +96 = 129. The wood is picked at 64, in the tick the serf enters the store, and handed over at 135 (serf retry), 6 ticks into the 30-tick init-wine phase, which F9 ends at once, so the 88-tick work phase runs 135 to 223: field Wine stage 0 (object 54), plan closed and lock released at 223 = arrival + 190 (the spec minimum of 219 assumes the full 30-tick phase).",
+  "description": "A wine field planned at tile (9,11), wood from the store. Ticks are ours (ADR-0017), spec F4 offsets from arrival at 33 are exact: Dig1 at +48 = 81, Dig2 at +72 = 105, overlay reset at +96 = 129. The wood is picked at 64, in the tick the serf enters the store, and handed over at 135 (serf retry), 6 ticks into the 30-tick init-wine phase, which F9 ends at once, so the 88-tick work phase runs 135 to 223: field Wine stage 0 (object 54), plan closed and lock released at 223 = arrival + 190 (the spec minimum of 219 assumes the full 30-tick phase). The builder's thought is build on the walk (1 to 32), none while digging, wood from the init at 129 to the hand-over and none from 135, as in Remake's wine task.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -51,6 +51,11 @@
     { "during": [223, 223], "tile": [9, 11], "fieldStage": 0 },
     { "during": [223, 300], "tile": [9, 11], "object": 54 },
     { "during": [223, 300], "tile": [9, 11], "lock": "none" },
-    { "at": 64, "house": "store", "outputMax": { "timber": 4 } }
+    { "at": 64, "house": "store", "outputMax": { "timber": 4 } },
+    { "during": [0, 0], "unit": "builder", "thought": "none" },
+    { "during": [1, 32], "unit": "builder", "thought": "build" },
+    { "during": [33, 128], "unit": "builder", "thought": "none" },
+    { "during": [129, 134], "unit": "builder", "thought": "wood" },
+    { "during": [135, 300], "unit": "builder", "thought": "none" }
   ]
 }

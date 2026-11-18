@@ -920,7 +920,7 @@ namespace kr::sim {
             EntityId<House>::visit(ar, self.home);
             ar.value(self.insideHouse);
             ar.value(self.thought);
-            ar.check(self.thought <= UnitThought::Home);
+            ar.check(self.thought <= UnitThought::Wood);
             EntityId<House>::visit(ar, self.insideOf);
             ar.value(self.conditionPhase);
             ar.value(self.joinsGroupOnExit);

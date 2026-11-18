@@ -56,6 +56,7 @@ namespace kr::sim {
                 if (task.walking || !walkUnitTo(id, RouteGoal{.target = tile})) {
                     unit.action = StayAction{};
                     unit.task = NoTask{};
+                    unit.thought = UnitThought::None;
                     return;
                 }
                 task.walking = true;
