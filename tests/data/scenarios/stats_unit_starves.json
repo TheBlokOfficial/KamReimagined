@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "description": "Statistics counters for a unit death (economy-g5-market-panel.md ST6): a serf starting with condition 1 starves; quantity counts it alive at tick 9 and no longer at tick 10, the same tick the unit stops being alive. Tick measured in our sim.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "units": [ { "id": "s1", "type": "serf", "owner": 0, "at": [5, 5], "condition": 1 } ],
+  "expect": [
+    { "at": 9, "unit": "s1", "alive": true },
+    { "at": 9, "hand": 0, "statsUnits": { "serf": { "quantity": 1, "training": 0 } } },
+    { "at": 10, "unit": "s1", "alive": false },
+    { "at": 10, "hand": 0, "statsUnits": { "serf": { "quantity": 0, "training": 0 } } }
+  ]
+}

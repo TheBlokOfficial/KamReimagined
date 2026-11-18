@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "Statistics counters through a build (economy-g5-market-panel.md ST2): a school plan (the mission-placed store releases it) counts wip 1 from the tick after the order; the builder turning the plan into a site changes nothing (still wip 1, quantity 0, open 0 while it is built); on completion wip falls to 0 and quantity and open rise to 1 on the same tick. Completion lands on tick 2977 and the counters move on that same tick (the house reads done from then); ticks measured in our sim.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "timber": 20, "stone": 20 } } ],
+  "units": [
+    { "id": "builder", "type": "builder", "owner": 0, "at": [8, 13] },
+    { "id": "serf1", "type": "serf", "owner": 0, "at": [6, 12] }
+  ],
+  "orders": [ { "tick": 0, "hand": 0, "housePlan": { "type": "school", "at": [12, 10] } } ],
+  "expect": [
+    { "at": 1, "hand": 0, "statsHouses": { "school": { "quantity": 0, "wip": 1, "open": 0 } } },
+    { "at": 200, "hand": 0, "statsHouses": { "school": { "quantity": 0, "wip": 1, "open": 0 } } },
+    { "at": 2976, "hand": 0, "statsHouses": { "school": { "quantity": 0, "wip": 1, "open": 0 } } },
+    { "at": 2976, "tile": [12, 10], "houseState": "stone" },
+    { "at": 2977, "hand": 0, "statsHouses": { "school": { "quantity": 1, "wip": 0, "open": 1 } } },
+    { "at": 2977, "tile": [12, 10], "houseState": "done" },
+    { "at": 3000, "hand": 0, "statsHouses": { "school": { "quantity": 1, "wip": 0, "open": 1 } } }
+  ]
+}
