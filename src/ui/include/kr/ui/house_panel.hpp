@@ -87,12 +87,13 @@ namespace kr::ui {
 
     // One cell of the barracks' arms grid.
     struct BarracksWare {
-        std::int32_t icon = 0;  // GUI sprite; 0: no cell
-        std::string counter;    // "-" for none
-        std::string hint;       // "<n> <ware name>", empty at none
-        bool pressed = false;   // the chosen warrior type needs this ware
-        std::uint8_t ware = 0;  // the ware id, the click's slot
-        bool notAccept = false; // the barracks refuses the ware: the red triangle (D8)
+        std::int32_t icon = 0;   // GUI sprite; 0: no cell
+        std::string counter;     // "-" for none
+        std::string hint;        // "<n> <ware name>", empty at none
+        bool pressed = false;    // the chosen warrior type needs this ware
+        std::uint8_t ware = 0;   // the ware id, the click's slot
+        bool notAccept = false;  // the barracks refuses the ware: the red triangle (D8)
+        bool notTakeOut = false; // the barracks keeps the ware from serfs taking it out: the orange triangle
     };
 
     // The barracks page (economy-g4-barracks.md 2): the arms grid with the recruits, and the chooser of the

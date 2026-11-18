@@ -1,3 +1,5 @@
+#include "populate_failures_string.hpp"
+
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
@@ -543,7 +545,8 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World",
         total.unitsRejected += result.mission.unitsRejected;
         total.housesRejectedByUnits += result.mission.housesRejectedByUnits;
 
-        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules);
+        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules, {}, {},
+                             objectRules().fields);
         CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
         CHECK(world.units().size() == result.mission.units);
         CHECK(world.groups().size() == result.mission.groups);
@@ -622,7 +625,8 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
     REQUIRE(best->mission.animals > 1000);
 
     const auto start = [&](std::uint64_t seed) {
-        kr::sim::World world(best->map->terrain, seed, houseTypes(), definitions, passabilityRules);
+        kr::sim::World world(best->map->terrain, seed, houseTypes(), definitions, passabilityRules, {}, {},
+                             objectRules().fields);
         REQUIRE(kr::game::populateWorld(world, *best->map) == kr::game::PopulateFailures{});
         return world;
     };
@@ -845,7 +849,8 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets", "[game][mission][
         CHECK(std::ranges::none_of(result.mission.warnings, [](const std::string& warning) {
             return warning.starts_with("SEND_GROUP");
         }));
-        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules);
+        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules, {}, {},
+                             objectRules().fields);
         REQUIRE(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
         std::vector<kr::sim::EntityId<kr::sim::Group>> ordered;
         world.groups().forEach([&](kr::sim::EntityId<kr::sim::Group> id, const kr::sim::Group& group) {

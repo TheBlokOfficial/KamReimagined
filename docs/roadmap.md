@@ -54,8 +54,18 @@ Szczegóły i otwarte punkty w [notatce sesji 109](sessions/2026-11-18-economy-g
 flaga „nie wywoź” na stronie magazynu (bez podpowiedzi, brak tekstu 1260); przycisk zamknięcia dla pracownika
 (szary, gdy zamknięty albo bez pracownika, nadal klikalny) i wyjście pracownika.
 
-**Następny krok:** słownik i scenariusze wywozu z magazynu i koszar, research trzech niepewnych reguł koszar (wywóz
-broni między magazynami, dodatek magazynu, flaga na stronie koszar), potem 25 i 20.
+W sesji 110 magazyn odmawia broni tylko wtedy, gdy gracz ma ukończone koszary w trybie dostaw, które ten towar
+przyjmują (jak w Remake'u; wcześniej blokowały go każde koszary, także plac budowy). Strona koszar dostała pomarańczowy
+trójkąt „nie wywoź” (prawy przycisk, Shift dla wszystkich). Tryby drwala są przyjęte w wersji Remake'a i działają w
+symulacji: „tylko ścinanie” przy pełnym wyjściu nic nie robi, „tylko sadzenie” bez miejsca zgłasza wyczerpanie. Strony
+drwala w panelu jeszcze nie ma. Wolne testy kampanii znów przechodzą (testom brakowało tabeli etapów pól, gra działała
+dobrze). Szczegóły w [notatce sesji 110](sessions/2026-11-18-economy-g5-impl-7.md).
+
+**Czeka na sprawdzenie w grze (sesja 110):** trójkąt „nie wywoź” na stronie koszar; broń trafia do magazynu, gdy
+koszary są zamknięte, w trybie „zabierz” albo mają ten towar zakazany.
+
+**Następny krok:** scenariusze wywozu (8b-4b), strona drwala (21b) i jego scenariusze, potem 25 i 20; research do obu
+jest już w [notatce](research/kam-remake/g5-barracks-armor-panel.md).
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
@@ -85,7 +95,9 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 | 8a | Reguły przyjmowania per typ domu (brakowało tylko ratusza) | ✓ |
 | 8b-1 | „Zabierz”: zwykłe domy, rynek, szkoła, scenariusze | ✓ |
 | 8b-2, 8b-3 | „Zabierz”: wywóz z magazynu i koszar, flaga „nie wywoź”, UI | ✓ |
-| 8b-4 | „Zabierz”: słownik i scenariusze wywozu, reguły koszar do sprawdzenia | · |
+| 8b-4a | „Zabierz”: słownik flagi „nie wywoź” | ✓ |
+| 8b-5 | Reguła broni w magazynie jak w Remake'u, trójkąt „nie wywoź” na stronie koszar | ✓ |
+| 8b-4b | „Zabierz”: scenariusze wywozu z magazynu i koszar | · |
 | 9a, 9b | Tryb dostaw: słownik i scenariusze | ✓ |
 | 23, 24 | Flagi przyjmowania: magazyn, koszary (w tym rekruci), słownik i scenariusze | ✓ |
 | 10, 11a | Dystrybucja: tabela i komenda, suwak w UI | ✓ |
@@ -97,15 +109,14 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 | 17a, 17b | Statystyki: słownik i scenariusze | ✓ |
 | 18, 19 | Zamknięcie dla pracownika, reakcja pracownika | ✓ |
 | 20 | Kontrola paneli | · |
-| 21 | Tryby drwala (czeka na właściciela) | · |
+| 21a | Tryby drwala: komenda, plan pracy, zapis | ✓ |
+| 21b | Tryby drwala: strona w panelu | · |
 | 22a, 22b | Słownik i scenariusze: zamknięcie dla pracownika (drwal po 21) | ✓ |
 
 ## Czeka na właściciela
 
 - Karczma na TSK20: misja ją blokuje, a odblokowuje dopiero skrypt misji, który działa dopiero w fazie 4. Czy wcześniej
   dodać namiastkę (tabelę odblokowań misji w danych)?
-- Tryby drwala, tylko ścinanie i tylko sadzenie (slice 21), w
-  [kierunkach produktu](design/product-directions.md).
 - Decyzja o [odstępstwach szturmu](design/combat-recon/storm-collision.md).
 - Termin sesji przeglądu kodu (niżej).
 

@@ -70,6 +70,9 @@ namespace kr::sim {
     enum class DeliveryMode : std::uint8_t { Delivery, Closed, TakeOut };
     // Ticks from SetDeliveryMode to the flip of the real mode (KaM Remake UPDATE_DELIVERY_MODE_DELAY, D2).
     inline constexpr std::uint32_t kDeliveryModeDelay = 10;
+    // A woodcutter's work choice (economy-g5-market-panel.md P10): both, only felling, only planting. Values
+    // are only appended.
+    enum class WoodcutterMode : std::uint8_t { PlantAndFell, FellOnly, PlantOnly };
 
     // The ware ids a construction site takes in slots 0 and 1 (economy-g2-construction.md L2), resolved from
     // the ware keys `timber` and `stone`; none, no site takes wares.
@@ -192,6 +195,9 @@ namespace kr::sim {
         // come for one piece. Production, meals and training still use them (as Remake), so this may pass
         // `wareIn`; a serf finding no piece left abandons before the pickup.
         std::array<std::uint16_t, data::kHouseWareSlots> reservedIn{};
+        // The woodcutter's mode (P10), set by SetWoodcutterMode; read when its worker plans the next field
+        // work. Other houses keep PlantAndFell.
+        WoodcutterMode woodcutterMode = WoodcutterMode::PlantAndFell;
 
         friend bool operator==(const House&, const House&) = default;
 
@@ -298,6 +304,8 @@ namespace kr::sim {
             for (auto& kept : self.notTakeOut) {
                 ar.value(kept);
             }
+            ar.value(self.woodcutterMode);
+            ar.check(self.woodcutterMode <= WoodcutterMode::PlantOnly);
         }
     };
 

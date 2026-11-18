@@ -665,6 +665,8 @@ namespace kr::sim {
         // R2: sets the hand's value, then recomputes the demand of every house of the hand.
         void apply(std::uint8_t hand, const SetWareDistribution& command);
         void apply(std::uint8_t hand, const SetClosedForWorker& command);
+        // P10: immediate, no RNG draw; the woodcutter's next plan reads the mode.
+        void apply(std::uint8_t hand, const SetWoodcutterMode& command);
         // D3: a pending mode becomes real in the houses update of its tick; the pass pairs it at once (D4).
         void updateDeliveryMode(House& house) noexcept;
         // X1: the hand's complete market `id` while the world has market ratios; null otherwise.
@@ -770,9 +772,8 @@ namespace kr::sim {
         // type that equips warriors; hostsRecruit adds that its resident type is `type`.
         [[nodiscard]] bool isBarracks(const House& house) const noexcept;
         [[nodiscard]] bool hostsRecruit(const House& house, UnitType type) const noexcept;
-        // The hand has a complete barracks; storeBarred adds that `ware` is an arms ware, which then goes to
-        // none of the hand's stores.
-        [[nodiscard]] bool ownsBarracks(std::uint8_t owner) const;
+        // An arms `ware` goes to none of the hand's stores while a complete barracks of the hand is in
+        // Delivery (its real mode) and accepts that ware; the source does not matter.
         [[nodiscard]] bool storeBarred(std::uint8_t owner, std::uint8_t ware) const;
         // D5, D8 (Remake ShouldAbandonDeliveryFromTo): a store gives to another store, and a barracks to a
         // store or barracks, only while `mode` is TakeOut and the ware is not notTakeOut; a barracks gives

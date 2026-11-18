@@ -42,7 +42,8 @@ namespace kr::sim {
             std::is_same_v<T, SetMarketWares> || std::is_same_v<T, SetMarketAmount> ||
             std::is_same_v<T, SetDeliveryMode> || std::is_same_v<T, SetHouseAccept> ||
             std::is_same_v<T, SetBarracksRecruitAccept> || std::is_same_v<T, SetWareDistribution> ||
-            std::is_same_v<T, SetClosedForWorker> || std::is_same_v<T, SetHouseTakeOut>;
+            std::is_same_v<T, SetClosedForWorker> || std::is_same_v<T, SetHouseTakeOut> ||
+            std::is_same_v<T, SetWoodcutterMode>;
 
         // Calls `visit(x, y)` for every tile of `plan` at house position (x, y) that lies inside `terrain`.
         template <class Visit>
@@ -1280,6 +1281,27 @@ namespace kr::sim {
         }
     }
 
+    void World::apply(std::uint8_t hand, const SetWoodcutterMode& command) {
+        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
+        if (house == nullptr || house->owner != hand || house->buildState != BuildState::Done ||
+            house->type >= m_houseEconomy.size() || command.mode > WoodcutterMode::PlantOnly) {
+            return;
+        }
+        const auto& fieldWork = m_houseEconomy[house->type].fieldWork;
+        const auto works = [&](data::FieldWorkKind kind) {
+            return std::ranges::find(fieldWork, kind, &data::FieldWork::kind) != fieldWork.end();
+        };
+        if (!works(data::FieldWorkKind::Chop) || !works(data::FieldWorkKind::Plant)) {
+            return;
+        }
+        // P10: immediate, read by the next plan. A switch to a single mode re-arms the exhausted message
+        // (Remake KM_HouseWoodcutters.pas:89-91); no event, as a cleared state has none.
+        if (command.mode != house->woodcutterMode && command.mode != WoodcutterMode::PlantAndFell) {
+            house->exhausted = HouseExhaustion::None;
+        }
+        house->woodcutterMode = command.mode;
+    }
+
     void World::apply(std::uint8_t hand, const SetWareDistribution& command) {
         if (hand >= kMaxPlayers ||
             command.ware >= std::min(m_wareDistribution.rows.size(), data::kDistributionRows) ||
@@ -1559,16 +1581,18 @@ namespace kr::sim {
         return house.type < m_houseTypes.types.size() && !m_houseTypes.types[house.type].equips.empty();
     }
 
-    bool World::ownsBarracks(std::uint8_t owner) const {
-        bool owns = false;
-        m_houses.forEachAlive([&](EntityId<House>, const House& house) {
-            owns = owns || (house.owner == owner && sim::isBarracks(m_houseTypes, house));
-        });
-        return owns;
-    }
-
     bool World::storeBarred(std::uint8_t owner, std::uint8_t ware) const {
-        return isArmsWare(m_wares, ware) && ownsBarracks(owner);
+        if (ware >= kWareCount || !isArmsWare(m_wares, ware)) {
+            return false;
+        }
+        // Remake KM_HandLogistics.pas:1239-1259 scans the completed barracks only (FindHouse's default).
+        bool barred = false;
+        m_houses.forEachAlive([&](EntityId<House>, const House& house) {
+            barred = barred || (house.owner == owner && house.buildState == BuildState::Done &&
+                                sim::isBarracks(m_houseTypes, house) &&
+                                house.deliveryMode == DeliveryMode::Delivery && !house.notAccept[ware]);
+        });
+        return barred;
     }
 
     bool World::stockPairAllowed(const House& source, const House& target, std::uint8_t ware,

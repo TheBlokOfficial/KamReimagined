@@ -1,3 +1,5 @@
+#include "populate_failures_string.hpp"
+
 #include <kr/data/deposit_table.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
