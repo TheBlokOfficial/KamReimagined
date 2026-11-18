@@ -312,7 +312,8 @@ namespace kr::game {
                                             : std::to_string(count) + " " + texts.text(definition.nameText),
                          .pressed = std::ranges::find(unit.equip, definition.key) != unit.equip.end(),
                          .ware = static_cast<std::uint8_t>(ware),
-                         .notAccept = placed->notAccept[ware]});
+                         .notAccept = placed->notAccept[ware],
+                         .notTakeOut = placed->notTakeOut[ware]});
                 }
                 page.canEquip = affordable;
                 page.recruitRefused = placed->notAcceptRecruit;
