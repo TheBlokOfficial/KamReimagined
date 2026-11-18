@@ -1580,16 +1580,18 @@ namespace kr::sim {
         return house.type < m_houseTypes.types.size() && !m_houseTypes.types[house.type].equips.empty();
     }
 
-    bool World::ownsBarracks(std::uint8_t owner) const {
-        bool owns = false;
-        m_houses.forEachAlive([&](EntityId<House>, const House& house) {
-            owns = owns || (house.owner == owner && sim::isBarracks(m_houseTypes, house));
-        });
-        return owns;
-    }
-
     bool World::storeBarred(std::uint8_t owner, std::uint8_t ware) const {
-        return isArmsWare(m_wares, ware) && ownsBarracks(owner);
+        if (ware >= kWareCount || !isArmsWare(m_wares, ware)) {
+            return false;
+        }
+        // Remake KM_HandLogistics.pas:1239-1259 scans the completed barracks only (FindHouse's default).
+        bool barred = false;
+        m_houses.forEachAlive([&](EntityId<House>, const House& house) {
+            barred = barred || (house.owner == owner && house.buildState == BuildState::Done &&
+                                sim::isBarracks(m_houseTypes, house) &&
+                                house.deliveryMode == DeliveryMode::Delivery && !house.notAccept[ware]);
+        });
+        return barred;
     }
 
     bool World::stockPairAllowed(const House& source, const House& target, std::uint8_t ware,

@@ -113,7 +113,10 @@ namespace kr::sim {
             if (carriers.empty()) {
                 continue;
             }
-            const bool armsBarred = ownsBarracks(owner); // no arms ware to a store then
+            std::array<bool, kWareCount> barred{}; // per ware: no store takes it then
+            for (std::uint8_t ware = 0; ware < kWareCount; ++ware) {
+                barred[ware] = storeBarred(owner, ware);
+            }
             const auto reaches = [&carriers](const Pair& pair) {
                 return std::ranges::any_of(
                     carriers, [&](const FreeCarrier& c) { return !c.taken && c.area == pair.area; });
@@ -144,8 +147,7 @@ namespace kr::sim {
                         if (target.owner != owner || targetId == sourceId || demand == 0 ||
                             target.deliveryMode != DeliveryMode::Delivery ||
                             !stockPairAllowed(source, target, ware, source.deliveryMode) ||
-                            (storeTarget && armsBarred && isArmsWare(m_wares, ware)) ||
-                            !roadConnected(from, to)) {
+                            (storeTarget && barred[ware]) || !roadConnected(from, to)) {
                             return;
                         }
                         const Pair pair{.source = sourceId,
