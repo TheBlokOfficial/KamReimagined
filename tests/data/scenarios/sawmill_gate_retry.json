@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "A sawmill whose output already holds five planks does not start with its trunk in; a serf carries the planks to a store, and the sawmill then takes the trunk at its next try, max(WorkerRest,1)*10 = 50 ticks after the last failed one (economy-g1-production.md C1, E4 2). Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10] },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "trunk": 1, "timber": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [8, 11] },
+    { "id": "carpenter", "type": "carpenter", "owner": 0, "at": [10, 12] }
+  ],
+  "expect": [
+    { "during": [0, 20], "house": "mill", "inputMin": { "trunk": 1 }, "outputMin": { "timber": 5 } },
+    { "by": 100, "unit": "serf", "carrying": "timber" },
+    { "by": 100, "house": "mill", "outputMax": { "timber": 4 } },
+    { "by": 400, "house": "mill", "inputMax": { "trunk": 0 } }
+  ]
+}
