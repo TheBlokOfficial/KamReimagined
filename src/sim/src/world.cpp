@@ -2468,14 +2468,7 @@ namespace kr::sim {
             return;
         }
         // Before the records, so deliveriesMatchHouses checks each requesting warrior is listed or booked.
-        auto foodDemands = static_cast<std::uint32_t>(self.m_foodDemands.size());
-        ar.count(foodDemands, kMaxUnits);
-        if constexpr (Ar::kLoading) {
-            self.m_foodDemands.resize(foodDemands);
-        }
-        for (auto& warrior : self.m_foodDemands) {
-            EntityId<Unit>::visit(ar, warrior);
-        }
+        visitIds(ar, self.m_foodDemands, kMaxUnits);
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
                 ar.check(self.foodDemandsHold());

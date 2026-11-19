@@ -2,6 +2,7 @@
 #include <kr/core/state_hasher.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/pool.hpp>
+#include <kr/sim/projectile.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
 #include <kr/sim/world_save.hpp>
@@ -48,6 +49,11 @@ namespace kr::sim {
 
         template <std::size_t I, class Variant>
         void visitAlternative(core::SchemaArchive& archive, Variant Unit::* member) {
+            using Alternative = std::variant_alternative_t<I, Variant>;
+            // An alternative with an empty visit names itself, so that reordering those changes the layout.
+            if constexpr (requires { Alternative::kSchemaName; }) {
+                archive.marker(Alternative::kSchemaName);
+            }
             Unit unit;
             (unit.*member).template emplace<I>();
             Unit::visit(archive, std::as_const(unit));
@@ -76,6 +82,9 @@ namespace kr::sim {
         static_cast<void>(units.kill(freed));
         units.sweep();
         Pool<Unit>::visit(archive, std::as_const(units));
+        Pool<Projectile> shots(1);
+        static_cast<void>(shots.create(Projectile{}));
+        Pool<Projectile>::visit(archive, std::as_const(shots));
         return archive.fingerprint();
     }
 

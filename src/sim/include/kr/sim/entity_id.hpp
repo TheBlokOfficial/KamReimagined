@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <type_traits>
 
 namespace kr::sim {
 
@@ -23,5 +24,18 @@ namespace kr::sim {
             ar.check(self.generation != 0 || self.slot == 0);
         }
     };
+
+    // A saved list of ids: its count, then each id. Every id list shares this one layout, so the save
+    // fingerprint covers the lists its fixed world leaves empty through the members of its group.
+    template <class Ar, class Ids> void visitIds(Ar& ar, Ids& ids, std::uint32_t maxCount) {
+        auto count = static_cast<std::uint32_t>(ids.size());
+        ar.count(count, maxCount);
+        if constexpr (Ar::kLoading) {
+            ids.resize(count);
+        }
+        for (auto& id : ids) {
+            std::remove_cvref_t<decltype(id)>::visit(ar, id);
+        }
+    }
 
 }
