@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "A trunk in a woodcutter hut goes to the sawmill that demands it, not to the nearer store (economy-g1-logistics.md E9 2: a store is the last resort, +1000 on its cost). The hut (6,5) hangs on a short side road above the main road, nearer the store door than the sawmill door; one serf. No carpenter, so the trunk stays in the sawmill input. Ticks are ours (ADR-0017), deadline generous.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [6, 6], [6, 7], [6, 8], [6, 9], [6, 10] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10] },
+    { "id": "hut", "type": "woodcutter", "owner": 0, "at": [6, 5], "wares": { "trunk": 1 } },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] }
+  ],
+  "expect": [
+    { "by": 400, "house": "mill", "inputMin": { "trunk": 1 } },
+    { "during": [0, 400], "house": "store", "outputMax": { "trunk": 0 } }
+  ]
+}
+
+

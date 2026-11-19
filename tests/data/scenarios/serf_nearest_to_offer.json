@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "Assignment (economy-g1-logistics.md E10 1): one job goes to one serf, the one nearest to the offer. The store holds one trunk for the sawmill; serfs wait at (5,11) next to the store door and at (9,11) next to the sawmill. The near one carries the trunk, the far one carries nothing. Ticks are ours (ADR-0017): pickup by 52 for a serf at (6,11) in serf_store_to_sawmill.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 1 } },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [
+    { "id": "near", "type": "serf", "owner": 0, "at": [5, 11] },
+    { "id": "far", "type": "serf", "owner": 0, "at": [9, 11] }
+  ],
+  "expect": [
+    { "by": 52, "unit": "near", "carrying": "trunk" },
+    { "during": [0, 52], "unit": "far", "carrying": "none" }
+  ]
+}

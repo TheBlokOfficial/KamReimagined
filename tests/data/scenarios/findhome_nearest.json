@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "description": "FindHome (economy-g1-production.md W1-W3, E5 1): a homeless woodcutter picks the empty woodcutter hut nearest to him, not the first one in the pool, and the reservation is made at once. The cutter stands by the east hut (9,10); the west hut (3,10) is farther, so it stays unstaffed. Ticks are ours (ADR-0017), deadlines generous.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "west", "type": "woodcutter", "owner": 0, "at": [3, 10] },
+    { "id": "east", "type": "woodcutter", "owner": 0, "at": [9, 10] }
+  ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "by": 30, "house": "east", "hasWorker": true },
+    { "during": [0, 300], "house": "west", "hasWorker": false },
+    { "at": 300, "unit": "cutter", "hasHome": true }
+  ]
+}

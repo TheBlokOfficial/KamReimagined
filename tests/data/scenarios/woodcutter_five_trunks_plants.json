@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "description": "A woodcutter whose output already holds five trunks plants instead of felling (economy-g1-production.md C1, T3, E3 2): the start gate looks only at the products of the plan, and a planting plan has none. Over 700 ticks the output never exceeds five trunks, none of the five grown trees is felled and a sapling is planted. Ticks are ours (ADR-0017), first sapling measured near 223 in woodcutter_plant_only, deadline generous.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "T": { "tile": "grass", "object": "grown_tree" } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....T...............",
+      "....................",
+      "...............T....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "........T...........",
+      "..T.................",
+      "..............T.....",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10], "wares": { "trunk": 5 } } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
+  "expect": [
+    { "during": [0, 700], "house": "hut", "outputMin": { "trunk": 5 } },
+    { "during": [0, 700], "house": "hut", "outputMax": { "trunk": 5 } },
+    { "by": 450, "area": [0, 0, 19, 15], "saplingsMin": 1 },
+    { "during": [0, 450], "area": [0, 0, 19, 15], "treesMin": 5 }
+  ]
+}
