@@ -359,6 +359,17 @@ namespace kr::game {
                 }
                 continue;
             }
+            if (click.action == ui::HouseAction::InputWare) {
+                // D8: the armor workshop's input row; the sim ignores `all` there.
+                if (click.button == platform::MouseButton::Left && click.slot < sim::kWareCount) {
+                    session.enqueue(m_options.localHand,
+                                    sim::SetHouseAccept{.house = m_house,
+                                                        .ware = click.slot,
+                                                        .accept = house->notAccept[click.slot],
+                                                        .all = false});
+                }
+                continue;
+            }
             if (click.action == ui::HouseAction::BarracksRecruit) {
                 // D7: left flips the recruit flag; Shift adds nothing.
                 if (click.button == platform::MouseButton::Left) {
