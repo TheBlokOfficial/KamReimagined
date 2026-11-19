@@ -178,7 +178,7 @@ namespace kr::sim {
                         // the distribution value (G5 R5); case A replaces the distance with a base (R6).
                         const core::RngKey key{.seed = m_seed,
                                                .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
-                                               .salt = static_cast<std::uint16_t>(LogisticsSalt::Pass),
+                                               .salt = detail::passSalt(LogisticsSalt::Pass, ware),
                                                .subject = (sourceId.slot << 16) | targetId.slot,
                                                .nonce = m_tick};
                         const std::uint8_t distr = distributionCap(owner, ware, target.type);
@@ -220,7 +220,7 @@ namespace kr::sim {
                         possible += taken;
                         const core::RngKey key{.seed = m_seed,
                                                .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
-                                               .salt = static_cast<std::uint16_t>(LogisticsSalt::PassBuilder),
+                                               .salt = detail::passSalt(LogisticsSalt::PassBuilder, ware),
                                                .subject = (sourceId.slot << 16) | builder.id.slot,
                                                .nonce = m_tick};
                         pairs.push_back(pair);
@@ -310,7 +310,7 @@ namespace kr::sim {
                                  .carrier = c,
                                  .key0 = pair.source.slot,
                                  .key1 = demandKey(pair),
-                                 .key2 = siteSlot(pair)});
+                                 .key2 = (siteSlot(pair) << 8) | pair.ware});
                         }
                     }
                     const std::optional<Bid> best =
@@ -341,7 +341,7 @@ namespace kr::sim {
                                         .pair = p,
                                         .key0 = pair.source.slot,
                                         .key1 = demandKey(pair),
-                                        .key2 = siteSlot(pair)});
+                                        .key2 = (siteSlot(pair) << 8) | pair.ware});
                     }
                 }
                 const std::optional<Bid> bestPair =
@@ -359,6 +359,7 @@ namespace kr::sim {
                     if (!carriers[c].taken && carriers[c].area == pair.area) {
                         bids.push_back({.cost = diagLength100(carriers[c].start, pair.from),
                                         .carrier = c,
+                                        .key1 = pair.ware,
                                         .key2 = carriers[c].id.slot});
                     }
                 }

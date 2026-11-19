@@ -83,14 +83,28 @@ namespace kr::sim::detail {
         return (build.stone == ware ? kTile / 10 : 0) - share;
     }
 
+    // A logistics salt (rng_domain.hpp) is laid out as: bits 0-3 the LogisticsSalt, bits 4-7 the caller's
+    // LogisticsSalt + 1 of a distribution draw (0 otherwise), bits 8-15 the ware + 1 of a pass key (0
+    // otherwise). Every key a draw uses is therefore distinct from every other in use.
+    static_assert(static_cast<std::uint16_t>(LogisticsSalt::Distribution) < 0x10);
+
+    // The salt of a pass key (Pass, PassBuilder): a pair's subject names no ware, so two wares between the
+    // same houses in one tick would otherwise draw the same noise.
+    [[nodiscard]] inline std::uint16_t passSalt(LogisticsSalt purpose, std::uint8_t ware) noexcept {
+        return static_cast<std::uint16_t>(static_cast<std::uint32_t>(purpose) |
+                                          ((std::uint32_t{ware} + 1) << 8));
+    }
+
     // economy-g5-market-panel.md R5, R8: Rnd(16 - 3 x distr) tiles for the demand of a house, finished or a
-    // site, whose distribution value for the ware is below 5. Drawn under its own salt, so the Rnd(10) of
-    // `key` keeps its numbers; distr 5 draws nothing (KaM Remake's Rnd(1) is always 0).
+    // site, whose distribution value for the ware is below 5. Drawn under a salt of its own per caller salt,
+    // so the Rnd(10) of `key` keeps its numbers and the pass, BetterTarget and NewTarget draw apart; distr 5
+    // draws nothing (KaM Remake's Rnd(1) is always 0).
     [[nodiscard]] inline std::int32_t distributionNoise(std::uint8_t distr, core::RngKey key) noexcept {
         if (distr >= data::kMaxDistribution) {
             return 0;
         }
-        key.salt = static_cast<std::uint16_t>(LogisticsSalt::Distribution);
+        key.salt = static_cast<std::uint16_t>(static_cast<std::uint32_t>(LogisticsSalt::Distribution) |
+                                              (((key.salt & 0x0Fu) + 1) << 4) | (key.salt & 0xFF00u));
         return core::RandomStream(key).below(16 - 3 * std::int32_t{distr}) * kTile;
     }
 
@@ -183,7 +197,8 @@ namespace kr::sim::detail {
     }
 
     // L10: higher importance, then lower cost; ties by the offer's, the demand's, then the carrier's
-    // slot (a delivery bid's key2 is the site's ware slot instead).
+    // slot (a delivery bid's key2 is the site's ware slot << 8 | the ware instead, so no tie is left to the
+    // sort).
     [[nodiscard]] inline bool better(const Bid& a, const Bid& b) noexcept {
         return std::tuple(a.importance, a.cost, a.key0, a.key1, a.key2) <
                std::tuple(b.importance, b.cost, b.key0, b.key1, b.key2);

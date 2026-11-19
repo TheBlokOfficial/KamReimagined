@@ -157,7 +157,7 @@ namespace kr::sim {
             const core::RngKey key{.seed = m_seed,
                                    .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
                                    .salt = static_cast<std::uint16_t>(LogisticsSalt::BetterTarget),
-                                   .subject = (delivery.source.slot << 16) | id.slot,
+                                   .subject = (delivery.carrier.slot << 16) | id.slot,
                                    .nonce = m_tick};
             // G5 R5, R6 as the pass bids, with the source's offer as it stands (KaM Remake's offer count).
             const std::uint8_t distr = distributionCap(source.owner, delivery.ware, house.type);
@@ -214,7 +214,7 @@ namespace kr::sim {
             const House& target = *m_houses.get(targetId);
             const core::RngKey key{.seed = m_seed,
                                    .domain = static_cast<std::uint16_t>(RngDomain::Logistics),
-                                   .salt = static_cast<std::uint16_t>(LogisticsSalt::Pass),
+                                   .salt = detail::passSalt(LogisticsSalt::Pass, ware),
                                    .subject = (houseId.slot << 16) | targetId.slot,
                                    .nonce = m_tick};
             const std::uint8_t distr = distributionCap(source.owner, ware, target.type);

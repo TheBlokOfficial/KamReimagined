@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "A free serf (condition 365) stays idle with no work until it turns hungry (condition below 360) in the middle of an idle stay, then goes to the inn at once rather than at the stay's end (economy-g4-people.md I2, economy-g1-logistics.md L14).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "inn", "type": "inn", "owner": 0, "at": [10, 8], "wares": { "bread": 1 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [10, 13], "condition": 365 }
+  ],
+  "expect": [
+    { "at": 1, "unit": "serf", "condition": 365 }
+  ]
+}

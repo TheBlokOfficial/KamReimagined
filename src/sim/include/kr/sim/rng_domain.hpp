@@ -50,7 +50,8 @@ namespace kr::sim {
     };
 
     // RngKey::salt values within RngDomain::Logistics (economy-g1-logistics.md L12); append-only like the
-    // domains.
+    // domains, and below 16, as the pass keys and the distribution draw pack a qualifier above them
+    // (logistics_cost.hpp).
     enum class LogisticsSalt : std::uint16_t {
         Pass = 0,          // L15: the noise of a pair in the assignment pass
         BetterTarget = 1,  // L19: the new noise of a demand re-rated at pickup

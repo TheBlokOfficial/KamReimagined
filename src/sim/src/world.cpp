@@ -2252,6 +2252,8 @@ namespace kr::sim {
         ar.marker("world");
         ar.value(self.m_tick);
         ar.value(self.m_seed);
+        // L14: a load resumes the pass schedule of the uninterrupted run.
+        ar.value(self.m_logisticsDirty);
         for (auto& controller : self.m_handControllers) {
             ar.value(controller);
             ar.check(controller <= HandController::Ai);

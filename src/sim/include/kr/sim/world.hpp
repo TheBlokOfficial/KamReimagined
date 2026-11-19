@@ -1321,8 +1321,8 @@ namespace kr::sim {
         std::vector<WorldEvent> m_events; // of the current or last tick(); output, never saved or hashed
         // The unit updateUnits() is updating, empty outside it; never saved or hashed.
         EntityId<Unit> m_updating;
-        // L14: a change since the last logistics pass may give it a new result. A pass without an
-        // assignment changes no state, so neither is saved or hashed; a new or loaded world starts dirty.
+        // L14: a change since the last logistics pass may give it a new result; a new world starts dirty.
+        // Saved and hashed, as the pass also sends a hungry free serf to eat; the schedule mode is neither.
         bool m_logisticsDirty = true;
         bool m_logisticsEveryTick = false;
 
