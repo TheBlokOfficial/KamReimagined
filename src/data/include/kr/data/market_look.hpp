@@ -40,7 +40,9 @@ namespace kr::data {
         std::int32_t wareOffsetY = 0;
         std::array<MarketWareLook, kMarketWareCount> wares{}; // by ware id
 
-        // Slot of the stack sprite of `n` wares of `ware`; -1 when n is 0 or the ware has no stack.
+        // Slot of the stack sprite of `n` wares of `ware`; -1 when n is 0 or the ware has no stack. The sum
+        // cannot overflow (each part is at most 100000 + 255); the caller bounds it by its sprite table, as
+        // the world sprite layer does.
         [[nodiscard]] std::int32_t wareSlot(std::size_t ware, std::uint32_t n) const noexcept {
             if (ware >= wares.size() || n == 0 || wares[ware].count == 0) {
                 return -1;

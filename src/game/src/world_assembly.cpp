@@ -209,7 +209,8 @@ namespace kr::game {
         }
         data.houseEconomy = std::move(economy.houses);
 
-        const auto objectRules = data::readMapObjectRules(dataDir / "objects" / "map_objects.json");
+        const auto objectRules = data::readMapObjectRules(dataDir / "objects" / "map_objects.json",
+                                                          data.terrainKinds.kinds.size());
         if (!objectRules.ok()) {
             out.error = objectRules.error.toString();
             return out;
@@ -243,7 +244,8 @@ namespace kr::game {
         }
         data.tileDefinitions = std::move(tiles.tiles);
 
-        auto objectRules = data::readMapObjectRules(dataDir / "objects" / "map_objects.json");
+        auto objectRules =
+            data::readMapObjectRules(dataDir / "objects" / "map_objects.json", sim.terrainKinds.kinds.size());
         if (!objectRules.ok()) {
             out.error = objectRules.error.toString();
             return out;

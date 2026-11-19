@@ -74,6 +74,10 @@ namespace kr::game {
                                     found->second.kind + "'");
                 }
                 cell.tile = found->second.tile;
+                if (cell.tile >= importData.tileDefinitions.size()) {
+                    return fail(source, where + ".tile",
+                                "tile " + std::to_string(cell.tile) + " is not defined");
+                }
                 cell.kind = *kind;
             }
             if (entry.height) {

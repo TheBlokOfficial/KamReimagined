@@ -235,8 +235,8 @@ namespace kr::data {
             return true;
         }
 
-        bool readSaplings(const JsonValue& root, std::size_t speciesCount, std::vector<SaplingSet>& out,
-                          JsonError& error) {
+        bool readSaplings(const JsonValue& root, std::size_t speciesCount, std::size_t kindCount,
+                          std::vector<SaplingSet>& out, JsonError& error) {
             const JsonValue list = root.find("saplings");
             std::vector<JsonValue> entries;
             if (!list.valid()) {
@@ -249,8 +249,16 @@ namespace kr::data {
             for (const JsonValue& entry : entries) {
                 SaplingSet& set = out.emplace_back();
                 if (!expectObject(entry, "a sapling set", error) ||
-                    !checkKeys(entry, {"kinds", "species"}, error) ||
-                    !readByteList(entry, "kinds", 255, set.kinds, error)) {
+                    !checkKeys(entry, {"kinds", "species"}, error)) {
+                    return false;
+                }
+                if (kindCount == 0) {
+                    error = entry.error("'saplings' needs terrain kinds to list");
+                    return false;
+                }
+                if (!readByteList(entry, "kinds",
+                                  static_cast<std::uint8_t>(std::min<std::size_t>(kindCount - 1, 255)),
+                                  set.kinds, error)) {
                     return false;
                 }
                 if (speciesCount == 0) {
@@ -300,7 +308,7 @@ namespace kr::data {
         return found;
     }
 
-    MapObjectRulesResult parseMapObjectRules(std::string_view json) {
+    MapObjectRulesResult parseMapObjectRules(std::string_view json, std::size_t terrainKindCount) {
         const JsonParseResult parsed = parseJson(json);
         if (!parsed.ok()) {
             return failure(parsed.error);
@@ -316,7 +324,7 @@ namespace kr::data {
             !readArray(objectsValue, "'objects'", entries, error) ||
             !readFields(root, result.table.fields, error) || !readTrees(root, result.table.trees, error) ||
             !readTreeAges(root, !result.table.trees.empty(), result.table.treeAges, error) ||
-            !readSaplings(root, result.table.trees.size(), result.table.saplings, error)) {
+            !readSaplings(root, result.table.trees.size(), terrainKindCount, result.table.saplings, error)) {
             return failure(std::move(error));
         }
 
@@ -339,10 +347,10 @@ namespace kr::data {
         return result;
     }
 
-    MapObjectRulesResult readMapObjectRules(const std::filesystem::path& path) {
+    MapObjectRulesResult readMapObjectRules(const std::filesystem::path& path, std::size_t terrainKindCount) {
         MapObjectRulesResult result;
         if (const auto text = readTextFile(path)) {
-            result = parseMapObjectRules(*text);
+            result = parseMapObjectRules(*text, terrainKindCount);
         } else {
             result.error.message = "cannot read the file";
         }

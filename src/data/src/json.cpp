@@ -53,24 +53,28 @@ namespace kr::data {
     namespace {
 
         // Offset of the first character the value owns in the source, if yyjson kept one.
+        // Descends by a loop, not recursion: the reader is iterative, so a deeply nested file must not
+        // overflow the stack here.
         std::optional<std::size_t> ownOffset(const detail::JsonSource& source, yyjson_val* value) noexcept {
-            switch (yyjson_get_type(value)) {
-            case YYJSON_TYPE_STR:
-                return source.offsetOf(yyjson_get_str(value)) - 1; // the opening quote
-            case YYJSON_TYPE_RAW:
-                return source.offsetOf(yyjson_get_raw(value));
-            case YYJSON_TYPE_OBJ: {
-                yyjson_obj_iter iterator = yyjson_obj_iter_with(value);
-                yyjson_val* firstKey = yyjson_obj_iter_next(&iterator);
-                return firstKey != nullptr ? ownOffset(source, firstKey) : std::nullopt;
+            while (value != nullptr) {
+                switch (yyjson_get_type(value)) {
+                case YYJSON_TYPE_STR:
+                    return source.offsetOf(yyjson_get_str(value)) - 1; // the opening quote
+                case YYJSON_TYPE_RAW:
+                    return source.offsetOf(yyjson_get_raw(value));
+                case YYJSON_TYPE_OBJ: {
+                    yyjson_obj_iter iterator = yyjson_obj_iter_with(value);
+                    value = yyjson_obj_iter_next(&iterator);
+                    break;
+                }
+                case YYJSON_TYPE_ARR:
+                    value = yyjson_arr_get_first(value);
+                    break;
+                default:
+                    return std::nullopt;
+                }
             }
-            case YYJSON_TYPE_ARR: {
-                yyjson_val* first = yyjson_arr_get_first(value);
-                return first != nullptr ? ownOffset(source, first) : std::nullopt;
-            }
-            default:
-                return std::nullopt;
-            }
+            return std::nullopt;
         }
 
         template <typename T> std::optional<T> parseExactInteger(std::string_view text) noexcept {

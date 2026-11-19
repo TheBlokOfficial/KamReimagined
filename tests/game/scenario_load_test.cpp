@@ -130,6 +130,22 @@ TEST_CASE("a scenario with a name the palette does not know is an error naming t
     expectError(R"("M": "mountain")", R"("M": "lava_rock")", "terrain.legend.M.tile");
 }
 
+TEST_CASE("a palette tile the installation does not define is an error naming the path", "[game][scenario]") {
+    const Data* loaded = data();
+    if (loaded == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    kr::game::ImportData trimmed = loaded->import;
+    trimmed.tileDefinitions.clear();
+    const auto parsed = kr::data::parseScenario(kScenario);
+    REQUIRE(parsed.ok());
+    const auto result =
+        kr::game::buildScenario(parsed.scenario, "test.json", loaded->sim, trimmed, loaded->palette);
+    REQUIRE_FALSE(result.ok());
+    CHECK(result.error.find("terrain.legend.") != std::string::npos);
+    CHECK(result.error.find("is not defined") != std::string::npos);
+}
+
 TEST_CASE("a scenario with a place outside the map is an error naming the path", "[game][scenario]") {
     expectError(R"("at": [12, 3])", R"("at": [12, 30])", "units[0].at");
 }

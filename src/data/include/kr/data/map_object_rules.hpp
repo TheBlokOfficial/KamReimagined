@@ -129,9 +129,12 @@ namespace kr::data {
         [[nodiscard]] bool ok() const noexcept { return error.empty(); }
     };
 
-    [[nodiscard]] MapObjectRulesResult parseMapObjectRules(std::string_view json);
+    // `terrainKindCount` bounds the terrain kind numbers a sapling set may list.
+    [[nodiscard]] MapObjectRulesResult parseMapObjectRules(std::string_view json,
+                                                           std::size_t terrainKindCount = 256);
 
     // Reads `path` from disk and parses it; the error's `file` is set to the path.
-    [[nodiscard]] MapObjectRulesResult readMapObjectRules(const std::filesystem::path& path);
+    [[nodiscard]] MapObjectRulesResult readMapObjectRules(const std::filesystem::path& path,
+                                                          std::size_t terrainKindCount = 256);
 
 }
