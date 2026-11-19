@@ -23,7 +23,7 @@ poprawek. Karczma zablokowana na TSK20 odblokuje się z drzewem odblokowań w fa
 Sesja 112 (architektoniczna) ustaliła kierunek i nowy podział faz. Przed fazą 4 idą dwie lub trzy sesje
 porządkowe, w tej kolejności:
 
-1. **Audyt ryzyk** zamiast pełnego przeglądu kodu (niżej).
+1. **Audyt ryzyk** zamiast pełnego przeglądu kodu (niżej): przeglądy zrobione, poprawki w następnej sesji.
 2. **Wojsko 1:1 z Remake'iem.** Właściciel chce na razie ruch i walkę wojska dokładnie jak w Remake'u r16397. Lista
    różnic B1–B17 do wyboru jest w [sim-differences.md](design/army-fidelity-recon/sim-differences.md). Do tego
    brakujące funkcje z [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka
@@ -36,13 +36,12 @@ porządkowe, w tej kolejności:
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `c45fb84` (27.10). Od niego do `main` doszło ok. 27,8 tys. linii w `src` (sim 13,0 tys.,
-game 6,1 tys., data 5,6 tys., ui 2,2 tys., render 1,0 tys.), których nie czytał żaden reviewer. Pełnego przeglądu
-nie robimy. Jedna sesja sprawdza to, czego gra nie pokazuje od razu: czy każde pole stanu `sim` jest w zapisie i w
-hashu, zagrożenia determinizmu (kolejność kontenerów haszowanych, `float`, adresy), parsery danych, długi test
-determinizmu na prawdziwej misji (dwa przebiegi i zapis z wczytaniem w połowie), otwarte poprawki z
-[sesji 45](sessions/2026-10-27-combat-review.md) oraz testy logiki z §10 i §11 notatek produkcji i logistyki G1. Potem
-znacznik przechodzi na `main`, a kolejne audyty idą na koniec każdej fazy.
+Ostatni przegląd kodu: `c45fb84` (27.10). Od niego do `main` doszło ok. 27,8 tys. linii w `src`. Sesja 113 zrobiła
+przeglądy ryzyk i długi test determinizmu na misji TSK04 (zielony). Znaleziony jeden poważny błąd: po wczytaniu
+zapisu logistyka rusza o tick wcześniej i głodny tragarz idzie jeść wcześniej niż w grze bez zapisu, więc stan się
+rozjeżdża. Reszta to luki w sprawdzaniu wczytywanego zapisu i parserów. Następna sesja robi poprawki w kolejności z
+[notatki sesji 113](sessions/2026-11-19-risk-audit-1.md) i dopisuje brakujące testy G1; potem znacznik przechodzi na
+`main`, a kolejne audyty idą na koniec każdej fazy.
 
 ## Fazy
 
