@@ -139,7 +139,9 @@ namespace kr::sim {
             endY[slot] = projectile.screenEnd.y.raw();
             arc[slot] = projectile.arc.raw();
             // int64: elapsed * speed overflows Fixed on a long flight. A flight without a length is done.
-            const std::int64_t elapsed = tick - std::min(tick, projectile.fireTick);
+            // The shot takes its first step in the tick it is fired (phase 7, after the units), so after
+            // tick fireTick it has flown one step, as in KaM Remake.
+            const std::int64_t elapsed = tick - std::min(tick, projectile.fireTick) + 1;
             const std::int64_t length = projectile.length.raw();
             progress[slot] = length <= 0
                                  ? core::Fixed::kOneRaw

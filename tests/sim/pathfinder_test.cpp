@@ -287,6 +287,13 @@ TEST_CASE("A house goal ends A* within its distance of the nearest cell (ADR-001
     CHECK(corner->cost == 80);
 }
 
+TEST_CASE("A house goal without cells is never reached (S44)", "[sim][pathfinder]") {
+    // Constant-evaluated, so an overflow in the test fails the build rather than passing by chance.
+    constexpr RouteGoal empty{.target = {10, 10}, .distance100 = 1099, .house = {}};
+    STATIC_CHECK_FALSE(kr::sim::houseGoalReached({10, 10}, empty));
+    STATIC_CHECK_FALSE(kr::sim::houseGoalReached({0, 0}, empty));
+}
+
 namespace {
 
     constexpr kr::sim::UnitType kWalker{0};

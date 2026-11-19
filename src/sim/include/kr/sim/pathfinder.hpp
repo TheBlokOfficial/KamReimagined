@@ -31,10 +31,11 @@ namespace kr::sim {
         std::int32_t minDistance100 = 0; // house goals only; 0 for no lower bound
     };
 
-    // A house goal's test, for the route and the walk alike: exact, in squares, no rounding.
+    // A house goal's test, for the route and the walk alike: exact, in squares, no rounding. A house without
+    // cells is never reached; its distance, int64 max, would overflow the scaling.
     [[nodiscard]] constexpr bool houseGoalReached(TilePos tile, const RouteGoal& goal) noexcept {
         const std::int64_t distance = goal.distance100;
-        return 10000 * nearestCellDistance2(tile, goal.house) <= distance * distance;
+        return goal.house.count != 0 && 10000 * nearestCellDistance2(tile, goal.house) <= distance * distance;
     }
 
     // GetLengthDiag(a, b) x 100, exact in integers.
