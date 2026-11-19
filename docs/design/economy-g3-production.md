@@ -30,7 +30,7 @@ the behaviour reference throughout.
 | crop growth and harvest; stone, ore and fish depletion | sounds: the sim emits events and state only |
 | exhaustion flag, event and house panel label | message-list UI: an event plus a house panel label only |
 
-Remake-only features left out and listed in [product-directions.md](product-directions.md): the armor workshop timber
+Remake-only features left out and listed in [deviations.md #45](deviations.md#d45): the armor workshop timber
 and leather accept toggles (WH §2 E23) and the per-house ware distribution slider.
 
 ## 2. Work cycle

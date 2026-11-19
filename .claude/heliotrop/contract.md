@@ -26,9 +26,12 @@ and puts its slice list (goal, files, line estimate) in the roadmap, the second 
 presets and FetchContent: `implementer` → `verifier` (clean configure, build, ctest). `verifier` otherwise only after
 a merge conflict the orchestrator resolved.
 
-**Review session**, on request. Scope from the „Ostatni przegląd kodu” marker in the roadmap to `main`: `reviewer`
-per area, `test-writer` for `sim` logic against the ADR and research numbers, one `implementer` per area for fixes,
-full check, then the marker moves. Every end report states the size of the unreviewed scope.
+**Risk audit**, at the end of each phase or on request, instead of a line-by-line review (owner, session 112). Scope
+from the „Ostatni przegląd kodu” marker in the roadmap to `main`, limited to what the game does not show at once: every
+`sim` state field saved and hashed, determinism hazards (hashed-container order, `float`, addresses), data parsers, a
+long determinism run on a real mission with a mid-game save and load, and open review fixes. `reviewer` per risk,
+`test-writer` for the missing critical tests, one `implementer` per area for fixes, full check, then the marker moves.
+Every end report states the size of the unaudited scope.
 
 **Slice order.** A stage's slice list is ordered so the owner can check each merged slice in game as early as
 possible. The first slices build a thin end-to-end path: the command, the minimal UI or input that issues it, the
@@ -107,8 +110,7 @@ a brief changes an ADR's status; `Proposed` does not bind.
 **Design and research.** Mechanic design notes `docs/design/<topic>.md`, design reviews `docs/design/reviews/`, code
 maps and diagnoses `docs/design/<topic>-recon/` (pinned to a commit, not updated). Remake research
 `docs/research/kam-remake/` (index in its `README.md`), technology research `docs/research/tech-stack/`. Player-visible
-deviations in [deviations.md](../../docs/design/deviations.md), product directions in
-[product-directions.md](../../docs/design/product-directions.md).
+deviations and product directions both in [deviations.md](../../docs/design/deviations.md).
 
 **Kept current on change:** `README.md`, `tools/README.md`, `docs/architecture/overview.md`. Read-only archive:
 `docs/process/`.

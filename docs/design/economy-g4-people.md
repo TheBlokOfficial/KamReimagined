@@ -31,7 +31,7 @@ graduate's first idle step (§2) and the restart of the hungry walk-out loop (I8
 
 | In G4 | Out of G4 |
 |---|---|
-| school: queue, training, graduate leaving the door | Remake-only dismiss and `thDismiss`: a [product direction](product-directions.md), not designed here |
+| school: queue, training, graduate leaving the door | Remake-only dismiss and `thDismiss`: a [product direction](deviations.md#d47), not designed here |
 | barracks: recruits entering, equipping, panel, rally point, group linking | peacetime blocking (no peacetime mode yet); AI equip and AI feeding (no AI yet) |
 | condition decay, hunger, starvation death | mission unit locks: no lock state; the train buttons ignore locks until scripts (phase 4); mission barracks stock (B9) |
 | inn eating, eaters drawn in the inn, the hungry walk-out | barracks ware and recruit accept flags, delivery and take-out modes: with G5 delivery modes |
@@ -250,7 +250,7 @@ names the slices that must be merged first; slices with the same predecessors ca
 ## 11. Product direction
 
 Remake's dismiss (a civilian walks to the nearest school and leaves, SC "Dismiss") with its `thDismiss` bubble is not
-in KaM and not in G4; it is a candidate in [product-directions.md](product-directions.md).
+in KaM and not in G4; it is a candidate in [deviations.md #47](deviations.md#d47).
 
 ## 12. Open
 

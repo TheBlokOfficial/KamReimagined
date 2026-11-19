@@ -10,7 +10,7 @@ orders for the weapon and armor houses, the quarry, mines, fisher, farm and vine
 crop growth, exhaustion, and the swine farm and stables beasts. Behaviour the player sees (numbers, timings, order of
 events) is specified by the note [economy-g3-production.md](../design/economy-g3-production.md), as corrected by the
 review [reviews/economy-g3-production.md](../design/reviews/economy-g3-production.md) (fixes applied). Remake-only
-features left out are listed in [product-directions.md](../design/product-directions.md). The note is the behaviour
+features left out are listed in [deviations.md #45](../design/deviations.md#d45). The note is the behaviour
 spec; this ADR binds the internal choices that span modules and the save format and extends the G1 and G2 models
 ([ADR-0015](0015-economy-g1.md), [ADR-0018](0018-economy-g2.md)). References such as `C5` or `D1` point to note
 elements.

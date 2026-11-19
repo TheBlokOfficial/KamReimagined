@@ -19,7 +19,7 @@ save format, and extends the G1 to G3 models ([ADR-0015](0015-economy-g1.md), [A
 1. **Scope** (note §1): school, barracks with recruits, equip, rally point and group linking, condition decay and
    starvation, inn eating with eaters drawn, the hungry walk-out, thoughts Eat and Death with bubbles for every thought,
    warrior feeding, and the UI and render pieces these need (school and barracks pages, a minimal unit panel, thought
-   bubbles, rally flag). Out: Remake's dismiss (a [product direction](../design/product-directions.md)), peacetime
+   bubbles, rally flag). Out: Remake's dismiss (a [product direction](../design/deviations.md#d47)), peacetime
    blocking, AI equip and AI feeding (no AI yet), mission unit locks and mission barracks stock (phase 4 and the
    backlog), barracks ware and recruit accept flags and delivery modes (G5), the troop hunger message (backlog until a
    message list exists), sounds (events only), the hungry-worker icon of the house panel (backlog).

@@ -62,7 +62,7 @@ under-construction page are checked against HP §2 and §3 and fixed where they 
 | M12 | Closed or TakeOut | Per §5 D4 and D5 (M10 holds the accept rule): no new From wares arrive, the trade stays in progress with its `amount`; TakeOut (pending owner) offers the In stock (MK §2) | Observable |
 | M13 | Demolish | Everything in and out is lost; the market has no worker, so no unit reaction (MK §1.5) | Observable |
 | M14 | World view | The market draws the one ware with the largest in + out count (MK §2). Needs the ware-on-ground sprites; open for mapping | Observable |
-| M15 | Later rebuild | A later rebuild of the market is expected (see [product-directions.md](product-directions.md)); G5 builds Remake's market as designed above and does not prepare for it | Internal |
+| M15 | Later rebuild | A later rebuild of the market is expected (see [deviations.md #46](deviations.md#d46)); G5 builds Remake's market as designed above and does not prepare for it | Internal |
 
 **Tick sequence, delivery of a From ware** (T = the delivery's hand-over, the effect tick; the delivery task and its
 hold inside the door are the existing G1 rule): T-5 to T-1 the serf stands inside holding the ware, market unchanged. T
