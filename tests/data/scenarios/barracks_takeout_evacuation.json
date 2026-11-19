@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "description": "G5 slice 8b-4b, D5 and D8 (economy-g5-market-panel.md section 5). A barracks with 2 axes and 1 wooden shield is ordered to TakeOut at tick 100 (flip at 111). Before the flip a barracks gives only to a market, so nothing moves; after it a serf carries the arms to the store. Ticks measured in our sim: the shield goes first (pickup 152, arrival 242), then the axes (first pickup 322, arrivals 412 and 582).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10] },
+    { "id": "barracks", "type": "barracks", "owner": 0, "at": [10, 10], "wares": { "axe": 2, "wooden_shield": 1 } }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "orders": [
+    { "tick": 100, "hand": 0, "setDeliveryMode": { "house": "barracks", "mode": "takeOut" } }
+  ],
+  "expect": [
+    { "at": 111, "house": "barracks", "deliveryMode": "takeOut" },
+    { "during": [0, 151], "house": "barracks", "outputMin": { "axe": 2, "wooden_shield": 1 } },
+    { "at": 152, "house": "barracks", "outputMax": { "wooden_shield": 0 } },
+    { "during": [0, 241], "house": "store", "outputMax": { "axe": 0, "wooden_shield": 0 } },
+    { "at": 242, "house": "store", "outputMin": { "wooden_shield": 1 } },
+    { "at": 321, "house": "barracks", "outputMin": { "axe": 2 } },
+    { "at": 322, "house": "barracks", "outputMax": { "axe": 1 } },
+    { "at": 411, "house": "store", "outputMax": { "axe": 0 } },
+    { "at": 412, "house": "store", "outputMin": { "axe": 1 } },
+    { "at": 581, "house": "store", "outputMax": { "axe": 1 } },
+    { "at": 582, "house": "store", "outputMin": { "axe": 2, "wooden_shield": 1 }, "outputMax": { "axe": 2, "wooden_shield": 1 } },
+    { "at": 582, "house": "barracks", "outputMax": { "axe": 0, "wooden_shield": 0 } },
+    { "at": 700, "unit": "serf", "carrying": "none" }
+  ]
+}

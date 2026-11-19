@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "description": "G5 slice 8b-4b, D5 and D8 (economy-g5-market-panel.md section 5). A store with 2 trunks and 2 stones is ordered to TakeOut at tick 100 (flip at 111). Before the flip a store gives nothing to another store; after it a serf carries its free stock to the Delivery store east, not to the nearer empty store west, which is in TakeOut and so never a target. Ticks measured in our sim: the trunks go first (first pickup 152, arrivals 242 and 412), then the stones (first pickup 492, arrivals 582 and 752).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "idle", "type": "store", "owner": 0, "at": [4, 10], "deliveryMode": "takeOut" },
+    { "id": "source", "type": "store", "owner": 0, "at": [10, 10], "wares": { "trunk": 2, "stone": 2 } },
+    { "id": "target", "type": "store", "owner": 0, "at": [16, 10] }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [12, 11] } ],
+  "orders": [
+    { "tick": 100, "hand": 0, "setDeliveryMode": { "house": "source", "mode": "takeOut" } }
+  ],
+  "expect": [
+    { "at": 110, "house": "source", "deliveryMode": "delivery", "pendingMode": "takeOut" },
+    { "at": 111, "house": "source", "deliveryMode": "takeOut" },
+    { "during": [0, 151], "house": "source", "outputMin": { "trunk": 2, "stone": 2 } },
+    { "at": 152, "house": "source", "outputMax": { "trunk": 1 } },
+    { "during": [0, 241], "house": "target", "outputMax": { "trunk": 0, "stone": 0 } },
+    { "at": 242, "house": "target", "outputMin": { "trunk": 1 }, "outputMax": { "trunk": 1 } },
+    { "at": 411, "house": "target", "outputMax": { "trunk": 1 } },
+    { "at": 412, "house": "target", "outputMin": { "trunk": 2 } },
+    { "at": 491, "house": "source", "outputMin": { "stone": 2 } },
+    { "at": 492, "house": "source", "outputMax": { "stone": 1 } },
+    { "at": 581, "house": "target", "outputMax": { "stone": 0 } },
+    { "at": 582, "house": "target", "outputMin": { "stone": 1 } },
+    { "at": 751, "house": "target", "outputMax": { "stone": 1 } },
+    { "at": 752, "house": "target", "outputMin": { "trunk": 2, "stone": 2 }, "outputMax": { "trunk": 2, "stone": 2 } },
+    { "at": 752, "house": "source", "outputMax": { "trunk": 0, "stone": 0 } },
+    { "during": [0, 900], "house": "idle", "outputMax": { "trunk": 0, "stone": 0 } },
+    { "at": 900, "unit": "serf", "carrying": "none" }
+  ]
+}
