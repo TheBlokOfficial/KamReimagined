@@ -250,14 +250,7 @@ namespace kr::sim {
                 ar.value(trainee);
             }
             ar.value(self.trainingStart);
-            auto recruitCount = static_cast<std::uint32_t>(self.recruits.size());
-            ar.count(recruitCount, kMaxBarracksRecruits);
-            if constexpr (Ar::kLoading) {
-                self.recruits.resize(recruitCount);
-            }
-            for (auto& recruit : self.recruits) {
-                EntityId<Unit>::visit(ar, recruit);
-            }
+            visitIds(ar, self.recruits, kMaxBarracksRecruits);
             bool hasRallyPoint = self.rallyPoint.has_value();
             TilePos rallyPoint = self.rallyPoint.value_or(TilePos{});
             ar.value(hasRallyPoint);

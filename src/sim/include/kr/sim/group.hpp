@@ -100,14 +100,7 @@ namespace kr::sim {
             ar.value(self.unitsPerRow);
             ar.check(self.unitsPerRow != 0);
             ar.value(self.bornTick);
-            auto count = static_cast<std::uint32_t>(self.members.size());
-            ar.count(count, kMaxMembers);
-            if constexpr (Ar::kLoading) {
-                self.members.resize(count);
-            }
-            for (auto& member : self.members) {
-                EntityId<Unit>::visit(ar, member);
-            }
+            visitIds(ar, self.members, kMaxMembers);
             ar.value(self.order);
             ar.check(self.order <= GroupOrder::Storm);
             ar.value(self.orderTile.x);
@@ -138,13 +131,8 @@ namespace kr::sim {
                                             : self.laneOffsets.size() == self.members.size());
             // ADR-0011 pkt 1: a duplicate is rejected; a dead or freed offender is not, as the prune drops
             // it.
-            auto offenders = static_cast<std::uint32_t>(self.offenders.size());
-            ar.count(offenders, kMaxOffenders);
-            if constexpr (Ar::kLoading) {
-                self.offenders.resize(offenders);
-            }
-            for (auto& offender : self.offenders) {
-                EntityId<Unit>::visit(ar, offender);
+            visitIds(ar, self.offenders, kMaxOffenders);
+            for (const auto& offender : self.offenders) {
                 ar.check(!offender.empty());
             }
             if constexpr (Ar::kLoading) {

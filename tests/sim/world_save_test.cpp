@@ -322,6 +322,7 @@ namespace {
         SaveVersion{69, 0x931B'17BB'EA62'2506ULL}, // Store and barracks take-out flags (D5, D8)
         SaveVersion{70, 0x0C88'2E15'F107'771AULL}, // House woodcutterMode (P10)
         SaveVersion{71, 0xA310'94BB'E1EF'482EULL}, // World m_logisticsDirty (risk audit, logistics)
+        SaveVersion{72, 0xC030'D02A'1C03'7D8CULL}, // Fingerprint covers projectiles, id lists, empty tasks
     };
 }
 

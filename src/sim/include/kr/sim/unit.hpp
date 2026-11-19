@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -265,6 +266,8 @@ namespace kr::sim {
     // A walk given up (KaM Remake TKMUnitActionAbandonWalk, ADR-0011 pkt 13): the unit finishes the step it
     // is on and ends standing on its next tile. The step itself lives in Unit, so the action holds nothing.
     struct AbandonWalkAction {
+        // Names the alternative in the save fingerprint, as its empty visit leaves no layout of its own.
+        static constexpr std::string_view kSchemaName = "AbandonWalkAction";
         friend bool operator==(const AbandonWalkAction&, const AbandonWalkAction&) = default;
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
@@ -291,6 +294,7 @@ namespace kr::sim {
         std::variant<StayAction, WalkAction, SteerAction, FightAction, AbandonWalkAction, StormAction>;
 
     struct NoTask {
+        static constexpr std::string_view kSchemaName = "NoTask"; // as AbandonWalkAction's
         friend bool operator==(const NoTask&, const NoTask&) = default;
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
@@ -299,6 +303,7 @@ namespace kr::sim {
     // left is one phase: the animal stands locked, keeping its tile, until the task's first update in the
     // next tick kills it and frees the tile.
     struct VanishTask {
+        static constexpr std::string_view kSchemaName = "VanishTask"; // as AbandonWalkAction's
         friend bool operator==(const VanishTask&, const VanishTask&) = default;
         template <class Ar, class Self> static void visit(Ar& /*ar*/, Self& /*self*/) {}
     };
