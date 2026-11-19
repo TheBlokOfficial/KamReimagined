@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "description": "G5 slice 8b-4b, D5 and D8 (economy-g5-market-panel.md section 5). A store with 2 trunks and 2 stones gets the no-take-out flag on stone at tick 50 (seen at 51, immediate) and is ordered to TakeOut at tick 100 (flip at 111). The trunks are evacuated to the other store (first pickup 152, both arrived at 412, measured in our sim); the flagged stones stay.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "source", "type": "store", "owner": 0, "at": [10, 10], "wares": { "trunk": 2, "stone": 2 } },
+    { "id": "target", "type": "store", "owner": 0, "at": [16, 10] }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [12, 11] } ],
+  "orders": [
+    { "tick": 50, "hand": 0, "setHouseTakeOut": { "house": "source", "ware": "stone", "allow": false } },
+    { "tick": 100, "hand": 0, "setDeliveryMode": { "house": "source", "mode": "takeOut" } }
+  ],
+  "expect": [
+    { "at": 50, "house": "source", "noTakeOut": [] },
+    { "at": 51, "house": "source", "noTakeOut": ["stone"] },
+    { "at": 111, "house": "source", "deliveryMode": "takeOut" },
+    { "at": 151, "house": "source", "outputMin": { "trunk": 2 } },
+    { "at": 152, "house": "source", "outputMax": { "trunk": 1 } },
+    { "at": 411, "house": "target", "outputMax": { "trunk": 1 } },
+    { "at": 412, "house": "target", "outputMin": { "trunk": 2 } },
+    { "during": [0, 1000], "house": "source", "outputMin": { "stone": 2 } },
+    { "during": [0, 1000], "house": "target", "outputMax": { "stone": 0 } },
+    { "at": 1000, "house": "source", "outputMax": { "trunk": 0 }, "noTakeOut": ["stone"] },
+    { "at": 1000, "unit": "serf", "carrying": "none" }
+  ]
+}

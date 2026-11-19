@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "G5 slice 8b-4b, D8 (economy-g5-market-panel.md section 5; World::storeBarred). A store in TakeOut from the start holds 2 axes; the owner's only barracks is Closed, which does not bar the store, so the axes go to the Delivery store west. Ticks measured in our sim: first pickup 42, arrivals 132 and 302.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10] },
+    { "id": "source", "type": "store", "owner": 0, "at": [10, 10], "deliveryMode": "takeOut", "wares": { "axe": 2 } },
+    { "id": "barracks", "type": "barracks", "owner": 0, "at": [16, 10], "deliveryMode": "closed" }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [12, 11] } ],
+  "expect": [
+    { "at": 41, "house": "source", "outputMin": { "axe": 2 } },
+    { "at": 42, "house": "source", "outputMax": { "axe": 1 } },
+    { "at": 131, "house": "store", "outputMax": { "axe": 0 } },
+    { "at": 132, "house": "store", "outputMin": { "axe": 1 } },
+    { "at": 301, "house": "store", "outputMax": { "axe": 1 } },
+    { "at": 302, "house": "store", "outputMin": { "axe": 2 } },
+    { "during": [0, 600], "house": "barracks", "outputMax": { "axe": 0 } }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "description": "G5 slice 8b-4b, D8 (economy-g5-market-panel.md section 5; World::storeBarred). A barracks plan placed at tick 0 (a sawmill unlocks it) is fenced by a builder at tick 17 and stays a site without materials. A store with 2 axes is ordered to TakeOut at tick 20 (flip at 31). A site does not bar the store, so the axes are evacuated to the Delivery store west. Ticks measured in our sim.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10] },
+    { "id": "source", "type": "store", "owner": 0, "at": [10, 10], "wares": { "axe": 2 } },
+    { "id": "sawmill", "type": "sawmill", "owner": 0, "at": [4, 5] }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [12, 11] }, { "id": "builder", "type": "builder", "owner": 0, "at": [14, 11] } ],
+  "orders": [
+    { "tick": 0, "hand": 0, "housePlan": { "type": "barracks", "at": [16, 10] } },
+    { "tick": 20, "hand": 0, "setDeliveryMode": { "house": "source", "mode": "takeOut" } }
+  ],
+  "expect": [
+    { "at": 1, "hand": 0, "statsHouses": { "barracks": { "wip": 1 } } },
+    { "at": 16, "tile": [16, 10], "houseState": "none" },
+    { "at": 17, "tile": [16, 10], "houseState": "fenced" },
+    { "at": 31, "house": "source", "deliveryMode": "takeOut" },
+    { "during": [17, 600], "tile": [16, 10], "houseState": "fenced" },
+    { "during": [0, 71], "house": "source", "outputMin": { "axe": 2 } },
+    { "at": 72, "house": "source", "outputMax": { "axe": 1 } },
+    { "at": 161, "house": "store", "outputMax": { "axe": 0 } },
+    { "at": 162, "house": "store", "outputMin": { "axe": 1 } },
+    { "at": 331, "house": "store", "outputMax": { "axe": 1 } },
+    { "at": 332, "house": "store", "outputMin": { "axe": 2 } },
+    { "at": 600, "house": "source", "outputMax": { "axe": 0 } }
+  ]
+}
