@@ -60,6 +60,11 @@ namespace kr::data {
         // order does not matter. Also rejects a repeated key. Orders `wares` by id.
         bool orderById(const std::vector<JsonValue>& entries, std::vector<WareDefinition>& wares,
                        JsonError& error) {
+            // Ware ids are stored as bytes (distribution rows, stock tables).
+            if (wares.size() > 256) {
+                error = entries[256].error("at most 256 wares are supported");
+                return false;
+            }
             for (std::size_t i = 0; i < wares.size(); ++i) {
                 for (std::size_t j = 0; j < i; ++j) {
                     if (wares[j].key == wares[i].key) {

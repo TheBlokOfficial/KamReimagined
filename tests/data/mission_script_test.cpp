@@ -263,4 +263,10 @@ TEST_CASE("parseMapObjectRules reads sapling sets and rejects bad ones", "[data]
                     .ok());
     CHECK_FALSE(kr::data::parseMapObjectRules(trees + R"([{"kinds": [1], "species": [2]}]})").ok());
     CHECK_FALSE(kr::data::parseMapObjectRules(trees + R"([{"kinds": [1], "species": []}]})").ok());
+
+    // Kind numbers must exist in the terrain kind table (audit: parsers, finding 2).
+    const std::string set = R"([{"kinds": [1, 2], "species": [0]}]})";
+    CHECK(kr::data::parseMapObjectRules(trees + set, 3).ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(trees + set, 2).ok());
+    CHECK_FALSE(kr::data::parseMapObjectRules(trees + set, 0).ok());
 }

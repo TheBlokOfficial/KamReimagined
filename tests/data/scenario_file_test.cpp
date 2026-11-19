@@ -547,6 +547,20 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
     }
 }
 
+TEST_CASE("scenario file: a malformed terrain block is rejected", "[data][scenario]") {
+    const auto terrain = [](const std::string& body) {
+        return parseScenario(R"({"format": 1, "seed": 5, "terrain": )" + body + "}");
+    };
+    CHECK(terrain(R"({"legend": {".": "grass"}, "rows": [".."]})").ok());
+    CHECK_FALSE(terrain(R"({"legend": {".": "grass"}, "rows": []})").ok());
+    CHECK_FALSE(terrain(R"({"legend": {".": "grass"}, "rows": [""]})").ok());
+    CHECK_FALSE(terrain(R"({"legend": {".": "grass", ".": "mountain"}, "rows": [".."]})").ok());
+    CHECK_FALSE(terrain(R"({"legend": {"..": "grass"}, "rows": [".."]})").ok());
+    CHECK_FALSE(terrain(R"({"legend": {" ": "grass"}, "rows": ["  "]})").ok());
+    CHECK_FALSE(terrain(R"({"legend": {}, "rows": [".."]})").ok());
+    CHECK_FALSE(terrain(R"({"rows": [".."]})").ok());
+}
+
 TEST_CASE("scenario file: a minimal file has defaults and no entities", "[data][scenario]") {
     const auto result = parseScenario(
         R"({"format": 1, "seed": 5, "terrain": {"legend": {".": "grass"}, "rows": ["..", ".."]}})");

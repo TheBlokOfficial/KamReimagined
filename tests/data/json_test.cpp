@@ -132,6 +132,17 @@ TEST_CASE("JsonDocument handles stay valid after the document moves", "[data][js
     CHECK(moved.root().find("a").size() == 3);
 }
 
+TEST_CASE("parseJson survives deep nesting and still locates errors in it", "[data][json]") {
+    constexpr std::size_t kDepth = 200000;
+    const std::string deep = std::string(kDepth, '[') + "1" + std::string(kDepth, ']');
+    const auto result = parseJson(deep);
+    if (result.ok()) {
+        // Error positions walk to the first scalar; that must not recurse once per level.
+        CHECK(result.document.root().error("x").line == 1);
+    }
+    CHECK_FALSE(parseJson(std::string(kDepth, '[')).ok());
+}
+
 TEST_CASE("readJsonFile reports a missing file", "[data][json]") {
     const auto result = kr::data::readJsonFile("this/file/does/not/exist.json");
     CHECK_FALSE(result.ok());

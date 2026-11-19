@@ -425,6 +425,11 @@ namespace kr::data {
         // order does not matter. Returns the types ordered by id.
         bool orderById(const std::vector<JsonValue>& entries, std::vector<HouseTypeDefinition>& types,
                        JsonError& error) {
+            // House type ids are stored as bytes (distribution slots, orders).
+            if (types.size() > 256) {
+                error = entries[256].error("at most 256 house types are supported");
+                return false;
+            }
             std::vector<std::optional<HouseTypeDefinition>> slots(types.size());
             for (std::size_t i = 0; i < types.size(); ++i) {
                 const std::size_t id = types[i].id;
