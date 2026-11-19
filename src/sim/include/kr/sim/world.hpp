@@ -337,7 +337,8 @@ namespace kr::sim {
         // other house or ware. A house's input is no offer but in TakeOut (D5).
         [[nodiscard]] std::uint16_t offeredWares(EntityId<House> house, std::uint8_t ware) const noexcept;
         // L5, L6: the open demand of a living house for `ware`, openDemand of the input slot holding it, or
-        // kUnlimitedDemand for a store and for a complete barracks' arms ware; 0 for any other house or ware.
+        // kUnlimitedDemand for a store and for a complete barracks' arms ware; 0 for any other house or ware
+        // and for a ware the house refuses (D8).
         [[nodiscard]] std::uint16_t openDemand(EntityId<House> house, std::uint8_t ware) const noexcept;
         // Iterated by slot, like houses().
         [[nodiscard]] const Pool<Delivery>& deliveries() const noexcept { return m_deliveries; }

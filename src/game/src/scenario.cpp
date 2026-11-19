@@ -500,8 +500,12 @@ namespace kr::game {
                 if (!id) {
                     return fail(source, where, "unknown ware '" + key + "'");
                 }
-                if (!store && !barracks) {
-                    return fail(source, where, "'" + type->key + "' is no store or barracks");
+                // An armor workshop refuses its own inputs only (D8).
+                if (type->inputToggle && std::ranges::find(type->inputs, key) == type->inputs.end()) {
+                    return fail(source, where, "'" + type->key + "' takes no '" + key + "'");
+                }
+                if (!store && !barracks && !type->inputToggle) {
+                    return fail(source, where, "'" + type->key + "' is no store, barracks or armor workshop");
                 }
                 // A barracks takes only arms wares, so only they carry a flag.
                 if (barracks && sim.wares.types[*id].group != data::WareGroup::Arms) {

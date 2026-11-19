@@ -115,6 +115,9 @@ namespace kr::data {
         bool orders = false;
         bool outputSumLimit = false;
         bool market = false;
+        // The player refuses each input ware of the finished house on its own (the armor workshop,
+        // economy-g5-market-panel.md D8).
+        bool inputToggle = false;
         HouseAccepts accepts = HouseAccepts::None;
         HouseDatOverrides overrides{};
         std::uint8_t maxBuilders = 1; // builders allowed on the construction site at once

@@ -143,8 +143,20 @@ namespace kr::sim {
                         ((house.buildState == BuildState::Done && types.types[house.type].acceptsWares()) ||
                          (house.deliveryMode == DeliveryMode::Delivery &&
                           house.pendingMode == DeliveryMode::Delivery && house.modeAt == 0));
+                // An armor workshop refuses only its own inputs (D8).
+                const auto refusesOnlyInputs = [&] {
+                    for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                        if (house.notAccept[ware] &&
+                            (!refusesInputs(types, house) ||
+                             wareSlot(economy, house.type, true, static_cast<std::uint8_t>(ware)) >=
+                                 data::kHouseWareSlots)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                };
                 valid = valid &&
-                        (isStockTarget(types, house) || (none(house.notAccept) && none(house.notTakeOut))) &&
+                        (isStockTarget(types, house) || (refusesOnlyInputs() && none(house.notTakeOut))) &&
                         (isBarracks(types, house) || !house.notAcceptRecruit);
                 // Equipping may use a barracks' reserved pieces (House::reserved).
                 for (std::size_t ware = 0; ware < kWareCount; ++ware) {
@@ -929,7 +941,9 @@ namespace kr::sim {
             return marketDemand(*house, ware);
         }
         const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *house, ware);
-        return slot < data::kHouseWareSlots ? house->openDemand[slot] : std::uint16_t{0};
+        // D8: an armor workshop's refused input keeps its queued demand but pairs no new delivery.
+        return slot < data::kHouseWareSlots && !house->notAccept[ware] ? house->openDemand[slot]
+                                                                       : std::uint16_t{0};
     }
 
     EntityId<Delivery> World::openDelivery(EntityId<House> sourceId, std::uint8_t ware,
@@ -1213,8 +1227,20 @@ namespace kr::sim {
 
     void World::apply(std::uint8_t hand, const SetHouseAccept& command) {
         House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
-        if (house == nullptr || house->owner != hand || !isStockTarget(m_houseTypes, *house) ||
-            command.ware >= kWareCount) {
+        if (house == nullptr || house->owner != hand || command.ware >= kWareCount) {
+            return;
+        }
+        if (refusesInputs(m_houseTypes, *house)) {
+            // The armor workshop flags each of its inputs on its own, with no Shift for all (KM_Houses.pas:
+            // 1001-1004); the queued demand stays, openDemand hides it.
+            if (!command.all &&
+                wareSlot(m_houseEconomy, house->type, true, command.ware) < data::kHouseWareSlots) {
+                house->notAccept[command.ware] = !command.accept;
+                m_logisticsDirty = true;
+            }
+            return;
+        }
+        if (!isStockTarget(m_houseTypes, *house)) {
             return;
         }
         const bool barracks = sim::isBarracks(m_houseTypes, *house);
