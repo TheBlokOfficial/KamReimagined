@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "An empty sawmill (no carpenter yet, so nothing is consumed) demands five trunks, no more (economy-g1-logistics.md L5, E7 1.3; production H1: five per input slot). Three serfs carry from a store with eight trunks: the input reaches 5 and never exceeds it, so three trunks stay in the store. Ticks are ours (ADR-0017), deadline generous.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 8 } },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [
+    { "id": "serf1", "type": "serf", "owner": 0, "at": [5, 11] },
+    { "id": "serf2", "type": "serf", "owner": 0, "at": [6, 11] },
+    { "id": "serf3", "type": "serf", "owner": 0, "at": [7, 11] }
+  ],
+  "expect": [
+    { "by": 1200, "house": "mill", "inputMin": { "trunk": 5 } },
+    { "during": [0, 1500], "house": "mill", "inputMax": { "trunk": 5 } },
+    { "at": 1500, "house": "store", "outputMax": { "trunk": 3 } },
+    { "at": 1500, "house": "store", "outputMin": { "trunk": 3 } }
+  ]
+}
+

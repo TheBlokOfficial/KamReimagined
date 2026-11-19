@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "Roads (economy-g1-logistics.md 11 Drogi, E8 2): a pair with no road connection is void. The road between the store and the sawmill has a gap at (6,11) and (7,11), so the serf next to the store never carries a trunk and the sawmill gets none, over 800 ticks. Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [8, 11], [9, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 5 } },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [5, 11] }
+  ],
+  "expect": [
+    { "during": [0, 800], "house": "mill", "inputMax": { "trunk": 0 } },
+    { "during": [0, 800], "house": "store", "outputMin": { "trunk": 5 } },
+    { "during": [0, 800], "unit": "serf", "carrying": "none" }
+  ]
+}

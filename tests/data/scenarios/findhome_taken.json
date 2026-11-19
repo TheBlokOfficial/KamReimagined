@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "FindHome (economy-g1-production.md W3, E5 1): the reservation is made in the tick of the choice, so a second woodcutter next to the same hut does not take it but goes to the farther free hut. Both cutters stand by the east hut (9,10); the first takes it, the second ends up with the west hut (3,10). Ticks are ours (ADR-0017), deadlines generous.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "west", "type": "woodcutter", "owner": 0, "at": [3, 10] },
+    { "id": "east", "type": "woodcutter", "owner": 0, "at": [9, 10] }
+  ],
+  "units": [
+    { "id": "first", "type": "woodcutter", "owner": 0, "at": [10, 12] },
+    { "id": "second", "type": "woodcutter", "owner": 0, "at": [11, 12] }
+  ],
+  "expect": [
+    { "by": 30, "house": "east", "hasWorker": true },
+    { "by": 30, "house": "west", "hasWorker": true },
+    { "at": 300, "unit": "first", "hasHome": true },
+    { "at": 300, "unit": "second", "hasHome": true }
+  ]
+}

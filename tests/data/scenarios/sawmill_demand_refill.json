@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "After the sawmill uses a trunk its demand is one piece (economy-g1-logistics.md E7 1.3): a full sawmill (five trunks in, carpenter at work) takes exactly one trunk from the store, not more. Store with five, one serf; at tick 100 the first cycle has taken a trunk, by 300 the input is full again and the store has lost exactly one trunk (the second cycle starts only after about 350 ticks). Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 5 } },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "trunk": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] },
+    { "id": "carpenter", "type": "carpenter", "owner": 0, "at": [10, 12] }
+  ],
+  "expect": [
+    { "at": 100, "house": "mill", "inputMax": { "trunk": 4 } },
+    { "by": 300, "house": "mill", "inputMin": { "trunk": 5 } },
+    { "at": 300, "house": "store", "outputMax": { "trunk": 4 } },
+    { "at": 300, "house": "store", "outputMin": { "trunk": 4 } }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "description": "Tree growth on the 200-bucket wheel (economy-g1-production.md T7, T8; terrain-pace.md 1 and 5). A map tree of species 1 starts at stage Age1 (object 97, TreeAge 1) on tile (5,5) = index 105, phase 105: visits at 105, 305, ... Each visit adds 1; the object changes at TreeAge 12 (11th visit, tick 105+10*200 = 2105, object 98), 25 (24th visit, 4705, object 99) and 40 (39th visit, 7705, object 100). The tick before each change the old object still stands.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "S": { "tile": "grass", "object": 97 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".....S..............",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "expect": [
+    { "at": 2104, "tile": [5, 5], "object": 97 },
+    { "at": 2105, "tile": [5, 5], "object": 98 },
+    { "at": 4704, "tile": [5, 5], "object": 98 },
+    { "at": 4705, "tile": [5, 5], "object": 99 },
+    { "at": 7704, "tile": [5, 5], "object": 99 },
+    { "at": 7705, "tile": [5, 5], "object": 100 }
+  ]
+}
+
+
