@@ -86,7 +86,7 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
    - Ochrona sojuszników: tylko gdy kafel `roundHalfEven(punkt)` leży w mapie; zajęty przez sojusznika strzelca →
      punkt = bieżąca `PositionF` celu.
    - Cel w dom jak E8 (losowa komórka stopy, `houseJitter`, punkt bez docisku).
-   - Liczby z danych `×100`/`×10000` zamienia na `Fixed` jedna funkcja `Fixed::fromRatio` (half-even).
+   - Liczby z danych `×100`/`×10000` zamienia na `Fixed` jedna funkcja `Fixed::fromRatio` (zaokrąglenie w dół, floor).
 8. **Pocisk: lot i lądowanie** (notatka E9, RS E9):
    - `L` w przestrzeni ekranu jak E9, `hY(p) = p.y − h(p)·heightScale`, `heightScale = 0,03` z danych (Remake
      `1/33,333`; różnica < 10⁻⁵ kafla). `heightScale` dotyczy wysokości w jednostkach Remake'a; sim przelicza
@@ -230,7 +230,7 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
   |---|---|
   | ADR-0002 pkt 2 | krok 0 regeneracja HP; kolejność w aktualizacji jednostki z pkt 2 |
   | ADR-0002 pkt 3 | +3 komendy, wersja kodeka +1 |
-  | ADR-0002 pkt 4 | konwersja danych na `Fixed` przez `Fixed::fromRatio` (half-even) |
+  | ADR-0002 pkt 4 | konwersja danych na `Fixed` przez `Fixed::fromRatio` (zaokrąglenie w dół, floor) |
   | ADR-0002 pkt 5 | domeny 4–6; losowania o innej encji ze strumienia encji aktualizowanej |
   | ADR-0002 pkt 6 | „umierający” = `DieTask`/`VanishTask`; zwłoki w puli do zamknięcia, potem sweep |
   | ADR-0002 pkt 8–9 | `ProjectileSnapshot`; `lastEvents()` tylko dla prezentacji; hash obejmuje pulę pocisków i macierz sojuszy |

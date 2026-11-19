@@ -273,6 +273,9 @@ Skróty: `RP` = `render/KM_RenderPool.pas`, `RI` = `res/KM_ResInterpolation.pas`
 
 - **Internal.** `Frac(...)` z `UnitActionByPercent` trafia do klatki interpolowanej tylko przy włączonych płynnych animacjach
   Remake'a (`RI:108`); oryginał: sama `Trunc`.
+- **Observable.** Pocisk robi pierwszy krok w tiku wystrzału: `gHands.UpdateState` (strzał) idzie przed
+  `gProjectiles.UpdateState` (`fPosition += fSpeed`), a rysowanie czyta pozycję po tiku (`game/KM_Game.pas:3106, 3112`; `PR:294, 375`).
+  Po tiku `fireTick + k` pocisk jest więc rysowany w `(k+1)·s` (przy `tickLag = 0`), nie w `k·s`.
 - **Niezweryfikowane.** Liczbowe porównanie klucza strzały z kluczem jednostki wymaga rozmiarów klatek z `Units_a.rxx`
   (binarne, nie czytane). Klucz domu: `RP:792` (`aLoc.Y + max(drewno,kamień)/40 − 1,5`), nie rozwijane.
 - **Wniosek dla projektu.** Snapshot ma tylko `screenStart/End` (z wysokością); klucz sortowania potrzebuje pozycji w
