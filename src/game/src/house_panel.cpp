@@ -269,6 +269,16 @@ namespace kr::game {
         if (plan.worker) {
             model.workerIcon = kCitizenIconBase + *plan.worker;
             model.hasWorker = !placed->worker.empty();
+            // D1 (P9): a hungry worker, inside or away, shows the inn's icon in a disabled button.
+            if (const sim::Unit* worker =
+                    placed->worker.empty() ? nullptr : world.units().get(placed->worker);
+                worker != nullptr && worker->condition < world.unitDefinitions().types.rules.hungryBelow) {
+                const auto inn = std::ranges::find_if(
+                    types, [](const data::HouseTypeDefinition& type) { return type.inn.has_value(); });
+                if (inn != types.end()) {
+                    model.hungryIcon = inn->guiIcon;
+                }
+            }
             // D9: the owner may close the house for its worker; the barracks has no such button.
             const auto& unitTypes = world.unitDefinitions().types.types;
             if (placed->owner == localHand && types[placed->type].accepts != data::HouseAccepts::Arms &&
