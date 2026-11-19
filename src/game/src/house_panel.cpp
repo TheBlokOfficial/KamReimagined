@@ -65,14 +65,17 @@ namespace kr::game {
 
         void addWareLines(ui::HousePanelModel& model, const std::vector<std::uint8_t>& wares,
                           std::span<const std::uint16_t> counts, const data::WareTable& table,
-                          const data::LocalizedTexts& texts) {
+                          const data::LocalizedTexts& texts, const sim::House* toggle = nullptr) {
             for (std::size_t slot = 0; slot < wares.size() && slot < counts.size(); ++slot) {
                 if (wares[slot] >= table.types.size()) {
                     continue;
                 }
                 const data::WareDefinition& ware = table.types[wares[slot]];
-                model.lines.push_back(
-                    {.text = texts.text(ware.nameText), .icon = ware.icon, .count = counts[slot]});
+                model.lines.push_back({.text = texts.text(ware.nameText),
+                                       .icon = ware.icon,
+                                       .count = counts[slot],
+                                       .ware = toggle != nullptr ? wares[slot] : -1,
+                                       .refused = toggle != nullptr && toggle->notAccept[wares[slot]]});
             }
         }
 
@@ -412,7 +415,9 @@ namespace kr::game {
             if (sim::trainingPhase(world, *placed) && inputs[0] > 0) {
                 --inputs[0];
             }
-            addWareLines(model, plan.inputs, inputs, wares, texts);
+            // D8: the owner's armor workshop toggles each input on its row.
+            const bool toggle = placed->owner == localHand && types[placed->type].inputToggle;
+            addWareLines(model, plan.inputs, inputs, wares, texts, toggle ? placed : nullptr);
         }
         if (!plan.outputs.empty()) {
             model.lines.push_back(

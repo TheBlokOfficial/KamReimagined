@@ -25,6 +25,8 @@ namespace kr::ui {
         std::string text;       // the caption, or the ware's name (also the row's hint)
         std::int32_t icon = 0;  // a row: the ware's icon, drawn `count` times
         std::int32_t count = 0; // a row: wares held, at most kHouseLineMaxCount icons
+        std::int32_t ware = -1; // a toggleable input row (armor workshop, D8): the ware id; -1 elsewhere
+        bool refused = false;   // that ware is refused: the red triangle
     };
 
     // One cell of the store page.
@@ -191,6 +193,7 @@ namespace kr::ui {
         MarketPlus,
         StoreWare,       // a store cell (slot: the ware id); Shift says all wares
         BarracksWare,    // an arms cell (slot: the ware id); Shift says all wares
+        InputWare,       // an input row of a house with the per-ware toggle (slot: the ware id)
         BarracksRecruit, // the recruit cell
         ToggleClosed,    // the worker button (D9)
         CycleWoodcutter, // the woodcutter's mode button; the mouse button says the direction
@@ -267,6 +270,7 @@ namespace kr::ui {
             ControlId bevel = kNoControl;
             ControlId label = kNoControl;
             std::array<ControlId, kHouseLineMaxCount> icons{};
+            ControlId refused = kNoControl; // the red triangle of a refused input
         };
         // A ware row filling `box` in a panel of its own under `parent`, hidden.
         static Line buildLine(UiTree& tree, ControlId parent, const Box& box);
@@ -299,6 +303,7 @@ namespace kr::ui {
         ControlId m_exhausted = kNoControl;
         std::array<CostRow, kHouseOrderRows> m_costs{};
         std::array<Line, kHouseLineSlots> m_lines{};
+        mutable std::array<std::int32_t, kHouseLineSlots> m_lineWares{}; // HouseLine::ware of the shown lines
         std::array<OrderRow, kHouseOrderRows> m_orders{};
         std::array<Cell, kStoreCellCount> m_cells{};
         std::array<Cell, kBarracksWareSlots> m_barracksWares{}; // Cell::image is the icon, `bevel` the button

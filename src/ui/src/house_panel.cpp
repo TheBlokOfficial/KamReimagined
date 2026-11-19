@@ -49,6 +49,7 @@ namespace kr::ui {
         // Image_Store_NotAccept: a 12x12 red triangle at (20, 0) of a refused cell (D8).
         constexpr Box kRefusedBox{20, 0, 12, 12};
         constexpr std::int32_t kRefusedIcon = 49;
+        constexpr int kRefusedSize = 12; // the same triangle at the right of an armor workshop's input row
         // Image_Store_NotAllowTakeOut: a 12x12 orange triangle at (0, 0) of a cell whose take-out is refused.
         constexpr Box kNoTakeOutBox{0, 0, 12, 12};
         constexpr std::int32_t kNoTakeOutIcon = 676;
@@ -593,6 +594,7 @@ namespace kr::ui {
             const Line& line = m_lines[i];
             const bool used = !confirm && !model->site && !store && i < model->lines.size();
             tree.control(line.panel).visible = used;
+            m_lineWares[i] = used && !model->lines[i].caption ? model->lines[i].ware : -1;
             if (used) {
                 applyLine(tree, line, model->lines[i], static_cast<int>(i));
                 if (school) {
@@ -748,6 +750,11 @@ namespace kr::ui {
                 return HousePanelAction{HouseAction::StoreWare, static_cast<std::uint8_t>(ware)};
             }
         }
+        for (std::size_t i = 0; i < m_lines.size(); ++i) {
+            if (m_lineWares[i] >= 0 && click.control == m_lines[i].bevel) {
+                return HousePanelAction{HouseAction::InputWare, static_cast<std::uint8_t>(m_lineWares[i])};
+            }
+        }
         for (std::size_t slot = 0; slot < m_orders.size(); ++slot) {
             if (click.control == m_orders[slot].minus) {
                 return HousePanelAction{HouseAction::OrderMinus, static_cast<std::uint8_t>(slot)};
@@ -771,6 +778,9 @@ namespace kr::ui {
             const int x = box.width - kIconRight - static_cast<int>(i) * kIconSize;
             line.icons[i] = addIcon(tree, {x, 3, kIconSize, kIconSize}, line.panel);
         }
+        line.refused = tree.addImage({box.width - kRefusedSize, 2, kRefusedSize, kRefusedSize},
+                                     iconOf(tree, kRefusedIcon), line.panel);
+        tree.control(line.refused).visible = false;
         return line;
     }
 
@@ -795,8 +805,10 @@ namespace kr::ui {
         tree.control(line.panel).box.y = kCommonTop + kLineBase + index * kLineHeight;
         if (!data.caption) {
             fillRow(tree, line, data.text, data.icon, data.count);
+            tree.control(line.refused).visible = data.ware >= 0 && data.refused;
             return;
         }
+        tree.control(line.refused).visible = false;
         tree.control(line.bevel).visible = false;
         tree.control(line.bevel).hint.clear();
         Control& label = tree.control(line.label);
