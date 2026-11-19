@@ -88,6 +88,9 @@ namespace kr::data {
     // A house's delivery mode (economy-g5-market-panel.md D2); `game` maps it to the sim enum.
     enum class ScenarioDeliveryMode : std::uint8_t { Delivery, Closed, TakeOut };
 
+    // A woodcutter's mode (economy-g5-market-panel.md P10); `game` maps it to the sim enum.
+    enum class ScenarioWoodcutterMode : std::uint8_t { PlantAndFell, FellOnly, PlantOnly };
+
     struct ScenarioHouse : ScenarioPlacement {
         // Put into the house at setup: a store takes them into its stock, any other house into its input
         // slots. Never empty when given; every ware once, count >= 1.
@@ -156,7 +159,8 @@ namespace kr::data {
         SetRecruitAccept,
         SetWareDistribution,
         SetClosedForWorker,
-        SetHouseTakeOut
+        SetHouseTakeOut,
+        SetWoodcutterMode
     };
 
     // Names in sim::PlanKind order after House.
@@ -198,7 +202,8 @@ namespace kr::data {
         std::uint8_t fromWareId = 0;
         std::uint8_t toWareId = 0;
         std::int16_t delta = 0; // SetMarketAmount: change of the trades left, -999..999
-        ScenarioDeliveryMode mode = ScenarioDeliveryMode::Delivery; // SetDeliveryMode
+        ScenarioDeliveryMode mode = ScenarioDeliveryMode::Delivery;                   // SetDeliveryMode
+        ScenarioWoodcutterMode woodcutterMode = ScenarioWoodcutterMode::PlantAndFell; // SetWoodcutterMode
         // SetHouseAccept: the ware is fromWare (key) and fromWareId (`game` fills it); `all` applies the flag
         // to every ware the house takes. SetRecruitAccept: accept only.
         bool accept = true;
@@ -324,8 +329,9 @@ namespace kr::data {
         // Marketplace: the count of each ware in In (stock) and Out, exact match.
         std::vector<ScenarioWareCount> marketIn;
         std::vector<ScenarioWareCount> marketOut;
-        std::optional<ScenarioDeliveryMode> deliveryMode; // the real mode
-        std::optional<ScenarioDeliveryMode> pendingMode;  // the mode waiting for its flip
+        std::optional<ScenarioDeliveryMode> deliveryMode;     // the real mode
+        std::optional<ScenarioDeliveryMode> pendingMode;      // the mode waiting for its flip
+        std::optional<ScenarioWoodcutterMode> woodcutterMode; // House::woodcutterMode
     };
 
     // Counts over the tiles of `rect`. A tree is a tile holding a growing or full tree, a sapling included

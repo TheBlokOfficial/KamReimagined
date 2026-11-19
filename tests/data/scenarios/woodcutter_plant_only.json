@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "A woodcutter set to Plant only at tick 1 (P10) plants saplings on free grass and never fells any of the five grown trees in range, so no trunk comes home. Ticks are ours (ADR-0017): measured first sapling at 223, second at 557.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "T": { "tile": "grass", "object": "grown_tree" } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....T...............",
+      "....................",
+      "...............T....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "..T.................",
+      "..............T.....",
+      "....................",
+      "........T...........",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
+  "orders": [
+    { "tick": 1, "hand": 0, "setWoodcutterMode": { "house": "hut", "mode": "plantOnly" } }
+  ],
+  "expect": [
+    { "at": 2, "house": "hut", "woodcutterMode": "plantOnly" },
+    { "during": [0, 600], "area": [0, 0, 19, 19], "treesMin": 5 },
+    { "during": [0, 600], "house": "hut", "outputMax": { "trunk": 0 } },
+    { "during": [0, 600], "house": "hut", "exhausted": "none" },
+    { "at": 222, "area": [0, 0, 19, 19], "saplingsMax": 0 },
+    { "at": 223, "area": [0, 0, 19, 19], "saplingsMin": 1 },
+    { "at": 556, "area": [0, 0, 19, 19], "saplingsMax": 1 },
+    { "at": 557, "area": [0, 0, 19, 19], "saplingsMin": 2 }
+  ]
+}

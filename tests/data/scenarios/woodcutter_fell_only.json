@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "A woodcutter set to Fell only at tick 1 (P10) fells trees in range and carries trunks home but never plants, though bare grass is free around it (the same map as woodcutter_chop.json, where the first trip plants). Ticks are ours (ADR-0017): measured first tree gone at 316, trunk home at 463, second tree gone at 766, second trunk at 877.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "T": { "tile": "grass", "object": "grown_tree" } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....T...............",
+      "....................",
+      "...............T....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "..T.................",
+      "..............T.....",
+      "....................",
+      "........T...........",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
+  "orders": [
+    { "tick": 1, "hand": 0, "setWoodcutterMode": { "house": "hut", "mode": "fellOnly" } }
+  ],
+  "expect": [
+    { "at": 2, "house": "hut", "woodcutterMode": "fellOnly" },
+    { "during": [0, 900], "area": [0, 0, 19, 19], "saplingsMax": 0 },
+    { "at": 315, "area": [0, 0, 19, 19], "treesMin": 5 },
+    { "at": 316, "area": [0, 0, 19, 19], "treesMax": 4 },
+    { "at": 462, "house": "hut", "outputMax": { "trunk": 0 } },
+    { "at": 463, "house": "hut", "outputMin": { "trunk": 1 } },
+    { "at": 766, "area": [0, 0, 19, 19], "treesMax": 3 },
+    { "at": 877, "house": "hut", "outputMin": { "trunk": 2 } }
+  ]
+}

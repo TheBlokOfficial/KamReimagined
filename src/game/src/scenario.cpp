@@ -1014,6 +1014,17 @@ namespace kr::game {
                 }
                 return sim::SetClosedForWorker{*house};
             }
+            case data::ScenarioOrderKind::SetWoodcutterMode: {
+                const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+                if (!house || world.houses().get(*house) == nullptr) {
+                    return std::nullopt;
+                }
+                static_assert(static_cast<int>(sim::WoodcutterMode::FellOnly) ==
+                                  static_cast<int>(data::ScenarioWoodcutterMode::FellOnly) &&
+                              static_cast<int>(sim::WoodcutterMode::PlantOnly) ==
+                                  static_cast<int>(data::ScenarioWoodcutterMode::PlantOnly));
+                return sim::SetWoodcutterMode{*house, static_cast<sim::WoodcutterMode>(order.woodcutterMode)};
+            }
             case data::ScenarioOrderKind::SetWareDistribution:
                 return sim::SetWareDistribution{order.row, order.slot, order.value};
             default:

@@ -15,6 +15,7 @@ using kr::data::ScenarioPlan;
 using kr::data::ScenarioSubjectKind;
 using kr::data::ScenarioThought;
 using kr::data::ScenarioTimeKind;
+using kr::data::ScenarioWoodcutterMode;
 using kr::data::UnitDirection;
 
 namespace {
@@ -904,6 +905,36 @@ TEST_CASE("scenario file: delivery mode order and conditions parse", "[data][sce
     REQUIRE(conditions.ok());
     CHECK(conditions.scenario.expect[10].house.deliveryMode == ScenarioDeliveryMode::Closed);
     CHECK(conditions.scenario.expect[10].house.pendingMode == ScenarioDeliveryMode::TakeOut);
+}
+
+TEST_CASE("scenario file: woodcutter mode order and condition parse", "[data][scenario]") {
+    const std::string tail = R"(
+  "orders": [
+    { "tick": 1, "hand": 0, "setWoodcutterMode": { "house": "barracks", "mode": "plantAndFell" } },
+    { "tick": 2, "hand": 0, "setWoodcutterMode": { "house": "barracks", "mode": "fellOnly" } },
+    { "tick": 3, "hand": 0, "setWoodcutterMode": { "house": "barracks", "mode": "plantOnly" } }
+  ]
+})";
+    const auto orders = parseScenario(kExample.substr(0, kExample.find("\"orders\"")) + tail);
+    INFO(orders.error.toString());
+    REQUIRE(orders.ok());
+    CHECK(orders.scenario.orders[0].kind == ScenarioOrderKind::SetWoodcutterMode);
+    CHECK(orders.scenario.orders[0].target == "barracks");
+    CHECK(orders.scenario.orders[0].woodcutterMode == ScenarioWoodcutterMode::PlantAndFell);
+    CHECK(orders.scenario.orders[1].woodcutterMode == ScenarioWoodcutterMode::FellOnly);
+    CHECK(orders.scenario.orders[2].woodcutterMode == ScenarioWoodcutterMode::PlantOnly);
+    const std::string order = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
+    expectError(order,
+                R"({ "tick": 10, "hand": 0, "setWoodcutterMode": { "house": "barracks", "mode": "cut" } })",
+                "mode");
+    expectError(order, R"({ "tick": 10, "hand": 0, "setWoodcutterMode": { "house": "barracks" } })", "mode");
+
+    const auto conditions =
+        parseScenario(replaced(withExpect(), R"("house": "barracks", "exhausted": "fishTooFar" })",
+                               R"("house": "barracks", "woodcutterMode": "fellOnly" })"));
+    INFO(conditions.error.toString());
+    REQUIRE(conditions.ok());
+    CHECK(conditions.scenario.expect[10].house.woodcutterMode == ScenarioWoodcutterMode::FellOnly);
 }
 
 TEST_CASE("scenario file: accept flag orders and house start fields parse", "[data][scenario]") {
