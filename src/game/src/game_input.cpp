@@ -292,6 +292,22 @@ namespace kr::game {
                 session.enqueue(m_options.localHand, sim::SetDeliveryMode{m_house, next});
                 continue;
             }
+            if (click.action == ui::HouseAction::CycleWoodcutter) {
+                // Plant and fell, Fell only, Plant only for the left button, the reverse for the right.
+                const int mode = static_cast<int>(house->woodcutterMode);
+                const int step = click.button == platform::MouseButton::Right ? 2 : 1;
+                const auto next = static_cast<sim::WoodcutterMode>((mode + step) % 3);
+                session.enqueue(m_options.localHand, sim::SetWoodcutterMode{m_house, next});
+                continue;
+            }
+            if (click.action == ui::HouseAction::WoodcutterMode) {
+                if (click.slot <= static_cast<std::uint8_t>(sim::WoodcutterMode::PlantOnly)) {
+                    session.enqueue(
+                        m_options.localHand,
+                        sim::SetWoodcutterMode{m_house, static_cast<sim::WoodcutterMode>(click.slot)});
+                }
+                continue;
+            }
             if (click.action == ui::HouseAction::OrderMinus || click.action == ui::HouseAction::OrderPlus) {
                 session.enqueue(m_options.localHand,
                                 sim::SetWareOrder{m_house, click.slot, orderDelta(click)});

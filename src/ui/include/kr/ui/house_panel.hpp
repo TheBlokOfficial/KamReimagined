@@ -129,6 +129,11 @@ namespace kr::ui {
         bool canAmount = false; // both wares are set
     };
 
+    // The woodcutter page (economy-g5-market-panel.md P10): the mode button and the three-entry mode group.
+    struct WoodcutterPage {
+        std::uint8_t mode = 0; // sim::WoodcutterMode: 0 plant and fell, 1 fell only, 2 plant only
+    };
+
     // What the page shows. The strings are final: `ui` does not resolve them.
     struct HousePanelModel {
         std::string name;
@@ -150,9 +155,10 @@ namespace kr::ui {
         std::vector<StoreCell> store;     // kStoreCellCount cells; not empty: the page is a store's
         std::optional<SitePage> site;     // set: the page is a construction site's, lines and store unused
         std::optional<SchoolPage> school; // set: the page has the school's unit chooser
-        std::optional<BarracksPage> barracks; // set: the page is the barracks', lines unused
-        std::optional<MarketPage> market;     // set: the page is the market's, lines unused
-        std::optional<bool> repair;           // the repair button's state; none: no button (a site)
+        std::optional<BarracksPage> barracks;     // set: the page is the barracks', lines unused
+        std::optional<MarketPage> market;         // set: the page is the market's, lines unused
+        std::optional<WoodcutterPage> woodcutter; // set: the mode controls sit above the output lines
+        std::optional<bool> repair;               // the repair button's state; none: no button (a site)
         // The delivery button's pending mode (sim::DeliveryMode: 0 Delivery, 1 Closed, 2 TakeOut); none: no
         // button.
         std::optional<std::uint8_t> delivery;
@@ -185,7 +191,9 @@ namespace kr::ui {
         StoreWare,       // a store cell (slot: the ware id); Shift says all wares
         BarracksWare,    // an arms cell (slot: the ware id); Shift says all wares
         BarracksRecruit, // the recruit cell
-        ToggleClosed     // the worker button (D9)
+        ToggleClosed,    // the worker button (D9)
+        CycleWoodcutter, // the woodcutter's mode button; the mouse button says the direction
+        WoodcutterMode   // a mode entry (slot: the mode)
     };
 
     // A completed click: the order buttons also say which row's (the output slot).
@@ -233,6 +241,9 @@ namespace kr::ui {
         ControlId m_delivery = kNoControl;
         ControlId m_closeWorker = kNoControl;
         ControlId m_closedMark = kNoControl;
+        ControlId m_woodcutterMode = kNoControl;
+        std::array<ControlId, 3> m_woodcutterEntries{};
+        std::array<ControlId, 3> m_woodcutterLabels{};
         ControlId m_confirmLabel = kNoControl;
         ControlId m_destroy = kNoControl;
         ControlId m_cancel = kNoControl;

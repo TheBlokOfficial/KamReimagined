@@ -1,4 +1,4 @@
-﻿#include <kr/ui/army_panel.hpp>
+#include <kr/ui/army_panel.hpp>
 #include <kr/ui/house_panel.hpp>
 #include <kr/ui/panel_kit.hpp>
 #include <kr/ui/text_layout.hpp>
@@ -76,6 +76,16 @@ namespace kr::ui {
         // the refused triangle at its top right while the house is closed for its worker.
         constexpr Box kCloseWorkerBox{60, 42, 30, 30};
         constexpr Box kClosedMarkBox{78, 42, 12, 12};
+        // economy-g5-market-panel.md P10: the woodcutter's mode button and the three mode entries. Remake
+        // gives no entry spacing: 16 px entries fill the button's height and a little more, so the
+        // output lines move down by kWoodcutterLineShift to clear them.
+        constexpr Box kWoodcutterModeBox{0, 64, 32, 32};
+        constexpr int kWoodcutterEntryX = 38;
+        constexpr int kWoodcutterEntryY = 64;
+        constexpr int kWoodcutterEntryStep = 16;
+        constexpr int kWoodcutterLineShift = 34;
+        constexpr std::array<std::int32_t, 3> kWoodcutterIcons{310, 51, 666}; // plant and fell, fell, plant
+        constexpr std::array<std::uint32_t, 3> kWoodcutterTexts{616, 617, 1028};
         constexpr Box kConfirmLabelBox{0, 130, kPageWidth, 50};
         constexpr Box kDestroyBox{0, 185, kPageWidth, 30};
         constexpr Box kCancelBox{0, 220, kPageWidth, 30};
@@ -183,6 +193,16 @@ namespace kr::ui {
         m_delivery = tree.addButton(kDeliveryBox, render::kNoUiSprite, m_page);
         m_closeWorker = tree.addButton(kCloseWorkerBox, render::kNoUiSprite, m_page);
         m_closedMark = tree.addImage(kClosedMarkBox, iconOf(tree, kRefusedIcon), m_page); // over the button
+        m_woodcutterMode = tree.addButton(kWoodcutterModeBox, render::kNoUiSprite, m_page);
+        for (std::size_t i = 0; i < m_woodcutterEntries.size(); ++i) {
+            const int width = kPageWidth - kWoodcutterEntryX;
+            m_woodcutterEntries[i] = tree.addFlatButton(
+                {kWoodcutterEntryX, kWoodcutterEntryY + static_cast<int>(i) * kWoodcutterEntryStep, width,
+                 kWoodcutterEntryStep},
+                render::kNoUiSprite, m_page);
+            m_woodcutterLabels[i] = tree.addLabel({4, 1, width - 8, kWoodcutterEntryStep - 2}, {},
+                                                  FontId::Grey, m_woodcutterEntries[i], TextAlign::Left);
+        }
         m_confirmLabel = tree.addLabel(kConfirmLabelBox, {}, FontId::Grey, m_page, TextAlign::Center);
         tree.control(m_confirmLabel).wrap = true;
         m_destroy = tree.addButton(kDestroyBox, render::kNoUiSprite, m_page);
@@ -385,6 +405,23 @@ namespace kr::ui {
             delivery.sprite = iconOf(tree, kDeliveryIcons[std::min<std::size_t>(*model->delivery, 2)]);
             delivery.hint = texts.text(kDeliveryHintText);
         }
+        const bool woodcutter = model->woodcutter.has_value() && !confirm && !model->site;
+        const std::size_t woodcutterChosen =
+            woodcutter ? std::min<std::size_t>(model->woodcutter->mode, 2) : 0;
+        Control& modeButton = tree.control(m_woodcutterMode);
+        modeButton.visible = woodcutter;
+        if (woodcutter) {
+            modeButton.sprite = iconOf(tree, kWoodcutterIcons[woodcutterChosen]);
+            modeButton.hint = texts.text(kWoodcutterTexts[woodcutterChosen]);
+        }
+        for (std::size_t i = 0; i < m_woodcutterEntries.size(); ++i) {
+            Control& entry = tree.control(m_woodcutterEntries[i]);
+            entry.visible = woodcutter;
+            entry.down = i == woodcutterChosen;
+            if (woodcutter) {
+                tree.control(m_woodcutterLabels[i]).text = texts.text(kWoodcutterTexts[i]);
+            }
+        }
         if (site) {
             tree.control(m_woodIcon).sprite = iconOf(tree, kWoodIcon);
             tree.control(m_stoneIcon).sprite = iconOf(tree, kStoneIcon);
@@ -560,6 +597,9 @@ namespace kr::ui {
                 if (school) {
                     tree.control(line.panel).box.y = i == 0 ? kSchoolCaptionY : kSchoolGoldY;
                 }
+                if (woodcutter) {
+                    tree.control(line.panel).box.y += kWoodcutterLineShift;
+                }
             }
         }
         std::size_t shown = 0;
@@ -596,7 +636,7 @@ namespace kr::ui {
             label.box =
                 Box{0,
                     kCommonTop + kLineBase + static_cast<int>(model->lines.size() + shown) * kLineHeight +
-                        kExhaustedOffset,
+                        kExhaustedOffset + (woodcutter ? kWoodcutterLineShift : 0),
                     kPageWidth, kExhaustedHeight};
         }
         for (std::size_t slot = 0; slot < m_costs.size(); ++slot) {
@@ -642,6 +682,14 @@ namespace kr::ui {
         }
         if (click.control == m_closeWorker) {
             return HousePanelAction{HouseAction::ToggleClosed};
+        }
+        if (click.control == m_woodcutterMode) {
+            return HousePanelAction{HouseAction::CycleWoodcutter};
+        }
+        for (std::size_t i = 0; i < m_woodcutterEntries.size(); ++i) {
+            if (click.control == m_woodcutterEntries[i]) {
+                return HousePanelAction{HouseAction::WoodcutterMode, static_cast<std::uint8_t>(i)};
+            }
         }
         if (click.control == m_destroy) {
             return HousePanelAction{HouseAction::ConfirmDemolish};

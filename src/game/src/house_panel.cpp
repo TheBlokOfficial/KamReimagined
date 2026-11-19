@@ -257,6 +257,15 @@ namespace kr::game {
             return model;
         }
         const data::HouseEconomy& plan = economy[placed->type];
+        if (placed->owner == localHand) {
+            const auto works = [&plan](data::FieldWorkKind kind) {
+                return std::ranges::find(plan.fieldWork, kind, &data::FieldWork::kind) !=
+                       plan.fieldWork.end();
+            };
+            if (works(data::FieldWorkKind::Chop) && works(data::FieldWorkKind::Plant)) {
+                model.woodcutter = ui::WoodcutterPage{static_cast<std::uint8_t>(placed->woodcutterMode)};
+            }
+        }
         if (plan.worker) {
             model.workerIcon = kCitizenIconBase + *plan.worker;
             model.hasWorker = !placed->worker.empty();
