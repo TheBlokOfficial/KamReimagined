@@ -198,7 +198,8 @@ kr_add_tests(game
         game/scenario_files_test.cpp
         game/feed_hold_save_test.cpp
         game/hungry_walk_save_test.cpp
-        game/world_assembly_test.cpp)
+        game/world_assembly_test.cpp
+        game/mission_determinism_test.cpp)
 # game_input_test.cpp drives GameInput, which has no public header.
 target_include_directories(kr_game_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/game/src ${CMAKE_CURRENT_SOURCE_DIR}/support)
 target_compile_definitions(kr_game_tests PRIVATE
