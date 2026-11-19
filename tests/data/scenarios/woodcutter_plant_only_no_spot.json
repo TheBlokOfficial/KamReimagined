@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "description": "A woodcutter set to Plant only at tick 1 (P10) on all-sand land finds no spot to plant, so the house reports itself exhausted although five grown trees stand in range; set back to Plant and fell at tick 200, its next plan clears the report and it fells a tree and carries the trunk home. Ticks are ours (ADR-0017): measured exhausted at 26, tree gone at 448, trunk home at 527.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "sand", "T": { "tile": "sand", "object": "grown_tree" } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....T...............",
+      "....................",
+      "...............T....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "..T.................",
+      "..............T.....",
+      "....................",
+      "........T...........",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [9, 12] } ],
+  "orders": [
+    { "tick": 1, "hand": 0, "setWoodcutterMode": { "house": "hut", "mode": "plantOnly" } },
+    { "tick": 200, "hand": 0, "setWoodcutterMode": { "house": "hut", "mode": "plantAndFell" } }
+  ],
+  "expect": [
+    { "at": 25, "house": "hut", "exhausted": "none" },
+    { "during": [26, 200], "house": "hut", "exhausted": "noTrees" },
+    { "during": [0, 600], "area": [0, 0, 19, 19], "saplingsMax": 0 },
+    { "at": 447, "area": [0, 0, 19, 19], "treesMin": 5 },
+    { "at": 448, "area": [0, 0, 19, 19], "treesMax": 4 },
+    { "by": 448, "house": "hut", "exhausted": "none" },
+    { "at": 526, "house": "hut", "outputMax": { "trunk": 0 } },
+    { "at": 527, "house": "hut", "outputMin": { "trunk": 1 } }
+  ]
+}

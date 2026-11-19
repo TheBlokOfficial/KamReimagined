@@ -374,6 +374,11 @@ namespace kr::game {
                       static_cast<int>(sim::DeliveryMode::TakeOut) ==
                           static_cast<int>(data::ScenarioDeliveryMode::TakeOut));
         constexpr std::array<const char*, 3> kDeliveryModeNames{"delivery", "closed", "takeOut"};
+        static_assert(static_cast<int>(sim::WoodcutterMode::FellOnly) ==
+                          static_cast<int>(data::ScenarioWoodcutterMode::FellOnly) &&
+                      static_cast<int>(sim::WoodcutterMode::PlantOnly) ==
+                          static_cast<int>(data::ScenarioWoodcutterMode::PlantOnly));
+        constexpr std::array<const char*, 3> kWoodcutterModeNames{"plantAndFell", "fellOnly", "plantOnly"};
         static_assert(static_cast<int>(sim::HouseWorkState::Work) ==
                       static_cast<int>(data::ScenarioWorkState::Work));
         constexpr std::array<const char*, 3> kWorkStateNames{"empty", "idle", "work"};
@@ -489,6 +494,15 @@ namespace kr::game {
                 if (held != static_cast<std::size_t>(*wanted)) {
                     add(out, subject + key + " = " + kDeliveryModeNames[held] + ", expected " +
                                  kDeliveryModeNames[static_cast<std::size_t>(*wanted)]);
+                }
+            }
+            if (want.woodcutterMode) {
+                if (house == nullptr) {
+                    add(out, subject + "is destroyed, woodcutterMode unknown");
+                } else if (const auto held = static_cast<std::size_t>(house->woodcutterMode);
+                           held != static_cast<std::size_t>(*want.woodcutterMode)) {
+                    add(out, subject + "woodcutterMode = " + kWoodcutterModeNames[held] + ", expected " +
+                                 kWoodcutterModeNames[static_cast<std::size_t>(*want.woodcutterMode)]);
                 }
             }
             if (want.beastAges) {

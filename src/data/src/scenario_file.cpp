@@ -423,7 +423,7 @@ namespace kr::data {
         }
 
         bool Parser::readOrder(const JsonValue& value, const std::string& path) {
-            static constexpr std::array<std::string_view, 26> kKindKeys{"walk",
+            static constexpr std::array<std::string_view, 27> kKindKeys{"walk",
                                                                         "halt",
                                                                         "formation",
                                                                         "attackUnit",
@@ -448,7 +448,8 @@ namespace kr::data {
                                                                         "setRecruitAccept",
                                                                         "setWareDistribution",
                                                                         "setClosedForWorker",
-                                                                        "setHouseTakeOut"};
+                                                                        "setHouseTakeOut",
+                                                                        "setWoodcutterMode"};
             static constexpr std::size_t kFirstHandKind = 7;
             static constexpr std::array<std::string_view, 3> kFieldNames{"road", "corn", "wine"};
             if (!isObject(value, path) || !keys(value, path,
@@ -481,7 +482,8 @@ namespace kr::data {
                                                  "setRecruitAccept",
                                                  "setWareDistribution",
                                                  "setClosedForWorker",
-                                                 "setHouseTakeOut"})) {
+                                                 "setHouseTakeOut",
+                                                 "setWoodcutterMode"})) {
                 return false;
             }
             ScenarioOrder order;
@@ -524,7 +526,7 @@ namespace kr::data {
                             "fieldPlan, removeHousePlan, removeFieldPlan, repair, demolish, schoolEnqueue, "
                             "schoolRemove, schoolMove, equip, rallyPoint, setMarketWares, setMarketAmount, "
                             "setDeliveryMode, setHouseAccept, setRecruitAccept, setWareDistribution, "
-                            "setClosedForWorker, setHouseTakeOut (found " +
+                            "setClosedForWorker, setHouseTakeOut, setWoodcutterMode (found " +
                                 std::to_string(kindCount) + ")");
             }
             const JsonValue body = value.find(kKindKeys[kindIndex]);
@@ -763,6 +765,21 @@ namespace kr::data {
                              {IdKind::House}) ||
                     !required(body, "mode", bodyPath, modeValue) ||
                     !readName(modeValue, memberPath(bodyPath, "mode"), kModeNames, order.mode, m_error)) {
+                    return false;
+                }
+                break;
+            }
+            case ScenarioOrderKind::SetWoodcutterMode: {
+                static constexpr std::array<std::string_view, 3> kModeNames{"plantAndFell", "fellOnly",
+                                                                            "plantOnly"};
+                JsonValue modeValue;
+                if (!isObject(body, bodyPath) || !keys(body, bodyPath, {"house", "mode"}) ||
+                    !stringMember(body, "house", bodyPath, order.target) ||
+                    !checkId(body.find("house"), memberPath(bodyPath, "house"), order.target,
+                             {IdKind::House}) ||
+                    !required(body, "mode", bodyPath, modeValue) ||
+                    !readName(modeValue, memberPath(bodyPath, "mode"), kModeNames, order.woodcutterMode,
+                              m_error)) {
                     return false;
                 }
                 break;
@@ -1112,18 +1129,18 @@ namespace kr::data {
             // `owner` and `in` narrow the count, `min` and `max` bound it.
             static constexpr std::array<std::string_view, 7> kCountConditions{
                 "owner", "in", "min", "max", "conditionMin", "conditionMax", "thought"};
-            static constexpr std::array<std::string_view, 21> kHouseConditions{
-                "destroyed", "exhausted", "damageAtLeast", "damageAtMost", "outputMin",   "outputMax",
-                "inputMin",  "inputMax",  "beastAges",     "schoolQueue",  "training",    "recruits",
-                "eaters",    "marketIn",  "marketOut",     "deliveryMode", "pendingMode", "closedForWorker",
-                "hasWorker", "workState", "noTakeOut"};
+            static constexpr std::array<std::string_view, 22> kHouseConditions{
+                "destroyed", "exhausted", "damageAtLeast", "damageAtMost",  "outputMin",   "outputMax",
+                "inputMin",  "inputMax",  "beastAges",     "schoolQueue",   "training",    "recruits",
+                "eaters",    "marketIn",  "marketOut",     "deliveryMode",  "pendingMode", "closedForWorker",
+                "hasWorker", "workState", "noTakeOut",     "woodcutterMode"};
             static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
                                                                              "saplingsMin", "saplingsMax"};
             static constexpr std::array<std::string_view, 14> kTileConditions{
                 "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
                 "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
             static constexpr std::array<std::string_view, 2> kHandConditions{"statsHouses", "statsUnits"};
-            static constexpr std::array<std::string_view, 65> kAllConditions{"condition",
+            static constexpr std::array<std::string_view, 66> kAllConditions{"condition",
                                                                              "conditionMin",
                                                                              "conditionMax",
                                                                              "owner",
@@ -1187,7 +1204,8 @@ namespace kr::data {
                                                                              "closedForWorker",
                                                                              "hasWorker",
                                                                              "workState",
-                                                                             "noTakeOut"};
+                                                                             "noTakeOut",
+                                                                             "woodcutterMode"};
             // The names of the tile values, indexed by the enum value.
             static constexpr std::array<std::string_view, 7> kOverlayNames{"none", "dig1", "dig2",    "dig3",
                                                                            "dig4", "road", "wineSoil"};
@@ -1202,6 +1220,8 @@ namespace kr::data {
                 "none", "noTrees", "stone", "coal", "iron", "gold", "fishTooFar", "cannotCatch"};
             static constexpr std::array<std::string_view, 3> kDeliveryModeNames{"delivery", "closed",
                                                                                 "takeOut"};
+            static constexpr std::array<std::string_view, 3> kWoodcutterModeNames{"plantAndFell", "fellOnly",
+                                                                                  "plantOnly"};
             static constexpr std::array<std::string_view, 3> kWorkStateNames{"empty", "idle", "work"};
             static constexpr std::array<std::string_view, 8> kThoughtNames{"none",  "quest", "home", "build",
                                                                            "stone", "wood",  "eat",  "death"};
@@ -1282,7 +1302,8 @@ namespace kr::data {
                                                  "closedForWorker",
                                                  "hasWorker",
                                                  "workState",
-                                                 "noTakeOut"})) {
+                                                 "noTakeOut",
+                                                 "woodcutterMode"})) {
                 return false;
             }
             ScenarioExpect entry;
@@ -1501,7 +1522,8 @@ namespace kr::data {
                      optionalWareCounts(value, "marketIn", path, 0, h.marketIn) &&
                      optionalWareCounts(value, "marketOut", path, 0, h.marketOut) &&
                      optionalName(value, "deliveryMode", path, kDeliveryModeNames, h.deliveryMode) &&
-                     optionalName(value, "pendingMode", path, kDeliveryModeNames, h.pendingMode);
+                     optionalName(value, "pendingMode", path, kDeliveryModeNames, h.pendingMode) &&
+                     optionalName(value, "woodcutterMode", path, kWoodcutterModeNames, h.woodcutterMode);
                 if (ok && h.damageAtLeast && h.damageAtMost && *h.damageAtLeast > *h.damageAtMost) {
                     return fail(value.find("damageAtLeast"), memberPath(path, "damageAtLeast"),
                                 "must not exceed damageAtMost");
