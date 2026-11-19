@@ -505,3 +505,14 @@ TEST_CASE("a house under construction draws revealed bodies and its supplies, no
     REQUIRE(fenced.size() == 1);
     CHECK(fenced[0].sprite == kBase + 259);
 }
+
+TEST_CASE("houseFireLevel shows Fire N while damage exceeds (N - 1) * maxHealth / 8", "[render][house]") {
+    using kr::render::houseFireLevel;
+    CHECK(houseFireLevel(0, 800) == 0);
+    CHECK(houseFireLevel(1, 800) == 1);
+    CHECK(houseFireLevel(100, 800) == 1);
+    CHECK(houseFireLevel(101, 800) == 2);
+    CHECK(houseFireLevel(700, 800) == 7);
+    CHECK(houseFireLevel(701, 800) == 8);
+    CHECK(houseFireLevel(799, 800) == 8);
+}

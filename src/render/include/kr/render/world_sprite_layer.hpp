@@ -11,6 +11,7 @@
 #include <kr/sim/house.hpp>
 #include <kr/sim/terrain.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -46,7 +47,22 @@ namespace kr::render {
         // Marketplace: the ware (id) with the most In + Out and that count; marketWare 0xFF = none.
         std::uint8_t marketWare = 0xFF;
         std::uint16_t marketCount = 0;
+        std::uint8_t fire = 0; // burning fires of a finished house, 0..8 (houseFireLevel); sites have none
     };
+
+    // How many of Fire1..Fire8 a house shows: Fire N while damage > (N - 1) * (maxHealth / 8), so any damage
+    // shows Fire1 and damage above 7/8 of the health shows all eight (KaM Remake's cumulative house fire).
+    [[nodiscard]] constexpr std::uint8_t houseFireLevel(std::int32_t damage,
+                                                        std::int32_t maxHealth) noexcept {
+        if (damage <= 0) {
+            return 0;
+        }
+        const std::int32_t step = maxHealth / 8;
+        if (step <= 0) {
+            return 8;
+        }
+        return static_cast<std::uint8_t>(std::min<std::int32_t>((damage - 1) / step + 1, 8));
+    }
 
     // How far, in sprite pixels, any layer collectHouses can draw reaches from its house's anchor in any
     // direction, the input of houseClip; includes the marketplace's layers when `market` is given.
@@ -65,6 +81,7 @@ namespace kr::render {
     // that have frames, with MoveX / MoveY and team colour owner + 1, in HouseAction order: the item's Work
     // action and Smoke in state Work, Flagpole always, Idle in state Idle, Flag1..3 always. Work and Idle
     // show frame max(workStep - 1, 0) mod count; Smoke, Flagpole and the flags steps[tick mod count].
+    // Last come Fire1..Fire`fire`, with steps[tick mod count] like the flags.
     // A house under construction (build != Done) has no piles, animations or flag; its layers are: the wood
     // body (WoodPic, revealed by woodStep, omitted at 0), the stone body (StonePic over it, stoneStep,
     // omitted at 0), then the timber and stone supply sprites (houses.dat sprites 260 + n - 1 and 267 + n -
