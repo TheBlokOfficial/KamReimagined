@@ -1,0 +1,30 @@
+Pinned to commit 93e2124
+
+# Risk audit: data parsers (c45fb84..main)
+
+Scope read: command codec, `json_fields.hpp`, scenario_file/scenario_palette, scenario.cpp (translation), ware_types, ware_distribution, market_look/ratios, deposit_table, map_object_rules, work_plans (spot checks), house_types (index use), original_map.cpp, mission_terrain/units diffs. Not read line by line: the bulk of scenario_file.cpp expectation vocabulary (1100-1850), work_plans recipe/economy, unit_types, build_menu, house_types body. No blocker or major found; the readers are consistently bounds-checked (readInteger ranges, strict key sets, dense-id checks, size equality checks) and sim re-validates command fields.
+
+## Findings (all minor)
+
+1. [minor] src/game/src/scenario.cpp:76-85 (resolveCell, palette branch) - a palette `tile` (0..255, scenario_palette.cpp:28) is not checked against `importData.tileDefinitions.size()`, while the numeric branch (line 68) is. A palette entry with a tile id the install does not define loads silently: the tile has no definition, so base passability is "none" (original_map tileBaseOf, mission_terrain tileDefinition nullptr) and the scenario runs on wrong terrain with no error. Fix: after `cell.tile = found->second.tile;` return `fail(source, where + ".tile", "tile N is not defined")` when `cell.tile >= importData.tileDefinitions.size()`.
+2. [minor] src/data/src/map_object_rules.cpp:225-285 (readSaplings) - sapling `kinds` accept 0..255 without checking against the terrain-kind count (only a duplicate check). A kind id above the table is accepted and silently never matches (or indexes out of range if a consumer builds a kind-indexed table). Fix: pass the kind count into readSaplings and use it as `maximum` for the `kinds` list; same for tree object ids overlapping `fields` object ids (not validated).
+3. [minor] src/data/src/market_look.cpp:59-70 and src/data/include/kr/data/market_look.hpp (stack slot = wareBase + off + count - 1) - each of `wareBase` and `off` is limited to 100000 separately, so the sum can exceed any sprite table; whether the renderer bounds the slot was not checked (uncertain). Fix: validate `wareBase + off + count` against the sprite table size where the sprite table is known (house_panel/game_session), or document the trust.
+4. [minor] src/game/src/mission_units.cpp:272 together with src/data/src/scenario_file.cpp:390-391 - a scenario group `count` or `columns` up to 65535 is accepted; `count` is silently clamped by `min(..., kMaxGroupParameter)` (65535, no effect) and units that do not fit are only counted in `unitsRejected` (warnings, mission_units.cpp:332). A scenario can ask for 65535 units and run with fewer without an error. Fix: in scenario.cpp:248-254 reject (or fail the load on) a nonzero `unitsRejected` for scenario files, or cap `count` in the parser to a documented maximum.
+5. [minor, uncertain] src/data/src/json.cpp - no visible nesting-depth limit for user-editable scenario files (`[[[[...` deep input). Depends on yyjson's reader, which is iterative; not verified here. Fix: confirm yyjson flags/limits in json.cpp and add a deep-nesting case to json_test.cpp.
+6. [minor] src/game/src/scenario.cpp:722-727 - `order.row`/`order.slot` are `uint8_t` indices computed from vector positions of the resolved distribution table; fine today (rows <= kDistributionRows), but ware_distribution.cpp:104-108 stores `row.id`/`slot.houseType` as `static_cast<uint8_t>` with no range check on `type - houses.types.begin()` or ware id (safe only while ware/house counts stay under 256, which the dense-id readers do not enforce: ware.id and house id are only checked against count). Fix: add `static_assert`/runtime check that `wares.size()` and `houses.size()` <= 256 in orderById of ware_types.cpp:62-90 and house_types.cpp:428-445.
+
+## Checked and fine (no action)
+
+- Command codec (src/sim/src/command_codec.cpp:150-170): count bounded by remaining bytes and by `kMinEncodedCommandBytes` for reserve, index checked by emplaceAlternative, trailing bytes rejected, value checks via `ar.check`; unchecked enums (SetVertexKind kind, AddFieldPlan kind, PlaceHousePlan type, SetUnitChoice unitType, Direction) are re-validated in World::apply (world.cpp:2229, plan.cpp:252, world.cpp:2127, group_order.cpp:157). `hand` is bounded in every apply (kMaxPlayers).
+- original_map.cpp:30-52: tile/vertex-kind array sizes equal `vertices`, `kMaxEdge` bound, int32->size_t casts after the positive check; setDeposits table is sized by the data tile id (u16, max 64K).
+- mission_terrain.cpp: `*m_hand` dereferences are after the `!m_hand` return (line 182); SET_CURR_PLAYER range-checked; ADD_WARE ware index checked against kWareCount; stock arithmetic in int32 then clamped to u16.
+- json_fields.hpp: duplicate and unknown keys rejected, integer ranges enforced against the target type.
+
+## Missing critical parser tests
+
+- parseWorkPlans / readWorkPlans: tests/data/work_plans_test.cpp - only checked that file exists with malformed cases not confirmed for phase count > kMaxFieldWorkPhases, `ticks`+`cycles` both/neither, unknown animation name (add one rejection case each).
+- scenario_file terrain: no test for a duplicate legend symbol, a legend symbol that is not one visible ASCII char, empty `rows`, or a map wider/taller than 65535 (scenario_file_test.cpp covers ragged rows and unknown character only).
+- resolveCell palette branch (finding 1): no test that a palette tile id absent from tiles.json is rejected.
+- map_object_rules: sapling `kinds` out of the terrain-kind range (finding 2), `treeAges` non-ascending (check present? not verified), species index > trees.
+- parseDepositTable / market_look: no confirmed rejection test for duplicate tile ids across entries or `wares` with a repeated key (tests exist for the files; malformed cases not enumerated here).
+- Command codec fuzz-style test: decode of random/truncated prefixes of a valid stream must return nullopt or a stream without UB (command_codec_test.cpp has one "rejects malformed bytes" case; a truncation-at-every-byte loop would cover every alternative).
