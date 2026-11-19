@@ -17,11 +17,14 @@ namespace kr::render {
 
         // The animations of a finished house (house-render.md §3.1, §8; Fire is a burning house's), in KaM
         // Remake's TKMHouseActionType order, which is the order they are drawn in.
-        constexpr std::array<data::HouseAction, 11> kHouseActions{
+        constexpr std::array<data::HouseAction, 19> kHouseActions{
             data::HouseAction::Work1,    data::HouseAction::Work2, data::HouseAction::Work3,
             data::HouseAction::Work4,    data::HouseAction::Work5, data::HouseAction::Smoke,
             data::HouseAction::Flagpole, data::HouseAction::Idle,  data::HouseAction::Flag1,
-            data::HouseAction::Flag2,    data::HouseAction::Flag3};
+            data::HouseAction::Flag2,    data::HouseAction::Flag3, data::HouseAction::Fire1,
+            data::HouseAction::Fire2,    data::HouseAction::Fire3, data::HouseAction::Fire4,
+            data::HouseAction::Fire5,    data::HouseAction::Fire6, data::HouseAction::Fire7,
+            data::HouseAction::Fire8};
 
         // Whether `action` is drawn for a house in this state; Work1..5 only for the worker's current step.
         bool drawsAction(data::HouseAction action, const HouseDrawItem& house) {
@@ -36,6 +39,17 @@ namespace kr::render {
                 return house.state == sim::HouseWorkState::Work;
             case data::HouseAction::Idle:
                 return house.state == sim::HouseWorkState::Idle;
+            case data::HouseAction::Fire1:
+            case data::HouseAction::Fire2:
+            case data::HouseAction::Fire3:
+            case data::HouseAction::Fire4:
+            case data::HouseAction::Fire5:
+            case data::HouseAction::Fire6:
+            case data::HouseAction::Fire7:
+            case data::HouseAction::Fire8:
+                return static_cast<std::uint32_t>(action) -
+                           static_cast<std::uint32_t>(data::HouseAction::Fire1) <
+                       house.fire;
             default:
                 return true;
             }
@@ -272,9 +286,12 @@ namespace kr::render {
             const auto team = static_cast<std::uint8_t>(house.owner < 255 ? house.owner + 1 : 0);
             const std::size_t beastHouse = type.key == "swine_farm" ? 0 : type.key == "stables" ? 1 : 2;
             // Only the beast houses draw Work last (Remake's Paint override); the rest keep enum order.
-            const auto addActions = [&](bool work, bool all = false) {
+            const auto addActions = [&](bool work, bool all = false, bool fire = false) {
                 for (const data::HouseAction action : kHouseActions) {
-                    if (!all && (action <= data::HouseAction::Work5) != work) {
+                    if ((action >= data::HouseAction::Fire1) != fire) {
+                        continue;
+                    }
+                    if (!all && !fire && (action <= data::HouseAction::Work5) != work) {
                         continue;
                     }
                     const data::HouseAnimLoop& anim = record->anim(action);
@@ -291,6 +308,7 @@ namespace kr::render {
             };
             if (beastHouse == 2) {
                 addActions(false, true);
+                addActions(false, true, true);
                 continue;
             }
             addActions(false);
@@ -311,6 +329,7 @@ namespace kr::render {
                 }
             }
             addActions(true);
+            addActions(false, true, true);
         }
     }
 

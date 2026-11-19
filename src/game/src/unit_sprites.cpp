@@ -500,6 +500,10 @@ namespace kr::game {
                 render::HouseDrawItem item{house.type,      house.owner,    house.x,        house.y,
                                            animation.state, animation.work, animation.step, house.wareIn,
                                            house.wareOut,   house.beastAge};
+                const auto& maxHealth = context.world.unitDefinitions().houseMaxHealth;
+                if (house.type < maxHealth.size()) {
+                    item.fire = render::houseFireLevel(house.damage, maxHealth[house.type]);
+                }
                 // The marketplace shows the one ware with the most In + Out (lowest id on a tie).
                 for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
                     const auto total = static_cast<std::uint16_t>(
