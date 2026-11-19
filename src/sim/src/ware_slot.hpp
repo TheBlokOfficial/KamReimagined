@@ -69,6 +69,12 @@ namespace kr::sim {
         return house.buildState == BuildState::Done && types.types[house.type].market;
     }
 
+    // A complete house that refuses each of its input wares on its own (the armor workshop, D8): a refused
+    // input gets no new delivery while its queued demand stays (Remake KM_Houses.pas:1001-1004).
+    [[nodiscard]] inline bool refusesInputs(const data::HouseTypeTable& types, const House& house) noexcept {
+        return house.buildState == BuildState::Done && types.types[house.type].inputToggle;
+    }
+
     // A target whose demand is kept per input slot (openDemand, inTransitDemand): a house or a site.
     [[nodiscard]] inline bool usesDemandSlot(const data::HouseTypeTable& types, const House& house) noexcept {
         return !isStockTarget(types, house) && !isMarket(types, house);

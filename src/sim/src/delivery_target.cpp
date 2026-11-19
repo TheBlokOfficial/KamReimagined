@@ -145,9 +145,9 @@ namespace kr::sim {
             // The old demand competes as if this delivery were not booked against it.
             const bool old = id == delivery.target;
             // D6: a target not in Delivery takes nothing, the old one included; nor does an old store or
-            // barracks that now refuses the ware (D8).
+            // barracks or armor workshop that now refuses the ware (D8).
             if (house.owner != source.owner || house.deliveryMode != DeliveryMode::Delivery ||
-                id == delivery.source ||
+                id == delivery.source || house.notAccept[delivery.ware] ||
                 !stockPairAllowed(source, house, delivery.ware, source.deliveryMode) ||
                 (storeTarget && barred) || importance > current ||
                 ((!old || isStockTarget(m_houseTypes, house)) && openDemand(id, delivery.ware) == 0) ||

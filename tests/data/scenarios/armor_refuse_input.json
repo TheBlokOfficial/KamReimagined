@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "G5 D8, slice 25. The armor workshop starts refusing timber: leather from the tannery arrives, timber stays in the sawmill. setHouseAccept at tick 600 accepts timber again and it arrives.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11], [18, 11], [19, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "saw", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "timber": 2 } },
+    { "id": "tan", "type": "tannery", "owner": 0, "at": [18, 10], "wares": { "leather": 2 } },
+    { "id": "aw", "type": "armor_workshop", "owner": 0, "at": [4, 10], "refuse": ["timber"] }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [9, 11] }
+  ],
+  "orders": [
+    { "tick": 600, "hand": 0, "setHouseAccept": { "house": "aw", "ware": "timber", "accept": true } }
+  ],
+  "expect": [
+    { "by": 599, "house": "aw", "inputMin": { "leather": 1 } },
+    { "at": 599, "house": "aw", "inputMax": { "timber": 0 } },
+    { "at": 599, "house": "saw", "outputMin": { "timber": 2 } },
+    { "by": 1500, "house": "aw", "inputMin": { "timber": 1 } }
+  ]
+}

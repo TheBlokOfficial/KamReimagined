@@ -202,7 +202,8 @@ namespace kr::sim {
         DeliveryMode mode = DeliveryMode::Delivery;
     };
     // economy-g5-market-panel.md D8: the hand's complete store or barracks accepts `ware` (or every ware it
-    // takes with `all`) from the command's tick on, or refuses it. A barracks takes only arms wares.
+    // takes with `all`) from the command's tick on, or refuses it. A barracks takes only arms wares. The
+    // hand's complete armor workshop (a type with inputToggle) flags one of its inputs, never `all`.
     // Absolute, not a toggle, so a stale panel cannot invert it.
     struct SetHouseAccept {
         EntityId<House> house;

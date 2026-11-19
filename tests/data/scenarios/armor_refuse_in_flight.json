@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "G5 D8, slice 25. A serf carries timber from the sawmill toward the armor workshop; the workshop stops accepting timber mid-walk (setHouseAccept at tick 40), so the serf takes it to the store instead, as from a house not in Delivery mode.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11], [18, 11], [19, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "saw", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "timber": 1 } },
+    { "id": "aw", "type": "armor_workshop", "owner": 0, "at": [4, 10] },
+    { "id": "store", "type": "store", "owner": 0, "at": [18, 10] }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [9, 11] }
+  ],
+  "orders": [
+    { "tick": 40, "hand": 0, "setHouseAccept": { "house": "aw", "ware": "timber", "accept": false } }
+  ],
+  "expect": [
+    { "at": 40, "unit": "serf", "carrying": "timber" },
+    { "by": 1500, "house": "store", "outputMin": { "timber": 1 } },
+    { "at": 1500, "house": "aw", "inputMax": { "timber": 0 } },
+    { "at": 1500, "unit": "serf", "carrying": "none" }
+  ]
+}

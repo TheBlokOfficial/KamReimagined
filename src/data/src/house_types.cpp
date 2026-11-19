@@ -193,6 +193,12 @@ namespace kr::data {
             return !value.valid() || readBool(value, "'market'", market, error); // optional, default false
         }
 
+        bool readInputToggle(const JsonValue& entry, bool& toggle, JsonError& error) {
+            const JsonValue value = entry.find("inputToggle");
+            return !value.valid() ||
+                   readBool(value, "'inputToggle'", toggle, error); // optional, default false
+        }
+
         bool readMaxGold(const JsonValue& entry, std::size_t inputs, std::optional<std::uint16_t>& maxGold,
                          JsonError& error) {
             const JsonValue value = entry.find("maxGold");
@@ -365,7 +371,7 @@ namespace kr::data {
                             "outputs",     "orders",        "outputSumLimit", "worker",     "workerPost",
                             "accepts",     "overrides",     "maxBuilders",    "releasedBy", "trains",
                             "trainPhases", "equips",        "eaterSlots",     "mealTicks",  "mealsPerVisit",
-                            "eaterFacing", "market",        "maxGold"},
+                            "eaterFacing", "market",        "maxGold",        "inputToggle"},
                            error) ||
                 !readIntegerMember(entry, "maxBuilders", type.maxBuilders, error, std::uint8_t{1}) ||
                 !readReleasedBy(entry, releasedKey, error) ||
@@ -380,10 +386,10 @@ namespace kr::data {
                 !readWareKeys(entry, "outputs", type.outputs, error) ||
                 !readOrders(entry, type.orders, error) ||
                 !readOutputSumLimit(entry, type.outputSumLimit, error) ||
-                !readMarket(entry, type.market, error) || !readWorker(entry, type.worker, error) ||
-                !readWorkerPost(entry, type.workerPost, error) || !readAccepts(entry, type.accepts, error) ||
-                !readOverrides(entry, type.overrides, error) || !readTraining(entry, type, error) ||
-                !readKeyList(entry, "equips", type.equips, error) ||
+                !readMarket(entry, type.market, error) || !readInputToggle(entry, type.inputToggle, error) ||
+                !readWorker(entry, type.worker, error) || !readWorkerPost(entry, type.workerPost, error) ||
+                !readAccepts(entry, type.accepts, error) || !readOverrides(entry, type.overrides, error) ||
+                !readTraining(entry, type, error) || !readKeyList(entry, "equips", type.equips, error) ||
                 !readInn(entry, type.inputs, type.inn, error) ||
                 !readMaxGold(entry, type.inputs.size(), type.maxGold, error)) {
                 return false;

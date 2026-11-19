@@ -178,9 +178,9 @@ namespace kr::sim {
         DeliveryMode deliveryMode = DeliveryMode::Delivery;
         DeliveryMode pendingMode = DeliveryMode::Delivery;
         std::uint32_t modeAt = 0;
-        // Store and barracks accept flags by ware id (D8), set by SetHouseAccept: a refused ware gets no new
-        // delivery, wares already stored stay. World checks that only a store or a barracks (arms wares only)
-        // refuses any.
+        // Store, barracks and armor workshop accept flags by ware id (D8), set by SetHouseAccept: a refused
+        // ware gets no new delivery, wares already stored stay. World checks that only a store, a barracks
+        // (arms wares only) or a complete armor workshop (its inputs only) refuses any.
         std::array<bool, kWareCount> notAccept{};
         // Store and barracks take-out flags by ware id (D5, D8), set by SetHouseTakeOut: a kept ware does not
         // leave in a TakeOut evacuation to a store or barracks; read nowhere else. Same check as notAccept.
