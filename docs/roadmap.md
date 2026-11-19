@@ -64,8 +64,17 @@ dobrze). Szczegóły w [notatce sesji 110](sessions/2026-11-18-economy-g5-impl-7
 **Czeka na sprawdzenie w grze (sesja 110):** trójkąt „nie wywoź” na stronie koszar; broń trafia do magazynu, gdy
 koszary są zamknięte, w trybie „zabierz” albo mają ten towar zakazany.
 
-**Następny krok:** scenariusze wywozu (8b-4b), strona drwala (21b) i jego scenariusze, potem 25 i 20; research do obu
-jest już w [notatce](research/kam-remake/g5-barracks-armor-panel.md).
+W sesji 111 domknięta została cała kolejka G5: scenariusze wywozu z magazynu i koszar oraz reguły broni w magazynie,
+strona drwala z trzema trybami i ich scenariusze, przełącznik drewna i skóry w warsztacie zbroi (klik w wiersz towaru,
+czerwony trójkąt; tragarz w drodze zawraca), ikona karczmy na przycisku głodnego pracownika i ogień na uszkodzonych
+domach (osiem poziomów narastająco, tylko ukończone domy). Pełny test przechodzi. Szczegóły w
+[notatce sesji 111](sessions/2026-11-19-economy-g5-impl-8.md).
+
+**Czeka na sprawdzenie w grze (sesja 111):** strona drwala (odstępy wpisów trybów dobrane na oko, bo Remake ich nie
+podaje), przełącznik w warsztacie zbroi, ikona karczmy przy głodnym pracowniku (także na przycisku zamknięcia, który
+nadal da się kliknąć) i ogień na uszkodzonym domu.
+
+**Następny krok:** po sprawdzeniu w grze właściciel zamyka G5; wtedy kolej na sesję przeglądu kodu albo kolejny etap.
 
 | Etap | Zakres | Research | |
 |---|---|---|---|
@@ -97,20 +106,20 @@ Kolejka G5 w kolejności realizacji (pliki i zależności w notatce, §8). Przed
 | 8b-2, 8b-3 | „Zabierz”: wywóz z magazynu i koszar, flaga „nie wywoź”, UI | ✓ |
 | 8b-4a | „Zabierz”: słownik flagi „nie wywoź” | ✓ |
 | 8b-5 | Reguła broni w magazynie jak w Remake'u, trójkąt „nie wywoź” na stronie koszar | ✓ |
-| 8b-4b | „Zabierz”: scenariusze wywozu z magazynu i koszar | · |
+| 8b-4b | „Zabierz”: scenariusze wywozu z magazynu i koszar | ✓ |
 | 9a, 9b | Tryb dostaw: słownik i scenariusze | ✓ |
 | 23, 24 | Flagi przyjmowania: magazyn, koszary (w tym rekruci), słownik i scenariusze | ✓ |
 | 10, 11a | Dystrybucja: tabela i komenda, suwak w UI | ✓ |
 | 11b | Dystrybucja: strona proporcji | ✓ |
 | 12a, 12b | Szum ofert wg proporcji w przebiegu i w wyborze celu tragarza | ✓ |
 | 13a, 13b | Dystrybucja: słownik i scenariusze (bez przypadku A) | ✓ |
-| 25 | Przełącznik towaru w warsztacie zbroi | · |
+| 25 | Przełącznik towaru w warsztacie zbroi | ✓ |
 | 14b | Statystyki: liczniki jednostek | ✓ |
 | 17a, 17b | Statystyki: słownik i scenariusze | ✓ |
 | 18, 19 | Zamknięcie dla pracownika, reakcja pracownika | ✓ |
-| 20 | Kontrola paneli | · |
+| 20 | Kontrola paneli: głodny pracownik, ogień na domach | ✓ |
 | 21a | Tryby drwala: komenda, plan pracy, zapis | ✓ |
-| 21b | Tryby drwala: strona w panelu | · |
+| 21b | Tryby drwala: strona w panelu, słownik i scenariusze | ✓ |
 | 22a, 22b | Słownik i scenariusze: zamknięcie dla pracownika (drwal po 21) | ✓ |
 
 ## Czeka na właściciela
