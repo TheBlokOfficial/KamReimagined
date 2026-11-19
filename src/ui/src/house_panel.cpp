@@ -576,16 +576,17 @@ namespace kr::ui {
         Control& worker = tree.control(m_worker);
         const bool closeButton = model->closedForWorker.has_value() && !confirm && !model->site;
         worker.visible = (model->site || !store) && model->workerIcon > 0 && !closeButton;
-        worker.sprite = iconOf(tree, model->workerIcon);
-        worker.enabled = model->hasWorker;
+        const std::int32_t shownIcon = model->hungryIcon > 0 ? model->hungryIcon : model->workerIcon;
+        worker.sprite = iconOf(tree, shownIcon);
+        worker.enabled = model->hasWorker && model->hungryIcon == 0;
         Control& closeWorker = tree.control(m_closeWorker);
         closeWorker.visible = closeButton;
         tree.control(m_closedMark).visible = closeButton && *model->closedForWorker;
         if (closeButton) {
-            closeWorker.sprite = iconOf(tree, model->workerIcon);
+            closeWorker.sprite = iconOf(tree, shownIcon);
             closeWorker.teamColor = model->teamColor;
-            // D9: grey while closed and while open without a worker.
-            closeWorker.imageEnabled = !*model->closedForWorker && model->hasWorker;
+            // D9: grey while closed and while open without a worker; hungry greys it too (the click stays).
+            closeWorker.imageEnabled = !*model->closedForWorker && model->hasWorker && model->hungryIcon == 0;
             closeWorker.hint = model->workerHint;
         }
         for (std::size_t i = 0; i < m_lines.size(); ++i) {

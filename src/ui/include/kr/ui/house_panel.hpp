@@ -144,7 +144,8 @@ namespace kr::ui {
         std::int32_t logoIcon = 0;           // GUI sprite of the house's logo; 0: none
         std::int32_t workerIcon = 0;         // GUI sprite of the worker's type; 0: the type has no worker
         bool hasWorker = false;              // inside or away: the icon is grey without one
-        std::vector<HouseLine> lines;        // at most kHouseLineSlots
+        std::int32_t hungryIcon = 0;  // set: the worker is hungry; the inn's GUI sprite replaces the icon
+        std::vector<HouseLine> lines; // at most kHouseLineSlots
         // The visible order rows are drawn in line slots from `orderLine` on, in slot order.
         std::array<HouseOrderRow, kHouseOrderRows> orders{};
         std::size_t orderLine = 0;
