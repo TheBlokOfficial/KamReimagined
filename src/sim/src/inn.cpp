@@ -150,6 +150,9 @@ namespace kr::sim {
             return;
         }
         eater = InnEater{};
+        // L14: a free seat may let the pass send a hungry free serf this tick, as a pass run every tick
+        // would.
+        m_logisticsDirty = true;
         task.slot = 0;
         task.phase = EatPhase::Leave;
     }
@@ -309,6 +312,7 @@ namespace kr::sim {
         }
         if (InnEater& eater = m_houses.get(task->inn)->eaters[task->slot]; eater.unit == id) {
             eater = InnEater{};
+            m_logisticsDirty = true; // L14, as serveEater frees a seat
         }
     }
 
