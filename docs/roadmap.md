@@ -23,7 +23,7 @@ poprawek. Karczma zablokowana na TSK20 odblokuje się z drzewem odblokowań w fa
 Sesja 112 (architektoniczna) ustaliła kierunek i nowy podział faz. Przed fazą 4 idą dwie lub trzy sesje
 porządkowe, w tej kolejności:
 
-1. **Audyt ryzyk** zamiast pełnego przeglądu kodu (niżej): przeglądy zrobione, poprawki w następnej sesji.
+1. **Audyt ryzyk** zamiast pełnego przeglądu kodu (niżej): prawie skończony, została jedna krótka sesja.
 2. **Wojsko 1:1 z Remake'iem.** Właściciel chce na razie ruch i walkę wojska dokładnie jak w Remake'u r16397. Lista
    różnic B1–B17 do wyboru jest w [sim-differences.md](design/army-fidelity-recon/sim-differences.md). Do tego
    brakujące funkcje z [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka
@@ -37,11 +37,17 @@ porządkowe, w tej kolejności:
 ## Audyt ryzyk
 
 Ostatni przegląd kodu: `c45fb84` (27.10). Od niego do `main` doszło ok. 27,8 tys. linii w `src`. Sesja 113 zrobiła
-przeglądy ryzyk i długi test determinizmu na misji TSK04 (zielony). Znaleziony jeden poważny błąd: po wczytaniu
-zapisu logistyka rusza o tick wcześniej i głodny tragarz idzie jeść wcześniej niż w grze bez zapisu, więc stan się
-rozjeżdża. Reszta to luki w sprawdzaniu wczytywanego zapisu i parserów. Następna sesja robi poprawki w kolejności z
-[notatki sesji 113](sessions/2026-11-19-risk-audit-1.md) i dopisuje brakujące testy G1; potem znacznik przechodzi na
-`main`, a kolejne audyty idą na koniec każdej fazy.
+przeglądy ryzyk i długi test determinizmu na misji TSK04 (zielony). Sesja 114 scaliła poprawki:
+- logistyka po wczytaniu zapisu nie rusza już o tick wcześniej, a głodny tragarz czekający na miejsce w karczmie idzie
+  jeść w tym samym ticku, z zapisem i bez;
+- losowania logistyki nie zależą od biblioteki standardowej;
+- odcisk układu zapisu obejmuje brakujące pola (wersja 72);
+- parsery mają poprawki i testy złych danych;
+- poprawki z sesji 45 i 9 nowych scenariuszy G1 są w kodzie.
+
+Strzały łuczników są teraz rysowane w ticku wystrzału, więc warto rzucić okiem, czy w grze wyglądają dobrze. Ostatnia
+sesja audytu dopisuje sprawdzanie wczytywanego zapisu i robi pełny test. Potem znacznik przechodzi na `main`, a
+kolejne audyty idą na koniec każdej fazy ([notatka sesji 114](sessions/2026-11-19-risk-audit-2.md)).
 
 ## Fazy
 
