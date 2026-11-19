@@ -38,9 +38,9 @@ Rejestr zmian widocznych dla gracza względem KaM Remake r16397 oraz kierunków 
 | [2](#d2) | Fixed-point i hash stanu | Technika symulacji | Przyjęte |
 | [3](#d3) | Skala mapy do 1024×1024 | Technika symulacji | Proponowane |
 | [32](#d32) | Nadrabianie po przycięciu | Technika symulacji | Przyjęte |
-| [10](#d10) | AI przeciwnika | Kierunki produktu | Kierunek |
+| [10](#d10) | AI przeciwnika | Kierunki produktu | Przyjęte |
 | [11](#d11) | Edytor map | Kierunki produktu | Kierunek |
-| [12](#d12) | Mgła wojny | Kierunki produktu | Kierunek |
+| [12](#d12) | Mgła wojny | Kierunki produktu | Przyjęte |
 | [42](#d42) | Grunt pod kamieniem | Kierunki produktu | Kierunek |
 | [43](#d43) | Miękkie reguły rozgrywki | Kierunki produktu | Kierunek |
 | [44](#d44) | Ruch: najpierw błąd portu | Kierunki produktu | Kierunek |
@@ -49,7 +49,7 @@ Rejestr zmian widocznych dla gracza względem KaM Remake r16397 oraz kierunków 
 | [47](#d47) | Zwalnianie z Remake'a (dismiss) | Kierunki produktu | Proponowane |
 | [48](#d48) | Skrypty misji | Kierunki produktu | Przyjęte |
 | [49](#d49) | Rozgrywka na mapach proceduralnych | Kierunki produktu | Kierunek |
-| [50](#d50) | Wojsko 1:1 z Remake'iem na razie | Kierunki produktu | Kierunek |
+| [50](#d50) | Wojsko 1:1 z Remake'iem na razie | Kierunki produktu | Przyjęte |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | Wycofane |
 | [25](#d25) | Ruch wojska: tryb alternatywny | Wycofane | Wycofane |
 | [26](#d26) | Ruch wojska: tryb `Flow` | Wycofane | Wycofane |
@@ -319,9 +319,9 @@ Rejestr zmian widocznych dla gracza względem KaM Remake r16397 oraz kierunków 
 ### #10 AI przeciwnika
 
 **Remake:** AI oparte na regułach w kodzie; parametry misji `SET_AI_*`.
-**U nas:** nowe AI jako kontroler gracza wydający te same komendy co człowiek, deterministyczne; parametry AI z misji kampanii są jego wejściem, więc charakter misji zostaje. Własny ADR przed implementacją.
-**Dlaczego:** lepsze i testowalne AI; multiplayer i replay.
-**Status:** Kierunek przyjęty (decyzja użytkownika, sesja 8).
+**U nas:** jedno inteligentne AI jako kontroler gracza, wydające te same komendy co człowiek, deterministyczne. Jego postawa (np. tylko obrona, bez budowy miasta, harmonogram ataków: kiedy, czym, na co) to ustawienia misji; misje TSK i TPR dostają je z `SET_AI_*` (charakter, pozycje obronne, ataki, `NO_BUILD`), więc ich przebieg zostaje. Taktyka jest mądrzejsza niż w Remake'u: odpowiedź proporcjonalna do zagrożenia, pościg na smyczy do pozycji obronnej, bez wchodzenia pod wieże i łuczników bez przewagi, wsparcie sąsiednich pozycji; jednego łucznika nie da się już użyć do wywabienia oddziału w zasadzkę. Siła taktyki zależy od poziomu trudności. Mechanika jednostek i oddziałów zostaje jak w Remake'u (#50); zmienia się tylko to, jakie rozkazy wydaje komputer. Własny ADR przed implementacją.
+**Dlaczego:** lepsze i testowalne AI; multiplayer i replay. Misje kampanii projektowano pod wabienie, więc właściciel przechodzi każdą przy zamykaniu fazy 5.
+**Status:** Przyjęte (decyzja użytkownika, sesja 8; postawa z ustawień misji i taktyka: sesja 112). AI kampanii w fazie 5, strategia potyczek na mapach proceduralnych razem z generatorem.
 
 <a id="d11"></a>
 ### #11 Edytor map
@@ -335,9 +335,9 @@ Rejestr zmian widocznych dla gracza względem KaM Remake r16397 oraz kierunków 
 ### #12 Mgła wojny
 
 **Remake:** statyczna: obszar raz odkryty zostaje widoczny na zawsze, razem z jednostkami i budynkami.
-**U nas:** dynamiczna: teren raz odkryty zostaje widoczny, jednostki tylko w bieżącym zasięgu widzenia, odkryty obszar poza nim jest wyszarzony. Już teraz: widoczność per gracz i kafel w dwóch stanach (odkryty, widoczny), czytana przez widok tylko do odczytu, bez flagi w encjach. Szczegóły (co jeszcze znika, wygląd wyszarzenia) do ustalenia.
+**U nas:** tryb mgły to ustawienie meczu: stała (jak w Remake'u) albo dynamiczna; kampania domyślnie stała, mapy proceduralne i multiplayer domyślnie dynamiczna. Dynamiczna: teren i budynki przeciwnika raz odkryte zostają widoczne (budynki w ostatnio widzianym stanie), jednostki przeciwnika tylko w bieżącym zasięgu widzenia, odkryty obszar poza nim jest wyszarzony, nie czarny. Mgła obowiązuje też AI; w kampanii misja wyłącza ją komputerowi, żeby zaplanowane ataki trafiały w gracza. Widoczność per gracz i kafel w dwóch stanach (odkryty, widoczny), czytana przez widok tylko do odczytu, bez flagi w encjach.
 **Dlaczego:** więcej zwiadu i taktyki.
-**Status:** Kierunek przyjęty (decyzja użytkownika, sesja 8); bez implementacji.
+**Status:** Przyjęte (decyzja użytkownika, sesja 8; tryb meczu, budynki i AI kampanii: sesja 112). Implementacja w fazie 5.
 
 <a id="d42"></a>
 ### #42 Grunt pod kamieniem
@@ -407,9 +407,9 @@ Rejestr zmian widocznych dla gracza względem KaM Remake r16397 oraz kierunków 
 ### #50 Wojsko 1:1 z Remake'iem na razie
 
 **Remake:** r16397: ruch i walka wojska według jego kodu.
-**U nas:** ruch i walka wojska wracają do zachowania Remake'a r16397; istniejące odstępstwa wojskowe ([#13](#d13), [#14](#d14), [#17](#d17)–[#24](#d24), [#28](#d28)) są przeglądane i ewentualnie cofane w najbliższych sesjach.
+**U nas:** ruch i walka wojska wracają do zachowania Remake'a r16397. Cofane: [#17](#d17), [#18](#d18), [#19](#d19), [#21](#d21), [#22](#d22), [#23](#d23), [#24](#d24), [#28](#d28) oraz nieudokumentowana różnica B15 (popchnięty żołnierz nie dostaje ponownie rozkazu); po cofnięciu ich wpisy przechodzą do „Wycofane”. Zostają [#13](#d13) (tylko multiplayer), [#14](#d14) (zwierzęta), [#20](#d20) (przyjęte, ale niezaimplementowane, więc działa jak w Remake'u) i różnice B12–B14 z ADR-ów ruchu i walki (przydział slotów, trasa bez cache'u, kolejność ciosów). Lista: [sim-differences.md](army-fidelity-recon/sim-differences.md).
 **Dlaczego:** spójna baza przed dalszymi zmianami; zob. [#44](#d44).
-**Status:** Kierunek przyjęty (sesja 112), lista do przeglądu w roadmapie.
+**Status:** Przyjęte (decyzja właściciela, sesja 112); cofnięcia w sesji wojska (roadmapa).
 
 ## Wycofane
 

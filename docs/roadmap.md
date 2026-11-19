@@ -28,7 +28,10 @@ porządkowe, w tej kolejności:
    różnic B1–B17 do wyboru jest w [sim-differences.md](design/army-fidelity-recon/sim-differences.md). Do tego
    brakujące funkcje z [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka
    jednostki, dzielenie i łączenie oddziałów (w `sim` brak obu komend, przyciski w panelu są na stałe wyłączone).
-   Kolejka: skok kamery, komenda podziału, komenda łączenia, przycisk podziału, tryb łączenia.
+   Właściciel zdecydował (sesja 112): cofamy B1 (#28), B4 i B5 (#19, #18, razem), B15 oraz #17, #21, #22, #23 i #24;
+   zostają B12–B14 i #13, a propozycje szturmu ze storm-collision.md odpadają. Martwy kod trybu alternatywnego
+   (pasy, `shieldLeader`, `rowDepart`) usuwamy przy okazji. Kolejka: cofnięcia, skok kamery, komenda podziału,
+   komenda łączenia, przycisk podziału, tryb łączenia.
 3. **Research fazy 4** (menu główne, cele misji z `.dat`, drzewo odblokowań budynków), potem notatka projektowa i ADR.
 
 ## Audyt ryzyk
@@ -45,10 +48,16 @@ znacznik przechodzi na `main`, a kolejne audyty idą na koniec każdej fazy.
 
 | Faza | Zakres | |
 |---|---|---|
-| 4: Pętla gry | Menu główne (lista map, wczytaj, opcje, wyjście), start misji z menu, cele misji z `.dat`, ekran zwycięstwa i porażki z powrotem do menu, menu pauzy z zapisem i wczytaniem, drzewo odblokowań budynków jako dane mapy | · |
-| 5: Przeciwnik | Nowe AI (odstępstwo #10, osobny ADR), zdarzenia misji w deklaratywnym formacie, poziomy trudności jako dane misji, mgła wojny | · |
+| 4: Pętla gry | Menu główne (lista map, wczytaj, opcje, wyjście), start misji z menu, cele misji z `.dat`, ekran zwycięstwa i porażki z powrotem do menu, menu pauzy z zapisem i wczytaniem, drzewo odblokowań budynków jako dane mapy, dźwięk | · |
+| 5: Przeciwnik | AI ([#10](design/deviations.md#d10), osobny ADR): jedno AI z mądrzejszą taktyką, postawa i harmonogram ataków z ustawień misji (w TSK i TPR z `SET_AI_*`); zdarzenia misji w deklaratywnym formacie, poziomy trudności jako dane misji, mgła wojny ([#12](design/deviations.md#d12)) | · |
 | 6: Kampania | Kampanie TSK i TPR: mapa kampanii, briefingi, postęp | · |
-| Dalej | Własny format mapy, edytor z generatorem map proceduralnych (na nich opiera się rozgrywka), multiplayer | · |
+| Dalej | Własny format mapy, edytor z generatorem map proceduralnych (na nich opiera się rozgrywka) i strategia AI do potyczek na nich, multiplayer, kiedyś czat głosowy | · |
+
+**Dźwięk.** Biblioteka audio jest budowana razem z grą i z nią dostarczana, jak każda zależność: gracz nic nie
+instaluje. Porównanie technologii przed ADR-em ocenia też gotowość na czat głosowy: przechwytywanie mikrofonu w tym
+samym backendzie co odtwarzanie, mikser przyjmujący strumienie PCM (głos gracza to jeszcze jeden strumień), osobny
+wątek audio poza symulacją, a później kodek Opus i redukcja echa i szumu. Czat głosowy szedłby osobnym, zawodnym
+kanałem sieciowym, nie przez komendy lockstepu.
 
 Skryptów PascalScript Remake'a nie przenosimy. Blokady i odblokowania budynków, cele, poziom trudności i ustawienia
 AI są właściwościami mapy, misji i zapisu. Zdarzenia z oryginalnych kampanii TSK i TPR trafiają do małego
@@ -56,7 +65,4 @@ deklaratywnego formatu przy imporcie. Inne kampanie Remake'a i mapy fanów nie s
 
 ## Czeka na właściciela
 
-- Dźwięk: etap fazy 4 czy później? Wymaga nowej zależności (biblioteki audio), więc i zgody.
-- Które różnice wojska B1–B17 z [listy](design/army-fidelity-recon/sim-differences.md) cofamy. Propozycje szturmu
-  ze [storm-collision.md](design/combat-recon/storm-collision.md) przy kierunku „1:1” odpadają, chyba że właściciel
-  zdecyduje inaczej.
+- Wybór biblioteki audio po porównaniu technologii w fazie 4 (nowa zależność wymaga zgody w briefie).
