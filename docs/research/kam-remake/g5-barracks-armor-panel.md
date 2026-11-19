@@ -45,3 +45,34 @@ Cancel (135) at (0, 220), both TB_WIDTH × 30; shown with name, flag, logo, work
 (100, 170), 40 × 40; labels `delivered / cost` at (60, 210) and (120, 210); worker image only if the house can have a
 worker; delivery-mode, repair and worker buttons hidden (`:210-217, 635-654`). Shared: panel (TB_PAD, 44) TB_WIDTH × 332,
 flag (0, 17) sprite 1159, name (0, 14), HP bar (120, 50) 55 × 15.
+
+## House fire in the world
+
+Remake r16397, reference copy `src/`. Fuller render detail in [house-render.md](house-render.md) §2, §3.2, §8 and
+[sprites-houses.md](sprites-houses.md) (Fire frame ids).
+
+**Count (Observable).** Cumulative, not one level: with `dmgLevel = MaxHealth div 8` (integer division), fire N
+(N = 1..8) is on while `damage > (N-1) * dmgLevel`. Any damage above 0 shows Fire1; above 7 * dmgLevel shows all
+eight. Recomputed by `UpdateDamage` after each `AddDamage` and each repair (`houses/KM_Houses.pas:1348-1363`,
+`:1296-1311`, `:1335-1340`). `MaxHealth` is the houses.dat value, 0 while the house is only a placed glyph (`:1274-1280`).
+
+**Place and animation (Observable).** Each fire is a houses.dat animation loop (Anim[haFire1..8]) with its own per-house
+MoveX/MoveY, drawn at the same corner formula as other house actions: `loc + (Pivot + Move)/40 - 1`, minus terrain
+height (`render/KM_RenderPool.pas:865-867`). Frames come from the global `gTerrain.AnimStep` (Fire is in
+`CONTINUOUS_ANIMS`), not the house's `WorkAnimStep`, so all burning houses show the same phase (`:836-841, 854-855`).
+Interpolation with `TickFrac` is called there but is off by default (Internal, see house-render.md §3.2). Loops with
+`Count = 0` are skipped (`:852`).
+
+**Construction (Observable).** No fire on sites. `Paint` for `hbsWood` / `hbsStone` calls only `AddHouse` plus
+`AddHouseBuildSupply`, never `AddHouseWork` (`KM_Houses.pas:2403-2412`), and the fire flags live in `CurrentAction`,
+which is created only in `Activate`. Damage taken on a site is clamped to MaxHealth and stored, but `AddDamage` calls
+`UpdateDamage` only when `IsComplete` (`:1304-1311`); `Activate` calls it, so the fire appears the moment the house
+is finished (`:697-700`, comment "House might have been damaged during construction").
+
+**Draw order (Observable).** The body is drawn first (parent sprite with the sort key), then supplies, then the
+action children in enum order Work1..5, Smoke, Flagpole, Idle, Flag1..3, Fire1..8 (`KM_RenderPool.pas:748-754,
+848-849`; house-render.md §2). So fire is on top of the body, wares, work animation, smoke and flags, and Fire8 on top
+of Fire1. All share the body's sort key. Fire sprites also get the team colour argument, where a mask exists
+(Internal, house-render.md §4).
+
+**Unverified.** Per-house MoveX/MoveY values (binary houses.dat not read).
