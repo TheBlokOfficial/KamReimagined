@@ -1,4 +1,5 @@
 #include "build_progress.hpp"
+#include "footprint_pos.hpp"
 
 #include <kr/data/house_footprint.hpp>
 #include <kr/sim/world.hpp>
@@ -205,10 +206,10 @@ namespace kr::sim {
                 if (site.wareIn[slot] == 0 && site.progress % kProgressPerWare == 0) {
                     return;
                 }
-                const data::FootprintTile entrance =
-                    data::entranceTile(m_houseTypes.types[site.type], site.x, site.y);
+                const TilePos door =
+                    toTilePos(data::tileBelowEntrance(m_houseTypes.types[site.type], site.x, site.y));
                 const BuildJob job{.tile = position,
-                                   .area = walkArea(TilePos{.x = entrance.x, .y = entrance.y + 1}),
+                                   .area = walkArea(door),
                                    .site = id,
                                    .siteBuilders = &siteBuilders[id.slot]};
                 for (std::uint32_t free = siteBuilders[id.slot]; free < cap; ++free) {
@@ -225,10 +226,10 @@ namespace kr::sim {
                 if (house.owner != hand || !isRepairJob(house)) {
                     return;
                 }
-                const data::FootprintTile entrance =
-                    data::entranceTile(m_houseTypes.types[house.type], house.x, house.y);
+                const TilePos door =
+                    toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
                 const BuildJob job{.tile = TilePos{.x = house.x, .y = house.y},
-                                   .area = walkArea(TilePos{.x = entrance.x, .y = entrance.y + 1}),
+                                   .area = walkArea(door),
                                    .site = id,
                                    .siteBuilders = &siteBuilders[id.slot]};
                 for (std::uint32_t free = siteBuilders[id.slot];

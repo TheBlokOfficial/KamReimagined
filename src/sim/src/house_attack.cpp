@@ -1,3 +1,5 @@
+#include "footprint_pos.hpp"
+
 #include <kr/sim/combat_detect.hpp>
 #include <kr/sim/combat_fight.hpp>
 #include <kr/sim/combat_policy.hpp>
@@ -186,7 +188,7 @@ namespace kr::sim {
             if (unit.lastShotTick != 0 && sinceShot < cycle) {
                 delay += cycle - sinceShot;
             }
-            const TilePos entrance{.x = house.x + type.entranceOffsetX(), .y = house.y};
+            const TilePos entrance = toTilePos(data::entranceTile(type, house.x, house.y));
             unit.direction = directionTowards(centreOf(unit.tile), centreOf(entrance), unit.direction);
             // The aim holds frame 0, as in a fight.
             StayAction aim = attackStay(static_cast<std::uint16_t>(

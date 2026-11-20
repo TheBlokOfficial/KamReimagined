@@ -1,3 +1,4 @@
+#include "footprint_pos.hpp"
 #include "ware_slot.hpp"
 
 #include <kr/core/archive.hpp>
@@ -810,7 +811,7 @@ namespace kr::sim {
         // object of the lower-right tile of the two (canStepDiagonal); a blocking one goes unless a tree,
         // corn or wine.
         const data::HouseTypeDefinition& type = m_houseTypes.types[site.type];
-        const TilePos entrance{.x = site.x + type.entranceOffsetX(), .y = site.y};
+        const TilePos entrance = toTilePos(data::entranceTile(type, site.x, site.y));
         for (const std::int32_t side : {-1, 1}) {
             const TilePos corner{.x = std::max(entrance.x, entrance.x + side), .y = entrance.y + 1};
             if (!m_terrain.containsTile(corner.x, corner.y)) {
@@ -1639,8 +1640,8 @@ namespace kr::sim {
             !m_houses.isAlive(houseId) || unit->insideHouse || unit->isStepping()) {
             return false;
         }
-        const TilePos entrance{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(),
-                               .y = house->y};
+        const TilePos entrance =
+            toTilePos(data::entranceTile(m_houseTypes.types[house->type], house->x, house->y));
         // Q1 rows 1, 6, 7: a normal step N, holding the entrance; finishEntry takes the unit in.
         if (unit->tile != TilePos{.x = entrance.x, .y = entrance.y + 1} || !m_occupancy.contains(entrance) ||
             !m_occupancy.isFree(entrance)) {
@@ -1663,8 +1664,7 @@ namespace kr::sim {
         }
         House* house = m_houses.get(unit.insideOf);
         if (house == nullptr || unit.stepTotal == 0 || unit.step != unit.stepTotal || isDeadOrDying(unit) ||
-            unit.next !=
-                TilePos{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(), .y = house->y}) {
+            unit.next != toTilePos(data::entranceTile(m_houseTypes.types[house->type], house->x, house->y))) {
             unit.insideOf = {};
             return false;
         }
@@ -1757,8 +1757,8 @@ namespace kr::sim {
         if (house == nullptr || !m_units.isAlive(id) || !unit->insideHouse) {
             return false;
         }
-        const TilePos entrance{.x = house->x + m_houseTypes.types[house->type].entranceOffsetX(),
-                               .y = house->y};
+        const TilePos entrance =
+            toTilePos(data::entranceTile(m_houseTypes.types[house->type], house->x, house->y));
         const Passability passability = passabilityOf(unit->type);
         const auto free = [&](TilePos tile) {
             return canPlaceUnit(unit->type, tile) && m_passability.passable(tile.x, tile.y, passability) &&
@@ -1898,7 +1898,7 @@ namespace kr::sim {
         m_passability.update(m_terrain, m_passabilityRules, planRect(site.x, site.y));
         // S22: a unit standing on the footprint goes below the entrance, or the nearest place evictWorker
         // would take, keeping its task; one with no place stays.
-        const TilePos door{.x = site.x + type.entranceOffsetX(), .y = site.y + 1};
+        const TilePos door = toTilePos(data::tileBelowEntrance(type, site.x, site.y));
         forEachPlanTile(m_terrain, type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
             const TilePos tile{.x = x, .y = y};
             const std::uint32_t occupant = m_occupancy.occupantAt(tile);
@@ -1993,7 +1993,7 @@ namespace kr::sim {
                                                .salt = static_cast<std::uint16_t>(WorkSalt::Rubble),
                                                .subject = id.slot,
                                                .nonce = m_tick});
-        const TilePos entrance{.x = destroyed.x + type.entranceOffsetX(), .y = destroyed.y};
+        const TilePos entrance = toTilePos(data::entranceTile(type, destroyed.x, destroyed.y));
         const bool entranceRoad = m_terrain.overlayAt(entrance.x, entrance.y) == TileOverlay::Road;
         const bool roadLaid = m_terrain.lockAt(entrance.x, entrance.y) == TileLock::Digged;
         forEachPlanTile(

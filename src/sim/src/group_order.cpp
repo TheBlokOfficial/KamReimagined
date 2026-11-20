@@ -61,7 +61,7 @@ namespace kr::sim {
 
         // KaM Remake IsIdle, plus no order waiting to be taken: such a member is about to walk, so the
         // order check neither counts it as idle nor sends it again.
-        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
+        [[nodiscard]] bool isIdleMember(const Unit& unit) noexcept {
             const auto* stay = std::get_if<StayAction>(&unit.action);
             const auto* order = std::get_if<MemberOrderTask>(&unit.task);
             return stay != nullptr && !stay->locked &&
@@ -531,7 +531,7 @@ namespace kr::sim {
         bool positioned = true;
         for (std::size_t i = 0; i < group.members.size() && positioned; ++i) {
             const Unit* unit = m_units.get(group.members[i]);
-            positioned = unit != nullptr && isIdle(*unit) && unit->tile == slotOf(group, i) &&
+            positioned = unit != nullptr && isIdleMember(*unit) && unit->tile == slotOf(group, i) &&
                          unit->direction == group.direction;
         }
         if (positioned) {
@@ -833,7 +833,7 @@ namespace kr::sim {
             const bool ranged = isRangedGroup(*this, group);
             for (std::size_t i = 0; i < group.members.size(); ++i) {
                 Unit* unit = m_units.get(group.members[i]);
-                if (unit == nullptr || !isIdle(*unit) ||
+                if (unit == nullptr || !isIdleMember(*unit) ||
                     (ranged && holdForShot(group, i, *target, false, false))) {
                     continue;
                 }
@@ -935,7 +935,7 @@ namespace kr::sim {
             }
             // Per member, as in KaM Remake: a correction earlier in this check can already exhaust the limit.
             const bool limitReached = group.pushbackCount > limit;
-            const bool idle = isIdle(*unit);
+            const bool idle = isIdleMember(*unit);
             const bool done = isOrderDone(*unit);
             executed = executed && idle && (done || limitReached);
             if (done) {

@@ -1,3 +1,4 @@
+#include <kr/data/house_footprint.hpp>
 #include <kr/game/projectile_sprites.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/render/house_build_steps.hpp>
@@ -207,7 +208,8 @@ namespace kr::game {
             if (!type.inn || house.type >= economy.size()) {
                 return;
             }
-            const sim::TilePos tile{house.x + type.entranceOffsetX(), house.y};
+            const data::FootprintTile entrance = data::entranceTile(type, house.x, house.y);
+            const sim::TilePos tile{entrance.x, entrance.y};
             if (!inClip(filter.unitClip, tile) || !isVisible(filter, context.view, tile)) {
                 return;
             }

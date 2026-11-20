@@ -1,3 +1,5 @@
+#include "footprint_pos.hpp"
+
 #include <kr/core/fixed.hpp>
 #include <kr/core/random.hpp>
 #include <kr/sim/rng_domain.hpp>
@@ -220,7 +222,8 @@ namespace kr::sim {
             m_units.capacityLeft() == 0) {
             return {};
         }
-        const TilePos entrance{.x = home->x + m_houseTypes.types[home->type].entranceOffsetX(), .y = home->y};
+        const TilePos entrance =
+            toTilePos(data::entranceTile(m_houseTypes.types[home->type], home->x, home->y));
         return createUnit(type, owner, entrance, Direction::S, condition, 0, {}, house);
     }
 

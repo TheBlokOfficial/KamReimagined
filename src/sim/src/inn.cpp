@@ -1,3 +1,5 @@
+#include "footprint_pos.hpp"
+#include "unit_idle.hpp"
 #include "ware_slot.hpp"
 
 #include <kr/core/random.hpp>
@@ -24,11 +26,6 @@ namespace kr::sim {
         constexpr std::uint16_t kHungryStayTicks = 20;
         constexpr std::int32_t kHungryStayExtraTicks = 10;
         constexpr std::uint16_t kHungryStandTicks = 4;
-
-        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
-            const auto* stay = std::get_if<StayAction>(&unit.action);
-            return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
-        }
 
         // I1: a house type's worker, a barracks' resident, a serf or a builder; never a warrior.
         [[nodiscard]] bool eatsAtInn(std::span<const data::HouseEconomy> economy,
@@ -69,7 +66,7 @@ namespace kr::sim {
             if (!isIdle(unit)) {
                 return;
             }
-            const TilePos door{.x = inn.x + type.entranceOffsetX(), .y = inn.y + 1};
+            const TilePos door = toTilePos(data::tileBelowEntrance(type, inn.x, inn.y));
             if (unit.tile == door) {
                 if (enterHouse(id, task->inn)) {
                     task->phase = EatPhase::Enter;
@@ -166,7 +163,7 @@ namespace kr::sim {
         TilePos from = unit.tile;
         if (unit.insideHouse) {
             const House& home = *m_houses.get(unit.insideOf);
-            from = TilePos{.x = home.x + m_houseTypes.types[home.type].entranceOffsetX(), .y = home.y + 1};
+            from = toTilePos(data::tileBelowEntrance(m_houseTypes.types[home.type], home.x, home.y));
         }
         const Passability passability = passabilityOf(unit.type);
         const AreaId area = m_terrain.containsTile(from.x, from.y)
@@ -183,7 +180,7 @@ namespace kr::sim {
             const std::int64_t dx = house.x - from.x;
             const std::int64_t dy = house.y - from.y;
             const std::int64_t distance = dx * dx + dy * dy;
-            const TilePos door{.x = house.x + type.entranceOffsetX(), .y = house.y + 1};
+            const TilePos door = toTilePos(data::tileBelowEntrance(type, house.x, house.y));
             const bool reachable =
                 door == from || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
                                  m_passability.walkConnectAt(door.x, door.y, passability) == area);
@@ -275,8 +272,8 @@ namespace kr::sim {
                 return;
             }
             // A side step out (Q1 row 8) leaves the unit beside the door, so it walks back below it.
-            const TilePos door{.x = home.x + m_houseTypes.types[home.type].entranceOffsetX(),
-                               .y = home.y + 1};
+            const TilePos door =
+                toTilePos(data::tileBelowEntrance(m_houseTypes.types[home.type], home.x, home.y));
             if (unit.tile == door) {
                 static_cast<void>(enterHouse(id, unit.home));
             } else if (!walkUnitTo(id, RouteGoal{.target = door}, RouteMode::RoadLeadIn)) {

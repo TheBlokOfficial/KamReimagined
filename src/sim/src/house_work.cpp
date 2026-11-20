@@ -1,3 +1,5 @@
+#include "footprint_pos.hpp"
+#include "unit_idle.hpp"
 #include "ware_slot.hpp"
 
 #include <kr/core/isqrt.hpp>
@@ -141,11 +143,6 @@ namespace kr::sim {
             const std::uint32_t ticks = stepTicks(economy, step);
             const std::uint32_t cut = step == 0 || step + 10 <= economy.houseSteps.size() ? 1 : 2;
             return ticks > cut ? ticks - cut : 1;
-        }
-
-        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
-            const auto* stay = std::get_if<StayAction>(&unit.action);
-            return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
         }
 
         // The frames of a field kind's work animation (Work, Work1 or Work2) facing `direction`.
@@ -495,7 +492,8 @@ namespace kr::sim {
     std::optional<TilePos> World::drawField(EntityId<Unit> id, const House& house,
                                             const data::HouseEconomy& economy, const WorkTask* lost,
                                             FieldKind kind, bool cut, bool ripe) {
-        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        const TilePos door =
+            toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
         std::vector<TilePos> near;
         std::vector<TilePos> far;
         for (const TilePos tile :
@@ -562,7 +560,8 @@ namespace kr::sim {
         if (lost == nullptr && !canMake(house, economy, {}, economy.produces)) {
             return {};
         }
-        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        const TilePos door =
+            toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
         std::vector<TilePos> stands;
         // E2: the search that ignores busy stands, done in the same pass; it only decides the reason.
         bool anyBusy = false;
@@ -604,7 +603,8 @@ namespace kr::sim {
         if (lost == nullptr && !canMake(house, economy, {}, economy.produces)) {
             return {};
         }
-        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        const TilePos door =
+            toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
         // E2: with neither a free nor a busy spot, "too far" without water in range, else "cannot catch".
         const auto report = [&](bool found) {
             if (lost == nullptr) {
@@ -669,7 +669,8 @@ namespace kr::sim {
     // T1-T3 over the tiles in range in row-scan order (C7).
     WorkTask World::planWoodcutterWork(EntityId<Unit> id, House& house, const data::HouseEconomy& economy,
                                        const WorkTask* lost) {
-        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        const TilePos door =
+            toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
         const AreaId area = m_terrain.containsTile(door.x, door.y)
                                 ? m_passability.walkConnectAt(door.x, door.y, Passability::Walk)
                                 : kNoArea;
@@ -836,8 +837,8 @@ namespace kr::sim {
             // D2: a mine starts only with an ore tile picked, kept in the task until the dig at the end (D4).
             TilePos ore{};
             if (economy.oreArea) {
-                const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
-                                   .y = house.y + 1};
+                const TilePos door =
+                    toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
                 const std::vector<TilePos> tiles = oreCandidates(m_terrain, door, *economy.oreArea);
                 // E2, E3: reported once, cleared by the next ore tile found.
                 setExhaustion(unit.home, house,
@@ -934,7 +935,8 @@ namespace kr::sim {
         House& house = *m_houses.get(unit.home);
         const data::HouseEconomy& economy = m_houseEconomy[house.type];
         const data::FieldWork* work = fieldWorkOf(economy, task.field);
-        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        const TilePos door =
+            toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
         // Outside only: GoHome takes the worker in, without the ware (C5).
         const auto giveUp = [&unit] {
             unit.task = NoTask{};
