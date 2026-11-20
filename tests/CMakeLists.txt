@@ -54,7 +54,6 @@ kr_add_tests(data
         data/libx_kam_remake_test.cpp
         data/fntx_metrics_kam_remake_test.cpp
         data/localized_texts_test.cpp
-        data/scenario_file_test.cpp
         data/scenario_palette_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
@@ -175,6 +174,15 @@ kr_add_tests(content
         content/mission_houses_test.cpp
         content/mission_units_test.cpp
         content/world_assembly_test.cpp
+        content/scenario_file_test.cpp
+        content/scenario_load_test.cpp
+        content/scenario_run_test.cpp
+        content/scenario_files_test.cpp
+        content/feed_hold_save_test.cpp
+        content/hungry_walk_save_test.cpp
+        content/hungry_idle_serf_save_test.cpp
+        content/mission_determinism_test.cpp
+        content/state_hash_dump_test.cpp
     DEPS render)
 target_compile_definitions(kr_content_tests PRIVATE
     KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src"
@@ -183,7 +191,9 @@ target_compile_definitions(kr_content_tests PRIVATE
     KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
     KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
-    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players")
+    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
+    KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
+    KR_TEST_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/tests/data/scenarios")
 
 kr_add_tests(game
     SOURCES
@@ -205,15 +215,7 @@ kr_add_tests(game
         game/game_input_test.cpp
         game/unit_pick_test.cpp
         game/projectile_sprites_test.cpp
-        game/unit_sprites_test.cpp
-        game/scenario_load_test.cpp
-        game/scenario_run_test.cpp
-        game/scenario_files_test.cpp
-        game/feed_hold_save_test.cpp
-        game/hungry_walk_save_test.cpp
-        game/hungry_idle_serf_save_test.cpp
-        game/mission_determinism_test.cpp
-        game/state_hash_dump_test.cpp)
+        game/unit_sprites_test.cpp)
 # game_input_test.cpp drives GameInput, which has no public header.
 target_include_directories(kr_game_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/game/src ${CMAKE_CURRENT_SOURCE_DIR}/support)
 target_compile_definitions(kr_game_tests PRIVATE
@@ -223,9 +225,7 @@ target_compile_definitions(kr_game_tests PRIVATE
     KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
     KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
-    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
-    KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
-    KR_TEST_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/tests/data/scenarios")
+    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players")
 
 # A real campaign map through game and render; same GPU rules as kr_render_gpu_tests.
 add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp)

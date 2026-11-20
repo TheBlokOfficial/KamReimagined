@@ -1,6 +1,6 @@
 #pragma once
 
-#include <kr/data/scenario_file.hpp>
+#include <kr/content/scenario_file.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/house.hpp>
@@ -17,7 +17,7 @@
 // The checks every scenario file passes without an `expect` entry (docs/design/scenario-tests.md E8): the
 // two per-tick ones, terrain and stall. The hash checks (replay, save and load) are in
 // scenario_files_test.cpp because they need whole runs.
-namespace kr::game::testing {
+namespace kr::content::testing {
 
     // A walker that has not changed tile, next tile or step for more than this many ticks has stalled. 100
     // ticks (10 s) is about twice the longest wait measured in a legitimate crowd (the nine swordsmen of
@@ -35,7 +35,7 @@ namespace kr::game::testing {
     // World::tick(). Each failure names the check, the tick and the unit.
     class UnitWatch {
     public:
-        explicit UnitWatch(const data::ScenarioChecks& checks)
+        explicit UnitWatch(const ScenarioChecks& checks)
             : m_stallOn(checks.stall), m_stallTicks(checks.stallTicks.value_or(kDefaultStallTicks)) {}
 
         [[nodiscard]] bool stallOn() const noexcept { return m_stallOn; }

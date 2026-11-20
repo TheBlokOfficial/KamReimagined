@@ -1,21 +1,21 @@
-#include <kr/data/scenario_file.hpp>
+#include <kr/content/scenario_file.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
 
-using kr::data::parseScenario;
-using kr::data::ScenarioDeliveryMode;
-using kr::data::ScenarioField;
-using kr::data::ScenarioHouseState;
-using kr::data::ScenarioLock;
-using kr::data::ScenarioOrderKind;
-using kr::data::ScenarioOverlay;
-using kr::data::ScenarioPlan;
-using kr::data::ScenarioSubjectKind;
-using kr::data::ScenarioThought;
-using kr::data::ScenarioTimeKind;
-using kr::data::ScenarioWoodcutterMode;
+using kr::content::parseScenario;
+using kr::content::ScenarioDeliveryMode;
+using kr::content::ScenarioField;
+using kr::content::ScenarioHouseState;
+using kr::content::ScenarioLock;
+using kr::content::ScenarioOrderKind;
+using kr::content::ScenarioOverlay;
+using kr::content::ScenarioPlan;
+using kr::content::ScenarioSubjectKind;
+using kr::content::ScenarioThought;
+using kr::content::ScenarioTimeKind;
+using kr::content::ScenarioWoodcutterMode;
 using kr::data::UnitDirection;
 
 namespace {
@@ -205,7 +205,7 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(house.house.damageAtLeast == 40);
     CHECK(house.house.damageAtMost == 90);
     CHECK_FALSE(house.house.exhausted);
-    CHECK(s.expect[10].house.exhausted == kr::data::ScenarioExhaustion::FishTooFar);
+    CHECK(s.expect[10].house.exhausted == kr::content::ScenarioExhaustion::FishTooFar);
 
     CHECK(s.expect[6].group.movedSince == 10);
     CHECK(s.expect[6].group.projectilesMin == 2);
@@ -398,8 +398,8 @@ TEST_CASE("scenario file: beastAges parses on a house and as a house condition",
     const auto result = parseScenario(withAges("[0, 1, 2, 3, 0]", "[3, 3, 0, 1, 2]"));
     INFO(result.error.toString());
     REQUIRE(result.ok());
-    CHECK(result.scenario.houses[0].beastAges == kr::data::ScenarioBeastAges{0, 1, 2, 3, 0});
-    CHECK(result.scenario.expect[10].house.beastAges == kr::data::ScenarioBeastAges{3, 3, 0, 1, 2});
+    CHECK(result.scenario.houses[0].beastAges == kr::content::ScenarioBeastAges{0, 1, 2, 3, 0});
+    CHECK(result.scenario.expect[10].house.beastAges == kr::content::ScenarioBeastAges{3, 3, 0, 1, 2});
 
     for (const char* bad : {"[0, 1, 2, 3]", "[0, 1, 2, 3, 0, 1]", "[0, 1, 2, 3, 4]"}) {
         const auto houseResult = parseScenario(withAges(bad, "[0, 0, 0, 0, 0]"));
@@ -678,7 +678,7 @@ TEST_CASE("scenario file: hand orders parse into plan fields", "[data][scenario]
     CHECK(orders[0].at.y == 10);
     CHECK(orders[1].kind == ScenarioOrderKind::AddFieldPlan);
     CHECK(orders[1].hand == 1);
-    CHECK(orders[1].field == kr::data::ScenarioFieldKind::Wine);
+    CHECK(orders[1].field == kr::content::ScenarioFieldKind::Wine);
     CHECK(orders[2].kind == ScenarioOrderKind::RemoveHousePlan);
     CHECK(orders[3].kind == ScenarioOrderKind::RemoveFieldPlan);
     CHECK(orders[3].at.x == 5);
@@ -843,7 +843,7 @@ TEST_CASE("scenario file: market vocabulary parses", "[data][scenario]") {
                    R"("marketIn": { "stone": 0 }, "marketOut": { "trunk": 5 })"));
     INFO(result.error.toString());
     REQUIRE(result.ok());
-    const kr::data::ScenarioHouse& house = result.scenario.houses[0];
+    const kr::content::ScenarioHouse& house = result.scenario.houses[0];
     REQUIRE(house.market.has_value());
     CHECK(house.market->from == "stone");
     CHECK(house.market->to == "trunk");

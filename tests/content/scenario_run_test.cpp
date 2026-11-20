@@ -1,7 +1,7 @@
+#include <kr/content/scenario.hpp>
+#include <kr/content/scenario_file.hpp>
 #include <kr/content/world_assembly.hpp>
-#include <kr/data/scenario_file.hpp>
 #include <kr/data/scenario_palette.hpp>
-#include <kr/game/scenario.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -67,22 +67,22 @@ namespace {
     }
 
     // The scenario with `orders` (the inside of the JSON array).
-    kr::game::Scenario build(const std::string& orders) {
+    kr::content::Scenario build(const std::string& orders) {
         const Data* loaded = data();
         if (loaded == nullptr) {
             SKIP("KR_KAM_REMAKE_DIR is not set");
         }
-        const auto parsed = kr::data::parseScenario(kHead + orders + "]\n}");
+        const auto parsed = kr::content::parseScenario(kHead + orders + "]\n}");
         INFO(parsed.error.toString());
         REQUIRE(parsed.ok());
-        auto result = kr::game::buildScenario(parsed.scenario, "test.json", loaded->sim, loaded->import,
-                                              loaded->palette);
+        auto result = kr::content::buildScenario(parsed.scenario, "test.json", loaded->sim, loaded->import,
+                                                 loaded->palette);
         INFO(result.error);
         REQUIRE(result.ok());
         return std::move(*result.scenario);
     }
 
-    kr::sim::TilePos leaderTile(const kr::game::Scenario& scenario) {
+    kr::sim::TilePos leaderTile(const kr::content::Scenario& scenario) {
         const auto group = std::get<kr::sim::EntityId<kr::sim::Group>>(scenario.ids.find("west")->second);
         const kr::sim::Group* members = scenario.world.groups().get(group);
         REQUIRE(members != nullptr);
@@ -100,7 +100,7 @@ TEST_CASE("an order with tick 0 is queued before the first tick and moves the gr
     const kr::sim::TilePos start = leaderTile(scenario);
     const kr::sim::TilePos goal{3, 10};
 
-    kr::game::ScenarioRun run(scenario);
+    kr::content::ScenarioRun run(scenario);
     CHECK(run.cursor() == 0);
     run.advance(60);
     CHECK(run.cursor() == 1);
@@ -115,9 +115,9 @@ TEST_CASE("orders of one tick are queued in file order", "[game][scenario]") {
                            { "tick": 0, "group": "west", "walk": [3, 10] })");
     const kr::sim::TilePos start = leaderTile(halted);
 
-    kr::game::ScenarioRun haltedRun(halted);
+    kr::content::ScenarioRun haltedRun(halted);
     haltedRun.advance(40);
-    kr::game::ScenarioRun walkingRun(walking);
+    kr::content::ScenarioRun walkingRun(walking);
     walkingRun.advance(40);
 
     CHECK(leaderTile(halted) == start);
@@ -130,17 +130,17 @@ TEST_CASE("a resumed run starts at the first order not yet due", "[game][scenari
                             { "tick": 4, "group": "west", "halt": true },
                             { "tick": 10, "group": "west", "halt": true })");
     const auto& orders = scenario.orders;
-    CHECK(kr::game::firstDueOrder(orders, 0) == 0);
-    CHECK(kr::game::firstDueOrder(orders, 1) == 1);
-    CHECK(kr::game::firstDueOrder(orders, 4) == 1);
-    CHECK(kr::game::firstDueOrder(orders, 5) == 3);
-    CHECK(kr::game::firstDueOrder(orders, 11) == 4);
+    CHECK(kr::content::firstDueOrder(orders, 0) == 0);
+    CHECK(kr::content::firstDueOrder(orders, 1) == 1);
+    CHECK(kr::content::firstDueOrder(orders, 4) == 1);
+    CHECK(kr::content::firstDueOrder(orders, 5) == 3);
+    CHECK(kr::content::firstDueOrder(orders, 11) == 4);
 
     // A world already at tick 5 (as after loadWorld) gives a run that continues at the order for tick 10.
     for (int i = 0; i < 5; ++i) {
         scenario.world.tick();
     }
-    kr::game::ScenarioRun resumed(scenario);
+    kr::content::ScenarioRun resumed(scenario);
     CHECK(resumed.cursor() == 3);
     resumed.advance(6);
     CHECK(resumed.cursor() == 4);

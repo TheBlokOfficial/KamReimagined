@@ -1,6 +1,6 @@
 #include "scenario_support.hpp"
 
-#include <kr/game/scenario.hpp>
+#include <kr/content/scenario.hpp>
 #include <kr/sim/unit.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -10,12 +10,12 @@
 // Slice 27a: Unit::deliveryHold (the serf's 5-tick stay after a food hand-over) is saved state.
 TEST_CASE("A save taken while a serf holds after a food hand-over resumes to the same hashes",
           "[game][scenario][feed][save]") {
-    using kr::game::ScenarioRun;
-    using kr::game::testing::loadFromMemory;
-    using kr::game::testing::saveToMemory;
-    using kr::game::testing::stateHash;
+    using kr::content::ScenarioRun;
+    using kr::content::testing::loadFromMemory;
+    using kr::content::testing::saveToMemory;
+    using kr::content::testing::stateHash;
 
-    kr::game::Scenario scenario = kr::game::testing::loadTestScenario("feed_hungry_warrior");
+    kr::content::Scenario scenario = kr::content::testing::loadTestScenario("feed_hungry_warrior");
     ScenarioRun run(scenario);
     const auto holding = [](const kr::sim::World& world) {
         bool found = false;
@@ -36,7 +36,7 @@ TEST_CASE("A save taken while a serf holds after a food hand-over resumes to the
     const std::uint32_t savedAt = scenario.world.tickCount();
     const std::uint64_t savedHash = stateHash(scenario.world);
 
-    kr::game::Scenario resumed = kr::game::testing::loadTestScenario("feed_hungry_warrior");
+    kr::content::Scenario resumed = kr::content::testing::loadTestScenario("feed_hungry_warrior");
     loadFromMemory(bytes, resumed);
     REQUIRE(resumed.world.tickCount() == savedAt);
     CHECK(stateHash(resumed.world) == savedHash);

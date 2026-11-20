@@ -25,15 +25,16 @@ namespace kr::game {
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
     }
 
-    void GameSession::setScenario(std::vector<data::ScenarioOrder> orders, ScenarioIds ids,
-                                  std::vector<data::ScenarioExpect> expect, std::string knownBug) {
+    void GameSession::setScenario(std::vector<content::ScenarioOrder> orders, content::ScenarioIds ids,
+                                  std::vector<content::ScenarioExpect> expect, std::string knownBug) {
         m_scenarioOrders = std::move(orders);
         *m_scenarioIds = std::move(ids);
-        m_scenarioCursor = firstDueOrder(m_scenarioOrders, static_cast<std::uint32_t>(m_world.tickCount()));
+        m_scenarioCursor =
+            content::firstDueOrder(m_scenarioOrders, static_cast<std::uint32_t>(m_world.tickCount()));
         m_scenarioExpect = std::move(expect);
         m_knownBug = std::move(knownBug);
         if (!m_scenarioExpect.empty()) {
-            m_evaluator = std::make_unique<ScenarioEvaluator>(m_scenarioExpect, *m_scenarioIds);
+            m_evaluator = std::make_unique<content::ScenarioEvaluator>(m_scenarioExpect, *m_scenarioIds);
             observeExpectations();
         }
     }
@@ -46,12 +47,12 @@ namespace kr::game {
         if (!m_evaluator->decided()) {
             return;
         }
-        const std::vector<ScenarioFailure>& failures = m_evaluator->failures();
+        const std::vector<content::ScenarioFailure>& failures = m_evaluator->failures();
         m_verdict = failures.empty() ? "expectations passed"
                                      : "expectations failed: " + std::to_string(failures.size());
         std::printf("scenario: %s%s%s\n", m_verdict.c_str(),
                     m_knownBug.empty() ? "" : ", known bug: ", m_knownBug.c_str());
-        for (const ScenarioFailure& failure : failures) {
+        for (const content::ScenarioFailure& failure : failures) {
             std::printf("scenario: %s\n", failure.message.c_str());
         }
         std::fflush(stdout);
@@ -69,7 +70,7 @@ namespace kr::game {
     }
 
     bool GameSession::simulateTick(const BeforeTick& beforeTick) {
-        issueDueOrders(m_world, m_scenarioOrders, *m_scenarioIds, m_scenarioCursor);
+        content::issueDueOrders(m_world, m_scenarioOrders, *m_scenarioIds, m_scenarioCursor);
         beforeTick(m_world);
         m_world.tick();
         observeExpectations();

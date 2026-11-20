@@ -10,8 +10,8 @@
 #include "scenario_support.hpp"
 
 #include <kr/content/original_map.hpp>
+#include <kr/content/scenario_expect.hpp>
 #include <kr/content/world_assembly.hpp>
-#include <kr/game/scenario_expect.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/plan_kind.hpp>
 #include <kr/sim/world.hpp>
@@ -31,14 +31,14 @@
 namespace {
 
     namespace fs = std::filesystem;
-    using kr::game::Scenario;
-    using kr::game::ScenarioEvaluator;
-    using kr::game::ScenarioRun;
-    using kr::game::testing::loadFromMemory;
-    using kr::game::testing::loadScenarioFile;
-    using kr::game::testing::saveToMemory;
-    using kr::game::testing::stateHash;
-    using kr::game::testing::UnitWatch;
+    using kr::content::Scenario;
+    using kr::content::ScenarioEvaluator;
+    using kr::content::ScenarioRun;
+    using kr::content::testing::loadFromMemory;
+    using kr::content::testing::loadScenarioFile;
+    using kr::content::testing::saveToMemory;
+    using kr::content::testing::stateHash;
+    using kr::content::testing::UnitWatch;
 
     std::string hex(std::uint64_t value) {
         static constexpr char kDigits[] = "0123456789abcdef";
@@ -81,7 +81,7 @@ namespace {
     };
 
     kr::sim::World loadMission() {
-        const auto* data = kr::game::testing::scenarioData();
+        const auto* data = kr::content::testing::scenarioData();
         REQUIRE(data != nullptr);
         const kr::content::MissionTerrainRules rules = kr::content::makeMissionRules(data->sim, data->import);
         std::string note;
@@ -163,7 +163,7 @@ namespace {
 TEST_CASE("dump the final state hashes of every scenario and one mission", "[.hash-dump]") {
     const char* target = std::getenv("KR_HASH_DUMP");
     REQUIRE(target != nullptr);
-    if (kr::game::testing::scenarioData() == nullptr) {
+    if (kr::content::testing::scenarioData() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
 

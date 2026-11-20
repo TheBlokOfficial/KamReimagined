@@ -5,6 +5,7 @@
 #include "startup_assets.hpp"
 
 #include <kr/content/original_map.hpp>
+#include <kr/content/scenario.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/house_dat.hpp>
@@ -28,7 +29,6 @@
 #include <kr/game/data_file_policy.hpp>
 #include <kr/game/game_speed.hpp>
 #include <kr/game/panel_layout.hpp>
-#include <kr/game/scenario.hpp>
 #include <kr/game/terrain_editor.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
@@ -216,17 +216,18 @@ namespace kr::game {
         }
 
         // The --scenario file as a world, with the palette that sits next to the game's other data files. The
-        // error names the file and the JSON path, as loadScenario() reports it.
-        std::optional<Scenario> loadStartingScenario(const ApplicationOptions& options,
-                                                     const StartupAssets& assets, std::string& error) {
+        // error names the file and the JSON path, as content::loadScenario() reports it.
+        std::optional<content::Scenario> loadStartingScenario(const ApplicationOptions& options,
+                                                              const StartupAssets& assets,
+                                                              std::string& error) {
             const std::filesystem::path palettePath = options.dataDir / "scenarios" / "palette.json";
             const data::ScenarioPaletteResult palette = data::readScenarioPalette(palettePath);
             if (!palette.ok()) {
                 error = palette.error.toString();
                 return std::nullopt;
             }
-            ScenarioLoadResult loaded = loadScenario(options.scenarioPath, assets.sim, assets.importData,
-                                                     palette.palette, options.matchSeed);
+            content::ScenarioLoadResult loaded = content::loadScenario(
+                options.scenarioPath, assets.sim, assets.importData, palette.palette, options.matchSeed);
             if (!loaded.ok()) {
                 error = "cannot load scenario: " + loaded.error;
                 return std::nullopt;
@@ -497,7 +498,7 @@ namespace kr::game {
             return 1;
         }
         // Either the scenario's world or the map to build one from (--scenario excludes --map).
-        std::optional<Scenario> scenario;
+        std::optional<content::Scenario> scenario;
         std::optional<content::OriginalMap> start;
         if (!options.scenarioPath.empty()) {
             scenario = loadStartingScenario(options, *assets, error);

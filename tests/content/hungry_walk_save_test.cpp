@@ -1,6 +1,6 @@
 #include "scenario_support.hpp"
 
-#include <kr/game/scenario.hpp>
+#include <kr/content/scenario.hpp>
 #include <kr/sim/unit.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -11,14 +11,14 @@
 // Slice 29: HungryWalkTask (economy-g4-people.md I8) is saved state.
 TEST_CASE("A save taken while a hungry citizen stands outside its home resumes to the same hashes",
           "[game][scenario][inn][save]") {
-    using kr::game::ScenarioRun;
-    using kr::game::testing::loadFromMemory;
-    using kr::game::testing::saveToMemory;
-    using kr::game::testing::stateHash;
+    using kr::content::ScenarioRun;
+    using kr::content::testing::loadFromMemory;
+    using kr::content::testing::saveToMemory;
+    using kr::content::testing::stateHash;
     using kr::sim::HungryPhase;
     using kr::sim::HungryWalkTask;
 
-    kr::game::Scenario scenario = kr::game::testing::loadTestScenario("hungry_walk_no_inn");
+    kr::content::Scenario scenario = kr::content::testing::loadTestScenario("hungry_walk_no_inn");
     ScenarioRun run(scenario);
     const auto inPhase = [](const kr::sim::World& world, HungryPhase phase) {
         bool found = false;
@@ -40,7 +40,7 @@ TEST_CASE("A save taken while a hungry citizen stands outside its home resumes t
     const std::uint32_t savedAt = scenario.world.tickCount();
     const std::uint64_t savedHash = stateHash(scenario.world);
 
-    kr::game::Scenario resumed = kr::game::testing::loadTestScenario("hungry_walk_no_inn");
+    kr::content::Scenario resumed = kr::content::testing::loadTestScenario("hungry_walk_no_inn");
     loadFromMemory(bytes, resumed);
     REQUIRE(resumed.world.tickCount() == savedAt);
     CHECK(stateHash(resumed.world) == savedHash);

@@ -1,4 +1,4 @@
-#include <kr/game/scenario_expect.hpp>
+#include <kr/content/scenario_expect.hpp>
 #include <kr/sim/house_cells.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/snapshot.hpp>
@@ -10,7 +10,7 @@
 #include <utility>
 #include <variant>
 
-namespace kr::game {
+namespace kr::content {
 
     namespace {
 
@@ -18,11 +18,11 @@ namespace kr::game {
             return "(" + std::to_string(tile.x) + "," + std::to_string(tile.y) + ")";
         }
 
-        bool inRect(sim::TilePos tile, const data::ScenarioRect& rect) {
+        bool inRect(sim::TilePos tile, const ScenarioRect& rect) {
             return tile.x >= rect.x0 && tile.x <= rect.x1 && tile.y >= rect.y0 && tile.y <= rect.y1;
         }
 
-        std::string rectText(const data::ScenarioRect& rect) {
+        std::string rectText(const ScenarioRect& rect) {
             return "[" + std::to_string(rect.x0) + "," + std::to_string(rect.y0) + "," +
                    std::to_string(rect.x1) + "," + std::to_string(rect.y1) + "]";
         }
@@ -42,7 +42,7 @@ namespace kr::game {
 
         // Squared distance from `tile` to the target of `distance`, or -1 when its house is gone.
         std::int64_t distance2(const sim::World& world, const ScenarioIds& ids,
-                               const data::ScenarioDistance& distance, sim::TilePos tile) {
+                               const ScenarioDistance& distance, sim::TilePos tile) {
             if (distance.house.empty()) {
                 const std::int64_t dx = tile.x - distance.tile.x;
                 const std::int64_t dy = tile.y - distance.tile.y;
@@ -60,9 +60,9 @@ namespace kr::game {
         }
 
         // Updates the memory of one entry whose subject is a group; called at every observation.
-        void trackGroup(const sim::World& world, const ScenarioIds& ids, const data::ScenarioExpect& entry,
+        void trackGroup(const sim::World& world, const ScenarioIds& ids, const ScenarioExpect& entry,
                         ScenarioTrack& track) {
-            if (entry.subject != data::ScenarioSubjectKind::Group ||
+            if (entry.subject != ScenarioSubjectKind::Group ||
                 (!entry.group.movedSince && !entry.group.projectilesMin)) {
                 return;
             }
@@ -94,7 +94,7 @@ namespace kr::game {
 
         // The failures of a group's conditions, empty when they hold.
         std::string checkGroup(const sim::World& world, const ScenarioIds& ids, const std::string& name,
-                               sim::EntityId<sim::Group> id, const data::ScenarioGroupExpect& want,
+                               sim::EntityId<sim::Group> id, const ScenarioGroupExpect& want,
                                const ScenarioTrack& track) {
             std::string out;
             const std::string subject = "group " + name + " ";
@@ -153,7 +153,7 @@ namespace kr::game {
                 }
             }
             if (want.distance) {
-                const data::ScenarioDistance& d = *want.distance;
+                const ScenarioDistance& d = *want.distance;
                 for (const auto& [slot, unit] : living) {
                     const std::int64_t d2 = distance2(world, ids, d, unit->tile);
                     if (d2 < 0) {
@@ -220,14 +220,13 @@ namespace kr::game {
             return out;
         }
 
-        // The names of data::ScenarioThought, which lists sim::UnitThought in the same order.
-        static_assert(static_cast<int>(sim::UnitThought::Death) ==
-                      static_cast<int>(data::ScenarioThought::Death));
+        // The names of ScenarioThought, which lists sim::UnitThought in the same order.
+        static_assert(static_cast<int>(sim::UnitThought::Death) == static_cast<int>(ScenarioThought::Death));
         constexpr std::array<const char*, 8> kThoughtNames{"none",  "quest", "home", "build",
                                                            "stone", "wood",  "eat",  "death"};
 
         std::string checkUnit(const sim::World& world, const ScenarioIds& ids, const std::string& name,
-                              sim::EntityId<sim::Unit> id, const data::ScenarioUnitExpect& want) {
+                              sim::EntityId<sim::Unit> id, const ScenarioUnitExpect& want) {
             std::string out;
             const std::string subject = "unit " + name + " ";
             const sim::Unit* unit = livingUnit(world, id);
@@ -281,7 +280,7 @@ namespace kr::game {
                                                    text(want.conditionMax, "any")));
             }
             if (want.thought) {
-                const auto shown = static_cast<data::ScenarioThought>(
+                const auto shown = static_cast<ScenarioThought>(
                     sim::shownThought(*unit, world.unitDefinitions().types.rules));
                 if (shown != *want.thought) {
                     add(out, subject + "thought = " + kThoughtNames[static_cast<std::size_t>(shown)] +
@@ -347,8 +346,8 @@ namespace kr::game {
         // `key` is the condition's name; `atLeast` says Min (count >= n) against Max (count <= n).
         void checkWares(std::string& out, const std::string& subject, const sim::World& world,
                         const sim::House* house, std::string_view key,
-                        const std::vector<data::ScenarioWareCount>& wants, bool output, bool atLeast) {
-            for (const data::ScenarioWareCount& want : wants) {
+                        const std::vector<ScenarioWareCount>& wants, bool output, bool atLeast) {
+            for (const ScenarioWareCount& want : wants) {
                 const std::string what = subject + std::string(key) + " " + want.ware;
                 if (house == nullptr) {
                     add(out, what + ": the house is destroyed, wares unknown");
@@ -366,25 +365,25 @@ namespace kr::game {
 
         // The data enum lists the sim one's values in the same order, so a cast maps them.
         static_assert(static_cast<int>(sim::HouseExhaustion::CannotCatch) ==
-                      static_cast<int>(data::ScenarioExhaustion::CannotCatch));
+                      static_cast<int>(ScenarioExhaustion::CannotCatch));
         constexpr std::array<const char*, 8> kExhaustionNames{"none", "noTrees", "stone",      "coal",
                                                               "iron", "gold",    "fishTooFar", "cannotCatch"};
         static_assert(static_cast<int>(sim::DeliveryMode::Closed) ==
-                          static_cast<int>(data::ScenarioDeliveryMode::Closed) &&
+                          static_cast<int>(ScenarioDeliveryMode::Closed) &&
                       static_cast<int>(sim::DeliveryMode::TakeOut) ==
-                          static_cast<int>(data::ScenarioDeliveryMode::TakeOut));
+                          static_cast<int>(ScenarioDeliveryMode::TakeOut));
         constexpr std::array<const char*, 3> kDeliveryModeNames{"delivery", "closed", "takeOut"};
         static_assert(static_cast<int>(sim::WoodcutterMode::FellOnly) ==
-                          static_cast<int>(data::ScenarioWoodcutterMode::FellOnly) &&
+                          static_cast<int>(ScenarioWoodcutterMode::FellOnly) &&
                       static_cast<int>(sim::WoodcutterMode::PlantOnly) ==
-                          static_cast<int>(data::ScenarioWoodcutterMode::PlantOnly));
+                          static_cast<int>(ScenarioWoodcutterMode::PlantOnly));
         constexpr std::array<const char*, 3> kWoodcutterModeNames{"plantAndFell", "fellOnly", "plantOnly"};
         static_assert(static_cast<int>(sim::HouseWorkState::Work) ==
-                      static_cast<int>(data::ScenarioWorkState::Work));
+                      static_cast<int>(ScenarioWorkState::Work));
         constexpr std::array<const char*, 3> kWorkStateNames{"empty", "idle", "work"};
 
         std::string checkHouse(const sim::World& world, const std::string& name, sim::EntityId<sim::House> id,
-                               const data::ScenarioHouseExpect& want) {
+                               const ScenarioHouseExpect& want) {
             std::string out;
             const std::string subject = "house " + name + " ";
             const sim::House* house = world.houses().get(id);
@@ -467,7 +466,7 @@ namespace kr::game {
             // A market's In is its stock, its Out a list of its own; the load checked the type.
             for (const bool marketOut : {false, true}) {
                 const std::string key = marketOut ? "marketOut" : "marketIn";
-                for (const data::ScenarioWareCount& ware : marketOut ? want.marketOut : want.marketIn) {
+                for (const ScenarioWareCount& ware : marketOut ? want.marketOut : want.marketIn) {
                     if (house == nullptr) {
                         add(out, subject + key + " " + ware.ware + ": the house is destroyed, wares unknown");
                         continue;
@@ -506,7 +505,7 @@ namespace kr::game {
                 }
             }
             if (want.beastAges) {
-                const auto text = [](const data::ScenarioBeastAges& ages) {
+                const auto text = [](const ScenarioBeastAges& ages) {
                     std::string list;
                     for (const std::uint8_t age : ages) {
                         list += (list.empty() ? "[" : ", ") + std::to_string(age);
@@ -586,7 +585,7 @@ namespace kr::game {
             return out;
         }
 
-        std::string checkArea(const sim::World& world, const data::ScenarioAreaExpect& want) {
+        std::string checkArea(const sim::World& world, const ScenarioAreaExpect& want) {
             std::string out;
             const std::string subject = "area " + rectText(want.rect) + " ";
             const auto width = static_cast<std::uint32_t>(world.terrain().width());
@@ -621,9 +620,9 @@ namespace kr::game {
         }
 
         // Units or groups of one type (see ScenarioCountExpect for what a group's type and place are).
-        std::string checkCount(const sim::World& world, const data::ScenarioExpect& entry) {
-            const data::ScenarioCountExpect& want = entry.count;
-            const bool groups = entry.subject == data::ScenarioSubjectKind::Groups;
+        std::string checkCount(const sim::World& world, const ScenarioExpect& entry) {
+            const ScenarioCountExpect& want = entry.count;
+            const bool groups = entry.subject == ScenarioSubjectKind::Groups;
             const auto type = static_cast<sim::UnitType>(want.typeId);
             const data::UnitRules& rules = world.unitDefinitions().types.rules;
             const auto matches = [&](const sim::Unit& unit) {
@@ -663,7 +662,7 @@ namespace kr::game {
         }
 
         // The hand's statistics counters (economy-g5-market-panel.md ST1-ST3), exact values.
-        std::string checkHand(const sim::World& world, const data::ScenarioHandExpect& want) {
+        std::string checkHand(const sim::World& world, const ScenarioHandExpect& want) {
             const std::string subject = "hand " + std::to_string(want.hand) + " ";
             if (want.hand >= sim::kMaxPlayers) {
                 return subject + "is not a player slot";
@@ -677,14 +676,14 @@ namespace kr::game {
                                  std::to_string(*expected));
                 }
             };
-            for (const data::ScenarioStatCount& stat : want.houses) {
+            for (const ScenarioStatCount& stat : want.houses) {
                 const sim::HouseStats& held = stats.houses[stat.typeId];
                 const std::string what = "house " + stat.type + " ";
                 counter(what + "quantity", held.quantity, stat.quantity);
                 counter(what + "wip", held.wip, stat.wip);
                 counter(what + "open", held.open, stat.open);
             }
-            for (const data::ScenarioStatCount& stat : want.units) {
+            for (const ScenarioStatCount& stat : want.units) {
                 const sim::UnitStats& held = stats.units[stat.typeId];
                 const std::string what = "unit " + stat.type + " ";
                 counter(what + "quantity", held.quantity, stat.quantity);
@@ -695,15 +694,13 @@ namespace kr::game {
 
         // The data enums list the same values in the same order as the sim ones, so a cast maps them.
         static_assert(static_cast<int>(sim::TileOverlay::WineSoil) ==
-                      static_cast<int>(data::ScenarioOverlay::WineSoil));
+                      static_cast<int>(ScenarioOverlay::WineSoil));
         static_assert(static_cast<int>(sim::TileLock::FieldWork) ==
-                      static_cast<int>(data::ScenarioLock::FieldWork));
-        static_assert(static_cast<int>(sim::FieldKind::Wine) + 1 ==
-                      static_cast<int>(data::ScenarioField::Wine));
+                      static_cast<int>(ScenarioLock::FieldWork));
+        static_assert(static_cast<int>(sim::FieldKind::Wine) + 1 == static_cast<int>(ScenarioField::Wine));
         static_assert(static_cast<int>(sim::BuildState::Done) + 1 ==
-                      static_cast<int>(data::ScenarioHouseState::Done));
-        static_assert(static_cast<int>(sim::PlanKind::Wine) + 1 ==
-                      static_cast<int>(data::ScenarioPlan::Wine));
+                      static_cast<int>(ScenarioHouseState::Done));
+        static_assert(static_cast<int>(sim::PlanKind::Wine) + 1 == static_cast<int>(ScenarioPlan::Wine));
 
         constexpr std::array<const char*, 7> kOverlayNames{"none", "dig1", "dig2",    "dig3",
                                                            "dig4", "road", "wineSoil"};
@@ -714,7 +711,7 @@ namespace kr::game {
         constexpr std::array<const char*, 5> kHouseStateNames{"none", "fenced", "wood", "stone", "done"};
         constexpr std::array<const char*, 5> kPlanNames{"none", "house", "road", "corn", "wine"};
 
-        std::string checkTile(const sim::World& world, const data::ScenarioTileExpect& want) {
+        std::string checkTile(const sim::World& world, const ScenarioTileExpect& want) {
             std::string out;
             const sim::TilePos tile{want.tile.x, want.tile.y};
             const std::string subject = "tile " + tileText(tile) + " ";
@@ -846,19 +843,18 @@ namespace kr::game {
         }
 
         // The failures of one entry at the world's current tick, empty when it holds.
-        std::string check(const sim::World& world, const ScenarioIds& ids, const data::ScenarioExpect& entry,
+        std::string check(const sim::World& world, const ScenarioIds& ids, const ScenarioExpect& entry,
                           const ScenarioTrack& track) {
-            if (entry.subject == data::ScenarioSubjectKind::Area) {
+            if (entry.subject == ScenarioSubjectKind::Area) {
                 return checkArea(world, entry.area); // named by its rectangle, not an id
             }
-            if (entry.subject == data::ScenarioSubjectKind::Tile) {
+            if (entry.subject == ScenarioSubjectKind::Tile) {
                 return checkTile(world, entry.tile); // named by its position, not an id
             }
-            if (entry.subject == data::ScenarioSubjectKind::Hand) {
+            if (entry.subject == ScenarioSubjectKind::Hand) {
                 return checkHand(world, entry.hand); // named by its number, not an id
             }
-            if (entry.subject == data::ScenarioSubjectKind::Units ||
-                entry.subject == data::ScenarioSubjectKind::Groups) {
+            if (entry.subject == ScenarioSubjectKind::Units || entry.subject == ScenarioSubjectKind::Groups) {
                 return checkCount(world, entry); // named by the unit type, not an id
             }
             const auto found = ids.find(entry.id);
@@ -866,38 +862,38 @@ namespace kr::game {
                 return "no scenario id '" + entry.id + "'";
             }
             switch (entry.subject) {
-            case data::ScenarioSubjectKind::Group:
+            case ScenarioSubjectKind::Group:
                 if (const auto* id = std::get_if<sim::EntityId<sim::Group>>(&found->second)) {
                     return checkGroup(world, ids, entry.id, *id, entry.group, track);
                 }
                 break;
-            case data::ScenarioSubjectKind::Unit:
+            case ScenarioSubjectKind::Unit:
                 if (const auto* id = std::get_if<sim::EntityId<sim::Unit>>(&found->second)) {
                     return checkUnit(world, ids, entry.id, *id, entry.unit);
                 }
                 break;
-            case data::ScenarioSubjectKind::House:
+            case ScenarioSubjectKind::House:
                 if (const auto* id = std::get_if<sim::EntityId<sim::House>>(&found->second)) {
                     return checkHouse(world, entry.id, *id, entry.house);
                 }
                 break;
-            case data::ScenarioSubjectKind::Area:
-            case data::ScenarioSubjectKind::Tile:
-            case data::ScenarioSubjectKind::Units:
-            case data::ScenarioSubjectKind::Groups:
-            case data::ScenarioSubjectKind::Hand:
+            case ScenarioSubjectKind::Area:
+            case ScenarioSubjectKind::Tile:
+            case ScenarioSubjectKind::Units:
+            case ScenarioSubjectKind::Groups:
+            case ScenarioSubjectKind::Hand:
                 break; // handled above
             }
             return "scenario id '" + entry.id + "' is not of the kind the entry names";
         }
 
-        std::string timeText(const data::ScenarioExpect& entry) {
+        std::string timeText(const ScenarioExpect& entry) {
             switch (entry.time) {
-            case data::ScenarioTimeKind::By:
+            case ScenarioTimeKind::By:
                 return " (by " + std::to_string(entry.tick) + ")";
-            case data::ScenarioTimeKind::During:
+            case ScenarioTimeKind::During:
                 return " (during " + std::to_string(entry.tick) + ".." + std::to_string(entry.lastTick) + ")";
-            case data::ScenarioTimeKind::At:
+            case ScenarioTimeKind::At:
                 break;
             }
             return {};
@@ -905,10 +901,10 @@ namespace kr::game {
 
     }
 
-    ScenarioEvaluator::ScenarioEvaluator(std::span<const data::ScenarioExpect> expect, const ScenarioIds& ids)
+    ScenarioEvaluator::ScenarioEvaluator(std::span<const ScenarioExpect> expect, const ScenarioIds& ids)
         : m_expect(expect), m_ids(ids), m_state(expect.size(), State::Pending), m_track(expect.size()),
           m_undecided(expect.size()) {
-        for (const data::ScenarioExpect& entry : expect) {
+        for (const ScenarioExpect& entry : expect) {
             m_lastTick = std::max(m_lastTick, entry.lastTick);
         }
     }
@@ -919,7 +915,7 @@ namespace kr::game {
             if (m_state[i] != State::Pending) {
                 continue;
             }
-            const data::ScenarioExpect& entry = m_expect[i];
+            const ScenarioExpect& entry = m_expect[i];
             const auto fail = [&](const std::string& text) {
                 m_state[i] = State::Failed;
                 --m_undecided;
@@ -934,7 +930,7 @@ namespace kr::game {
             };
             trackGroup(world, m_ids, entry, m_track[i]);
             // A deadline is watched from the start; the other kinds wait for their first tick.
-            if (now < entry.tick && entry.time != data::ScenarioTimeKind::By) {
+            if (now < entry.tick && entry.time != ScenarioTimeKind::By) {
                 continue;
             }
             if (now > entry.lastTick) {
@@ -943,21 +939,21 @@ namespace kr::game {
             }
             const std::string text = check(world, m_ids, entry, m_track[i]);
             switch (entry.time) {
-            case data::ScenarioTimeKind::At:
+            case ScenarioTimeKind::At:
                 if (text.empty()) {
                     pass();
                 } else {
                     fail(text);
                 }
                 break;
-            case data::ScenarioTimeKind::By:
+            case ScenarioTimeKind::By:
                 if (text.empty()) {
                     pass();
                 } else if (now == entry.tick) {
                     fail(text);
                 }
                 break;
-            case data::ScenarioTimeKind::During:
+            case ScenarioTimeKind::During:
                 if (!text.empty()) {
                     fail(text);
                 } else if (now == entry.lastTick) {

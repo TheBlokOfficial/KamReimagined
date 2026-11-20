@@ -1,7 +1,7 @@
 #include "scenario_checks.hpp"
 #include "scenario_support.hpp"
 
-#include <kr/game/scenario_expect.hpp>
+#include <kr/content/scenario_expect.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,16 +18,16 @@
 namespace {
 
     namespace fs = std::filesystem;
-    using kr::game::Scenario;
-    using kr::game::ScenarioEvaluator;
-    using kr::game::ScenarioRun;
-    using kr::game::testing::kHashEvery;
-    using kr::game::testing::loadFromMemory;
-    using kr::game::testing::loadScenarioFile;
-    using kr::game::testing::saveToMemory;
-    using kr::game::testing::scenarioData;
-    using kr::game::testing::stateHash;
-    using kr::game::testing::UnitWatch;
+    using kr::content::Scenario;
+    using kr::content::ScenarioEvaluator;
+    using kr::content::ScenarioRun;
+    using kr::content::testing::kHashEvery;
+    using kr::content::testing::loadFromMemory;
+    using kr::content::testing::loadScenarioFile;
+    using kr::content::testing::saveToMemory;
+    using kr::content::testing::scenarioData;
+    using kr::content::testing::stateHash;
+    using kr::content::testing::UnitWatch;
 
     std::vector<fs::path> scenarioFiles() {
         const fs::path dir = KR_TEST_SCENARIOS_DIR;
