@@ -59,7 +59,7 @@ równoległej sesji poprawek. Kolejność:
    brudnego prostokąta na końcu ticka.
 4. Cięcia, w kolejności z mapy ciepła: flaga logistyki ustawiana w jednym miejscu, `doorOf` i `isIdle`, z
    `world.cpp` najpierw zapis i sprawdzanie stanu, potem wspólne „wejdź do domu”, potem cykl życia domu, pola i
-   komendy z `world.cpp`; `application.cpp` może iść równolegle.
+   komendy z `world.cpp`. ✓ `application.cpp`: linia komend i zasoby startowe wydzielone (930 → 536 linii).
 5. Stan `World` w strukturach należących do systemów, `WorldBuilder` do budowy świata i wąski `WorldView` do odczytu.
 6. Cel dostawy jako typ zamiast drabin `isMarket`/`isBarracks`, stan ról domów poza `House` (ADR, zmiana formatu
    zapisu) razem z panelami domów i `game_input.cpp`, scenariusze jako osobna biblioteka ze słownikiem w tabeli
