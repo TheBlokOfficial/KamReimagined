@@ -211,6 +211,13 @@ namespace {
         return writer.takeBuffer();
     }
 
+    std::vector<std::byte> handStatsRecord(const kr::sim::HandStats& stats) {
+        kr::core::BinaryWriter writer;
+        kr::core::SaveArchive archive(writer);
+        kr::sim::HandStats::visit(archive, stats);
+        return writer.takeBuffer();
+    }
+
     std::vector<std::byte> housePlanRecord(const kr::sim::HousePlan& plan) {
         kr::core::BinaryWriter writer;
         kr::core::SaveArchive archive(writer);
@@ -699,6 +706,13 @@ TEST_CASE("A construction site is saved and hashed; load checks its footprint lo
         std::vector<std::byte> bytes = saved;
         replaceOnce(bytes, houseRecord(done), houseRecord(changed));
         replaceOnce(bytes, doneLocks, locks);
+        if (state != BuildState::Done) { // a site counts as work in progress, not as a house
+            const kr::sim::HandStats& stats = world.handStats(done.owner);
+            kr::sim::HandStats siteStats = stats;
+            kr::sim::HouseStats& counts = siteStats.houses[done.type];
+            counts = {.quantity = 0, .wip = 1, .open = 0};
+            replaceOnce(bytes, handStatsRecord(stats), handStatsRecord(siteStats));
+        }
         return bytes;
     };
     const auto all = [](TileLock lock) { return [lock](std::int32_t, std::int32_t) { return lock; }; };
@@ -729,14 +743,16 @@ TEST_CASE("A construction site is saved and hashed; load checks its footprint lo
               return x == 13 && y == 13 ? TileLock::Digged : TileLock::House;
           })) == ReadError::InvalidValue);
 
-    // A Fenced tile outside every plan; RoadWork and FieldWork need no house.
+    // A Fenced tile outside every plan; a RoadWork or FieldWork lock no builder's field work holds.
     Terrain stray(16, 16);
     stray.setTileLock(2, 2, TileLock::Fenced);
     CHECK(load(kr::sim::saveWorld(makeWorld(stray))) == ReadError::InvalidValue);
-    Terrain work(16, 16);
-    work.setTileLock(2, 2, TileLock::RoadWork);
-    work.setTileLock(3, 2, TileLock::FieldWork);
-    CHECK(load(kr::sim::saveWorld(makeWorld(work))) == ReadError::None);
+    Terrain road(16, 16);
+    road.setTileLock(2, 2, TileLock::RoadWork);
+    CHECK(load(kr::sim::saveWorld(makeWorld(road))) == ReadError::InvalidValue);
+    Terrain field(16, 16);
+    field.setTileLock(3, 2, TileLock::FieldWork);
+    CHECK(load(kr::sim::saveWorld(makeWorld(field))) == ReadError::InvalidValue);
 }
 
 TEST_CASE("Plans are saved, hashed and indexed again on load; a builder that is no unit is rejected "
@@ -1378,4 +1394,220 @@ TEST_CASE("A house type without maxHealth takes damage without limit and stands"
     world.damageHouse(house, 60'000, 1);
     CHECK(world.houses().isAlive(house));
     CHECK(world.houses().get(house)->damage == 120'000);
+}
+
+namespace {
+
+    // The bytes T::visit writes for `value`: its record inside a world save.
+    template <class T> std::vector<std::byte> recordOf(const T& value) {
+        kr::core::BinaryWriter writer;
+        kr::core::SaveArchive archive(writer);
+        T::visit(archive, value);
+        return writer.takeBuffer();
+    }
+
+    // A save with `from` replaced by `to` (same size), loaded into a fresh world.
+    ReadError loadPatched(const std::vector<std::byte>& saved, const std::vector<std::byte>& from,
+                          const std::vector<std::byte>& to, World target = makeWorld()) {
+        std::vector<std::byte> bytes = saved;
+        replaceOnce(bytes, from, to);
+        return kr::sim::loadWorld(bytes, target);
+    }
+
+}
+
+TEST_CASE("loadWorld rejects a tick in the future on a dying unit or a group (load validation 1)",
+          "[sim][save]") {
+    World world = makeWorld();
+    const EntityId<kr::sim::Unit> soldier =
+        world.insertUnit(kSoldier, 0, {8, 8}, Direction::S, kFedCondition);
+    const std::vector<World::MemberPlacement> members{{kSoldier, {3, 3}, 100}};
+    REQUIRE_FALSE(soldier.empty());
+    const EntityId<Group> group = world.insertGroup(0, Direction::N, 1, members);
+    REQUIRE_FALSE(group.empty());
+    for (int i = 0; i < 3; ++i) {
+        world.tick();
+    }
+    world.kill(soldier, kr::sim::kNoHand);
+    const std::vector<std::byte> saved = kr::sim::saveWorld(world);
+    REQUIRE(kr::sim::loadWorld(saved, world) == ReadError::None);
+
+    kr::sim::Unit dying = *world.units().get(soldier);
+    auto* die = std::get_if<kr::sim::DieTask>(&dying.task);
+    REQUIRE(die != nullptr);
+    CHECK(die->startTick <= world.tickCount());
+    const kr::sim::Unit original = dying;
+    die->startTick = world.tickCount() + 1;
+    CHECK(loadPatched(saved, recordOf(original), recordOf(dying)) == ReadError::InvalidValue);
+    die->startTick = world.tickCount(); // the same tick is not the future
+    CHECK(loadPatched(saved, recordOf(original), recordOf(dying)) == ReadError::None);
+
+    kr::sim::Group born = *world.groups().get(group);
+    const kr::sim::Group before = born;
+    born.bornTick = world.tickCount() + 1;
+    CHECK(loadPatched(saved, recordOf(before), recordOf(born)) == ReadError::InvalidValue);
+}
+
+TEST_CASE("loadWorld bounds a house or plan anchor and needs a footprint tile on the map (load validation 2)",
+          "[sim][save]") {
+    using kr::sim::House;
+    using kr::sim::TileLock;
+    World world = makeWorld();
+    const EntityId<House> id = world.insertBuiltHouse(0, 0, 14, 14); // plan tiles x 12..14, y 12..14
+    const EntityId<kr::sim::HousePlan> planId = world.placeHousePlan(0, 0, 6, 6);
+    REQUIRE_FALSE(id.empty());
+    REQUIRE_FALSE(planId.empty());
+    const std::vector<std::byte> saved = kr::sim::saveWorld(world);
+    const House house = *world.houses().get(id);
+    const kr::sim::HousePlan plan = *world.housePlans().get(planId);
+    std::vector<std::byte> houseLocks;
+    for (const std::uint8_t lock : world.terrain().locks()) {
+        houseLocks.push_back(std::byte{lock});
+    }
+    // The save with the house at anchor (x, y) and its House lock on the footprint tiles that are on the map.
+    const auto moved = [&](std::int32_t x, std::int32_t y) {
+        House at = house;
+        at.x = x;
+        at.y = y;
+        std::vector<std::byte> locks(houseLocks.size(), std::byte{0});
+        for (std::int32_t row = y - 2; row <= y; ++row) {
+            for (std::int32_t column = x - 2; column <= x; ++column) {
+                if (world.terrain().containsTile(column, row)) {
+                    locks[world.terrain().tileIndex(column, row)] =
+                        std::byte{static_cast<std::uint8_t>(TileLock::House)};
+                }
+            }
+        }
+        std::vector<std::byte> bytes = saved;
+        replaceOnce(bytes, recordOf(house), recordOf(at));
+        replaceOnce(bytes, houseLocks, locks);
+        World target = makeWorld();
+        return kr::sim::loadWorld(bytes, target);
+    };
+    // A house at the edge may stand partly off the map (a mission's SET_STOCK there).
+    CHECK(moved(1, 1) == ReadError::None);
+    CHECK(moved(16 + 4 + 1, 14) == ReadError::InvalidValue);
+    CHECK(moved(14, -4 - 1) == ReadError::InvalidValue);
+    CHECK(moved(-3, -3) == ReadError::InvalidValue); // inside the bound, but no tile on the map
+
+    kr::sim::HousePlan far = plan;
+    far.x = 16 + 4 + 1;
+    CHECK(loadPatched(saved, recordOf(plan), recordOf(far)) == ReadError::InvalidValue);
+    far.x = -4 - 1;
+    CHECK(loadPatched(saved, recordOf(plan), recordOf(far)) == ReadError::InvalidValue);
+}
+
+TEST_CASE("loadWorld lets a barracks hold and be delivered arms only (load validation 4)", "[sim][save]") {
+    using kr::sim::Delivery;
+    using kr::sim::House;
+    const auto barracksWorld = [] {
+        kr::data::HouseTypeTable types = houseTypes();
+        types.types[0].accepts = kr::data::HouseAccepts::Any;
+        types.types.push_back(types.types[0]);
+        types.types[1].id = 1;
+        types.types[1].key = "barracks";
+        types.types[1].accepts = kr::data::HouseAccepts::Arms;
+        kr::data::WareTable wares;
+        wares.types = {{.id = 0, .key = "timber"},
+                       {.id = 1, .key = "sword", .group = kr::data::WareGroup::Arms}};
+        return World(Terrain(16, 16), kSeed, std::move(types), unitDefinitions(), passabilityRules(),
+                     treeRules(), std::vector<kr::data::HouseEconomy>(2), {}, wares);
+    };
+    World world = barracksWorld();
+    const EntityId<House> store = world.insertBuiltHouse(0, 0, 14, 14);
+    const EntityId<House> barracks = world.insertBuiltHouse(1, 0, 6, 6);
+    REQUIRE_FALSE(store.empty());
+    REQUIRE_FALSE(barracks.empty());
+    REQUIRE(world.addStoreWares(store, 0, 1));
+    REQUIRE(world.addStoreWares(store, 1, 1));
+    const EntityId<Delivery> delivery = world.openDelivery(store, 1, barracks); // a sword for the barracks
+    REQUIRE_FALSE(delivery.empty());
+    const std::vector<std::byte> saved = kr::sim::saveWorld(world);
+    World loaded = barracksWorld();
+    REQUIRE(kr::sim::loadWorld(saved, loaded) == ReadError::None);
+
+    const auto patched = [&](const std::vector<std::byte>& from, const std::vector<std::byte>& to) {
+        return loadPatched(saved, from, to, barracksWorld());
+    };
+    // Timber in the barracks' stock, and reserved there.
+    const House held = *world.houses().get(barracks);
+    House stocked = held;
+    stocked.stock[0] = 1;
+    CHECK(patched(recordOf(held), recordOf(stocked)) == ReadError::InvalidValue);
+    House reserved = held;
+    reserved.reserved[0] = 1;
+    CHECK(patched(recordOf(held), recordOf(reserved)) == ReadError::InvalidValue);
+
+    // The delivery carries timber instead of the sword; the store's reservation follows, so only the target
+    // is wrong.
+    const House offered = *world.houses().get(store);
+    House swapped = offered;
+    std::swap(swapped.reserved[0], swapped.reserved[1]);
+    Delivery timber = *world.deliveries().get(delivery);
+    const Delivery sword = timber;
+    timber.ware = 0;
+    std::vector<std::byte> bytes = saved;
+    replaceOnce(bytes, recordOf(offered), recordOf(swapped));
+    replaceOnce(bytes, recordOf(sword), recordOf(timber));
+    World target = barracksWorld();
+    CHECK(kr::sim::loadWorld(bytes, target) == ReadError::InvalidValue);
+}
+
+TEST_CASE("loadWorld rejects saved hand statistics that disagree with the recount (load validation 5)",
+          "[sim][save]") {
+    World world = makeWorld();
+    REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
+    REQUIRE_FALSE(world.insertUnit(kSoldier, 0, {8, 8}, Direction::S, kFedCondition).empty());
+    const std::vector<std::byte> saved = kr::sim::saveWorld(world);
+    const kr::sim::HandStats stats = world.handStats(0);
+    REQUIRE(stats.houses[0].quantity == 1);
+    REQUIRE(stats.units[0].quantity == 1);
+    // Counters that are one too low would wrap at the next decrement; one too high never reach zero.
+    kr::sim::HandStats houses = stats;
+    houses.houses[0].quantity = 0;
+    CHECK(loadPatched(saved, handStatsRecord(stats), handStatsRecord(houses)) == ReadError::InvalidValue);
+    kr::sim::HandStats units = stats;
+    units.units[0].quantity = 2;
+    CHECK(loadPatched(saved, handStatsRecord(stats), handStatsRecord(units)) == ReadError::InvalidValue);
+    kr::sim::HandStats training = stats;
+    training.units[0].training = 1;
+    CHECK(loadPatched(saved, handStatsRecord(stats), handStatsRecord(training)) == ReadError::InvalidValue);
+}
+
+TEST_CASE(
+    "loadWorld rejects a steering action of a player's unit or one stuck past its limit (load validation 6)",
+    "[sim][save]") {
+    World world = makeWorld();
+    const EntityId<kr::sim::Unit> wolf =
+        world.insertUnit(kWolf, kr::sim::kNatureOwner, {8, 8}, Direction::S, 0);
+    REQUIRE_FALSE(wolf.empty());
+    for (int i = 0; i < 100 && !std::holds_alternative<kr::sim::SteerAction>(world.units().get(wolf)->action);
+         ++i) {
+        world.tick();
+    }
+    REQUIRE(std::holds_alternative<kr::sim::SteerAction>(world.units().get(wolf)->action));
+    const std::vector<std::byte> saved = kr::sim::saveWorld(world);
+    const kr::sim::Unit steering = *world.units().get(wolf);
+
+    kr::sim::Unit stuck = steering;
+    std::get<kr::sim::SteerAction>(stuck.action).stuckFor = unitDefinitions().animal.stuckTicks;
+    CHECK(loadPatched(saved, recordOf(steering), recordOf(stuck)) == ReadError::None); // the limit itself
+    std::get<kr::sim::SteerAction>(stuck.action).stuckFor = unitDefinitions().animal.stuckTicks + 1;
+    CHECK(loadPatched(saved, recordOf(steering), recordOf(stuck)) == ReadError::InvalidValue);
+
+    // The same wolf as player 0's unit: its hand's counters follow, so only the steering is wrong.
+    kr::sim::Unit owned = steering;
+    owned.owner = 0;
+    const kr::sim::HandStats none = world.handStats(0);
+    kr::sim::HandStats counted = none;
+    counted.units[static_cast<std::size_t>(kWolf)].quantity = 1;
+    std::vector<std::byte> bytes = saved;
+    replaceOnce(bytes, recordOf(steering), recordOf(owned));
+    // Hand 0 is the first of the identical empty records.
+    const std::vector<std::byte> noneBytes = handStatsRecord(none);
+    const auto first = std::ranges::search(bytes, noneBytes);
+    REQUIRE_FALSE(first.empty());
+    std::ranges::copy(handStatsRecord(counted), first.begin());
+    World target = makeWorld();
+    CHECK(kr::sim::loadWorld(bytes, target) == ReadError::InvalidValue);
 }

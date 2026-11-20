@@ -113,7 +113,12 @@ namespace kr::sim {
             bool valid = true;
             std::vector<std::uint8_t> planned(terrain.locks().size(), 0);
             houses.forEach([&](EntityId<House>, const House& house) {
-                if (house.type >= types.types.size() || house.owner >= kMaxPlayers) {
+                // A house may stand partly off the map (a mission's SET_STOCK at an edge), so only the anchor
+                // is bounded, by a plan's size; that also keeps the plan tile arithmetic from overflowing.
+                constexpr auto margin = static_cast<std::int32_t>(data::kHousePlanSize);
+                if (house.type >= types.types.size() || house.owner >= kMaxPlayers || house.x < -margin ||
+                    house.x > terrain.width() + margin || house.y < -margin ||
+                    house.y > terrain.height() + margin) {
                     valid = false;
                     return;
                 }
@@ -171,12 +176,15 @@ namespace kr::sim {
                     valid && ((row != nullptr && row->beasts) ||
                               std::ranges::all_of(house.beastAge, [](std::uint8_t age) { return age == 0; }));
                 const std::uint8_t allowed = footprintLocks(house.buildState);
+                bool onMap = false;
                 forEachPlanTile(terrain, types.types[house.type].plan, house.x, house.y,
                                 [&](std::int32_t x, std::int32_t y) {
                                     std::uint8_t& tile = planned[terrain.tileIndex(x, y)];
                                     tile = tile == 0 ? allowed : static_cast<std::uint8_t>(tile & allowed);
                                     valid = valid && tile != 0;
+                                    onMap = true;
                                 });
+                valid = valid && onMap;
             });
             // planned is 0 off every plan, else the locks allowed there; RoadWork and FieldWork are not
             // checked here.
@@ -454,6 +462,68 @@ namespace kr::sim {
         return valid;
     }
 
+    bool World::handStatsHold() const {
+        bool valid = true;
+        std::array<HandStats, kMaxPlayers> counted;
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            counted[hand].houses.resize(m_handStats[hand].houses.size());
+            counted[hand].units.resize(m_handStats[hand].units.size());
+        }
+        // Counts in uint16 like the counters; a world near 65535 of one kind is far beyond any map.
+        const auto bump = [](std::uint16_t& count) { count = static_cast<std::uint16_t>(count + 1); };
+        m_houses.forEachAlive([&](EntityId<House>, const House& house) {
+            if (house.owner >= kMaxPlayers || house.type >= counted[house.owner].houses.size()) {
+                valid = false;
+                return;
+            }
+            std::vector<UnitStats>& units = counted[house.owner].units;
+            for (const std::uint8_t trainee : house.schoolQueue) {
+                if (trainee == kNoTrainee) {
+                    continue;
+                }
+                if (trainee >= units.size()) {
+                    valid = false;
+                    return;
+                }
+                bump(units[trainee].training);
+            }
+            HouseStats& stats = counted[house.owner].houses[house.type];
+            if (house.buildState != BuildState::Done) {
+                bump(stats.wip);
+                return;
+            }
+            bump(stats.quantity);
+            if (!house.closedForWorker) {
+                bump(stats.open);
+            }
+        });
+        // Field plans count nowhere: only a house plan is work in progress.
+        m_housePlans.forEachAlive([&](EntityId<HousePlan>, const HousePlan& plan) {
+            if (plan.hand >= kMaxPlayers) {
+                valid = false;
+                return;
+            }
+            std::vector<HouseStats>& houses = counted[plan.hand].houses;
+            valid = valid && plan.type < houses.size();
+            if (valid) {
+                bump(houses[plan.type].wip);
+            }
+        });
+        // kill() counts a unit out at its death tick while the corpse stays in the pool.
+        m_units.forEachAlive([&](EntityId<Unit>, const Unit& unit) {
+            if (unit.owner >= kMaxPlayers || isDeadOrDying(unit)) {
+                return;
+            }
+            std::vector<UnitStats>& units = counted[unit.owner].units;
+            const auto type = static_cast<std::size_t>(unit.type);
+            valid = valid && type < units.size();
+            if (valid) {
+                bump(units[type].quantity);
+            }
+        });
+        return valid && counted == m_handStats;
+    }
+
     bool World::deliveriesMatchHouses() const {
         struct Reserved {
             std::array<std::uint32_t, data::kHouseWareSlots> out{};
@@ -515,6 +585,11 @@ namespace kr::sim {
                 valid = false;
             }
             if (target == nullptr) {
+                return;
+            }
+            // A barracks takes arms only (its stock is checked with the houses).
+            if (sim::isBarracks(m_houseTypes, *target) && !isArmsWare(m_wares, delivery.ware)) {
+                valid = false;
                 return;
             }
             const std::size_t in = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
@@ -2376,6 +2451,10 @@ namespace kr::sim {
             if (ar.ok()) {
                 ar.check(unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_houses,
                                           self.m_unitDefinitions));
+                // tick - bornTick, a group's age and flag frame, is never negative.
+                self.m_groups.forEach([&ar, &self](EntityId<Group>, const Group& group) {
+                    ar.check(group.bornTick <= self.m_tick);
+                });
                 // A walk to a house and a member's attack on one name one of the world's (ADR-0011 pkt
                 // 13); tick - lastShotTick and tick - houseAttackTick are never negative (ADR-0011 pkt 6).
                 self.m_units.forEach([&ar, &self](EntityId<Unit> id, const Unit& unit) {
@@ -2426,6 +2505,14 @@ namespace kr::sim {
                              self.m_houses.get(order->targetHouse) != nullptr);
                     ar.check(order == nullptr || order->houseAttackTick <= self.m_tick);
                     ar.check(unit.lastShotTick <= self.m_tick);
+                    // tick - startTick is never negative; a pending exchange's 0 included.
+                    const auto* die = std::get_if<DieTask>(&unit.task);
+                    ar.check(die == nullptr || die->startTick <= self.m_tick);
+                    // Only an animal steers, and its action ends once stuckFor passes stuckTicks.
+                    const auto* steer = std::get_if<SteerAction>(&unit.action);
+                    ar.check(steer == nullptr ||
+                             (unit.owner == kNatureOwner &&
+                              steer->stuckFor <= self.m_unitDefinitions.animal.stuckTicks));
                     ar.check(unit.conditionPhase <
                              std::max<std::uint32_t>(self.m_unitDefinitions.types.rules.decayPeriod, 1));
                 });
@@ -2440,6 +2527,13 @@ namespace kr::sim {
                     ar.check(self.recruitsHold(id, house));
                     // Every held inn slot is its eater's (I5).
                     ar.check(self.innSlotsHold(id, house));
+                    // A barracks stores and reserves arms only, as SetHouseAccept and delivery keep it.
+                    if (sim::isBarracks(self.m_houseTypes, house)) {
+                        for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                            ar.check(isArmsWare(self.m_wares, static_cast<std::uint8_t>(ware)) ||
+                                     (house.stock[ware] == 0 && house.reserved[ware] == 0));
+                        }
+                    }
                     if (house.worker.empty()) {
                         return;
                     }
@@ -2462,6 +2556,7 @@ namespace kr::sim {
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
                 ar.check(self.plansMatchWorld());
+                ar.check(self.handStatsHold());
             }
         }
         if (!ar.ok()) {

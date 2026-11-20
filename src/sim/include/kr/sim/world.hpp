@@ -601,8 +601,10 @@ namespace kr::sim {
         // nothing.
         [[nodiscard]] const TerrainDirty& lastTerrainDirty() const noexcept { return m_lastTerrainDirty; }
 
-        // Events of the last tick() in the order they happened (ADR-0011 pkt 15), for the presentation only;
-        // a reader takes them after every tick, catch-up ticks included. Not state: neither saved nor hashed.
+        // Events in the order they happened (ADR-0011 pkt 15): those of the last tick(), then those of the
+        // public calls made since (placeHousePlan, addFieldPlan, removeHousePlan, removeFieldPlan, kill, hit,
+        // damageHouse, destroyHouse). tick() clears them as it starts, so a reader takes them before every
+        // tick, catch-up ticks included. For the presentation only; not state: neither saved nor hashed.
         [[nodiscard]] std::span<const WorldEvent> lastEvents() const noexcept { return m_events; }
 
         // Archive description (core/archive.hpp), instantiated in world.cpp for SaveArchive, LoadArchive,
@@ -713,6 +715,9 @@ namespace kr::sim {
         void rebuildPlanIndex();
         // A loaded plan's own fields: hand, type, footprint or tile on the map; builderLinksHold.
         [[nodiscard]] bool plansMatchWorld() const;
+        // A loaded hand's counters equal a recount of its houses, plans, units and school queues, so no later
+        // decrement wraps.
+        [[nodiscard]] bool handStatsHold() const;
         // The group is alive, owned by `hand` and the gate takes the order from the hand's controller.
         [[nodiscard]] bool mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept;
 
