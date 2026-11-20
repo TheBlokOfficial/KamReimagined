@@ -24,18 +24,20 @@
 - Commands get the canonical order (hand, then issue order, `kNoHand` last), because enqueue order differs between
   lockstep peers. It is a behaviour change, so it is its own slice outside the byte-identical refactor.
 
-## Open for the owner
+## Owner decisions at the end
 
-1. Approve `game.md`; then add a one-line pointer to it in CLAUDE.md.
-2. Confirm the parallel fix session has merged, so `sim` cuts can start (no `src/` change since 170244f; the only
-   unmerged branches are three weeks old).
-3. Move the scenario library from step 6 to run in parallel with steps 4–5 (recommended: it does not touch the hash).
+- `game.md` accepted as the prototype gameplay description; pointer added to CLAUDE.md.
+- The parallel fix session is considered merged: `sim` cuts may start.
+- The scenario library runs in parallel with steps 4–5, after an ADR on its module boundary.
 
 ## Next
 
 1. Step 4 cuts in the heat-map order: `markLogisticsDirty()` in one place, then `doorOf`/`isIdle`, then `world.cpp` cut
    A (save visitor and invariant checks out), the shared enter-house sequence, `world.cpp` cut B. Each `sim` slice gets
    a mapping slice first; the first one also checks whether events emitted between ticks are dropped (open item in
-   sim.md).
-2. Three small code slices from the sim.md review: canonical command sort (behaviour change, scenario suite), the
+   sim.md). The `markLogisticsDirty()` cut was started and stopped at the owner's request: its unfinished, unbuilt
+   edits sit as a WIP commit on the local branch `refactor/sim-logistics-dirty` (not pushed); finish it there or
+   delete the branch and redo it.
+2. The scenario library: ADR on the module boundary, then the move, in parallel with step 4.
+3. Three small code slices from the sim.md review: canonical command sort (behaviour change, scenario suite), the
    empty-queue save precondition, and the end-of-tick assert that the dirty rect is empty.
