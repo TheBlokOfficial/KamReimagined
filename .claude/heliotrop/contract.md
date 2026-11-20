@@ -58,6 +58,11 @@ dumping content. Why: duplicate reads were 14.6% of session cost and mapped brie
 **Models.** Opus for `sim` implementers; sonnet for other implementers, `test-writer` and `researcher`; haiku for
 `doc-writer`. A slice kind goes back to opus when it starts producing more bugs.
 
+**Shared mechanisms.** An implementation brief requires the slice to justify any new field in `World`, `House` or
+`Unit`, any new per-kind predicate (`isMarket`, `isBarracks`...) and any copied sequence; by default it uses or adds a
+shared mechanism. Why: each house with its own mechanic edited ~8 shared places by hand (owner, session 116,
+[code-quality-recon](../../docs/design/code-quality-recon/)).
+
 **Returns.** Every brief asks for a short return: a slice that went to plan returns three lines (status, branch and
 commit, check result) plus one line of changed paths without descriptions, and only a departure from the brief, a blocker or an open decision adds an "Attention" part.
 Mapping slices keep their design-findings summary, with the excerpts in a file. Merges run with `--quiet`. Why: in

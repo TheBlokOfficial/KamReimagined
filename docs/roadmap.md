@@ -20,10 +20,11 @@ poprawek. Karczma zablokowana na TSK20 odblokuje się z drzewem odblokowań w fa
 
 ## Najbliższe sesje
 
-Sesja 112 (architektoniczna) ustaliła kierunek i nowy podział faz. Przed fazą 4 idą dwie lub trzy sesje
-porządkowe, w tej kolejności:
+Sesja 112 (architektoniczna) ustaliła kierunek i nowy podział faz. Audyt ryzyk jest zamknięty (niżej). Przed fazą 4
+idą sesje porządkowe, w tej kolejności:
 
-1. **Audyt ryzyk** zamiast pełnego przeglądu kodu (niżej): prawie skończony, została jedna krótka sesja.
+1. **Porządek w kodzie** (niżej): mapa ciepła, architektura całościowa, cięcia i refaktor `sim`. Zaczyna się od
+   następnej sesji.
 2. **Wojsko 1:1 z Remake'iem.** Właściciel chce na razie ruch i walkę wojska dokładnie jak w Remake'u r16397. Lista
    różnic B1–B17 do wyboru jest w [sim-differences.md](design/army-fidelity-recon/sim-differences.md). Do tego
    brakujące funkcje z [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka
@@ -33,6 +34,27 @@ porządkowe, w tej kolejności:
    (pasy, `shieldLeader`, `rowDepart`) usuwamy przy okazji. Kolejka: cofnięcia, skok kamery, komenda podziału,
    komenda łączenia, przycisk podziału, tryb łączenia.
 3. **Research fazy 4** (menu główne, cele misji z `.dat`, drzewo odblokowań budynków), potem notatka projektowa i ADR.
+
+## Porządek w kodzie
+
+Sesja 116 zbadała jakość i modułowość kodu ([notatki](design/code-quality-recon/)). Moduły zależą od siebie
+poprawnie, ale wewnątrz `sim` i `game` brakuje projektu całości: `World` jest jedną klasą, z której każdy system
+widzi i zmienia cały stan, a każdy dom z własną mechaniką edytował ręcznie około 8 wspólnych miejsc (pole w `House`,
+zapis, walidacja, komenda, scenariusz, panel). Właściciel przyjął program naprawy. To głównie cięcia i przeprowadzki
+kodu bez zmiany zachowania (zapis i hash bajt w bajt), nie przepisywanie; refaktor `sim` rusza po zmergowaniu
+równoległej sesji poprawek. Kolejność:
+
+1. Mapa ciepła całego kodu: `lizard` (narzędzie deweloperskie z pip, nie trafia do gry) na długość i złożoność
+   funkcji oraz duplikaty, plus własny skrypt na macierz „który plik czyta i zapisuje które pole `World`, `House`,
+   `Unit`” i na współzmiany w gicie. Raport wskazuje kolejność refaktoru.
+2. Architektura całościowa: `docs/architecture/sim.md` (kolejność ticka, właściciel każdego stanu, wzorzec systemu)
+   oraz mapa całej gry z miejscem na brakujące części (minimapa, mgła wojny, menu, AI, multiplayer, zdarzenia misji,
+   edytor map, dźwięk), z rozpoznania Remake'a.
+3. Cięcia: `application.cpp`, `world.cpp`, wspólne helpery (`doorOf`, wspólne „wejdź do domu”, flaga logistyki
+   ustawiana w jednym miejscu).
+4. Stan `World` w strukturach należących do systemów, `WorldBuilder` do budowy świata i wąski `WorldView` do odczytu.
+5. Cel dostawy jako typ zamiast drabin `isMarket`/`isBarracks`, stan ról domów poza `House` (ADR, zmiana formatu
+   zapisu), scenariusze jako osobna biblioteka ze słownikiem w tabeli.
 
 ## Audyt ryzyk
 
