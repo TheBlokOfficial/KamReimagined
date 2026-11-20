@@ -92,8 +92,7 @@ namespace kr::sim {
         }
         const TileRect changed{tile.x - 1, tile.y - 1, tile.x + 2, tile.y + 2};
         // S7: the road appears when the entrance tile's own dig ends, not with the site's first tile.
-        if (const data::FootprintTile entrance = data::entranceTile(type, site->x, site->y);
-            tile == TilePos{.x = entrance.x, .y = entrance.y}) {
+        if (tile == toTilePos(data::entranceTile(type, site->x, site->y))) {
             site->entranceHadRoad = m_terrain.overlayAt(tile.x, tile.y) == TileOverlay::Road;
             setTileOverlay(tile, TileOverlay::Road);
         }

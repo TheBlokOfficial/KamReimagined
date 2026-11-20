@@ -1,3 +1,4 @@
+#include "footprint_pos.hpp"
 #include "unit_idle.hpp"
 
 #include <kr/data/house_footprint.hpp>
@@ -76,9 +77,7 @@ namespace kr::sim {
         std::optional<TilePos> target;
         if (const HousePlan* plan =
                 m_housePlans.isAlive(task->housePlan) ? m_housePlans.get(task->housePlan) : nullptr) {
-            const data::FootprintTile entrance =
-                data::entranceTile(m_houseTypes.types[plan->type], plan->x, plan->y);
-            target = TilePos{.x = entrance.x, .y = entrance.y};
+            target = toTilePos(data::entranceTile(m_houseTypes.types[plan->type], plan->x, plan->y));
         } else if (const FieldPlan* field =
                        m_fieldPlans.isAlive(task->fieldPlan) ? m_fieldPlans.get(task->fieldPlan) : nullptr) {
             target = field->tile;

@@ -1,3 +1,5 @@
+#include "footprint_pos.hpp"
+
 #include <kr/data/house_footprint.hpp>
 #include <kr/sim/build_query.hpp>
 #include <kr/sim/world.hpp>
@@ -244,9 +246,9 @@ namespace kr::sim {
             if (holds) {
                 dropBuild(id); // no room in the house pool: the plan stays Open
             } else {
-                const data::FootprintTile entrance =
-                    data::entranceTile(m_houseTypes.types[plan.type], plan.x, plan.y);
-                static_cast<void>(removeHousePlan(plan.hand, TilePos{.x = entrance.x, .y = entrance.y}));
+                const TilePos entrance =
+                    toTilePos(data::entranceTile(m_houseTypes.types[plan.type], plan.x, plan.y));
+                static_cast<void>(removeHousePlan(plan.hand, entrance));
             }
             return;
         }

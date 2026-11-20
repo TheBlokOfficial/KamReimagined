@@ -165,9 +165,8 @@ namespace kr::sim {
             m_housePlans.forEachAlive([&](EntityId<HousePlan> id, const HousePlan& plan) {
                 if (plan.hand == hand && plan.builder.empty()) {
                     // A5: the entrance tile, as updateBuild walks to it.
-                    const data::FootprintTile entrance =
-                        data::entranceTile(m_houseTypes.types[plan.type], plan.x, plan.y);
-                    const TilePos tile{.x = entrance.x, .y = entrance.y};
+                    const TilePos tile =
+                        toTilePos(data::entranceTile(m_houseTypes.types[plan.type], plan.x, plan.y));
                     jobs.push_back({.housePlan = id, .fieldPlan = {}, .tile = tile, .area = walkArea(tile)});
                 }
             });

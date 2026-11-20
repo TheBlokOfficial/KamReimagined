@@ -1643,8 +1643,9 @@ namespace kr::sim {
         const TilePos entrance =
             toTilePos(data::entranceTile(m_houseTypes.types[house->type], house->x, house->y));
         // Q1 rows 1, 6, 7: a normal step N, holding the entrance; finishEntry takes the unit in.
-        if (unit->tile != TilePos{.x = entrance.x, .y = entrance.y + 1} || !m_occupancy.contains(entrance) ||
-            !m_occupancy.isFree(entrance)) {
+        if (unit->tile !=
+                toTilePos(data::tileBelowEntrance(m_houseTypes.types[house->type], house->x, house->y)) ||
+            !m_occupancy.contains(entrance) || !m_occupancy.isFree(entrance)) {
             return false;
         }
         unit->action = AbandonWalkAction{};
