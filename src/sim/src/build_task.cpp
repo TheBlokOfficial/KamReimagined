@@ -1,4 +1,4 @@
-#include "footprint_pos.hpp"
+#include "door_walk.hpp"
 #include "unit_idle.hpp"
 
 #include <kr/data/house_footprint.hpp>
@@ -86,8 +86,7 @@ namespace kr::sim {
             dropBuild(id);
             return;
         }
-        if (unit.insideHouse) {
-            static_cast<void>(leaveHouse(id));
+        if (leaveIfInside(*this, id, unit)) {
             return;
         }
         // Arrived: a house plan becomes its site (S4), a field plan's tile is worked (F1).
