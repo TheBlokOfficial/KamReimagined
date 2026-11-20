@@ -29,3 +29,5 @@ CMakeUserPresets.json
 
 # CLion build dirs
 /cmake-build-*/
+
+__pycache__/

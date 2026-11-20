@@ -6,6 +6,8 @@ Narzędzia pomocnicze projektu.
 
 `code_metrics.py` (`tools/agent_usage/`): mierzy modularność kodu i koszt kontekstu pracy w danym miejscu (rozmiary plików i funkcji, domknięcie includów każdego `.cpp`, fan-in/fan-out, dokumentacja interfejsów, historia gita); uruchomienie: `python tools/agent_usage/code_metrics.py --repo . --out <katalog>`, wynik to CSV-y i `summary.md`.
 
+`heat_map.py` (`tools/heat_map/`): mapa cieplna kodu `src/` do ustalania kolejności refaktoryzacji (długość i złożoność cyklomatyczna funkcji oraz duplikaty z `lizard`, macierz dostępu do stanu `World`/`House`/`Unit` per plik `.cpp`, churn, współzmiany i hotspoty z gita); narzędzie deweloperskie, poza budową gry; instalacja `lizard`: `python -m pip install -r tools/heat_map/requirements.txt`; uruchomienie: `python tools/heat_map/heat_map.py --repo . --out <katalog>`, wynik to CSV-y i `summary.md`.
+
 `analyze_transcripts.py` (`tools/agent_usage/`): liczy koszt tokenów z transkryptów sesji i agentów Claude Code (świeże wejście, zapis i odczyt cache, wyjście), przypisuje koszt kontekstu kategoriom treści i wykrywa powtórne odczyty plików; ceny w `pricing.json`; uruchomienie: `python tools/agent_usage/analyze_transcripts.py --projects <katalog sesji> --out <katalog>`, wynik to CSV-y, `summary.json` i `summary.md`.
 
 `market_ratios` (`tools/market_ratios/`): odtwarza offline wzór cen Remake w arytmetyce float32 i zapisuje tabelę przeliczników targu `assets_src/wares/market_ratios.json` wraz z raportem bliskich remisów; uruchomienie: `market_ratios <plik.json>` po zbudowaniu celu `market_ratios`.
