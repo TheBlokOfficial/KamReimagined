@@ -1,3 +1,6 @@
+#include "ware_slot.hpp"
+#include "world_internal.hpp"
+
 #include <kr/core/archive.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/sim/entity_id.hpp>
@@ -7,6 +10,7 @@
 #include <kr/sim/world.hpp>
 #include <kr/sim/world_save.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -65,6 +69,12 @@ namespace kr::sim {
             (visitAlternative<I>(archive, member), ...);
         }
 
+        // The bits of the house types a World::m_houseUnlocked row can hold.
+        std::uint32_t houseTypeBits(const data::HouseTypeTable& types) noexcept {
+            const std::size_t count = std::min(types.types.size(), kMaxLockableHouseTypes);
+            return count == kMaxLockableHouseTypes ? ~0U : (1U << count) - 1U;
+        }
+
     }
 
     std::uint64_t worldSchemaFingerprint(const World& world) {
@@ -86,6 +96,307 @@ namespace kr::sim {
         static_cast<void>(shots.create(Projectile{}));
         Pool<Projectile>::visit(archive, std::as_const(shots));
         return archive.fingerprint();
+    }
+
+    template <class Ar, class Self> void World::visitFields(Ar& ar, Self& self) {
+        ar.marker("world");
+        ar.value(self.m_tick);
+        ar.value(self.m_seed);
+        // L14: a load resumes the pass schedule of the uninterrupted run.
+        ar.value(self.m_logisticsDirty);
+        for (auto& controller : self.m_handControllers) {
+            ar.value(controller);
+            ar.check(controller <= HandController::Ai);
+        }
+        for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
+            auto& enemies = self.m_enemies[hand];
+            ar.value(enemies);
+            // A hand is never its own enemy, and there are no hands past kMaxPlayers.
+            ar.check((enemies & ~kAllHands) == 0 && ((enemies >> hand) & 1U) == 0);
+        }
+        const std::uint32_t houseTypeMask = houseTypeBits(self.m_houseTypes);
+        for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
+            auto& unlocked = self.m_houseUnlocked[hand];
+            ar.value(unlocked);
+            ar.check((unlocked & ~houseTypeMask) == 0);
+            for (auto& mode : self.m_houseLocks[hand]) {
+                ar.value(mode);
+                ar.check(mode <= HouseLock::Granted);
+            }
+        }
+        for (auto& choices : self.m_unitChoices) {
+            for (std::size_t chooser = 0; chooser < kUnitChooserCount; ++chooser) {
+                ar.value(choices[chooser]);
+                ar.check(self.isUnitChoice(static_cast<UnitChooser>(chooser), choices[chooser]));
+            }
+        }
+        // R1: all 16 values per hand, those past the table included (always 0).
+        for (auto& values : self.m_distribution) {
+            for (auto& row : values) {
+                for (auto& value : row) {
+                    ar.value(value);
+                    ar.check(value <= data::kMaxDistribution);
+                }
+            }
+        }
+        // Sized by the type tables; a save of other data does not load.
+        auto houseTypeCount = static_cast<std::uint32_t>(self.m_houseTypes.types.size());
+        auto unitTypeCount = static_cast<std::uint32_t>(self.m_unitDefinitions.types.types.size());
+        ar.count(houseTypeCount, houseTypeCount);
+        ar.count(unitTypeCount, unitTypeCount);
+        ar.check(houseTypeCount == self.m_houseTypes.types.size() &&
+                 unitTypeCount == self.m_unitDefinitions.types.types.size());
+        if (!ar.ok()) {
+            return;
+        }
+        for (auto& stats : self.m_handStats) {
+            HandStats::visit(ar, stats);
+        }
+        Terrain::visit(ar, self.m_terrain);
+        if (!ar.ok()) {
+            return;
+        }
+        JamMeter::visit(ar, self.m_jam);
+        ar.check(self.m_jam.size() == self.m_terrain.locks().size());
+        if (!ar.ok()) {
+            return;
+        }
+        ar.marker("trees");
+        const auto tiles = static_cast<std::uint32_t>(self.m_terrain.objects().size());
+        auto treeCount = static_cast<std::uint32_t>(self.m_trees.size());
+        ar.count(treeCount, tiles);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                self.m_trees.resize(treeCount);
+            }
+        }
+        for (std::size_t i = 0; i < self.m_trees.size() && ar.ok(); ++i) {
+            auto& tree = self.m_trees[i];
+            ar.value(tree.tile);
+            ar.value(tree.age);
+            // Strictly ascending tiles on the map: the growth wheel and the lookups rely on it.
+            ar.check(tree.tile < tiles && (i == 0 || self.m_trees[i - 1].tile < tree.tile));
+        }
+        auto fallingCount = static_cast<std::uint32_t>(self.m_fallingTrees.size());
+        ar.count(fallingCount, tiles);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                self.m_fallingTrees.resize(fallingCount);
+            }
+        }
+        for (auto& falling : self.m_fallingTrees) {
+            ar.value(falling.tile);
+            ar.value(falling.dueTick);
+            ar.value(falling.stump);
+            ar.check(falling.tile < tiles);
+        }
+        ar.marker("fields");
+        auto fieldCount = static_cast<std::uint32_t>(self.m_fields.size());
+        ar.count(fieldCount, tiles);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                self.m_fields.resize(fieldCount);
+            }
+        }
+        for (std::size_t i = 0; i < self.m_fields.size() && ar.ok(); ++i) {
+            auto& field = self.m_fields[i];
+            ar.value(field.tile);
+            ar.value(field.kind);
+            ar.value(field.age);
+            ar.value(field.stubble);
+            // The terrain (objects, locks) is loaded already.
+            ar.check(self.fieldAllowed(field) && (i == 0 || self.m_fields[i - 1].tile < field.tile));
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        Pool<House>::visit(ar, self.m_houses);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                ar.check(housesMatchTerrain(self.m_terrain, self.m_houses, self.m_houseTypes,
+                                            self.m_houseEconomy));
+            }
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        Pool<Unit>::visit(ar, self.m_units);
+        Pool<Group>::visit(ar, self.m_groups);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                ar.check(unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_houses,
+                                          self.m_unitDefinitions));
+                // tick - bornTick, a group's age and flag frame, is never negative.
+                self.m_groups.forEach([&ar, &self](EntityId<Group>, const Group& group) {
+                    ar.check(group.bornTick <= self.m_tick);
+                });
+                // A walk to a house and a member's attack on one name one of the world's (ADR-0011 pkt
+                // 13); tick - lastShotTick and tick - houseAttackTick are never negative (ADR-0011 pkt 6).
+                self.m_units.forEach([&ar, &self](EntityId<Unit> id, const Unit& unit) {
+                    // The worker link holds both ways (W6), or the unit is a barracks' recruit (B2), and an
+                    // inside unit stands.
+                    const House* home = self.m_houses.get(unit.home);
+                    ar.check(self.homeLinkHolds(id, unit));
+                    // destroyHouse puts its inside units out at once (P2) and drops it from those stepping
+                    // in, so insideOf names a house; outside it is set only during the entry step, which a
+                    // dying unit may not end (finishEntry). A worker inside is inside its home.
+                    ar.check(unit.insideOf.empty() || self.m_houses.get(unit.insideOf) != nullptr);
+                    ar.check(!unit.insideHouse || (!unit.isStepping() && !unit.insideOf.empty()));
+                    ar.check(unit.insideHouse || unit.insideOf.empty() || unit.isStepping() ||
+                             isDeadOrDying(unit));
+                    // An eater inside is in its inn (I5).
+                    const auto* eat = std::get_if<EatTask>(&unit.task);
+                    ar.check(!unit.insideHouse || unit.home.empty() || unit.insideOf == unit.home ||
+                             (eat != nullptr && unit.insideOf == eat->inn));
+                    ar.check(self.eatTaskHolds(id, unit));
+                    // The walk-out's stays are inside, its other phases outside or stepping in (I8).
+                    const auto* hungry = std::get_if<HungryWalkTask>(&unit.task);
+                    ar.check(hungry == nullptr || (hungry->phase == HungryPhase::Stay1 ||
+                                                   hungry->phase == HungryPhase::Stay2) == unit.insideHouse);
+                    // Entering and resting happen inside (W6, W7), after the step in (Q1 row 4).
+                    const auto* goHome = std::get_if<GoHomeTask>(&unit.task);
+                    ar.check(goHome == nullptr || goHome->phase < HomePhase::Enter || unit.insideHouse ||
+                             (goHome->phase == HomePhase::Enter && unit.isStepping()));
+                    // The cycle runs inside, on one of its house's steps (C2); field work also outside (C3).
+                    const auto* work = std::get_if<WorkTask>(&unit.task);
+                    ar.check(work == nullptr ||
+                             (home != nullptr && home->type < self.m_houseEconomy.size() &&
+                              (work->phase == WorkPhase::Field
+                                   ? unit.insideHouse == work->fieldInside() ||
+                                         (work->fieldStep() == FieldStep::Enter && unit.isStepping())
+                                   : unit.insideHouse &&
+                                         work->step <= self.m_houseEconomy[home->type].houseSteps.size())));
+                    // A plan names map tiles, and a planting one a sapling (T2-T5).
+                    ar.check(
+                        work == nullptr || work->field == FieldAction::None ||
+                        (self.m_terrain.containsTile(work->target.x, work->target.y) &&
+                         self.m_terrain.containsTile(work->stand.x, work->stand.y) &&
+                         (work->field != FieldAction::Plant || self.m_treeRules.isSapling(work->sapling))));
+                    const auto* walk = std::get_if<WalkAction>(&unit.action);
+                    ar.check(walk == nullptr || walk->house.empty() ||
+                             self.m_houses.get(walk->house) != nullptr);
+                    const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+                    ar.check(order == nullptr || order->targetHouse.empty() ||
+                             self.m_houses.get(order->targetHouse) != nullptr);
+                    ar.check(order == nullptr || order->houseAttackTick <= self.m_tick);
+                    ar.check(unit.lastShotTick <= self.m_tick);
+                    // tick - startTick is never negative; a pending exchange's 0 included.
+                    const auto* die = std::get_if<DieTask>(&unit.task);
+                    ar.check(die == nullptr || die->startTick <= self.m_tick);
+                    // Only an animal steers, and its action ends once stuckFor passes stuckTicks.
+                    const auto* steer = std::get_if<SteerAction>(&unit.action);
+                    ar.check(steer == nullptr ||
+                             (unit.owner == kNatureOwner &&
+                              steer->stuckFor <= self.m_unitDefinitions.animal.stuckTicks));
+                    ar.check(unit.conditionPhase <
+                             std::max<std::uint32_t>(self.m_unitDefinitions.types.rules.decayPeriod, 1));
+                });
+                // A house's worker is a living unit of its owner and of its type's worker type whose home
+                // it is (H3, W6);
+                // housesMatchTerrain already found the type to have one.
+                self.m_houses.forEach([&ar, &self](EntityId<House> id, const House& house) {
+                    // The work animation's step, tick - workAnimStart, is never negative.
+                    ar.check(house.workAnimStart <= self.m_tick);
+                    ar.check(self.schoolMatchesType(house) && house.trainingStart <= self.m_tick);
+                    // A barracks' recruits are its living residents inside, each once (B2).
+                    ar.check(self.recruitsHold(id, house));
+                    // Every held inn slot is its eater's (I5).
+                    ar.check(self.innSlotsHold(id, house));
+                    // A barracks stores and reserves arms only, as SetHouseAccept and delivery keep it.
+                    if (sim::isBarracks(self.m_houseTypes, house)) {
+                        for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                            ar.check(isArmsWare(self.m_wares, static_cast<std::uint8_t>(ware)) ||
+                                     (house.stock[ware] == 0 && house.reserved[ware] == 0));
+                        }
+                    }
+                    if (house.worker.empty()) {
+                        return;
+                    }
+                    const Unit* worker = self.m_units.get(house.worker);
+                    ar.check(self.m_units.isAlive(house.worker) && worker->owner == house.owner &&
+                             static_cast<std::size_t>(worker->type) ==
+                                 *self.m_houseEconomy[house.type].worker &&
+                             worker->home == id);
+                });
+            }
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        // After the units, so plansMatchWorld checks the builder links from both ends. The tile index is
+        // derived, rebuilt by visit().
+        ar.marker("plans");
+        Pool<HousePlan>::visit(ar, self.m_housePlans);
+        Pool<FieldPlan>::visit(ar, self.m_fieldPlans);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                ar.check(self.plansMatchWorld());
+                ar.check(self.handStatsHold());
+            }
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        // Before the records, so deliveriesMatchHouses checks each requesting warrior is listed or booked.
+        visitIds(ar, self.m_foodDemands, kMaxUnits);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                ar.check(self.foodDemandsHold());
+            }
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        Pool<Delivery>::visit(ar, self.m_deliveries);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                // L21: the houses' reservation counters are exactly what the records hold.
+                ar.check(self.deliveriesMatchHouses());
+            }
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        Pool<Projectile>::visit(ar, self.m_projectiles);
+        if constexpr (Ar::kLoading) {
+            // elapsed = tick - fireTick is never negative.
+            self.m_projectiles.forEach([&ar, &self](EntityId<Projectile>, const Projectile& projectile) {
+                ar.check(projectile.fireTick <= self.m_tick);
+            });
+        }
+    }
+
+    template <class Ar, class Self> void World::visit(Ar& ar, Self& self) {
+        if constexpr (Ar::kLoading) {
+            // The seed and the movement mode are read with the rest of the state.
+            World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
+                         self.m_passabilityRules, self.m_treeRules, self.m_houseEconomy, self.m_fieldStages,
+                         self.m_wares, self.m_marketRatios, self.m_wareDistribution);
+            visitFields(ar, loaded);
+            if (ar.ok()) {
+                loaded.rebuildCaches();
+                loaded.rebuildPlanIndex();
+                // Every vertex may differ from what consumers built before the load.
+                const Terrain& terrain = loaded.m_terrain;
+                loaded.m_lastTerrainDirty = TerrainDirty{
+                    .rect = {0, 0, terrain.vertexWidth(), terrain.vertexHeight()},
+                    .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind | TerrainDirtyMask::Overlay};
+                loaded.m_logisticsEveryTick = self.m_logisticsEveryTick;
+                self = std::move(loaded);
+            }
+        } else {
+            visitFields(ar, self);
+        }
+    }
+
+    template void World::visit<core::SaveArchive, const World>(core::SaveArchive&, const World&);
+    template void World::visit<core::LoadArchive, World>(core::LoadArchive&, World&);
+    template void World::visit<core::HashArchive, const World>(core::HashArchive&, const World&);
+    template void World::visit<core::SchemaArchive, const World>(core::SchemaArchive&, const World&);
+
+    void World::hashState(core::StateHasher& hasher) const noexcept {
+        core::HashArchive archive(hasher);
+        visit(archive, *this);
     }
 
 }
