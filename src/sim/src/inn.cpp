@@ -1,4 +1,4 @@
-#include "footprint_pos.hpp"
+#include "door_walk.hpp"
 #include "unit_idle.hpp"
 #include "ware_slot.hpp"
 
@@ -59,22 +59,17 @@ namespace kr::sim {
         switch (task->phase) {
         case EatPhase::Walk: {
             // A citizen setting out from its home steps out first, again while its door is blocked.
-            if (unit.insideHouse) {
-                static_cast<void>(leaveHouse(id));
+            if (leaveIfInside(*this, id, unit)) {
                 return;
             }
             if (!isIdle(unit)) {
                 return;
             }
-            const TilePos door = toTilePos(data::tileBelowEntrance(type, inn.x, inn.y));
-            if (unit.tile == door) {
-                if (enterHouse(id, task->inn)) {
-                    task->phase = EatPhase::Enter;
-                }
-                return;
-            }
             // Logistics R1, R3, R4, as the walk home. The route was there at the decision (I4).
-            if (!walkUnitTo(id, RouteGoal{.target = door}, RouteMode::RoadLeadIn)) {
+            const DoorStep step = stepToDoor(*this, id, task->inn, RouteMode::RoadLeadIn);
+            if (step == DoorStep::Entering) {
+                task->phase = EatPhase::Enter;
+            } else if (step == DoorStep::NoRoute) {
                 unit.task = NoTask{};
             }
             return;
@@ -162,8 +157,7 @@ namespace kr::sim {
         // I2: from its home, the search starts on the tile below the door.
         TilePos from = unit.tile;
         if (unit.insideHouse) {
-            const House& home = *m_houses.get(unit.insideOf);
-            from = toTilePos(data::tileBelowEntrance(m_houseTypes.types[home.type], home.x, home.y));
+            from = doorOf(*this, *m_houses.get(unit.insideOf));
         }
         const Passability passability = passabilityOf(unit.type);
         const AreaId area = m_terrain.containsTile(from.x, from.y)
@@ -176,11 +170,10 @@ namespace kr::sim {
             if (house.owner != unit.owner || !innSeats(house)) {
                 return;
             }
-            const data::HouseTypeDefinition& type = m_houseTypes.types[house.type];
             const std::int64_t dx = house.x - from.x;
             const std::int64_t dy = house.y - from.y;
             const std::int64_t distance = dx * dx + dy * dy;
-            const TilePos door = toTilePos(data::tileBelowEntrance(type, house.x, house.y));
+            const TilePos door = doorOf(*this, house);
             const bool reachable =
                 door == from || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
                                  m_passability.walkConnectAt(door.x, door.y, passability) == area);
@@ -237,7 +230,6 @@ namespace kr::sim {
         if (task->ticksLeft > 0 && --task->ticksLeft > 0) {
             return;
         }
-        const House& home = *m_houses.get(unit.home);
         switch (task->phase) {
         case HungryPhase::Stay1:
             if (leaveHouse(id)) {
@@ -272,11 +264,7 @@ namespace kr::sim {
                 return;
             }
             // A side step out (Q1 row 8) leaves the unit beside the door, so it walks back below it.
-            const TilePos door =
-                toTilePos(data::tileBelowEntrance(m_houseTypes.types[home.type], home.x, home.y));
-            if (unit.tile == door) {
-                static_cast<void>(enterHouse(id, unit.home));
-            } else if (!walkUnitTo(id, RouteGoal{.target = door}, RouteMode::RoadLeadIn)) {
+            if (stepToDoor(*this, id, unit.home, RouteMode::RoadLeadIn) == DoorStep::NoRoute) {
                 unit.task = NoTask{}; // updateGoHome takes over
             }
             return;

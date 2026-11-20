@@ -1,4 +1,4 @@
-#include "footprint_pos.hpp"
+#include "door_walk.hpp"
 #include "unit_idle.hpp"
 #include "ware_slot.hpp"
 
@@ -48,8 +48,7 @@ namespace kr::sim {
             }
             // L23: a free serf left inside by its hand-over steps out, then stays 60 ticks at a time, free
             // throughout (L16), each stay with an even chance of `?` (KaM Remake drops an old `?` first).
-            if (unit.insideHouse) {
-                static_cast<void>(leaveHouse(id));
+            if (leaveIfInside(*this, id, unit)) {
                 return;
             }
             // A locked stay never ends, so it never starts the next one (KaM Remake: only an action's end
@@ -161,8 +160,7 @@ namespace kr::sim {
                 if (!isIdle(unit)) {
                     return;
                 }
-                if (unit.insideHouse) {
-                    static_cast<void>(leaveHouse(id));
+                if (leaveIfInside(*this, id, unit)) {
                     return;
                 }
                 // ADR-0020 F4, F6, tick T: food goes over the tick the walk ends within 1.5 of the warrior,
@@ -237,16 +235,14 @@ namespace kr::sim {
                 return;
             }
             // Inside another house (the last hand-over's): out first, retried while the way out is held.
-            if (unit.insideHouse) {
-                static_cast<void>(leaveHouse(id));
+            if (leaveIfInside(*this, id, unit)) {
                 return;
             }
             if (found == nullptr) {
                 abandon();
                 return;
             }
-            const TilePos door =
-                toTilePos(data::tileBelowEntrance(m_houseTypes.types[found->type], found->x, found->y));
+            const TilePos door = doorOf(*this, *found);
             // D6: a redirect of the piece; at the door the serf delivers. D8: past a town hall's max, at the
             // door too.
             if ((closed && unit.tile != door) || overMax || withdrawn) {

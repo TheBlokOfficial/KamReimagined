@@ -1,4 +1,4 @@
-#include "footprint_pos.hpp"
+#include "door_walk.hpp"
 #include "unit_idle.hpp"
 
 #include <kr/sim/world.hpp>
@@ -179,8 +179,7 @@ namespace kr::sim {
             const std::int64_t dy = house.y - unit.tile.y;
             // B2: a free post wins over a barracks, whose distance counts a thousand times.
             const std::int64_t distance = (dx * dx + dy * dy) * (barracks ? kBarracksDistanceFactor : 1);
-            const TilePos door =
-                toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
+            const TilePos door = doorOf(*this, house);
             const bool reachable =
                 door == unit.tile || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
                                       m_passability.walkConnectAt(door.x, door.y, passability) == area);
@@ -204,9 +203,7 @@ namespace kr::sim {
     }
 
     void World::walkHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task) {
-        const House& house = *m_houses.get(unit.home);
-        const TilePos door =
-            toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
+        const TilePos door = doorOf(*this, *m_houses.get(unit.home));
         // W6: the entry is a straight step, retried each tick while the entrance tile is held.
         if (unit.tile == door) {
             if (enterHouse(id, unit.home)) {
