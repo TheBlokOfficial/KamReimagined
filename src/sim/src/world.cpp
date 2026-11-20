@@ -517,6 +517,11 @@ namespace kr::sim {
             if (target == nullptr) {
                 return;
             }
+            // A barracks takes arms only (its stock is checked with the houses).
+            if (sim::isBarracks(m_houseTypes, *target) && !isArmsWare(m_wares, delivery.ware)) {
+                valid = false;
+                return;
+            }
             const std::size_t in = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
             if (isMarket(m_houseTypes, *target)) {
                 ++expected[delivery.target.slot].marketInFlight;
@@ -2376,6 +2381,10 @@ namespace kr::sim {
             if (ar.ok()) {
                 ar.check(unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_houses,
                                           self.m_unitDefinitions));
+                // tick - bornTick, a group's age and flag frame, is never negative.
+                self.m_groups.forEach([&ar, &self](EntityId<Group>, const Group& group) {
+                    ar.check(group.bornTick <= self.m_tick);
+                });
                 // A walk to a house and a member's attack on one name one of the world's (ADR-0011 pkt
                 // 13); tick - lastShotTick and tick - houseAttackTick are never negative (ADR-0011 pkt 6).
                 self.m_units.forEach([&ar, &self](EntityId<Unit> id, const Unit& unit) {
@@ -2426,6 +2435,14 @@ namespace kr::sim {
                              self.m_houses.get(order->targetHouse) != nullptr);
                     ar.check(order == nullptr || order->houseAttackTick <= self.m_tick);
                     ar.check(unit.lastShotTick <= self.m_tick);
+                    // tick - startTick is never negative; a pending exchange's 0 included.
+                    const auto* die = std::get_if<DieTask>(&unit.task);
+                    ar.check(die == nullptr || die->startTick <= self.m_tick);
+                    // Only an animal steers, and its action ends once stuckFor passes stuckTicks.
+                    const auto* steer = std::get_if<SteerAction>(&unit.action);
+                    ar.check(steer == nullptr ||
+                             (unit.owner == kNatureOwner &&
+                              steer->stuckFor <= self.m_unitDefinitions.animal.stuckTicks));
                     ar.check(unit.conditionPhase <
                              std::max<std::uint32_t>(self.m_unitDefinitions.types.rules.decayPeriod, 1));
                 });
@@ -2440,6 +2457,13 @@ namespace kr::sim {
                     ar.check(self.recruitsHold(id, house));
                     // Every held inn slot is its eater's (I5).
                     ar.check(self.innSlotsHold(id, house));
+                    // A barracks stores and reserves arms only, as SetHouseAccept and delivery keep it.
+                    if (sim::isBarracks(self.m_houseTypes, house)) {
+                        for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                            ar.check(isArmsWare(self.m_wares, static_cast<std::uint8_t>(ware)) ||
+                                     (house.stock[ware] == 0 && house.reserved[ware] == 0));
+                        }
+                    }
                     if (house.worker.empty()) {
                         return;
                     }
