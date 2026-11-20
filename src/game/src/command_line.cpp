@@ -1,0 +1,242 @@
+#include <kr/game/application.hpp>
+#include <kr/game/original_map.hpp>
+#include <kr/sim/terrain_generator.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace kr::game {
+
+    namespace {
+
+        static_assert(kMaxMapEdge <= sim::Terrain::kMaxEdge,
+                      "--map-size must stay inside the simulation's maps");
+
+        std::optional<std::int64_t> parsePositive(std::string_view text) noexcept {
+            std::int64_t value = 0;
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+            if (error != std::errc{} || end != text.data() + text.size() || value <= 0) {
+                return std::nullopt;
+            }
+            return value;
+        }
+
+        std::optional<std::uint64_t> parseUnsigned(std::string_view text) noexcept {
+            std::uint64_t value = 0;
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+            if (text.empty() || error != std::errc{} || end != text.data() + text.size()) {
+                return std::nullopt;
+            }
+            return value;
+        }
+
+        // "N" (square) or "WxH", each edge within kMinMapEdge..kMaxMapEdge; false on anything else.
+        bool parseMapSize(std::string_view text, std::int32_t& width, std::int32_t& height) noexcept {
+            const std::size_t cross = text.find('x');
+            const auto width64 = parsePositive(text.substr(0, cross));
+            const auto height64 =
+                cross == std::string_view::npos ? width64 : parsePositive(text.substr(cross + 1));
+            const auto inRange = [](const std::optional<std::int64_t>& edge) {
+                return edge && *edge >= kMinMapEdge && *edge <= kMaxMapEdge;
+            };
+            if (!inRange(width64) || !inRange(height64)) {
+                return false;
+            }
+            width = static_cast<std::int32_t>(*width64);
+            height = static_cast<std::int32_t>(*height64);
+            return true;
+        }
+
+        // The offending argument echoed back; empty when the option was the last argument and had no value.
+        std::string gotSuffix(bool hasValue, std::string_view given) {
+            return hasValue ? ", got '" + std::string(given) + "'" : std::string();
+        }
+
+        bool hasMapExtension(const std::filesystem::path& path) {
+            std::string extension = path.extension().string();
+            std::transform(extension.begin(), extension.end(), extension.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return extension == ".map";
+        }
+    }
+
+    MapPathResult resolveMapPath(const std::filesystem::path& path) {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        if (!fs::is_directory(path, ec)) {
+            return {path, {}};
+        }
+        // A trailing separator leaves the last path element empty, and "." or ".." have no usable name.
+        fs::path named = fs::absolute(path, ec).lexically_normal();
+        if (!named.has_filename()) {
+            named = named.parent_path();
+        }
+        // Built as a path, not through a narrow string: the directory name may not fit the active code page.
+        fs::path stem = named.filename();
+        stem += ".map";
+        const fs::path sameName = path / stem;
+        if (fs::is_regular_file(sameName, ec)) {
+            return {sameName, {}};
+        }
+        // Error text must never throw: path::string() can throw on a name outside the code page.
+        const auto text = [](const fs::path& p) {
+            try {
+                const std::u8string utf8 = p.u8string();
+                return std::string(utf8.begin(), utf8.end());
+            } catch (const std::exception&) {
+                return std::string("<unprintable path>");
+            }
+        };
+        std::vector<fs::path> maps;
+        for (fs::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code entryEc;
+            if (it->is_regular_file(entryEc) && !entryEc && hasMapExtension(it->path())) {
+                maps.push_back(it->path());
+            }
+        }
+        if (ec) {
+            return {{}, "cannot read map directory '" + text(path) + "': " + ec.message()};
+        }
+        if (maps.size() == 1) {
+            return {maps.front(), {}};
+        }
+        if (maps.empty()) {
+            return {{}, "map directory '" + text(path) + "' has no .map file"};
+        }
+        std::sort(maps.begin(), maps.end());
+        std::string error = "map directory '" + text(path) + "' has no " + text(sameName.filename()) +
+                            " and holds several .map files, name one of them:";
+        for (const fs::path& map : maps) {
+            error += " " + text(map.filename());
+        }
+        return {{}, error};
+    }
+
+    CommandLineResult parseCommandLine(std::span<const std::string_view> args) {
+        CommandLineResult result;
+        bool mapSeedGiven = false;
+        bool mapSizeGiven = false;
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            const std::string_view arg = args[i];
+            const bool hasValue = i + 1 < args.size();
+            if (arg == "--frames") {
+                const auto frames = hasValue ? parsePositive(args[++i]) : std::nullopt;
+                if (!frames) {
+                    result.error = "--frames needs a positive frame count";
+                    result.error += gotSuffix(hasValue, args[i]);
+                    return result;
+                }
+                result.options.maxFrames = frames;
+                continue;
+            }
+            if (arg == "--seed" || arg == "--map-seed") {
+                const auto seed = hasValue ? parseUnsigned(args[++i]) : std::nullopt;
+                if (!seed) {
+                    result.error = std::string(arg) + " needs a non-negative integer";
+                    result.error += gotSuffix(hasValue, args[i]);
+                    return result;
+                }
+                if (arg == "--seed") {
+                    result.options.matchSeed = *seed;
+                } else {
+                    result.options.mapSeed = *seed;
+                    mapSeedGiven = true;
+                }
+                continue;
+            }
+            if (arg == "--map-size") {
+                if (!hasValue ||
+                    !parseMapSize(args[++i], result.options.mapWidth, result.options.mapHeight)) {
+                    result.error = "--map-size needs N or WxH with each edge in " +
+                                   std::to_string(kMinMapEdge) + ".." + std::to_string(kMaxMapEdge);
+                    result.error += gotSuffix(hasValue, args[i]);
+                    return result;
+                }
+                mapSizeGiven = true;
+                continue;
+            }
+            if (arg == "--map") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--map needs the path of a .map file or of a map directory";
+                    return result;
+                }
+                const MapPathResult resolved = resolveMapPath(std::filesystem::path(args[++i]));
+                if (!resolved.ok()) {
+                    result.error = "--map: " + resolved.error;
+                    return result;
+                }
+                result.options.mapPath = resolved.path;
+                continue;
+            }
+            if (arg == "--scenario") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--scenario needs the path of a scenario file";
+                    return result;
+                }
+                result.options.scenarioPath = std::filesystem::path(args[++i]);
+                continue;
+            }
+            if (arg == "--kam-dir") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--kam-dir needs the KaM Remake directory";
+                    return result;
+                }
+                result.options.kamDir = std::filesystem::path(args[++i]);
+                continue;
+            }
+            if (arg == "--smooth-units") {
+                result.options.smoothUnits = true;
+                continue;
+            }
+            if (arg == "--terrain-editor") {
+                result.options.terrainEditor = true;
+                continue;
+            }
+            if (arg == "--lang") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--lang needs a language code of the KaM Remake's locales.txt";
+                    return result;
+                }
+                result.options.language = std::string(args[++i]);
+                continue;
+            }
+            if (arg == "--hand") {
+                const auto hand = hasValue ? parseUnsigned(args[++i]) : std::nullopt;
+                if (!hand || *hand >= kMaxPlayers) {
+                    result.error = "--hand needs a hand number in 0.." + std::to_string(kMaxPlayers - 1);
+                    result.error += gotSuffix(hasValue, args[i]);
+                    return result;
+                }
+                result.options.hand = static_cast<std::uint8_t>(*hand);
+                continue;
+            }
+            result.error = "unknown argument '" + std::string(arg) + "'";
+            return result;
+        }
+        if (!result.options.scenarioPath.empty()) {
+            const char* excluded = !result.options.mapPath.empty() ? "--map"
+                                   : mapSeedGiven                  ? "--map-seed"
+                                   : mapSizeGiven                  ? "--map-size"
+                                   : result.options.terrainEditor  ? "--terrain-editor"
+                                                                   : nullptr;
+            if (excluded != nullptr) {
+                result.error = std::string("--scenario and ") + excluded +
+                               " exclude each other: a scenario brings its own world";
+            }
+        } else if (mapSeedGiven && !result.options.mapPath.empty()) {
+            result.error =
+                "--map-seed and --map exclude each other: the map seed only shapes a generated map";
+        } else if (mapSizeGiven && !result.options.mapPath.empty()) {
+            result.error =
+                "--map-size and --map exclude each other: the map size only shapes a generated map";
+        }
+        return result;
+    }
+
+}

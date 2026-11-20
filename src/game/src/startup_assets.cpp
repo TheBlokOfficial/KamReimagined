@@ -1,0 +1,176 @@
+#include "startup_assets.hpp"
+
+#include <kr/data/map_elements.hpp>
+#include <kr/data/palette.hpp>
+#include <kr/data/tile_look_conversion.hpp>
+#include <kr/game/data_file_policy.hpp>
+
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+namespace kr::game {
+
+    namespace {
+
+        // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
+        // without their sprites the game still runs, only without them. mapelem.dat is part of the
+        // simulation data.
+        void loadMapObjectAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
+            const std::filesystem::path treesPath = kamDir / "data" / "Sprites" / "Trees_a.rxx";
+            auto trees = data::readRxx(treesPath, data::RxxLayout::Standard);
+            if (!trees.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; map objects are not drawn\n",
+                             treesPath.string().c_str(), std::string(data::toString(trees.error)).c_str());
+                return;
+            }
+            assets.trees = std::move(trees.file.sprites);
+        }
+
+        // Houses_a.rxx is Houses.rxx with soft shadows, like the trees. Optional too: without the sprites
+        // the houses stay in the world but are not drawn. houses.dat is required by the simulation data.
+        void loadHouseAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
+            const std::filesystem::path spritesPath = kamDir / "data" / "Sprites" / "Houses_a.rxx";
+            auto houses = data::readRxx(spritesPath, data::RxxLayout::Standard);
+            if (!houses.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; houses are not drawn\n",
+                             spritesPath.string().c_str(), std::string(data::toString(houses.error)).c_str());
+                return;
+            }
+            assets.houseDat = assets.sim.houseDat;
+            assets.houses = std::move(houses.file.sprites);
+        }
+
+        // Units_a.rxx is Units.rxx with soft shadows, like the trees and houses; its sprites carry the body
+        // bounds. Optional: without it the units stay in the world but are not drawn.
+        void loadUnitSprites(const std::filesystem::path& kamDir, StartupAssets& assets) {
+            const std::filesystem::path path = kamDir / "data" / "Sprites" / "Units_a.rxx";
+            auto units = data::readRxx(path, data::RxxLayout::WithBodyBounds);
+            if (!units.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; units are not drawn\n",
+                             path.string().c_str(), std::string(data::toString(units.error)).c_str());
+                return;
+            }
+            assets.units = std::move(units.file.sprites);
+        }
+
+        // GUI_a.rxx again for the world layer (cursor marks, plan markup, fences, tablets); the UI parses its
+        // own copy. Its plan, fence and tablet sprites have soft shadows where GUI.rxx has a dither
+        // (sprite-soft-shadows.md). Optional.
+        void loadGuiSprites(const std::filesystem::path& kamDir, StartupAssets& assets) {
+            const std::filesystem::path path = kamDir / "data" / "Sprites" / "GUI_a.rxx";
+            auto gui = data::readRxx(path, data::RxxLayout::Standard);
+            if (!gui.ok()) {
+                std::fprintf(stderr, "warning: cannot load '%s': %s; cursor marks are not drawn\n",
+                             path.string().c_str(), std::string(data::toString(gui.error)).c_str());
+                return;
+            }
+            assets.gui = std::move(gui.file.sprites);
+        }
+
+        // Decides what a result of reading one of our own data files means. An absent file only warns (the
+        // game runs without it, minus `consequence`); a present but broken one is fatal and fills `error`
+        // with the file, line and reason. Returns false on the fatal case; true otherwise, in which case
+        // the caller uses the result only when it is ok().
+        template <typename Result>
+        bool acceptDataFile(const std::filesystem::path& path, const Result& result, const char* consequence,
+                            std::string& error) {
+            switch (classifyDataFile(path, result.ok())) {
+            case DataFileState::Loaded:
+                return true;
+            case DataFileState::Missing:
+                std::fprintf(stderr, "warning: %s; %s\n", result.error.toString().c_str(), consequence);
+                return true;
+            case DataFileState::Invalid:
+                break;
+            }
+            error = result.error.toString();
+            return false;
+        }
+
+        // Our own data files the game can run without: their absence only leaves roads out. A file that is
+        // there but broken stops the game.
+        bool loadOptionalGameData(const ApplicationOptions& options, StartupAssets& assets,
+                                  std::string& error) {
+            const auto overlaysPath = options.dataDir / "terrain" / "overlays.json";
+            auto overlays = data::readTileOverlayRules(overlaysPath);
+            if (!acceptDataFile(overlaysPath, overlays, "roads and dig stages are not drawn", error)) {
+                return false;
+            }
+            if (overlays.ok()) {
+                assets.overlays = overlays.rules;
+            }
+            return true;
+        }
+
+    }
+
+    std::filesystem::path resolveKamDir(const ApplicationOptions& options) {
+        if (!options.kamDir.empty()) {
+            return options.kamDir;
+        }
+        const char* fromEnvironment = std::getenv("KR_KAM_REMAKE_DIR");
+        return fromEnvironment != nullptr ? std::filesystem::path(fromEnvironment) : std::filesystem::path();
+    }
+
+    std::optional<StartupAssets> loadStartupAssets(const ApplicationOptions& options, std::string& error) {
+        const std::filesystem::path kamDir = resolveKamDir(options);
+        if (kamDir.empty()) {
+            error = "no KaM Remake directory: pass --kam-dir <path> or set KR_KAM_REMAKE_DIR";
+            return std::nullopt;
+        }
+        auto simData = loadSimData(options.dataDir, kamDir);
+        if (!simData.ok()) {
+            error = std::move(simData.error);
+            return std::nullopt;
+        }
+        for (const std::string& warning : simData.warnings) {
+            std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
+        }
+        auto importData = loadImportData(options.dataDir, kamDir, *simData.data);
+        if (!importData.ok()) {
+            error = std::move(importData.error);
+            return std::nullopt;
+        }
+        for (const std::string& warning : importData.warnings) {
+            std::fprintf(stderr, "warning: %s\n", warning.c_str());
+        }
+        auto maskTiles = data::maskImageTiles(importData.data->transitions);
+        if (!maskTiles.ok()) {
+            error = "terrain_transitions.json: " + std::string(data::toString(maskTiles.error)) + ": " +
+                    maskTiles.message;
+            return std::nullopt;
+        }
+        // Reading the .rxx directly is a temporary shortcut ADR-0003 allows until the asset importer
+        // exists.
+        const std::filesystem::path tilesetPath = kamDir / "data" / "Sprites" / "Tileset.rxx";
+        auto tileset = data::readRxx(tilesetPath, data::RxxLayout::Standard);
+        if (!tileset.ok()) {
+            error =
+                "cannot load '" + tilesetPath.string() + "': " + std::string(data::toString(tileset.error));
+            return std::nullopt;
+        }
+        // Taken before the terrain kinds move into the assets.
+        auto baseTiles = simData.data->terrainKinds.baseTiles();
+        StartupAssets assets{.sim = std::move(*simData.data),
+                             .baseTiles = std::move(baseTiles),
+                             .importData = std::move(*importData.data),
+                             .maskTiles = std::move(maskTiles.tileIds),
+                             .tileset = std::move(tileset.file.sprites),
+                             .overlays = std::nullopt,
+                             .trees = {},
+                             .houses = {},
+                             .houseDat = {},
+                             .units = {},
+                             .gui = {}};
+        loadMapObjectAssets(kamDir, assets);
+        loadHouseAssets(kamDir, assets);
+        loadUnitSprites(kamDir, assets);
+        loadGuiSprites(kamDir, assets);
+        if (!loadOptionalGameData(options, assets, error)) {
+            return std::nullopt;
+        }
+        return assets;
+    }
+
+}
