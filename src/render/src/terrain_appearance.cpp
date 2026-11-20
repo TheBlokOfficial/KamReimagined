@@ -29,8 +29,9 @@ namespace kr::render {
                     view.kinds[view.vertexIndex(x + 1, y + 1)], view.kinds[view.vertexIndex(x, y + 1)]};
         }
 
-        std::array<std::uint8_t, 4> snapshotKinds(const sim::TerrainView& view, const SavedTerrainLook& saved,
-                                                  std::int32_t x, std::int32_t y) {
+        std::array<std::uint8_t, 4> snapshotKinds(const sim::TerrainView& view,
+                                                  const data::SavedTerrainLook& saved, std::int32_t x,
+                                                  std::int32_t y) {
             return {saved.kindSnapshot[view.vertexIndex(x, y)],
                     saved.kindSnapshot[view.vertexIndex(x + 1, y)],
                     saved.kindSnapshot[view.vertexIndex(x + 1, y + 1)],
@@ -258,11 +259,11 @@ namespace kr::render {
         return m_kinds.empty() ? kFallbackTile : m_kinds.front();
     }
 
-    bool SavedTerrainLook::fits(const sim::TerrainView& view) const noexcept {
+    bool terrainLookFits(const data::SavedTerrainLook& saved, const sim::TerrainView& view) noexcept {
         const auto tiles = static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height);
         const auto vertices =
             static_cast<std::size_t>(view.vertexWidth()) * static_cast<std::size_t>(view.vertexHeight());
-        return looks.size() == tiles && kindSnapshot.size() == vertices;
+        return saved.looks.size() == tiles && saved.kindSnapshot.size() == vertices;
     }
 
     std::uint32_t tileVariantHash(std::int32_t x, std::int32_t y, std::uint64_t mapSeed) noexcept {
@@ -456,7 +457,7 @@ namespace kr::render {
 
         // Look of a tile with a deposit; nullopt when it has none or the table cannot draw it.
         std::optional<data::TileLook> depositTileLook(const sim::TerrainView& view, const TerrainStyle& style,
-                                                      const SavedTerrainLook& saved, bool hasSaved,
+                                                      const data::SavedTerrainLook& saved, bool hasSaved,
                                                       std::int32_t x, std::int32_t y,
                                                       std::uint64_t mapSeed) noexcept {
             const std::size_t index = tileIndex(view, x, y);
@@ -495,9 +496,9 @@ namespace kr::render {
     }
 
     data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
-                            const SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
+                            const data::SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
                             std::uint64_t mapSeed) noexcept {
-        const bool hasSaved = saved.fits(view);
+        const bool hasSaved = terrainLookFits(saved, view);
         if (const std::optional<data::TileLook> deposit =
                 depositTileLook(view, style, saved, hasSaved, x, y, mapSeed)) {
             return *deposit;
@@ -523,7 +524,7 @@ namespace kr::render {
     }
 
     void computeTileLooks(const sim::TerrainView& view, const TerrainStyle& style,
-                          const SavedTerrainLook& saved, std::uint64_t mapSeed, TileRect rect,
+                          const data::SavedTerrainLook& saved, std::uint64_t mapSeed, TileRect rect,
                           std::span<data::TileLook> out) noexcept {
         assert(out.size() == static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height));
         const std::int32_t x0 = std::max(rect.x0, 0);

@@ -135,10 +135,10 @@ TEST_CASE("loadOriginalMap turns X x Y vertices into (X - 1) x (Y - 1) tiles", "
     CHECK(terrain.heightAt(2, 3) == 255); // 150 -> 255
     CHECK(terrain.heightAt(1, 0) == 17);  // 10 -> 17
 
-    const kr::render::SavedTerrainLook& look = result.map->look;
+    const kr::data::SavedTerrainLook& look = result.map->look;
     REQUIRE(look.looks.size() == 6);
     CHECK(look.kindSnapshot == std::vector<std::uint8_t>(terrain.kinds().begin(), terrain.kinds().end()));
-    CHECK(look.fits(terrain.view()));
+    CHECK(kr::render::terrainLookFits(look, terrain.view()));
     // Tile (1, 2) comes from vertex record (1, 2) = record 7.
     CHECK(look.looks[2 * 2 + 1].baseTile == 7);
     CHECK(look.looks[2 * 2 + 1].rotation == 3);
@@ -243,7 +243,7 @@ TEST_CASE("every KaM Remake campaign map converts or lacks ADDN", "[game][map][k
         const kr::sim::Terrain& terrain = result.map->terrain;
         CHECK(terrain.width() == file.file.verticesX - 1);
         CHECK(terrain.height() == file.file.verticesY - 1);
-        CHECK(result.map->look.fits(terrain.view()));
+        CHECK(kr::render::terrainLookFits(result.map->look, terrain.view()));
         objects.onTiles += checkObjects(file.file, terrain);
         smallest = std::min({smallest, terrain.width(), terrain.height()});
         largest = std::max({largest, terrain.width(), terrain.height()});
@@ -732,7 +732,7 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
         const auto result = loadOriginalMap(map.file, transitions(), mission.script, rules);
         INFO(result.error);
         REQUIRE(result.ok());
-        CHECK(result.map->look.fits(result.map->terrain.view()));
+        CHECK(kr::render::terrainLookFits(result.map->look, result.map->terrain.view()));
         const kr::sim::Terrain& terrain = result.map->terrain;
         for (std::int32_t y = 0; y < terrain.height(); ++y) {
             for (std::int32_t x = 0; x < terrain.width(); ++x) {

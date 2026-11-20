@@ -221,7 +221,7 @@ namespace {
         TerrainRenderer renderer = createRenderer(tileset, TerrainStyle(std::move(kinds)), {{}, definitions});
 
         // Saved looks keep every tile on the checkerboard tile whatever the corner kinds are.
-        kr::render::SavedTerrainLook saved;
+        kr::data::SavedTerrainLook saved;
         saved.kindSnapshot.assign(terrain.view().kinds.begin(), terrain.view().kinds.end());
         kr::data::TileLook look;
         look.baseTile = 1;

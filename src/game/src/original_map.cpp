@@ -148,8 +148,8 @@ namespace kr::game {
         }
         sim::Terrain terrain = buildTerrain(map);
         const auto kinds = terrain.kinds();
-        render::SavedTerrainLook look{std::move(looks.looks),
-                                      std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
+        data::SavedTerrainLook look{std::move(looks.looks),
+                                    std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
         return {.map = OriginalMap{std::move(terrain), std::move(look), {}, {}, {}, {}, {}, {}, {}, {}},
                 .error = {},
                 .mission = {}};

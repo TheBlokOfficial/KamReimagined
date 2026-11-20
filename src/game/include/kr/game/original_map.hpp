@@ -9,6 +9,7 @@
 #include <kr/data/map_object_rules.hpp>
 #include <kr/data/mission_script.hpp>
 #include <kr/data/palette.hpp>
+#include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/render/terrain_appearance.hpp>
@@ -113,7 +114,7 @@ namespace kr::game {
     // player colours; without one, none of them and all colours black (the caller has the defaults).
     struct OriginalMap {
         sim::Terrain terrain;
-        render::SavedTerrainLook look;
+        data::SavedTerrainLook look;
         std::vector<MissionHouse> houses;                 // in mission order
         std::array<data::Rgb8, kMaxPlayers> playerColors; // flag colour of each player
         std::vector<MissionUnit> units;                   // in mission order

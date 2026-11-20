@@ -94,7 +94,8 @@ namespace kr::render {
 
         // Uploads the whole terrain; mapSeed picks the rotations of computed looks. `saved` is the map
         // file's look (tileLook()); one that does not fit the view is ignored.
-        void setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed, SavedTerrainLook saved = {});
+        void setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed,
+                        data::SavedTerrainLook saved = {});
 
         // The fields' grounds (fieldGrounds()), drawn over the tiles' looks from the next setTerrain or the
         // next update whose dirty rectangle covers them (TerrainDirtyMask::Field).
