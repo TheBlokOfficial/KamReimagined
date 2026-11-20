@@ -881,7 +881,7 @@ namespace kr::sim {
         const auto make = [&](std::size_t slot) {
             std::uint16_t& out = house.wareOut[slot];
             out = static_cast<std::uint16_t>(std::clamp(out + economy.resProduction, 0, 0xFFFF));
-            m_logisticsDirty = true;
+            markLogisticsDirty();
         };
         // D4: the ore leaves the deposit only now; a tile another miner spent meanwhile gives nothing.
         if (economy.oreArea && !digOre(m_terrain, task->target, economy.oreArea->ore, m_tickDirty)) {
@@ -1087,7 +1087,7 @@ namespace kr::sim {
                 if (slot != data::kHouseWareSlots) {
                     std::uint16_t& out = house.wareOut[slot];
                     out = static_cast<std::uint16_t>(std::clamp(out + economy.resProduction, 0, 0xFFFF));
-                    m_logisticsDirty = true;
+                    markLogisticsDirty();
                 }
             }
             house.workState = HouseWorkState::Idle;

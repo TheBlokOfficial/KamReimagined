@@ -318,7 +318,7 @@ namespace kr::sim {
         static_cast<void>(abandonWalk(delivery.carrier));
         delivery.carrier = {};
         assignCarrier(carrierId, taken);
-        m_logisticsDirty = true; // L14: a carrier became free
+        markLogisticsDirty(); // L14: a carrier became free
         return true;
     }
 

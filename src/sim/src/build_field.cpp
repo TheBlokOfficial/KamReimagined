@@ -66,7 +66,7 @@ namespace kr::sim {
 
     void World::refreshFieldWork(TilePos tile) {
         m_passability.update(m_terrain, m_passabilityRules, roadRect(tile));
-        m_logisticsDirty = true;
+        markLogisticsDirty();
     }
 
     void World::setTileOverlay(TilePos tile, TileOverlay overlay) noexcept {

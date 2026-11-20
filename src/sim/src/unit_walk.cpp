@@ -394,7 +394,7 @@ namespace kr::sim {
             // I2, L14: a free serf turning hungry is a change for the pass, which sends it to eat this
             // tick, as a pass run every tick would.
             if (unit.condition == m_unitDefinitions.types.rules.hungryBelow - 1 && isFreeCarrier(unit)) {
-                m_logisticsDirty = true;
+                markLogisticsDirty();
             }
         }
         // KaM Remake tests every update, not only on a decrement, so a unit placed at 0 dies at once.

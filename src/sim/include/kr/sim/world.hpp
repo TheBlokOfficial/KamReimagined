@@ -319,7 +319,7 @@ namespace kr::sim {
             target->modeAt = 0;
             target->notAccept = notAccept;
             target->notAcceptRecruit = notAcceptRecruit;
-            m_logisticsDirty = true;
+            markLogisticsDirty();
             return true;
         }
         // Sets the trade of a finished market (economy-g5-market-panel.md M5-M7) as the commands would leave
@@ -1330,6 +1330,8 @@ namespace kr::sim {
         // Saved and hashed, as the pass also sends a hungry free serf to eat; the schedule mode is neither.
         bool m_logisticsDirty = true;
         bool m_logisticsEveryTick = false;
+        // Logistics owns the flag; the one place to hook once it moves into the logistics state struct.
+        void markLogisticsDirty() noexcept { m_logisticsDirty = true; }
 
         // Derived from the state above, never saved or hashed.
         PassabilityCache m_passability;

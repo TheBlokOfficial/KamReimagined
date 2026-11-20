@@ -686,7 +686,7 @@ namespace kr::sim {
         if (inside.empty()) {
             m_occupancy.place(tile, id.slot);
         }
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         m_currentSnapshot.write(id, unit, m_unitDefinitions.types, m_deliveries, m_houses, m_houseEconomy,
                                 kNoInterpolate);
         matchSnapshotSizes();
@@ -773,7 +773,7 @@ namespace kr::sim {
         HouseStats& stats = m_handStats[owner].houses[type];
         ++stats.quantity;
         ++stats.open;
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         return id;
     }
 
@@ -826,7 +826,7 @@ namespace kr::sim {
                                      TileRect{corner.x - 1, corner.y - 1, corner.x + 2, corner.y + 2});
             }
         }
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         // S19: no task names a Done site.
         std::vector<EntityId<Unit>> builders;
         m_units.forEachAlive([&](EntityId<Unit> unit, const Unit& builder) {
@@ -860,7 +860,7 @@ namespace kr::sim {
         constexpr std::uint32_t kMaxStock = 0xFFFF;
         house->stock[ware] =
             static_cast<std::uint16_t>(std::min<std::uint32_t>(house->stock[ware] + count, kMaxStock));
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         return true;
     }
 
@@ -897,7 +897,7 @@ namespace kr::sim {
         constexpr std::uint32_t kMaxWares = 0xFFFF;
         house->wareOut[slot] =
             static_cast<std::uint16_t>(std::min<std::uint32_t>(house->wareOut[slot] + count, kMaxWares));
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         return true;
     }
 
@@ -934,7 +934,9 @@ namespace kr::sim {
             const std::int32_t open = house.openDemand[slot];
             house.openDemand[slot] =
                 static_cast<std::uint8_t>(change > 0 ? open + change : open - std::min(open, -change));
-            m_logisticsDirty = m_logisticsDirty || change > 0;
+            if (change > 0) {
+                markLogisticsDirty();
+            }
             if (!maxGold && change < -open) {
                 markClosing(house, ware, slot, -change - open);
             }
@@ -1081,7 +1083,7 @@ namespace kr::sim {
             }
         }
         m_deliveries.kill(id);
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         return true;
     }
 
@@ -1111,7 +1113,7 @@ namespace kr::sim {
             --target->openDemand[slot];
             ++target->inTransitDemand[slot];
         }
-        m_logisticsDirty = true;
+        markLogisticsDirty();
     }
 
     EntityId<Delivery> World::openBuilderDelivery(EntityId<House> sourceId, std::uint8_t ware,
@@ -1139,7 +1141,7 @@ namespace kr::sim {
         auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
         if (task != nullptr && task->phase == BuildPhase::FieldWork && task->wareInTransit) {
             task->wareInTransit = false;
-            m_logisticsDirty = true;
+            markLogisticsDirty();
         } else if (unit != nullptr && unit->foodRequested) {
             openFoodDemand(builder);
         }
@@ -1157,7 +1159,7 @@ namespace kr::sim {
     void World::openFoodDemand(EntityId<Unit> warrior) {
         m_foodDemands.insert(std::ranges::lower_bound(m_foodDemands, warrior.slot, {}, &EntityId<Unit>::slot),
                              warrior);
-        m_logisticsDirty = true;
+        markLogisticsDirty();
     }
 
     void World::dropFoodDemand(EntityId<Unit> id) {
@@ -1169,7 +1171,7 @@ namespace kr::sim {
         unit->foodRequested = false;
         std::erase(m_foodDemands, id);
         releaseBuilderDeliveries(id);
-        m_logisticsDirty = true;
+        markLogisticsDirty();
     }
 
     bool World::foodDemandsHold() const {
@@ -1311,7 +1313,7 @@ namespace kr::sim {
             if (!command.all &&
                 wareSlot(m_houseEconomy, house->type, true, command.ware) < data::kHouseWareSlots) {
                 house->notAccept[command.ware] = !command.accept;
-                m_logisticsDirty = true;
+                markLogisticsDirty();
             }
             return;
         }
@@ -1333,7 +1335,7 @@ namespace kr::sim {
         } else {
             house->notAccept[command.ware] = !command.accept;
         }
-        m_logisticsDirty = true;
+        markLogisticsDirty();
     }
 
     void World::apply(std::uint8_t hand, const SetHouseTakeOut& command) {
@@ -1353,7 +1355,7 @@ namespace kr::sim {
                 house->notTakeOut[ware] = !command.allow;
             }
         }
-        m_logisticsDirty = true;
+        markLogisticsDirty();
     }
 
     void World::apply(std::uint8_t hand, const SetBarracksRecruitAccept& command) {
@@ -1427,7 +1429,7 @@ namespace kr::sim {
         house.modeAt = 0;
         if (house.pendingMode != house.deliveryMode) {
             house.deliveryMode = house.pendingMode;
-            m_logisticsDirty = true;
+            markLogisticsDirty();
         }
     }
 
@@ -1963,7 +1965,7 @@ namespace kr::sim {
                 retargetDelivery(record, {});
             }
         });
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         static_cast<void>(m_houses.kill(id));
         HouseStats& stats = m_handStats[destroyed.owner].houses[destroyed.type];
         if (destroyed.buildState == BuildState::Done) {
@@ -2249,7 +2251,7 @@ namespace kr::sim {
                 m_terrain, m_passabilityRules,
                 TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
             // L14: a route may open or close; the pass comes after the update.
-            m_logisticsDirty = true;
+            markLogisticsDirty();
         }
         m_tickDirty = {};
         // A3 (#35): every tick, after the passability update, before the logistics pass.
