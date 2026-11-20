@@ -4,6 +4,7 @@ kr_add_module(game
         src/application.cpp
         src/build_cursor.cpp
         src/camera.cpp
+        src/command_line.cpp
         src/data_file_policy.cpp
         src/fixed_step_loop.cpp
         src/game_input.cpp
@@ -22,6 +23,7 @@ kr_add_module(game
         src/panel_ui.cpp
         src/scenario.cpp
         src/scenario_expect.cpp
+        src/startup_assets.cpp
         src/terrain_editor.cpp
         src/unit_pick.cpp
         src/projectile_sprites.cpp

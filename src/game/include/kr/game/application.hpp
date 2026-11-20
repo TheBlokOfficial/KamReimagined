@@ -15,7 +15,7 @@ namespace kr::game {
 
     // Edge of the generated world when --map-size is not given, and the range --map-size accepts per side.
     // The minimum is the KaM Remake editor's smallest map; the maximum is the largest map the simulation
-    // supports (sim::Terrain::kMaxEdge, checked in application.cpp), far above the editor's 256 so that
+    // supports (sim::Terrain::kMaxEdge, checked in command_line.cpp), far above the editor's 256 so that
     // debugging can use big worlds.
     inline constexpr std::int32_t kDefaultMapEdge = 128;
     inline constexpr std::int32_t kMinMapEdge = 32;
