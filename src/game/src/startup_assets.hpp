@@ -1,11 +1,11 @@
 #pragma once
 
+#include <kr/content/world_assembly.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/tile_overlays.hpp>
 #include <kr/game/application.hpp>
-#include <kr/game/world_assembly.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -18,10 +18,10 @@ namespace kr::game {
     // Game files loaded before the window opens, so a bad installation fails fast with a clear message.
     struct StartupAssets {
         // What the simulation needs; required, so the game does not start without it.
-        SimData sim;
+        content::SimData sim;
         std::vector<data::TerrainBaseTile> baseTiles;
         // The map import's data: terrain transitions, tile definitions, mission rules, player colours.
-        ImportData importData;
+        content::ImportData importData;
         // Backing storage of render::TerrainTileInputs, alive until TerrainRenderer::create() returns.
         std::vector<std::uint16_t> maskTiles;
         std::vector<data::RxxSprite> tileset;

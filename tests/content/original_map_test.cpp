@@ -1,5 +1,6 @@
 #include "populate_failures_string.hpp"
 
+#include <kr/content/original_map.hpp>
 #include <kr/data/deposit_table.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
@@ -7,7 +8,7 @@
 #include <kr/data/map_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
-#include <kr/game/original_map.hpp>
+#include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/terrain_kind.hpp>
 #include <kr/sim/walk_connect.hpp>
 #include <kr/sim/world.hpp>
@@ -28,8 +29,8 @@
 
 namespace fs = std::filesystem;
 
-using kr::game::loadOriginalMap;
-using kr::game::scaleMapHeight;
+using kr::content::loadOriginalMap;
+using kr::content::scaleMapHeight;
 
 namespace {
 
@@ -361,8 +362,8 @@ namespace {
         return elements;
     }
 
-    kr::game::OriginalMapResult loadMission(const kr::data::MapFile& map, std::string_view text) {
-        const kr::game::MissionTerrainRules rules{
+    kr::content::OriginalMapResult loadMission(const kr::data::MapFile& map, std::string_view text) {
+        const kr::content::MissionTerrainRules rules{
             objectRules(), kindTable(), tileDefinitions(), mapElements(), houseTypes(), {}, nullptr, nullptr};
         auto result = loadOriginalMap(map, transitions(), script(text), rules);
         INFO(result.error);
@@ -370,7 +371,7 @@ namespace {
         return result;
     }
 
-    const kr::data::TileLook& lookAt(const kr::game::OriginalMapResult& result, std::int32_t x,
+    const kr::data::TileLook& lookAt(const kr::content::OriginalMapResult& result, std::int32_t x,
                                      std::int32_t y) {
         return result.map->look.looks[static_cast<std::size_t>(y * result.map->terrain.width() + x)];
     }
@@ -466,7 +467,7 @@ TEST_CASE("SET_ALLIANCE sets one side of the current player's relation", "[game]
                                                "!SET_ALLIANCE 0 0 !SET_ALLIANCE 27 1 !SET_ALLIANCE 2 1 "
                                                "!SET_CURR_PLAYER 1 !SET_ALLIANCE 0 1 !SET_ALLIANCE 2 1 "
                                                "!SET_ALLIANCE 2 5 !SET_ALLIANCE 3");
-    using kr::game::MissionAlliance;
+    using kr::content::MissionAlliance;
     using kr::sim::Alliance;
     CHECK(result.map->alliances ==
           std::vector<MissionAlliance>{{.hand = 0, .other = 1, .alliance = Alliance::Enemy},
@@ -477,7 +478,7 @@ TEST_CASE("SET_ALLIANCE sets one side of the current player's relation", "[game]
                                        {.hand = 1, .other = 3, .alliance = Alliance::Enemy}});
 
     kr::sim::World world(result.map->terrain, 1);
-    CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+    CHECK(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
     CHECK(world.alliance(0, 1) == Alliance::Enemy); // TCK20: 0 -> 1 enemy, 1 -> 0 ally
     CHECK(world.alliance(1, 0) == Alliance::Ally);
     CHECK(world.alliance(0, 2) == Alliance::Ally);
@@ -494,14 +495,14 @@ TEST_CASE("House lock commands set the current player's lock modes", "[game][mis
                                                "!SET_CURR_PLAYER 1 !RELEASE_ALL_HOUSES !BLOCK_HOUSE 13 "
                                                "!SET_CURR_PLAYER 2 !RELEASE_HOUSE 26 !RELEASE_HOUSE 30 "
                                                "!RELEASE_HOUSE 27 !RELEASE_HOUSE");
-    using kr::game::MissionHouseLock;
+    using kr::content::MissionHouseLock;
     using kr::sim::HouseLock;
     CHECK(result.map->houseLocks.size() == 6);
     CHECK(result.map->houseLocks[0] == MissionHouseLock{.hand = 0, .type = 11, .mode = HouseLock::Blocked});
     CHECK(result.map->houseLocks[3] == MissionHouseLock{.hand = 1, .mode = HouseLock::Granted, .all = true});
 
     kr::sim::World world(result.map->terrain, 1, houseTypes());
-    CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+    CHECK(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
     constexpr std::uint8_t kSawmill = 0;
     constexpr std::uint8_t kStore = 11;
     constexpr std::uint8_t kSchool = 13;
@@ -556,7 +557,7 @@ TEST_CASE("Mission fields set the base tile, the crop object and drop layers and
 
 TEST_CASE("Mission fields become field registry entries; a later command wins, a road removes one",
           "[game][mission]") {
-    using kr::game::MissionField;
+    using kr::content::MissionField;
     using kr::sim::FieldKind;
     const auto result = loadMission(flatMap(), "!SET_CURR_PLAYER 0 !SET_FIELD_STAGED 4 0 2 "
                                                "!SET_WINEFIELD_STAGED 3 0 1 !SET_FIELD 1 0 "
@@ -567,7 +568,7 @@ TEST_CASE("Mission fields become field registry entries; a later command wins, a
     CHECK(result.map->fields == expected);
 
     kr::sim::World world(result.map->terrain, 1, {}, {}, {}, {}, {}, objectRules().fields);
-    CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+    CHECK(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
     REQUIRE(world.fields().size() == expected.size());
     for (const MissionField& field : expected) {
         const auto entry = world.fieldAt(field.tile);
@@ -701,9 +702,9 @@ TEST_CASE("every KaM Remake campaign mission loads with its map", "[game][missio
         CHECK(tiles.tiles.at(stage.tile).wine);
         CHECK(elements.elements[stage.object].wineOrCorn);
     }
-    const kr::game::MissionTerrainRules rules{objectRules(),     kindTable(),  tiles.tiles,
-                                              elements.elements, houseTypes(), {},
-                                              nullptr,           nullptr,      &depositTable()};
+    const kr::content::MissionTerrainRules rules{objectRules(),     kindTable(),  tiles.tiles,
+                                                 elements.elements, houseTypes(), {},
+                                                 nullptr,           nullptr,      &depositTable()};
 
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
     std::size_t baseMismatches = 0;
@@ -808,23 +809,23 @@ TEST_CASE("loadMapFile starts TSK01 with the mission next to it", "[game][missio
     REQUIRE(elements.ok());
     const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
     REQUIRE(tiles.ok());
-    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
-                                              houseTypes(),  {},          nullptr,     nullptr};
+    const kr::content::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                                 houseTypes(),  {},          nullptr,     nullptr};
     const fs::path mapPath = fs::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK01" / "TSK01.map";
-    const auto roadTiles = [](const kr::game::OriginalMapResult& result) {
+    const auto roadTiles = [](const kr::content::OriginalMapResult& result) {
         return std::ranges::count(result.map->terrain.overlays(),
                                   static_cast<std::uint8_t>(kr::sim::TileOverlay::Road));
     };
 
     std::string note;
-    const auto withMission = kr::game::loadMapFile(mapPath, transitions(), &rules, note);
+    const auto withMission = kr::content::loadMapFile(mapPath, transitions(), &rules, note);
     INFO(withMission.error);
     REQUIRE(withMission.ok());
     CHECK(note.empty());
     CHECK(withMission.mission.roads > 0);
     CHECK(roadTiles(withMission) > 0);
 
-    const auto withoutRules = kr::game::loadMapFile(mapPath, transitions(), nullptr, note);
+    const auto withoutRules = kr::content::loadMapFile(mapPath, transitions(), nullptr, note);
     REQUIRE(withoutRules.ok());
     CHECK_FALSE(note.empty());
     CHECK(roadTiles(withoutRules) < roadTiles(withMission));
@@ -833,7 +834,7 @@ TEST_CASE("loadMapFile starts TSK01 with the mission next to it", "[game][missio
     const fs::path alone = fs::temp_directory_path() / "kr_original_map_test" / "TSK01.map";
     fs::create_directories(alone.parent_path());
     fs::copy_file(mapPath, alone, fs::copy_options::overwrite_existing);
-    const auto withoutMission = kr::game::loadMapFile(alone, transitions(), &rules, note);
+    const auto withoutMission = kr::content::loadMapFile(alone, transitions(), &rules, note);
     fs::remove_all(alone.parent_path());
     REQUIRE(withoutMission.ok());
     CHECK(note.find("no mission script") != std::string::npos);
@@ -851,17 +852,17 @@ TEST_CASE("TSK01's ADD_WARE_TO_LAST fills the first storehouse and leaves the ba
     REQUIRE(elements.ok());
     const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
     REQUIRE(tiles.ok());
-    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
-                                              houseTypes(),  {},          nullptr,     nullptr};
+    const kr::content::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                                 houseTypes(),  {},          nullptr,     nullptr};
     const fs::path mapPath = fs::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK01" / "TSK01.map";
     std::string note;
-    const auto result = kr::game::loadMapFile(mapPath, transitions(), &rules, note);
+    const auto result = kr::content::loadMapFile(mapPath, transitions(), &rules, note);
     REQUIRE(result.ok());
 
     // TSK01.dat: !SET_HOUSE 11 63 70 (a storehouse) then !ADD_WARE_TO_LAST 1 500, 2 50, 7 750, 8 70, ...
     const auto store = houseTypes().typeOfScriptId(11);
     REQUIRE(store.has_value());
-    const auto first = std::ranges::find_if(result.map->houses, [&](const kr::game::MissionHouse& house) {
+    const auto first = std::ranges::find_if(result.map->houses, [&](const kr::content::MissionHouse& house) {
         return house.type == *store && house.x == 63 && house.y == 70;
     });
     REQUIRE(first != result.map->houses.end());
@@ -888,17 +889,17 @@ TEST_CASE("TSK20's storehouse gets its starting stone through ADD_WARE", "[game]
     REQUIRE(elements.ok());
     const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
     REQUIRE(tiles.ok());
-    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
-                                              houseTypes(),  {},          nullptr,     nullptr};
+    const kr::content::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                                 houseTypes(),  {},          nullptr,     nullptr};
     const fs::path mapPath = fs::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK20" / "TSK20.map";
     std::string note;
-    const auto result = kr::game::loadMapFile(mapPath, transitions(), &rules, note);
+    const auto result = kr::content::loadMapFile(mapPath, transitions(), &rules, note);
     REQUIRE(result.ok());
 
     // TSK20.dat: !SET_HOUSE 11 45 147 then !ADD_WARE 1 3999, 2 70, 7 100, ...
     const auto store = houseTypes().typeOfScriptId(11);
     REQUIRE(store.has_value());
-    const auto first = std::ranges::find_if(result.map->houses, [&](const kr::game::MissionHouse& house) {
+    const auto first = std::ranges::find_if(result.map->houses, [&](const kr::content::MissionHouse& house) {
         return house.type == *store && house.x == 45 && house.y == 147;
     });
     REQUIRE(first != result.map->houses.end());

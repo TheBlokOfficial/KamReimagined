@@ -1,9 +1,9 @@
 #pragma once
 
+#include <kr/content/world_assembly.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/scenario_file.hpp>
 #include <kr/data/scenario_palette.hpp>
-#include <kr/game/world_assembly.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/world.hpp>
 
@@ -56,13 +56,15 @@ namespace kr::game {
     // Translates a parsed scenario; `source` names it in errors. A name the palette or the data files do
     // not know, a place outside the map and anything the import rejects or warns about is an error.
     [[nodiscard]] ScenarioLoadResult buildScenario(const data::ScenarioFile& file, const std::string& source,
-                                                   const SimData& sim, const ImportData& importData,
+                                                   const content::SimData& sim,
+                                                   const content::ImportData& importData,
                                                    const data::ScenarioPalette& palette);
 
     // Reads and parses `path`, then buildScenario(). `seed`, if given, replaces the file's seed (the game's
     // --seed); the seed is world state, so it has to be known when the world is built.
-    [[nodiscard]] ScenarioLoadResult loadScenario(const std::filesystem::path& path, const SimData& sim,
-                                                  const ImportData& importData,
+    [[nodiscard]] ScenarioLoadResult loadScenario(const std::filesystem::path& path,
+                                                  const content::SimData& sim,
+                                                  const content::ImportData& importData,
                                                   const data::ScenarioPalette& palette,
                                                   std::optional<std::uint64_t> seed = std::nullopt);
 

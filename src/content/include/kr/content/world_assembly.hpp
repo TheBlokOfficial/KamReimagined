@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/content/original_map.hpp>
 #include <kr/data/build_menu.hpp>
 #include <kr/data/deposit_table.hpp>
 #include <kr/data/house_dat.hpp>
@@ -16,7 +17,6 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/ware_types.hpp>
 #include <kr/data/work_plans.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
 
@@ -27,7 +27,7 @@
 #include <string>
 #include <vector>
 
-namespace kr::game {
+namespace kr::content {
 
     // Everything a sim::World needs besides its terrain and its seed, from our data files and the KaM Remake
     // installation. No window, no GL, no UI assets. All of it is required: a world on zeroed stats or empty

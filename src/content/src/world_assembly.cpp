@@ -1,7 +1,7 @@
+#include <kr/content/world_assembly.hpp>
 #include <kr/data/combat_rules.hpp>
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/unit_types.hpp>
-#include <kr/game/world_assembly.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/passability.hpp>
 
@@ -9,7 +9,7 @@
 #include <string>
 #include <utility>
 
-namespace kr::game {
+namespace kr::content {
 
     namespace {
 

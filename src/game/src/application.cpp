@@ -4,6 +4,8 @@
 #include "map_view.hpp"
 #include "startup_assets.hpp"
 
+#include <kr/content/original_map.hpp>
+#include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
@@ -25,11 +27,9 @@
 #include <kr/game/application.hpp>
 #include <kr/game/data_file_policy.hpp>
 #include <kr/game/game_speed.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/scenario.hpp>
 #include <kr/game/terrain_editor.hpp>
-#include <kr/game/world_assembly.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
@@ -104,7 +104,7 @@ namespace kr::game {
 
         // The build page's houses in grid order; the cost is the type's own or its houses.dat record's (the
         // load already checked that one of them exists).
-        std::vector<GameInput::BuildHouse> buildMenuHouses(const SimData& sim) {
+        std::vector<GameInput::BuildHouse> buildMenuHouses(const content::SimData& sim) {
             std::vector<GameInput::BuildHouse> houses;
             for (const std::uint8_t id : sim.buildMenu.houses) {
                 const data::HouseTypeDefinition& type = sim.houseTypes.types[id];
@@ -160,25 +160,25 @@ namespace kr::game {
         }
 
         // player_colors.json's colours, for a world without a mission to set them; black past its list.
-        std::array<data::Rgb8, kMaxPlayers> defaultPlayerColors(const StartupAssets& assets) {
-            std::array<data::Rgb8, kMaxPlayers> colors{};
+        std::array<data::Rgb8, content::kMaxPlayers> defaultPlayerColors(const StartupAssets& assets) {
+            std::array<data::Rgb8, content::kMaxPlayers> colors{};
             const std::vector<data::Rgb8>& defaults = assets.importData.playerColors;
-            std::copy_n(defaults.begin(), std::min(defaults.size(), kMaxPlayers), colors.begin());
+            std::copy_n(defaults.begin(), std::min(defaults.size(), content::kMaxPlayers), colors.begin());
             return colors;
         }
 
-        OriginalMapResult loadMapWithMission(const std::filesystem::path& mapPath,
-                                             const StartupAssets& assets, std::string& missionNote) {
-            const MissionTerrainRules rules = makeMissionRules(assets.sim, assets.importData);
+        content::OriginalMapResult loadMapWithMission(const std::filesystem::path& mapPath,
+                                                      const StartupAssets& assets, std::string& missionNote) {
+            const content::MissionTerrainRules rules = makeMissionRules(assets.sim, assets.importData);
             return loadMapFile(mapPath, assets.importData.transitions, &rules, missionNote);
         }
 
         // The world the game starts on: the --map file with its saved look and its mission, or a generated
         // one without.
-        std::optional<OriginalMap> loadStartingMap(const ApplicationOptions& options,
-                                                   const StartupAssets& assets, std::string& error) {
+        std::optional<content::OriginalMap> loadStartingMap(const ApplicationOptions& options,
+                                                            const StartupAssets& assets, std::string& error) {
             if (options.mapPath.empty()) {
-                return OriginalMap{
+                return content::OriginalMap{
                     sim::generateTerrain({options.mapWidth, options.mapHeight, options.mapSeed}),
                     {},
                     {},
@@ -191,7 +191,7 @@ namespace kr::game {
                     {}};
             }
             std::string missionNote;
-            OriginalMapResult loaded = loadMapWithMission(options.mapPath, assets, missionNote);
+            content::OriginalMapResult loaded = loadMapWithMission(options.mapPath, assets, missionNote);
             if (!loaded.ok()) {
                 error = "cannot load map '" + options.mapPath.string() + "': " + loaded.error;
                 return std::nullopt;
@@ -204,7 +204,7 @@ namespace kr::game {
                 for (const std::string& warning : loaded.mission.warnings) {
                     std::fprintf(stderr, "mission warning: %s\n", warning.c_str());
                 }
-                const MissionTerrainStats& stats = loaded.mission;
+                const content::MissionTerrainStats& stats = loaded.mission;
                 std::fprintf(stderr,
                              "mission: %zu road tiles, %zu fields, %zu houses (%zu rejected, %zu of them by "
                              "units), %zu units (%zu animals, %zu left out), %zu groups\n",
@@ -251,13 +251,13 @@ namespace kr::game {
                 return world.handController(static_cast<std::uint8_t>(hand)) == sim::HandController::Human;
             };
             std::uint8_t first = 0;
-            for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            for (std::size_t hand = 0; hand < content::kMaxPlayers; ++hand) {
                 if (isHuman(hand)) {
                     first = static_cast<std::uint8_t>(hand);
                     break;
                 }
             }
-            if (requested && *requested < kMaxPlayers && isHuman(*requested)) {
+            if (requested && *requested < content::kMaxPlayers && isHuman(*requested)) {
                 return *requested;
             }
             if (requested) {
@@ -498,7 +498,7 @@ namespace kr::game {
         }
         // Either the scenario's world or the map to build one from (--scenario excludes --map).
         std::optional<Scenario> scenario;
-        std::optional<OriginalMap> start;
+        std::optional<content::OriginalMap> start;
         if (!options.scenarioPath.empty()) {
             scenario = loadStartingScenario(options, *assets, error);
         } else {
@@ -509,7 +509,7 @@ namespace kr::game {
             return 1;
         }
         // A scenario has no mission colours of its own: player_colors.json's.
-        const std::array<data::Rgb8, kMaxPlayers> playerColors =
+        const std::array<data::Rgb8, content::kMaxPlayers> playerColors =
             start ? start->playerColors : defaultPlayerColors(*assets);
         auto uiAssets = loadUiAssets(resolveKamDir(options), options.language);
         auto created =

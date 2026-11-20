@@ -12,7 +12,6 @@
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
-#include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain.hpp>
@@ -28,7 +27,7 @@
 #include <string>
 #include <vector>
 
-namespace kr::game {
+namespace kr::content {
 
     // KaM Remake MAX_HANDS: player numbers a mission may use (SET_CURR_PLAYER 0..26).
     inline constexpr std::size_t kMaxPlayers = sim::kMaxPlayers;

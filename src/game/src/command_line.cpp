@@ -1,5 +1,5 @@
+#include <kr/content/original_map.hpp>
 #include <kr/game/application.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/sim/terrain_generator.hpp>
 
 #include <algorithm>
@@ -208,8 +208,9 @@ namespace kr::game {
             }
             if (arg == "--hand") {
                 const auto hand = hasValue ? parseUnsigned(args[++i]) : std::nullopt;
-                if (!hand || *hand >= kMaxPlayers) {
-                    result.error = "--hand needs a hand number in 0.." + std::to_string(kMaxPlayers - 1);
+                if (!hand || *hand >= content::kMaxPlayers) {
+                    result.error =
+                        "--hand needs a hand number in 0.." + std::to_string(content::kMaxPlayers - 1);
                     result.error += gotSuffix(hasValue, args[i]);
                     return result;
                 }

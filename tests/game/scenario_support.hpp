@@ -1,9 +1,9 @@
 #pragma once
 
+#include <kr/content/world_assembly.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/scenario_palette.hpp>
 #include <kr/game/scenario.hpp>
-#include <kr/game/world_assembly.hpp>
 #include <kr/sim/world_save.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -22,8 +22,8 @@
 namespace kr::game::testing {
 
     struct ScenarioData {
-        SimData sim;
-        ImportData import;
+        kr::content::SimData sim;
+        kr::content::ImportData import;
         data::ScenarioPalette palette;
     };
 
@@ -34,9 +34,9 @@ namespace kr::game::testing {
             if (kam == nullptr) {
                 return std::nullopt;
             }
-            auto sim = loadSimData(KR_ASSETS_DIR, kam);
+            auto sim = kr::content::loadSimData(KR_ASSETS_DIR, kam);
             REQUIRE(sim.ok());
-            auto imported = loadImportData(KR_ASSETS_DIR, kam, *sim.data);
+            auto imported = kr::content::loadImportData(KR_ASSETS_DIR, kam, *sim.data);
             REQUIRE(imported.ok());
             auto palette =
                 data::readScenarioPalette(std::filesystem::path(KR_SCENARIOS_ASSETS_DIR) / "palette.json");

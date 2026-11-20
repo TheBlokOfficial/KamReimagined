@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace kr::game::detail {
+namespace kr::content::detail {
 
     namespace {
 

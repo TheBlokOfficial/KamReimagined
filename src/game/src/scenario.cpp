@@ -1,6 +1,6 @@
+#include <kr/content/original_map.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/mission_script.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/game/scenario.hpp>
 #include <kr/sim/terrain.hpp>
 
@@ -52,7 +52,7 @@ namespace kr::game {
 
         // Fills `cell` from a legend entry; the error names the legend path.
         std::optional<Failure> resolveCell(const data::ScenarioLegendEntry& entry, const std::string& source,
-                                           const SimData& sim, const ImportData& importData,
+                                           const content::SimData& sim, const content::ImportData& importData,
                                            const data::ScenarioPalette& palette, Cell& cell) {
             const std::string where = std::string("terrain.legend.") + entry.symbol;
             if (entry.tile.isNumber) {
@@ -100,7 +100,8 @@ namespace kr::game {
         // The grid as a .map: vertex (x, y) holds the tile it is the top-left corner of and, like
         // the file format's spare last row and column, copies its neighbour on the far edge.
         std::optional<Failure> buildMapFile(const data::ScenarioFile& file, const std::string& source,
-                                            const SimData& sim, const ImportData& importData,
+                                            const content::SimData& sim,
+                                            const content::ImportData& importData,
                                             const data::ScenarioPalette& palette, data::MapFile& map) {
             const data::ScenarioTerrain& terrain = file.terrain;
             std::array<std::optional<Cell>, 256> cells;
@@ -143,13 +144,13 @@ namespace kr::game {
             return std::nullopt;
         }
 
-        const data::HouseTypeDefinition* findHouse(const SimData& sim, std::string_view key) {
+        const data::HouseTypeDefinition* findHouse(const content::SimData& sim, std::string_view key) {
             const auto& types = sim.houseTypes.types;
             const auto found = std::ranges::find(types, key, &data::HouseTypeDefinition::key);
             return found == types.end() ? nullptr : &*found;
         }
 
-        const data::UnitTypeDefinition* findUnit(const SimData& sim, std::string_view key) {
+        const data::UnitTypeDefinition* findUnit(const content::SimData& sim, std::string_view key) {
             const auto& types = sim.unitDefinitions.types.types;
             const auto found = std::ranges::find(types, key, &data::UnitTypeDefinition::key);
             return found == types.end() ? nullptr : &*found;
@@ -159,12 +160,12 @@ namespace kr::game {
         // first, as in a .dat, so units step aside from them (ADR-0008 point 4). Every placement is
         // preceded by its owner's SET_CURR_PLAYER.
         std::optional<Failure> buildScript(const data::ScenarioFile& file, const std::string& source,
-                                           const SimData& sim, data::MissionScript& script) {
+                                           const content::SimData& sim, data::MissionScript& script) {
             std::set<std::uint8_t> hands;
             for (std::size_t i = 0; i < file.players.size(); ++i) {
-                if (file.players[i].hand >= kMaxPlayers) {
+                if (file.players[i].hand >= content::kMaxPlayers) {
                     return fail(source, indexed("players", i, "hand"),
-                                "the hand must be below " + std::to_string(kMaxPlayers));
+                                "the hand must be below " + std::to_string(content::kMaxPlayers));
                 }
                 hands.insert(file.players[i].hand);
             }
@@ -260,7 +261,7 @@ namespace kr::game {
 
         // Gives each ware its id from wares.json; an unknown key names `where`.
         std::optional<Failure> resolveWares(std::vector<data::ScenarioWareCount>& wares,
-                                            const std::string& source, const SimData& sim,
+                                            const std::string& source, const content::SimData& sim,
                                             const std::string& where) {
             for (std::size_t i = 0; i < wares.size(); ++i) {
                 const auto id = sim.wares.idOfKey(wares[i].ware);
@@ -275,7 +276,8 @@ namespace kr::game {
         // `expect` is a copy of the file's; the house conditions get their ware ids, and every ware must be
         // one the house type holds in that place (a store holds any).
         std::optional<Failure> resolveExpect(const data::ScenarioFile& file, const std::string& source,
-                                             const SimData& sim, std::vector<data::ScenarioExpect>& expect) {
+                                             const content::SimData& sim,
+                                             std::vector<data::ScenarioExpect>& expect) {
             for (std::size_t i = 0; i < expect.size(); ++i) {
                 data::ScenarioExpect& entry = expect[i];
                 if (entry.subject == data::ScenarioSubjectKind::Tile && entry.tile.kind) {
@@ -432,8 +434,8 @@ namespace kr::game {
         // Sets a placed market's trade, then its In and Out, as plain state: no exchange runs, unlike after
         // SetMarketAmount (economy-g5-market-panel.md §2).
         std::optional<Failure> setUpMarket(const data::ScenarioHouse& entry, std::size_t i,
-                                           const std::string& source, const SimData& sim, sim::World& world,
-                                           sim::EntityId<sim::House> house) {
+                                           const std::string& source, const content::SimData& sim,
+                                           sim::World& world, sim::EntityId<sim::House> house) {
             const auto wareId = [&](const std::string& key) -> std::optional<std::uint8_t> {
                 if (key.empty()) {
                     return sim::kNoWare;
@@ -478,8 +480,8 @@ namespace kr::game {
         // Sets a placed house's starting delivery mode and accept flags (World::setHouseTerms); a house the
         // fields do not fit is a mistake in the file.
         std::optional<Failure> setUpTerms(const data::ScenarioHouse& entry, std::size_t i,
-                                          const std::string& source, const SimData& sim, sim::World& world,
-                                          sim::EntityId<sim::House> house) {
+                                          const std::string& source, const content::SimData& sim,
+                                          sim::World& world, sim::EntityId<sim::House> house) {
             if (!entry.deliveryMode && entry.refuse.empty() && !entry.refuseRecruits) {
                 return std::nullopt;
             }
@@ -529,7 +531,7 @@ namespace kr::game {
         // slot or else its output slot; false from the world means the house has no slot for that ware. Sets
         // their beast ages too.
         std::optional<Failure> addHouseWares(const data::ScenarioFile& file, const std::string& source,
-                                             const SimData& sim, sim::World& world,
+                                             const content::SimData& sim, sim::World& world,
                                              const std::vector<sim::EntityId<sim::House>>& houses) {
             for (std::size_t i = 0; i < file.houses.size(); ++i) {
                 const data::HouseTypeDefinition* type = findHouse(sim, file.houses[i].type);
@@ -588,12 +590,12 @@ namespace kr::game {
         }
 
         // The importer's warnings and rejections are mistakes in a scenario, never a quiet loss.
-        std::optional<Failure> checkImport(const OriginalMapResult& imported, const data::ScenarioFile& file,
-                                           const std::string& source) {
+        std::optional<Failure> checkImport(const content::OriginalMapResult& imported,
+                                           const data::ScenarioFile& file, const std::string& source) {
             if (!imported.ok()) {
                 return fail(source, "import", imported.error);
             }
-            const MissionTerrainStats& stats = imported.mission;
+            const content::MissionTerrainStats& stats = imported.mission;
             if (!stats.warnings.empty()) {
                 return fail(source, "import", stats.warnings.front());
             }
@@ -603,7 +605,7 @@ namespace kr::game {
             if (stats.unitsRejected != 0) {
                 return fail(source, "units", "the importer found no free tile for a unit");
             }
-            const OriginalMap& map = *imported.map;
+            const content::OriginalMap& map = *imported.map;
             if (map.houses.size() != file.houses.size() || map.units.size() != file.units.size() ||
                 map.groups.size() != file.groups.size()) {
                 return fail(source, "import",
@@ -621,7 +623,7 @@ namespace kr::game {
         // Overrides the drawn start conditions of the importer's units and group members with the file's.
         // Group members are in placement order; the importer checked the counts (checkImport).
         std::optional<Failure> applyConditions(const data::ScenarioFile& file, const std::string& source,
-                                               const SimData& sim, OriginalMap& map) {
+                                               const content::SimData& sim, content::OriginalMap& map) {
             const std::int32_t most = sim.unitDefinitions.types.rules.maxCondition;
             const auto within = [&](std::int32_t condition,
                                     const std::string& where) -> std::optional<Failure> {
@@ -661,13 +663,14 @@ namespace kr::game {
         // `orders` is a copy of the file's; a hand order needs a player with that hand, and a house plan
         // gets its type id.
         std::optional<Failure> resolveOrders(const data::ScenarioFile& file, const std::string& source,
-                                             const SimData& sim, std::vector<data::ScenarioOrder>& orders) {
+                                             const content::SimData& sim,
+                                             std::vector<data::ScenarioOrder>& orders) {
             for (std::size_t i = 0; i < orders.size(); ++i) {
                 data::ScenarioOrder& order = orders[i];
                 if (order.hand) {
-                    if (*order.hand >= kMaxPlayers) {
+                    if (*order.hand >= content::kMaxPlayers) {
                         return fail(source, indexed("orders", i, "hand"),
-                                    "the hand must be below " + std::to_string(kMaxPlayers));
+                                    "the hand must be below " + std::to_string(content::kMaxPlayers));
                     }
                     const bool known = std::ranges::any_of(
                         file.players, [&](const data::ScenarioPlayer& p) { return p.hand == *order.hand; });
@@ -753,7 +756,7 @@ namespace kr::game {
     }
 
     ScenarioLoadResult buildScenario(const data::ScenarioFile& file, const std::string& source,
-                                     const SimData& sim, const ImportData& importData,
+                                     const content::SimData& sim, const content::ImportData& importData,
                                      const data::ScenarioPalette& palette) {
         ScenarioLoadResult result;
         data::MapFile mapFile;
@@ -774,8 +777,8 @@ namespace kr::game {
             result.error = std::move(failure->text);
             return result;
         }
-        const MissionTerrainRules rules = makeMissionRules(sim, importData);
-        OriginalMapResult imported = loadOriginalMap(mapFile, importData.transitions, script, rules);
+        const content::MissionTerrainRules rules = makeMissionRules(sim, importData);
+        content::OriginalMapResult imported = loadOriginalMap(mapFile, importData.transitions, script, rules);
         if ((failure = checkImport(imported, file, source))) {
             result.error = std::move(failure->text);
             return result;
@@ -786,7 +789,7 @@ namespace kr::game {
             return result;
         }
 
-        PopulatedIds placed;
+        content::PopulatedIds placed;
         sim::World world = buildWorld(*imported.map, sim, file.seed, &placed);
         const auto missing = [](const auto& list) {
             return std::ranges::any_of(list, [](const auto& id) { return id.empty(); });
@@ -833,9 +836,9 @@ namespace kr::game {
         return result;
     }
 
-    ScenarioLoadResult loadScenario(const std::filesystem::path& path, const SimData& sim,
-                                    const ImportData& importData, const data::ScenarioPalette& palette,
-                                    std::optional<std::uint64_t> seed) {
+    ScenarioLoadResult loadScenario(const std::filesystem::path& path, const content::SimData& sim,
+                                    const content::ImportData& importData,
+                                    const data::ScenarioPalette& palette, std::optional<std::uint64_t> seed) {
         data::ScenarioResult parsed = data::readScenario(path);
         if (!parsed.ok()) {
             ScenarioLoadResult result;

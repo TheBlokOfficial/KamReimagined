@@ -1,7 +1,7 @@
+#include <kr/content/world_assembly.hpp>
 #include <kr/data/scenario_file.hpp>
 #include <kr/data/scenario_palette.hpp>
 #include <kr/game/scenario.hpp>
-#include <kr/game/world_assembly.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -44,8 +44,8 @@ namespace {
   "orders": [)";
 
     struct Data {
-        kr::game::SimData sim;
-        kr::game::ImportData import;
+        kr::content::SimData sim;
+        kr::content::ImportData import;
         kr::data::ScenarioPalette palette;
     };
 
@@ -55,9 +55,9 @@ namespace {
             if (kam == nullptr) {
                 return std::nullopt;
             }
-            auto sim = kr::game::loadSimData(KR_ASSETS_DIR, kam);
+            auto sim = kr::content::loadSimData(KR_ASSETS_DIR, kam);
             REQUIRE(sim.ok());
-            auto imported = kr::game::loadImportData(KR_ASSETS_DIR, kam, *sim.data);
+            auto imported = kr::content::loadImportData(KR_ASSETS_DIR, kam, *sim.data);
             REQUIRE(imported.ok());
             auto palette = kr::data::readScenarioPalette(fs::path(KR_SCENARIOS_ASSETS_DIR) / "palette.json");
             REQUIRE(palette.ok());

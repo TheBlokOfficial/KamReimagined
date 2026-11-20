@@ -5,6 +5,7 @@
 
 #include "../render/gpu_test_support.hpp"
 
+#include <kr/content/original_map.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
@@ -14,7 +15,6 @@
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/data/tile_overlays.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/render/terrain_renderer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -122,7 +122,7 @@ TEST_CASE("the first TSK campaign map renders with its saved look", "[game][gpu]
     const auto file = kr::data::readMap(assets.mapPath);
     INFO(file.message);
     REQUIRE(file.ok());
-    auto loaded = kr::game::loadOriginalMap(file.file, assets.transitions.transitions);
+    auto loaded = kr::content::loadOriginalMap(file.file, assets.transitions.transitions);
     INFO(loaded.error);
     REQUIRE(loaded.ok());
     const kr::sim::Terrain& terrain = loaded.map->terrain;
@@ -171,16 +171,16 @@ TEST_CASE("the first TSK campaign map shows its mission roads", "[game][gpu][kam
     const auto overlays = kr::data::readTileOverlayRules(KR_TERRAIN_ASSETS_DIR "/overlays.json");
     REQUIRE((elements.ok() && objectRules.ok() && overlays.ok()));
     const kr::data::HouseTypeTable noHouses;
-    const kr::game::MissionTerrainRules rules{objectRules.table,
-                                              assets.kinds.table,
-                                              assets.definitions.tiles,
-                                              elements.elements,
-                                              noHouses,
-                                              {},
-                                              nullptr,
-                                              nullptr};
+    const kr::content::MissionTerrainRules rules{objectRules.table,
+                                                 assets.kinds.table,
+                                                 assets.definitions.tiles,
+                                                 elements.elements,
+                                                 noHouses,
+                                                 {},
+                                                 nullptr,
+                                                 nullptr};
     std::string note;
-    auto loaded = kr::game::loadMapFile(assets.mapPath, assets.transitions.transitions, &rules, note);
+    auto loaded = kr::content::loadMapFile(assets.mapPath, assets.transitions.transitions, &rules, note);
     INFO(loaded.error << note);
     REQUIRE((loaded.ok() && note.empty()));
     const kr::sim::TerrainView view = loaded.map->terrain.view();
