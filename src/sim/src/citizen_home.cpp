@@ -1,3 +1,6 @@
+#include "footprint_pos.hpp"
+#include "unit_idle.hpp"
+
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -18,11 +21,6 @@ namespace kr::sim {
         constexpr std::uint16_t kRestAfterEntry = 5;
         // economy-g4-people.md B2: a barracks' squared distance counts this many times in the search.
         constexpr std::int64_t kBarracksDistanceFactor = 1000;
-
-        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
-            const auto* stay = std::get_if<StayAction>(&unit.action);
-            return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
-        }
 
     }
 
@@ -181,8 +179,8 @@ namespace kr::sim {
             const std::int64_t dy = house.y - unit.tile.y;
             // B2: a free post wins over a barracks, whose distance counts a thousand times.
             const std::int64_t distance = (dx * dx + dy * dy) * (barracks ? kBarracksDistanceFactor : 1);
-            const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(),
-                               .y = house.y + 1};
+            const TilePos door =
+                toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
             const bool reachable =
                 door == unit.tile || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
                                       m_passability.walkConnectAt(door.x, door.y, passability) == area);
@@ -207,7 +205,8 @@ namespace kr::sim {
 
     void World::walkHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task) {
         const House& house = *m_houses.get(unit.home);
-        const TilePos door{.x = house.x + m_houseTypes.types[house.type].entranceOffsetX(), .y = house.y + 1};
+        const TilePos door =
+            toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
         // W6: the entry is a straight step, retried each tick while the entrance tile is held.
         if (unit.tile == door) {
             if (enterHouse(id, unit.home)) {

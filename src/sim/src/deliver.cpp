@@ -1,3 +1,5 @@
+#include "footprint_pos.hpp"
+#include "unit_idle.hpp"
 #include "ware_slot.hpp"
 
 #include <kr/core/random.hpp>
@@ -18,11 +20,6 @@ namespace kr::sim {
         constexpr std::uint16_t kIdleStayTicks = 60;    // L23: Stay(60)
         constexpr std::int32_t kBesideBuilder100 = 142; // G2 L6: within 1.42 of the builder
         constexpr std::int32_t kBuilderMoved100 = 150;  // G2 L6: the re-walk once it moved more than 1.5
-
-        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
-            const auto* stay = std::get_if<StayAction>(&unit.action);
-            return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
-        }
 
         [[nodiscard]] std::uint16_t plusOne(std::uint16_t count) noexcept {
             return static_cast<std::uint16_t>(std::min<std::uint32_t>(count + 1U, kMaxWares));
@@ -248,8 +245,8 @@ namespace kr::sim {
                 abandon();
                 return;
             }
-            const TilePos door{.x = found->x + m_houseTypes.types[found->type].entranceOffsetX(),
-                               .y = found->y + 1};
+            const TilePos door =
+                toTilePos(data::tileBelowEntrance(m_houseTypes.types[found->type], found->x, found->y));
             // D6: a redirect of the piece; at the door the serf delivers. D8: past a town hall's max, at the
             // door too.
             if ((closed && unit.tile != door) || overMax || withdrawn) {

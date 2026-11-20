@@ -1,3 +1,5 @@
+#include "footprint_pos.hpp"
+
 #include <kr/data/house_footprint.hpp>
 #include <kr/sim/world.hpp>
 
@@ -90,8 +92,7 @@ namespace kr::sim {
         }
         const TileRect changed{tile.x - 1, tile.y - 1, tile.x + 2, tile.y + 2};
         // S7: the road appears when the entrance tile's own dig ends, not with the site's first tile.
-        if (const data::FootprintTile entrance = data::entranceTile(type, site->x, site->y);
-            tile == TilePos{.x = entrance.x, .y = entrance.y}) {
+        if (tile == toTilePos(data::entranceTile(type, site->x, site->y))) {
             site->entranceHadRoad = m_terrain.overlayAt(tile.x, tile.y) == TileOverlay::Road;
             setTileOverlay(tile, TileOverlay::Road);
         }
@@ -123,9 +124,7 @@ namespace kr::sim {
         if (!task.walking) {
             std::optional<TilePos> exit = siteExitTile(id, unit, WorkSalt::ExitTile);
             if (!exit) {
-                const data::FootprintTile entrance =
-                    data::entranceTile(m_houseTypes.types[site.type], site.x, site.y);
-                exit = TilePos{.x = entrance.x, .y = entrance.y + 1};
+                exit = toTilePos(data::tileBelowEntrance(m_houseTypes.types[site.type], site.x, site.y));
             }
             // The route may still cross the site's Digged tiles (digWalkMask holds until the task ends).
             if (walkUnitTo(id, RouteGoal{.target = *exit})) {

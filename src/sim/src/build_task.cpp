@@ -1,3 +1,6 @@
+#include "footprint_pos.hpp"
+#include "unit_idle.hpp"
+
 #include <kr/data/house_footprint.hpp>
 #include <kr/sim/build_query.hpp>
 #include <kr/sim/world.hpp>
@@ -12,11 +15,6 @@
 namespace kr::sim {
 
     namespace {
-
-        [[nodiscard]] bool isIdle(const Unit& unit) noexcept {
-            const auto* stay = std::get_if<StayAction>(&unit.action);
-            return stay != nullptr && stay->ticksLeft == 0 && !unit.isStepping();
-        }
 
         // The world's plans with one entry on `tile` left out, so a walking builder's own field plan does
         // not refuse its tile; the index stays untouched. Equal entries are interchangeable to the query.
@@ -79,9 +77,7 @@ namespace kr::sim {
         std::optional<TilePos> target;
         if (const HousePlan* plan =
                 m_housePlans.isAlive(task->housePlan) ? m_housePlans.get(task->housePlan) : nullptr) {
-            const data::FootprintTile entrance =
-                data::entranceTile(m_houseTypes.types[plan->type], plan->x, plan->y);
-            target = TilePos{.x = entrance.x, .y = entrance.y};
+            target = toTilePos(data::entranceTile(m_houseTypes.types[plan->type], plan->x, plan->y));
         } else if (const FieldPlan* field =
                        m_fieldPlans.isAlive(task->fieldPlan) ? m_fieldPlans.get(task->fieldPlan) : nullptr) {
             target = field->tile;
