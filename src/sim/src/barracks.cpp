@@ -1,3 +1,4 @@
+#include "door_walk.hpp"
 #include "footprint_pos.hpp"
 
 #include <kr/sim/placement.hpp>
@@ -79,8 +80,7 @@ namespace kr::sim {
             !m_passability.passable(tile.x, tile.y, Passability::Walk)) {
             return false;
         }
-        const TilePos door =
-            toTilePos(data::tileBelowEntrance(m_houseTypes.types[house->type], house->x, house->y));
+        const TilePos door = doorOf(*this, *house);
         const AreaId area = m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk);
         // X2: the walk may start below the door or beside that tile, in this order.
         return std::ranges::any_of(
@@ -97,8 +97,7 @@ namespace kr::sim {
         if (house == nullptr || house->owner != hand || !canSetRallyPoint(command.house, command.tile)) {
             return;
         }
-        const TilePos door =
-            toTilePos(data::tileBelowEntrance(m_houseTypes.types[house->type], house->x, house->y));
+        const TilePos door = doorOf(*this, *house);
         // Remake keeps an unset point as the door tile, so setting it there unsets it.
         house->rallyPoint = command.tile == door ? std::nullopt : std::optional{command.tile};
     }

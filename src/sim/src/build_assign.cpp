@@ -1,4 +1,5 @@
 #include "build_progress.hpp"
+#include "door_walk.hpp"
 #include "footprint_pos.hpp"
 
 #include <kr/data/house_footprint.hpp>
@@ -205,8 +206,7 @@ namespace kr::sim {
                 if (site.wareIn[slot] == 0 && site.progress % kProgressPerWare == 0) {
                     return;
                 }
-                const TilePos door =
-                    toTilePos(data::tileBelowEntrance(m_houseTypes.types[site.type], site.x, site.y));
+                const TilePos door = doorOf(*this, site);
                 const BuildJob job{.tile = position,
                                    .area = walkArea(door),
                                    .site = id,
@@ -225,8 +225,7 @@ namespace kr::sim {
                 if (house.owner != hand || !isRepairJob(house)) {
                     return;
                 }
-                const TilePos door =
-                    toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
+                const TilePos door = doorOf(*this, house);
                 const BuildJob job{.tile = TilePos{.x = house.x, .y = house.y},
                                    .area = walkArea(door),
                                    .site = id,

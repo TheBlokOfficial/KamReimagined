@@ -1,3 +1,4 @@
+#include "door_walk.hpp"
 #include "footprint_pos.hpp"
 #include "kr/core/random.hpp"
 #include "kr/sim/rng_domain.hpp"
@@ -63,8 +64,7 @@ namespace kr::sim {
             candidates.clear();
             bids.clear();
             m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
-                const TilePos door =
-                    toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
+                const TilePos door = doorOf(*this, house);
                 const bool open = house.deliveryMode == DeliveryMode::Delivery;
                 // The store just closed may be the last resort itself, then forced (D6); a store refusing
                 // the ware has no demand and is never one (D8).
@@ -127,8 +127,7 @@ namespace kr::sim {
             return {};
         }
         const House& source = *m_houses.get(delivery.source);
-        const TilePos from =
-            toTilePos(data::tileBelowEntrance(m_houseTypes.types[source.type], source.x, source.y));
+        const TilePos from = doorOf(*this, source);
         const bool storeSource = isStore(m_houseTypes, source);
         std::vector<Candidate> candidates;
         std::vector<detail::Bid> bids;
@@ -139,8 +138,7 @@ namespace kr::sim {
         const std::optional<std::size_t> ironSmithy = detail::ironSmithyType(m_houseTypes);
         const std::int32_t offered = offeredWares(delivery.source, delivery.ware);
         m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
-            const TilePos door =
-                toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type], house.x, house.y));
+            const TilePos door = doorOf(*this, house);
             const bool storeTarget = isStore(m_houseTypes, house);
             const detail::DemandImportance importance = detail::demandImportance(house);
             // The old demand competes as if this delivery were not booked against it.
@@ -197,8 +195,7 @@ namespace kr::sim {
             return false;
         }
         const House& source = *found;
-        const TilePos from =
-            toTilePos(data::tileBelowEntrance(m_houseTypes.types[source.type], source.x, source.y));
+        const TilePos from = doorOf(*this, source);
         if (!m_terrain.containsTile(from.x, from.y) ||
             m_passability.walkConnectAt(from.x, from.y, Passability::Walk) == kNoArea) {
             return false;
@@ -231,8 +228,7 @@ namespace kr::sim {
         };
         const auto fastCost = [&](EntityId<House> targetId, const Extra& extra) {
             const House& target = *m_houses.get(targetId);
-            const TilePos to =
-                toTilePos(data::tileBelowEntrance(m_houseTypes.types[target.type], target.x, target.y));
+            const TilePos to = doorOf(*this, target);
             return (extra.noDistance ? 0 : std::int64_t{diagLength100(from, to)}) + extra.extra;
         };
         // L17 own order: the pass's pairs (L9-L12) out of this house, the carrier's leg 0 as it stands in it.
@@ -253,8 +249,7 @@ namespace kr::sim {
                 if (house.owner != source.owner || id == houseId ||
                     house.deliveryMode != DeliveryMode::Delivery || openDemand(id, ware) == 0 ||
                     !stockPairAllowed(source, house, ware, source.deliveryMode) || (storeTarget && barred) ||
-                    !roadConnected(from, toTilePos(data::tileBelowEntrance(m_houseTypes.types[house.type],
-                                                                           house.x, house.y)))) {
+                    !roadConnected(from, doorOf(*this, house))) {
                     return;
                 }
                 const Extra extra = extraOf(id, ware);
@@ -274,8 +269,7 @@ namespace kr::sim {
                     return extra.extra;
                 }
                 const House& target = *m_houses.get(orders[bid.pair].target);
-                const TilePos to =
-                    toTilePos(data::tileBelowEntrance(m_houseTypes.types[target.type], target.x, target.y));
+                const TilePos to = doorOf(*this, target);
                 const std::optional<std::int64_t> length =
                     detail::exactLength(from, to, [&] { return routeLength100(from, to, RouteMode::Road); });
                 return length ? std::optional<std::int64_t>(*length + extra.extra) : std::nullopt;

@@ -1,3 +1,4 @@
+#include "door_walk.hpp"
 #include "footprint_pos.hpp"
 
 #include <kr/data/house_footprint.hpp>
@@ -124,7 +125,7 @@ namespace kr::sim {
         if (!task.walking) {
             std::optional<TilePos> exit = siteExitTile(id, unit, WorkSalt::ExitTile);
             if (!exit) {
-                exit = toTilePos(data::tileBelowEntrance(m_houseTypes.types[site.type], site.x, site.y));
+                exit = doorOf(*this, site);
             }
             // The route may still cross the site's Digged tiles (digWalkMask holds until the task ends).
             if (walkUnitTo(id, RouteGoal{.target = *exit})) {
