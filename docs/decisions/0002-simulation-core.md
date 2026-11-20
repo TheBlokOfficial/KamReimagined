@@ -5,6 +5,7 @@
 - **Poziom decyzji:** D2
 - **Przegląd:** [docs/design/reviews/simulation-core.md](../design/reviews/simulation-core.md)
 - **Zmiany rewizji 2:** kolejność faz, komendy, arytmetyka ruchu, RNG (Philox4x32-10), `EntityId<T>`, snapshot, hash, otwarte pytania.
+- **Poprawka (2026-11-20):** pkt 2 i 3 zgodne z [sim.md](../architecture/sim.md): fazy i sloty ticku, kanoniczny porządek komend (kod jeszcze go nie stosuje).
 
 ## Kontekst
 Gra ma zachowywać się jak oryginał w odczuciu (czasy, liczby, zasady, UI), a nie bit-w-bit. Symulacja ma obsługiwać
@@ -19,30 +20,27 @@ z ref-countingiem, render czytający żywe obiekty, kontrola desynców tylko prz
 1. **Tick:** stały, 10 Hz (100 ms). Prędkość gry zmienia tylko tempo ticków w czasie rzeczywistym (nadrabianie do
    100 ticków na aktualizację). Wszystkie czasy w grze liczymy w tickach. Ticki numerowane od 1.
 
-2. **Kolejność ticku:** fazy system-major (każda faza obsługuje wszystkie encje danego typu, po pulach).
-   Kolejność zapisana jawnie w `sim::World::tick`.
-
-   | Krok | Faza | Uwagi |
-   |---|---|---|
-   | 1 | skrypty | zdarzenia skryptów: Q-T7 |
-   | 2 | teren | harmonogram per kafel, [ADR-0004](0004-terrain.md) |
-   | 3 | AIFields | pozycja wg przeglądu T2; TODO potwierdzić w researchu |
-   | 4 | encje: grupy → jednostki → budynki → FOW → konstrukcje i logistyka → AI | logistyka: kadencja i miejsce w ticku w [ADR-0015](0015-economy-g1.md) pkt 10 (po kroku 9, przed 10) |
-   | 5 | zwierzęta | |
-   | 6 | pathfinding | pozycja wg przeglądu T2; TODO potwierdzić w researchu |
-   | 7 | pociski | |
-   | 8 | komendy | porządek `(handIndex, seq)`, pkt 3 |
-   | 9 | sweep usunięć | pkt 6 |
-   | 10 | snapshot i hash | pkt 8 i 9 |
+2. **Kolejność ticku:** fazy system-major (każda faza obsługuje wszystkie encje danego typu, po slotach).
+   Kolejność zapisana jawnie w `sim::World::tick`. Tabela faz, sloty przyszłych systemów i kolejność wewnątrz faz są
+   w [sim.md](../architecture/sim.md) „Tick order” i tylko tam się je zmienia. W skrócie: regeneracja HP → wzrost
+   terenu ([ADR-0004](0004-terrain.md)) → grupy → jednostki (ludzie, potem zwierzęta) → budynki → szkoły → pociski →
+   (widoczność) → komendy (pkt 3) → sweep usunięć (pkt 6) → aktualizacja przejezdności → przydział budowniczych →
+   logistyka ([ADR-0015](0015-economy-g1.md) pkt 10) → (cele) → (wyzwalacze) → snapshot (pkt 8).
+   - Skrypty nie mają fazy na początku ticku: wyzwalacze działają na końcu i czytają zdarzenia bieżącego ticku. AI
+     nie ma fazy w ticku: czyta stan między tickami i wysyła komendy.
 
    - Remisy w ticku (dwa cele w tym samym ticku, rezerwacja tego samego kafla, dwóch tragarzy po ten sam towar)
      rozstrzyga jawna reguła zależna od stanu, a nie kolejność rąk. Szczegóły: [przegląd §4, K1](../design/reviews/simulation-core.md).
 
 3. **Komendy:** jedyna droga zmiany stanu z zewnątrz to `sim::Command` z numerem ticku.
-   - Komendy ticku N wykonują się na końcu ticku N, a ich efekt jest widoczny w stanie po ticku N (SP: opóźnienie 0).
+   - Komendy ticku N wykonują się w fazie komend ticku N, po jednostkach i pociskach, a ich efekt jest widoczny
+     w stanie po ticku N (SP: opóźnienie 0); jednostki działają na nim od ticku N+1.
    - Źródła: gracz, sieć, replay i AI. AI nie mutuje stanu bezpośrednio, tylko emituje komendy do kolejki bieżącego
      ticku, więc widoczny moment działania się nie zmienia.
-   - Kanoniczny porządek wykonania: `(handIndex, seq)`, niezależnie od kolejności przyjścia pakietów.
+   - Kanoniczny porządek wykonania: `(handIndex, seq)`, gdzie `seq` to kolejność wydania w obrębie ręki, a komendy
+     bez ręki (`kNoHand`) idą na końcu, niezależnie od kolejności przyjścia pakietów. Kod stosuje dziś kolejność
+     `enqueue`; stabilne sortowanie po ręce w `tick()` to osobny slice zmieniający zachowanie
+     ([sim.md](../architecture/sim.md) „Where the code is today”).
    - Ładunek: `std::variant` struktur POD, wersjonowany kodek binarny, cel jako `EntityId<T>` walidowany w O(1).
    - Komendy nie zużywają RNG.
 

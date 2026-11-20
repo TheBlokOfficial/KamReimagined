@@ -1,6 +1,7 @@
 # Architektura: przegląd
 
 > Status: **obowiązuje** (faza 3, gospodarka), opis układu modułów na dzień 2026-10-30. Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
+> Wnętrze symulacji (kolejność ticka, właściciel stanu, wzorzec systemu): [sim.md](sim.md). Miejsce brakujących części gry (propozycja): [game-map.md](game-map.md).
 
 ## Cele architektoniczne
 1. **Wierność obserwowalna:** rozgrywka i UI mają być tą samą grą w odczuciu (zasady, liczby, czasy, wygląd), a wnętrze zaprojektowane od zera, nowocześnie. Odstępstwa widoczne dla gracza: [deviations.md](../design/deviations.md).

@@ -23,8 +23,8 @@ poprawek. Karczma zablokowana na TSK20 odblokuje się z drzewem odblokowań w fa
 Sesja 112 (architektoniczna) ustaliła kierunek i nowy podział faz. Audyt ryzyk jest zamknięty (niżej). Przed fazą 4
 idą sesje porządkowe, w tej kolejności:
 
-1. **Porządek w kodzie** (niżej): mapa ciepła, architektura całościowa, cięcia i refaktor `sim`. Zaczyna się od
-   następnej sesji.
+1. **Porządek w kodzie** (niżej): mapa ciepła i architektura całościowa gotowe (sesja 117), dalej cięcia i
+   refaktor `sim`.
 2. **Wojsko 1:1 z Remake'iem.** Właściciel chce na razie ruch i walkę wojska dokładnie jak w Remake'u r16397. Lista
    różnic B1–B17 do wyboru jest w [sim-differences.md](design/army-fidelity-recon/sim-differences.md). Do tego
    brakujące funkcje z [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka
@@ -50,9 +50,13 @@ równoległej sesji poprawek. Kolejność:
 2. Opis gry prosto z mostu, [game.md](design/game.md): szkic gotowy, czeka na zatwierdzenie właściciela; potem
    wskaźnik w CLAUDE.md, żeby każdy agent wiedział, czemu służy mechanika, nad którą pracuje. Warunki zwycięstwa
    uzupełni research fazy 4.
-3. Architektura całościowa: `docs/architecture/sim.md` (kolejność ticka, właściciel każdego stanu, wzorzec systemu)
-   oraz mapa całej gry z miejscem na brakujące części (minimapa, mgła wojny, menu, AI, multiplayer, zdarzenia misji,
-   edytor map, dźwięk), z rozpoznania Remake'a.
+3. ✓ Architektura całościowa: [sim.md](architecture/sim.md) (kolejność ticka jako kontrakt, właściciel każdego
+   stanu, wzorzec systemu, kolejność zapisu; po przeglądzie, ADR-0002 poprawiony) i propozycja
+   [game-map.md](architecture/game-map.md) z miejscem na brakujące części (nowe moduły `ai`, `content`, `editor`, do
+   osobnych ADR-ów). Przegląd znalazł trzy rzeczy w kodzie, osobne małe wycinki: komendy w kolejności kanonicznej
+   (ręka, potem kolejność wydania), bo kolejność kolejki rozjedzie multiplayer (zmiana zachowania, sprawdzana
+   scenariuszami); zapis odrzucany przy niepustej kolejce komend (dziś nikt nie zapisuje z gry); asercja pustego
+   brudnego prostokąta na końcu ticka.
 4. Cięcia, w kolejności z mapy ciepła: flaga logistyki ustawiana w jednym miejscu, `doorOf` i `isIdle`, z
    `world.cpp` najpierw zapis i sprawdzanie stanu, potem wspólne „wejdź do domu”, potem cykl życia domu, pola i
    komendy z `world.cpp`; `application.cpp` może iść równolegle.
