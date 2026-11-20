@@ -56,17 +56,24 @@ równoległej sesji poprawek. Kolejność:
    (ręka, potem kolejność wydania), bo kolejność kolejki rozjedzie multiplayer (zmiana zachowania, sprawdzana
    scenariuszami); zapis odrzucany przy niepustej kolejce komend (dziś nikt nie zapisuje z gry); asercja pustego
    brudnego prostokąta na końcu ticka.
-4. Cięcia, w kolejności z mapy ciepła: flaga logistyki ustawiana w jednym miejscu, `doorOf` i `isIdle`, z
-   `world.cpp` najpierw zapis i sprawdzanie stanu, potem wspólne „wejdź do domu”, potem cykl życia domu, pola i
-   komendy z `world.cpp`. ✓ `application.cpp`: linia komend i zasoby startowe wydzielone (930 → 536 linii).
+4. Cięcia, w kolejności z mapy ciepła. Zrobione (sesja 118, hash bajt w bajt): flaga logistyki ustawiana w jednym
+   miejscu, kafel drzwi i wejścia przez wspólne helpery `data`, jedno `isIdle`, a z `world.cpp` zapis i
+   sprawdzanie stanu (2630 → 1864 linii). Wcześniej `application.cpp` (930 → 536 linii). Zostały: wspólne „wejdź do
+   domu”, potem cykl życia domu, pola i komendy z `world.cpp`. Każde cięcie sprawdza ukryty test zrzutu hasha
+   (`[.hash-dump]`) przed i po.
 5. Stan `World` w strukturach należących do systemów, `WorldBuilder` do budowy świata i wąski `WorldView` do odczytu.
 6. Cel dostawy jako typ zamiast drabin `isMarket`/`isBarracks`, stan ról domów poza `House` (ADR, zmiana formatu
    zapisu) razem z panelami domów i `game_input.cpp`, scenariusze jako osobna biblioteka ze słownikiem w tabeli
-   (nie dotyka hasha; właściciel zgodził się, żeby szła równolegle z krokami 4–5, najpierw ADR granicy modułu).
+   (nie dotyka hasha; idzie równolegle z krokami 4–5). Granicę ustala
+   [ADR-0022](decisions/0022-content-module.md): nowy moduł `content` z importem misji i scenariuszami. Wycinki po
+   kolei: S0 rekord wyglądu terenu z `render` do `data`, S1a moduł i import misji, S1b scenariusze z parserem, S2
+   podział plików według zadań, S3 tabela rozkazów, S4 tabela oczekiwań, S5 wąski interfejs scenariusza w
+   `GameSession`.
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `c667e43` (20.11). Nieprzejrzany zakres: 0 linii. Audyt z sesji 113–115 jest zamknięty:
+Ostatni przegląd kodu: `c667e43` (20.11). Nieprzejrzany zakres: około 1650 linii dodanych w 34 plikach, prawie
+same przeprowadzki kodu z sesji 117–118, sprawdzone zrzutem hasha. Audyt z sesji 113–115 jest zamknięty:
 poprawki determinizmu logistyki, odcisk układu zapisu (wersja 72), parsery, resztki z sesji 45, scenariusze G1 oraz
 sprawdzanie wczytywanego zapisu (zły zapis jest odrzucany zamiast wczytany). Pełny test na `main` jest zielony
 (1084 testy). Kolejne audyty idą na koniec każdej fazy.
