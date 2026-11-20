@@ -1,3 +1,4 @@
+#include "door_walk.hpp"
 #include "footprint_pos.hpp"
 #include "ware_slot.hpp"
 #include "world_internal.hpp"
@@ -1209,9 +1210,8 @@ namespace kr::sim {
         const TilePos entrance =
             toTilePos(data::entranceTile(m_houseTypes.types[house->type], house->x, house->y));
         // Q1 rows 1, 6, 7: a normal step N, holding the entrance; finishEntry takes the unit in.
-        if (unit->tile !=
-                toTilePos(data::tileBelowEntrance(m_houseTypes.types[house->type], house->x, house->y)) ||
-            !m_occupancy.contains(entrance) || !m_occupancy.isFree(entrance)) {
+        if (unit->tile != doorOf(*this, *house) || !m_occupancy.contains(entrance) ||
+            !m_occupancy.isFree(entrance)) {
             return false;
         }
         unit->action = AbandonWalkAction{};
@@ -1434,7 +1434,7 @@ namespace kr::sim {
         m_passability.update(m_terrain, m_passabilityRules, planRect(site.x, site.y));
         // S22: a unit standing on the footprint goes below the entrance, or the nearest place evictWorker
         // would take, keeping its task; one with no place stays.
-        const TilePos door = toTilePos(data::tileBelowEntrance(type, site.x, site.y));
+        const TilePos door = doorOf(*this, site);
         forEachPlanTile(m_terrain, type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
             const TilePos tile{.x = x, .y = y};
             const std::uint32_t occupant = m_occupancy.occupantAt(tile);

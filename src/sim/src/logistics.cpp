@@ -1,3 +1,4 @@
+#include "door_walk.hpp"
 #include "footprint_pos.hpp"
 #include "kr/core/random.hpp"
 #include "kr/sim/rng_domain.hpp"
@@ -125,8 +126,7 @@ namespace kr::sim {
             std::vector<std::uint16_t> takenCounts; // per pair: open demand the count took
             std::int64_t possible = 0;
             m_houses.forEachAlive([&](EntityId<House> sourceId, const House& source) {
-                const TilePos from =
-                    toTilePos(data::tileBelowEntrance(m_houseTypes.types[source.type], source.x, source.y));
+                const TilePos from = doorOf(*this, source);
                 if (source.owner != owner || walkArea(from) == kNoArea) {
                     return;
                 }
@@ -139,8 +139,7 @@ namespace kr::sim {
                         continue;
                     }
                     m_houses.forEachAlive([&](EntityId<House> targetId, const House& target) {
-                        const TilePos to = toTilePos(
-                            data::tileBelowEntrance(m_houseTypes.types[target.type], target.x, target.y));
+                        const TilePos to = doorOf(*this, target);
                         const bool storeTarget = isStore(m_houseTypes, target);
                         const std::uint16_t demand = openDemand(targetId, ware);
                         // D4: a house not in Delivery keeps its demands but gets no serf.
