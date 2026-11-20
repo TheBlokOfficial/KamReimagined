@@ -47,9 +47,8 @@ równoległej sesji poprawek. Kolejność:
 1. ✓ Mapa ciepła: narzędzie `tools/heat_map/` (lizard plus macierz dostępu do pól i współzmiany w gicie), raport
    [heat-map.md](design/code-quality-recon/heat-map.md) z kolejnością cięć. `world.cpp` jest gorący siedem razy
    bardziej niż drugi plik.
-2. Opis gry prosto z mostu, [game.md](design/game.md): szkic gotowy, czeka na zatwierdzenie właściciela; potem
-   wskaźnik w CLAUDE.md, żeby każdy agent wiedział, czemu służy mechanika, nad którą pracuje. Warunki zwycięstwa
-   uzupełni research fazy 4.
+2. ✓ Opis gry prosto z mostu, [game.md](design/game.md): zatwierdzony jako prototypowy opis rozgrywki, wskaźnik w
+   CLAUDE.md. Warunki zwycięstwa uzupełni research fazy 4.
 3. ✓ Architektura całościowa: [sim.md](architecture/sim.md) (kolejność ticka jako kontrakt, właściciel każdego
    stanu, wzorzec systemu, kolejność zapisu; po przeglądzie, ADR-0002 poprawiony) i propozycja
    [game-map.md](architecture/game-map.md) z miejscem na brakujące części (nowe moduły `ai`, `content`, `editor`, do
@@ -63,7 +62,7 @@ równoległej sesji poprawek. Kolejność:
 5. Stan `World` w strukturach należących do systemów, `WorldBuilder` do budowy świata i wąski `WorldView` do odczytu.
 6. Cel dostawy jako typ zamiast drabin `isMarket`/`isBarracks`, stan ról domów poza `House` (ADR, zmiana formatu
    zapisu) razem z panelami domów i `game_input.cpp`, scenariusze jako osobna biblioteka ze słownikiem w tabeli
-   (nie dotyka hasha, więc może iść równolegle z krokami 4–5).
+   (nie dotyka hasha; właściciel zgodził się, żeby szła równolegle z krokami 4–5, najpierw ADR granicy modułu).
 
 ## Audyt ryzyk
 

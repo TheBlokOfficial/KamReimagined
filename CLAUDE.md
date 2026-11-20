@@ -7,6 +7,9 @@ A recreation of the RTS **Knights and Merchants** (2000) in C++20 and OpenGL 4.6
 **Goal.** The same game in feel, not a 1:1 copy. Observable behaviour stays faithful to the original: rules, numbers,
 timings, the order of events visible in the game, look and UI. Mechanics and technology may change and improve.
 
+**Game.** [game.md](docs/design/game.md) is the prototype description of the gameplay loop: read it to know what the
+mechanic you work on is for.
+
 **Layout.** Code in `src/<module>/`, tests in `tests/`, game data in `assets_src/`, documentation in `docs/`. Modules
 and their dependency graph are in [overview.md](docs/architecture/overview.md). The repo is private on GitHub.
 
