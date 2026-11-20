@@ -36,18 +36,15 @@ porządkowe, w tej kolejności:
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `c45fb84` (27.10). Od niego do `main` doszło ok. 27,8 tys. linii w `src`. Sesja 113 zrobiła
-przeglądy ryzyk i długi test determinizmu na misji TSK04 (zielony). Sesja 114 scaliła poprawki:
-- logistyka po wczytaniu zapisu nie rusza już o tick wcześniej, a głodny tragarz czekający na miejsce w karczmie idzie
-  jeść w tym samym ticku, z zapisem i bez;
-- losowania logistyki nie zależą od biblioteki standardowej;
-- odcisk układu zapisu obejmuje brakujące pola (wersja 72);
-- parsery mają poprawki i testy złych danych;
-- poprawki z sesji 45 i 9 nowych scenariuszy G1 są w kodzie.
+Ostatni przegląd kodu: `c667e43` (20.11). Nieprzejrzany zakres: 0 linii. Audyt z sesji 113–115 jest zamknięty:
+poprawki determinizmu logistyki, odcisk układu zapisu (wersja 72), parsery, resztki z sesji 45, scenariusze G1 oraz
+sprawdzanie wczytywanego zapisu (zły zapis jest odrzucany zamiast wczytany). Pełny test na `main` jest zielony
+(1084 testy). Kolejne audyty idą na koniec każdej fazy.
 
-Strzały łuczników są teraz rysowane w ticku wystrzału, więc warto rzucić okiem, czy w grze wyglądają dobrze. Ostatnia
-sesja audytu dopisuje sprawdzanie wczytywanego zapisu i robi pełny test. Potem znacznik przechodzi na `main`, a
-kolejne audyty idą na koniec każdej fazy ([notatka sesji 114](sessions/2026-11-19-risk-audit-2.md)).
+Strzały łuczników są teraz rysowane w ticku wystrzału, więc warto rzucić okiem, czy w grze wyglądają dobrze. Trzy
+przypadki G1 czekają na słownictwo scenariuszy (ponowne FindHome co 20 ticków, fazy postoju przy dostawie, tragarz
+zostający na drodze); w fazie 4 zapis z UI musi opróżnić albo zapisać kolejkę komend `m_pending`
+([notatka sesji 115](sessions/2026-11-20-risk-audit-3.md)).
 
 ## Fazy
 
