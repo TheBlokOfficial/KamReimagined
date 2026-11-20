@@ -47,10 +47,19 @@ Read-only audit in two rounds; no code changed. Eleven notes in
 
 1. Heat-map tool and report over all of `src/`. The report goes in `code-quality-recon/heat-map.md` and orders the
    refactor.
-2. The holistic architecture:
+2. A plain game description, `docs/design/game.md`: 1–2 pages, no technology. It covers the gameplay loop from the
+   starting storehouse, the building tree and production chains, food and the inn, school and recruits, unit types and
+   counters, terrain, fog of war and victory conditions. A `doc-writer` drafts it from `docs/research/kam-remake/` and
+   the owner's outline of session 116. The outline: a main menu leads into a match on a map, and the game is an RTS that
+   joins a city builder with squad combat. Each player starts from a small base, usually a storehouse, and grows it
+   through a building tree. A sawmill and a quarry come first for construction materials. Citizens need food, which
+   brings in the inn. The school trains recruits. Food and weapons sectors feed an army that attacks the enemies. The
+   game has fog of war and several unit kinds (archers as ranged, foot soldiers, pikemen, cavalry), as well as victory
+   conditions and terrain with mountains. The owner approves it, and CLAUDE.md then gets a one-line pointer to it, so every agent knows what a mechanic is for.
+3. The holistic architecture:
    - `docs/architecture/sim.md`: tick order, state ownership and the system pattern, built from the recon notes plus one
      mapping slice;
    - a game-wide map placing the missing features (minimap, fog of war, menus, AI, multiplayer, mission events, map
      editor, sound), scouted from `docs/research/kam-remake/` (including `remake-inventory.md`) and Remake.
-3. Then the cuts and refactor steps 3–5 of the roadmap. The `sim` refactor waits until the parallel fix session has
+4. Then the cuts and refactor steps 4–6 of the roadmap. The `sim` refactor waits until the parallel fix session has
    merged, because `world.cpp` was changing during this audit.

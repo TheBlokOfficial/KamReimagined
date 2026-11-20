@@ -47,13 +47,17 @@ równoległej sesji poprawek. Kolejność:
 1. Mapa ciepła całego kodu: `lizard` (narzędzie deweloperskie z pip, nie trafia do gry) na długość i złożoność
    funkcji oraz duplikaty, plus własny skrypt na macierz „który plik czyta i zapisuje które pole `World`, `House`,
    `Unit`” i na współzmiany w gicie. Raport wskazuje kolejność refaktoru.
-2. Architektura całościowa: `docs/architecture/sim.md` (kolejność ticka, właściciel każdego stanu, wzorzec systemu)
+2. Opis gry prosto z mostu, `docs/design/game.md` (1–2 strony, bez techniki): pętla rozgrywki od startu z magazynem,
+   drzewo budynków i łańcuchy produkcji, jedzenie i karczma, szkoła i rekruci, typy oddziałów i ich przewagi,
+   teren, mgła wojny, warunki zwycięstwa. Pisany z researchu Remake'a i opisu właściciela, właściciel go zatwierdza;
+   wskaźnik w CLAUDE.md, żeby każdy agent wiedział, czemu służy mechanika, nad którą pracuje.
+3. Architektura całościowa: `docs/architecture/sim.md` (kolejność ticka, właściciel każdego stanu, wzorzec systemu)
    oraz mapa całej gry z miejscem na brakujące części (minimapa, mgła wojny, menu, AI, multiplayer, zdarzenia misji,
    edytor map, dźwięk), z rozpoznania Remake'a.
-3. Cięcia: `application.cpp`, `world.cpp`, wspólne helpery (`doorOf`, wspólne „wejdź do domu”, flaga logistyki
+4. Cięcia: `application.cpp`, `world.cpp`, wspólne helpery (`doorOf`, wspólne „wejdź do domu”, flaga logistyki
    ustawiana w jednym miejscu).
-4. Stan `World` w strukturach należących do systemów, `WorldBuilder` do budowy świata i wąski `WorldView` do odczytu.
-5. Cel dostawy jako typ zamiast drabin `isMarket`/`isBarracks`, stan ról domów poza `House` (ADR, zmiana formatu
+5. Stan `World` w strukturach należących do systemów, `WorldBuilder` do budowy świata i wąski `WorldView` do odczytu.
+6. Cel dostawy jako typ zamiast drabin `isMarket`/`isBarracks`, stan ról domów poza `House` (ADR, zmiana formatu
    zapisu), scenariusze jako osobna biblioteka ze słownikiem w tabeli.
 
 ## Audyt ryzyk
