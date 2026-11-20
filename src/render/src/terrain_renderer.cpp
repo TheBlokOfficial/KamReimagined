@@ -175,7 +175,7 @@ namespace kr::render {
         std::int32_t width = 0; // map size of the uploaded terrain, 0 before setTerrain()
         std::int32_t height = 0;
         std::uint64_t mapSeed = 0;
-        SavedTerrainLook saved;
+        data::SavedTerrainLook saved;
         std::vector<FieldGround> fieldGrounds;     // by ascending tile, applied over the tiles' looks
         std::optional<std::uint16_t> wineSoilTile; // applied under the field grounds
         std::vector<data::TileLook> looks;         // effective look of every tile
@@ -373,12 +373,12 @@ namespace kr::render {
     }
 
     void TerrainRenderer::setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed,
-                                     SavedTerrainLook saved) {
+                                     data::SavedTerrainLook saved) {
         Impl& impl = *m_impl;
         impl.width = view.width;
         impl.height = view.height;
         impl.mapSeed = mapSeed;
-        impl.saved = saved.fits(view) ? std::move(saved) : SavedTerrainLook{};
+        impl.saved = terrainLookFits(saved, view) ? std::move(saved) : data::SavedTerrainLook{};
         impl.heights = createDataTexture(GL_R8UI, view.vertexWidth(), view.vertexHeight());
         impl.appearance = createDataTexture(GL_RGBA16UI, view.width, view.height);
         impl.overlays = createDataTexture(GL_R16UI, view.width, view.height);

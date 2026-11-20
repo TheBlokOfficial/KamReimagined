@@ -14,6 +14,7 @@
 #include <kr/data/palette.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/rxx_file.hpp>
+#include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/scenario_palette.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
@@ -549,7 +550,7 @@ namespace kr::game {
             requestedHand = scenario->localHand;
         }
         const std::uint8_t localHand = chooseLocalHand(world, requestedHand);
-        render::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(start->look);
+        data::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(start->look);
         data::UnitDatFile unitDat = std::move(assets->sim.unitDat);
         data::WareTable wares = std::move(assets->sim.wares);
         const auto buildMenu = buildMenuHouses(assets->sim);

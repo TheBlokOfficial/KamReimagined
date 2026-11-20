@@ -16,12 +16,12 @@
 #include <set>
 #include <vector>
 
+using kr::data::SavedTerrainLook;
 using kr::data::TileLayerLook;
 using kr::data::TileLook;
 using kr::render::computedTileLook;
 using kr::render::PackedTileLook;
 using kr::render::packTileLook;
-using kr::render::SavedTerrainLook;
 using kr::render::TerrainStyle;
 using kr::render::tileLook;
 using kr::render::tileVariantHash;
@@ -381,7 +381,7 @@ TEST_CASE("tileLook keeps the saved look while the corners match the snapshot", 
     const TerrainStyle style = testStyle();
     Terrain terrain(3, 2);
     const SavedTerrainLook saved = savedFor(terrain);
-    REQUIRE(saved.fits(terrain.view()));
+    REQUIRE(kr::render::terrainLookFits(saved, terrain.view()));
     CHECK(tileLook(terrain.view(), style, saved, 1, 1, 5) == saved.looks[4]);
 
     // Vertex (2, 1) is a corner of tiles (1, 0), (2, 0), (1, 1), (2, 1); the rest keep their saved look.
@@ -463,7 +463,7 @@ TEST_CASE("tileLook ignores a saved look of another size", "[render][terrain]") 
     const Terrain small(2, 2);
     const Terrain terrain(3, 2);
     const SavedTerrainLook saved = savedFor(small);
-    CHECK_FALSE(saved.fits(terrain.view()));
+    CHECK_FALSE(kr::render::terrainLookFits(saved, terrain.view()));
     CHECK(tileLook(terrain.view(), style, saved, 1, 1, 5) ==
           computedTileLook(terrain.view(), style, 1, 1, 5));
 }

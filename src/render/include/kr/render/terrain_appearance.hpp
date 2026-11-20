@@ -2,6 +2,7 @@
 
 #include <kr/data/deposit_table.hpp>
 #include <kr/data/map_object_rules.hpp>
+#include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/tile_look.hpp>
@@ -94,16 +95,9 @@ namespace kr::render {
         std::uint8_t m_blendingLvl = 0;
     };
 
-    // Look of a map as saved in its file (ADR-0006, point 2), owned by the presentation side: game loads it
-    // with the map and hands it to render. Empty = the map has none.
-    struct SavedTerrainLook {
-        std::vector<data::TileLook> looks;      // W * H, row-major by tile
-        std::vector<std::uint8_t> kindSnapshot; // (W + 1) * (H + 1) vertex kinds when the map was loaded
-
-        [[nodiscard]] bool empty() const noexcept { return looks.empty(); }
-        // True when both arrays have the sizes of `view`; a saved look of another size is ignored.
-        [[nodiscard]] bool fits(const sim::TerrainView& view) const noexcept;
-    };
+    // True when both arrays of `saved` have the sizes of `view`; a saved look of another size is ignored.
+    [[nodiscard]] bool terrainLookFits(const data::SavedTerrainLook& saved,
+                                       const sim::TerrainView& view) noexcept;
 
     // Fixed integer hash of a tile position and the map seed (ADR-0004, point 8). Part of the visible output:
     // changing it reshuffles every map's tile rotations, which the pinned test catches.
@@ -123,7 +117,7 @@ namespace kr::render {
     // its corners: the saved look while it shows the same deposit state, else a variant picked by a hash of
     // (x, y, mapSeed, deposit). Same precondition as computedTileLook.
     [[nodiscard]] data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
-                                          const SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
+                                          const data::SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
                                           std::uint64_t mapSeed) noexcept;
 
     // Half-open rectangle in tile coordinates: [x0, x1) x [y0, y1).
@@ -141,7 +135,7 @@ namespace kr::render {
     // Fills out[y * width + x] with tileLook() for every tile in `rect` (clipped to the map). Precondition:
     // out.size() equals width * height of the view.
     void computeTileLooks(const sim::TerrainView& view, const TerrainStyle& style,
-                          const SavedTerrainLook& saved, std::uint64_t mapSeed, TileRect rect,
+                          const data::SavedTerrainLook& saved, std::uint64_t mapSeed, TileRect rect,
                           std::span<data::TileLook> out) noexcept;
 
     // A field's ground (KaM Remake SetField): its stage's tile replaces the tile's look. Plain data, so the

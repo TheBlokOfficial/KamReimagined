@@ -4,6 +4,7 @@
 #include "map_view.hpp"
 
 #include <kr/data/color.hpp>
+#include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/fixed_step_loop.hpp>
@@ -37,7 +38,7 @@ namespace kr::game {
         using BeforeTick = std::function<void(sim::World&)>;
 
         GameSession(render::TerrainRenderer terrainRenderer, std::optional<render::WorldSpriteLayer> sprites,
-                    const ApplicationOptions& options, sim::World world, render::SavedTerrainLook look,
+                    const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                     data::UnitDatFile unitDat);
 
         // Runs a scenario's script alongside the match: before each tick its orders due at that tick are

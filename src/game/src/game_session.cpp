@@ -16,8 +16,8 @@ namespace kr::game {
 
     GameSession::GameSession(render::TerrainRenderer terrainRenderer,
                              std::optional<render::WorldSpriteLayer> sprites,
-                             const ApplicationOptions& options, sim::World world,
-                             render::SavedTerrainLook look, data::UnitDatFile unitDat)
+                             const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
+                             data::UnitDatFile unitDat)
         : m_smoothUnits(options.smoothUnits), m_world(std::move(world)), m_unitDat(std::move(unitDat)),
           m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
         m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));

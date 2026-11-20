@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/scenario_file.hpp>
 #include <kr/data/scenario_palette.hpp>
 #include <kr/game/world_assembly.hpp>
@@ -32,7 +33,7 @@ namespace kr::game {
     struct Scenario {
         std::string description;
         sim::World world;
-        render::SavedTerrainLook look; // the terrain's saved look, for drawing
+        data::SavedTerrainLook look; // the terrain's saved look, for drawing
         std::uint64_t seed = 0;
         std::uint8_t localHand = 0;
         std::vector<data::ScenarioOrder> orders; // in file order, ticks never decrease
