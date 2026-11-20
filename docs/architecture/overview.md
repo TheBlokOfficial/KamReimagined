@@ -16,17 +16,19 @@
                  ┌──────────────────────────────┐
                  │ app        (main, bootstrap) │
                  └──────────────┬───────────────┘
-                 ┌──────────────▼───────────────┐
-                 │ game  (stany: menu, sesja,   │
-                 │   wejście → komendy, kamera) │
-                 └─┬──────┬──────┬──────┬───────┘
-          ┌────────▼┐ ┌───▼───┐ ┌▼─────┐ ┌▼──────┐
-          │ ui      │ │render │ │audio │ │ net   │   prezentacja / I/O
-          └───┬─────┘ └──┬────┘ └──┬───┘ └──┬────┘
-              │          │         │        │
-          ┌───▼──────────▼─────────▼────────▼──┐
-          │ sim  (deterministyczna symulacja)  │
-          └────────────────┬───────────────────┘
+                 ┌──────────────▼─────────────────────┐
+                 │ game  (stany: menu, sesja,         │
+                 │   wejście → komendy, kamera)       │
+                 └─┬──────┬──────┬──────┬───────────┬─┘
+          ┌────────▼┐ ┌───▼───┐ ┌▼─────┐ ┌▼──────┐  │
+          │ ui      │ │render │ │audio │ │ net   │  │   prezentacja / I/O
+          └───┬─────┘ └──┬────┘ └──┬───┘ └──┬────┘  │
+              │          │         │        │   ┌───▼─────┐
+              │          │         │        │   │ content │   misje, scenariusze
+              │          │         │        │   └───┬─────┘
+          ┌───▼──────────▼─────────▼────────▼───────▼──┐
+          │ sim  (deterministyczna symulacja)          │
+          └────────────────┬───────────────────────────┘
           ┌────────────────▼───────────────────┐   ┌──────────┐
           │ data (definicje gry, ładowanie map)│   │ platform │
           └────────────────┬───────────────────┘   └────┬─────┘
@@ -45,6 +47,7 @@
 | `audio` | Dźwięki i muzyka, przestrzenne efekty z widoku kamery | core, platform, data, sim (tylko odczyt) |
 | `ui` | Widgety w stylu KaM, layouty ekranów, HUD | core, platform, data, render |
 | `net` | Lobby, transport, lockstep (wymiana komend, sumy kontrolne) | core, sim |
+| `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania); w wydzielaniu z `game`, [ADR-0022](../decisions/0022-content-module.md) | core, data, sim |
 | `game` | Maszyna stanów aplikacji, sesja gry, mapowanie wejścia na komendy, edytor map | wszystkie powyżej |
 | `app` | `main()`, konfiguracja, złożenie zależności | game |
 | `tools/*` | Inspektor zasobów, konwertery, headless runner | core, data, sim (wg potrzeb) |

@@ -16,6 +16,7 @@ Remake breaks this everywhere (sim calls `gSoundPlayer`, `gRenderPool`, `gMySpec
 - `ai`: deps core, data, sim. Decides, per hand, a list of `sim::Command` from a read-only sim view. Runs headless.
 - `content`: deps core, data, sim. Map and mission import, scenario runner, mission setup; carved out of `game`
   (`original_map`, `mission_terrain`, `mission_units`, `world_assembly`, `scenario*`; recon section 1).
+  Decided by [ADR-0022](../decisions/0022-content-module.md).
 - `hud` (optional, deps core, platform, data, sim read view, render, ui): panels and input glue now in `game`.
 
 `audio` and `net` are already in overview.md; their deps below follow it.
