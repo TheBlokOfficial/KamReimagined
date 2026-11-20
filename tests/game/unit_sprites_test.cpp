@@ -1,10 +1,10 @@
+#include <kr/content/original_map.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/render/map_object_layer.hpp>
@@ -594,10 +594,10 @@ TEST_CASE("T13: units stand at the bilinear terrain height of their feet", "[gam
     // KaM Remake heights 10, 30 / 20, 30 around tile (3, 4): gentle enough to walk.
     constexpr std::array<std::int32_t, 4> kRemake{10, 30, 20, 30}; // (3,4) (4,4) (3,5) (4,5)
     kr::sim::Terrain terrain(12, 12);
-    terrain.setVertexHeight(3, 4, kr::game::scaleMapHeight(10));
-    terrain.setVertexHeight(4, 4, kr::game::scaleMapHeight(30));
-    terrain.setVertexHeight(3, 5, kr::game::scaleMapHeight(20));
-    terrain.setVertexHeight(4, 5, kr::game::scaleMapHeight(30));
+    terrain.setVertexHeight(3, 4, kr::content::scaleMapHeight(10));
+    terrain.setVertexHeight(4, 4, kr::content::scaleMapHeight(30));
+    terrain.setVertexHeight(3, 5, kr::content::scaleMapHeight(20));
+    terrain.setVertexHeight(4, 5, kr::content::scaleMapHeight(30));
     const kr::data::UnitDatFile dat = syntheticDat();
     const std::vector<SpriteGeometry> sprites = syntheticSprites();
     World world = makeWorld(dat, std::move(terrain));
@@ -621,7 +621,7 @@ TEST_CASE("T13: units stand at the bilinear terrain height of their feet", "[gam
             // Multiples of 10 scale to our heights exactly (x 1.7).
             const std::int32_t value = (x * 37 + y * 53) % 11 * 10;
             remake[slope.vertexIndex(x, y)] = value;
-            slope.setVertexHeight(x, y, kr::game::scaleMapHeight(static_cast<std::uint8_t>(value)));
+            slope.setVertexHeight(x, y, kr::content::scaleMapHeight(static_cast<std::uint8_t>(value)));
         }
     }
     const kr::sim::TerrainView view = slope.view();

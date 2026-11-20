@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace kr::game::detail {
+namespace kr::content::detail {
 
     namespace {
 

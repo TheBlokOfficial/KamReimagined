@@ -9,9 +9,9 @@
 #include "scenario_checks.hpp"
 #include "scenario_support.hpp"
 
-#include <kr/game/original_map.hpp>
+#include <kr/content/original_map.hpp>
+#include <kr/content/world_assembly.hpp>
 #include <kr/game/scenario_expect.hpp>
-#include <kr/game/world_assembly.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/plan_kind.hpp>
 #include <kr/sim/world.hpp>
@@ -83,14 +83,14 @@ namespace {
     kr::sim::World loadMission() {
         const auto* data = kr::game::testing::scenarioData();
         REQUIRE(data != nullptr);
-        const kr::game::MissionTerrainRules rules = kr::game::makeMissionRules(data->sim, data->import);
+        const kr::content::MissionTerrainRules rules = kr::content::makeMissionRules(data->sim, data->import);
         std::string note;
         const fs::path path = fs::path(std::getenv("KR_KAM_REMAKE_DIR")) / "Campaigns" /
                               "The Shattered Kingdom" / "TSK04" / "TSK04.map";
-        auto result = kr::game::loadMapFile(path, data->import.transitions, &rules, note);
+        auto result = kr::content::loadMapFile(path, data->import.transitions, &rules, note);
         INFO(result.error);
         REQUIRE(result.ok());
-        return kr::game::buildWorld(*result.map, data->sim, kSeed);
+        return kr::content::buildWorld(*result.map, data->sim, kSeed);
     }
 
     // Kept in step with makeScript in mission_determinism_test.cpp; the dump is only useful when both runs

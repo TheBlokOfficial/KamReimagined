@@ -7,9 +7,9 @@
 // fixed ticks through World::enqueue, the path a click takes.
 #include "scenario_support.hpp"
 
+#include <kr/content/original_map.hpp>
+#include <kr/content/world_assembly.hpp>
 #include <kr/core/state_hasher.hpp>
-#include <kr/game/original_map.hpp>
-#include <kr/game/world_assembly.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/plan_kind.hpp>
 #include <kr/sim/world.hpp>
@@ -55,14 +55,14 @@ namespace {
     kr::sim::World loadMission() {
         const auto* data = kr::game::testing::scenarioData();
         REQUIRE(data != nullptr);
-        const kr::game::MissionTerrainRules rules = kr::game::makeMissionRules(data->sim, data->import);
+        const kr::content::MissionTerrainRules rules = kr::content::makeMissionRules(data->sim, data->import);
         std::string note;
-        auto result = kr::game::loadMapFile(missionPath(), data->import.transitions, &rules, note);
+        auto result = kr::content::loadMapFile(missionPath(), data->import.transitions, &rules, note);
         INFO(result.error);
         INFO(note);
         REQUIRE(result.ok());
         REQUIRE(note.empty());
-        return kr::game::buildWorld(*result.map, data->sim, kSeed);
+        return kr::content::buildWorld(*result.map, data->sim, kSeed);
     }
 
     // Plans and orders from the initial world only, so every run issues the same script.

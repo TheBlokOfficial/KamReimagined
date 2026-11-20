@@ -1,5 +1,6 @@
 #include "populate_failures_string.hpp"
 
+#include <kr/content/original_map.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
@@ -12,7 +13,6 @@
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/terrain_kind.hpp>
@@ -36,8 +36,8 @@
 
 namespace fs = std::filesystem;
 
-using kr::game::MissionUnit;
-using kr::game::OriginalMapResult;
+using kr::content::MissionUnit;
+using kr::content::OriginalMapResult;
 using kr::sim::Direction;
 using kr::sim::TilePos;
 using kr::sim::UnitType;
@@ -148,10 +148,10 @@ namespace {
     }
 
     OriginalMapResult load(const kr::data::MapFile& map, std::string_view text) {
-        const kr::game::MissionTerrainRules rules{objectRules(), kindTable(),       tileDefinitions(),
-                                                  mapElements(), houseTypes(),      {},
-                                                  nullptr,       &unitDefinitions()};
-        auto result = kr::game::loadOriginalMap(
+        const kr::content::MissionTerrainRules rules{objectRules(), kindTable(),       tileDefinitions(),
+                                                     mapElements(), houseTypes(),      {},
+                                                     nullptr,       &unitDefinitions()};
+        auto result = kr::content::loadOriginalMap(
             map, transitions(), {.encoded = false, .commands = kr::data::tokenizeMission(text)}, rules);
         INFO(result.error);
         REQUIRE(result.ok());
@@ -162,7 +162,7 @@ namespace {
     kr::sim::World populate(const OriginalMapResult& result) {
         kr::sim::World world(result.map->terrain, kSeed, houseTypes(), unitDefinitions(),
                              kr::sim::PassabilityRules(kindTable(), mapElements()));
-        CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+        CHECK(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
         return world;
     }
 
@@ -174,7 +174,7 @@ namespace {
         return tiles;
     }
 
-    std::vector<TilePos> memberTiles(const kr::game::MissionGroup& group) {
+    std::vector<TilePos> memberTiles(const kr::content::MissionGroup& group) {
         std::vector<TilePos> tiles;
         for (const auto& member : group.members) {
             tiles.push_back(member.tile);
@@ -355,7 +355,7 @@ TEST_CASE("The flag bearer is the first member placed; units per row are clamped
     // Origin on the last vertex column: members 0, 1, 3, 4 do not fit, 2 and 5 do.
     const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 14 10 5 4 3 6 !SET_GROUP_FOOD");
     REQUIRE(result.map->groups.size() == 1);
-    const kr::game::MissionGroup& group = result.map->groups[0];
+    const kr::content::MissionGroup& group = result.map->groups[0];
     CHECK(memberTiles(group) == std::vector<TilePos>{{9, 5}, {9, 4}});
     CHECK(group.unitsPerRow == 2);
     CHECK(group.direction == Direction::S);
@@ -376,7 +376,7 @@ TEST_CASE("Members share the group's direction and condition; citizens come sing
     const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 15 5 5 2 2 4 !SET_GROUP 0 2 2 2 0 3"
                                         " !SET_GROUP_FOOD !SET_GROUP 14 7 7 0 3 0 !SET_GROUP_FOOD 5");
     REQUIRE(result.map->groups.size() == 1);
-    const kr::game::MissionGroup& group = result.map->groups[0];
+    const kr::content::MissionGroup& group = result.map->groups[0];
     REQUIRE(group.members.size() == 4);
     for (const auto& member : group.members) {
         CHECK(member.condition == group.members[0].condition);
@@ -510,8 +510,8 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World",
     REQUIRE(dat.ok());
     CHECK(kr::data::applyStatPatches(unitTypes(), dat.file).empty());
     const kr::sim::UnitDefinitions definitions = kr::sim::makeUnitDefinitions(unitTypes(), dat.file, {});
-    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
-                                              houseTypes(),  {},          nullptr,     &definitions};
+    const kr::content::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                                 houseTypes(),  {},          nullptr,     &definitions};
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
     const auto passabilityOf = [&](UnitType type) {
         return static_cast<kr::sim::Passability>(
@@ -519,7 +519,7 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World",
     };
 
     std::size_t missions = 0;
-    kr::game::MissionTerrainStats total;
+    kr::content::MissionTerrainStats total;
     std::size_t notPassable = 0;
     std::string examples;
     for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / "Campaigns")) {
@@ -535,7 +535,7 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World",
         if (map.file.vertexKinds.empty()) {
             continue; // no ADDN: the map itself does not load yet
         }
-        const auto result = kr::game::loadOriginalMap(map.file, transitions(), mission.script, rules);
+        const auto result = kr::content::loadOriginalMap(map.file, transitions(), mission.script, rules);
         INFO(result.error);
         REQUIRE(result.ok());
         ++missions;
@@ -547,7 +547,7 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World",
 
         kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules, {}, {},
                              objectRules().fields);
-        CHECK(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+        CHECK(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
         CHECK(world.units().size() == result.mission.units);
         CHECK(world.groups().size() == result.mission.groups);
         // World judges the final terrain (roads laid, Terrain heights), which the import never saw.
@@ -596,8 +596,8 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
     kr::sim::UnitDefinitions definitions =
         kr::sim::makeUnitDefinitions(unitTypes(), dat.file, movement.rules.speed);
     definitions.animal = movement.rules.animal;
-    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
-                                              houseTypes(),  {},          nullptr,     &definitions};
+    const kr::content::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                                 houseTypes(),  {},          nullptr,     &definitions};
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
 
     // OER07 has the most animals of all campaign missions (1256). When their first stay ends in tick 10,
@@ -617,7 +617,7 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
             fs::path mapPath = entry.path();
             const auto map = kr::data::readMap(mapPath.replace_extension(".map"));
             REQUIRE(map.ok());
-            best = kr::game::loadOriginalMap(map.file, transitions(), mission.script, rules);
+            best = kr::content::loadOriginalMap(map.file, transitions(), mission.script, rules);
             REQUIRE(best->ok());
         }
     }
@@ -627,7 +627,7 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
     const auto start = [&](std::uint64_t seed) {
         kr::sim::World world(best->map->terrain, seed, houseTypes(), definitions, passabilityRules, {}, {},
                              objectRules().fields);
-        REQUIRE(kr::game::populateWorld(world, *best->map) == kr::game::PopulateFailures{});
+        REQUIRE(kr::content::populateWorld(world, *best->map) == kr::content::PopulateFailures{});
         return world;
     };
     const auto hashOf = [](const kr::sim::World& world) {
@@ -696,7 +696,7 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
 TEST_CASE("SEND_GROUP orders the last group to its tile", "[game][mission][units][group]") {
     const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 3 3 !SEND_GROUP 7 7 4"
                                         " !SET_GROUP 14 2 6 0 1 1 !SEND_GROUP 8 3 -1 !SEND_GROUP 9 9 7");
-    using kr::game::MissionGroupOrder;
+    using kr::content::MissionGroupOrder;
     CHECK(result.map->groupOrders ==
           std::vector<MissionGroupOrder>{{.group = 0, .tile = {7, 7}, .direction = Direction::S},
                                          {.group = 1, .tile = {8, 3}, .direction = std::nullopt},
@@ -742,7 +742,7 @@ TEST_CASE("SEND_GROUP to the vertex row past the last tile is given", "[game][mi
         INFO(text);
         const auto result = load(flatMap(), text);
         CHECK(result.mission.warnings.empty());
-        CHECK(result.map->groupOrders == std::vector<kr::game::MissionGroupOrder>{
+        CHECK(result.map->groupOrders == std::vector<kr::content::MissionGroupOrder>{
                                              {.group = 0, .tile = target, .direction = Direction::E}});
         const kr::sim::World world = populate(result);
         const kr::sim::Group& group = *world.groups().get(world.groups().idAt(0));
@@ -760,7 +760,7 @@ TEST_CASE("T13: SEND_GROUP members first move in tick 1 and form up at the targe
     const auto result = load(flatMap(16), "!SET_CURR_PLAYER 0 !SET_GROUP 14 5 3 0 3 3 !SEND_GROUP 5 10 4");
     kr::sim::World world(result.map->terrain, kSeed, houseTypes(), walkingDefinitions(),
                          kr::sim::PassabilityRules(kindTable(), mapElements()));
-    REQUIRE(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+    REQUIRE(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
     const auto id = world.groups().idAt(0);
     const auto groupNow = [&]() -> const kr::sim::Group& { return *world.groups().get(id); };
     const auto memberAt = [&](std::size_t i) -> const kr::sim::Unit& {
@@ -807,8 +807,8 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets", "[game][mission][
     CHECK(kr::data::applyStatPatches(unitTypes(), dat.file).empty());
     const kr::sim::UnitDefinitions definitions =
         withMovement(kr::sim::makeUnitDefinitions(unitTypes(), dat.file, movementRules().speed));
-    const kr::game::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
-                                              houseTypes(),  {},          nullptr,     &definitions};
+    const kr::content::MissionTerrainRules rules{objectRules(), kindTable(), tiles.tiles, elements.elements,
+                                                 houseTypes(),  {},          nullptr,     &definitions};
     const kr::sim::PassabilityRules passabilityRules(kindTable(), elements.elements);
 
     // Groups ordered and orders ended within kTicks. Before W8 TSK01, TCK01 and OER10 stalled on a mate's
@@ -838,7 +838,7 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets", "[game][mission][
         if (map.file.vertexKinds.empty()) {
             continue;
         }
-        const auto result = kr::game::loadOriginalMap(map.file, transitions(), mission.script, rules);
+        const auto result = kr::content::loadOriginalMap(map.file, transitions(), mission.script, rules);
         REQUIRE(result.ok());
         if (result.map->groupOrders.empty()) {
             continue;
@@ -851,7 +851,7 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets", "[game][mission][
         }));
         kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules, {}, {},
                              objectRules().fields);
-        REQUIRE(kr::game::populateWorld(world, *result.map) == kr::game::PopulateFailures{});
+        REQUIRE(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
         std::vector<kr::sim::EntityId<kr::sim::Group>> ordered;
         world.groups().forEach([&](kr::sim::EntityId<kr::sim::Group> id, const kr::sim::Group& group) {
             if (group.order != kr::sim::GroupOrder::None) {

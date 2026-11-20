@@ -1,5 +1,6 @@
 #include "populate_failures_string.hpp"
 
+#include <kr/content/original_map.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
@@ -8,7 +9,6 @@
 #include <kr/data/player_colors.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/sim/terrain_kind.hpp>
 #include <kr/sim/world.hpp>
 
@@ -28,9 +28,9 @@
 
 namespace fs = std::filesystem;
 
-using kr::game::loadOriginalMap;
-using kr::game::MissionHouse;
-using kr::game::scaleMapHeight;
+using kr::content::loadOriginalMap;
+using kr::content::MissionHouse;
+using kr::content::scaleMapHeight;
 using kr::sim::TileOverlay;
 
 namespace {
@@ -138,11 +138,11 @@ namespace {
         return map.tiles[static_cast<std::size_t>(y * kVertexEdge + x)];
     }
 
-    kr::game::OriginalMapResult load(const kr::data::MapFile& map, std::string_view text,
-                                     const kr::data::Palette* palette = nullptr) {
-        const kr::game::MissionTerrainRules rules{objectRules(), kindTable(),  tileDefinitions(),
-                                                  mapElements(), houseTypes(), defaultColors(),
-                                                  palette,       nullptr};
+    kr::content::OriginalMapResult load(const kr::data::MapFile& map, std::string_view text,
+                                        const kr::data::Palette* palette = nullptr) {
+        const kr::content::MissionTerrainRules rules{objectRules(), kindTable(),  tileDefinitions(),
+                                                     mapElements(), houseTypes(), defaultColors(),
+                                                     palette,       nullptr};
         auto result = loadOriginalMap(map, transitions(),
                                       {.encoded = false, .commands = kr::data::tokenizeMission(text)}, rules);
         INFO(result.error);
@@ -334,8 +334,8 @@ TEST_CASE("SET_HOUSE_REPAIR_MODE turns repair on for the player's last house onl
     CHECK_FALSE(result.map->houses[2].repair);
 
     kr::sim::World world(result.map->terrain, kSeed, houseTypes());
-    kr::game::PopulatedIds ids;
-    REQUIRE(kr::game::populateWorld(world, *result.map, &ids) == kr::game::PopulateFailures{});
+    kr::content::PopulatedIds ids;
+    REQUIRE(kr::content::populateWorld(world, *result.map, &ids) == kr::content::PopulateFailures{});
     CHECK(world.houses().get(ids.houses[0])->repair);
     CHECK_FALSE(world.houses().get(ids.houses[1])->repair);
 }
@@ -362,8 +362,8 @@ TEST_CASE("ADD_WARE and ADD_WARE_TO_SECOND fill the current player's first and s
     }
 
     kr::sim::World world(result.map->terrain, kSeed, houseTypes());
-    kr::game::PopulatedIds ids;
-    REQUIRE(kr::game::populateWorld(world, *result.map, &ids) == kr::game::PopulateFailures{});
+    kr::content::PopulatedIds ids;
+    REQUIRE(kr::content::populateWorld(world, *result.map, &ids) == kr::content::PopulateFailures{});
     for (std::size_t i = 0; i < expected.size(); ++i) {
         CHECK(world.houses().get(ids.houses[i])->stock == expected[i]);
     }
@@ -433,9 +433,9 @@ TEST_CASE("Campaign houses: placed, rejected and tiles made too steep without En
     REQUIRE(tiles.ok());
     const auto palette = kr::data::readPalette(fs::path(kamDir) / "data" / "gfx" / "pal0.bbm");
     REQUIRE(palette.ok());
-    const kr::game::MissionTerrainRules rules{objectRules(),     kindTable(),  tiles.tiles,
-                                              elements.elements, houseTypes(), defaultColors(),
-                                              &palette.colors,   nullptr};
+    const kr::content::MissionTerrainRules rules{objectRules(),     kindTable(),  tiles.tiles,
+                                                 elements.elements, houseTypes(), defaultColors(),
+                                                 &palette.colors,   nullptr};
 
     std::size_t missions = 0;
     std::size_t houses = 0;

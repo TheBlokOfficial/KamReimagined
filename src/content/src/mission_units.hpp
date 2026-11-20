@@ -1,9 +1,9 @@
 #pragma once
 
+#include <kr/content/original_map.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/mission_script.hpp>
 #include <kr/data/tile_look.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain.hpp>
@@ -18,7 +18,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kr::game::detail {
+namespace kr::content::detail {
 
     // Terrain's tile base byte for a tile showing `look`: the flags of its base tile, layered when a
     // transition layer lies over it; kTileBaseNone when `tiles` does not define the base tile.

@@ -1,5 +1,5 @@
 kr_add_module(game
-        DEPS core platform data sim render ui
+        DEPS core platform data sim content render ui
         SOURCES
         src/application.cpp
         src/build_cursor.cpp
@@ -16,9 +16,6 @@ kr_add_module(game
         src/group_panel.cpp
         src/hand_name.cpp
         src/house_panel.cpp
-        src/mission_terrain.cpp
-        src/mission_units.cpp
-        src/original_map.cpp
         src/panel_layout.cpp
         src/panel_ui.cpp
         src/scenario.cpp
@@ -27,5 +24,4 @@ kr_add_module(game
         src/terrain_editor.cpp
         src/unit_pick.cpp
         src/projectile_sprites.cpp
-        src/unit_sprites.cpp
-        src/world_assembly.cpp)
+        src/unit_sprites.cpp)

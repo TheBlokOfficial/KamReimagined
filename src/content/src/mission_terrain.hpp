@@ -1,7 +1,7 @@
 #pragma once
 
+#include <kr/content/original_map.hpp>
 #include <kr/data/tile_look.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <array>
@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-namespace kr::game::detail {
+namespace kr::content::detail {
 
     struct MissionTerrainResult {
         MissionTerrainStats stats;

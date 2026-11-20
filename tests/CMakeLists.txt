@@ -169,6 +169,22 @@ kr_add_tests(ui
 add_test(NAME ui.boundary.no_sim_include
     COMMAND ${CMAKE_COMMAND} -DUI_DIR=${PROJECT_SOURCE_DIR}/src/ui -P ${CMAKE_CURRENT_SOURCE_DIR}/ui/no_sim_include.cmake)
 
+kr_add_tests(content
+    SOURCES
+        content/original_map_test.cpp
+        content/mission_houses_test.cpp
+        content/mission_units_test.cpp
+        content/world_assembly_test.cpp
+    DEPS render)
+target_compile_definitions(kr_content_tests PRIVATE
+    KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src"
+    KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
+    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
+    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
+    KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
+    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players")
+
 kr_add_tests(game
     SOURCES
         game/fixed_step_loop_test.cpp
@@ -182,9 +198,6 @@ kr_add_tests(game
         game/group_attack_test.cpp
         game/panel_layout_test.cpp
         game/panel_ui_test.cpp
-        game/original_map_test.cpp
-        game/mission_houses_test.cpp
-        game/mission_units_test.cpp
         game/group_panel_test.cpp
         game/group_panel_spec_test.cpp
         game/hand_name_test.cpp
@@ -199,7 +212,6 @@ kr_add_tests(game
         game/feed_hold_save_test.cpp
         game/hungry_walk_save_test.cpp
         game/hungry_idle_serf_save_test.cpp
-        game/world_assembly_test.cpp
         game/mission_determinism_test.cpp
         game/state_hash_dump_test.cpp)
 # game_input_test.cpp drives GameInput, which has no public header.

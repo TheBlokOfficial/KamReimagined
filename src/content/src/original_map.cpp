@@ -1,8 +1,8 @@
 #include "mission_terrain.hpp"
 #include "mission_units.hpp"
 
+#include <kr/content/original_map.hpp>
 #include <kr/data/tile_look_conversion.hpp>
-#include <kr/game/original_map.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace kr::game {
+namespace kr::content {
 
     namespace {
 

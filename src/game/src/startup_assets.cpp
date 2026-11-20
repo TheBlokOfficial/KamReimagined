@@ -119,7 +119,7 @@ namespace kr::game {
             error = "no KaM Remake directory: pass --kam-dir <path> or set KR_KAM_REMAKE_DIR";
             return std::nullopt;
         }
-        auto simData = loadSimData(options.dataDir, kamDir);
+        auto simData = content::loadSimData(options.dataDir, kamDir);
         if (!simData.ok()) {
             error = std::move(simData.error);
             return std::nullopt;
@@ -127,7 +127,7 @@ namespace kr::game {
         for (const std::string& warning : simData.warnings) {
             std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
         }
-        auto importData = loadImportData(options.dataDir, kamDir, *simData.data);
+        auto importData = content::loadImportData(options.dataDir, kamDir, *simData.data);
         if (!importData.ok()) {
             error = std::move(importData.error);
             return std::nullopt;
