@@ -84,7 +84,7 @@ namespace kr::sim {
         house.marketOut[house.marketTo] =
             static_cast<std::uint16_t>(house.marketOut[house.marketTo] + trades * ratio->to);
         m_events.emplace_back(MarketTraded{.house = id});
-        m_logisticsDirty = true;
+        markLogisticsDirty();
     }
 
     std::uint16_t World::marketDemand(const House& house, std::uint8_t ware) const noexcept {
@@ -126,7 +126,7 @@ namespace kr::sim {
         house->marketFrom = from;
         house->marketTo = to;
         house->marketAmount = amount;
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         return true;
     }
 
@@ -140,7 +140,7 @@ namespace kr::sim {
         std::uint16_t& held = out ? house->marketOut[ware] : house->stock[ware];
         held = static_cast<std::uint16_t>(
             std::min<std::uint32_t>(held + count, std::numeric_limits<std::uint16_t>::max()));
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         return true;
     }
 
@@ -157,7 +157,7 @@ namespace kr::sim {
             other = kNoWare;
         }
         side = command.ware;
-        m_logisticsDirty = true;
+        markLogisticsDirty();
     }
 
     void World::apply(std::uint8_t hand, const SetMarketAmount& command) {
@@ -176,7 +176,7 @@ namespace kr::sim {
         if (house->marketAmount == 0) {
             moveInToOut(*house);
         }
-        m_logisticsDirty = true;
+        markLogisticsDirty();
     }
 
 }

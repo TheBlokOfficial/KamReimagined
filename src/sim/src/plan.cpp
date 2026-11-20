@@ -260,7 +260,7 @@ namespace kr::sim {
         const std::int32_t y0 = plan.y - static_cast<std::int32_t>(data::kHousePlanPositionRow);
         const auto size = static_cast<std::int32_t>(data::kHousePlanSize);
         m_passability.update(m_terrain, m_passabilityRules, TileRect{x0, y0, x0 + size, y0 + size});
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         task = BuildTask{.kind = PlanKind::House, .phase = BuildPhase::Dig, .site = site};
         unit.thought = UnitThought::None;                         // the walk's thought ends at the site
         unit.action = StayAction{.ticksLeft = 2, .locked = true}; // S4

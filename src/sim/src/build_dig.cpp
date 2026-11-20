@@ -96,7 +96,7 @@ namespace kr::sim {
             setTileOverlay(tile, TileOverlay::Road);
         }
         m_passability.update(m_terrain, m_passabilityRules, changed);
-        m_logisticsDirty = true;
+        markLogisticsDirty();
         pushOffDugTile(tile, id);
         // The walk-out keeps the last index, so a save checks it against kMaxDigTiles.
         if (task.tileIndex + 1 < order.count) {

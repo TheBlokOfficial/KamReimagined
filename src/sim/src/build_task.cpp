@@ -152,7 +152,7 @@ namespace kr::sim {
                     completeSite(*site);
                 }
             }
-            m_logisticsDirty = true;
+            markLogisticsDirty();
         }
         // get, not isAlive: a plan removed this tick still names its builder until here.
         EntityId<Unit>* builder = nullptr;

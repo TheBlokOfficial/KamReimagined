@@ -41,7 +41,7 @@ namespace kr::sim {
                     return;
                 }
                 unit.action = StayAction{};
-                m_logisticsDirty = true;
+                markLogisticsDirty();
                 if (sendToEat(id, unit)) {
                     return;
                 }
