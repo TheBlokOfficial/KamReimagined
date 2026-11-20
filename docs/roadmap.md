@@ -64,6 +64,8 @@ równoległej sesji poprawek. Kolejność:
    gotowa w [world-cut-b.md](design/code-quality-recon/world-cut-b.md). Każde cięcie sprawdza ukryty test zrzutu
    hasha (`[.hash-dump]`) przed i po.
 5. Stan `World` w strukturach należących do systemów, `WorldBuilder` do budowy świata i wąski `WorldView` do odczytu.
+   Przed fazą 4 tylko tyle, ile faza 4 potrzebuje (`WorldBuilder` do startu misji z menu); reszta później, przy
+   okazji pracy nad danym systemem.
 6. Cel dostawy jako typ zamiast drabin `isMarket`/`isBarracks`, stan ról domów poza `House` (ADR, zmiana formatu
    zapisu) razem z panelami domów i `game_input.cpp`, scenariusze jako osobna biblioteka ze słownikiem w tabeli
    (nie dotyka hasha; idzie równolegle z krokami 4–5). Granicę ustala
@@ -71,6 +73,15 @@ równoległej sesji poprawek. Kolejność:
    (sesja 119): S0 rekord wyglądu terenu z `render` do `data`, S1a moduł i import misji, S1b scenariusze z parserem.
    Dalej: S2 podział plików według zadań, S3 tabela rozkazów, S4 tabela oczekiwań, S5 wąski interfejs scenariusza w
    `GameSession`.
+
+**Ocena i punkt końca** (właściciel, sesja 119). Same cięcia nie zmniejszają kodu: dziesięć commitów refaktoru dało
+netto +156 linii w `src/` (nowe pliki, include'y, wspólne nagłówki), a `src/` urosło z 56 312 do 56 583 linii razem
+z poprawkami równoległych sesji. Zysk jest gdzie indziej: mniejsze pliki dla agentów (`world.cpp` 2630 → 1752,
+`game` 11,4 → 6,9 tys. linii), jedno miejsce na mechanikę zamiast kopii i zero ryzyka dla gry dzięki zrzutowi hasha.
+Kod powinien realnie schudnąć dopiero w S3–S4 i kroku 6, gdzie usuwamy powieloną logikę; jeśli tam nie schudnie,
+coś idzie źle. Program kończy się na cięciu B, S2–S5, kroku 6 i kroku 5 w zakresie potrzebnym fazie 4. Potem
+ponowny przebieg mapy ciepła dla porównania z raportem z sesji 117; jeśli najgorętsze miejsca znikną, wracamy do
+gry zamiast polerować dalej.
 
 ## Audyt ryzyk
 

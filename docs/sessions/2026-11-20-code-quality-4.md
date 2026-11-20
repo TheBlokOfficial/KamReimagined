@@ -33,4 +33,6 @@
 1. World.cpp cut B (opus implementer from world-cut-b.md, hash dump before and after; base: dump `main` first).
 2. ADR-0022 S2–S5 in parallel with it (disjoint files).
 3. Still open from session 117: canonical command sort, empty-queue save precondition, end-of-tick dirty-rect assert.
-4. About 100 stale agent worktrees from earlier sessions sit in `.claude/worktrees/`; deleting them is the user's call.
+4. The programme now has an end point set by the user (roadmap, "Ocena i punkt końca"): cut B, S2–S5, step 6, and
+   step 5 only as far as phase 4 needs; then a heat-map rerun, and back to the game.
+5. About 100 stale agent worktrees from earlier sessions sit in `.claude/worktrees/`; deleting them is the user's call.
