@@ -1,7 +1,7 @@
+#include <kr/content/scenario.hpp>
+#include <kr/content/scenario_file.hpp>
 #include <kr/content/world_assembly.hpp>
-#include <kr/data/scenario_file.hpp>
 #include <kr/data/scenario_palette.hpp>
-#include <kr/game/scenario.hpp>
 #include <kr/sim/passability.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -71,16 +71,16 @@ namespace {
         return loaded ? &*loaded : nullptr;
     }
 
-    kr::game::ScenarioLoadResult build(const std::string& text) {
+    kr::content::ScenarioLoadResult build(const std::string& text) {
         const Data* loaded = data();
         if (loaded == nullptr) {
             SKIP("KR_KAM_REMAKE_DIR is not set");
         }
-        const auto parsed = kr::data::parseScenario(text);
+        const auto parsed = kr::content::parseScenario(text);
         INFO(parsed.error.toString());
         REQUIRE(parsed.ok());
-        return kr::game::buildScenario(parsed.scenario, "test.json", loaded->sim, loaded->import,
-                                       loaded->palette);
+        return kr::content::buildScenario(parsed.scenario, "test.json", loaded->sim, loaded->import,
+                                          loaded->palette);
     }
 
     std::string replaced(std::string text, const std::string& from, const std::string& to) {
@@ -103,7 +103,7 @@ TEST_CASE("a scenario becomes a world with its entities under their ids", "[game
     const auto result = build(kScenario);
     INFO(result.error);
     REQUIRE(result.ok());
-    const kr::game::Scenario& scenario = *result.scenario;
+    const kr::content::Scenario& scenario = *result.scenario;
     CHECK(scenario.seed == 5);
     CHECK(scenario.orders.size() == 1);
     REQUIRE(scenario.ids.size() == 3);
@@ -137,10 +137,10 @@ TEST_CASE("a palette tile the installation does not define is an error naming th
     }
     kr::content::ImportData trimmed = loaded->import;
     trimmed.tileDefinitions.clear();
-    const auto parsed = kr::data::parseScenario(kScenario);
+    const auto parsed = kr::content::parseScenario(kScenario);
     REQUIRE(parsed.ok());
     const auto result =
-        kr::game::buildScenario(parsed.scenario, "test.json", loaded->sim, trimmed, loaded->palette);
+        kr::content::buildScenario(parsed.scenario, "test.json", loaded->sim, trimmed, loaded->palette);
     REQUIRE_FALSE(result.ok());
     CHECK(result.error.find("terrain.legend.") != std::string::npos);
     CHECK(result.error.find("is not defined") != std::string::npos);
@@ -190,7 +190,7 @@ TEST_CASE("a market's trade and stock are set as plain state and its orders get 
     const auto result = build(text);
     INFO(result.error);
     REQUIRE(result.ok());
-    const kr::game::Scenario& scenario = *result.scenario;
+    const kr::content::Scenario& scenario = *result.scenario;
     const auto id = std::get<kr::sim::EntityId<kr::sim::House>>(scenario.ids.find("barracks")->second);
     const kr::sim::House& house = *scenario.world.houses().get(id);
     CHECK(house.marketFrom == 1); // stone

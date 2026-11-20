@@ -1,5 +1,4 @@
-#include "json_fields.hpp"
-
+#include <kr/data/json_fields.hpp>
 #include <kr/data/player_colors.hpp>
 
 #include <array>

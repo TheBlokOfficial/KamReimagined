@@ -1,6 +1,5 @@
-#include "json_fields.hpp"
-
 #include <kr/data/house_types.hpp>
+#include <kr/data/json_fields.hpp>
 
 #include <algorithm>
 #include <array>

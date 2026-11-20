@@ -1,7 +1,7 @@
 #pragma once
 
-#include <kr/data/scenario_file.hpp>
-#include <kr/game/scenario.hpp>
+#include <kr/content/scenario.hpp>
+#include <kr/content/scenario_file.hpp>
 #include <kr/sim/world.hpp>
 
 #include <cstddef>
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace kr::game {
+namespace kr::content {
 
     // Evaluates a scenario's `expect` entries (ADR-0017, docs/design/scenario-tests.md E7) against a world
     // that is run tick by tick. Read-only on the world and integer-only, so a test and the game can both use
@@ -41,7 +41,7 @@ namespace kr::game {
     class ScenarioEvaluator {
     public:
         // `expect` and `ids` must outlive the evaluator (both live in the Scenario).
-        ScenarioEvaluator(std::span<const data::ScenarioExpect> expect, const ScenarioIds& ids);
+        ScenarioEvaluator(std::span<const ScenarioExpect> expect, const ScenarioIds& ids);
 
         // Call at tick 0 before the first tick and after every World::tick(); the tick is world.tickCount().
         void observe(const sim::World& world);
@@ -60,7 +60,7 @@ namespace kr::game {
     private:
         enum class State : std::uint8_t { Pending, Satisfied, Failed };
 
-        std::span<const data::ScenarioExpect> m_expect;
+        std::span<const ScenarioExpect> m_expect;
         const ScenarioIds& m_ids;
         std::vector<State> m_state;
         std::vector<ScenarioTrack> m_track; // per entry

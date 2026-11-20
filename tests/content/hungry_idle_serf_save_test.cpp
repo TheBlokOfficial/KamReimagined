@@ -1,6 +1,6 @@
 #include "scenario_support.hpp"
 
-#include <kr/game/scenario.hpp>
+#include <kr/content/scenario.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/unit.hpp>
 
@@ -25,13 +25,13 @@ namespace {
 // resumes the pass schedule of the uninterrupted run and both match a pass run every tick (L14, I2).
 TEST_CASE("A save taken as an idle serf turns hungry mid-stay resumes to the same hashes",
           "[game][scenario][inn][save]") {
-    using kr::game::ScenarioRun;
-    using kr::game::testing::loadFromMemory;
-    using kr::game::testing::saveToMemory;
-    using kr::game::testing::stateHash;
+    using kr::content::ScenarioRun;
+    using kr::content::testing::loadFromMemory;
+    using kr::content::testing::saveToMemory;
+    using kr::content::testing::stateHash;
 
-    kr::game::Scenario scenario = kr::game::testing::loadTestScenario("idle_serf_turns_hungry");
-    kr::game::Scenario everyTick = kr::game::testing::loadTestScenario("idle_serf_turns_hungry");
+    kr::content::Scenario scenario = kr::content::testing::loadTestScenario("idle_serf_turns_hungry");
+    kr::content::Scenario everyTick = kr::content::testing::loadTestScenario("idle_serf_turns_hungry");
     everyTick.world.setLogisticsEveryTick(true);
     ScenarioRun run(scenario);
     ScenarioRun everyTickRun(everyTick);
@@ -52,7 +52,7 @@ TEST_CASE("A save taken as an idle serf turns hungry mid-stay resumes to the sam
     CHECK(std::holds_alternative<kr::sim::EatTask>(onlyUnit(scenario.world).task));
 
     const auto bytes = saveToMemory(scenario.world);
-    kr::game::Scenario resumed = kr::game::testing::loadTestScenario("idle_serf_turns_hungry");
+    kr::content::Scenario resumed = kr::content::testing::loadTestScenario("idle_serf_turns_hungry");
     loadFromMemory(bytes, resumed);
     REQUIRE(resumed.world.tickCount() == scenario.world.tickCount());
     CHECK(stateHash(resumed.world) == stateHash(scenario.world));
@@ -74,13 +74,13 @@ TEST_CASE("A save taken as an idle serf turns hungry mid-stay resumes to the sam
 TEST_CASE(
     "A hungry free serf waiting at a full inn is sent when a seat frees, as an every-tick pass sends it",
     "[game][scenario][inn][save]") {
-    using kr::game::ScenarioRun;
-    using kr::game::testing::loadFromMemory;
-    using kr::game::testing::saveToMemory;
-    using kr::game::testing::stateHash;
+    using kr::content::ScenarioRun;
+    using kr::content::testing::loadFromMemory;
+    using kr::content::testing::saveToMemory;
+    using kr::content::testing::stateHash;
 
-    kr::game::Scenario scenario = kr::game::testing::loadTestScenario("inn_full_seventh_eater");
-    kr::game::Scenario everyTick = kr::game::testing::loadTestScenario("inn_full_seventh_eater");
+    kr::content::Scenario scenario = kr::content::testing::loadTestScenario("inn_full_seventh_eater");
+    kr::content::Scenario everyTick = kr::content::testing::loadTestScenario("inn_full_seventh_eater");
     everyTick.world.setLogisticsEveryTick(true);
     ScenarioRun run(scenario);
     ScenarioRun everyTickRun(everyTick);
@@ -111,7 +111,7 @@ TEST_CASE(
     CHECK(std::holds_alternative<kr::sim::EatTask>(scenario.world.units().get(waiterId)->task));
 
     const auto bytes = saveToMemory(scenario.world);
-    kr::game::Scenario resumed = kr::game::testing::loadTestScenario("inn_full_seventh_eater");
+    kr::content::Scenario resumed = kr::content::testing::loadTestScenario("inn_full_seventh_eater");
     loadFromMemory(bytes, resumed);
     REQUIRE(resumed.world.tickCount() == scenario.world.tickCount());
     CHECK(stateHash(resumed.world) == stateHash(scenario.world));

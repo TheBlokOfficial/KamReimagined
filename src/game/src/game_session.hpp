@@ -3,13 +3,13 @@
 #include "build_cursor.hpp"
 #include "map_view.hpp"
 
+#include <kr/content/scenario.hpp>
+#include <kr/content/scenario_expect.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/fixed_step_loop.hpp>
-#include <kr/game/scenario.hpp>
-#include <kr/game/scenario_expect.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/render/terrain_picking.hpp>
@@ -42,11 +42,11 @@ namespace kr::game {
                     data::UnitDatFile unitDat);
 
         // Runs a scenario's script alongside the match: before each tick its orders due at that tick are
-        // queued by issueDueOrders(). With `expect` entries the session also evaluates them (at tick 0 and
-        // after every tick) and reports once, when all are decided; `knownBug` is then named in the log.
-        // Call before the first advance().
-        void setScenario(std::vector<data::ScenarioOrder> orders, ScenarioIds ids,
-                         std::vector<data::ScenarioExpect> expect, std::string knownBug);
+        // queued by content::issueDueOrders(). With `expect` entries the session also evaluates them (at tick
+        // 0 and after every tick) and reports once, when all are decided; `knownBug` is then named in the
+        // log. Call before the first advance().
+        void setScenario(std::vector<content::ScenarioOrder> orders, content::ScenarioIds ids,
+                         std::vector<content::ScenarioExpect> expect, std::string knownBug);
 
         // The short verdict of the scenario's expectations, e.g. "expectations passed"; empty until they are
         // all decided and for a match without any.
@@ -119,14 +119,14 @@ namespace kr::game {
         float m_alpha = 0.0F;
         sim::World m_world;
         // The scenario's script, scenario data and not world state; empty orders for a match without one.
-        std::vector<data::ScenarioOrder> m_scenarioOrders;
+        std::vector<content::ScenarioOrder> m_scenarioOrders;
         // On the heap: the evaluator refers to the ids and to the expect entries, and the session is moved
         // after setScenario().
-        std::unique_ptr<ScenarioIds> m_scenarioIds = std::make_unique<ScenarioIds>();
+        std::unique_ptr<content::ScenarioIds> m_scenarioIds = std::make_unique<content::ScenarioIds>();
         std::size_t m_scenarioCursor = 0;
-        std::vector<data::ScenarioExpect> m_scenarioExpect;
+        std::vector<content::ScenarioExpect> m_scenarioExpect;
         std::string m_knownBug;
-        std::unique_ptr<ScenarioEvaluator> m_evaluator; // empty: the scenario has no expectations
+        std::unique_ptr<content::ScenarioEvaluator> m_evaluator; // empty: the scenario has no expectations
         std::string m_verdict;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;

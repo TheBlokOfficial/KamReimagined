@@ -10,12 +10,12 @@ domy, jednostki, oddziały i rozkazy w zadanych tickach. Ten sam plik służy te
 |---|---|
 | `tests/data/scenarios/<nazwa>.json` | scenariusz (ten katalog) |
 | `assets_src/scenarios/palette.json` | nazwy kafli i obiektów, które scenariusz może użyć |
-| `src/data/include/kr/data/scenario_file.hpp`, `src/data/src/scenario_file.cpp` | parser: kształt, typy, zakresy, odwołania między id |
-| `src/game/include/kr/game/scenario.hpp`, `src/game/src/scenario.cpp` | przekład na świat i wykonawca rozkazów |
-| `src/game/include/kr/game/scenario_expect.hpp`, `src/game/src/scenario_expect.cpp` | `ScenarioEvaluator`: ocena `expect` |
-| `tests/game/scenario_files_test.cpp` | ogólny test: każdy plik z tego katalogu |
-| `tests/game/scenario_checks.hpp` | wspólne kontrole terenu i postoju, próg postoju |
-| `tests/game/scenario_support.hpp` | pomocnicze funkcje testów scenariuszowych |
+| `src/content/include/kr/content/scenario_file.hpp`, `src/content/src/scenario_file.cpp` | parser: kształt, typy, zakresy, odwołania między id |
+| `src/content/include/kr/content/scenario.hpp`, `src/content/src/scenario.cpp` | przekład na świat i wykonawca rozkazów |
+| `src/content/include/kr/content/scenario_expect.hpp`, `src/content/src/scenario_expect.cpp` | `ScenarioEvaluator`: ocena `expect` |
+| `tests/content/scenario_files_test.cpp` | ogólny test: każdy plik z tego katalogu |
+| `tests/content/scenario_checks.hpp` | wspólne kontrole terenu i postoju, próg postoju |
+| `tests/content/scenario_support.hpp` | pomocnicze funkcje testów scenariuszowych |
 | `docs/design/scenario-tests.md` (E2–E8) | motywacja i decyzje; ten README jest specyfikacją |
 
 Parser nie zna nazw z gry: sprawdza tylko kształt i odwołania w pliku. Nazwy typów, kafli i obiektów rozstrzyga
@@ -24,7 +24,7 @@ przekład, który zgłasza błąd przy pierwszej nieznanej nazwie.
 ## Kompletny przykład: `march_obstacle.json`
 
 Działający plik, identyczny z `tests/data/scenarios/march_obstacle.json`; ogólny test
-`tests/game/scenario_files_test.cpp` go uruchamia. Nowy scenariusz zacznij od kopii tego pliku.
+`tests/content/scenario_files_test.cpp` go uruchamia. Nowy scenariusz zacznij od kopii tego pliku.
 
 ```json
 {
@@ -466,7 +466,7 @@ Ostrzeżenie importu nigdy nie jest cichą stratą: zawsze błąd scenariusza.
 ## Jak napisać test
 
 Nowy scenariusz to nowy plik JSON, bez kodu i bez zmian w `tests/CMakeLists.txt`: ogólny test
-`tests/game/scenario_files_test.cpp` czyta w czasie działania każdy `*.json` z tego katalogu.
+`tests/content/scenario_files_test.cpp` czyta w czasie działania każdy `*.json` z tego katalogu.
 
 1. Zapisz scenariusz w `tests/data/scenarios/<nazwa>.json` (kopia przykładu powyżej) z sekcją `expect`.
 2. Uruchom `ctest --preset debug -L scenario` (etykieta z tagu `[scenario]`). Szybki zestaw `-LE slow` obejmuje
@@ -479,15 +479,15 @@ nieudane.
 Zasady:
 
 - Oczekiwania liczbowe z researchu Remake'a podaj w `description` albo w `knownBug` z odsyłaczem do raportu.
-- Warunek, którego słownik `expect` nie opisze, zostaje testem w C++ w `tests/game/scenario_<temat>_test.cpp`
-  (wpis do listy testów `game` w `tests/CMakeLists.txt`). Szkielet z narzędziami z `scenario_support.hpp`:
+- Warunek, którego słownik `expect` nie opisze, zostaje testem w C++ w `tests/content/scenario_<temat>_test.cpp`
+  (wpis do listy testów `content` w `tests/CMakeLists.txt`). Szkielet z narzędziami z `scenario_support.hpp`:
 
 ```cpp
 #include "scenario_support.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-using kr::game::ScenarioRun;
+using kr::content::ScenarioRun;
 using kr::game::testing::loadTestScenario;
 using kr::game::testing::runToTick;
 
@@ -499,7 +499,7 @@ TEST_CASE("opis oczekiwania", "[game][scenario]") {
 }
 ```
 
-| Narzędzie (`tests/game/scenario_support.hpp`) | Działanie |
+| Narzędzie (`tests/content/scenario_support.hpp`) | Działanie |
 |---|---|
 | `loadTestScenario(name)` | wczytuje `tests/data/scenarios/<name>.json`; bez `KR_KAM_REMAKE_DIR` test jest pomijany (`SKIP`) |
 | `ScenarioRun run(scenario)` | kursor rozkazów od bieżącego ticka |

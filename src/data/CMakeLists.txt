@@ -21,7 +21,6 @@ kr_add_module(data
         src/palette.cpp
         src/player_colors.cpp
         src/rxx_file.cpp
-        src/scenario_file.cpp
         src/scenario_palette.cpp
         src/terrain_kinds.cpp
         src/terrain_transitions.cpp

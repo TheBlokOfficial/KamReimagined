@@ -1,9 +1,9 @@
 #pragma once
 
+#include <kr/content/scenario.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/scenario_palette.hpp>
-#include <kr/game/scenario.hpp>
 #include <kr/sim/world_save.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -19,7 +19,7 @@
 
 // Helpers for the scenario tests (docs/design/scenario-tests.md E3): load tests/data/scenarios/<name>.json
 // with the real game data, run to a tick, hash the state, save and load the world in memory.
-namespace kr::game::testing {
+namespace kr::content::testing {
 
     struct ScenarioData {
         kr::content::SimData sim;

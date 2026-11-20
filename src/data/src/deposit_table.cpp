@@ -1,6 +1,5 @@
-#include "json_fields.hpp"
-
 #include <kr/data/deposit_table.hpp>
+#include <kr/data/json_fields.hpp>
 
 #include <algorithm>
 #include <array>

@@ -1,6 +1,5 @@
-#include "json_fields.hpp"
-
 #include <kr/data/combat_rules.hpp>
+#include <kr/data/json_fields.hpp>
 
 #include <algorithm>
 #include <array>

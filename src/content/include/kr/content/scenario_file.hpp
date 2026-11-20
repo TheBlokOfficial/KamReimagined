@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kr::data {
+namespace kr::content {
 
     // Scenario test file (tests/data/scenarios/<name>.json, ADR-0016 pkt 1, design note scenario-tests.md
     // E2): a small world written as text. The parser only checks shape and cross references between the
@@ -125,7 +125,7 @@ namespace kr::data {
     struct ScenarioGroup : ScenarioPlacement { // `at` is the leader's flag tile (SET_GROUP)
         std::uint16_t count = 1;
         std::uint16_t columns = 1;
-        UnitDirection facing = UnitDirection::N;
+        data::UnitDirection facing = data::UnitDirection::N;
         // All members, or one per member in placement order (then exactly `count` of them); never both. Range
         // as ScenarioUnit::condition; none and empty: the group's drawn default.
         std::optional<std::int32_t> condition;
@@ -181,7 +181,7 @@ namespace kr::data {
         ScenarioFieldKind field = ScenarioFieldKind::Road; // AddFieldPlan
         bool on = false;                                   // Repair
         ScenarioPoint walkTo;                              // Walk
-        std::optional<UnitDirection> facing;               // Walk: none keeps the group's direction
+        std::optional<data::UnitDirection> facing;         // Walk: none keeps the group's direction
         std::int8_t turn = 0;                              // Formation: 45-degree steps clockwise
         std::int16_t rows = 0;                             // Formation: change of units per row
         std::string target; // AttackUnit: id of a unit or group; AttackHouse, Repair, Demolish and the school
@@ -359,7 +359,7 @@ namespace kr::data {
     // name and `game` resolves it to kindId at load, as for ware ids.
     struct ScenarioDepositExpect {
         bool none = true;
-        Deposit deposit; // meaningful only when !none
+        data::Deposit deposit; // meaningful only when !none
     };
 
     struct ScenarioTileExpect {
@@ -474,7 +474,7 @@ namespace kr::data {
 
     struct ScenarioResult {
         ScenarioFile scenario; // meaningful only when ok()
-        JsonError error;
+        data::JsonError error;
 
         [[nodiscard]] bool ok() const noexcept { return error.empty(); }
     };

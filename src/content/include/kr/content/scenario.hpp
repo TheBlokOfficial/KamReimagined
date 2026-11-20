@@ -1,10 +1,9 @@
 #pragma once
 
+#include <kr/content/scenario_file.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/saved_terrain_look.hpp>
-#include <kr/data/scenario_file.hpp>
 #include <kr/data/scenario_palette.hpp>
-#include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/world.hpp>
 
 #include <cstdint>
@@ -16,7 +15,7 @@
 #include <variant>
 #include <vector>
 
-namespace kr::game {
+namespace kr::content {
 
     // A scenario test file turned into a World (docs/design/scenario-tests.md E2, E3): the file becomes a
     // .map and a mission script in memory, goes through the same importer as a map with its .dat, and is
@@ -36,12 +35,12 @@ namespace kr::game {
         data::SavedTerrainLook look; // the terrain's saved look, for drawing
         std::uint64_t seed = 0;
         std::uint8_t localHand = 0;
-        std::vector<data::ScenarioOrder> orders; // in file order, ticks never decrease
-        ScenarioIds ids;                         // every house, unit and group that has an id
+        std::vector<ScenarioOrder> orders; // in file order, ticks never decrease
+        ScenarioIds ids;                   // every house, unit and group that has an id
         // Kept from the file so it is parsed once: the pass conditions (ScenarioEvaluator), the overrides
         // of the shared checks, and the scenario's test flags.
-        std::vector<data::ScenarioExpect> expect;
-        data::ScenarioChecks checks;
+        std::vector<ScenarioExpect> expect;
+        ScenarioChecks checks;
         bool slow = false;
         std::string knownBug;
     };
@@ -55,7 +54,7 @@ namespace kr::game {
 
     // Translates a parsed scenario; `source` names it in errors. A name the palette or the data files do
     // not know, a place outside the map and anything the import rejects or warns about is an error.
-    [[nodiscard]] ScenarioLoadResult buildScenario(const data::ScenarioFile& file, const std::string& source,
+    [[nodiscard]] ScenarioLoadResult buildScenario(const ScenarioFile& file, const std::string& source,
                                                    const content::SimData& sim,
                                                    const content::ImportData& importData,
                                                    const data::ScenarioPalette& palette);
@@ -74,12 +73,12 @@ namespace kr::game {
     // target is gone or of the wrong kind, is skipped without an error, like a click on a target that no
     // longer exists. An order already past (tick < tickCount()) is skipped too; resuming with
     // firstDueOrder() keeps that from happening.
-    void issueDueOrders(sim::World& world, std::span<const data::ScenarioOrder> orders,
-                        const ScenarioIds& ids, std::size_t& cursor);
+    void issueDueOrders(sim::World& world, std::span<const ScenarioOrder> orders, const ScenarioIds& ids,
+                        std::size_t& cursor);
 
     // The cursor for a world that is already at `tickCount` (after loadWorld): the index of the first order
     // with tick >= tickCount. The schedule is scenario data, not world state, so it is not saved.
-    [[nodiscard]] std::size_t firstDueOrder(std::span<const data::ScenarioOrder> orders,
+    [[nodiscard]] std::size_t firstDueOrder(std::span<const ScenarioOrder> orders,
                                             std::uint32_t tickCount) noexcept;
 
     // Runs a scenario tick by tick without a clock. Holds the cursor; the scenario must outlive it. After a

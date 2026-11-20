@@ -1,6 +1,5 @@
-#include "json_fields.hpp"
-
-#include <kr/data/scenario_file.hpp>
+#include <kr/content/scenario_file.hpp>
+#include <kr/data/json_fields.hpp>
 
 #include <algorithm>
 #include <array>
@@ -11,11 +10,19 @@
 #include <span>
 #include <utility>
 
-namespace kr::data {
+namespace kr::content {
 
     namespace {
 
-        using namespace json_fields;
+        using data::DepositResource;
+        using data::JsonError;
+        using data::JsonMember;
+        using data::JsonParseResult;
+        using data::JsonValue;
+        using data::parseJson;
+        using data::readTextFile;
+        using data::UnitDirection;
+        using namespace data::json_fields;
 
         constexpr std::array<std::string_view, 8> kFacingNames{"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 

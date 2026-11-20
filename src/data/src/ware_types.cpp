@@ -1,5 +1,4 @@
-#include "json_fields.hpp"
-
+#include <kr/data/json_fields.hpp>
 #include <kr/data/ware_types.hpp>
 
 #include <optional>

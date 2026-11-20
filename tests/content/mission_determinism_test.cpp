@@ -53,7 +53,7 @@ namespace {
     }
 
     kr::sim::World loadMission() {
-        const auto* data = kr::game::testing::scenarioData();
+        const auto* data = kr::content::testing::scenarioData();
         REQUIRE(data != nullptr);
         const kr::content::MissionTerrainRules rules = kr::content::makeMissionRules(data->sim, data->import);
         std::string note;
@@ -133,7 +133,7 @@ namespace {
             }
             world.tick();
             if (world.tickCount() % kHashEvery == 0) {
-                hashes[world.tickCount()] = kr::game::testing::stateHash(world);
+                hashes[world.tickCount()] = kr::content::testing::stateHash(world);
             }
         }
     }
@@ -166,7 +166,7 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     const std::size_t housesAtStart = worldA.houses().size();
     Hashes hashesA;
     runTo(worldA, script, kSaveAt, hashesA);
-    const std::vector<std::byte> savedA = kr::game::testing::saveToMemory(worldA);
+    const std::vector<std::byte> savedA = kr::content::testing::saveToMemory(worldA);
     runTo(worldA, script, kTicks, hashesA);
     REQUIRE(hashesA.size() == kTicks / kHashEvery);
     // The run did real work: the script's plans became sites or houses and the world did not sit still.
@@ -185,12 +185,12 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     kr::sim::World worldC = loadMission();
     REQUIRE(kr::sim::loadWorld(savedA, worldC) == kr::core::ReadError::None);
     CHECK(worldC.tickCount() == kSaveAt);
-    CHECK(kr::game::testing::stateHash(worldC) == hashesA.at(kSaveAt));
-    CHECK(kr::game::testing::saveToMemory(worldC) == savedA);
+    CHECK(kr::content::testing::stateHash(worldC) == hashesA.at(kSaveAt));
+    CHECK(kr::content::testing::saveToMemory(worldC) == savedA);
     Hashes hashesC;
     runTo(worldC, script, kTicks, hashesC);
     INFO("run C: first differing tick " << firstDifference(hashesC, hashesA, kSaveAt));
     CHECK(firstDifference(hashesC, hashesA, kSaveAt) == 0);
     CHECK(hashesC.size() == (kTicks - kSaveAt) / kHashEvery);
-    CHECK(kr::game::testing::saveToMemory(worldC) == kr::game::testing::saveToMemory(worldA));
+    CHECK(kr::content::testing::saveToMemory(worldC) == kr::content::testing::saveToMemory(worldA));
 }
