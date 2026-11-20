@@ -715,6 +715,9 @@ namespace kr::sim {
         void rebuildPlanIndex();
         // A loaded plan's own fields: hand, type, footprint or tile on the map; builderLinksHold.
         [[nodiscard]] bool plansMatchWorld() const;
+        // A loaded hand's counters equal a recount of its houses, plans, units and school queues, so no later
+        // decrement wraps.
+        [[nodiscard]] bool handStatsHold() const;
         // The group is alive, owned by `hand` and the gate takes the order from the hand's controller.
         [[nodiscard]] bool mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept;
 

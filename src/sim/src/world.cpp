@@ -113,7 +113,12 @@ namespace kr::sim {
             bool valid = true;
             std::vector<std::uint8_t> planned(terrain.locks().size(), 0);
             houses.forEach([&](EntityId<House>, const House& house) {
-                if (house.type >= types.types.size() || house.owner >= kMaxPlayers) {
+                // A house may stand partly off the map (a mission's SET_STOCK at an edge), so only the anchor
+                // is bounded, by a plan's size; that also keeps the plan tile arithmetic from overflowing.
+                constexpr auto margin = static_cast<std::int32_t>(data::kHousePlanSize);
+                if (house.type >= types.types.size() || house.owner >= kMaxPlayers || house.x < -margin ||
+                    house.x > terrain.width() + margin || house.y < -margin ||
+                    house.y > terrain.height() + margin) {
                     valid = false;
                     return;
                 }
@@ -171,12 +176,15 @@ namespace kr::sim {
                     valid && ((row != nullptr && row->beasts) ||
                               std::ranges::all_of(house.beastAge, [](std::uint8_t age) { return age == 0; }));
                 const std::uint8_t allowed = footprintLocks(house.buildState);
+                bool onMap = false;
                 forEachPlanTile(terrain, types.types[house.type].plan, house.x, house.y,
                                 [&](std::int32_t x, std::int32_t y) {
                                     std::uint8_t& tile = planned[terrain.tileIndex(x, y)];
                                     tile = tile == 0 ? allowed : static_cast<std::uint8_t>(tile & allowed);
                                     valid = valid && tile != 0;
+                                    onMap = true;
                                 });
+                valid = valid && onMap;
             });
             // planned is 0 off every plan, else the locks allowed there; RoadWork and FieldWork are not
             // checked here.
@@ -452,6 +460,68 @@ namespace kr::sim {
                     recruitsHold(id, house) && innSlotsHold(id, house);
         });
         return valid;
+    }
+
+    bool World::handStatsHold() const {
+        bool valid = true;
+        std::array<HandStats, kMaxPlayers> counted;
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            counted[hand].houses.resize(m_handStats[hand].houses.size());
+            counted[hand].units.resize(m_handStats[hand].units.size());
+        }
+        // Counts in uint16 like the counters; a world near 65535 of one kind is far beyond any map.
+        const auto bump = [](std::uint16_t& count) { count = static_cast<std::uint16_t>(count + 1); };
+        m_houses.forEachAlive([&](EntityId<House>, const House& house) {
+            if (house.owner >= kMaxPlayers || house.type >= counted[house.owner].houses.size()) {
+                valid = false;
+                return;
+            }
+            std::vector<UnitStats>& units = counted[house.owner].units;
+            for (const std::uint8_t trainee : house.schoolQueue) {
+                if (trainee == kNoTrainee) {
+                    continue;
+                }
+                if (trainee >= units.size()) {
+                    valid = false;
+                    return;
+                }
+                bump(units[trainee].training);
+            }
+            HouseStats& stats = counted[house.owner].houses[house.type];
+            if (house.buildState != BuildState::Done) {
+                bump(stats.wip);
+                return;
+            }
+            bump(stats.quantity);
+            if (!house.closedForWorker) {
+                bump(stats.open);
+            }
+        });
+        // Field plans count nowhere: only a house plan is work in progress.
+        m_housePlans.forEachAlive([&](EntityId<HousePlan>, const HousePlan& plan) {
+            if (plan.hand >= kMaxPlayers) {
+                valid = false;
+                return;
+            }
+            std::vector<HouseStats>& houses = counted[plan.hand].houses;
+            valid = valid && plan.type < houses.size();
+            if (valid) {
+                bump(houses[plan.type].wip);
+            }
+        });
+        // kill() counts a unit out at its death tick while the corpse stays in the pool.
+        m_units.forEachAlive([&](EntityId<Unit>, const Unit& unit) {
+            if (unit.owner >= kMaxPlayers || isDeadOrDying(unit)) {
+                return;
+            }
+            std::vector<UnitStats>& units = counted[unit.owner].units;
+            const auto type = static_cast<std::size_t>(unit.type);
+            valid = valid && type < units.size();
+            if (valid) {
+                bump(units[type].quantity);
+            }
+        });
+        return valid && counted == m_handStats;
     }
 
     bool World::deliveriesMatchHouses() const {
@@ -2486,6 +2556,7 @@ namespace kr::sim {
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
                 ar.check(self.plansMatchWorld());
+                ar.check(self.handStatsHold());
             }
         }
         if (!ar.ok()) {

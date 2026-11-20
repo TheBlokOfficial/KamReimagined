@@ -88,8 +88,12 @@ namespace kr::sim {
 
     bool World::plansMatchWorld() const {
         bool valid = builderLinksHold();
+        // The anchor bound keeps the footprint arithmetic from overflowing.
+        constexpr auto margin = static_cast<std::int32_t>(data::kHousePlanSize);
         m_housePlans.forEach([&](EntityId<HousePlan>, const HousePlan& plan) {
-            valid = valid && plan.hand < kMaxPlayers && plan.type < m_houseTypes.types.size();
+            valid = valid && plan.hand < kMaxPlayers && plan.type < m_houseTypes.types.size() &&
+                    plan.x >= -margin && plan.x <= m_terrain.width() + margin && plan.y >= -margin &&
+                    plan.y <= m_terrain.height() + margin;
             if (valid) {
                 data::forEachFootprintTile(m_houseTypes.types[plan.type], plan.x, plan.y,
                                            [&](data::FootprintTile at, data::HousePlanTile) {
@@ -133,6 +137,7 @@ namespace kr::sim {
         // Stone there (Done for a repair), named by at most its type's maxBuilders tasks (S18).
         std::vector<std::uint32_t> sites;
         std::vector<std::pair<std::uint32_t, std::uint8_t>> hitSites; // slot, maxBuilders
+        std::vector<std::pair<std::uint32_t, TileLock>> workLocks;    // tile index, lock
         m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
             const auto* task = std::get_if<BuildTask>(&unit.task);
             if (task == nullptr) {
@@ -140,9 +145,13 @@ namespace kr::sim {
             }
             // F6: a field's work holds no plan or site, only its tile's lock until the last phase.
             if (task->phase == BuildPhase::FieldWork) {
-                valid = valid && m_terrain.containsTile(task->tile.x, task->tile.y) &&
-                        (task->step >= fieldWorkSteps(task->kind) ||
-                         m_terrain.lockAt(task->tile.x, task->tile.y) == fieldWorkLock(task->kind));
+                if (!m_terrain.containsTile(task->tile.x, task->tile.y)) {
+                    valid = false;
+                } else if (task->step < fieldWorkSteps(task->kind)) {
+                    const TileLock lock = fieldWorkLock(task->kind);
+                    valid = valid && m_terrain.lockAt(task->tile.x, task->tile.y) == lock;
+                    workLocks.emplace_back(tileKey(m_terrain, task->tile.x, task->tile.y), lock);
+                }
                 return;
             }
             if (task->phase != BuildPhase::Walk) {
@@ -175,6 +184,19 @@ namespace kr::sim {
                 std::find_if(run, hitSites.end(), [&](const auto& site) { return site != *run; });
             valid = end - run <= run->second;
             run = end;
+        }
+        // The other direction: every RoadWork or FieldWork lock belongs to exactly one such task, since
+        // nothing else clears it.
+        std::ranges::sort(workLocks);
+        const auto tileOf = [](const auto& work) { return work.first; };
+        valid = valid && std::ranges::adjacent_find(workLocks, {}, tileOf) == workLocks.end();
+        const std::span<const std::uint8_t> locks = m_terrain.locks();
+        for (std::size_t index = 0; valid && index < locks.size(); ++index) {
+            const auto lock = static_cast<TileLock>(locks[index]);
+            if (lock == TileLock::RoadWork || lock == TileLock::FieldWork) {
+                valid =
+                    std::ranges::binary_search(workLocks, std::pair{static_cast<std::uint32_t>(index), lock});
+            }
         }
         return valid && std::ranges::adjacent_find(sites) == sites.end();
     }

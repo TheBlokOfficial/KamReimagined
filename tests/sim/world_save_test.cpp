@@ -211,6 +211,13 @@ namespace {
         return writer.takeBuffer();
     }
 
+    std::vector<std::byte> handStatsRecord(const kr::sim::HandStats& stats) {
+        kr::core::BinaryWriter writer;
+        kr::core::SaveArchive archive(writer);
+        kr::sim::HandStats::visit(archive, stats);
+        return writer.takeBuffer();
+    }
+
     std::vector<std::byte> housePlanRecord(const kr::sim::HousePlan& plan) {
         kr::core::BinaryWriter writer;
         kr::core::SaveArchive archive(writer);
@@ -699,6 +706,13 @@ TEST_CASE("A construction site is saved and hashed; load checks its footprint lo
         std::vector<std::byte> bytes = saved;
         replaceOnce(bytes, houseRecord(done), houseRecord(changed));
         replaceOnce(bytes, doneLocks, locks);
+        if (state != BuildState::Done) { // a site counts as work in progress, not as a house
+            const kr::sim::HandStats& stats = world.handStats(done.owner);
+            kr::sim::HandStats siteStats = stats;
+            kr::sim::HouseStats& counts = siteStats.houses[done.type];
+            counts = {.quantity = 0, .wip = 1, .open = 0};
+            replaceOnce(bytes, handStatsRecord(stats), handStatsRecord(siteStats));
+        }
         return bytes;
     };
     const auto all = [](TileLock lock) { return [lock](std::int32_t, std::int32_t) { return lock; }; };
@@ -729,14 +743,16 @@ TEST_CASE("A construction site is saved and hashed; load checks its footprint lo
               return x == 13 && y == 13 ? TileLock::Digged : TileLock::House;
           })) == ReadError::InvalidValue);
 
-    // A Fenced tile outside every plan; RoadWork and FieldWork need no house.
+    // A Fenced tile outside every plan; a RoadWork or FieldWork lock no builder's field work holds.
     Terrain stray(16, 16);
     stray.setTileLock(2, 2, TileLock::Fenced);
     CHECK(load(kr::sim::saveWorld(makeWorld(stray))) == ReadError::InvalidValue);
-    Terrain work(16, 16);
-    work.setTileLock(2, 2, TileLock::RoadWork);
-    work.setTileLock(3, 2, TileLock::FieldWork);
-    CHECK(load(kr::sim::saveWorld(makeWorld(work))) == ReadError::None);
+    Terrain road(16, 16);
+    road.setTileLock(2, 2, TileLock::RoadWork);
+    CHECK(load(kr::sim::saveWorld(makeWorld(road))) == ReadError::InvalidValue);
+    Terrain field(16, 16);
+    field.setTileLock(3, 2, TileLock::FieldWork);
+    CHECK(load(kr::sim::saveWorld(makeWorld(field))) == ReadError::InvalidValue);
 }
 
 TEST_CASE("Plans are saved, hashed and indexed again on load; a builder that is no unit is rejected "
