@@ -411,13 +411,18 @@ namespace kr::sim {
             return 0;
         }
         const bool takeOut = house->deliveryMode == DeliveryMode::TakeOut;
-        if (const DeliveryKind kind = deliveryKind(m_houseTypes, *house); kind == DeliveryKind::Market) {
+        switch (deliveryKind(m_houseTypes, *house)) {
+        case DeliveryKind::Market: {
             // D5, M12: in TakeOut the In stock is offered too.
             const std::int32_t in = takeOut ? house->stock[ware] - house->reserved[ware] : 0;
             return static_cast<std::uint16_t>(house->marketOut[ware] - house->marketOutReserved[ware] + in);
-        } else if (kind != DeliveryKind::Slots) {
+        }
+        case DeliveryKind::Store:
+        case DeliveryKind::Barracks:
             // D5: a barracks offers in every mode too; stockPairAllowed limits where the pieces go.
             return static_cast<std::uint16_t>(std::max(house->stock[ware] - house->reserved[ware], 0));
+        case DeliveryKind::Slots:
+            break;
         }
         const std::size_t slot = wareSlot(m_houseEconomy, house->type, false, ware);
         if (slot < data::kHouseWareSlots) {
@@ -444,13 +449,16 @@ namespace kr::sim {
         if (house == nullptr || ware >= kWareCount) {
             return 0;
         }
-        if (const DeliveryKind kind = deliveryKind(m_houseTypes, *house); kind == DeliveryKind::Store) {
+        switch (deliveryKind(m_houseTypes, *house)) {
+        case DeliveryKind::Store:
             // D8: a refused ware has no demand, so neither the pairing nor a retarget picks this store.
             return house->notAccept[ware] ? std::uint16_t{0} : kUnlimitedDemand;
-        } else if (kind == DeliveryKind::Barracks) {
+        case DeliveryKind::Barracks:
             return isArmsWare(m_wares, ware) && !house->notAccept[ware] ? kUnlimitedDemand : std::uint16_t{0};
-        } else if (kind == DeliveryKind::Market) {
+        case DeliveryKind::Market:
             return marketDemand(*house, ware);
+        case DeliveryKind::Slots:
+            break;
         }
         const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *house, ware);
         // D8: an armor workshop's refused input keeps its queued demand but pairs no new delivery.
@@ -466,9 +474,8 @@ namespace kr::sim {
         }
         House& source = *m_houses.get(sourceId);
         House& target = *m_houses.get(targetId);
-        const DeliveryKind kind = deliveryKind(m_houseTypes, target);
         if (!stockPairAllowed(source, target, ware, source.deliveryMode) ||
-            (kind == DeliveryKind::Store && storeBarred(target.owner, ware))) {
+            (isStore(m_houseTypes, target) && storeBarred(target.owner, ware))) {
             return {};
         }
         const EntityId<Delivery> id =
@@ -477,13 +484,7 @@ namespace kr::sim {
             return id;
         }
         ++sourceReservation(source, ware);
-        if (kind == DeliveryKind::Market) {
-            ++target.marketInFlight;
-        } else if (kind == DeliveryKind::Slots) {
-            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, target, ware);
-            --target.openDemand[slot];
-            ++target.inTransitDemand[slot];
-        }
+        bookTarget(targetId, ware);
         return id;
     }
 
@@ -497,19 +498,7 @@ namespace kr::sim {
         if (House* source = m_houses.get(delivery.source); source != nullptr && !delivery.pickedUp) {
             --sourceReservation(*source, delivery.ware, true);
         }
-        if (House* target = m_houses.get(delivery.target);
-            target != nullptr && isMarket(m_houseTypes, *target)) {
-            --target->marketInFlight;
-        } else if (target != nullptr && usesDemandSlot(m_houseTypes, *target)) {
-            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
-            // R4: a closing piece gave its demand up when it was marked. Marked now, so the recompute cannot
-            // mark this record again.
-            if (!delivery.closing) {
-                --target->inTransitDemand[slot];
-            }
-            delivery.closing = true;
-            releaseDemand(*target, slot);
-        }
+        releaseTarget(delivery);
         releaseBuilderBooking(delivery.targetUnit);
         // The carrier is free where it stands (L17); startDying overwrites the task right after.
         if (Unit* carrier = m_units.get(delivery.carrier); carrier != nullptr) {
@@ -525,31 +514,63 @@ namespace kr::sim {
 
     void World::retargetDelivery(EntityId<Delivery> id, EntityId<House> targetId, EntityId<Unit> targetUnit) {
         Delivery& delivery = *m_deliveries.get(id);
-        // get, not isAlive: a house destroyed this tick still holds the demand the record moved.
-        if (House* old = m_houses.get(delivery.target); old != nullptr && isMarket(m_houseTypes, *old)) {
-            --old->marketInFlight;
-        } else if (old != nullptr && usesDemandSlot(m_houseTypes, *old)) {
-            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *old, delivery.ware);
-            if (!delivery.closing) {
-                --old->inTransitDemand[slot];
-            }
-            delivery.closing = true; // as in closeDelivery
-            releaseDemand(*old, slot);
-        }
+        releaseTarget(delivery);
         delivery.closing = false; // R4: the new target holds its demand again
         releaseBuilderBooking(delivery.targetUnit);
         delivery.targetUnit = targetUnit;
         delivery.target = targetId;
         // As openBuilderDelivery books it: the warrior's demand is no longer open.
         std::erase(m_foodDemands, targetUnit);
-        if (House* target = m_houses.get(targetId); target != nullptr && isMarket(m_houseTypes, *target)) {
+        bookTarget(targetId, delivery.ware);
+        markLogisticsDirty();
+    }
+
+    void World::bookTarget(EntityId<House> id, std::uint8_t ware) noexcept {
+        House* target = m_houses.get(id);
+        if (target == nullptr) {
+            return;
+        }
+        switch (deliveryKind(m_houseTypes, *target)) {
+        case DeliveryKind::Market:
             ++target->marketInFlight;
-        } else if (target != nullptr && usesDemandSlot(m_houseTypes, *target)) {
-            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
+            break;
+        case DeliveryKind::Slots: {
+            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, ware);
             --target->openDemand[slot];
             ++target->inTransitDemand[slot];
+            break;
         }
-        markLogisticsDirty();
+        case DeliveryKind::Store:
+        case DeliveryKind::Barracks:
+            break;
+        }
+    }
+
+    void World::releaseTarget(Delivery& delivery) noexcept {
+        // get, not isAlive: a house destroyed this tick still holds the demand the record booked.
+        House* target = m_houses.get(delivery.target);
+        if (target == nullptr) {
+            return;
+        }
+        switch (deliveryKind(m_houseTypes, *target)) {
+        case DeliveryKind::Market:
+            --target->marketInFlight;
+            break;
+        case DeliveryKind::Slots: {
+            const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
+            // R4: a closing piece gave its demand up when it was marked. Marked now, so the recompute cannot
+            // mark this record again.
+            if (!delivery.closing) {
+                --target->inTransitDemand[slot];
+            }
+            delivery.closing = true;
+            releaseDemand(*target, slot);
+            break;
+        }
+        case DeliveryKind::Store:
+        case DeliveryKind::Barracks:
+            break;
+        }
     }
 
     EntityId<Delivery> World::openBuilderDelivery(EntityId<House> sourceId, std::uint8_t ware,

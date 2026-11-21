@@ -100,11 +100,17 @@ namespace kr::sim {
     }
 
     std::uint16_t& World::sourceReservation(House& source, std::uint8_t ware, bool release) noexcept {
-        if (const DeliveryKind kind = deliveryKind(m_houseTypes, source); kind != DeliveryKind::Slots) {
-            const bool in = kind != DeliveryKind::Market ||
-                            (release ? source.reserved[ware] > 0
-                                     : source.marketOut[ware] == source.marketOutReserved[ware]);
+        switch (deliveryKind(m_houseTypes, source)) {
+        case DeliveryKind::Store:
+        case DeliveryKind::Barracks:
+            return source.reserved[ware];
+        case DeliveryKind::Market: {
+            const bool in = release ? source.reserved[ware] > 0
+                                    : source.marketOut[ware] == source.marketOutReserved[ware];
             return in ? source.reserved[ware] : source.marketOutReserved[ware];
+        }
+        case DeliveryKind::Slots:
+            break;
         }
         // D5: a ware the type does not make is a TakeOut input piece.
         const std::size_t out = wareSlot(m_houseEconomy, source.type, false, ware);
