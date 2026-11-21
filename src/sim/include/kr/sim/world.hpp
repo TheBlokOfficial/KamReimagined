@@ -885,6 +885,12 @@ namespace kr::sim {
         // A delivery to `house` slot `slot` ends without its piece: a site's demand reopens (L2: it is never
         // recomputed), a done house recomputes its own (L5).
         void releaseDemand(House& house, std::size_t slot) noexcept;
+        // A delivery of `ware` now heads for house `id`: a market counts it in flight, an input slot moves
+        // one open demand into transit, a stock target books nothing.
+        void bookTarget(EntityId<House> id, std::uint8_t ware) noexcept;
+        // `delivery` leaves its target: undoes bookTarget, a slot through releaseDemand with the record
+        // closing.
+        void releaseTarget(Delivery& delivery) noexcept;
 
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
         void updateGroups();
