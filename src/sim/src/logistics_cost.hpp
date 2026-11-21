@@ -50,10 +50,9 @@ namespace kr::sim::detail {
                                                 std::span<const data::HouseEconomy> economy,
                                                 const BuildWares& build, bool storeSource,
                                                 const House& target, std::uint8_t ware) noexcept {
-        if (isBarracks(types, target)) {
+        if (const DeliveryKind kind = deliveryKind(types, target); kind == DeliveryKind::Barracks) {
             return storeSource && target.stock[ware] > kBarracksFull ? kBarracksFullExtra : 0;
-        }
-        if (isStore(types, target)) {
+        } else if (kind == DeliveryKind::Store) {
             return kStoreExtra;
         }
         // KaM Remake reads a finished house's inputs here, which a site never has.

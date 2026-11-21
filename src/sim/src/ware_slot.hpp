@@ -45,28 +45,33 @@ namespace kr::sim {
         return build.wood == ware ? 0 : build.stone == ware ? 1 : data::kHouseWareSlots;
     }
 
-    // A store's stock is its offer and its demand is any ware (L4, L6); a store site is not one yet.
+    // How a house takes and gives wares (ADR-0023): a store any ware into the stock it offers (L4, L6), a
+    // barracks arms wares uncapped, offered as World::stockPairAllowed lets it, a market by its trade
+    // (economy-g5-market-panel.md M8), the rest and every site by input slot. No type is market and accepts.
+    enum class DeliveryKind : std::uint8_t { Slots, Store, Barracks, Market };
+
+    [[nodiscard]] inline DeliveryKind deliveryKind(const data::HouseTypeTable& types,
+                                                   const House& house) noexcept {
+        const data::HouseTypeDefinition& type = types.types[house.type];
+        return house.buildState != BuildState::Done       ? DeliveryKind::Slots
+               : type.accepts == data::HouseAccepts::Any  ? DeliveryKind::Store
+               : type.accepts == data::HouseAccepts::Arms ? DeliveryKind::Barracks
+               : type.market                              ? DeliveryKind::Market
+                                                          : DeliveryKind::Slots;
+    }
+
+    // Single-kind tests for the callers not on deliveryKind yet; ADR-0023 slices 4-6 remove them.
     [[nodiscard]] inline bool isStore(const data::HouseTypeTable& types, const House& house) noexcept {
-        return house.buildState == BuildState::Done &&
-               types.types[house.type].accepts == data::HouseAccepts::Any;
+        return deliveryKind(types, house) == DeliveryKind::Store;
     }
-
-    // A barracks stocks every arms ware without a cap and offers it as World::stockPairAllowed lets it; a
-    // barracks site is not one yet.
     [[nodiscard]] inline bool isBarracks(const data::HouseTypeTable& types, const House& house) noexcept {
-        return house.buildState == BuildState::Done &&
-               types.types[house.type].accepts == data::HouseAccepts::Arms;
+        return deliveryKind(types, house) == DeliveryKind::Barracks;
     }
-
-    // A store or a barracks: an unlimited demand with no input slot, a delivered piece goes to its stock.
     [[nodiscard]] inline bool isStockTarget(const data::HouseTypeTable& types, const House& house) noexcept {
         return isStore(types, house) || isBarracks(types, house);
     }
-
-    // A market's demand and offer are its trade (economy-g5-market-panel.md M8), not slots; a market site is
-    // not one yet.
     [[nodiscard]] inline bool isMarket(const data::HouseTypeTable& types, const House& house) noexcept {
-        return house.buildState == BuildState::Done && types.types[house.type].market;
+        return deliveryKind(types, house) == DeliveryKind::Market;
     }
 
     // A complete house that refuses each of its input wares on its own (the armor workshop, D8): a refused
@@ -77,7 +82,7 @@ namespace kr::sim {
 
     // A target whose demand is kept per input slot (openDemand, inTransitDemand): a house or a site.
     [[nodiscard]] inline bool usesDemandSlot(const data::HouseTypeTable& types, const House& house) noexcept {
-        return !isStockTarget(types, house) && !isMarket(types, house);
+        return deliveryKind(types, house) == DeliveryKind::Slots;
     }
 
     // A ware of the `arms` group, what a barracks accepts.
