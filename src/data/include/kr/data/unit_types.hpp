@@ -2,6 +2,7 @@
 
 #include <kr/data/anim_loop.hpp>
 #include <kr/data/json.hpp>
+#include <kr/data/stats_slot.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/ware_types.hpp>
 
@@ -79,6 +80,7 @@ namespace kr::data {
         std::optional<UnitGroupType> groupType; // warriors only
         std::vector<UnitStatPatch> statPatches;
         std::vector<std::string> equip; // ware keys the barracks spends, 1 each; warriors only, may be empty
+        std::optional<StatsSlot> statsSlot{}; // its place on the statistics page; citizens only
     };
 
     struct UnitFlagOffset {

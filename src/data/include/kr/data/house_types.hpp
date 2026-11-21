@@ -2,6 +2,7 @@
 
 #include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
+#include <kr/data/stats_slot.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/data/ware_types.hpp>
@@ -44,7 +45,8 @@ namespace kr::data {
     // (economy-g3-production.md C7). `market` (optional, default false) true: the house trades wares at the
     // market ratios (economy-g5-market-panel.md M5..M9); it takes no "accepts". scarceOffer (optional,
     // default false) true: the house bids like an "orders" house in the scarce-offer case (R6). eastAnimSet
-    // (optional, 0 or 1) the houses.dat beast animation set the house draws; absent: no beasts.
+    // (optional, 0 or 1) the houses.dat beast animation set the house draws; absent: no beasts. `statsSlot`
+    // (optional) is [row, position], the house's place on the statistics page; absent: not on it.
     // `maxBuilders` (required, 1..255) is how many builders may work on the type's construction site at once
     // (ADR-0018 §2). `releasedBy` (optional) is the key of the house type whose completion unlocks this one
     // for building (the build tree); absent: a start type, available at once. The tree must be acyclic and
@@ -122,6 +124,7 @@ namespace kr::data {
         // Which houses.dat beast animation set the house draws: 0 the swine farm's, 1 the stables'; none: no
         // beasts.
         std::optional<std::uint8_t> beastAnimSet{};
+        std::optional<StatsSlot> statsSlot{}; // its place on the statistics page
         // The player refuses each input ware of the finished house on its own (the armor workshop,
         // economy-g5-market-panel.md D8).
         bool inputToggle = false;
