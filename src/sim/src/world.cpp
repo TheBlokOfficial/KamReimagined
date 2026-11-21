@@ -916,6 +916,9 @@ namespace kr::sim {
         updateHouses();
         updateSchools();
         updateProjectiles();
+        // Canonical order: by hand, issue order within a hand, kNoHand last, so the outcome does not depend
+        // on whose commands reached the queue first.
+        std::ranges::stable_sort(m_pending, {}, &IssuedCommand::hand);
         for (const IssuedCommand& issued : m_pending) {
             std::visit(
                 [this, &dirty, hand = issued.hand](const auto& c) {
@@ -956,6 +959,8 @@ namespace kr::sim {
         assert((m_tick % kOccupancyCheckInterval != 1 || builderLinksHold()) && "World: builder link broken");
         assert((m_tick % kOccupancyCheckInterval != 1 || deliveriesMatchHouses()) &&
                "World: reservations diverged from the deliveries");
+        // Step 13 rule: terrain changes after the passability update would miss it until the next tick.
+        assert(m_tickDirty.empty() && "World: terrain changed after the passability update");
         std::swap(m_previousSnapshot, m_currentSnapshot);
         m_currentSnapshot.capture(m_units, m_unitDefinitions.types, m_deliveries, m_houses, m_houseEconomy,
                                   0);
