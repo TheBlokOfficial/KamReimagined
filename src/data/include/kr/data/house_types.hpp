@@ -43,7 +43,8 @@ namespace kr::data {
     // default false) true: the house does not look for work while its output slots hold 5 wares together
     // (economy-g3-production.md C7). `market` (optional, default false) true: the house trades wares at the
     // market ratios (economy-g5-market-panel.md M5..M9); it takes no "accepts". scarceOffer (optional,
-    // default false) true: the house bids like an "orders" house in the scarce-offer case (R6).
+    // default false) true: the house bids like an "orders" house in the scarce-offer case (R6). eastAnimSet
+    // (optional, 0 or 1) the houses.dat beast animation set the house draws; absent: no beasts.
     // `maxBuilders` (required, 1..255) is how many builders may work on the type's construction site at once
     // (ADR-0018 §2). `releasedBy` (optional) is the key of the house type whose completion unlocks this one
     // for building (the build tree); absent: a start type, available at once. The tree must be acyclic and
@@ -118,6 +119,9 @@ namespace kr::data {
         bool market = false;
         // Counts as a case A house of the scarce-offer bid (R6) though it takes no orders (the iron smithy).
         bool scarceOffer = false;
+        // Which houses.dat beast animation set the house draws: 0 the swine farm's, 1 the stables'; none: no
+        // beasts.
+        std::optional<std::uint8_t> beastAnimSet{};
         // The player refuses each input ware of the finished house on its own (the armor workshop,
         // economy-g5-market-panel.md D8).
         bool inputToggle = false;

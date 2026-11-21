@@ -198,6 +198,19 @@ namespace kr::data {
                    readBool(value, "'scarceOffer'", scarce, error); // optional, default false
         }
 
+        bool readBeastAnimSet(const JsonValue& entry, std::optional<std::uint8_t>& set, JsonError& error) {
+            const JsonValue value = entry.find("beastAnimSet");
+            std::uint8_t id = 0;
+            if (!value.valid()) {
+                return true; // optional, default none
+            }
+            if (!readInteger(value, "'beastAnimSet'", id, error, std::uint8_t{0}, std::uint8_t{1})) {
+                return false;
+            }
+            set = id;
+            return true;
+        }
+
         bool readInputToggle(const JsonValue& entry, bool& toggle, JsonError& error) {
             const JsonValue value = entry.find("inputToggle");
             return !value.valid() ||
@@ -376,7 +389,8 @@ namespace kr::data {
                             "outputs",     "orders",        "outputSumLimit", "worker",      "workerPost",
                             "accepts",     "overrides",     "maxBuilders",    "releasedBy",  "trains",
                             "trainPhases", "equips",        "eaterSlots",     "mealTicks",   "mealsPerVisit",
-                            "eaterFacing", "market",        "maxGold",        "inputToggle", "scarceOffer"},
+                            "eaterFacing", "market",        "maxGold",        "inputToggle", "scarceOffer",
+                            "beastAnimSet"},
                            error) ||
                 !readIntegerMember(entry, "maxBuilders", type.maxBuilders, error, std::uint8_t{1}) ||
                 !readReleasedBy(entry, releasedKey, error) ||
@@ -392,10 +406,11 @@ namespace kr::data {
                 !readOrders(entry, type.orders, error) ||
                 !readOutputSumLimit(entry, type.outputSumLimit, error) ||
                 !readMarket(entry, type.market, error) || !readInputToggle(entry, type.inputToggle, error) ||
-                !readScarceOffer(entry, type.scarceOffer, error) || !readWorker(entry, type.worker, error) ||
-                !readWorkerPost(entry, type.workerPost, error) || !readAccepts(entry, type.accepts, error) ||
-                !readOverrides(entry, type.overrides, error) || !readTraining(entry, type, error) ||
-                !readKeyList(entry, "equips", type.equips, error) ||
+                !readScarceOffer(entry, type.scarceOffer, error) ||
+                !readBeastAnimSet(entry, type.beastAnimSet, error) ||
+                !readWorker(entry, type.worker, error) || !readWorkerPost(entry, type.workerPost, error) ||
+                !readAccepts(entry, type.accepts, error) || !readOverrides(entry, type.overrides, error) ||
+                !readTraining(entry, type, error) || !readKeyList(entry, "equips", type.equips, error) ||
                 !readInn(entry, type.inputs, type.inn, error) ||
                 !readMaxGold(entry, type.inputs.size(), type.maxGold, error)) {
                 return false;

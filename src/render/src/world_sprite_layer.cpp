@@ -284,7 +284,7 @@ namespace kr::render {
             addPiles(record->supplyIn, house.wareIn);
             addPiles(record->supplyOut, house.wareOut);
             const auto team = static_cast<std::uint8_t>(house.owner < 255 ? house.owner + 1 : 0);
-            const std::size_t beastHouse = type.key == "swine_farm" ? 0 : type.key == "stables" ? 1 : 2;
+            const std::optional<std::uint8_t> beastSet = type.beastAnimSet;
             // Only the beast houses draw Work last (Remake's Paint override); the rest keep enum order.
             const auto addActions = [&](bool work, bool all = false, bool fire = false) {
                 for (const data::HouseAction action : kHouseActions) {
@@ -306,20 +306,20 @@ namespace kr::render {
                     }
                 }
             };
-            if (beastHouse == 2) {
+            if (!beastSet) {
                 addActions(false, true);
                 addActions(false, true, true);
                 continue;
             }
             addActions(false);
             // The beasts stand between the house's own animations and the breeder's Work layers.
-            for (std::size_t slot = 0; beastHouse < 2 && slot < house.beastAge.size(); ++slot) {
+            for (std::size_t slot = 0; slot < house.beastAge.size(); ++slot) {
                 if (house.beastAge[slot] == 0) {
                     continue;
                 }
                 const std::size_t stage = std::min<std::size_t>(house.beastAge[slot], 3) - 1;
                 const data::HouseAnimLoop& anim =
-                    houseDat.beasts[data::houseDatBeastIndex(beastHouse, slot, stage)];
+                    houseDat.beasts[data::houseDatBeastIndex(*beastSet, slot, stage)];
                 if (anim.count == 0) {
                     continue;
                 }

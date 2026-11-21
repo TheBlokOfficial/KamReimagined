@@ -224,6 +224,8 @@ TEST_CASE("parseHouseTypes reads wares, worker, accepts and overrides", "[data][
     CHECK_FALSE(bare.table.types[0].orders);
     CHECK(house(R"("orders": true)").table.types[0].orders);
     CHECK(house(R"("scarceOffer": true)").table.types[0].scarceOffer);
+    CHECK(house(R"("beastAnimSet": 1)").table.types[0].beastAnimSet == 1);
+    CHECK_FALSE(house(R"("beastAnimSet": 2)").ok());
     CHECK_FALSE(house(R"("orders": 1)").ok());
     CHECK_FALSE(bare.table.types[0].overrides.workerRest);
 
