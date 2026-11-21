@@ -2,6 +2,7 @@
 
 #include "build_cursor.hpp"
 
+#include <kr/data/stats_slot.hpp>
 #include <kr/game/group_attack.hpp>
 #include <kr/game/group_panel.hpp>
 #include <kr/game/hand_name.hpp>
@@ -25,26 +26,8 @@ namespace kr::game {
         // away.
         constexpr float kMaxCameraStepSeconds = 0.1F;
 
-        // The statistics page's rows (economy-g5-stats.md Q1): house keys, then the citizen units; the first
-        // eleven rows check for a shortage of workers (ST7).
-        struct StatsPlanRow {
-            std::array<std::string_view, 4> houses;
-            std::array<std::string_view, 2> units;
-        };
-        constexpr std::array<StatsPlanRow, 13> kStatsPlan{
-            {{{"quarry"}, {"stonemason"}},
-             {{"woodcutter"}, {"woodcutter"}},
-             {{"fisherman"}, {"fisher"}},
-             {{"farm", "vineyard"}, {"farmer"}},
-             {{"mill", "bakery"}, {"baker"}},
-             {{"swine_farm", "stables"}, {"animal_breeder"}},
-             {{"butchers", "tannery"}, {"butcher"}},
-             {{"metallurgist", "iron_smithy"}, {"metallurgist"}},
-             {{"armor_smithy", "weapon_smithy"}, {"smith"}},
-             {{"coal_mine", "iron_mine", "gold_mine"}, {"miner"}},
-             {{"sawmill", "weapon_workshop", "armor_workshop"}, {"carpenter"}},
-             {{"barracks", "town_hall", "watch_tower"}, {"recruit"}},
-             {{"store", "school", "inn", "marketplace"}, {"serf", "builder"}}}};
+        // The statistics page's first eleven rows check for a shortage of workers (ST7); the rows themselves
+        // come from the types' statsSlot.
         constexpr std::size_t kStatsShortageRows = 11;
         constexpr std::int32_t kStatsUnitIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
 
@@ -561,46 +544,30 @@ namespace kr::game {
         const sim::HandStats& stats = world.handStats(m_options.localHand);
         const auto& houseTypes = world.houseTypes().types;
         const auto& unitTypes = world.unitDefinitions().types.types;
-        const auto houseOf = [&](std::string_view key) -> std::optional<std::size_t> {
-            const auto found = std::ranges::find(houseTypes, key, &data::HouseTypeDefinition::key);
-            return found == houseTypes.end() ? std::nullopt
-                                             : std::optional<std::size_t>(found - houseTypes.begin());
-        };
-        const auto unitOf = [&](std::string_view key) -> std::optional<std::size_t> {
-            const auto found = std::ranges::find(unitTypes, key, &data::UnitTypeDefinition::key);
-            return found == unitTypes.end() ? std::nullopt
-                                            : std::optional<std::size_t>(found - unitTypes.begin());
-        };
+        const auto houseRows = data::groupByStatsRow(houseTypes);
+        const auto unitRows = data::groupByStatsRow(unitTypes);
         m_statsModel.rows.clear();
         m_statsModel.teamColor = session.playerColor(m_options.localHand);
-        for (std::size_t r = 0; r < kStatsPlan.size(); ++r) {
+        for (std::size_t r = 0; r < std::max(houseRows.size(), unitRows.size()); ++r) {
             ui::StatsRow& row = m_statsModel.rows.emplace_back();
             row.checksShortage = r < kStatsShortageRows;
-            for (const std::string_view key : kStatsPlan[r].houses) {
-                const auto type = key.empty() ? std::nullopt : houseOf(key);
-                if (!type) {
-                    continue;
-                }
+            for (const std::size_t type : r < houseRows.size() ? houseRows[r] : std::vector<std::size_t>{}) {
                 const sim::HouseStats counts =
-                    *type < stats.houses.size() ? stats.houses[*type] : sim::HouseStats{};
-                row.houses.push_back({.icon = houseTypes[*type].guiIcon,
-                                      .name = panel.texts().text(houseTypes[*type].scriptId),
+                    type < stats.houses.size() ? stats.houses[type] : sim::HouseStats{};
+                row.houses.push_back({.icon = houseTypes[type].guiIcon,
+                                      .name = panel.texts().text(houseTypes[type].scriptId),
                                       .quantity = counts.quantity,
                                       .wip = counts.wip,
                                       .open = counts.open,
-                                      .type = static_cast<std::uint8_t>(*type)});
+                                      .type = static_cast<std::uint8_t>(type)});
             }
-            for (const std::string_view key : kStatsPlan[r].units) {
-                const auto type = key.empty() ? std::nullopt : unitOf(key);
-                if (!type) {
-                    continue;
-                }
+            for (const std::size_t type : r < unitRows.size() ? unitRows[r] : std::vector<std::size_t>{}) {
                 // Slice 14b fills the unit counters; until then they read zero.
                 const sim::UnitStats counts =
-                    *type < stats.units.size() ? stats.units[*type] : sim::UnitStats{};
+                    type < stats.units.size() ? stats.units[type] : sim::UnitStats{};
                 row.units.push_back(
-                    {.icon = kStatsUnitIconBase + static_cast<std::int32_t>(*type),
-                     .name = panel.texts().text(kUnitNameFirstText + unitTypes[*type].datRecord),
+                    {.icon = kStatsUnitIconBase + static_cast<std::int32_t>(type),
+                     .name = panel.texts().text(kUnitNameFirstText + unitTypes[type].datRecord),
                      .quantity = counts.quantity,
                      .training = counts.training});
             }

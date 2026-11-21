@@ -100,7 +100,7 @@ namespace kr::data {
             if (!expectObject(entry, "a unit type", error) ||
                 !checkKeys(entry,
                            {"id", "key", "kind", "datRecord", "scriptUnitId", "scriptGroupId", "passability",
-                            "groupType", "statPatches", "equip"},
+                            "groupType", "statPatches", "equip", "statsSlot"},
                            error) ||
                 !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readNameMember(entry, "kind", kKindNames, type.kind, error) ||
@@ -110,7 +110,8 @@ namespace kr::data {
                 !readOptionalId(entry, "scriptGroupId", kUnitScriptGroupIdCount, type.scriptGroupId, error) ||
                 !readNameMember(entry, "passability", kPassabilityNames, type.passability, error) ||
                 !readStatPatches(entry, type.statPatches, error) ||
-                !readKeyList(entry, "equip", type.equip, error)) {
+                !readKeyList(entry, "equip", type.equip, error) ||
+                !readStatsSlot(entry, type.statsSlot, error)) {
                 return false;
             }
             if (!type.equip.empty() && type.kind != UnitKind::Warrior) {

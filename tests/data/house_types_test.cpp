@@ -1,4 +1,5 @@
 #include <kr/data/house_types.hpp>
+#include <kr/data/stats_slot.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -223,10 +224,14 @@ TEST_CASE("parseHouseTypes reads wares, worker, accepts and overrides", "[data][
     CHECK(bare.table.types[0].workerPost);
     CHECK_FALSE(bare.table.types[0].orders);
     CHECK(house(R"("orders": true)").table.types[0].orders);
+    CHECK(house(R"("scarceOffer": true)").table.types[0].scarceOffer);
+    CHECK(house(R"("beastAnimSet": 1)").table.types[0].beastAnimSet == 1);
+    CHECK_FALSE(house(R"("beastAnimSet": 2)").ok());
     CHECK_FALSE(house(R"("orders": 1)").ok());
     CHECK_FALSE(bare.table.types[0].overrides.workerRest);
 
     CHECK_FALSE(house(R"("accepts": "all")").ok());
+    CHECK_FALSE(house(R"("market": true, "accepts": "any")").ok());
     CHECK_FALSE(house(R"("inputs": "coal")").ok());
     CHECK_FALSE(house(R"("inputs": [3])").ok());
     CHECK_FALSE(house(R"("inputs": ["coal", "coal"])").ok());
@@ -419,4 +424,50 @@ TEST_CASE("UnitTypeTable finds a type by key", "[data][units]") {
     REQUIRE(builder);
     CHECK(units.table.types[*builder].key == "builder");
     CHECK_FALSE(units.table.idOfKey("no_such_unit"));
+}
+
+TEST_CASE("statsSlot on the real house and unit types gives the statistics page's 13 rows",
+          "[data][houses]") {
+    using Keys = std::vector<std::string>;
+    struct Row {
+        Keys houses;
+        Keys units;
+    };
+    // The rows of the statistics page (economy-g5-stats.md Q1), as the former game_input.cpp plan listed
+    // them.
+    const std::vector<Row> expected{{{"quarry"}, {"stonemason"}},
+                                    {{"woodcutter"}, {"woodcutter"}},
+                                    {{"fisherman"}, {"fisher"}},
+                                    {{"farm", "vineyard"}, {"farmer"}},
+                                    {{"mill", "bakery"}, {"baker"}},
+                                    {{"swine_farm", "stables"}, {"animal_breeder"}},
+                                    {{"butchers", "tannery"}, {"butcher"}},
+                                    {{"metallurgist", "iron_smithy"}, {"metallurgist"}},
+                                    {{"armor_smithy", "weapon_smithy"}, {"smith"}},
+                                    {{"coal_mine", "iron_mine", "gold_mine"}, {"miner"}},
+                                    {{"sawmill", "weapon_workshop", "armor_workshop"}, {"carpenter"}},
+                                    {{"barracks", "town_hall", "watch_tower"}, {"recruit"}},
+                                    {{"store", "school", "inn", "marketplace"}, {"serf", "builder"}}};
+    const auto houses = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+    INFO(houses.error.toString());
+    REQUIRE(houses.ok());
+    const auto units = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+    INFO(units.error.toString());
+    REQUIRE(units.ok());
+    const auto keysOf = [](const auto& types, const std::vector<std::size_t>& row) {
+        Keys keys;
+        for (const std::size_t type : row) {
+            keys.push_back(types[type].key);
+        }
+        return keys;
+    };
+    const auto houseRows = kr::data::groupByStatsRow(houses.table.types);
+    const auto unitRows = kr::data::groupByStatsRow(units.table.types);
+    REQUIRE(houseRows.size() == expected.size());
+    REQUIRE(unitRows.size() == expected.size());
+    for (std::size_t r = 0; r < expected.size(); ++r) {
+        INFO("row " << r);
+        CHECK(keysOf(houses.table.types, houseRows[r]) == expected[r].houses);
+        CHECK(keysOf(units.table.types, unitRows[r]) == expected[r].units);
+    }
 }

@@ -4,6 +4,7 @@
 // the offending value) on failure, so a reader is a chain of `if (!read...) return failure;`.
 
 #include <kr/data/json.hpp>
+#include <kr/data/stats_slot.hpp>
 #include <kr/data/unit_types.hpp>
 
 #include <algorithm>
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -213,4 +215,26 @@ namespace kr::data::json_fields {
         return true;
     }
 
+    // "statsSlot": [row, position], optional (the statistics page, see StatsSlot).
+    inline bool readStatsSlot(const JsonValue& entry, std::optional<StatsSlot>& out, JsonError& error) {
+        const JsonValue value = entry.find("statsSlot");
+        if (!value.valid()) {
+            return true;
+        }
+        std::vector<JsonValue> elements;
+        StatsSlot slot;
+        if (!readArray(value, "'statsSlot'", elements, error)) {
+            return false;
+        }
+        if (elements.size() != 2) {
+            error = value.error("'statsSlot' must be [row, position]");
+            return false;
+        }
+        if (!readInteger(elements[0], "'statsSlot' row", slot.row, error) ||
+            !readInteger(elements[1], "'statsSlot' position", slot.position, error)) {
+            return false;
+        }
+        out = slot;
+        return true;
+    }
 }

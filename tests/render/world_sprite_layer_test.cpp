@@ -112,6 +112,7 @@ namespace {
         table.types.resize(3);
         table.types[kSwineFarm].id = kSwineFarm;
         table.types[kSwineFarm].key = "swine_farm";
+        table.types[kSwineFarm].beastAnimSet = 0;
         table.types[kSwineFarm].scriptId = 7; // the bakery's record stands in for the animations
         table.types[kBakery].id = kBakery;
         table.types[kBakery].scriptId = 7;
