@@ -73,6 +73,21 @@ the note's +30/−35 and slice 6 adds `pairPossible` to the note's +50/−130. I
 −335 lines. Order: data flags (1a, 1b, 2) first; the ladders (3 to 6) before 7, because they gather most stock and
 market reads into a few functions, so slice 7 touches fewer sites; panels (8 to 10) last, reading the role structs.
 
+**Amendment, 2026-11-21 (session 121).** Measured slices did not shrink the code as estimated: a ladder site is
+2–4 lines, so testing the kind instead of a predicate is line for line. Slices 1a, 1b, 2 and 3 landed at −3, +19,
++33 and 0 lines. Changed scope:
+- The kind tests that name more than one kind are `switch`es over all four enumerators with no `default`, so
+  `-Wswitch` lists every site when a kind is added. The single-kind predicates (`isStore` and the others) stay as
+  one-line wrappers. Two private `World` helpers, `bookTarget` and `releaseTarget`, replace the copied booking and
+  release in `openDelivery`, `closeDelivery` and `retargetDelivery`.
+- Slices 4 and 5 are dropped: about 0 lines each, and slice 4's reordering of `abandonWalk` and `abandon` is not
+  visible in the hash dump.
+- Slice 7 is dropped: it adds lines and only groups fields. Role structs come when work on a role needs them.
+- Slices 8 to 10 shrink to shared `ui::WareCell` and `ui::UnitChooser`, one click branch for store and barracks
+  cells, `chooserOf` in the builder and a `stepChoice` click helper. The descriptor table, `PanelContext` and the
+  phase values are dropped: measured at +55 and +25 lines, against −85 for the shared widgets.
+- Slice 6 stays as decided.
+
 ## Alternatives considered
 - **Side tables `RoleTable<S>` keyed by house slot** (first design) → net about +100 lines, a lifecycle (attach in
   `completeSite` and `insertBuiltHouse`, release at sweep), a save bump and a new class of slot-keyed bugs, for under

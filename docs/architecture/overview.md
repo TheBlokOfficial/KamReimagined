@@ -47,7 +47,7 @@
 | `audio` | Dźwięki i muzyka, przestrzenne efekty z widoku kamery | core, platform, data, sim (tylko odczyt) |
 | `ui` | Widgety w stylu KaM, layouty ekranów, HUD | core, platform, data, render |
 | `net` | Lobby, transport, lockstep (wymiana komend, sumy kontrolne) | core, sim |
-| `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania); w wydzielaniu z `game`, [ADR-0022](../decisions/0022-content-module.md) | core, data, sim |
+| `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md) | core, data, sim |
 | `game` | Maszyna stanów aplikacji, sesja gry, mapowanie wejścia na komendy, edytor map | wszystkie powyżej |
 | `app` | `main()`, konfiguracja, złożenie zależności | game |
 | `tools/*` | Inspektor zasobów, konwertery, headless runner | core, data, sim (wg potrzeb) |

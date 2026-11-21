@@ -23,8 +23,8 @@ poprawek. Karczma zablokowana na TSK20 odblokuje się z drzewem odblokowań w fa
 Sesja 112 (architektoniczna) ustaliła kierunek i nowy podział faz. Audyt ryzyk jest zamknięty (niżej). Przed fazą 4
 idą sesje porządkowe, w tej kolejności:
 
-1. **Porządek w kodzie** (niżej): cięcia zrobione, zostały S5, krok 6 według ADR-0023 i `WorldBuilder` dla fazy 4,
-   potem ponowna mapa ciepła.
+1. **Porządek w kodzie** (niżej): domknięcie według wariantu A, zostały wycinek 6 ADR-0023, helper `stepChoice` i
+   `WorldBuilder` dla fazy 4.
 2. **Wojsko 1:1 z Remake'iem.** Właściciel chce na razie ruch i walkę wojska dokładnie jak w Remake'u r16397. Lista
    różnic B1–B17 do wyboru jest w [sim-differences.md](design/army-fidelity-recon/sim-differences.md). Do tego
    brakujące funkcje z [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka
@@ -63,16 +63,15 @@ równoległej sesji poprawek. Kolejność:
 5. Stan `World` w strukturach należących do systemów, `WorldBuilder` do budowy świata i wąski `WorldView` do odczytu.
    Przed fazą 4 tylko tyle, ile faza 4 potrzebuje (`WorldBuilder` do startu misji z menu); reszta później, przy
    okazji pracy nad danym systemem.
-6. Role domów: [ADR-0023](decisions/0023-house-roles.md) (sesja 120, po przeglądzie). Jedna funkcja
-   `deliveryKind` zamiast drabin `isMarket`/`isBarracks`, stan ról jako struktury wewnątrz `House` (bez zmiany
-   formatu zapisu; tabele boczne odrzucone, bo dodawały kodu), wspólne widżety i deskryptory stron panelu domu.
-   Dziesięć wycinków (1a–10), szacunkowo około −335 linii; 1a–7 sprawdza zrzut hasha, 8–10 to panele i kliknięcia do
-   sprawdzenia w grze. Implementacja w następnej sesji.
-   Scenariusze ([ADR-0022](decisions/0022-content-module.md), moduł `content`): S0–S1b w sesji 119, a w sesji 120
-   S2 (podział `scenario.cpp` i parsera według zadań), S3 (tabela rozkazów, +41 linii: struktura jest lepsza, ale
-   każde słowo ma własną funkcję z pełną sygnaturą) i S4 (tabela oczekiwań, −47 linii). Przy kilku błędach w jednym
-   oczekiwaniu ich kolejność na liście może się teraz różnić; treść i werdykty są te same. Zostało S5: wąski
-   interfejs scenariusza w `GameSession`.
+6. Role domów: [ADR-0023](decisions/0023-house-roles.md). W sesji 121 zrobione: flagi danych `scarceOffer`,
+   `beastAnimSet`, `statsSlot` (zamiast skanu kuźni, nazw domów w renderze i tabeli `kStatsPlan`), wyliczany
+   `DeliveryKind` z pełnymi `switch`ami (nowy rodzaj nie skompiluje się bez obsługi w każdym miejscu), wspólna
+   rezerwacja i zwolnienie celu dostawy oraz wspólne komórki towarów i wybór jednostek w panelu domu (−85 linii).
+   Wycinki 4, 5 i 7 odpadły (zero zysku albo więcej kodu), tak samo tabela deskryptorów paneli. Zostały wycinek 6
+   (sprawdzanie wczytanego zapisu z `pairPossible` i testem F2) i helper `stepChoice` w kliknięciach wyboru.
+   Scenariusze ([ADR-0022](decisions/0022-content-module.md), moduł `content`) są zamknięte: S0–S4 w sesjach 119–120,
+   w sesji 121 S5 (`GameSession` nie zna już typów scenariusza, sterownik używa `content::ScenarioRun`) i domknięcie
+   tabeli rozkazów (bez wyjątków dla SetMarketWares).
 
 **Ocena i punkt końca** (właściciel, sesja 119). Same cięcia nie zmniejszają kodu: dziesięć commitów refaktoru dało
 netto +156 linii w `src/` (nowe pliki, include'y, wspólne nagłówki), a `src/` urosło z 56 312 do 56 583 linii razem
@@ -80,16 +79,23 @@ z poprawkami równoległych sesji. Zysk jest gdzie indziej: mniejsze pliki dla a
 `game` 11,4 → 6,9 tys. linii), jedno miejsce na mechanikę zamiast kopii i zero ryzyka dla gry dzięki zrzutowi hasha.
 Kod powinien realnie schudnąć dopiero w S3–S4 i kroku 6, gdzie usuwamy powieloną logikę; jeśli tam nie schudnie,
 coś idzie źle. S3–S4 dały razem tylko −6 linii (sesja 120), więc tabele słownika porządkują, ale nie odchudzają.
-Dlatego w ADR-0023 odpadły tabele boczne ról, a każdy wycinek kroku 6 raportuje bilans linii. Program kończy się na cięciu B, S2–S5, kroku 6 i kroku 5 w zakresie potrzebnym fazie 4. Potem
-ponowny przebieg mapy ciepła dla porównania z raportem z sesji 117; jeśli najgorętsze miejsca znikną, wracamy do
-gry zamiast polerować dalej.
+Ocena z sesji 121 ([heat-map-2.md](design/code-quality-recon/heat-map-2.md),
+[assessment-sim.md](design/code-quality-recon/assessment-sim.md),
+[assessment-content-game.md](design/code-quality-recon/assessment-content-game.md)): czytelność lekko na plus
+(kopie usunięte, `world.cpp` 2220 → 805 NLOC, słowo scenariusza w połowie miejsc), modułowość `sim` bez zmian
+(`World` ma te same pola, macierz dostępu identyczna, ciepło rozłożone na więcej plików). Kod nie maleje, bo zamiana
+drabiny na rodzaj idzie linia za linię, a każdy wycinek strukturalny dokłada nagłówki i helpery; maleje tylko tam,
+gdzie znika prawdziwa kopia (panele −85, runner −35). Sesja 121 dała netto +91 linii w `src/`. Właściciel wybrał
+wariant A: kod jest akceptowalny, więc krótkie domknięcie i powrót do gry; stan w strukturach systemów (wariant B)
+wraca dopiero, gdy praca nad danym systemem tego zażąda. Program kończy się na wycinku 6, `stepChoice` i
+`WorldBuilder` dla fazy 4.
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `c667e43` (20.11). Nieprzejrzany zakres: około 7080 linii dodanych i 6570 usuniętych w 119
-plikach `src/` i `tests/`, prawie same przeprowadzki kodu z sesji 117–120 sprawdzone zrzutem hasha. Wyjątek to tabele
-scenariuszy S3–S4 (logika przepisana, pilnują jej testy parsera i zestaw scenariuszy) oraz trzy poprawki kontraktu
-ticka. Audyt z sesji 113–115 jest zamknięty:
+Ostatni przegląd kodu: `c667e43` (20.11). Nieprzejrzany zakres: przeprowadzki kodu z sesji 117–121 sprawdzone zrzutem
+hasha (w sesji 121 doszło +694/−603 linii w `src/`). Wyjątki bez osłony hasha: tabele scenariuszy S3–S4 i domknięcie
+tabeli rozkazów (pilnują ich testy parsera i zestaw scenariuszy), trzy poprawki kontraktu ticka, sterownik
+scenariusza w `game` (sprawdzony ręcznie `--scenario`) i panele domu (sprawdza właściciel w grze). Audyt z sesji 113–115 jest zamknięty:
 poprawki determinizmu logistyki, odcisk układu zapisu (wersja 72), parsery, resztki z sesji 45, scenariusze G1 oraz
 sprawdzanie wczytywanego zapisu (zły zapis jest odrzucany zamiast wczytany). Pełny test na `main` jest zielony
 (1084 testy). Kolejne audyty idą na koniec każdej fazy.
@@ -121,3 +127,6 @@ deklaratywnego formatu przy imporcie. Inne kampanie Remake'a i mapy fanów nie s
 ## Czeka na właściciela
 
 - Wybór biblioteki audio po porównaniu technologii w fazie 4 (nowa zależność wymaga zgody w briefie).
+- Sprawdzenie w grze paneli domów po sesji 121: magazyn (komórki, trójkąty lewym i prawym), rynek (komórki, ramki),
+  koszary (siatka broni, czy nie przesunęła się o piksel; komórka rekruta), szkoła i koszary (przyciski wyboru
+  jednostki, podpowiedzi na końcach listy, Shift, Ctrl i prawy przycisk przy szkoleniu).
