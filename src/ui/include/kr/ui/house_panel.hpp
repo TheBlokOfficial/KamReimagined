@@ -29,13 +29,15 @@ namespace kr::ui {
         bool refused = false;   // that ware is refused: the red triangle
     };
 
-    // One cell of the store page.
-    struct StoreCell {
-        std::int32_t icon = 0;
+    // One ware cell of the store, market and barracks pages.
+    struct WareCell {
+        std::int32_t icon = 0;   // GUI sprite; 0: no cell
         std::string counter;     // '-', the number, or n/1000 and 'k'
         std::string hint;        // "N Title", empty at 0
-        bool notAccept = false;  // a store refusing the ware: the red triangle (D8); a market cell never
-        bool notTakeOut = false; // the store does not evacuate the ware to other stores: the orange triangle
+        bool pressed = false;    // the barracks' chosen warrior type needs this ware
+        std::uint8_t ware = 0;   // a barracks cell: the ware id, the click's slot
+        bool notAccept = false;  // a house refusing the ware: the red triangle (D8); a market cell never
+        bool notTakeOut = false; // the house does not evacuate the ware to other stores: the orange triangle
     };
 
     inline constexpr std::int32_t kHouseLineMaxCount = 5; // MAX_WARES_IN_HOUSE
@@ -69,15 +71,21 @@ namespace kr::ui {
         std::array<std::int32_t, 2> icons{}; // GUI sprites of the ingredients; 0: none
     };
 
-    // The school page's chooser (economy-g4-people-ui.md 1): the chosen unit's name and the scrolls of the
-    // previous, chosen and next unit in the school's list; the side buttons are disabled at the list's ends.
-    // Above it the training (economy-g4-people-ui.md 1): the unit in training, its bar and the waiting units.
-    struct SchoolPage {
+    // The unit chooser of the school and the barracks (economy-g4-people-ui.md 1): the chosen unit's name and
+    // the scrolls of the previous, chosen and next unit in the house's list; the side buttons are disabled at
+    // the list's ends.
+    struct UnitChooser {
         std::string unitName;
         std::array<std::int32_t, 3> scrolls{}; // GUI sprites: previous, chosen, next; 0: none
         bool canPrevious = false;
         bool canNext = false;
-        bool canTrain = false;        // the queue has a free slot
+        bool canAct = false; // the middle button: the school's queue has a free slot; the barracks can equip
+    };
+
+    // The school page's chooser, and above it the training (economy-g4-people-ui.md 1): the unit in
+    // training, its bar and the waiting units.
+    struct SchoolPage {
+        UnitChooser chooser;
         std::int32_t traineeIcon = 0; // GUI sprite of the unit in training; 0: none (a question mark)
         float progress = 0.0F;        // 0..1 of the training bar
         std::array<std::int32_t, kSchoolWaitingSlots> waitingIcons{}; // GUI sprites; 0: an empty slot
@@ -87,37 +95,22 @@ namespace kr::ui {
     inline constexpr std::size_t kBarracksWareSlots =
         11; // the arms grid: two rows of six, the last cell empty
 
-    // One cell of the barracks' arms grid.
-    struct BarracksWare {
-        std::int32_t icon = 0;   // GUI sprite; 0: no cell
-        std::string counter;     // "-" for none
-        std::string hint;        // "<n> <ware name>", empty at none
-        bool pressed = false;    // the chosen warrior type needs this ware
-        std::uint8_t ware = 0;   // the ware id, the click's slot
-        bool notAccept = false;  // the barracks refuses the ware: the red triangle (D8)
-        bool notTakeOut = false; // the barracks keeps the ware from serfs taking it out: the orange triangle
-    };
-
     // The barracks page (economy-g4-barracks.md 2): the arms grid with the recruits, and the chooser of the
     // warrior type to equip, built like the school's.
     struct BarracksPage {
-        std::vector<BarracksWare> wares; // at most kBarracksWareSlots
-        std::int32_t recruitIcon = 0;    // GUI sprite of the recruit citizen; 0: none
+        std::vector<WareCell> wares;  // at most kBarracksWareSlots
+        std::int32_t recruitIcon = 0; // GUI sprite of the recruit citizen; 0: none
         std::string recruitCounter;
         std::string recruitHint;
         bool recruitRefused = false; // recruits may not enter: the red triangle on the recruit cell (D7)
-        std::string unitName;
-        std::array<std::int32_t, 3> scrolls{}; // GUI sprites: previous, chosen, next; 0: none
-        bool canPrevious = false;
-        bool canNext = false;
-        bool canEquip = false; // a recruit and every ware of the chosen type's equipment
+        UnitChooser chooser;         // canAct: a recruit and every ware of the chosen type's equipment
     };
 
     // The market page (economy-g5-market-panel.md Panel): the 28 ware cells in ware id order, the chosen From
     // and To wares with their ratios and the amount of trades left. Cells hold the ware's In + Out count.
     struct MarketPage {
-        std::vector<StoreCell> cells; // kStoreCellCount, ware id order
-        std::int32_t from = -1;       // ware id of the From side; -1: none
+        std::vector<WareCell> cells; // kStoreCellCount, ware id order
+        std::int32_t from = -1;      // ware id of the From side; -1: none
         std::int32_t to = -1;
         std::int32_t fromIcon = 0; // GUI sprites of the chosen wares; 0: none
         std::int32_t toIcon = 0;
@@ -155,7 +148,7 @@ namespace kr::ui {
         std::string costsCaption;
         std::array<HouseCostRow, kHouseOrderRows> costs{};
         std::string exhaustedText;        // why the house cannot work, under the last line; empty hides it
-        std::vector<StoreCell> store;     // kStoreCellCount cells; not empty: the page is a store's
+        std::vector<WareCell> store;      // kStoreCellCount cells; not empty: the page is a store's
         std::optional<SitePage> site;     // set: the page is a construction site's, lines and store unused
         std::optional<SchoolPage> school; // set: the page has the school's unit chooser
         std::optional<BarracksPage> barracks;     // set: the page is the barracks', lines unused
@@ -181,18 +174,14 @@ namespace kr::ui {
         CancelDemolish,
         OrderMinus,
         OrderPlus,
-        SchoolPrevious,
-        SchoolTrain,
-        SchoolNext,
+        ChooserPrevious, // the school's (slot 0) or the barracks' (slot 1) chooser button
+        ChooserAct,      // train or equip
+        ChooserNext,
         SchoolSlot, // the trainee (slot 0) or a waiting unit (slot 1..kSchoolWaitingSlots)
-        BarracksPrevious,
-        BarracksEquip,
-        BarracksNext,
         MarketWare, // a ware cell (slot: the ware id); the button says the side
         MarketMinus,
         MarketPlus,
-        StoreWare,       // a store cell (slot: the ware id); Shift says all wares
-        BarracksWare,    // an arms cell (slot: the ware id); Shift says all wares
+        WareCell,        // a store or barracks cell (slot: the ware id); Shift says all wares
         InputWare,       // an input row of a house with the per-ware toggle (slot: the ware id)
         BarracksRecruit, // the recruit cell
         ToggleClosed,    // the worker button (D9)
@@ -251,19 +240,15 @@ namespace kr::ui {
         ControlId m_confirmLabel = kNoControl;
         ControlId m_destroy = kNoControl;
         ControlId m_cancel = kNoControl;
-        ControlId m_schoolName = kNoControl;
-        std::array<ControlId, 3> m_schoolScrolls{};
-        ControlId m_schoolPrevious = kNoControl;
-        ControlId m_schoolTrain = kNoControl;
-        ControlId m_schoolNext = kNoControl;
+        struct Chooser {
+            ControlId name = kNoControl;
+            std::array<ControlId, 3> scrolls{};
+            std::array<ControlId, 3> buttons{}; // previous, act, next
+        };
+        std::array<Chooser, 2> m_choosers{}; // the school's, the barracks'
         ControlId m_schoolTrainee = kNoControl;
         ControlId m_schoolProgress = kNoControl;
         std::array<ControlId, kSchoolWaitingSlots> m_schoolWaiting{};
-        ControlId m_barracksName = kNoControl;
-        std::array<ControlId, 3> m_barracksScrolls{};
-        ControlId m_barracksPrevious = kNoControl;
-        ControlId m_barracksEquip = kNoControl;
-        ControlId m_barracksNext = kNoControl;
         struct Line;
         struct Line {
             ControlId panel = kNoControl;

@@ -45,7 +45,6 @@ namespace kr::ui {
         constexpr int kCellsTop = kCommonTop + 19; // the store page starts at y=76
         constexpr GridSpec kCellGrid{2, kCellsTop, 36, 42, kCellWidth, kCellHeight, 5};
         constexpr int kCellIconLift = 6; // the icon rises over the counter
-        constexpr int kCounterTop = 22;
         // Image_Store_NotAccept: a 12x12 red triangle at (20, 0) of a refused cell (D8).
         constexpr Box kRefusedBox{20, 0, 12, 12};
         constexpr std::int32_t kRefusedIcon = 49;
@@ -110,12 +109,14 @@ namespace kr::ui {
         constexpr int kSchoolScrollWidth = 54;
         constexpr int kSchoolScrollHeight = 80;
         constexpr int kSchoolButtonHeight = 40;
-        constexpr std::int32_t kSchoolPreviousIcon = 35; // GUI.rxx
-        constexpr std::int32_t kSchoolTrainIcon = 42;
-        constexpr std::int32_t kSchoolNextIcon = 36;
-        constexpr std::uint32_t kSchoolPreviousHintText = 151;
-        constexpr std::uint32_t kSchoolTrainHintText = 152;
-        constexpr std::uint32_t kSchoolNextHintText = 150;
+        // The chooser's buttons: previous, act (train or equip), next.
+        constexpr std::array<std::int32_t, 3> kChooserIcons{35, 42, 36}; // GUI.rxx
+        constexpr std::array<std::array<std::uint32_t, 3>, 2> kChooserHintTexts{
+            {{151, 152, 150}, {147, 149, 148}}}; // the school's, the barracks'
+        constexpr std::array<HouseAction, 3> kChooserActions{
+            HouseAction::ChooserPrevious, HouseAction::ChooserAct, HouseAction::ChooserNext};
+        constexpr std::size_t kSchoolChooser = 0;
+        constexpr std::size_t kBarracksChooser = 1;
         constexpr Box kSchoolTraineeBox{0, kSchoolTop + 48, 32, 32};
         constexpr Box kSchoolProgressBox{34, kSchoolTop + 54, 146, 20};
         constexpr int kSchoolWaitingY = kSchoolTop + 80;
@@ -133,15 +134,11 @@ namespace kr::ui {
         constexpr int kBarracksWareWidth = 28;
         constexpr int kBarracksWareHeight = 38;
         constexpr int kBarracksIconOffset = 1;
-        constexpr int kBarracksCounterTop = 24;
         constexpr Box kBarracksRecruitBox{155, kBarracksTop + 50, kBarracksWareWidth, kBarracksWareHeight};
         constexpr Box kBarracksRefusedBox{16, 0, 12, 12}; // the red triangle of a refused cell (D8)
         constexpr Box kBarracksNameBox{0, kBarracksTop + 96, kPageWidth, 30};
         constexpr int kBarracksScrollY = kBarracksTop + 116;
         constexpr int kBarracksButtonY = kBarracksTop + 222;
-        constexpr std::uint32_t kBarracksPreviousHintText = 147;
-        constexpr std::uint32_t kBarracksNextHintText = 148;
-        constexpr std::uint32_t kBarracksEquipHintText = 149;
 
         // economy-g5-market-panel.md Panel (MK 3): the market page, in the house page's coordinates.
         constexpr int kMarketCellWidth = 26;
@@ -208,20 +205,21 @@ namespace kr::ui {
         tree.control(m_confirmLabel).wrap = true;
         m_destroy = tree.addButton(kDestroyBox, render::kNoUiSprite, m_page);
         m_cancel = tree.addButton(kCancelBox, render::kNoUiSprite, m_page);
-        m_schoolName = tree.addLabel(kSchoolNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
-        for (std::size_t i = 0; i < m_schoolScrolls.size(); ++i) {
-            m_schoolScrolls[i] =
-                tree.addImage({kSchoolColumnX[i], kSchoolScrollY, kSchoolScrollWidth, kSchoolScrollHeight},
-                              render::kNoUiSprite, m_page);
-        }
-        const auto addSchoolButton = [&tree, this](int column, std::int32_t icon) {
-            return tree.addButton(
-                {kSchoolColumnX[column], kSchoolButtonY, kSchoolScrollWidth, kSchoolButtonHeight},
-                iconOf(tree, icon), m_page);
+        const auto addChooser = [&tree, this](Chooser& chooser, const Box& nameBox, int scrollY,
+                                              int buttonY) {
+            chooser.name = tree.addLabel(nameBox, {}, FontId::Outline, m_page, TextAlign::Center);
+            for (std::size_t i = 0; i < chooser.scrolls.size(); ++i) {
+                chooser.scrolls[i] =
+                    tree.addImage({kSchoolColumnX[i], scrollY, kSchoolScrollWidth, kSchoolScrollHeight},
+                                  render::kNoUiSprite, m_page);
+            }
+            for (std::size_t i = 0; i < chooser.buttons.size(); ++i) {
+                chooser.buttons[i] =
+                    tree.addButton({kSchoolColumnX[i], buttonY, kSchoolScrollWidth, kSchoolButtonHeight},
+                                   iconOf(tree, kChooserIcons[i]), m_page);
+            }
         };
-        m_schoolPrevious = addSchoolButton(0, kSchoolPreviousIcon);
-        m_schoolTrain = addSchoolButton(1, kSchoolTrainIcon);
-        m_schoolNext = addSchoolButton(2, kSchoolNextIcon);
+        addChooser(m_choosers[kSchoolChooser], kSchoolNameBox, kSchoolScrollY, kSchoolButtonY);
         m_schoolTrainee = tree.addButton(kSchoolTraineeBox, render::kNoUiSprite, m_page);
         m_schoolProgress = tree.addPercentBar(kSchoolProgressBox, m_page);
         for (std::size_t i = 0; i < m_schoolWaiting.size(); ++i) {
@@ -229,43 +227,36 @@ namespace kr::ui {
                                                      kSchoolWaitingY, kSchoolWaitingSize, kSchoolWaitingSize},
                                                     render::kNoUiSprite, m_page);
         }
-        const auto addBarracksCell = [&tree, this](const Box& box) {
+        // A ware cell of the store, barracks or market page; the pages differ in the icon's place and in the
+        // triangles (none at the market). TKMButtonFlat: its bevel and 0x40 hover veil lie under the icon and
+        // the counter.
+        const auto addCell = [&tree, this](const Box& box, int iconX, int iconY, const Box& refused) {
             Cell cell;
             cell.panel = tree.addPanel(box, m_page);
             tree.control(cell.panel).visible = false;
             cell.bevel = tree.addFlatButton({0, 0, box.width, box.height}, render::kNoUiSprite, cell.panel);
-            cell.image =
-                addIcon(tree, {kBarracksIconOffset, kBarracksIconOffset, box.width, box.height}, cell.panel);
-            cell.label = tree.addLabel({0, kBarracksCounterTop, box.width, 14}, {}, FontId::Game, cell.panel,
+            cell.image = addIcon(tree, {iconX, iconY, box.width, box.height}, cell.panel);
+            cell.label = tree.addLabel({0, box.height - 14, box.width, 14}, {}, FontId::Game, cell.panel,
                                        TextAlign::Center);
-            cell.refused = tree.addImage(kBarracksRefusedBox, iconOf(tree, kRefusedIcon), cell.panel);
-            cell.noTakeOut = tree.addImage(kNoTakeOutBox, iconOf(tree, kNoTakeOutIcon), cell.panel);
-            tree.control(cell.noTakeOut).visible = false; // the recruit cell never shows it
+            if (refused.width > 0) {
+                // No hint, so clicks pass to the cell as through Remake's non-hitable image.
+                cell.refused = tree.addImage(refused, iconOf(tree, kRefusedIcon), cell.panel);
+                cell.noTakeOut = tree.addImage(kNoTakeOutBox, iconOf(tree, kNoTakeOutIcon), cell.panel);
+                tree.control(cell.noTakeOut).visible = false; // the recruit cell never shows it
+            }
             return cell;
         };
         for (std::size_t i = 0; i < m_barracksWares.size(); ++i) {
             const int column = static_cast<int>(i) % kBarracksWarePerRow;
             const int row = static_cast<int>(i) / kBarracksWarePerRow;
-            m_barracksWares[i] =
-                addBarracksCell({column * kBarracksWareX, kBarracksWareY + row * kBarracksWareStepY,
-                                 kBarracksWareWidth, kBarracksWareHeight});
+            m_barracksWares[i] = addCell({column * kBarracksWareX, kBarracksWareY + row * kBarracksWareStepY,
+                                          kBarracksWareWidth, kBarracksWareHeight},
+                                         kBarracksIconOffset, kBarracksIconOffset, kBarracksRefusedBox);
         }
-        m_barracksRecruitCell = addBarracksCell(kBarracksRecruitBox);
+        m_barracksRecruitCell =
+            addCell(kBarracksRecruitBox, kBarracksIconOffset, kBarracksIconOffset, kBarracksRefusedBox);
         tree.control(m_barracksRecruitCell.bevel).down = true;
-        m_barracksName = tree.addLabel(kBarracksNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
-        for (std::size_t i = 0; i < m_barracksScrolls.size(); ++i) {
-            m_barracksScrolls[i] =
-                tree.addImage({kSchoolColumnX[i], kBarracksScrollY, kSchoolScrollWidth, kSchoolScrollHeight},
-                              render::kNoUiSprite, m_page);
-        }
-        const auto addBarracksButton = [&tree, this](int column, std::int32_t icon) {
-            return tree.addButton(
-                {kSchoolColumnX[column], kBarracksButtonY, kSchoolScrollWidth, kSchoolButtonHeight},
-                iconOf(tree, icon), m_page);
-        };
-        m_barracksPrevious = addBarracksButton(0, kSchoolPreviousIcon);
-        m_barracksEquip = addBarracksButton(1, kSchoolTrainIcon);
-        m_barracksNext = addBarracksButton(2, kSchoolNextIcon);
+        addChooser(m_choosers[kBarracksChooser], kBarracksNameBox, kBarracksScrollY, kBarracksButtonY);
         for (Line& line : m_lines) {
             line = buildLine(tree, m_page, {0, 0, kPageWidth, kRowHeight});
         }
@@ -297,36 +288,16 @@ namespace kr::ui {
             }
         }
         for (std::size_t i = 0; i < m_cells.size(); ++i) {
-            Cell& cell = m_cells[i];
-            cell.panel = tree.addPanel(gridBox(kCellGrid, i), m_page);
-            tree.control(cell.panel).visible = false;
-            // TKMButtonFlat: its bevel and 0x40 hover veil lie under the icon and the counter.
-            cell.bevel = tree.addFlatButton({0, 0, kCellWidth, kCellHeight}, render::kNoUiSprite, cell.panel);
-            cell.image = addIcon(tree, {0, -kCellIconLift, kCellWidth, kCellHeight}, cell.panel);
-            cell.label = tree.addLabel({0, kCounterTop, kCellWidth, 14}, {}, FontId::Game, cell.panel,
-                                       TextAlign::Center);
-            // No hint, so clicks pass to the cell as through Remake's non-hitable image.
-            cell.refused = tree.addImage(kRefusedBox, iconOf(tree, kRefusedIcon), cell.panel);
-            cell.noTakeOut = tree.addImage(kNoTakeOutBox, iconOf(tree, kNoTakeOutIcon), cell.panel);
+            m_cells[i] = addCell(gridBox(kCellGrid, i), 0, -kCellIconLift, kRefusedBox);
         }
         // The market page. Remake's frames are TKMShape outlines; the toolkit has no sprite for them.
-        const auto addMarketCell = [&tree, this](const Box& box, int iconHeight) {
-            Cell cell;
-            cell.panel = tree.addPanel(box, m_page);
-            tree.control(cell.panel).visible = false;
-            cell.bevel = tree.addFlatButton({0, 0, box.width, box.height}, render::kNoUiSprite, cell.panel);
-            cell.image = addIcon(tree, {0, -kCellIconLift, box.width, iconHeight}, cell.panel);
-            cell.label = tree.addLabel({0, box.height - 14, box.width, 14}, {}, FontId::Game, cell.panel,
-                                       TextAlign::Center);
-            return cell;
-        };
+        const auto addMarketCell = [&addCell](const Box& box) { return addCell(box, 0, -kCellIconLift, {}); };
         for (std::size_t i = 0; i < m_marketWares.size(); ++i) {
             const int column = static_cast<int>(i) % kMarketPerRow;
             const int row = static_cast<int>(i) / kMarketPerRow;
             m_marketWares[i] =
                 addMarketCell({column * kMarketCellStepX, kMarketCellsTop + row * kMarketCellStepY,
-                               kMarketCellWidth, kMarketCellHeight},
-                              kMarketCellHeight);
+                               kMarketCellWidth, kMarketCellHeight});
         }
         m_marketFromFrame = tree.addFrame({0, 0, kMarketCellWidth, kMarketFrameHeight}, m_page);
         tree.control(m_marketFromFrame).frameColor = kMarketFromFrameColor;
@@ -338,10 +309,9 @@ namespace kr::ui {
             tree.addLabel({0, kMarketRatioY, kPageWidth / 2, 15}, {}, FontId::Grey, m_page, TextAlign::Left);
         m_marketToRatio = tree.addLabel({kPageWidth / 2, kMarketRatioY, kPageWidth / 2, 15}, {}, FontId::Grey,
                                         m_page, TextAlign::Right);
-        m_marketFromSlot =
-            addMarketCell({0, kMarketSlotY, kMarketSlotWidth, kMarketSlotHeight}, kMarketSlotHeight);
-        m_marketToSlot = addMarketCell({kMarketSlotRightX, kMarketSlotY, kMarketSlotWidth, kMarketSlotHeight},
-                                       kMarketSlotHeight);
+        m_marketFromSlot = addMarketCell({0, kMarketSlotY, kMarketSlotWidth, kMarketSlotHeight});
+        m_marketToSlot =
+            addMarketCell({kMarketSlotRightX, kMarketSlotY, kMarketSlotWidth, kMarketSlotHeight});
         const auto addAmount = [&tree, this](int centre) {
             return tree.addLabel(
                 {centre - kMarketAmountWidth / 2, kMarketButtonY + 3, kMarketAmountWidth, 15}, {},
@@ -430,35 +400,42 @@ namespace kr::ui {
             tree.control(m_woodCount).text = model->site->wood;
             tree.control(m_stoneCount).text = model->site->stone;
         }
+        // The chooser of the school or the barracks; no page hides it.
+        const auto applyChooser = [&](std::size_t index, const UnitChooser* page) {
+            const Chooser& controls = m_choosers[index];
+            const bool shown = page != nullptr;
+            tree.control(controls.name).visible = shown;
+            for (std::size_t i = 0; i < controls.scrolls.size(); ++i) {
+                Control& scroll = tree.control(controls.scrolls[i]);
+                scroll.visible = shown && page->scrolls[i] > 0;
+                scroll.enabled =
+                    i == 1; // the side scrolls are disabled in Remake: drawn at a third of the brightness
+                if (scroll.visible) {
+                    scroll.sprite = iconOf(tree, page->scrolls[i]);
+                    scroll.teamColor = model->teamColor;
+                }
+            }
+            for (std::size_t i = 0; i < controls.buttons.size(); ++i) {
+                Control& button = tree.control(controls.buttons[i]);
+                button.visible = shown;
+                if (shown) {
+                    button.enabled = i == 0 ? page->canPrevious : i == 1 ? page->canAct : page->canNext;
+                    button.hint = texts.text(kChooserHintTexts[index][i]);
+                }
+            }
+            if (shown) {
+                tree.control(controls.name).text = page->unitName;
+            }
+        };
         const bool school = model->school.has_value() && !confirm && !model->site;
-        for (const ControlId id : {m_schoolName, m_schoolPrevious, m_schoolTrain, m_schoolNext,
-                                   m_schoolTrainee, m_schoolProgress}) {
+        applyChooser(kSchoolChooser, school ? &model->school->chooser : nullptr);
+        for (const ControlId id : {m_schoolTrainee, m_schoolProgress}) {
             tree.control(id).visible = school;
         }
         for (const ControlId id : m_schoolWaiting) {
             tree.control(id).visible = school;
         }
-        for (std::size_t i = 0; i < m_schoolScrolls.size(); ++i) {
-            Control& scroll = tree.control(m_schoolScrolls[i]);
-            scroll.visible = school && model->school->scrolls[i] > 0;
-            scroll.enabled =
-                i == 1; // the side scrolls are disabled in Remake: drawn at a third of the brightness
-            if (scroll.visible) {
-                scroll.sprite = iconOf(tree, model->school->scrolls[i]);
-                scroll.teamColor = model->teamColor;
-            }
-        }
         if (school) {
-            tree.control(m_schoolName).text = model->school->unitName;
-            Control& previous = tree.control(m_schoolPrevious);
-            previous.enabled = model->school->canPrevious;
-            previous.hint = texts.text(kSchoolPreviousHintText);
-            Control& train = tree.control(m_schoolTrain);
-            train.enabled = model->school->canTrain;
-            train.hint = texts.text(kSchoolTrainHintText);
-            Control& next = tree.control(m_schoolNext);
-            next.enabled = model->school->canNext;
-            next.hint = texts.text(kSchoolNextHintText);
             Control& trainee = tree.control(m_schoolTrainee);
             trainee.sprite = iconOf(tree, model->school->traineeIcon > 0 ? model->school->traineeIcon
                                                                          : kSchoolNoTraineeIcon);
@@ -473,46 +450,30 @@ namespace kr::ui {
             }
         }
         const bool barracks = model->barracks.has_value() && !confirm && !model->site;
-        for (const ControlId id : {m_barracksName, m_barracksPrevious, m_barracksEquip, m_barracksNext}) {
-            tree.control(id).visible = barracks;
-        }
-        for (std::size_t i = 0; i < m_barracksScrolls.size(); ++i) {
-            Control& scroll = tree.control(m_barracksScrolls[i]);
-            scroll.visible = barracks && model->barracks->scrolls[i] > 0;
-            scroll.enabled = i == 1;
-            if (scroll.visible) {
-                scroll.sprite = iconOf(tree, model->barracks->scrolls[i]);
-                scroll.teamColor = model->teamColor;
-            }
-        }
-        for (std::size_t i = 0; i < m_barracksWares.size(); ++i) {
-            const Cell& cell = m_barracksWares[i];
-            const bool used = barracks && i < model->barracks->wares.size();
-            tree.control(cell.panel).visible = used;
-            if (used) {
-                const BarracksWare& data = model->barracks->wares[i];
-                tree.control(cell.bevel).hint = data.hint;
-                tree.control(cell.bevel).down = data.pressed;
-                tree.control(cell.image).sprite = iconOf(tree, data.icon);
-                tree.control(cell.label).text = data.counter;
+        applyChooser(kBarracksChooser, barracks ? &model->barracks->chooser : nullptr);
+        // A ware cell: the market has no triangles.
+        const auto applyCell = [&tree](const Cell& cell, const WareCell& data) {
+            tree.control(cell.bevel).hint = data.hint;
+            tree.control(cell.bevel).down = data.pressed;
+            tree.control(cell.image).sprite = iconOf(tree, data.icon);
+            tree.control(cell.label).text = data.counter;
+            if (cell.refused != kNoControl) {
                 tree.control(cell.refused).visible = data.notAccept;
                 tree.control(cell.noTakeOut).visible = data.notTakeOut;
-                m_barracksWareIds[i] = data.ware;
+            }
+        };
+        for (std::size_t i = 0; i < m_barracksWares.size(); ++i) {
+            const bool used = barracks && i < model->barracks->wares.size();
+            tree.control(m_barracksWares[i].panel).visible = used;
+            if (used) {
+                applyCell(m_barracksWares[i], model->barracks->wares[i]);
+                m_barracksWareIds[i] = model->barracks->wares[i].ware;
             }
         }
         tree.control(m_barracksRecruitCell.panel).visible = barracks;
         if (barracks) {
             const BarracksPage& page = *model->barracks;
-            tree.control(m_barracksName).text = page.unitName;
-            Control& previous = tree.control(m_barracksPrevious);
-            previous.enabled = page.canPrevious;
-            previous.hint = texts.text(kBarracksPreviousHintText);
-            Control& equip = tree.control(m_barracksEquip);
-            equip.enabled = page.canEquip;
-            equip.hint = texts.text(kBarracksEquipHintText);
-            Control& next = tree.control(m_barracksNext);
-            next.enabled = page.canNext;
-            next.hint = texts.text(kBarracksNextHintText);
+
             tree.control(m_barracksRecruitCell.bevel).hint = page.recruitHint;
             Control& recruit = tree.control(m_barracksRecruitCell.image);
             recruit.sprite = iconOf(tree, page.recruitIcon);
@@ -530,13 +491,10 @@ namespace kr::ui {
             const bool used = market && i < model->market->cells.size();
             tree.control(cell.panel).visible = used;
             if (used) {
-                const StoreCell& data = model->market->cells[i];
                 const bool chosen = static_cast<std::int32_t>(i) == model->market->from ||
                                     static_cast<std::int32_t>(i) == model->market->to;
-                tree.control(cell.bevel).hint = data.hint;
+                applyCell(cell, model->market->cells[i]);
                 tree.control(cell.bevel).enabled = !model->market->locked || chosen;
-                tree.control(cell.image).sprite = iconOf(tree, data.icon);
-                tree.control(cell.label).text = data.counter;
             }
         }
         const auto applyFrame = [&](ControlId frame, std::int32_t ware) {
@@ -666,12 +624,7 @@ namespace kr::ui {
             const bool used = !confirm && i < model->store.size();
             tree.control(cell.panel).visible = used;
             if (used) {
-                const StoreCell& data = model->store[i];
-                tree.control(cell.bevel).hint = data.hint;
-                tree.control(cell.image).sprite = iconOf(tree, data.icon);
-                tree.control(cell.label).text = data.counter;
-                tree.control(cell.refused).visible = data.notAccept;
-                tree.control(cell.noTakeOut).visible = data.notTakeOut;
+                applyCell(cell, model->store[i]);
             }
         }
     }
@@ -700,27 +653,16 @@ namespace kr::ui {
         if (click.control == m_cancel) {
             return HousePanelAction{HouseAction::CancelDemolish};
         }
-        if (click.control == m_schoolPrevious) {
-            return HousePanelAction{HouseAction::SchoolPrevious};
-        }
-        if (click.control == m_schoolTrain) {
-            return HousePanelAction{HouseAction::SchoolTrain};
-        }
-        if (click.control == m_schoolNext) {
-            return HousePanelAction{HouseAction::SchoolNext};
-        }
-        if (click.control == m_barracksPrevious) {
-            return HousePanelAction{HouseAction::BarracksPrevious};
-        }
-        if (click.control == m_barracksEquip) {
-            return HousePanelAction{HouseAction::BarracksEquip};
-        }
-        if (click.control == m_barracksNext) {
-            return HousePanelAction{HouseAction::BarracksNext};
+        for (std::size_t chooser = 0; chooser < m_choosers.size(); ++chooser) {
+            for (std::size_t i = 0; i < kChooserActions.size(); ++i) {
+                if (click.control == m_choosers[chooser].buttons[i]) {
+                    return HousePanelAction{kChooserActions[i], static_cast<std::uint8_t>(chooser)};
+                }
+            }
         }
         for (std::size_t i = 0; i < m_barracksWares.size(); ++i) {
             if (click.control == m_barracksWares[i].bevel) {
-                return HousePanelAction{HouseAction::BarracksWare, m_barracksWareIds[i]};
+                return HousePanelAction{HouseAction::WareCell, m_barracksWareIds[i]};
             }
         }
         if (click.control == m_barracksRecruitCell.bevel) {
@@ -747,7 +689,7 @@ namespace kr::ui {
         }
         for (std::size_t ware = 0; ware < m_cells.size(); ++ware) {
             if (click.control == m_cells[ware].bevel) {
-                return HousePanelAction{HouseAction::StoreWare, static_cast<std::uint8_t>(ware)};
+                return HousePanelAction{HouseAction::WareCell, static_cast<std::uint8_t>(ware)};
             }
         }
         for (std::size_t i = 0; i < m_lines.size(); ++i) {
