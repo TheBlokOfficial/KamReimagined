@@ -410,15 +410,14 @@ namespace kr::sim {
         if (house == nullptr || ware >= kWareCount || house->buildState != BuildState::Done) {
             return 0;
         }
-        // D5: a barracks offers in every mode too; stockPairAllowed limits where the pieces go.
-        if (isStockTarget(m_houseTypes, *house)) {
-            return static_cast<std::uint16_t>(std::max(house->stock[ware] - house->reserved[ware], 0));
-        }
         const bool takeOut = house->deliveryMode == DeliveryMode::TakeOut;
-        if (isMarket(m_houseTypes, *house)) {
+        if (const DeliveryKind kind = deliveryKind(m_houseTypes, *house); kind == DeliveryKind::Market) {
             // D5, M12: in TakeOut the In stock is offered too.
             const std::int32_t in = takeOut ? house->stock[ware] - house->reserved[ware] : 0;
             return static_cast<std::uint16_t>(house->marketOut[ware] - house->marketOutReserved[ware] + in);
+        } else if (kind != DeliveryKind::Slots) {
+            // D5: a barracks offers in every mode too; stockPairAllowed limits where the pieces go.
+            return static_cast<std::uint16_t>(std::max(house->stock[ware] - house->reserved[ware], 0));
         }
         const std::size_t slot = wareSlot(m_houseEconomy, house->type, false, ware);
         if (slot < data::kHouseWareSlots) {
@@ -445,14 +444,12 @@ namespace kr::sim {
         if (house == nullptr || ware >= kWareCount) {
             return 0;
         }
-        if (isStore(m_houseTypes, *house)) {
+        if (const DeliveryKind kind = deliveryKind(m_houseTypes, *house); kind == DeliveryKind::Store) {
             // D8: a refused ware has no demand, so neither the pairing nor a retarget picks this store.
             return house->notAccept[ware] ? std::uint16_t{0} : kUnlimitedDemand;
-        }
-        if (sim::isBarracks(m_houseTypes, *house)) {
+        } else if (kind == DeliveryKind::Barracks) {
             return isArmsWare(m_wares, ware) && !house->notAccept[ware] ? kUnlimitedDemand : std::uint16_t{0};
-        }
-        if (isMarket(m_houseTypes, *house)) {
+        } else if (kind == DeliveryKind::Market) {
             return marketDemand(*house, ware);
         }
         const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, *house, ware);
@@ -469,8 +466,9 @@ namespace kr::sim {
         }
         House& source = *m_houses.get(sourceId);
         House& target = *m_houses.get(targetId);
+        const DeliveryKind kind = deliveryKind(m_houseTypes, target);
         if (!stockPairAllowed(source, target, ware, source.deliveryMode) ||
-            (isStore(m_houseTypes, target) && storeBarred(target.owner, ware))) {
+            (kind == DeliveryKind::Store && storeBarred(target.owner, ware))) {
             return {};
         }
         const EntityId<Delivery> id =
@@ -479,9 +477,9 @@ namespace kr::sim {
             return id;
         }
         ++sourceReservation(source, ware);
-        if (isMarket(m_houseTypes, target)) {
+        if (kind == DeliveryKind::Market) {
             ++target.marketInFlight;
-        } else if (usesDemandSlot(m_houseTypes, target)) {
+        } else if (kind == DeliveryKind::Slots) {
             const std::size_t slot = inputSlot(m_houseEconomy, m_buildWares, target, ware);
             --target.openDemand[slot];
             ++target.inTransitDemand[slot];
