@@ -3,6 +3,7 @@
 #include <kr/content/scenario.hpp>
 #include <kr/data/mission_script.hpp>
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -66,10 +67,11 @@ namespace kr::content {
     std::optional<Failure> placeFields(const ScenarioFile& file, const std::string& source,
                                        sim::World& world);
 
-    // Orders: the command for one order, or nothing when its group or target is gone. `group` is
-    // unused by a hand order.
-    std::optional<sim::Command> commandFor(const sim::World& world, const ScenarioOrder& order,
-                                           sim::EntityId<sim::Group> group, const ScenarioIds& ids);
-    void enqueueMarketWares(sim::World& world, const ScenarioOrder& order, const ScenarioIds& ids);
+    // Orders: the commands for one order (the second only for SetMarketWares), or nothing when its group or
+    // target is gone. `group` is unused by a hand order.
+    std::array<std::optional<sim::Command>, 2> commandsFor(const sim::World& world,
+                                                           const ScenarioOrder& order,
+                                                           sim::EntityId<sim::Group> group,
+                                                           const ScenarioIds& ids);
 
 }

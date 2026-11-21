@@ -12,13 +12,11 @@ namespace kr::content {
             if (order.tick < world.tickCount()) {
                 continue;
             }
-            if (order.hand && order.kind == ScenarioOrderKind::SetMarketWares) {
-                enqueueMarketWares(world, order, ids);
-                continue;
-            }
             if (order.hand) {
-                if (const auto command = commandFor(world, order, {}, ids)) {
-                    world.enqueue(*order.hand, *command);
+                for (const auto& command : commandsFor(world, order, {}, ids)) {
+                    if (command) {
+                        world.enqueue(*order.hand, *command);
+                    }
                 }
                 continue;
             }
@@ -27,8 +25,10 @@ namespace kr::content {
             if (state == nullptr) {
                 continue; // the group is gone (an empty pool slot), like a click on nothing
             }
-            if (const auto command = commandFor(world, order, *group, ids)) {
-                world.enqueue(state->owner, *command);
+            for (const auto& command : commandsFor(world, order, *group, ids)) {
+                if (command) {
+                    world.enqueue(state->owner, *command);
+                }
             }
         }
     }

@@ -20,6 +20,13 @@ namespace kr::content {
         // The command, or nothing when the group or target is gone. `group` is invalid for a hand order.
         std::optional<sim::Command> (*command)(const sim::World& world, const ScenarioOrder& order,
                                                sim::EntityId<sim::Group> group, const ScenarioIds& ids);
+        // Names to ids on the load copy of the order (i is its index, for the failure), or nothing.
+        std::optional<Failure> (*resolve)(const content::SimData& sim, const std::string& source,
+                                          std::size_t i, ScenarioOrder& order) = nullptr;
+        // A second command for the same order, issued after command (SetMarketWares: the To side).
+        std::optional<sim::Command> (*second)(const sim::World& world, const ScenarioOrder& order,
+                                              sim::EntityId<sim::Group> group,
+                                              const ScenarioIds& ids) = nullptr;
     };
 
     std::span<const OrderDescriptor> orderTable();
