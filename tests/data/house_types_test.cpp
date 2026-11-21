@@ -223,10 +223,12 @@ TEST_CASE("parseHouseTypes reads wares, worker, accepts and overrides", "[data][
     CHECK(bare.table.types[0].workerPost);
     CHECK_FALSE(bare.table.types[0].orders);
     CHECK(house(R"("orders": true)").table.types[0].orders);
+    CHECK(house(R"("scarceOffer": true)").table.types[0].scarceOffer);
     CHECK_FALSE(house(R"("orders": 1)").ok());
     CHECK_FALSE(bare.table.types[0].overrides.workerRest);
 
     CHECK_FALSE(house(R"("accepts": "all")").ok());
+    CHECK_FALSE(house(R"("market": true, "accepts": "any")").ok());
     CHECK_FALSE(house(R"("inputs": "coal")").ok());
     CHECK_FALSE(house(R"("inputs": [3])").ok());
     CHECK_FALSE(house(R"("inputs": ["coal", "coal"])").ok());

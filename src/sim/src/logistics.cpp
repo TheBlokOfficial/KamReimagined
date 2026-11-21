@@ -55,7 +55,6 @@ namespace kr::sim {
         const auto fastDemandLeg = [](const Pair& pair) {
             return pair.noDistance ? 0 : diagLength100(pair.from, pair.to);
         };
-        const std::optional<std::size_t> ironSmithy = detail::ironSmithyType(m_houseTypes);
         // Tie-break key of the demand; a builder's never equals a house's.
         const auto demandKey = [](const Pair& pair) {
             return pair.targetUnit.empty() ? pair.target.slot
@@ -183,8 +182,8 @@ namespace kr::sim {
                         const std::uint8_t distr = distributionCap(owner, ware, target.type);
                         pairs.push_back(pair);
                         pairs.back().noDistance =
-                            detail::sharesScarceOffer(m_houseTypes, m_houseEconomy, m_buildWares, ironSmithy,
-                                                      target, ware, offeredWares(sourceId, ware));
+                            detail::sharesScarceOffer(m_houseTypes, m_houseEconomy, m_buildWares, target,
+                                                      ware, offeredWares(sourceId, ware));
                         pairs.back().extra =
                             detail::noiseOrSiteExtra(m_houseEconomy, m_buildWares, target, ware, key, distr) +
                             detail::pairExtra(m_houseTypes, m_houseEconomy, m_buildWares, storeSource, target,

@@ -1,7 +1,7 @@
 {
   "houses": [
     {"id": 0, "key": "sawmill", "scriptId": 0, "guiIcon": 301, "maxBuilders": 8, "releasedBy": "woodcutter", "plan": ["0000", "0000", "1111", "1211"], "inputs": ["trunk"], "outputs": ["timber"], "worker": "carpenter"},
-    {"id": 1, "key": "iron_smithy", "scriptId": 1, "guiIcon": 302, "maxBuilders": 8, "releasedBy": "iron_mine", "plan": ["0000", "0000", "1111", "1121"], "inputs": ["iron_ore", "coal"], "outputs": ["iron"], "worker": "metallurgist"},
+    {"id": 1, "key": "iron_smithy", "scriptId": 1, "guiIcon": 302, "maxBuilders": 8, "releasedBy": "iron_mine", "plan": ["0000", "0000", "1111", "1121"], "inputs": ["iron_ore", "coal"], "outputs": ["iron"], "scarceOffer": true, "worker": "metallurgist"},
     {"id": 2, "key": "weapon_smithy", "scriptId": 2, "guiIcon": 303, "maxBuilders": 8, "releasedBy": "iron_smithy", "plan": ["0000", "0000", "1111", "1211"], "inputs": ["coal", "iron"], "outputs": ["sword", "pike", "crossbow"], "orders": true, "outputSumLimit": true, "worker": "smith"},
     {"id": 3, "key": "coal_mine", "scriptId": 3, "guiIcon": 304, "maxBuilders": 6, "releasedBy": "sawmill", "plan": ["0000", "0000", "1110", "1210"], "inputs": [], "outputs": ["coal"], "worker": "miner"},
     {"id": 4, "key": "iron_mine", "scriptId": 4, "guiIcon": 305, "maxBuilders": 4, "releasedBy": "sawmill", "plan": ["0000", "0000", "0000", "0121"], "mine": "iron", "inputs": [], "outputs": ["iron_ore"], "worker": "miner"},

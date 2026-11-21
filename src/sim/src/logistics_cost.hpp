@@ -119,16 +119,15 @@ namespace kr::sim::detail {
                distributionNoise(distr, key);
     }
 
-    // R6, case A of KaM Remake's bid: a finished house that takes orders, or the iron smithy, holding at most
-    // 1 of the ware, with an offer of at most 2 pieces (little to share around). Its bid ignores the distance
-    // from the offer to the demand, in the fast and the exact phase alike.
+    // R6, case A of KaM Remake's bid: a finished house that takes orders or is flagged scarceOffer (the iron
+    // smithy), holding at most 1 of the ware, with an offer of at most 2 pieces (little to share around). Its
+    // bid ignores the distance from the offer to the demand, in the fast and the exact phase alike.
     [[nodiscard]] inline bool sharesScarceOffer(const data::HouseTypeTable& types,
                                                 std::span<const data::HouseEconomy> economy,
-                                                const BuildWares& build,
-                                                std::optional<std::size_t> ironSmithy, const House& target,
+                                                const BuildWares& build, const House& target,
                                                 std::uint8_t ware, std::int32_t offered) noexcept {
         if (target.buildState != BuildState::Done || offered > 2 ||
-            (!types.types[target.type].orders && target.type != ironSmithy)) {
+            (!types.types[target.type].orders && !types.types[target.type].scarceOffer)) {
             return false;
         }
         const std::size_t slot = inputSlot(economy, build, target, ware);
@@ -139,17 +138,6 @@ namespace kr::sim::detail {
     // distributionNoise.
     [[nodiscard]] inline std::int32_t sharedShareBase(std::uint8_t distr) noexcept {
         return (5 + (data::kMaxDistribution - std::int32_t{distr}) * 4) * kTile;
-    }
-
-    // R6: the one case A house that takes no orders, found by key since its id follows the data file.
-    [[nodiscard]] inline std::optional<std::size_t> ironSmithyType(const data::HouseTypeTable& types) {
-        std::optional<std::size_t> found;
-        for (std::size_t type = 0; type < types.types.size(); ++type) {
-            if (types.types[type].key == "iron_smithy") {
-                found = type;
-            }
-        }
-        return found;
     }
 
     struct FreeCarrier {
