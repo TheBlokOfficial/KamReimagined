@@ -2,9 +2,8 @@
 
 #include "build_cursor.hpp"
 #include "map_view.hpp"
+#include "scenario_driver.hpp"
 
-#include <kr/content/scenario.hpp>
-#include <kr/content/scenario_expect.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/unit_dat.hpp>
@@ -41,16 +40,13 @@ namespace kr::game {
                     const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                     data::UnitDatFile unitDat);
 
-        // Runs a scenario's script alongside the match: before each tick its orders due at that tick are
-        // queued by content::issueDueOrders(). With `expect` entries the session also evaluates them (at tick
-        // 0 and after every tick) and reports once, when all are decided; `knownBug` is then named in the
-        // log. Call before the first advance().
-        void setScenario(std::vector<content::ScenarioOrder> orders, content::ScenarioIds ids,
-                         std::vector<content::ScenarioExpect> expect, std::string knownBug);
+        // Runs a scenario's script alongside the match: the driver issues its orders before each tick and
+        // observes the world at tick 0 and after every tick. Call before the first advance().
+        void setScenarioDriver(std::unique_ptr<ScenarioDriver> driver);
 
-        // The short verdict of the scenario's expectations, e.g. "expectations passed"; empty until they are
-        // all decided and for a match without any.
-        [[nodiscard]] const std::string& expectVerdict() const noexcept { return m_verdict; }
+        // The driver's short verdict, e.g. "expectations passed"; empty until its expectations are all
+        // decided and for a match without a driver.
+        [[nodiscard]] const std::string& expectVerdict() const noexcept;
 
         // Runs the ticks that `elapsedNs` of real time adds up to, calling `beforeTick` before each. True
         // when one of them changed the terrain's heights. `speed` is the game speed multiplier (x1, x3, ...).
@@ -94,9 +90,6 @@ namespace kr::game {
         // True when the tick changed the terrain's heights.
         [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick);
 
-        // Feeds the world to the evaluator; once everything is decided, logs the result and sets m_verdict.
-        void observeExpectations();
-
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
         void drawRallyLine(const render::TerrainCamera& camera, render::Viewport view,
@@ -118,16 +111,8 @@ namespace kr::game {
         // is static between ticks.
         float m_alpha = 0.0F;
         sim::World m_world;
-        // The scenario's script, scenario data and not world state; empty orders for a match without one.
-        std::vector<content::ScenarioOrder> m_scenarioOrders;
-        // On the heap: the evaluator refers to the ids and to the expect entries, and the session is moved
-        // after setScenario().
-        std::unique_ptr<content::ScenarioIds> m_scenarioIds = std::make_unique<content::ScenarioIds>();
-        std::size_t m_scenarioCursor = 0;
-        std::vector<content::ScenarioExpect> m_scenarioExpect;
-        std::string m_knownBug;
-        std::unique_ptr<content::ScenarioEvaluator> m_evaluator; // empty: the scenario has no expectations
-        std::string m_verdict;
+        // The scenario's script, not world state; empty for a match without one.
+        std::unique_ptr<ScenarioDriver> m_driver;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;
         render::TerrainRenderer m_terrainRenderer;

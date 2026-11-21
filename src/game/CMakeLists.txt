@@ -5,6 +5,7 @@ kr_add_module(game
         src/build_cursor.cpp
         src/camera.cpp
         src/command_line.cpp
+        src/content_scenario_driver.cpp
         src/data_file_policy.cpp
         src/fixed_step_loop.cpp
         src/game_input.cpp
