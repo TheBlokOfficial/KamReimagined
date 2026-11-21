@@ -1,3 +1,4 @@
+#include "content_scenario_driver.hpp"
 #include "game_input.hpp"
 #include "game_session.hpp"
 #include "game_ui.hpp"
@@ -562,8 +563,9 @@ namespace kr::game {
         std::string description;
         if (scenario) {
             description = std::move(scenario->description);
-            session.setScenario(std::move(scenario->orders), std::move(scenario->ids),
-                                std::move(scenario->expect), std::move(scenario->knownBug));
+            session.setScenarioDriver(std::make_unique<ContentScenarioDriver>(
+                std::move(scenario->orders), std::move(scenario->ids), std::move(scenario->expect),
+                std::move(scenario->knownBug), static_cast<std::uint32_t>(session.world().tickCount())));
         }
         const GameInput::Options inputOptions{.localHand = localHand,
                                               .terrainEditor = options.terrainEditor,

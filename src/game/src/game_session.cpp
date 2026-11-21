@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <limits>
 #include <string>
 
@@ -25,37 +24,16 @@ namespace kr::game {
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
     }
 
-    void GameSession::setScenario(std::vector<content::ScenarioOrder> orders, content::ScenarioIds ids,
-                                  std::vector<content::ScenarioExpect> expect, std::string knownBug) {
-        m_scenarioOrders = std::move(orders);
-        *m_scenarioIds = std::move(ids);
-        m_scenarioCursor =
-            content::firstDueOrder(m_scenarioOrders, static_cast<std::uint32_t>(m_world.tickCount()));
-        m_scenarioExpect = std::move(expect);
-        m_knownBug = std::move(knownBug);
-        if (!m_scenarioExpect.empty()) {
-            m_evaluator = std::make_unique<content::ScenarioEvaluator>(m_scenarioExpect, *m_scenarioIds);
-            observeExpectations();
+    void GameSession::setScenarioDriver(std::unique_ptr<ScenarioDriver> driver) {
+        m_driver = std::move(driver);
+        if (m_driver) {
+            m_driver->start(m_world);
         }
     }
 
-    void GameSession::observeExpectations() {
-        if (!m_evaluator || !m_verdict.empty()) {
-            return;
-        }
-        m_evaluator->observe(m_world);
-        if (!m_evaluator->decided()) {
-            return;
-        }
-        const std::vector<content::ScenarioFailure>& failures = m_evaluator->failures();
-        m_verdict = failures.empty() ? "expectations passed"
-                                     : "expectations failed: " + std::to_string(failures.size());
-        std::printf("scenario: %s%s%s\n", m_verdict.c_str(),
-                    m_knownBug.empty() ? "" : ", known bug: ", m_knownBug.c_str());
-        for (const content::ScenarioFailure& failure : failures) {
-            std::printf("scenario: %s\n", failure.message.c_str());
-        }
-        std::fflush(stdout);
+    const std::string& GameSession::expectVerdict() const noexcept {
+        static const std::string kNone;
+        return m_driver ? m_driver->verdict() : kNone;
     }
 
     bool GameSession::advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick) {
@@ -70,10 +48,14 @@ namespace kr::game {
     }
 
     bool GameSession::simulateTick(const BeforeTick& beforeTick) {
-        content::issueDueOrders(m_world, m_scenarioOrders, *m_scenarioIds, m_scenarioCursor);
+        if (m_driver) {
+            m_driver->beforeTick(m_world);
+        }
         beforeTick(m_world);
         m_world.tick();
-        observeExpectations();
+        if (m_driver) {
+            m_driver->afterTick(m_world);
+        }
         const std::span<const sim::WorldEvent> events = m_world.lastEvents();
         m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
         for (const sim::WorldEvent& event : events) {
