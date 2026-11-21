@@ -23,8 +23,8 @@ poprawek. Karczma zablokowana na TSK20 odblokuje się z drzewem odblokowań w fa
 Sesja 112 (architektoniczna) ustaliła kierunek i nowy podział faz. Audyt ryzyk jest zamknięty (niżej). Przed fazą 4
 idą sesje porządkowe, w tej kolejności:
 
-1. **Porządek w kodzie** (niżej): domknięcie według wariantu A, zostały wycinek 6 ADR-0023, helper `stepChoice` i
-   `WorldBuilder` dla fazy 4.
+1. **Wycinek 6 ADR-0023** (niżej, „Porządek w kodzie”): luka w sprawdzaniu wczytanego zapisu, jeden mały wycinek
+   na początku sesji, potem od razu wojsko.
 2. **Wojsko 1:1 z Remake'iem.** Właściciel chce na razie ruch i walkę wojska dokładnie jak w Remake'u r16397. Lista
    różnic B1–B17 do wyboru jest w [sim-differences.md](design/army-fidelity-recon/sim-differences.md). Do tego
    brakujące funkcje z [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka
@@ -61,14 +61,14 @@ równoległej sesji poprawek. Kolejność:
    cięcie B, cykl życia domu, pola i komendy w `world_houses.cpp`, `world_fields.cpp`, `world_commands.cpp`.
    `world.cpp` ma teraz 972 linie (było 2630).
 5. Stan `World` w strukturach należących do systemów, `WorldBuilder` do budowy świata i wąski `WorldView` do odczytu.
-   Przed fazą 4 tylko tyle, ile faza 4 potrzebuje (`WorldBuilder` do startu misji z menu); reszta później, przy
-   okazji pracy nad danym systemem.
+   Nie robimy go jako porządku: `WorldBuilder` powstanie w fazie 4 (start misji z menu), reszta czeka w backlogu na
+   pracę nad danym systemem.
 6. Role domów: [ADR-0023](decisions/0023-house-roles.md). W sesji 121 zrobione: flagi danych `scarceOffer`,
    `beastAnimSet`, `statsSlot` (zamiast skanu kuźni, nazw domów w renderze i tabeli `kStatsPlan`), wyliczany
    `DeliveryKind` z pełnymi `switch`ami (nowy rodzaj nie skompiluje się bez obsługi w każdym miejscu), wspólna
    rezerwacja i zwolnienie celu dostawy oraz wspólne komórki towarów i wybór jednostek w panelu domu (−85 linii).
-   Wycinki 4, 5 i 7 odpadły (zero zysku albo więcej kodu), tak samo tabela deskryptorów paneli. Zostały wycinek 6
-   (sprawdzanie wczytanego zapisu z `pairPossible` i testem F2) i helper `stepChoice` w kliknięciach wyboru.
+   Wycinki 4, 5 i 7 odpadły (zero zysku albo więcej kodu), tak samo tabela deskryptorów paneli. Został wycinek 6
+   (sprawdzanie wczytanego zapisu z `pairPossible` i testem F2); helper `stepChoice` poszedł do backlogu.
    Scenariusze ([ADR-0022](decisions/0022-content-module.md), moduł `content`) są zamknięte: S0–S4 w sesjach 119–120,
    w sesji 121 S5 (`GameSession` nie zna już typów scenariusza, sterownik używa `content::ScenarioRun`) i domknięcie
    tabeli rozkazów (bez wyjątków dla SetMarketWares).
@@ -87,8 +87,9 @@ Ocena z sesji 121 ([heat-map-2.md](design/code-quality-recon/heat-map-2.md),
 drabiny na rodzaj idzie linia za linię, a każdy wycinek strukturalny dokłada nagłówki i helpery; maleje tylko tam,
 gdzie znika prawdziwa kopia (panele −85, runner −35). Sesja 121 dała netto +91 linii w `src/`. Właściciel wybrał
 wariant A: kod jest akceptowalny, więc krótkie domknięcie i powrót do gry; stan w strukturach systemów (wariant B)
-wraca dopiero, gdy praca nad danym systemem tego zażąda. Program kończy się na wycinku 6, `stepChoice` i
-`WorldBuilder` dla fazy 4.
+wraca dopiero, gdy praca nad danym systemem tego zażąda (backlog). Właściciel zamknął program (sesja 121): został
+tylko wycinek 6, bo to poprawność, nie porządek. `WorldBuilder` powstanie w fazie 4, gdy będzie potrzebny do startu
+misji z menu.
 
 ## Audyt ryzyk
 

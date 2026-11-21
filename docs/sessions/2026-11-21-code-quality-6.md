@@ -33,8 +33,8 @@
    "loadWorld lets a barracks hold and be delivered arms only (load validation 4)". Keep the load check permissive
    for stock targets (a stricter `refusableWares` would reject saves accepted today). Fresh mapping first: the
    session-121 maps were taken before the switches landed.
-2. `stepChoice` helper for the school and barracks chooser clicks in `game_input.cpp` (about −14).
+2. Then straight to the army 1:1 work (roadmap queue: reverts, camera jump, split and join commands and buttons).
+   The owner closed the cleanup program after this session: slice 6 is the only item left, because it is a
+   correctness gap. `stepChoice` and `scenario_palette` went to the backlog; `WorldBuilder` is built in phase 4.
 3. The owner checks the house panels in game (list in the roadmap, "Czeka na właściciela").
-4. `WorldBuilder` only as far as phase 4 needs; then the program ends and the army 1:1 work starts.
-5. Small: `scenario_palette` is still in `data` against ADR-0022 (backlog candidate). Stale agent worktrees in
-   `.claude/worktrees/` wait for the owner's call.
+4. Stale agent worktrees in `.claude/worktrees/` wait for the owner's call.

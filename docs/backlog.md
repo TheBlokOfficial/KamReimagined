@@ -147,9 +147,13 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
   subsystem interface cards, splitting the `World` aggregate, a cheaper agent start. Deferred because the gain is
   uncertain and a stale card or a large refactor can cost more than it saves. Reconsider after re-measuring with
   `tools/agent_usage/` once the brief rules have run a few sessions, or when `world.hpp`/`world.cpp` grows further.
-  The engine-layer assessment (session 80) ranks the `World` split as the largest structural gain for slice cost;
-  take it up together with replacing the ~35 `isStore` branches by house capability flags in data, at the latest when
-  G3 adds the next store-like or workshop house.
+  The engine-layer assessment (session 80) ranks the `World` split as the largest structural gain for slice cost.
+  The cleanup program closed without it (session 121, variant A): state owned by systems, starting with a
+  `LogisticsState` boundary, and role structs in `House` (dropped ADR-0023 slice 7) wait until work on a system needs
+  them ([assessment-sim.md](design/code-quality-recon/assessment-sim.md), proposals B and C).
+- `stepChoice` helper for the school and barracks chooser clicks in `game_input.cpp` (about −14 lines); do it when
+  that code is next touched.
+- `scenario_palette` still lives in `data`, against [ADR-0022](decisions/0022-content-module.md).
 - App state machine and screen stack, with keyboard focus and text input. Today `runApplication` starts the session
   directly and no screen states exist. Take up before the first phase 5 screen (main menu, save from the UI) or the
   first text input field, whichever comes first.
