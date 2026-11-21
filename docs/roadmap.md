@@ -12,7 +12,11 @@ w [deviations.md](design/deviations.md).
    w kodzie jest poza tym zamknięty (sesja 121, wnioski w [code-quality-recon](design/code-quality-recon/)).
 2. **Wojsko 1:1 z Remake'iem r16397.** Cofamy różnice B1 (#28), B4 z B5 (#19, #18), B15 oraz #17, #21, #22, #23 i #24;
    zostają B12–B14 i #13 ([sim-differences.md](design/army-fidelity-recon/sim-differences.md)). Przy okazji znika
-   martwy kod trybu alternatywnego (pasy, `shieldLeader`, `rowDepart`). Brakujące funkcje z
+   martwy kod trybu alternatywnego (pasy, `shieldLeader`, `rowDepart`); po nim pathfinding (`laneMaskFor` w
+   `planRoute`) i rozwiązywanie zatorów (`unit_interaction.cpp`) nie wiedzą nic o oddziałach, więc ruch jest wspólny
+   dla wszystkich jednostek. Rodzaj jednostki sprawdzamy w jednym miejscu (pomocnicze `isAnimal`, `isWarrior`) zamiast
+   `owner == kNatureOwner` w około 23 miejscach i ręcznych sprawdzeń rodzaju; przy tym sprawdzamy, czy test
+   `group.empty()` jako „cywil” nie łapie wyposażonego żołnierza z `joinsGroupOnExit`. Brakujące funkcje z
    [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka jednostki oraz dzielenie i
    łączenie oddziałów (w `sim` brak obu komend). Kolejka: cofnięcia, skok kamery, komenda podziału, komenda łączenia,
    przycisk podziału, tryb łączenia.

@@ -155,6 +155,10 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
   them ([assessment-sim.md](design/code-quality-recon/assessment-sim.md), proposals B and C).
 - `stepChoice` helper for the school and barracks chooser clicks in `game_input.cpp` (about −14 lines); do it when
   that code is next touched.
+- A state name for a unit (task, its phase, action) for debugging and an optional overlay. Today reading what a unit
+  does needs `action`, `task`, `insideHouse`, `home` and, for warriors, the `Group`.
+- Hard-coded keys `"serf"`, `"builder"`, `"timber"`, `"stone"` in `sim/src/world.cpp` (about :98 and :135) break the
+  data rule and fail silently on a rename; give them roles in the data files.
 - `scenario_palette` still lives in `data`, against [ADR-0022](decisions/0022-content-module.md).
 - App state machine and screen stack, with keyboard focus and text input. Today `runApplication` starts the session
   directly and no screen states exist. Take up before the first phase 5 screen (main menu, save from the UI) or the
