@@ -145,7 +145,7 @@ namespace kr::content {
             const JsonValue list = object.find(row.key);
             const std::string where = memberPath(path, row.key);
             std::vector<JsonValue> parts;
-            if (!data::json_fields::readArray(list, where, parts, p.m_error)) {
+            if (!data::json_fields::readArray(list, where, parts, p.error())) {
                 return false;
             }
             if (parts.size() > Max) {
@@ -154,7 +154,7 @@ namespace kr::content {
             auto& items = (entry.house.*Field).emplace();
             for (std::size_t i = 0; i < parts.size(); ++i) {
                 std::string_view text;
-                if (!data::json_fields::readString(parts[i], indexPath(where, i), text, p.m_error)) {
+                if (!data::json_fields::readString(parts[i], indexPath(where, i), text, p.error())) {
                     return false;
                 }
                 items.emplace_back(text);
@@ -210,7 +210,7 @@ namespace kr::content {
                            const std::string& path, E& entry) {
             std::string_view type;
             if (!data::json_fields::readString(object.find(row.key), memberPath(path, row.key), type,
-                                               p.m_error)) {
+                                               p.error())) {
                 return false;
             }
             entry.house.training = type == "none" ? std::string() : std::string(type);

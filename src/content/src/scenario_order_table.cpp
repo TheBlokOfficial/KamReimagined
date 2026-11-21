@@ -1,5 +1,6 @@
 #include "scenario_order_table.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <initializer_list>
@@ -32,7 +33,7 @@ namespace kr::content {
                           bool& out) {
             JsonValue member;
             return p.required(body, key, path, member) &&
-                   data::json_fields::readBool(member, memberPath(path, key), out, p.m_error);
+                   data::json_fields::readBool(member, memberPath(path, key), out, p.error());
         }
 
         bool requiredPoint(Parser& p, const JsonValue& body, const std::string& path, ScenarioPoint& out) {
@@ -46,7 +47,7 @@ namespace kr::content {
             JsonValue mode;
             return houseBody(p, body, path, order, {"house", "mode"}) &&
                    p.required(body, "mode", path, mode) &&
-                   data::json_fields::readName(mode, memberPath(path, "mode"), names, out, p.m_error);
+                   data::json_fields::readName(mode, memberPath(path, "mode"), names, out, p.error());
         }
 
         bool parseWalk(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order) {
@@ -56,7 +57,7 @@ namespace kr::content {
         // Halt, Storm and Feed: `true`, the order has no other content.
         bool parseFlag(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder&) {
             bool flag = false;
-            if (!data::json_fields::readBool(body, path, flag, p.m_error)) {
+            if (!data::json_fields::readBool(body, path, flag, p.error())) {
                 return false;
             }
             return flag || p.fail(body, path, "must be true; leave the order out instead");
@@ -82,7 +83,7 @@ namespace kr::content {
         bool targetBody(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order,
                         std::initializer_list<IdKind> allowed) {
             std::string_view target;
-            if (!data::json_fields::readString(body, path, target, p.m_error)) {
+            if (!data::json_fields::readString(body, path, target, p.error())) {
                 return false;
             }
             order.target = std::string(target);
@@ -111,7 +112,7 @@ namespace kr::content {
             return p.isObject(body, path) && p.keys(body, path, {"kind", "at"}) &&
                    p.required(body, "kind", path, kind) &&
                    data::json_fields::readName(kind, memberPath(path, "kind"), kFieldNames, order.field,
-                                               p.m_error) &&
+                                               p.error()) &&
                    requiredPoint(p, body, path, order.at);
         }
 
@@ -152,7 +153,7 @@ namespace kr::content {
             }
             const JsonValue flag = body.find("following");
             return !flag.valid() || data::json_fields::readBool(flag, memberPath(path, "following"),
-                                                                order.following, p.m_error);
+                                                                order.following, p.error());
         }
 
         bool parseSchoolMove(Parser& p, const JsonValue& body, const std::string& path,
@@ -393,9 +394,27 @@ namespace kr::content {
             });
         }
 
-        // SetMarketWares is one command per side, so enqueueMarketWares issues it; no single command.
-        Cmd noCommand(const sim::World&, const ScenarioOrder&, GroupId, const ScenarioIds&) {
-            return std::nullopt;
+        // SetMarketWares is one command per side, as two clicks in the panel: From first, so a swap of the
+        // two wares ends with both set.
+        Cmd marketSideCommand(const sim::World& world, const ScenarioOrder& order, const ScenarioIds& ids,
+                              sim::MarketSide side) {
+            const bool from = side == sim::MarketSide::From;
+            if ((from ? order.fromWare : order.toWare).empty()) {
+                return std::nullopt;
+            }
+            return withHouse(world, order, ids, [&](sim::EntityId<sim::House> house) {
+                return sim::SetMarketWares{house, side, from ? order.fromWareId : order.toWareId};
+            });
+        }
+
+        Cmd marketFromCommand(const sim::World& world, const ScenarioOrder& order, GroupId,
+                              const ScenarioIds& ids) {
+            return marketSideCommand(world, order, ids, sim::MarketSide::From);
+        }
+
+        Cmd marketToCommand(const sim::World& world, const ScenarioOrder& order, GroupId,
+                            const ScenarioIds& ids) {
+            return marketSideCommand(world, order, ids, sim::MarketSide::To);
         }
 
         Cmd marketAmountCommand(const sim::World& world, const ScenarioOrder& order, GroupId,
@@ -457,6 +476,83 @@ namespace kr::content {
             });
         }
 
+        // Resolve functions: the names in the order to ids; a failure names the order's member.
+
+        std::optional<Failure> resolveHousePlan(const content::SimData& sim, const std::string& source,
+                                                std::size_t i, ScenarioOrder& order) {
+            const data::HouseTypeDefinition* type = findHouse(sim, order.houseType);
+            if (type == nullptr) {
+                return fail(source, indexed("orders", i, "housePlan.type"),
+                            "unknown house type '" + order.houseType + "'");
+            }
+            order.houseTypeId = type->id;
+            return std::nullopt;
+        }
+
+        std::optional<Failure> resolveUnit(const content::SimData& sim, const std::string& source,
+                                           std::size_t i, ScenarioOrder& order) {
+            const data::UnitTypeDefinition* type = findUnit(sim, order.unitType);
+            if (type == nullptr) {
+                return fail(source,
+                            indexed("orders", i,
+                                    order.kind == ScenarioOrderKind::EquipWarriors ? "equip.type"
+                                                                                   : "schoolEnqueue.type"),
+                            "unknown unit type '" + order.unitType + "'");
+            }
+            order.unitTypeId = static_cast<std::uint8_t>(type->id);
+            return std::nullopt;
+        }
+
+        std::optional<Failure> resolveWare(const content::SimData& sim, const std::string& source,
+                                           std::size_t i, ScenarioOrder& order) {
+            const auto id = sim.wares.idOfKey(order.fromWare);
+            if (!id) {
+                return fail(source,
+                            indexed("orders", i,
+                                    order.kind == ScenarioOrderKind::SetHouseAccept ? "setHouseAccept.ware"
+                                                                                    : "setHouseTakeOut.ware"),
+                            "unknown ware '" + order.fromWare + "'");
+            }
+            order.fromWareId = static_cast<std::uint8_t>(*id);
+            return std::nullopt;
+        }
+
+        std::optional<Failure> resolveDistribution(const content::SimData& sim, const std::string& source,
+                                                   std::size_t i, ScenarioOrder& order) {
+            const auto& rows = sim.wareDistribution.rows;
+            const auto row = std::ranges::find_if(
+                rows, [&](const data::DistributionRow& r) { return r.ware == order.fromWare; });
+            const auto slots = row == rows.end() ? std::span<const data::DistributionSlot>{}
+                                                 : std::span<const data::DistributionSlot>{row->slots};
+            const auto slot = std::ranges::find_if(
+                slots, [&](const data::DistributionSlot& s) { return s.house == order.houseType; });
+            if (slot == slots.end()) {
+                return fail(source, indexed("orders", i, "setWareDistribution"),
+                            "no distribution for ware '" + order.fromWare + "' and house '" +
+                                order.houseType + "'");
+            }
+            order.row = static_cast<std::uint8_t>(row - rows.begin());
+            order.slot = static_cast<std::uint8_t>(slot - slots.begin());
+            return std::nullopt;
+        }
+
+        std::optional<Failure> resolveMarketWares(const content::SimData& sim, const std::string& source,
+                                                  std::size_t i, ScenarioOrder& order) {
+            for (const bool to : {false, true}) {
+                const std::string& key = to ? order.toWare : order.fromWare;
+                if (key.empty()) {
+                    continue;
+                }
+                const auto id = sim.wares.idOfKey(key);
+                if (!id) {
+                    return fail(source,
+                                indexed("orders", i, to ? "setMarketWares.to" : "setMarketWares.from"),
+                                "unknown ware '" + key + "'");
+                }
+                (to ? order.toWareId : order.fromWareId) = static_cast<std::uint8_t>(*id);
+            }
+            return std::nullopt;
+        }
         using Kind = ScenarioOrderKind;
 
         // In ScenarioOrderKind order: the kind is the index. Messages list the keys in this order.
@@ -468,26 +564,29 @@ namespace kr::content {
             {"attackHouse", Kind::AttackHouse, false, parseAttackHouse, attackHouseCommand},
             {"storm", Kind::Storm, false, parseFlag, stormCommand},
             {"feed", Kind::Feed, false, parseFlag, feedCommand},
-            {"housePlan", Kind::PlaceHousePlan, true, parseHousePlan, housePlanCommand},
+            {"housePlan", Kind::PlaceHousePlan, true, parseHousePlan, housePlanCommand, resolveHousePlan},
             {"fieldPlan", Kind::AddFieldPlan, true, parseFieldPlan, fieldPlanCommand},
             {"removeHousePlan", Kind::RemoveHousePlan, true, parsePlanRemoval, removeHousePlanCommand},
             {"removeFieldPlan", Kind::RemoveFieldPlan, true, parsePlanRemoval, removeFieldPlanCommand},
             {"repair", Kind::Repair, true, parseRepair, repairCommand},
             {"demolish", Kind::Demolish, true, parseHouseOnly, demolishCommand},
-            {"schoolEnqueue", Kind::SchoolEnqueue, true, parseSchoolEnqueue, schoolEnqueueCommand},
+            {"schoolEnqueue", Kind::SchoolEnqueue, true, parseSchoolEnqueue, schoolEnqueueCommand,
+             resolveUnit},
             {"schoolRemove", Kind::SchoolRemove, true, parseSchoolRemove, schoolRemoveCommand},
             {"schoolMove", Kind::SchoolMove, true, parseSchoolMove, schoolMoveCommand},
-            {"equip", Kind::EquipWarriors, true, parseEquip, equipCommand},
+            {"equip", Kind::EquipWarriors, true, parseEquip, equipCommand, resolveUnit},
             {"rallyPoint", Kind::RallyPoint, true, parseRallyPoint, rallyPointCommand},
-            {"setMarketWares", Kind::SetMarketWares, true, parseMarketWares, noCommand},
+            {"setMarketWares", Kind::SetMarketWares, true, parseMarketWares, marketFromCommand,
+             resolveMarketWares, marketToCommand},
             {"setMarketAmount", Kind::SetMarketAmount, true, parseMarketAmount, marketAmountCommand},
             {"setDeliveryMode", Kind::SetDeliveryMode, true, parseDeliveryMode, deliveryModeCommand},
-            {"setHouseAccept", Kind::SetHouseAccept, true, parseHouseAccept, houseAcceptCommand},
+            {"setHouseAccept", Kind::SetHouseAccept, true, parseHouseAccept, houseAcceptCommand, resolveWare},
             {"setRecruitAccept", Kind::SetRecruitAccept, true, parseRecruitAccept, recruitAcceptCommand},
             {"setWareDistribution", Kind::SetWareDistribution, true, parseWareDistribution,
-             wareDistributionCommand},
+             wareDistributionCommand, resolveDistribution},
             {"setClosedForWorker", Kind::SetClosedForWorker, true, parseHouseOnly, closedForWorkerCommand},
-            {"setHouseTakeOut", Kind::SetHouseTakeOut, true, parseHouseTakeOut, houseTakeOutCommand},
+            {"setHouseTakeOut", Kind::SetHouseTakeOut, true, parseHouseTakeOut, houseTakeOutCommand,
+             resolveWare},
             {"setWoodcutterMode", Kind::SetWoodcutterMode, true, parseWoodcutterMode, woodcutterModeCommand},
         }};
 

@@ -49,6 +49,7 @@ namespace kr::content::scenario_parse {
         bool run(const JsonValue& root);
 
         JsonError takeError() { return std::move(m_error); }
+        JsonError& error() { return m_error; }
 
         // Public for the order table's parse functions, which are free functions next to their commands.
         bool fail(const JsonValue& at, const std::string& path, const std::string& message) {
@@ -208,6 +209,7 @@ namespace kr::content::scenario_parse {
         bool readExpect(const JsonValue& value, const std::string& path);
         bool readChecks(const JsonValue& value);
 
+    private:
         ScenarioFile& m_file;
         JsonError m_error;
         std::map<std::string, IdKind, std::less<>> m_ids; // houses, units and groups share one namespace
