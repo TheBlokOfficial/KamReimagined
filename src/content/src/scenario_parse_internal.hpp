@@ -50,7 +50,7 @@ namespace kr::content::scenario_parse {
 
         JsonError takeError() { return std::move(m_error); }
 
-    private:
+        // Public for the order table's parse functions, which are free functions next to their commands.
         bool fail(const JsonValue& at, const std::string& path, const std::string& message) {
             m_error = at.error(path + ": " + message);
             return false;
@@ -67,6 +67,11 @@ namespace kr::content::scenario_parse {
         bool keys(const JsonValue& object, const std::string& path,
                   std::initializer_list<std::string_view> allowed) {
             return checkKeys(object, allowed, m_error) || located(path);
+        }
+
+        bool keys(const JsonValue& object, const std::string& path,
+                  std::span<const std::string_view> allowed) {
+            return checkKeySpan(object, allowed, m_error) || located(path);
         }
 
         // Keys the format reserves but the simulation cannot hold yet are errors, never ignored.

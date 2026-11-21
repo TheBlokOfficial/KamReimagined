@@ -17,7 +17,7 @@ namespace kr::content {
                 continue;
             }
             if (order.hand) {
-                if (const auto command = handCommandFor(world, order, ids)) {
+                if (const auto command = commandFor(world, order, {}, ids)) {
                     world.enqueue(*order.hand, *command);
                 }
                 continue;
