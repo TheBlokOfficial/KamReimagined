@@ -135,6 +135,8 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
 
 ## Infrastructure and cleanup
 
+- Three G1 cases wait for scenario vocabulary: FindHome retried every 20 ticks, the stand phases at a delivery, a serf
+  staying on the road ([session 115 note](sessions/2026-11-20-risk-audit-3.md)).
 - Scenarios #11 and #13–#20 from the [scenario list](design/scenario-tests.md#lista-scenariuszy); #1–#10 and #12
   exist ([ADR-0017](decisions/0017-scenario-expectations.md)).
 - Importer and `assets_src/`: full scope, hierarchical hash, `GenerateAddnData`.
