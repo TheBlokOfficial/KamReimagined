@@ -97,6 +97,37 @@ namespace kr::game {
             return static_cast<float>(std::min(elapsed, total)) / static_cast<float>(total);
         }
 
+        struct ChosenUnit {
+            std::size_t index = 0; // of the chosen unit in the house's list
+            ui::UnitChooser chooser;
+        };
+
+        // The chooser over a house's unit list (X1): the position in the list is the chosen type's; a type
+        // outside it shows the first.
+        ChosenUnit chooserOf(const sim::World& world, const data::LocalizedTexts& texts,
+                             const std::vector<sim::UnitType>& units, sim::UnitType shown) {
+            const auto found = std::ranges::find(units, shown);
+            ChosenUnit result;
+            result.index = found == units.end() ? 0 : static_cast<std::size_t>(found - units.begin());
+            const auto& unitTypes = world.unitDefinitions().types.types;
+            const auto record = [&unitTypes, &units](std::size_t at) {
+                return static_cast<std::int32_t>(unitTypes[static_cast<std::size_t>(units[at])].datRecord);
+            };
+            const std::size_t index = result.index;
+            ui::UnitChooser& chooser = result.chooser;
+            chooser.unitName = texts.text(kUnitNameFirstText + static_cast<std::uint32_t>(record(index)));
+            chooser.scrolls[1] = kUnitScrollFirstSprite + record(index);
+            if (index > 0) {
+                chooser.scrolls[0] = kUnitScrollFirstSprite + record(index - 1);
+            }
+            if (index + 1 < units.size()) {
+                chooser.scrolls[2] = kUnitScrollFirstSprite + record(index + 1);
+            }
+            chooser.canPrevious = index > 0;
+            chooser.canNext = index + 1 < units.size();
+            return result;
+        }
+
     }
 
     SiteDelivered siteDelivered(const sim::House& house, data::HouseBuildCost cost) noexcept {
@@ -302,15 +333,12 @@ namespace kr::game {
                 const sim::UnitType shown = barracksChosen
                                                 ? *barracksChosen
                                                 : world.unitChoice(localHand, sim::UnitChooser::Barracks);
-                const auto found = std::ranges::find(units, shown);
-                const std::size_t index =
-                    found == units.end() ? 0 : static_cast<std::size_t>(found - units.begin());
+                const ChosenUnit picked = chooserOf(world, texts, units, shown);
                 const auto& unitTypes = world.unitDefinitions().types.types;
-                const data::UnitTypeDefinition& unit = unitTypes[static_cast<std::size_t>(units[index])];
-                const auto record = [&unitTypes](sim::UnitType type) {
-                    return static_cast<std::int32_t>(unitTypes[static_cast<std::size_t>(type)].datRecord);
-                };
+                const data::UnitTypeDefinition& unit =
+                    unitTypes[static_cast<std::size_t>(units[picked.index])];
                 ui::BarracksPage page;
+                page.chooser = picked.chooser;
                 bool affordable = !placed->recruits.empty();
                 for (const std::string& key : unit.equip) {
                     const auto ware = std::ranges::find(wares.types, key, &data::WareDefinition::key);
@@ -337,7 +365,7 @@ namespace kr::game {
                          .notAccept = placed->notAccept[ware],
                          .notTakeOut = placed->notTakeOut[ware]});
                 }
-                page.canEquip = affordable;
+                page.chooser.canAct = affordable;
                 page.recruitRefused = placed->notAcceptRecruit;
                 if (plan.worker) {
                     const auto recruits = static_cast<std::uint32_t>(placed->recruits.size());
@@ -348,17 +376,6 @@ namespace kr::game {
                         texts.text(kUnitNameFirstText +
                                    static_cast<std::uint32_t>(unitTypes[*plan.worker].datRecord));
                 }
-                page.unitName =
-                    texts.text(kUnitNameFirstText + static_cast<std::uint32_t>(record(units[index])));
-                page.scrolls[1] = kUnitScrollFirstSprite + record(units[index]);
-                if (index > 0) {
-                    page.scrolls[0] = kUnitScrollFirstSprite + record(units[index - 1]);
-                }
-                if (index + 1 < units.size()) {
-                    page.scrolls[2] = kUnitScrollFirstSprite + record(units[index + 1]);
-                }
-                page.canPrevious = index > 0;
-                page.canNext = index + 1 < units.size();
                 model.barracks = std::move(page);
                 return model;
             }
@@ -369,26 +386,13 @@ namespace kr::game {
                 // X1: the position in the list is the chosen type's; a type outside it shows the first.
                 const sim::UnitType shown =
                     chosen ? *chosen : world.unitChoice(localHand, sim::UnitChooser::School);
-                const auto found = std::ranges::find(units, shown);
-                const std::size_t index =
-                    found == units.end() ? 0 : static_cast<std::size_t>(found - units.begin());
                 const auto& unitTypes = world.unitDefinitions().types.types;
                 const auto record = [&unitTypes](sim::UnitType type) {
                     return static_cast<std::int32_t>(unitTypes[static_cast<std::size_t>(type)].datRecord);
                 };
                 ui::SchoolPage page;
-                page.unitName =
-                    texts.text(kUnitNameFirstText + static_cast<std::uint32_t>(record(units[index])));
-                page.scrolls[1] = kUnitScrollFirstSprite + record(units[index]);
-                if (index > 0) {
-                    page.scrolls[0] = kUnitScrollFirstSprite + record(units[index - 1]);
-                }
-                if (index + 1 < units.size()) {
-                    page.scrolls[2] = kUnitScrollFirstSprite + record(units[index + 1]);
-                }
-                page.canPrevious = index > 0;
-                page.canNext = index + 1 < units.size();
-                page.canTrain = placed->schoolQueue.back() == sim::kNoTrainee;
+                page.chooser = chooserOf(world, texts, units, shown).chooser;
+                page.chooser.canAct = placed->schoolQueue.back() == sim::kNoTrainee;
                 const auto icon = [&unitTypes](std::uint8_t type) {
                     return type < unitTypes.size() ? kCitizenIconBase + type : 0;
                 };

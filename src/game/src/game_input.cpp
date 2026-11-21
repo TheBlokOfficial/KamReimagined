@@ -307,26 +307,10 @@ namespace kr::game {
                                                     click.slot});
                 continue;
             }
-            if (click.action == ui::HouseAction::StoreWare) {
+            if (click.action == ui::HouseAction::WareCell) {
                 // D8 (GH:1550-1569): left flips the ware, Shift + left gives every ware the flipped state;
-                // right flips the take-out flag the same way (Shift: all wares).
-                if (click.button == platform::MouseButton::Left && click.slot < sim::kWareCount) {
-                    session.enqueue(m_options.localHand,
-                                    sim::SetHouseAccept{.house = m_house,
-                                                        .ware = click.slot,
-                                                        .accept = house->notAccept[click.slot],
-                                                        .all = click.shift});
-                } else if (click.button == platform::MouseButton::Right && click.slot < sim::kWareCount) {
-                    session.enqueue(m_options.localHand,
-                                    sim::SetHouseTakeOut{.house = m_house,
-                                                         .ware = click.slot,
-                                                         .allow = house->notTakeOut[click.slot],
-                                                         .all = click.shift});
-                }
-                continue;
-            }
-            if (click.action == ui::HouseAction::BarracksWare) {
-                // D8: as the store; Shift writes the arms wares only (the sim decides).
+                // right flips the take-out flag the same way (Shift: all wares; the barracks writes the arms
+                // wares only, the sim decides).
                 if (click.button == platform::MouseButton::Left && click.slot < sim::kWareCount) {
                     session.enqueue(m_options.localHand,
                                     sim::SetHouseAccept{.house = m_house,
@@ -380,8 +364,10 @@ namespace kr::game {
                 }
                 continue;
             }
-            if (click.action == ui::HouseAction::SchoolPrevious ||
-                click.action == ui::HouseAction::SchoolNext || click.action == ui::HouseAction::SchoolTrain) {
+            const bool chooser = click.action == ui::HouseAction::ChooserPrevious ||
+                                 click.action == ui::HouseAction::ChooserNext ||
+                                 click.action == ui::HouseAction::ChooserAct;
+            if (chooser && click.slot == 0) {
                 const sim::World& world = session.world();
                 const std::vector<sim::UnitType> units = schoolUnits(world, house->type);
                 if (units.empty()) {
@@ -390,7 +376,7 @@ namespace kr::game {
                 const sim::UnitType shown =
                     m_schoolChoice ? *m_schoolChoice
                                    : world.unitChoice(m_options.localHand, sim::UnitChooser::School);
-                if (click.action == ui::HouseAction::SchoolTrain) {
+                if (click.action == ui::HouseAction::ChooserAct) {
                     // GH:1391-1403: RMB/Alt fills; else Shift puts the unit first, Ctrl second.
                     const bool fills = fillsQueue(click);
                     const std::uint8_t moveTo = fills ? 0 : click.shift ? 1 : click.ctrl ? 2 : 0;
@@ -402,7 +388,7 @@ namespace kr::game {
                 const auto at = std::ranges::find(units, shown);
                 const std::size_t index =
                     at == units.end() ? 0 : static_cast<std::size_t>(at - units.begin());
-                const bool previous = click.action == ui::HouseAction::SchoolPrevious;
+                const bool previous = click.action == ui::HouseAction::ChooserPrevious;
                 std::size_t target =
                     previous ? (index > 0 ? index - 1 : 0) : std::min(index + 1, units.size() - 1);
                 if (fillsQueue(click)) {
@@ -415,9 +401,7 @@ namespace kr::game {
                 }
                 continue;
             }
-            if (click.action == ui::HouseAction::BarracksPrevious ||
-                click.action == ui::HouseAction::BarracksNext ||
-                click.action == ui::HouseAction::BarracksEquip) {
+            if (chooser && click.slot == 1) {
                 const sim::World& world = session.world();
                 const std::vector<sim::UnitType> units = barracksUnits(world, house->type);
                 if (units.empty()) {
@@ -426,7 +410,7 @@ namespace kr::game {
                 const sim::UnitType shown =
                     m_barracksChoice ? *m_barracksChoice
                                      : world.unitChoice(m_options.localHand, sim::UnitChooser::Barracks);
-                if (click.action == ui::HouseAction::BarracksEquip) {
+                if (click.action == ui::HouseAction::ChooserAct) {
                     session.enqueue(
                         m_options.localHand,
                         sim::EquipWarriors{m_house, static_cast<std::uint8_t>(shown), equipCount(click)});
@@ -435,7 +419,7 @@ namespace kr::game {
                 const auto at = std::ranges::find(units, shown);
                 const std::size_t index =
                     at == units.end() ? 0 : static_cast<std::size_t>(at - units.begin());
-                const bool previous = click.action == ui::HouseAction::BarracksPrevious;
+                const bool previous = click.action == ui::HouseAction::ChooserPrevious;
                 std::size_t target =
                     previous ? (index > 0 ? index - 1 : 0) : std::min(index + 1, units.size() - 1);
                 if (fillsQueue(click)) {
