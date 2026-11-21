@@ -1,4 +1,4 @@
-#include "scenario_parse_internal.hpp"
+#include "scenario_expect_table.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -193,189 +193,17 @@ namespace kr::content::scenario_parse {
     bool Parser::readExpect(const JsonValue& value, const std::string& path) {
         static constexpr std::array<std::string_view, 8> kSubjectKeys{"group", "unit",  "house",  "area",
                                                                       "tile",  "units", "groups", "hand"};
-        // The conditions of each subject kind; every other condition key is an error for it.
-        static constexpr std::array<std::string_view, 12> kGroupConditions{
-            "alive",    "aliveMin",   "aliveMax",       "orderDone",    "onSlots",      "inside",
-            "distance", "movedSince", "projectilesMin", "conditionMin", "conditionMax", "foodRequested"};
-        static constexpr std::array<std::string_view, 12> kUnitConditions{
-            "alive",        "onTile",       "inside",   "insideHouse", "fishCount", "condition",
-            "conditionMin", "conditionMax", "eatingIn", "carrying",    "thought",   "hasHome"};
-        // `owner` and `in` narrow the count, `min` and `max` bound it.
-        static constexpr std::array<std::string_view, 7> kCountConditions{
-            "owner", "in", "min", "max", "conditionMin", "conditionMax", "thought"};
-        static constexpr std::array<std::string_view, 22> kHouseConditions{
-            "destroyed", "exhausted", "damageAtLeast", "damageAtMost",  "outputMin",   "outputMax",
-            "inputMin",  "inputMax",  "beastAges",     "schoolQueue",   "training",    "recruits",
-            "eaters",    "marketIn",  "marketOut",     "deliveryMode",  "pendingMode", "closedForWorker",
-            "hasWorker", "workState", "noTakeOut",     "woodcutterMode"};
-        static constexpr std::array<std::string_view, 4> kAreaConditions{"treesMin", "treesMax",
-                                                                         "saplingsMin", "saplingsMax"};
-        static constexpr std::array<std::string_view, 14> kTileConditions{
-            "deposit", "kind",       "overlay",     "lock",        "field",     "fieldStage", "fieldAge",
-            "object",  "houseState", "progressMin", "progressMax", "healthMin", "healthMax",  "plan"};
-        static constexpr std::array<std::string_view, 2> kHandConditions{"statsHouses", "statsUnits"};
-        static constexpr std::array<std::string_view, 66> kAllConditions{"condition",
-                                                                         "conditionMin",
-                                                                         "conditionMax",
-                                                                         "owner",
-                                                                         "in",
-                                                                         "min",
-                                                                         "max",
-                                                                         "deposit",
-                                                                         "kind",
-                                                                         "alive",
-                                                                         "aliveMin",
-                                                                         "aliveMax",
-                                                                         "orderDone",
-                                                                         "onSlots",
-                                                                         "inside",
-                                                                         "distance",
-                                                                         "movedSince",
-                                                                         "projectilesMin",
-                                                                         "onTile",
-                                                                         "insideHouse",
-                                                                         "destroyed",
-                                                                         "exhausted",
-                                                                         "damageAtLeast",
-                                                                         "damageAtMost",
-                                                                         "outputMin",
-                                                                         "outputMax",
-                                                                         "inputMin",
-                                                                         "inputMax",
-                                                                         "treesMin",
-                                                                         "treesMax",
-                                                                         "saplingsMin",
-                                                                         "saplingsMax",
-                                                                         "overlay",
-                                                                         "lock",
-                                                                         "field",
-                                                                         "fieldStage",
-                                                                         "fieldAge",
-                                                                         "object",
-                                                                         "houseState",
-                                                                         "progressMin",
-                                                                         "progressMax",
-                                                                         "healthMin",
-                                                                         "healthMax",
-                                                                         "plan",
-                                                                         "fishCount",
-                                                                         "beastAges",
-                                                                         "schoolQueue",
-                                                                         "training",
-                                                                         "recruits",
-                                                                         "eaters",
-                                                                         "eatingIn",
-                                                                         "foodRequested",
-                                                                         "carrying",
-                                                                         "thought",
-                                                                         "marketIn",
-                                                                         "marketOut",
-                                                                         "deliveryMode",
-                                                                         "pendingMode",
-                                                                         "statsHouses",
-                                                                         "statsUnits",
-                                                                         "hasHome",
-                                                                         "closedForWorker",
-                                                                         "hasWorker",
-                                                                         "workState",
-                                                                         "noTakeOut",
-                                                                         "woodcutterMode"};
-        // The names of the tile values, indexed by the enum value.
-        static constexpr std::array<std::string_view, 7> kOverlayNames{"none", "dig1", "dig2",    "dig3",
-                                                                       "dig4", "road", "wineSoil"};
-        static constexpr std::array<std::string_view, 6> kLockNames{"none",   "house",    "fenced",
-                                                                    "digged", "roadWork", "fieldWork"};
-        static constexpr std::array<std::string_view, 3> kFieldNames{"none", "corn", "wine"};
-        static constexpr std::array<std::string_view, 5> kHouseStateNames{"none", "fenced", "wood", "stone",
-                                                                          "done"};
-        static constexpr std::array<std::string_view, 5> kPlanNames{"none", "house", "road", "corn", "wine"};
-        static constexpr std::array<std::string_view, 8> kExhaustionNames{
-            "none", "noTrees", "stone", "coal", "iron", "gold", "fishTooFar", "cannotCatch"};
-        static constexpr std::array<std::string_view, 3> kDeliveryModeNames{"delivery", "closed", "takeOut"};
-        static constexpr std::array<std::string_view, 3> kWoodcutterModeNames{"plantAndFell", "fellOnly",
-                                                                              "plantOnly"};
-        static constexpr std::array<std::string_view, 3> kWorkStateNames{"empty", "idle", "work"};
-        static constexpr std::array<std::string_view, 8> kThoughtNames{"none",  "quest", "home", "build",
-                                                                       "stone", "wood",  "eat",  "death"};
+        // The keys the entry accepts: time, subject and every condition of the table.
+        static const std::vector<std::string_view> kKeys = [] {
+            std::vector<std::string_view> all{"at", "by", "during"};
+            all.insert(all.end(), kSubjectKeys.begin(), kSubjectKeys.end());
+            for (const ExpectCondition& row : expectTable()) {
+                all.push_back(row.key);
+            }
+            return all;
+        }();
 
-        if (!isObject(value, path) || !keys(value, path,
-                                            {"at",
-                                             "by",
-                                             "during",
-                                             "group",
-                                             "unit",
-                                             "house",
-                                             "area",
-                                             "alive",
-                                             "aliveMin",
-                                             "aliveMax",
-                                             "orderDone",
-                                             "onSlots",
-                                             "inside",
-                                             "distance",
-                                             "movedSince",
-                                             "projectilesMin",
-                                             "onTile",
-                                             "insideHouse",
-                                             "fishCount",
-                                             "destroyed",
-                                             "exhausted",
-                                             "damageAtLeast",
-                                             "damageAtMost",
-                                             "outputMin",
-                                             "outputMax",
-                                             "inputMin",
-                                             "inputMax",
-                                             "treesMin",
-                                             "treesMax",
-                                             "saplingsMin",
-                                             "saplingsMax",
-                                             "tile",
-                                             "deposit",
-                                             "kind",
-                                             "overlay",
-                                             "lock",
-                                             "field",
-                                             "fieldStage",
-                                             "fieldAge",
-                                             "object",
-                                             "houseState",
-                                             "progressMin",
-                                             "progressMax",
-                                             "healthMin",
-                                             "healthMax",
-                                             "plan",
-                                             "beastAges",
-                                             "units",
-                                             "groups",
-                                             "condition",
-                                             "conditionMin",
-                                             "conditionMax",
-                                             "owner",
-                                             "in",
-                                             "min",
-                                             "max",
-                                             "schoolQueue",
-                                             "training",
-                                             "recruits",
-                                             "eaters",
-                                             "eatingIn",
-                                             "foodRequested",
-                                             "carrying",
-                                             "thought",
-                                             "marketIn",
-                                             "marketOut",
-                                             "deliveryMode",
-                                             "pendingMode",
-                                             "hand",
-                                             "statsHouses",
-                                             "statsUnits",
-                                             "hasHome",
-                                             "closedForWorker",
-                                             "hasWorker",
-                                             "workState",
-                                             "noTakeOut",
-                                             "woodcutterMode"})) {
+        if (!isObject(value, path) || !keys(value, path, kKeys)) {
             return false;
         }
         ScenarioExpect entry;
@@ -424,265 +252,49 @@ namespace kr::content::scenario_parse {
             }
         }
 
-        // Indexed like kSubjectKeys.
-        const std::array<std::span<const std::string_view>, 8> conditionsOf{
-            kGroupConditions, kUnitConditions,  kHouseConditions, kAreaConditions,
-            kTileConditions,  kCountConditions, kCountConditions, kHandConditions};
-        const std::span<const std::string_view> allowed = conditionsOf[subject];
+        const unsigned subjectBit = 1U << subject;
+        const std::span<const ExpectCondition> table = expectTable();
         std::size_t conditions = 0;
-        for (const std::string_view key : kAllConditions) {
-            const JsonValue condition = value.find(key);
+        for (const ExpectCondition& row : table) {
+            const JsonValue condition = value.find(row.key);
             if (!condition.valid()) {
                 continue;
             }
-            if (std::ranges::find(allowed, key) == allowed.end()) {
-                return fail(condition, memberPath(path, key),
+            if ((row.subjects & subjectBit) != 0) {
+                ++conditions;
+            } else if (std::ranges::none_of(table, [&](const ExpectCondition& other) {
+                           return other.key == row.key && (other.subjects & subjectBit) != 0;
+                       })) {
+                return fail(condition, memberPath(path, row.key),
                             std::string("is not a condition of ") +
                                 (entry.subject == ScenarioSubjectKind::Area ? "an " : "a ") +
                                 std::string(subjectKey));
             }
-            ++conditions;
         }
         if (conditions == 0) {
             return fail(value, path, "needs at least one condition");
         }
-
-        constexpr std::uint16_t kMax = 65535;
-        bool ok = true;
-        switch (entry.subject) {
-        case ScenarioSubjectKind::Group: {
-            ScenarioGroupExpect& g = entry.group;
-            ok = optionalInteger(value, "alive", path, g.alive, std::uint16_t{0}, kMax) &&
-                 optionalInteger(value, "aliveMin", path, g.aliveMin, std::uint16_t{0}, kMax) &&
-                 optionalInteger(value, "aliveMax", path, g.aliveMax, std::uint16_t{0}, kMax) &&
-                 optionalBool(value, "orderDone", path, g.orderDone) &&
-                 optionalBool(value, "onSlots", path, g.onSlots) &&
-                 optionalInteger(value, "movedSince", path, g.movedSince, std::uint32_t{0},
-                                 std::numeric_limits<std::uint32_t>::max()) &&
-                 optionalInteger(value, "projectilesMin", path, g.projectilesMin, std::uint16_t{1}, kMax) &&
-                 optionalBool(value, "foodRequested", path, g.foodRequested) &&
-                 optionalInteger(value, "conditionMin", path, g.conditionMin, std::int32_t{0},
-                                 std::numeric_limits<std::int32_t>::max()) &&
-                 optionalInteger(value, "conditionMax", path, g.conditionMax, std::int32_t{0},
-                                 std::numeric_limits<std::int32_t>::max());
-            if (ok && g.conditionMin && g.conditionMax && *g.conditionMin > *g.conditionMax) {
-                return fail(value.find("conditionMin"), memberPath(path, "conditionMin"),
-                            "must not exceed conditionMax");
-            }
-            if (ok && g.movedSince && *g.movedSince > entry.lastTick) {
-                return fail(value.find("movedSince"), memberPath(path, "movedSince"),
-                            "must not be after the last tick of the entry");
-            }
-            if (ok && g.alive && (g.aliveMin || g.aliveMax)) {
-                return fail(value.find("alive"), memberPath(path, "alive"),
-                            "is the exact count; aliveMin and aliveMax cannot go with it");
-            }
-            if (ok && g.aliveMin && g.aliveMax && *g.aliveMin > *g.aliveMax) {
-                return fail(value.find("aliveMin"), memberPath(path, "aliveMin"), "must not exceed aliveMax");
-            }
-            if (ok) {
-                if (const JsonValue inside = value.find("inside"); inside.valid()) {
-                    ok = rect(inside, memberPath(path, "inside"), g.inside.emplace());
-                }
-            }
-            if (ok) {
-                if (const JsonValue dist = value.find("distance"); dist.valid()) {
-                    ok = distance(dist, memberPath(path, "distance"), g.distance.emplace());
-                }
-            }
-            break;
-        }
-        case ScenarioSubjectKind::Unit: {
-            ScenarioUnitExpect& u = entry.unit;
-            ok = optionalBool(value, "alive", path, u.alive) &&
-                 optionalBool(value, "insideHouse", path, u.insideHouse) &&
-                 optionalBool(value, "hasHome", path, u.hasHome) &&
-                 optionalName(value, "thought", path, kThoughtNames, u.thought) &&
-                 optionalString(value, "eatingIn", path, u.eatingIn) &&
-                 optionalString(value, "carrying", path, u.carrying) &&
-                 optionalInteger(value, "fishCount", path, u.fishCount, std::uint8_t{1}, std::uint8_t{255}) &&
-                 optionalInteger(value, "condition", path, u.condition, std::int32_t{0},
-                                 std::numeric_limits<std::int32_t>::max()) &&
-                 optionalInteger(value, "conditionMin", path, u.conditionMin, std::int32_t{0},
-                                 std::numeric_limits<std::int32_t>::max()) &&
-                 optionalInteger(value, "conditionMax", path, u.conditionMax, std::int32_t{0},
-                                 std::numeric_limits<std::int32_t>::max());
-            if (ok && u.eatingIn &&
-                !checkId(value.find("eatingIn"), memberPath(path, "eatingIn"), *u.eatingIn,
-                         {IdKind::House})) {
+        for (const ExpectCondition& row : table) {
+            if ((row.subjects & subjectBit) != 0 && value.find(row.key).valid() &&
+                !row.parse(*this, value, row, path, entry)) {
                 return false;
             }
-            if (ok && u.condition && (u.conditionMin || u.conditionMax)) {
-                return fail(value.find("condition"), memberPath(path, "condition"),
-                            "is the exact value; conditionMin and conditionMax cannot go with it");
-            }
-            if (ok && u.conditionMin && u.conditionMax && *u.conditionMin > *u.conditionMax) {
-                return fail(value.find("conditionMin"), memberPath(path, "conditionMin"),
-                            "must not exceed conditionMax");
-            }
-            if (ok) {
-                if (const JsonValue tile = value.find("onTile"); tile.valid()) {
-                    ok = point(tile, memberPath(path, "onTile"), u.onTile.emplace());
-                }
-            }
-            if (ok) {
-                if (const JsonValue inside = value.find("inside"); inside.valid()) {
-                    ok = rect(inside, memberPath(path, "inside"), u.inside.emplace());
-                }
-            }
-            break;
         }
-        case ScenarioSubjectKind::House: {
-            ScenarioHouseExpect& h = entry.house;
-            ok = optionalBool(value, "destroyed", path, h.destroyed) &&
-                 optionalBool(value, "closedForWorker", path, h.closedForWorker) &&
-                 optionalBool(value, "hasWorker", path, h.hasWorker) &&
-                 optionalName(value, "workState", path, kWorkStateNames, h.workState) &&
-                 optionalName(value, "exhausted", path, kExhaustionNames, h.exhausted) &&
-                 optionalInteger(value, "damageAtLeast", path, h.damageAtLeast, std::int32_t{0},
-                                 std::numeric_limits<std::int32_t>::max()) &&
-                 optionalInteger(value, "damageAtMost", path, h.damageAtMost, std::int32_t{0},
-                                 std::numeric_limits<std::int32_t>::max()) &&
-                 optionalWareCounts(value, "outputMin", path, 0, h.outputMin) &&
-                 optionalWareCounts(value, "outputMax", path, 0, h.outputMax) &&
-                 optionalWareCounts(value, "inputMin", path, 0, h.inputMin) &&
-                 optionalWareCounts(value, "inputMax", path, 0, h.inputMax) &&
-                 optionalBeastAges(value, path, h.beastAges);
-            if (ok) {
-                if (const JsonValue queue = value.find("schoolQueue"); queue.valid()) {
-                    const std::string where = memberPath(path, "schoolQueue");
-                    std::vector<JsonValue> parts;
-                    ok = readArray(queue, where, parts, m_error);
-                    if (ok && parts.size() > 5) {
-                        return fail(queue, where, "has at most 5 waiting slots");
-                    }
-                    h.schoolQueue.emplace();
-                    for (std::size_t i = 0; ok && i < parts.size(); ++i) {
-                        std::string_view type;
-                        ok = readString(parts[i], indexPath(where, i), type, m_error);
-                        h.schoolQueue->emplace_back(type);
-                    }
-                }
-            }
-            if (ok) {
-                if (const JsonValue list = value.find("noTakeOut"); list.valid()) {
-                    const std::string where = memberPath(path, "noTakeOut");
-                    std::vector<JsonValue> parts;
-                    ok = readArray(list, where, parts, m_error);
-                    h.noTakeOut.emplace();
-                    for (std::size_t i = 0; ok && i < parts.size(); ++i) {
-                        std::string_view ware;
-                        ok = readString(parts[i], indexPath(where, i), ware, m_error);
-                        h.noTakeOut->emplace_back(ware);
-                    }
-                }
-            }
-            if (ok) {
-                if (const JsonValue training = value.find("training"); training.valid()) {
-                    std::string_view type;
-                    ok = readString(training, memberPath(path, "training"), type, m_error);
-                    h.training = type == "none" ? std::string() : std::string(type);
-                }
-            }
-            ok = ok &&
-                 optionalInteger(value, "recruits", path, h.recruits, std::uint16_t{0},
-                                 std::uint16_t{65535}) &&
-                 optionalInteger(value, "eaters", path, h.eaters, std::uint8_t{0}, std::uint8_t{255}) &&
-                 optionalWareCounts(value, "marketIn", path, 0, h.marketIn) &&
-                 optionalWareCounts(value, "marketOut", path, 0, h.marketOut) &&
-                 optionalName(value, "deliveryMode", path, kDeliveryModeNames, h.deliveryMode) &&
-                 optionalName(value, "pendingMode", path, kDeliveryModeNames, h.pendingMode) &&
-                 optionalName(value, "woodcutterMode", path, kWoodcutterModeNames, h.woodcutterMode);
-            if (ok && h.damageAtLeast && h.damageAtMost && *h.damageAtLeast > *h.damageAtMost) {
-                return fail(value.find("damageAtLeast"), memberPath(path, "damageAtLeast"),
-                            "must not exceed damageAtMost");
-            }
-            break;
+
+        const ScenarioGroupExpect& g = entry.group;
+        const ScenarioUnitExpect& u = entry.unit;
+        const ScenarioCountExpect& c = entry.count;
+        if (entry.subject == ScenarioSubjectKind::Group && g.alive && (g.aliveMin || g.aliveMax)) {
+            return fail(value.find("alive"), memberPath(path, "alive"),
+                        "is the exact count; aliveMin and aliveMax cannot go with it");
         }
-        case ScenarioSubjectKind::Area: {
-            ScenarioAreaExpect& a = entry.area;
-            constexpr std::uint32_t kMaxCount = std::numeric_limits<std::uint32_t>::max();
-            ok = optionalInteger(value, "treesMin", path, a.treesMin, std::uint32_t{0}, kMaxCount) &&
-                 optionalInteger(value, "treesMax", path, a.treesMax, std::uint32_t{0}, kMaxCount) &&
-                 optionalInteger(value, "saplingsMin", path, a.saplingsMin, std::uint32_t{0}, kMaxCount) &&
-                 optionalInteger(value, "saplingsMax", path, a.saplingsMax, std::uint32_t{0}, kMaxCount);
-            if (ok && a.treesMin && a.treesMax && *a.treesMin > *a.treesMax) {
-                return fail(value.find("treesMin"), memberPath(path, "treesMin"), "must not exceed treesMax");
-            }
-            if (ok && a.saplingsMin && a.saplingsMax && *a.saplingsMin > *a.saplingsMax) {
-                return fail(value.find("saplingsMin"), memberPath(path, "saplingsMin"),
-                            "must not exceed saplingsMax");
-            }
-            break;
+        if (entry.subject == ScenarioSubjectKind::Unit && u.condition && (u.conditionMin || u.conditionMax)) {
+            return fail(value.find("condition"), memberPath(path, "condition"),
+                        "is the exact value; conditionMin and conditionMax cannot go with it");
         }
-        case ScenarioSubjectKind::Units:
-        case ScenarioSubjectKind::Groups: {
-            ScenarioCountExpect& c = entry.count;
-            constexpr std::uint32_t kMaxCount = std::numeric_limits<std::uint32_t>::max();
-            ok = optionalInteger(value, "owner", path, c.owner, std::uint8_t{0}, std::uint8_t{255}) &&
-                 optionalInteger(value, "min", path, c.min, std::uint32_t{0}, kMaxCount) &&
-                 optionalInteger(value, "max", path, c.max, std::uint32_t{0}, kMaxCount) &&
-                 optionalInteger(value, "conditionMin", path, c.conditionMin, std::int32_t{0},
-                                 std::numeric_limits<std::int32_t>::max()) &&
-                 optionalInteger(value, "conditionMax", path, c.conditionMax, std::int32_t{0},
-                                 std::numeric_limits<std::int32_t>::max()) &&
-                 optionalName(value, "thought", path, kThoughtNames, c.thought);
-            if (ok && c.conditionMin && c.conditionMax && *c.conditionMin > *c.conditionMax) {
-                return fail(value.find("conditionMin"), memberPath(path, "conditionMin"),
-                            "must not exceed conditionMax");
-            }
-            if (ok) {
-                if (const JsonValue in = value.find("in"); in.valid()) {
-                    ok = rect(in, memberPath(path, "in"), c.in.emplace());
-                }
-            }
-            if (ok && !c.min && !c.max) {
-                return fail(value, path, "needs min or max");
-            }
-            if (ok && c.min && c.max && *c.min > *c.max) {
-                return fail(value.find("min"), memberPath(path, "min"), "must not exceed max");
-            }
-            break;
-        }
-        case ScenarioSubjectKind::Hand: {
-            if (const JsonValue houses = value.find("statsHouses"); houses.valid()) {
-                ok = statCounts(houses, memberPath(path, "statsHouses"), true, entry.hand.houses);
-            }
-            if (const JsonValue units = value.find("statsUnits"); ok && units.valid()) {
-                ok = statCounts(units, memberPath(path, "statsUnits"), false, entry.hand.units);
-            }
-            break;
-        }
-        case ScenarioSubjectKind::Tile: {
-            ScenarioTileExpect& t = entry.tile;
-            constexpr std::int32_t kMaxInt = std::numeric_limits<std::int32_t>::max();
-            ok = optionalDeposit(value, path, t.deposit) && optionalString(value, "kind", path, t.kind) &&
-                 optionalName(value, "overlay", path, kOverlayNames, t.overlay) &&
-                 optionalName(value, "lock", path, kLockNames, t.lock) &&
-                 optionalName(value, "field", path, kFieldNames, t.field) &&
-                 optionalInteger(value, "fieldStage", path, t.fieldStage, std::uint8_t{0},
-                                 std::uint8_t{255}) &&
-                 optionalInteger(value, "fieldAge", path, t.fieldAge, std::uint8_t{0}, std::uint8_t{255}) &&
-                 optionalInteger(value, "object", path, t.object, std::uint8_t{0}, std::uint8_t{255}) &&
-                 optionalName(value, "houseState", path, kHouseStateNames, t.houseState) &&
-                 optionalInteger(value, "progressMin", path, t.progressMin, std::int32_t{0}, kMaxInt) &&
-                 optionalInteger(value, "progressMax", path, t.progressMax, std::int32_t{0}, kMaxInt) &&
-                 optionalInteger(value, "healthMin", path, t.healthMin, std::int32_t{0}, kMaxInt) &&
-                 optionalInteger(value, "healthMax", path, t.healthMax, std::int32_t{0}, kMaxInt) &&
-                 optionalName(value, "plan", path, kPlanNames, t.plan);
-            if (ok && t.progressMin && t.progressMax && *t.progressMin > *t.progressMax) {
-                return fail(value.find("progressMin"), memberPath(path, "progressMin"),
-                            "must not exceed progressMax");
-            }
-            if (ok && t.healthMin && t.healthMax && *t.healthMin > *t.healthMax) {
-                return fail(value.find("healthMin"), memberPath(path, "healthMin"),
-                            "must not exceed healthMax");
-            }
-            break;
-        }
-        }
-        if (!ok) {
-            return false;
+        if ((entry.subject == ScenarioSubjectKind::Units || entry.subject == ScenarioSubjectKind::Groups) &&
+            !c.min && !c.max) {
+            return fail(value, path, "needs min or max");
         }
         m_file.expect.push_back(std::move(entry));
         return true;
