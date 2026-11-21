@@ -1,0 +1,283 @@
+#include "scenario_parse_internal.hpp"
+
+#include <limits>
+
+namespace kr::content::scenario_parse {
+
+    bool Parser::legendEntry(const JsonValue& value, const std::string& path, ScenarioLegendEntry& out) {
+        if (!value.isObject()) {
+            return ref(value, path, out.tile); // a bare name or number: only the tile
+        }
+        JsonValue tile;
+        if (!keys(value, path, {"tile", "height", "object"}) || !required(value, "tile", path, tile) ||
+            !ref(tile, memberPath(path, "tile"), out.tile)) {
+            return false;
+        }
+        if (const JsonValue height = value.find("height"); height.valid()) {
+            std::uint8_t number = 0;
+            if (!integer(height, memberPath(path, "height"), number, std::uint8_t{0}, std::uint8_t{255})) {
+                return false;
+            }
+            out.height = number;
+        }
+        if (const JsonValue object = value.find("object"); object.valid()) {
+            if (!ref(object, memberPath(path, "object"), out.object.emplace())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool Parser::readTerrain(const JsonValue& value) {
+        const std::string path = "terrain";
+        JsonValue legend;
+        JsonValue rowsValue;
+        std::vector<JsonValue> rows;
+        if (!isObject(value, path) || !keys(value, path, {"legend", "rows"}) ||
+            !required(value, "legend", path, legend) || !isObject(legend, "terrain.legend") ||
+            !required(value, "rows", path, rowsValue) ||
+            !readArray(rowsValue, "terrain.rows", rows, m_error)) {
+            return false;
+        }
+        ScenarioTerrain& grid = m_file.terrain;
+        for (const JsonMember& member : legend.members()) {
+            const std::string entryPath = memberPath("terrain.legend", member.key);
+            if (member.key.size() != 1 || member.key.front() <= ' ' || member.key.front() > '~') {
+                return fail(member.value, entryPath, "a legend symbol must be one visible ASCII character");
+            }
+            if (grid.find(member.key.front()) != nullptr) {
+                return fail(member.value, entryPath, "duplicate legend symbol");
+            }
+            ScenarioLegendEntry entry;
+            entry.symbol = member.key.front();
+            if (!legendEntry(member.value, entryPath, entry)) {
+                return false;
+            }
+            grid.legend.push_back(std::move(entry));
+        }
+        if (rows.empty()) {
+            return fail(rowsValue, "terrain.rows", "must not be empty");
+        }
+        for (std::size_t y = 0; y < rows.size(); ++y) {
+            const std::string rowPath = indexPath("terrain.rows", y);
+            std::string_view row;
+            if (!readString(rows[y], rowPath, row, m_error)) {
+                return false;
+            }
+            if (!grid.rows.empty() && row.size() != grid.width()) {
+                return fail(rows[y], rowPath,
+                            "row " + std::to_string(y) + " has " + std::to_string(row.size()) +
+                                " tiles, the first row has " + std::to_string(grid.width()));
+            }
+            for (std::size_t x = 0; x < row.size(); ++x) {
+                if (grid.find(row[x]) == nullptr) {
+                    return fail(rows[y], rowPath,
+                                "character '" + std::string(1, row[x]) + "' at row " + std::to_string(y) +
+                                    ", column " + std::to_string(x) + " is not in the legend");
+                }
+            }
+            grid.rows.emplace_back(row);
+        }
+        if (grid.width() > 65535 || grid.height() > 65535) {
+            return fail(rowsValue, "terrain.rows", "the map is larger than 65535 tiles on a side");
+        }
+        return true;
+    }
+
+    bool Parser::readPlayer(const JsonValue& value, const std::string& path) {
+        ScenarioPlayer player;
+        if (!isObject(value, path) || !unsupported(value, path, {"controller"}) ||
+            !keys(value, path, {"hand", "allyOf"}) || !integerMember(value, "hand", path, player.hand)) {
+            return false;
+        }
+        for (const ScenarioPlayer& other : m_file.players) {
+            if (other.hand == player.hand) {
+                return fail(value.find("hand"), memberPath(path, "hand"), "duplicate hand");
+            }
+        }
+        if (const JsonValue allies = value.find("allyOf"); allies.valid()) {
+            std::vector<JsonValue> items;
+            if (!readArray(allies, memberPath(path, "allyOf"), items, m_error)) {
+                return false;
+            }
+            for (std::size_t i = 0; i < items.size(); ++i) {
+                std::uint8_t ally = 0;
+                if (!integer(items[i], indexPath(memberPath(path, "allyOf"), i), ally, std::uint8_t{0},
+                             std::uint8_t{255})) {
+                    return false;
+                }
+                player.allyOf.push_back(ally);
+            }
+        }
+        m_file.players.push_back(std::move(player));
+        return true;
+    }
+
+    bool Parser::placement(const JsonValue& value, const std::string& path, IdKind kind,
+                           ScenarioPlacement& out) {
+        JsonValue at;
+        return claimId(value, path, kind, out.id) && stringMember(value, "type", path, out.type) &&
+               integerMember(value, "owner", path, out.owner) && required(value, "at", path, at) &&
+               point(at, memberPath(path, "at"), out.at);
+    }
+
+    bool Parser::readGroup(const JsonValue& value, const std::string& path) {
+        ScenarioGroup group;
+        JsonValue facing;
+        if (!isObject(value, path) ||
+            !keys(value, path,
+                  {"id", "type", "owner", "at", "count", "columns", "facing", "condition", "conditions"}) ||
+            !placement(value, path, IdKind::Group, group) ||
+            !integerMember(value, "count", path, group.count, std::uint16_t{1}) ||
+            !integerMember(value, "columns", path, group.columns, std::uint16_t{1}) ||
+            !required(value, "facing", path, facing) ||
+            !readName(facing, memberPath(path, "facing"), kFacingNames, group.facing, m_error) ||
+            !optionalInteger(value, "condition", path, group.condition, std::int32_t{0},
+                             std::numeric_limits<std::int32_t>::max())) {
+            return false;
+        }
+        if (const JsonValue list = value.find("conditions"); list.valid()) {
+            const std::string listPath = memberPath(path, "conditions");
+            if (group.condition) {
+                return fail(list, listPath, "cannot go with condition");
+            }
+            std::vector<JsonValue> items;
+            if (!readArray(list, listPath, items, m_error)) {
+                return false;
+            }
+            if (items.size() != group.count) {
+                return fail(list, listPath,
+                            "needs one condition per member (count is " + std::to_string(group.count) + ")");
+            }
+            for (std::size_t i = 0; i < items.size(); ++i) {
+                std::int32_t condition = 0;
+                if (!integer(items[i], indexPath(listPath, i), condition, std::int32_t{0},
+                             std::numeric_limits<std::int32_t>::max())) {
+                    return false;
+                }
+                group.conditions.push_back(condition);
+            }
+        }
+        m_file.groups.push_back(std::move(group));
+        return true;
+    }
+
+    bool Parser::readChecks(const JsonValue& value) {
+        const std::string path = "checks";
+        ScenarioChecks& checks = m_file.checks;
+        std::optional<bool> stall;
+        if (!isObject(value, path) || !keys(value, path, {"stallTicks", "stall"}) ||
+            !optionalInteger(value, "stallTicks", path, checks.stallTicks, std::uint32_t{1},
+                             std::numeric_limits<std::uint32_t>::max()) ||
+            !optionalBool(value, "stall", path, stall)) {
+            return false;
+        }
+        checks.stall = stall.value_or(true);
+        if (!checks.stall && checks.stallTicks) {
+            return fail(value.find("stallTicks"), memberPath(path, "stallTicks"),
+                        "has no effect with stall false");
+        }
+        return true;
+    }
+
+    bool Parser::readPlacementEntry(const JsonValue& value, const std::string& path, IdKind kind) {
+        if (!isObject(value, path)) {
+            return false;
+        }
+        if (kind == IdKind::House) {
+            static constexpr std::array<std::string_view, 3> kDeliveryModeNames{"delivery", "closed",
+                                                                                "takeOut"};
+            ScenarioHouse house;
+            if (!unsupported(value, path, {"construction"}) ||
+                !keys(value, path,
+                      {"id", "type", "owner", "at", "wares", "beastAges", "recruits", "market", "marketIn",
+                       "marketOut", "deliveryMode", "refuse", "refuseRecruits"}) ||
+                !placement(value, path, kind, house) ||
+                !optionalWareCounts(value, "wares", path, 1, house.wares) ||
+                !optionalBeastAges(value, path, house.beastAges) ||
+                !optionalInteger(value, "recruits", path, house.recruits, std::uint8_t{1},
+                                 std::uint8_t{255}) ||
+                !optionalWareCounts(value, "marketIn", path, 1, house.marketIn) ||
+                !optionalWareCounts(value, "marketOut", path, 1, house.marketOut) ||
+                !optionalName(value, "deliveryMode", path, kDeliveryModeNames, house.deliveryMode)) {
+                return false;
+            }
+            if (const JsonValue refuse = value.find("refuse"); refuse.valid()) {
+                const std::string where = memberPath(path, "refuse");
+                std::vector<JsonValue> parts;
+                if (!readArray(refuse, where, parts, m_error)) {
+                    return false;
+                }
+                if (parts.empty()) {
+                    return fail(refuse, where, "must not be empty");
+                }
+                for (std::size_t i = 0; i < parts.size(); ++i) {
+                    std::string_view ware;
+                    if (!readString(parts[i], indexPath(where, i), ware, m_error)) {
+                        return false;
+                    }
+                    house.refuse.emplace_back(ware);
+                }
+            }
+            std::optional<bool> refuseRecruits;
+            if (!optionalBool(value, "refuseRecruits", path, refuseRecruits)) {
+                return false;
+            }
+            house.refuseRecruits = refuseRecruits.value_or(false);
+            if (const JsonValue market = value.find("market"); market.valid()) {
+                const std::string where = memberPath(path, "market");
+                std::optional<std::string> from;
+                std::optional<std::string> to;
+                ScenarioMarket& trade = house.market.emplace();
+                if (!isObject(market, where) || !keys(market, where, {"from", "to", "amount"}) ||
+                    !optionalString(market, "from", where, from) ||
+                    !optionalString(market, "to", where, to)) {
+                    return false;
+                }
+                std::optional<std::uint16_t> amount;
+                if (!optionalInteger(market, "amount", where, amount, std::uint16_t{0}, std::uint16_t{999})) {
+                    return false;
+                }
+                trade.from = from.value_or("");
+                trade.to = to.value_or("");
+                trade.amount = amount.value_or(0);
+            }
+            m_file.houses.push_back(std::move(house));
+            return true;
+        }
+        ScenarioUnit item;
+        if (!keys(value, path, {"id", "type", "owner", "at", "fishCount", "condition"}) ||
+            !placement(value, path, kind, item) ||
+            !optionalInteger(value, "fishCount", path, item.fishCount, std::uint8_t{1}, std::uint8_t{255}) ||
+            !optionalInteger(value, "condition", path, item.condition, std::int32_t{0},
+                             std::numeric_limits<std::int32_t>::max())) {
+            return false;
+        }
+        m_file.units.push_back(std::move(item));
+        return true;
+    }
+
+    bool Parser::readFieldSetup(const JsonValue& value, const std::string& path) {
+        static constexpr std::array<std::string_view, 3> kFieldKinds{"none", "corn", "wine"};
+        ScenarioFieldSetup field;
+        JsonValue member;
+        std::optional<bool> stubble;
+        if (!isObject(value, path) || !keys(value, path, {"at", "kind", "age", "stubble"}) ||
+            !required(value, "at", path, member) || !point(member, memberPath(path, "at"), field.at) ||
+            !required(value, "kind", path, member) ||
+            !readName(member, memberPath(path, "kind"), kFieldKinds, field.kind, m_error)) {
+            return false;
+        }
+        if (field.kind == ScenarioField::None) {
+            return fail(member, memberPath(path, "kind"), "must be \"corn\" or \"wine\"");
+        }
+        if (!integerMember(value, "age", path, field.age, std::uint8_t{0}, std::uint8_t{255}) ||
+            !optionalBool(value, "stubble", path, stubble)) {
+            return false;
+        }
+        field.stubble = stubble.value_or(false);
+        m_file.fields.push_back(field);
+        return true;
+    }
+
+}
