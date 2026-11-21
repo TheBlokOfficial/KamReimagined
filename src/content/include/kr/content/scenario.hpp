@@ -90,6 +90,10 @@ namespace kr::content {
         // `ticks` times: issueDueOrders(), then World::tick().
         void advance(std::uint32_t ticks);
 
+        // The orders due at world.tickCount(), for a world kept outside the scenario (the game's session
+        // owns its world and ticks it itself); advance() is this and World::tick().
+        void issueDue(sim::World& world);
+
         [[nodiscard]] std::size_t cursor() const noexcept { return m_cursor; }
 
     private:

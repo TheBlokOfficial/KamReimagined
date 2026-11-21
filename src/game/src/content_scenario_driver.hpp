@@ -1,40 +1,36 @@
 #pragma once
 
-#include "scenario_driver.hpp"
-
 #include <kr/content/scenario.hpp>
 #include <kr/content/scenario_expect.hpp>
+#include <kr/sim/world.hpp>
 
-#include <cstddef>
 #include <memory>
 #include <string>
-#include <vector>
 
 namespace kr::game {
 
-    // Drives a loaded content::Scenario: its orders due at each tick and, with `expect` entries, the
-    // evaluator, reporting once all are decided (the verdict goes to stdout; `knownBug` is named there).
-    class ContentScenarioDriver final : public ScenarioDriver {
+    // Drives a loaded content::Scenario beside the session's world: its orders due at each tick and, with
+    // `expect` entries, the evaluator, reporting once all are decided (the verdict goes to stdout;
+    // `knownBug` is named there). The scenario must outlive the driver; build it before the world is moved
+    // out of it, because the run reads the starting tick from there.
+    class ContentScenarioDriver {
     public:
-        // `firstTick` is the world's tick count when the match starts; orders before it are skipped.
-        ContentScenarioDriver(std::vector<content::ScenarioOrder> orders, content::ScenarioIds ids,
-                              std::vector<content::ScenarioExpect> expect, std::string knownBug,
-                              std::uint32_t firstTick);
+        explicit ContentScenarioDriver(content::Scenario& scenario);
 
-        void start(const sim::World& world) override;
-        void beforeTick(sim::World& world) override;
-        void afterTick(const sim::World& world) override;
-        [[nodiscard]] const std::string& verdict() const noexcept override { return m_verdict; }
+        // Once, before the first tick (tick 0 observation).
+        void start(const sim::World& world) { observe(world); }
+        // Before each tick: issues the orders due at the world's current tick.
+        void beforeTick(sim::World& world) { m_run.issueDue(world); }
+        // After each World::tick().
+        void afterTick(const sim::World& world) { observe(world); }
+        // Short verdict, e.g. "expectations passed"; empty until all expectations are decided.
+        [[nodiscard]] const std::string& verdict() const noexcept { return m_verdict; }
 
     private:
         void observe(const sim::World& world);
 
-        std::vector<content::ScenarioOrder> m_orders;
-        // On the heap: the evaluator refers to the ids and to the expect entries.
-        std::unique_ptr<content::ScenarioIds> m_ids;
-        std::size_t m_cursor;
-        std::vector<content::ScenarioExpect> m_expect;
-        std::string m_knownBug;
+        content::Scenario& m_scenario;
+        content::ScenarioRun m_run;
         std::unique_ptr<content::ScenarioEvaluator> m_evaluator; // empty: the scenario has no expectations
         std::string m_verdict;
     };

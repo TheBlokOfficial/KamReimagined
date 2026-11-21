@@ -47,9 +47,13 @@ namespace kr::content {
 
     void ScenarioRun::advance(std::uint32_t ticks) {
         for (std::uint32_t i = 0; i < ticks; ++i) {
-            issueDueOrders(m_scenario.world, m_scenario.orders, m_scenario.ids, m_cursor);
+            issueDue(m_scenario.world);
             m_scenario.world.tick();
         }
+    }
+
+    void ScenarioRun::issueDue(sim::World& world) {
+        issueDueOrders(world, m_scenario.orders, m_scenario.ids, m_cursor);
     }
 
 }

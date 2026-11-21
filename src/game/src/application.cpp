@@ -546,6 +546,11 @@ namespace kr::game {
         std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
+        // Before the world leaves the scenario: the run takes its starting tick from it.
+        std::unique_ptr<ContentScenarioDriver> driver;
+        if (scenario) {
+            driver = std::make_unique<ContentScenarioDriver>(*scenario);
+        }
         sim::World world = scenario ? std::move(scenario->world) : buildWorld(*start, assets->sim, matchSeed);
         std::optional<std::uint8_t> requestedHand = options.hand;
         if (!requestedHand && scenario) {
@@ -563,9 +568,7 @@ namespace kr::game {
         std::string description;
         if (scenario) {
             description = std::move(scenario->description);
-            session.setScenarioDriver(std::make_unique<ContentScenarioDriver>(
-                std::move(scenario->orders), std::move(scenario->ids), std::move(scenario->expect),
-                std::move(scenario->knownBug), static_cast<std::uint32_t>(session.world().tickCount())));
+            session.setScenarioDriver(std::move(driver));
         }
         const GameInput::Options inputOptions{.localHand = localHand,
                                               .terrainEditor = options.terrainEditor,
