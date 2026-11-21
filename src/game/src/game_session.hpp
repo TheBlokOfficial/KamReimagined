@@ -1,8 +1,8 @@
 #pragma once
 
 #include "build_cursor.hpp"
+#include "content_scenario_driver.hpp"
 #include "map_view.hpp"
-#include "scenario_driver.hpp"
 
 #include <kr/data/color.hpp>
 #include <kr/data/saved_terrain_look.hpp>
@@ -42,7 +42,7 @@ namespace kr::game {
 
         // Runs a scenario's script alongside the match: the driver issues its orders before each tick and
         // observes the world at tick 0 and after every tick. Call before the first advance().
-        void setScenarioDriver(std::unique_ptr<ScenarioDriver> driver);
+        void setScenarioDriver(std::unique_ptr<ContentScenarioDriver> driver);
 
         // The driver's short verdict, e.g. "expectations passed"; empty until its expectations are all
         // decided and for a match without a driver.
@@ -112,7 +112,7 @@ namespace kr::game {
         float m_alpha = 0.0F;
         sim::World m_world;
         // The scenario's script, not world state; empty for a match without one.
-        std::unique_ptr<ScenarioDriver> m_driver;
+        std::unique_ptr<ContentScenarioDriver> m_driver;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;
         render::TerrainRenderer m_terrainRenderer;

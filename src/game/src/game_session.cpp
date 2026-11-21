@@ -24,7 +24,7 @@ namespace kr::game {
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
     }
 
-    void GameSession::setScenarioDriver(std::unique_ptr<ScenarioDriver> driver) {
+    void GameSession::setScenarioDriver(std::unique_ptr<ContentScenarioDriver> driver) {
         m_driver = std::move(driver);
         if (m_driver) {
             m_driver->start(m_world);
