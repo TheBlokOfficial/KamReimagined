@@ -46,6 +46,13 @@ namespace kr::content {
         return std::get<Id>(found->second);
     }
 
+    // The house a name stands for, or nothing when it is gone.
+    inline std::optional<sim::EntityId<sim::House>> liveHouse(const sim::World& world, const ScenarioIds& ids,
+                                                              const std::string& name) {
+        const auto house = idOf<sim::EntityId<sim::House>>(ids, name);
+        return house && world.houses().get(*house) != nullptr ? house : std::nullopt;
+    }
+
     // Resolve: names in the file to ids, on copies of the file's expectations and orders.
     std::optional<Failure> resolveExpect(const ScenarioFile& file, const std::string& source,
                                          const content::SimData& sim, std::vector<ScenarioExpect>& expect);
@@ -59,11 +66,10 @@ namespace kr::content {
     std::optional<Failure> placeFields(const ScenarioFile& file, const std::string& source,
                                        sim::World& world);
 
-    // Orders: the command for one order, or nothing when its group or target is gone.
+    // Orders: the command for one order, or nothing when its group or target is gone. `group` is
+    // unused by a hand order.
     std::optional<sim::Command> commandFor(const sim::World& world, const ScenarioOrder& order,
                                            sim::EntityId<sim::Group> group, const ScenarioIds& ids);
-    std::optional<sim::Command> handCommandFor(const sim::World& world, const ScenarioOrder& order,
-                                               const ScenarioIds& ids);
     void enqueueMarketWares(sim::World& world, const ScenarioOrder& order, const ScenarioIds& ids);
 
 }

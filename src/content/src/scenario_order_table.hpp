@@ -1,0 +1,27 @@
+#pragma once
+
+#include "scenario_internal.hpp"
+#include "scenario_parse_internal.hpp"
+
+#include <span>
+#include <string>
+#include <string_view>
+
+// Private: the order vocabulary, one descriptor per keyword, in ScenarioOrderKind order.
+namespace kr::content {
+
+    struct OrderDescriptor {
+        std::string_view key;
+        ScenarioOrderKind kind;
+        bool handOnly; // a hand order (plan, house, market...), given with `hand`; otherwise with `group`
+        // Reads the keyword's body into `order`; false with the parser's error set.
+        bool (*parse)(scenario_parse::Parser& parser, const data::JsonValue& body, const std::string& path,
+                      ScenarioOrder& order);
+        // The command, or nothing when the group or target is gone. `group` is invalid for a hand order.
+        std::optional<sim::Command> (*command)(const sim::World& world, const ScenarioOrder& order,
+                                               sim::EntityId<sim::Group> group, const ScenarioIds& ids);
+    };
+
+    std::span<const OrderDescriptor> orderTable();
+
+}
