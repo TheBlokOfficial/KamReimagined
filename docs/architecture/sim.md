@@ -177,10 +177,9 @@ Roadmap steps refer to [roadmap.md](../roadmap.md) "Porządek w kodzie".
 - Role fields sit in `House`, cross-system flags on `Unit` (`foodRequested`, `deliveryHold`, `joinsGroupOnExit`,
   `equippedIn`), and delivery targets are `isMarket`/`isBarracks` ladders: step 6 (ADR, format change).
 - The task updater list in `updateUnit` is written twice by hand: no roadmap step yet.
-- Commands apply in enqueue order. Canonical order needs a stable sort by hand in `tick()`; it changes behaviour, so
-  it is its own slice outside the byte-identical refactor, checked with the scenario suite.
-- No debug assert at the end of `tick()` checks that the tick dirty rect is empty (the step 13 rule).
-- `saveWorld` does not check the empty-queue precondition; latent, as nothing in `src/game` calls it yet.
+- Commands apply in canonical order: `tick()` stable-sorts the queue by hand before phase 11.
+- A debug assert at the end of `tick()` checks that the tick dirty rect is empty (the step 13 rule).
+- `saveWorld` asserts the empty-queue precondition; a caller checks `hasPendingCommands()` or ticks first.
 
 **To check in the first refactor slice:** whether events emitted by public calls between ticks are dropped at the
 next tick start, before any feature relies on them.

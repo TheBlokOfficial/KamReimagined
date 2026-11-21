@@ -120,6 +120,8 @@ namespace kr::sim {
         // the arguments orderGroupWalk() accepts); otherwise it changes nothing. Terrain edits ignore the
         // hand.
         void enqueue(std::uint8_t hand, const Command& command);
+        // Whether commands wait for the next tick(); saveWorld() needs none.
+        [[nodiscard]] bool hasPendingCommands() const noexcept { return !m_pending.empty(); }
 
         // Every hand starts Human. State: saved and hashed. Ignored for a hand >= kMaxPlayers or an unknown
         // controller.

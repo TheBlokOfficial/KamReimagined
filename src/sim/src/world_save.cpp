@@ -11,6 +11,7 @@
 #include <kr/sim/world_save.hpp>
 
 #include <algorithm>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -19,6 +20,7 @@
 namespace kr::sim {
 
     std::vector<std::byte> saveWorld(const World& world) {
+        assert(!world.hasPendingCommands() && "saveWorld: queued commands would be lost; tick first");
         core::BinaryWriter writer;
         writer.writeHeader(kWorldSaveMagic, kWorldSaveVersion);
         core::SaveArchive archive(writer);

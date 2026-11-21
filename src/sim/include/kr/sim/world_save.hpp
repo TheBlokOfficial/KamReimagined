@@ -19,6 +19,8 @@ namespace kr::sim {
     // test in tests/sim/world_save_test.cpp keeps the history.
     inline constexpr std::uint32_t kWorldSaveVersion = 72;
 
+    // Precondition: no queued commands (World::hasPendingCommands() false). The queue is not saved, so a
+    // caller ticks first or waits; debug builds assert it.
     [[nodiscard]] std::vector<std::byte> saveWorld(const World& world);
 
     // Loads what saveWorld() wrote into `world`, keeping its definitions (house types, unit definitions,
