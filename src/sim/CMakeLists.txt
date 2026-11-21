@@ -53,4 +53,7 @@ kr_add_module(sim
         src/walk_connect.cpp
         src/world.cpp
         src/world_check.cpp
+        src/world_commands.cpp
+        src/world_fields.cpp
+        src/world_houses.cpp
         src/world_save.cpp)
