@@ -2,6 +2,7 @@ kr_add_module(platform
         DEPS core
         SOURCES
         src/input.cpp
+        src/install_dir.cpp
         src/window.cpp)
 
 # glad is PUBLIC: kr/platform/gl.hpp exposes the GL API to the modules above (render).

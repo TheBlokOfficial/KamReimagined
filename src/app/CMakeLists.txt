@@ -1,5 +1,5 @@
 add_executable(kam_reimagined src/main.cpp)
-target_link_libraries(kam_reimagined PRIVATE kr::game)
+target_link_libraries(kam_reimagined PRIVATE kr::game kr::platform)
 kr_set_warnings(kam_reimagined)
 
 # The game's own data files ship in data/ next to the executable (see ApplicationOptions::dataDir).

@@ -69,6 +69,10 @@ namespace kr::game {
         // Directory with the shipped maps (one folder per map). Not a CLI option: app sets it to the "Maps"
         // directory next to the executable.
         std::filesystem::path mapsDir = "Maps";
+        // The settings file (settings.json) and the saves directory (Saves, created on the first save). Not
+        // CLI options: app sets them next to the executable.
+        std::filesystem::path settingsPath = "settings.json";
+        std::filesystem::path savesDir = "Saves";
     };
 
     struct CommandLineResult {
