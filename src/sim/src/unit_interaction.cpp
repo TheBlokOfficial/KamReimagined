@@ -77,7 +77,7 @@ namespace kr::sim {
         // An idle person can be pushed (KaM Remake: a Stay that is not locked); animals never are.
         [[nodiscard]] bool isPushable(const Unit& unit) noexcept {
             const auto* stay = std::get_if<StayAction>(&unit.action);
-            return stay != nullptr && !stay->locked && !unit.isStepping() && unit.owner != kNatureOwner;
+            return stay != nullptr && !stay->locked && !unit.isStepping() && !isAnimal(unit);
         }
 
         // KaM Remake's forced exchange: `tile`, a neighbour of the waiting unit, goes to the front of its
@@ -281,7 +281,7 @@ namespace kr::sim {
     // 0c, without counting: animals are neither pushed nor exchanged with, so a person waits until the
     // animal moves on (movement review I2).
     World::InteractionResult World::waitAnimal(InteractionContext& context) {
-        return context.opponent->owner == kNatureOwner ? InteractionResult::Wait : InteractionResult::Pass;
+        return isAnimal(*context.opponent) ? InteractionResult::Wait : InteractionResult::Pass;
     }
 
     // 0d, without counting: KaM Remake waits for a unit going in or out of a house. No such action exists
@@ -354,8 +354,8 @@ namespace kr::sim {
         WalkAction* theirs = context.opponentWalk;
         if (context.highest < m_unitDefinitions.interaction.exchange ||
             (context.walk.flags & WalkAction::kDestBlocked) != 0 || theirs == nullptr ||
-            (theirs->flags & WalkAction::kDoExchange) != 0 || opponent.isStepping() ||
-            unit.owner == kNatureOwner || theirs->routeIndex >= theirs->route.size() ||
+            (theirs->flags & WalkAction::kDoExchange) != 0 || opponent.isStepping() || isAnimal(unit) ||
+            theirs->routeIndex >= theirs->route.size() ||
             !m_passability.passable(unit.tile.x, unit.tile.y, passabilityOf(opponent.type)) ||
             fightBlocksExchange(unit, opponent)) {
             return InteractionResult::Pass;
@@ -401,7 +401,7 @@ namespace kr::sim {
     // vertex here for a diagonal swap; updateExchange waits for it.
     World::InteractionResult World::tryDodge(InteractionContext& context) {
         Unit& unit = context.unit;
-        if (!checkFreq(context.highest, m_unitDefinitions.interaction.dodge) || unit.owner == kNatureOwner) {
+        if (!checkFreq(context.highest, m_unitDefinitions.interaction.dodge) || isAnimal(unit)) {
             return InteractionResult::Pass;
         }
         const Passability passability = passabilityOf(unit.type);
@@ -418,8 +418,8 @@ namespace kr::sim {
             const EntityId<Unit> otherId = m_units.idAt(m_occupancy.occupantAt(tile) - 1);
             Unit* other = m_units.get(otherId);
             WalkAction* theirs = other != nullptr ? std::get_if<WalkAction>(&other->action) : nullptr;
-            if (theirs == nullptr || other->tile != tile || other->isStepping() ||
-                other->owner == kNatureOwner || (theirs->flags & WalkAction::kDoExchange) != 0 ||
+            if (theirs == nullptr || other->tile != tile || other->isStepping() || isAnimal(*other) ||
+                (theirs->flags & WalkAction::kDoExchange) != 0 ||
                 theirs->routeIndex >= theirs->route.size() ||
                 neighbour(tile, static_cast<Direction>(theirs->route[theirs->routeIndex])) != unit.tile ||
                 !m_passability.passable(unit.tile.x, unit.tile.y, passabilityOf(other->type)) ||

@@ -1,4 +1,5 @@
 #include <kr/game/unit_pick.hpp>
+#include <kr/sim/unit_kind.hpp>
 
 #include <algorithm>
 
@@ -41,7 +42,7 @@ namespace kr::game {
     bool isPickableUnit(const sim::World& world, sim::EntityId<sim::Unit> id) {
         const sim::Unit* unit = world.units().get(id);
         // A corpse is alive in the pool until it closes, but the original skips dying units when it picks.
-        return unit != nullptr && world.units().isAlive(id) && unit->owner != sim::kNatureOwner &&
+        return unit != nullptr && world.units().isAlive(id) && !sim::isAnimal(*unit) &&
                !sim::isDeadOrDying(*unit);
     }
 
@@ -61,9 +62,7 @@ namespace kr::game {
         if (!isOwnUnit(world, hand, unit)) {
             return false;
         }
-        const auto& types = world.unitDefinitions().types.types;
-        const auto type = static_cast<std::size_t>(world.units().get(unit)->type);
-        return type < types.size() && types[type].kind == data::UnitKind::Citizen;
+        return sim::isCitizen(world, *world.units().get(unit));
     }
 
     bool selectionHolds(const sim::World& world, const GroupSelection& selection) {

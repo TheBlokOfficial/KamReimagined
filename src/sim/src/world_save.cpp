@@ -288,8 +288,7 @@ namespace kr::sim {
                     // Only an animal steers, and its action ends once stuckFor passes stuckTicks.
                     const auto* steer = std::get_if<SteerAction>(&unit.action);
                     ar.check(steer == nullptr ||
-                             (unit.owner == kNatureOwner &&
-                              steer->stuckFor <= self.m_unitDefinitions.animal.stuckTicks));
+                             (isAnimal(unit) && steer->stuckFor <= self.m_unitDefinitions.animal.stuckTicks));
                     ar.check(unit.conditionPhase <
                              std::max<std::uint32_t>(self.m_unitDefinitions.types.rules.decayPeriod, 1));
                 });

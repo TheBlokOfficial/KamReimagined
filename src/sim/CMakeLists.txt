@@ -49,6 +49,7 @@ kr_add_module(sim
         src/unit.cpp
         src/unit_death.cpp
         src/unit_interaction.cpp
+        src/unit_kind.cpp
         src/unit_walk.cpp
         src/walk_area.cpp
         src/walk_connect.cpp

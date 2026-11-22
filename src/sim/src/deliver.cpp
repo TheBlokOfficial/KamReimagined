@@ -4,6 +4,7 @@
 
 #include <kr/core/random.hpp>
 #include <kr/sim/rng_domain.hpp>
+#include <kr/sim/unit_kind.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -166,9 +167,7 @@ namespace kr::sim {
                 // ADR-0020 F4, F6, tick T: food goes over the tick the walk ends within 1.5 of the warrior,
                 // fed meanwhile or not, and fills him up; the serf then stays locked 5 ticks.
                 if (Unit& warrior = *m_units.get(delivery.targetUnit);
-                    isFoodWare(m_wares, delivery.ware) &&
-                    m_unitDefinitions.types.types[static_cast<std::size_t>(warrior.type)].kind ==
-                        data::UnitKind::Warrior &&
+                    isFoodWare(m_wares, delivery.ware) && isWarrior(*this, warrior) &&
                     diagLength100(unit.tile, builder) <= kBuilderMoved100) {
                     warrior.condition = m_unitDefinitions.types.rules.maxCondition;
                     warrior.foodRequested = false; // first, so closing the record does not list him again

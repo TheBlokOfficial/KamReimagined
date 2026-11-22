@@ -255,8 +255,7 @@ namespace kr::game {
             if (sprite == nullptr) {
                 return;
             }
-            const auto team =
-                static_cast<std::uint8_t>(unit.owner == sim::kNatureOwner ? kNoTeam : unit.owner + 1);
+            const auto team = static_cast<std::uint8_t>(sim::isAnimal(unit) ? kNoTeam : unit.owner + 1);
             const std::int32_t x = roundFifths(pose.footX5);
             const std::int32_t y = liftedPixelY(context.view, pose.footX5, pose.footY5);
             push(context, x + sprite->pivotX, y + sprite->pivotY, step, team, place->sortKey, id);

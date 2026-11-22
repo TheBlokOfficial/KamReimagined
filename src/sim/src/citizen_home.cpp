@@ -26,7 +26,7 @@ namespace kr::sim {
 
     // After the action, so a walk given in tick T starts in T+1 (KaM Remake).
     void World::updateGoHome(EntityId<Unit> id, Unit& unit) {
-        if (unit.owner == kNatureOwner || !unit.group.empty() || isDeadOrDying(unit) ||
+        if (isAnimal(unit) || !unit.group.empty() || isDeadOrDying(unit) ||
             std::ranges::none_of(m_houseEconomy, [&unit](const data::HouseEconomy& economy) {
                 return economy.worker == static_cast<std::uint8_t>(unit.type) ||
                        economy.resident == static_cast<std::uint8_t>(unit.type);
@@ -127,7 +127,7 @@ namespace kr::sim {
     // D10, D12: a cut work step keeps what it consumed and makes nothing (the inputs, a felled trunk, a
     // caught fish are lost). A worker inside, now homeless with no task, steps out in the same update.
     void World::leaveClosedHome(EntityId<Unit> id, Unit& unit) {
-        if (unit.owner == kNatureOwner || !unit.group.empty() || isDeadOrDying(unit) || unit.home.empty() ||
+        if (isAnimal(unit) || !unit.group.empty() || isDeadOrDying(unit) || unit.home.empty() ||
             std::holds_alternative<EatTask>(unit.task)) {
             return;
         }

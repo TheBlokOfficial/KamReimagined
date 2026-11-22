@@ -937,10 +937,16 @@ namespace kr::sim {
         return std::holds_alternative<DieTask>(unit.task) || std::holds_alternative<VanishTask>(unit.task);
     }
 
+    // Whether the unit is an animal. The owner decides, not the type's kind: the importer gives animals the
+    // nature owner by their kind, and tests build animals from any type that way.
+    [[nodiscard]] inline bool isAnimal(const Unit& unit) noexcept {
+        return unit.owner == kNatureOwner;
+    }
+
     // The bubble drawn over a unit (economy-g4-people.md T1): hunger and death come from its condition, so
     // they are read here rather than stored. None while dying and for animals, which have no condition (C1).
     [[nodiscard]] inline UnitThought shownThought(const Unit& unit, const data::UnitRules& rules) noexcept {
-        if (unit.owner == kNatureOwner || isDeadOrDying(unit)) {
+        if (isAnimal(unit) || isDeadOrDying(unit)) {
             return UnitThought::None;
         }
         if (unit.condition <= rules.deathThoughtAtMost) {
