@@ -6,8 +6,9 @@
 
 namespace kr::ui {
 
-    void ColumnListState::addRow(int key, std::vector<std::string> cells) {
-        m_rows.push_back({key, std::move(cells)});
+    void ColumnListState::addRow(int key, std::vector<std::string> cells,
+                                 std::vector<render::UiSpriteId> icons, std::string subText) {
+        m_rows.push_back({key, std::move(cells), std::move(icons), std::move(subText)});
     }
 
     int ColumnListState::selectedRow() const {

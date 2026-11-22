@@ -698,14 +698,40 @@ namespace kr::ui {
                 list.fillRect({abs.x, rowY + 2, 2, state.rowHeight - 4, white});
                 list.fillRect({abs.x + listW - 2, rowY + 2, 2, state.rowHeight - 4, white});
             }
-            const std::vector<std::string>& cells = state.rows()[static_cast<std::size_t>(row)].cells;
-            for (std::size_t j = 0; j < cells.size() && j < state.columns.size(); ++j) {
+            const ListRow& listRow = state.rows()[static_cast<std::size_t>(row)];
+            const std::vector<std::string>& cells = listRow.cells;
+            for (std::size_t j = 0; j < state.columns.size(); ++j) {
                 const int width = state.columnWidth(j, listW) - 4;
+                const int cellX = abs.x + state.columns[j].offset;
+                // A missing atlas sprite has size 0 and draws nothing.
+                if (j < listRow.icons.size()) {
+                    if (const SpriteSize icon = m_assets.spriteSize(listRow.icons[j]); icon.width > 0) {
+                        render::UiSprite sprite;
+                        sprite.sprite = listRow.icons[j];
+                        sprite.x = state.columns[j].align == TextAlign::Left
+                                       ? cellX + 4
+                                       : cellX + (width + 4 - icon.width) / 2;
+                        sprite.y = rowY + (state.rowHeight - icon.height) / 2;
+                        sprite.drawWidth = icon.width;
+                        sprite.drawHeight = icon.height;
+                        list.sprite(sprite);
+                    }
+                }
+                if (j >= cells.size()) {
+                    continue;
+                }
                 TextOptions options;
                 options.align = state.columns[j].align;
                 options.boxWidth = width;
-                drawText(list, FontId::Metal, cells[j], abs.x + 4 + state.columns[j].offset,
-                         centredY(FontId::Metal, cells[j], rowY, state.rowHeight) + 2, options, width);
+                const bool sub = static_cast<int>(j) == state.subTextColumn && !listRow.subText.empty();
+                // With a sub-text the two lines share the row: the title on the upper half, the hint below.
+                const int textY = sub ? rowY + 4 : centredY(FontId::Metal, cells[j], rowY, state.rowHeight);
+                drawText(list, FontId::Metal, cells[j], cellX + 4, textY + 2, options, width);
+                if (sub) {
+                    options.defaultColor = 0xFF888888U;
+                    drawText(list, FontId::Metal, listRow.subText, cellX + 4, rowY + state.rowHeight / 2 + 2,
+                             options, width);
+                }
             }
         }
         if (bar) {

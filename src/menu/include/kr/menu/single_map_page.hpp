@@ -28,10 +28,17 @@ namespace kr::menu {
         [[nodiscard]] std::filesystem::path selectedMapPath() const;
 
     private:
+        // Clicking a column sorts by it ascending, the same column again reverses; the selection stays by
+        // key.
+        void sortBy(ui::UiTree& tree, int column);
+        void refill(ui::UiTree& tree);
+
+        std::vector<content::MapEntry> m_entries; // by catalogue index, the row key
+        int m_sortColumn = 2;                     // Remake opens sorted by title, A-Z
+        bool m_sortDescending = false;
         ui::ControlId m_list = ui::kNoControl;
         ui::ControlId m_start = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
-        std::vector<std::filesystem::path> m_paths; // by catalogue index, the row key
         int m_selected = ui::kNoListKey;
     };
 
