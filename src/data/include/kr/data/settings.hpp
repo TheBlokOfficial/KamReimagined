@@ -1,0 +1,63 @@
+#pragma once
+
+#include <kr/data/json.hpp>
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+
+namespace kr::data {
+
+    // The settings file `<install dir>/settings.json` (ADR-0024). A plain value: the reader fills what the
+    // file has and leaves the defaults elsewhere, so a missing key never fails.
+
+    enum class WindowMode : std::uint8_t { Windowed, BorderlessFullscreen };
+
+    inline constexpr int kMinWindowWidth = 1024;
+    inline constexpr int kMinWindowHeight = 768;
+    inline constexpr int kMaxWindowSize = 16384;
+    inline constexpr int kMaxScrollSpeed = 4;        // slider position; the camera maps it to a speed
+    inline constexpr std::size_t kMapRadioCount = 4; // Scenario, Mission, Tactic, Special
+
+    struct DisplaySettings {
+        int windowWidth = kMinWindowWidth;
+        int windowHeight = kMinWindowHeight;
+        WindowMode windowMode = WindowMode::Windowed;
+        bool vsync = true;
+
+        bool operator==(const DisplaySettings&) const = default;
+    };
+
+    struct InputSettings {
+        int scrollSpeed = 2; // slider position 0..kMaxScrollSpeed
+
+        bool operator==(const InputSettings&) const = default;
+    };
+
+    // What the Single Map page reopens on. Maps are identified by their folder name.
+    struct MenuMemory {
+        int mapRadio = 0;                                    // 0..kMapRadioCount-1
+        std::array<std::string, kMapRadioCount> mapPerRadio; // empty = nothing remembered
+
+        bool operator==(const MenuMemory&) const = default;
+    };
+
+    struct Settings {
+        DisplaySettings display;
+        InputSettings input;
+        MenuMemory menu;
+
+        bool operator==(const Settings&) const = default;
+    };
+
+    // Defaults when the file is missing. A malformed file (bad JSON or a root that is not an object) is
+    // renamed to `<path>.bad`, replacing an older one, and defaults are returned; `error`, when given,
+    // receives what was wrong so the caller can log it. Unknown keys are ignored, missing keys keep their
+    // default and out-of-range values are clamped.
+    [[nodiscard]] Settings readSettings(const std::filesystem::path& path, JsonError* error = nullptr);
+
+    // Writes through a temp file and a rename. False when the file could not be written.
+    [[nodiscard]] bool writeSettings(const std::filesystem::path& path, const Settings& settings);
+
+}

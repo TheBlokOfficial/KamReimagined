@@ -147,4 +147,33 @@ namespace kr::data {
     // Whole file as bytes; nullopt when it cannot be opened. Shared by the readers of JSON data files.
     [[nodiscard]] std::optional<std::string> readTextFile(const std::filesystem::path& path);
 
+    // Minimal JSON writer over yyjson's mutable document, for small fixed-schema files (settings). Nesting
+    // follows begin/end calls; inside an array the key argument is ignored. Output is pretty-printed.
+    class JsonWriter {
+    public:
+        JsonWriter();
+        ~JsonWriter();
+        JsonWriter(const JsonWriter&) = delete;
+        JsonWriter& operator=(const JsonWriter&) = delete;
+
+        void beginObject(std::string_view key = {}); // the first call opens the root
+        void endObject();
+        void beginArray(std::string_view key);
+        void endArray();
+        void addInt(std::string_view key, std::int64_t value);
+        void addBool(std::string_view key, bool value);
+        void addString(std::string_view key, std::string_view value);
+
+        // Text of the finished document (all containers closed); empty when nothing was written.
+        [[nodiscard]] std::string finish() const;
+
+    private:
+        struct Impl;
+        std::unique_ptr<Impl> m_impl;
+    };
+
+    // Writes `text` to `path` through a sibling temp file and a rename, so a crash never leaves a half
+    // file. False when it fails.
+    [[nodiscard]] bool writeTextFileAtomic(const std::filesystem::path& path, std::string_view text);
+
 }

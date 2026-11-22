@@ -3,6 +3,8 @@
 #include <yyjson.h>
 
 #include <charconv>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -282,6 +284,95 @@ namespace kr::data {
             return std::nullopt;
         }
         return std::string{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+    }
+
+    struct JsonWriter::Impl {
+        yyjson_mut_doc* document = yyjson_mut_doc_new(nullptr);
+        std::vector<yyjson_mut_val*> stack;
+
+        ~Impl() { yyjson_mut_doc_free(document); }
+
+        void add(std::string_view key, yyjson_mut_val* value) {
+            if (stack.empty()) {
+                yyjson_mut_doc_set_root(document, value);
+            } else if (yyjson_mut_is_arr(stack.back())) {
+                yyjson_mut_arr_append(stack.back(), value);
+            } else {
+                yyjson_mut_obj_add(stack.back(), yyjson_mut_strncpy(document, key.data(), key.size()), value);
+            }
+        }
+    };
+
+    JsonWriter::JsonWriter() : m_impl(std::make_unique<Impl>()) {
+    }
+    JsonWriter::~JsonWriter() = default;
+
+    void JsonWriter::beginObject(std::string_view key) {
+        yyjson_mut_val* object = yyjson_mut_obj(m_impl->document);
+        m_impl->add(key, object);
+        m_impl->stack.push_back(object);
+    }
+
+    void JsonWriter::beginArray(std::string_view key) {
+        yyjson_mut_val* array = yyjson_mut_arr(m_impl->document);
+        m_impl->add(key, array);
+        m_impl->stack.push_back(array);
+    }
+
+    void JsonWriter::endObject() {
+        if (!m_impl->stack.empty()) {
+            m_impl->stack.pop_back();
+        }
+    }
+
+    void JsonWriter::endArray() {
+        endObject();
+    }
+
+    void JsonWriter::addInt(std::string_view key, std::int64_t value) {
+        m_impl->add(key, yyjson_mut_sint(m_impl->document, value));
+    }
+
+    void JsonWriter::addBool(std::string_view key, bool value) {
+        m_impl->add(key, yyjson_mut_bool(m_impl->document, value));
+    }
+
+    void JsonWriter::addString(std::string_view key, std::string_view value) {
+        m_impl->add(key, yyjson_mut_strncpy(m_impl->document, value.data(), value.size()));
+    }
+
+    std::string JsonWriter::finish() const {
+        if (yyjson_mut_doc_get_root(m_impl->document) == nullptr) {
+            return {};
+        }
+        std::size_t length = 0;
+        char* text = yyjson_mut_write_opts(m_impl->document, YYJSON_WRITE_PRETTY, nullptr, &length, nullptr);
+        if (text == nullptr) {
+            return {};
+        }
+        std::string result(text, length);
+        std::free(text); // yyjson's default allocator is malloc
+        return result + "\n";
+    }
+
+    bool writeTextFileAtomic(const std::filesystem::path& path, std::string_view text) {
+        std::filesystem::path temp = path;
+        temp += ".tmp";
+        {
+            std::ofstream stream(temp, std::ios::binary | std::ios::trunc);
+            stream.write(text.data(), static_cast<std::streamsize>(text.size()));
+            stream.flush();
+            if (!stream) {
+                return false;
+            }
+        }
+        std::error_code error;
+        std::filesystem::rename(temp, path, error); // replaces an existing file, also on Windows
+        if (error) {
+            std::filesystem::remove(temp, error);
+            return false;
+        }
+        return true;
     }
 
     JsonParseResult readJsonFile(const std::filesystem::path& path, JsonReadOptions options) {
