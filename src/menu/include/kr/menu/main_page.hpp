@@ -36,7 +36,7 @@ namespace kr::menu {
 
         [[nodiscard]] MainAction update(const ui::UiUpdate& update) const;
 
-        // The root version label: the menu hides it on the other pages.
+        // The root version label; it belongs to the shared background, so every menu page shows it.
         [[nodiscard]] ui::ControlId version() const noexcept { return m_version; }
 
     private:

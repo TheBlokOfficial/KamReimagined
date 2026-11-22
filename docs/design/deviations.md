@@ -336,10 +336,10 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 <a id="d51"></a>
 ### #51 Napis pod logo i wersja
 
-**Remake:** pod logo w menu stały angielski napis „Remake”; w lewym górnym rogu „KaM Remake - <wersja>”.
-**U nas:** napis „Reimagined” w tej samej czcionce i miejscu, wersja „KaM Reimagined - <wersja>” ([main-menu.md](main-menu.md)).
-**Dlaczego:** to inna gra niż Remake; napis jest marką, nie elementem rozgrywki.
-**Status:** Przyjęte (decyzja właściciela, sesja 125).
+**Remake:** pod logo w menu stały angielski napis „Remake”; w lewym górnym rogu „KaM Remake - <wersja>”, widoczne tylko na stronie głównej menu.
+**U nas:** napis „Reimagined” w tej samej czcionce i miejscu, wersja „KaM Reimagined - <wersja>” ([main-menu.md](main-menu.md)), widoczna na wszystkich stronach menu.
+**Dlaczego:** to inna gra niż Remake; napis jest marką, nie elementem rozgrywki. Tło i ramka są wspólne dla wszystkich stron menu, zmienia się tylko zawartość, więc wersja należy do tła.
+**Status:** Przyjęte (decyzja właściciela, sesja 125; wersja na wszystkich stronach: sesja 127).
 
 <a id="d52"></a>
 ### #52 Opcje ekranu

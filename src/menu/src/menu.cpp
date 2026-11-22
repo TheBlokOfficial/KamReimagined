@@ -40,8 +40,6 @@ namespace kr::menu {
         for (std::size_t i = 0; i < m_pages.size(); ++i) {
             (void)ui::showPage(m_tree, m_pages[i], i == static_cast<std::size_t>(page));
         }
-        // The version label is a root, so a page switch does not reach it.
-        m_tree.control(m_main.version()).visible = page == Page::Main;
     }
 
     MenuRequest Menu::update(const platform::Input& input, platform::FramebufferSize framebuffer) {

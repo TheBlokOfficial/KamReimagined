@@ -11,7 +11,7 @@ building unlock tree, the pause menu and sound get their own research and notes;
 
 **Shell.** A fixed 1024×768 panel, centred, with its height clipped to the window; pages are never scaled. The tiled
 GUIMain #17 background fills the whole window; the GUIMain #18 frame is drawn on every page. The version label sits at
-(8,8) from the window corner, in `fntAntiqua`, on the main page only. The minimum window is 1024×768. Today's start
+(8,8) from the window corner, in `fntAntiqua`, on every page (Remake shows it on the main page only, [#51](deviations.md#d51)). The minimum window is 1024×768. Today's start
 window (1280×720) is below that, so the default window becomes 1024×768 or the size stored in the settings.
 
 **Main page.** Logo GUIMain #4 at (300,120), decorations #5 and #6 stretched ×1.3 at (50,220) and (705,220), a
