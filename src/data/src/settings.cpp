@@ -1,0 +1,105 @@
+#include <kr/data/settings.hpp>
+
+#include <algorithm>
+#include <string_view>
+#include <system_error>
+
+namespace kr::data {
+
+    namespace {
+
+        constexpr std::string_view kWindowedName = "windowed";
+        constexpr std::string_view kBorderlessName = "borderless";
+
+        // A key of the wrong type counts as missing.
+        void readInt(const JsonValue& object, std::string_view key, int minimum, int maximum, int& target) {
+            if (const auto value = object.find(key).asInt64()) {
+                target = static_cast<int>(std::clamp<std::int64_t>(*value, minimum, maximum));
+            }
+        }
+
+        void readBool(const JsonValue& object, std::string_view key, bool& target) {
+            if (const auto value = object.find(key).asBool()) {
+                target = *value;
+            }
+        }
+
+        void quarantine(const std::filesystem::path& path) {
+            std::filesystem::path bad = path;
+            bad += ".bad";
+            std::error_code ignored;
+            std::filesystem::rename(path, bad, ignored); // replaces an older .bad
+        }
+
+    }
+
+    Settings readSettings(const std::filesystem::path& path, JsonError* error) {
+        Settings settings;
+        const auto text = readTextFile(path);
+        if (!text) {
+            return settings; // first run
+        }
+        const JsonParseResult parsed = parseJson(*text);
+        JsonError problem = parsed.error;
+        if (parsed.ok() && !parsed.document.root().isObject()) {
+            problem.message = "the root is not an object";
+        }
+        if (!problem.empty()) {
+            problem.file = path.string();
+            quarantine(path);
+            if (error != nullptr) {
+                *error = problem;
+            }
+            return settings;
+        }
+
+        const JsonValue root = parsed.document.root();
+        const JsonValue display = root.find("display");
+        readInt(display, "windowWidth", kMinWindowWidth, kMaxWindowSize, settings.display.windowWidth);
+        readInt(display, "windowHeight", kMinWindowHeight, kMaxWindowSize, settings.display.windowHeight);
+        if (const auto mode = display.find("windowMode").asString()) {
+            settings.display.windowMode =
+                *mode == kBorderlessName ? WindowMode::BorderlessFullscreen : WindowMode::Windowed;
+        }
+        readBool(display, "vsync", settings.display.vsync);
+
+        readInt(root.find("input"), "scrollSpeed", 0, kMaxScrollSpeed, settings.input.scrollSpeed);
+
+        const JsonValue menu = root.find("menu");
+        readInt(menu, "mapRadio", 0, static_cast<int>(kMapRadioCount) - 1, settings.menu.mapRadio);
+        const auto maps = menu.find("mapPerRadio").elements();
+        for (std::size_t i = 0; i < std::min(maps.size(), kMapRadioCount); ++i) {
+            if (const auto name = maps[i].asString()) {
+                settings.menu.mapPerRadio[i] = std::string(*name);
+            }
+        }
+        return settings;
+    }
+
+    bool writeSettings(const std::filesystem::path& path, const Settings& settings) {
+        JsonWriter writer;
+        writer.beginObject();
+        writer.beginObject("display");
+        writer.addInt("windowWidth", settings.display.windowWidth);
+        writer.addInt("windowHeight", settings.display.windowHeight);
+        writer.addString("windowMode", settings.display.windowMode == WindowMode::BorderlessFullscreen
+                                           ? kBorderlessName
+                                           : kWindowedName);
+        writer.addBool("vsync", settings.display.vsync);
+        writer.endObject();
+        writer.beginObject("input");
+        writer.addInt("scrollSpeed", settings.input.scrollSpeed);
+        writer.endObject();
+        writer.beginObject("menu");
+        writer.addInt("mapRadio", settings.menu.mapRadio);
+        writer.beginArray("mapPerRadio");
+        for (const std::string& name : settings.menu.mapPerRadio) {
+            writer.addString({}, name);
+        }
+        writer.endArray();
+        writer.endObject();
+        writer.endObject();
+        return writeTextFileAtomic(path, writer.finish());
+    }
+
+}
