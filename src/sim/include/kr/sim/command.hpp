@@ -251,6 +251,11 @@ namespace kr::sim {
         EntityId<Group> group;
         bool single = false;
     };
+    // ui-gaps.md section 1: `group` joins `target` at once, its members at the end of the target's list.
+    struct OrderGroupLink {
+        EntityId<Group> group;
+        EntityId<Group> target;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -261,7 +266,7 @@ namespace kr::sim {
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
                      SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker,
-                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit>;
+                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit, OrderGroupLink>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

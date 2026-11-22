@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "description": "Group link (ui-gaps.md section 1): at tick 5 a standing group of four militia links into a standing group of six militia, which takes all ten members; the linked group ceases to exist and no unit is lost.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "groups": [
+    { "id": "west", "type": "militia", "owner": 0, "at": [4, 5], "count": 6, "columns": 3, "facing": "E" },
+    { "id": "east", "type": "militia", "owner": 0, "at": [11, 5], "count": 4, "columns": 2, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 5, "group": "east", "link": { "target": "west" } }
+  ],
+  "expect": [
+    { "at": 4, "groups": "militia", "owner": 0, "min": 2, "max": 2 },
+    { "at": 4, "group": "west", "alive": 6 },
+    { "at": 10, "groups": "militia", "owner": 0, "min": 1, "max": 1 },
+    { "at": 10, "group": "west", "alive": 10 },
+    { "at": 10, "units": "militia", "owner": 0, "min": 10, "max": 10 }
+  ]
+}

@@ -655,6 +655,10 @@ namespace kr::sim {
         void copyOrderFrom(Group& to, const Group& from, bool keepTile);
         // unitsPerRow into 1..min(members, 255).
         static void clampUnitsPerRow(Group& group) noexcept;
+        // Link (group_link.cpp, ui-gaps.md section 1, KaM Remake OrderLink): the group's members join the
+        // end of a target of the hand and of its group type, which keeps its leader and units per row and
+        // repeats its order, not forced; the emptied group dies (GroupDied).
+        void apply(std::uint8_t hand, const OrderGroupLink& command);
         // Plan commands (plan.cpp).
         void apply(std::uint8_t hand, const PlaceHousePlan& command);
         void apply(std::uint8_t hand, const RemoveHousePlan& command);

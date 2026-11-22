@@ -122,6 +122,9 @@ namespace {
             {.hand = 29,
              .command = kr::sim::OrderGroupSplit{.group = EntityId<Group>{.slot = 317, .generation = 21},
                                                  .single = true}},
+            {.hand = 30,
+             .command = kr::sim::OrderGroupLink{.group = EntityId<Group>{.slot = 318, .generation = 22},
+                                                .target = EntityId<Group>{.slot = 319, .generation = 23}}},
         };
     }
 
@@ -206,6 +209,9 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
            woodcutter.mode == kr::sim::WoodcutterMode::PlantOnly));
     const auto& split = std::get<kr::sim::OrderGroupSplit>(decoded->at(33).command);
     CHECK((split.group == EntityId<Group>{.slot = 317, .generation = 21} && split.single));
+    const auto& link = std::get<kr::sim::OrderGroupLink>(decoded->at(34).command);
+    CHECK((link.group == EntityId<Group>{.slot = 318, .generation = 22} &&
+           link.target == EntityId<Group>{.slot = 319, .generation = 23}));
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

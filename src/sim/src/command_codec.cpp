@@ -160,6 +160,9 @@ namespace kr::sim {
             } else if constexpr (std::is_same_v<T, OrderGroupSplit>) {
                 EntityId<Group>::visit(ar, command.group);
                 ar.value(command.single);
+            } else if constexpr (std::is_same_v<T, OrderGroupLink>) {
+                EntityId<Group>::visit(ar, command.group);
+                EntityId<Group>::visit(ar, command.target);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }
