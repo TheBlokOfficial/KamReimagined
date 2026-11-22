@@ -50,6 +50,15 @@ namespace kr::data {
         return "~~~String " + std::to_string(id) + " out of range!~~~";
     }
 
+    std::string LocalizedTexts::text(std::uint32_t id, std::string_view arg) const {
+        std::string result = text(id);
+        const std::size_t at = result.find("%s");
+        if (at != std::string::npos) {
+            result.replace(at, 2, arg);
+        }
+        return result;
+    }
+
     std::string_view toString(LocalizedTextsError error) noexcept {
         switch (error) {
         case LocalizedTextsError::None:

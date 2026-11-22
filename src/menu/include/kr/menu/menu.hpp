@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/menu/error_page.hpp>
 #include <kr/menu/main_page.hpp>
 #include <kr/menu/single_player_page.hpp>
 #include <kr/platform/input.hpp>
@@ -10,6 +11,8 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
+#include <utility>
 
 namespace kr::menu {
 
@@ -28,11 +31,17 @@ namespace kr::menu {
         // The page the shell shows for one frame before it builds a match.
         void showLoading() { show(Page::Loading); }
 
+        // The error page with 	ext: a match could not be built.
+        void showError(std::string text) {
+            m_error.setMessage(m_tree, std::move(text));
+            show(Page::Error);
+        }
+
         // The menu outlives a match: when one ends the player lands on the single player page.
         void onMatchEnded() { show(Page::SinglePlayer); }
 
     private:
-        enum class Page : std::uint8_t { Main, SinglePlayer, Loading, Count };
+        enum class Page : std::uint8_t { Main, SinglePlayer, Loading, Error, Count };
 
         void show(Page page);
 
@@ -42,6 +51,7 @@ namespace kr::menu {
         Page m_current = Page::Main;
         MainPage m_main;
         SinglePlayerPage m_single;
+        ErrorPage m_error;
     };
 
 }

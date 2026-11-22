@@ -21,8 +21,9 @@ namespace kr::menu {
 
     Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
-          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
-          m_main(m_tree, m_pages[0], texts), m_single(m_tree, m_pages[1], texts) {
+          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
+          m_main(m_tree, m_pages[0], texts), m_single(m_tree, m_pages[1], texts),
+          m_error(m_tree, m_pages[static_cast<std::size_t>(Page::Error)], texts) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;
@@ -86,6 +87,11 @@ namespace kr::menu {
                 break;
             case SinglePlayerAction::None:
                 break;
+            }
+            break;
+        case Page::Error:
+            if (input.wasPressed(platform::Key::Escape) || m_error.update(update) == ErrorAction::Back) {
+                show(Page::Main);
             }
             break;
         case Page::Loading:

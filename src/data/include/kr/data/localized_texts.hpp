@@ -28,6 +28,9 @@ namespace kr::data {
         // `~~~String <id> out of range!~~~` that Remake shows.
         [[nodiscard]] std::string text(std::uint32_t id) const;
 
+        // text(id) with its first %s replaced by rg (Remake's Format); unchanged when it has none.
+        [[nodiscard]] std::string text(std::uint32_t id, std::string_view arg) const;
+
         // nullptr when no language has the text.
         [[nodiscard]] const std::string* find(std::uint32_t id) const noexcept;
 

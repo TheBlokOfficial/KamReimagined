@@ -13,6 +13,8 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -150,4 +152,12 @@ TEST_CASE("KaM Remake serf unit name is text 58 in Polish and English", "[data][
     const auto eng = loadLocalizedTexts(dataDir, "eng");
     REQUIRE(eng.ok());
     CHECK(eng.texts.text(58) == "Serf");
+}
+
+TEST_CASE("LocalizedTexts::text(id, arg) fills the first %s", "[data][libx]") {
+    std::vector<kr::data::TextLibrary> chain;
+    chain.push_back(kr::data::parseLibx("630:Error in %s|and %s\n631:No argument\n"));
+    const kr::data::LocalizedTexts texts(std::move(chain));
+    CHECK(texts.text(630, "map.dat") == "Error in map.dat|and %s");
+    CHECK(texts.text(631, "map.dat") == "No argument");
 }

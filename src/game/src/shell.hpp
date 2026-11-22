@@ -35,8 +35,8 @@ namespace kr::game {
         // The menu's frame: the page the player sees until they start a match.
         Transition menuFrame();
         // Builds the match from the menu's request or the options; false with the error on stderr when the
-        // world cannot be made.
-        [[nodiscard]] bool startMatch();
+        // world cannot be made. pageText then holds the message for the menu's error page.
+        [[nodiscard]] bool startMatch(std::string& pageText);
         void endMatch();
         void openMenu();
 

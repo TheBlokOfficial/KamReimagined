@@ -1,6 +1,7 @@
 kr_add_module(menu
         DEPS core platform data render ui content
         SOURCES
+        src/error_page.cpp
         src/main_page.cpp
         src/menu.cpp
         src/single_player_page.cpp)

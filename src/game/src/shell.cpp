@@ -103,7 +103,7 @@ namespace kr::game {
         // The UI is shared by the menu and the match; without it there is no menu either.
         if (m_ui && !m_options.startMatch) {
             openMenu();
-        } else if (!startMatch()) {
+        } else if (std::string error; !startMatch(error)) {
             return 1;
         }
         std::int64_t frames = 0;
@@ -117,7 +117,7 @@ namespace kr::game {
                     // The loading page is drawn by the next menu frame, which then builds the match.
                     m_menu->showLoading();
                     m_pendingStart = true;
-                } else if (!startMatch()) {
+                } else if (std::string error; !startMatch(error)) {
                     return 1;
                 }
                 break;
@@ -125,13 +125,18 @@ namespace kr::game {
                 endMatch();
                 break;
             case Transition::Kind::ShowError:
-                std::fprintf(stderr, "error: %s\n", transition.text.c_str());
-                return 1;
+                if (!m_menu) {
+                    std::fprintf(stderr, "error: %s\n", transition.text.c_str());
+                    return 1;
+                }
+                endMatch();
+                m_menu->showError(transition.text);
+                break;
             case Transition::Kind::None:
                 if (m_pendingStart) {
                     m_pendingStart = false;
-                    if (!startMatch()) {
-                        return 1;
+                    if (std::string error; !startMatch(error)) {
+                        m_menu->showError(std::move(error)); // the menu keeps running
                     }
                 }
                 break;
@@ -183,7 +188,7 @@ namespace kr::game {
         m_menu->onMatchEnded();
     }
 
-    bool Shell::startMatch() {
+    bool Shell::startMatch(std::string& pageText) {
         std::string error;
         // Either the scenario's world or the map to build one from (--scenario excludes --map).
         std::optional<content::Scenario> scenario;
@@ -208,10 +213,17 @@ namespace kr::game {
                 setup = std::move(assembled.setup);
             } else {
                 error = std::move(assembled.error);
+                // Remake's wording: the file, then the detail on a new paragraph.
+                pageText = request.mapPath.empty() || !m_ui
+                               ? error
+                               : m_ui->texts().text(630, request.mapPath.string()) + "||" + error;
             }
         }
         if (!scenario && !setup) {
             std::fprintf(stderr, "error: %s\n", error.c_str());
+            if (pageText.empty()) {
+                pageText = std::move(error);
+            }
             return false;
         }
         std::vector<std::string> notes;
