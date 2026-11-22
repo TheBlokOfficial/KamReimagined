@@ -78,6 +78,39 @@ TEST_CASE("a press outside closes the list without a change and the setter repor
     CHECK(tree.dropdownSelected(id) == 1);
 }
 
+// The colour dropdown's black separator (Remake KM_GUIMenuSingleMap.pas:640-648): going down it passes to the
+// row below, going up to the row above, and it is never the selection.
+TEST_CASE("an unselectable row bounces down to the next row and up to the previous one", "[ui][dropdown]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    Input input;
+    const ControlId id = tree.addDropdown({100, 50, 120, 20});
+    tree.setDropdownItems(id, {{"a", {}, true}, {"sep", {}, false}, {"c", {}, true}, {"d", {}, true}});
+    const float separatorY = 70 + 1 * 20 + 5;
+
+    static_cast<void>(press(tree, input, 110, 60));
+    static_cast<void>(release(tree, input));
+    REQUIRE(tree.dropdownOpen(id));
+
+    const UiUpdate down = press(tree, input, 110, separatorY);
+    REQUIRE(down.dropChanges.size() == 1);
+    CHECK(down.dropChanges[0].index == 2);
+    // Staying over the separator does not flip the selection back and forth.
+    input.beginFrame();
+    CHECK(tree.update(input).dropChanges.empty());
+    CHECK(tree.dropdownSelected(id) == 2);
+
+    input.beginFrame();
+    input.onPointerMoved({110, 70 + 3 * 20 + 5});
+    static_cast<void>(tree.update(input));
+    CHECK(tree.dropdownSelected(id) == 3);
+    input.beginFrame();
+    input.onPointerMoved({110, separatorY});
+    const UiUpdate up = tree.update(input);
+    REQUIRE(up.dropChanges.size() == 1);
+    CHECK(up.dropChanges[0].index == 0);
+    CHECK(tree.dropdownSelected(id) == 0);
+}
+
 TEST_CASE("a disabled dropdown does not open", "[ui][dropdown]") {
     UiTree tree{kr::ui::UiAssets{}};
     Input input;

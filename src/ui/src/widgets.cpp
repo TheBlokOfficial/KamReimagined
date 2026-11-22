@@ -294,6 +294,7 @@ namespace kr::ui {
                     state.topRow = state.selected;
                 }
                 state.topRow = ensureRange(state.topRow, 0, std::max(count - kDropRows, 0));
+                state.pointerRow = -1;
                 m_openDrop = m_pressed = m_hovered;
                 m_pressedButton = MouseButton::Left;
             }
@@ -319,10 +320,22 @@ namespace kr::ui {
             m_pressed = m_hovered = id;
             m_pressedButton = MouseButton::Left;
             m_openDrop = inList ? id : kNoControl;
+            state.pointerRow = -1;
         }
         if (inList && m_pressed == id && (press || input.isDown(MouseButton::Left))) {
-            const int index = state.topRow + (y - list.y) / kDropRowHeight;
-            if (index != state.selected) {
+            const int row = state.topRow + (y - list.y) / kDropRowHeight;
+            int index = row;
+            // A separator is not a choice: the pointer going down passes to the row below, going up to the
+            // row above. Decided when the pointer enters the row, or it would flip every frame.
+            if (!state.items[static_cast<std::size_t>(row)].selectable) {
+                if (row == state.pointerRow) {
+                    index = state.selected;
+                } else {
+                    index = ensureRange(row > state.selected ? row + 1 : row - 1, 0, count - 1);
+                }
+            }
+            state.pointerRow = row;
+            if (index != state.selected && state.items[static_cast<std::size_t>(index)].selectable) {
                 state.selected = index;
                 result.dropChanges.push_back({id, index});
             }
@@ -779,6 +792,15 @@ namespace kr::ui {
         }
     }
 
+    // A colour row's swatch: rxGuiMain 30 stretched over `box` and tinted like a team flag.
+    void UiTree::drawSwatch(render::UiDrawList& list, const data::Rgb8& color, Box box) const {
+        Control image;
+        image.sprite = guiMain(30);
+        image.anchors = {true, true, true, true};
+        image.teamColor = color;
+        drawImage(list, image, box, false);
+    }
+
     // TKMDropList's closed box: a bevel, the selected item at (4, 4) in the font and the 20 px arrow button
     // (GUI 590) in the main menu's stone at the right end.
     void UiTree::drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state,
@@ -791,6 +813,11 @@ namespace kr::ui {
         drawButton(list, arrow, {abs.x + abs.width - abs.height, abs.y, abs.height, abs.height}, false,
                    false);
         if (state.selected >= 0) {
+            const DropItem& item = state.items[static_cast<std::size_t>(state.selected)];
+            if (item.swatch) {
+                drawSwatch(list, *item.swatch,
+                           {abs.x + 2, abs.y + 2, abs.width - abs.height - 4, abs.height - 4});
+            }
             TextOptions options;
             options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
             const int width = abs.width - abs.height - 8;
@@ -821,10 +848,13 @@ namespace kr::ui {
                 list.fillRect({box.x, y + 2, 2, kDropRowHeight - 4, white});
                 list.fillRect({box.x + box.width - 2, y + 2, 2, kDropRowHeight - 4, white});
             }
+            const DropItem& item = state.items[static_cast<std::size_t>(row)];
+            if (item.swatch) {
+                drawSwatch(list, *item.swatch, {box.x + 2, y + 2, box.width - 4, kDropRowHeight - 4});
+            }
             TextOptions options;
             options.defaultColor = c.textColor;
-            drawText(list, c.font, state.items[static_cast<std::size_t>(row)].text, box.x + 4, y + 4, options,
-                     box.width - 8);
+            drawText(list, c.font, item.text, box.x + 4, y + 4, options, box.width - 8);
         }
     }
 

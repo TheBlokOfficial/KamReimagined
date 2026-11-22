@@ -214,10 +214,13 @@ namespace kr::ui {
         std::vector<UiDropChange> dropChanges;
     };
 
-    // One dropdown row. `swatch` is reserved for the colour dropdown: not drawn yet.
+    // One dropdown row. A `swatch` is drawn as the colour sprite (rxGuiMain 30) tinted by it, at the left of
+    // the text. A row that is not `selectable` (the colour dropdown's separator) is skipped by the pointer:
+    // moving down it selects the row below, moving up the row above.
     struct DropItem {
         std::string text;
         std::optional<data::Rgb8> swatch;
+        bool selectable = true;
     };
 
     // The state of a dropdown (TKMDropList): the rows, the selected one (-1 with no rows); `topRow` is the
@@ -226,6 +229,7 @@ namespace kr::ui {
         std::vector<DropItem> items;
         int selected = -1;
         int topRow = 0;
+        int pointerRow = -1; // the row the pointer was last over while open, so a bounce is decided once
     };
 
     // The state of a radio group (TKMRadioGroup): the captions, one row each over the box's height.
@@ -351,6 +355,7 @@ namespace kr::ui {
         void keyColumnList(ControlId id, const platform::Input& input, UiUpdate& result);
         void drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const;
         void drawRadio(render::UiDrawList& list, const Control& c, const RadioState& state, Box abs) const;
+        void drawSwatch(render::UiDrawList& list, const data::Rgb8& color, Box box) const;
         void drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state, Box abs) const;
         void drawDropList(render::UiDrawList& list) const;
         [[nodiscard]] Box dropListBox(ControlId id) const;
