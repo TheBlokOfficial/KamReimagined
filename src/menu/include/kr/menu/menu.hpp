@@ -2,10 +2,14 @@
 
 #include <kr/data/localized_texts.hpp>
 #include <kr/menu/main_page.hpp>
+#include <kr/menu/single_player_page.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/ui/widgets.hpp>
+
+#include <array>
+#include <cstdint>
 
 namespace kr::menu {
 
@@ -21,11 +25,23 @@ namespace kr::menu {
 
         void draw(render::UiDrawList& list, int windowHeight) const { m_tree.draw(list, windowHeight); }
 
+        // The page the shell shows for one frame before it builds a match.
+        void showLoading() { show(Page::Loading); }
+
+        // The menu outlives a match: when one ends the player lands on the single player page.
+        void onMatchEnded() { show(Page::SinglePlayer); }
+
     private:
+        enum class Page : std::uint8_t { Main, SinglePlayer, Loading, Count };
+
+        void show(Page page);
+
         ui::UiTree m_tree;
         ui::ControlId m_background = ui::kNoControl;
-        ui::ControlId m_page = ui::kNoControl;
+        std::array<ui::ControlId, static_cast<std::size_t>(Page::Count)> m_pages{};
+        Page m_current = Page::Main;
         MainPage m_main;
+        SinglePlayerPage m_single;
     };
 
 }

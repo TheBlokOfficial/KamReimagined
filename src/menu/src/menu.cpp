@@ -21,11 +21,24 @@ namespace kr::menu {
 
     Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
-          m_page(addFramedPage(m_tree)), m_main(m_tree, m_page, texts) {
+          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
+          m_main(m_tree, m_pages[0], texts), m_single(m_tree, m_pages[1], texts) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;
-        (void)ui::showPage(m_tree, m_page, true);
+        // Only the title (TX 314), at the window centre of a window the page fits in.
+        m_tree.addLabel({512 - 300, kPageHeight / 2 - 20 - 10, 600, 20}, texts.text(314), ui::FontId::Outline,
+                        m_pages[static_cast<std::size_t>(Page::Loading)], ui::TextAlign::Center);
+        show(Page::Main);
+    }
+
+    void Menu::show(Page page) {
+        m_current = page;
+        for (std::size_t i = 0; i < m_pages.size(); ++i) {
+            (void)ui::showPage(m_tree, m_pages[i], i == static_cast<std::size_t>(page));
+        }
+        // The version label is a root, so a page switch does not reach it.
+        m_tree.control(m_main.version()).visible = page == Page::Main;
     }
 
     MenuRequest Menu::update(const platform::Input& input, platform::FramebufferSize framebuffer) {
@@ -41,10 +54,44 @@ namespace kr::menu {
                                             framebuffer.height - startY};
         // Never scaled: the page keeps its size and is centred, clipped to the window's height.
         const int height = std::min(framebuffer.height, kPageHeight);
-        m_tree.control(m_page).box.height = height;
-        ui::placePage(m_tree, m_page, (framebuffer.width - kPageWidth) / 2,
-                      (framebuffer.height - height) / 2);
-        return m_main.update(m_tree.update(input));
+        for (const ui::ControlId page : m_pages) {
+            m_tree.control(page).box.height = height;
+            ui::placePage(m_tree, page, (framebuffer.width - kPageWidth) / 2,
+                          (framebuffer.height - height) / 2);
+        }
+        const ui::UiUpdate update = m_tree.update(input);
+        switch (m_current) {
+        case Page::Main:
+            switch (m_main.update(update)) {
+            case MainAction::SinglePlayer:
+                show(Page::SinglePlayer);
+                break;
+            case MainAction::Quit:
+                return MenuRequest::Quit;
+            case MainAction::None:
+                break;
+            }
+            break;
+        case Page::SinglePlayer:
+            if (input.wasPressed(platform::Key::Escape)) {
+                show(Page::Main);
+                break;
+            }
+            switch (m_single.update(update)) {
+            case SinglePlayerAction::PlaySingleMap:
+                return MenuRequest::StartMatch;
+            case SinglePlayerAction::Back:
+                show(Page::Main);
+                break;
+            case SinglePlayerAction::None:
+                break;
+            }
+            break;
+        case Page::Loading:
+        case Page::Count:
+            break;
+        }
+        return MenuRequest::None;
     }
 
 }

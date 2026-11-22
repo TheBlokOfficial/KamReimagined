@@ -48,6 +48,7 @@ namespace kr::game {
         std::optional<render::WorldSpriteLayer> m_sprites;
         std::optional<menu::Menu> m_menu;
         std::optional<MatchScreen> m_match;
+        bool m_pendingStart = false; // the loading page is up; the next menu frame builds the match
     };
 
 }

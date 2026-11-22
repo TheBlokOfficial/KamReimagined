@@ -14,6 +14,12 @@ namespace kr::menu {
     inline constexpr int kPageWidth = 1024;
     inline constexpr int kPageHeight = 768;
 
+    // Adds the logo, the side decorations and the "Reimagined" label that the main and single player pages
+    // share.
+    void addPageDecor(ui::UiTree& tree, ui::ControlId page);
+
+    enum class MainAction : std::uint8_t { None, SinglePlayer, Quit };
+
     // The main page (menu-shell.md): logo, decorations and the seven buttons, on a page panel of the tree.
     class MainPage {
     public:
@@ -21,11 +27,15 @@ namespace kr::menu {
         // Positions are relative to the page's top-left corner.
         MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
 
-        [[nodiscard]] MenuRequest update(const ui::UiUpdate& update) const;
+        [[nodiscard]] MainAction update(const ui::UiUpdate& update) const;
+
+        // The root version label: the menu hides it on the other pages.
+        [[nodiscard]] ui::ControlId version() const noexcept { return m_version; }
 
     private:
         static constexpr std::size_t kButtonCount = 7;
 
+        ui::ControlId m_version = ui::kNoControl;
         ui::ControlId m_single = ui::kNoControl;
         ui::ControlId m_exit = ui::kNoControl;
     };

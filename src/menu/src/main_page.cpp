@@ -35,7 +35,7 @@ namespace kr::menu {
 
     }
 
-    MainPage::MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts) {
+    void addPageDecor(ui::UiTree& tree, ui::ControlId page) {
         const ui::SpriteSize logo = tree.assets().spriteSize(tree.guiMain(4));
         tree.addImage({300, 120, logo.width, logo.height}, tree.guiMain(4), page);
         for (const auto& [sprite, x] : {std::pair{5, 50}, std::pair{6, 705}}) {
@@ -46,6 +46,10 @@ namespace kr::menu {
         // Not localised: the "Remake" of Remake's page (deviation 51).
         tree.addLabel({512 - 200, 300, 400, 20}, "Reimagined", ui::FontId::Metal, page,
                       ui::TextAlign::Center);
+    }
+
+    MainPage::MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts) {
+        addPageDecor(tree, page);
         for (std::size_t i = 0; i < kButtonCount; ++i) {
             const ButtonSpec& spec = kButtons[i];
             const ui::ControlId button = tree.addMenuButton(
@@ -58,25 +62,26 @@ namespace kr::menu {
             }
         }
         const core::Version version = core::engineVersion();
-        tree.addLabel({8, 8, 400, 20},
-                      std::string(core::engineName()) + " - " + std::to_string(version.major) + "." +
-                          std::to_string(version.minor) + "." + std::to_string(version.patch),
-                      ui::FontId::Antiqua);
+        m_version =
+            tree.addLabel({8, 8, 400, 20},
+                          std::string(core::engineName()) + " - " + std::to_string(version.major) + "." +
+                              std::to_string(version.minor) + "." + std::to_string(version.patch),
+                          ui::FontId::Antiqua);
     }
 
-    MenuRequest MainPage::update(const ui::UiUpdate& update) const {
+    MainAction MainPage::update(const ui::UiUpdate& update) const {
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;
             }
             if (click.control == m_single) {
-                return MenuRequest::StartMatch;
+                return MainAction::SinglePlayer;
             }
             if (click.control == m_exit) {
-                return MenuRequest::Quit;
+                return MainAction::Quit;
             }
         }
-        return MenuRequest::None;
+        return MainAction::None;
     }
 
 }

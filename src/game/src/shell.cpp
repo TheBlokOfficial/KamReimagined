@@ -184,7 +184,11 @@ namespace kr::game {
             case Transition::Kind::Quit:
                 return 0;
             case Transition::Kind::StartMission:
-                if (!startMatch()) {
+                if (m_menu && !m_pendingStart) {
+                    // The loading page is drawn by the next menu frame, which then builds the match.
+                    m_menu->showLoading();
+                    m_pendingStart = true;
+                } else if (!startMatch()) {
                     return 1;
                 }
                 break;
@@ -195,6 +199,13 @@ namespace kr::game {
                 std::fprintf(stderr, "error: %s\n", transition.text.c_str());
                 return 1;
             case Transition::Kind::None:
+                if (m_pendingStart) {
+                    m_pendingStart = false;
+                    if (!startMatch()) {
+                        return 1;
+                    }
+                }
+                break;
             case Transition::Kind::LoadSave: // no saves yet
                 break;
             }
@@ -235,7 +246,10 @@ namespace kr::game {
         m_window.setCursorConfined(std::nullopt);
         m_window.setTitle(engineTitle());
         m_ui->resetPanel();
-        openMenu();
+        if (!m_menu) {
+            openMenu(); // the match came from the command line
+        }
+        m_menu->onMatchEnded();
     }
 
     bool Shell::startMatch() {
@@ -290,7 +304,6 @@ namespace kr::game {
                                               .terrainEditor = m_options.terrainEditor,
                                               .wares = m_assets.sim.wares,
                                               .buildMenu = buildMenuHouses(m_assets.sim)};
-        m_menu.reset();
         m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options},
                         std::move(session), inputOptions, description);
         return true;

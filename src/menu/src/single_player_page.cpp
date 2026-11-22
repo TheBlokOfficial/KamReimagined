@@ -1,0 +1,60 @@
+#include <kr/menu/main_page.hpp>
+#include <kr/menu/single_player_page.hpp>
+
+#include <array>
+
+namespace kr::menu {
+
+    namespace {
+
+        struct ButtonSpec {
+            std::uint32_t text; // TX id
+            int y;              // in the button column
+            bool enabled;
+        };
+
+        // Town Tutorial, Battle Tutorial, Campaigns, Play Single Map, Load Saved Game (until M13), Back.
+        constexpr std::array<ButtonSpec, 6> kButtons{{{282, 0, false},
+                                                      {283, 40, false},
+                                                      {227, 100, false},
+                                                      {230, 160, true},
+                                                      {233, 200, false},
+                                                      {232, 290, true}}};
+        constexpr int kButtonX = 337;
+        constexpr int kButtonTop = 340;
+        constexpr int kButtonWidth = 350;
+        constexpr int kButtonHeight = 30;
+
+    }
+
+    SinglePlayerPage::SinglePlayerPage(ui::UiTree& tree, ui::ControlId page,
+                                       const data::LocalizedTexts& texts) {
+        addPageDecor(tree, page);
+        for (const ButtonSpec& spec : kButtons) {
+            const ui::ControlId button = tree.addMenuButton(
+                {kButtonX, kButtonTop + spec.y, kButtonWidth, kButtonHeight}, texts.text(spec.text), page);
+            tree.control(button).enabled = spec.enabled;
+            if (spec.text == 230) {
+                m_play = button;
+            } else if (spec.text == 232) {
+                m_back = button;
+            }
+        }
+    }
+
+    SinglePlayerAction SinglePlayerPage::update(const ui::UiUpdate& update) const {
+        for (const ui::UiClick& click : update.clicks) {
+            if (click.button != platform::MouseButton::Left) {
+                continue;
+            }
+            if (click.control == m_play) {
+                return SinglePlayerAction::PlaySingleMap;
+            }
+            if (click.control == m_back) {
+                return SinglePlayerAction::Back;
+            }
+        }
+        return SinglePlayerAction::None;
+    }
+
+}
