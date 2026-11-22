@@ -1,16 +1,15 @@
 # Roadmapa
 
 Co trwa, co dalej i co czeka na decyzję właściciela projektu. Fazy 0–3 (pierwszy obraz, świat z misji, wojsko,
-gospodarka) są zamknięte; stan faz zmienia tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w
+gospodarka) są zamknięte; stan faz zmienia tylko właściciel. Program porządków w kodzie zamknięty (sesje 117–122,
+ostatni był wycinek 6 [ADR-0023](decisions/0023-house-roles.md), wnioski w
+[code-quality-recon](design/code-quality-recon/)). Rzeczy zauważone, ale niezaplanowane, są w
 [backlogu](backlog.md), decyzje w [rejestrze ADR-ów](decisions/README.md), odstępstwa od Remake'a i kierunki produktu
 w [deviations.md](design/deviations.md).
 
 ## Najbliższe sesje
 
-1. **Wycinek 6 [ADR-0023](decisions/0023-house-roles.md).** Luka w sprawdzaniu wczytanego zapisu: `pairPossible`
-   dla pary źródło–cel bez trybu dostawy i test przypadku F2. Jeden mały wycinek na początek sesji. Program porządków
-   w kodzie jest poza tym zamknięty (sesja 121, wnioski w [code-quality-recon](design/code-quality-recon/)).
-2. **Wojsko 1:1 z Remake'iem r16397.** Cofamy różnice B1 (#28), B4 z B5 (#19, #18), B15 oraz #17, #21, #22, #23 i #24;
+1. **Wojsko 1:1 z Remake'iem r16397.** Cofamy różnice B1 (#28), B4 z B5 (#19, #18), B15 oraz #17, #21, #22, #23 i #24;
    zostają B12–B14 i #13 ([sim-differences.md](design/army-fidelity-recon/sim-differences.md)). Przy okazji znika
    martwy kod trybu alternatywnego (pasy, `shieldLeader`, `rowDepart`); po nim pathfinding (`laneMaskFor` w
    `planRoute`) i rozwiązywanie zatorów (`unit_interaction.cpp`) nie wiedzą nic o oddziałach, więc ruch jest wspólny
@@ -20,7 +19,7 @@ w [deviations.md](design/deviations.md).
    [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka jednostki oraz dzielenie i
    łączenie oddziałów (w `sim` brak obu komend). Kolejka: cofnięcia, skok kamery, komenda podziału, komenda łączenia,
    przycisk podziału, tryb łączenia.
-3. **Research fazy 4:** menu główne, cele misji z `.dat`, drzewo odblokowań budynków; potem notatka projektowa i ADR.
+2. **Research fazy 4:** menu główne, cele misji z `.dat`, drzewo odblokowań budynków; potem notatka projektowa i ADR.
 
 ## Audyt ryzyk
 

@@ -75,7 +75,7 @@ namespace kr::sim {
         return false;
     }
 
-    // Single-kind tests for the callers not on deliveryKind yet; ADR-0023 slices 4-6 remove them.
+    // Single-kind tests; multi-kind sites switch on deliveryKind (ADR-0023 amendment).
     [[nodiscard]] inline bool isStore(const data::HouseTypeTable& types, const House& house) noexcept {
         return deliveryKind(types, house) == DeliveryKind::Store;
     }
