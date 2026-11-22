@@ -29,6 +29,7 @@ int main(int argc, char** argv) {
     }
     if (argc > 0) {
         commandLine.options.dataDir = dataDirNextTo(argv[0]);
+        commandLine.options.mapsDir = commandLine.options.dataDir.parent_path() / "Maps";
     }
     return kr::game::runApplication(commandLine.options);
 }

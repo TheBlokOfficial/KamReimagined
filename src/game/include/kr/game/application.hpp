@@ -66,6 +66,9 @@ namespace kr::game {
         // terrain_transitions.json). Not a CLI option: app sets it to the "data" directory next to the
         // executable.
         std::filesystem::path dataDir = "data";
+        // Directory with the shipped maps (one folder per map). Not a CLI option: app sets it to the "Maps"
+        // directory next to the executable.
+        std::filesystem::path mapsDir = "Maps";
     };
 
     struct CommandLineResult {

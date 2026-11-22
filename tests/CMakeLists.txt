@@ -176,6 +176,7 @@ kr_add_tests(content
         content/mission_units_test.cpp
         content/world_assembly_test.cpp
         content/match_assembly_test.cpp
+        content/map_catalog_test.cpp
         content/scenario_file_test.cpp
         content/scenario_load_test.cpp
         content/scenario_run_test.cpp
