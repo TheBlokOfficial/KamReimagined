@@ -19,6 +19,11 @@ namespace kr::ui {
         constexpr Box kStackBox{62, kArmyPanelY + 92, 56, 40};
         constexpr Box kCountBox{62, kArmyPanelY + 106, 56, 20};
 
+        // The join page replaces the army controls from y = kArmyPanelY (Remake: panel at (0, 160)).
+        constexpr Box kJoinLabelBox{0, kArmyPanelY + 30, kArmyPageWidth, 65};
+        constexpr Box kJoinCancelBox{0, kArmyPanelY + 95, kArmyPageWidth, 30};
+        constexpr std::uint32_t kJoinSelectText = 166;  // TX_ARMY_JOIN_SELECT
+        constexpr std::uint32_t kJoinCancelText = 167;  // TX_ARMY_JOIN_CANCEL
         constexpr std::uint32_t kConditionText = 157;   // TX_UNIT_CONDITION
         constexpr std::uint32_t kScrollHintText = 1186; // TX_UNIT_SCROLL_HINT
         constexpr std::int32_t kStackSprite = 43;
@@ -65,6 +70,7 @@ namespace kr::ui {
         case ArmyButton::Split:
             return model.acceptsOrders && model.memberCount > 1;
         case ArmyButton::Join:
+            return model.acceptsOrders; // the sim refuses a link that does not fit
         case ArmyButton::Count:
             break;
         }
@@ -100,6 +106,10 @@ namespace kr::ui {
         m_stack =
             tree.addImageStack(kStackBox, tree.gui(kStackSprite), tree.gui(kStackHighlightedSprite), m_page);
         m_count = tree.addLabel(kCountBox, {}, FontId::Outline, m_page, TextAlign::Center);
+        m_joinLabel = tree.addLabel(kJoinLabelBox, texts.text(kJoinSelectText), FontId::Outline, m_page,
+                                    TextAlign::Center);
+        m_joinCancel = tree.addButton(kJoinCancelBox, render::kNoUiSprite, m_page);
+        tree.control(m_joinCancel).text = texts.text(kJoinCancelText);
     }
 
     void ArmyPanel::place(UiTree& tree, int x, int y) const {
@@ -133,11 +143,13 @@ namespace kr::ui {
         for (const ArmyButtonSpec& spec : kArmyButtons) {
             Control& control = tree.control(button(spec.kind));
             control.enabled = armyButtonEnabled(spec.kind, *model);
-            control.visible = model->showArmy;
+            control.visible = model->showArmy && !model->joining;
         }
         tree.control(m_activity).visible = model->showArmy;
-        tree.control(m_stack).visible = model->showArmy;
-        tree.control(m_count).visible = model->showArmy;
+        tree.control(m_stack).visible = model->showArmy && !model->joining;
+        tree.control(m_count).visible = model->showArmy && !model->joining;
+        tree.control(m_joinLabel).visible = model->showArmy && model->joining;
+        tree.control(m_joinCancel).visible = model->showArmy && model->joining;
         Control& stack = tree.control(m_stack);
         stack.count = model->memberCount;
         stack.columns = std::max(1, model->unitsPerRow);
@@ -152,6 +164,10 @@ namespace kr::ui {
             }
         }
         return std::nullopt;
+    }
+
+    bool ArmyPanel::isJoinCancel(const UiClick& click) const noexcept {
+        return click.control == m_joinCancel;
     }
 
 }

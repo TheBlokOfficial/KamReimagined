@@ -56,6 +56,9 @@ namespace kr::ui {
         bool acceptsStorm = false;
         // False for a single citizen: only the flag, name, scroll and condition show (Remake's unit page).
         bool showArmy = true;
+        // The join mode: the army controls give way to the "Select group" label and Cancel (Remake's join
+        // page).
+        bool joining = false;
     };
 
     // Where a button sits on the page (relative to the page's origin), its icon, hint text and key.
@@ -112,7 +115,7 @@ namespace kr::ui {
     [[nodiscard]] int armyRotationSteps(platform::MouseButton button,
                                         const platform::Modifiers& modifiers) noexcept;
 
-    // Split, join and feed are shown disabled until the simulation has those orders.
+    // Every army button but Storm follows acceptsOrders (Split and the rows also need more than one member).
     [[nodiscard]] bool armyButtonEnabled(ArmyButton button, const GroupPanelModel& model) noexcept;
 
     // The shortcut pressed this frame whose button is enabled, as a left-button action with the modifiers
@@ -138,6 +141,8 @@ namespace kr::ui {
                    int flagFrame) const;
 
         [[nodiscard]] std::optional<ArmyAction> actionOf(const UiClick& click) const noexcept;
+        // The click is on the join page's Cancel button.
+        [[nodiscard]] bool isJoinCancel(const UiClick& click) const noexcept;
 
         [[nodiscard]] ControlId page() const noexcept { return m_page; }
         [[nodiscard]] ControlId button(ArmyButton kind) const noexcept {
@@ -157,6 +162,8 @@ namespace kr::ui {
         ControlId m_activity = kNoControl;
         ControlId m_stack = kNoControl;
         ControlId m_count = kNoControl;
+        ControlId m_joinLabel = kNoControl;
+        ControlId m_joinCancel = kNoControl;
         std::array<ControlId, kArmyButtonCount> m_buttons{};
     };
 

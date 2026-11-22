@@ -58,6 +58,25 @@ namespace kr::game {
         return GroupSelection{hit.group, unit};
     }
 
+    std::optional<GroupSelection> joinTargetFor(const sim::World& world, std::uint8_t hand,
+                                                sim::EntityId<sim::Group> group,
+                                                sim::EntityId<sim::Unit> unit) {
+        const auto target = selectionFor(world, hand, unit);
+        const sim::Group* own = world.groups().get(group);
+        if (!target || target->group == group || own == nullptr || own->members.empty()) {
+            return std::nullopt;
+        }
+        const auto& types = world.unitDefinitions().types.types;
+        const auto groupTypeOf = [&](sim::EntityId<sim::Unit> member) {
+            return types[static_cast<std::size_t>(world.units().get(member)->type)].groupType;
+        };
+        const auto type = groupTypeOf(own->members.front());
+        if (!type || groupTypeOf(unit) != type) {
+            return std::nullopt;
+        }
+        return target;
+    }
+
     bool isSelectableCitizen(const sim::World& world, std::uint8_t hand, sim::EntityId<sim::Unit> unit) {
         if (!isOwnUnit(world, hand, unit)) {
             return false;

@@ -102,6 +102,13 @@ namespace kr::game {
     [[nodiscard]] std::optional<GroupSelection> selectionFor(const sim::World& world, std::uint8_t hand,
                                                              sim::EntityId<sim::Unit> unit);
 
+    // What a click on `unit` links `group` to in the join mode: a warrior of `hand` in another group of the
+    // same group type (melee, anti-horse, ranged, mounted); the group and the clicked member. Nothing
+    // otherwise.
+    [[nodiscard]] std::optional<GroupSelection> joinTargetFor(const sim::World& world, std::uint8_t hand,
+                                                              sim::EntityId<sim::Group> group,
+                                                              sim::EntityId<sim::Unit> unit);
+
     // A click on `unit` selects it alone: a living citizen (serf, worker, recruit, house worker) of `hand`.
     [[nodiscard]] bool isSelectableCitizen(const sim::World& world, std::uint8_t hand,
                                            sim::EntityId<sim::Unit> unit);
