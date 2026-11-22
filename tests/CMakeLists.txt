@@ -181,6 +181,7 @@ kr_add_tests(content
         content/world_assembly_test.cpp
         content/match_assembly_test.cpp
         content/map_catalog_test.cpp
+        content/map_locations_test.cpp
         content/scenario_file_test.cpp
         content/scenario_load_test.cpp
         content/scenario_run_test.cpp

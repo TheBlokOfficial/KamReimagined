@@ -1,0 +1,70 @@
+#include <kr/content/map_locations.hpp>
+
+#include <cstddef>
+#include <string_view>
+
+namespace kr::content {
+
+    MapLocations readMapLocations(std::span<const data::MissionCommand> commands, int locCount) {
+        const auto count = static_cast<std::size_t>(locCount > 0 ? locCount : 0);
+        MapLocations result;
+        result.locations.resize(count);
+        result.allied.assign(count, std::vector<bool>(count, false));
+
+        const auto inRange = [locCount](std::int32_t index) { return index >= 0 && index < locCount; };
+        int current = -1; // SET_CURR_PLAYER; per-player commands before it have no target
+
+        // The location a command names; -1 stands for the current one, in range or not.
+        const auto target = [&](const data::MissionCommand& command) -> int {
+            const auto value = command.param(0);
+            if (!value) {
+                return -1;
+            }
+            const int index = *value == -1 ? current : *value;
+            return inRange(index) ? index : -1;
+        };
+
+        for (const data::MissionCommand& command : commands) {
+            const std::string_view name = command.name;
+            if (name == "SET_CURR_PLAYER") {
+                current = command.param(0).value_or(-1);
+            } else if (name == "SET_HUMAN_PLAYER") {
+                // Remake takes the parameter literally here; -1 is not special.
+                const auto index = command.param(0);
+                if (index && inRange(*index)) {
+                    result.defaultHuman = *index;
+                    result.locations[static_cast<std::size_t>(*index)].canBeHuman = true;
+                }
+            } else if (name == "SET_USER_PLAYER") {
+                if (const int index = target(command); index >= 0) {
+                    result.locations[static_cast<std::size_t>(index)].canBeHuman = true;
+                }
+            } else if (name == "SET_AI_PLAYER") {
+                if (const int index = target(command); index >= 0) {
+                    result.locations[static_cast<std::size_t>(index)].canBeClassicAI = true;
+                }
+            } else if (name == "SET_ADVANCED_AI_PLAYER") {
+                if (const int index = target(command); index >= 0) {
+                    result.locations[static_cast<std::size_t>(index)].canBeAdvancedAI = true;
+                }
+            } else if (inRange(current)) {
+                LocationInfo& location = result.locations[static_cast<std::size_t>(current)];
+                const auto value = command.param(0);
+                if (name == "SET_ALLIANCE" && value && inRange(*value) && *value != current) {
+                    result.allied[static_cast<std::size_t>(current)][static_cast<std::size_t>(*value)] =
+                        command.param(1) == 1;
+                } else if (name == "SET_MAP_COLOR" && value) {
+                    location.color = {.kind = LocationColor::Kind::Palette, .paletteIndex = *value & 0xFF};
+                } else if (name == "SET_RGB_COLOR" && value) {
+                    const auto bgr = static_cast<std::uint32_t>(*value);
+                    location.color = {.kind = LocationColor::Kind::Rgb,
+                                      .rgb = {.r = static_cast<std::uint8_t>(bgr & 0xFFU),
+                                              .g = static_cast<std::uint8_t>((bgr >> 8U) & 0xFFU),
+                                              .b = static_cast<std::uint8_t>((bgr >> 16U) & 0xFFU)}};
+                }
+            }
+        }
+        return result;
+    }
+
+}
