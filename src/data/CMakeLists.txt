@@ -13,6 +13,7 @@ kr_add_module(data
         src/localized_texts.cpp
         src/map_elements.cpp
         src/map_file.cpp
+        src/map_info_file.cpp
         src/map_object_rules.cpp
         src/market_look.cpp
         src/market_ratios.cpp

@@ -51,6 +51,7 @@ kr_add_tests(data
         data/fntx_reader_test.cpp
         data/fntx_kam_remake_test.cpp
         data/libx_reader_test.cpp
+        data/map_info_file_test.cpp
         data/libx_kam_remake_test.cpp
         data/fntx_metrics_kam_remake_test.cpp
         data/localized_texts_test.cpp
