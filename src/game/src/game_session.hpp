@@ -36,7 +36,9 @@ namespace kr::game {
         // player can give orders next to the script.
         using BeforeTick = std::function<void(sim::World&)>;
 
-        GameSession(render::TerrainRenderer terrainRenderer, std::optional<render::WorldSpriteLayer> sprites,
+        // The renderers belong to the run and outlive the match; `sprites` null: object, house and unit files
+        // missing.
+        GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                     const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                     data::UnitDatFile unitDat);
 
@@ -122,8 +124,8 @@ namespace kr::game {
         std::unique_ptr<ContentScenarioDriver> m_driver;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;
-        render::TerrainRenderer m_terrainRenderer;
-        std::optional<render::WorldSpriteLayer> m_sprites;   // empty: object, house and unit files missing
+        render::TerrainRenderer& m_terrainRenderer;
+        render::WorldSpriteLayer* m_sprites;                 // null: object, house and unit files missing
         std::vector<render::SpriteInstance> m_markSprites;   // cursor marks, reused every frame
         std::vector<sim::TilePos> m_quadTiles;               // cyan wire quads, reused every frame
         std::vector<render::SpriteInstance> m_tabletSprites; // house plan tablets, reused every frame

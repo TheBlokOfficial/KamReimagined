@@ -13,12 +13,11 @@
 
 namespace kr::game {
 
-    GameSession::GameSession(render::TerrainRenderer terrainRenderer,
-                             std::optional<render::WorldSpriteLayer> sprites,
+    GameSession::GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                              const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                              data::UnitDatFile unitDat)
         : m_smoothUnits(options.smoothUnits), m_world(std::move(world)), m_unitDat(std::move(unitDat)),
-          m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
+          m_terrainRenderer(terrainRenderer), m_sprites(sprites) {
         m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
         m_terrainRenderer.setWineSoilTile(render::wineSoilTile(m_world.fieldStages()));
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));

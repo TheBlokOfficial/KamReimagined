@@ -278,10 +278,10 @@ namespace kr::game {
 
         class Application {
         public:
-            Application(platform::Window window, const ApplicationOptions& options, GameSession session,
+            Application(platform::Window& window, const ApplicationOptions& options, GameSession session,
                         std::optional<GameUi> ui, const GameInput::Options& inputOptions,
                         const std::string& scenarioDescription)
-                : m_window(std::move(window)), m_options(options), m_title(baseTitle(scenarioDescription)),
+                : m_window(window), m_options(options), m_title(baseTitle(scenarioDescription)),
                   m_session(std::move(session)), m_ui(std::move(ui)),
                   m_map(makeMapRect(m_window.framebufferSize(), m_ui.has_value())),
                   m_input(m_session.world().terrainView(), m_map, inputOptions) {}
@@ -480,7 +480,7 @@ namespace kr::game {
                 }
             }
 
-            platform::Window m_window;
+            platform::Window& m_window; // the run's: it must outlive the renderers' GL objects
             ApplicationOptions m_options;
             platform::Clock m_clock;
             TitleStats m_title;
@@ -562,7 +562,7 @@ namespace kr::game {
             start ? start->playerColors : defaultPlayerColors(*assets);
         auto terrainRenderer = render::TerrainRenderer::create(
             assets->tileset,
-            render::TerrainStyle(std::move(assets->baseTiles), std::move(assets->importData.transitions),
+            render::TerrainStyle(std::move(assets->baseTiles), assets->importData.transitions,
                                  assets->sim.deposits),
             render::TerrainTileInputs{.maskTiles = assets->maskTiles,
                                       .tiles = assets->importData.tileDefinitions,
@@ -594,12 +594,18 @@ namespace kr::game {
         }
         const std::uint8_t localHand = chooseLocalHand(world, requestedHand);
         data::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(start->look);
-        data::UnitDatFile unitDat = std::move(assets->sim.unitDat);
-        data::WareTable wares = std::move(assets->sim.wares);
         const auto buildMenu = buildMenuHouses(assets->sim);
-        assets.reset(); // the tileset, the trees and the houses now live on the GPU
-        GameSession session(std::move(*terrainRenderer.renderer), std::move(sprites), options,
-                            std::move(world), std::move(look), std::move(unitDat));
+        // The sprites now live on the GPU; the game data (sim, importData) stays for the whole run.
+        assets->tileset = {};
+        assets->maskTiles = {};
+        assets->overlays.reset();
+        assets->baseTiles = {};
+        assets->trees = {};
+        assets->houses = {};
+        assets->units = {};
+        assets->gui = {};
+        GameSession session(*terrainRenderer.renderer, sprites ? &*sprites : nullptr, options,
+                            std::move(world), std::move(look), assets->sim.unitDat);
         session.setPlayerColors(playerColors);
         std::string description;
         if (scenario) {
@@ -608,10 +614,10 @@ namespace kr::game {
         }
         const GameInput::Options inputOptions{.localHand = localHand,
                                               .terrainEditor = options.terrainEditor,
-                                              .wares = std::move(wares),
+                                              .wares = assets->sim.wares,
                                               .buildMenu = buildMenu};
-        Application application(std::move(*created.window), options, std::move(session), std::move(ui),
-                                inputOptions, description);
+        Application application(*created.window, options, std::move(session), std::move(ui), inputOptions,
+                                description);
         return application.run();
     }
 
