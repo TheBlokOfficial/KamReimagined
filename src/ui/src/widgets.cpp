@@ -340,7 +340,14 @@ namespace kr::ui {
         }
 
         // Column lists: the press selects (or reports a header click), a held button drags the selection.
+        for (auto& [id, state] : m_lists) {
+            state.scrollTo(state.topRow, absoluteBox(id).height); // the rows may have been refilled
+        }
         if (!input.focusLost()) {
+            if (m_pressed == kNoControl && m_hovered != kNoControl &&
+                m_controls[m_hovered].kind == ControlKind::ColumnList) {
+                m_lists.at(m_hovered).scrollWheel(input.scroll().y, absoluteBox(m_hovered).height);
+            }
             const bool listPress = m_pressed == kNoControl && input.wasPressed(MouseButton::Left) &&
                                    m_hovered != kNoControl &&
                                    m_controls[m_hovered].kind == ControlKind::ColumnList;
@@ -620,13 +627,16 @@ namespace kr::ui {
                 source.font != nullptr ? measureText(*source.font, source.atlasSet, text).height : 0;
             return top + (height - textHeight) / 2;
         };
+        // The scroll bar, when shown, takes the right strip from the columns and the rows.
+        const bool bar = state.hasScrollBar(abs.height);
+        const int listW = abs.width - (bar ? kScrollBarWidth : 0);
         list.pushScissor(abs.x, abs.y, abs.width, abs.height);
 
         if (state.showHeader) {
             for (std::size_t i = 0; i < state.columns.size(); ++i) {
                 const ListColumn& column = state.columns[i];
                 const int left = abs.x + column.offset;
-                const int width = state.columnWidth(i, abs.width);
+                const int width = state.columnWidth(i, listW);
                 drawBevel(list, {left, abs.y, width, headerH}, c.edgeAlpha, c.backAlpha);
                 if (const SpriteSize glyph = m_assets.spriteSize(column.glyph); glyph.width > 0) {
                     render::UiSprite sprite;
@@ -660,12 +670,12 @@ namespace kr::ui {
         }
 
         const int bodyTop = abs.y + headerH;
-        drawBevel(list, {abs.x, bodyTop, abs.width, abs.height - headerH}, 1.0F, 0.5F);
+        drawBevel(list, {abs.x, bodyTop, listW, abs.height - headerH}, 1.0F, 0.5F);
         const int shown =
             std::min(static_cast<int>(state.rows().size()) - state.topRow, state.visibleRows(abs.height) + 1);
         const UiColor gridColor = colorOf(0xFFBBBBBBU);
         for (int i = 0; i <= shown; ++i) {
-            list.fillRect({abs.x + 1, bodyTop + i * state.rowHeight - 1, abs.width - 2, 1, gridColor});
+            list.fillRect({abs.x + 1, bodyTop + i * state.rowHeight - 1, listW - 2, 1, gridColor});
         }
         const int selected = state.selectedRow();
         for (int i = 0; i < shown; ++i) {
@@ -673,15 +683,15 @@ namespace kr::ui {
             const int rowY = bodyTop + i * state.rowHeight;
             if (row == selected) {
                 const UiColor white = colorOf(kWhite);
-                list.fillRect({abs.x, rowY, abs.width, state.rowHeight, colorOf(0x88888888U)});
-                list.fillRect({abs.x, rowY, abs.width, 2, white});
-                list.fillRect({abs.x, rowY + state.rowHeight - 2, abs.width, 2, white});
+                list.fillRect({abs.x, rowY, listW, state.rowHeight, colorOf(0x88888888U)});
+                list.fillRect({abs.x, rowY, listW, 2, white});
+                list.fillRect({abs.x, rowY + state.rowHeight - 2, listW, 2, white});
                 list.fillRect({abs.x, rowY + 2, 2, state.rowHeight - 4, white});
-                list.fillRect({abs.x + abs.width - 2, rowY + 2, 2, state.rowHeight - 4, white});
+                list.fillRect({abs.x + listW - 2, rowY + 2, 2, state.rowHeight - 4, white});
             }
             const std::vector<std::string>& cells = state.rows()[static_cast<std::size_t>(row)].cells;
             for (std::size_t j = 0; j < cells.size() && j < state.columns.size(); ++j) {
-                const int width = state.columnWidth(j, abs.width) - 4;
+                const int width = state.columnWidth(j, listW) - 4;
                 TextOptions options;
                 options.align = state.columns[j].align;
                 options.boxWidth = width;
@@ -689,7 +699,31 @@ namespace kr::ui {
                          centredY(FontId::Metal, cells[j], rowY, state.rowHeight) + 2, options, width);
             }
         }
+        if (bar) {
+            drawListScrollBar(list, state, abs, m_pressed == id && state.onScrollBar);
+        }
         list.popScissor();
+    }
+
+    // TKMScrollBar: a bevel track between two 20 px arrow buttons (GUI 591 up, 590 down) and a thumb that is
+    // a plain 3D button, all in the main menu's stone.
+    void UiTree::drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
+                                   bool dragging) const {
+        const int x = abs.x + abs.width - kScrollBarWidth;
+        Control part;
+        part.background = m_assets.atlas.guiMain(kMenuBackground);
+        part.sprite = gui(591);
+        drawButton(list, part, {x, abs.y, kScrollBarWidth, kScrollBarWidth}, false, false);
+        part.sprite = gui(590);
+        drawButton(list, part, {x, abs.y + abs.height - kScrollBarWidth, kScrollBarWidth, kScrollBarWidth},
+                   false, false);
+        drawBevel(list, {x, abs.y + kScrollBarWidth, kScrollBarWidth, abs.height - 2 * kScrollBarWidth},
+                  0.75F, 0.5F);
+        part.sprite = render::kNoUiSprite;
+        drawButton(list, part,
+                   {x, abs.y + kScrollBarWidth + state.thumbTop(abs.height), kScrollBarWidth,
+                    state.thumbSize(abs.height)},
+                   false, dragging && state.thumbGrab >= 0);
     }
 
     void UiTree::drawControl(render::UiDrawList& list, ControlId id) const {

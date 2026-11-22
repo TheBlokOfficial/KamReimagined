@@ -25,6 +25,32 @@ namespace {
 
 }
 
+TEST_CASE("the wheel over a list scrolls a row per notch and never past the first or last row",
+          "[ui][column_list]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    const ControlId id = tree.addColumnList({100, 50, 300, 200});
+    auto& list = tree.columnList(id);
+    list.columns = {{0, "Title", kr::render::kNoUiSprite, kr::ui::TextAlign::Left}};
+    for (int i = 0; i < 10; ++i) {
+        list.addRow(i, {"row"});
+    }
+    const auto wheel = [&](float y) {
+        Input input;
+        input.beginFrame();
+        input.onPointerMoved({120, 135});
+        input.onScroll({0.0F, y});
+        static_cast<void>(tree.update(input));
+    };
+
+    // 200 px, a 40 px header and 40 px rows show 4 of 10 rows, so the top row ranges over 0..6.
+    wheel(-2.0F);
+    CHECK(list.topRow == 2);
+    wheel(-100.0F);
+    CHECK(list.topRow == 6);
+    wheel(100.0F);
+    CHECK(list.topRow == 0);
+}
+
 TEST_CASE("a press selects the row under the pointer by its key and a refill in another order keeps it",
           "[ui][column_list]") {
     UiTree tree{kr::ui::UiAssets{}};

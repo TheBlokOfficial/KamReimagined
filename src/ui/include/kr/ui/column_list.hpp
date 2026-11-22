@@ -27,6 +27,7 @@ namespace kr::ui {
     };
 
     inline constexpr int kNoListKey = -1;
+    inline constexpr int kScrollBarWidth = 20; // also the height of its two arrow buttons
 
     // The state of one ColumnList control, kept in UiTree's side table (UiTree::columnList). The list does
     // not sort: the owner refills it in the order it wants and tells it which column to mark.
@@ -36,7 +37,10 @@ namespace kr::ui {
         int headerHeight = 40;
         bool showHeader = true;
         std::vector<ListColumn> columns;
-        int topRow = 0;              // first visible row; the scroll bar of a later slice moves it
+        int topRow = 0;              // first visible row, moved by the scroll bar and the wheel
+        float wheelCarry = 0.0F;     // wheel movement not yet worth a whole row
+        bool onScrollBar = false;    // the held press began on the scroll bar
+        int thumbGrab = -1;          // where on the thumb a drag holds it, -1 when not dragging it
         int sortColumn = -1;         // the column drawn with a sort arrow, -1 none
         bool sortDescending = false; // arrow down (Remake's sdDown)
 
@@ -57,6 +61,15 @@ namespace kr::ui {
         [[nodiscard]] int columnWidth(std::size_t column, int listWidth) const;
         // Rows shown below the header in a list `listHeight` high.
         [[nodiscard]] int visibleRows(int listHeight) const;
+        // Scrolling in a list `listHeight` high. The bar (Remake's: visible only when the rows do not fit)
+        // takes the right kScrollBarWidth px, the thumb slides between the two arrow buttons.
+        [[nodiscard]] int maxTopRow(int listHeight) const;
+        [[nodiscard]] bool hasScrollBar(int listHeight) const { return maxTopRow(listHeight) > 0; }
+        void scrollTo(int row, int listHeight);
+        void scrollWheel(float notches, int listHeight);
+        [[nodiscard]] int thumbSize(int listHeight) const;
+        [[nodiscard]] int thumbTop(int listHeight) const; // from the top of the track
+        [[nodiscard]] int rowAtThumbTop(int top, int listHeight) const;
         [[nodiscard]] bool inHeader(int localY) const {
             return showHeader && localY >= 0 && localY < headerHeight;
         }

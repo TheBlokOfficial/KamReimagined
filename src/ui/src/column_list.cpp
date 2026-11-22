@@ -2,6 +2,7 @@
 #include <kr/ui/widgets.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace kr::ui {
 
@@ -41,6 +42,48 @@ namespace kr::ui {
         return rowHeight > 0 ? (listHeight - (showHeader ? headerHeight : 0)) / rowHeight : 0;
     }
 
+    int ColumnListState::maxTopRow(int listHeight) const {
+        return std::max(0, static_cast<int>(m_rows.size()) - visibleRows(listHeight));
+    }
+
+    void ColumnListState::scrollTo(int row, int listHeight) {
+        topRow = std::clamp(row, 0, maxTopRow(listHeight));
+    }
+
+    // One row per notch, up shows earlier rows; fractions of a notch (touchpads) add up as in the camera.
+    void ColumnListState::scrollWheel(float notches, int listHeight) {
+        wheelCarry += notches;
+        const float whole = std::trunc(wheelCarry);
+        wheelCarry -= whole;
+        scrollTo(topRow - static_cast<int>(whole), listHeight);
+    }
+
+    // TKMScrollBar: round(track * page / total) rows, at least half the bar's width.
+    int ColumnListState::thumbSize(int listHeight) const {
+        const int track = listHeight - 2 * kScrollBarWidth;
+        const int total = static_cast<int>(m_rows.size());
+        if (track <= 0 || total <= 0) {
+            return std::max(track, 0);
+        }
+        const int size = (2 * track * visibleRows(listHeight) + total) / (2 * total);
+        return std::clamp(size, std::min(kScrollBarWidth / 2, track), track);
+    }
+
+    int ColumnListState::thumbTop(int listHeight) const {
+        const int max = maxTopRow(listHeight);
+        const int span = listHeight - 2 * kScrollBarWidth - thumbSize(listHeight);
+        return max > 0 ? topRow * span / max : 0;
+    }
+
+    // The row whose thumb position is `top` (from the top of the track), rounded, inside the range.
+    int ColumnListState::rowAtThumbTop(int top, int listHeight) const {
+        const int span = listHeight - 2 * kScrollBarWidth - thumbSize(listHeight);
+        if (span <= 0 || top <= 0) {
+            return 0;
+        }
+        return std::min((2 * top * maxTopRow(listHeight) + span) / (2 * span), maxTopRow(listHeight));
+    }
+
     ControlId UiTree::addColumnList(Box box, ControlId parent) {
         const ControlId id = add(ControlKind::ColumnList, box, parent);
         m_lists.emplace(id, ColumnListState{});
@@ -52,6 +95,31 @@ namespace kr::ui {
     void UiTree::pointColumnList(ControlId id, int x, int y, bool press, UiUpdate& result) {
         ColumnListState& list = m_lists.at(id);
         const Box abs = absoluteBox(id);
+        const int height = abs.height;
+        const int barX = abs.x + abs.width - kScrollBarWidth;
+        const int trackY = abs.y + kScrollBarWidth;
+        if (press) {
+            list.onScrollBar = list.hasScrollBar(height) && abs.contains(x, y) && x >= barX;
+            list.thumbGrab = -1;
+            if (list.onScrollBar) {
+                // The arrows step a row; on the track the thumb's centre jumps to the pointer and a drag
+                // goes on from there; on the thumb it is held where it was grabbed.
+                const int localY = y - abs.y;
+                const int size = list.thumbSize(height);
+                const int top = trackY + list.thumbTop(height);
+                if (localY < kScrollBarWidth || localY >= height - kScrollBarWidth) {
+                    list.scrollTo(list.topRow + (localY < kScrollBarWidth ? -1 : 1), height);
+                } else {
+                    list.thumbGrab = y >= top && y < top + size ? y - top : size / 2;
+                }
+            }
+        }
+        if (list.onScrollBar) {
+            if (list.thumbGrab >= 0) {
+                list.scrollTo(list.rowAtThumbTop(y - trackY - list.thumbGrab, height), height);
+            }
+            return;
+        }
         if (!abs.contains(x, y)) {
             return; // a drag that left the list, and rows past the bottom are clipped
         }

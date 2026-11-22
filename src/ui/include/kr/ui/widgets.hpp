@@ -225,8 +225,9 @@ namespace kr::ui {
         ControlId addImageStack(Box box, render::UiSpriteId sprite, render::UiSpriteId highlighted,
                                 ControlId parent = kNoControl);
 
-        // A column list (no scrolling yet: rows past the bottom are clipped). A left press selects the row
-        // under the pointer and a drag with the button held follows; `selections` and `headerClicks` report.
+        // A column list. A left press selects the row under the pointer and a drag with the button held
+        // follows; `selections` and `headerClicks` report. With more rows than fit, a scroll bar on the right
+        // and the wheel over the list move `topRow`.
         ControlId addColumnList(Box box, ControlId parent = kNoControl);
         [[nodiscard]] ColumnListState& columnList(ControlId id) { return m_lists.at(id); }
         [[nodiscard]] const ColumnListState& columnList(ControlId id) const { return m_lists.at(id); }
@@ -271,6 +272,8 @@ namespace kr::ui {
         void setTrackValue(ControlId id, int value, UiUpdate& result);
         void pointColumnList(ControlId id, int x, int y, bool press, UiUpdate& result);
         void drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const;
+        void drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
+                               bool dragging) const;
 
         void drawControl(render::UiDrawList& list, ControlId id) const;
         void drawImage(render::UiDrawList& list, const Control& c, Box abs, bool hover) const;
