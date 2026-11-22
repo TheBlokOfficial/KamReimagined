@@ -1,6 +1,6 @@
 ﻿{
   "format": 1,
-  "description": "Six bowmen (two rows) stand 2-3 tiles from an enemy store and are ordered to attack it; the ring of tiles at distance exactly 4 holds three, so the rest take farther tiles. Same expectation as archers_house_close (deviations #19): every member ends at 4..10.99 from the house.",
+  "description": "Six bowmen (two rows) stand 2-3 tiles from an enemy store and are ordered to attack it. Same expectation as archers_house_close (KaM Remake r16397, combat-house-attack.md phase 0): every member under RangeMin 4 stands 20 ticks and drops the task, nothing gives it again, and the house stays unharmed.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -34,10 +34,9 @@
   "orders": [
     { "tick": 0, "group": "archers", "attackHouse": "store" }
   ],
-  "knownBug": "with six bowmen next to an enemy house the leader stays at distance 3 from tick ~24 on (never reaches range 4, never shoots) while the other five stand at 4+; the order stays open",
   "expect": [
     { "at": 0, "group": "archers", "alive": 6, "distance": { "house": "store", "min100": 0, "max100": 399 } },
-    { "by": 400, "group": "archers", "distance": { "house": "store", "min100": 400, "max100": 1099 } },
-    { "by": 600, "house": "store", "damageAtLeast": 1 }
+    { "at": 600, "group": "archers", "alive": 6, "distance": { "house": "store", "min100": 0, "max100": 399 } },
+    { "at": 600, "house": "store", "damageAtMost": 0 }
   ]
 }

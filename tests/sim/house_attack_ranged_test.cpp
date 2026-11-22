@@ -228,25 +228,25 @@ TEST_CASE("A ranged group in range of an enemy house shoots D + 1 ticks after it
     CHECK(rogueShot - rogueAim == rogueDelay + 15U);
 }
 
-// C65 as of ADR-0011 pkt 13 #19 (c9-code-map.md): a shooter 3 tiles from the house walks out into the
-// band of 4..10.99 tiles and shoots from there.
-TEST_CASE("A shooter too close to the house walks out into its band and shoots (C65)",
-          "[sim][combat][house]") {
+// C65 (combat-house-attack.md §2.2): a shooter 3 tiles from the house, under the band's 4 tiles, stays
+// 20 ticks and ends its attack as in KaM Remake; nothing gives it again, so it never walks or shoots.
+TEST_CASE("A shooter too close to the house stays and ends its attack (C65)", "[sim][combat][house]") {
     World world = makeWorld();
     const EntityId<kr::sim::Group> bowman = placeMember(world, 0, {12, 7}, kBowman);
     REQUIRE(distance2ToHouse(world, {12, 7}) == 9);
     orderAttack(world, bowman);
 
     bool walked = false;
-    for (int i = 0; i < 400 && unitAt(world, bowman).lastShotTick == 0; ++i) {
+    for (int i = 0; i < 400; ++i) {
         world.tick();
         walked = walked || std::holds_alternative<kr::sim::WalkAction>(unitAt(world, bowman).action);
     }
     const Unit& unit = unitAt(world, bowman);
-    CHECK(walked);
-    CHECK(unit.lastShotTick != 0);
-    CHECK(distance2ToHouse(world, unit.tile) >= 16);
-    CHECK(attackOf(unit) != nullptr);
+    CHECK_FALSE(walked);
+    CHECK(unit.lastShotTick == 0);
+    CHECK(unit.tile == TilePos{12, 7});
+    CHECK(attackOf(unit) == nullptr);
+    CHECK(world.houses().get(theHouse(world))->damage == 0);
 }
 
 // C67 (combat.md E14 "Przerwanie": shooters ignore enemies): a warrior fighting the bowman and another in

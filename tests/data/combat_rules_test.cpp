@@ -60,8 +60,8 @@ TEST_CASE("combat.json holds the r16397 fight constants with the ADR-0011 change
     REQUIRE(read.ok());
     const kr::data::CombatRules& rules = read.rules;
 
-    // ADR-0011 #21: r16397 has 70; the shot arc height is scaled by 0.03 (heightScale1e4).
-    CHECK(rules.projectiles.predictDiagonal100 == 100);
+    // The r16397 prediction factor; the shot arc height is scaled by 0.03 (heightScale1e4).
+    CHECK(rules.projectiles.predictDiagonal100 == 70);
     CHECK(rules.projectiles.heightScale1e4 == 300);
 
     REQUIRE(rules.ranged.types.size() == 3);

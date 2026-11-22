@@ -31,9 +31,10 @@ namespace kr::sim {
     // from this policy.
     [[nodiscard]] bool isVisible(const Unit& unit) noexcept;
 
-    // #23: a landing shot passes over animals and the dead or dying, so they never take it from a unit
-    // nearby; KaM Remake's hit-test counts them and then wastes the shot.
-    [[nodiscard]] bool projectileHitTestSkips(const Unit& unit) noexcept;
+    // Whether a landing shot cannot hit `unit`: an animal or the dead or dying. As in KaM Remake, the
+    // hit-test still picks such a unit as the nearest and rolls for it, so it takes the shot from a unit
+    // nearby and the shot falls through to the house under it.
+    [[nodiscard]] bool projectileCannotHit(const Unit& unit) noexcept;
 
     // Whether `unit` may start a fight on its own (S1, S2, a victim's call for help, S13). Always true, as in
     // KaM Remake r16397; the forced-fight deviation candidate changes only this and acceptsGroupOrder().
@@ -44,9 +45,9 @@ namespace kr::sim {
     // OrderRepeat(False)); only outside a fight, which keeps the formation where the fight put it.
     [[nodiscard]] bool repeatAfterMemberDied(const GroupOrderContext& context) noexcept;
 
-    // #18: whether a member of a group attacking a live enemy house, without an attack of its own and with
-    // no order pending, takes the attack again in the group's check; any one not in a fight. KaM Remake
-    // never gives it again, so the member stands idle under the live order.
+    // Whether a member of a group attacking a live enemy house, without an attack of its own and with no
+    // order pending, takes the attack again in the group's check. Never, as in KaM Remake: the member stands
+    // idle under the live order.
     [[nodiscard]] bool houseAttackRetry(const World& world, const Unit& unit) noexcept;
 
     // Whether `unit`'s type shoots (UnitGroupType::Ranged), for the rules that treat archers apart.
@@ -60,8 +61,8 @@ namespace kr::sim {
     // change it.
     [[nodiscard]] std::uint32_t fightCycle(const World& world, const Unit& unit) noexcept;
 
-    // #24: the reload of a house attack's shot, fightCycle() - firingStep, floored at 0; KaM Remake keeps it
-    // in a byte, which wraps when the Work loop is shorter than the firing step.
+    // The reload of a house attack's shot, fightCycle() - firingStep kept in a byte as in KaM Remake, so it
+    // wraps when the Work loop is shorter than the firing step.
     [[nodiscard]] std::uint32_t rangedHouseCycle(const World& world, const Unit& unit,
                                                  const data::RangedUnitRules& rules) noexcept;
 
