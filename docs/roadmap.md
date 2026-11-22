@@ -9,23 +9,21 @@ w [deviations.md](design/deviations.md).
 
 ## Najbliższe sesje
 
-1. **Wojsko 1:1 z Remake'iem r16397.** Cofamy różnice B1 (#28), B4 z B5 (#19, #18), B15 oraz #17, #21, #22, #23 i #24;
-   zostają B12–B14 i #13 ([sim-differences.md](design/army-fidelity-recon/sim-differences.md)). Przy okazji znika
-   martwy kod trybu alternatywnego (pasy, `shieldLeader`, `rowDepart`); po nim pathfinding (`laneMaskFor` w
-   `planRoute`) i rozwiązywanie zatorów (`unit_interaction.cpp`) nie wiedzą nic o oddziałach, więc ruch jest wspólny
-   dla wszystkich jednostek. Rodzaj jednostki sprawdzamy w jednym miejscu (pomocnicze `isAnimal`, `isWarrior`) zamiast
-   `owner == kNatureOwner` w około 23 miejscach i ręcznych sprawdzeń rodzaju; przy tym sprawdzamy, czy test
-   `group.empty()` jako „cywil” nie łapie wyposażonego żołnierza z `joinsGroupOnExit`. Brakujące funkcje z
-   [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md): skok kamery po kliknięciu obrazka jednostki oraz dzielenie i
-   łączenie oddziałów (w `sim` brak obu komend). Kolejka: cofnięcia, skok kamery, komenda podziału, komenda łączenia,
-   przycisk podziału, tryb łączenia.
+1. **Wojsko 1:1 z Remake'iem r16397, ostatni wycinek: tryb łączenia oddziałów.** Sesja 123 cofnęła różnice (w
+   `deviations.md` są w „Wycofanych”), usunęła martwy kod trybów ruchu, dodała skok kamery po kliknięciu obrazka
+   jednostki, komendy podziału i łączenia w `sim`, przycisk podziału i pomocnicze `isAnimal`, `isWarrior`,
+   `isCitizen`. Zostaje przycisk „Połącz” z trybem wyboru oddziału (strona „Wybierz oddział” z Anuluj, kursory
+   JoinYes/No, Shift trzyma tryb, Esc i prawy przycisk wychodzą), według
+   [ui-gaps.md](design/army-fidelity-recon/ui-gaps.md) punkt 1; szczegóły w
+   [notatce sesji 123](sessions/2026-11-22-army-remake-fidelity.md).
 2. **Research fazy 4:** menu główne, cele misji z `.dat`, drzewo odblokowań budynków; potem notatka projektowa i ADR.
 
 ## Audyt ryzyk
 
 Ostatni przegląd kodu: `c667e43` (20.11). Nieprzejrzany zakres to głównie przeprowadzki kodu z sesji 117–121,
 sprawdzone zrzutem hasha. Bez osłony hasha zostały tabele scenariuszy (pilnują ich testy parsera i zestaw
-scenariuszy), poprawki kontraktu ticka, sterownik scenariusza w `game` i panele domu. Kolejny audyt na koniec fazy.
+scenariuszy), poprawki kontraktu ticka, sterownik scenariusza w `game` i panele domu. Sesja 123 dołożyła zmiany
+pól zapisu (wersje 73–75) i nowe komendy podziału i łączenia oddziałów. Kolejny audyt na koniec fazy.
 
 ## Fazy
 
@@ -54,6 +52,11 @@ formatu. Innych kampanii Remake'a ani map fanów nie obsługujemy.
 - Sprawdzenie w grze paneli domów po sesji 121: magazyn (komórki, trójkąty lewym i prawym), rynek (komórki, ramki),
   koszary (siatka broni, czy nie przesunęła się o piksel; komórka rekruta), szkoła i koszary (przyciski wyboru
   jednostki, podpowiedzi na końcach listy, Shift, Ctrl i prawy przycisk przy szkoleniu).
+- Sprawdzenie w grze wojska po sesji 123: łucznicy przy domu (za blisko stają i kończą atak), marsz oddziału
+  (koledzy się odpychają zamiast zamieniać miejscami), skok kamery po kliknięciu obrazka jednostki (podświetlenie
+  0,4 zamiast 0,1 z Remake'a), przycisk podziału (klik na pół, Ctrl jeden żołnierz i zaznaczenie na niego). Po
+  podziale nowy oddział kopiuje rozkaz starego, więc stojący oddział mieszany może ruszyć do starego punktu rozkazu
+  (tak jest w Remake'u).
 - Rzut oka, czy strzały łuczników rysowane w ticku wystrzału wyglądają w grze dobrze.
 - Wybór biblioteki audio po porównaniu technologii w fazie 4 (nowa zależność wymaga zgody w briefie).
 - Stare worktree agentów w `.claude/worktrees/` (ponad sto): usunąć czy zostawić.
