@@ -3,6 +3,7 @@
 #include <kr/content/map_catalog.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
@@ -23,7 +24,11 @@ namespace kr::menu {
     class SingleMapPage {
     public:
         SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                      const content::MapCatalog& catalog, const content::ImportData& importData);
+                      const content::MapCatalog& catalog, const content::ImportData& importData,
+                      const data::MenuMemory& memory);
+
+        // The radio and the map remembered per radio, for the shell to store.
+        [[nodiscard]] const data::MenuMemory& memory() const noexcept { return m_memory; }
 
         [[nodiscard]] ui::ControlId list() const noexcept { return m_list; }
 
@@ -54,10 +59,13 @@ namespace kr::menu {
         // key.
         void sortBy(ui::UiTree& tree, int column);
         void refill(ui::UiTree& tree);
+        // Selects the map remembered for the chosen radio, if listed, and shows it.
+        void restoreSelection(ui::UiTree& tree);
         void showSelection(ui::UiTree& tree);
 
         std::array<data::Rgb8, content::kMaxPlayers> m_defaultColors;
         std::optional<data::Palette> m_palette;
+        data::MenuMemory m_memory;
         std::array<std::vector<ui::ControlId>, 2> m_flags; // allies, enemies
         std::vector<content::MapEntry> m_entries;          // by catalogue index, the row key
         std::string m_authorLabel;                         // T1148 and T1427, for the description

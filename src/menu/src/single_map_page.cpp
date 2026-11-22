@@ -79,8 +79,10 @@ namespace kr::menu {
     }
 
     SingleMapPage::SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                                 const content::MapCatalog& catalog, const content::ImportData& importData)
-        : m_defaultColors(content::defaultPlayerColors(importData)), m_palette(importData.palette) {
+                                 const content::MapCatalog& catalog, const content::ImportData& importData,
+                                 const data::MenuMemory& memory)
+        : m_defaultColors(content::defaultPlayerColors(importData)), m_palette(importData.palette),
+          m_memory(memory) {
         m_authorLabel = texts.text(kAuthorText);
         m_versionLabel = texts.text(kVersionText);
         // Right half: the map type filter over the list. The key of a row is the map's index in the
@@ -94,6 +96,8 @@ namespace kr::menu {
             items.push_back(texts.text(text));
         }
         tree.setRadioItems(m_radio, std::move(items));
+        tree.setRadioSelected(m_radio, m_memory.mapRadio); // a setter: no change event
+        m_memory.mapRadio = tree.radioSelected(m_radio);   // clamped
         m_list =
             tree.addColumnList({kListX, kListTop, kListWidth, kPageHeight - 88 - kRadioHeight - 15}, page);
         // Left half: the title and the description of the selected map.
@@ -143,12 +147,31 @@ namespace kr::menu {
             {380, texts.text(kSizeText), render::kNoUiSprite, ui::TextAlign::Center}};
         list.subTextColumn = 2; // the map's small description
         m_entries = catalog.maps();
-        refill(tree); // the catalogue's A-Z order is Remake's default sort
         // Start (TX 231) and Back (TX 232), as the Remake page names them.
         m_back = tree.addMenuButton({kPadSide, kButtonY, kButtonWidth, kButtonHeight}, texts.text(232), page);
         m_start = tree.addMenuButton({kPadSide + 6 + kButtonWidth, kButtonY, kButtonWidth, kButtonHeight},
                                      texts.text(231), page);
-        showLocations(tree); // nothing selected: the dropdown is empty and Start is disabled
+        restoreSelection(tree); // the catalogue's A-Z order is Remake's default sort
+    }
+
+    // Remake keeps one map per radio: the row of the remembered map is selected and scrolled into view when
+    // it is in the filtered list, else nothing is selected (a map removed since is simply not found).
+    void SingleMapPage::restoreSelection(ui::UiTree& tree) {
+        const int filter = tree.radioSelected(m_radio);
+        const std::string& name = m_memory.mapPerRadio[static_cast<std::size_t>(filter)];
+        m_selected = ui::kNoListKey;
+        for (std::size_t i = 0; i < m_entries.size() && !name.empty(); ++i) {
+            if (m_entries[i].name == name && passesFilter(m_entries[i], filter)) {
+                m_selected = static_cast<int>(i);
+                break;
+            }
+        }
+        ui::ColumnListState& list = tree.columnList(m_list);
+        list.setSelectedKey(m_selected);
+        list.topRow = 0;
+        showLocations(tree);
+        showSelection(tree);
+        refill(tree); // scrolls the selected row into view
     }
 
     void SingleMapPage::updateStart(ui::UiTree& tree) {
@@ -351,20 +374,18 @@ namespace kr::menu {
         for (const ui::UiListSelect& select : update.selections) {
             if (select.control == m_list) {
                 m_selected = select.key;
+                if (m_selected != ui::kNoListKey) {
+                    m_memory.mapPerRadio[static_cast<std::size_t>(m_memory.mapRadio)] =
+                        m_entries[static_cast<std::size_t>(m_selected)].name;
+                }
                 showLocations(tree);
                 showSelection(tree);
             }
         }
         for (const ui::UiRadioChange& change : update.radioChanges) {
             if (change.control == m_radio) {
-                // Nothing is remembered across a filter change: no selection, no title, no description.
-                m_selected = ui::kNoListKey;
-                ui::ColumnListState& list = tree.columnList(m_list);
-                list.setSelectedKey(ui::kNoListKey);
-                list.topRow = 0;
-                showLocations(tree);
-                showSelection(tree);
-                refill(tree);
+                m_memory.mapRadio = tree.radioSelected(m_radio);
+                restoreSelection(tree);
             }
         }
         for (const ui::UiDropChange& change : update.dropChanges) {

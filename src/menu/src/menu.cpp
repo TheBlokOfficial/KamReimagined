@@ -20,12 +20,13 @@ namespace kr::menu {
     }
 
     Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
-               const content::ImportData& importData)
+               const content::ImportData& importData, const data::MenuMemory& memory)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
           m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree)},
           m_main(m_tree, m_pages[0], texts), m_single(m_tree, m_pages[1], texts),
-          m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData),
+          m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData,
+                      memory),
           m_error(m_tree, m_pages[static_cast<std::size_t>(Page::Error)], texts) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;

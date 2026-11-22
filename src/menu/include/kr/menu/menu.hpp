@@ -23,9 +23,13 @@ namespace kr::menu {
     class Menu {
     public:
         // `assets` as ui::UiTree takes them (the fonts must outlive the menu); `texts` give the captions.
-        // `maps` are listed on the single map page; `importData` gives the location flag colours.
+        // `maps` are listed on the single map page; `importData` gives the location flag colours; `memory` is
+        // what the single map page reopens on.
         Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
-             const content::ImportData& importData);
+             const content::ImportData& importData, const data::MenuMemory& memory);
+
+        // The page's memory as the player left it; the shell stores it, the menu never touches a file.
+        [[nodiscard]] const data::MenuMemory& memory() const noexcept { return m_singleMap.memory(); }
 
         // One frame: places the page for `framebuffer`, then reads the mouse from `input`.
         [[nodiscard]] MenuRequest update(const platform::Input& input, platform::FramebufferSize framebuffer);

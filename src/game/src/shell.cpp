@@ -111,6 +111,9 @@ namespace kr::game {
         if (!shouldPersistSettings(m_options)) {
             return;
         }
+        if (m_menu) {
+            m_settings.menu = m_menu->memory();
+        }
         const platform::WindowSize size = m_window.size();
         // A minimised window reports no size; keep the last good one.
         if (size.width >= data::kMinWindowWidth && size.height >= data::kMinWindowHeight) {
@@ -199,7 +202,7 @@ namespace kr::game {
     void Shell::openMenu() {
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
-                       m_assets.importData);
+                       m_assets.importData, m_settings.menu);
     }
 
     void Shell::endMatch() {
