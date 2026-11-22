@@ -42,7 +42,8 @@ implemented. Test `warrior_civilian_switch` (`knownBug`).
 - Field fences: [fences.md](design/fences.md).
 - Animation smoothing, smoother movement frames: [proposal](research/kam-remake/animation-interpolation.md).
 - UI scale: [deviation #16](design/deviations.md).
-- Fullscreen and borderless window modes.
+- Brightness option (Remake: 0..20, default 1): research what the value does to the image (gamma or multiplier, which
+  layers) and add render support. Left out of the phase 4 options ([ADR-0024](decisions/0024-main-menu.md)).
 - UI odds and ends: the "Otwarte" items of the [session 26 report](sessions/2026-10-23-ui-u6b.md).
 - AltGr in keyboard shortcuts.
 - Ware icons 351–378.

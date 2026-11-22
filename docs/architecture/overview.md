@@ -37,6 +37,8 @@
           └──────────────────────────────────────────────────┘
 ```
 
+Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`.
+
 | Moduł | Odpowiedzialność | Dozwolone DEPS |
 |---|---|---|
 | `core` | Typy bazowe, fixed-point, RNG, kontenery, logowanie, asercje, strumienie binarne, hash stanu | — |
@@ -48,7 +50,8 @@
 | `ui` | Widgety w stylu KaM, layouty ekranów, HUD | core, platform, data, render |
 | `net` | Lobby, transport, lockstep (wymiana komend, sumy kontrolne) | core, sim |
 | `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md) | core, data, sim |
-| `game` | Maszyna stanów aplikacji, sesja gry, mapowanie wejścia na komendy, edytor map | wszystkie powyżej |
+| `menu` | Strony menu głównego (główna, jeden gracz, lista map, wczytanie, opcje, błąd); zwraca własne żądania, niczego nie czyta ze stanu symulacji, [ADR-0024](../decisions/0024-main-menu.md) | core, platform, data, render, ui, content |
+| `game` | Maszyna stanów aplikacji (`Shell`, ekrany menu i meczu), sesja gry, mapowanie wejścia na komendy, edytor map | wszystkie powyżej |
 | `app` | `main()`, konfiguracja, złożenie zależności | game |
 | `tools/*` | Inspektor zasobów, konwertery, headless runner | core, data, sim (wg potrzeb) |
 

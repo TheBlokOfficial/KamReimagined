@@ -7,7 +7,31 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Research fazy 4:** menu główne, cele misji z `.dat`, drzewo odblokowań budynków; potem notatka projektowa i ADR.
+1. **Menu główne według [ADR-0024](decisions/0024-main-menu.md)** ([notatka](design/main-menu.md)). Plasterki, każdy
+   widoczny w grze po scaleniu; błąd i zapis kolejki komend z własnym mapowaniem i implementacją na `sim`:
+
+   | | # | Cel | Główne pliki | Linie |
+   |---|---|---|---|---|
+   | · | M1 | Moduł `menu`, strona główna jako ekran startowy (atlas GUIMain, styl przycisku, `fntAntiqua`, okno 1024×768, test granicy); Jeden gracz startuje dzisiejszy mecz | `src/menu/`, `render/ui_atlas*`, `ui/widgets*`, `game/application*` | ~300 |
+   | · | M2 | `Shell`, `Transition`, `MatchScreen` z `Application`, dane gry zachowane; Esc w meczu wraca do menu | `game/application*`, `game/shell*`, `game/match_screen*` | ~300 |
+   | · | M3 | Strona Jeden gracz, `content::assembleMatch`, ekran ładowania, powrót po meczu | `menu/single_player*`, `content/match_assembly*` | ~250 |
+   | · | M4 | Strona błędu, trasowanie do niej błędów ładowania | `menu/error*`, `game/shell*` | ~120 |
+   | · | M5 | `content::MapCatalog` (z `.libx`) i strona map z prostą listą nazw, Start, Wstecz | `content/map_catalog*`, `menu/single_map*` | ~300 |
+   | · | M6 | Widżet listy kolumnowej zamiast prostej listy | `ui/column_list*` | ~300 |
+   | · | M7 | Radio, typ mapy, tytuł i opis | `ui/widgets*`, `menu/single_map*` | ~200 |
+   | · | M8 | Lista rozwijana, lokacja i kolor, sojusznicy i wrogowie | `ui/dropdown*`, `menu/single_map*` | ~280 |
+   | · | M9 | Plik ustawień, katalog użytkownika, rozmiar okna, pamięć menu; bez zapisu ustawień w `--frames` i `--scenario` | `data/settings*`, `platform/user_dir*` | ~250 |
+   | · | M10 | Checkbox; opcje: pełny ekran (okno) i prędkość przewijania (kamera) | `ui/widgets*`, `menu/options*`, `platform/window*`, `game/camera*` | ~300 |
+   | · | M11 | Plasterek mapujący pod M12 | brak (wyciągi) | 0 |
+   | · | M12 | `sim`: kolejka komend w zapisie świata i w haszu, wersja 76, komentarz w `world_save.hpp` | `sim/world_save*` | ~80 |
+   | · | M13 | Kontener zapisu z odciskiem reguł, `makeRulesWorld`, autozapis z rotacją, strona wczytania (lista, Wczytaj, Wstecz) | `content/save_file*`, `menu/load*` | ~300 |
+   | · | M14 | Okno modalne, Usuń z potwierdzeniem do kosza | `ui/popup*`, `menu/load*`, `platform/recycle*` | ~250 |
+   | · | M15 | Zmiana języka w locie: ponowne wczytanie `UiFiles`, przebudowa drzew UI | `game/shell*`, `menu/options*` | ~200 |
+
+   Otwarte pytania do właściciela (zbiór folderów map, [#51](design/deviations.md#d51), [#52](design/deviations.md#d52),
+   samouczki bez skryptu) są w notatce i nie blokują architektury.
+2. **Reszta researchu fazy 4:** cele misji z `.dat`, drzewo odblokowań budynków, menu pauzy i ekran końca misji, dźwięk;
+   potem notatki projektowe.
 
 ## Fazy
 
@@ -18,8 +42,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 | 6: Kampania | Kampanie TSK i TPR: mapa kampanii, briefingi, postęp | · |
 | Dalej | Własny format mapy, edytor z generatorem map proceduralnych (na nich opiera się rozgrywka) i strategia AI do potyczek na nich, multiplayer, kiedyś czat głosowy | · |
 
-**Faza 4, do pamiętania.** `WorldBuilder` powstaje tu, do startu misji z menu. Zapis z UI musi opróżnić albo zapisać
-kolejkę komend `m_pending` ([notatka sesji 115](sessions/2026-11-20-risk-audit-3.md)). Karczma zablokowana na TSK20
+**Faza 4, do pamiętania.** Składanie meczu z misji powstaje w `content` (`assembleMatch`); `WorldBuilder` w `sim` to
+osobny refaktor, nie warunek wstępny. Kolejkę komend `m_pending` zapisujemy razem ze światem
+([ADR-0024](decisions/0024-main-menu.md), [notatka sesji 115](sessions/2026-11-20-risk-audit-3.md)). Karczma zablokowana na TSK20
 odblokuje się z drzewem odblokowań.
 
 **Dźwięk.** Biblioteka audio jest budowana i dostarczana z grą, gracz nic nie instaluje; wybiera ją właściciel po

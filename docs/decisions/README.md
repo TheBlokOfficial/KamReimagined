@@ -15,6 +15,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | Ruch: A*, marsz, mijanie, `standard2` (#28) | [0009](0009-movement.md), [0014](0014-astar-route-shape.md) |
 | Walka C0a–C12b | [0011](0011-combat.md) |
 | UI w grze U0–U7 | [0010](0010-in-game-ui.md) |
+| Menu główne, zapisy i ustawienia (faza 4) | [0024](0024-main-menu.md) |
 
 ## Pliki ADR
 
@@ -43,3 +44,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0021](0021-economy-g5.md) | Gospodarka G5: targ, rozdział towarów, statystyki, pełny panel domu | Accepted (2026-11-15) |
 | [0022](0022-content-module.md) | Moduł `content`: import misji, scenariusze i ich słowniki | Accepted (2026-11-20) |
 | [0023](0023-house-roles.md) | Role domów: rodzaj dostawy i struktury stanu ról | Accepted (2026-11-21) |
+| [0024](0024-main-menu.md) | Menu główne: ekrany, moduł `menu`, zapisy, ustawienia, składanie meczu | Accepted (2026-11-22) |
