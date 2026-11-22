@@ -20,7 +20,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | ✓ | M6 | Widżet listy kolumnowej zamiast prostej listy | `ui/column_list*` | ~300 |
    | ✓ | M7 | Radio, typ mapy, tytuł i opis | `ui/widgets*`, `menu/single_map*` | ~200 |
    | ✓ | M8 | Lista rozwijana, lokacja i kolor, sojusznicy i wrogowie | `ui/widgets*`, `menu/single_map*`, `content/map_locations*` | ~650 |
-   | · | M9 | Plik ustawień i `Saves/` w katalogu instalacji (przenośna), rozmiar okna, pamięć menu; bez zapisu ustawień w `--frames` i `--scenario` | `data/settings*`, `platform/install_dir*` | ~250 |
+   | ✓ | M9 | Plik ustawień i `Saves/` w katalogu instalacji (przenośna), rozmiar okna, pamięć menu; bez zapisu ustawień w `--frames` i `--scenario` | `data/settings*`, `platform/install_dir*` | ~250 |
    | · | M10 | Checkbox; opcje: tryb okna, VSync i prędkość przewijania (kamera) | `ui/widgets*`, `menu/options*`, `platform/window*`, `game/camera*` | ~300 |
    | · | M11 | Plasterek mapujący pod M12 | brak (wyciągi) | 0 |
    | · | M12 | `sim`: kolejka komend w zapisie świata i w haszu, wersja 76, komentarz w `world_save.hpp` | `sim/world_save*` | ~80 |
@@ -29,9 +29,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | · | M15 | Zmiana języka w locie: ponowne wczytanie `UiFiles`, przebudowa drzew UI | `game/shell*`, `menu/options*` | ~200 |
 
    M1–M3 zrobione w sesji 126 ([notatka](sessions/2026-11-22-main-menu-m1-m3.md)), M4–M6 i część M7 w sesji 127
-   ([notatka](sessions/2026-11-23-main-menu-m4-m7.md)), reszta M7 i M8 w sesji 128
-   ([mapa M8](design/main-menu-recon/m8-map.md)). Podgląd minimapy i ikony celów odłożone do backlogu (decyzja
-   właściciela, sesja 128). Następny krok: M9 z własnym mapowaniem. Decyzje właściciela (sesja 125) są w notatce: gra nie czyta plików Remake'a w runtime, mapy z `Maps/` obok exe,
+   ([notatka](sessions/2026-11-23-main-menu-m4-m7.md)), reszta M7, M8 i M9 w sesji 128
+   ([notatka](sessions/2026-11-23-main-menu-m7-m9.md)). Podgląd minimapy i ikony celów odłożone do backlogu (decyzja
+   właściciela, sesja 128). Następny krok: M10 (checkbox i strona opcji) z własnym mapowaniem. Decyzje właściciela (sesja 125) są w notatce: gra nie czyta plików Remake'a w runtime, mapy z `Maps/` obok exe,
    instalacja przenośna ([#51](design/deviations.md#d51), [#52](design/deviations.md#d52)), samouczki wyłączone do
    własnego formatu zdarzeń misji.
 2. **Reszta researchu fazy 4:** cele misji z `.dat`, drzewo odblokowań budynków, menu pauzy i ekran końca misji, dźwięk;
