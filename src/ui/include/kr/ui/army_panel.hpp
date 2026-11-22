@@ -144,6 +144,8 @@ namespace kr::ui {
             return m_buttons[static_cast<std::size_t>(kind)];
         }
         [[nodiscard]] ControlId unitName() const noexcept { return m_name; }
+        // The unit picture: a click on it centres the camera on the shown unit (TX_UNIT_SCROLL_HINT).
+        [[nodiscard]] ControlId scroll() const noexcept { return m_scroll; }
         [[nodiscard]] ControlId flag() const noexcept { return m_flag; }
 
     private:

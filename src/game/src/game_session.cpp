@@ -123,6 +123,23 @@ namespace kr::game {
         m_sprites->drawDecals(m_decals, m_terrainRenderer.heightsTexture(), camera, view);
     }
 
+    core::Fixed GameSession::frameAlpha() const {
+        return core::Fixed::fromRaw(static_cast<std::int32_t>(
+            std::lround(std::clamp(m_alpha, 0.0F, 1.0F) * static_cast<float>(core::Fixed::kOneRaw))));
+    }
+
+    std::optional<std::pair<float, float>> GameSession::unitMapPoint(sim::EntityId<sim::Unit> id) const {
+        const sim::Unit* unit = m_world.units().get(id);
+        if (unit == nullptr || !m_world.units().isAlive(id)) {
+            return std::nullopt;
+        }
+        const UnitPose pose =
+            unitPose(m_world.unitSnapshot(), id, *unit, unitAlpha(frameAlpha(), m_smoothUnits));
+        constexpr auto kTileFifths = static_cast<float>(render::kSpritePixelsPerTile * render::kSortKeyScale);
+        return std::pair{static_cast<float>(pose.footX5) / kTileFifths,
+                         static_cast<float>(pose.footY5) / kTileFifths};
+    }
+
     // Map objects, then units, flags and houses in KaM Remake's order of addition, sorted once
     // (ADR-0008 point 5). The fog of war goes into the filter's visible tiles.
     void GameSession::drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
@@ -130,8 +147,6 @@ namespace kr::game {
                                        sim::EntityId<sim::House> selectedHouse,
                                        std::span<const CursorMark> marks, std::uint8_t hand) {
         const sim::TerrainView terrain = m_world.terrainView();
-        const auto alphaRaw = static_cast<std::int32_t>(
-            std::lround(std::clamp(m_alpha, 0.0F, 1.0F) * static_cast<float>(core::Fixed::kOneRaw)));
         const WorldDrawFilter filter{.unitClip = unitClip(camera, view, terrain.width, terrain.height),
                                      .visibleTiles = {}};
         SelectedFlag flag;
@@ -143,8 +158,7 @@ namespace kr::game {
         buildWorldDrawList(m_world, m_unitDat,
                            {m_sprites->geometry(render::WorldArchive::Units),
                             m_sprites->archiveBase(render::WorldArchive::Units)},
-                           unitAlpha(core::Fixed::fromRaw(alphaRaw), m_smoothUnits), filter, m_drawList,
-                           flag);
+                           unitAlpha(frameAlpha(), m_smoothUnits), filter, m_drawList, flag);
         m_sprites->beginFrame(terrain, camera, view, tick);
         m_sprites->addFallingTrees(m_fallingTrees);
         addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);

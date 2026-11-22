@@ -19,7 +19,8 @@ namespace kr::ui {
         constexpr Box kStackBox{62, kArmyPanelY + 92, 56, 40};
         constexpr Box kCountBox{62, kArmyPanelY + 106, 56, 20};
 
-        constexpr std::uint32_t kConditionText = 157; // TX_UNIT_CONDITION
+        constexpr std::uint32_t kConditionText = 157;   // TX_UNIT_CONDITION
+        constexpr std::uint32_t kScrollHintText = 1186; // TX_UNIT_SCROLL_HINT
         constexpr std::int32_t kStackSprite = 43;
         constexpr std::int32_t kStackHighlightedSprite = 50;
 
@@ -83,6 +84,8 @@ namespace kr::ui {
         m_flag = tree.addImage(kFlagBox, render::kNoUiSprite, m_page);
         m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
         m_scroll = tree.addImage(kScrollBox, render::kNoUiSprite, m_page);
+        tree.control(m_scroll).interactive = true; // hover lift and the click that centres the camera
+        tree.control(m_scroll).hint = texts.text(kScrollHintText);
         tree.addLabel(kConditionLabelBox, texts.text(kConditionText), FontId::Grey, m_page,
                       TextAlign::Center);
         m_bar = tree.addPercentBar(kConditionBarBox, m_page);

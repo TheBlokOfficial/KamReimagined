@@ -80,6 +80,10 @@ namespace kr::game {
         // skipped), or the empty id: the hit-test of the player's clicks.
         [[nodiscard]] sim::EntityId<sim::Unit> unitAt(render::PickPoint point) const;
 
+        // Where unit `id` is drawn this frame, in tile units (x, y) as Camera's centre; empty for a dead or
+        // unknown unit. The slide of a unit swapping tiles is left out.
+        [[nodiscard]] std::optional<std::pair<float, float>> unitMapPoint(sim::EntityId<sim::Unit> id) const;
+
         [[nodiscard]] const sim::World& world() const noexcept { return m_world; }
 
         // The world events of every tick the last advance() ran, in order, catch-up ticks included; World
@@ -87,6 +91,9 @@ namespace kr::game {
         [[nodiscard]] std::span<const sim::WorldEvent> frameEvents() const noexcept { return m_frameEvents; }
 
     private:
+        // m_alpha as the sprite layers take it, in core::Fixed.
+        [[nodiscard]] core::Fixed frameAlpha() const;
+
         // True when the tick changed the terrain's heights.
         [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick);
 

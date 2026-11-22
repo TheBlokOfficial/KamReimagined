@@ -441,6 +441,16 @@ namespace kr::game {
             showSelection(*panel, session, 0.0F);
             showBuild(*panel, session);
         }
+        if (update.scrollClicked) {
+            // A view action, not a command: a hard jump to the shown unit, zoom kept, for any owner.
+            const sim::EntityId<sim::Unit> shown =
+                m_selection ? shownMember(session.world(), *m_selection) : m_unit;
+            if (const auto point = session.unitMapPoint(shown)) {
+                m_camera.centreX = point->first;
+                m_camera.centreY = point->second;
+                clampCamera(m_camera, m_cameraMap, map.size);
+            }
+        }
         if (m_selection) {
             for (const ui::ArmyAction& action : update.army) {
                 if (const auto command = armyCommand(m_selection->group, action)) {
