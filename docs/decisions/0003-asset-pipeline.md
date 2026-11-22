@@ -38,6 +38,7 @@
    [ADR-0004](0004-terrain.md).
 6. **`.rxa` pomijamy.** Klatki interpolowane można odtworzyć później we własnym pipeline.
 7. **Do czasu importera** gra czyta pliki Remake'a w runtime (skrót prototypu, [overview.md](../architecture/overview.md), „Ustalenia przekrojowe”).
+8. **Mapy:** gra nie czyta plików Remake'a w runtime; wybrane mapy importer kopiuje do `Maps/` instalacji gry z listy w `assets_src/` ([ADR-0024](0024-main-menu.md)).
 
 ## Rozważone alternatywy
 - **Import z oryginalnej instalacji KaM:** wymaga odtworzenia algorytmów packera Remake'a i nie daje dodatków

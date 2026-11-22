@@ -43,8 +43,8 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [32](#d32) | Nadrabianie po przycięciu | Techniczne | Technika symulacji | Przyjęte |
 | [43](#d43) | Miękkie reguły rozgrywki | Techniczne | Technika symulacji | Kierunek |
 | [44](#d44) | Ruch: najpierw błąd portu | Techniczne | Technika symulacji | Kierunek |
-| [51](#d51) | Napis pod logo i wersja | Techniczne | Menu i ekrany | Proponowane |
-| [52](#d52) | Opcje ekranu | Techniczne | Menu i ekrany | Proponowane |
+| [51](#d51) | Napis pod logo i wersja | Techniczne | Menu i ekrany | Przyjęte |
+| [52](#d52) | Opcje ekranu | Techniczne | Menu i ekrany | Przyjęte |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | | Wycofane |
 | [15](#d15) | Skala UI | Wycofane | | Wycofane |
 | [17](#d17) | Łucznicy bez trasy do celu | Wycofane | | Wycofane |
@@ -339,15 +339,15 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **Remake:** pod logo w menu stały angielski napis „Remake”; w lewym górnym rogu „KaM Remake - <wersja>”.
 **U nas:** napis „Reimagined” w tej samej czcionce i miejscu, wersja „KaM Reimagined - <wersja>” ([main-menu.md](main-menu.md)).
 **Dlaczego:** to inna gra niż Remake; napis jest marką, nie elementem rozgrywki.
-**Status:** Proponowane.
+**Status:** Przyjęte (decyzja właściciela, sesja 125).
 
 <a id="d52"></a>
 ### #52 Opcje ekranu
 
 **Remake:** pole „Pełny ekran”, listy rozdzielczości i odświeżania, przycisk „Zastosuj”; zmiana tworzy kontekst od nowa.
-**U nas:** pełny ekran bez ramki w rozdzielczości pulpitu, okno o zmiennym rozmiarze zapamiętywanym w ustawieniach, bez list rozdzielczości i odświeżania ([main-menu.md](main-menu.md)).
+**U nas:** nowoczesne ustawienia, niewzorowane na stronie opcji Remake'a: tryb okna (okno, pełny ekran bez ramki), VSync, zapamiętany rozmiar okna; bez list rozdzielczości i odświeżania. Lista opcji Remake'a nie wyznacza, jakie ustawienia istnieją; research Remake'a służy tylko jako wzór układu ([main-menu.md](main-menu.md)).
 **Dlaczego:** zmiana trybu monitora to dziś źródło kłopotów (czarny ekran, przestawione okna), a panel i tak nie skaluje się z rozdzielczością.
-**Status:** Proponowane.
+**Status:** Przyjęte (decyzja właściciela, sesja 125).
 
 # Wycofane
 

@@ -14,22 +14,23 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    |---|---|---|---|---|
    | · | M1 | Moduł `menu`, strona główna jako ekran startowy (atlas GUIMain, styl przycisku, `fntAntiqua`, okno 1024×768, test granicy); Jeden gracz startuje dzisiejszy mecz | `src/menu/`, `render/ui_atlas*`, `ui/widgets*`, `game/application*` | ~300 |
    | · | M2 | `Shell`, `Transition`, `MatchScreen` z `Application`, dane gry zachowane; Esc w meczu wraca do menu | `game/application*`, `game/shell*`, `game/match_screen*` | ~300 |
-   | · | M3 | Strona Jeden gracz, `content::assembleMatch`, ekran ładowania, powrót po meczu | `menu/single_player*`, `content/match_assembly*` | ~250 |
+   | · | M3 | Strona Jeden gracz (samouczki wyłączone), `content::assembleMatch`, ekran ładowania, powrót po meczu | `menu/single_player*`, `content/match_assembly*` | ~250 |
    | · | M4 | Strona błędu, trasowanie do niej błędów ładowania | `menu/error*`, `game/shell*` | ~120 |
-   | · | M5 | `content::MapCatalog` (z `.libx`) i strona map z prostą listą nazw, Start, Wstecz | `content/map_catalog*`, `menu/single_map*` | ~300 |
+   | · | M5 | `content::MapCatalog` (skanuje tylko `Maps/` gry, z `.libx`), import wybranych map do `Maps/` z listy w `assets_src/` i strona map z prostą listą nazw, Start, Wstecz | `content/map_catalog*`, `menu/single_map*` | ~300 |
    | · | M6 | Widżet listy kolumnowej zamiast prostej listy | `ui/column_list*` | ~300 |
    | · | M7 | Radio, typ mapy, tytuł i opis | `ui/widgets*`, `menu/single_map*` | ~200 |
    | · | M8 | Lista rozwijana, lokacja i kolor, sojusznicy i wrogowie | `ui/dropdown*`, `menu/single_map*` | ~280 |
-   | · | M9 | Plik ustawień, katalog użytkownika, rozmiar okna, pamięć menu; bez zapisu ustawień w `--frames` i `--scenario` | `data/settings*`, `platform/user_dir*` | ~250 |
-   | · | M10 | Checkbox; opcje: pełny ekran (okno) i prędkość przewijania (kamera) | `ui/widgets*`, `menu/options*`, `platform/window*`, `game/camera*` | ~300 |
+   | · | M9 | Plik ustawień i `Saves/` w katalogu instalacji (przenośna), rozmiar okna, pamięć menu; bez zapisu ustawień w `--frames` i `--scenario` | `data/settings*`, `platform/install_dir*` | ~250 |
+   | · | M10 | Checkbox; opcje: tryb okna, VSync i prędkość przewijania (kamera) | `ui/widgets*`, `menu/options*`, `platform/window*`, `game/camera*` | ~300 |
    | · | M11 | Plasterek mapujący pod M12 | brak (wyciągi) | 0 |
    | · | M12 | `sim`: kolejka komend w zapisie świata i w haszu, wersja 76, komentarz w `world_save.hpp` | `sim/world_save*` | ~80 |
-   | · | M13 | Kontener zapisu z odciskiem reguł, `makeRulesWorld`, autozapis z rotacją, strona wczytania (lista, Wczytaj, Wstecz) | `content/save_file*`, `menu/load*` | ~300 |
+   | · | M13 | Kontener zapisu z odciskiem reguł, stan startowy i log komend od ticku 0 (zapisy odtwarzalne jako powtórki), `makeRulesWorld`, autozapis z rotacją, strona wczytania (lista, Wczytaj, Wstecz) | `content/save_file*`, `menu/load*` | ~300 |
    | · | M14 | Okno modalne, Usuń z potwierdzeniem do kosza | `ui/popup*`, `menu/load*`, `platform/recycle*` | ~250 |
    | · | M15 | Zmiana języka w locie: ponowne wczytanie `UiFiles`, przebudowa drzew UI | `game/shell*`, `menu/options*` | ~200 |
 
-   Otwarte pytania do właściciela (zbiór folderów map, [#51](design/deviations.md#d51), [#52](design/deviations.md#d52),
-   samouczki bez skryptu) są w notatce i nie blokują architektury.
+   Decyzje właściciela (sesja 125) są w notatce: gra nie czyta plików Remake'a w runtime, mapy z `Maps/` obok exe,
+   instalacja przenośna ([#51](design/deviations.md#d51), [#52](design/deviations.md#d52)), samouczki wyłączone do
+   własnego formatu zdarzeń misji.
 2. **Reszta researchu fazy 4:** cele misji z `.dat`, drzewo odblokowań budynków, menu pauzy i ekran końca misji, dźwięk;
    potem notatki projektowe.
 
