@@ -2,6 +2,7 @@ kr_add_module(content
         DEPS core data sim
         SOURCES
         src/map_catalog.cpp
+        src/map_locations.cpp
         src/match_assembly.cpp
         src/mission_terrain.cpp
         src/mission_units.cpp

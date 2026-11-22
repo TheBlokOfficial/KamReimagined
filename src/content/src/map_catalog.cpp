@@ -131,6 +131,7 @@ namespace kr::content {
                     entry.fightMode = true;
                 }
             }
+            entry.locations = readMapLocations(mission.script.commands, entry.locCount);
             catalog.m_maps.push_back(std::move(entry));
         }
         std::sort(catalog.m_maps.begin(), catalog.m_maps.end(), nameLess);

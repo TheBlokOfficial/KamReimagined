@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kr/content/map_locations.hpp>
+
 #include <filesystem>
 #include <span>
 #include <string>
@@ -29,6 +31,7 @@ namespace kr::content {
         int sizeX = 0;          // map vertices, from the .map header
         int sizeY = 0;
         MapTextInfo texts;
+        MapLocations locations; // per location, from the .dat; colours of Kind::Palette stay unresolved
     };
 
     // Remake's size class of a map: XS, S, M, L, XL or XXL by the area sizeX * sizeY, "???" beyond 320 x 320
