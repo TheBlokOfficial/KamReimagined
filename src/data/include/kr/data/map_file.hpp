@@ -134,4 +134,8 @@ namespace kr::data {
     // Reads `path` from disk and parses it.
     [[nodiscard]] MapReadResult readMap(const std::filesystem::path& path);
 
+    // Reads only the header of `path` (never the tiles): on success `file.verticesX` and `file.verticesY`
+    // (and format and revision) are set and `tiles` is empty. For listing maps without decoding them.
+    [[nodiscard]] MapReadResult readMapSize(const std::filesystem::path& path);
+
 }

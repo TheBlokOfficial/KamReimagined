@@ -82,6 +82,13 @@ namespace kr::data {
                 return std::move(m_result);
             }
 
+            MapReadResult parseHeaderOnly() {
+                if (!parseHeader()) {
+                    m_result.file = {};
+                }
+                return std::move(m_result);
+            }
+
         private:
             // Records the first error; always returns false so callers can `return fail(...)`.
             bool fail(MapError error, std::string message) {
@@ -384,6 +391,24 @@ namespace kr::data {
             return failure;
         }
         return parseMap(bytes);
+    }
+
+    MapReadResult readMapSize(const std::filesystem::path& path) {
+        // The header is a few dozen bytes; a longer revision string than this counts as truncated.
+        constexpr std::size_t kHeaderPrefixBytes = 512;
+        std::ifstream stream(path, std::ios::binary);
+        std::vector<std::byte> bytes(kHeaderPrefixBytes);
+        if (stream) {
+            stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        }
+        if (!stream && stream.gcount() == 0) {
+            MapReadResult failure;
+            failure.error = MapError::CannotReadFile;
+            failure.message = "cannot read " + path.string();
+            return failure;
+        }
+        bytes.resize(static_cast<std::size_t>(stream.gcount()));
+        return MapParser(bytes).parseHeaderOnly();
     }
 
 }
