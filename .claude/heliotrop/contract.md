@@ -102,8 +102,8 @@ $env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397"   # tests on real game 
 | Full check | `cmake --preset debug; cmake --build --preset debug; ctest --preset debug` | ~85–100 s |
 
 - Send `ctest` output to a file in `$env:TEMP` and read the summary.
-- A worktree or a second build directory (`cmake --preset debug -B build/<name>`, tests via
-  `ctest --test-dir <dir> -j 4`) takes dependency sources from the main checkout, because FetchContent can hang with no
+- A worktree or a second build directory (`cmake --preset debug -B build/<name>`, build via
+  `cmake --build <dir>` since `--preset` rejects `-B`, tests via `ctest --test-dir <dir> -j 4`) takes dependency sources from the main checkout, because FetchContent can hang with no
   timeout. Add, for each of ZLIB, GLFW, STB, YYJSON and CATCH2:
 
   ```
