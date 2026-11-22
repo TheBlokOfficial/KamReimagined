@@ -63,6 +63,7 @@ namespace kr::ui {
         case ArmyButton::Storm:
             return model.acceptsStorm;
         case ArmyButton::Split:
+            return model.acceptsOrders && model.memberCount > 1;
         case ArmyButton::Join:
         case ArmyButton::Count:
             break;

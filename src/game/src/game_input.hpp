@@ -76,6 +76,10 @@ namespace kr::game {
         // to where it died (docs/design/combat.md E16), the first of them on a tie.
         void onEvents(const sim::World& world, std::span<const sim::WorldEvent> events);
 
+        // The local player's GroupSplit of the selected group: a single split moves the selection to the new
+        // group, a normal one keeps it and moves the shown member to the nearest one that stayed.
+        void followSplit(const sim::World& world, const sim::GroupSplit& split);
+
         // After the frame's ticks: a placed house plan exists now, so the build mode goes from House to Road
         // (M5) and the panel shows it in the same frame.
         void afterTicks(const GameSession& session, PanelUi* panel);
@@ -202,6 +206,7 @@ namespace kr::game {
         TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
+        bool m_singleSplitPending = false; // the last Split click was a Ctrl one; reset by each Split click
         sim::EntityId<sim::House> m_house;
         sim::EntityId<sim::Unit> m_unit; // the selected citizen, shown on the unit page
         bool m_confirmDemolish = false;  // the house page asks before demolishing m_house (H4)

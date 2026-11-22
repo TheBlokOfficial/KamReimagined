@@ -156,6 +156,7 @@ namespace kr::game {
         case ArmyButton::Feed:
             return sim::OrderGroupFeed{group};
         case ArmyButton::Split:
+            return sim::OrderGroupSplit{group, action.modifiers.ctrl};
         case ArmyButton::Join:
         case ArmyButton::Count:
             break;
