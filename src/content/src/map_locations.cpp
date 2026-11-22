@@ -5,6 +5,29 @@
 
 namespace kr::content {
 
+    std::vector<data::Rgb8> colorsAwayFrom(std::span<const data::Rgb8> palette,
+                                           std::span<const data::Rgb8> fixedColors) {
+        // distance < 0.15 on a 0..1 scale, as integers: sum of squares / 255^2 < 0.0225.
+        constexpr long kLimit = 225L * 255L * 255L;
+        const auto close = [](const data::Rgb8& a, const data::Rgb8& b) {
+            const long dr = a.r - b.r;
+            const long dg = a.g - b.g;
+            const long db = a.b - b.b;
+            return (dr * dr + dg * dg + db * db) * 10000L < kLimit;
+        };
+        std::vector<data::Rgb8> result;
+        for (const data::Rgb8& color : palette) {
+            bool near = false;
+            for (const data::Rgb8& fixed : fixedColors) {
+                near = near || close(color, fixed);
+            }
+            if (!near) {
+                result.push_back(color);
+            }
+        }
+        return result;
+    }
+
     MapLocations readMapLocations(std::span<const data::MissionCommand> commands, int locCount) {
         const auto count = static_cast<std::size_t>(locCount > 0 ? locCount : 0);
         MapLocations result;

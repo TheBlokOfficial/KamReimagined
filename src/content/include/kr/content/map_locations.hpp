@@ -39,6 +39,12 @@ namespace kr::content {
         std::vector<std::vector<bool>> allied;
     };
 
+    // The colours of `palette` that stay selectable next to `fixedColors` (the flag colours of the locations
+    // only an AI plays): those closer than 0.15 to one of them (Euclidean over RGB scaled to 0..1, as
+    // Remake's IsColorCloseToColors) are dropped. Keeps the palette's order.
+    [[nodiscard]] std::vector<data::Rgb8> colorsAwayFrom(std::span<const data::Rgb8> palette,
+                                                         std::span<const data::Rgb8> fixedColors);
+
     // Commands naming a location outside 0..locCount-1 are ignored.
     [[nodiscard]] MapLocations readMapLocations(std::span<const data::MissionCommand> commands, int locCount);
 

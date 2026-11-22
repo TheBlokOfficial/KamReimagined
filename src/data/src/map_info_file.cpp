@@ -50,6 +50,8 @@ namespace kr::data {
                 info.playableAsSp = true;
             } else if (is("SetSpecial")) {
                 info.special = true;
+            } else if (is("BlockColorSelection")) {
+                info.blockColorSelection = true;
             }
             // The keywords with a value line; the value is the very next line, however empty.
             const bool hasValue = is("SmallDesc") || is("BigDesc") || is("SmallDescLIBX") ||

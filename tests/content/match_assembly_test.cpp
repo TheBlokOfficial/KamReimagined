@@ -35,7 +35,8 @@ TEST_CASE("the same request and seed give the same world", "[content][match]") {
                                .generatedHeight = 64,
                                .generatedSeed = 7,
                                .seed = kSeed,
-                               .hand = std::nullopt};
+                               .hand = std::nullopt,
+                               .color = std::nullopt};
     const auto first = kr::content::assembleMatch(request, data->sim, data->import);
     const auto second = kr::content::assembleMatch(request, data->sim, data->import);
     INFO(first.error);
@@ -56,7 +57,8 @@ TEST_CASE("a mission request builds the world the mission loader builds", "[cont
                                .generatedHeight = 0,
                                .generatedSeed = 0,
                                .seed = kSeed,
-                               .hand = std::nullopt};
+                               .hand = std::nullopt,
+                               .color = std::nullopt};
     const auto assembled = kr::content::assembleMatch(request, data->sim, data->import);
     INFO(assembled.error);
     REQUIRE(assembled.ok());

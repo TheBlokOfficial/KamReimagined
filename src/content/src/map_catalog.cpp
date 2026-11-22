@@ -79,6 +79,7 @@ namespace kr::content {
             texts.version = info->version;
             texts.playableAsSp = info->playableAsSp;
             texts.special = info->special;
+            texts.blockColorSelection = info->blockColorSelection;
             return texts;
         }
 

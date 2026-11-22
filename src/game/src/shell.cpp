@@ -75,7 +75,8 @@ namespace kr::game {
                     .generatedHeight = options.mapHeight,
                     .generatedSeed = options.mapSeed,
                     .seed = 0,
-                    .hand = std::nullopt};
+                    .hand = std::nullopt,
+                    .color = std::nullopt};
         }
 
         // The match seed is an input of the match like the map, not simulation state, so it may come from the

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kr/data/color.hpp>
+
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -22,6 +24,8 @@ namespace kr::content {
         std::uint64_t seed = 0;
         // The hand the player asked for; none = the first hand a human controls.
         std::optional<std::uint8_t> hand;
+        // The flag colour the player chose for that hand; none = the map's own colour.
+        std::optional<data::Rgb8> color;
     };
 
 }

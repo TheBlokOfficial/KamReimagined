@@ -19,6 +19,7 @@ namespace kr::data {
         std::string version;
         bool playableAsSp = false;
         bool special = false;
+        bool blockColorSelection = false; // the flag colour of the map's author cannot be changed
     };
 
     [[nodiscard]] MapInfoFile parseMapInfo(std::string_view utf8);

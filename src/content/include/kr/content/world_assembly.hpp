@@ -71,6 +71,7 @@ namespace kr::content {
         std::vector<data::TileDefinition> tileDefinitions; // data/defines/tiles.json of the KaM Remake
         data::MapObjectRuleTable objectRules;              // map_objects.json
         std::vector<data::Rgb8> playerColors;              // player_colors.json
+        std::vector<data::Rgb8> mpPlayerColors;            // mp_player_colors.json: the menu's Color choices
         std::optional<data::Palette> palette; // data/gfx/pal0.bbm; none = SET_MAP_COLOR is ignored
     };
 

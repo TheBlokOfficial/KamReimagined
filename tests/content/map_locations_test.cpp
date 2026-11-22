@@ -54,6 +54,20 @@ TEST_CASE("readMapLocations follows SET_CURR_PLAYER and defaults", "[content][ma
     CHECK_FALSE(result.allied[2][0]);
 }
 
+// Remake's IsColorCloseToColors with MIN_PLAYER_COLOR_DIST 0.15 (KM_CommonUtils.pas, KM_Defaults.pas:418).
+TEST_CASE("colorsAwayFrom drops the palette colours closer than 0.15 to a fixed colour", "[content][maps]") {
+    const std::vector<kr::data::Rgb8> palette = {{0xEB, 0, 0}, {0xFF, 0xFF, 0xFF}, {0x83, 0x83, 0x83}};
+    // 0x20 = 0.125 away in one channel: dropped; 0x26 = 0.149: dropped; 0x27 = 0.153: kept.
+    CHECK(kr::content::colorsAwayFrom(palette, std::vector<kr::data::Rgb8>{{0xCB, 0, 0}}).size() == 2);
+    CHECK(kr::content::colorsAwayFrom(palette, std::vector<kr::data::Rgb8>{{0xEB, 0x26, 0}}).size() == 2);
+    CHECK(kr::content::colorsAwayFrom(palette, std::vector<kr::data::Rgb8>{{0xEB, 0x27, 0}}).size() == 3);
+    CHECK(kr::content::colorsAwayFrom(palette, {}).size() == 3);
+    const auto kept = kr::content::colorsAwayFrom(palette, std::vector<kr::data::Rgb8>{{0xFF, 0xFF, 0xFF}});
+    REQUIRE(kept.size() == 2);
+    CHECK(kept[0] == kr::data::Rgb8{0xEB, 0, 0});
+    CHECK(kept[1] == kr::data::Rgb8{0x83, 0x83, 0x83});
+}
+
 TEST_CASE("readMapLocations decodes SET_RGB_COLOR as BBGGRR", "[content][maps]") {
     const std::vector<kr::data::MissionCommand> commands{cmd("SET_CURR_PLAYER", {0}),
                                                          cmd("SET_RGB_COLOR", {0x030201})};

@@ -17,6 +17,7 @@ namespace kr::content {
         std::string version;
         bool playableAsSp = false; // for the radio filter
         bool special = false;
+        bool blockColorSelection = false; // the Color dropdown of the single map page stays disabled
     };
 
     // The small description up to the first '|' (a line break in Remake's texts), which is the grey line

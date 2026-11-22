@@ -259,6 +259,13 @@ namespace kr::content {
         }
         data.playerColors = std::move(playerColors.colors);
 
+        auto mpPlayerColors = data::readPlayerColors(dataDir / "players" / "mp_player_colors.json");
+        if (!mpPlayerColors.ok()) {
+            out.error = mpPlayerColors.error.toString();
+            return out;
+        }
+        data.mpPlayerColors = std::move(mpPlayerColors.colors);
+
         const auto palettePath = kamDir / "data" / "gfx" / "pal0.bbm";
         const auto palette = data::readPalette(palettePath);
         if (palette.ok()) {

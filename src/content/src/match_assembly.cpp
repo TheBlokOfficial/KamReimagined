@@ -81,6 +81,9 @@ namespace kr::content {
         }
         sim::World world = buildWorld(*map, sim, request.seed);
         const std::uint8_t localHand = chooseLocalHand(world, request.hand, notes);
+        if (request.color) {
+            map->playerColors[localHand] = *request.color; // presentation only: the world is built already
+        }
         return {.setup = MatchSetup{.world = std::move(world),
                                     .look = std::move(map->look),
                                     .playerColors = map->playerColors,
