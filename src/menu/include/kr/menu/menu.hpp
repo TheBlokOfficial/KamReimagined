@@ -23,8 +23,9 @@ namespace kr::menu {
     class Menu {
     public:
         // `assets` as ui::UiTree takes them (the fonts must outlive the menu); `texts` give the captions.
-        // `maps` are listed on the single map page.
-        Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps);
+        // `maps` are listed on the single map page; `importData` gives the location flag colours.
+        Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
+             const content::ImportData& importData);
 
         // One frame: places the page for `framebuffer`, then reads the mouse from `input`.
         [[nodiscard]] MenuRequest update(const platform::Input& input, platform::FramebufferSize framebuffer);

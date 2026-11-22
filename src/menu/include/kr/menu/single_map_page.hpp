@@ -1,9 +1,11 @@
 #pragma once
 
 #include <kr/content/map_catalog.hpp>
+#include <kr/content/match_assembly.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/ui/widgets.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -21,7 +23,7 @@ namespace kr::menu {
     class SingleMapPage {
     public:
         SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                      const content::MapCatalog& catalog);
+                      const content::MapCatalog& catalog, const content::ImportData& importData);
 
         [[nodiscard]] ui::ControlId list() const noexcept { return m_list; }
 
@@ -37,14 +39,22 @@ namespace kr::menu {
         // Fills the Start location dropdown for the selected map (or empties it) and sets Start.
         void showLocations(ui::UiTree& tree);
         void updateStart(ui::UiTree& tree);
+        // The flags of the other locations in the Allies and Enemies rows, for the chosen location.
+        void showAlliances(ui::UiTree& tree);
+        // A location's flag colour: its .dat colour, else the default of its index. A palette index is
+        // resolved through pal0.bbm when the game loaded it.
+        [[nodiscard]] data::Rgb8 locationColor(const content::LocationColor& color, std::size_t loc) const;
         // Clicking a column sorts by it ascending, the same column again reverses; the selection stays by
         // key.
         void sortBy(ui::UiTree& tree, int column);
         void refill(ui::UiTree& tree);
         void showSelection(ui::UiTree& tree);
 
-        std::vector<content::MapEntry> m_entries; // by catalogue index, the row key
-        std::string m_authorLabel;                // T1148 and T1427, for the description
+        std::array<data::Rgb8, content::kMaxPlayers> m_defaultColors;
+        std::optional<data::Palette> m_palette;
+        std::array<std::vector<ui::ControlId>, 2> m_flags; // allies, enemies
+        std::vector<content::MapEntry> m_entries;          // by catalogue index, the row key
+        std::string m_authorLabel;                         // T1148 and T1427, for the description
         std::string m_versionLabel;
         ui::ControlId m_radio = ui::kNoControl;
         ui::ControlId m_title = ui::kNoControl;

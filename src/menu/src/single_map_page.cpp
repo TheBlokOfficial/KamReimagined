@@ -28,6 +28,18 @@ namespace kr::menu {
         constexpr int kLocationX = 205;
         constexpr int kLocationLabelY = 330;
         constexpr int kLocationWidth = 150;
+        // Allies and Enemies rows, in Remake's coordinates relative to the description panel: a label in a
+        // bevel, then the flags of the other locations from x = 200, 22 apart; a flag that would pass the
+        // panel's width is not shown.
+        constexpr int kAlliesText = 291;
+        constexpr int kEnemiesText = 292;
+        constexpr int kAlliesY = 590;
+        constexpr int kEnemiesY = 610;
+        constexpr int kFlagSprite = 81; // rxGuiMain
+        constexpr int kFlagX = 200;
+        constexpr int kFlagStep = 22;
+        constexpr int kFlagWidth = 50;
+        constexpr int kFlagMax = (kHalf - kFlagX - kFlagWidth) / kFlagStep + 1;
         constexpr int kTypeText = 1122; // "Map type"
         constexpr int kAuthorText = 1148;
         constexpr int kVersionText = 1427;
@@ -63,7 +75,8 @@ namespace kr::menu {
     }
 
     SingleMapPage::SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                                 const content::MapCatalog& catalog) {
+                                 const content::MapCatalog& catalog, const content::ImportData& importData)
+        : m_defaultColors(content::defaultPlayerColors(importData)), m_palette(importData.palette) {
         m_authorLabel = texts.text(kAuthorText);
         m_versionLabel = texts.text(kVersionText);
         // Right half: the map type filter over the list. The key of a row is the map's index in the
@@ -95,6 +108,21 @@ namespace kr::menu {
         tree.control(m_location).font = ui::FontId::Metal;
         tree.control(m_location).enabled = false;
         m_locationFormat = texts.text(kLocationText);
+        const std::array<std::pair<int, int>, 2> rows = {
+            {{kAlliesText, kAlliesY}, {kEnemiesText, kEnemiesY}}};
+        for (std::size_t row = 0; row < rows.size(); ++row) {
+            const int y = kPadVert + rows[row].second;
+            tree.addBevel({kPadSide, y, kHalf, 20}, page);
+            tree.addLabel({kPadSide + 4, y + 4, kHalf - 8, 20}, texts.text(rows[row].first),
+                          ui::FontId::Metal, page);
+            for (int i = 0; i < kFlagMax; ++i) {
+                const ui::ControlId flag =
+                    tree.addImage({kPadSide + kFlagX + i * kFlagStep, y + 3, kFlagWidth, 20},
+                                  tree.guiMain(kFlagSprite), page);
+                tree.control(flag).visible = false;
+                m_flags[row].push_back(flag);
+            }
+        }
         ui::ColumnListState& list = tree.columnList(m_list);
         // Remake's offsets 0 / 50 / 100 / 380: mode icon, location count,
         // title, size class.
@@ -147,6 +175,50 @@ namespace kr::menu {
         m_chosen = selected;
         tree.control(m_location).enabled = m_hands.size() > 1;
         updateStart(tree);
+        showAlliances(tree);
+    }
+
+    data::Rgb8 SingleMapPage::locationColor(const content::LocationColor& color, std::size_t loc) const {
+        switch (color.kind) {
+        case content::LocationColor::Kind::Rgb:
+            return color.rgb;
+        case content::LocationColor::Kind::Palette:
+            if (m_palette) {
+                return (*m_palette)[static_cast<std::size_t>(color.paletteIndex) & 0xFF];
+            }
+            break;
+        case content::LocationColor::Kind::Default:
+            break;
+        }
+        return loc < m_defaultColors.size() ? m_defaultColors[loc] : data::Rgb8{};
+    }
+
+    void SingleMapPage::showAlliances(ui::UiTree& tree) {
+        for (auto& row : m_flags) {
+            for (const ui::ControlId flag : row) {
+                tree.control(flag).visible = false;
+            }
+        }
+        const std::optional<std::uint8_t> hand = selectedHand();
+        if (!hand) {
+            return;
+        }
+        const content::MapLocations& map = m_entries[static_cast<std::size_t>(m_selected)].locations;
+        std::array<std::size_t, 2> shown{};
+        for (std::size_t loc = 0; loc < map.locations.size(); ++loc) {
+            if (loc == *hand) {
+                continue;
+            }
+            const bool ally =
+                *hand < map.allied.size() && loc < map.allied[*hand].size() && map.allied[*hand][loc];
+            const std::size_t row = ally ? 0 : 1;
+            if (shown[row] >= m_flags[row].size()) {
+                continue;
+            }
+            ui::Control& flag = tree.control(m_flags[row][shown[row]++]);
+            flag.teamColor = locationColor(map.locations[loc].color, loc);
+            flag.visible = true;
+        }
     }
 
     std::optional<std::uint8_t> SingleMapPage::selectedHand() const {
@@ -250,6 +322,7 @@ namespace kr::menu {
             if (change.control == m_location) {
                 m_chosen = change.index;
                 updateStart(tree);
+                showAlliances(tree);
             }
         }
         for (const ui::UiHeaderClick& click : update.headerClicks) {
