@@ -85,7 +85,8 @@ namespace kr::ui {
         ImageStack,
         Frame,
         TrackBar,
-        ColumnList // its state is in UiTree::columnList
+        ColumnList, // its state is in UiTree::columnList
+        Radio       // its state is in UiTree::radioItems; the caption font is Control::font
     };
 
     struct Anchors {
@@ -187,6 +188,12 @@ namespace kr::ui {
         int key = kNoListKey;
     };
 
+    // A radio group whose selection the mouse moved to another item this frame.
+    struct UiRadioChange {
+        ControlId control = kNoControl;
+        int index = 0;
+    };
+
     struct UiUpdate {
         // The mouse belongs to the UI this frame: the pointer is over a control, or a press that began on a
         // control is going on or has just ended. The world must not see the mouse then.
@@ -196,6 +203,13 @@ namespace kr::ui {
         std::vector<UiListSelect> selections;
         std::vector<UiHeaderClick> headerClicks;
         std::vector<UiListActivate> activations;
+        std::vector<UiRadioChange> radioChanges;
+    };
+
+    // The state of a radio group (TKMRadioGroup): the captions, one row each over the box's height.
+    struct RadioState {
+        std::vector<std::string> items;
+        int selected = 0;
     };
 
     class UiTree {
@@ -239,6 +253,16 @@ namespace kr::ui {
         ControlId addColumnList(Box box, ControlId parent = kNoControl);
         [[nodiscard]] ColumnListState& columnList(ControlId id) { return m_lists.at(id); }
         [[nodiscard]] const ColumnListState& columnList(ControlId id) const { return m_lists.at(id); }
+
+        // A radio group: the items stacked in rows of height / count, the mouse release over an item selects
+        // it and `radioChanges` reports a different one. The setters do not report.
+        ControlId addRadioGroup(Box box, ControlId parent = kNoControl);
+        void setRadioItems(ControlId id, std::vector<std::string> items);
+        void setRadioSelected(ControlId id, int index);
+        [[nodiscard]] const std::vector<std::string>& radioItems(ControlId id) const {
+            return m_radios.at(id).items;
+        }
+        [[nodiscard]] int radioSelected(ControlId id) const { return m_radios.at(id).selected; }
 
         [[nodiscard]] Control& control(ControlId id) { return m_controls[id]; }
         [[nodiscard]] const Control& control(ControlId id) const { return m_controls[id]; }
@@ -288,6 +312,7 @@ namespace kr::ui {
         void pointColumnList(ControlId id, int x, int y, bool press, UiUpdate& result);
         void keyColumnList(ControlId id, const platform::Input& input, UiUpdate& result);
         void drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const;
+        void drawRadio(render::UiDrawList& list, const Control& c, const RadioState& state, Box abs) const;
         void drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
                                bool dragging) const;
 
@@ -305,6 +330,7 @@ namespace kr::ui {
         std::vector<Control> m_controls;
         std::vector<ControlId> m_order; // draw order; hit-testing walks it backwards
         std::map<ControlId, ColumnListState> m_lists;
+        std::map<ControlId, RadioState> m_radios;
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;
         ControlId m_keyList = kNoControl;

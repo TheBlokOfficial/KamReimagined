@@ -218,6 +218,25 @@ namespace kr::ui {
         return id;
     }
 
+    ControlId UiTree::addRadioGroup(Box box, ControlId parent) {
+        const ControlId id = add(ControlKind::Radio, box, parent);
+        m_controls[id].font = FontId::Metal;
+        m_radios[id];
+        return id;
+    }
+
+    void UiTree::setRadioItems(ControlId id, std::vector<std::string> items) {
+        RadioState& state = m_radios.at(id);
+        state.items = std::move(items);
+        state.selected =
+            ensureRange(state.selected, 0, std::max(static_cast<int>(state.items.size()) - 1, 0));
+    }
+
+    void UiTree::setRadioSelected(ControlId id, int index) {
+        RadioState& state = m_radios.at(id);
+        state.selected = ensureRange(index, 0, std::max(static_cast<int>(state.items.size()) - 1, 0));
+    }
+
     Box UiTree::absoluteBox(ControlId id) const {
         Box box = m_controls[id].box;
         for (ControlId p = m_controls[id].parent; p != kNoControl; p = m_controls[p].parent) {
@@ -242,7 +261,8 @@ namespace kr::ui {
         }
         const Control& c = m_controls[id];
         return c.enabled && shown(id) &&
-               (c.kind == ControlKind::Button || (c.kind == ControlKind::Image && c.interactive));
+               (c.kind == ControlKind::Button || c.kind == ControlKind::Radio ||
+                (c.kind == ControlKind::Image && c.interactive));
     }
 
     // A control takes the pointer when it is enabled and is a button, an interactive image or has a hint;
@@ -255,7 +275,8 @@ namespace kr::ui {
             const Control& c = m_controls[id];
             const bool takes =
                 c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
-                              c.kind == ControlKind::ColumnList || c.interactive || !c.hint.empty());
+                              c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
+                              c.interactive || !c.hint.empty());
             if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
                 return id;
             }
@@ -380,7 +401,20 @@ namespace kr::ui {
                 continue;
             }
             if (input.wasReleased(button)) {
-                if (m_hovered == m_pressed && clickable(m_pressed)) {
+                if (m_hovered == m_pressed && clickable(m_pressed) &&
+                    m_controls[m_pressed].kind == ControlKind::Radio) {
+                    // The release picks the item; a click on the selected one changes nothing.
+                    RadioState& radio = m_radios.at(m_pressed);
+                    const int count = static_cast<int>(radio.items.size());
+                    const Box abs = absoluteBox(m_pressed);
+                    if (count > 0 && abs.height >= count) {
+                        const int index = std::min((pointerY - abs.y) / (abs.height / count), count - 1);
+                        if (index != radio.selected) {
+                            radio.selected = index;
+                            result.radioChanges.push_back({m_pressed, index});
+                        }
+                    }
+                } else if (m_hovered == m_pressed && clickable(m_pressed)) {
                     result.clicks.push_back({m_pressed, button, input.modifiersAtRelease(button)});
                 }
                 m_pressed = kNoControl;
@@ -623,6 +657,32 @@ namespace kr::ui {
         drawText(list, FontId::Metal, std::to_string(value), thumbX, strip.y + 3, options);
     }
 
+    // TKMRadioGroup: per item a small bevel box (CheckSize - 4 square, CheckSize = the font's "x" height + 1)
+    // with a centred "x" in it when selected, and the caption at CheckSize.
+    void UiTree::drawRadio(render::UiDrawList& list, const Control& c, const RadioState& state,
+                           Box abs) const {
+        const int count = static_cast<int>(state.items.size());
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        const int markHeight =
+            source.font != nullptr ? measureText(*source.font, source.atlasSet, "x").height : 0;
+        const int checkSize = markHeight + 1;
+        const int side = checkSize - 4;
+        for (int i = 0; i < count; ++i) {
+            const int y = abs.y + i * (abs.height / count);
+            drawBevel(list, {abs.x, y, side, side}, c.edgeAlpha, 0.3F);
+            TextOptions options;
+            if (i == state.selected) {
+                options.align = TextAlign::Center;
+                options.boxWidth = side;
+                options.defaultColor = c.enabled ? kWhite : kLabelDisabled;
+                drawText(list, c.font, "x", abs.x, y + (side - markHeight) / 2, options);
+            }
+            options = {};
+            options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+            drawText(list, c.font, state.items[static_cast<std::size_t>(i)], abs.x + checkSize, y, options);
+        }
+    }
+
     // TKMColumnBox: per column a header bevel with the caption (or glyph) and, on the sorted one, the sort
     // arrow; below it a bevel, the grid lines, the selected row's grey fill with a 2 px white outline and
     // the cell texts. All clipped to the list, so rows past the bottom are cut.
@@ -809,6 +869,9 @@ namespace kr::ui {
             break;
         case ControlKind::ColumnList:
             drawColumnList(list, id, abs);
+            break;
+        case ControlKind::Radio:
+            drawRadio(list, c, m_radios.at(id), abs);
             break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);
