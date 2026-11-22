@@ -21,4 +21,4 @@
 
 ## Next
 
-Army work is done; the owner checks it in game (roadmap, "Czeka na właściciela"). Next is the phase 4 research.
+Army work is done. Next is the phase 4 research.

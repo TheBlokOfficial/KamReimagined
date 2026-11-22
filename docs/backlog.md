@@ -135,6 +135,8 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
 
 ## Infrastructure and cleanup
 
+- Over a hundred old agent worktrees in `.claude/worktrees/`: the owner decides whether to delete them.
+
 - Small army leftovers from session 123: the `assignGroupSlots` return value is unused; the scenario order `link`
   names its target as an object while `attackUnit` uses a bare string. The join mode click path in `GameInput` has no
   test, because no test drives a headless `GameInput` click.

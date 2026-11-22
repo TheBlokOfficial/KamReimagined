@@ -101,8 +101,10 @@ Done means a formatted, warning-free build, a green quick suite, and the CLAUDE.
 <!-- The documents the engine works through (state of work, decisions, handover notes, others): path or outside location, purpose, format; "read-only" where the engine only reads. A declined proposal: the document and the date. -->
 
 **Roadmap**, [docs/roadmap.md](../../docs/roadmap.md), the state of work, in Polish and written for the user. One
-heading per work area with a few sentences of prose (status, next step, what waits for the user); a table only for
-stages or an active slice queue (✓ ▶ ·); few links and enumerations. Committed straight to `main` at session end.
+heading per work area with a few sentences of prose (status, next step); a table only for stages or an active slice
+queue (✓ ▶ ·); few links and enumerations. Committed straight to `main` at session end. Sections in order: next
+sessions, phases, risk audit. Owner in-game checks never go in the roadmap or any document: the end report says what
+to check after the session, and silence means acceptance (user, session 124).
 
 **Backlog**, [docs/backlog.md](../../docs/backlog.md): noticed but unscheduled items. An item lives here or in the
 roadmap, never both; it moves to the roadmap when planned.
