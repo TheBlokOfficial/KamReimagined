@@ -285,12 +285,9 @@ namespace kr::sim {
         group.orderKind = kind;
         group.orderTileSet = false;
         group.targetHouse = house;
-        // Lanes and targets belong to one order; every member makes for the house on its own.
+        // Targets belong to one order; every member makes for the house on its own.
         group.targetUnit = {};
         group.targetGroup = {};
-        group.laneStart = {};
-        group.laneRoute.clear();
-        group.laneOffsets.clear();
         // The attack on this house goes on (takeMemberOrder); any other order ends at once, as for a walk.
         for (const EntityId<Unit> member : group.members) {
             Unit* unit = m_units.get(member);
@@ -307,7 +304,6 @@ namespace kr::sim {
                                          .orderTile = unit->next,
                                          .exact = false,
                                          .faceDir = unit->direction,
-                                         .departTick = 0,
                                          .forced = true,
                                          .attackingUnit = {},
                                          .current = MemberOrder::Walk,
@@ -336,9 +332,6 @@ namespace kr::sim {
         group->targetUnit = {};
         group->targetGroup = {};
         group->targetHouse = {};
-        group->laneStart = {};
-        group->laneRoute.clear();
-        group->laneOffsets.clear();
         // combat.md E15 (C69): row r of the formation starts r * rowDelay ticks after the front row.
         const std::uint32_t rowDelay = m_unitDefinitions.combat.storm.rowDelay;
         for (std::size_t i = 0; i < group->members.size(); ++i) {
@@ -352,7 +345,6 @@ namespace kr::sim {
                                 .orderTile = unit->next,
                                 .exact = false,
                                 .faceDir = unit->direction,
-                                .departTick = 0,
                                 .forced = true,
                                 .attackingUnit = {},
                                 .current = MemberOrder::Walk,
@@ -483,13 +475,10 @@ namespace kr::sim {
         group.orderTile = tile;
         group.orderFacing = true;
         group.orderTileSet = true;
-        // Lanes and targets belong to one order.
+        // Targets belong to one order.
         group.targetUnit = {};
         group.targetGroup = {};
         group.targetHouse = {};
-        group.laneStart = {};
-        group.laneRoute.clear();
-        group.laneOffsets.clear();
         bool positioned = true;
         for (std::size_t i = 0; i < group.members.size() && positioned; ++i) {
             const Unit* unit = m_units.get(group.members[i]);
@@ -531,12 +520,6 @@ namespace kr::sim {
         return slots;
     }
 
-    void World::groupMembersChanged(Group& group) {
-        group.laneStart = {};
-        group.laneRoute.clear();
-        group.laneOffsets.clear();
-    }
-
     // KaM Remake GetMemberLocExact: the slot is exact when it is on the map, passable for the member and in
     // the WalkConnect area the member walks from; a unit on it does not matter.
     void World::orderMember(const Group& group, std::size_t index, bool correction, bool forced) {
@@ -545,7 +528,6 @@ namespace kr::sim {
             return;
         }
         const auto* previous = std::get_if<MemberOrderTask>(&unit->task);
-        const std::uint32_t departTick = correction && previous != nullptr ? previous->departTick : 0;
         // A correction resends the same slot, so the member that traded on the way still trades no more.
         const bool traded = correction && previous != nullptr && previous->traded;
         const TilePos slot = slotOf(group, index);
@@ -558,7 +540,6 @@ namespace kr::sim {
                                      .orderTile = slot,
                                      .exact = exact,
                                      .faceDir = group.direction,
-                                     .departTick = departTick,
                                      .forced = forced,
                                      .attackingUnit = {},
                                      .current = MemberOrder::Walk,
@@ -861,7 +842,6 @@ namespace kr::sim {
                                      .orderTile = unit->next,
                                      .exact = true,
                                      .faceDir = face,
-                                     .departTick = 0,
                                      .forced = forced,
                                      .attackingUnit = {},
                                      .current = MemberOrder::Walk,

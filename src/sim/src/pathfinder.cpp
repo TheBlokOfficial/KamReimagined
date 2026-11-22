@@ -52,9 +52,8 @@ namespace kr::sim {
 
         // KaM Remake PathfindingShouldAvoid: a walking unit will have moved on, a standing one will not. A
         // group member with an order still to take counts as walking, as it is about to (the Remake's warrior
-        // override, fNextOrder <> woNone), unless its row still waits to depart (ADR-0012 pkt 9), as it then
-        // stands. In avoid mode a busy one adds its own penalty on top, as in the Remake's MovementCost. A
-        // road route avoids walking units too (R6).
+        // override, fNextOrder <> woNone). In avoid mode a busy one adds its own penalty on top, as in the
+        // Remake's MovementCost. A road route avoids walking units too (R6).
         [[nodiscard]] std::int64_t unitPenalty(const PathView& view, TilePos tile, bool avoidLocked,
                                                bool avoidWalking) noexcept {
             const std::uint32_t occupant = view.occupancy.occupantAt(tile);
@@ -66,9 +65,8 @@ namespace kr::sim {
                 return 0;
             }
             const auto* order = std::get_if<MemberOrderTask>(&unit->task);
-            const bool moving =
-                std::holds_alternative<WalkAction>(unit->action) ||
-                (order != nullptr && order->pending != PendingOrder::None && order->departTick <= view.tick);
+            const bool moving = std::holds_alternative<WalkAction>(unit->action) ||
+                                (order != nullptr && order->pending != PendingOrder::None);
             const std::int64_t standing = moving && !avoidWalking ? 0 : view.costs.unit;
             return standing + (avoidLocked && unit->isBusy() ? view.costs.locked : 0);
         }

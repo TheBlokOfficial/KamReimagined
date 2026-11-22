@@ -172,7 +172,6 @@ namespace kr::sim {
             auto& order = std::get<MemberOrderTask>(unit->task);
             order.pending = ranged ? PendingOrder::Fight : PendingOrder::Walk;
             order.attackingUnit = offender;
-            order.departTick = 0;
             if (!ranged) {
                 order.orderTile = m_units.get(offender)->next;
                 order.exact = false;

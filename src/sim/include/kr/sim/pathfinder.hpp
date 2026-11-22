@@ -114,7 +114,6 @@ namespace kr::sim {
         const UnitOccupancy& occupancy;
         const Pool<Unit>& units;
         const data::PathCostRules& costs;
-        std::uint32_t tick = 0; // the world tick of the query; a member's pending order departs from it
     };
 
     struct Route {

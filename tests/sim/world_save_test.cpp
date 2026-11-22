@@ -330,6 +330,7 @@ namespace {
         SaveVersion{70, 0x0C88'2E15'F107'771AULL}, // House woodcutterMode (P10)
         SaveVersion{71, 0xA310'94BB'E1EF'482EULL}, // World m_logisticsDirty (risk audit, logistics)
         SaveVersion{72, 0xC030'D02A'1C03'7D8CULL}, // Fingerprint covers projectiles, id lists, empty tasks
+        SaveVersion{73, 0x75AC'DEF7'9796'2D1BULL}, // No departTick or group lanes (ADR-0012 rules removed)
     };
 }
 

@@ -961,11 +961,8 @@ namespace kr::sim {
         // Reorders group.members onto the slots of the order and returns the target of each slot, weighing
         // each member's logicalTile(). The leader keeps slot 0.
         std::vector<TilePos> assignGroupSlots(Group& group, const data::GroupRules& rules);
-        // To be called by every change of group.members (death, split, join) once members[0] is the leader.
-        // Clears the lanes, as the slots shift.
-        void groupMembersChanged(Group& group);
-        // Gives member `index` the walk to its formation slot. A `correction` keeps the departure tick of
-        // the member's previous order (group rule rowDepart); a new order starts without one.
+        // Gives member `index` the walk to its formation slot. A `correction` resends the slot of the
+        // member's previous order; a new order starts afresh.
         void orderMember(const Group& group, std::size_t index, bool correction = false, bool forced = true);
         // `combat` is the group's GroupCombat stream of the tick, for the victim's answer to a Fight taken.
         void takeMemberOrder(EntityId<Unit> id, Unit& unit, core::RandomStream& combat);

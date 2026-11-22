@@ -31,20 +31,6 @@ namespace kr::sim {
                    unit.stepTotal >= 1 && unit.step <= unit.stepTotal;
         }
 
-        // ADR-0012 pkt 10: the group's lane route runs on the map from its start.
-        bool laneOnMap(const Terrain& terrain, const Group& group) {
-            if (group.laneRoute.empty()) {
-                return true;
-            }
-            TilePos tile = group.laneStart;
-            bool onMap = terrain.containsTile(tile.x, tile.y);
-            for (const std::uint8_t code : group.laneRoute) {
-                tile = neighbour(tile, static_cast<Direction>(code));
-                onMap = onMap && terrain.containsTile(tile.x, tile.y);
-            }
-            return onMap;
-        }
-
     }
 
     // The invariants insertBuiltHouse and the build steps keep, for a loaded world: known types, owners
@@ -162,7 +148,6 @@ namespace kr::sim {
             // A group that died this tick has no members until the sweep.
             valid = valid && group.owner < kMaxPlayers && (!group.members.empty() || !groups.isAlive(id)) &&
                     terrain.containsVertex(group.orderTile.x, group.orderTile.y) &&
-                    laneOnMap(terrain, group) &&
                     // A target may have died since; its slot still exists.
                     (group.targetUnit.empty() || group.targetUnit.slot < units.slotCount()) &&
                     (group.targetGroup.empty() || group.targetGroup.slot < groups.slotCount()) &&

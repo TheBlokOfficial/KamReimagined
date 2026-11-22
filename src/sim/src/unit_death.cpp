@@ -188,7 +188,6 @@ namespace kr::sim {
             // KaM Remake OrderRepeat(False) (S21): both orders reassign the slots.
             orderRepeat(*group, false);
         } else {
-            groupMembersChanged(*group);
             static_cast<void>(assignGroupSlots(*group, m_unitDefinitions.group));
         }
     }

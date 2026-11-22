@@ -184,8 +184,7 @@ namespace kr::sim {
         return PathView{.passability = m_passability,
                         .occupancy = m_occupancy,
                         .units = m_units,
-                        .costs = m_unitDefinitions.pathCost,
-                        .tick = m_tick};
+                        .costs = m_unitDefinitions.pathCost};
     }
 
     std::optional<std::int32_t> World::routeLength100(TilePos from, TilePos to, RouteMode mode) {
