@@ -58,13 +58,6 @@ namespace kr::sim {
 
         friend bool operator==(const RangedAim&, const RangedAim&) = default;
     };
-    // A ranged group's attack order found no route to its station and ended (deviation #17).
-    struct RangedAttackNoRoute {
-        EntityId<Group> group;
-        std::uint8_t owner = 0;
-
-        friend bool operator==(const RangedAttackNoRoute&, const RangedAttackNoRoute&) = default;
-    };
     // A living house took damage (ADR-0011 pkt 13); `damage` is its total after the hit.
     struct HouseDamaged {
         EntityId<House> house;
@@ -173,8 +166,8 @@ namespace kr::sim {
         friend bool operator==(const MarketTraded&, const MarketTraded&) = default;
     };
     using WorldEvent =
-        std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, RangedAttackNoRoute,
-                     HouseDamaged, HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted,
-                     PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded>;
+        std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
+                     HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
+                     PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded>;
 
 }

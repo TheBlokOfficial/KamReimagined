@@ -318,13 +318,11 @@ TEST_CASE("FightAction load rejects a delay or vertex kind out of range", "[sim]
     CHECK(loads(FightAction{.vertexKind = 3}) == kr::core::ReadError::InvalidValue);
 }
 
-// ADR-0011 pkt 1 and 11, deviation #22: the offenders and the grace of the prune are saved; a load rejects
-// a duplicate offender.
-TEST_CASE("Group offenders and pruneGrace survive a save; a duplicate is rejected", "[sim][combat][save]") {
+// ADR-0011 pkt 1 and 11: the offenders are saved; a load rejects a duplicate offender.
+TEST_CASE("Group offenders survive a save; a duplicate is rejected", "[sim][combat][save]") {
     kr::sim::Group saved;
     saved.offenders = {EntityId<Unit>{.slot = 4, .generation = 2},
                        EntityId<Unit>{.slot = 3, .generation = 1}};
-    saved.pruneGrace = true;
     kr::sim::Group loaded;
     REQUIRE(loadState(saveState(saved), loaded) == kr::core::ReadError::None);
     CHECK(loaded == saved);

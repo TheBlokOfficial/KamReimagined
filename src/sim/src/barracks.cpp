@@ -148,7 +148,6 @@ namespace kr::sim {
                                            .pushbackCount = 0,
                                            .manualFormation = false,
                                            .offenders = {},
-                                           .pruneGrace = false,
                                            .targetUnit = {},
                                            .targetGroup = {},
                                            .followTicker = 0,

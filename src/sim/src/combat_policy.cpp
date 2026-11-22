@@ -1,5 +1,4 @@
 #include <kr/sim/combat_policy.hpp>
-#include <kr/sim/group_combat.hpp>
 #include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
@@ -37,10 +36,6 @@ namespace kr::sim {
 
     bool repeatAfterMemberDied(const GroupOrderContext& context) noexcept {
         return !context.inFight;
-    }
-
-    bool houseAttackRetry(const World& /*world*/, const Unit& /*unit*/) noexcept {
-        return false;
     }
 
     bool isRangedUnit(const World& world, const Unit& unit) noexcept {
