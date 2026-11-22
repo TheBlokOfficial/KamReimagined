@@ -39,7 +39,8 @@ namespace kr::game {
         std::vector<data::RxxSprite> guiMain; // GUIMain.rxx
         UiFonts fonts;
         data::LocalizedTexts texts;
-        std::string language; // the code in use, which is "eng" after an unknown --lang
+        std::string language;                   // the code in use, which is "eng" after an unknown --lang
+        std::vector<std::string> languageChain; // language, its fallback, English: for per-map texts
         // Which atlases of the fonts were read; the tree lays text out with the same set.
         data::FntxAtlasSet atlasSet = data::FntxAtlasSet::FirstOnly;
     };
@@ -74,6 +75,9 @@ namespace kr::game {
         void showCursor(platform::Window& window, CursorKind kind);
 
         [[nodiscard]] const data::LocalizedTexts& texts() const noexcept { return m_panel.texts(); }
+        [[nodiscard]] const std::vector<std::string>& languageChain() const noexcept {
+            return m_languageChain;
+        }
         [[nodiscard]] const render::UiAtlasMap& atlas() const noexcept { return m_renderer.atlas(); }
 
     private:
@@ -86,6 +90,7 @@ namespace kr::game {
         // On the heap: the widget tree points at the fonts, and GameUi is moved after it is built.
         std::unique_ptr<UiFonts> m_fonts;
         PanelUi m_panel; // holds the texts
+        std::vector<std::string> m_languageChain;
         // The sprites of the cursors, kept until the window exists to build them on the first showCursor.
         std::array<data::RxxSprite, kCursorKindCount> m_cursorSprites;
         std::array<platform::CursorHandle, kCursorKindCount> m_cursors{};

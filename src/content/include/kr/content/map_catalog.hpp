@@ -1,10 +1,25 @@
 #pragma once
 
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
 namespace kr::content {
+
+    // The texts of a map's .txt with the LIBX ids already resolved; all empty when the .txt is missing.
+    struct MapTextInfo {
+        std::string smallDesc;
+        std::string bigDesc;
+        std::string author;
+        std::string version;
+        bool playableAsSp = false; // for the radio filter
+        bool special = false;
+    };
+
+    // The small description up to the first '|' (a line break in Remake's texts), which is the grey line
+    // under a map's title in the list.
+    [[nodiscard]] std::string mapSubText(const std::string& smallDesc);
 
     struct MapEntry {
         std::string name;              // the folder name, as Remake lists it
@@ -13,6 +28,7 @@ namespace kr::content {
         bool fightMode = false; // the .dat has SET_TACTIC
         int sizeX = 0;          // map vertices, from the .map header
         int sizeY = 0;
+        MapTextInfo texts;
     };
 
     // Remake's size class of a map: XS, S, M, L, XL or XXL by the area sizeX * sizeY, "???" beyond 320 x 320
@@ -22,10 +38,12 @@ namespace kr::content {
     // The maps shipped in a Maps directory: one folder per map, listed when it holds a readable <name>.dat
     // and the header of <name>.map. Sorted A-Z by name, compared case-insensitively (ASCII), ties by the
     // exact name, so the order is the same on every machine. Other folders are skipped; a missing directory
-    // gives an empty catalogue.
+    // gives an empty catalogue. `languageChain` is the language codes in lookup order (chosen language first,
+    // English last); a LIBX id of the map's .txt is read from the first <name>.<code>.libx that has it.
     class MapCatalog {
     public:
-        [[nodiscard]] static MapCatalog scan(const std::filesystem::path& mapsDir);
+        [[nodiscard]] static MapCatalog scan(const std::filesystem::path& mapsDir,
+                                             std::span<const std::string> languageChain);
 
         [[nodiscard]] const std::vector<MapEntry>& maps() const noexcept { return m_maps; }
 

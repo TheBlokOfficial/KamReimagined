@@ -39,7 +39,7 @@ namespace kr::menu {
             {50, "", tree.gui(kCountGlyph), ui::TextAlign::Center},
             {100, texts.text(kTitleText), render::kNoUiSprite, ui::TextAlign::Left},
             {380, texts.text(kSizeText), render::kNoUiSprite, ui::TextAlign::Center}};
-        list.subTextColumn = 2; // filled from the map's .txt once that is read
+        list.subTextColumn = 2; // the map's small description
         m_entries = catalog.maps();
         refill(tree); // the catalogue's A-Z order is Remake's default sort
         // Start (TX 231) and Back (TX 232), as the Remake page names them.
@@ -77,7 +77,7 @@ namespace kr::menu {
             list.addRow(index,
                         {"", std::to_string(entry.locCount), entry.name,
                          content::mapSizeText(entry.sizeX, entry.sizeY)},
-                        {icon});
+                        {icon}, content::mapSubText(entry.texts.smallDesc));
         }
         list.sortColumn = m_sortColumn;
         list.sortDescending = m_sortDescending;

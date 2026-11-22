@@ -1,10 +1,14 @@
 #include <kr/content/map_catalog.hpp>
+#include <kr/data/localized_texts.hpp>
 #include <kr/data/map_file.hpp>
+#include <kr/data/map_info_file.hpp>
 #include <kr/data/mission_script.hpp>
 
 #include <algorithm>
+#include <optional>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace kr::content {
 
@@ -45,7 +49,47 @@ namespace kr::content {
         return "???";
     }
 
-    MapCatalog MapCatalog::scan(const std::filesystem::path& mapsDir) {
+    namespace {
+
+        MapTextInfo readTexts(const std::filesystem::path& folder, const std::string& name,
+                              std::span<const std::string> languageChain) {
+            MapTextInfo texts;
+            const std::optional<data::MapInfoFile> info = data::readMapInfo(folder / (name + ".txt"));
+            if (!info) {
+                return texts;
+            }
+            // Only the chain's files that exist; a text missing in the first language falls to the next.
+            std::vector<data::TextLibrary> libraries;
+            if (info->smallDescLibx >= 0 || info->bigDescLibx >= 0) {
+                for (const std::string& code : languageChain) {
+                    data::LibxReadResult libx = data::readLibx(folder / (name + "." + code + ".libx"));
+                    if (libx.ok()) {
+                        libraries.push_back(std::move(libx.library));
+                    }
+                }
+            }
+            const data::LocalizedTexts localized(std::move(libraries));
+            const auto resolve = [&localized](const std::string& literal, int id) {
+                const std::string* text = id >= 0 ? localized.find(static_cast<std::uint32_t>(id)) : nullptr;
+                return text != nullptr ? *text : literal;
+            };
+            texts.smallDesc = resolve(info->smallDesc, info->smallDescLibx);
+            texts.bigDesc = resolve(info->bigDesc, info->bigDescLibx);
+            texts.author = info->author;
+            texts.version = info->version;
+            texts.playableAsSp = info->playableAsSp;
+            texts.special = info->special;
+            return texts;
+        }
+
+    }
+
+    std::string mapSubText(const std::string& smallDesc) {
+        return smallDesc.substr(0, smallDesc.find('|'));
+    }
+
+    MapCatalog MapCatalog::scan(const std::filesystem::path& mapsDir,
+                                std::span<const std::string> languageChain) {
         MapCatalog catalog;
         std::error_code error;
         std::filesystem::directory_iterator it(mapsDir, error);
@@ -72,9 +116,12 @@ namespace kr::content {
             if (!mission.ok() || !header.ok()) {
                 continue;
             }
-            MapEntry entry{name, mapPath};
+            MapEntry entry;
+            entry.name = name;
+            entry.mapPath = mapPath;
             entry.sizeX = header.file.verticesX;
             entry.sizeY = header.file.verticesY;
+            entry.texts = readTexts(it->path(), name, languageChain);
             bool hasLocCount = false;
             for (const data::MissionCommand& command : mission.script.commands) {
                 if (command.name == "SET_MAX_PLAYER" && !hasLocCount) {

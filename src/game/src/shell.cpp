@@ -175,7 +175,8 @@ namespace kr::game {
     }
 
     void Shell::openMenu() {
-        m_menu.emplace(m_ui->assets(), m_ui->texts(), content::MapCatalog::scan(m_options.mapsDir));
+        m_menu.emplace(m_ui->assets(), m_ui->texts(),
+                       content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()));
     }
 
     void Shell::endMatch() {

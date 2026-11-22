@@ -3,11 +3,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -50,7 +52,7 @@ TEST_CASE("MapCatalog lists complete map folders sorted by name, skipping the re
     addMap(root, "no map", true, false);
     touch(root / "stray.txt");
 
-    const auto catalog = kr::content::MapCatalog::scan(root);
+    const auto catalog = kr::content::MapCatalog::scan(root, {});
 
     REQUIRE(catalog.maps().size() == 3);
     CHECK(catalog.maps()[0].name == "Alpha");
@@ -71,7 +73,7 @@ TEST_CASE("MapCatalog fills location count, fight mode and size, and skips unrea
     touch(root / "bad map" / "bad map.dat");
     touch(root / "bad map" / "bad map.map"); // 1 byte: the header is truncated
 
-    const auto catalog = kr::content::MapCatalog::scan(root);
+    const auto catalog = kr::content::MapCatalog::scan(root, {});
 
     REQUIRE(catalog.maps().size() == 2);
     CHECK(catalog.maps()[0].name == "build");
@@ -99,6 +101,51 @@ TEST_CASE("readMapSize matches the full readMap dimensions on a real map", "[con
     CHECK(header.file.tiles.empty());
 }
 
+TEST_CASE("MapCatalog resolves LIBX descriptions along the language chain", "[content][maps]") {
+    const fs::path root = fs::temp_directory_path() / "kr_map_catalog_texts_test";
+    fs::remove_all(root);
+    addMap(root, "m");
+    addMap(root, "literal");
+    addMap(root, "bare");
+    std::ofstream(root / "m" / "m.txt") << "SmallDescLIBX\n10\n\nBigDescLIBX\n11\n\nAuthor\nMe\n";
+    // pol has id 10 only, so id 11 falls to eng; the first language wins where it has the id.
+    std::ofstream(root / "m" / "m.pol.libx") << "10:Krotki|opis\n";
+    std::ofstream(root / "m" / "m.eng.libx") << "10:Short|desc\n11:Long text\n";
+    std::ofstream(root / "literal" / "literal.txt") << "SmallDesc\nPlain\n";
+    const std::vector<std::string> chain{"pol", "eng"};
+
+    const auto catalog = kr::content::MapCatalog::scan(root, chain);
+
+    REQUIRE(catalog.maps().size() == 3);
+    const auto& bare = catalog.maps()[0];
+    CHECK(bare.name == "bare");
+    CHECK(bare.texts.smallDesc.empty()); // no .txt: still listed
+    const auto& literal = catalog.maps()[1];
+    CHECK(literal.texts.smallDesc == "Plain");
+    const auto& m = catalog.maps()[2];
+    CHECK(m.texts.smallDesc == "Krotki|opis");
+    CHECK(m.texts.bigDesc == "Long text");
+    CHECK(m.texts.author == "Me");
+    CHECK(kr::content::mapSubText(m.texts.smallDesc) == "Krotki");
+    CHECK(kr::content::mapSubText("no break") == "no break");
+    fs::remove_all(root);
+}
+
+TEST_CASE("MapCatalog reads the texts of A new Beginning from the install", "[content][maps]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const std::vector<std::string> chain{"pol", "eng"};
+    const auto catalog = kr::content::MapCatalog::scan(fs::path(kamDir) / "Maps", chain);
+    const auto it = std::ranges::find(catalog.maps(), "A new Beginning", &kr::content::MapEntry::name);
+    REQUIRE(it != catalog.maps().end());
+    CHECK_FALSE(it->texts.smallDesc.empty());
+    CHECK_FALSE(it->texts.bigDesc.empty());
+    CHECK(it->texts.author == "Strangelove");
+    CHECK(it->texts.playableAsSp);
+}
+
 TEST_CASE("mapSizeText follows Remake's size classes", "[content][maps]") {
     CHECK(kr::content::mapSizeText(48, 48) == "XS");
     CHECK(kr::content::mapSizeText(49, 48) == "S");
@@ -108,6 +155,7 @@ TEST_CASE("mapSizeText follows Remake's size classes", "[content][maps]") {
 }
 
 TEST_CASE("MapCatalog of a missing directory is empty", "[content][maps]") {
-    const auto catalog = kr::content::MapCatalog::scan(fs::temp_directory_path() / "kr_map_catalog_missing");
+    const auto catalog =
+        kr::content::MapCatalog::scan(fs::temp_directory_path() / "kr_map_catalog_missing", {});
     CHECK(catalog.maps().empty());
 }

@@ -85,6 +85,7 @@ namespace kr::game {
             return std::nullopt;
         }
         assets.texts = std::move(texts.texts);
+        assets.languageChain = data::languageChain(locales.list, assets.language);
 
         const data::FntxAtlasSet atlasSet =
             locale->needsFullFonts ? data::FntxAtlasSet::All : data::FntxAtlasSet::FirstOnly;
@@ -126,7 +127,8 @@ namespace kr::game {
 
     GameUi::GameUi(render::UiRenderer renderer, UiFiles assets, std::span<const data::RxxSprite> houses)
         : m_renderer(std::move(renderer)), m_fonts(std::make_unique<UiFonts>(std::move(assets.fonts))),
-          m_panel(treeAssets(m_renderer.atlas(), assets, houses, *m_fonts), std::move(assets.texts)) {
+          m_panel(treeAssets(m_renderer.atlas(), assets, houses, *m_fonts), std::move(assets.texts)),
+          m_languageChain(std::move(assets.languageChain)) {
         std::vector<render::UiFontPageImage> pages;
         for (const data::FntxFont& font : *m_fonts) {
             for (const std::vector<std::uint8_t>& atlas : font.atlases) {
