@@ -71,8 +71,10 @@ namespace kr::game {
         Scroll6,
         Scroll7,
         Drag,
-        Info,   // over a unit of the local hand
-        Attack, // over an enemy the selected group can attack
+        Info,    // over a unit of the local hand
+        Attack,  // over an enemy the selected group can attack
+        JoinYes, // join mode, over a warrior the selected group can link to
+        JoinNo,  // join mode, anywhere else on the map
         Count
     };
     inline constexpr std::size_t kCursorKindCount = static_cast<std::size_t>(CursorKind::Count);

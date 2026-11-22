@@ -136,6 +136,9 @@ namespace kr::game {
         // The join mode is on (the Join button or L); it ends with a link without Shift, Cancel or a lost
         // selection.
         [[nodiscard]] bool joining() const noexcept { return m_joining; }
+        // In the join mode with the pointer on the map: whether a click there would link (JoinYes) or not
+        // (JoinNo); empty otherwise.
+        [[nodiscard]] std::optional<bool> joinCursor() const noexcept { return m_joinCursor; }
         // The build tab is open (economy-g2-build-ui.md B9) and what it has selected. While it is open the
         // left click in the map is swallowed; placing plans with it is G2-16's.
         [[nodiscard]] bool buildOpen() const noexcept { return m_buildOpen; }
@@ -253,6 +256,7 @@ namespace kr::game {
         // The join mode: the next left click on a warrior of another group of the same type links the
         // selected group to it. Set only while a group is selected.
         bool m_joining = false;
+        std::optional<bool> m_joinCursor;
         // The groups whose storm button waits out the run of their last storm order (deviation #27).
         StormCooldowns m_stormCooldowns;
     };

@@ -16,6 +16,8 @@ namespace kr::game {
             {451, 0, 0},   // Drag
             {452, 0, 9},   // Info
             {457, 20, 10}, // Attack
+            {460, 0, 18},  // JoinYes
+            {450, 0, 20},  // JoinNo
         }};
         return kSpecs[static_cast<std::size_t>(kind)];
     }

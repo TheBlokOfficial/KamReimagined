@@ -70,6 +70,8 @@ TEST_CASE("cursor hotspots on the real GUI.rxx", "[game][ui][kam-remake]") {
         {6, 0, 0, 0, 0},       // Scroll7
         {451, 0, 0, 0, 0},     // Drag
         {457, 20, 10, 20, 10}, // Attack
+        {460, 0, 18, 22, 18},  // JoinYes, pivot -22,0
+        {450, 0, 20, 22, 20},  // JoinNo, pivot -22,0
     };
     for (const Row& row : kRows) {
         INFO("sprite " << row.sprite);

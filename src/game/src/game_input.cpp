@@ -8,6 +8,7 @@
 #include <kr/game/hand_name.hpp>
 #include <kr/game/house_panel.hpp>
 #include <kr/game/panel_ui.hpp>
+#include <kr/sim/group_combat.hpp>
 
 #include <algorithm>
 #include <array>
@@ -265,7 +266,7 @@ namespace kr::game {
         showBuild(*panel, session);
         showStats(*panel, session);
         showRatios(*panel, session);
-        const PanelUpdate update = panel->update(input, !m_march.active());
+        const PanelUpdate update = panel->update(input, !m_march.active() && !m_joining);
         if (!update.ratioTabs.empty()) {
             m_ratiosTab = update.ratioTabs.back();
         }
@@ -279,6 +280,7 @@ namespace kr::game {
         }
         if (update.joinCancelClicked) {
             m_joining = false;
+            showSelection(*panel, session, 0.0F);
         }
         if (update.tabClicked) {
             m_selection.reset();
@@ -502,7 +504,8 @@ namespace kr::game {
         if (m_selection) {
             for (const ui::ArmyAction& action : update.army) {
                 if (action.kind == ui::ArmyButton::Join) {
-                    m_joining = true; // the click only enters the mode
+                    m_joining = true;                     // the click only enters the mode
+                    showSelection(*panel, session, 0.0F); // the join page shows this frame
                     continue;
                 }
                 if (const auto command = armyCommand(m_selection->group, action)) {
@@ -835,11 +838,22 @@ namespace kr::game {
         m_overOwnUnit = false;
         m_overOwnHouse = false;
         m_overEnemy = false;
+        m_joinCursor.reset();
         if (m_options.terrainEditor) {
             m_editor.onFrame(input, m_hover);
             return; // selection is off with the editor (ADR-0010 pkt 5)
         }
         validateSelection(session.world());
+        // The join mode ends with Esc, the right button (which orders nothing) and a fight of the group.
+        const bool joining = m_joining; // no march order in the frame the mode ends, and none while it lasts
+        if (joining) {
+            const sim::Group* group =
+                m_selection ? session.world().groups().get(m_selection->group) : nullptr;
+            if (input.wasPressed(platform::Key::Escape) || input.wasPressed(platform::MouseButton::Right) ||
+                group == nullptr || sim::groupInFight(session.world(), *group)) {
+                m_joining = false;
+            }
+        }
         // A build mode takes the left click before selection (M1) and places plans with it.
         if (m_buildOpen) {
             updateBuildClick(input, mouseCaptured, session);
@@ -847,7 +861,9 @@ namespace kr::game {
             updateSelection(input, map, session);
         }
         // Also under capture: a choice started in the map ends wherever the button is released.
-        updateMarch(input, map, mouseCaptured, session);
+        if (!joining) {
+            updateMarch(input, map, mouseCaptured, session);
+        }
     }
 
     // The hit-test runs on the list of the last drawn frame, so it uses the camera that frame was drawn with:
@@ -861,6 +877,9 @@ namespace kr::game {
         const render::PickPoint at = render::screenToPickPoint(m_camera.terrainCamera(), map.size, *point);
         const sim::EntityId<sim::Unit> unit = session.unitAt(at);
         m_overOwnUnit = isOwnUnit(world, m_options.localHand, unit);
+        if (m_joining && m_selection) {
+            m_joinCursor = joinTargetFor(world, m_options.localHand, m_selection->group, unit).has_value();
+        }
         const sim::TerrainView terrain = world.terrainView();
         const auto tile = marchTargetTile(m_hover, at, terrain.width, terrain.height);
         m_overEnemy = attackTargetAt(world, m_options.localHand, m_selection, unit, tile).has_value();
