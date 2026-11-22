@@ -1,6 +1,5 @@
 #include <kr/core/random.hpp>
 #include <kr/sim/combat_policy.hpp>
-#include <kr/sim/formation_assignment.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 
@@ -123,59 +122,6 @@ namespace kr::sim {
                 end = neighbour(end, static_cast<Direction>(walk.route[step]));
             }
             return {.target = end, .distance100 = 0};
-        }
-
-        // ADR-0012 pkt 7, 8: the group of `unit` while it stands on its own exact slot, its order taken,
-        // during the group's walk order; null otherwise.
-        [[nodiscard]] const Group* groupOnSlot(const Pool<Group>& groups, const Unit& unit) noexcept {
-            const auto* order = std::get_if<MemberOrderTask>(&unit.task);
-            const Group* group = unit.group.empty() ? nullptr : groups.get(unit.group);
-            if (group == nullptr || !isMarchOrder(group->order) || order == nullptr ||
-                order->pending != PendingOrder::None || !order->exact || unit.tile != order->orderTile) {
-                return nullptr;
-            }
-            return group;
-        }
-
-        // Instead of a push, a walker of the standing member's group, not pushed itself, trades order
-        // targets with it: a pushed member would leave its slot only to walk back, while the trade lets the
-        // walker stop on the slot it already reached and sends the idle one on, so the formation fills
-        // without push chains. The index in the group stays the slot, so the two trade their entries. Both
-        // take the new order in the next tick, the standing member with a route of its own. The leader keeps
-        // its slot. Only an idle member on its slot trades, and the walker, now going there, is no such
-        // member, so the pair never trades straight back. False when the trade does not apply.
-        bool tradeTargetsWithStanding(Pool<Group>& groups, EntityId<Unit> walkerId, Unit& walker,
-                                      WalkAction& walk, EntityId<Unit> standingId, Unit& standing) {
-            auto* walkerOrder = std::get_if<MemberOrderTask>(&walker.task);
-            // Deviation #28: a member that already traded on this way trades no more, else one trade hands
-            // its old target to a member that trades it on again and the chain sends members back or aside.
-            // A trade only where the standing member is closer to the walker's target than the walker: with
-            // the target past it the walker would take a slot behind itself, and pushing past is better.
-            if (walk.status == InteractionStatus::Pushed || walkerOrder == nullptr || walkerOrder->traded ||
-                walker.group != standing.group || groupOnSlot(groups, standing) == nullptr ||
-                assignmentCost(standing.tile, walkerOrder->orderTile) >=
-                    assignmentCost(walker.tile, walkerOrder->orderTile)) {
-                return false;
-            }
-            std::vector<EntityId<Unit>>& members = groups.get(standing.group)->members;
-            const auto walkerAt = std::ranges::find(members, walkerId);
-            const auto standingAt = std::ranges::find(members, standingId);
-            if (walkerAt == members.begin() || standingAt == members.begin() || walkerAt == members.end() ||
-                standingAt == members.end()) {
-                return false;
-            }
-            std::iter_swap(walkerAt, standingAt);
-            auto& standingOrder = std::get<MemberOrderTask>(standing.task);
-            std::swap(walkerOrder->orderTile, standingOrder.orderTile);
-            std::swap(walkerOrder->exact, standingOrder.exact);
-            walkerOrder->pending = PendingOrder::Walk;
-            standingOrder.pending = PendingOrder::Walk;
-            walkerOrder->traded = true;
-            standingOrder.traded = true;
-            // The status stays, as after a step taken; the count starts again, so a later trade or push
-            // waits out the push threshold anew instead of firing at once on the next blocker.
-            walk.interactionCount = 0;
-            return true;
         }
 
         // Lowest priority (row 6): the walker reports Waiting, uses only its own count and starts no
@@ -373,10 +319,6 @@ namespace kr::sim {
             context.opponentWalk = std::get_if<WalkAction>(&opponent.action);
             context.highest = decidingCount(context.walk, context.opponentWalk);
             return InteractionResult::Pass;
-        }
-        if (tradeTargetsWithStanding(m_groups, context.id, context.unit, context.walk, context.opponentId,
-                                     opponent)) {
-            return InteractionResult::Wait;
         }
         const bool pusherWasPushed = context.walk.status == InteractionStatus::Pushed;
         OutOfTheWay aside = getOutOfTheWay(opponent, context.unit.tile, pusherWasPushed, context.random);

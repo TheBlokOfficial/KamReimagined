@@ -226,7 +226,7 @@ namespace kr::sim {
         // A repeat that gives no orders (a storm, a target gone) still sends the newcomer to his slot.
         if (!std::holds_alternative<MemberOrderTask>(unit.task)) {
             const auto slot = std::ranges::find(group.members, id);
-            orderMember(group, static_cast<std::size_t>(slot - group.members.begin()), false, false);
+            orderMember(group, static_cast<std::size_t>(slot - group.members.begin()), false);
         }
     }
 

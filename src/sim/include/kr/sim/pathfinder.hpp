@@ -22,13 +22,11 @@ namespace kr::sim {
     // axis distances) is at most distance100 / 100. 0 is the target alone, 100 adds its straight neighbours,
     // 141 and above its diagonal ones too. A house goal (ADR-0011 pkt 13, combat.md E14) has the house's
     // cells and its position as `target`: its tiles are those within distance100 / 100 of the nearest cell,
-    // by Euclid. A house goal's minDistance100 also keeps a route (not a walk) off the tiles nearer than
-    // minDistance100 / 100, so a ranged unit too close to the house plans a way out to its band (#19).
+    // by Euclid.
     struct RouteGoal {
         TilePos target;
         std::int32_t distance100 = 0;
-        HouseCells house = {};           // none for a goal at `target`
-        std::int32_t minDistance100 = 0; // house goals only; 0 for no lower bound
+        HouseCells house = {}; // none for a goal at `target`
     };
 
     // A house goal's test, for the route and the walk alike: exact, in squares, no rounding. A house without
@@ -46,13 +44,10 @@ namespace kr::sim {
     }
 
     // The A* goal test (KaM Remake DestinationReached): no rounding, so at distance 1 a route ends on a
-    // straight neighbour of the target. A house goal's lower bound counts here only, never in a walk's end
-    // test.
+    // straight neighbour of the target.
     [[nodiscard]] constexpr bool routeGoalReached(TilePos tile, const RouteGoal& goal) noexcept {
         if (goal.house.count != 0) {
-            const std::int64_t least = goal.minDistance100;
-            return houseGoalReached(tile, goal) &&
-                   10000 * nearestCellDistance2(tile, goal.house) >= least * least;
+            return houseGoalReached(tile, goal);
         }
         return diagLength100(tile, goal.target) <= goal.distance100;
     }

@@ -345,10 +345,6 @@ namespace kr::sim {
         // ADR-0011 pkt 4, S9 (KaM Remake FaceDir = dirNA): the order names no facing, as after an attack or a
         // storm, so a ranged member searches for enemies whichever way it faces and faceDir is not turned to.
         bool faceAny = false;
-        // Deviation #28: the member traded order targets with another one on the way to its slot and has
-        // not stood on its slot since. It trades no more until then, so trades never chain through the
-        // group and send members back or aside.
-        bool traded = false;
 
         // Every end of a house attack goes through here, so the phase never outlives its order.
         void endHouseAttack() noexcept {
@@ -384,7 +380,6 @@ namespace kr::sim {
             ar.check(self.targetHouse.empty() == (!attacking && self.pending != PendingOrder::AttackHouse));
             ar.value(self.stormDelay);
             ar.value(self.faceAny);
-            ar.value(self.traded);
         }
     };
     // The death of a person (KaM Remake TKMTaskDie, ADR-0011 pkt 10). Saved, so values are only ever

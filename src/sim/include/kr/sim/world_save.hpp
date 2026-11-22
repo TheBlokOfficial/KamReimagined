@@ -17,7 +17,7 @@ namespace kr::sim {
     inline constexpr std::uint32_t kWorldSaveMagic = 0x5357'524BU;
     // Bumped whenever the layout World::visit writes changes (worldSchemaFingerprint() differs); the version
     // test in tests/sim/world_save_test.cpp keeps the history.
-    inline constexpr std::uint32_t kWorldSaveVersion = 74;
+    inline constexpr std::uint32_t kWorldSaveVersion = 75;
 
     // Precondition: no queued commands (World::hasPendingCommands() false). The queue is not saved, so a
     // caller ticks first or waits; debug builds assert it.
