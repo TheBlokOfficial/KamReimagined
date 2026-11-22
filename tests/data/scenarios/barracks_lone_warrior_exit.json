@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A lone warrior equipped in a barracks with no group nearby walks out and becomes a one-man group (G4, economy-g4-people.md B6). Pins the exit of a group-less flagged warrior (unit-kind-map.md, joinsGroupOnExit): a citizen-only test on the walk-out path would keep him inside and no group would form.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "recruits": 1,
+      "wares": { "wooden_shield": 1, "leather_armor": 1, "axe": 1 }
+    }
+  ],
+  "orders": [
+    { "tick": 10, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 200, "units": "axe_fighter", "min": 1, "max": 1 },
+    { "at": 200, "groups": "axe_fighter", "min": 1, "max": 1 },
+    { "at": 200, "house": "barracks", "recruits": 0 }
+  ]
+}

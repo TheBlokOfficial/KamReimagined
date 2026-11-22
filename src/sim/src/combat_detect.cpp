@@ -1,5 +1,6 @@
 #include <kr/sim/combat_detect.hpp>
 #include <kr/sim/combat_policy.hpp>
+#include <kr/sim/unit_kind.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -113,7 +114,6 @@ namespace kr::sim {
 
             std::vector<EntityId<Unit>> warriors;
             std::vector<EntityId<Unit>> civilians;
-            const auto& types = world.unitDefinitions().types.types;
             for (std::int32_t y = y0; y <= y1; ++y) {
                 for (std::int32_t x = x0; x <= x1; ++x) {
                     const EntityId<Unit> id = world.unitAt({x, y});
@@ -144,9 +144,7 @@ namespace kr::sim {
                     if (!inRange || !canFightDiagonal(world, from, *target)) {
                         continue;
                     }
-                    const auto index = static_cast<std::size_t>(target->type);
-                    const bool warrior = index < types.size() && types[index].kind == data::UnitKind::Warrior;
-                    (warrior ? warriors : civilians).push_back(id);
+                    (isWarrior(world, *target) ? warriors : civilians).push_back(id);
                 }
             }
 

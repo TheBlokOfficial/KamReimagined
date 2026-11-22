@@ -254,7 +254,7 @@ namespace kr::sim {
         // `tile`; an animal never does (economy-trees §1.2).
         [[nodiscard]] bool lockedAt(const World& world, TilePos tile) noexcept {
             const Unit* unit = world.units().get(world.unitAt(tile));
-            return unit != nullptr && unit->owner != kNatureOwner && unit->isBusy();
+            return unit != nullptr && !isAnimal(*unit) && unit->isBusy();
         }
 
         // W2: `tile` holds a stone stage left to dig.

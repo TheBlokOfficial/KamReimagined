@@ -227,7 +227,7 @@ namespace kr::sim {
     void World::updateUnits() {
         for (const bool animals : {false, true}) {
             m_units.forEachAlive([&](EntityId<Unit> id, Unit& unit) {
-                if ((unit.owner == kNatureOwner) == animals) {
+                if (isAnimal(unit) == animals) {
                     m_updating = id;
                     updateUnit(id, unit);
                 }
@@ -242,7 +242,7 @@ namespace kr::sim {
         if (std::holds_alternative<DieTask>(unit.task) && !updateDying(id, unit)) {
             return;
         }
-        if (unit.owner != kNatureOwner && !isDeadOrDying(unit) && starve(id, unit)) {
+        if (!isAnimal(unit) && !isDeadOrDying(unit) && starve(id, unit)) {
             return;
         }
         // A VanishTask given by this update's action did its first phase on creation, like TKMTaskDie.Create;
@@ -280,7 +280,7 @@ namespace kr::sim {
             // A limited stay ends in the tick its count reaches 0, since 0 means no limit.
             if (stay->ticksLeft > 0 && --stay->ticksLeft == 0) {
                 unit.action = StayAction{};
-                if (unit.owner == kNatureOwner && std::holds_alternative<NoTask>(unit.task)) {
+                if (isAnimal(unit) && std::holds_alternative<NoTask>(unit.task)) {
                     onAnimalActionDone(unit);
                 }
             }
@@ -304,7 +304,7 @@ namespace kr::sim {
             joinGroupOnExit(id, unit);
         }
         // A starved unit still alive is walking out to die (C4) and runs no task.
-        const bool starved = unit.owner != kNatureOwner && unit.condition == 0 && !isDeadOrDying(unit);
+        const bool starved = !isAnimal(unit) && unit.condition == 0 && !isDeadOrDying(unit);
         if (!starved) {
             // After the action, so a phase starts in the tick the previous one's stay ended (KaM Remake).
             updateHouseAttack(id, unit, combat);
@@ -316,7 +316,7 @@ namespace kr::sim {
             // arrival tick.
             if (const auto* stay = std::get_if<StayAction>(&unit.action);
                 unit.insideHouse && unit.home.empty() && std::holds_alternative<NoTask>(unit.task) &&
-                unit.group.empty() && unit.owner != kNatureOwner && stay != nullptr && stay->ticksLeft == 0 &&
+                unit.group.empty() && !isAnimal(unit) && stay != nullptr && stay->ticksLeft == 0 &&
                 !unit.isStepping()) {
                 static_cast<void>(leaveHouse(id));
             }

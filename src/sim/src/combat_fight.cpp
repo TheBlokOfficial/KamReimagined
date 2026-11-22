@@ -2,6 +2,7 @@
 #include <kr/sim/combat_fight.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/occupancy.hpp>
+#include <kr/sim/unit_kind.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -97,9 +98,7 @@ namespace kr::sim {
             // combat.md E14: a warrior ends a house attack (the group gives it again); after a civilian the
             // attack resumes with its march, due at once. Shooters ignore enemies during the attack.
             if (order->current == MemberOrder::AttackHouse && !isRangedUnit(*this, unit)) {
-                const auto index = static_cast<std::size_t>(victim->type);
-                const auto& types = m_unitDefinitions.types.types;
-                if (index < types.size() && types[index].kind == data::UnitKind::Warrior) {
+                if (isWarrior(*this, *victim)) {
                     order->endHouseAttack();
                 } else {
                     order->houseAttackPhase = 0;

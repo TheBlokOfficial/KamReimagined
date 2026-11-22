@@ -49,7 +49,7 @@ namespace kr::sim {
         dropFoodDemand(id);
         // I9: the inn slot is free again.
         releaseInnSlot(id, *unit);
-        if (unit->owner == kNatureOwner) {
+        if (isAnimal(*unit)) {
             unit->action = StayAction{.ticksLeft = 0, .locked = true};
             unit->task = VanishTask{};
         } else if (unit->exchanging) {

@@ -2,6 +2,7 @@
 #include <kr/sim/combat_detect.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/group_combat.hpp>
+#include <kr/sim/unit_kind.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -17,13 +18,6 @@
 namespace kr::sim {
 
     namespace {
-
-        // KaM Remake's TKMUnitWarrior: only warriors are offenders and only they make a member fight.
-        bool isWarrior(const World& world, const Unit& unit) noexcept {
-            const auto& types = world.unitDefinitions().types.types;
-            const auto index = static_cast<std::size_t>(unit.type);
-            return index < types.size() && types[index].kind == data::UnitKind::Warrior;
-        }
 
         bool resolvesMemberInFight(const World& world, EntityId<Unit> id) noexcept {
             const Unit* unit = world.units().get(id);

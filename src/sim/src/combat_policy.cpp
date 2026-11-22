@@ -27,7 +27,7 @@ namespace kr::sim {
     }
 
     bool projectileCannotHit(const Unit& unit) noexcept {
-        return unit.owner == kNatureOwner || isDeadOrDying(unit);
+        return isAnimal(unit) || isDeadOrDying(unit);
     }
 
     bool mayAutoEngage(const Unit& /*unit*/) noexcept {

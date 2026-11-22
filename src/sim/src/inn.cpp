@@ -31,7 +31,7 @@ namespace kr::sim {
         [[nodiscard]] bool eatsAtInn(std::span<const data::HouseEconomy> economy,
                                      std::optional<UnitType> serf, std::optional<UnitType> builder,
                                      const Unit& unit) {
-            return unit.owner != kNatureOwner && unit.group.empty() && !isDeadOrDying(unit) &&
+            return !isAnimal(unit) && unit.group.empty() && !isDeadOrDying(unit) &&
                    (unit.type == serf || unit.type == builder ||
                     std::ranges::any_of(economy, [&unit](const data::HouseEconomy& entry) {
                         return entry.worker == static_cast<std::uint8_t>(unit.type) ||

@@ -667,8 +667,8 @@ namespace kr::sim {
 
     bool World::isFreeCarrier(const Unit& unit) const noexcept {
         return m_serfType.has_value() && unit.type == *m_serfType &&
-               std::holds_alternative<NoTask>(unit.task) && !isDeadOrDying(unit) &&
-               unit.owner != kNatureOwner && unit.group.empty() && unit.deliveryHold == 0;
+               std::holds_alternative<NoTask>(unit.task) && !isDeadOrDying(unit) && !isAnimal(unit) &&
+               unit.group.empty() && unit.deliveryHold == 0;
     }
 
     bool World::assignBuilder(EntityId<Unit> unit, EntityId<HousePlan> planId) {
@@ -741,8 +741,8 @@ namespace kr::sim {
 
     bool World::isFreeBuilder(const Unit& unit) const noexcept {
         return m_builderType.has_value() && unit.type == *m_builderType &&
-               std::holds_alternative<NoTask>(unit.task) && !isDeadOrDying(unit) &&
-               unit.owner != kNatureOwner && unit.group.empty();
+               std::holds_alternative<NoTask>(unit.task) && !isDeadOrDying(unit) && !isAnimal(unit) &&
+               unit.group.empty();
     }
 
     EntityId<House> World::houseAt(TilePos tile) const noexcept {
