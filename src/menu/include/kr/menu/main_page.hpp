@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/content/match_request.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/ui/widgets.hpp>
 
@@ -8,8 +9,14 @@
 
 namespace kr::menu {
 
-    // What a page asks of the application. StartMatch is today's default match until the map pages (M3).
-    enum class MenuRequest : std::uint8_t { None, StartMatch, Quit };
+    // What a page asks of the application. StartMission carries the match to build; its seed is left for the
+    // shell to fill.
+    struct MenuRequest {
+        enum class Kind : std::uint8_t { None, StartMission, Quit };
+
+        Kind kind = Kind::None;
+        content::MatchRequest match;
+    };
 
     inline constexpr int kPageWidth = 1024;
     inline constexpr int kPageHeight = 768;

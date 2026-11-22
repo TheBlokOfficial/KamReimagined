@@ -1,0 +1,94 @@
+#include <kr/content/match_assembly.hpp>
+#include <kr/sim/terrain_generator.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <utility>
+
+namespace kr::content {
+
+    std::array<data::Rgb8, kMaxPlayers> defaultPlayerColors(const ImportData& importData) {
+        std::array<data::Rgb8, kMaxPlayers> colors{};
+        const std::vector<data::Rgb8>& defaults = importData.playerColors;
+        std::copy_n(defaults.begin(), std::min(defaults.size(), kMaxPlayers), colors.begin());
+        return colors;
+    }
+
+    std::uint8_t chooseLocalHand(const sim::World& world, std::optional<std::uint8_t> requested,
+                                 std::vector<std::string>& notes) {
+        const auto isHuman = [&world](std::size_t hand) {
+            return world.handController(static_cast<std::uint8_t>(hand)) == sim::HandController::Human;
+        };
+        std::uint8_t first = 0;
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            if (isHuman(hand)) {
+                first = static_cast<std::uint8_t>(hand);
+                break;
+            }
+        }
+        if (requested && *requested < kMaxPlayers && isHuman(*requested)) {
+            return *requested;
+        }
+        if (requested) {
+            notes.push_back("warning: --hand " + std::to_string(*requested) +
+                            " is not controlled by a human; using hand " + std::to_string(first));
+        }
+        return first;
+    }
+
+    AssembleResult assembleMatch(const MatchRequest& request, const SimData& sim,
+                                 const ImportData& importData) {
+        std::vector<std::string> notes;
+        std::optional<OriginalMap> map;
+        if (request.mapPath.empty()) {
+            map = OriginalMap{sim::generateTerrain(
+                                  {request.generatedWidth, request.generatedHeight, request.generatedSeed}),
+                              {},
+                              {},
+                              defaultPlayerColors(importData),
+                              {},
+                              {},
+                              {},
+                              {},
+                              {},
+                              {}};
+        } else {
+            const MissionTerrainRules rules = makeMissionRules(sim, importData);
+            std::string missionNote;
+            OriginalMapResult loaded =
+                loadMapFile(request.mapPath, importData.transitions, &rules, missionNote);
+            if (!loaded.ok()) {
+                return {.setup = std::nullopt,
+                        .error = "cannot load map '" + request.mapPath.string() + "': " + loaded.error};
+            }
+            if (!missionNote.empty()) {
+                notes.push_back("warning: " + missionNote + "; the map starts without its mission");
+                loaded.map->playerColors = defaultPlayerColors(importData);
+            } else {
+                for (const std::string& warning : loaded.mission.warnings) {
+                    notes.push_back("mission warning: " + warning);
+                }
+                const MissionTerrainStats& stats = loaded.mission;
+                notes.push_back("mission: " + std::to_string(stats.roads) + " road tiles, " +
+                                std::to_string(stats.fields) + " fields, " + std::to_string(stats.houses) +
+                                " houses (" + std::to_string(stats.housesRejected) + " rejected, " +
+                                std::to_string(stats.housesRejectedByUnits) + " of them by units), " +
+                                std::to_string(stats.units) + " units (" + std::to_string(stats.animals) +
+                                " animals, " + std::to_string(stats.unitsRejected) + " left out), " +
+                                std::to_string(stats.groups) + " groups");
+            }
+            map = std::move(loaded.map);
+        }
+        sim::World world = buildWorld(*map, sim, request.seed);
+        const std::uint8_t localHand = chooseLocalHand(world, request.hand, notes);
+        return {.setup = MatchSetup{.world = std::move(world),
+                                    .look = std::move(map->look),
+                                    .playerColors = map->playerColors,
+                                    .localHand = localHand,
+                                    .mapName = request.mapPath.stem().string(),
+                                    .mode = MissionMode::Single,
+                                    .notes = std::move(notes)},
+                .error = {}};
+    }
+
+}

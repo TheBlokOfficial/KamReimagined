@@ -1,0 +1,23 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+
+namespace kr::content {
+
+    // What a match is built from. Free of simulation types, so the menu can fill one in.
+    struct MatchRequest {
+        std::filesystem::path mapPath; // a .map file with its mission; empty = a generated world
+        // The generated world (no mapPath): its edges in tiles and its terrain seed.
+        std::int32_t generatedWidth = 128;
+        std::int32_t generatedHeight = 128;
+        std::uint64_t generatedSeed = 1;
+        // The match seed behind every random stream of the simulation. Required: whoever starts the match
+        // draws it or takes it from --seed; the menu leaves it 0 for the shell to fill.
+        std::uint64_t seed = 0;
+        // The hand the player asked for; none = the first hand a human controls.
+        std::optional<std::uint8_t> hand;
+    };
+
+}

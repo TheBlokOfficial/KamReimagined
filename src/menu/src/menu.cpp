@@ -67,7 +67,7 @@ namespace kr::menu {
                 show(Page::SinglePlayer);
                 break;
             case MainAction::Quit:
-                return MenuRequest::Quit;
+                return {.kind = MenuRequest::Kind::Quit, .match = {}};
             case MainAction::None:
                 break;
             }
@@ -79,7 +79,8 @@ namespace kr::menu {
             }
             switch (m_single.update(update)) {
             case SinglePlayerAction::PlaySingleMap:
-                return MenuRequest::StartMatch;
+                // Today's default match: a generated world of the MatchRequest defaults.
+                return {.kind = MenuRequest::Kind::StartMission, .match = {}};
             case SinglePlayerAction::Back:
                 show(Page::Main);
                 break;
@@ -91,7 +92,7 @@ namespace kr::menu {
         case Page::Count:
             break;
         }
-        return MenuRequest::None;
+        return {};
     }
 
 }

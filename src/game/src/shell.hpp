@@ -5,6 +5,7 @@
 #include "startup_assets.hpp"
 #include "transition.hpp"
 
+#include <kr/content/match_request.hpp>
 #include <kr/game/application.hpp>
 #include <kr/menu/menu.hpp>
 #include <kr/platform/clock.hpp>
@@ -33,7 +34,8 @@ namespace kr::game {
     private:
         // The menu's frame: the page the player sees until they start a match.
         Transition menuFrame();
-        // Builds the match from the options; false with the error on stderr when the world cannot be made.
+        // Builds the match from the menu's request or the options; false with the error on stderr when the
+        // world cannot be made.
         [[nodiscard]] bool startMatch();
         void endMatch();
         void openMenu();
@@ -49,6 +51,7 @@ namespace kr::game {
         std::optional<menu::Menu> m_menu;
         std::optional<MatchScreen> m_match;
         bool m_pendingStart = false; // the loading page is up; the next menu frame builds the match
+        std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
     };
 
 }

@@ -1,0 +1,53 @@
+#pragma once
+
+#include <kr/content/match_request.hpp>
+#include <kr/content/original_map.hpp>
+#include <kr/content/world_assembly.hpp>
+#include <kr/data/player_colors.hpp>
+#include <kr/data/saved_terrain_look.hpp>
+#include <kr/sim/world.hpp>
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace kr::content {
+
+    enum class MissionMode : std::uint8_t { Single };
+
+    // A match ready to hand to the game session.
+    struct MatchSetup {
+        sim::World world;
+        data::SavedTerrainLook look;
+        std::array<data::Rgb8, kMaxPlayers> playerColors{};
+        std::uint8_t localHand = 0;
+        std::string mapName; // the map file's name without extension; empty for a generated world
+        MissionMode mode = MissionMode::Single;
+        std::vector<std::string> notes; // what the caller prints to stderr, one line each
+    };
+
+    struct AssembleResult {
+        std::optional<MatchSetup> setup;
+        std::string error; // empty on success
+
+        [[nodiscard]] bool ok() const noexcept { return setup.has_value(); }
+    };
+
+    // player_colors.json's colours, for a world without a mission to set them; black past its list.
+    [[nodiscard]] std::array<data::Rgb8, kMaxPlayers> defaultPlayerColors(const ImportData& importData);
+
+    // The hand the player commands (ADR-0010 point 5): `requested` when a human controls it, else the first
+    // hand a human controls, else 0. Until the mission import gives hands a controller every hand is Human,
+    // so the gate accepts any in-range request and only becomes effective once mission hands get AI
+    // controllers. A refused request adds a line to `notes`.
+    [[nodiscard]] std::uint8_t chooseLocalHand(const sim::World& world, std::optional<std::uint8_t> requested,
+                                               std::vector<std::string>& notes);
+
+    // The world, look, colours and local hand of `request`: the map file with its mission, or a generated
+    // world. The same request always gives the same world.
+    [[nodiscard]] AssembleResult assembleMatch(const MatchRequest& request, const SimData& sim,
+                                               const ImportData& importData);
+
+}

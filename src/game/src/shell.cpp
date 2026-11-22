@@ -2,7 +2,7 @@
 
 #include "content_scenario_driver.hpp"
 
-#include <kr/content/original_map.hpp>
+#include <kr/content/match_assembly.hpp>
 #include <kr/content/scenario.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
@@ -13,7 +13,6 @@
 #include <kr/game/data_file_policy.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_appearance.hpp>
-#include <kr/sim/terrain_generator.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -47,62 +46,6 @@ namespace kr::game {
             return houses;
         }
 
-        // player_colors.json's colours, for a world without a mission to set them; black past its list.
-        std::array<data::Rgb8, content::kMaxPlayers> defaultPlayerColors(const StartupAssets& assets) {
-            std::array<data::Rgb8, content::kMaxPlayers> colors{};
-            const std::vector<data::Rgb8>& defaults = assets.importData.playerColors;
-            std::copy_n(defaults.begin(), std::min(defaults.size(), content::kMaxPlayers), colors.begin());
-            return colors;
-        }
-
-        content::OriginalMapResult loadMapWithMission(const std::filesystem::path& mapPath,
-                                                      const StartupAssets& assets, std::string& missionNote) {
-            const content::MissionTerrainRules rules = makeMissionRules(assets.sim, assets.importData);
-            return loadMapFile(mapPath, assets.importData.transitions, &rules, missionNote);
-        }
-
-        // The world the game starts on: the --map file with its saved look and its mission, or a generated
-        // one without.
-        std::optional<content::OriginalMap> loadStartingMap(const ApplicationOptions& options,
-                                                            const StartupAssets& assets, std::string& error) {
-            if (options.mapPath.empty()) {
-                return content::OriginalMap{
-                    sim::generateTerrain({options.mapWidth, options.mapHeight, options.mapSeed}),
-                    {},
-                    {},
-                    defaultPlayerColors(assets),
-                    {},
-                    {},
-                    {},
-                    {},
-                    {},
-                    {}};
-            }
-            std::string missionNote;
-            content::OriginalMapResult loaded = loadMapWithMission(options.mapPath, assets, missionNote);
-            if (!loaded.ok()) {
-                error = "cannot load map '" + options.mapPath.string() + "': " + loaded.error;
-                return std::nullopt;
-            }
-            if (!missionNote.empty()) {
-                std::fprintf(stderr, "warning: %s; the map starts without its mission\n",
-                             missionNote.c_str());
-                loaded.map->playerColors = defaultPlayerColors(assets);
-            } else {
-                for (const std::string& warning : loaded.mission.warnings) {
-                    std::fprintf(stderr, "mission warning: %s\n", warning.c_str());
-                }
-                const content::MissionTerrainStats& stats = loaded.mission;
-                std::fprintf(stderr,
-                             "mission: %zu road tiles, %zu fields, %zu houses (%zu rejected, %zu of them by "
-                             "units), %zu units (%zu animals, %zu left out), %zu groups\n",
-                             stats.roads, stats.fields, stats.houses, stats.housesRejected,
-                             stats.housesRejectedByUnits, stats.units, stats.animals, stats.unitsRejected,
-                             stats.groups);
-            }
-            return std::move(loaded.map);
-        }
-
         // The --scenario file as a world, with the palette that sits next to the game's other data files. The
         // error names the file and the JSON path, as content::loadScenario() reports it.
         std::optional<content::Scenario> loadStartingScenario(const ApplicationOptions& options,
@@ -123,37 +66,23 @@ namespace kr::game {
             return std::move(loaded.scenario);
         }
 
+        // The generated world or the map the command line asks for; the seed and the hand are filled in by
+        // the caller, as for a request from the menu.
+        content::MatchRequest commandLineRequest(const ApplicationOptions& options) {
+            return {.mapPath = options.mapPath,
+                    .generatedWidth = options.mapWidth,
+                    .generatedHeight = options.mapHeight,
+                    .generatedSeed = options.mapSeed,
+                    .seed = 0,
+                    .hand = std::nullopt};
+        }
+
         // The match seed is an input of the match like the map, not simulation state, so it may come from the
         // platform's entropy; the simulation only ever sees the number (ADR-0002 point 5).
         std::uint64_t drawMatchSeed() {
             std::random_device device;
             const std::uint64_t high = device();
             return (high << 32U) | device();
-        }
-
-        // The hand the player commands (ADR-0010 point 5): --hand N when a human controls it, else the first
-        // hand a human controls, else 0. Until the mission import gives hands a controller every hand is
-        // Human, so the gate accepts any --hand N and only becomes effective once mission hands get AI
-        // controllers.
-        std::uint8_t chooseLocalHand(const sim::World& world, std::optional<std::uint8_t> requested) {
-            const auto isHuman = [&world](std::size_t hand) {
-                return world.handController(static_cast<std::uint8_t>(hand)) == sim::HandController::Human;
-            };
-            std::uint8_t first = 0;
-            for (std::size_t hand = 0; hand < content::kMaxPlayers; ++hand) {
-                if (isHuman(hand)) {
-                    first = static_cast<std::uint8_t>(hand);
-                    break;
-                }
-            }
-            if (requested && *requested < content::kMaxPlayers && isHuman(*requested)) {
-                return *requested;
-            }
-            if (requested) {
-                std::fprintf(stderr, "warning: --hand %u is not controlled by a human; using hand %u\n",
-                             static_cast<unsigned>(*requested), static_cast<unsigned>(first));
-            }
-            return first;
         }
 
         std::string engineTitle() {
@@ -219,12 +148,14 @@ namespace kr::game {
     Transition Shell::menuFrame() {
         m_window.pollEvents();
         const platform::FramebufferSize size = m_window.framebufferSize();
-        switch (m_menu->update(m_window.input(), size)) {
-        case menu::MenuRequest::StartMatch:
+        const menu::MenuRequest request = m_menu->update(m_window.input(), size);
+        switch (request.kind) {
+        case menu::MenuRequest::Kind::StartMission:
+            m_menuRequest = request.match;
             return Transition::startMission();
-        case menu::MenuRequest::Quit:
+        case menu::MenuRequest::Kind::Quit:
             return Transition::quit();
-        default:
+        case menu::MenuRequest::Kind::None:
             break;
         }
         glViewport(0, 0, size.width, size.height);
@@ -256,26 +187,44 @@ namespace kr::game {
         std::string error;
         // Either the scenario's world or the map to build one from (--scenario excludes --map).
         std::optional<content::Scenario> scenario;
-        std::optional<content::OriginalMap> start;
+        std::optional<content::MatchSetup> setup;
+        std::uint64_t matchSeed = 0;
         if (!m_options.scenarioPath.empty()) {
             scenario = loadStartingScenario(m_options, m_assets, error);
+            if (scenario) {
+                // The scenario's world is built with its seed already (--seed replaced the file's in
+                // loadScenario).
+                matchSeed = scenario->seed;
+            }
         } else {
-            start = loadStartingMap(m_options, m_assets, error);
+            content::MatchRequest request = m_menuRequest ? *m_menuRequest : commandLineRequest(m_options);
+            m_menuRequest.reset();
+            request.seed = m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed();
+            request.hand = m_options.hand;
+            matchSeed = request.seed;
+            content::AssembleResult assembled =
+                content::assembleMatch(request, m_assets.sim, m_assets.importData);
+            if (assembled.ok()) {
+                setup = std::move(assembled.setup);
+            } else {
+                error = std::move(assembled.error);
+            }
         }
-        if (!scenario && !start) {
+        if (!scenario && !setup) {
             std::fprintf(stderr, "error: %s\n", error.c_str());
             return false;
         }
+        std::vector<std::string> notes;
+        if (setup) {
+            notes = std::move(setup->notes);
+        }
         // A scenario has no mission colours of its own: player_colors.json's.
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors =
-            start ? start->playerColors : defaultPlayerColors(m_assets);
+            setup ? setup->playerColors : content::defaultPlayerColors(m_assets.importData);
         if (m_sprites) {
             // The two selection flag colours behind the players' (ADR-0010 point 9).
             m_sprites->setTeamColors(render::withSelectionColors(playerColors));
         }
-        // The scenario's world is built with its seed already (--seed replaced the file's in loadScenario).
-        const std::uint64_t matchSeed =
-            scenario ? scenario->seed : (m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed());
         std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
@@ -284,14 +233,15 @@ namespace kr::game {
         if (scenario) {
             driver = std::make_unique<ContentScenarioDriver>(*scenario);
         }
-        sim::World world =
-            scenario ? std::move(scenario->world) : buildWorld(*start, m_assets.sim, matchSeed);
-        std::optional<std::uint8_t> requestedHand = m_options.hand;
-        if (!requestedHand && scenario) {
-            requestedHand = scenario->localHand;
+        sim::World world = scenario ? std::move(scenario->world) : std::move(setup->world);
+        const std::uint8_t localHand =
+            scenario ? content::chooseLocalHand(world, m_options.hand ? m_options.hand : scenario->localHand,
+                                                notes)
+                     : setup->localHand;
+        data::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(setup->look);
+        for (const std::string& note : notes) {
+            std::fprintf(stderr, "%s\n", note.c_str());
         }
-        const std::uint8_t localHand = chooseLocalHand(world, requestedHand);
-        data::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(start->look);
         GameSession session(m_terrainRenderer, m_sprites ? &*m_sprites : nullptr, m_options, std::move(world),
                             std::move(look), m_assets.sim.unitDat);
         session.setPlayerColors(playerColors);
