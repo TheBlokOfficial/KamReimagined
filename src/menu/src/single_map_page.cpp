@@ -7,34 +7,38 @@ namespace kr::menu {
 
         constexpr int kColumnX = 337;
         constexpr int kColumnWidth = 350;
-        constexpr int kRowTop = 340;
-        constexpr int kRowPitch = 32;
-        constexpr int kRowHeight = 30;
+        constexpr int kListTop = 340;
+        constexpr int kButtonHeight = 30;
         constexpr int kStartY = 650;
         constexpr int kBackY = 690;
-        // Rows end above Start; more maps than fit are cut until M6 scrolls.
-        constexpr std::size_t kMaxRows = (kStartY - kRowTop) / kRowPitch;
+        constexpr int kTitleText = 287; // TX_MENU_MAP_TITLE, the header of the name column
 
     }
 
     SingleMapPage::SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                                  const content::MapCatalog& catalog) {
         addPageDecor(tree, page);
+        // The list fills the space above Start; the key of a row is the map's index in the catalogue.
+        m_list = tree.addColumnList({kColumnX, kListTop, kColumnWidth, kStartY - 10 - kListTop}, page);
+        ui::ColumnListState& list = tree.columnList(m_list);
+        list.columns = {{0, texts.text(kTitleText), render::kNoUiSprite, ui::TextAlign::Left}};
         for (const content::MapEntry& entry : catalog.maps()) {
-            if (m_rows.size() == kMaxRows) {
-                break;
-            }
-            const int y = kRowTop + static_cast<int>(m_rows.size()) * kRowPitch;
-            m_rows.push_back(tree.addMenuButton({kColumnX, y, kColumnWidth, kRowHeight}, entry.name, page));
+            list.addRow(static_cast<int>(m_paths.size()), {entry.name});
             m_paths.push_back(entry.mapPath);
         }
         // Start (TX 231) and Back (TX 232), as the Remake page names them.
-        m_start = tree.addMenuButton({kColumnX, kStartY, kColumnWidth, kRowHeight}, texts.text(231), page);
+        m_start = tree.addMenuButton({kColumnX, kStartY, kColumnWidth, kButtonHeight}, texts.text(231), page);
         tree.control(m_start).enabled = false;
-        m_back = tree.addMenuButton({kColumnX, kBackY, kColumnWidth, kRowHeight}, texts.text(232), page);
+        m_back = tree.addMenuButton({kColumnX, kBackY, kColumnWidth, kButtonHeight}, texts.text(232), page);
     }
 
     SingleMapAction SingleMapPage::update(ui::UiTree& tree, const ui::UiUpdate& update) {
+        for (const ui::UiListSelect& select : update.selections) {
+            if (select.control == m_list) {
+                m_selected = select.key;
+                tree.control(m_start).enabled = true;
+            }
+        }
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;
@@ -45,23 +49,13 @@ namespace kr::menu {
             if (click.control == m_back) {
                 return SingleMapAction::Back;
             }
-            for (std::size_t i = 0; i < m_rows.size(); ++i) {
-                if (click.control != m_rows[i]) {
-                    continue;
-                }
-                if (m_selected != kNoSelection) {
-                    tree.control(m_rows[m_selected]).down = false;
-                }
-                m_selected = i;
-                tree.control(m_rows[i]).down = true;
-                tree.control(m_start).enabled = true;
-            }
         }
         return SingleMapAction::None;
     }
 
     std::filesystem::path SingleMapPage::selectedMapPath() const {
-        return m_selected == kNoSelection ? std::filesystem::path{} : m_paths[m_selected];
+        return m_selected == ui::kNoListKey ? std::filesystem::path{}
+                                            : m_paths[static_cast<std::size_t>(m_selected)];
     }
 
 }
