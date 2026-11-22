@@ -99,6 +99,7 @@ namespace kr::menu {
             case SingleMapAction::Start: {
                 MenuRequest request{.kind = MenuRequest::Kind::StartMission, .match = {}};
                 request.match.mapPath = m_singleMap.selectedMapPath();
+                request.match.hand = m_singleMap.selectedHand();
                 return request;
             }
             case SingleMapAction::Back:

@@ -23,6 +23,11 @@ namespace kr::menu {
         constexpr int kButtonWidth = (kHalf - 6) / 2;
         constexpr int kRadioHeight = 60;
         constexpr int kDescriptionHeight = 300;
+        constexpr int kStartLocationText = 530; // "Start location"
+        constexpr int kLocationText = 561;      // "Location %d"
+        constexpr int kLocationX = 205;
+        constexpr int kLocationLabelY = 330;
+        constexpr int kLocationWidth = 150;
         constexpr int kTypeText = 1122; // "Map type"
         constexpr int kAuthorText = 1148;
         constexpr int kVersionText = 1427;
@@ -81,6 +86,15 @@ namespace kr::menu {
         m_description = tree.addLabel({kPadSide + 5, kPadVert + 25, kHalf - 10, kDescriptionHeight - 10}, "",
                                       ui::FontId::Metal, page);
         tree.control(m_description).wrap = true;
+        // Remake's coordinates, relative to the description panel; the minimap's space to the left stays
+        // empty until it is built.
+        tree.addLabel({kPadSide + kLocationX, kPadVert + kLocationLabelY, kLocationWidth, 20},
+                      texts.text(kStartLocationText), ui::FontId::Metal, page);
+        m_location = tree.addDropdown(
+            {kPadSide + kLocationX, kPadVert + kLocationLabelY + 20, kLocationWidth, 20}, page);
+        tree.control(m_location).font = ui::FontId::Metal;
+        tree.control(m_location).enabled = false;
+        m_locationFormat = texts.text(kLocationText);
         ui::ColumnListState& list = tree.columnList(m_list);
         // Remake's offsets 0 / 50 / 100 / 380: mode icon, location count,
         // title, size class.
@@ -96,7 +110,51 @@ namespace kr::menu {
         m_back = tree.addMenuButton({kPadSide, kButtonY, kButtonWidth, kButtonHeight}, texts.text(232), page);
         m_start = tree.addMenuButton({kPadSide + 6 + kButtonWidth, kButtonY, kButtonWidth, kButtonHeight},
                                      texts.text(231), page);
-        tree.control(m_start).enabled = false;
+        showLocations(tree); // nothing selected: the dropdown is empty and Start is disabled
+    }
+
+    void SingleMapPage::updateStart(ui::UiTree& tree) {
+        tree.control(m_start).enabled = m_selected != ui::kNoListKey && selectedHand().has_value();
+    }
+
+    void SingleMapPage::showLocations(ui::UiTree& tree) {
+        m_hands.clear();
+        std::vector<ui::DropItem> items;
+        int selected = -1;
+        if (m_selected != ui::kNoListKey) {
+            const content::MapLocations& map = m_entries[static_cast<std::size_t>(m_selected)].locations;
+            for (std::size_t loc = 0; loc < map.locations.size(); ++loc) {
+                if (!map.locations[loc].canBeHuman) {
+                    continue;
+                }
+                if (static_cast<int>(loc) == map.defaultHuman) {
+                    selected = static_cast<int>(m_hands.size());
+                }
+                std::string name = m_locationFormat;
+                const std::size_t at = name.find("%d");
+                if (at != std::string::npos) {
+                    name.replace(at, 2, std::to_string(loc + 1));
+                }
+                items.push_back({std::move(name), std::nullopt});
+                m_hands.push_back(static_cast<std::uint8_t>(loc));
+            }
+            if (selected < 0 && !items.empty()) {
+                selected = 0; // the default location cannot be human: the first one that can
+            }
+        }
+        tree.setDropdownItems(m_location, std::move(items));
+        tree.setDropdownSelected(m_location, selected);
+        m_chosen = selected;
+        tree.control(m_location).enabled = m_hands.size() > 1;
+        updateStart(tree);
+    }
+
+    std::optional<std::uint8_t> SingleMapPage::selectedHand() const {
+        // The tree is not reachable from a const call, so the dropdown's row is mirrored in m_chosen.
+        if (m_chosen < 0 || static_cast<std::size_t>(m_chosen) >= m_hands.size()) {
+            return std::nullopt;
+        }
+        return m_hands[static_cast<std::size_t>(m_chosen)];
     }
 
     void SingleMapPage::showSelection(ui::UiTree& tree) {
@@ -172,7 +230,7 @@ namespace kr::menu {
         for (const ui::UiListSelect& select : update.selections) {
             if (select.control == m_list) {
                 m_selected = select.key;
-                tree.control(m_start).enabled = m_selected != ui::kNoListKey;
+                showLocations(tree);
                 showSelection(tree);
             }
         }
@@ -183,9 +241,15 @@ namespace kr::menu {
                 ui::ColumnListState& list = tree.columnList(m_list);
                 list.setSelectedKey(ui::kNoListKey);
                 list.topRow = 0;
-                tree.control(m_start).enabled = false;
+                showLocations(tree);
                 showSelection(tree);
                 refill(tree);
+            }
+        }
+        for (const ui::UiDropChange& change : update.dropChanges) {
+            if (change.control == m_location) {
+                m_chosen = change.index;
+                updateStart(tree);
             }
         }
         for (const ui::UiHeaderClick& click : update.headerClicks) {

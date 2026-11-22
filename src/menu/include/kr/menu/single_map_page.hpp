@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,7 +30,13 @@ namespace kr::menu {
         // The .map file of the selected row; empty without a selection.
         [[nodiscard]] std::filesystem::path selectedMapPath() const;
 
+        // The location (hand) chosen in the Start location dropdown; empty without a valid choice.
+        [[nodiscard]] std::optional<std::uint8_t> selectedHand() const;
+
     private:
+        // Fills the Start location dropdown for the selected map (or empties it) and sets Start.
+        void showLocations(ui::UiTree& tree);
+        void updateStart(ui::UiTree& tree);
         // Clicking a column sorts by it ascending, the same column again reverses; the selection stays by
         // key.
         void sortBy(ui::UiTree& tree, int column);
@@ -45,6 +52,10 @@ namespace kr::menu {
         int m_sortColumn = 2; // Remake opens sorted by title, A-Z
         bool m_sortDescending = false;
         ui::ControlId m_list = ui::kNoControl;
+        ui::ControlId m_location = ui::kNoControl;
+        std::string m_locationFormat;      // T561 "Location %d"
+        std::vector<std::uint8_t> m_hands; // the location behind each dropdown row
+        int m_chosen = -1;                 // the selected dropdown row
         ui::ControlId m_start = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
         int m_selected = ui::kNoListKey;
