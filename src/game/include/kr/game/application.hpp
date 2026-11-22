@@ -104,6 +104,12 @@ namespace kr::game {
     // Parses the arguments after the program name. Unknown arguments are an error, so typos are not ignored.
     [[nodiscard]] CommandLineResult parseCommandLine(std::span<const std::string_view> args);
 
+    // Whether the run reads and writes settings.json: not the silent runs (--frames, --scenario), which
+    // must neither depend on nor change the player's settings.
+    [[nodiscard]] inline bool shouldPersistSettings(const ApplicationOptions& options) noexcept {
+        return !options.maxFrames && options.scenarioPath.empty();
+    }
+
     // Opens the game window and runs the main loop: fixed 10 Hz simulation ticks, rendering every frame.
     // Returns the process exit code (0 = closed normally or frame limit reached, 1 = startup failed).
     [[nodiscard]] int runApplication(const ApplicationOptions& options);

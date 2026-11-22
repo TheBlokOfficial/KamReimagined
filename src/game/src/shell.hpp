@@ -6,6 +6,7 @@
 #include "transition.hpp"
 
 #include <kr/content/match_request.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/game/application.hpp>
 #include <kr/menu/menu.hpp>
 #include <kr/platform/clock.hpp>
@@ -24,14 +25,17 @@ namespace kr::game {
     public:
         // Needs the GL context of `window` for the renderers it is given, which is why they are built by the
         // caller; the members below are declared so that the window outlives them.
-        Shell(const ApplicationOptions& options, platform::Window window, StartupAssets assets,
-              std::optional<GameUi> ui, render::TerrainRenderer terrainRenderer,
+        Shell(const ApplicationOptions& options, data::Settings settings, platform::Window window,
+              StartupAssets assets, std::optional<GameUi> ui, render::TerrainRenderer terrainRenderer,
               std::optional<render::WorldSpriteLayer> sprites);
 
         // The process exit code.
         [[nodiscard]] int run();
 
     private:
+        [[nodiscard]] int runLoop();
+        // Remembers the window size and writes settings.json; does nothing in a silent run.
+        void saveSettings();
         // The menu's frame: the page the player sees until they start a match.
         Transition menuFrame();
         // Builds the match from the menu's request or the options; false with the error on stderr when the
@@ -41,6 +45,7 @@ namespace kr::game {
         void openMenu();
 
         ApplicationOptions m_options;
+        data::Settings m_settings; // the one copy; window mode, VSync and the rest are applied from it later
         platform::Window m_window; // first: it must outlive the renderers' GL objects
         platform::Clock m_clock;
         TitleStats m_title;

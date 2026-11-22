@@ -57,6 +57,13 @@ TEST_CASE("parseCommandLine reads --frames N", "[game][cli]") {
     CHECK(*result.options.maxFrames == 120);
 }
 
+TEST_CASE("settings.json is persisted except in --frames and --scenario runs", "[game][cli]") {
+    CHECK(kr::game::shouldPersistSettings(parse({}).options));
+    CHECK(kr::game::shouldPersistSettings(parse({"--map-seed", "3"}).options));
+    CHECK_FALSE(kr::game::shouldPersistSettings(parse({"--frames", "60"}).options));
+    CHECK_FALSE(kr::game::shouldPersistSettings(parse({"--scenario", "a.json"}).options));
+}
+
 TEST_CASE("parseCommandLine skips the menu only for a match option", "[game][cli]") {
     CHECK_FALSE(parse({}).options.startMatch);
     CHECK_FALSE(parse({"--frames", "5", "--seed", "7", "--hand", "1"}).options.startMatch);

@@ -4,6 +4,7 @@
 
 #include <kr/core/version.hpp>
 #include <kr/data/rxx_file.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/game/application.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/render/sprite_renderer.hpp>
@@ -20,8 +21,8 @@ namespace kr::game {
 
     namespace {
 
-        constexpr int kInitialWidth = 1024; // the main menu's page size, which is also the smallest window
-        constexpr int kInitialHeight = 768;
+        constexpr int kMinWidth = data::kMinWindowWidth; // the main menu's page size, the smallest window
+        constexpr int kMinHeight = data::kMinWindowHeight;
 
         // Map objects, houses and units in one layer (ADR-0007 point 4, ADR-0008 point 5); an archive whose
         // files are missing is empty. Needs the GL context; a failure only leaves all three out, like
@@ -55,13 +56,23 @@ namespace kr::game {
             return 1;
         }
         auto uiAssets = loadUiAssets(resolveKamDir(options), options.language);
-        auto created =
-            platform::Window::create(kInitialWidth, kInitialHeight, std::string(core::engineName()));
+        // Read once here: the window opens at the remembered size, and the shell keeps the value.
+        data::Settings settings;
+        if (shouldPersistSettings(options)) {
+            data::JsonError settingsError;
+            settings = data::readSettings(options.settingsPath, &settingsError);
+            if (!settingsError.empty()) {
+                std::fprintf(stderr, "warning: settings file ignored, defaults used: %s\n",
+                             settingsError.toString().c_str());
+            }
+        }
+        auto created = platform::Window::create(settings.display.windowWidth, settings.display.windowHeight,
+                                                std::string(core::engineName()));
         if (!created.ok()) {
             std::fprintf(stderr, "error: %s\n", created.error.c_str());
             return 1;
         }
-        created.window->setMinimumSize(kInitialWidth, kInitialHeight);
+        created.window->setMinimumSize(kMinWidth, kMinHeight);
         // The UI is shared by the menu and the match; without it there is no menu either.
         std::optional<GameUi> ui;
         if (uiAssets) {
@@ -89,7 +100,7 @@ namespace kr::game {
         assets->units = {};
         assets->gui = {};
         // The shell owns the window, so the renderers built above are destroyed before it.
-        Shell shell(options, std::move(*created.window), std::move(*assets), std::move(ui),
+        Shell shell(options, settings, std::move(*created.window), std::move(*assets), std::move(ui),
                     std::move(*terrainRenderer.renderer), std::move(sprites));
         return shell.run();
     }

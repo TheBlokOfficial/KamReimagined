@@ -93,15 +93,36 @@ namespace kr::game {
 
     }
 
-    Shell::Shell(const ApplicationOptions& options, platform::Window window, StartupAssets assets,
-                 std::optional<GameUi> ui, render::TerrainRenderer terrainRenderer,
+    Shell::Shell(const ApplicationOptions& options, data::Settings settings, platform::Window window,
+                 StartupAssets assets, std::optional<GameUi> ui, render::TerrainRenderer terrainRenderer,
                  std::optional<render::WorldSpriteLayer> sprites)
-        : m_options(options), m_window(std::move(window)), m_title(engineTitle()),
-          m_assets(std::move(assets)), m_ui(std::move(ui)), m_terrainRenderer(std::move(terrainRenderer)),
-          m_sprites(std::move(sprites)) {
+        : m_options(options), m_settings(std::move(settings)), m_window(std::move(window)),
+          m_title(engineTitle()), m_assets(std::move(assets)), m_ui(std::move(ui)),
+          m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
     }
 
     int Shell::run() {
+        const int code = runLoop();
+        saveSettings();
+        return code;
+    }
+
+    void Shell::saveSettings() {
+        if (!shouldPersistSettings(m_options)) {
+            return;
+        }
+        const platform::WindowSize size = m_window.size();
+        // A minimised window reports no size; keep the last good one.
+        if (size.width >= data::kMinWindowWidth && size.height >= data::kMinWindowHeight) {
+            m_settings.display.windowWidth = std::min(size.width, data::kMaxWindowSize);
+            m_settings.display.windowHeight = std::min(size.height, data::kMaxWindowSize);
+        }
+        if (!data::writeSettings(m_options.settingsPath, m_settings)) {
+            std::fprintf(stderr, "warning: cannot write %s\n", m_options.settingsPath.string().c_str());
+        }
+    }
+
+    int Shell::runLoop() {
         // The UI is shared by the menu and the match; without it there is no menu either.
         if (m_ui && !m_options.startMatch) {
             openMenu();
@@ -193,6 +214,7 @@ namespace kr::game {
     }
 
     bool Shell::startMatch(std::string& pageText) {
+        saveSettings(); // a crash in the match must not lose what the menu changed
         std::string error;
         // Either the scenario's world or the map to build one from (--scenario excludes --map).
         std::optional<content::Scenario> scenario;

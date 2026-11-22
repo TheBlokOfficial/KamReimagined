@@ -16,6 +16,11 @@ namespace kr::platform {
         int height = 0;
     };
 
+    struct WindowSize {
+        int width = 0; // screen coordinates of the client area, which is what window creation takes
+        int height = 0;
+    };
+
     // RGBA, 8 bits per channel, rows top to bottom, not premultiplied.
     struct CursorImage {
         int width = 0;
@@ -56,6 +61,9 @@ namespace kr::platform {
         void requestClose() noexcept;
 
         [[nodiscard]] FramebufferSize framebufferSize() const noexcept;
+        // The client area in screen coordinates (the size to remember and to create a window with); it
+        // differs from framebufferSize() on a scaled display.
+        [[nodiscard]] WindowSize size() const noexcept;
         void setTitle(std::string_view title);
         void swapBuffers() noexcept;
         // The smallest size the user can drag the window to, in screen coordinates.

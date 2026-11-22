@@ -400,6 +400,12 @@ namespace kr::platform {
         return size;
     }
 
+    WindowSize Window::size() const noexcept {
+        WindowSize size;
+        glfwGetWindowSize(m_impl->handle, &size.width, &size.height);
+        return size;
+    }
+
     void Window::setTitle(std::string_view title) {
         const std::string titleText(title);
         glfwSetWindowTitle(m_impl->handle, titleText.c_str());
