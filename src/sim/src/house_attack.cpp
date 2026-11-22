@@ -153,11 +153,6 @@ namespace kr::sim {
         switch (order.houseAttackPhase) {
         case 0:
             if (closer(distance2, band.minRange100)) {
-                // #19: away to the band; without a route KaM Remake's stay, which ends the attack.
-                if (due && walkUnitToHouseBand(id, order.targetHouse, band.minRange100, band.maxRange100)) {
-                    order.houseAttackTick = m_tick;
-                    return;
-                }
                 unit.action = attackStay(m_unitDefinitions.combat.houseAttack.rangedTooCloseStay);
                 unit.animStep = 0;
                 order.endHouseAttack();

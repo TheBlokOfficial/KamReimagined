@@ -321,7 +321,7 @@ namespace kr::sim {
             for (std::int32_t x = point.x.toInt() - 1; x <= point.x.toInt() + 2; ++x) {
                 const EntityId<Unit> candidate = unitAt({x, y});
                 const Unit* unit = m_units.get(candidate);
-                if (unit == nullptr || !m_units.isAlive(candidate) || projectileHitTestSkips(*unit)) {
+                if (unit == nullptr || !m_units.isAlive(candidate)) {
                     continue;
                 }
                 const std::int64_t squared = distanceSquared(positionF(*unit), point);
@@ -341,7 +341,7 @@ namespace kr::sim {
                 return;
             }
             const Fixed maxRange = Fixed::fromRatio(combat.ranged.maxRange100, 100);
-            if (isVisible(*unit) &&
+            if (!projectileCannotHit(*unit) && isVisible(*unit) &&
                 distanceSquared(projectile.from, at) <= std::int64_t{maxRange.raw()} * maxRange.raw()) {
                 if (rules.friendlyFire || isEnemy(*this, projectile.shooterHand, unit->owner)) {
                     std::int64_t attack = 0;

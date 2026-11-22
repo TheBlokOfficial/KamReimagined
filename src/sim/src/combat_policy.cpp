@@ -27,7 +27,7 @@ namespace kr::sim {
         return !unit.insideHouse;
     }
 
-    bool projectileHitTestSkips(const Unit& unit) noexcept {
+    bool projectileCannotHit(const Unit& unit) noexcept {
         return unit.owner == kNatureOwner || isDeadOrDying(unit);
     }
 
@@ -39,8 +39,8 @@ namespace kr::sim {
         return !context.inFight;
     }
 
-    bool houseAttackRetry(const World& world, const Unit& unit) noexcept {
-        return !memberInFight(world, unit);
+    bool houseAttackRetry(const World& /*world*/, const Unit& /*unit*/) noexcept {
+        return false;
     }
 
     bool isRangedUnit(const World& world, const Unit& unit) noexcept {
@@ -67,7 +67,7 @@ namespace kr::sim {
     std::uint32_t rangedHouseCycle(const World& world, const Unit& unit,
                                    const data::RangedUnitRules& rules) noexcept {
         const std::uint32_t cycle = fightCycle(world, unit);
-        return cycle > rules.firingStep ? cycle - rules.firingStep : 0U;
+        return static_cast<std::uint8_t>(cycle - rules.firingStep);
     }
 
     bool canInterruptAction(const World& world, const Unit& unit, bool forced) noexcept {

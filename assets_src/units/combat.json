@@ -24,7 +24,7 @@
   },
   "projectiles": {
     "friendlyFire": true,
-    "predictDiagonal100": 100,
+    "predictDiagonal100": 70,
     "hitSoundLead": 6,
     "maxHitRadius100": 100,
     "heightScale1e4": 300,

@@ -206,6 +206,33 @@ TEST_CASE("A shot over raised terrain is lifted on screen by the terrain's heigh
     CHECK(std::abs(std::int64_t{low.screenEnd.y.raw()} - lifted.screenEnd.y.raw() - lift) <= 1);
 }
 
+// combat-projectiles.md §4 (4a, 4b): an animal next to the target house can be the nearest unit to a landing
+// shot, but never takes it, even with friendly fire on; the shot falls through to the house.
+TEST_CASE("A shot landing by an animal never hurts it, even with friendly fire", "[sim][projectile]") {
+    kr::sim::UnitDefinitions rules = definitions();
+    rules.combat.projectiles.friendlyFire = true;
+    rules.combat.projectiles.maxHitRadius100 = 100;
+    rules.stats[0].hitPoints = 100;
+    rules.stats[0].attack = 100;
+    World world(Terrain(32, 32), kSeed, houseTypes(), std::move(rules));
+    const EntityId<Unit> shooter = place(world, 0, {5, 10});
+    const EntityId<Unit> animal = place(world, kr::sim::kNatureOwner, {9, 21}); // under plan tile (9, 20)
+    const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 1, 10, 20);
+    REQUIRE_FALSE(house.empty());
+    const std::int16_t hitPoints = world.units().get(animal)->hitPoints;
+
+    EntityId<Projectile> last;
+    for (int shot = 0; shot < 40; ++shot) {
+        world.tick();
+        last = world.fireProjectile(shooter, house, kArrow);
+        REQUIRE_FALSE(last.empty());
+    }
+    static_cast<void>(landingTick(world, last));
+    REQUIRE(world.units().isAlive(animal));
+    CHECK(world.units().get(animal)->hitPoints == hitPoints);
+    CHECK(world.houses().get(house)->damage > 0);
+}
+
 // ADR-0011 pkt 1: the projectile pool is state, so a shot in flight survives a save and enters the hash.
 TEST_CASE("Projectiles in flight survive saveWorld and loadWorld", "[sim][projectile][save]") {
     const Battle state = battle();
