@@ -52,7 +52,12 @@ implemented. Test `warrior_civilian_switch` (`knownBug`).
 - Menu list widgets: key repeat while Up/Down is held (`window.cpp` drops GLFW repeat), arrow-button hover and
   hold-to-repeat on the scrollbar, the `$20FFFFFF` hover veil on list headers.
 - Map description as Remake's scrollable memo with colour markup for the Author and Version lines; M7 shows a plain
-  wrapped label, cut at the box ([m7-map.md](design/main-menu-recon/m7-map.md), decision 3).
+  wrapped label that runs past the box when long ([m7-map.md](design/main-menu-recon/m7-map.md), decision 3).
+- Single Map page: minimap preview of the selected map (Remake at 4,332, 191x191, sepia, start-location markers that
+  pick the location) and the win/lose goal icons from the `.dat` (goals need the phase 4 research); the space stays
+  empty for now ([m8-map.md](design/main-menu-recon/m8-map.md)).
+- Dropdown: keyboard navigation, scroll bar graphic for lists over 10 rows (wheel only today), the empty-state caption
+  (T300 "Location" on the location dropdown); Color dropdown does not keep its index across maps.
 
 ## Economy
 
