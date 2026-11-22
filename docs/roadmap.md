@@ -12,10 +12,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
    | | # | Cel | Główne pliki | Linie |
    |---|---|---|---|---|
-   | · | M1 | Moduł `menu`, strona główna jako ekran startowy (atlas GUIMain, styl przycisku, `fntAntiqua`, okno 1024×768, test granicy); Jeden gracz startuje dzisiejszy mecz | `src/menu/`, `render/ui_atlas*`, `ui/widgets*`, `game/application*` | ~300 |
-   | · | M2 | `Shell`, `Transition`, `MatchScreen` z `Application`, dane gry zachowane; Esc w meczu wraca do menu | `game/application*`, `game/shell*`, `game/match_screen*` | ~300 |
-   | · | M3 | Strona Jeden gracz (samouczki wyłączone), `content::assembleMatch`, ekran ładowania, powrót po meczu | `menu/single_player*`, `content/match_assembly*` | ~250 |
-   | · | M4 | Strona błędu, trasowanie do niej błędów ładowania | `menu/error*`, `game/shell*` | ~120 |
+   | ✓ | M1 | Moduł `menu`, strona główna jako ekran startowy (atlas GUIMain, styl przycisku, `fntAntiqua`, okno 1024×768, test granicy); Jeden gracz startuje dzisiejszy mecz | `src/menu/`, `render/ui_atlas*`, `ui/widgets*`, `game/application*` | ~300 |
+   | ✓ | M2 | `Shell`, `Transition`, `MatchScreen` z `Application`, dane gry zachowane; Esc w meczu wraca do menu | `game/application*`, `game/shell*`, `game/match_screen*` | ~300 |
+   | ✓ | M3 | Strona Jeden gracz (samouczki wyłączone), `content::assembleMatch`, ekran ładowania, powrót po meczu | `menu/single_player*`, `content/match_assembly*` | ~250 |
+   | · | M4 | Strona błędu, trasowanie do niej błędów ładowania (dziś błąd startu meczu z menu kończy grę kodem 1; `Transition::ShowError` jest zadeklarowane) | `menu/error*`, `game/shell*` | ~120 |
    | · | M5 | `content::MapCatalog` (skanuje tylko `Maps/` gry, z `.libx`), kopiowanie przy konfiguracji CMake wybranych map (na start 2–3 działające dziś z `--map`) z listy w `assets_src/maps.json` do `Maps/` obok exe i strona map z prostą listą nazw, Start, Wstecz | `content/map_catalog*`, `menu/single_map*` | ~300 |
    | · | M6 | Widżet listy kolumnowej zamiast prostej listy | `ui/column_list*` | ~300 |
    | · | M7 | Radio, typ mapy, tytuł i opis | `ui/widgets*`, `menu/single_map*` | ~200 |
@@ -28,7 +28,8 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | · | M14 | Okno modalne, Usuń z potwierdzeniem do kosza | `ui/popup*`, `menu/load*`, `platform/recycle*` | ~250 |
    | · | M15 | Zmiana języka w locie: ponowne wczytanie `UiFiles`, przebudowa drzew UI | `game/shell*`, `menu/options*` | ~200 |
 
-   Decyzje właściciela (sesja 125) są w notatce: gra nie czyta plików Remake'a w runtime, mapy z `Maps/` obok exe,
+   M1–M3 zrobione w sesji 126 ([notatka](sessions/2026-11-22-main-menu-m1-m3.md)); następny krok to M4, z mapowaniem
+   jak przy M1–M3. Decyzje właściciela (sesja 125) są w notatce: gra nie czyta plików Remake'a w runtime, mapy z `Maps/` obok exe,
    instalacja przenośna ([#51](design/deviations.md#d51), [#52](design/deviations.md#d52)), samouczki wyłączone do
    własnego formatu zdarzeń misji.
 2. **Reszta researchu fazy 4:** cele misji z `.dat`, drzewo odblokowań budynków, menu pauzy i ekran końca misji, dźwięk;
@@ -62,4 +63,5 @@ formatu. Innych kampanii Remake'a ani map fanów nie obsługujemy.
 Ostatni przegląd kodu: `c667e43` (20.11). Nieprzejrzany zakres to głównie przeprowadzki kodu z sesji 117–121,
 sprawdzone zrzutem hasha. Bez osłony hasha zostały tabele scenariuszy (pilnują ich testy parsera i zestaw
 scenariuszy), poprawki kontraktu ticka, sterownik scenariusza w `game`, panele domu oraz zmiany pól zapisu
-(wersje 73–75) i komendy podziału i łączenia oddziałów z sesji 123. Kolejny audyt na koniec fazy.
+(wersje 73–75) i komendy podziału i łączenia oddziałów z sesji 123, a także menu i powłoka ekranów z sesji 126 (`content::assembleMatch`
+ma testy determinizmu). Kolejny audyt na koniec fazy.
