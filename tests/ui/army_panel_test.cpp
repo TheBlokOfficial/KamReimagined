@@ -94,9 +94,9 @@ TEST_CASE("armyButtonEnabled: orders need a group that takes them, rows also mor
     CHECK_FALSE(armyButtonEnabled(ArmyButton::Storm, model(true, 9)));
     CHECK(armyButtonEnabled(ArmyButton::Storm, model(true, 9, true)));
     CHECK(armyButtonEnabled(ArmyButton::Feed, model(true, 1)));
-    for (const ArmyButton button : {ArmyButton::Split, ArmyButton::Join}) {
-        CHECK_FALSE(armyButtonEnabled(button, model(true, 9, true)));
-    }
+    CHECK(armyButtonEnabled(ArmyButton::Split, model(true, 2)));
+    CHECK_FALSE(armyButtonEnabled(ArmyButton::Split, model(true, 1)));
+    CHECK_FALSE(armyButtonEnabled(ArmyButton::Join, model(true, 9, true)));
 }
 
 TEST_CASE("armyKeyAction: a key is the left button with the modifiers of its press", "[ui][army]") {

@@ -105,8 +105,50 @@ namespace kr::game {
         }
     }
 
+    void GameInput::followSplit(const sim::World& world, const sim::GroupSplit& split) {
+        if (!m_selection || m_selection->group != split.source || split.owner != m_options.localHand) {
+            return;
+        }
+        const sim::Group* created = world.groups().get(split.created);
+        const sim::Group* source = world.groups().get(split.source);
+        const sim::Unit* shown = world.units().get(m_selection->member);
+        if (created == nullptr || source == nullptr || shown == nullptr || created->members.empty()) {
+            return;
+        }
+        if (m_singleSplitPending) {
+            // A single split: the selection moves to the new group (Remake r16397).
+            m_singleSplitPending = false;
+            m_selection = GroupSelection{split.created, created->members.front()};
+            return;
+        }
+        if (shown->group == split.created) {
+            // The shown member left: the nearest one that stayed (as when it dies).
+            std::int32_t nearest = 0;
+            sim::EntityId<sim::Unit> best;
+            for (const sim::EntityId<sim::Unit> id : source->members) {
+                const sim::Unit* member = world.units().get(id);
+                if (member == nullptr) {
+                    continue;
+                }
+                const std::int32_t dx = member->next.x - shown->next.x;
+                const std::int32_t dy = member->next.y - shown->next.y;
+                if (best.empty() || dx * dx + dy * dy < nearest) {
+                    best = id;
+                    nearest = dx * dx + dy * dy;
+                }
+            }
+            if (!best.empty()) {
+                m_selection->member = best;
+            }
+        }
+    }
+
     void GameInput::onEvents(const sim::World& world, std::span<const sim::WorldEvent> events) {
         for (const sim::WorldEvent& event : events) {
+            if (const auto* split = std::get_if<sim::GroupSplit>(&event)) {
+                followSplit(world, *split);
+                continue;
+            }
             if (const auto* destroyed = std::get_if<sim::HouseDestroyed>(&event)) {
                 if (destroyed->house == m_house) {
                     m_house = {};
@@ -455,6 +497,9 @@ namespace kr::game {
             for (const ui::ArmyAction& action : update.army) {
                 if (const auto command = armyCommand(m_selection->group, action)) {
                     session.enqueue(m_options.localHand, *command);
+                    if (const auto* split = std::get_if<sim::OrderGroupSplit>(&*command)) {
+                        m_singleSplitPending = split->single;
+                    }
                     const sim::World& world = session.world();
                     const sim::Group* group = world.groups().get(m_selection->group);
                     if (action.kind == ui::ArmyButton::Storm && group != nullptr) {
