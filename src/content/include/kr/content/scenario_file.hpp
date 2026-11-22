@@ -132,7 +132,7 @@ namespace kr::content {
         std::vector<std::int32_t> conditions;
     };
 
-    // The first seven are group orders (`group`), the rest hand orders (`hand`).
+    // The first seven and Split are group orders (`group`), the rest hand orders (`hand`).
     enum class ScenarioOrderKind : std::uint8_t {
         Walk,
         Halt,
@@ -160,7 +160,8 @@ namespace kr::content {
         SetWareDistribution,
         SetClosedForWorker,
         SetHouseTakeOut,
-        SetWoodcutterMode
+        SetWoodcutterMode,
+        Split
     };
 
     // Names in sim::PlanKind order after House.
@@ -180,6 +181,7 @@ namespace kr::content {
             0; // PlaceHousePlan: the parser leaves 0, the translation in `game` fills it
         ScenarioFieldKind field = ScenarioFieldKind::Road; // AddFieldPlan
         bool on = false;                                   // Repair
+        bool single = false;                               // Split: only the last member leaves
         ScenarioPoint walkTo;                              // Walk
         std::optional<data::UnitDirection> facing;         // Walk: none keeps the group's direction
         std::int8_t turn = 0;                              // Formation: 45-degree steps clockwise

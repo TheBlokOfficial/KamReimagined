@@ -219,6 +219,17 @@ namespace kr::content {
             return modeBody(p, body, path, order, kModeNames, order.woodcutterMode);
         }
 
+        // `{}` splits the group in two, `{"single": true}` splits off its last member alone.
+        bool parseSplit(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order) {
+            std::optional<bool> single;
+            if (!p.isObject(body, path) || !p.keys(body, path, {"single"}) ||
+                !p.optionalBool(body, "single", path, single)) {
+                return false;
+            }
+            order.single = single.value_or(false);
+            return true;
+        }
+
         // SetHouseAccept and SetHouseTakeOut: a ware with a flag, for one ware or all (`all`).
         bool wareFlagBody(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order,
                           Keys allowed, std::string_view flagKey, bool& flag) {
@@ -476,6 +487,10 @@ namespace kr::content {
             });
         }
 
+        Cmd splitCommand(const sim::World&, const ScenarioOrder& order, GroupId group, const ScenarioIds&) {
+            return sim::OrderGroupSplit{group, order.single};
+        }
+
         // Resolve functions: the names in the order to ids; a failure names the order's member.
 
         std::optional<Failure> resolveHousePlan(const content::SimData& sim, const std::string& source,
@@ -556,7 +571,7 @@ namespace kr::content {
         using Kind = ScenarioOrderKind;
 
         // In ScenarioOrderKind order: the kind is the index. Messages list the keys in this order.
-        constexpr std::array<OrderDescriptor, 27> kOrders{{
+        constexpr std::array<OrderDescriptor, 28> kOrders{{
             {"walk", Kind::Walk, false, parseWalk, walkCommand},
             {"halt", Kind::Halt, false, parseFlag, haltCommand},
             {"formation", Kind::Formation, false, parseFormation, formationCommand},
@@ -588,6 +603,7 @@ namespace kr::content {
             {"setHouseTakeOut", Kind::SetHouseTakeOut, true, parseHouseTakeOut, houseTakeOutCommand,
              resolveWare},
             {"setWoodcutterMode", Kind::SetWoodcutterMode, true, parseWoodcutterMode, woodcutterModeCommand},
+            {"split", Kind::Split, false, parseSplit, splitCommand},
         }};
 
         constexpr bool kindsAreIndices() {
@@ -599,8 +615,7 @@ namespace kr::content {
             return true;
         }
 
-        static_assert(kindsAreIndices() &&
-                      kOrders.size() == static_cast<std::size_t>(Kind::SetWoodcutterMode) + 1);
+        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::Split) + 1);
 
     }
 

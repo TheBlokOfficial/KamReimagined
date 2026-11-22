@@ -180,10 +180,7 @@ namespace kr::sim {
                 std::swap(members.front(), members[*nearest]);
             }
         }
-        const std::size_t rows =
-            std::min<std::size_t>(members.size(), std::numeric_limits<std::uint8_t>::max());
-        group->unitsPerRow =
-            static_cast<std::uint8_t>(std::clamp<std::size_t>(group->unitsPerRow, std::size_t{1}, rows));
+        clampUnitsPerRow(*group);
         if (repeatAfterMemberDied(groupOrderContext(groupId))) {
             // KaM Remake OrderRepeat(False) (S21): both orders reassign the slots.
             orderRepeat(*group, false);

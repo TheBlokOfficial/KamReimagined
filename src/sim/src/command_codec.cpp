@@ -157,6 +157,9 @@ namespace kr::sim {
                 EntityId<House>::visit(ar, command.house);
                 ar.value(command.mode);
                 ar.check(command.mode <= WoodcutterMode::PlantOnly);
+            } else if constexpr (std::is_same_v<T, OrderGroupSplit>) {
+                EntityId<Group>::visit(ar, command.group);
+                ar.value(command.single);
             } else {
                 static_assert(kAlwaysFalse<T>, "visitCommand: a Command alternative without an encoding");
             }

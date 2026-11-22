@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "Group split (ui-gaps.md section 1): a standing group of eight militia is split at tick 5, the original keeps the first half and a new group takes the last four; at tick 20 a single split takes the original's last member into a third group of one. No unit is lost on the way.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "groups": [
+    { "id": "west", "type": "militia", "owner": 0, "at": [6, 5], "count": 8, "columns": 4, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 5, "group": "west", "split": {} },
+    { "tick": 20, "group": "west", "split": { "single": true } }
+  ],
+  "expect": [
+    { "at": 4, "groups": "militia", "owner": 0, "min": 1, "max": 1 },
+    { "at": 4, "group": "west", "alive": 8 },
+    { "at": 10, "groups": "militia", "owner": 0, "min": 2, "max": 2 },
+    { "at": 10, "group": "west", "alive": 4 },
+    { "at": 10, "units": "militia", "owner": 0, "min": 8, "max": 8 },
+    { "at": 25, "groups": "militia", "owner": 0, "min": 3, "max": 3 },
+    { "at": 25, "group": "west", "alive": 3 },
+    { "at": 25, "units": "militia", "owner": 0, "min": 8, "max": 8 }
+  ]
+}
