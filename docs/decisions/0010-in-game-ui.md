@@ -152,6 +152,7 @@ szturm, podział, łączenie, karmienie, dźwięk, mgła, menu główne.
 - `Application` w `game` dostaje warstwę wejścia i sesję gry (U0) przed resztą zmian.
 - Komentarz `rxx_file.hpp:14-15` („gra nie czyta `.rxx` w runtime”) jest nieaktualny; poprawka w U2.
 - Odłożone: minimapa, strony zakładek, skróty grup Ctrl+cyfra (komenda zapisywana w replayu), atak i kursor
-  `Attack`, łączenie i kursory `JoinYes/No`, panel cywila i domu, dźwięki (`spSelect`, `sfxCantPlace`), autorepeat
-  skrótów (niezweryfikowany w Remake'u), wybór pokazywanego członka inną drogą niż klik.
+  `Attack`, panel cywila i domu, dźwięki (`spSelect`, `sfxCantPlace`), autorepeat skrótów (niezweryfikowany
+  w Remake'u), wybór pokazywanego członka inną drogą niż klik. Podział i tryb łączenia z kursorami `JoinYes/No`
+  dodały sesje 123–124 (przyciski „Podziel” i „Połącz” w panelu wojska).
 - Wycinki implementacji: [roadmapa](../roadmap.md), sekcja „Następna sesja”.

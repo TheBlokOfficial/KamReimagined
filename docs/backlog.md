@@ -135,6 +135,10 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
 
 ## Infrastructure and cleanup
 
+- Small army leftovers from session 123: the `assignGroupSlots` return value is unused; the scenario order `link`
+  names its target as an object while `attackUnit` uses a bare string. The join mode click path in `GameInput` has no
+  test, because no test drives a headless `GameInput` click.
+
 - Three G1 cases wait for scenario vocabulary: FindHome retried every 20 ticks, the stand phases at a delivery, a serf
   staying on the road ([session 115 note](sessions/2026-11-20-risk-audit-3.md)).
 - Scenarios #11 and #13–#20 from the [scenario list](design/scenario-tests.md#lista-scenariuszy); #1–#10 and #12
