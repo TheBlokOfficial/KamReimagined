@@ -392,7 +392,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 
 ## Kandydaci do omówienia
 
-Multiplayer (reconnect, obserwatorzy), paleta kolorów graczy, wyjście oddziału z wymuszonej walki (np. po stracie ponad połowy stanu; ryzyko: walka zamienia się w pościg); miejsce zmiany: predykat `mayAutoEngage` i bramka rozkazów ([ADR-0011](../decisions/0011-combat.md) pkt 16).
+Multiplayer (reconnect, obserwatorzy), paleta kolorów graczy, wyjście oddziału z wymuszonej walki (np. po stracie ponad połowy stanu; ryzyko: walka zamienia się w pościg); miejsce zmiany: predykat `mayAutoEngage` i bramka rozkazów ([ADR-0011](../decisions/0011-combat.md) pkt 16). Powtórki bez osobnej strony: zamiast przycisku „Powtórki” w menu głównym ikona „Odtwórz” przy pozycji na liście zapisów, bo każdy zapis jest też powtórką ([ADR-0024](../decisions/0024-main-menu.md)); do zaprojektowania razem z przeglądarką powtórek.
 
 ## Zachowane jak w r16397, bez numeru odstępstwa
 
