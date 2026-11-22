@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kr/content/match_request.hpp>
+
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -9,15 +11,14 @@
 
 namespace kr::game {
 
-    // Seed of the generated world when --map-seed is not given; fixed, so every plain start shows the same
-    // map.
-    inline constexpr std::uint64_t kDefaultMapSeed = 1;
+    // Seed of the generated world when --map-seed is not given: the same world the menu starts.
+    inline constexpr std::uint64_t kDefaultMapSeed = content::kDefaultGeneratedSeed;
 
     // Edge of the generated world when --map-size is not given, and the range --map-size accepts per side.
     // The minimum is the KaM Remake editor's smallest map; the maximum is the largest map the simulation
     // supports (sim::Terrain::kMaxEdge, checked in command_line.cpp), far above the editor's 256 so that
     // debugging can use big worlds.
-    inline constexpr std::int32_t kDefaultMapEdge = 128;
+    inline constexpr std::int32_t kDefaultMapEdge = content::kDefaultGeneratedEdge;
     inline constexpr std::int32_t kMinMapEdge = 32;
     inline constexpr std::int32_t kMaxMapEdge = 1024;
 
