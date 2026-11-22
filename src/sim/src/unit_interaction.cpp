@@ -137,42 +137,6 @@ namespace kr::sim {
             return group;
         }
 
-        // ADR-0012 pkt 8 (W1b): the leader standing on its slot is not pushed by a member of its own group.
-        // Units of other groups push it as usual, so they never wait out its order.
-        [[nodiscard]] bool shieldedLeader(const Pool<Group>& groups, const Pool<Unit>& units,
-                                          const Unit& standing, const Unit& walker) noexcept {
-            const Group* group = groupOnSlot(groups, standing);
-            return group != nullptr && walker.group == standing.group &&
-                   units.get(group->members.front()) == &standing;
-        }
-
-        // ADR-0012 pkt 8 (W1b), past leaderSwapAfter: a walker of the standing leader's group, not pushed
-        // itself and not going to that tile, swaps tiles with it. The leader walks two steps, onto the
-        // walker's tile and straight back, as an agreed exchange, so the group order does not correct it.
-        // `standingPassability` must allow the walker's tile. False when the swap does not apply.
-        bool swapWithLeader(const Pool<Group>& groups, const PassabilityCache& passability,
-                            Passability standingPassability, const Unit& walker, WalkAction& walk,
-                            Direction direction, Unit& standing) {
-            if (walk.status == InteractionStatus::Pushed || walker.group.empty() ||
-                walker.group != standing.group || groupOnSlot(groups, standing) == nullptr ||
-                walkGoal(walker, walk).target == standing.tile ||
-                !passability.passable(walker.tile.x, walker.tile.y, standingPassability)) {
-                return false;
-            }
-            standing.action =
-                WalkAction{.route = {static_cast<std::uint8_t>(opposite(direction)),
-                                     static_cast<std::uint8_t>(direction)},
-                           .routeIndex = 0,
-                           .target = standing.tile,
-                           // No goal: a goal on its own tile would end the walk before the swap.
-                           .distance100 = WalkAction::kNoGoal,
-                           .interactionCount = 0,
-                           .status = InteractionStatus::None,
-                           .flags = WalkAction::kDoExchange};
-            walk.flags = static_cast<std::uint8_t>(walk.flags | WalkAction::kDoExchange);
-            return true;
-        }
-
         // Instead of a push, a walker of the standing member's group, not pushed itself, trades order
         // targets with it: a pushed member would leave its slot only to walk back, while the trade lets the
         // walker stop on the slot it already reached and sends the idle one on, so the formation fills
@@ -413,26 +377,6 @@ namespace kr::sim {
         if (tradeTargetsWithStanding(m_groups, context.id, context.unit, context.walk, context.opponentId,
                                      opponent)) {
             return InteractionResult::Wait;
-        }
-        const data::GroupRules& rules = m_unitDefinitions.group;
-        if (rules.shieldLeader && shieldedLeader(m_groups, m_units, opponent, context.unit)) {
-            if (context.highest < rules.leaderSwapAfter) {
-                return InteractionResult::Pass;
-            }
-            // Blocked long enough: a short swap through the leader, or a member sent to the closest tile
-            // that turned out to be the leader's ends its walk where it is (done, as inexact).
-            if (swapWithLeader(m_groups, m_passability, passabilityOf(opponent.type), context.unit,
-                               context.walk, context.direction, opponent)) {
-                return InteractionResult::Wait;
-            }
-            const auto* order = std::get_if<MemberOrderTask>(&context.unit.task);
-            if (order != nullptr && !order->exact &&
-                walkGoal(context.unit, context.walk).target == opponent.tile) {
-                context.walk.status = InteractionStatus::None;
-                context.walk.routeIndex = static_cast<std::uint16_t>(context.walk.route.size());
-                return InteractionResult::Wait;
-            }
-            return InteractionResult::Pass;
         }
         const bool pusherWasPushed = context.walk.status == InteractionStatus::Pushed;
         OutOfTheWay aside = getOutOfTheWay(opponent, context.unit.tile, pusherWasPushed, context.random);
@@ -814,7 +758,6 @@ namespace kr::sim {
         const Passability passability = passabilityOf(unit.type);
         OutOfTheWay best{.tile = unit.tile, .badExchange = false};
         std::int64_t bestWeight = std::numeric_limits<std::int64_t>::min();
-        const bool shield = m_unitDefinitions.group.shieldLeader;
         for (const Direction direction : kAsideOrder) {
             const TilePos tile = neighbour(unit.tile, direction);
             if (!m_terrain.containsTile(tile.x, tile.y) ||
@@ -829,8 +772,7 @@ namespace kr::sim {
                 vacant ? nullptr : m_units.get(m_units.idAt(m_occupancy.occupantAt(tile) - 1));
             const bool pushable =
                 isPusher ? !pusherWasPushed
-                         : occupant != nullptr && occupant->tile == tile && isPushable(*occupant) &&
-                               !(shield && shieldedLeader(m_groups, m_units, *occupant, unit));
+                         : occupant != nullptr && occupant->tile == tile && isPushable(*occupant);
             const std::int64_t weight =
                 std::int64_t{vacant ? rules.free : 0} + (pushable ? rules.pushable : 0) -
                 std::int64_t{rules.jam} * jamAt(tile) + (rules.random > 0 ? random.below(rules.random) : 0);

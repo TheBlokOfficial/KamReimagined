@@ -1,6 +1,6 @@
 # ADR-0012: Tryb ruchu alternatywnego
 
-- **Status:** Superseded: tryb usunięty w sesji 52 (2026-10-29), kod w historii gita; jako wyłączone reguły sekcji `group` w `movement.json` zachowano pasy (pkt 10), shieldLeader (pkt 8) i rowDepart (pkt 9).
+- **Status:** Superseded: tryb usunięty w sesji 52 (2026-10-29), kod w historii gita. Zachowane wtedy jako wyłączone reguły sekcji `group` w `movement.json` pasy (pkt 10), shieldLeader (pkt 8) i rowDepart (pkt 9) usunięto 2026-11-22: ruch (ścieżki, mijanie) jest wspólny dla wszystkich jednostek, bez gałęzi trybu oddziału.
 - **Data:** 2026-10-24
 - **Decyduje:** orkiestrator (projekt wewnętrzny), na podstawie decyzji użytkownika z sesji 30 (odstępstwo #25)
 

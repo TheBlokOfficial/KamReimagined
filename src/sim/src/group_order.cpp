@@ -90,38 +90,6 @@ namespace kr::sim {
             return {group.orderTile.x + offset.x, group.orderTile.y + offset.y};
         }
 
-        // ADR-0012 pkt 9 (R4): after a turn of a standing group its members walk off row by row, from the
-        // leader's row back, `gap` ticks apart from `firstTick`, the tick the group phase first takes the
-        // order. A member's row is its depth behind the order tile along the old direction `before`, a
-        // diagonal depth scaled by 1/sqrt(2) (181/256); a member ahead counts in the leader's row. The
-        // leader and the members already on their target do not wait, nor count for the first row.
-        void planRowDeparture(Group& group, Pool<Unit>& units, Direction before, std::uint32_t firstTick,
-                              std::uint32_t gap) {
-            const TilePos back = neighbour(
-                {}, static_cast<Direction>((static_cast<std::int32_t>(before) + 4) % kDirectionCount));
-            const bool diagonal = back.x != 0 && back.y != 0;
-            std::vector<std::int32_t> rows(group.members.size(), -1);
-            std::int32_t first = std::numeric_limits<std::int32_t>::max();
-            for (std::size_t i = 1; i < group.members.size(); ++i) {
-                const Unit* unit = units.get(group.members[i]);
-                const auto* task = unit != nullptr ? std::get_if<MemberOrderTask>(&unit->task) : nullptr;
-                if (task == nullptr || unit->logicalTile() == task->orderTile) {
-                    continue;
-                }
-                const TilePos at = unit->logicalTile();
-                const std::int32_t depth =
-                    std::max(0, (at.x - group.orderTile.x) * back.x + (at.y - group.orderTile.y) * back.y);
-                rows[i] = diagonal ? (depth * 181 + 128) / 256 : depth;
-                first = std::min(first, rows[i]);
-            }
-            for (std::size_t i = 1; i < group.members.size(); ++i) {
-                if (rows[i] >= 0) {
-                    std::get<MemberOrderTask>(units.get(group.members[i])->task).departTick =
-                        firstTick + gap * static_cast<std::uint32_t>(rows[i] - first);
-                }
-            }
-        }
-
     }
 
     std::uint16_t pushbackLimit(std::uint32_t members, const data::GroupRules& rules) noexcept {
@@ -204,7 +172,6 @@ namespace kr::sim {
             return false;
         }
         const Direction before = group->direction;
-        const bool standing = group->order == GroupOrder::None;
         const std::int32_t steps = (turnSteps % kDirectionCount + kDirectionCount) % kDirectionCount;
         const std::int32_t turned = (static_cast<std::int32_t>(before) + steps) % kDirectionCount;
         group->direction = static_cast<Direction>(turned);
@@ -218,11 +185,6 @@ namespace kr::sim {
         const GroupOrderKind kind =
             group->order == GroupOrder::None ? GroupOrderKind::Halt : group->orderKind;
         issueGroupWalk(*group, group->orderTile, std::nullopt, kind);
-        // Group rule rowDepart: only a standing group turned by 90..270 degrees; a walking one turns as is.
-        const data::GroupRules& rules = m_unitDefinitions.group;
-        if (rules.rowDepart && standing && steps >= 2 && steps <= 6 && group->order == GroupOrder::WalkTo) {
-            planRowDeparture(*group, m_units, before, m_tick + 1, rules.rowDepartGap);
-        }
         return true;
     }
 
@@ -323,12 +285,9 @@ namespace kr::sim {
         group.orderKind = kind;
         group.orderTileSet = false;
         group.targetHouse = house;
-        // Lanes and targets belong to one order; every member makes for the house on its own.
+        // Targets belong to one order; every member makes for the house on its own.
         group.targetUnit = {};
         group.targetGroup = {};
-        group.laneStart = {};
-        group.laneRoute.clear();
-        group.laneOffsets.clear();
         // The attack on this house goes on (takeMemberOrder); any other order ends at once, as for a walk.
         for (const EntityId<Unit> member : group.members) {
             Unit* unit = m_units.get(member);
@@ -345,7 +304,6 @@ namespace kr::sim {
                                          .orderTile = unit->next,
                                          .exact = false,
                                          .faceDir = unit->direction,
-                                         .departTick = 0,
                                          .forced = true,
                                          .attackingUnit = {},
                                          .current = MemberOrder::Walk,
@@ -374,9 +332,6 @@ namespace kr::sim {
         group->targetUnit = {};
         group->targetGroup = {};
         group->targetHouse = {};
-        group->laneStart = {};
-        group->laneRoute.clear();
-        group->laneOffsets.clear();
         // combat.md E15 (C69): row r of the formation starts r * rowDelay ticks after the front row.
         const std::uint32_t rowDelay = m_unitDefinitions.combat.storm.rowDelay;
         for (std::size_t i = 0; i < group->members.size(); ++i) {
@@ -390,7 +345,6 @@ namespace kr::sim {
                                 .orderTile = unit->next,
                                 .exact = false,
                                 .faceDir = unit->direction,
-                                .departTick = 0,
                                 .forced = true,
                                 .attackingUnit = {},
                                 .current = MemberOrder::Walk,
@@ -521,13 +475,10 @@ namespace kr::sim {
         group.orderTile = tile;
         group.orderFacing = true;
         group.orderTileSet = true;
-        // Lanes and targets belong to one order.
+        // Targets belong to one order.
         group.targetUnit = {};
         group.targetGroup = {};
         group.targetHouse = {};
-        group.laneStart = {};
-        group.laneRoute.clear();
-        group.laneOffsets.clear();
         bool positioned = true;
         for (std::size_t i = 0; i < group.members.size() && positioned; ++i) {
             const Unit* unit = m_units.get(group.members[i]);
@@ -540,10 +491,7 @@ namespace kr::sim {
         group.order = GroupOrder::WalkTo;
         group.pushbackCount = 0;
         const data::GroupRules& rules = m_unitDefinitions.group;
-        const std::vector<TilePos> slots = assignGroupSlots(group, rules);
-        if (rules.lanes) {
-            planGroupLanes(group, slots.front());
-        }
+        assignGroupSlots(group, rules);
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             orderMember(group, i, false, forced);
         }
@@ -572,12 +520,6 @@ namespace kr::sim {
         return slots;
     }
 
-    void World::groupMembersChanged(Group& group) {
-        group.laneStart = {};
-        group.laneRoute.clear();
-        group.laneOffsets.clear();
-    }
-
     // KaM Remake GetMemberLocExact: the slot is exact when it is on the map, passable for the member and in
     // the WalkConnect area the member walks from; a unit on it does not matter.
     void World::orderMember(const Group& group, std::size_t index, bool correction, bool forced) {
@@ -586,7 +528,6 @@ namespace kr::sim {
             return;
         }
         const auto* previous = std::get_if<MemberOrderTask>(&unit->task);
-        const std::uint32_t departTick = correction && previous != nullptr ? previous->departTick : 0;
         // A correction resends the same slot, so the member that traded on the way still trades no more.
         const bool traded = correction && previous != nullptr && previous->traded;
         const TilePos slot = slotOf(group, index);
@@ -599,7 +540,6 @@ namespace kr::sim {
                                      .orderTile = slot,
                                      .exact = exact,
                                      .faceDir = group.direction,
-                                     .departTick = departTick,
                                      .forced = forced,
                                      .attackingUnit = {},
                                      .current = MemberOrder::Walk,
@@ -613,9 +553,8 @@ namespace kr::sim {
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, any other action that
     // canInterruptAction lets go of (with the order's `forced`) is replaced. A walk that has agreed to an
-    // exchange keeps it: the order waits for the swap. A member whose row departs later (ADR-0012 pkt 9)
-    // waits for its tick too. A Fight starts only from a node, with no range check: the fight validates
-    // its target (combat.md E12).
+    // exchange keeps it: the order waits for the swap. A Fight starts only from a node, with no range check:
+    // the fight validates its target (combat.md E12).
     void World::takeMemberOrder(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {
         auto* order = std::get_if<MemberOrderTask>(&unit.task);
         // Deviation #28: standing on its own slot ends the member's trade, so it may trade again on the way
@@ -624,7 +563,7 @@ namespace kr::sim {
             order->pending == PendingOrder::None) {
             order->traded = false;
         }
-        if (order == nullptr || order->pending == PendingOrder::None || order->departTick > m_tick) {
+        if (order == nullptr || order->pending == PendingOrder::None) {
             return;
         }
         if (order->pending == PendingOrder::Fight && !m_units.isAlive(order->attackingUnit)) {
@@ -903,7 +842,6 @@ namespace kr::sim {
                                      .orderTile = unit->next,
                                      .exact = true,
                                      .faceDir = face,
-                                     .departTick = 0,
                                      .forced = forced,
                                      .attackingUnit = {},
                                      .current = MemberOrder::Walk,

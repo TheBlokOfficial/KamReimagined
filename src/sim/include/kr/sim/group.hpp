@@ -37,9 +37,6 @@ namespace kr::sim {
     struct Group {
         // Bound for the saved member list; no group comes near it.
         static constexpr std::uint32_t kMaxMembers = 65535;
-        // Bounds for the saved lane: the route as long as a WalkAction's, the offsets wider than any map.
-        static constexpr std::size_t kMaxLaneRoute = 65535;
-        static constexpr std::int32_t kMaxLaneOffset = 65535;
         // Bound for the offender list; each enemy warrior is on it at most once.
         static constexpr std::uint32_t kMaxOffenders = 65535;
 
@@ -57,14 +54,6 @@ namespace kr::sim {
         GroupOrderKind orderKind = GroupOrderKind::None;
         std::uint16_t pushbackCount = 0; // formation corrections of the current order, saturating
         bool manualFormation = false;    // the player changed the formation
-        // With the group rule `lanes`: the leader's route at the walk order, from laneStart (its node then)
-        // as WalkAction::route codes, and for each slot the offset of its member's node from the leader's
-        // then. A member's lane is the route moved by its slot's offset. Cleared by every order; empty for a
-        // turn on the spot, without a route or `lanes`; ignored once isMarchOrder() is false. A future
-        // change of the members must clear it too, as the slots shift.
-        TilePos laneStart;
-        std::vector<std::uint8_t> laneRoute;
-        std::vector<TilePos> laneOffsets; // by slot; empty exactly when laneRoute is
         // ADR-0011 pkt 11 (KaM Remake fOffenders): the enemy warriors a member picked a fight with, in the
         // order picked, without duplicates; a dead one stays until the next prune (World::checkForFight).
         std::vector<EntityId<Unit>> offenders;
@@ -109,26 +98,6 @@ namespace kr::sim {
             ar.check(self.orderKind <= GroupOrderKind::Halt);
             ar.value(self.pushbackCount);
             ar.value(self.manualFormation);
-            // World checks that the route stays on the map.
-            ar.value(self.laneStart.x);
-            ar.value(self.laneStart.y);
-            ar.bytes(self.laneRoute, kMaxLaneRoute);
-            for (const std::uint8_t code : self.laneRoute) {
-                ar.check(code < kDirectionCount);
-            }
-            auto offsets = static_cast<std::uint32_t>(self.laneOffsets.size());
-            ar.count(offsets, kMaxMembers);
-            if constexpr (Ar::kLoading) {
-                self.laneOffsets.resize(offsets);
-            }
-            for (auto& offset : self.laneOffsets) {
-                ar.value(offset.x);
-                ar.value(offset.y);
-                ar.check(offset.x >= -kMaxLaneOffset && offset.x <= kMaxLaneOffset &&
-                         offset.y >= -kMaxLaneOffset && offset.y <= kMaxLaneOffset);
-            }
-            ar.check(self.laneRoute.empty() ? self.laneOffsets.empty()
-                                            : self.laneOffsets.size() == self.members.size());
             // ADR-0011 pkt 1: a duplicate is rejected; a dead or freed offender is not, as the prune drops
             // it.
             visitIds(ar, self.offenders, kMaxOffenders);

@@ -12,7 +12,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | Obiekty mapy, drogi, pola, skrypt misji | — |
 | Domy z misji | [0007](0007-houses.md) |
 | Jednostki, oddziały, zwierzęta | [0008](0008-units.md) |
-| Ruch: A*, marsz, mijanie, `standard2` (#28); wyłączone `shieldLeader`, `rowDepart` | [0009](0009-movement.md), [0014](0014-astar-route-shape.md) |
+| Ruch: A*, marsz, mijanie, `standard2` (#28) | [0009](0009-movement.md), [0014](0014-astar-route-shape.md) |
 | Walka C0a–C12b | [0011](0011-combat.md) |
 | UI w grze U0–U7 | [0010](0010-in-game-ui.md) |
 
@@ -31,7 +31,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0009](0009-movement.md) | Ruch jednostek: krok, szukanie ścieżki, interakcje, rozkazy grupy, zwierzęta | Accepted (2026-10-21) |
 | [0010](0010-in-game-ui.md) | UI w grze: panel boczny, zaznaczanie oddziału, rozkazy myszą | Accepted |
 | [0011](0011-combat.md) | Walka: starcie, pociski, śmierć, oddział w walce, atak jednostki i domu, szturm | Accepted (2026-10-24) |
-| [0012](0012-alternative-movement-mode.md) | Tryb ruchu alternatywnego | Superseded (wycofany): tryb usunięty w sesji 52 (2026-10-29), kod w historii gita |
+| [0012](0012-alternative-movement-mode.md) | Tryb ruchu alternatywnego | Superseded (wycofany): tryb usunięty w sesji 52 (2026-10-29), wyłączone resztki (pasy, `shieldLeader`, `rowDepart`) 2026-11-22; kod w historii gita |
 | [0013](0013-flow-movement-mode.md) | Tryb ruchu oddziałów `Flow` (v2) | Superseded (wycofany): tryb usunięty w sesji 52 (2026-10-29), kod w historii gita |
 | [0014](0014-astar-route-shape.md) | Kształt trasy A*: szukanie od jednostki i kopiec jak w Remake'u | Accepted |
 | [0015](0015-economy-g1.md) | Gospodarka G1: dom z towarami, cykl pracy, drzewa i logistyka tragarzy | Accepted |

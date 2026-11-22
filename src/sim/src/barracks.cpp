@@ -147,9 +147,6 @@ namespace kr::sim {
                                            .orderKind = GroupOrderKind::None,
                                            .pushbackCount = 0,
                                            .manualFormation = false,
-                                           .laneStart = {},
-                                           .laneRoute = {},
-                                           .laneOffsets = {},
                                            .offenders = {},
                                            .pruneGrace = false,
                                            .targetUnit = {},
@@ -226,7 +223,6 @@ namespace kr::sim {
                                                              static_cast<std::size_t>(kMaxGroupParameter)});
             group.unitsPerRow = static_cast<std::uint8_t>(std::clamp<std::size_t>(perRow, 1, limit));
         }
-        groupMembersChanged(group);
         orderRepeat(group, false);
         // A repeat that gives no orders (a storm, a target gone) still sends the newcomer to his slot.
         if (!std::holds_alternative<MemberOrderTask>(unit.task)) {

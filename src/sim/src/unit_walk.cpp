@@ -135,12 +135,8 @@ namespace kr::sim {
             return codes;
         }
         const PathView view = pathView();
-        RouteQuery query{.from = from,
-                         .goal = goal,
-                         .passability = passabilityOf(unit.type),
-                         .avoidLocked = avoidLocked,
-                         .lane = laneMaskFor(unit),
-                         .offLane = m_unitDefinitions.group.laneOffPenalty};
+        RouteQuery query{
+            .from = from, .goal = goal, .passability = passabilityOf(unit.type), .avoidLocked = avoidLocked};
         std::optional<TileMask> dug = digWalkMask(unit);
         // A unit left on a tile it cannot walk (a Digged tile after its task ended, S22 with no way off) has
         // no WalkConnect area there; its own tile as extra walk lets the route start.
@@ -188,8 +184,7 @@ namespace kr::sim {
         return PathView{.passability = m_passability,
                         .occupancy = m_occupancy,
                         .units = m_units,
-                        .costs = m_unitDefinitions.pathCost,
-                        .tick = m_tick};
+                        .costs = m_unitDefinitions.pathCost};
     }
 
     std::optional<std::int32_t> World::routeLength100(TilePos from, TilePos to, RouteMode mode) {

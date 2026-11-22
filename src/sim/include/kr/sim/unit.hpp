@@ -326,8 +326,6 @@ namespace kr::sim {
         // once the member stops.
         bool exact = false;
         Direction faceDir = Direction::N; // faced once the slot is reached
-        // ADR-0012 pkt 9 (R4): the order waits to be taken until this tick; 0 outside a row departure.
-        std::uint32_t departTick = 0;
         // ADR-0011 pkt 11 (KaM Remake fNextOrderForced, fAttackingUnit): a forced order also takes a ranged
         // member out of a locked fight (canInterruptAction); the enemy the member fights or walks to help
         // against, the target of a pending Fight.
@@ -371,7 +369,6 @@ namespace kr::sim {
             ar.value(self.exact);
             ar.value(self.faceDir);
             ar.check(static_cast<std::int32_t>(self.faceDir) < kDirectionCount);
-            ar.value(self.departTick);
             ar.value(self.forced);
             EntityId<Unit>::visit(ar, self.attackingUnit);
             ar.check(self.pending != PendingOrder::Fight || !self.attackingUnit.empty());
