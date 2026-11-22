@@ -1,6 +1,6 @@
 # ADR-0006: Wygląd terenu: warstwy przejść, animacje, mapy oryginału
 
-- **Status:** Accepted (2026-10-18, po [przeglądzie](../design/reviews/terrain-appearance.md))
+- **Status:** Accepted (2026-10-18, po [przeglądzie](../archive/reviews/terrain-appearance.md))
 - **Data:** 2026-10-18
 - **Poziom decyzji:** D2
 

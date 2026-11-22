@@ -12,7 +12,7 @@
 ## Zrobione
 
 - **Wylot pocisków**, `ad784ab` (merge `a1abbc3`), dotyczy łucznika, kusznika i procarza:
-  - przyczyna z [projectile-launch-offset](../design/combat-recon/projectile-launch-offset.md): `screenPoint` mnożył
+  - przyczyna z [projectile-launch-offset](../../recon/combat-recon/projectile-launch-offset.md): `screenPoint` mnożył
     naszą wysokość terenu (×1,7 względem Remake'a) przez stałą Remake'a 1/33,333;
   - przez to start i koniec toru na ekranie leżały za wysoko o 0,021 × wysokość Remake'a, np. ok. 1 kafel przy
     wysokości 50;
@@ -34,14 +34,14 @@
   - odstępstwa #25 i #26 wycofane; nowy wpis #28 „standard2, zamiana slotów”, przyjęty;
   - nagłówki „Historyczne” w notatkach trybów.
 - **S1b, zderzenie w szturmie**, merge `6c0af73`:
-  - to nie błąd portu; Remake zachowuje się tak samo ([storm-collision](../design/combat-recon/storm-collision.md));
+  - to nie błąd portu; Remake zachowuje się tak samo ([storm-collision](../../recon/combat-recon/storm-collision.md));
   - kafel blokuje członek biegnący w poprzek: był w kroku albo nieobrócony, więc biegnie po przekątnej marszu;
   - test `[storm-repro]` źle wskazywał blokującego; poprawiony i odkryty.
 - **Szturm porzuca marsz pchniętego**, merge `136df9d`:
   - różnica portu znaleziona w S1b: Remake przy szturmie porzuca też marsz po pchnięciu (`KM_UnitWarrior.pas:966-968`);
   - pliki: `abandon_walk.cpp` (`evenIfPushed`), gałąź Storm w `group_order.cpp`, test w `group_order_test.cpp`.
 - **M3, bez kaskady zamian slotów**, merge `82ac7f9`; przyczyny H1–H2 z
-  [walk-side](../design/std2-recon/walk-side.md). Trzy reguły w `tradeTargetsWithStanding`:
+  [walk-side](../../recon/std2-recon/walk-side.md). Trzy reguły w `tradeTargetsWithStanding`:
   1. po zamianie licznik interakcji walkera wraca do 0;
   2. pole `MemberOrderTask::traded`: kto się wymienił, nie inicjuje kolejnej zamiany przed dojściem na slot;
   3. zamiana tylko wtedy, gdy stojący jest bliżej celu walkera (`assignmentCost`).
@@ -77,13 +77,13 @@
   - szturm pchniętego członka;
   - z sesji 51: animacja szturmu i czasomierz przycisku.
 - **Propozycje odstępstw szturmu (D3, nie wdrożone)**, szczegóły w
-  [storm-collision](../design/combat-recon/storm-collision.md):
+  [storm-collision](../../recon/combat-recon/storm-collision.md):
   1. członek w drodze na slot albo nieobrócony biegnie w kierunku `group.direction`;
   2. opóźnienie rzędu pomniejszone o ticki czekania na przyjęcie rozkazu.
 - **Luki testów M3** (sesja przeglądowa):
   - przypadki (b) i (c) to niezmienniki bez sceny, w której zachodzi zamiana;
   - hash determinizmu marszu 4×5 nie zawiera zamiany: potrzebny scenariusz z przeszkodą albo większą grupą.
-- Harness `docs/design/movement-recon/harness/harness.cpp` dalej używa `MovementMode` i `--movement-mode`. Jest poza
+- Harness `docs/archive/recon/movement-recon/harness/harness.cpp` dalej używa `MovementMode` i `--movement-mode`. Jest poza
   buildem.
 - Komentarze odsyłające do ADR-0012 zostały w kilku miejscach: `group_order.cpp` ~84, ~563, ~850;
   `unit_interaction.cpp` 127, 139, 148; `group_lanes.cpp:13`; `pathfinder.cpp:56`; `pathfinder.hpp` 91, 113;
@@ -98,8 +98,8 @@
    - harness na `standard2` bez trybu, z przełączaniem reguł sekcji `group`;
    - potem włączanie `shieldLeader` i `rowDepart` po jednym i test gracza;
    - pasy nadal wstrzymane decyzją użytkownika.
-   - Czytać: [leader-route](../design/std2-recon/leader-route.md) §3, [walk-side](../design/std2-recon/walk-side.md)
-     §2–4, `docs/design/movement-recon/harness/`.
+   - Czytać: [leader-route](../../recon/std2-recon/leader-route.md) §3, [walk-side](../../recon/std2-recon/walk-side.md)
+     §2–4, `docs/archive/recon/movement-recon/harness/`.
 3. **Porządek komentarzy ADR-0012** (lista w „Otwarte”): sam opis reguł, mały wycinek sonnet.
 4. **Sesja przeglądowa** `c45fb84..main`: walka z sesji 45–50 plus ruch i szturm z sesji 51–52, z lukami testów M3.
 5. **Porządki:** ok. 45 starych worktree w `.claude/worktrees` i scalone gałęzie lokalne.

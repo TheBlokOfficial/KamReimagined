@@ -10,15 +10,15 @@
 ## Zrobione
 
 - Opis logiki ruchu grup i słabe punkty S1–S14:
-  [movement-recon/reports/logic.md](../design/movement-recon/reports/logic.md).
+  [movement-recon/reports/logic.md](../../recon/movement-recon/reports/logic.md).
 - Poligon (1187 scenariuszy, deterministyczny) i wyniki bazowe:
-  [proving-ground.md](../design/movement-recon/reports/proving-ground.md), źródło w
+  [proving-ground.md](../../recon/movement-recon/reports/proving-ground.md), źródło w
   [movement-recon/harness/](../design/movement-recon/harness/).
 - Eksperymenty: strategie rozkazów i parametry, przydział slotów (P1–P3), pchanie i korekty (W1–W4), rozłam przy górze
   i „za dowódcą” (F0–F6), kolejność wymarszu przy obrocie (R0–R4). Zestawienie wyników i kandydatów:
-  [movement-recon/README.md](../design/movement-recon/README.md); łaty w
-  [movement-recon/patches/](../design/movement-recon/patches/).
-- Propozycja odstępstwa #25 (tryb ruchu alternatywnego) w [deviations.md](../design/deviations.md).
+  [movement-recon/README.md](../../recon/movement-recon/README.md); łaty w
+  [movement-recon/patches/](../../recon/movement-recon/patches/).
+- Propozycja odstępstwa #25 (tryb ruchu alternatywnego) w [deviations.md](../../../design/deviations.md).
 
 ## Decyzje
 
@@ -26,7 +26,7 @@
   (`FETCHCONTENT_SOURCE_DIR_YYJSON/STB`, archiwa GitHuba blokuje proxy), GLFW bez backendów X11/Wayland,
   `KR_WARNINGS_AS_ERRORS=OFF` lokalnie; testy `[group]` przechodzą.
 - Poligon i eksperymenty w scratchpadzie i odłączonych worktree, bez commitu kodu — eksperyment wewnętrzny; na koniec
-  raporty, łaty i źródło poligonu zapisane w `docs/design/movement-recon/`, bo kontener jest ulotny.
+  raporty, łaty i źródło poligonu zapisane w `docs/archive/recon/movement-recon/`, bo kontener jest ulotny.
 - Commit na gałąź sesji `claude/cool-newton-gs4i9a`, nie na `main` (kontrakt: raport prosto na `main`) — środowisko
   chmury pozwala pushować tylko na gałąź sesji; scalenie z `main` po stronie użytkownika.
 - Ocena wariantów po `formedTick` (wszyscy na slotach z właściwym kierunkiem) i warunku dowódcy; warianty łamiące
@@ -63,11 +63,11 @@
 
 1. **Tryb ruchu alternatywnego** (odstępstwo #25): notatka projektowa i ADR trybu (ustawienie meczu, zapis, replay,
    hash, argument uruchomienia) po design review; implementacja kandydatów z
-   [movement-recon/README.md](../design/movement-recon/README.md) za przełącznikiem; build do testu w grze przez
+   [movement-recon/README.md](../../recon/movement-recon/README.md) za przełącznikiem; build do testu w grze przez
    użytkownika. Według kontraktu wycinek z nowym ADR-em to dwie sesje; w pierwszej wolno zrobić niezależne od ADR-u
-   przejście przełącznika. Start: ten raport, [movement-recon/README.md](../design/movement-recon/README.md),
-   [ADR-0009](../decisions/0009-movement.md).
-2. **Walka, część 2** (C1a, C2a od nowa): według [roadmapy](../roadmap.md), plan walki z sesji 28.
+   przejście przełącznika. Start: ten raport, [movement-recon/README.md](../../recon/movement-recon/README.md),
+   [ADR-0009](../../../decisions/0009-movement.md).
+2. **Walka, część 2** (C1a, C2a od nowa): według [roadmapy](../../../roadmap.md), plan walki z sesji 28.
 
 ## Następne briefy
 
@@ -78,12 +78,12 @@ Agent: stack:researcher, model sonnet
 Goal: przygotować mapę kodu pod tryb ruchu alternatywnego (odstępstwo #25): gdzie dodać ustawienie meczu przekazywane
   z argumentu uruchomienia do World, zapisane w zapisie gry, replayu i hashu, oraz miejsca, które zmieniają łaty
   eksperymentów.
-Read: docs/design/movement-recon/README.md; docs/design/movement-recon/patches/exp-walk.diff, exp-assign.diff,
+Read: docs/archive/recon/movement-recon/README.md; docs/archive/recon/movement-recon/patches/exp-walk.diff, exp-assign.diff,
   exp-follow.diff (tylko nagłówki hunków i zmienione funkcje); src/app/src/main.cpp:1-60;
   src/sim/include/kr/sim/world.hpp; src/sim/src/world_save.cpp (Grep: wersja formatu, nagłówek zapisu);
   docs/decisions/0009-movement.md pkt 10.
 Constraints: tylko odczyt; bez zmian kodu; mapa w formacie z reguł orkiestratora (path:start-end — symbol — rola — co
-  się zmienia), ≤ 6 KB; zapis do docs/design/movement-recon/code-map.md.
+  się zmienia), ≤ 6 KB; zapis do docs/archive/recon/movement-recon/code-map.md.
 Done when: mapa wskazuje ścieżkę argument → ustawienie meczu → World → zapis/replay/hash oraz każdą funkcję sim, którą
   zmienia F6, W2, W1b, R4, P2 i orderDoneEvery, z ryzykami determinizmu w przypisach.
 ```

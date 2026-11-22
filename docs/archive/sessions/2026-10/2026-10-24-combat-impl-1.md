@@ -2,8 +2,8 @@
 
 ## Zakres
 
-Według [raportu sesji 28](2026-10-24-combat-plan.md), „Następne sesje” pkt 1 i [roadmapy](../roadmap.md), sekcja
-„Następna sesja (29)”: research R1–R4 i wycinki C0a–C2b według [ADR-0011](../decisions/0011-combat.md).
+Według [raportu sesji 28](2026-10-24-combat-plan.md), „Następne sesje” pkt 1 i [roadmapy](../../../roadmap.md), sekcja
+„Następna sesja (29)”: research R1–R4 i wycinki C0a–C2b według [ADR-0011](../../../decisions/0011-combat.md).
 
 - W zakresie: R1–R4, C0a, C0b, C1a, C1b, C2a, C2b (tyle, ile pozwoli budżet; ścieżka krytyczna najpierw).
 - Poza zakresem: C3a i dalej; ruina zniszczonego domu (zostaje przy ADR-ze domów).

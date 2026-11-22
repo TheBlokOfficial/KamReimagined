@@ -4,10 +4,10 @@
 
 - **Heat map.** Tool `tools/heat_map/` (lizard 1.26.1 pinned, state-access matrix, git churn and co-change), run with
   `python tools/heat_map/heat_map.py --repo . --out build/heat-map`. Report with the refactor order:
-  [heat-map.md](../design/code-quality-recon/heat-map.md). `world.cpp` scores seven times the runner-up.
+  [heat-map.md](../archive/recon/code-quality-recon/heat-map.md). `world.cpp` scores seven times the runner-up.
 - **Game description.** Draft [game.md](../design/game.md), waiting for the owner's approval; victory conditions wait
   for the phase 4 research.
-- **Architecture.** [sim-tick-map.md](../design/code-quality-recon/sim-tick-map.md) (current tick, systems, state
+- **Architecture.** [sim-tick-map.md](../archive/recon/code-quality-recon/sim-tick-map.md) (current tick, systems, state
   clusters), then the target [sim.md](../architecture/sim.md) after a review with 12 fixes, and ADR-0002 points 2–3
   amended (tick slots, canonical command order). Proposal [game-map.md](../architecture/game-map.md) places the
   missing parts (new modules `ai`, `content`, `editor`, optional `hud`, each for its own ADR). Both linked from

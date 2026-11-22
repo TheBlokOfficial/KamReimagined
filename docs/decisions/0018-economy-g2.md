@@ -9,11 +9,11 @@ Stage G2 of phase 3 adds construction: the player plans houses, roads, corn and 
 them, and houses unlock along the original tree. Behaviour the player sees (numbers, timings, order of events) is
 specified by the notes [economy-g2-construction.md](../design/economy-g2-construction.md) (simulation) and
 [economy-g2-build-ui.md](../design/economy-g2-build-ui.md) (Build tab, markers, construction render), as corrected by
-the reviews [reviews/economy-g2-construction.md](../design/reviews/economy-g2-construction.md) and
-[reviews/economy-g2-build-ui.md](../design/reviews/economy-g2-build-ui.md). Owner decisions are settled input:
+the reviews [reviews/economy-g2-construction.md](../archive/reviews/economy-g2-construction.md) and
+[reviews/economy-g2-build-ui.md](../archive/reviews/economy-g2-build-ui.md). Owner decisions are settled input:
 builder job order ([#34](../design/deviations.md)), assignment in every tick ([#35](../design/deviations.md)), a
 half-dug road or field after a builder's death stays as in Remake, right click with the Build tab open leaves the tab
-and gives the normal order ([session note](../sessions/2026-11-05-economy-g2-research.md)). The notes are the
+and gives the normal order ([session note](../archive/sessions/2026-11/2026-11-05-economy-g2-research.md)). The notes are the
 behaviour spec; this ADR binds the internal choices that span modules and the save format. References such as `P6` or
 `S9` point to note elements.
 

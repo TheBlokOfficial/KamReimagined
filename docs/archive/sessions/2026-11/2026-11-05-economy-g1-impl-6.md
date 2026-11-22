@@ -3,14 +3,14 @@
 ## Scope
 
 - In scope: G1-9c (store → sawmill scenario), G1-9d (carried-ware render) and G1-9b (logistics.md L17, L19, L20,
-  L22, L23 and the loop determinism check) from the [roadmap](../roadmap.md) queue.
+  L22, L23 and the loop determinism check) from the [roadmap](../../../roadmap.md) queue.
 - Out of scope: chimney smoke (G1-10c), G2 research, the review session, thought render.
 
 ## Done
 
 Every slice was built warning-free, passed the quick suite, and was merged into `main` and pushed. The quick suite
 was 868/868 on `3d17130`. G1-9b had a mapping slice first,
-[g1-9b-code-map.md](../design/economy-recon/g1-9b-code-map.md) (`9910eba`).
+[g1-9b-code-map.md](../../recon/economy-recon/g1-9b-code-map.md) (`9910eba`).
 
 - G1-9c: the scenario vocabulary gained `roads` (a list of `[x, y]` road tiles). Scenario
   `serf_store_to_sawmill.json` measures one serf: assigned at tick 2, trunk out of the store at 43, first trunk in

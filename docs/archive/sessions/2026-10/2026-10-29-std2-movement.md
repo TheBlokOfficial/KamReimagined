@@ -23,12 +23,12 @@ Wymagania użytkownika z testu gry po sesji 50:
 ## Zrobione
 
 - **Zwiad (6 notatek):**
-  - [removal-map](../design/std2-recon/removal-map.md): mapa usunięcia trybów i podział na wycinki A–D;
-  - [order-side](../design/std2-recon/order-side.md): `standard2` od strony rozkazu;
-  - [walk-side](../design/std2-recon/walk-side.md): `standard2` od strony kroków, hipotezy H1–H7;
-  - [leader-route](../design/std2-recon/leader-route.md): pasy `alternative` i jak je przenieść;
-  - [group-walk-start](../research/kam-remake/group-walk-start.md): ruch grupy w Remake'u;
-  - [storm-issues](../design/combat-recon/storm-issues.md): szturm, nasz kod wobec Remake'a.
+  - [removal-map](../../recon/std2-recon/removal-map.md): mapa usunięcia trybów i podział na wycinki A–D;
+  - [order-side](../../recon/std2-recon/order-side.md): `standard2` od strony rozkazu;
+  - [walk-side](../../recon/std2-recon/walk-side.md): `standard2` od strony kroków, hipotezy H1–H7;
+  - [leader-route](../../recon/std2-recon/leader-route.md): pasy `alternative` i jak je przenieść;
+  - [group-walk-start](../../../research/kam-remake/group-walk-start.md): ruch grupy w Remake'u;
+  - [storm-issues](../../recon/combat-recon/storm-issues.md): szturm, nasz kod wobec Remake'a.
 - **S1, animacja szturmu**, `16d4bd1` (merge `86752b7`):
   - `animationOf(StormAction)` daje `Special` w biegu, a `Walk` w opóźnieniu rzędu i na ostatnim kaflu;
   - test odtwarzający zderzenie tylnego szturmującego, ukryty tagami `[.][storm-repro]`;
@@ -85,9 +85,9 @@ Wymagania użytkownika z testu gry po sesji 50:
 ## Następne sesje
 
 1. **M1c, dokończenie M1** (brief niżej), potem scalenie `feat/movement-std2-only`.
-2. **M2:** kasacja `standard` i `alternative` według [removal-map](../design/std2-recon/removal-map.md) (wycinki C+D).
+2. **M2:** kasacja `standard` i `alternative` według [removal-map](../../recon/std2-recon/removal-map.md) (wycinki C+D).
    `shieldLeader`, `rowDepart` i pasy przenieść jako reguły sekcji `group`, wyłączone. Zachowanie bez zmian.
-3. **M3, naprawa kaskady zamian** ([walk-side](../design/std2-recon/walk-side.md), H1–H2):
+3. **M3, naprawa kaskady zamian** ([walk-side](../../recon/std2-recon/walk-side.md), H1–H2):
    - reset licznika po zamianie;
    - zakaz łańcucha zamian;
    - zamiana tylko wtedy, gdy coś daje;
@@ -106,7 +106,7 @@ Wymagania użytkownika z testu gry po sesji 50:
 Agent: stack:implementer, model opus
 Goal: dokończyć M1 — Standard2 jedynym trybem; po M1b (`68dc051`) zostały dane, aplikacja i testy, by gałąź
   feat/movement-std2-only budowała się w całości.
-Read: docs/design/std2-recon/removal-map.md (sekcje „Dane i parsery” — tylko flow, „CLI i gra”, „Zapis”);
+Read: docs/archive/recon/std2-recon/removal-map.md (sekcje „Dane i parsery” — tylko flow, „CLI i gra”, „Zapis”);
   src/data/src/movement_rules.cpp:~156-243 (readFlow), src/data/include/kr/data/movement_rules.hpp:95-136;
   assets_src/units/movement.json:26-49 (tylko `flow`); src/game/include/kr/game/application.hpp:3,56-58,80;
   src/game/src/application.cpp:116-145,369-370,582-589,677,914-927,990; tests/CMakeLists.txt:80-90.

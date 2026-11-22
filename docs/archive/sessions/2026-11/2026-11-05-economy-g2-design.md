@@ -9,16 +9,16 @@
 ## Done
 
 - Research gaps closed, each as a new §4 in the existing report: ware delivery to sites and builders
-  ([road-field](../research/kam-remake/economy-construction-road-field.md)), hit spots, units on the site and walk
-  targets ([house](../research/kam-remake/economy-construction-house.md)), removable and blocking map objects
-  ([placement](../research/kam-remake/economy-construction-placement.md)), house icons and the house panel for G2
-  ([build menu](../research/kam-remake/gui-build-menu.md)).
-- Design notes: [economy-g2-construction.md](../design/economy-g2-construction.md) (sim) and
-  [economy-g2-build-ui.md](../design/economy-g2-build-ui.md) (Build tab, cursor, plans, construction render, house
+  ([road-field](../../../research/kam-remake/economy-construction-road-field.md)), hit spots, units on the site and walk
+  targets ([house](../../../research/kam-remake/economy-construction-house.md)), removable and blocking map objects
+  ([placement](../../../research/kam-remake/economy-construction-placement.md)), house icons and the house panel for G2
+  ([build menu](../../../research/kam-remake/gui-build-menu.md)).
+- Design notes: [economy-g2-construction.md](../../../design/economy-g2-construction.md) (sim) and
+  [economy-g2-build-ui.md](../../../design/economy-g2-build-ui.md) (Build tab, cursor, plans, construction render, house
   panel).
-- Design reviews: [sim](../design/reviews/economy-g2-construction.md) (70 keep, 2 replace, 6 open) and
-  [UI](../design/reviews/economy-g2-build-ui.md) (38 keep, 1 replace, 7 open); all applied to the notes.
-- [ADR-0018](../decisions/0018-economy-g2.md), Accepted.
+- Design reviews: [sim](../../reviews/economy-g2-construction.md) (70 keep, 2 replace, 6 open) and
+  [UI](../../reviews/economy-g2-build-ui.md) (38 keep, 1 replace, 7 open); all applied to the notes.
+- [ADR-0018](../../../decisions/0018-economy-g2.md), Accepted.
 - Roadmap: G2 slice queue G2-1..G2-19.
 
 ## Decisions
@@ -54,7 +54,7 @@ Owner checks in game later: reveal look, fences, site shadows, builder animation
 ## Next sessions
 
 1. **G2 implementation**, from G2-1 in the roadmap queue, mechanics pipeline with a mapping slice before each `sim`
-   slice. Read: [ADR-0018](../decisions/0018-economy-g2.md), the two notes, the slice table.
+   slice. Read: [ADR-0018](../../../decisions/0018-economy-g2.md), the two notes, the slice table.
 2. **Owner check of G1 in game** and the review session `c45fb84..main`, when the owner picks them.
 
 ## State

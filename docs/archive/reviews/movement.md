@@ -3,7 +3,7 @@
 Źródła: [unit-walk.md](../../research/kam-remake/unit-walk.md), [pathfinding.md](../../research/kam-remake/pathfinding.md),
 [group-orders.md](../../research/kam-remake/group-orders.md), [animal-movement.md](../../research/kam-remake/animal-movement.md),
 [unit-placement.md](../../research/kam-remake/unit-placement.md) §3, O1, O2, [ADR-0002](../../decisions/0002-simulation-core.md),
-[ADR-0008](../../decisions/0008-units.md), [simulation-core.md](simulation-core.md) §K1–K10, [deviations.md](../deviations.md),
+[ADR-0008](../../decisions/0008-units.md), [simulation-core.md](simulation-core.md) §K1–K10, [deviations.md](../../design/deviations.md),
 nagłówki `unit.hpp`, `group.hpp`, `world.hpp`, `occupancy.hpp`, `passability.hpp`, `walk_connect.hpp`, `placement.hpp`,
 `rng_domain.hpp`, `snapshot.hpp`.
 

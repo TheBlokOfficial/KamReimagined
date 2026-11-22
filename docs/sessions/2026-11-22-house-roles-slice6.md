@@ -10,7 +10,7 @@
 - **F2 pin.** `world_save_test.cpp` loads a barracks-to-store evacuation record whose barracks went back to Delivery.
   It already passed on the old restated rule, so it pins behaviour rather than fixing a bug. `barracksWorld` moved
   to the file's anonymous namespace to share it.
-- Code map: [slice6-map.md](../design/code-quality-recon/slice6-map.md) (pinned to 058f6ac).
+- Code map: [slice6-map.md](../archive/recon/code-quality-recon/slice6-map.md) (pinned to 058f6ac).
 
 ## Decisions (orchestrator)
 

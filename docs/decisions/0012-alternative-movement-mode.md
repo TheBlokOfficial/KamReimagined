@@ -6,15 +6,15 @@
 
 ## Kontekst
 
-Zwiad ruchu wojska z sesji 30 ([movement-recon](../design/movement-recon/README.md)) pokazał słabe punkty ruchu
+Zwiad ruchu wojska z sesji 30 ([movement-recon](../archive/recon/movement-recon/README.md)) pokazał słabe punkty ruchu
 oddziałów wiernego Remake'owi. Oddział rozłamuje się przy szerokiej przeszkodzie, przy formowaniu i obrocie stojący
 są pchani, a kilku członków bez osiągalnego slotu staje na jednym kaflu. Zwiad wskazał też kandydatów do poprawy.
 Użytkownik zdecydował, że lepszy ruch wchodzi jako tryb do wyboru, `standard` albo `alternatywny`, na start z argumentu
 uruchomienia, i oceni go w grze (odstępstwo #25 w [deviations.md](../design/deviations.md)).
 
-Projekt jest w [notatce](../design/alt-movement-mode.md) (E1–E10), a [design review](../design/reviews/alt-movement-mode.md)
+Projekt jest w [notatce](../design/alt-movement-mode.md) (E1–E10), a [design review](../archive/reviews/alt-movement-mode.md)
 go poprawił. Ten ADR jest wiążący tam, gdzie różni się od notatki. Miejsca w kodzie:
-[code-map.md](../design/movement-recon/code-map.md).
+[code-map.md](../archive/recon/movement-recon/code-map.md).
 
 ## Decyzja
 
@@ -105,7 +105,7 @@ go poprawił. Ten ADR jest wiążący tam, gdzie różni się od notatki. Miejsc
 - Ochrona dowódcy przed wszystkimi (W1b z notatki): obcy oddział z celem na kaflu dowódcy czekałby do końca rozkazu.
 - Trasa dowódcy liczona ponownie po wczytaniu: zależy od zajętości w chwili rozkazu, więc musi być zapisana.
 - P1 (koszt przydziału po trasie), P3 pivot (obrót wokół środka), W1, W2b, W4, F1, F2: odrzucone w zwiadzie albo przez
-  użytkownika ([README](../design/movement-recon/README.md)).
+  użytkownika ([README](../archive/recon/movement-recon/README.md)).
 
 ## Konsekwencje
 

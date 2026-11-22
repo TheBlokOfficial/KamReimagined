@@ -184,7 +184,7 @@ lines listed in sections 1-2 plus those three.
 
 ## 6. Finding that shapes the plan
 
-`World::hashState` hashes through `visit` (docs/design/reviews/house-roles-review.md:80). Removing a saved field
+`World::hashState` hashes through `visit` (docs/archive/reviews/house-roles-review.md:80). Removing a saved field
 (`departTick`, `traded`, lane fields) therefore changes every state hash, so "dump identical to base" cannot be the
 check for a slice that also edits `visit`. Order inside the dead-code slice: first remove the behaviour and leave the
 fields (dump must stay byte-identical to base, since all flags are false), then remove the fields and bump the
@@ -215,4 +215,4 @@ fields+bump).
 - tests: delete `tests/sim/slot_trade_test.cpp`, `tests/CMakeLists.txt`; scenarios `march_column_pass.json`,
   `march_mountain_detour.json` (keep or drop `knownBug` per result), `tests/game/group_march*_test.cpp` if they pin
   trade timing
-- docs: `docs/design/deviations.md` (#28, Polish), `docs/design/army-fidelity-recon/sim-differences.md` B1 row.
+- docs: `docs/design/deviations.md` (#28, Polish), `docs/archive/recon/army-fidelity-recon/sim-differences.md` B1 row.

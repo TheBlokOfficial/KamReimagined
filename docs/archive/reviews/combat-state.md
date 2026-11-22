@@ -1,6 +1,6 @@
 # Przegląd: walka, model stanu i determinizm (część notatki)
 
-Zakres: [combat.md](../combat.md) E1, E2, E3, E8, E9, E16, §5, §6, Q1, Q2, Q3, Q7, Q8. Źródła: [combat-projectiles.md](../../research/kam-remake/combat-projectiles.md)
+Zakres: [combat.md](../../design/combat.md) E1, E2, E3, E8, E9, E16, §5, §6, Q1, Q2, Q3, Q7, Q8. Źródła: [combat-projectiles.md](../../research/kam-remake/combat-projectiles.md)
 (**P**), [combat-warrior.md](../../research/kam-remake/combat-warrior.md) (faza testu wroga), ADR-0002 pkt 2–10, ADR-0009 pkt 1, 4, 5, 7.
 Ogólnie: arytmetyka Fixed/int wystarcza i zachowuje liczby obserwowalne. Do poprawy są trzy rzeczy: wzór obrażeń
 pocisku, zdarzenia czytane przez `sim` oraz granice mapy przy odczytach kafli.

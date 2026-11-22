@@ -15,8 +15,8 @@ logistics) is [ADR-0015](../decisions/0015-economy-g1.md) and [economy-g1-logist
 [placement](../research/kam-remake/economy-construction-placement.md) (PL, §4 objects),
 [terrain-resources.md](../research/kam-remake/terrain-resources.md) Q7 (flatten),
 [economy-house-data.md](../research/kam-remake/economy-house-data.md) §3 (unlock tree); current code:
-[g2-code-map.md](economy-recon/g2-code-map.md); owner decisions: deviations
-[#34 and #35](deviations.md), session note `docs/sessions/2026-11-05-economy-g2-research.md`. Tick = 100 ms. Pointers
+[g2-code-map.md](../archive/recon/economy-recon/g2-code-map.md); owner decisions: deviations
+[#34 and #35](deviations.md), session note `docs/archive/sessions/2026-11/2026-11-05-economy-g2-research.md`. Tick = 100 ms. Pointers
 like "H 1.8" mean report H, finding 1.8. Type: Observable (the player can see it) or Internal (free to implement
 differently).
 

@@ -3,7 +3,7 @@
 ## Scope
 
 - In scope: G1-4c (door step), G1-10b (hand layer, chop pose, tree fall), G1-8a (offers, demand, delivery records)
-  from the [roadmap](../roadmap.md) queue.
+  from the [roadmap](../../../roadmap.md) queue.
 - Out of scope: assignment and cost (G1-8b), the delivery task (G1-9), the house panel (G1-10a), chimney smoke
   (G1-10c), G2 research, the review session.
 
@@ -28,7 +28,7 @@ build and a green quick suite, then was merged into `main` and pushed.
   `openDelivery`, `closeDelivery`, `updateInputDemand` (L5), `deliveriesMatchHouses` as a debug assert and a load
   check; shared `ware_slot.hpp`; save version 28. Tests in `tests/sim/delivery_test.cpp`. `35f9e9a`, `a955998`,
   `2972ad3`.
-- Research [economy-woodcutter-render.md](../research/kam-remake/economy-woodcutter-render.md). `571d107`.
+- Research [economy-woodcutter-render.md](../../../research/kam-remake/economy-woodcutter-render.md). `571d107`.
 - Quick suite 853/853 on `a0bf2ca`.
 
 ## Decisions
@@ -53,14 +53,14 @@ build and a green quick suite, then was merged into `main` and pushed.
   callers. A guard or a comment may follow.
 - `delivery_test.cpp` uses `const_cast` on pool entries to set `wareOut` and corrupt counters.
 - `addInputWares` still finds the slot with its own code instead of `ware_slot.hpp`.
-- Door-step and woodcutter pose leftovers are in the [backlog](../backlog.md) (Economy).
+- Door-step and woodcutter pose leftovers are in the [backlog](../../../backlog.md) (Economy).
 - From session 59: the comment at `house_work.cpp` ("no spot to plant is no exhaustion") contradicts the code; road
   connectivity 8 vs 4 neighbours.
 
 ## Next sessions
 
 1. **G1-8b assignment**: cost of a pair (L10-L13), the run (L14-L16) and the logistics phase in the tick, from
-   [economy-g1-logistics.md](../design/economy-g1-logistics.md) §4-5 and ADR-0015 points 6 and 10. Mapping slice
+   [economy-g1-logistics.md](../../../design/economy-g1-logistics.md) §4-5 and ADR-0015 points 6 and 10. Mapping slice
    first, then the implementer with the map in the brief.
 2. G1-10a house panel can run in parallel in its own worktree.
 

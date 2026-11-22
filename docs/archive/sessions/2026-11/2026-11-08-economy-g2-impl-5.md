@@ -11,7 +11,7 @@
   compared first in `better`; a non-Done target is High4. Set in the pass (loop A, loop B pair choice),
   `findNewTarget`, `findBetterTarget`, and both `takeOrderFrom` bid sites. `findBetterTarget` also skips candidates
   less important than the current target, so a lost exact route cannot hand a High4 delivery to a Norm demand (L19).
-- **G2-9 map** (`21b0358`): `docs/design/economy-recon/g2-9-construction-map.md`, split 9a to 9e plus rubble, decisions
+- **G2-9 map** (`21b0358`): `docs/archive/recon/economy-recon/g2-9-construction-map.md`, split 9a to 9e plus rubble, decisions
   in §7.
 - **G2-9a** (`b84092a`): `BuildPhase::Approach`/`Hit` (appended), `BuildTask` fields `hitSpots` (u64 mask),
   `hitSpot`, `hitsLeft`, `hitStage`; new `build_hit.cpp`; `assignBuilder(unit, EntityId<House> site)` with the

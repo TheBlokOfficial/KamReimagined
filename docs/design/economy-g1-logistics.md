@@ -11,7 +11,7 @@ pracy: [economy-g1-production.md](economy-g1-production.md) (odsyłacze `H1`, `C
 [E9](../research/kam-remake/economy-logistics-cost.md), [E10](../research/kam-remake/economy-logistics-assign.md),
 [E11](../research/kam-remake/economy-delivery-task.md), [E18](../research/kam-remake/economy-store.md),
 [pathfinding.md](../research/kam-remake/pathfinding.md) Q3; [odstępstwo #31](deviations.md); stan kodu:
-[code-inventory.md](economy-recon/code-inventory.md). Tick = 100 ms.
+[code-inventory.md](../archive/recon/economy-recon/code-inventory.md). Tick = 100 ms.
 
 ## 1. Zakres
 

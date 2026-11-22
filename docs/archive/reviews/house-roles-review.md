@@ -1,6 +1,6 @@
 # Review: house roles as a shared mechanism (code-quality step 6)
 
-Design review of [house-roles.md](../house-roles.md) at main 848564f, code spot-checked there. Every element is
+Design review of [house-roles.md](../../design/house-roles.md) at main 848564f, code spot-checked there. Every element is
 **Internal** (no player-visible change). **Overall verdict: approve with fixes.** Keep `deliveryKind` and the ladder
 slices 3–6 with the fixes below. Replace the side tables (slices 8, 10, 11) with role structs inside `House`. Slices
 13–14 stay open until the descriptor models the builder's real phases.

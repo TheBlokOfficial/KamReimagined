@@ -20,12 +20,12 @@ roadmapy, wybór kolejnego sektora. Poza zakresem: podpowiedź flagi „Owner”
   pas 4 px przy krawędzi ekranu, nie okna; tylko z fokusem (Remake: `KM_Viewport.pas:401-431`,
   `KM_Main.pas:801-850`). `Window::screenPointer`, `Window::screenBounds` (z pamięcią podręczną), czysta funkcja
   `edgeScroll(PointerPosition, ScreenBounds)` w `src/game/{include/kr/game/camera.hpp,src/camera.cpp}`, testy
-  w `tests/game/camera_test.cpp`. [ADR-0010](../decisions/0010-in-game-ui.md) pkt 5 zaktualizowany.
+  w `tests/game/camera_test.cpp`. [ADR-0010](../../../decisions/0010-in-game-ui.md) pkt 5 zaktualizowany.
   Użytkownik sprawdził w grze.
 - **Roadmapa** (`90ea53b`, `445cd23`): z ~265 do 81 linii — następna sesja, stan gry, kierunki, backlog jednolinijkowy.
-  Ustalenia architekta przeniesione do [overview.md](../architecture/overview.md) („Ustalenia przekrojowe”), płoty do
-  [fences.md](../design/fences.md), liczby z kampanii i odłożone prace do „Konsekwencji” ADR-0007/0008/0009, propozycja
-  wygładzania animacji do [animation-interpolation.md](../research/kam-remake/animation-interpolation.md). Historia
+  Ustalenia architekta przeniesione do [overview.md](../../../architecture/overview.md) („Ustalenia przekrojowe”), płoty do
+  [fences.md](../../../design/fences.md), liczby z kampanii i odłożone prace do „Konsekwencji” ADR-0007/0008/0009, propozycja
+  wygładzania animacji do [animation-interpolation.md](../../../research/kam-remake/animation-interpolation.md). Historia
   usunięta (zapisem są raporty sesji i ADR-y).
 
 ## Log decyzji
@@ -52,18 +52,18 @@ roadmapy, wybór kolejnego sektora. Poza zakresem: podpowiedź flagi „Owner”
 
 ## Otwarte
 
-- [overview.md](../architecture/overview.md), „Ustalenia przekrojowe”: „148 map, warstwy przejść ma 5” kontra
+- [overview.md](../../../architecture/overview.md), „Ustalenia przekrojowe”: „148 map, warstwy przejść ma 5” kontra
   ADR-0006 „139 z 148 map ma warstwy” — wyjaśnić; nazwa `units/unreferenced/<id>` kontra research
   `units/_unreferenced/NNNN.png` — sprawdzić przy importerze.
 - Pusty katalog `.claude/worktrees/agent-ab900baebc1f29e3e` (był katalogiem roboczym sesji, nie dało się go usunąć);
   usunąć ręcznie, git go już nie śledzi.
-- Drobne domknięcia UI: [roadmapa](../roadmap.md), Backlog.
+- Drobne domknięcia UI: [roadmapa](../../../roadmap.md), Backlog.
 
 ## Następne sesje
 
 1. **Plan sektora walki** (pierwsza z dwóch sesji wycinka z ADR-em): research Remake'a → notatka
    `docs/design/combat.md` → design review → ADR walki `Accepted` → lista wycinków w roadmapie. Czytać:
-   [roadmapa](../roadmap.md), „Następna sesja (28)”; briefy niżej.
+   [roadmapa](../../../roadmap.md), „Następna sesja (28)”; briefy niżej.
 2. Tryby okna (pełny ekran, bez ramki) i skala UI (#16, czeka na decyzję) — backlog, niski priorytet.
 
 ## Następne briefy

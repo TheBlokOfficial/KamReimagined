@@ -9,7 +9,7 @@ Stage G5 of phase 3 gives the economy its trade and its tuning: the market excha
 are shared between houses, an in-game page counts houses and units, and the house panel gets the delivery mode, closed
 for worker, worker states and the woodcutter mode. Behaviour the player sees (numbers, timings, order of events) is
 specified by the note [economy-g5-market-panel.md](../design/economy-g5-market-panel.md), as corrected by the review
-[reviews/economy-g5-market-panel.md](../design/reviews/economy-g5-market-panel.md) (fixes applied). The note is the
+[reviews/economy-g5-market-panel.md](../archive/reviews/economy-g5-market-panel.md) (fixes applied). The note is the
 behaviour spec and holds the Remake numbers; this ADR binds the internal choices that span modules and the save format,
 and extends the G1 to G4 models ([ADR-0015](0015-economy-g1.md), [ADR-0018](0018-economy-g2.md),
 [ADR-0019](0019-economy-g3.md), [ADR-0020](0020-economy-g4.md)). References such as `M2` or `D6` point to note elements.

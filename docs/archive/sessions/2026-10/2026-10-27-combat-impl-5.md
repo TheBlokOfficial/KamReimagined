@@ -4,7 +4,7 @@
 
 - W zakresie: według [raportu sesji 40](2026-10-25-combat-impl-4.md), „Następne briefy”: dokończenie C4a
   (`feat/combat-group-fight`) i C5a (`feat/combat-projectiles`) równolegle, scalenie, potem C4b z sekcji C4b
-  w [mapie C4a](../design/combat-recon/c4a-code-map.md). Punkty [ADR-0011](../decisions/0011-combat.md) 7 i 11.
+  w [mapie C4a](../../recon/combat-recon/c4a-code-map.md). Punkty [ADR-0011](../../../decisions/0011-combat.md) 7 i 11.
 - Poza zakresem: C5b i dalej, `standard2`, sesja przeglądowa.
 
 ## Zrobione
@@ -60,7 +60,7 @@
 
 1. **Walka, część 6**: mapy kodu C5b i C8a (briefy niżej), potem C5b i C8a równolegle (rozłączne pliki poza wersją
    zapisu: z góry C5b v11, C8a v12, jeśli C8a zmienia zapis), C12b (render pocisków, `render`/`game`) obok. Dalej
-   C7a. Start: ten raport, [roadmapa](../roadmap.md) „Plan walki”.
+   C7a. Start: ten raport, [roadmapa](../../../roadmap.md) „Plan walki”.
 2. **Gra: test walki oddziałów** przez użytkownika (pomoc członków, powrót do szyku); błędy do sesji poprawek razem
    z punktami C4b z „Otwarte”.
 3. **`standard2`**: utwardzenie po potwierdzeniu gracza, [raport sesji 37](2026-10-24-flow-finish.md), 0b.
@@ -82,7 +82,7 @@ Read: docs/decisions/0011-combat.md pkt 8; docs/design/deviations.md #23; src/si
   — tylko sekcje o locie i lądowaniu.
 Constraints: format mapy z zasad orkiestratora (Slice size 6); ≤ ~6 KB; bez kodu Remake'a; wersja zapisu C5b: v11;
   mapa dzieli C5b na dwa wycinki po ≤ ~150 linii i zawiera już przegląd miejsc wywołań, które implementer musi ruszyć.
-Done when: docs/design/combat-recon/c5b-code-map.md istnieje, każda pozycja `path:start-end — symbol — rola — zmiana`.
+Done when: docs/archive/recon/combat-recon/c5b-code-map.md istnieje, każda pozycja `path:start-end — symbol — rola — zmiana`.
 ```
 
 ### Mapa kodu C8a
@@ -94,7 +94,7 @@ Read: docs/decisions/0011-combat.md pkt 13; docs/decisions/0009-*.md pkt 2; src/
   i jego nagłówek (`RouteGoal`); src/sim/include/kr/sim/unit.hpp (warianty akcji, `visit`); src/sim/src/unit_walk.cpp.
 Constraints: format mapy z zasad orkiestratora (Slice size 6); ≤ ~6 KB; zaznaczyć, czy C8a zmienia układ zapisu
   (wtedy v12) i które pliki dzieli z C5b; podział na wycinki po ≤ ~150 linii, jeśli C8a ich przekracza.
-Done when: docs/design/combat-recon/c8a-code-map.md istnieje.
+Done when: docs/archive/recon/combat-recon/c8a-code-map.md istnieje.
 ```
 
 ## Stan

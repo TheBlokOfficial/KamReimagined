@@ -2,7 +2,7 @@
 
 ## Scope
 
-The fix queue from [g2-ingame-fixes.md](../design/economy-recon/g2-ingame-fixes.md), plus two of the owner's findings
+The fix queue from [g2-ingame-fixes.md](../../recon/economy-recon/g2-ingame-fixes.md), plus two of the owner's findings
 from this session: checkerboard shadows and a thin build cursor.
 
 ## Done
@@ -29,7 +29,7 @@ from this session: checkerboard shadows and a thin build cursor.
   `2 × texelScale` px wide with a 1 px soft edge, like Remake's `glLineWidth(Zoom * 2)` with GL_LINE_SMOOTH.
 - **G2-26, soft shadows** (`fix/game-gui-soft-shadows`): the world layer and the UI load `GUI_a.rxx`. The checkerboard
   was on plan markup and fences only, and houses and units already used `*_a.rxx`. The evidence is in
-  [sprite-soft-shadows.md](../research/kam-remake/sprite-soft-shadows.md).
+  [sprite-soft-shadows.md](../../../research/kam-remake/sprite-soft-shadows.md).
 - `main` builds without warnings and the quick suite passes 970/970.
 
 ## Decisions

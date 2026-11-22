@@ -2,7 +2,7 @@
 
 Applied to the note on 2026-11-10.
 
-Subject: [economy-g3-production.md](../economy-g3-production.md) (uncommitted version, 2026-11-10), input to the G3
+Subject: [economy-g3-production.md](../../design/economy-g3-production.md) (uncommitted version, 2026-11-10), input to the G3
 ADR. Criteria: contract, Notes "Design review". Sources: research FH, WH, DP, FL, GP, terrain-resources Q1 and Q2
 (TR), code map (a8a5254), ADR-0004, house-placement research (PL). Remake code not read; our code spot-checked
 (`sim/terrain.hpp`, `sim/passability.hpp`, `sim/walk_connect.*`).

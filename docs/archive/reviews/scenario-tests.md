@@ -1,6 +1,6 @@
 # Design review: testy scenariuszowe i prędkość gry
 
-Przedmiot: [docs/design/scenario-tests.md](../scenario-tests.md) przed ADR-em. Wejście: notatka,
+Przedmiot: [docs/design/scenario-tests.md](../../design/scenario-tests.md) przed ADR-em. Wejście: notatka,
 [game-speed.md](../../research/kam-remake/game-speed.md), mapy kodu `docs/code-maps/scenario-setup.md`
 i `game-loop-speed.md` (tymczasowe), kod `main` @ 9ec5af7 w zakresach z briefu. Wymagania właściciela (jeden opis
 scenariusza dla `ctest` i gry, `--scenario`, własny format tekstowy, F5–F8 x1/x3/x6/x10, testy w tempie CPU) przyjęte

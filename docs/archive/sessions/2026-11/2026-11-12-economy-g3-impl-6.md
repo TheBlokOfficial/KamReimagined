@@ -8,7 +8,7 @@
 - **Road drag flicker** (`fix/game-road-drag-flicker-2`, `game` only): `GameInput` keeps the tiles of queued
   `AddFieldPlan`/`RemoveFieldPlan` commands until the sim runs them; the cursor shows Block and the ground decals draw
   the plan (or hide it for an erase) in the frame of the drag.
-- **Hand-over timing audit** against Remake, `docs/design/handoff-timing-recon/` (field work, ware transfers). Field
+- **Hand-over timing audit** against Remake, `docs/archive/recon/handoff-timing-recon/` (field work, ware transfers). Field
   effects and the ware showing in hands already matched (corn: stubble at E, corn in hands at E+1, as Remake). The
   mismatch class was house entry: our task ran a tick after the unit hid. Fixed (`fix/sim-house-entry-same-tick`):
   `finishEntry` returns true and `updateUnit` re-runs the unit's task in that tick. Serfs take and put wares a tick

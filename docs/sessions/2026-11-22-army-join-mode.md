@@ -11,7 +11,7 @@
 - **Join mode, part b** (`efc58a6`): cursors `JoinYes` (rxGui 460) and `JoinNo` (450) over the map while joining;
   Esc, RMB and the group entering a fight end the mode; army hotkeys and march orders are blocked in it; the page
   shows in the same frame as the press.
-- ADR-0010 deferred list updated. Code map `docs/design/army-fidelity-recon/join-mode-map.md` (pinned).
+- ADR-0010 deferred list updated. Code map `docs/archive/recon/army-fidelity-recon/join-mode-map.md` (pinned).
 
 ## Decisions (orchestrator)
 

@@ -11,10 +11,10 @@ kopca binarnego bez zmniejszania klucza, więc jego trasy nie zawsze są optymal
 [ADR-0009](0009-movement.md) pkt 8 przyjmował regułę „najpierw proste kroki, ukosy na końcu” i trasy zawsze optymalne,
 bez odtwarzania artefaktów kopca. Ta reguła nie oddaje Remake'a: dla celu (-5,-2) Remake zaczyna od ukosów.
 Zachowanie i ślady ręczne: [pathfinding.md](../research/kam-remake/pathfinding.md), sekcja L1b. Podstawa przeglądu:
-[movement.md](../design/reviews/movement.md), pozycje P4 i C1.
+[movement.md](../archive/reviews/movement.md), pozycje P4 i C1.
 
 Wdrożenie: [pathfinder.cpp](../../src/sim/src/pathfinder.cpp), sesja 54
-([raport](../sessions/2026-10-30-astar-shape-ranged-facing.md)); zatwierdzone w grze.
+([raport](../archive/sessions/2026-10/2026-10-30-astar-shape-ranged-facing.md)); zatwierdzone w grze.
 
 ## Decyzja
 Wyszukiwanie tras w `Pathfinder` działa tak:
@@ -49,7 +49,7 @@ Wyszukiwanie tras w `Pathfinder` działa tak:
 | Opcja | Dlaczego nie |
 |---|---|
 | Szukanie od celu do jednostki, kolejność `(f, h, numer)` | Kształt trasy zależy od kierunku szukania; Remake szuka od jednostki, więc kształty z L1b by się nie zgadzały |
-| Kopiec z leniwymi duplikatami i kluczem `(f, h, numer)` (pozycja P4 w [movement.md](../design/reviews/movement.md)) | Trasy zawsze optymalne, ale kształt przy remisach inny niż w Remake'u; ta różnica jest powodem zmiany |
+| Kopiec z leniwymi duplikatami i kluczem `(f, h, numer)` (pozycja P4 w [movement.md](../archive/reviews/movement.md)) | Trasy zawsze optymalne, ale kształt przy remisach inny niż w Remake'u; ta różnica jest powodem zmiany |
 | Stała reguła „ukosy na końcu” (pozycja C1 w movement.md) | Remake tak nie zawsze robi: dla (-5,-2) ukosy są pierwsze ([pathfinding.md](../research/kam-remake/pathfinding.md), L1b) |
 | Kopiec z przesiewaniem po poprawie kosztu (decrease-key) | Zmienia kolejność zdjęć i kształt tras; Remake tego nie robi |
 | Heurystyka do jednej komórki z chwili startu (`fLocB`) | Różnica Internal; wybrana wersja nie przeszacowuje odległości do zbioru celu |

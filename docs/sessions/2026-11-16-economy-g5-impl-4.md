@@ -26,7 +26,7 @@ their scenarios, the distribution sim and the track bar widget. Ended at the con
   `SetWareDistribution{row, slot, value}`, demand cap `distr` in `updateInputDemand`, R4 lowering with a per-delivery
   `closing` flag (marked on every negative change except the town hall). Save version 66.
 - **Slice 11a**: `ControlKind::TrackBar` (`tree.addTrackBar`, `UiUpdate::changes`), Remake mapping, press, drag and wheel.
-- Code maps for slices 9, 10, 11, 23, 24 in `docs/design/economy-g5-recon/`. R1's ware corrected to iron bars. Merged
+- Code maps for slices 9, 10, 11, 23, 24 in `docs/archive/recon/economy-g5-recon/`. R1's ware corrected to iron bars. Merged
   `main` builds clean; quick suite 1060/1060; all pushed.
 
 ## Decisions

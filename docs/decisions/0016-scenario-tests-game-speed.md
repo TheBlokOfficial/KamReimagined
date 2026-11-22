@@ -10,7 +10,7 @@ Testy zachowania mają biec na ścieżce gry (świat składany jak w grze, rozka
 zastępując usunięty harness ruchu. Scenariusze piszą agenci, bez edytora map. Ten sam scenariusz ma się dać obejrzeć
 w grze, w tempie x1–x10 jak w Remake'u (F5–F8). Specyfikacja elementów E1–E6:
 [scenario-tests.md](../design/scenario-tests.md), po przeglądzie
-[reviews/scenario-tests.md](../design/reviews/scenario-tests.md); zachowanie prędkości:
+[reviews/scenario-tests.md](../archive/reviews/scenario-tests.md); zachowanie prędkości:
 [game-speed.md](../research/kam-remake/game-speed.md). Odsyłacze `E2` itd. wskazują elementy notatki.
 
 ## Decyzja

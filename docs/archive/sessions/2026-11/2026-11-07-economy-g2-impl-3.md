@@ -19,7 +19,7 @@
   `kill`), load check of the builder link both ways, save version 37; `build_assign.cpp` runs every tick for every hand
   before logistics: house plans, then road, corn, wine; repair and site tiers are reserved empty steps.
 - The all-campaigns `[slow]` test now also checks ore bytes and parsed lock commands (closes the session 67 open item).
-- Code maps: `docs/design/economy-recon/g2-5-locks-map.md`, `g2-6-builders-map.md`, `g2-7-dig-map.md` (with the
+- Code maps: `docs/archive/recon/economy-recon/g2-5-locks-map.md`, `g2-6-builders-map.md`, `g2-7-dig-map.md` (with the
   decisions and the three-part split in its §7).
 - Quick suite 903/903 after the last merge.
 
@@ -45,7 +45,7 @@
 
 ## Next sessions
 
-1. **G2-7a, G2-7b, G2-7c** from `docs/design/economy-recon/g2-7-dig-map.md` (pinned `e0e6fc1`, decisions and split in
+1. **G2-7a, G2-7b, G2-7c** from `docs/archive/recon/economy-recon/g2-7-dig-map.md` (pinned `e0e6fc1`, decisions and split in
    §7). G2-7a takes save version 38. Check the map against `main` first; nothing in sim changed since.
 2. Then G2-8 (construction logistics) with its own mapping slice.
 3. **Owner check of G1 in game** and the review session `c45fb84..main`, when the owner picks them.

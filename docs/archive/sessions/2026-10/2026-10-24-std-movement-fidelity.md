@@ -9,7 +9,7 @@
 
 ## Zrobione
 
-- Reguła Remake'a PathfindingShouldAvoid ([pathfinding.md](../research/kam-remake/pathfinding.md) wiersz 36). Członek
+- Reguła Remake'a PathfindingShouldAvoid ([pathfinding.md](../../../research/kam-remake/pathfinding.md) wiersz 36). Członek
   grupy (dowódca też) z `MemberOrderTask::pending != None` liczy się w A* jako idący. Wyjątek: rząd jeszcze czeka na
   odejście (`departTick > tick`, tryb alternative, ADR-0012 pkt 9). Taki członek stoi, więc nadal płaci +15. Pliki:
   `src/sim/src/pathfinder.cpp` (`unitPenalty`), `PathView::tick` (`src/sim/include/kr/sim/pathfinder.hpp`,
@@ -95,7 +95,7 @@
 
 - Testy 1–3 w grze obok Remake'a r16397 nie są powtórzone. To wyznacznik, czy standard nadal miota się bardziej.
 - Odstępstwo „ruch oddziałów niewierny Remake'owi” (wierne zostają kafle, prędkości, kształt szyku, UI) nie jest
-  jeszcze wpisane do [deviations.md](../design/deviations.md): wpis razem z notatką projektową v2.
+  jeszcze wpisane do [deviations.md](../../../design/deviations.md): wpis razem z notatką projektową v2.
 - Pełny `check` na Windows/MinGW nieuruchomiony.
 
 ## Następne sesje
@@ -103,10 +103,10 @@
 1. **Tryb alternatywny v2, projekt** (sesja 34): zebrać pozostałe reguły użytkownika. Równolegle research technik
    (brief niżej) oraz rozmiar 100 i miara miotania w poligonie. Potem notatka projektowa, design review i ADR-0013.
    Na koniec wpis odstępstwa do `deviations.md` i lista wycinków implementacji w roadmapie. Start: ten raport
-   (Decyzje użytkownika), [ADR-0012](../decisions/0012-alternative-movement-mode.md) (co v1 już ma, np. zapis, pasy,
-   tryb w `World`), [proving-ground.md](../design/movement-recon/reports/proving-ground.md).
+   (Decyzje użytkownika), [ADR-0012](../../../decisions/0012-alternative-movement-mode.md) (co v1 już ma, np. zapis, pasy,
+   tryb w `World`), [proving-ground.md](../../recon/movement-recon/reports/proving-ground.md).
 2. **Tryb alternatywny v2, implementacja** (sesja 35): według ADR-0013.
-3. **Walka, część 2**: po v2 albo równolegle, jeśli wycinki walki nie dotykają ruchu. Według [roadmapy](../roadmap.md).
+3. **Walka, część 2**: po v2 albo równolegle, jeśli wycinki walki nie dotykają ruchu. Według [roadmapy](../../../roadmap.md).
 
 ## Następne briefy
 
@@ -116,7 +116,7 @@
 Agent: stack:researcher, model sonnet
 Goal: zebrać techniki do modelu ruchu oddziału v2 (jedna logika dla marszu, obrotu i przegrupowania, bez
   przepychania wewnątrz grupy, deterministyczna, siatka kafli 8-kierunkowa, oddziały do ~100+, mapy 1024×1024).
-Read: docs/sessions/2026-10-24-std-movement-fidelity.md (Decyzje użytkownika); źródła w sieci.
+Read: docs/archive/sessions/2026-10/2026-10-24-std-movement-fidelity.md (Decyzje użytkownika); źródła w sieci.
 Constraints: raport ≤ ~10 KB w docs/research/tech-stack/group-movement-algorithms.md, tabele. Tematy: przydział
   slotów (Hungarian, aukcja, zachłanny; koszt dla n=100), planowanie wieloagentowe na siatce (Cooperative A*, WHCA*,
   priorytety, rezerwacje kafli i krawędzi, zamiany miejsc, deadlocki), ruch szyku po trasie (kotwica, formation
@@ -130,8 +130,8 @@ Done when: tabela technik z kosztem i ryzykiem oraz krótka rekomendacja kombina
 ```
 Agent: stack:implementer, model sonnet
 Goal: poligon ma mierzyć to, co użytkownik widzi w grze: oddział 10×10 i miotanie się jednostek.
-Read: docs/design/movement-recon/harness/harness.cpp:686-760 (rozmiary, rodzina B) i miejsce liczenia kolumn CSV
-  (grep `pushbackCount`); docs/design/movement-recon/reports/proving-ground.md:1-40.
+Read: docs/archive/recon/movement-recon/harness/harness.cpp:686-760 (rozmiary, rodzina B) i miejsce liczenia kolumn CSV
+  (grep `pushbackCount`); docs/archive/recon/movement-recon/reports/proving-ground.md:1-40.
 Constraints: tylko harness i jego raport; rozmiar 100 (rzędy 10) w `sizes`. Nowe kolumny: `reversals` (krok
   w kierunku przeciwnym do poprzedniego kroku tej jednostki), `backSteps` (krok zwiększający odległość od slotu),
   `idleTicks` w trakcie rozkazu. Kolumny dopisane na końcu CSV, `analyze.py` je podsumowuje. Opis w

@@ -27,7 +27,7 @@ click and the delivery-mode block up to the per-type rules. Ended at the context
   town hall troop costs), demand `min(30 − unmet, max − delivering)`, refusal when stock + taken deliveries > max,
   skipped for forced deliveries. Research note
   [economy-g5-townhall-gold.md](../research/kam-remake/economy-g5-townhall-gold.md).
-- Code maps for slices 16, 6, 7 and 8a in `docs/design/economy-g5-recon/`. Merged `main` builds clean; quick suite
+- Code maps for slices 16, 6, 7 and 8a in `docs/archive/recon/economy-g5-recon/`. Merged `main` builds clean; quick suite
   1054/1054; all pushed.
 
 ## Decisions

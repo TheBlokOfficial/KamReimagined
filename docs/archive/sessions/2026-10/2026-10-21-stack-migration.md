@@ -4,13 +4,13 @@
 
 Punkt 1 „Następnych sesji” z [2026-10-21-agent-stack.md](2026-10-21-agent-stack.md): akceptacja propozycji migracji,
 usunięcie i skrócenie starej konfiguracji agentowej, sprawdzenie hooka SessionStart i agentów `stack:*`, próbne
-zadanie przez `stack:doc-writer`. Poza zakresem: pomiar sesji (`tools/session-metrics/`, `docs/process/optimizer/`),
+zadanie przez `stack:doc-writer`. Poza zakresem: pomiar sesji (`tools/session-metrics/`, `docs/archive/process/optimizer/`),
 kod gry, gałęzie `chore/static-runtime` i `feat/movement-w4` z ich worktree w `.claude/worktrees/`.
 
 ## Zrobione
 
 - Migracja według propozycji z poprzedniego raportu: usunięte `.claude/agents/` (9 definicji) i `docs/workflow.md`,
-  [CLAUDE.md](../../CLAUDE.md) skrócony do dwóch zdań i odsyłacza do kontraktu; commit `6e92986`.
+  [CLAUDE.md](../../../../CLAUDE.md) skrócony do dwóch zdań i odsyłacza do kontraktu; commit `6e92986`.
 - Żywe dokumenty wskazują na [kontrakt](../../.claude/project.md) i agentów `stack:*`: `README.md`, `docs/roadmap.md`,
   `docs/design/deviations.md`, `docs/design/terrain-grid-notes.md`, `docs/research/kam-remake/README.md`,
   `docs/decisions/0000-template.md`, `tools/README.md`; commit `59d8b26`.
@@ -34,7 +34,7 @@ kod gry, gałęzie `chore/static-runtime` i `feat/movement-w4` z ich worktree w 
 - W szablonie ADR pole „Poziom decyzji: D1 | D2 | D3” zastąpione polem „Decyduje: orkiestrator | użytkownik” —
   kontrakt nie definiuje poziomów D1 i D2.
 - Wiersz `.claude/agents/` w tabeli README usunięty bez zastępstwa — kontrakt: `project agents: none`.
-- Historyczne dokumenty (raporty sesji, design review, ADR-y 0001–0005, notatki researchu, `docs/process/`) zachowują
+- Historyczne dokumenty (raporty sesji, design review, ADR-y 0001–0005, notatki researchu, `docs/archive/process/`) zachowują
   stare nazwy agentów i odwołania do sekcji dawnego CLAUDE.md — opisują przeszłość.
 - Push na `origin/main` po commicie raportu — kontrakt oddaje push orkiestratorowi.
 
@@ -52,11 +52,11 @@ kod gry, gałęzie `chore/static-runtime` i `feat/movement-w4` z ich worktree w 
 
 ## Następne sesje
 
-1. **Pomiar sesji w silniku**: zdecydować o `tools/session-metrics/` i `docs/process/optimizer/`: przenieść ogólny
+1. **Pomiar sesji w silniku**: zdecydować o `tools/session-metrics/` i `docs/archive/process/optimizer/`: przenieść ogólny
    pomiar sesji do silnika albo usunąć; definicja `process-optimizer` jest w historii (`c868210`). Start:
-   [tools/README.md](../../tools/README.md), `D:\Projekty\agent-stack\README.md`.
+   [tools/README.md](../../../../tools/README.md), `D:\Projekty\agent-stack\README.md`.
 2. **Sesja 15 gry**: W4, poprawki ruchu zwierząt, W6; W4 kontynuuje gałąź `feat/movement-w4`. Start:
-   [roadmap.md](../roadmap.md), sekcja „Następna sesja (15)”.
+   [roadmap.md](../../../roadmap.md), sekcja „Następna sesja (15)”.
 
 ## Stan
 

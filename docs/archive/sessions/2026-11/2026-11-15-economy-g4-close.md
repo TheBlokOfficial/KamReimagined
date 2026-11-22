@@ -10,7 +10,7 @@ The last G4 items from the session 101 handover: scenario vocabulary for thought
 - **Vocabulary** (`8db2a29`, merge `392a121`). `thought` on a unit expectation (names none, quest, home, build, stone,
   wood, eat, death; `ScenarioThought` mirrors `sim::UnitThought` with a `static_assert`) and `conditionMin`,
   `conditionMax` and `thought` filters on typed `units`/`groups` counts (a group reads its first living member). The
-  code map is in [scenario-vocab-map.md](../design/economy-g4-recon/scenario-vocab-map.md).
+  code map is in [scenario-vocab-map.md](../../recon/economy-g4-recon/scenario-vocab-map.md).
 - **Scenarios** (`dec76ae`, merge `862230d`). `thought_eat_threshold` (Eat at 359, not at 360),
   `thought_death_threshold` (Death at 120), `barracks_equip_condition` (exactly 1620),
   `barracks_group_join_boundary` and `barracks_group_outside_boundary` (Euclidean distance² ≤ 25 from the barracks exit
@@ -27,7 +27,7 @@ The last G4 items from the session 101 handover: scenario vocabulary for thought
 ## Next steps
 
 1. G5 design (market, distribution, statistics, full house panel): Remake research E22, E24 and E25 from the
-   [research inventory](../design/economy-recon/remake-inventory.md), one question area per slice, then a design note,
+   [research inventory](../../recon/economy-recon/remake-inventory.md), one question area per slice, then a design note,
    design review and ADR. Remake's ware-distribution noise for workshop timber sites (left from session 101) belongs
    here.
 2. A review session for `c45fb84..main` (about 23k added lines in `src`), when the owner chooses.

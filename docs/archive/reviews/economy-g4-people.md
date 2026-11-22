@@ -1,6 +1,6 @@
 # Design review: economy G4, people
 
-Subject: [economy-g4-people.md](../economy-g4-people.md) (uncommitted version, 2026-11-14), input to the G4 ADR.
+Subject: [economy-g4-people.md](../../design/economy-g4-people.md) (uncommitted version, 2026-11-14), input to the G4 ADR.
 Criteria: contract, Notes "Design review". Sources: research SC, BR, CD, IN, WF, UI (excerpts where a number or a tick
 sequence was checked), code map CM (`313b57b`), [ADR-0002](../../decisions/0002-simulation-core.md) §3 and §5,
 deviation row #37. Remake code and our source not read.

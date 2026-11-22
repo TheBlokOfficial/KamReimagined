@@ -8,10 +8,10 @@ and the slice queue. No code change.
 ## Done
 
 - **Research** (`docs/research/kam-remake/economy-g4-*.md`): school, barracks, condition and thoughts, inn, warrior
-  feeding, and the school/inn/thought UI. Code map pinned to `313b57b` in `docs/design/economy-g4-recon/code-map.md`.
-- **Design note** [economy-g4-people.md](../design/economy-g4-people.md), reviewed in
-  [reviews/economy-g4-people.md](../design/reviews/economy-g4-people.md) (approve with fixes; all applied).
-- **ADR** [0020-economy-g4.md](../decisions/0020-economy-g4.md), Accepted, and the 30-slice queue in the roadmap.
+  feeding, and the school/inn/thought UI. Code map pinned to `313b57b` in `docs/archive/recon/economy-g4-recon/code-map.md`.
+- **Design note** [economy-g4-people.md](../../../design/economy-g4-people.md), reviewed in
+  [reviews/economy-g4-people.md](../../reviews/economy-g4-people.md) (approve with fixes; all applied).
+- **ADR** [0020-economy-g4.md](../../../decisions/0020-economy-g4.md), Accepted, and the 30-slice queue in the roadmap.
 - Backlog: the recruits/barracks item moved into G4, troop hunger message added; Remake's dismiss listed in
   product directions.
 

@@ -4,7 +4,7 @@
 
 Eighth and last G5 implementation session ([ADR-0021](../decisions/0021-economy-g5.md),
 [design note](../design/economy-g5-market-panel.md) §8). The rest of the slice queue (8b-4b, 21b, 25, 20) is merged to
-`main` (bcd6722). Code maps are in `docs/design/economy-g5-recon/slice{8b4b,20,21b,25}-map.md`. The full check on the
+`main` (bcd6722). Code maps are in `docs/archive/recon/economy-g5-recon/slice{8b4b,20,21b,25}-map.md`. The full check on the
 combined `main` before the last merge passed with 1071 tests, and the quick suite after it passed with 1065.
 
 ## Done

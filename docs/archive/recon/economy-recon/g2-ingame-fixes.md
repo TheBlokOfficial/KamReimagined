@@ -47,7 +47,7 @@ entrance road show. Ours matches that, once cause 1B is fixed for the entrance r
 
 ## 3. Hit cycle is 11 ticks, not 12 (sim)
 
-The full trace is in [economy-construction-hit-ticks.md](../../research/kam-remake/economy-construction-hit-ticks.md).
+The full trace is in [economy-construction-hit-ticks.md](../../../research/kam-remake/economy-construction-hit-ticks.md).
 In r16397 a hit is 5 wind-up + 6 swing = 11 ticks. The 1-tick stay (phase 4) is dead code. A spot change adds L + 1
 ticks (L walk ticks, 1 turn tick). Repair is the same.
 - Ours: `build_hit.cpp:21` `kHitStageTicks {5,6,1}` = 12, and on arrival it skips the 1-tick turn stay (`:144-147`).

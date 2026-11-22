@@ -2,8 +2,8 @@
 
 ## Scope
 
-G4 slices 20–23 of the roadmap queue (the inn, [ADR-0020](../decisions/0020-economy-g4.md) §9, rows I1–I11 of
-[economy-g4-people.md](../design/economy-g4-people.md)), plus two owner reports: the school page caption gap and an
+G4 slices 20–23 of the roadmap queue (the inn, [ADR-0020](../../../decisions/0020-economy-g4.md) §9, rows I1–I11 of
+[economy-g4-people.md](../../../design/economy-g4-people.md)), plus two owner reports: the school page caption gap and an
 inn that could not be built. The session stopped at the 150k context notice, before slice 24.
 
 ## Done

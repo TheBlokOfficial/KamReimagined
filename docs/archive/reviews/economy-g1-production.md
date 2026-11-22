@@ -1,6 +1,6 @@
 # Design review: gospodarka G1, produkcja
 
-Przedmiot: [economy-g1-production.md](../economy-g1-production.md) (wersja nieskomitowana, 2026-10-30). Kryteria:
+Przedmiot: [economy-g1-production.md](../../design/economy-g1-production.md) (wersja nieskomitowana, 2026-10-30). Kryteria:
 kontrakt → Rules → Design review. Źródła: E1, E3–E7, E17, terrain-pace §1/§5, code-inventory, ADR-0002 (krok 2,
 RNG), ADR-0004 pkt 14. Kod Remake'a nieczytany; nasz kod punktowo.
 

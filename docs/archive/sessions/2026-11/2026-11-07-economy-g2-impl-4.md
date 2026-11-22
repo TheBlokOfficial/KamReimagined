@@ -23,7 +23,7 @@
 - **G2-7c2** (`870f624`): walk-out S9 with the shared scorer `siteExitTile` (salts `ExitTile`, `Push`), S10 (site Wood when
   the walk-out ends or the builder is lost), S22 push of a bystander blocking the dig on Fenced ground via `tryPush`,
   start-tile rule in `planRoute` (a unit on an impassable tile can still route).
-- **G2-8 map**: `docs/design/economy-recon/g2-8-logistics-map.md` (pinned `870f624`, decisions in §7).
+- **G2-8 map**: `docs/archive/recon/economy-recon/g2-8-logistics-map.md` (pinned `870f624`, decisions in §7).
 - **G2-8a** (`02ea197`): build ware ids by key (`timber`, `stone`) at assembly, `inputSlot` maps them to slots 0 and 1 on a
   Wood/Stone site, demand opens for the type's cost at the walk-out end and is never recomputed, serfs hand over at the
   door, `isStore` requires Done, `housesMatchTerrain` accepts slots 0..1 on sites, loads keep the ware table (`World::m_wares`,

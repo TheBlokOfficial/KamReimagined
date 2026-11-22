@@ -210,11 +210,11 @@ Wybór w `MouseMove` (`IGP:3708-3869`), kolejność reguł (pierwsza pasująca w
 7. Znacznik zaznaczenia domu w świecie - nie przeszukano `Paint` domów (grupa: kolor flagi, Q4).
 8. Wartość `DBG_ALLOW_SELECT_ALL` i `DBG_LIVE_GAME_ON_PAUSE` w wydaniu r16397 - ustalono tylko użycie, nie wartość domyślną (zakładam `False`: flagi debugowe).
 9. Zachowanie w grze (nie kod): czy wciśnięcie PPM na własnej jednostce (ally-as-own) z zaznaczoną grupą rzeczywiście zaczyna wybór kierunku - z kodu tak (`IGP:3673-3674`: `Alliances[Owner] = atAlly`; dla własnej ręki `Alliances[sam]` - nie sprawdzono, czy zwraca `atAlly`).
-10. ~~Który kafel/wierzchołek mapy wskazuje punkt ekranu przy rozkazie PPM (P3 z `docs/design/reviews/ui.md`)~~ **Odpowiedziano** w sekcji „Uzupełnienie: komórka kursora i prostokąt trafienia” (A).
+10. ~~Który kafel/wierzchołek mapy wskazuje punkt ekranu przy rozkazie PPM (P3 z `docs/archive/reviews/ui.md`)~~ **Odpowiedziano** w sekcji „Uzupełnienie: komórka kursora i prostokąt trafienia” (A).
 
 ## Uzupełnienie: komórka kursora i prostokąt trafienia
 
-Odpowiada na P3 i P6 z `docs/design/reviews/ui.md`. Skróty ścieżek Remake'a (`src\`): `IG` = `gui\KM_InterfaceGame.pas`, `TR` = `terrain\KM_Terrain.pas`, `RP` = `render\KM_RenderPool.pas`, `RT` = `render\KM_RenderTerrain.pas`, `UN` = `units\KM_Units.pas`, `DF` = `common\KM_Defaults.pas`. Stałe: `CELL_SIZE_PX = 40` (`DF:13`), `CELL_HEIGHT_DIV = 33.333` (`DF:14`), `FOG_OF_WAR_MIN = 80` (`DF:531`), `UNIT_OFF_X/Y = -0.5 / -0.4` (`res\KM_ResUnits.pas:188-189`).
+Odpowiada na P3 i P6 z `docs/archive/reviews/ui.md`. Skróty ścieżek Remake'a (`src\`): `IG` = `gui\KM_InterfaceGame.pas`, `TR` = `terrain\KM_Terrain.pas`, `RP` = `render\KM_RenderPool.pas`, `RT` = `render\KM_RenderTerrain.pas`, `UN` = `units\KM_Units.pas`, `DF` = `common\KM_Defaults.pas`. Stałe: `CELL_SIZE_PX = 40` (`DF:13`), `CELL_HEIGHT_DIV = 33.333` (`DF:14`), `FOG_OF_WAR_MIN = 80` (`DF:531`), `UNIT_OFF_X/Y = -0.5 / -0.4` (`res\KM_ResUnits.pas:188-189`).
 
 ### A. Komórka kursora (`gCursor.Cell`)
 

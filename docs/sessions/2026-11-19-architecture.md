@@ -27,10 +27,10 @@
 
 ## Findings
 
-- [sim-differences.md](../design/army-fidelity-recon/sim-differences.md): B1–B17. The only active alternative-mode
+- [sim-differences.md](../archive/recon/army-fidelity-recon/sim-differences.md): B1–B17. The only active alternative-mode
   element is the slot trade (#28, B1); lanes, shieldLeader and rowDepart are dormant code. #20 is accepted but not
   implemented. B15 (pushed member not re-sent by the order check) is undocumented. `storm-collision.md:36` is outdated.
-- [ui-gaps.md](../design/army-fidelity-recon/ui-gaps.md): split and join are drawn but always disabled and have no
+- [ui-gaps.md](../archive/recon/army-fidelity-recon/ui-gaps.md): split and join are drawn but always disabled and have no
   `sim` command; the panel scroll click does not centre the camera. Six slices proposed.
 
 ## Open
@@ -48,7 +48,7 @@ Each step starts from this note and the roadmap's „Najbliższe sesje”; no fu
    mid-game save and load, the open fixes of session 45, the G1 §10–§11 logic tests. Then move the marker.
 2. **Army 1:1**: mapping slice, then reverts (B4 with B5 together; B1 bumps the save format and may affect the
    knownBug scenarios `march_column_pass` and `march_mountain_detour`), dormant code removal, then the
-   [ui-gaps.md](../design/army-fidelity-recon/ui-gaps.md) slices: scroll click, sim split, sim link, Split button,
+   [ui-gaps.md](../archive/recon/army-fidelity-recon/ui-gaps.md) slices: scroll click, sim split, sim link, Split button,
    Join mode. The moved deviations go to „Wycofane”.
 3. **Phase 4 setup**: Remake research (main menu, mission goals from `.dat`, the unlock tree, end screen, pause menu
    with save and load) and the audio technology comparison, then the design note, design review, ADR and slice list.

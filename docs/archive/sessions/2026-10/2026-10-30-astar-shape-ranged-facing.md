@@ -9,16 +9,16 @@
 
 ## Zrobione
 
-- Research A*: sekcja L1b w [pathfinding.md](../research/kam-remake/pathfinding.md) (L1 oznaczona jako zastąpiona):
+- Research A*: sekcja L1b w [pathfinding.md](../../../research/kam-remake/pathfinding.md) (L1 oznaczona jako zastąpiona):
   Remake szuka od jednostki, kopiec binarny z porównaniem `<` na żywym f, bez przesiewania po poprawie kosztu;
   ślady 6 kierunków. `0ada3f2`.
-- Replika A* w [pathfinder.cpp](../../src/sim/src/pathfinder.cpp): szukanie od jednostki, kopiec jak w L1b; wszystkie
+- Replika A* w [pathfinder.cpp](../../../../src/sim/src/pathfinder.cpp): szukanie od jednostki, kopiec jak w L1b; wszystkie
   6 tras z L1b w teście; test kampanii: trasa przechodnia, koszt w [Dijkstra, 1,1·Dijkstra] (max ~4,7%).
   `e297fc1`, `df8d892`, merge `8ec9358`. Zatwierdzone w grze.
-- Atak strzelców ([group_order.cpp](../../src/sim/src/group_order.cpp) `issueGroupAttack`, `followTarget`,
+- Atak strzelców ([group_order.cpp](../../../../src/sim/src/group_order.cpp) `issueGroupAttack`, `followTarget`,
   `holdForShot`): szyk od stanowiska do celu, członek w zasięgu zostaje i obraca się; `exact=false`, `faceAny`,
   `attackingUnit` tylko dla walki wręcz. `27f6375`, merge `8439919`. Zatwierdzone w grze.
-- Odstępstwa na próbę ([deviations.md](../design/deviations.md) 29, 30), `372a8de`, merge `702490d`:
+- Odstępstwa na próbę ([deviations.md](../../../design/deviations.md) 29, 30), `372a8de`, merge `702490d`:
   - 29: pasy wzdłuż trasy dowódcy włączone w `assets_src/units/movement.json` (`lanes` true, `laneWidth` 1,
     `laneOffPenalty` 40);
   - 30: idący zablokowany na węźle (`interactionCount > 0`) kosztuje w A* jak stojący (`pathfinder.cpp`
@@ -65,7 +65,7 @@
 1. **Test w grze odstępstw 29-30 i ADR A***: wynik testu (zostają, strojenie `laneWidth`/`laneOffPenalty`, revert);
    ADR kształtu trasy zastępujący ADR-0009 pkt 8, przegląd `reviewer`. Czytać: ten raport, „Następne briefy”.
 2. **Strzelanie przy odwrocie** (raport sesji 53, „Otwarte” pkt 3), jeśli problem został po zmianach tej sesji.
-3. Decyzja o propozycjach odstępstw szturmu ([storm-collision](../design/combat-recon/storm-collision.md)).
+3. Decyzja o propozycjach odstępstw szturmu ([storm-collision](../../recon/combat-recon/storm-collision.md)).
 4. M4 (harness), sesja przeglądowa `c45fb84..main`, porządki (worktree w `.claude/worktrees`, w tym trzy z tej
    sesji; scalone gałęzie; komentarze ADR-0012).
 
@@ -81,7 +81,7 @@ Goal: nowy ADR (Accepted) zastępujący ADR-0009 pkt 8: A* szuka od jednostki do
   w Remake'u, trasy do ~5% droższe od optymalnych; heurystyka do domu = najbliższa komórka (Remake: fLocB; różnica
   Internal, zostaje). W ADR-0009 pkt 8 dopisać „zastąpione przez ADR-NNNN”.
 Read: docs/research/kam-remake/pathfinding.md od „### L1b” do końca; docs/decisions/0009-movement.md:70-85;
-  docs/decisions/0000-template.md; docs/sessions/2026-10-30-astar-shape-ranged-facing.md („Log decyzji”)
+  docs/decisions/0000-template.md; docs/archive/sessions/2026-10/2026-10-30-astar-shape-ranged-facing.md („Log decyzji”)
 Size: 1 dokument, reading ≈ 10k, expected peak ≈ 30k
 Constraints: po polsku; numer = następny wolny w docs/decisions; bez kopiowania researchu, odsyłacze
 Done when: ADR zapisany, ADR-0009 pkt 8 oznaczony, indeks ADR-ów (jeśli jest) zaktualizowany

@@ -12,7 +12,7 @@
   `scenario_expect_table.cpp` (−47 lines). With several failures in one expectation the listing order may now differ
   (accepted); single wording and verdicts unchanged.
 - **ADR-0023 house roles**, Accepted, from [house-roles.md](../design/house-roles.md), its
-  [review](../design/reviews/house-roles-review.md) and the maps `house-roles-sim.md`, `house-roles-ui.md`.
+  [review](../archive/reviews/house-roles-review.md) and the maps `house-roles-sim.md`, `house-roles-ui.md`.
 - Every merge: build warning-free, quick suite 1076/1076; full ctest 1084/1084 on `main` 8030bd3; hash dump on 8030bd3
   identical to the base taken at bcdb803.
 

@@ -1,7 +1,7 @@
 # Przegląd projektu: teren (przed ADR-0004)
 
 > Recenzent: `design-reviewer`. Data: 2026-10-18.
-> Wejście: [docs/design/terrain.md](../terrain.md) (szkic), [research/kam-remake/terrain.md](../../research/kam-remake/terrain.md), [ADR-0003](../../decisions/0003-asset-pipeline.md) §4, [deviations.md](../deviations.md), [data-formats.md](../../research/kam-remake/data-formats.md) §4–5.
+> Wejście: [docs/design/terrain.md](../../design/terrain.md) (szkic), [research/kam-remake/terrain.md](../../research/kam-remake/terrain.md), [ADR-0003](../../decisions/0003-asset-pipeline.md) §4, [deviations.md](../../design/deviations.md), [data-formats.md](../../research/kam-remake/data-formats.md) §4–5.
 > Reguła oceny: wierne jest to, co gracz widzi i czuje. Wnętrze ma być najlepsze dostępne, a nie podobne do Remake'a.
 
 ## 0. Najważniejsze wnioski

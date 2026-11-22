@@ -12,8 +12,8 @@ only what these queries return and holds no placement rule of its own.
 Sources: [gui-build-menu.md](../research/kam-remake/gui-build-menu.md) (menu report, §1-§4),
 [construction-render.md](../research/kam-remake/construction-render.md) (render report, §1-§4),
 [sprites-houses.md](../research/kam-remake/sprites-houses.md) (icon table, lines 75-115),
-[g2-code-map.md](economy-recon/g2-code-map.md) ("UI, render, game", "Data and mission"),
-[session notes](../sessions/2026-11-05-economy-g2-research.md) (owner decision 4). Behaviour reference is Remake
+[g2-code-map.md](../archive/recon/economy-recon/g2-code-map.md) ("UI, render, game", "Data and mission"),
+[session notes](../archive/sessions/2026-11/2026-11-05-economy-g2-research.md) (owner decision 4). Behaviour reference is Remake
 r16397; its internals are not adopted. Type: Observable = visible to the player, Internal = our choice.
 
 ## 1. Build tab

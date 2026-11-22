@@ -45,10 +45,10 @@
 ## In-game check (after the slices)
 
 The owner's first look at G2 in game found bugs. Read-only slices diagnosed them all, and one reproduced the road bug.
-The diagnoses with fixes are in [g2-ingame-fixes.md](../design/economy-recon/g2-ingame-fixes.md). The fix slices
+The diagnoses with fixes are in [g2-ingame-fixes.md](../../recon/economy-recon/g2-ingame-fixes.md). The fix slices
 G2-20 to G2-25 are in the roadmap. Also done:
 - Hit ticks were read from Remake's code instead of measured: 11 per hit
-  ([economy-construction-hit-ticks.md](../research/kam-remake/economy-construction-hit-ticks.md)). The old rows in
+  ([economy-construction-hit-ticks.md](../../../research/kam-remake/economy-construction-hit-ticks.md)). The old rows in
   `economy-construction-house.md` are corrected. G2-14c is replaced by G2-23.
 - The reproduction scenario `build_road_store_no_road.json` is on branch `fix/sim-road-dig-diag` (`50a49e5`, pushed,
   not merged, `knownBug`). G2-21 builds on it.

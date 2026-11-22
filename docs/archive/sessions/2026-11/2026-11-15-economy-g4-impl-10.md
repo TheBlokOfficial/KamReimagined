@@ -3,7 +3,7 @@
 ## Scope
 
 The site timber-first rule (owner report from session 100) and the last G4 slices 29 and 30 of the roadmap queue
-([ADR-0020](../decisions/0020-economy-g4.md); rows I8, C4 and §9 of [economy-g4-people.md](../design/economy-g4-people.md)).
+([ADR-0020](../../../decisions/0020-economy-g4.md); rows I8, C4 and §9 of [economy-g4-people.md](../../../design/economy-g4-people.md)).
 The owner ended the session after slice 30.
 
 ## Done

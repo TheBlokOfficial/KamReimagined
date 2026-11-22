@@ -4,10 +4,10 @@ Kontynuacja [raportu budowy testów scenariuszowych](2026-11-01-scenario-tests-b
 
 ## Done
 
-- Decyzje właściciela: oczekiwania w pliku scenariusza i wspólne kontrole ([ADR-0017](../decisions/0017-scenario-expectations.md),
+- Decyzje właściciela: oczekiwania w pliku scenariusza i wspólne kontrole ([ADR-0017](../../../decisions/0017-scenario-expectations.md),
   Accepted); lista scenariuszy wojska z kolejnością; progi bez liczb z researchu ustala orkiestrator lub implementer.
 - Słownik `expect`, wspólne kontrole, lista 20 scenariuszy i wycinki 7a–7c, 8+:
-  [scenario-tests.md](../design/scenario-tests.md) E7–E9, „Lista scenariuszy”, „Wycinki”.
+  [scenario-tests.md](../../../design/scenario-tests.md) E7–E9, „Lista scenariuszy”, „Wycinki”.
 
 ## State
 

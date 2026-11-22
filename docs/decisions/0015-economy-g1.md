@@ -9,8 +9,8 @@ Sektor G1 fazy 3 to pierwsza pętla gospodarki: drwal → tartak → magazyn z t
 Zachowanie widoczne dla gracza (liczby, czasy, kolejność zdarzeń) opisują notatki projektowe
 [economy-g1-production.md](../design/economy-g1-production.md) i
 [economy-g1-logistics.md](../design/economy-g1-logistics.md), po poprawkach z przeglądów
-[reviews/economy-g1-production.md](../design/reviews/economy-g1-production.md) i
-[reviews/economy-g1-logistics.md](../design/reviews/economy-g1-logistics.md). Notatki są specyfikacją zachowania; ten
+[reviews/economy-g1-production.md](../archive/reviews/economy-g1-production.md) i
+[reviews/economy-g1-logistics.md](../archive/reviews/economy-g1-logistics.md). Notatki są specyfikacją zachowania; ten
 ADR wiąże wybory wewnętrzne, które rozchodzą się po modułach i zapisie. Odsyłacze `D1`, `L5` itd. wskazują elementy
 notatek.
 

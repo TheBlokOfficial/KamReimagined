@@ -3,7 +3,7 @@
 ## Scope
 
 First G5 implementation session: the market end to end and the house statistics counters
-([ADR-0021](../decisions/0021-economy-g5.md), [design note](../design/economy-g5-market-panel.md) §8).
+([ADR-0021](../../../decisions/0021-economy-g5.md), [design note](../../../design/economy-g5-market-panel.md) §8).
 
 ## Done
 

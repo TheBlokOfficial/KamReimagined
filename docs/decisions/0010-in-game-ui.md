@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Data:** 2026-10-22
-- **Decyduje:** orkiestrator (architektura, po [design review](../design/reviews/ui.md)); użytkownik (UI 1:1, skala
+- **Decyduje:** orkiestrator (architektura, po [design review](../archive/reviews/ui.md)); użytkownik (UI 1:1, skala
   [deviations.md](../design/deviations.md) #15 wycofana w sesji 24; zakres, język, wierne zaznaczanie)
 
 ## Kontekst
@@ -147,7 +147,7 @@ szturm, podział, łączenie, karmienie, dźwięk, mgła, menu główne.
 
 ## Konsekwencje
 
-- Testy z liczbami z researchu: tabela w [przeglądzie](../design/reviews/ui.md) §2 („Co przypiąć testami”) z celem
+- Testy z liczbami z researchu: tabela w [przeglądzie](../archive/reviews/ui.md) §2 („Co przypiąć testami”) z celem
   rozkazu według pkt 10 (kafel, cztery ćwiartki, brzeg mapy).
 - `Application` w `game` dostaje warstwę wejścia i sesję gry (U0) przed resztą zmian.
 - Komentarz `rxx_file.hpp:14-15` („gra nie czyta `.rxx` w runtime”) jest nieaktualny; poprawka w U2.

@@ -3,8 +3,8 @@
 ## Zakres
 
 Według [raportu sesji 19](2026-10-22-movement-w9.md), „Następne sesje” pkt 1. Specyfikacja:
-[ADR-0009](../decisions/0009-movement.md) pkt 3, [przegląd ruchu](../design/reviews/movement.md) §5.1, §5.4, §12,
-[unit-walk.md](../research/kam-remake/unit-walk.md) Q2, Q3, L2, L3.
+[ADR-0009](../../../decisions/0009-movement.md) pkt 3, [przegląd ruchu](../../reviews/movement.md) §5.1, §5.4, §12,
+[unit-walk.md](../../../research/kam-remake/unit-walk.md) Q2, Q3, L2, L3.
 
 Wycinki drobniejsze niż w sesji 19 (cel kontekstu agenta ≤ ~100k): W9b-1 kod i testy dowodzące, W9b-2 pełne testy
 (`test-writer`), W9b-3 zaostrzenie testu kampanii, potem poprawki z review i merge.
@@ -28,9 +28,9 @@ Poza zakresem: długi z roadmapy pkt 3, wygładzanie animacji, śledzenie celu-j
   jedyny `*.map`, inaczej błąd z listą); `--map-size N|WxH` dla mapy generowanej, 32–1024 na bok, wyklucza `--map`.
   Pliki: `src/game/src/application.cpp`, `include/kr/game/application.hpp`, `tests/game/command_line_test.cpp`,
   `README.md`.
-- **Płoty pól odłożone**, ustalenia mapy kodu w [roadmapie](../roadmap.md) pkt 6.
+- **Płoty pól odłożone**, ustalenia mapy kodu w [roadmapie](../../../roadmap.md) pkt 6.
 - Z roadmapy usunięty pkt 7 (pomysł: wojsko w dowolnym budynku).
-- [Przegląd ruchu](../design/reviews/movement.md) §5.1 i §5.2 poprawione (`checkFreq` także przy `destBlocked`,
+- [Przegląd ruchu](../../reviews/movement.md) §5.1 i §5.2 poprawione (`checkFreq` także przy `destBlocked`,
   `interactionCount` u32).
 - Pełny check na `main` po obu scaleniach: 531/531, bez ostrzeżeń.
 
@@ -82,7 +82,7 @@ Poza zakresem: długi z roadmapy pkt 3, wygładzanie animacji, śledzenie celu-j
 
 1. **Długi** (roadmapa pkt 3): wersjonowanie zapisu świata, pilne, bo W8 i W9 zmieniły pola `WalkAction`, a W9b typ
    `interactionCount`. Dalej przyspieszenie testów kampanii i porządki gałęzi oraz worktree (stan niżej). Czytać:
-   [roadmapa](../roadmap.md) pkt 3, [ADR-0002](../decisions/0002-simulation-core.md) pkt 10.
+   [roadmapa](../../../roadmap.md) pkt 3, [ADR-0002](../../../decisions/0002-simulation-core.md) pkt 10.
 2. **Ocena wizualna ruchu** przez użytkownika na mapie kampanii.
 3. **Wygładzanie animacji** (roadmapa pkt 4, propozycja).
 4. **Płoty pól i winnic** dopiero po budowie pól przez robotnika (roadmapa pkt 6).

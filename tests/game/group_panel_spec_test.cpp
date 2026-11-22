@@ -1,4 +1,4 @@
-﻿// The group page of the side panel against the specification (ADR-0010 points 4 and 8, docs/design/reviews/
+// The group page of the side panel against the specification (ADR-0010 points 4 and 8, docs/archive/reviews/
 // ui.md "Co przypiac testami": "Uklad panelu", "Mnozniki"): its place under the tabs, the actions it hands
 // to the game, and the model the world gives it.
 

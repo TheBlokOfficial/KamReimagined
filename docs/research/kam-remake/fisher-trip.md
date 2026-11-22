@@ -4,7 +4,7 @@ Remake r16397 behaviour (ref copy `c24539f`). No Changelog entry after r16397 (`
 mining; the fisher work-plan change at `Changelog.txt:417` is older than r16397. Files: `TM` =
 `src/units/tasks/KM_UnitTaskMining.pas`, `WP` = `src/units/KM_UnitWorkPlan.pas`, `TE` = `src/terrain/KM_Terrain.pas`,
 `U` = `src/units/KM_Units.pas`, `ST` = `src/units/actions/KM_UnitActionStay.pas`, `RH` = `src/res/KM_ResHouses.pas`.
-Tick model as in `docs/design/handoff-timing-recon/field-work.md`: a phase runs in the tick the previous action ends,
+Tick model as in `docs/archive/recon/handoff-timing-recon/field-work.md`: a phase runs in the tick the previous action ends,
 `Stay(N)` lasts max(N,1) executions (`ST:117-121`), a still frame shows from the phase's own tick (`U:1840`).
 All fisher data is plain `TaskMining` (shared phases); there is no fisher-specific class.
 

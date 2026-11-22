@@ -8,8 +8,8 @@
 
 ## Zrobione
 
-- Mapy kodu: [c6-code-map.md](../design/combat-recon/c6-code-map.md),
-  [c7a-code-map.md](../design/combat-recon/c7a-code-map.md).
+- Mapy kodu: [c6-code-map.md](../../recon/combat-recon/c6-code-map.md),
+  [c7a-code-map.md](../../recon/combat-recon/c7a-code-map.md).
 - C6a, `758e3fd`: łucznik zostaje w `FightAction` i strzela — walidacja zasięgu i widoczności, losowe celowanie ze
   strumienia `combat`, zdarzenie `RangedAim`, `fireProjectile` na `firingStep`, zmiana celu z obrotem bez resetu
   `animStep`. Bramka R1-1 usunięta. `combat_fight.cpp`, `world_event.hpp`.
@@ -23,7 +23,7 @@
 - C7a-2, `bc21a5e`: śledzenie celu (`followTarget`, octile z `combat.json`, `followTicker`), czyszczenie martwego celu
   w fazie 4a, przejście na członka grupy celu najbliższego dowódcy, koniec rozkazu bez obrotu.
 - Szybki zestaw 823/823 na `main` po ostatnim scaleniu (`4468227`); build bez ostrzeżeń. Pełny `check` nie biegł.
-- ADR-0011 tabela „Odrzucone” i [combat.md](../design/combat.md) (tabela pól): `lastShotTick` w `Unit`.
+- ADR-0011 tabela „Odrzucone” i [combat.md](../../../design/combat.md) (tabela pól): `lastShotTick` w `Unit`.
 
 ## Log decyzji
 
@@ -66,7 +66,7 @@
 
 1. **Walka, część 8**: mapy kodu C8b i C7b równolegle (briefy niżej), potem implementacja; wspólne pliki
    (`group_order.cpp`, `world.hpp`, `command*`) przydziela brief jednemu wycinkowi naraz, wersje zapisu z góry (C8b
-   v15, C7b v16, jeśli zmieniają zapis). Start: ten raport, [roadmapa](../roadmap.md) „Plan walki”.
+   v15, C7b v16, jeśli zmieniają zapis). Start: ten raport, [roadmapa](../../../roadmap.md) „Plan walki”.
 2. **Poprawki po przeglądzie**: brief w [raporcie sesji 45](2026-10-27-combat-review.md) — numer wersji
    i odcisk przeliczyć względem v14.
 3. **Gra: test walki** przez użytkownika: łucznicy strzelają (C6), atak na jednostkę ma już komendę w `sim`, ale bez
@@ -83,7 +83,7 @@ Agent: stack:researcher, model sonnet
 Goal: mapa kodu dla C8b (ADR-0011 pkt 13: atak domu wręcz — komenda + kodek, fazy, zablokowane postoje,
   `destroyHouse`, ponowienie, odstępstwo #18; `damageHouse` jest od C5b).
 Read: docs/decisions/0011-combat.md pkt 13 (Grep nagłówków); docs/design/combat.md E dla ataku domu (Grep `AttackHouse`);
-  docs/design/combat-recon/c7a-code-map.md (wzorzec komendy grupy: kodek, `kIsGroupOrder`, `apply`, `orderRepeat`);
+  docs/archive/recon/combat-recon/c7a-code-map.md (wzorzec komendy grupy: kodek, `kIsGroupOrder`, `apply`, `orderRepeat`);
   src/sim/src/group_order.cpp — `issueGroupAttack`, `orderGroupAttackUnit`, `orderRepeat`, `followTarget` (Grep);
   src/sim/src/world.cpp ok. l. 538 (`WalkAction::house`, walidacja odczytu); `World::houseAt`, `damageHouse` (Grep).
 Size: reading ≈ 35k, expected peak ≈ 60k.
@@ -92,7 +92,7 @@ Constraints: format mapy z zasad orkiestratora; ≤ ~6 KB; podział na wycinki �
   wspólne z C7b. Ująć: `destroyHouse` musi przerwać marsze z `WalkAction::house` na zniszczony dom (inaczej zapis po
   zniszczeniu się nie wczyta); niezmiennik `houseAttackPhase` (0xFF = brak) przy odczycie; czy `houseAt` potrzebuje
   wyszukiwania po kaflu.
-Done when: docs/design/combat-recon/c8b-code-map.md istnieje.
+Done when: docs/archive/recon/combat-recon/c8b-code-map.md istnieje.
 ```
 
 ### Mapa kodu C7b
@@ -108,7 +108,7 @@ Read: docs/decisions/0011-combat.md pkt 12 — część o łucznikach (Grep); do
 Size: reading ≈ 35k, expected peak ≈ 60k.
 Constraints: format mapy z zasad orkiestratora; ≤ ~6 KB; podział na wycinki ≤ ~120 linii produkcyjnych z przeglądem
   miejsc wywołań; zapis v16, jeśli się zmienia; pliki wspólne z C8b.
-Done when: docs/design/combat-recon/c7b-code-map.md istnieje.
+Done when: docs/archive/recon/combat-recon/c7b-code-map.md istnieje.
 ```
 
 ## Stan

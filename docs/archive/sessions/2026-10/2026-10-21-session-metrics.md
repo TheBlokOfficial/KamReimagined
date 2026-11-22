@@ -3,7 +3,7 @@
 ## Zakres
 
 Punkt 1 „Następnych sesji” z [2026-10-21-stack-migration.md](2026-10-21-stack-migration.md): los
-`tools/session-metrics/` i `docs/process/optimizer/` po usunięciu agenta `process-optimizer`. Poza zakresem: kod gry,
+`tools/session-metrics/` i `docs/archive/process/optimizer/` po usunięciu agenta `process-optimizer`. Poza zakresem: kod gry,
 roadmapa.
 
 ## Zrobione
@@ -12,12 +12,12 @@ roadmapa.
   dowolnego projektu, agent `doctor` działający tylko w tamtym repozytorium i dane w `diagnostics/`. Doktor mierzy
   sesje i pisze diagnozy; zmiany w silniku zapadają osobno, na podstawie jego raportów.
 - Punkt odniesienia: 22 sesje KamReimagined (2026-10-18 – 2026-10-21) zmierzone nowym skryptem i zapisane w
-  `diagnostics/sessions.csv` silnika; `kind` i `itemsDone` przeniesione z `docs/process/optimizer/metrics.csv`.
-- Z projektu usunięte `tools/session-metrics/`; [tools/README.md](../../tools/README.md) wskazuje repozytorium silnika.
+  `diagnostics/sessions.csv` silnika; `kind` i `itemsDone` przeniesione z `docs/archive/process/optimizer/metrics.csv`.
+- Z projektu usunięte `tools/session-metrics/`; [tools/README.md](../../../../tools/README.md) wskazuje repozytorium silnika.
 
 ## Decyzje
 
-- `docs/process/optimizer/` zostaje jako archiwum, bez dalszych wpisów — tak jak inne dokumenty historyczne po
+- `docs/archive/process/optimizer/` zostaje jako archiwum, bez dalszych wpisów — tak jak inne dokumenty historyczne po
   migracji; link z roadmapy do przeglądu sesji 12–13 pozostaje ważny.
 - Sesje sprzed migracji zmierzone od nowa zamiast przepisania starego `metrics.csv` — jedna metoda pomiaru dla całej
   historii; stare wiersze miały inne kolumny i część pustych.

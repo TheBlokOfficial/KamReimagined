@@ -15,10 +15,10 @@
   (`unit_interaction.cpp`, `tryExchange`, `2cacb66`), maski pasów liczone raz na rozkaz w pamięci podręcznej poza
   stanem (`group_lanes.cpp`, `World::m_laneCache`, `ab1c70a`; CSV poligonu identyczne bajt w bajt).
 - Testy trybu (`e1099d9` + test regresji W2): punkty 1–8 przeglądu
-  [„Testy do przypięcia”](../design/reviews/alt-movement-mode.md), luki I1 (obcy na kaflu rezerwacji, odrzucenie
+  [„Testy do przypięcia”](../../reviews/alt-movement-mode.md), luki I1 (obcy na kaflu rezerwacji, odrzucenie
   rezerwacji przy wczytaniu), zapis w trakcie W2/W1b; `tests/sim/group_order_test.cpp`, `world_save_test.cpp`.
-- Pomiar ADR pkt 13: [alt-mode.md](../design/movement-recon/reports/alt-mode.md) (`d218aa9`, `2af18f0`); opcja
-  `--alt-scenarios` w [proving-ground.md](../design/movement-recon/reports/proving-ground.md). Werdykty: P2, W2, W1b,
+- Pomiar ADR pkt 13: [alt-mode.md](../../recon/movement-recon/reports/alt-mode.md) (`d218aa9`, `2af18f0`); opcja
+  `--alt-scenarios` w [proving-ground.md](../../recon/movement-recon/reports/proving-ground.md). Werdykty: P2, W2, W1b,
   R4 (`rowDepartGap` 4), E10 zostają; F6 wyłączone (`lanes: false`, `2bc663e`).
 - ADR-0012 pkt 10: czyszczenie pasów przy zmianie składu grupy, pamięć podręczna masek (`2ff4e3b`).
 
@@ -33,7 +33,7 @@
 - Code review I2/I4: approve with fixes, 3× minor. Poprawki W2 (pętla zamian przy zerowych progach) i koszt pasów
   (maska trasy raz na rozkaz, zachowanie identyczne) w worktree `wip/alt-review-fixes`; brakujące testy zapisu
   (E6, ADR pkt 8) dopisane do zadania test-writera.
-- Pomiar ([alt-mode.md](../design/movement-recon/reports/alt-mode.md), `d218aa9`): P2, W2, W1b, R4 (`rowDepartGap` 4),
+- Pomiar ([alt-mode.md](../../recon/movement-recon/reports/alt-mode.md), `d218aa9`): P2, W2, W1b, R4 (`rowDepartGap` 4),
   E10 zostają; F6 (pasy) z W2 daje 9 timeoutów w D-past n=60 → według ADR pkt 13 `lanes: false`, chyba że poprawka
   pętli W2 usunie zator (ponowny pomiar D-past po scaleniu poprawek).
 - Testy trybu (`e1099d9`): punkty 1–8 przeglądu, luki I1 (a)(b), zapis w trakcie W2/W1b; bez defektów; 279 linii
@@ -56,7 +56,7 @@
 - Pełny `check` (Windows, MinGW, `-Werror`) nie uruchamiany; Linux: Debug bez `-Werror`, `ctest -E kr_core_tests`
   665/665. `kr_core_tests` nie kompiluje się pod GCC/Linux (`state_hasher_test.cpp:25`, `archive_test.cpp:50`).
 - Zator pasów F6 × zamiany W2 przy n=60 za przeszkodą (mechanizm: hipoteza z klatki `D-n60r12-lakepast2`,
-  [alt-mode.md](../design/movement-recon/reports/alt-mode.md)).
+  [alt-mode.md](../../recon/movement-recon/reports/alt-mode.md)).
 - Pasy F6, rozsiane małe przeszkody (uwaga użytkownika, analiza kodu): korytarz dowódcy jest darmowy dla członka, gdy
   jego pas przecina choć jeden kafel nieprzechodni (`group_lanes.cpp:109-114`), a kara `laneOffPenalty` jest płacona
   za każdy kafel poza pasem (`pathfinder.cpp:158-161`). Przy wielu małych górkach obejście każdej kosztuje osobno,
@@ -74,7 +74,7 @@
   najszybciej, alternative chwilę, standard dłużej. Standard nie wypada jak Remake.
 - **Błąd wierności (oba tryby):** `unitPenalty` (`src/sim/src/pathfinder.cpp:51-66`) liczy jednostkę jako stojącą,
   gdy jej akcja nie jest `WalkAction`; Remake traktuje wojownika z rozkazem w kolejce (`fNextOrder <> woNone`) jak
-  idącego ([pathfinding.md](../research/kam-remake/pathfinding.md) wiersz 36). U nas `Unit::pending`
+  idącego ([pathfinding.md](../../../research/kam-remake/pathfinding.md) wiersz 36). U nas `Unit::pending`
   (`unit.hpp:219`) jest pomijany, więc dowódca i członkowie zaraz po rozkazie płacą +15 za każdego członka:
   dowódca obchodzi oddział (test 1: w Remake'u idzie przez środek), trasy członków omijają się już przy planowaniu.
 - Do decyzji użytkownika: czy P2 (pkt 6) i dowódca na celu (pkt 11) wchodzą też do trybu `standard`.
@@ -88,8 +88,8 @@
    Start: ten raport, brief niżej.
 2. **Ocena trybu alternatywnego w grze** (użytkownik, po merge do `main`): `--movement-mode alternative`, tryb
    w tytule okna. Uwagi z gry → sesja poprawek trybu; wtedy też zator F6 × W2 i R4 przy 90°.
-   Start: ten raport, [ADR-0012](../decisions/0012-alternative-movement-mode.md).
-3. **Walka, część 2** (C1a, C2a od nowa): według [roadmapy](../roadmap.md) i
+   Start: ten raport, [ADR-0012](../../../decisions/0012-alternative-movement-mode.md).
+3. **Walka, część 2** (C1a, C2a od nowa): według [roadmapy](../../../roadmap.md) i
    [raportu sesji 29](2026-10-24-combat-impl-1.md).
 
 ## Następne briefy

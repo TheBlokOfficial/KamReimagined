@@ -2,14 +2,14 @@
 
 ## Zakres
 
-- W zakresie: według [roadmapy](../roadmap.md), sekcja „Plan walki”, i [ADR-0011](../decisions/0011-combat.md):
+- W zakresie: według [roadmapy](../../../roadmap.md), sekcja „Plan walki”, i [ADR-0011](../../../decisions/0011-combat.md):
   C3a (`FightAction` wręcz, pkt 5) i równolegle C12a (render klatek `Work`/`Die` i zwłok, pkt 15); potem C3b.
 - Poza zakresem: C4a i dalej, `standard2`, sesja przeglądowa.
 
 ## Zrobione
 
-- Mapy kodu, `2ce3cc1`: [c3a-code-map.md](../design/combat-recon/c3a-code-map.md),
-  [c12a-code-map.md](../design/combat-recon/c12a-code-map.md).
+- Mapy kodu, `2ce3cc1`: [c3a-code-map.md](../../recon/combat-recon/c3a-code-map.md),
+  [c12a-code-map.md](../../recon/combat-recon/c12a-code-map.md).
 - C12a, `a55c433`: zwłoki (`isDeadOrDying`) nie są wybieralne w `isPickableUnit`; test klatki Die
   (`steps[animStep]`) i niewybieralnych zwłok. Klatki `Work`/`Die` renderer brał już z danych. Pliki:
   `src/game/src/unit_pick.cpp`, `tests/game/unit_sprites_test.cpp`.
@@ -33,7 +33,7 @@
 ## Log decyzji
 
 - C12a = wykluczenie zwłok z wyboru i test klatki Die. Wykluczenie wchodzi w C12a, a nie w C11, bo dotyczy zwłok.
-  Oryginał też pomija umierających ([unit-render.md:27](../research/kam-remake/unit-render.md)). Ostatnia klatka
+  Oryginał też pomija umierających ([unit-render.md:27](../../../research/kam-remake/unit-render.md)). Ostatnia klatka
   Die nie jest trzymana, bo ADR zamyka zwłoki po `Count(Die)`.
 - Podział C3a/C3b: C3a = automat walki, koniec walki `stand`. Walidacja ze zmianą celu, wierzchołek
   i `Stay(afterFightStay)` przeszły do C3b. `FightAction` od razu z polami `vertex`/`vertexKind`, żeby C3b nie
@@ -45,7 +45,7 @@
   wskaźnik, `context.opponentWalk` po `enemyBlocksPush`, jest odświeżany w `tryPush`.
 - C3b bez osobnej mapy kodu: miejsca znała mapa C3a i nowy `combat_fight.cpp`.
 - `Stay(afterFightStay)` jest niezablokowany, z klatką stania i bez zachowania `animStep`; zgodne
-  z [combat-warrior.md:181](../research/kam-remake/combat-warrior.md) (`SetActionStay(50, uaWalk)`). Za pozycję
+  z [combat-warrior.md:181](../../../research/kam-remake/combat-warrior.md) (`SetActionStay(50, uaWalk)`). Za pozycję
   walidacji przyjęto `next` walczącego i `logicalTile()` celu.
 - Worktree agentów startowały z `acc937a`, nie z `main`. Do tego mapy kodu nie były śledzone, więc agenci dostawali
   ścieżkę bezwzględną i polecenie gałęzi od `main`. Mapy commitować przed briefem implementacji.
@@ -76,7 +76,7 @@
 
 1. **Walka, część 4**: C4a (oddział w walce: `offenders`, `pruneGrace`, `inFight` w bramce, pomijanie
    `CheckOrderDone`, pkt 11), od mapy kodu; potem C4b. Równolegle C5a (`Pool<Projectile>`, pkt 7), jeśli brief
-   przydzieli `world.hpp` jednemu z nich. Start: ten raport, [roadmapa](../roadmap.md) „Plan walki”.
+   przydzieli `world.hpp` jednemu z nich. Start: ten raport, [roadmapa](../../../roadmap.md) „Plan walki”.
 2. **`standard2`**: utwardzenie po potwierdzeniu gracza, [raport sesji 37](2026-10-24-flow-finish.md), 0b.
 3. **Sesja przeglądowa** `b418680..main`, gdy użytkownik ją zleci.
 
@@ -93,7 +93,7 @@ Read: docs/decisions/0011-combat.md pkt 11 (Grep nagłówka); docs/design/combat
   memberInFight, groupInFight, CheckOrderDone, takeMemberOrder); src/sim/src/combat_fight.cpp (fightEnemy,
   endFight); src/sim/include/kr/sim/world_save.hpp:20.
 Constraints: budżet czytania ~40k tokenów; plików > ~200 linii nie czytać w całości; bez kodu poza pojedynczymi
-  liniami. Mapa w docs/design/combat-recon/c4a-code-map.md (format jak c3a-code-map.md) ≤ ~6 KB, po polsku; zaznacz
+  liniami. Mapa w docs/archive/recon/combat-recon/c4a-code-map.md (format jak c3a-code-map.md) ≤ ~6 KB, po polsku; zaznacz
   wersję zapisu (Group::offenders) i nagłówki wspólne z C5a (world.hpp).
 Done when: mapa zapisana; zwrot ≤ ~150 słów z niejasnościami.
 ```
@@ -107,7 +107,7 @@ Goal: mapa kodu pod C5a (Pool<Projectile>, celowanie w Fixed z isqrt #21, Projec
 Read: docs/decisions/0011-combat.md pkt 7 (Grep); docs/design/combat.md, element o pociskach (Grep „pkt 7”);
   src/sim/include/kr/sim/world.hpp (Grep: Pool<, m_units, snapshot); src/sim/src/snapshot.cpp:1-60;
   src/sim/src/world_save.cpp:60-80; w src/core Grep: isqrt, Fixed.
-Constraints: jak mapa C4a; mapa w docs/design/combat-recon/c5a-code-map.md ≤ ~5 KB; zaznacz pliki wspólne z C4a.
+Constraints: jak mapa C4a; mapa w docs/archive/recon/combat-recon/c5a-code-map.md ≤ ~5 KB; zaznacz pliki wspólne z C4a.
 Done when: mapa zapisana; zwrot ≤ ~150 słów z niejasnościami.
 ```
 

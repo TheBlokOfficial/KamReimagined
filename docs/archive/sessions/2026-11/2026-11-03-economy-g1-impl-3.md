@@ -24,7 +24,7 @@ into `main` and pushed.
   `de45350`, `5a6845e`.
 - Scenarios `woodcutter_chop`, `woodcutter_plant`, `woodcutter_shared_tree`, `woodcutter_exhausted` replace the
   hand-built field cases in `tests/sim/woodcutter_plan_test.cpp`. `a4afdc6`.
-- Research note [economy-house-go-in-out.md](../research/kam-remake/economy-house-go-in-out.md): Remake's door step
+- Research note [economy-house-go-in-out.md](../../../research/kam-remake/economy-house-go-in-out.md): Remake's door step
   and citizen walk layers compared with ours. `7c58e7c`.
 - CLAUDE.md Tests: sim behaviour is tested as scenario files, not as worlds built by hand. `81985a6`.
 - Quick suite 849/849, scenarios 19/19 on `2126115`.
@@ -64,8 +64,8 @@ into `main` and pushed.
 
 ## Next sessions
 
-1. **G1-4c door step**, then G1-8a in the [roadmap](../roadmap.md) queue. Read this note, the research note above
-   and [ADR-0015](../decisions/0015-economy-g1.md).
+1. **G1-4c door step**, then G1-8a in the [roadmap](../../../roadmap.md) queue. Read this note, the research note above
+   and [ADR-0015](../../../decisions/0015-economy-g1.md).
 2. G1-10b render (hand layer, full chop, tree fall) can run in parallel with the sim slices once its research exists.
 
 ## Next briefs

@@ -19,7 +19,7 @@
 - **G2-3b** (`fef7205`): per-tile ore byte in `Terrain` (`kTileOreIron`, `kTileOreGold`), saved, hashed, cleared by
   `setVertexKind`; filled from the existing `MissionTerrain::isGoodForMine` (one rule, in game) and copied after
   `setTileBases`. Mine types come from `HouseTypeDefinition::mine`. Save version 34.
-- Code maps: `docs/design/economy-recon/g2-3-placement-map.md`, `g2-3b-mine-map.md`, `g2-4-plans-map.md`.
+- Code maps: `docs/archive/recon/economy-recon/g2-3-placement-map.md`, `g2-3b-mine-map.md`, `g2-4-plans-map.md`.
 - Quick suite 888/888 after the last merge.
 
 ## Decisions
@@ -47,7 +47,7 @@
 
 ## Next sessions
 
-1. **G2-4** from `docs/design/economy-recon/g2-4-plans-map.md` (pinned to `9dbfe99`; G2-3b since moved the save version
+1. **G2-4** from `docs/archive/recon/economy-recon/g2-4-plans-map.md` (pinned to `9dbfe99`; G2-3b since moved the save version
    to 34, so G2-4 goes to 35). It adds only the four plan commands (`SetRepair` is G2-10, `DemolishHouse` G2-9), the
    pools after `Pool<Unit>` in `visitFields`, the tile index rebuilt in `rebuildCaches`, and the load check
    `builder.empty()` until G2-6. Then G2-5.

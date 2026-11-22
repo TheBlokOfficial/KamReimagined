@@ -3,8 +3,8 @@
 ## Zakres
 
 - W zakresie: wycinki F5 (zamiany kafli i celów) i F7 (zakończenie rozkazu) trybu `Flow` według
-  [ADR-0013](../decisions/0013-flow-movement-mode.md), briefów z [raportu sesji 35](2026-10-24-flow-impl.md)
-  i [roadmapy](../roadmap.md), każdy z review, testami `test-writer`a i poprawkami; potem mapa slotu po korytarzu
+  [ADR-0013](../../../decisions/0013-flow-movement-mode.md), briefów z [raportu sesji 35](2026-10-24-flow-impl.md)
+  i [roadmapy](../../../roadmap.md), każdy z review, testami `test-writer`a i poprawkami; potem mapa slotu po korytarzu
   (Otwarte z sesji 35), jeśli starczy sesji.
 - Poza zakresem: F6 (obcy), F8 i pomiar, zmiany w trybach `Standard` i `Alternative`, walka.
 - Na koniec push na `main` (polecenie użytkownika).
@@ -96,14 +96,14 @@
 
 ## Następne sesje
 
-1. **Tryb `Flow`, F6 (obcy)**: ADR-0013 pkt 6 i 10, [roadmapa](../roadmap.md). Start: ten raport (brief niżej),
-   [mapa kodu](../design/movement-recon/flow-code-map.md) sekcja F6 (numery linii sprzed F1, kotwiczyć po symbolach).
+1. **Tryb `Flow`, F6 (obcy)**: ADR-0013 pkt 6 i 10, [roadmapa](../../../roadmap.md). Start: ten raport (brief niżej),
+   [mapa kodu](../../recon/movement-recon/flow-code-map.md) sekcja F6 (numery linii sprzed F1, kotwiczyć po symbolach).
    Objazd wybiera kafel korytarza o mniejszej wartości `value(i, ·)`, nie pola — członek z mapą podejścia (F7b) ma
    inną skalę.
 2. **F8 i pomiar**: harness `--movement-mode flow`, macierz z n = 100, cel z ADR-0013 pkt 14 względem v1; przy okazji
    sprawdzić skok potencjału na granicy strefy i 3 nierozstrzygnięte starty z Otwartych; potem gra obok Remake'a r16397
    i decyzja użytkownika o usunięciu `Standard` i `Alternative`.
-3. **Walka, część 2**: według [roadmapy](../roadmap.md), równolegle, jeśli wycinki nie dotykają ruchu.
+3. **Walka, część 2**: według [roadmapy](../../../roadmap.md), równolegle, jeśli wycinki nie dotykają ruchu.
 
 ## Następne briefy
 
@@ -113,7 +113,7 @@
 Agent: stack:implementer, model opus
 Goal: członek `Flow` wobec obcych (jednostek spoza grupy) według ADR-0013 pkt 10 (i pkt 6 dla objazdu): `interact`
   tylko wobec obcego, adopcja, ominięcie po `strangerWaitTicks` z limitem `detourNodeLimit`, dojście do korytarza.
-Read: docs/decisions/0013-flow-movement-mode.md (pkt 6, 8, 10); docs/design/movement-recon/flow-code-map.md (sekcja
+Read: docs/decisions/0013-flow-movement-mode.md (pkt 6, 8, 10); docs/archive/recon/movement-recon/flow-code-map.md (sekcja
   F6, Przypisy); src/sim/src/flow_phase.cpp (całość); src/sim/src/unit_walk.cpp `updateWalk` (Grep `kFlow`,
   `checkForObstacle`, `smoothDiagSideStep`) i `planRoute`; src/sim/src/unit_interaction.cpp `interact`, `isPushable`,
   `tryExchange`, `flowGroupmates` (Grep); src/sim/include/kr/sim/flow_field.hpp (`value`, `slotMapCovers`).

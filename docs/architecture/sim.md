@@ -3,7 +3,7 @@
 **Status.** The target design of the simulation, binding for every refactor slice and every new `sim` feature. Where
 today's code differs, the text says so and the last section lists the gaps. Module rules are in
 [overview.md](overview.md), the general simulation rules in [CLAUDE.md](../../CLAUDE.md) "Simulation". The current
-tick, systems and state clusters are mapped in [sim-tick-map.md](../design/code-quality-recon/sim-tick-map.md)
+tick, systems and state clusters are mapped in [sim-tick-map.md](../archive/recon/code-quality-recon/sim-tick-map.md)
 (commit `b90cfcc`); this document builds on that map and does not repeat it.
 
 ## Tick order

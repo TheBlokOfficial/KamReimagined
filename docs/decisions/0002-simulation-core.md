@@ -3,7 +3,7 @@
 - **Status:** Accepted (2026-10-18, rewizja 2)
 - **Data:** 2026-10-18
 - **Poziom decyzji:** D2
-- **Przegląd:** [docs/design/reviews/simulation-core.md](../design/reviews/simulation-core.md)
+- **Przegląd:** [docs/archive/reviews/simulation-core.md](../archive/reviews/simulation-core.md)
 - **Zmiany rewizji 2:** kolejność faz, komendy, arytmetyka ruchu, RNG (Philox4x32-10), `EntityId<T>`, snapshot, hash, otwarte pytania.
 - **Poprawka (2026-11-20):** pkt 2 i 3 zgodne z [sim.md](../architecture/sim.md): fazy i sloty ticku, kanoniczny porządek komend (kod jeszcze go nie stosuje).
 
@@ -30,7 +30,7 @@ z ref-countingiem, render czytający żywe obiekty, kontrola desynców tylko prz
      nie ma fazy w ticku: czyta stan między tickami i wysyła komendy.
 
    - Remisy w ticku (dwa cele w tym samym ticku, rezerwacja tego samego kafla, dwóch tragarzy po ten sam towar)
-     rozstrzyga jawna reguła zależna od stanu, a nie kolejność rąk. Szczegóły: [przegląd §4, K1](../design/reviews/simulation-core.md).
+     rozstrzyga jawna reguła zależna od stanu, a nie kolejność rąk. Szczegóły: [przegląd §4, K1](../archive/reviews/simulation-core.md).
 
 3. **Komendy:** jedyna droga zmiany stanu z zewnątrz to `sim::Command` z numerem ticku.
    - Komendy ticku N wykonują się w fazie komend ticku N, po jednostkach i pociskach, a ich efekt jest widoczny
@@ -52,7 +52,7 @@ z ref-countingiem, render czytający żywe obiekty, kontrola desynców tylko prz
    | Ruch na licznikach | pozycja w kroku to całkowity `step ∈ [0, stepTotal]`, `stepTotal` per typ i kierunek kroku ([ADR-0009](0009-movement.md) pkt 1); `Fixed` tylko do wyprowadzeń (render, hit-testy) |
    | Odległości | kwadraty w int64 (helper `distSq`); Q16.16 zawija się przy mapach do 1024×1024 |
 
-5. **RNG:** counter-based, bez stanu globalnego. Szczegóły API i wektory KAT: [przegląd §3](../design/reviews/simulation-core.md).
+5. **RNG:** counter-based, bez stanu globalnego. Szczegóły API i wektory KAT: [przegląd §3](../archive/reviews/simulation-core.md).
    - **Algorytm:** Philox4x32-10 (`constexpr` w `core`). Zastępuje Park-Millera.
    - **Klucz:** `RngKey{seed, domain, salt, subject, nonce}`. `nonce` domyślnie numer ticku.
    - **Stan:** w symulacji i w zapisie RNG zajmuje tylko `seed` (64 bit, wybierany przez hosta, zapisany w nagłówku
@@ -153,7 +153,7 @@ z ref-countingiem, render czytający żywe obiekty, kontrola desynców tylko prz
 | Hierarchia klas jednostek (dziedziczenie) | Wirtualne obiekty na stercie, trudny zapis i hash |
 | AI mutujące stan bezpośrednio | Dwie ścieżki walidacji; AI przez komendy daje jedną |
 
-Szczegóły: [przegląd §2–6](../design/reviews/simulation-core.md).
+Szczegóły: [przegląd §2–6](../archive/reviews/simulation-core.md).
 
 ## Konsekwencje
 - **Zyskujemy:** desync wykryty w ticku, w którym powstał, i zlokalizowany do sekcji, chunku lub encji. Losowanie w jednym
@@ -161,7 +161,7 @@ Szczegóły: [przegląd §2–6](../design/reviews/simulation-core.md).
 - **Tracimy:** wygodę globalnego RNG i prostotę hierarchii klas. Każde losowanie wymaga jawnego klucza.
 - **Do zrobienia:**
   - `core`: fixed-point, `distSq` w int64, Philox4x32-10 z wektorami KAT, `RngKey` i `RandomStream`, `StateHasher`, `Archive` (save, load, hash). To pierwsze zadania implementacyjne.
-  - Każda mechanika z Remake'a: research (formuły, liczby) → test z liczbami z oryginału → implementacja. Testy: [przegląd §8](../design/reviews/simulation-core.md).
+  - Każda mechanika z Remake'a: research (formuły, liczby) → test z liczbami z oryginału → implementacja. Testy: [przegląd §8](../archive/reviews/simulation-core.md).
   - Każda widoczna poprawka wierności (kadencja, liczba) trafia do [deviations.md](../design/deviations.md).
   - Harmonogram terenu: [ADR-0004](0004-terrain.md).
 

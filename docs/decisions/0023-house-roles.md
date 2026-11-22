@@ -11,7 +11,7 @@ then market, then slots) is restated at about ten sites in logistics, delivery a
 is a trio of page, builder branch and click branch, and the ware cells and choosers are copy-pasted.
 
 The [design note](../design/house-roles.md) proposed a derived delivery kind, side tables keyed by house slot
-(`RoleTable<S>`, save version 73) and a panel descriptor. The [review](../design/reviews/house-roles-review.md) found:
+(`RoleTable<S>`, save version 73) and a panel descriptor. The [review](../archive/reviews/house-roles-review.md) found:
 
 - The ladder order differs between sites, so a derived kind gives the same results only if a type cannot set both
   `market` and `accepts` (F1).

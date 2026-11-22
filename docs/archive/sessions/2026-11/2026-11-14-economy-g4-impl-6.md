@@ -2,7 +2,7 @@
 
 ## Scope
 
-G4 slices 17 to 19 of the roadmap queue ([ADR-0020](../decisions/0020-economy-g4.md)): the barracks rally point in the
+G4 slices 17 to 19 of the roadmap queue ([ADR-0020](../../../decisions/0020-economy-g4.md)): the barracks rally point in the
 sim, its input and flag, and its scenario vocabulary. Plus three owner-reported UI fixes from earlier slices.
 
 ## Done
@@ -18,7 +18,7 @@ sim, its input and flag, and its scenario vocabulary. Plus three owner-reported 
   `World::canSetRallyPoint`. While a barracks is selected and its point is set, GUI sprite 249 is drawn in the owner's
   team colour at the tile centre plus the RX pivot, sorted like a world object, with a dashed line in the flag colour
   from the entrance (new `TerrainRenderer::drawDashedLine`, 8 px on and 8 off, Remake's `$F0F0` with factor 2).
-  Research: [economy-g4-rally-flag.md](../research/kam-remake/economy-g4-rally-flag.md).
+  Research: [economy-g4-rally-flag.md](../../../research/kam-remake/economy-g4-rally-flag.md).
 - **Slice 19** (`1648bde`): scenario order `rallyPoint {house, at}`; scenario `barracks_rally.json` sends the first
   warrior to the point and has the second one join his group, which also covers slice 16's group linking.
 - **Thought bubbles** (`da86e80`): frames were drawn one slot too far (Remake's `UNIT_THOUGHT_BOUNDS` are 1-based ids),

@@ -97,7 +97,7 @@ Trasa zależy od zajętości w chwili rozkazu, więc musi pozostać w zapisie (A
 
 1. Zator pasów z zamianami przy n=60 za przeszkodą (7 timeoutów w Alternative z W2). Mechanizm nie wyjaśniony
    (hipoteza: zamiana ze stojącym vs kara za zejście z toru, `alt-mode.md:126`). `Standard2` ma inną zamianę (cele, nie
-   kafle), ale brak jej w poligonie ([`flow-finish.md:157`](../../sessions/2026-10-24-flow-finish.md)): pomiar wymaga dodania `Standard2` do harnessu.
+   kafle), ale brak jej w poligonie ([`flow-finish.md:157`](../../sessions/2026-10/2026-10-24-flow-finish.md)): pomiar wymaga dodania `Standard2` do harnessu.
 2. Wężyk przy rozsianych przeszkodach (wyżej) i cel tuż za przeszkodą (E10 do przeniesienia osobno).
 3. Pas = sztywne przesunięcie startowego bloku: przy rozproszonej grupie lub obrocie 180° pas członka nie odpowiada jego slotowi.
 4. Koszt CPU: `laneMaskFor` robi liniowe szukanie slotu i O(długość trasy) na planowanie; cache ma jeden wpis, dwie

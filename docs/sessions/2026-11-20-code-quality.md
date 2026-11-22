@@ -3,18 +3,18 @@
 ## Done
 
 Read-only audit in two rounds; no code changed. Eleven notes in
-[code-quality-recon/](../design/code-quality-recon/), pinned to `main` at 170244f:
+[code-quality-recon/](../archive/recon/code-quality-recon/), pinned to `main` at 170244f:
 
-- Round 1, by area: [modules-and-layout](../design/code-quality-recon/modules-and-layout.md),
-  [game-shell](../design/code-quality-recon/game-shell.md),
-  [scenarios-and-missions](../design/code-quality-recon/scenarios-and-missions.md),
-  [sim-world](../design/code-quality-recon/sim-world.md), [sim-entities](../design/code-quality-recon/sim-entities.md),
-  [ui-render-data](../design/code-quality-recon/ui-render-data.md).
-- Round 2, the economy as a case study: [houses-special-cases](../design/code-quality-recon/houses-special-cases.md),
-  [houses-logistics](../design/code-quality-recon/houses-logistics.md),
-  [houses-history](../design/code-quality-recon/houses-history.md),
-  [houses-sessions](../design/code-quality-recon/houses-sessions.md),
-  [inn-footprint](../design/code-quality-recon/inn-footprint.md).
+- Round 1, by area: [modules-and-layout](../archive/recon/code-quality-recon/modules-and-layout.md),
+  [game-shell](../archive/recon/code-quality-recon/game-shell.md),
+  [scenarios-and-missions](../archive/recon/code-quality-recon/scenarios-and-missions.md),
+  [sim-world](../archive/recon/code-quality-recon/sim-world.md), [sim-entities](../archive/recon/code-quality-recon/sim-entities.md),
+  [ui-render-data](../archive/recon/code-quality-recon/ui-render-data.md).
+- Round 2, the economy as a case study: [houses-special-cases](../archive/recon/code-quality-recon/houses-special-cases.md),
+  [houses-logistics](../archive/recon/code-quality-recon/houses-logistics.md),
+  [houses-history](../archive/recon/code-quality-recon/houses-history.md),
+  [houses-sessions](../archive/recon/code-quality-recon/houses-sessions.md),
+  [inn-footprint](../archive/recon/code-quality-recon/inn-footprint.md).
 
 **Findings in short.**
 - Module dependencies are clean.

@@ -7,14 +7,14 @@ review and ADR. No code.
 
 ## Done
 
-- **Research** in `docs/research/kam-remake/`: [economy-g5-market.md](../research/kam-remake/economy-g5-market.md),
-  [economy-g5-distribution.md](../research/kam-remake/economy-g5-distribution.md),
-  [economy-g5-stats.md](../research/kam-remake/economy-g5-stats.md) and
-  [economy-g5-house-panel.md](../research/kam-remake/economy-g5-house-panel.md) (with a "Gaps closed" section on
+- **Research** in `docs/research/kam-remake/`: [economy-g5-market.md](../../../research/kam-remake/economy-g5-market.md),
+  [economy-g5-distribution.md](../../../research/kam-remake/economy-g5-distribution.md),
+  [economy-g5-stats.md](../../../research/kam-remake/economy-g5-stats.md) and
+  [economy-g5-house-panel.md](../../../research/kam-remake/economy-g5-house-panel.md) (with a "Gaps closed" section on
   delivery mode). The session 101 item on distribution noise for workshop timber sites is answered there (§2.4).
-- **Design note** [economy-g5-market-panel.md](../design/economy-g5-market-panel.md), reviewed in
-  [reviews/economy-g5-market-panel.md](../design/reviews/economy-g5-market-panel.md) (approve with fixes, all
-  applied), and [ADR-0021](../decisions/0021-economy-g5.md), Accepted. Commit `c23c1ad`.
+- **Design note** [economy-g5-market-panel.md](../../../design/economy-g5-market-panel.md), reviewed in
+  [reviews/economy-g5-market-panel.md](../../reviews/economy-g5-market-panel.md) (approve with fixes, all
+  applied), and [ADR-0021](../../../decisions/0021-economy-g5.md), Accepted. Commit `c23c1ad`.
 - **Slice queue** of 25 numbered slices (34 rows with the a/b splits) in the roadmap and note §8.
 
 ## Decisions

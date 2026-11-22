@@ -62,8 +62,8 @@ Poza zakresem: długi z pkt 3 roadmapy, wygładzanie animacji (pkt 4), W7–W9. 
 
 1. **W8: mijanie i spychanie** (wczesne wyjścia, wymiana + slide w `game`, pchnięcie, `getOutOfTheWay`, `JamMeter`,
    `Waiting`; T8 część, T9, T10). Cel: grupy z kampanii dochodzą do celu; w teście kampanii podnieść liczby ukończonych
-   rozkazów. Podzielić na wycinki ≤ ~600 linii przed startem. Start: [roadmapa](../roadmap.md) pkt 4 (tabela W),
-   [przegląd ruchu](../design/reviews/movement.md) §5, [ADR-0009](../decisions/0009-movement.md).
+   rozkazów. Podzielić na wycinki ≤ ~600 linii przed startem. Start: [roadmapa](../../../roadmap.md) pkt 4 (tabela W),
+   [przegląd ruchu](../../reviews/movement.md) §5, [ADR-0009](../../../decisions/0009-movement.md).
 2. **W7: komendy `OrderGroup*`** (kodek, `acceptsGroupOrder`, `OrderSource`, T15, T16) — odblokowane, niezależne od W8.
    Start: przegląd ruchu §6–§7, ADR-0009.
 3. **Długi:** roadmapa pkt 3 (pola uprawne w przechodniości, wersjonowanie zapisu świata, DLL obok testów, usunięcie

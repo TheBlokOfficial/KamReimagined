@@ -4,14 +4,14 @@
 
 - W zakresie: według [raportu sesji 41](2026-10-27-combat-impl-5.md), „Następne briefy”: mapy kodu C5b, C8a i C12b,
   potem implementacje C5b (dwa wycinki), C8a (dwa wycinki) i C12b. Wycinek implementera ≤ ~150 linii produkcyjnych
-  i jedno zachowanie (decyzja użytkownika z sesji 41). Punkty [ADR-0011](../decisions/0011-combat.md) 8, 13 i 15.
+  i jedno zachowanie (decyzja użytkownika z sesji 41). Punkty [ADR-0011](../../../decisions/0011-combat.md) 8, 13 i 15.
 - Poza zakresem: C6, C7a i dalej, `standard2`, sesja przeglądowa.
 
 ## Zrobione
 
-- Mapy kodu, `61e132d`: [c5b](../design/combat-recon/c5b-code-map.md), [c8a](../design/combat-recon/c8a-code-map.md),
-  [c12b](../design/combat-recon/c12b-code-map.md).
-- Research renderu pocisku, `c4e933c`: [combat-projectiles.md](../research/kam-remake/combat-projectiles.md),
+- Mapy kodu, `61e132d`: [c5b](../../recon/combat-recon/c5b-code-map.md), [c8a](../../recon/combat-recon/c8a-code-map.md),
+  [c12b](../../recon/combat-recon/c12b-code-map.md).
+- Research renderu pocisku, `c4e933c`: [combat-projectiles.md](../../../research/kam-remake/combat-projectiles.md),
   sekcja 11 (kierunek klatki, klucz sortowania, łuk bez skali).
 - C5b-1, `e7063d6`, scalenie `2be29be`: pola lotu przy wystrzale (`screenStart/End`, `length`, `flightTicks`), faza
   `World::updateProjectiles` po `updateUnits`, lądowanie; `src/sim/src/projectile.cpp`, `world.cpp`.
@@ -72,7 +72,7 @@
 ## Następne sesje
 
 1. **Walka, część 7**: mapy kodu C6 i C7a (briefy niżej), potem C6 i C7a równolegle (wersje zapisu z góry: C6 v13,
-   C7a v14, jeśli zmieniają zapis), dalej C8b. Start: ten raport, [roadmapa](../roadmap.md) „Plan walki”.
+   C7a v14, jeśli zmieniają zapis), dalej C8b. Start: ten raport, [roadmapa](../../../roadmap.md) „Plan walki”.
 2. **Gra: test walki i pocisków** przez użytkownika: pomoc członków, powrót do szyku, lot i trafienie strzał, render
    pocisków (C12b). Błędy do sesji poprawek razem z punktami C4b z raportu 41.
 3. **`standard2`**: utwardzenie po potwierdzeniu gracza, [raport sesji 37](2026-10-24-flow-finish.md), 0b.
@@ -97,7 +97,7 @@ Size: reading ≈ 35k, expected peak ≈ 60k.
 Constraints: format mapy z zasad orkiestratora (Slice size 6); ≤ ~6 KB; bez kodu Remake'a; podział na wycinki po
   ≤ ~150 linii produkcyjnych, z przeglądem miejsc wywołań; zaznaczyć zmianę układu zapisu (wtedy v13) i pliki wspólne
   z C7a; rozstrzygnąć z researchu, czy celowanie w jednostkę w `AbandonWalkAction` liczy pęd (Otwarte w raporcie 44).
-Done when: docs/design/combat-recon/c6-code-map.md istnieje.
+Done when: docs/archive/recon/combat-recon/c6-code-map.md istnieje.
 ```
 
 ### Mapa kodu C7a
@@ -112,7 +112,7 @@ Read: docs/decisions/0011-combat.md pkt 12; plik komend sim i kodek (Grep `std::
 Size: reading ≈ 35k, expected peak ≈ 60k.
 Constraints: format mapy z zasad orkiestratora; ≤ ~6 KB; podział na wycinki po ≤ ~150 linii z przeglądem miejsc
   wywołań (np. wszystkie `switch`/`visit` po `GroupOrder`); zaznaczyć zmianę zapisu (wtedy v14) i pliki wspólne z C6.
-Done when: docs/design/combat-recon/c7a-code-map.md istnieje.
+Done when: docs/archive/recon/combat-recon/c7a-code-map.md istnieje.
 ```
 
 ## Stan

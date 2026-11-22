@@ -28,7 +28,7 @@ Skutki:
 ## b) Zaciemnienie rogów mapy
 
 - Remake: wierzchołki z `X=1`, `Y=1`, `X=MapX`, `Y=MapY` mają światło −1 (`src/terrain/KM_Terrain.pas:4551-4576`, opis w [research terrain.md §4](../research/kam-remake/terrain.md)).
-- U nas: brzeg to wierzchołki `x∈{0,W}`, `y∈{0,H}` ([terrain-appearance review, E11](../design/reviews/terrain-appearance.md)); światło dwuliniowe per teksel.
+- U nas: brzeg to wierzchołki `x∈{0,W}`, `y∈{0,H}` ([terrain-appearance review, E11](../archive/reviews/terrain-appearance.md)); światło dwuliniowe per teksel.
 - Efekt: u nas cztery rogi są jednakowo zaciemnione. Remake w kaflach prawym górnym i lewym dolnym maluje cały trójkąt na czarno, bo wszystkie jego wierzchołki leżą na brzegu.
 - Opis odstępstwa: [deviations.md #8](deviations.md).
 

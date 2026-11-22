@@ -9,16 +9,16 @@
 
 ## Zrobione
 
-- Faza 2 zakończona, faza 3 w toku; otwarte sprawy wojska w [roadmapie](../roadmap.md), Backlog → „Wojsko: otwarte po
+- Faza 2 zakończona, faza 3 w toku; otwarte sprawy wojska w [roadmapie](../../../roadmap.md), Backlog → „Wojsko: otwarte po
   fazie 2”.
-- [ADR-0014](../decisions/0014-astar-route-shape.md) (Accepted): kształt trasy A* jak w Remake'u; ADR-0009 pkt 8
+- [ADR-0014](../../../decisions/0014-astar-route-shape.md) (Accepted): kształt trasy A* jak w Remake'u; ADR-0009 pkt 8
   oznaczony jako zastąpiony, ADR-0011 pkt 13 poprawiony. `2f86d19`.
-- Inwentaryzacje: [remake-inventory.md](../design/economy-recon/remake-inventory.md) (12 podsystemów S1–S12, 25
-  wycinków researchu E1–E25, pierwsza pętla) i [code-inventory.md](../design/economy-recon/code-inventory.md) (co
+- Inwentaryzacje: [remake-inventory.md](../../recon/economy-recon/remake-inventory.md) (12 podsystemów S1–S12, 25
+  wycinków researchu E1–E25, pierwsza pętla) i [code-inventory.md](../../recon/economy-recon/code-inventory.md) (co
   istnieje, punkty rozszerzeń `path:linie`, luki i ryzyka).
 - Sektory fazy 3 G1–G5 w roadmapie (sekcja „Faza 3: sektory”).
 - Research G1, 13 raportów `docs/research/kam-remake/economy-*.md` (E1–E11, E17, E18), wpisane w
-  [indeks](../research/kam-remake/README.md). `df679eb`.
+  [indeks](../../../research/kam-remake/README.md). `df679eb`.
 
 ## Log decyzji
 
@@ -42,7 +42,7 @@
 
 Pytania do notatek projektowych G1 (z researchu):
 
-- Takt logistyki: rozstrzygnięty, [odstępstwo #31](../design/deviations.md) (logistyka w każdym ticku, przeliczana
+- Takt logistyki: rozstrzygnięty, [odstępstwo #31](../../../design/deviations.md) (logistyka w każdym ticku, przeliczana
   po zmianie; budżet na tick dopiero po pomiarze).
 - Dane domów: Remake bierze wejścia/wyjścia i odblokowania z tabeli w kodzie `HOUSE_DAT_X` (E1), nie z `houses.dat`,
   który czyta nasz importer — sprawdzić zgodność albo przenieść tabelę do `assets_src`. Liczby kosztów, `ResProductionX`
@@ -62,10 +62,10 @@ Pytania do notatek projektowych G1 (z researchu):
 1. **Notatki projektowe G1 i design review**: dwie notatki (orkiestrator): produkcja
    (`docs/design/economy-g1-production.md`: E1, E3, E4, E5, E6, E7, E17) i logistyka
    (`docs/design/economy-g1-logistics.md`: E2, E8, E9, E10, E11, E18), z rozstrzygnięciem pytań z „Otwarte”; potem
-   `reviewer` per notatka i ADR gospodarki G1. Czytać: ten raport, [code-inventory.md](../design/economy-recon/code-inventory.md),
+   `reviewer` per notatka i ADR gospodarki G1. Czytać: ten raport, [code-inventory.md](../../recon/economy-recon/code-inventory.md),
    raporty `economy-*.md` (sekcje „Dla projektu” i tabele Observable).
 2. **G1: mapa kodu i lista wycinków implementacji** w roadmapie (Kolejka pkt 2), po ADR-ze.
-3. **Research G2** (budowa, E12–E15 z [remake-inventory.md](../design/economy-recon/remake-inventory.md) §3), gdy G1
+3. **Research G2** (budowa, E12–E15 z [remake-inventory.md](../../recon/economy-recon/remake-inventory.md) §3), gdy G1
    jest w implementacji.
 4. Wojsko (Backlog), sesja przeglądowa `c45fb84..main`, push — na zlecenie użytkownika.
 
@@ -78,7 +78,7 @@ Agent: stack:researcher, model sonnet
 Goal: przed gospodarką G1 ustalić, czy nasz kod walki może zaatakować lub obsłużyć cywila (tragarz, drwal) jak
   wojownika albo się na nim wywrócić; wynik idzie do notatki projektowej G1.
 Read: src/sim/src/group_combat.cpp (okolice :25), src/sim/src/combat_detect.cpp (okolice :148),
-  src/sim/src/combat_fight.cpp (okolice :102) — zakresy ±40 linii; docs/design/economy-recon/code-inventory.md §3
+  src/sim/src/combat_fight.cpp (okolice :102) — zakresy ±40 linii; docs/archive/recon/economy-recon/code-inventory.md §3
 Size: 1 pytanie, reading ≈ 10k, expected peak ≈ 30k
 Constraints: tylko odczyt; zakresy linii, nie całe pliki; zachowanie Remake'a wobec cywili tylko z
   docs/research/kam-remake/combat-warrior.md (bez kodu Remake'a)

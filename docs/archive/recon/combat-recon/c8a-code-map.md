@@ -1,6 +1,6 @@
 # C8a: mapa kodu (`AbandonWalkAction`, `RouteGoal` „dom")
 
-Stan: `main` @ fd8c2b5, zapis v10. Źródła: ADR-0011 pkt 13, ADR-0009 pkt 2, [combat.md](../combat.md) E14 (l. 389-390).
+Stan: `main` @ fd8c2b5, zapis v10. Źródła: ADR-0011 pkt 13, ADR-0009 pkt 2, [combat.md](../../../design/combat.md) E14 (l. 389-390).
 Format: `path:start-end — symbol — rola — co się zmienia`. Ścieżki względem `src/sim/`.
 
 ## A. `RouteGoal` „dom" (wycinek C8a-1)

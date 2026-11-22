@@ -2,7 +2,7 @@
 
 ## Zakres
 
-- W zakresie: według [roadmapy](../roadmap.md), sekcja „Plan walki”, i [ADR-0011](../decisions/0011-combat.md):
+- W zakresie: według [roadmapy](../../../roadmap.md), sekcja „Plan walki”, i [ADR-0011](../../../decisions/0011-combat.md):
   C1a (HP, regeneracja, `kill`, `DieTask`, zamknięcie zwłok, usunięcie z grupy) i C2a (`findEnemy`, reguły
   `combat_policy` potrzebne do wykrywania), równolegle; potem C1b i C2b.
 - Poza zakresem: C3a i dalej, `standard2` (czeka na potwierdzenie gracza), sesja przeglądowa.
@@ -22,8 +22,8 @@
 - C2b, `ebbb13f`: `checkForEnemy` w ticku: faza `enemyCheckDue` (`(tick + slot) mod 6`), sprawdzenie w węźle marszu
   (czekanie ticku, S10), odpowiedź ofiary, bramka łucznika, `enemyBlocksPush`; strumień RNG walki `combatRandom`;
   `findEnemy` czyta `unitDefinitions().combat`. Znaleziony wróg trafia do zaślepki `fightEnemy` (C3a).
-- Mapy kodu: [c1b-code-map.md](../design/combat-recon/c1b-code-map.md),
-  [c2b-code-map.md](../design/combat-recon/c2b-code-map.md).
+- Mapy kodu: [c1b-code-map.md](../../recon/combat-recon/c1b-code-map.md),
+  [c2b-code-map.md](../../recon/combat-recon/c2b-code-map.md).
 - Scalenia na `main`: `cf67771` (C2a), potem C1b i C2b. Build bez ostrzeżeń, szybki zestaw 780/780 z danymi gry.
 
 ## Log decyzji
@@ -77,7 +77,7 @@
 
 1. **Walka, część 3**: C3a (`FightAction` wręcz, ADR-0011 pkt 5; najpierw pomiar `Count(Work)` per kierunek na
    danych gry), równolegle C12a (render klatek `Work`/`Die` i zwłok, pkt 15) — rozłączne moduły. Oba zaczynają od mapy
-   kodu `researcher`a (briefy niżej). Potem C3b. Start: ten raport, [roadmapa](../roadmap.md) „Plan walki”.
+   kodu `researcher`a (briefy niżej). Potem C3b. Start: ten raport, [roadmapa](../../../roadmap.md) „Plan walki”.
 2. **`standard2`**: utwardzenie po potwierdzeniu gracza, [raport sesji 37](2026-10-24-flow-finish.md), 0b.
 3. **Sesja przeglądowa** `b418680..main`, gdy użytkownik ją zleci.
 
@@ -96,7 +96,7 @@ Read: docs/decisions/0011-combat.md pkt 5 (Grep nagłówka punktu); docs/design/
   src/sim/include/kr/sim/unit.hpp (Grep: UnitAction variant, StayAction, isBusy); src/sim/src/combat_policy.cpp;
   src/data/include/kr/data/unit_types.hpp:139-151; src/sim/src/unit_interaction.cpp (Grep: fightBlocksExchange).
 Constraints: budżet czytania ~40k tokenów; plików > ~200 linii nie czytać w całości. Bez kodu poza pojedynczymi
-  liniami. Mapa w docs/design/combat-recon/c3a-code-map.md: `path:start-end — symbol — rola — co się zmienia`, potem
+  liniami. Mapa w docs/archive/recon/combat-recon/c3a-code-map.md: `path:start-end — symbol — rola — co się zmienia`, potem
   przypisy (niezmienniki, ryzyka, wersja zapisu dla nowej akcji, gdzie zdjąć flagę `answering`). ≤ ~6 KB.
 Done when: mapa zapisana; zwrot ≤ ~150 słów z niejasnościami specyfikacji.
 ```
@@ -112,7 +112,7 @@ Read: docs/decisions/0011-combat.md pkt 15 (Grep); docs/design/combat.md, elemen
   albo „C12a”); src/sim/include/kr/sim/world_event.hpp; src/sim/src/snapshot.cpp:40-60 (animId); w src/render
   i src/game Grep: animId, animStep, UnitSnapshot, UnitAction.
 Constraints: budżet czytania ~40k tokenów; plików > ~200 linii nie czytać w całości; bez kodu poza pojedynczymi
-  liniami. Mapa w docs/design/combat-recon/c12a-code-map.md (format jak c1b-code-map.md). ≤ ~5 KB.
+  liniami. Mapa w docs/archive/recon/combat-recon/c12a-code-map.md (format jak c1b-code-map.md). ≤ ~5 KB.
 Done when: mapa zapisana; zwrot ≤ ~150 słów z niejasnościami.
 ```
 

@@ -2,7 +2,7 @@
 
 ## Zrobione
 
-- Ustalono plan sesji pobocznej testów scenariuszowych: cel, decyzje, wymogi i wycinki 1–3 (niżej). Key files: [roadmapa](../roadmap.md)
+- Ustalono plan sesji pobocznej testów scenariuszowych: cel, decyzje, wymogi i wycinki 1–3 (niżej). Key files: [roadmapa](../../../roadmap.md)
 
 ## Stan
 
@@ -25,4 +25,4 @@ Wykonanie wycinków: `implementer` (sonnet), potem `verifier`.
 
 1. Składanie świata bez okna: API w `game` (np. `kr/game/scenario.hpp`, w `src/game/include/`), które ładuje same dane symulacji z błędem przy brakach i składa `World` z `OriginalMap` (przeniesiony `buildWorld` z `src/game/src/application.cpp`); gra przechodzi na to API. Do ok. 250 linii zmian. Czytaj: `src/game/src/application.cpp:162-600`, `src/game/include/kr/game/original_map.hpp:100-193`, `src/sim/include/kr/sim/world.hpp:60-80`. Gotowe, gdy: gra z `--map` startuje jak przedtem, szybki zestaw zielony.
 2. Pierwszy test: `tests/game/scenario_support.hpp` (wczytanie, N ticków, hash po zapisie i wczytaniu oraz przy powtórce) i `tests/game/scenario_march_test.cpp`: marsz przez wąskie przejście, wszyscy na slotach, nikt nie utknął. Mapa `march_obstacle` z sekcji Zostało. Czytaj: API z wycinka 1, `tests/data/scenarios/`. Gotowe, gdy: test marszu przechodzi (wszyscy na slotach, nikt nie utknął), hash zgodny po zapisie, wczytaniu i przy powtórce, test uruchamia się w `ctest`.
-3. Lista następnych scenariuszy z Odłożone → Wojsko, ustalana z właścicielem projektu. Czytaj: [roadmapa](../roadmap.md), sekcja Odłożone. Gotowe, gdy: TODO (brak kryterium w roadmapie).
+3. Lista następnych scenariuszy z Odłożone → Wojsko, ustalana z właścicielem projektu. Czytaj: [roadmapa](../../../roadmap.md), sekcja Odłożone. Gotowe, gdy: TODO (brak kryterium w roadmapie).

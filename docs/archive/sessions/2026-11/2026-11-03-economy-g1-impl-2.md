@@ -72,8 +72,8 @@ and pushed.
 
 ## Next sessions
 
-1. **G1 implementation, continued** from G1-7a in the [roadmap](../roadmap.md) queue. Read this note,
-   [ADR-0015](../decisions/0015-economy-g1.md) and the code maps.
+1. **G1 implementation, continued** from G1-7a in the [roadmap](../../../roadmap.md) queue. Read this note,
+   [ADR-0015](../../../decisions/0015-economy-g1.md) and the code maps.
 2. G2 research, military, the review session: on the user's request.
 
 ## Next briefs

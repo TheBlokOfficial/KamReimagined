@@ -133,7 +133,7 @@ All agents with edits: 42.0%. Subagents only: 48.8%.
 | d:/projekty/kamreimagined/docs/decisions/0011-combat.md | 103 | 65 | 18 | 200,146 | 1.78 |
 | d:/projekty/kamreimagined/docs/research/kam-remake/unit-walk.md | 38 | 26 | 7 | 149,641 | 1.50 |
 | d:/projekty/kamreimagined/docs/decisions/0010-in-game-ui.md | 38 | 35 | 7 | 147,683 | 1.48 |
-| d:/projekty/kamreimagined/docs/design/reviews/movement.md | 53 | 30 | 7 | 106,685 | 1.22 |
+| d:/projekty/kamreimagined/docs/archive/reviews/movement.md | 53 | 30 | 7 | 106,685 | 1.22 |
 | d:/projekty/kamreimagined/tests/sim/group_order_test.cpp | 64 | 35 | 20 | 140,610 | 1.16 |
 | d:/projekty/kamreimagined/tests/data/scenarios/readme.md | 22 | 18 | 8 | 139,973 | 1.15 |
 | d:/projekty/kamreimagined/docs/research/kam-remake/gui-selection-orders.md | 21 | 13 | 6 | 91,352 | 0.97 |

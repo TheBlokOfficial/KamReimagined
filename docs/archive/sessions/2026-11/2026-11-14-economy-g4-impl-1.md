@@ -2,7 +2,7 @@
 
 ## Scope
 
-G4 slices 1 to 4 of the roadmap queue ([ADR-0020](../decisions/0020-economy-g4.md)): data, today's scenario
+G4 slices 1 to 4 of the roadmap queue ([ADR-0020](../../../decisions/0020-economy-g4.md)): data, today's scenario
 vocabulary, the school in the sim and the school page.
 
 ## Done
@@ -38,7 +38,7 @@ vocabulary, the school in the sim and the school page.
 
 1. The owner checks the school in game (roadmap "Do sprawdzenia w grze teraz") and the G3 houses with trained workers.
 2. Slice 5 (school remove and move, sim) after a mapping slice; `scratchpad` maps of slices 3 and 4 are not kept, so
-   the mapping starts from `docs/design/economy-g4-recon/code-map.md` and `src/sim/src/school.cpp`. Slice 5 confirms
+   the mapping starts from `docs/archive/recon/economy-g4-recon/code-map.md` and `src/sim/src/school.cpp`. Slice 5 confirms
    the displaced trainee against `KM_HouseSchool.pas:180-209` (note §12).
 3. Then slices 6 to 8 (school vocabulary, page progress and queue icons, slot input).
 

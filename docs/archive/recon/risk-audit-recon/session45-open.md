@@ -2,8 +2,8 @@ Pinned to commit 93e2124
 
 # Session 45 and 44 open items: status on main
 
-Sources: `docs/sessions/2026-10-27-combat-review.md` ("Odłożone", "Otwarte", brief "Poprawki po przeglądzie"),
-`docs/sessions/2026-10-27-combat-impl-6.md` ("Otwarte"). Later notes read: combat-impl-7 to 11 (2026-10-28/29),
+Sources: `docs/archive/sessions/2026-10/2026-10-27-combat-review.md` ("Odłożone", "Otwarte", brief "Poprawki po przeglądzie"),
+`docs/archive/sessions/2026-10/2026-10-27-combat-impl-6.md` ("Otwarte"). Later notes read: combat-impl-7 to 11 (2026-10-28/29),
 `2026-11-19-architecture.md` (revert list). Statuses: done, obsolete (by revert or process), open. "Unverified" means
 the code was read but behaviour was not compared with Remake or run.
 

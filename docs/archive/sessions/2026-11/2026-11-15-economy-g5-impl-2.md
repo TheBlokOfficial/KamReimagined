@@ -2,8 +2,8 @@
 
 ## Scope
 
-Second G5 implementation session ([ADR-0021](../decisions/0021-economy-g5.md),
-[design note](../design/economy-g5-market-panel.md) §8): the statistics page, unit counters and the market scenario
+Second G5 implementation session ([ADR-0021](../../../decisions/0021-economy-g5.md),
+[design note](../../../design/economy-g5-market-panel.md) §8): the statistics page, unit counters and the market scenario
 vocabulary. Stopped by the owner before the market scenarios.
 
 ## Done

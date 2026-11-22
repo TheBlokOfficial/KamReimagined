@@ -1,6 +1,6 @@
 # Design review: gospodarka G1, logistyka
 
-Przedmiot: [economy-g1-logistics.md](../economy-g1-logistics.md) (L1–L27, R1–R7, §9–§11); styk: produkcja H1–H7, C2.
+Przedmiot: [economy-g1-logistics.md](../../design/economy-g1-logistics.md) (L1–L27, R1–R7, §9–§11); styk: produkcja H1–H7, C2.
 Research: E2, E7, E8, E9, E10, E11, E18, pathfinding.md Q3, odstępstwo #31, code-inventory. Kod: `world.cpp:432-474`.
 
 Wynik: **31 keep** (część z poprawkami), **1 replace** (L12), **3 open** (L15, L17, R7).

@@ -13,8 +13,8 @@ Poza zakresem: W8, długi z roadmapy pkt 3, komendy z UI (zaznaczanie), ustawian
 
 ## Zrobione
 
-- **W7 scalone** (`55fd6d2`) według [ADR-0009](../decisions/0009-movement.md) pkt 6–7 i
-  [przeglądu ruchu](../design/reviews/movement.md) §8, §9.3:
+- **W7 scalone** (`55fd6d2`) według [ADR-0009](../../../decisions/0009-movement.md) pkt 6–7 i
+  [przeglądu ruchu](../../reviews/movement.md) §8, §9.3:
   - **Komendy i kolejka.** Trzy komendy rozkazów grupy są dopisane do `Command`. Kolejka przechowuje
     `IssuedCommand{hand, command}`, nowe jest `World::enqueue(hand, command)`.
   - **Walidacja komendy.** Grupa musi żyć, ręka nadawcy musi być właścicielem grupy, kafel musi leżeć na mapie
@@ -56,7 +56,7 @@ Poza zakresem: W8, długi z roadmapy pkt 3, komendy z UI (zaznaczanie), ustawian
 ## Otwarte
 
 - **Faza kontroli wroga.** `checkForEnemy` liczy fazę od globalnego ticku (`m_tick % 6`). W Remake'u jest to
-  `fTicker mod 6` ([group-orders.md](../research/kam-remake/group-orders.md):174). Jeśli `fTicker` jest liczony per
+  `fTicker mod 6` ([group-orders.md](../../../research/kam-remake/group-orders.md):174). Jeśli `fTicker` jest liczony per
   wojownik od narodzin, ADR walki potrzebuje ticku narodzin jednostki w zapisie. Sprawdzić przed ADR-em walki.
 - **Ustawianie kontrolerów.** `game` jeszcze nie ustawia kontrolerów rąk, wszystkie są `Human`. Trzeba je ustawić przy
   imporcie misji, gdy dojdzie AI.
@@ -68,14 +68,14 @@ Poza zakresem: W8, długi z roadmapy pkt 3, komendy z UI (zaznaczanie), ustawian
 ## Następne sesje
 
 1. **W8: mijanie i spychanie**: grupy z kampanii dochodzą do celu; podnieść liczby ukończonych rozkazów w teście
-   kampanii. Podzielić na wycinki ≤ ~600 linii przed startem. Start: [roadmapa](../roadmap.md) pkt 4 (tabela W),
-   [przegląd ruchu](../design/reviews/movement.md) §5, [ADR-0009](../decisions/0009-movement.md),
+   kampanii. Podzielić na wycinki ≤ ~600 linii przed startem. Start: [roadmapa](../../../roadmap.md) pkt 4 (tabela W),
+   [przegląd ruchu](../../reviews/movement.md) §5, [ADR-0009](../../../decisions/0009-movement.md),
    [raport sesji 16](2026-10-21-merge-interp-w6.md) „Otwarte”.
 2. **Długi:** roadmapa pkt 3. Wersjonowanie zapisu świata jest pilniejsze, bo W7 zmienił format. Do tego
    przyspieszenie testów kampanii, usunięcie `chore/static-runtime`, starych gałęzi `worktree-agent-*` i katalogu
    `build/tests-w7`.
 3. **Wygładzanie animacji** (roadmapa pkt 4) po W8.
-4. **Płoty pól i winnic**: mały wycinek renderu i importu `GUI.rxx`. Start: [roadmapa](../roadmap.md) pkt 6.
+4. **Płoty pól i winnic**: mały wycinek renderu i importu `GUI.rxx`. Start: [roadmapa](../../../roadmap.md) pkt 6.
    Pomysł „wojsko w dowolnym budynku” jest w pkt 7.
 
 ## Stan

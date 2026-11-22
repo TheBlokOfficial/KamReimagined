@@ -42,7 +42,7 @@ Format: `plik:zakres — symbol — rola — co się zmienia`.
 
 ## Pomiar Count(Work) (Q5)
 
-Nie wykonano ponownie (brak shella). Wynik jest w `docs/sessions/2026-10-24-combat-impl-1.md:27` (C0a, prawdziwe dane): `Count(Work)` jest STAŁE we wszystkich 8 kierunkach: wręcz i konni 12, łucznik 18, kusznik 28, procarz 30; `Count(Die)` zależy od kierunku. Wniosek: 12 > `strikeStep` 5, pauzy 0/3/6 istnieją, cykl 12..15 ticków, skok fazy przy obrocie nie występuje dla wręcz. Liczby per typ i kierunek (w raporcie tylko zgrupowane): `data::unitCombatTraitsTable(units.table, dat.file)` (`src/data/src/unit_types.cpp:469`), pole `UnitCombatTraits::workCount[kierunek]` (`unit_types.hpp:141-144`), plik `<KR_KAM_REMAKE_DIR>/data/defines/unit.dat` (po `applyStatPatches`); wzór ładowania: `tests/data/combat_kam_remake_test.cpp:23-33`, test tylko sprawdza, nie wypisuje.
+Nie wykonano ponownie (brak shella). Wynik jest w `docs/archive/sessions/2026-10/2026-10-24-combat-impl-1.md:27` (C0a, prawdziwe dane): `Count(Work)` jest STAŁE we wszystkich 8 kierunkach: wręcz i konni 12, łucznik 18, kusznik 28, procarz 30; `Count(Die)` zależy od kierunku. Wniosek: 12 > `strikeStep` 5, pauzy 0/3/6 istnieją, cykl 12..15 ticków, skok fazy przy obrocie nie występuje dla wręcz. Liczby per typ i kierunek (w raporcie tylko zgrupowane): `data::unitCombatTraitsTable(units.table, dat.file)` (`src/data/src/unit_types.cpp:469`), pole `UnitCombatTraits::workCount[kierunek]` (`unit_types.hpp:141-144`), plik `<KR_KAM_REMAKE_DIR>/data/defines/unit.dat` (po `applyStatPatches`); wzór ładowania: `tests/data/combat_kam_remake_test.cpp:23-33`, test tylko sprawdza, nie wypisuje.
 
 ## Niejasności specyfikacji
 

@@ -3,7 +3,7 @@
 ## Scope
 
 - In scope: G1-8b (assignment), G1-9a (delivery phases) and G1-10a (house and store panel) from the
-  [roadmap](../roadmap.md) queue.
+  [roadmap](../../../roadmap.md) queue.
 - Out of scope: G1-9b (better target, abandonment, from-the-spot orders, new target on destroy), the carried-ware
   render, chimney smoke (G1-10c), G2 research, the review session.
 
@@ -30,7 +30,7 @@ merged into `main` and pushed. Quick suite 861/861 on `8ace8f9`.
 - G1-10a: the house page shows the worker icon (greyed without a worker, `141 + unit id`), "Needs/Delivers" captions,
   and ware rows of up to 5 icons. The store page is a 28-cell grid with `-` and `10k`. `GameInput::Options::wares`
   carries the ware table. `a2e75ec`. Layout research
-  [economy-house-panel-layout.md](../research/kam-remake/economy-house-panel-layout.md), `f74e7a0`.
+  [economy-house-panel-layout.md](../../../research/kam-remake/economy-house-panel-layout.md), `f74e7a0`.
 
 ## Decisions
 

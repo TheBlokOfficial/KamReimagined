@@ -3,7 +3,7 @@
 ## Scope
 
 The school progress bar that started about one second late, and G4 slice 20 (inn, citizens and recruits eat) of the
-roadmap queue ([ADR-0020](../decisions/0020-economy-g4.md)). The session ended early on budget; slice 20 is half done.
+roadmap queue ([ADR-0020](../../../decisions/0020-economy-g4.md)). The session ended early on budget; slice 20 is half done.
 
 ## Done
 
@@ -11,7 +11,7 @@ roadmap queue ([ADR-0020](../decisions/0020-economy-g4.md)). The session ended e
   (`trainPhases[0]` in `houses.json`) read as 0, copied from Remake's `GetTrainingProgress`, which by its code also
   holds 0 for those ticks (the new unit's `SetActionStay(10)` before the school enters work). The owner sees the bar
   move at once in r16397, which the code does not explain, so the panel now shows elapsed ticks over the whole
-  training, enqueue tick counted as the first ([deviation #40](../design/deviations.md)). Sim and training time are
+  training, enqueue tick counted as the first ([deviation #40](../../../design/deviations.md)). Sim and training time are
   unchanged. Side finding: Remake samples the house page on a 100 ms wall-clock timer (`KM_Main.pas:573`), so its bar
   jumps at high game speed while ours grows smoothly; not changed.
 

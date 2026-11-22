@@ -2,7 +2,7 @@
 
 ## Scope
 
-G4 slice 10 of the roadmap queue ([ADR-0020](../decisions/0020-economy-g4.md)): single-unit selection and a minimal
+G4 slice 10 of the roadmap queue ([ADR-0020](../../../decisions/0020-economy-g4.md)): single-unit selection and a minimal
 unit panel with the condition bar (C5).
 
 ## Done

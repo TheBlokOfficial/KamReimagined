@@ -11,17 +11,17 @@ z ADR-em. Research Remake'a → notatka → design review → ADR walki `Accepte
 
 ## Zrobione
 
-- **Research Remake'a** (`2242584`): [combat-fight.md](../research/kam-remake/combat-fight.md) (starcie, obrażenia,
-  HP, śmierć), [combat-warrior.md](../research/kam-remake/combat-warrior.md) (wykrywanie, wybór celu, miękkie reguły
-  M1–M11), [combat-group.md](../research/kam-remake/combat-group.md) (oddział, atak, szturm),
-  [combat-projectiles.md](../research/kam-remake/combat-projectiles.md),
-  [combat-house-attack.md](../research/kam-remake/combat-house-attack.md); wpisy w README katalogu.
-- **Notatka projektowa** [combat.md](../design/combat.md): elementy E1–E16, testy C1–C78, miękkie reguły S1–S23,
+- **Research Remake'a** (`2242584`): [combat-fight.md](../../../research/kam-remake/combat-fight.md) (starcie, obrażenia,
+  HP, śmierć), [combat-warrior.md](../../../research/kam-remake/combat-warrior.md) (wykrywanie, wybór celu, miękkie reguły
+  M1–M11), [combat-group.md](../../../research/kam-remake/combat-group.md) (oddział, atak, szturm),
+  [combat-projectiles.md](../../../research/kam-remake/combat-projectiles.md),
+  [combat-house-attack.md](../../../research/kam-remake/combat-house-attack.md); wpisy w README katalogu.
+- **Notatka projektowa** [combat.md](../../../design/combat.md): elementy E1–E16, testy C1–C78, miękkie reguły S1–S23,
   `combat.json`, kandydaci K1–K11.
-- **Design review** w trzech częściach: [stan, RNG, pociski](../design/reviews/combat-state.md),
-  [pojedynczy wojownik](../design/reviews/combat-fighter.md), [oddział, rozkazy, dom](../design/reviews/combat-group.md).
-- **[ADR-0011](../decisions/0011-combat.md) `Accepted`** (`83ca2ba`): 18 punktów, zmiany w ADR-0002/0007/0008/0009/0010,
-  domyślne decyzje do czasu researchu (Konsekwencje). Odstępstwa #17–#24 w [deviations.md](../design/deviations.md).
+- **Design review** w trzech częściach: [stan, RNG, pociski](../../reviews/combat-state.md),
+  [pojedynczy wojownik](../../reviews/combat-fighter.md), [oddział, rozkazy, dom](../../reviews/combat-group.md).
+- **[ADR-0011](../../../decisions/0011-combat.md) `Accepted`** (`83ca2ba`): 18 punktów, zmiany w ADR-0002/0007/0008/0009/0010,
+  domyślne decyzje do czasu researchu (Konsekwencje). Odstępstwa #17–#24 w [deviations.md](../../../design/deviations.md).
 - **Roadmapa**: sekcja „Następna sesja (29)” — research R1–R4 i wycinki C0a–C12b (≤ ~300 linii), ścieżka krytyczna.
 - **Kontrakt**, Pipeline → Rozmiar briefów: limity researchu (obszar pytań, ~300–500 linii źródła, raport ≤ ~10 KB),
   podział dokumentów z wejściem > ~50k tokenów, implementacja ≤ ~300 linii.
@@ -62,13 +62,13 @@ z ADR-em. Research Remake'a → notatka → design review → ADR walki `Accepte
 - **Ruina zniszczonego domu — czeka na użytkownika.** ADR-0011 (Konsekwencje) przyjmuje tymczasową lukę: dom znika
   bez ruiny i ognia do ADR-u domów. Alternatywa: sama ruina już w sektorze walki (dopisać do C8b).
 - Pytania research/pomiar z ADR-0011, Konsekwencje (tabela) — R1–R4 w roadmapie, `Count(Work)` w C3a.
-- Z sesji 27, bez zmian: [overview.md](../architecture/overview.md) „148 map, warstwy przejść ma 5” kontra ADR-0006;
+- Z sesji 27, bez zmian: [overview.md](../../../architecture/overview.md) „148 map, warstwy przejść ma 5” kontra ADR-0006;
   `units/unreferenced/<id>` kontra research; pusty katalog `.claude/worktrees/agent-ab900baebc1f29e3e` do ręcznego
   usunięcia.
 
 ## Następne sesje
 
-1. **Implementacja walki, część 1**: research R1–R4, wycinki C0a–C2b według [roadmapy](../roadmap.md), „Następna sesja
+1. **Implementacja walki, część 1**: research R1–R4, wycinki C0a–C2b według [roadmapy](../../../roadmap.md), „Następna sesja
    (29)”. Najpierw zapytać o ruinę, jeśli użytkownik nie odpowiedział. Czytać: roadmapa (sekcja 29), briefy niżej.
 2. Kolejne części walki: C3a–C12b (~2–3 sesje).
 3. Tryby okna i skala UI (#16) — backlog, niski priorytet.
@@ -99,7 +99,7 @@ Goal: plik `assets_src/units/combat.json` i `data::readCombatRules` z walidacją
       uzupełnione o cechy walki (dystansowy, konny, `Count` animacji Work/Die z `unit.dat`); `maxHealth` domów,
       z kosztami rynku w `houses.json` (rynek nie ma rekordu w `houses.dat`).
 Read: docs/decisions/0011-combat.md:121-132 (pkt 13), 168-171 (pkt 17); docs/design/combat.md:494-512 (§5 dane);
-      docs/design/reviews/combat-state.md (Grep `§5`); wzór: src/data/include/kr/data/movement_rules.hpp,
+      docs/archive/reviews/combat-state.md (Grep `§5`); wzór: src/data/include/kr/data/movement_rules.hpp,
       src/data/src/movement_rules.cpp, assets_src/units/movement.json; src/data/include/kr/data/{unit_types,unit_dat,
       house_types}.hpp; assets_src/houses/houses.json.
 Constraints: kontrakt (Kod, Testy, Verification); tylko moduł `data`, `assets_src` i testy `tests/data/`; bez `sim`;

@@ -10,11 +10,11 @@
 ## Zrobione
 
 - Reguły v2 od użytkownika: lista zamknięta, wymagania 6–9 (Decyzje użytkownika niżej).
-- Research technik ruchu oddziału: [group-movement-algorithms.md](../research/tech-stack/group-movement-algorithms.md)
+- Research technik ruchu oddziału: [group-movement-algorithms.md](../../../research/tech-stack/group-movement-algorithms.md)
   (przydział wymiennych agentów, PIBT ze swapem, TSWAP, pole odległości, obcy). Pełnych tekstów źródeł nie otwarto
   (WebFetch: błąd DNS), wnioski własne oznaczone **[W]**.
 - Poligon (`de2d7e9`): rozmiar 100 (10×10) i miary miotania `reversals`, `backSteps`, `idleTicks` na końcu CSV,
-  1302 przebiegi, stare wiersze bez zmian; opis w [proving-ground.md](../design/movement-recon/reports/proving-ground.md).
+  1302 przebiegi, stare wiersze bez zmian; opis w [proving-ground.md](../../recon/movement-recon/reports/proving-ground.md).
   Punkt odniesienia (standard | alternative v1):
 
   | miara | standard | alternative v1 |
@@ -25,10 +25,10 @@
   | `B-n100r10-turn180-formation` `orderDoneTick` | 868 | 351 |
   | `C-n100r10-back3-turn90` `orderDoneTick` | 1183 | 195 |
 
-- Notatka projektowa [alt-movement-v2.md](../design/alt-movement-v2.md) (V1–V12), [design review](../design/reviews/alt-movement-v2.md)
-  (5 keep, 7 replace, Otwarte 1–4 rozstrzygnięte), [ADR-0013](../decisions/0013-flow-movement-mode.md) `Accepted`
+- Notatka projektowa [alt-movement-v2.md](../../../design/alt-movement-v2.md) (V1–V12), [design review](../../reviews/alt-movement-v2.md)
+  (5 keep, 7 replace, Otwarte 1–4 rozstrzygnięte), [ADR-0013](../../../decisions/0013-flow-movement-mode.md) `Accepted`
   z poprawkami review R1–R10.
-- Odstępstwo [#26](../design/deviations.md) (tryb `Flow`), wycinki F1–F8 w [roadmapie](../roadmap.md).
+- Odstępstwo [#26](../../../design/deviations.md) (tryb `Flow`), wycinki F1–F8 w [roadmapie](../../../roadmap.md).
 
 ## Decyzje
 
@@ -70,12 +70,12 @@
 
 ## Następne sesje
 
-1. **Tryb `Flow`, implementacja** (sesja 35, może zająć dwie): wycinki F1–F8 z [roadmapy](../roadmap.md) według
-   [ADR-0013](../decisions/0013-flow-movement-mode.md). Start: ten raport, ADR-0013, tabela wycinków w roadmapie.
-   Implementerzy czytają [review](../design/reviews/alt-movement-v2.md) (R1–R10) tylko w zakresie swojego wycinka.
+1. **Tryb `Flow`, implementacja** (sesja 35, może zająć dwie): wycinki F1–F8 z [roadmapy](../../../roadmap.md) według
+   [ADR-0013](../../../decisions/0013-flow-movement-mode.md). Start: ten raport, ADR-0013, tabela wycinków w roadmapie.
+   Implementerzy czytają [review](../../reviews/alt-movement-v2.md) (R1–R10) tylko w zakresie swojego wycinka.
 2. **Pomiar i ocena `Flow`**: F8, poligon względem v1 (cel w ADR-0013 pkt 14), potem gra obok Remake'a r16397.
    Decyzja użytkownika o usunięciu `Standard` i `Alternative`.
-3. **Walka, część 2**: według [roadmapy](../roadmap.md), równolegle, jeśli wycinki nie dotykają ruchu.
+3. **Walka, część 2**: według [roadmapy](../../../roadmap.md), równolegle, jeśli wycinki nie dotykają ruchu.
 
 ## Następne briefy
 
@@ -106,7 +106,7 @@ Done when: build bez ostrzeżeń, szybki zestaw przechodzi; test: zapis-odczyt-h
 Agent: stack:implementer, model opus (po F1)
 Goal: rozkazy grupy w `Flow` przechodzą jedną procedurą (ADR-0013 pkt 4, 5, 11): szyk docelowy, przydział węgierski
   dla każdego n z `next`, trasa grupy w stanie `Group`, przeliczenie przy zmianie składu, bez `takeMemberOrder`.
-Read: docs/decisions/0013-flow-movement-mode.md (pkt 4, 5, 11); docs/design/reviews/alt-movement-v2.md (V3, V9, R4);
+Read: docs/decisions/0013-flow-movement-mode.md (pkt 4, 5, 11); docs/archive/reviews/alt-movement-v2.md (V3, V9, R4);
   src/sim/src/group_order.cpp:163-530 (`orderGroupWalk`, `orderGroupFormation`, `issueGroupWalk`:281-, przydział:324,
   `orderMember`, `takeMemberOrder`, `updateGroups`:454); src/sim/src/group_lanes.cpp (trasa grupy v1, wzór).
 Constraints: jak F1; ≤ ~120 linii; członkowie po F2 jeszcze stoją (ruch to F3–F4), test tylko przydziału i trasy.

@@ -10,14 +10,14 @@
 
 - **F8, harness** (`7e7ff0b`, scalenie `2ecdf95`): `--movement-mode flow`, `--flow-scenarios` (X-lone10, X-headon,
   X-narrow, X-rot90/180-n100, zapis z domem w korytarzu), kolumna `stalls`, budowanie na Windows `build.ps1`.
-  `docs/design/movement-recon/harness/`.
+  `docs/archive/recon/movement-recon/harness/`.
 - **F6, obcy** (`5c98324`, `f88ee1f`, scalenie `8a7a6a2`): wobec obcego wymiana, pchnięcie albo czekanie; po
   `strangerWaitTicks` objazd wielocelową Dijkstrą z limitem `detourNodeLimit`; członek spoza korytarza dochodzi do
   niego od razu; wiersze 5–7 `interact` pominięte dla `kFlow`; `checkFlowOrderDone` pomija nie-`isAlive`. Czeka
   i omija także członek planowany jako popychany (przód kolumny), co usunęło zakleszczenie dwóch oddziałów czołem
   w czoło. ADR-0013 pkt 6 i 10 doprecyzowane. `src/sim/src/flow_phase.cpp`, `unit_walk.cpp`, `unit_interaction.cpp`,
   `tests/sim/flow_stranger_test.cpp`. Pełny `ctest` na Windows 764/764.
-- **Pomiar** ([proving-ground.md](../design/movement-recon/reports/proving-ground.md), sekcja „Flow (F1–F7, sesja 37)”,
+- **Pomiar** ([proving-ground.md](../../recon/movement-recon/reports/proving-ground.md), sekcja „Flow (F1–F7, sesja 37)”,
   sprzed poprawek F6). Rodziny B i C, n = 100, flow wobec alternative:
 
   | Kryterium pkt 14 | flow / alternative | Spełnione |
@@ -31,7 +31,7 @@
   Scenariusze dodatkowe X-lone10, zapis z domem, X-narrow, X-rot90/180: tak. Po poprawkach F6 X-headon kończy się
   w 540 tickach (jak alternative), H-n30r10-twogroups-gap1 w 1983 (alternative 1296, wcześniej timeout); w całej
   macierzy 0 timeoutów.
-- **Niezależna propozycja algorytmu** ([group-movement-proposal.md](../design/movement-recon/group-movement-proposal.md),
+- **Niezależna propozycja algorytmu** ([group-movement-proposal.md](../../recon/movement-recon/group-movement-proposal.md),
   po angielsku): agent opus odcięty od repo, tylko abstrakcja problemu. Przydział z kosztem kwadratu drogi po polu
   (CAPT/SCRAM) i krokowanie TSWAP (zamiana celów ze swoim stojącym na slocie, rotacja celów w cyklu czekających)
   zamiast PIBT; reszta (pole, mapy slotów, obcy, monitor postępu) jak we `Flow`.
@@ -168,10 +168,10 @@
 
 ## Następne sesje
 
-0. **Walka, część 2** według [roadmapy](../roadmap.md) — następna sesja.
+0. **Walka, część 2** według [roadmapy](../../../roadmap.md) — następna sesja.
 0b. **`standard2`, gdy gracz potwierdzi niezawodność** (bez terminu): testy reguły zamiany slotu (zamiana ze stojącym
    na slocie, brak wahania, dowódca pcha, obcy bez zmian, zapis-odczyt-hash), review, `standard2` w harnessie
-   i pomiar wobec `standard`, wpis do [deviations.md](../design/deviations.md); potem decyzja użytkownika o trybie
+   i pomiar wobec `standard`, wpis do [deviations.md](../../../design/deviations.md); potem decyzja użytkownika o trybie
    domyślnym i archiwizacji albo usunięciu `alternative`, `flow`, `flow2`. Punkty 1–2 niżej mają sens tylko, jeśli Flow
    zostaje.
    Usterki `standard2` zgłoszone przez gracza (do tego samego wycinka):
@@ -187,7 +187,7 @@
    i usunięciu pozostałych (`Standard`, `Alternative`, przegrany z pary Flow) — decyzja użytkownika.
 2. **Domknięcie wybranego trybu** (jeśli test pokaże usterki): zatrzymania `flow2` przy obrocie 180° z przestawieniem
    do tyłu, narzut kroków; dane w sekcji „flow2” proving-ground.md i w Otwartych.
-3. **Walka, część 2**: według [roadmapy](../roadmap.md).
+3. **Walka, część 2**: według [roadmapy](../../../roadmap.md).
 
 ## Następne briefy
 

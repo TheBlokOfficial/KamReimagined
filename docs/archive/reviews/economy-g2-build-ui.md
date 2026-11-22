@@ -1,8 +1,8 @@
 # Design review: economy G2, build UI and render
 
-Subject: [economy-g2-build-ui.md](../economy-g2-build-ui.md) (uncommitted, 2026-11-05). Criteria: contract, Notes, Design
+Subject: [economy-g2-build-ui.md](../../design/economy-g2-build-ui.md) (uncommitted, 2026-11-05). Criteria: contract, Notes, Design
 review. Sources: gui-build-menu (BM), construction-render (CR), sprites-houses lines 40-115 (SH), g2-code-map "UI, render,
-game", sibling note [economy-g2-construction.md](../economy-g2-construction.md) (sim note), CLAUDE.md. Remake code not
+game", sibling note [economy-g2-construction.md](../../design/economy-g2-construction.md) (sim note), CLAUDE.md. Remake code not
 read. Spot-checks in our code: `sprite_renderer.cpp` (mask use), `panel_layout.hpp`.
 
 Result: **38 keep, 1 replace, 7 open (12 elements).** Elements B1-B10, M1-M14, W1-W10, C1-C11, H1-H5, plus section 6.

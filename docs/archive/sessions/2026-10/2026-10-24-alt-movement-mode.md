@@ -4,16 +4,16 @@
 
 - W zakresie: tryb ruchu alternatywnego (odstępstwo #25): mapa kodu, notatka projektowa, design review, ADR;
   przełącznik `standard` / `alternatywny` (ustawienie meczu z argumentu uruchomienia, zapis, replay, hash);
-  implementacja kandydatów z [movement-recon](../design/movement-recon/README.md) (F6, W2, W1b, R4, P2,
+  implementacja kandydatów z [movement-recon](../../recon/movement-recon/README.md) (F6, W2, W1b, R4, P2,
   `orderDoneEvery` 3) za przełącznikiem; testy.
 - Poza zakresem: opcja hosta lub świata w UI, walka część 2, zmiany trybu standardowego.
 
 ## Zrobione
 
-- Mapa kodu trybu: [movement-recon/code-map.md](../design/movement-recon/code-map.md).
-- Notatka projektowa [alt-movement-mode.md](../design/alt-movement-mode.md), design review
-  [reviews/alt-movement-mode.md](../design/reviews/alt-movement-mode.md), ADR
-  [0012](../decisions/0012-alternative-movement-mode.md) (Accepted).
+- Mapa kodu trybu: [movement-recon/code-map.md](../../recon/movement-recon/code-map.md).
+- Notatka projektowa [alt-movement-mode.md](../../../design/alt-movement-mode.md), design review
+  [reviews/alt-movement-mode.md](../../reviews/alt-movement-mode.md), ADR
+  [0012](../../../decisions/0012-alternative-movement-mode.md) (Accepted).
 - Przełącznik (ADR pkt 1–3): `kr::sim::MovementMode`, `World::movementMode()`, `--movement-mode
   standard|alternative`, wersja zapisu 3; `1df999b`.
 - I1 (pkt 4, 5, 6, 11): sekcja `alternative` w `assets_src/units/movement.json` (liczby i flagi elementów),
@@ -25,7 +25,7 @@
 - I4 (pkt 10): pasy F6 w `src/sim/src/group_lanes.cpp`, `LaneMask` w pathfinderze, `Group::laneStart/laneRoute/
   laneOffsets`; `4ada89f`, scalone `1fcc589`.
 - Poligon: opcja `--movement-mode`, budowanie przeciw dowolnemu worktree
-  ([proving-ground.md](../design/movement-recon/reports/proving-ground.md)); tryb `standard` po przełączniku daje CSV
+  ([proving-ground.md](../../recon/movement-recon/reports/proving-ground.md)); tryb `standard` po przełączniku daje CSV
   identyczne z bazą co do bajtu (1187 przebiegów).
 
 ## Decyzje
@@ -73,7 +73,7 @@
 1. **Tryb ruchu alternatywnego, domknięcie** (sesja 32): code review I2 i I4, `test-writer` dla trybu (ADR-0012,
    przegląd „Testy do przypięcia”), poprawki, pomiar na poligonie (ADR pkt 13), wyłączenie flagą elementu
    z regresją; potem merge do `main` i ocena w grze przez użytkownika. Start: ten raport, ADR-0012.
-2. **Walka, część 2** (C1a, C2a od nowa): według [roadmapy](../roadmap.md).
+2. **Walka, część 2** (C1a, C2a od nowa): według [roadmapy](../../../roadmap.md).
 
 ## Następne briefy
 
@@ -84,7 +84,7 @@ Agent: stack:reviewer, model opus
 Goal: code review wycinków I2 (W2, W1b, R4) i I4 (pasy F6) trybu ruchu alternatywnego względem ADR-0012 i Definition
   of done, przed merge do main.
 Read: git diff 78c3d3f 1fcc589 -- src (≈ 430 linii produkcyjnych; testy tylko pod tezy); docs/decisions/
-  0012-alternative-movement-mode.md pkt 2, 7–10, 12; docs/design/reviews/alt-movement-mode.md wiersze E6–E9;
+  0012-alternative-movement-mode.md pkt 2, 7–10, 12; docs/archive/reviews/alt-movement-mode.md wiersze E6–E9;
   kontekst kodu zakresami wokół hunków.
 Constraints: tylko odczyt; budżet ≤ ~100k tokenów. Szczególnie: niezmiennik Standard (żadna gałąź bez flagi),
   stan w visit i zerowanie przy ponownym użyciu slotu puli, remisy, zakleszczenia W2/W1b (zamiany w kółko przy
@@ -98,13 +98,13 @@ Done when: ustalenia z path:line, ważnością, scenariuszem awarii i poprawką.
 ```
 Agent: stack:implementer, model sonnet
 Goal: zmierzyć połączenie elementów trybu alternatywnego (ADR-0012 pkt 13) i wskazać elementy z regresją.
-Read: docs/design/movement-recon/reports/proving-ground.md (budowanie przeciw worktree, opcje); docs/design/
+Read: docs/archive/recon/movement-recon/reports/proving-ground.md (budowanie przeciw worktree, opcje); docs/design/
   movement-recon/README.md tabela „Wyniki” (oczekiwane efekty); docs/decisions/0012-alternative-movement-mode.md
   pkt 4, 13; assets_src/units/movement.json sekcja `alternative`.
 Constraints: worktree w scratchpadzie od HEAD gałęzi; build Release bibliotek jak w proving-ground.md (zależności
   z klonów git, bez pobierania archiwów); przebiegi: baza (c2ceea1), standard (HEAD; cmp z bazą), alternative pełny,
   6× bez jednej flagi (warianty movement.json przez `--movement`), `rowDepartGap` 3/4/6/8; nowe scenariusze z ADR
-  pkt 13 dopisane do harness.cpp. Raport ≤ 8 KB: docs/design/movement-recon/reports/alt-mode.md (tabele per rodzina:
+  pkt 13 dopisane do harness.cpp. Raport ≤ 8 KB: docs/archive/recon/movement-recon/reports/alt-mode.md (tabele per rodzina:
   done, LD, P/E/S, TO, fail, splitMembers, sharedTargets). Bez zmian src/.
 Done when: raport z werdyktem per element (zostaje / wyłączyć flagą) i commit harness + raportu.
 ```

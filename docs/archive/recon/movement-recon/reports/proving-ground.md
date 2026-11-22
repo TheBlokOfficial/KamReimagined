@@ -8,7 +8,7 @@ Kod: harness usunięty 2026-10-30 w 09b13d8; ostatnia wersja w commicie f9f3e7d 
 ```sh
 # W = katalog checkoutu lub worktree (źródła + build), S = dowolny katalog roboczy; nic nie jest związane z sesją
 W=/home/user/KamReimagined          # np. worktree: git worktree add --detach $S/wt-x <commit>
-H=$W/docs/design/movement-recon/harness
+H=$W/docs/archive/recon/movement-recon/harness
 cmake --build $W/build/linux-rel --target kr_sim kr_data kr_core -j 4   # po zmianie src/; worktree: patrz niżej
 KR_ROOT=$W KR_BUILD=$W/build/linux-rel KR_OUT=$S/harness-bin $H/build.sh
 mkdir -p $S/results && $S/harness-bin --repo $W --out $S/results   # cała macierz (1302 przebiegi, ~3 s) + klatki

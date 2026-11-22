@@ -10,17 +10,17 @@ w układzie, dźwięk.
 
 ## Zrobione
 
-- **Research GUI Remake'a** (`1047690`, uzupełnienie w `dc865fd`): [gui-fonts.md](../research/kam-remake/gui-fonts.md),
-  [gui-widgets.md](../research/kam-remake/gui-widgets.md), [gui-gameplay-layout.md](../research/kam-remake/gui-gameplay-layout.md),
-  [gui-unit-panel.md](../research/kam-remake/gui-unit-panel.md), [gui-selection-orders.md](../research/kam-remake/gui-selection-orders.md)
-  (z uzupełnieniem: komórka kursora i prostokąt trafienia), [gui-texts.md](../research/kam-remake/gui-texts.md);
-  indeks w [README](../research/kam-remake/README.md).
-- **Notatka projektowa** [ui.md](../design/ui.md) (E1–E12) i **design review** [reviews/ui.md](../design/reviews/ui.md)
+- **Research GUI Remake'a** (`1047690`, uzupełnienie w `dc865fd`): [gui-fonts.md](../../../research/kam-remake/gui-fonts.md),
+  [gui-widgets.md](../../../research/kam-remake/gui-widgets.md), [gui-gameplay-layout.md](../../../research/kam-remake/gui-gameplay-layout.md),
+  [gui-unit-panel.md](../../../research/kam-remake/gui-unit-panel.md), [gui-selection-orders.md](../../../research/kam-remake/gui-selection-orders.md)
+  (z uzupełnieniem: komórka kursora i prostokąt trafienia), [gui-texts.md](../../../research/kam-remake/gui-texts.md);
+  indeks w [README](../../../research/kam-remake/README.md).
+- **Notatka projektowa** [ui.md](../../../design/ui.md) (E1–E12) i **design review** [reviews/ui.md](../../reviews/ui.md)
   (P1–P18, tabela testów z liczbami z researchu).
-- **[ADR-0010](../decisions/0010-in-game-ui.md)** Accepted: moduł `ui` bez krawędzi do `sim`, skala `S`, układ panelu,
+- **[ADR-0010](../../../decisions/0010-in-game-ui.md)** Accepted: moduł `ui` bez krawędzi do `sim`, skala `S`, układ panelu,
   `glViewport` mapy, wejście i przechwytywanie, widgety, `.fntx` i `.libx`, panel oddziału, zaznaczanie z flagą,
   marsz z wyborem kierunku, kursory systemowe.
-- **Odstępstwo #15** (skala UI) w [deviations.md](../design/deviations.md).
+- **Odstępstwo #15** (skala UI) w [deviations.md](../../../design/deviations.md).
 - **Roadmapa**: wycinki U0–U7 w „Następna sesja (23)”, wiersz statusu UI, pkt 5 i 8 zaktualizowane.
 
 ## Decyzje
@@ -67,8 +67,8 @@ w układzie, dźwięk.
 
 ## Następne sesje
 
-1. **UI w grze: implementacja U0–U7** według [ADR-0010](../decisions/0010-in-game-ui.md). Start: U0, U1, U2, U3 i część
-   `sim` z U7 równolegle. Czytać: [roadmapa](../roadmap.md) „Następna sesja (23)”, ADR-0010, [przegląd](../design/reviews/ui.md)
+1. **UI w grze: implementacja U0–U7** według [ADR-0010](../../../decisions/0010-in-game-ui.md). Start: U0, U1, U2, U3 i część
+   `sim` z U7 równolegle. Czytać: [roadmapa](../../../roadmap.md) „Następna sesja (23)”, ADR-0010, [przegląd](../../reviews/ui.md)
    §2; research `gui-*` dają implementerzy według briefu. Po U6b ocena wyglądu przez użytkownika.
 2. **Płoty pól i winnic** po budowie pól przez robotnika (roadmapa pkt 6).
 

@@ -5,7 +5,7 @@ it moves to the roadmap and leaves this file.
 
 ## Military
 
-Known bugs left open when phase 2 closed ([session 54 report](sessions/2026-10-30-astar-shape-ranged-facing.md),
+Known bugs left open when phase 2 closed ([session 54 report](archive/sessions/2026-10/2026-10-30-astar-shape-ranged-facing.md),
 "Otwarte"). Tests marked `knownBug` pin the current wrong behaviour.
 
 **March stalls.** Troops wait behind their mates, and stand still before moving off when going round a mountain.
@@ -44,7 +44,7 @@ implemented. Test `warrior_civilian_switch` (`knownBug`).
 - UI scale: [deviation #16](design/deviations.md).
 - Brightness option (Remake: 0..20, default 1): research what the value does to the image (gamma or multiplier, which
   layers) and add render support. Left out of the phase 4 options ([ADR-0024](decisions/0024-main-menu.md)).
-- UI odds and ends: the "Otwarte" items of the [session 26 report](sessions/2026-10-23-ui-u6b.md).
+- UI odds and ends: the "Otwarte" items of the [session 26 report](archive/sessions/2026-10/2026-10-23-ui-u6b.md).
 - AltGr in keyboard shortcuts.
 - Ware icons 351–378.
 - Bar width in the camera view.
@@ -122,7 +122,7 @@ inputs and outputs) are skipped: the sim has no entry point for them (`World::ad
 [ADR-0020](decisions/0020-economy-g4.md); mission stock for the barracks stays here).
 
 **Hand-over timing leftovers (session 88).** After handing a ware to a builder Remake holds the serf 5 ticks
-(`KM_UnitTaskDelivery.pas:525`, M5 in [ware-transfers.md](design/handoff-timing-recon/ware-transfers.md)); ours frees
+(`KM_UnitTaskDelivery.pas:525`, M5 in [ware-transfers.md](archive/recon/handoff-timing-recon/ware-transfers.md)); ours frees
 him at once, and holding him needs a locked stay that also blocks `assignCarrier`. Scenarios cannot yet check what a
 unit carries or a construction site's ware count (sites from plans have no `id`), so hand-over ticks are pinned only
 indirectly. No scenario covers the farmer's cut→sow retarget: the second farmer abandons his walk while the first one
@@ -151,7 +151,7 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
 - Items deferred in the Consequences of ADRs [0007](decisions/0007-houses.md), [0008](decisions/0008-units.md),
   [0009](decisions/0009-movement.md) and [0011](decisions/0011-combat.md); the overlay bit in `TerrainDirtyMask`.
 - References to [ADR-0012](decisions/0012-alternative-movement-mode.md)
-  ([session 52 report](sessions/2026-10-29-std2-only-projectiles.md)) and merged branches.
+  ([session 52 report](archive/sessions/2026-10/2026-10-29-std2-only-projectiles.md)) and merged branches.
 - Agent context cost, recommendations 2–4 of [context-cost.md](research/agent-workflow/context-cost.md): `sim`
   subsystem interface cards, splitting the `World` aggregate, a cheaper agent start. Deferred because the gain is
   uncertain and a stale card or a large refactor can cost more than it saves. Reconsider after re-measuring with
@@ -159,7 +159,7 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
   The engine-layer assessment (session 80) ranks the `World` split as the largest structural gain for slice cost.
   The cleanup program closed without it (session 121, variant A): state owned by systems, starting with a
   `LogisticsState` boundary, and role structs in `House` (dropped ADR-0023 slice 7) wait until work on a system needs
-  them ([assessment-sim.md](design/code-quality-recon/assessment-sim.md), proposals B and C).
+  them ([assessment-sim.md](archive/recon/code-quality-recon/assessment-sim.md), proposals B and C).
 - `stepChoice` helper for the school and barracks chooser clicks in `game_input.cpp` (about −14 lines); do it when
   that code is next touched.
 - A state name for a unit (task, its phase, action) for debugging and an optional overlay. Today reading what a unit

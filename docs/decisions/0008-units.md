@@ -9,7 +9,7 @@ Mapy kampanii mają gotowe jednostki, grupy wojska i zwierzęta (`SET_UNIT`, `SE
 misji stoją tam, gdzie w KaM Remake, z tym samym kierunkiem, klatką, flagą grupy, kolorem i kolejnością rysowania.
 Bez ruchu, zadań, głodu i walki, ale model przyjmuje je bez przebudowy. Zachowanie i liczby:
 [unit-placement.md](../research/kam-remake/unit-placement.md), [unit-render.md](../research/kam-remake/unit-render.md),
-[sprites-units.md](../research/kam-remake/sprites-units.md). Przegląd: [reviews/units.md](../design/reviews/units.md).
+[sprites-units.md](../research/kam-remake/sprites-units.md). Przegląd: [reviews/units.md](../archive/reviews/units.md).
 Encje: [ADR-0002](0002-simulation-core.md) pkt 4–9. Wzorzec: [ADR-0007](0007-houses.md).
 
 ## Decyzja

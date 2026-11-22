@@ -10,9 +10,9 @@
 ## Done
 
 Every slice was built warning-free and passed the quick suite, and merged `main` was built and run again after each
-merge: 872/872 on `f681388`, pushed. Code maps: [g1-10c-code-map.md](../design/economy-recon/g1-10c-code-map.md) and
-[g1-10de-code-map.md](../design/economy-recon/g1-10de-code-map.md). The house `GUIIcon` values were added to
-[economy-house-panel-layout.md](../research/kam-remake/economy-house-panel-layout.md) §4.
+merge: 872/872 on `f681388`, pushed. Code maps: [g1-10c-code-map.md](../../recon/economy-recon/g1-10c-code-map.md) and
+[g1-10de-code-map.md](../../recon/economy-recon/g1-10de-code-map.md). The house `GUIIcon` values were added to
+[economy-house-panel-layout.md](../../../research/kam-remake/economy-house-panel-layout.md) §4.
 
 - G1-10c sim: `House::workAnimStart` (saved, v31) is reset at the start of every house step, and
   `houseAnimation(world, house)` in `house_animation.hpp` returns the state, the WorkN playing and Remake's

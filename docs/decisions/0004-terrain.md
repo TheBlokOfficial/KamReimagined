@@ -6,7 +6,7 @@
 
 ## Kontekst
 - **Remake** rysuje teren z gotowych kafli przejść (`Combo`, 597 ID, w tym 256..596 dodane przez Remake). Logika (jednostki, domy, obiekty, przechodniość) żyje na kaflach N×N. Na wierzchołkach (N+1)² są tylko wysokość, światło i blokada przekątnych. Research: [kam-remake/terrain.md](../research/kam-remake/terrain.md).
-- **Szkic** ([design/terrain.md](../design/terrain.md)) zakładał logikę na wierzchołkach. Przegląd ([design/reviews/terrain.md](../design/reviews/terrain.md) §0) pokazał, że przesunęłoby to jednostki, domy i obiekty o pół kafla i zmieniło współrzędne misji.
+- **Szkic** ([design/terrain.md](../design/terrain.md)) zakładał logikę na wierzchołkach. Przegląd ([design/reviews/terrain.md](../archive/reviews/terrain.md) §0) pokazał, że przesunęłoby to jednostki, domy i obiekty o pół kafla i zmieniło współrzędne misji.
 - **ADR-0003 §4** zakładał blendowanie wyłącznie z masek. Maska tego nie odtworzy: brzegi wody to animowane kafle przejść, a krawędzie gór i wodospady są rysowane ręcznie.
 - **Skala:** cel do 1024×1024 bez stałych `MAX_MAP_SIZE`. Mapy oryginału (kampanie, misje) muszą wyglądać i działać identycznie.
 
@@ -27,9 +27,9 @@
 | 11 | Konwersja map | Wysokość: `h = round(h_R·17/10)`, monotoniczna i bez kolizji (pkt 10). Jeśli plik ma chunk `ADDN/TILE`, bierzemy z niego rodzaje wierzchołków. Inaczej algorytm dokładności (1..5 wg `CornersTerKinds`) z deterministycznym tie-breakiem: większość głosów przy tej samej dokładności, potem `TER_KIND_ORDER`, wyjątki Remake'a. Wynik nie zależy od kolejności pętli. Round-trip sprawdza wygląd i flagi; różnice zapisujemy jako override. Kryterium: 0 różnic na mapach kampanii. |
 | 12 | Skala | Rozmiar z mapy w runtime, do 1024². SoA row-major, ok. 22 MB terenu w `sim`. Bez tablic `MAX_MAP_SIZE`. |
 | 13 | Zmiany terenu | Zmiany publikuje `TerrainDirty{rect, mask}`, scalany per tick. Render, minimapa i pathfinding chunkują niezależnie. |
-| 14 | Wzrost | Obserwowalne: każdy kafel aktywny co 200 ticków (`TERRAIN_PACE=200`) w fazie `f(tileIndex)` (dokładna funkcja: Q-T5 w ADR-0002). Tempo niezależne od rozmiaru mapy. Mechanizm (skan albo harmonogram zdarzeń, preferowany wg [przeglądu rdzenia](../design/reviews/simulation-core.md)) to szczegół implementacji `sim`. |
+| 14 | Wzrost | Obserwowalne: każdy kafel aktywny co 200 ticków (`TERRAIN_PACE=200`) w fazie `f(tileIndex)` (dokładna funkcja: Q-T5 w ADR-0002). Tempo niezależne od rozmiaru mapy. Mechanizm (skan albo harmonogram zdarzeń, preferowany wg [przeglądu rdzenia](../archive/reviews/simulation-core.md)) to szczegół implementacji `sim`. |
 | 15 | Zakres | Poza ADR-0004 są pathfinding (HPA*, spójność obszarów) i mgła wojny, z osobnymi ADR-ami. Teren daje im flagi i kanał zmian. |
-| 16 | Definicja ukończenia | Testy z [przeglądu §8](../design/reviews/terrain.md) są częścią definicji ukończenia implementacji terenu. Nie są warunkiem statusu tego ADR-a. |
+| 16 | Definicja ukończenia | Testy z [przeglądu §8](../archive/reviews/terrain.md) są częścią definicji ukończenia implementacji terenu. Nie są warunkiem statusu tego ADR-a. |
 
 Odstępstwa widoczne dla gracza: [deviations.md](../design/deviations.md) (wpisy #1, #4, #5, #7, #8 przyjęte; #6 czeka na decyzję użytkownika).
 
@@ -58,7 +58,7 @@ Odstępstwa widoczne dla gracza: [deviations.md](../design/deviations.md) (wpisy
 
 ## Otwarte
 
-Pytania z [przeglądu §10](../design/reviews/terrain.md). Pełne brzmienie tam.
+Pytania z [przeglądu §10](../archive/reviews/terrain.md). Pełne brzmienie tam.
 
 | # | Pytanie (skrót) | Adresat | Blokuje |
 |---|---|---|---|

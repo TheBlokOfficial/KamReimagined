@@ -20,7 +20,7 @@
 - **Split and link** sim commands (`group_split.cpp` with the shared helpers, `group_link.cpp`, scenario orders
   `split`, `link`, event `GroupSplit`); **Split button** live (Ctrl = single, selection follows a single split).
 - Save version 75. Docs: deviations.md (eight entries withdrawn), ADR-0011 pkt 16 note, ADR-0012 status. Code maps
-  in `docs/design/army-fidelity-recon/*-map.md` (pinned).
+  in `docs/archive/recon/army-fidelity-recon/*-map.md` (pinned).
 
 ## Decisions (orchestrator)
 

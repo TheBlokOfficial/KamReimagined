@@ -9,7 +9,7 @@ Stage G4 of phase 3 makes the economy produce and keep its people: the school tr
 recruits and warfare wares into warriors, condition decays and starves units, the inn feeds citizens, serfs and
 builders, warriors are fed by serfs on the player's order, and thoughts show as bubbles over units. Behaviour the
 player sees (numbers, timings, order of events) is specified by the note [economy-g4-people.md](../design/economy-g4-people.md),
-as corrected by the review [reviews/economy-g4-people.md](../design/reviews/economy-g4-people.md) (fixes applied). The
+as corrected by the review [reviews/economy-g4-people.md](../archive/reviews/economy-g4-people.md) (fixes applied). The
 note is the behaviour spec and holds the Remake numbers; this ADR binds the internal choices that span modules and the
 save format, and extends the G1 to G3 models ([ADR-0015](0015-economy-g1.md), [ADR-0018](0018-economy-g2.md),
 [ADR-0019](0019-economy-g3.md)). References such as `S4` or `X2` point to note elements.

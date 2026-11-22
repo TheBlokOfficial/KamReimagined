@@ -4,7 +4,7 @@ Status: **propozycja do dyskusji, niewiążąca.** Liczby pochodzą z uproszczon
 z testów `sim`. Diagnozy w sekcji 5 są hipotezami. Przed wdrożeniem potrzebna jest decyzja użytkownika, odstępstwo
 w [deviations.md](deviations.md) i zmiana [ADR-0011](../decisions/0011-combat.md) (wycinek C5b, lądowanie pocisku).
 
-Pochodzenie: rozmowa projektowa z 2026-10-24, po [sesji 29](../sessions/2026-10-24-combat-impl-1.md). Sesja była
+Pochodzenie: rozmowa projektowa z 2026-10-24, po [sesji 29](../archive/sessions/2026-10/2026-10-24-combat-impl-1.md). Sesja była
 darmowa i chmurowa (Claude Code w chmurze, na darmowych tokenach z puli 100 USD), bez kodu i bez raportu sesji. Research internetowy zrobił jeden zwykły subagent. Jego dostęp był ograniczony
 (fora knightsandmerchants.net i Steam zablokowane przez proxy, treść tylko ze streszczeń wyszukiwarki). Kopia
 referencyjna Remake'a nie była dostępna, więc fakty o mechanice pochodzą z raportów w `docs/research/kam-remake/`.

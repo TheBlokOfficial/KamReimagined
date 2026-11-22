@@ -2,8 +2,8 @@
 
 ## Zakres
 
-Według [raportu sesji 20](2026-10-22-movement-w9b.md), „Następne sesje” pkt 1, i [roadmapy](../roadmap.md) pkt 3.
-Specyfikacja: [ADR-0002](../decisions/0002-simulation-core.md) pkt 10.
+Według [raportu sesji 20](2026-10-22-movement-w9b.md), „Następne sesje” pkt 1, i [roadmapy](../../../roadmap.md) pkt 3.
+Specyfikacja: [ADR-0002](../../../decisions/0002-simulation-core.md) pkt 10.
 
 - S1 `feat/sim-save-version`: wersjonowany zapis świata i strażnik formatu.
 - S2 `chore/test-runtime`: `libwinpthread-1.dll` obok exe testów, równoległy `ctest`.
@@ -76,9 +76,9 @@ Poza zakresem: wygładzanie animacji, płoty, długi ruchu z sesji 17–18.
    research GUI Remake'a w wąskich zleceniach (format czcionek, sprite'y `GUI.rxx` panelu i kursorów, układ panelu
    oddziału, zasady zaznaczania i kliknięcia rozkazu, skalowanie UI przy różnych rozdzielczościach), notatka
    projektowa, design review, ADR UI z listą wycinków w roadmapie. Wygląd i odstępstwa (np. skalowanie UI) do
-   użytkownika. Czytać: [overview.md](../architecture/overview.md) (moduł `ui`),
-   [ADR-0009](../decisions/0009-movement.md) pkt 7 i Konsekwencje (komendy `OrderGroup*`, bramka rozkazów),
-   [ADR-0003](../decisions/0003-asset-pipeline.md) (import zasobów).
+   użytkownika. Czytać: [overview.md](../../../architecture/overview.md) (moduł `ui`),
+   [ADR-0009](../../../decisions/0009-movement.md) pkt 7 i Konsekwencje (komendy `OrderGroup*`, bramka rozkazów),
+   [ADR-0003](../../../decisions/0003-asset-pipeline.md) (import zasobów).
 2. **Płoty pól i winnic** dopiero po budowie pól przez robotnika (roadmapa pkt 6).
 
 ## Stan

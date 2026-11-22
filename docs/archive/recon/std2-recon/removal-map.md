@@ -74,7 +74,7 @@ Zmiana układu `World::visit` (bajt trybu, `reservations`, `lane*`, `flow*`, `de
 Bez migracji (komentarz `world_save.hpp:25`).
 
 ### Harness
-`docs/design/movement-recon/harness/` (harness.cpp, 11 trafień; skrypty py/sh/ps1) jest samodzielny, poza CMake: zostaje
+`docs/archive/recon/movement-recon/harness/` (harness.cpp, 11 trafień; skrypty py/sh/ps1) jest samodzielny, poza CMake: zostaje
 jako historyczny, bez zmian.
 
 ## 2. Co Standard2 musi zachować

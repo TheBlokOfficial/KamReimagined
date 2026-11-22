@@ -15,7 +15,7 @@
   draws `render::GroundDecal{x, y, DecalShape, slot}` instanced from the sprite atlas, with heights from
   `TerrainRenderer::heightsTexture()`; shapes Markup (two diagonal strips), N/S edge and W/E edge with the texture
   crop. Drawn between terrain and sprites. Geometry from the new
-  [plan-markup-geometry.md](../research/kam-remake/plan-markup-geometry.md) (`335060e`).
+  [plan-markup-geometry.md](../../../research/kam-remake/plan-markup-geometry.md) (`335060e`).
 - **G2-17b** (`bdb8571`, merged `1271bab`): `src/game/src/ground_decals.*` builds the decal list (field plan markups,
   house plan rope 105/117 on the build-area outline) for the local hand, culled to `visibleTiles`. Plan tablets
   (`guiIcon - 50`) sort with objects by their ground point, culled by the widened unit clip. Cursor marks now use the

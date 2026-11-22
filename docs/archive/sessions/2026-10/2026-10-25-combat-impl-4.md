@@ -2,14 +2,14 @@
 
 ## Zakres
 
-- W zakresie: według [roadmapy](../roadmap.md), sekcja „Plan walki”, i [ADR-0011](../decisions/0011-combat.md):
+- W zakresie: według [roadmapy](../../../roadmap.md), sekcja „Plan walki”, i [ADR-0011](../../../decisions/0011-combat.md):
   mapy kodu C4a i C5a, C4a (oddział w walce, pkt 11), równolegle C5a (`Pool<Projectile>`, pkt 7), potem C4b.
 - Poza zakresem: C5b i dalej, `standard2`, sesja przeglądowa.
 
 ## Zrobione
 
-- Mapy kodu, `e1e6fde`: [c4a-code-map.md](../design/combat-recon/c4a-code-map.md) (z krótką sekcją C4b),
-  [c5a-code-map.md](../design/combat-recon/c5a-code-map.md).
+- Mapy kodu, `e1e6fde`: [c4a-code-map.md](../../recon/combat-recon/c4a-code-map.md) (z krótką sekcją C4b),
+  [c5a-code-map.md](../../recon/combat-recon/c5a-code-map.md).
 - C4a i C5a przerwane w połowie na prośbę użytkownika (koniec budżetu). Częściowa praca jest zapisana jako commity WIP
   na gałęziach, bez builda i testów:
   - `feat/combat-group-fight` `ac85aff` (+195/−16): nowe `group_combat.{hpp,cpp}`, zmiany w `group.hpp`,
@@ -61,7 +61,7 @@ Goal: dokończyć C4a (ADR-0011 pkt 11: Group::offenders, pruneGrace #22, inFigh
   allMembersInFight); bez C4b.
 Start: git checkout feat/combat-group-fight (WIP ac85aff, niezbudowany); najpierw `git show --stat HEAD` i przegląd
   WIP, potem dokończyć albo przepisać.
-Read: docs/design/combat-recon/c4a-code-map.md (bez sekcji C4b); ADR-0011 pkt 11; deviations.md #22;
+Read: docs/archive/recon/combat-recon/c4a-code-map.md (bez sekcji C4b); ADR-0011 pkt 11; deviations.md #22;
   docs/research/kam-remake/combat-group.md §4.4 (kto dopisuje do czyich offenders).
 Constraints: zapis v7 → v8; edycje w world.hpp/world_save.* minimalne (C5a bierze v9); ≤ ~300 linii produkcyjnych;
   testy krytyczne (zapis offenders/pruneGrace, determinizm); build bez ostrzeżeń, szybki zestaw raz; commit na
@@ -76,7 +76,7 @@ Goal: dokończyć C5a (ADR-0011 pkt 7: Pool<Projectile> w World, celowanie w Fix
   ProjectileSnapshot, zapis); bez lotu i lądowania (C5b) i bez strzału (C6).
 Start: git checkout feat/combat-projectiles (WIP 450458c, niezbudowany, przerwany w snapshot.cpp); przegląd WIP,
   potem World, zapis, testy.
-Read: docs/design/combat-recon/c5a-code-map.md; ADR-0011 pkt 7; combat.md E8 (:247-281);
+Read: docs/archive/recon/combat-recon/c5a-code-map.md; ADR-0011 pkt 7; combat.md E8 (:247-281);
   combat-projectiles.md, sekcje o celowaniu i stanie pocisku.
 Constraints: zapis v9 (C4a ma v8); isqrt dokładny, testowany na wartościach brzegowych; ≤ ~250 linii produkcyjnych;
   testy krytyczne; build bez ostrzeżeń, szybki zestaw raz; commit na gałęzi, bez merge.

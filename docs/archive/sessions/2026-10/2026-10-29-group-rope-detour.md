@@ -36,7 +36,7 @@
 ## Otwarte
 
 1. **Sznurek, czekanie za kolegami, rozłam: błąd researchu w kształcie trasy A*** (pewność średnia, wniosek z kodu):
-   - [ADR-0009](../decisions/0009-movement.md) pkt 8 i [pathfinding.md](../research/kam-remake/pathfinding.md)
+   - [ADR-0009](../../../decisions/0009-movement.md) pkt 8 i [pathfinding.md](../../../research/kam-remake/pathfinding.md)
      L1 (~228-254) uogólniły dwa ręczne ślady (cele w prawo w dół) na regułę „najpierw prosto, ukosy na końcu”; L1
      sam pisze, że dla celów w górę kształt nie jest ustalony;
    - nasz A* (`src/sim/src/pathfinder.cpp`) szuka od celu (~114-116, 153-166) i rozstrzyga remisy (f, h, seq)
@@ -100,7 +100,7 @@ Done when: algorytm opisany krokami na poziomie wystarczającym do repliki; śla
 Agent: stack:implementer, model opus (sim)
 Goal: rozkaz ataku grupy strzelców jak w Remake'u: szyk skierowany od stanowiska do celu; członek już w zasięgu
   [min, max] nie idzie na slot, tylko obraca się do celu i szuka wroga; ta sama reguła przy korekcie co 7 ticków.
-Read: docs/sessions/2026-10-29-group-rope-detour.md („Otwarte” pkt 2);
+Read: docs/archive/sessions/2026-10/2026-10-29-group-rope-detour.md („Otwarte” pkt 2);
   src/sim/src/group_order.cpp:237-274, 469-502, 750-870; src/sim/src/group_ranged.cpp:1-60;
   D:\Projekty\kam_remake_ref\src\units\KM_UnitGroup.pas:1361-1436, 1024-1073 (tylko zachowanie)
 Size: 1 zmiana, reading ≈ 25k, expected peak ≈ 70k

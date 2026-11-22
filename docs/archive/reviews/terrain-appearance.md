@@ -5,7 +5,7 @@ Sprawdzone twierdzenia: [terrain-render-layers](../../research/kam-remake/terrai
 [terrain-mask-sprites](../../research/kam-remake/terrain-mask-sprites.md),
 [terrain-mask-selection](../../research/kam-remake/terrain-mask-selection.md),
 [terrain-addn-conversion](../../research/kam-remake/terrain-addn-conversion.md), [map-file](../../research/kam-remake/map-file.md),
-[deviations.md](../deviations.md) #5, #7, #8, tabela modułów w [overview.md](../../architecture/overview.md).
+[deviations.md](../../design/deviations.md) #5, #7, #8, tabela modułów w [overview.md](../../architecture/overview.md).
 
 ## 0. Najważniejsze wnioski
 

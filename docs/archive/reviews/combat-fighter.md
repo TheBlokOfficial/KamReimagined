@@ -1,6 +1,6 @@
 # Design review: walka, pojedynczy wojownik (E4–E7, E10, E11, §4, Q5, Q12)
 
-Wejście: [combat.md](../combat.md) (dalej **N**), raporty F i W, ADR-0009 pkt 4 i 7. Werdykt **keep\*** = decyzja
+Wejście: [combat.md](../../design/combat.md) (dalej **N**), raporty F i W, ADR-0009 pkt 4 i 7. Werdykt **keep\*** = decyzja
 zostaje, ale opis wymaga wskazanych poprawek; zmiana decyzji to **replace**.
 
 ## Werdykty

@@ -1,4 +1,4 @@
-// Tests T6 and T7 of docs/design/reviews/movement.md §12; the numbers are KaM Remake's from
+// Tests T6 and T7 of docs/archive/reviews/movement.md §12; the numbers are KaM Remake's from
 // docs/research/kam-remake/pathfinding.md (Q2 costs, Q3 goals, Q4 corners and WalkConnect, L1b route shape).
 
 #include "archive_helpers.hpp"

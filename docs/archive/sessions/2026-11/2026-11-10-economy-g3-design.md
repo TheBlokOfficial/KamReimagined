@@ -9,10 +9,10 @@ Stage G3 (all remaining production chains) up to the ADR and the slice list. No 
 - **Research** (`docs/research/kam-remake/economy-g3-*.md`): food and animal houses with the swine/stables beasts
   (E23), war houses with ware orders and the armor workshop (E23), quarry, mines and fisher (E16a), farm and vineyard
   fields (E16b), and a gaps note (search area metric, fish choice, beast loops in our importer). Code map pinned to
-  `a8a5254` in `docs/design/economy-g3-recon/code-map.md`.
-- **Design note** [economy-g3-production.md](../design/economy-g3-production.md), reviewed in
-  [reviews/economy-g3-production.md](../design/reviews/economy-g3-production.md) (approve with fixes; all applied).
-- **ADR** [0019-economy-g3.md](../decisions/0019-economy-g3.md), Accepted, and the 14-slice queue in the roadmap.
+  `a8a5254` in `docs/archive/recon/economy-g3-recon/code-map.md`.
+- **Design note** [economy-g3-production.md](../../../design/economy-g3-production.md), reviewed in
+  [reviews/economy-g3-production.md](../../reviews/economy-g3-production.md) (approve with fixes; all applied).
+- **ADR** [0019-economy-g3.md](../../../decisions/0019-economy-g3.md), Accepted, and the 14-slice queue in the roadmap.
 
 ## Decisions
 

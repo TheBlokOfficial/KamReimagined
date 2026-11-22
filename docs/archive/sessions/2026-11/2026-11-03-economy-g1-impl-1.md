@@ -8,8 +8,8 @@
 
 ## Zrobione
 
-- Mapy kodu: [g1-code-map-sim.md](../design/economy-recon/g1-code-map-sim.md) i
-  [g1-code-map-data-ui.md](../design/economy-recon/g1-code-map-data-ui.md); kolejka w roadmapie. `b5b56d5`.
+- Mapy kodu: [g1-code-map-sim.md](../../recon/economy-recon/g1-code-map-sim.md) i
+  [g1-code-map-data-ui.md](../../recon/economy-recon/g1-code-map-data-ui.md); kolejka w roadmapie. `b5b56d5`.
 - G1-3 drogi: `Passability::WalkRoad`, `RouteMode {Free, Road, RoadLeadIn}` zapisany w `WalkAction`,
   `World::walkUnitTo(..., RouteMode)`, `World::roadConnected`, R5 (omijanie z kosztem `offRoad`), R6 (+unit za idącą
   jednostkę na drodze), zapis v19, testy `road_route_test.cpp`. `766aa5a`, `d37a5ca`.
@@ -47,8 +47,8 @@
 
 ## Następne sesje
 
-1. **G1: implementacja, ciąg dalszy** według kolejki w [roadmapie](../roadmap.md), od G1-5a. Czytać: ten raport,
-   [ADR-0015](../decisions/0015-economy-g1.md), mapy kodu.
+1. **G1: implementacja, ciąg dalszy** według kolejki w [roadmapie](../../../roadmap.md), od G1-5a. Czytać: ten raport,
+   [ADR-0015](../../../decisions/0015-economy-g1.md), mapy kodu.
 2. Research G2, wojsko, sesja przeglądowa — na zlecenie użytkownika.
 
 ## Następne briefy

@@ -7,8 +7,8 @@
 
 ## Zrobione
 
-- Mapy kodu, `18f7065`: [c10-code-map.md](../design/combat-recon/c10-code-map.md),
-  [c9-code-map.md](../design/combat-recon/c9-code-map.md).
+- Mapy kodu, `18f7065`: [c10-code-map.md](../../recon/combat-recon/c10-code-map.md),
+  [c9-code-map.md](../../recon/combat-recon/c9-code-map.md).
 - C9-1, `fc45174`: `RouteGoal::minDistance100` (dolna granica tylko w `routeGoalReached`),
   `World::walkUnitToHouseBand` — trasa w pasmo [min; max] od domu, potem zwykły marsz na ostatni kafel.
   `pathfinder.hpp`, `unit_walk.cpp`, `world.hpp`.
@@ -28,7 +28,7 @@
 - C9-3, `3fb731f`: grupy dystansowe przyjmują `OrderGroupAttackHouse`, wróg nie przerywa ataku domu strzelca; testy
   C64, C65, C67 w `tests/sim/house_attack_ranged_test.cpp`. `group_order.cpp`, `combat_fight.cpp`.
 - `main` = `4edfdf9`: build bez ostrzeżeń, szybki zestaw 844/844. Pełny `check` nie biegł.
-- [combat.md](../design/combat.md) E14, C65 zgodny z #19.
+- [combat.md](../../../design/combat.md) E14, C65 zgodny z #19.
 
 ## Log decyzji
 
@@ -71,7 +71,7 @@
 
 1. **Walka, część 10**: C11a — PPM atak na jednostkę i dom, kursor `Attack`, przycisk i skrót szturmu (ADR-0011
    pkt 15, ADR-0010 pkt 8, 10, 11); po nim gracz może sprawdzić C7–C10 w grze. Najpierw mapa kodu (brief niżej), potem
-   implementacja sonnet (`game`, `ui`). Start: ten raport, [roadmapa](../roadmap.md) „Plan walki”.
+   implementacja sonnet (`game`, `ui`). Start: ten raport, [roadmapa](../../../roadmap.md) „Plan walki”.
 2. **Sesja przeglądowa** `c45fb84..main` (~3150 dodanych linii w `src`/`tests`: C6, C7a, C7b, C8b, C9, C10) — zakres
    rośnie szybko; dzielić recenzentów po obszarach (dystansowi, dom, szturm, rozkazy).
 3. **Poprawki po przeglądzie**: brief w [raporcie sesji 45](2026-10-27-combat-review.md) — wersję i odcisk przeliczyć
@@ -95,7 +95,7 @@ Size: reading ≈ 35k, expected peak ≈ 60k.
 Constraints: format mapy z zasad orkiestratora; ≤ ~6 KB, po polsku; wycinki ≤ ~150 linii produkcyjnych; granice
   modułów z docs/architecture/overview.md (UI nie zna `sim` poza tym, co już importuje); wskazać, skąd UI ma wiedzieć
   o wrogości celu i o `acceptsStorm` (snapshot czy zapytanie). Nie czytaj kodu Remake'a. Nic nie implementuj.
-Done when: docs/design/combat-recon/c11a-code-map.md istnieje.
+Done when: docs/archive/recon/combat-recon/c11a-code-map.md istnieje.
 ```
 
 ## Stan

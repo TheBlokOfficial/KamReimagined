@@ -45,7 +45,7 @@ Faza 6, operacja terenu (`:305-330`): drwal ścinka `FallTree` na wierzchołku `
 
 | Ustalenie | Obs./Int. | Cytat |
 |---|---|---|
-| Towar trafia do wyjścia dopiero w fazie 35: po powrocie, wejściu i animacji domu. Drwal: plan ścinki nie ma akcji domu, pień pojawia się 1 tick po zniknięciu w drzwiach (faza 9 w ticku ukrycia, faza 35 w następnym; zob. `docs/design/handoff-timing-recon/field-work.md`) | Obs. | `:339-425`; `KM_UnitWorkPlan.pas:254-283` |
+| Towar trafia do wyjścia dopiero w fazie 35: po powrocie, wejściu i animacji domu. Drwal: plan ścinki nie ma akcji domu, pień pojawia się 1 tick po zniknięciu w drzwiach (faza 9 w ticku ukrycia, faza 35 w następnym; zob. `docs/archive/recon/handoff-timing-recon/field-work.md`) | Obs. | `:339-425`; `KM_UnitWorkPlan.pas:254-283` |
 | Ilość = `ResProductionX` z danych domu | Obs. | `KM_UnitWorkPlan.pas:124-129` |
 | Wejścia (tartak: 1 pień) znikają na początku animacji domu (faza 9), nie na końcu. Przerwany cykl nie zwraca ich | Obs. | `:344-351` |
 | Tartak: `haWork1 x1`, `haWork2 x25`, `haWork5 x1`, `Ti = Round(klatki animacji domu * krotność)`; od fazy 9 do 35 mija `T0+T1+T2-4` ticków (dla `T0>=2, T1>=3, T2>=3`) | Obs. | `KM_UnitWorkPlan.pas:376-382, 116-121`; `:359, 377-379` |

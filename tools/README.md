@@ -16,4 +16,4 @@ Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje 
 
 ## Archiwum
 
-Dawny dziennik optymalizatora starego silnika agentów: [docs/process/](../docs/process/). Nie jest aktualizowany.
+Dawny dziennik optymalizatora starego silnika agentów: [docs/archive/process/](../docs/archive/process/). Nie jest aktualizowany.

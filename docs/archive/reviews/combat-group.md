@@ -1,6 +1,6 @@
 # Przegląd: walka, część oddziałowa (E12–E15, §4, Q4/Q6/Q9–Q11)
 
-Źródła: [combat.md](../combat.md) §1–2, E1, E12–E15, §4, §7–8; research G ([combat-group.md](../../research/kam-remake/combat-group.md)),
+Źródła: [combat.md](../../design/combat.md) §1–2, E1, E12–E15, §4, §7–8; research G ([combat-group.md](../../research/kam-remake/combat-group.md)),
 H ([combat-house-attack.md](../../research/kam-remake/combat-house-attack.md)); ADR-0009 pkt 1, 6, 7; ADR-0007 pkt 1–2;
 `src/sim/include/kr/sim/unit.hpp:71-81`.
 

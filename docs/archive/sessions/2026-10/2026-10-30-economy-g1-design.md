@@ -8,13 +8,13 @@
 
 ## Zrobione
 
-- Notatki: [economy-g1-production.md](../design/economy-g1-production.md) (dane domów, stan domu, pracownik, cykl
-  pracy, drzewa, sprzątanie, testy) i [economy-g1-logistics.md](../design/economy-g1-logistics.md) (towary, oferty
+- Notatki: [economy-g1-production.md](../../../design/economy-g1-production.md) (dane domów, stan domu, pracownik, cykl
+  pracy, drzewa, sprzątanie, testy) i [economy-g1-logistics.md](../../../design/economy-g1-logistics.md) (towary, oferty
   i popyt, koszt, przydział, dostawa, magazyn, trasy po drogach, testy). `4ea7a3b`.
-- Design review: [produkcja](../design/reviews/economy-g1-production.md) (37 keep, 5 replace, 4 open) i
-  [logistyka](../design/reviews/economy-g1-logistics.md) (31 keep, 1 replace, 3 open); wszystkie poprawki naniesione
+- Design review: [produkcja](../../reviews/economy-g1-production.md) (37 keep, 5 replace, 4 open) i
+  [logistyka](../../reviews/economy-g1-logistics.md) (31 keep, 1 replace, 3 open); wszystkie poprawki naniesione
   w notatkach, pytania open rozstrzygnięte. `4ea7a3b`.
-- [ADR-0015](../decisions/0015-economy-g1.md) (Accepted): wybory wewnętrzne G1; ADR-0002 krok 4 i Q-T4 odsyłają do
+- [ADR-0015](../../../decisions/0015-economy-g1.md) (Accepted): wybory wewnętrzne G1; ADR-0002 krok 4 i Q-T4 odsyłają do
   niego. `7f23c6c`.
 - Walka a cywile: kod walki obsługuje cywila jako cel (`combat_detect.cpp:148-158`), cywil bez grupy nie szuka wroga
   (`unit_walk.cpp:292`); zmian nie trzeba, warunek w notatce produkcji W9.
@@ -57,9 +57,9 @@
 ## Następne sesje
 
 1. **G1: mapa kodu i lista wycinków** (sesja 57): dwie mapy kodu (briefy niżej), potem lista wycinków implementacji
-   w roadmapie (cel, pliki, szacunek linii, kolejność). Czytać: ten raport, [ADR-0015](../decisions/0015-economy-g1.md).
+   w roadmapie (cel, pliki, szacunek linii, kolejność). Czytać: ten raport, [ADR-0015](../../../decisions/0015-economy-g1.md).
 2. **G1: implementacja** według ADR-0015 i notatek, pipeline mechaniki.
-3. **Research G2** (budowa, E12–E15 z [remake-inventory.md](../design/economy-recon/remake-inventory.md) §3), gdy G1
+3. **Research G2** (budowa, E12–E15 z [remake-inventory.md](../../recon/economy-recon/remake-inventory.md) §3), gdy G1
    jest w implementacji.
 4. Wojsko (Backlog), sesja przeglądowa `c45fb84..main`, push — na zlecenie użytkownika.
 
@@ -70,7 +70,7 @@
 ```
 Agent: stack:researcher, model sonnet
 Goal: mapa miejsc w sim pod G1, żeby implementerzy nie szukali kodu; wynik idzie do listy wycinków.
-Read: docs/decisions/0015-economy-g1.md; docs/design/economy-recon/code-inventory.md §1-§2;
+Read: docs/decisions/0015-economy-g1.md; docs/archive/recon/economy-recon/code-inventory.md §1-§2;
   src/sim/include/kr/sim/house.hpp:14-34; src/sim/include/kr/sim/unit.hpp:272-526; src/sim/src/world.cpp:300-480,
   :600-630; src/sim/include/kr/sim/world.hpp:60-130, :250-310; src/sim/src/unit_walk.cpp:192-300;
   src/sim/include/kr/sim/pool.hpp:20-60; src/sim/include/kr/sim/passability.hpp; src/sim/include/kr/sim/walk_connect.hpp;
@@ -81,7 +81,7 @@ Size: 1 mapa, reading ≈ 35k, expected peak ≈ 70k
 Constraints: tylko odczyt; zakresy linii, nie całe pliki .cpp; bez kodu Remake'a. Map tylko miejsc z ADR-0015 pkt 3-12
   dotyczących sim (stan domu, Unit::home/insideHouse, nowe UnitTask, fazy ticku, RngKey, TreeAge i koło, Pool<Delivery>,
   Passability::WalkRoad, tryb trasy cywila w pathfinderze, visit/hashState, kWorldSaveVersion, destroyHouse).
-Done when: plik docs/design/economy-recon/g1-code-map-sim.md: jedna linia na miejsce `path:start-end — symbol — rola —
+Done when: plik docs/archive/recon/economy-recon/g1-code-map-sim.md: jedna linia na miejsce `path:start-end — symbol — rola —
   co się zmienia`, potem przypisy (inwarianty, ryzyka, inne miejsca wywołań); ≤ 8 KB.
 Return: format protokołu, ≤200 słów.
 ```
@@ -91,7 +91,7 @@ Return: format protokołu, ≤200 słów.
 ```
 Agent: stack:researcher, model sonnet
 Goal: mapa miejsc poza rdzeniem sim pod G1: dane, importer, misja, panele, render.
-Read: docs/decisions/0015-economy-g1.md; docs/design/economy-recon/code-inventory.md §1-§2;
+Read: docs/decisions/0015-economy-g1.md; docs/archive/recon/economy-recon/code-inventory.md §1-§2;
   src/data/include/kr/data/house_types.hpp:40-90; src/data/include/kr/data/house_dat.hpp:20-115; assets_src/houses/houses.json
   (pierwsze 60 linii); assets_src/units/units.json (wpisy serf, woodcutter, carpenter); src/game/src/mission_terrain.cpp:140-310;
   src/game/include/kr/game/panel_layout.hpp:30-50; src/ui/include/kr/ui/house_panel.hpp; src/game/include/kr/game/house_panel.hpp;
@@ -100,7 +100,7 @@ Size: 1 mapa, reading ≈ 30k, expected peak ≈ 65k
 Constraints: tylko odczyt; bez kodu Remake'a. Ustalić też: czy units.json ma statystyki obrony i HP cywili; skąd brać
   liczby klatek animacji pracy drwala i czas wejścia/wyjścia z domu (importer unit.dat); w którym pliku .rx są ikony
   towarów 351-378 (importer zasobów, ADR-0003); gdzie wczytać wares.json i plik receptur.
-Done when: plik docs/design/economy-recon/g1-code-map-data-ui.md w formacie mapy kodu (jak wyżej), ≤ 8 KB.
+Done when: plik docs/archive/recon/economy-recon/g1-code-map-data-ui.md w formacie mapy kodu (jak wyżej), ≤ 8 KB.
 Return: format protokołu, ≤200 słów.
 ```
 

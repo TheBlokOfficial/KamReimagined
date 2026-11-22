@@ -17,7 +17,7 @@
 - **Hash dump** now lives in `tests/content/state_hash_dump_test.cpp`: run
   `$env:KR_HASH_DUMP="<out>"; build\debug\tests\kr_content_tests.exe "[.hash-dump]"`. Every sim slice and the merged
   `main` (50bbe4a) dumped identical to the base taken at 3292331; quick suite 1076/1076, build warning-free.
-- **World.cpp cut B map**, [world-cut-b.md](../design/code-quality-recon/world-cut-b.md), with its four choices
+- **World.cpp cut B map**, [world-cut-b.md](../archive/recon/code-quality-recon/world-cut-b.md), with its four choices
   accepted. The cut was not started: the user ended the session.
 
 ## Decisions (orchestrator)

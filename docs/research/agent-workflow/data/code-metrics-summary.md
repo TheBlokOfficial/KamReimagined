@@ -262,13 +262,13 @@ Commits touching src/, last 30 days vs earlier:
 
 | module | headers | named in docs | named outside sessions | best doc (headers named) | decls doc-commented | comment ratio |
 |---|---|---|---|---|---|---|
-| core | 7 | 4 | 4 | docs/design/combat-recon/c5a-code-map.md (4) | 44/111 = 0.40 | 0.20 |
-| data | 30 | 17 | 17 | docs/design/economy-recon/code-inventory.md (5) | 158/368 = 0.43 | 0.24 |
-| game | 20 | 16 | 12 | docs/design/economy-recon/g1-code-map-data-ui.md (5) | 123/165 = 0.75 | 0.29 |
+| core | 7 | 4 | 4 | docs/archive/recon/combat-recon/c5a-code-map.md (4) | 44/111 = 0.40 | 0.20 |
+| data | 30 | 17 | 17 | docs/archive/recon/economy-recon/code-inventory.md (5) | 158/368 = 0.43 | 0.24 |
+| game | 20 | 16 | 12 | docs/archive/recon/economy-recon/g1-code-map-data-ui.md (5) | 123/165 = 0.75 | 0.29 |
 | platform | 4 | 1 | 0 | - (0) | 24/59 = 0.41 | 0.20 |
-| render | 11 | 6 | 6 | docs/design/combat-recon/c12b-code-map.md (2) | 96/145 = 0.66 | 0.31 |
-| sim | 38 | 35 | 31 | docs/design/economy-recon/g2-3-placement-map.md (11) | 347/482 = 0.72 | 0.31 |
-| ui | 4 | 4 | 2 | docs/design/combat-recon/c11b-code-map.md (2) | 36/70 = 0.51 | 0.21 |
+| render | 11 | 6 | 6 | docs/archive/recon/combat-recon/c12b-code-map.md (2) | 96/145 = 0.66 | 0.31 |
+| sim | 38 | 35 | 31 | docs/archive/recon/economy-recon/g2-3-placement-map.md (11) | 347/482 = 0.72 | 0.31 |
+| ui | 4 | 4 | 2 | docs/archive/recon/combat-recon/c11b-code-map.md (2) | 36/70 = 0.51 | 0.21 |
 
 ## Heuristic limits
 

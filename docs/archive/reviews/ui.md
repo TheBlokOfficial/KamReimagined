@@ -1,6 +1,6 @@
 # Design review: UI w grze (przed ADR-0010, przyjętym)
 
-Źródła: [ui.md](../ui.md) E1–E12 i U1–U7, [deviations.md](../deviations.md) #15, [overview.md](../../architecture/overview.md),
+Źródła: [ui.md](../../design/ui.md) E1–E12 i U1–U7, [deviations.md](../../design/deviations.md) #15, [overview.md](../../architecture/overview.md),
 research: [gui-gameplay-layout.md](../../research/kam-remake/gui-gameplay-layout.md),
 [gui-widgets.md](../../research/kam-remake/gui-widgets.md), [gui-unit-panel.md](../../research/kam-remake/gui-unit-panel.md),
 [gui-selection-orders.md](../../research/kam-remake/gui-selection-orders.md), [gui-fonts.md](../../research/kam-remake/gui-fonts.md),

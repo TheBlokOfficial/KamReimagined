@@ -3,8 +3,8 @@
 ## Zakres
 
 Według [raportu sesji 22](2026-10-22-ui-research.md), „Następne sesje” pkt 1. Specyfikacja:
-[ADR-0010](../decisions/0010-in-game-ui.md), testy z [przeglądu](../design/reviews/ui.md) §2, wycinki
-w [roadmapie](../roadmap.md). Zrobione równolegle, każdy w osobnym worktree: U0, U1, U2, U3 i część `sim` z U7.
+[ADR-0010](../../../decisions/0010-in-game-ui.md), testy z [przeglądu](../../reviews/ui.md) §2, wycinki
+w [roadmapie](../../../roadmap.md). Zrobione równolegle, każdy w osobnym worktree: U0, U1, U2, U3 i część `sim` z U7.
 
 Zakres zawężony w trakcie na prośbę użytkownika (kontekst orkiestratora ~200k). U4a–U6b i część `game` z U7 przechodzą
 do sesji 24.
@@ -31,7 +31,7 @@ do sesji 24.
   ukrycie, `setCursorPosition` w pikselach bufora. Pliki: `src/platform/include/kr/platform/{input,window}.hpp`.
 - **U7-sim** (`8797462`): `World::canGroupWalkTo` jak `CanWalkTo`/`RouteCanBeMade` Remake'a. Pliki: `world.hpp`,
   `src/sim/src/group_order.cpp`, `tests/sim/group_order_test.cpp`.
-- [ADR-0010](../decisions/0010-in-game-ui.md) pkt 7 doprecyzowany: atlasy czcionek i brak znaku.
+- [ADR-0010](../../../decisions/0010-in-game-ui.md) pkt 7 doprecyzowany: atlasy czcionek i brak znaku.
 
 ## Decyzje
 
@@ -80,8 +80,8 @@ do sesji 24.
 
 ## Następne sesje
 
-1. **UI w grze: U4a, U4b, U5, U6a, U6b, U7-game** według [ADR-0010](../decisions/0010-in-game-ui.md) i tabeli
-   w [roadmapie](../roadmap.md). Start: U4a (zależy już tylko od scalonego U1). Czytać: roadmapę, ADR-0010, przegląd §2,
+1. **UI w grze: U4a, U4b, U5, U6a, U6b, U7-game** według [ADR-0010](../../../decisions/0010-in-game-ui.md) i tabeli
+   w [roadmapie](../../../roadmap.md). Start: U4a (zależy już tylko od scalonego U1). Czytać: roadmapę, ADR-0010, przegląd §2,
    uwagi niżej; research `gui-*` dostają implementerzy według briefu. Uwagi do briefów:
    - U4a: spacja nie ma glifu (szerokość `WordSpacing`), `|`, tab i `'\n'` obsłużyć przed `findGlyph`; brak znaku
      według ADR pkt 7 zależnie od `FntxAtlasSet`.

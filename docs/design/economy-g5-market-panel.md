@@ -2,7 +2,7 @@
 
 Status: draft, input to the G5 ADR.
 
-Review: [reviews/economy-g5-market-panel.md](reviews/economy-g5-market-panel.md); all findings are applied, with the
+Review: [reviews/economy-g5-market-panel.md](../archive/reviews/economy-g5-market-panel.md); all findings are applied, with the
 orchestrator decisions on R5 and R6, the market ratio table, D6, the slice list and ST8.
 
 Stage G5 of phase 3 ([roadmap](../roadmap.md)): the economy gets its trade and its tuning. This note is the behaviour

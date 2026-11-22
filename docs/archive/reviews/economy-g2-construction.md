@@ -1,6 +1,6 @@
 # Design review: economy G2, construction (simulation)
 
-Subject: [economy-g2-construction.md](../economy-g2-construction.md) (uncommitted version, 2026-11-05), input to
+Subject: [economy-g2-construction.md](../../design/economy-g2-construction.md) (uncommitted version, 2026-11-05), input to
 ADR-0018. Criteria: contract, Notes "Design review". Sources: research A (assign), H (house), RF (road-field), PL
 (placement), terrain-resources Q7, g2-code-map (7805f3f), ADR-0002 (tick order, RNG), ADR-0015, deviations #31, #34,
 #35 (settled, not reopened). Remake code not read; our code spot-checked (`sim/house.hpp`, `sim/delivery.hpp`).

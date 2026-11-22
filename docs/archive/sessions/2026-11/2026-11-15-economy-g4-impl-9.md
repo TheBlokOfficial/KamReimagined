@@ -2,8 +2,8 @@
 
 ## Scope
 
-G4 slices 24–28 of the roadmap queue (warrior feeding and condition, [ADR-0020](../decisions/0020-economy-g4.md) §8,
-§10; rows F1–F7 and C1–C6 of [economy-g4-people.md](../design/economy-g4-people.md)), plus one owner report: serfs
+G4 slices 24–28 of the roadmap queue (warrior feeding and condition, [ADR-0020](../../../decisions/0020-economy-g4.md) §8,
+§10; rows F1–F7 and C1–C6 of [economy-g4-people.md](../../../design/economy-g4-people.md)), plus one owner report: serfs
 brought stone to a house site before timber. Slices 27 and 28 were each split in two after their mapping slices. The
 session stopped at the 150k context notice, before slice 29.
 

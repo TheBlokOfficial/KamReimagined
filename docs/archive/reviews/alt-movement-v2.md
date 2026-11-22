@@ -1,6 +1,6 @@
 # Design review: ruch oddziałów v2 (`Flow`)
 
-Przedmiot: [alt-movement-v2.md](../alt-movement-v2.md) V1–V12, Otwarte 1–4. Wejścia: research group-movement-algorithms §1, §2, §6,
+Przedmiot: [alt-movement-v2.md](../../design/alt-movement-v2.md) V1–V12, Otwarte 1–4. Wejścia: research group-movement-algorithms §1, §2, §6,
 logic.md §1–2, ADR-0012 pkt 1–4, 6, 7, 10, kod z briefu. Wymagania 1–9 przyjęte jako dane.
 
 ## Werdykty

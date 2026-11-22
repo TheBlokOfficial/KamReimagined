@@ -9,9 +9,9 @@
 - **ADR-0023:** data flags `scarceOffer`, `beastAnimSet`, `statsSlot`; derived `DeliveryKind` with exhaustive
   `switch`es; `World::bookTarget`/`releaseTarget`; shared `ui::WareCell` and `ui::UnitChooser`, one store/barracks
   click branch, `chooserOf`. Scope change recorded as the ADR's amendment.
-- **Assessment** of the cleanup program: [heat-map-2.md](../design/code-quality-recon/heat-map-2.md),
-  [assessment-sim.md](../design/code-quality-recon/assessment-sim.md),
-  [assessment-content-game.md](../design/code-quality-recon/assessment-content-game.md). The owner chose variant A:
+- **Assessment** of the cleanup program: [heat-map-2.md](../archive/recon/code-quality-recon/heat-map-2.md),
+  [assessment-sim.md](../archive/recon/code-quality-recon/assessment-sim.md),
+  [assessment-content-game.md](../archive/recon/code-quality-recon/assessment-content-game.md). The owner chose variant A:
   the code is acceptable, so a short closing and back to the game.
 - Line balance per slice (src): S5 +88, runner merge −35, 1a −3, 1b +19, 2 +33, 3 0, book/switches +37, order table
   +37, panels −85. Session net +91 (+694/−603).

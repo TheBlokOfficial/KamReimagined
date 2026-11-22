@@ -202,7 +202,7 @@ Cel: stojące jednostki, grupy z flagą, zwierzęta (w tym ryby) jak w Remake, w
 
 ## Uzupełnienia (O1–O6)
 
-Skróty: `RP` = `Ref\render\KM_RenderPool.pas`, `RI` = `Ref\res\KM_ResInterpolation.pas`. Odpowiedzi na pytania O3 i O6 z `docs/design/reviews/units.md` §12 (O1, O2, O5, pełne O6: `unit-placement.md`, Uzupełnienia).
+Skróty: `RP` = `Ref\render\KM_RenderPool.pas`, `RI` = `Ref\res\KM_ResInterpolation.pas`. Odpowiedzi na pytania O3 i O6 z `docs/archive/reviews/units.md` §12 (O1, O2, O5, pełne O6: `unit-placement.md`, Uzupełnienia).
 
 ### O3. Co rysuje renderer, gdy id klatki = 0 (`Step = -1`)
 

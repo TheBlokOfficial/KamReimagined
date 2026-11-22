@@ -79,7 +79,7 @@ dotychczasowe modele jako nadpisania.
 - `docs/workflow.md`: treść rozdzielona między silnik i kontrakt.
 - CLAUDE.md: skrócony do 2–3 zdań o projekcie i odsyłacza `Kontrakt projektu: .claude/project.md`.
 
-**Zostaje:** `.claude/settings.json` (uprawnienia projektu); `docs/process/optimizer/` i `tools/session-metrics/` do
+**Zostaje:** `.claude/settings.json` (uprawnienia projektu); `docs/archive/process/optimizer/` i `tools/session-metrics/` do
 decyzji w osobnej sesji; sekcja „Następna sesja” roadmapy jako plan wycinków; historyczne raporty, przeglądy i ADR-y
 z odwołaniami do starych agentów (opisują przeszłość); pamięć Claude.
 
@@ -92,9 +92,9 @@ z odwołaniami do starych agentów (opisują przeszłość); pamięć Claude.
    `docs/research/kam-remake/README.md`, `docs/decisions/0000-template.md`, `tools/README.md`) wskazują na kontrakt;
    raport w `docs/sessions/`. Start: ten plik, `.claude/project.md`, `D:\Projekty\agent-stack\README.md`.
 2. **Pomiar sesji w silniku**: cel: zdecydować o `process-optimizer`, `tools/session-metrics/`
-   i `docs/process/optimizer/`, czyli przenieść ogólny pomiar sesji do silnika albo usunąć. Start: `tools/README.md`,
+   i `docs/archive/process/optimizer/`, czyli przenieść ogólny pomiar sesji do silnika albo usunąć. Start: `tools/README.md`,
    `D:\Projekty\agent-stack\README.md`.
-3. **Sesja 15 gry**: W4, poprawki ruchu zwierząt, W6. Start: [roadmap.md](../roadmap.md), sekcja „Następna sesja (15)”.
+3. **Sesja 15 gry**: W4, poprawki ruchu zwierząt, W6. Start: [roadmap.md](../../../roadmap.md), sekcja „Następna sesja (15)”.
 
 ## Stan
 

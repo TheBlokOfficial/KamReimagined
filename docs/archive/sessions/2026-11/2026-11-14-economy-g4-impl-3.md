@@ -3,7 +3,7 @@
 ## Scope
 
 The three school-page issues the owner found in game, then G4 slice 9 (thought bubbles) of the roadmap queue
-([ADR-0020](../decisions/0020-economy-g4.md)).
+([ADR-0020](../../../decisions/0020-economy-g4.md)).
 
 ## Done
 

@@ -1,6 +1,6 @@
 # Design review: economy G5, market, distribution, statistics and the full house panel
 
-Subject: [economy-g5-market-panel.md](../economy-g5-market-panel.md) (uncommitted draft, 2026-11-15), input to the G5
+Subject: [economy-g5-market-panel.md](../../design/economy-g5-market-panel.md) (uncommitted draft, 2026-11-15), input to the G5
 ADR. Criteria: contract, Notes "Design review", slice order and size rules. Sources: research MK, DS, ST, HP, LC
 (rows 1 to 3) and `economy-wares.md` §2 (prices). Remake code not read. Our code checked by grep and short reads:
 `world.cpp:1794-1826`, `command.hpp:95-188`, `logistics_cost.hpp:1-165`, `house.hpp` fields, the file list.

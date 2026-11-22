@@ -7,8 +7,8 @@
 
 ## Zrobione
 
-- Mapy kodu, `8d52916`: [c8b-code-map.md](../design/combat-recon/c8b-code-map.md),
-  [c7b-code-map.md](../design/combat-recon/c7b-code-map.md).
+- Mapy kodu, `8d52916`: [c8b-code-map.md](../../recon/combat-recon/c8b-code-map.md),
+  [c7b-code-map.md](../../recon/combat-recon/c7b-code-map.md).
 - C7b-1, `cf9af55`: łucznicy przyjmują `OrderGroupAttackUnit` — stanowisko w `orderTile` (kafel dowódcy w zasięgu
   albo ostatni węzeł trasy do zasięgu `maxRange100` z danych), członkowie wokół przez istniejący przydział, brak trasy
   → `order = None` i zdarzenie `RangedAttackNoRoute` (#17), także przy ponowieniu. `group_ranged.cpp`,
@@ -77,7 +77,7 @@
 
 1. **Walka, część 9**: mapy kodu C10 (szturm, ścieżka krytyczna) i C9 (atak domu strzelców) równolegle, potem
    implementacja; wspólne pliki (`group_order.cpp`, `world.hpp`, `command*`, `unit.hpp`) jednemu wycinkowi naraz.
-   Zapis: C10 v17, C9 v18, jeśli zmieniają. Start: ten raport, [roadmapa](../roadmap.md) „Plan walki”.
+   Zapis: C10 v17, C9 v18, jeśli zmieniają. Start: ten raport, [roadmapa](../../../roadmap.md) „Plan walki”.
 2. **Sesja przeglądowa** `c45fb84..main` (~2100 dodanych linii w `src`/`tests`: C6, C7a, C7b, C8b) — zakres rośnie,
    warto przed C10.
 3. **Poprawki po przeglądzie**: brief w [raporcie sesji 45](2026-10-27-combat-review.md) — wersję i odcisk przeliczyć
@@ -93,7 +93,7 @@ Agent: stack:researcher, model sonnet
 Goal: mapa kodu dla C10 (ADR-0011 pkt 14: szturm — komenda + kodek, bramka `Storm`, opóźnienie rzędów, `StormAction`,
   bieg, test 1,42, koniec; także wyjątek `faceDir == dirNA` w S9 i test C10a przeniesione z C6).
 Read: docs/decisions/0011-combat.md pkt 14 (l. ~135-140) i pkt 4 (S9, Grep `dirNA`); docs/design/combat.md E15
-  (Grep `E15`); docs/design/combat-recon/c8b-code-map.md (wzorzec komendy grupy z v15/v16: kodek, `kIsGroupOrder`,
+  (Grep `E15`); docs/archive/recon/combat-recon/c8b-code-map.md (wzorzec komendy grupy z v15/v16: kodek, `kIsGroupOrder`,
   `GroupOrder`, `orderRepeat`, `checkHouseAttack`); src/sim/src/group_order.cpp — `orderGroupAttackHouse`,
   `issueGroupAttackHouse`, `orderGroupHalt`, `updateGroups` (Grep); src/sim/src/abandon_walk.cpp; src/sim/src/unit_walk.cpp
   `updateUnit` (Grep); src/sim/src/combat_detect.cpp S9 (Grep `faceDir`).
@@ -101,7 +101,7 @@ Size: reading ≈ 35k, expected peak ≈ 60k.
 Constraints: format mapy z zasad orkiestratora; ≤ ~6 KB; wycinki ≤ ~100 linii produkcyjnych z przeglądem miejsc
   wywołań (`switch` po `GroupOrder`, `isMarchOrder`, `visit` komend, bramka Flow `takeOrders`); zapis v17, jeśli się
   zmienia; pliki wspólne z C9.
-Done when: docs/design/combat-recon/c10-code-map.md istnieje.
+Done when: docs/archive/recon/combat-recon/c10-code-map.md istnieje.
 ```
 
 ### Mapa kodu C9
@@ -112,13 +112,13 @@ Goal: mapa kodu dla C9 (ADR-0011 pkt 13: atak domu strzelców — fazy 0–4, st
   cel trasy z researchu R3).
 Read: docs/decisions/0011-combat.md:121-134 i tabela odstępstw #19 (Grep `| 19`); docs/design/combat.md E14 część
   strzelców (Grep `AttackHouse`, l. ~385-420); research R3 (Grep `Route_Make` w docs/research/kam-remake/);
-  docs/design/combat-recon/c8b-code-map.md; src/sim/src/house_attack.cpp (cały, nowy); src/sim/src/group_order.cpp
+  docs/archive/recon/combat-recon/c8b-code-map.md; src/sim/src/house_attack.cpp (cały, nowy); src/sim/src/group_order.cpp
   `orderGroupAttackHouse` (bramka dystansowych); src/sim/src/combat_fight.cpp `fireProjectile` (Grep);
   `Unit::lastShotTick` (Grep).
 Size: reading ≈ 35k, expected peak ≈ 60k.
 Constraints: format mapy z zasad orkiestratora; ≤ ~6 KB; wycinki ≤ ~100 linii produkcyjnych; pola faz zadania są od
   v16 — wskazać, czy C9 potrzebuje nowych (wtedy v18); pliki wspólne z C10.
-Done when: docs/design/combat-recon/c9-code-map.md istnieje.
+Done when: docs/archive/recon/combat-recon/c9-code-map.md istnieje.
 ```
 
 ## Stan

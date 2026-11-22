@@ -11,20 +11,20 @@
 
 Research reports in `docs/research/kam-remake/`, indexed in its README:
 
-- [economy-construction-assign.md](../research/kam-remake/economy-construction-assign.md) (E12): job lists, builder
+- [economy-construction-assign.md](../../../research/kam-remake/economy-construction-assign.md) (E12): job lists, builder
   matching, priorities, cadence.
-- [economy-construction-road-field.md](../research/kam-remake/economy-construction-road-field.md) (E13): road, corn
+- [economy-construction-road-field.md](../../../research/kam-remake/economy-construction-road-field.md) (E13): road, corn
   and wine tasks with ticks, wares and interruptions.
-- [economy-construction-house.md](../research/kam-remake/economy-construction-house.md) (E14): site digging, wood and
+- [economy-construction-house.md](../../../research/kam-remake/economy-construction-house.md) (E14): site digging, wood and
   stone progress, completion, repair.
-- [economy-construction-placement.md](../research/kam-remake/economy-construction-placement.md) (E15): plan validity,
+- [economy-construction-placement.md](../../../research/kam-remake/economy-construction-placement.md) (E15): plan validity,
   marker kinds, erase rules, house locks.
-- [gui-build-menu.md](../research/kam-remake/gui-build-menu.md): Build tab layout, cursor modes, drag painting,
+- [gui-build-menu.md](../../../research/kam-remake/gui-build-menu.md): Build tab layout, cursor modes, drag painting,
   commands.
-- [construction-render.md](../research/kam-remake/construction-render.md): cursor markers, plan ropes and fences,
+- [construction-render.md](../../../research/kam-remake/construction-render.md): cursor markers, plan ropes and fences,
   wood/stone reveal, and §4 the build reveal mask.
 
-Code map: [g2-code-map.md](../design/economy-recon/g2-code-map.md), pinned to `7805f3f`. Two reports
+Code map: [g2-code-map.md](../../recon/economy-recon/g2-code-map.md), pinned to `7805f3f`. Two reports
 (house, placement) are about 13.5 KB, over the 10 KB guide; kept as they are.
 
 ## Decisions
@@ -48,10 +48,10 @@ Code map: [g2-code-map.md](../design/economy-recon/g2-code-map.md), pinned to `7
 
 ## Owner decisions
 
-1. **Builder job order** ([deviation #34](../design/deviations.md)): repairs first as in Remake, then house plans,
+1. **Builder job order** ([deviation #34](../../../design/deviations.md)): repairs first as in Remake, then house plans,
    then house sites, and road, corn and wine plans last (Remake puts fields between plans and sites). Reason: too
    many planned roads must not stall houses.
-2. **Builder assignment every tick** ([deviation #35](../design/deviations.md)), like carriers in #31.
+2. **Builder assignment every tick** ([deviation #35](../../../design/deviations.md)), like carriers in #31.
 3. **Half-dug road or field after a builder dies** stays as in Remake: the dig overlay remains, the tile can be
    planned again.
 4. **Right click with the Build tab open** stays as in Remake: it leaves the tab and also gives the normal order.
@@ -66,7 +66,7 @@ the serf hand-over quirk at road phase 3 (recommend a clean "wait until phase 4"
 
 1. **G2 design notes and design review** (session 65): the two notes above from the six reports and the code map,
    `reviewer` per note; then ADR-0018 (economy G2) and the slice list in the
-   roadmap. The owner's decisions above are settled input. Read: this note, [g2-code-map.md](../design/economy-recon/g2-code-map.md), the reports' "For the design"
+   roadmap. The owner's decisions above are settled input. Read: this note, [g2-code-map.md](../../recon/economy-recon/g2-code-map.md), the reports' "For the design"
    sections, ADR-0015 for the G1 model.
 2. **G2 implementation** per the ADR, mechanics pipeline with a mapping slice before each `sim` slice.
 3. **Owner check of G1 in game** and the review session `c45fb84..main`, when the owner picks them.

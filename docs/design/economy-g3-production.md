@@ -1,6 +1,6 @@
 # Design note: economy G3, production chains
 
-Status: input to the G3 ADR; reviewed in [reviews/economy-g3-production.md](reviews/economy-g3-production.md), fixes applied.
+Status: input to the G3 ADR; reviewed in [reviews/economy-g3-production.md](../archive/reviews/economy-g3-production.md), fixes applied.
 
 Stage G3 of phase 3 ([roadmap](../roadmap.md)): every remaining production house works. This note is the behaviour spec
 of the simulation and of the few UI and render pieces the stage needs: the indoor work cycle and its timing, recipes and
@@ -15,7 +15,7 @@ wheel) and the G2 model ([ADR-0018](../decisions/0018-economy-g2.md): field regi
 (FL), [gaps](../research/kam-remake/economy-g3-gaps.md) (GP), [terrain-resources.md](../research/kam-remake/terrain-resources.md)
 Q1 and Q2 (TR), [economy-work-task.md](../research/kam-remake/economy-work-task.md) (WT),
 [economy-house-data.md](../research/kam-remake/economy-house-data.md) §2 (HD); current code:
-[code-map.md](economy-g3-recon/code-map.md) (CM, pinned to `a8a5254`). Tick = 100 ms. Pointers like "WH §2" mean
+[code-map.md](../archive/recon/economy-g3-recon/code-map.md) (CM, pinned to `a8a5254`). Tick = 100 ms. Pointers like "WH §2" mean
 report WH, section 2. Type: Observable (the player can see it) or Internal (free to implement differently). Remake is
 the behaviour reference throughout.
 

@@ -2,7 +2,7 @@
 
 Source: `build/heat-map/` (lizard, regex state-access scan, git history of `src/`, 535 commits). Matrix numbers are
 heuristic (regex, no type resolution; a member name can match an unrelated local struct). Function and git numbers are
-exact. The README the brief names is absent from `docs/design/code-quality-recon/`; the notes there were used directly.
+exact. The README the brief names is absent from `docs/archive/recon/code-quality-recon/`; the notes there were used directly.
 
 **Hottest places.** Hotspot score is commits times total CCN. `world.cpp` scores 133824 (136 commits, CCN 984, 2220
 NLOC, 118 functions), seven times the runner-up. Then `scenario_file.cpp` 18720, `application.cpp` 16146,

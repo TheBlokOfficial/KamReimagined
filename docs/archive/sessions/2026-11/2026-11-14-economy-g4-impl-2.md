@@ -2,7 +2,7 @@
 
 ## Scope
 
-G4 slices 5 to 8 of the roadmap queue ([ADR-0020](../decisions/0020-economy-g4.md)): the rest of the school.
+G4 slices 5 to 8 of the roadmap queue ([ADR-0020](../../../decisions/0020-economy-g4.md)): the rest of the school.
 
 ## Done
 

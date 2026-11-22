@@ -30,7 +30,7 @@ house type, closed for worker, the distribution and statistics scenarios. Everyt
 - **Vocabulary and scenarios.** 13a and 13b (four distribution scenarios), 17a and 17b (hand `statsHouses`,
   `statsUnits`; five scenarios), 22a and 22b (`setClosedForWorker`, house `closedForWorker`, `hasWorker`, `workState`,
   unit `hasHome`; six scenarios). Code maps `slice18-map.md`, `slice8b2-map.md`, `slice19-map.md` in
-  `docs/design/economy-g5-recon/`.
+  `docs/archive/recon/economy-g5-recon/`.
 
 ## Open
 

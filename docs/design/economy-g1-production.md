@@ -11,7 +11,7 @@ i sadzenie drzew, minimalny panel domu. Towary, oferty, popyt w logistyce, traga
 [E4](../research/kam-remake/economy-work-task.md), [E5](../research/kam-remake/economy-citizen-home.md),
 [E6](../research/kam-remake/economy-house-wares.md), [E7](../research/kam-remake/economy-house-demand.md),
 [E17](../research/kam-remake/economy-trees.md), [terrain-pace.md](../research/kam-remake/terrain-pace.md) §1, §5;
-stan kodu: [code-inventory.md](economy-recon/code-inventory.md). Tick = 100 ms. Liczby i kolejność zdarzeń są w
+stan kodu: [code-inventory.md](../archive/recon/economy-recon/code-inventory.md). Tick = 100 ms. Liczby i kolejność zdarzeń są w
 raportach; notatka podaje regułę i odsyłacz.
 
 ## 1. Zakres
