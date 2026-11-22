@@ -97,6 +97,9 @@ namespace kr::game {
         if (m_selection && !selectionHolds(world, *m_selection)) {
             m_selection.reset();
         }
+        if (!m_selection) {
+            m_joining = false; // the join page needs a group
+        }
         if (!m_house.empty() && !world.houses().isAlive(m_house)) {
             m_house = {};
         }
@@ -115,9 +118,8 @@ namespace kr::game {
         if (created == nullptr || source == nullptr || shown == nullptr || created->members.empty()) {
             return;
         }
-        if (m_singleSplitPending) {
+        if (split.single) {
             // A single split: the selection moves to the new group (Remake r16397).
-            m_singleSplitPending = false;
             m_selection = GroupSelection{split.created, created->members.front()};
             return;
         }
@@ -275,8 +277,12 @@ namespace kr::game {
                                                      static_cast<std::uint8_t>(change.slot),
                                                      static_cast<std::uint8_t>(change.value)});
         }
+        if (update.joinCancelClicked) {
+            m_joining = false;
+        }
         if (update.tabClicked) {
             m_selection.reset();
+            m_joining = false;
             m_house = {};
             m_unit = {};
             m_statsHouse = {};
@@ -495,11 +501,12 @@ namespace kr::game {
         }
         if (m_selection) {
             for (const ui::ArmyAction& action : update.army) {
+                if (action.kind == ui::ArmyButton::Join) {
+                    m_joining = true; // the click only enters the mode
+                    continue;
+                }
                 if (const auto command = armyCommand(m_selection->group, action)) {
                     session.enqueue(m_options.localHand, *command);
-                    if (const auto* split = std::get_if<sim::OrderGroupSplit>(&*command)) {
-                        m_singleSplitPending = split->single;
-                    }
                     const sim::World& world = session.world();
                     const sim::Group* group = world.groups().get(m_selection->group);
                     if (action.kind == ui::ArmyButton::Storm && group != nullptr) {
@@ -522,6 +529,7 @@ namespace kr::game {
                                     m_stormCooldowns.active(m_selection->group, session.world().tickCount()));
             if (model) {
                 model->ownerName = handOwnerName(owner, m_options.localHand, panel.texts());
+                model->joining = m_joining && model->acceptsOrders;
             }
         } else if (const sim::Unit* unit = session.world().units().get(m_unit)) {
             model = unitPanelModel(session.world(), m_unit, session.playerColor(unit->owner));
@@ -844,8 +852,7 @@ namespace kr::game {
 
     // The hit-test runs on the list of the last drawn frame, so it uses the camera that frame was drawn with:
     // this frame's camera step comes after the world step.
-    void GameInput::updateSelection(const platform::Input& input, const MapRect& map,
-                                    const GameSession& session) {
+    void GameInput::updateSelection(const platform::Input& input, const MapRect& map, GameSession& session) {
         const std::optional<render::ScreenPoint> point = mapPoint(input.pointer(), map);
         if (!point) {
             return;
@@ -864,7 +871,18 @@ namespace kr::game {
         const bool ownHouse = placed != nullptr && placed->owner == m_options.localHand;
         m_overOwnHouse = ownHouse;
         if (input.wasReleased(platform::MouseButton::Left)) {
-            if (const auto selected = selectionFor(world, m_options.localHand, unit)) {
+            if (m_joining) {
+                if (m_selection) {
+                    if (const auto target =
+                            joinTargetFor(world, m_options.localHand, m_selection->group, unit)) {
+                        session.enqueue(m_options.localHand,
+                                        sim::OrderGroupLink{m_selection->group, target->group});
+                        // The source group dies with the order, so the selection moves now.
+                        select(*target);
+                        m_joining = input.modifiersAtRelease(platform::MouseButton::Left).shift;
+                    }
+                }
+            } else if (const auto selected = selectionFor(world, m_options.localHand, unit)) {
                 select(*selected);
             } else if (isSelectableCitizen(world, m_options.localHand, unit)) {
                 selectUnit(unit);

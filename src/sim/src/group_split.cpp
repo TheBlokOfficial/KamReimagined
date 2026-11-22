@@ -83,7 +83,8 @@ namespace kr::sim {
         orderRepeat(old, false);
         // KaM Remake copies the old group's order as its repeat left it.
         copyOrderFrom(created, old, walkTarget.has_value());
-        m_events.emplace_back(GroupSplit{.source = id, .created = createdId, .owner = old.owner});
+        m_events.emplace_back(
+            GroupSplit{.source = id, .created = createdId, .owner = old.owner, .single = single});
         return createdId;
     }
 

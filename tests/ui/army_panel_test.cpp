@@ -96,7 +96,7 @@ TEST_CASE("armyButtonEnabled: orders need a group that takes them, rows also mor
     CHECK(armyButtonEnabled(ArmyButton::Feed, model(true, 1)));
     CHECK(armyButtonEnabled(ArmyButton::Split, model(true, 2)));
     CHECK_FALSE(armyButtonEnabled(ArmyButton::Split, model(true, 1)));
-    CHECK_FALSE(armyButtonEnabled(ArmyButton::Join, model(true, 9, true)));
+    CHECK(armyButtonEnabled(ArmyButton::Join, model(true, 1)));
 }
 
 TEST_CASE("armyKeyAction: a key is the left button with the modifiers of its press", "[ui][army]") {
@@ -171,6 +171,40 @@ TEST_CASE("the page: the flag's hint is the Owner text with the owner's name, an
     page.apply(tree, texts, &shown, 0);
     CHECK(tree.control(page.flag()).hint == "Owner: Classic AI 2");
     CHECK(tree.control(page.flag()).interactive);
+}
+
+TEST_CASE("the page: the join mode swaps the army controls for the Select label and Cancel", "[ui][army]") {
+    const kr::data::LocalizedTexts texts(
+        std::vector<kr::data::TextLibrary>{kr::data::parseLibx("166:Select|group\n167:Cancel\n")});
+    kr::ui::UiTree tree{kr::ui::UiAssets{}};
+    const kr::ui::ArmyPanel page(tree, texts);
+    page.place(tree, 0, 0);
+    GroupPanelModel shown = model(true, 5);
+    page.apply(tree, texts, &shown, 0);
+    CHECK(tree.control(page.button(ArmyButton::Stop)).visible);
+    CHECK(tree.control(page.button(ArmyButton::Join)).visible);
+
+    shown.joining = true;
+    page.apply(tree, texts, &shown, 0);
+    for (std::size_t i = 0; i < kr::ui::kArmyButtonCount; ++i) {
+        CHECK_FALSE(tree.control(page.button(static_cast<ArmyButton>(i))).visible);
+    }
+
+    // The Cancel button sits at (0, 95) of the join page, which starts at y 160.
+    Input input;
+    input.beginFrame();
+    input.onPointerMoved({10.0F, static_cast<float>(kr::ui::kArmyPanelY + 100)});
+    input.onMouseButton(MouseButton::Left, true);
+    static_cast<void>(tree.update(input));
+    input.beginFrame();
+    input.onMouseButton(MouseButton::Left, false);
+    const kr::ui::UiUpdate update = tree.update(input);
+    REQUIRE(update.clicks.size() == 1);
+    CHECK(page.isJoinCancel(update.clicks.front()));
+
+    shown.joining = false;
+    page.apply(tree, texts, &shown, 0);
+    CHECK(tree.control(page.button(ArmyButton::Stop)).visible);
 }
 
 TEST_CASE("the page: an enabled button clicks, a disabled one ignores the mouse", "[ui][army]") {

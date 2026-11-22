@@ -86,13 +86,14 @@ namespace kr::game {
 
         // Selects `selection` as a click would; for a selection that does not come from the map.
         void select(const GroupSelection& selection) noexcept {
-            m_selection = selection;
+            m_selection = selection; // the join mode, if on, stays: it ends where the selection is lost
             m_house = {};
             m_unit = {};
         }
         // Selects one citizen; exactly one of group, house and unit is selected at a time.
         void selectUnit(sim::EntityId<sim::Unit> unit) noexcept {
             m_unit = unit;
+            m_joining = false;
             m_selection.reset();
             m_house = {};
         }
@@ -100,6 +101,7 @@ namespace kr::game {
         void selectHouse(sim::EntityId<sim::House> house) noexcept {
             m_house = house;
             m_unit = {};
+            m_joining = false;
             m_selection.reset();
             m_confirmDemolish = false;
             m_schoolChoice.reset();
@@ -131,6 +133,9 @@ namespace kr::game {
         // The pointer is over an enemy the selected group can attack and nothing holds the mouse: the Attack
         // cursor.
         [[nodiscard]] bool overEnemy() const noexcept { return m_overEnemy; }
+        // The join mode is on (the Join button or L); it ends with a link without Shift, Cancel or a lost
+        // selection.
+        [[nodiscard]] bool joining() const noexcept { return m_joining; }
         // The build tab is open (economy-g2-build-ui.md B9) and what it has selected. While it is open the
         // left click in the map is swallowed; placing plans with it is G2-16's.
         [[nodiscard]] bool buildOpen() const noexcept { return m_buildOpen; }
@@ -184,7 +189,8 @@ namespace kr::game {
 
         // Clicking: select the group of a hit warrior of the local hand, else the local hand's house on the
         // tile under the pointer; the hover cursor follows the hit.
-        void updateSelection(const platform::Input& input, const MapRect& map, const GameSession& session);
+        // In the join mode the click links the selected group instead (joinTargetFor).
+        void updateSelection(const platform::Input& input, const MapRect& map, GameSession& session);
         // Right button: the march of the selected group with the choice of its direction; the order it ends
         // with is enqueued at once (ADR-0010 pkt 2). Released over an enemy unit or house instead, the group
         // attacks it (ADR-0011 pkt 15).
@@ -206,7 +212,6 @@ namespace kr::game {
         TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
-        bool m_singleSplitPending = false; // the last Split click was a Ctrl one; reset by each Split click
         sim::EntityId<sim::House> m_house;
         sim::EntityId<sim::Unit> m_unit; // the selected citizen, shown on the unit page
         bool m_confirmDemolish = false;  // the house page asks before demolishing m_house (H4)
@@ -245,6 +250,9 @@ namespace kr::game {
         // attack; one that went down on the panel and comes up over an enemy may not.
         bool m_rightDownInMap = false;
         GroupMarch m_march;
+        // The join mode: the next left click on a warrior of another group of the same type links the
+        // selected group to it. Set only while a group is selected.
+        bool m_joining = false;
         // The groups whose storm button waits out the run of their last storm order (deviation #27).
         StormCooldowns m_stormCooldowns;
     };

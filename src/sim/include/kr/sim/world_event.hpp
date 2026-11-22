@@ -171,6 +171,7 @@ namespace kr::sim {
         EntityId<Group> source;
         EntityId<Group> created;
         std::uint8_t owner = 0;
+        bool single = false; // a Ctrl split: one member alone in `created`
 
         friend bool operator==(const GroupSplit&, const GroupSplit&) = default;
     };

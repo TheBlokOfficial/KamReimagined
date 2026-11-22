@@ -166,6 +166,9 @@ namespace kr::game {
             result.backClicked = result.backClicked || click.control == m_back;
             result.scrollClicked = result.scrollClicked || (click.control == m_army.scroll() &&
                                                             click.button == platform::MouseButton::Left);
+            result.joinCancelClicked =
+                result.joinCancelClicked ||
+                (m_army.isJoinCancel(click) && click.button == platform::MouseButton::Left);
             if (const auto action = m_army.actionOf(click)) {
                 result.army.push_back(*action);
             }

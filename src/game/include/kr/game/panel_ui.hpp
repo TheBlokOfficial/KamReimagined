@@ -40,12 +40,13 @@ namespace kr::game {
         // The world must not see the mouse: the pointer is over a control or in the panel column (x < 224),
         // or a press that began on a control is going on.
         bool captured = false;
-        bool tabClicked = false;       // a tab was clicked with either button
-        bool buildTabClicked = false;  // ... and it was the Build tab
-        bool statsTabClicked = false;  // ... and it was the Stats tab
-        bool ratiosTabClicked = false; // ... and it was the Ratios tab
-        bool backClicked = false;      // the Back button of the build page
-        bool scrollClicked = false;    // the unit picture of the unit or group page, left button
+        bool tabClicked = false;        // a tab was clicked with either button
+        bool buildTabClicked = false;   // ... and it was the Build tab
+        bool statsTabClicked = false;   // ... and it was the Stats tab
+        bool ratiosTabClicked = false;  // ... and it was the Ratios tab
+        bool backClicked = false;       // the Back button of the build page
+        bool scrollClicked = false;     // the unit picture of the unit or group page, left button
+        bool joinCancelClicked = false; // the Cancel button of the join page
         // What the player asked of the build page by click, in the order they happened.
         std::vector<ui::BuildAction> build;
         // What the player asked of the shown group, by click and by shortcut, in the order they happened.
