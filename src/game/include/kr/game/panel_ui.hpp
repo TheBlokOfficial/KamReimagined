@@ -45,6 +45,7 @@ namespace kr::game {
         bool statsTabClicked = false;  // ... and it was the Stats tab
         bool ratiosTabClicked = false; // ... and it was the Ratios tab
         bool backClicked = false;      // the Back button of the build page
+        bool scrollClicked = false;    // the unit picture of the unit or group page, left button
         // What the player asked of the build page by click, in the order they happened.
         std::vector<ui::BuildAction> build;
         // What the player asked of the shown group, by click and by shortcut, in the order they happened.

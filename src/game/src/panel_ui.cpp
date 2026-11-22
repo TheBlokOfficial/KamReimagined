@@ -164,6 +164,8 @@ namespace kr::game {
             result.statsTabClicked = result.statsTabClicked || click.control == tab(kStatsTab);
             result.ratiosTabClicked = result.ratiosTabClicked || click.control == tab(kRatiosTab);
             result.backClicked = result.backClicked || click.control == m_back;
+            result.scrollClicked = result.scrollClicked || (click.control == m_army.scroll() &&
+                                                            click.button == platform::MouseButton::Left);
             if (const auto action = m_army.actionOf(click)) {
                 result.army.push_back(*action);
             }
