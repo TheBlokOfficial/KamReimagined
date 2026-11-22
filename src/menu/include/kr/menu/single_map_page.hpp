@@ -35,7 +35,13 @@ namespace kr::menu {
         // The location (hand) chosen in the Start location dropdown; empty without a valid choice.
         [[nodiscard]] std::optional<std::uint8_t> selectedHand() const;
 
+        // The flag colour picked in the Color dropdown; empty while the map's own colour (row 0) is chosen or
+        // the dropdown is disabled.
+        [[nodiscard]] std::optional<data::Rgb8> selectedColor() const { return m_chosenColor; }
+
     private:
+        // Fills the Color dropdown for the chosen location and keeps its row.
+        void showColors(ui::UiTree& tree);
         // Fills the Start location dropdown for the selected map (or empties it) and sets Start.
         void showLocations(ui::UiTree& tree);
         void updateStart(ui::UiTree& tree);
@@ -66,6 +72,10 @@ namespace kr::menu {
         std::string m_locationFormat;      // T561 "Location %d"
         std::vector<std::uint8_t> m_hands; // the location behind each dropdown row
         int m_chosen = -1;                 // the selected dropdown row
+        ui::ControlId m_color = ui::kNoControl;
+        std::vector<data::Rgb8> m_mpColors; // the palette of the Color dropdown
+        int m_lastColor = 0;                // its row, kept across maps
+        std::optional<data::Rgb8> m_chosenColor;
         ui::ControlId m_start = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
         int m_selected = ui::kNoListKey;

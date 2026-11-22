@@ -28,6 +28,10 @@ namespace kr::menu {
         constexpr int kLocationX = 205;
         constexpr int kLocationLabelY = 330;
         constexpr int kLocationWidth = 150;
+        constexpr int kColorText = 532; // "Color"
+        constexpr int kColorWidth = 80;
+        constexpr int kColorSeparator =
+            1; // the black, unselectable row between the map's colour and the palette
         // Allies and Enemies rows, in Remake's coordinates relative to the description panel: a label in a
         // bevel, then the flags of the other locations from x = 200, 22 apart; a flag that would pass the
         // panel's width is not shown.
@@ -108,6 +112,12 @@ namespace kr::menu {
         tree.control(m_location).font = ui::FontId::Metal;
         tree.control(m_location).enabled = false;
         m_locationFormat = texts.text(kLocationText);
+        tree.addLabel({kPadSide + kHalf - kColorWidth, kPadVert + kLocationLabelY, kColorWidth, 20},
+                      texts.text(kColorText), ui::FontId::Metal, page);
+        m_color = tree.addDropdown(
+            {kPadSide + kHalf - kColorWidth, kPadVert + kLocationLabelY + 20, kColorWidth, 20}, page);
+        tree.control(m_color).enabled = false;
+        m_mpColors = importData.mpPlayerColors;
         const std::array<std::pair<int, int>, 2> rows = {
             {{kAlliesText, kAlliesY}, {kEnemiesText, kEnemiesY}}};
         for (std::size_t row = 0; row < rows.size(); ++row) {
@@ -176,6 +186,45 @@ namespace kr::menu {
         tree.control(m_location).enabled = m_hands.size() > 1;
         updateStart(tree);
         showAlliances(tree);
+        showColors(tree);
+    }
+
+    // Remake's Color dropdown: the map author's colour of the chosen location, a black separator, then the
+    // palette without the colours too close to a location only the AI plays. The row index survives a map
+    // change; the dropdown is off for a map that blocks colour selection or with a single row.
+    void SingleMapPage::showColors(ui::UiTree& tree) {
+        std::vector<ui::DropItem> items;
+        bool blocked = true;
+        const std::optional<std::uint8_t> hand = selectedHand();
+        if (hand) {
+            const content::MapEntry& entry = m_entries[static_cast<std::size_t>(m_selected)];
+            const content::MapLocations& map = entry.locations;
+            blocked = entry.texts.blockColorSelection;
+            items.push_back({"", locationColor(map.locations[*hand].color, *hand), true});
+            items.push_back({"", data::Rgb8{}, false});
+            std::vector<data::Rgb8> aiColors;
+            for (std::size_t loc = 0; loc < map.locations.size(); ++loc) {
+                const content::LocationInfo& info = map.locations[loc];
+                if (!info.canBeHuman && (info.canBeClassicAI || info.canBeAdvancedAI)) {
+                    aiColors.push_back(locationColor(info.color, loc));
+                }
+            }
+            for (const data::Rgb8& color : content::colorsAwayFrom(m_mpColors, aiColors)) {
+                items.push_back({"", color, true});
+            }
+        }
+        const int count = static_cast<int>(items.size());
+        tree.setDropdownItems(m_color, std::move(items));
+        int selected = count == 0 ? -1 : std::min(m_lastColor, count - 1);
+        if (selected == kColorSeparator || (blocked && selected > 0)) {
+            selected = 0;
+        }
+        tree.setDropdownSelected(m_color, selected);
+        tree.control(m_color).enabled = !blocked && count > 1;
+        m_chosenColor.reset();
+        if (tree.control(m_color).enabled && selected > 0) {
+            m_chosenColor = tree.dropdownItems(m_color)[static_cast<std::size_t>(selected)].swatch;
+        }
     }
 
     data::Rgb8 SingleMapPage::locationColor(const content::LocationColor& color, std::size_t loc) const {
@@ -323,6 +372,14 @@ namespace kr::menu {
                 m_chosen = change.index;
                 updateStart(tree);
                 showAlliances(tree);
+                showColors(tree); // row 0 follows the chosen location
+            } else if (change.control == m_color) {
+                // Not rebuilt: the list may be open and scrolled.
+                m_lastColor = change.index;
+                m_chosenColor =
+                    change.index > 0
+                        ? tree.dropdownItems(m_color)[static_cast<std::size_t>(change.index)].swatch
+                        : std::nullopt;
             }
         }
         for (const ui::UiHeaderClick& click : update.headerClicks) {
