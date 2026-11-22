@@ -97,6 +97,10 @@ namespace kr::platform {
                 return Key::Comma;
             case GLFW_KEY_PERIOD:
                 return Key::Period;
+            case GLFW_KEY_HOME:
+                return Key::Home;
+            case GLFW_KEY_END:
+                return Key::End;
             default:
                 return std::nullopt;
             }

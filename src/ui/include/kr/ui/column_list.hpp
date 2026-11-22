@@ -4,6 +4,7 @@
 #include <kr/ui/text_layout.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,8 @@ namespace kr::ui {
     };
 
     inline constexpr int kNoListKey = -1;
-    inline constexpr int kScrollBarWidth = 20; // also the height of its two arrow buttons
+    inline constexpr std::int64_t kDoubleClickMs = 500; // Windows' default double-click time, as Remake uses
+    inline constexpr int kScrollBarWidth = 20;          // also the height of its two arrow buttons
 
     // The state of one ColumnList control, kept in UiTree's side table (UiTree::columnList). The list does
     // not sort: the owner refills it in the order it wants and tells it which column to mark.
@@ -66,6 +68,8 @@ namespace kr::ui {
         [[nodiscard]] int maxTopRow(int listHeight) const;
         [[nodiscard]] bool hasScrollBar(int listHeight) const { return maxTopRow(listHeight) > 0; }
         void scrollTo(int row, int listHeight);
+        // Scrolls the least that brings a row into view.
+        void scrollIntoView(int row, int listHeight);
         void scrollWheel(float notches, int listHeight);
         [[nodiscard]] int thumbSize(int listHeight) const;
         [[nodiscard]] int thumbTop(int listHeight) const; // from the top of the track

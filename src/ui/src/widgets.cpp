@@ -300,8 +300,13 @@ namespace kr::ui {
     }
 
     UiUpdate UiTree::update(const platform::Input& input) {
+        return update(input, m_clock.nowNs() / 1'000'000);
+    }
+
+    UiUpdate UiTree::update(const platform::Input& input, std::int64_t nowMs) {
         using platform::MouseButton;
         UiUpdate result;
+        m_nowMs = nowMs;
         if (input.focusLost()) {
             m_pressed = kNoControl; // GLFW's artificial releases are cancellations, not clicks
         }
@@ -359,6 +364,10 @@ namespace kr::ui {
                 (listPress || input.isDown(MouseButton::Left))) {
                 pointColumnList(m_pressed, pointerX, pointerY, listPress, result);
             }
+        }
+
+        if (m_keyList != kNoControl && shown(m_keyList)) {
+            keyColumnList(m_keyList, input, result);
         }
 
         for (const MouseButton button : {MouseButton::Left, MouseButton::Right}) {

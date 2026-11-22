@@ -88,3 +88,66 @@ TEST_CASE("a press selects the row under the pointer by its key and a refill in 
     CHECK(tree.update(input).selections.empty());
     CHECK(list.selectedKey() == 3);
 }
+
+TEST_CASE("the keys move the selection by a row or a page, stop at the ends and keep it in view",
+          "[ui][column_list]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    const ControlId id = tree.addColumnList({100, 50, 300, 200});
+    auto& list = tree.columnList(id);
+    list.columns = {{0, "Title", kr::render::kNoUiSprite, kr::ui::TextAlign::Left}};
+    for (int i = 0; i < 10; ++i) {
+        list.addRow(i, {"row"});
+    }
+    tree.setKeyList(id);
+    const auto tap = [&](kr::platform::Key key) {
+        Input input;
+        input.beginFrame();
+        input.onKey(key, true);
+        return tree.update(input, 0);
+    };
+    using kr::platform::Key;
+
+    // 4 rows are visible. From no selection Down selects the first row.
+    CHECK(tap(Key::Down).selections.at(0).key == 0);
+    static_cast<void>(tap(Key::Up));
+    CHECK(list.selectedRow() == 0);
+    static_cast<void>(tap(Key::PageDown));
+    CHECK(list.selectedRow() == 4);
+    CHECK(list.topRow == 1);
+    static_cast<void>(tap(Key::End));
+    CHECK(list.selectedRow() == 9);
+    CHECK(list.topRow == 6);
+    static_cast<void>(tap(Key::Down));
+    CHECK(list.selectedRow() == 9);
+    static_cast<void>(tap(Key::Home));
+    CHECK(list.selectedRow() == 0);
+    CHECK(list.topRow == 0);
+    CHECK(tap(Key::Enter).activations.at(0).key == 0);
+}
+
+TEST_CASE("two presses on the same row within the double-click time activate it, a later one does not",
+          "[ui][column_list]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    const ControlId id = tree.addColumnList({100, 50, 300, 200});
+    auto& list = tree.columnList(id);
+    list.columns = {{0, "Title", kr::render::kNoUiSprite, kr::ui::TextAlign::Left}};
+    list.addRow(7, {"a"});
+    list.addRow(3, {"b"});
+    const auto click = [&](float y, std::int64_t ms) {
+        Input input;
+        input.beginFrame();
+        input.onPointerMoved({120, y});
+        input.onMouseButton(MouseButton::Left, true);
+        const auto update = tree.update(input, ms);
+        input.beginFrame();
+        input.onMouseButton(MouseButton::Left, false);
+        static_cast<void>(tree.update(input, ms));
+        return update;
+    };
+
+    CHECK(click(135, 1000).activations.empty());
+    CHECK(click(135, 1400).activations.size() == 1); // same row (key 3) after 400 ms
+    CHECK(click(135, 1500).activations.empty());     // a third press starts a new pair
+    CHECK(click(135, 2100).activations.empty());     // 600 ms later
+    CHECK(click(95, 2200).activations.empty());      // another row
+}

@@ -78,6 +78,8 @@ namespace kr::platform {
         Delete,
         Comma,
         Period,
+        Home,
+        End,
         Count
     };
 

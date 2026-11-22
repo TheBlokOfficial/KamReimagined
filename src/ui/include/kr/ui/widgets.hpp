@@ -2,6 +2,7 @@
 
 #include <kr/data/color.hpp>
 #include <kr/data/fntx_file.hpp>
+#include <kr/platform/clock.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_atlas.hpp>
 #include <kr/render/ui_draw_list.hpp>
@@ -180,6 +181,12 @@ namespace kr::ui {
         int column = 0;
     };
 
+    // Two presses on the same row within kDoubleClickMs, or Enter on the selected row of the keyed list.
+    struct UiListActivate {
+        ControlId control = kNoControl;
+        int key = kNoListKey;
+    };
+
     struct UiUpdate {
         // The mouse belongs to the UI this frame: the pointer is over a control, or a press that began on a
         // control is going on or has just ended. The world must not see the mouse then.
@@ -188,6 +195,7 @@ namespace kr::ui {
         std::vector<UiChange> changes;
         std::vector<UiListSelect> selections;
         std::vector<UiHeaderClick> headerClicks;
+        std::vector<UiListActivate> activations;
     };
 
     class UiTree {
@@ -245,7 +253,14 @@ namespace kr::ui {
         // left press in its bar strip sets the value, it follows the pointer while the button is held and the
         // pointer is in the strip, and the wheel over it steps by one (up raises); `changes` lists the new
         // values.
+        // The double-click window is measured on the UI's own real-time clock; the overload takes the time
+        // in milliseconds so a test can drive it.
         [[nodiscard]] UiUpdate update(const platform::Input& input);
+        [[nodiscard]] UiUpdate update(const platform::Input& input, std::int64_t nowMs);
+
+        // The list the keyboard drives (Up, Down, PgUp, PgDn, Home, End move the selection, Enter activates
+        // it); kNoControl for none. The owner sets it while its page is shown.
+        void setKeyList(ControlId id) noexcept { m_keyList = id; }
 
         // Appends the tree to `list` in tree order and the hint bar last; `windowHeight` is the window's
         // height in pixels.
@@ -271,6 +286,7 @@ namespace kr::ui {
         [[nodiscard]] static Box trackStrip(const Control& c, Box abs);
         void setTrackValue(ControlId id, int value, UiUpdate& result);
         void pointColumnList(ControlId id, int x, int y, bool press, UiUpdate& result);
+        void keyColumnList(ControlId id, const platform::Input& input, UiUpdate& result);
         void drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const;
         void drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
                                bool dragging) const;
@@ -291,6 +307,12 @@ namespace kr::ui {
         std::map<ControlId, ColumnListState> m_lists;
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;
+        ControlId m_keyList = kNoControl;
+        platform::Clock m_clock;
+        std::int64_t m_nowMs = 0;
+        ControlId m_lastClickList = kNoControl; // the last row press, for the double-click
+        int m_lastClickKey = kNoListKey;
+        std::int64_t m_lastClickMs = 0;
         bool m_hintsEnabled = true;
         platform::MouseButton m_pressedButton = platform::MouseButton::Left;
     };

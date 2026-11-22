@@ -50,6 +50,11 @@ namespace kr::ui {
         topRow = std::clamp(row, 0, maxTopRow(listHeight));
     }
 
+    void ColumnListState::scrollIntoView(int row, int listHeight) {
+        const int visible = std::max(1, visibleRows(listHeight));
+        scrollTo(row < topRow ? row : std::max(topRow, row - visible + 1), listHeight);
+    }
+
     // One row per notch, up shows earlier rows; fractions of a notch (touchpads) add up as in the camera.
     void ColumnListState::scrollWheel(float notches, int listHeight) {
         wheelCarry += notches;
@@ -130,9 +135,60 @@ namespace kr::ui {
             return;
         }
         const int row = list.rowAt(y - abs.y);
-        if (row >= 0 && list.rows()[static_cast<std::size_t>(row)].key != list.selectedKey()) {
-            list.setSelectedKey(list.rows()[static_cast<std::size_t>(row)].key);
-            result.selections.push_back({id, list.selectedKey()});
+        if (row < 0) {
+            return;
+        }
+        const int key = list.rows()[static_cast<std::size_t>(row)].key;
+        if (key != list.selectedKey()) {
+            list.setSelectedKey(key);
+            result.selections.push_back({id, key});
+        }
+        if (press) {
+            const bool again =
+                m_lastClickList == id && m_lastClickKey == key && m_nowMs - m_lastClickMs <= kDoubleClickMs;
+            if (again) {
+                result.activations.push_back({id, key});
+            }
+            // A third press starts a new pair rather than a second double-click.
+            m_lastClickList = again ? kNoControl : id;
+            m_lastClickKey = key;
+            m_lastClickMs = m_nowMs;
+        }
+    }
+
+    void UiTree::keyColumnList(ControlId id, const platform::Input& input, UiUpdate& result) {
+        using platform::Key;
+        ColumnListState& list = m_lists.at(id);
+        const int height = absoluteBox(id).height;
+        const int count = static_cast<int>(list.rows().size());
+        if (input.wasPressed(Key::Enter) && list.selectedRow() >= 0) {
+            result.activations.push_back({id, list.selectedKey()});
+        }
+        // From no selection (-1) Down and PgDn land on a row below the first, Up and PgUp on the first.
+        const int current = list.selectedRow();
+        const int page = std::max(1, list.visibleRows(height));
+        int target = current;
+        if (input.wasPressed(Key::Up)) {
+            target = current - 1;
+        } else if (input.wasPressed(Key::Down)) {
+            target = current + 1;
+        } else if (input.wasPressed(Key::PageUp)) {
+            target = current - page;
+        } else if (input.wasPressed(Key::PageDown)) {
+            target = current + page;
+        } else if (input.wasPressed(Key::Home)) {
+            target = 0;
+        } else if (input.wasPressed(Key::End)) {
+            target = count - 1;
+        }
+        if (count == 0 || target == current) {
+            return;
+        }
+        target = std::clamp(target, 0, count - 1);
+        list.scrollIntoView(target, height);
+        if (const int key = list.rows()[static_cast<std::size_t>(target)].key; key != list.selectedKey()) {
+            list.setSelectedKey(key);
+            result.selections.push_back({id, key});
         }
     }
 
