@@ -1102,8 +1102,8 @@ TEST_CASE("A ranged group out of range marches its formation to a station within
     }
 }
 
-// ADR-0011 pkt 12, deviation #17: without a route to the range the order ends with an event.
-TEST_CASE("A ranged group's attack without a route ends the order with RangedAttackNoRoute", "[sim][group]") {
+// ADR-0011 pkt 12: without a route to the range the order ends, as in KaM Remake.
+TEST_CASE("A ranged group's attack without a route ends the order", "[sim][group]") {
     World world = makeWorld(256, true);
     EntityId<Unit> enemy;
     const EntityId<Group> id = archersFarFrom(world, enemy);
@@ -1116,10 +1116,6 @@ TEST_CASE("A ranged group's attack without a route ends the order with RangedAtt
     CHECK(group.targetUnit.empty());
     CHECK(group.targetGroup.empty());
     CHECK(group.orderTile == before);
-    REQUIRE(world.lastEvents().size() == 1);
-    const auto* event = std::get_if<kr::sim::RangedAttackNoRoute>(&world.lastEvents().front());
-    REQUIRE(event != nullptr);
-    CHECK(*event == kr::sim::RangedAttackNoRoute{.group = id, .owner = 0});
 }
 
 // ADR-0011 pkt 12: a ranged group follows its target only once the target leaves the range of the station.

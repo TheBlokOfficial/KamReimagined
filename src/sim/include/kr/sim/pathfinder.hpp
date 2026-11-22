@@ -46,8 +46,8 @@ namespace kr::sim {
     }
 
     // The A* goal test (KaM Remake DestinationReached): no rounding, so at distance 1 a route ends on a
-    // straight neighbour of the target. A house goal's lower bound counts here only: the walk to a band
-    // goes to the route's end tile instead (World::walkUnitToHouseBand()).
+    // straight neighbour of the target. A house goal's lower bound counts here only, never in a walk's end
+    // test.
     [[nodiscard]] constexpr bool routeGoalReached(TilePos tile, const RouteGoal& goal) noexcept {
         if (goal.house.count != 0) {
             const std::int64_t least = goal.minDistance100;

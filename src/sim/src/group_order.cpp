@@ -197,7 +197,6 @@ namespace kr::sim {
         }
         // ADR-0011 pkt 12: only the command clears the offenders, never its repeat.
         group->offenders.clear();
-        group->pruneGrace = false;
         group->pushbackCount = 0;
         return issueGroupAttack(*group, target,
                                 static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1), true);
@@ -215,12 +214,9 @@ namespace kr::sim {
         if (ranged) {
             const std::optional<TilePos> station = rangedAttackStation(group, *victim);
             if (!station) {
-                // Deviation #17: the order ends as in KaM Remake, but with an event the player can be told
-                // by.
                 group.order = GroupOrder::None;
                 group.targetUnit = {};
                 group.targetGroup = {};
-                m_events.emplace_back(RangedAttackNoRoute{.group = leader->group, .owner = group.owner});
                 return false;
             }
             tile = *station;
@@ -273,7 +269,6 @@ namespace kr::sim {
         }
         // As for an attack on a unit, only the command clears the offenders.
         group->offenders.clear();
-        group->pruneGrace = false;
         group->pushbackCount = 0;
         issueGroupAttackHouse(*group, house,
                               static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1));
@@ -322,7 +317,6 @@ namespace kr::sim {
             return false;
         }
         group->offenders.clear();
-        group->pruneGrace = false;
         group->pushbackCount = 0;
         group->order = GroupOrder::Storm;
         group->orderKind = static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1);
@@ -362,17 +356,8 @@ namespace kr::sim {
         if (const House* house = m_houses.get(group.targetHouse); house != nullptr &&
                                                                   m_houses.isAlive(group.targetHouse) &&
                                                                   isEnemy(*this, group.owner, house->owner)) {
-            // A member whose attack has ended (out of reach, a warrior met) takes it again (#18). A pending
-            // order is left to be taken first.
-            for (const EntityId<Unit> member : group.members) {
-                Unit* unit = m_units.get(member);
-                auto* order = unit == nullptr ? nullptr : std::get_if<MemberOrderTask>(&unit->task);
-                if (order != nullptr && order->current != MemberOrder::AttackHouse &&
-                    order->pending == PendingOrder::None && houseAttackRetry(*this, *unit)) {
-                    order->pending = PendingOrder::AttackHouse;
-                    order->targetHouse = group.targetHouse;
-                }
-            }
+            // KaM Remake: a member whose attack has ended (out of reach, a warrior met) does not take it
+            // again.
             return;
         }
         for (const EntityId<Unit> member : group.members) {
@@ -456,7 +441,6 @@ namespace kr::sim {
         Group& group = *m_groups.get(command.group);
         // ADR-0011 pkt 12: the order clears the offenders as every player order does.
         group.offenders.clear();
-        group.pruneGrace = false;
         group.pushbackCount = 0;
         const std::int32_t feedBelow = m_unitDefinitions.types.rules.feedBelow;
         for (const EntityId<Unit> member : group.members) {
@@ -885,10 +869,11 @@ namespace kr::sim {
                     unit->action = StayAction{.ticksLeft = rules.turnStay, .locked = false};
                     stand(*unit);
                 }
-            } else if (!limitReached && idle) {
-                // Pushed off or blocked: back to the slot, a bounded number of times per order. A member
-                // waiting for its row's departure still holds its pending order, so it is neither idle nor
-                // done: never corrected, never counted against the limit (ADR-0012 pkt 9).
+            } else if (const auto* walk = std::get_if<WalkAction>(&unit->action);
+                       !limitReached &&
+                       (idle || (walk != nullptr && walk->status == InteractionStatus::Pushed))) {
+                // KaM Remake: an idle member and one whose walk was pushed go back to the slot, a bounded
+                // number of times per order.
                 orderMember(group, i, true);
                 if (group.pushbackCount < std::numeric_limits<std::uint16_t>::max()) {
                     ++group.pushbackCount;

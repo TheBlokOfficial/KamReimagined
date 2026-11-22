@@ -331,6 +331,7 @@ namespace {
         SaveVersion{71, 0xA310'94BB'E1EF'482EULL}, // World m_logisticsDirty (risk audit, logistics)
         SaveVersion{72, 0xC030'D02A'1C03'7D8CULL}, // Fingerprint covers projectiles, id lists, empty tasks
         SaveVersion{73, 0x75AC'DEF7'9796'2D1BULL}, // No departTick or group lanes (ADR-0012 rules removed)
+        SaveVersion{74, 0x7C9A'D884'5FA7'7F87ULL}, // No pruneGrace (#22 reverted to KaM Remake)
     };
 }
 

@@ -57,8 +57,6 @@ namespace kr::sim {
         // ADR-0011 pkt 11 (KaM Remake fOffenders): the enemy warriors a member picked a fight with, in the
         // order picked, without duplicates; a dead one stays until the next prune (World::checkForFight).
         std::vector<EntityId<Unit>> offenders;
-        // Deviation #22: the last prune found no member in a fight and kept the offenders it would forget.
-        bool pruneGrace = false;
         // ADR-0011 pkt 12 (KaM Remake fOrderTargetUnit, fOrderTargetGroup): the unit an AttackUnit order
         // attacks and the group it belonged to at the order; either may be dead until the next clean-up.
         EntityId<Unit> targetUnit;
@@ -113,7 +111,6 @@ namespace kr::sim {
                 std::ranges::sort(keys);
                 ar.check(std::ranges::adjacent_find(keys) == keys.end());
             }
-            ar.value(self.pruneGrace);
             // World checks the targets' slots; a target set only with an AttackUnit order.
             EntityId<Unit>::visit(ar, self.targetUnit);
             EntityId<Group>::visit(ar, self.targetGroup);

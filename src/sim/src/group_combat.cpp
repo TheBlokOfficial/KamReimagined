@@ -30,10 +30,10 @@ namespace kr::sim {
             return unit != nullptr && memberInFight(world, *unit);
         }
 
-        // KaM Remake OffendersPrune (G §4.4) with deviation #22: the dying and the allies always go; a melee
-        // group with a melee offender also forgets every offender no member fights now (a ranged one) or no
-        // member fights a unit of (a melee one's group). With no member in a fight that last rule waits for
-        // the second such check in a row. True when the prune removed the last offender.
+        // KaM Remake OffendersPrune (G §4.4): the dying and the allies always go; a melee group with a melee
+        // offender also forgets every offender no member fights now (a ranged one) or no member fights a unit
+        // of (a melee one's group), all of them at once when no member fights. True when the prune removed
+        // the last offender.
         bool pruneOffenders(const World& world, Group& group) {
             const Pool<Unit>& units = world.units();
             const auto rangedOffender = [&](EntityId<Unit> id) {
@@ -45,7 +45,7 @@ namespace kr::sim {
                 return unit != nullptr && !isRangedUnit(world, *unit);
             };
             // Decided on the whole list, the dying included, as in KaM Remake.
-            bool forgetMinors =
+            const bool forgetMinors =
                 !isRangedGroup(world, group) && std::ranges::any_of(group.offenders, meleeOffender);
             // In member order, so the result never depends on where the units lie in memory.
             std::vector<EntityId<Unit>> keptRanged;
@@ -70,13 +70,6 @@ namespace kr::sim {
                 return offender == nullptr || !units.isAlive(id) || isDeadOrDying(*offender) ||
                        !isEnemy(world, group.owner, offender->owner);
             });
-            if (forgetMinors && keptGroups.empty() && !group.offenders.empty()) {
-                // #22: the first check without a fighting member keeps the minors; the second forgets them.
-                group.pruneGrace = !group.pruneGrace;
-                forgetMinors = !group.pruneGrace;
-            } else {
-                group.pruneGrace = false;
-            }
             if (forgetMinors) {
                 std::erase_if(group.offenders, [&](EntityId<Unit> id) {
                     const Unit& offender = *units.get(id);

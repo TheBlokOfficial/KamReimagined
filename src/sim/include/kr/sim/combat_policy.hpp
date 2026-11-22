@@ -45,11 +45,6 @@ namespace kr::sim {
     // OrderRepeat(False)); only outside a fight, which keeps the formation where the fight put it.
     [[nodiscard]] bool repeatAfterMemberDied(const GroupOrderContext& context) noexcept;
 
-    // Whether a member of a group attacking a live enemy house, without an attack of its own and with no
-    // order pending, takes the attack again in the group's check. Never, as in KaM Remake: the member stands
-    // idle under the live order.
-    [[nodiscard]] bool houseAttackRetry(const World& world, const Unit& unit) noexcept;
-
     // Whether `unit`'s type shoots (UnitGroupType::Ranged), for the rules that treat archers apart.
     [[nodiscard]] bool isRangedUnit(const World& world, const Unit& unit) noexcept;
 
