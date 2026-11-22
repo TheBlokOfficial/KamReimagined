@@ -207,7 +207,9 @@ namespace kr::game {
             content::MatchRequest request = m_menuRequest ? *m_menuRequest : commandLineRequest(m_options);
             m_menuRequest.reset();
             request.seed = m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed();
-            request.hand = m_options.hand;
+            if (!request.hand) {
+                request.hand = m_options.hand; // --hand; a hand chosen in the menu wins
+            }
             matchSeed = request.seed;
             content::AssembleResult assembled =
                 content::assembleMatch(request, m_assets.sim, m_assets.importData);
