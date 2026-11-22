@@ -47,10 +47,11 @@ namespace kr::sim {
             }
             return;
         }
-        if (!isStockTarget(m_houseTypes, *house)) {
+        const DeliveryKind kind = deliveryKind(m_houseTypes, *house);
+        if (kind != DeliveryKind::Store && kind != DeliveryKind::Barracks) {
             return;
         }
-        const bool barracks = sim::isBarracks(m_houseTypes, *house);
+        const bool barracks = kind == DeliveryKind::Barracks;
         // A barracks takes only arms wares, so only they carry a flag (KM_HouseBarracks.pas:259-271).
         if (barracks && !isArmsWare(m_wares, command.ware)) {
             return;
@@ -70,11 +71,14 @@ namespace kr::sim {
 
     void World::apply(std::uint8_t hand, const SetHouseTakeOut& command) {
         House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
-        if (house == nullptr || house->owner != hand || !isStockTarget(m_houseTypes, *house) ||
-            command.ware >= kWareCount) {
+        if (house == nullptr || house->owner != hand || command.ware >= kWareCount) {
             return;
         }
-        const bool barracks = sim::isBarracks(m_houseTypes, *house);
+        const DeliveryKind kind = deliveryKind(m_houseTypes, *house);
+        if (kind != DeliveryKind::Store && kind != DeliveryKind::Barracks) {
+            return;
+        }
+        const bool barracks = kind == DeliveryKind::Barracks;
         if (barracks && !isArmsWare(m_wares, command.ware)) {
             return;
         }

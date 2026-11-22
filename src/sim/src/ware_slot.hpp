@@ -60,6 +60,21 @@ namespace kr::sim {
                                                           : DeliveryKind::Slots;
     }
 
+    // Whether some delivery mode pairs these kinds, for load validation: an evacuation (D5) stays valid until
+    // its serf sees the source leave TakeOut, so neither mode nor keep-in may count. Hence store to store
+    // too; World::stockPairAllowed is the rule for pairing.
+    [[nodiscard]] constexpr bool pairPossible(DeliveryKind source, DeliveryKind target) noexcept {
+        switch (source) {
+        case DeliveryKind::Barracks:
+            return target != DeliveryKind::Slots;
+        case DeliveryKind::Slots:
+        case DeliveryKind::Store:
+        case DeliveryKind::Market:
+            return true;
+        }
+        return false;
+    }
+
     // Single-kind tests for the callers not on deliveryKind yet; ADR-0023 slices 4-6 remove them.
     [[nodiscard]] inline bool isStore(const data::HouseTypeTable& types, const House& house) noexcept {
         return deliveryKind(types, house) == DeliveryKind::Store;
