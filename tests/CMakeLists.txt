@@ -98,7 +98,6 @@ kr_add_tests(sim
         sim/formation_assignment_test.cpp
         sim/pathfinder_test.cpp
         sim/group_order_test.cpp
-        sim/slot_trade_test.cpp
         sim/command_codec_test.cpp
         sim/combat_policy_test.cpp
         sim/world_save_test.cpp

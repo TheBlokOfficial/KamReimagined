@@ -108,8 +108,7 @@ namespace kr::sim {
     std::optional<std::vector<std::uint8_t>> World::planRoute(const Unit& unit, TilePos from, RouteGoal goal,
                                                               bool avoidLocked, RouteMode mode) {
         std::vector<std::uint8_t> codes;
-        // A band goal's start nearer than its lower bound meets the walk's test but still needs a route.
-        if (walkGoalReached(from, goal) && (goal.minDistance100 == 0 || routeGoalReached(from, goal))) {
+        if (walkGoalReached(from, goal)) {
             return codes;
         }
         const PathView view = pathView();

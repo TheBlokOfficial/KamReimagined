@@ -382,32 +382,6 @@ TEST_CASE("A walk to a distance ends on a diagonal neighbour A* would not stop o
     CHECK(std::holds_alternative<kr::sim::StayAction>(unitOf(world, close).action));
 }
 
-TEST_CASE("A house goal's lower bound keeps a route, not a walk, off the nearer tiles",
-          "[sim][pathfinder][walk]") {
-    // A 3 x 3 house at (12, 12): cells x 10..12, y 10..12; the band is 4..10.99 tiles from the nearest cell.
-    kr::data::HousePlan plan{};
-    for (std::size_t row = 1; row < 4; ++row) {
-        for (std::size_t column = 0; column < 3; ++column) {
-            plan[row][column] = kr::data::HousePlanTile::House;
-        }
-    }
-    kr::data::HouseTypeTable houses;
-    houses.types.push_back({.id = 0, .key = "house", .plan = plan});
-    World world = makeWorld(Terrain(24, 24), kCosts, std::move(houses));
-    const EntityId<kr::sim::House> house = world.insertBuiltHouse(0, 0, 12, 12);
-    REQUIRE_FALSE(house.empty());
-    const std::optional<RouteGoal> goal = world.houseGoal(house, 1099);
-    REQUIRE(goal.has_value());
-
-    // The lower bound counts for the route only: the walk's test still takes a tile nearer than it.
-    RouteGoal band = *goal;
-    band.minDistance100 = 400;
-    CHECK_FALSE(kr::sim::routeGoalReached({7, 11}, band)); // 3 tiles
-    CHECK(kr::sim::routeGoalReached({6, 11}, band));       // 4 tiles
-    CHECK_FALSE(kr::sim::routeGoalReached({0, 0}, band));  // 10 and 10: over 10.99
-    CHECK(kr::sim::walkGoalReached({7, 11}, band));
-}
-
 TEST_CASE("walkUnitTo is deterministic: the same orders give the same state hash every tick",
           "[sim][pathfinder][walk][determinism]") {
     const auto run = [] {

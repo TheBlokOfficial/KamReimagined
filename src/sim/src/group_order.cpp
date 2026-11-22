@@ -306,8 +306,7 @@ namespace kr::sim {
                                          .houseAttackPhase = MemberOrderTask::kNoHousePhase,
                                          .houseAttackTick = 0,
                                          .stormDelay = 0,
-                                         .faceAny = true,
-                                         .traded = false};
+                                         .faceAny = true};
         }
     }
 
@@ -346,8 +345,7 @@ namespace kr::sim {
                                 .houseAttackPhase = MemberOrderTask::kNoHousePhase,
                                 .houseAttackTick = 0,
                                 .stormDelay = static_cast<std::uint8_t>(std::min<std::uint32_t>(delay, 255)),
-                                .faceAny = true,
-                                .traded = false};
+                                .faceAny = true};
         }
         return true;
     }
@@ -477,7 +475,7 @@ namespace kr::sim {
         const data::GroupRules& rules = m_unitDefinitions.group;
         assignGroupSlots(group, rules);
         for (std::size_t i = 0; i < group.members.size(); ++i) {
-            orderMember(group, i, false, forced);
+            orderMember(group, i, forced);
         }
     }
 
@@ -506,14 +504,11 @@ namespace kr::sim {
 
     // KaM Remake GetMemberLocExact: the slot is exact when it is on the map, passable for the member and in
     // the WalkConnect area the member walks from; a unit on it does not matter.
-    void World::orderMember(const Group& group, std::size_t index, bool correction, bool forced) {
+    void World::orderMember(const Group& group, std::size_t index, bool forced) {
         Unit* unit = m_units.get(group.members[index]);
         if (unit == nullptr) {
             return;
         }
-        const auto* previous = std::get_if<MemberOrderTask>(&unit->task);
-        // A correction resends the same slot, so the member that traded on the way still trades no more.
-        const bool traded = correction && previous != nullptr && previous->traded;
         const TilePos slot = slotOf(group, index);
         const Passability passability = passabilityOf(unit->type);
         const bool exact = m_terrain.containsTile(slot.x, slot.y) &&
@@ -531,8 +526,7 @@ namespace kr::sim {
                                      .houseAttackPhase = MemberOrderTask::kNoHousePhase,
                                      .houseAttackTick = 0,
                                      .stormDelay = 0,
-                                     .faceAny = !group.orderFacing,
-                                     .traded = traded};
+                                     .faceAny = !group.orderFacing};
     }
 
     // KaM Remake TakeNextOrder: a walk is redirected without stopping, any other action that
@@ -541,12 +535,6 @@ namespace kr::sim {
     // the fight validates its target (combat.md E12).
     void World::takeMemberOrder(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {
         auto* order = std::get_if<MemberOrderTask>(&unit.task);
-        // Deviation #28: standing on its own slot ends the member's trade, so it may trade again on the way
-        // to a later slot.
-        if (order != nullptr && order->exact && unit.tile == order->orderTile &&
-            order->pending == PendingOrder::None) {
-            order->traded = false;
-        }
         if (order == nullptr || order->pending == PendingOrder::None) {
             return;
         }
@@ -833,8 +821,7 @@ namespace kr::sim {
                                      .houseAttackPhase = MemberOrderTask::kNoHousePhase,
                                      .houseAttackTick = 0,
                                      .stormDelay = 0,
-                                     .faceAny = false,
-                                     .traded = false};
+                                     .faceAny = false};
         if (standing && unit->direction != face) {
             unit->direction = face;
             unit->action = StayAction{.ticksLeft = m_unitDefinitions.group.turnStay, .locked = false};
@@ -874,7 +861,7 @@ namespace kr::sim {
                        (idle || (walk != nullptr && walk->status == InteractionStatus::Pushed))) {
                 // KaM Remake: an idle member and one whose walk was pushed go back to the slot, a bounded
                 // number of times per order.
-                orderMember(group, i, true);
+                orderMember(group, i);
                 if (group.pushbackCount < std::numeric_limits<std::uint16_t>::max()) {
                     ++group.pushbackCount;
                 }
