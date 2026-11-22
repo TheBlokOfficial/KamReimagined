@@ -86,7 +86,8 @@ namespace kr::ui {
         Frame,
         TrackBar,
         ColumnList, // its state is in UiTree::columnList
-        Radio       // its state is in UiTree::radioItems; the caption font is Control::font
+        Radio,      // its state is in UiTree::radioItems; the caption font is Control::font
+        Dropdown    // its state is in UiTree::m_drops; the caption font is Control::font
     };
 
     struct Anchors {
@@ -194,6 +195,12 @@ namespace kr::ui {
         int index = 0;
     };
 
+    // A dropdown whose selection the mouse changed this frame (on press or drag over a row).
+    struct UiDropChange {
+        ControlId control = kNoControl;
+        int index = 0;
+    };
+
     struct UiUpdate {
         // The mouse belongs to the UI this frame: the pointer is over a control, or a press that began on a
         // control is going on or has just ended. The world must not see the mouse then.
@@ -204,6 +211,21 @@ namespace kr::ui {
         std::vector<UiHeaderClick> headerClicks;
         std::vector<UiListActivate> activations;
         std::vector<UiRadioChange> radioChanges;
+        std::vector<UiDropChange> dropChanges;
+    };
+
+    // One dropdown row. `swatch` is reserved for the colour dropdown: not drawn yet.
+    struct DropItem {
+        std::string text;
+        std::optional<data::Rgb8> swatch;
+    };
+
+    // The state of a dropdown (TKMDropList): the rows, the selected one (-1 with no rows); `topRow` is the
+    // first row shown when there are more than kDropRows.
+    struct DropState {
+        std::vector<DropItem> items;
+        int selected = -1;
+        int topRow = 0;
     };
 
     // The state of a radio group (TKMRadioGroup): the captions, one row each over the box's height.
@@ -264,6 +286,22 @@ namespace kr::ui {
         }
         [[nodiscard]] int radioSelected(ControlId id) const { return m_radios.at(id).selected; }
 
+        // A dropdown (drop list): a bevel box with the selected item and an arrow button. A left press opens
+        // the list under the box (kDropRows rows of 20 px at most, the wheel scrolls); a press or a drag over
+        // a row selects it and `dropChanges` reports a different one, the release over the list closes it,
+        // and a press elsewhere or Esc closes it. An open list is drawn and hit last, above the whole tree. A
+        // disabled or empty dropdown does not open. The setters do not report. The box is 20 high.
+        static constexpr int kDropRows = 10;
+        static constexpr int kDropRowHeight = 20;
+        ControlId addDropdown(Box box, ControlId parent = kNoControl);
+        void setDropdownItems(ControlId id, std::vector<DropItem> items);
+        void setDropdownSelected(ControlId id, int index);
+        [[nodiscard]] const std::vector<DropItem>& dropdownItems(ControlId id) const {
+            return m_drops.at(id).items;
+        }
+        [[nodiscard]] int dropdownSelected(ControlId id) const { return m_drops.at(id).selected; }
+        [[nodiscard]] bool dropdownOpen(ControlId id) const noexcept { return m_openDrop == id; }
+
         [[nodiscard]] Control& control(ControlId id) { return m_controls[id]; }
         [[nodiscard]] const Control& control(ControlId id) const { return m_controls[id]; }
 
@@ -313,6 +351,11 @@ namespace kr::ui {
         void keyColumnList(ControlId id, const platform::Input& input, UiUpdate& result);
         void drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const;
         void drawRadio(render::UiDrawList& list, const Control& c, const RadioState& state, Box abs) const;
+        void drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state, Box abs) const;
+        void drawDropList(render::UiDrawList& list) const;
+        [[nodiscard]] Box dropListBox(ControlId id) const;
+        void closeStaleDropdown();
+        void updateDropdown(const platform::Input& input, int x, int y, UiUpdate& result);
         void drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
                                bool dragging) const;
 
@@ -331,6 +374,8 @@ namespace kr::ui {
         std::vector<ControlId> m_order; // draw order; hit-testing walks it backwards
         std::map<ControlId, ColumnListState> m_lists;
         std::map<ControlId, RadioState> m_radios;
+        std::map<ControlId, DropState> m_drops;
+        ControlId m_openDrop = kNoControl; // at most one list is open
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;
         ControlId m_keyList = kNoControl;

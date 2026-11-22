@@ -237,6 +237,101 @@ namespace kr::ui {
         state.selected = ensureRange(index, 0, std::max(static_cast<int>(state.items.size()) - 1, 0));
     }
 
+    ControlId UiTree::addDropdown(Box box, ControlId parent) {
+        const ControlId id = add(ControlKind::Dropdown, box, parent);
+        m_controls[id].font = FontId::Metal;
+        m_drops[id];
+        return id;
+    }
+
+    void UiTree::setDropdownItems(ControlId id, std::vector<DropItem> items) {
+        DropState& state = m_drops.at(id);
+        state.items = std::move(items);
+        const int count = static_cast<int>(state.items.size());
+        state.selected = count == 0 ? -1 : ensureRange(state.selected, 0, count - 1);
+        state.topRow = 0;
+        if (m_openDrop == id && count == 0) {
+            m_openDrop = kNoControl;
+        }
+    }
+
+    void UiTree::setDropdownSelected(ControlId id, int index) {
+        DropState& state = m_drops.at(id);
+        const int count = static_cast<int>(state.items.size());
+        state.selected = count == 0 ? -1 : ensureRange(index, 0, count - 1);
+    }
+
+    // The open list sits right under the box, as wide as the box, up to kDropRows rows.
+    Box UiTree::dropListBox(ControlId id) const {
+        const Box abs = absoluteBox(id);
+        const int rows = std::min(static_cast<int>(m_drops.at(id).items.size()), kDropRows);
+        return {abs.x, abs.y + abs.height, abs.width, rows * kDropRowHeight};
+    }
+
+    void UiTree::closeStaleDropdown() {
+        if (m_openDrop != kNoControl && (!m_controls[m_openDrop].enabled || !shown(m_openDrop))) {
+            m_openDrop = kNoControl;
+        }
+    }
+
+    // TKMDropList: a left press on the box opens the list; with it open the row under the pointer is selected
+    // on press and while dragging, the release over the list closes it, a press elsewhere or Esc closes it
+    // (Remake's full-screen shape swallows that press, so does the pressed state here). The open list takes
+    // the pointer over any control.
+    void UiTree::updateDropdown(const platform::Input& input, int x, int y, UiUpdate& result) {
+        using platform::MouseButton;
+        closeStaleDropdown();
+        if (input.focusLost()) {
+            return;
+        }
+        const bool press = m_pressed == kNoControl && input.wasPressed(MouseButton::Left);
+        if (m_openDrop == kNoControl) {
+            if (press && m_hovered != kNoControl && m_controls[m_hovered].kind == ControlKind::Dropdown &&
+                !m_drops.at(m_hovered).items.empty()) {
+                DropState& state = m_drops.at(m_hovered);
+                const int count = static_cast<int>(state.items.size());
+                if (state.selected < state.topRow || state.selected >= state.topRow + kDropRows) {
+                    state.topRow = state.selected;
+                }
+                state.topRow = ensureRange(state.topRow, 0, std::max(count - kDropRows, 0));
+                m_openDrop = m_pressed = m_hovered;
+                m_pressedButton = MouseButton::Left;
+            }
+            return;
+        }
+        const ControlId id = m_openDrop;
+        DropState& state = m_drops.at(id);
+        const Box list = dropListBox(id);
+        const bool inList = input.pointerInside() && list.contains(x, y);
+        if (inList) {
+            m_hovered = id;
+        }
+        if (input.wasPressed(platform::Key::Escape)) {
+            m_openDrop = kNoControl;
+            return;
+        }
+        const int count = static_cast<int>(state.items.size());
+        if (inList && input.scroll().y != 0.0F) {
+            state.topRow = ensureRange(state.topRow + (input.scroll().y > 0.0F ? -1 : 1), 0,
+                                       std::max(count - kDropRows, 0));
+        }
+        if (press) {
+            m_pressed = m_hovered = id;
+            m_pressedButton = MouseButton::Left;
+            m_openDrop = inList ? id : kNoControl;
+        }
+        if (inList && m_pressed == id && (press || input.isDown(MouseButton::Left))) {
+            const int index = state.topRow + (y - list.y) / kDropRowHeight;
+            if (index != state.selected) {
+                state.selected = index;
+                result.dropChanges.push_back({id, index});
+            }
+        }
+        if (inList && m_pressed == id && input.wasReleased(MouseButton::Left)) {
+            m_openDrop = kNoControl;
+        }
+    }
+
     Box UiTree::absoluteBox(ControlId id) const {
         Box box = m_controls[id].box;
         for (ControlId p = m_controls[id].parent; p != kNoControl; p = m_controls[p].parent) {
@@ -276,7 +371,7 @@ namespace kr::ui {
             const bool takes =
                 c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
                               c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
-                              c.interactive || !c.hint.empty());
+                              c.kind == ControlKind::Dropdown || c.interactive || !c.hint.empty());
             if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
                 return id;
             }
@@ -342,6 +437,7 @@ namespace kr::ui {
         // button is held and the pointer is within the strip's rows, the wheel steps by one.
         const int pointerX = static_cast<int>(std::floor(pointer.x));
         const int pointerY = static_cast<int>(std::floor(pointer.y));
+        updateDropdown(input, pointerX, pointerY, result);
         const auto isTrackBar = [this](ControlId id) {
             return id != kNoControl && m_controls[id].kind == ControlKind::TrackBar;
         };
@@ -683,6 +779,55 @@ namespace kr::ui {
         }
     }
 
+    // TKMDropList's closed box: a bevel, the selected item at (4, 4) in the font and the 20 px arrow button
+    // (GUI 590) in the main menu's stone at the right end.
+    void UiTree::drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state,
+                              Box abs) const {
+        drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
+        Control arrow;
+        arrow.enabled = c.enabled;
+        arrow.background = m_assets.atlas.guiMain(kMenuBackground);
+        arrow.sprite = gui(590);
+        drawButton(list, arrow, {abs.x + abs.width - abs.height, abs.y, abs.height, abs.height}, false,
+                   false);
+        if (state.selected >= 0) {
+            TextOptions options;
+            options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+            const int width = abs.width - abs.height - 8;
+            drawText(list, c.font, state.items[static_cast<std::size_t>(state.selected)].text, abs.x + 4,
+                     abs.y + 4, options, width);
+        }
+    }
+
+    // The open list, drawn after the tree: a bevel (back alpha 0.85) of up to kDropRows rows, the selected
+    // one with TKMListBox's grey fill and white outline.
+    void UiTree::drawDropList(render::UiDrawList& list) const {
+        if (m_openDrop == kNoControl || !shown(m_openDrop)) {
+            return;
+        }
+        const Control& c = m_controls[m_openDrop];
+        const DropState& state = m_drops.at(m_openDrop);
+        const Box box = dropListBox(m_openDrop);
+        drawBevel(list, box, 1.0F, 0.85F);
+        const UiColor white = colorOf(kWhite);
+        const int rows = box.height / kDropRowHeight;
+        for (int i = 0; i < rows; ++i) {
+            const int row = state.topRow + i;
+            const int y = box.y + i * kDropRowHeight;
+            if (row == state.selected) {
+                list.fillRect({box.x, y, box.width, kDropRowHeight, colorOf(0x88888888U)});
+                list.fillRect({box.x, y, box.width, 2, white});
+                list.fillRect({box.x, y + kDropRowHeight - 2, box.width, 2, white});
+                list.fillRect({box.x, y + 2, 2, kDropRowHeight - 4, white});
+                list.fillRect({box.x + box.width - 2, y + 2, 2, kDropRowHeight - 4, white});
+            }
+            TextOptions options;
+            options.defaultColor = c.textColor;
+            drawText(list, c.font, state.items[static_cast<std::size_t>(row)].text, box.x + 4, y + 4, options,
+                     box.width - 8);
+        }
+    }
+
     // TKMColumnBox: per column a header bevel with the caption (or glyph) and, on the sorted one, the sort
     // arrow; below it a bevel, the grid lines, the selected row's grey fill with a 2 px white outline and
     // the cell texts. All clipped to the list, so rows past the bottom are cut.
@@ -873,6 +1018,9 @@ namespace kr::ui {
         case ControlKind::Radio:
             drawRadio(list, c, m_radios.at(id), abs);
             break;
+        case ControlKind::Dropdown:
+            drawDropdown(list, c, m_drops.at(id), abs);
+            break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);
             list.fillRect({abs.x, abs.y, abs.width, 1, color});
@@ -897,6 +1045,7 @@ namespace kr::ui {
                 drawControl(list, id);
             }
         }
+        drawDropList(list); // above the whole tree, whatever the creation order
         // The hint bar: a static strip near the bottom edge, shown the moment the pointer is over a control
         // that has a hint, drawn above everything.
         const std::string_view hint = hintText();

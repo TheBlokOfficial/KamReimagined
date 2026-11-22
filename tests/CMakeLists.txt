@@ -160,6 +160,7 @@ kr_add_tests(ui
         ui/text_layout_spec_test.cpp
         ui/column_list_test.cpp
         ui/radio_test.cpp
+        ui/dropdown_test.cpp
         ui/widgets_test.cpp
         ui/widgets_spec_test.cpp
         ui/army_panel_test.cpp
