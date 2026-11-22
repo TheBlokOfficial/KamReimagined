@@ -20,6 +20,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | ✓ | M6 | Widżet listy kolumnowej zamiast prostej listy | `ui/column_list*` | ~300 |
    | · | M7 | Radio, typ mapy, tytuł i opis | `ui/widgets*`, `menu/single_map*` | ~200 |
    | · | M8 | Lista rozwijana, lokacja i kolor, sojusznicy i wrogowie | `ui/dropdown*`, `menu/single_map*` | ~280 |
+   | · | M8b | Podgląd minimapy wybranej mapy i ikony warunków wygranej i przegranej z `.dat` (do zmapowania; cele misji wymagają researchu fazy 4) | `menu/single_map*`, `content/map_catalog*` | ? |
    | · | M9 | Plik ustawień i `Saves/` w katalogu instalacji (przenośna), rozmiar okna, pamięć menu; bez zapisu ustawień w `--frames` i `--scenario` | `data/settings*`, `platform/install_dir*` | ~250 |
    | · | M10 | Checkbox; opcje: tryb okna, VSync i prędkość przewijania (kamera) | `ui/widgets*`, `menu/options*`, `platform/window*`, `game/camera*` | ~300 |
    | · | M11 | Plasterek mapujący pod M12 | brak (wyciągi) | 0 |
