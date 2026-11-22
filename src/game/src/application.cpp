@@ -31,6 +31,7 @@
 #include <kr/game/game_speed.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/terrain_editor.hpp>
+#include <kr/menu/menu.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
@@ -58,8 +59,8 @@ namespace kr::game {
 
     namespace {
 
-        constexpr int kInitialWidth = 1280;
-        constexpr int kInitialHeight = 720;
+        constexpr int kInitialWidth = 1024; // the main menu's page size, which is also the smallest window
+        constexpr int kInitialHeight = 768;
         constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
         // While the map is dragged, KaM Remake keeps the pointer one pixel inside the window, "to fix jump
         // viewport when drag-scrolling over the window border".
@@ -492,6 +493,32 @@ namespace kr::game {
             bool m_verdictTitled = false; // the scenario's expectation verdict is in the title
         };
 
+        // The main menu before any match is built. StartMatch only when the player chose Single Player; Quit
+        // also stands for a closed window and for the --frames limit.
+        menu::MenuRequest runMenu(platform::Window& window, GameUi& ui, const ApplicationOptions& options) {
+            menu::Menu menu(ui.assets(), ui.texts());
+            std::int64_t frames = 0;
+            while (!window.shouldClose()) {
+                window.pollEvents();
+                const platform::FramebufferSize size = window.framebufferSize();
+                const menu::MenuRequest request = menu.update(window.input(), size);
+                if (request != menu::MenuRequest::None) {
+                    return request;
+                }
+                glViewport(0, 0, size.width, size.height);
+                glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+                glClear(GL_COLOR_BUFFER_BIT);
+                if (size.width > 0 && size.height > 0) {
+                    ui.drawMenu(menu, {size.width, size.height});
+                }
+                window.swapBuffers();
+                if (options.maxFrames && ++frames >= *options.maxFrames) {
+                    break;
+                }
+            }
+            return menu::MenuRequest::Quit;
+        }
+
     }
 
     int runApplication(const ApplicationOptions& options) {
@@ -500,6 +527,23 @@ namespace kr::game {
         if (!assets) {
             std::fprintf(stderr, "error: %s\n", error.c_str());
             return 1;
+        }
+        auto uiAssets = loadUiAssets(resolveKamDir(options), options.language);
+        auto created =
+            platform::Window::create(kInitialWidth, kInitialHeight, std::string(core::engineName()));
+        if (!created.ok()) {
+            std::fprintf(stderr, "error: %s\n", created.error.c_str());
+            return 1;
+        }
+        created.window->setMinimumSize(kInitialWidth, kInitialHeight);
+        // The UI is shared by the menu and the match; without it there is no menu either.
+        std::optional<GameUi> ui;
+        if (uiAssets) {
+            ui = GameUi::create(std::move(*uiAssets), assets->houses);
+        }
+        if (ui && !options.startMatch &&
+            runMenu(*created.window, *ui, options) != menu::MenuRequest::StartMatch) {
+            return 0;
         }
         // Either the scenario's world or the map to build one from (--scenario excludes --map).
         std::optional<content::Scenario> scenario;
@@ -516,13 +560,6 @@ namespace kr::game {
         // A scenario has no mission colours of its own: player_colors.json's.
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors =
             start ? start->playerColors : defaultPlayerColors(*assets);
-        auto uiAssets = loadUiAssets(resolveKamDir(options), options.language);
-        auto created =
-            platform::Window::create(kInitialWidth, kInitialHeight, std::string(core::engineName()));
-        if (!created.ok()) {
-            std::fprintf(stderr, "error: %s\n", created.error.c_str());
-            return 1;
-        }
         auto terrainRenderer = render::TerrainRenderer::create(
             assets->tileset,
             render::TerrainStyle(std::move(assets->baseTiles), std::move(assets->importData.transitions),
@@ -538,10 +575,6 @@ namespace kr::game {
         if (sprites) {
             // The two selection flag colours behind the players' (ADR-0010 point 9).
             sprites->setTeamColors(render::withSelectionColors(playerColors));
-        }
-        std::optional<GameUi> ui;
-        if (uiAssets) {
-            ui = GameUi::create(std::move(*uiAssets), assets->houses);
         }
         // The scenario's world is built with its seed already (--seed replaced the file's in loadScenario).
         const std::uint64_t matchSeed =

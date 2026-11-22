@@ -58,6 +58,8 @@ namespace kr::platform {
         [[nodiscard]] FramebufferSize framebufferSize() const noexcept;
         void setTitle(std::string_view title);
         void swapBuffers() noexcept;
+        // The smallest size the user can drag the window to, in screen coordinates.
+        void setMinimumSize(int width, int height) noexcept;
 
         // OS cursors. The window owns them (released at the latest with the window); a handle stays unique,
         // so a destroyed one is simply ignored later. The image is shown at its own size, unscaled.

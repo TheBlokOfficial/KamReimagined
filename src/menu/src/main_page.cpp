@@ -1,0 +1,82 @@
+#include <kr/core/version.hpp>
+#include <kr/menu/main_page.hpp>
+
+#include <string>
+#include <utility>
+
+namespace kr::menu {
+
+    namespace {
+
+        struct ButtonSpec {
+            std::uint32_t text; // TX id
+            int y;              // in the button column
+            bool enabled;
+        };
+
+        // Multiplayer, Map Editor, Replays, Options (until M10) and Credits are shown disabled.
+        constexpr std::array<ButtonSpec, 7> kButtons{{{284, 0, true},
+                                                      {234, 40, false},
+                                                      {285, 80, false},
+                                                      {625, 120, false},
+                                                      {235, 160, false},
+                                                      {236, 200, false},
+                                                      {237, 290, true}}};
+        constexpr int kButtonX = 337;
+        constexpr int kButtonTop = 340;
+        constexpr int kButtonWidth = 350;
+        constexpr int kButtonHeight = 30;
+
+        // The two side decorations are drawn 1.3 times their own size.
+        ui::Box stretched(const ui::UiTree& tree, int sprite, int x, int y) {
+            const ui::SpriteSize size = tree.assets().spriteSize(tree.guiMain(sprite));
+            return {x, y, size.width * 13 / 10, size.height * 13 / 10};
+        }
+
+    }
+
+    MainPage::MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts) {
+        const ui::SpriteSize logo = tree.assets().spriteSize(tree.guiMain(4));
+        tree.addImage({300, 120, logo.width, logo.height}, tree.guiMain(4), page);
+        for (const auto& [sprite, x] : {std::pair{5, 50}, std::pair{6, 705}}) {
+            const ui::ControlId decoration =
+                tree.addImage(stretched(tree, sprite, x, 220), tree.guiMain(sprite), page);
+            tree.control(decoration).anchors = {true, true, true, true};
+        }
+        // Not localised: the "Remake" of Remake's page (deviation 51).
+        tree.addLabel({512 - 200, 300, 400, 20}, "Reimagined", ui::FontId::Metal, page,
+                      ui::TextAlign::Center);
+        for (std::size_t i = 0; i < kButtonCount; ++i) {
+            const ButtonSpec& spec = kButtons[i];
+            const ui::ControlId button = tree.addMenuButton(
+                {kButtonX, kButtonTop + spec.y, kButtonWidth, kButtonHeight}, texts.text(spec.text), page);
+            tree.control(button).enabled = spec.enabled;
+            if (i == 0) {
+                m_single = button;
+            } else if (i == kButtonCount - 1) {
+                m_exit = button;
+            }
+        }
+        const core::Version version = core::engineVersion();
+        tree.addLabel({8, 8, 400, 20},
+                      std::string(core::engineName()) + " - " + std::to_string(version.major) + "." +
+                          std::to_string(version.minor) + "." + std::to_string(version.patch),
+                      ui::FontId::Antiqua);
+    }
+
+    MenuRequest MainPage::update(const ui::UiUpdate& update) const {
+        for (const ui::UiClick& click : update.clicks) {
+            if (click.button != platform::MouseButton::Left) {
+                continue;
+            }
+            if (click.control == m_single) {
+                return MenuRequest::StartMatch;
+            }
+            if (click.control == m_exit) {
+                return MenuRequest::Quit;
+            }
+        }
+        return MenuRequest::None;
+    }
+
+}

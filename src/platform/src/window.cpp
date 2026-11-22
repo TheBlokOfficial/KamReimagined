@@ -401,6 +401,10 @@ namespace kr::platform {
         glfwSetWindowTitle(m_impl->handle, titleText.c_str());
     }
 
+    void Window::setMinimumSize(int width, int height) noexcept {
+        glfwSetWindowSizeLimits(m_impl->handle, width, height, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    }
+
     CursorHandle Window::createCursor(const CursorImage& image) {
         const auto expectedBytes = static_cast<std::size_t>(std::max(image.width, 0)) *
                                    static_cast<std::size_t>(std::max(image.height, 0)) * 4;

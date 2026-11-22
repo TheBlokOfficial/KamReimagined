@@ -1,15 +1,15 @@
-# Module boundary guard (ADR-0010 point 1): `ui` knows only data models and never includes sim headers.
+# Module boundary guard: a UI module knows only data models and never includes sim headers (`ui`: ADR-0010 point 1, `menu`: ADR-0024).
 # CMake links module dependencies as PUBLIC, so kr/sim/ is reachable through `render` and the compiler would not
-# object. Run as: cmake -DUI_DIR=<src/ui> -P no_sim_include.cmake
+# object. Run as: cmake -DMODULE_DIR=<src/ui or src/menu> -P no_sim_include.cmake
 
-if(NOT UI_DIR OR NOT IS_DIRECTORY "${UI_DIR}")
-    message(FATAL_ERROR "UI_DIR must point at src/ui (got '${UI_DIR}')")
+if(NOT MODULE_DIR OR NOT IS_DIRECTORY "${MODULE_DIR}")
+    message(FATAL_ERROR "MODULE_DIR must point at a module directory (got '${MODULE_DIR}')")
 endif()
 
-file(GLOB_RECURSE sources "${UI_DIR}/*.hpp" "${UI_DIR}/*.cpp" "${UI_DIR}/*.h" "${UI_DIR}/*.inl")
+file(GLOB_RECURSE sources "${MODULE_DIR}/*.hpp" "${MODULE_DIR}/*.cpp" "${MODULE_DIR}/*.h" "${MODULE_DIR}/*.inl")
 list(LENGTH sources count)
 if(count EQUAL 0)
-    message(FATAL_ERROR "no sources found under ${UI_DIR}; the guard would pass vacuously")
+    message(FATAL_ERROR "no sources found under ${MODULE_DIR}; the guard would pass vacuously")
 endif()
 
 set(violations "")
@@ -21,6 +21,6 @@ foreach(source IN LISTS sources)
 endforeach()
 
 if(violations)
-    message(FATAL_ERROR "src/ui must not include kr/sim/:${violations}")
+    message(FATAL_ERROR "${MODULE_DIR} must not include kr/sim/:${violations}")
 endif()
-message(STATUS "src/ui is free of kr/sim/ includes (${count} files checked)")
+message(STATUS "${MODULE_DIR} is free of kr/sim/ includes (${count} files checked)")

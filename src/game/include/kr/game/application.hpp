@@ -58,6 +58,9 @@ namespace kr::game {
         // --terrain-editor: the terrain editor reacts to the mouse and keys (H / K, Q / E, buttons). Off, the
         // mouse and keys are free for the player's own UI.
         bool terrainEditor = false;
+        // Set by --map, --scenario, --map-seed and --map-size: the game starts that match at once instead of
+        // opening the main menu. --seed and --frames alone leave the menu on.
+        bool startMatch = false;
         // Directory with the game's own data files (data/terrain/terrain_kinds.json and
         // terrain_transitions.json). Not a CLI option: app sets it to the "data" directory next to the
         // executable.

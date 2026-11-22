@@ -57,6 +57,14 @@ TEST_CASE("parseCommandLine reads --frames N", "[game][cli]") {
     CHECK(*result.options.maxFrames == 120);
 }
 
+TEST_CASE("parseCommandLine skips the menu only for a match option", "[game][cli]") {
+    CHECK_FALSE(parse({}).options.startMatch);
+    CHECK_FALSE(parse({"--frames", "5", "--seed", "7", "--hand", "1"}).options.startMatch);
+    CHECK(parse({"--map-seed", "7"}).options.startMatch);
+    CHECK(parse({"--map-size", "64"}).options.startMatch);
+    CHECK(parse({"--scenario", "a.json"}).options.startMatch);
+}
+
 TEST_CASE("parseCommandLine defaults the seeds and the KaM directory", "[game][cli]") {
     const auto result = parse({});
     CHECK(result.options.mapSeed == kr::game::kDefaultMapSeed);

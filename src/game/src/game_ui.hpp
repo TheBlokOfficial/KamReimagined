@@ -7,6 +7,7 @@
 #include <kr/game/group_march.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/panel_ui.hpp>
+#include <kr/menu/menu.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/render/ui_atlas.hpp>
@@ -58,6 +59,11 @@ namespace kr::game {
         // Draws the UI over the whole framebuffer after the world; sets its own viewport. `march` is the
         // direction image of a group march, drawn last.
         void draw(render::Viewport framebuffer, const std::optional<MarchImage>& march = std::nullopt);
+
+        // The main menu over the whole framebuffer, with this UI's renderer and fonts; the menu is built from
+        // assets() and texts().
+        void drawMenu(const menu::Menu& menu, render::Viewport framebuffer);
+        [[nodiscard]] const ui::UiAssets& assets() const noexcept { return m_panel.tree().assets(); }
 
         [[nodiscard]] PanelUi& panel() noexcept { return m_panel; }
 

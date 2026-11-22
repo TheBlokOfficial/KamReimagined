@@ -147,6 +147,7 @@ namespace kr::game {
                 } else {
                     result.options.mapSeed = *seed;
                     mapSeedGiven = true;
+                    result.options.startMatch = true;
                 }
                 continue;
             }
@@ -159,6 +160,7 @@ namespace kr::game {
                     return result;
                 }
                 mapSizeGiven = true;
+                result.options.startMatch = true;
                 continue;
             }
             if (arg == "--map") {
@@ -172,6 +174,7 @@ namespace kr::game {
                     return result;
                 }
                 result.options.mapPath = resolved.path;
+                result.options.startMatch = true;
                 continue;
             }
             if (arg == "--scenario") {
@@ -180,6 +183,7 @@ namespace kr::game {
                     return result;
                 }
                 result.options.scenarioPath = std::filesystem::path(args[++i]);
+                result.options.startMatch = true;
                 continue;
             }
             if (arg == "--kam-dir") {

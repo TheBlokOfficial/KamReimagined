@@ -49,7 +49,9 @@ Holding a button repeats the edit every tick (by 7 height units). The vertex hei
 255 is a raise of 4.5 tiles. The title bar shows the mode, the kind,
 and the tile, vertex and height under the cursor.
 
-Command-line options of `kam_reimagined.exe`:
+Command-line options of `kam_reimagined.exe`. Without `--map`, `--scenario`, `--map-seed` or `--map-size` the game
+opens the main menu (Single Player starts the default generated map); any of the four skips the menu and starts
+that match.
 - `--kam-dir <path>`: KaM Remake directory (defaults to the `KR_KAM_REMAKE_DIR` variable)
 - `--map-seed <number>`: map generator seed
 - `--map-size <N | WxH>`: size of the generated map in tiles, each side 32–1024 (from the smallest KaM Remake editor map to the largest simulation map):
@@ -62,7 +64,7 @@ Command-line options of `kam_reimagined.exe`:
   `docs/design/scenario-tests.md`) instead of a map; the seed and the player's hand come from the scenario, `--seed` and `--hand` override them;
   excludes `--map`, `--map-seed`, `--map-size` and `--terrain-editor`
 - `--seed <number>`: match seed (simulation randomness); without the option it is drawn at start and printed to stdout
-- `--frames <number>`: closes the game after the given number of frames (tests)
+- `--frames <number>`: closes the game after the given number of frames (tests); without a match option those are menu frames
 - `--smooth-units`: draws units with position interpolation between ticks (off by default)
 - `--lang <code>`: language of the interface texts, a code from KaM Remake's `data/locales.txt` (default `pol`); an unknown code
   gives a warning and language `eng`

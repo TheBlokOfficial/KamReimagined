@@ -173,6 +173,12 @@ namespace kr::game {
         m_renderer.draw(m_list, framebuffer);
     }
 
+    void GameUi::drawMenu(const menu::Menu& menu, render::Viewport framebuffer) {
+        m_list.clear();
+        menu.draw(m_list, framebuffer.height);
+        m_renderer.draw(m_list, framebuffer);
+    }
+
     void GameUi::buildCursors(platform::Window& window) {
         for (platform::CursorHandle& cursor : m_cursors) {
             window.destroyCursor(cursor);
