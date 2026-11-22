@@ -20,6 +20,8 @@ namespace kr::menu {
         SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                       const content::MapCatalog& catalog);
 
+        [[nodiscard]] ui::ControlId list() const noexcept { return m_list; }
+
         [[nodiscard]] SingleMapAction update(ui::UiTree& tree, const ui::UiUpdate& update);
 
         // The .map file of the selected row; empty without a selection.

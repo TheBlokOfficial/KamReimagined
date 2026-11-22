@@ -37,6 +37,7 @@ namespace kr::menu {
 
     void Menu::show(Page page) {
         m_current = page;
+        m_tree.setKeyList(page == Page::SingleMap ? m_singleMap.list() : ui::kNoControl);
         for (std::size_t i = 0; i < m_pages.size(); ++i) {
             (void)ui::showPage(m_tree, m_pages[i], i == static_cast<std::size_t>(page));
         }

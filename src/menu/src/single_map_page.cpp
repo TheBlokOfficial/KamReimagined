@@ -39,6 +39,12 @@ namespace kr::menu {
                 tree.control(m_start).enabled = true;
             }
         }
+        // A double-click or Enter on a row is Start, which a disabled Start ignores.
+        for (const ui::UiListActivate& activate : update.activations) {
+            if (activate.control == m_list && tree.control(m_start).enabled) {
+                return SingleMapAction::Start;
+            }
+        }
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;
