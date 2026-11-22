@@ -23,7 +23,7 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
    w `visit`. Zmiany względem tabeli:
    - `Projectile::fireTick` (`u32`) zamiast `elapsed`; `elapsed = tick − fireTick` jest pochodne, więc stan pocisku
      nie zmienia się do lądowania. Pełna pula (65535) → brak pocisku, losowania wystrzału już zużyte.
-   - `Group::pruneGrace` (`bool`) dla odstępstwa #22 (pkt 16).
+   - `Group::pruneGrace` (`bool`) dla odstępstwa #22 (pkt 16) (wycofane w sesji 123, zob. pkt 16).
    - `isDeadOrDying` = zadanie `DieTask` lub `VanishTask`, bez flagi `dying`. `memberInFight` = akcja `Fight`
      z przeciwnikiem-wojownikiem bez `DieTask`/`VanishTask`; `groupInFight` = któryś członek; bez pola w zapisie.
    - Odczyt zapisu odrzuca: `delay` poza [−1, 15], `vertexKind > 2`, duplikat w `offenders`, bit „wróg” na przekątnej
@@ -78,7 +78,7 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
    `canInterruptAction(unit, forced)` = `forced ∨ ¬locked` dla dystansowych, `¬locked` dla melee.
 7. **Pocisk: celowanie** (notatka E8, RS E8, Q3), `Fixed` Q16.16, kolejność kroków:
    `P` → `V` → `s` → przechwycenie → rozrzut → docisk → łuk → ochrona sojuszników.
-   - `V` jak E8, składowe przekątne × `predictDiagonal` z danych (pkt 16, #21).
+   - `V` jak E8, składowe przekątne × `predictDiagonal` z danych (pkt 16, #21) (wycofane w sesji 123, zob. pkt 16).
    - Przechwycenie: `A = 0` albo wyróżnik < 0 → `t = 0`; `t = 0` → brak pocisku (zużyte tylko losowanie prędkości).
      Pozostałe gałęzie P §4 zostają. Asercja `|P| < 181` kafli (granica `C = P·P` w Q16.16).
    - Łuk losowany zawsze, z `d'` sprzed ochrony. Jednostka: `arc = (d' − 4)/(10,99 − 4)·(arcBase + U[−r, r])`; dom:
@@ -93,7 +93,7 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
      naszą wysokość terenu (`round(h_R·17/10)`) przez `×10/17`, więc uniesienie to `h·3/170` kafla jak teren.
      `flightTicks = max(⌈L/s⌉, 1)`, lądowanie w ticku `fireTick + flightTicks − 1`.
    - Hit-test: najbliższa jednostka z `|PositionF − punkt|² ≤ 1` w kaflach 4×4 według `UnitOccupancy`, z pominięciem
-     zwierząt i umierających (#23); remis: pierwsza w skanie Y, X. Bliskość, ważność, dom bez ważnej jednostki:
+     zwierząt i umierających (#23) (wycofane w sesji 123, zob. pkt 16); remis: pierwsza w skanie Y, X. Bliskość, ważność, dom bez ważnej jednostki:
      jak E9.
    - Obrażenia: `dmg = roundHalfEven(attack·10000, max(defence·10000 + shield1e4, 10000))`; `dmg ≥ below(101)` →
      `hit(1)`. `friendlyFire = true` (S23) rani także sojuszników i własne domy.
@@ -108,7 +108,7 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
     kafla, `UnitRemoved`, slot w sweepie. Grupa w ticku T: usunięcie z `members`, nowy chorąży = najbliższy członek bez
     `isDeadOrDying` (kwadrat odległości od miejsca śmierci; remis: niższy indeks), przycięcie `unitsPerRow`,
     ponowny przydział, `OrderRepeat(False)` według S21; pusta → `GroupDied`.
-11. **Oddział w walce** (notatka E12, RG E12): predykaty z pkt 1; co 5 ticków czyszczenie napastników (S12, #22),
+11. **Oddział w walce** (notatka E12, RG E12): predykaty z pkt 1; co 5 ticków czyszczenie napastników (S12, #22) (wycofane w sesji 123, zob. pkt 16),
     potem pomoc: melee przez `pickOffender` (S13), łucznicy `OrderFight` dla każdego napastnika w zasięgu, wygrywa
     ostatni (wniosek z G §4.5, do potwierdzenia). `OrderRepeat`, pomijanie `CheckOrderDone`, `MemberOrderTask::forced`
     i przejmowanie rozkazu przy `canInterruptAction(unit, forced)` jak E12.
@@ -132,7 +132,7 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
     - `RouteGoal` „dom”: cel to wszystkie kafle w promieniu od komórek domu, z deduplikacją. Od sesji 54 A* szuka od
       jednostki, a `h` mierzy odległość do najbliższej komórki celu ([ADR-0014](0014-astar-route-shape.md)); wcześniej
       zasiew od celu i `h` do startu (korekta z sesji 44).
-    - Strzelec za blisko (#19), ponowienie zadań (#18), `Cycle` procarza (#24): pkt 16.
+    - Strzelec za blisko (#19), ponowienie zadań (#18), `Cycle` procarza (#24): pkt 16 (wycofane w sesji 123, zob. pkt 16).
     - `destroyHouse` jak E14: dom znika bez ruiny i ognia (Konsekwencje).
 14. **Szturm** (notatka E15, RG E15): jak E15. Reguła walki dla `Storm` działa dla każdego źródła, także `Mission`.
     `locked` przez cały bieg łącznie z opóźnieniem rzędu. Rozkaz wydany w biegu czeka w `pending` (Q10).
@@ -159,16 +159,22 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
 
     | # | Reguła | r16397 | Reimagined |
     |---|---|---|---|
-    | 17 | gałąź braku trasy w `issueGroupAttack` (S15; zdarzenie, nie predykat polityki) | łucznicy bez trasy porzucają rozkaz po cichu | to samo plus zdarzenie `RangedAttackNoRoute`; `game` gra dla własnej ręki dźwięk odmowy (`sfxCantPlace`) |
+    | 17 | gałąź braku trasy w `issueGroupAttack` (S15; zdarzenie, nie predykat polityki) | łucznicy bez trasy porzucają rozkaz po cichu | to samo plus zdarzenie `RangedAttackNoRoute`; `game` gra dla własnej ręki dźwięk odmowy (`sfxCantPlace`) (wycofane w sesji 123, zob. pkt 16) |
     | 18 | `houseAttackRetry()` (S16) | nic nie odnawia zakończonego zadania | co 7 ticków przy `AttackHouse`, domu żywym i wrogim: członek niewalczący z `current ≠ AttackHouse` dostaje rozkaz ataku domu ponownie, bez czyszczenia napastników |
     | 19 | `rangedTooCloseToHouse()` | faza 0, `d < 4`: `Stay(20)` i koniec zadania | marsz na najbliższy kafel z `4 ≤ d ≤ 10,99` (`RouteGoal` dom z przedziałem), potem faza 1; brak trasy → jak r16397 |
     | 20 | `switchFromCivilian()` | melee walczący z cywilem nie zmienia celu | w fazie testu co 6 ticków `findEnemy` tylko wśród wojowników; znaleziony → zmiana celu jak w walidacji i dopisanie do `offenders` |
     | 21 | `projectiles.predictDiagonal100` | 70 | 100 (dokładny wektor prędkości) |
     | 22 | `pruneOffender()` (S12) | w trybie „zapomnij drobnych” bez walczących członków lista czyszczona od razu | pierwsza taka kontrola ustawia `pruneGrace` i zostawia listę, druga z rzędu czyści jak r16397; walczący członek zeruje flagę |
-    | 23 | `projectileHitTestSkips(unit)` | zwierzęta i zwłoki biorą udział w hit-teście | pomijane |
+    | 23 | `projectileCannotHit(unit)` | zwierzęta i zwłoki biorą udział w hit-teście | walidacja po wyborze trafienia, nie pominięcie w wyborze: wybrane zwierzę lub zwłoki nie są trafiane |
     | 24 | `rangedHouseCycle()` | `Cycle = max(AnimLen, 1) − firingStep` w `Byte`, może się przekręcić | wynik `max(…, 0)`; działa tylko, gdy pomiar `Count(Work)` procarza da `< 15` |
 
     Bez zmian: friendly fire (S23) i nieprzerywalny szturm (S18).
+    Odstępstwa #17, #18, #19, #21, #22, #23 i #24 wycofane w sesji 123 (2026-11-22): wrócono do zachowania Remake r16397
+    ([deviations.md](../design/deviations.md), sekcja Wycofane). #17: bez zdarzenia `RangedAttackNoRoute`, rozkaz
+    porzucany po cichu. #23: zwierzę lub zwłoki wybrane przy lądowaniu nie przechodzą walidacji, pocisk trafia w dom,
+    bez obrażeń dla nich. Miejsca opisujące stan sprzed wycofania: pkt 2 (`pruneGrace`), pkt 7, pkt 8, pkt 11, pkt 13,
+    wiersz 17 tabeli, wiersze C42, C55, C58, C61, C65 i „nowe” tabeli testów, wiersz ADR-0009 pkt 2 i tabela domyślnych.
+    Scenariusze i testy w tych miejscach pilnują teraz zachowania Remake r16397.
 17. **Dane `assets_src/units/combat.json`** (notatka §5, RS §5): sekcje i wartości z tabeli §5, czyta je
     `data::readCombatRules` z walidacją zakresów. Zmiany: bez `detect.randomTargets`; `projectiles.predictDiagonal100`
     = 100 (#21); `projectiles.heightScale1e4 = 300`; tarcze jako `1e4` do wzoru z pkt 8. Walidacja dodatkowo:
@@ -187,17 +193,17 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
     | C34, C36b | lądowanie 4 / 10,99 od strzelca (bez warunku „na linii”); cel przy krawędzi mapy |
     | Q3 | `A = 0` → brak pocisku, 1 losowanie |
     | C38, C39 | C38 sprawdza przynależność do przedziału; C39 plus typ z `Defence 0` bez tarczy, jeśli import go ma |
-    | C42 | zwierzę i zwłoki przy punkcie lądowania nie pochłaniają strzał (#23) |
+    | C42 | zwierzę i zwłoki przy punkcie lądowania nie pochłaniają strzał (#23) (wycofane w sesji 123, zob. pkt 16) |
     | C44–C46 | C44: T+100 to wybór z 99–100 (F §7); C45a: zamiana slotów → ten sam HP; C46: cywil się regeneruje, HP zwłok zostaje 0 |
     | C47, C78 | w obu układach slotów zabójcy i ofiary; C78 także przy nadrabianiu wielu ticków |
-    | C55 | pomocnicy zawracają po dwóch kolejnych kontrolach bez walczących (#22) |
+    | C55 | pomocnicy zawracają po dwóch kolejnych kontrolach bez walczących (#22) (wycofane w sesji 123, zob. pkt 16) |
     | C56 | łucznicy strzelają do napastnika z listy w zasięgu; który — bez przypięcia |
-    | C58 | liczba kontroli z ruchem celu między ponowieniami: 1 / 2 / 3 dla odległości 0–7 / 8–11 / 12–15, cel przesuwany w harnessie |
-    | C61 | plus zdarzenie `RangedAttackNoRoute` (#17) |
+    | C58 | liczba kontroli z ruchem celu między ponowieniami: 1 / 2 / 3 dla odległości 0–7 / 8–11 / 12–15, cel przesuwany w harnessie (wycofane w sesji 123, zob. pkt 16) |
+    | C61 | plus zdarzenie `RangedAttackNoRoute` (#17) (wycofane w sesji 123, zob. pkt 16) |
     | C63, C64 | rynek 550 pada w ciosie 275; przechodzień czeka przy bijącym dom; C64 po `max(N, 1)` |
-    | C65 | strzelec 3 kafle od domu odchodzi na `d ≥ 4` i strzela (#19) |
+    | C65 | strzelec 3 kafle od domu odchodzi na `d ≥ 4` i strzela (#19) (wycofane w sesji 123, zob. pkt 16) |
     | C70 | wytrzymałość tylko ze zbioru {12, 13} albo ≥ 2400 prób dla ±2 % |
-    | nowe | `Halt` w ataku → szyk wokół `next` dowódcy; zapis–odczyt–hash w fazie 2 ataku domu; `combat_policy` z `mayAutoEngage = false` nie wchodzi w walkę żadnym z 4 wyzwalaczy; ponowienie ataku domu (#18); zmiana celu z cywila (#20); wyprzedzenie celu idącego ukośnie (#21) |
+    | nowe | `Halt` w ataku → szyk wokół `next` dowódcy; zapis–odczyt–hash w fazie 2 ataku domu; `combat_policy` z `mayAutoEngage = false` nie wchodzi w walkę żadnym z 4 wyzwalaczy; ponowienie ataku domu (#18); zmiana celu z cywila (#20); wyprzedzenie celu idącego ukośnie (#21) (wycofane w sesji 123, zob. pkt 16; #18 i #21 nie są już nowe) |
 
 ## Rozważone alternatywy
 
@@ -238,7 +244,7 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
   | [ADR-0007](0007-houses.md) | `House::damage`, `destroyHouse` z przeliczeniem blokad i przechodniości; koszty rynku w `houses.json` |
   | [ADR-0008](0008-units.md) pkt 2 | `Unit::hpRegenFrom`; `StayAction::anim`, `animate`; pasek HP z pkt 15 |
   | ADR-0009 pkt 1 | `VertexOccupancy` także z wierzchołków walki wręcz; testy wroga w aktualizacji jednostki |
-  | ADR-0009 pkt 2 | `RouteGoal` „dom” z heurystyką z pkt 13 i przedziałem odległości (#19) |
+  | ADR-0009 pkt 2 | `RouteGoal` „dom” z heurystyką z pkt 13 i przedziałem odległości (#19) (wycofane w sesji 123, zob. pkt 16) |
   | ADR-0009 pkt 6 | `GroupOrder` += `AttackUnit`, `AttackHouse`, `Storm`; `orderTileSet`, `orderFacing`; `Halt` w ataku; `AbandonWalkAction` i śledzenie celu dostają wywołującego |
   | ADR-0009 pkt 7 | `acceptsGroupOrder(context, source, kind)`; `inFight` prawdziwy; haki wypełnia `combat_policy`; miejsce odstępstwa „wyjście z wymuszonej walki” to `mayAutoEngage` i bramka (zamiast bramki, `canAbandon()` i kontroli wroga) |
   | [ADR-0010](0010-in-game-ui.md) pkt 8, 10, 11 | szturm aktywny; PPM na wrogu → atak; kursor `Attack`; aktywności walki |
@@ -249,11 +255,11 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
 
   | Pytanie | Domyślnie | Przed wycinkiem |
   |---|---|---|
-  | `Count(Work/Die)` per typ i kierunek (F §13 p. 1), także dla #24 | bez zerowania fazy przy obrocie; #24 nieaktywne | `FightAction` wręcz |
+  | `Count(Work/Die)` per typ i kierunek (F §13 p. 1), także dla #24 | bez zerowania fazy przy obrocie; #24 nieaktywne | `FightAction` wręcz (wycofane w sesji 123, zob. pkt 16) |
   | komenda sojuszu w skrypcie misji | różne ręce wrogami | sojusze i dane walki |
   | remis przy wyborze nowego chorążego i najbliższego członka celu (`<`/`<=`) | niższy indeks | śmierć |
   | remis hit-testu przy lądowaniu (`UnitsHitTestF`) | pierwszy w skanie Y, X | pociski |
-  | czy umierająca jednostka zostaje w `IsUnit` | nieistotne dla hit-testu przy #23 | pociski |
+  | czy umierająca jednostka zostaje w `IsUnit` | nieistotne dla hit-testu przy #23 (wycofane w sesji 123, zob. pkt 16) | pociski |
   | zasięg szukania łucznika od `PositionF` czy kafla; wyjątek `WalkTo` w bramce łucznika (RF B5) | kafel `next`; brak wyjątku | `FightAction` dystansowa |
   | cel trasy strzelca do domu (`Route_Make`, `fDistance`) | A* do regionu `d ≤ r` od najbliższej komórki | atak domu |
   | `sfxArrowHit` przy locie ≤ 6 ticków | w pierwszym ticku lotu (pkt 15) | render pocisków |

@@ -31,15 +31,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [8](#d8) | Cieniowanie per teksel | Techniczne | Teren i kamera | Przyjęte |
 | [13](#d13) | Rozkaz oddziału w walce (MP) | Techniczne | Ruch i walka | Przyjęte |
 | [14](#d14) | Zwierzę na przekątnej | Techniczne | Ruch i walka | Przyjęte |
-| [17](#d17) | Łucznicy bez trasy do celu | Techniczne | Ruch i walka | Przyjęte |
-| [18](#d18) | Atak domu | Techniczne | Ruch i walka | Przyjęte |
-| [19](#d19) | Strzelec za blisko domu | Techniczne | Ruch i walka | Przyjęte |
 | [20](#d20) | Melee walczący z cywilem | Techniczne | Ruch i walka | Przyjęte |
-| [21](#d21) | Wyprzedzenie celu idącego ukośnie | Techniczne | Ruch i walka | Przyjęte |
-| [22](#d22) | Pomoc w oddziale melee | Techniczne | Ruch i walka | Przyjęte |
-| [23](#d23) | Lądowanie pocisku | Techniczne | Ruch i walka | Przyjęte |
-| [24](#d24) | Przeładowanie procarza przy domu | Techniczne | Ruch i walka | Warunkowe |
-| [28](#d28) | Zamiana slotów w oddziale | Techniczne | Ruch i walka | Przyjęte |
 | [31](#d31) | Takt logistyki tragarzy | Techniczne | Gospodarka | Przyjęte |
 | [33](#d33) | Typ drzewa pod sadzonkę | Techniczne | Gospodarka | Przyjęte |
 | [35](#d35) | Takt przydziału robotników | Techniczne | Gospodarka | Przyjęte |
@@ -53,8 +45,16 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [44](#d44) | Ruch: najpierw błąd portu | Techniczne | Technika symulacji | Kierunek |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | | Wycofane |
 | [15](#d15) | Skala UI | Wycofane | | Wycofane |
+| [17](#d17) | Łucznicy bez trasy do celu | Wycofane | | Wycofane |
+| [18](#d18) | Atak domu | Wycofane | | Wycofane |
+| [19](#d19) | Strzelec za blisko domu | Wycofane | | Wycofane |
+| [21](#d21) | Wyprzedzenie celu idącego ukośnie | Wycofane | | Wycofane |
+| [22](#d22) | Pomoc w oddziale melee | Wycofane | | Wycofane |
+| [23](#d23) | Lądowanie pocisku | Wycofane | | Wycofane |
+| [24](#d24) | Przeładowanie procarza przy domu | Wycofane | | Wycofane |
 | [25](#d25) | Ruch wojska: tryb alternatywny | Wycofane | | Wycofane |
 | [26](#d26) | Ruch wojska: tryb `Flow` | Wycofane | | Wycofane |
+| [28](#d28) | Zamiana slotów w oddziale | Wycofane | | Wycofane |
 | [39](#d39) | Pasek postępu szkoły na starcie | Wycofane | | Wycofane |
 
 # Część 1: Odstępstwa w rozgrywce
@@ -241,68 +241,12 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **U nas:** bez pauzy jak w r16397; tick bez ruchu tylko przy zawróceniu po przekątnej właśnie przebytej ([ADR-0009](../decisions/0009-movement.md) pkt 9). Brak blokady bez widocznego zamierania.
 **Status:** Przyjęte (decyzja użytkownika, sesja 14).
 
-<a id="d17"></a>
-### #17 Łucznicy bez trasy do celu
-
-**Remake:** rozkaz ataku łuczników bez trasy na zasięg strzału jest porzucany bez sygnału ([combat-group.md](../research/kam-remake/combat-group.md) §1.3).
-**U nas:** porzucany tak samo, ale symulacja wysyła zdarzenie, a gra odtwarza dla własnej ręki dźwięk odmowy. Miejsce: `onRangedAttackNoRoute()` w `combat_policy` ([ADR-0011](../decisions/0011-combat.md) pkt 16).
-**Status:** Przyjęte (decyzja użytkownika, sesja 28, 2026-10-24). Dotyczy też przeglądu w [#50](#d50).
-
-<a id="d18"></a>
-### #18 Atak domu
-
-**Remake:** zadanie ataku domu zakończone z powodu odległości nie jest odnawiane; członkowie stoją bezczynnie ([combat-house-attack.md](../research/kam-remake/combat-house-attack.md) §5).
-**U nas:** co 7 ticków niewalczący członek bez zadania ataku dostaje rozkaz ataku domu ponownie. Miejsce: `houseAttackRetry()` (ADR-0011 pkt 16).
-**Status:** Przyjęte (decyzja użytkownika, sesja 28, 2026-10-24). Do przeglądu w [#50](#d50).
-
-<a id="d19"></a>
-### #19 Strzelec za blisko domu
-
-**Remake:** strzelec bliżej niż 4 kafle od domu stoi 20 ticków i kończy zadanie (niedokończony kod, H §2.2).
-**U nas:** idzie na najbliższy kafel w odległości 4–10,99 i strzela; bez trasy jak w Remake'u. Miejsce: `rangedTooCloseToHouse()` (ADR-0011 pkt 16).
-**Status:** Przyjęte (decyzja użytkownika, sesja 28, 2026-10-24). Do przeglądu w [#50](#d50).
-
 <a id="d20"></a>
 ### #20 Melee walczący z cywilem
 
 **Remake:** wojownik walczący z cywilem nie zmienia przeciwnika na nadchodzącego wojownika ([combat-warrior.md](../research/kam-remake/combat-warrior.md) Q4).
 **U nas:** co 6 ticków szuka wojownika w zasięgu i przełącza się. Miejsce: `switchFromCivilian()` (ADR-0011 pkt 16).
 **Status:** Przyjęte (decyzja użytkownika, sesja 28, 2026-10-24). Do przeglądu w [#50](#d50).
-
-<a id="d21"></a>
-### #21 Wyprzedzenie celu idącego ukośnie
-
-**Remake:** predykcja pocisku mnoży prędkość celu po przekątnej przez 0,70 ([combat-projectiles.md](../research/kam-remake/combat-projectiles.md) §4).
-**U nas:** dokładny wektor (mnożnik 1). Miejsce: `projectiles.predictDiagonal100 = 100` w `combat.json` (ADR-0011 pkt 16).
-**Status:** Przyjęte (decyzja użytkownika, sesja 28, 2026-10-24). Do przeglądu w [#50](#d50).
-
-<a id="d22"></a>
-### #22 Pomoc w oddziale melee
-
-**Remake:** gdy przy czyszczeniu listy napastników nikt nie walczy, lista jest czyszczona, a pomocnicy zawracają (G §4.4).
-**U nas:** lista zostaje przez jedną kontrolę (5 ticków); czyszczona dopiero przy drugiej kolejnej bez walczących. Miejsce: `pruneOffender()` (ADR-0011 pkt 16).
-**Status:** Przyjęte (decyzja użytkownika, sesja 28, 2026-10-24). Do przeglądu w [#50](#d50).
-
-<a id="d23"></a>
-### #23 Lądowanie pocisku
-
-**Remake:** zwierzę lub zwłoki przy punkcie lądowania „pochłaniają” pocisk (P §6).
-**U nas:** hit-test pomija zwierzęta i umierające jednostki. Miejsce: `projectileHitTestSkips()` (ADR-0011 pkt 16).
-**Status:** Przyjęte (decyzja użytkownika, sesja 28, 2026-10-24). Do przeglądu w [#50](#d50).
-
-<a id="d24"></a>
-### #24 Przeładowanie procarza przy domu
-
-**Remake:** `Cycle` procarza w typie `Byte` może się przekręcić przy animacji krótszej niż 15 klatek, co daje bardzo długie celowanie (H §2.2, niezweryfikowane).
-**U nas:** `Cycle` ograniczony od dołu do 0. Miejsce: `rangedHouseCycle()` (ADR-0011 pkt 16).
-**Status:** Warunkowe (decyzja użytkownika, sesja 28, 2026-10-24): tylko gdy dane `unit.dat` potwierdzą animację krótszą niż 15 klatek. Do przeglądu w [#50](#d50).
-
-<a id="d28"></a>
-### #28 Zamiana slotów w oddziale
-
-**Remake:** członek dochodzący do slotu zajętego przez stojącego kolegę przepycha go (tryb standard2).
-**U nas:** zamienia się z nim celami. Powód: zwiad ruchu (sesja 30) wskazał pchanie stojących jako słaby punkt ([movement-recon](movement-recon/README.md)).
-**Status:** Przyjęte (decyzja użytkownika, sesja 51: standard2 jedynym trybem). Do przeglądu w [#50](#d50).
 
 ## Gospodarka
 
@@ -393,11 +337,35 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 <a id="d15"></a>
 **#15 Skala UI.** Proponowane: całkowity współczynnik `S = max(1, min(floor(H/768), floor(W/1024)))`, nearest, z ręczną zmianą w opcjach ([ui.md](ui.md) E2). Wycofane (decyzja użytkownika, sesja 24): UI 1:1 jak w Remake'u, panel 224 px niezależnie od okna, kursor bez skalowania; zmiana kodu w sesji 25. Zob. [#16](#d16).
 
+<a id="d17"></a>
+**#17 Łucznicy bez trasy do celu.** Proponowane: zdarzenie `RangedAttackNoRoute` i dźwięk odmowy, gdy łucznicy bez trasy porzucają rozkaz ataku ([ADR-0011](../decisions/0011-combat.md) pkt 16). Wycofane (sesja 123, 2026-11-22): wrócono do Remake r16397, rozkaz porzucany bez sygnału; kod w historii gita.
+
+<a id="d18"></a>
+**#18 Atak domu.** Proponowane: co 7 ticków członek bez zadania ataku domu dostaje rozkaz ponownie (`houseAttackRetry()`, [ADR-0011](../decisions/0011-combat.md) pkt 16). Wycofane (sesja 123, 2026-11-22): wrócono do Remake r16397, zakończone zadanie nie jest odnawiane; kod w historii gita.
+
+<a id="d19"></a>
+**#19 Strzelec za blisko domu.** Proponowane: strzelec bliżej niż 4 kafle od domu idzie na najbliższy kafel w odległości 4–10,99 i strzela (`rangedTooCloseToHouse()`, [ADR-0011](../decisions/0011-combat.md) pkt 16). Wycofane (sesja 123, 2026-11-22): wrócono do Remake r16397, strzelec stoi 20 ticków i kończy zadanie; kod w historii gita.
+
+<a id="d21"></a>
+**#21 Wyprzedzenie celu idącego ukośnie.** Proponowane: dokładny wektor prędkości celu po przekątnej, `projectiles.predictDiagonal100 = 100` w `combat.json` ([ADR-0011](../decisions/0011-combat.md) pkt 16). Wycofane (sesja 123, 2026-11-22): wrócono do mnożnika 0,70 z Remake'a; kod w historii gita.
+
+<a id="d22"></a>
+**#22 Pomoc w oddziale melee.** Proponowane: lista napastników zostaje przez jedną kontrolę i jest czyszczona dopiero przy drugiej kolejnej bez walczących (`pruneOffender()`, [ADR-0011](../decisions/0011-combat.md) pkt 16). Wycofane (sesja 123, 2026-11-22): wrócono do czyszczenia od razu, jak w Remake r16397; kod w historii gita.
+
+<a id="d23"></a>
+**#23 Lądowanie pocisku.** Proponowane: zwierzęta i umierające jednostki nie biorą udziału w hit-teście lądowania (`projectileHitTestSkips()`, [ADR-0011](../decisions/0011-combat.md) pkt 16). Wycofane (sesja 123, 2026-11-22): wrócono do Remake r16397, zwierzę lub zwłoki pochłaniają strzał bez obrażeń, a pocisk trafia wtedy w dom; kod w historii gita.
+
+<a id="d24"></a>
+**#24 Przeładowanie procarza przy domu.** Proponowane: `Cycle` ograniczony od dołu do 0 (`rangedHouseCycle()`, [ADR-0011](../decisions/0011-combat.md) pkt 16); warunkowe. Wycofane (sesja 123, 2026-11-22): wrócono do Remake r16397, `Cycle` w `Byte` może się przekręcić; kod w historii gita.
+
 <a id="d25"></a>
 **#25 Ruch wojska: tryb alternatywny.** Proponowane: ustawienie meczu `standard` / `alternatywny` z kandydatami z [movement-recon](movement-recon/README.md) (oddział nie rozłamuje się przy przeszkodach, szybciej formuje szyk). Wycofane (tryb usunięty w sesji 52, 2026-10-29); kod w historii gita.
 
 <a id="d26"></a>
 **#26 Ruch wojska: tryb `Flow` (v2).** Proponowane: trzecia wartość ustawienia meczu, oddział jako jeden organizm (sloty przydzielane raz na rozkaz, zamiany celów, wspólne pole marszu; [ADR-0013](../decisions/0013-flow-movement-mode.md), [raport sesji 33](../sessions/2026-10-24-std-movement-fidelity.md)). Wycofane (tryb usunięty w sesji 52, 2026-10-29); kod w historii gita.
+
+<a id="d28"></a>
+**#28 Zamiana slotów w oddziale.** Proponowane: członek dochodzący do zajętego slotu zamienia się z kolegą celami, zamiast go pchać. Wycofane (sesja 123, 2026-11-22): wrócono do Remake r16397, członek pcha stojącego kolegę; kod w historii gita.
 
 <a id="d39"></a>
 **#39 Pasek postępu szkoły na starcie.** Proponowane: w pierwszych 10 tickach pasek pokazuje 0% zamiast skoku z 80% ([economy-g4-people.md](economy-g4-people.md) S7). Wycofane (sesja 94): założenie było błędne, bo stan bezczynności szkoły czyści fazy pracy (`KM_Houses.pas:2447-2454`), więc w Remake pasek stoi na 0 w pierwszych 10 i ostatnich 9 tickach; pasek działa jak w Remake. Zob. [#40](#d40).
