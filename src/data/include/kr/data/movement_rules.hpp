@@ -82,18 +82,6 @@ namespace kr::data {
         std::uint16_t turnStay = 0;             // 1..10000 ticks of Stay after the turn at the target
         std::uint8_t exactAssignmentMax = 0;    // 0..64 members solved exactly; above, greedily
         std::uint8_t greedySwapPasses = 0;      // 0..255
-        // Members follow lanes along the leader's route: entering a tile off the member's lane costs
-        // laneOffPenalty more, except within laneWidth tiles of the lane.
-        bool lanes = false;
-        std::uint16_t laneOffPenalty = 0; // 0..10000
-        std::uint8_t laneWidth = 0;       // 0..255 tiles (Chebyshev)
-        // Members of its own group do not push the leader standing on its slot; one blocked by it for
-        // leaderSwapAfter ticks swaps with it instead.
-        bool shieldLeader = false;
-        std::uint16_t leaderSwapAfter = 0; // 0..1000 wait count
-        // A standing group turned by 90..270 degrees departs row by row, rowDepartGap ticks apart.
-        bool rowDepart = false;
-        std::uint8_t rowDepartGap = 0; // 1..255 ticks
     };
 
     struct AnimalRules {

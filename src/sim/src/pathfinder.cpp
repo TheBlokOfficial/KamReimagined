@@ -230,7 +230,6 @@ namespace kr::sim {
                     next == target
                         ? 0
                         : unitPenalty(view, next, query.avoidLocked, roadRoute) +
-                              (query.lane != nullptr && !query.lane->isFree(next) ? query.offLane : 0) +
                               (query.offRoadCosts && !map.passable(next.x, next.y, Passability::WalkRoad)
                                    ? view.costs.offRoad
                                    : 0);

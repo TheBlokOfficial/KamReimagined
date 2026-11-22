@@ -20,7 +20,6 @@ kr_add_module(sim
         src/field_growth.cpp
         src/formation_assignment.cpp
         src/group_combat.cpp
-        src/group_lanes.cpp
         src/group_order.cpp
         src/house_attack.cpp
         src/house_work.cpp

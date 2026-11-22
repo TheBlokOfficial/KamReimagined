@@ -86,14 +86,14 @@ TEST_CASE("readMovementRules rejects bad files with a located error", "[data][mo
     CHECK(errorOf(R"("waiting": 40)", R"("waiting": 40.5)") == "'waiting' must be an integer in 0..1000");
     CHECK(errorOf(R"(, "stuckTicks": 200)", "") == "missing key 'stuckTicks'");
 
-    // The group rule switches are required booleans next to their numbers.
-    CHECK(errorOf(R"("rowDepart": false,)", "") == "missing key 'rowDepart'");
-    CHECK(errorOf(R"("lanes": false)", R"("lanes": 0)") == "'lanes' must be true or false");
-    CHECK(errorOf(R"("rowDepartGap": 4)", R"("rowDepartGap": 0)") ==
-          "'rowDepartGap' must be an integer in 1..255");
-    CHECK(errorOf(R"("leaderSwapAfter": 20)", R"("leaderSwapAfter": 1001)") ==
-          "'leaderSwapAfter' must be an integer in 0..1000");
-    CHECK(errorOf(R"("shieldLeader": false,)", R"("shieldLeader": false, "extra": true,)") ==
+    // The group section is strict like the others.
+    CHECK(errorOf(R"("turnStay": 50,)", "") == "missing key 'turnStay'");
+    CHECK(errorOf(R"("fightCheckEvery": 5)", R"("fightCheckEvery": true)") ==
+          "'fightCheckEvery' must be an integer in 1..255");
+    CHECK(errorOf(R"("turnStay": 50)", R"("turnStay": 0)") == "'turnStay' must be an integer in 1..10000");
+    CHECK(errorOf(R"("exactAssignmentMax": 25)", R"("exactAssignmentMax": 65)") ==
+          "'exactAssignmentMax' must be an integer in 0..64");
+    CHECK(errorOf(R"("greedySwapPasses": 4)", R"("greedySwapPasses": 4, "extra": true)") ==
           "unknown key 'extra'");
 
     const auto missing = kr::data::readMovementRules("no/such/movement.json");

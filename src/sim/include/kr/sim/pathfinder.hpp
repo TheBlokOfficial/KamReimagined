@@ -89,21 +89,6 @@ namespace kr::sim {
         }
     };
 
-    // The tiles free of the off-lane cost (ADR-0012 pkt 10); every other tile pays. Both masks belong to the
-    // group and are shared by its members, so a member's route costs no pass over the whole lane: its lane is
-    // `route` moved by its offset.
-    struct LaneMask {
-        const TileMask* route = nullptr; // the leader's route widened by the lane width
-        const TileMask* fixed = nullptr; // free for every member: around the order tile
-        TilePos offset;                  // of the member's lane from the leader's route
-        bool corridor = false;           // the leader's route as wide is free too
-
-        [[nodiscard]] bool isFree(TilePos tile) const noexcept {
-            return fixed->contains(tile) || route->contains({tile.x - offset.x, tile.y - offset.y}) ||
-                   (corridor && route->contains(tile));
-        }
-    };
-
     struct RouteQuery {
         TilePos from;
         RouteGoal goal;
@@ -111,9 +96,6 @@ namespace kr::sim {
         // KaM Remake palAvoidByMovementCost (interaction row 6): a tile held by a busy unit (Unit::isBusy)
         // costs pathCost.locked more to enter.
         bool avoidLocked = false;
-        // ADR-0012 pkt 10: a tile off the member's lane costs offLane more to enter; none without a lane.
-        const LaneMask* lane = nullptr;
-        std::int32_t offLane = 0;
         // KaM Remake Route_MakeAvoid with best passability tpWalkRoad (R5): a tile without WalkRoad costs
         // pathCost.offRoad more to enter.
         bool offRoadCosts = false;

@@ -967,12 +967,6 @@ namespace kr::sim {
         // Gives member `index` the walk to its formation slot. A `correction` keeps the departure tick of
         // the member's previous order (group rule rowDepart); a new order starts without one.
         void orderMember(const Group& group, std::size_t index, bool correction = false, bool forced = true);
-        // Group rule `lanes` (group_lanes.cpp): fills the group's lanes from the leader's route to
-        // `leaderTarget`, the target of slot 0. Called after the members are assigned to slots.
-        void planGroupLanes(Group& group, TilePos leaderTarget);
-        // The tiles free of the off-lane cost for a route of `unit`, in m_laneMask over m_laneCache; none
-        // when the unit has no lane: not in a group walking with a lane route.
-        [[nodiscard]] const LaneMask* laneMaskFor(const Unit& unit);
         // `combat` is the group's GroupCombat stream of the tick, for the victim's answer to a Fight taken.
         void takeMemberOrder(EntityId<Unit> id, Unit& unit, core::RandomStream& combat);
 
@@ -1165,8 +1159,7 @@ namespace kr::sim {
         [[nodiscard]] Passability passabilityOf(UnitType type) const noexcept;
         // The Pathfinder's route from `from` to `goal` for the unit's type, as WalkAction::route codes; empty
         // when `from` meets the goal, none without a route or for one too long to save. `avoidLocked` is
-        // RouteQuery's avoid mode, which takes a road walk off the road at a cost (R5). A member of a group
-        // walking with lanes pays for leaving its lane.
+        // RouteQuery's avoid mode, which takes a road walk off the road at a cost (R5).
         [[nodiscard]] std::optional<std::vector<std::uint8_t>> planRoute(const Unit& unit, TilePos from,
                                                                          RouteGoal goal,
                                                                          bool avoidLocked = false,
@@ -1356,26 +1349,8 @@ namespace kr::sim {
         std::array<std::vector<std::uint32_t>, kFieldGrowthPeriod> m_fieldWheel;
         // Work buffers only: a route never depends on an earlier search.
         Pathfinder m_pathfinder;
-        LaneMask m_laneMask;
         std::vector<PlanKey> m_planKeys;
         std::vector<PlanOnTile> m_planOnTile;
-        // Group rule `lanes`: the group-wide lane masks with the group state they were built from.
-        // laneMaskFor() rebuilds them whenever that state differs, so the members of one order share one
-        // build and a route is the same whether they are warm or not (after a load, or with another group's
-        // order between).
-        struct LaneCache {
-            bool built = false;
-            TilePos laneStart;
-            std::vector<std::uint8_t> laneRoute;
-            std::int32_t width = 0;
-            TilePos orderTile;
-            Direction direction = Direction::N;
-            std::uint8_t unitsPerRow = 0;
-            std::size_t memberCount = 0;
-            TileMask route;
-            TileMask fixed;
-        };
-        LaneCache m_laneCache;
     };
 
 }
