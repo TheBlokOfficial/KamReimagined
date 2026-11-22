@@ -19,10 +19,12 @@ namespace kr::menu {
 
     }
 
-    Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts)
+    Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
-          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
+          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
+                  addFramedPage(m_tree)},
           m_main(m_tree, m_pages[0], texts), m_single(m_tree, m_pages[1], texts),
+          m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps),
           m_error(m_tree, m_pages[static_cast<std::size_t>(Page::Error)], texts) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
@@ -80,12 +82,30 @@ namespace kr::menu {
             }
             switch (m_single.update(update)) {
             case SinglePlayerAction::PlaySingleMap:
-                // Today's default match: a generated world of the MatchRequest defaults.
-                return {.kind = MenuRequest::Kind::StartMission, .match = {}};
+                show(Page::SingleMap);
+                break;
             case SinglePlayerAction::Back:
                 show(Page::Main);
                 break;
             case SinglePlayerAction::None:
+                break;
+            }
+            break;
+        case Page::SingleMap:
+            if (input.wasPressed(platform::Key::Escape)) {
+                show(Page::SinglePlayer);
+                break;
+            }
+            switch (m_singleMap.update(m_tree, update)) {
+            case SingleMapAction::Start: {
+                MenuRequest request{.kind = MenuRequest::Kind::StartMission, .match = {}};
+                request.match.mapPath = m_singleMap.selectedMapPath();
+                return request;
+            }
+            case SingleMapAction::Back:
+                show(Page::SinglePlayer);
+                break;
+            case SingleMapAction::None:
                 break;
             }
             break;

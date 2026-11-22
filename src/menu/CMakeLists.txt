@@ -4,4 +4,5 @@ kr_add_module(menu
         src/error_page.cpp
         src/main_page.cpp
         src/menu.cpp
+        src/single_map_page.cpp
         src/single_player_page.cpp)

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <kr/content/map_catalog.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/menu/error_page.hpp>
 #include <kr/menu/main_page.hpp>
+#include <kr/menu/single_map_page.hpp>
 #include <kr/menu/single_player_page.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/platform/window.hpp>
@@ -21,7 +23,8 @@ namespace kr::menu {
     class Menu {
     public:
         // `assets` as ui::UiTree takes them (the fonts must outlive the menu); `texts` give the captions.
-        Menu(ui::UiAssets assets, const data::LocalizedTexts& texts);
+        // `maps` are listed on the single map page.
+        Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps);
 
         // One frame: places the page for `framebuffer`, then reads the mouse from `input`.
         [[nodiscard]] MenuRequest update(const platform::Input& input, platform::FramebufferSize framebuffer);
@@ -31,7 +34,7 @@ namespace kr::menu {
         // The page the shell shows for one frame before it builds a match.
         void showLoading() { show(Page::Loading); }
 
-        // The error page with 	ext: a match could not be built.
+        // The error page with text: a match could not be built.
         void showError(std::string text) {
             m_error.setMessage(m_tree, std::move(text));
             show(Page::Error);
@@ -41,7 +44,7 @@ namespace kr::menu {
         void onMatchEnded() { show(Page::SinglePlayer); }
 
     private:
-        enum class Page : std::uint8_t { Main, SinglePlayer, Loading, Error, Count };
+        enum class Page : std::uint8_t { Main, SinglePlayer, SingleMap, Loading, Error, Count };
 
         void show(Page page);
 
@@ -51,6 +54,7 @@ namespace kr::menu {
         Page m_current = Page::Main;
         MainPage m_main;
         SinglePlayerPage m_single;
+        SingleMapPage m_singleMap;
         ErrorPage m_error;
     };
 

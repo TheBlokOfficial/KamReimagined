@@ -2,6 +2,7 @@
 
 #include "content_scenario_driver.hpp"
 
+#include <kr/content/map_catalog.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/scenario.hpp>
 #include <kr/content/world_assembly.hpp>
@@ -174,7 +175,7 @@ namespace kr::game {
     }
 
     void Shell::openMenu() {
-        m_menu.emplace(m_ui->assets(), m_ui->texts());
+        m_menu.emplace(m_ui->assets(), m_ui->texts(), content::MapCatalog::scan(m_options.mapsDir));
     }
 
     void Shell::endMatch() {
