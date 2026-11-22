@@ -514,6 +514,14 @@ namespace kr::sim {
         // member runs straight on in its direction, row by row (combat.md E15). False and no change for a
         // group that is not alive or that acceptsStorm refuses (a type that may not storm, a fight).
         bool orderGroupStorm(EntityId<Group> id, OrderSource source);
+        // ui-gaps.md section 1 (KaM Remake OrderSplit): a group of one unit type gives its last
+        // floor(members / 2) to a new group led by the member in the middle of their first row; a mixed one
+        // gives every member of the first type unlike the leader's, led by the last of them; `single` gives
+        // the last member alone. Both keep the units per row (clamped), the old group repeats its order and
+        // the new one takes it over, both not forced; reports GroupSplit. The empty id and no change for a
+        // group that is not alive, has fewer than 2 members or whose leader storms, or a full group pool.
+        // The order gate is the caller's.
+        EntityId<Group> orderGroupSplit(EntityId<Group> id, bool single);
 
         // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
         [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
@@ -633,6 +641,20 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const OrderGroupAttackHouse& command);
         void apply(std::uint8_t hand, const OrderGroupStorm& command);
         void apply(std::uint8_t hand, const OrderGroupFeed& command);
+        // Split (group_split.cpp).
+        void apply(std::uint8_t hand, const OrderGroupSplit& command);
+        // Group membership shared by split and link (group_split.cpp). Appends `id` to `to` and points the
+        // unit at it; the caller takes it out of its old group.
+        void moveMemberTo(Group& to, EntityId<Group> toId, EntityId<Unit> id);
+        // A new group of `like`'s owner, direction and units per row, born now, with `members` in order (the
+        // first carries the flag) moved in by moveMemberTo; no order yet. The empty id and no change when
+        // the pool is full or `members` is empty.
+        EntityId<Group> createGroupFrom(const Group& like, std::span<const EntityId<Unit>> members);
+        // KaM Remake CopyOrderFrom, not forced: `to` takes `from`'s order, order point (unless `keepTile`)
+        // and targets and repeats it; without an order it halts on its leader's tile in `from`'s direction.
+        void copyOrderFrom(Group& to, const Group& from, bool keepTile);
+        // unitsPerRow into 1..min(members, 255).
+        static void clampUnitsPerRow(Group& group) noexcept;
         // Plan commands (plan.cpp).
         void apply(std::uint8_t hand, const PlaceHousePlan& command);
         void apply(std::uint8_t hand, const RemoveHousePlan& command);

@@ -246,6 +246,11 @@ namespace kr::sim {
         EntityId<House> house;
         WoodcutterMode mode = WoodcutterMode::PlantAndFell;
     };
+    // ui-gaps.md section 1: the group splits in two at once; `single` splits off its last member alone.
+    struct OrderGroupSplit {
+        EntityId<Group> group;
+        bool single = false;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -256,7 +261,7 @@ namespace kr::sim {
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
                      SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker,
-                     SetHouseTakeOut, SetWoodcutterMode>;
+                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit>;
 
     // The hand of a command enqueued without one (terrain edits); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;

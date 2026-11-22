@@ -165,9 +165,17 @@ namespace kr::sim {
 
         friend bool operator==(const MarketTraded&, const MarketTraded&) = default;
     };
+    // ui-gaps.md section 1: `created` split off `source`, so a UI holding `source` may follow a single split.
+    struct GroupSplit {
+        EntityId<Group> source;
+        EntityId<Group> created;
+        std::uint8_t owner = 0;
+
+        friend bool operator==(const GroupSplit&, const GroupSplit&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
                      HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
-                     PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded>;
+                     PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit>;
 
 }
