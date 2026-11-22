@@ -49,6 +49,10 @@ implemented. Test `warrior_civilian_switch` (`knownBug`).
 - Ware icons 351–378.
 - Bar width in the camera view.
 - Scroll lock while paused.
+- Menu list widgets: key repeat while Up/Down is held (`window.cpp` drops GLFW repeat), arrow-button hover and
+  hold-to-repeat on the scrollbar, the `$20FFFFFF` hover veil on list headers.
+- Map description as Remake's scrollable memo with colour markup for the Author and Version lines; M7 shows a plain
+  wrapped label, cut at the box ([m7-map.md](design/main-menu-recon/m7-map.md), decision 3).
 
 ## Economy
 
