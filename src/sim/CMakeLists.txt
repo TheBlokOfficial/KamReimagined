@@ -21,6 +21,7 @@ kr_add_module(sim
         src/formation_assignment.cpp
         src/group_combat.cpp
         src/group_order.cpp
+        src/group_link.cpp
         src/group_split.cpp
         src/house_attack.cpp
         src/house_work.cpp

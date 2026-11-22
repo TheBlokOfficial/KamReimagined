@@ -36,7 +36,8 @@ namespace kr::sim {
 
         friend bool operator==(const UnitRemoved&, const UnitRemoved&) = default;
     };
-    // The last member of a group died; the id still resolves until the end of the tick.
+    // The last member of a group died or the group linked into another; the id still resolves until the end
+    // of the tick.
     struct GroupDied {
         EntityId<Group> group;
         std::uint8_t owner = 0;

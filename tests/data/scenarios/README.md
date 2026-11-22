@@ -171,6 +171,7 @@ Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj.
 | `storm` | `true` | — | jak `halt` | — |
 | `feed` | `true` | — | jak `halt`; komenda `OrderGroupFeed`: każdy żywy członek prosi o jedzenie (`foodRequested`), gdy jego kondycja jest poniżej progu | — |
 | `split` | `{ "single": true \| false }` | `single` opcjonalne, domyślnie `false` | komenda `OrderGroupSplit`: oddział jednego typu oddaje nowemu oddziałowi ostatnią połowę członków, oddział mieszany wszystkich pierwszego odmiennego typu, `single` tylko ostatniego członka; id rozkazu zostaje przy starym oddziale; świat pomija rozkaz dla oddziału poniżej 2 członków i szturmującego lidera | — |
+| `link` | `{ "target": id oddziału }` | — | komenda `OrderGroupLink`: członkowie oddziału dochodzą na koniec oddziału `target`, który zachowuje lidera i liczbę w rzędzie i powtarza swój rozkaz; oddział rozkazu znika; świat pomija rozkaz dla tego samego oddziału, innego właściciela i innego typu oddziału (walczący wręcz, przeciw konnicy, strzelcy, konni) | — |
 
 `facing` jest dozwolone tylko przy `walk`. Ticki nie mogą maleć; równe są dozwolone i idą w kolejności pliku.
 

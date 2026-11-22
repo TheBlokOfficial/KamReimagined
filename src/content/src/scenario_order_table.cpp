@@ -230,6 +230,12 @@ namespace kr::content {
             return true;
         }
 
+        bool parseLink(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order) {
+            return p.isObject(body, path) && p.keys(body, path, {"target"}) &&
+                   p.stringMember(body, "target", path, order.target) &&
+                   p.checkId(body.find("target"), memberPath(path, "target"), order.target, {IdKind::Group});
+        }
+
         // SetHouseAccept and SetHouseTakeOut: a ware with a flag, for one ware or all (`all`).
         bool wareFlagBody(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order,
                           Keys allowed, std::string_view flagKey, bool& flag) {
@@ -491,6 +497,13 @@ namespace kr::content {
             return sim::OrderGroupSplit{group, order.single};
         }
 
+        Cmd linkCommand(const sim::World&, const ScenarioOrder& order, GroupId group,
+                        const ScenarioIds& ids) {
+            const auto found = ids.find(order.target);
+            const auto* target = found == ids.end() ? nullptr : std::get_if<GroupId>(&found->second);
+            return target == nullptr ? std::nullopt : Cmd{sim::OrderGroupLink{group, *target}};
+        }
+
         // Resolve functions: the names in the order to ids; a failure names the order's member.
 
         std::optional<Failure> resolveHousePlan(const content::SimData& sim, const std::string& source,
@@ -571,7 +584,7 @@ namespace kr::content {
         using Kind = ScenarioOrderKind;
 
         // In ScenarioOrderKind order: the kind is the index. Messages list the keys in this order.
-        constexpr std::array<OrderDescriptor, 28> kOrders{{
+        constexpr std::array<OrderDescriptor, 29> kOrders{{
             {"walk", Kind::Walk, false, parseWalk, walkCommand},
             {"halt", Kind::Halt, false, parseFlag, haltCommand},
             {"formation", Kind::Formation, false, parseFormation, formationCommand},
@@ -604,6 +617,7 @@ namespace kr::content {
              resolveWare},
             {"setWoodcutterMode", Kind::SetWoodcutterMode, true, parseWoodcutterMode, woodcutterModeCommand},
             {"split", Kind::Split, false, parseSplit, splitCommand},
+            {"link", Kind::Link, false, parseLink, linkCommand},
         }};
 
         constexpr bool kindsAreIndices() {
@@ -615,7 +629,7 @@ namespace kr::content {
             return true;
         }
 
-        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::Split) + 1);
+        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::Link) + 1);
 
     }
 

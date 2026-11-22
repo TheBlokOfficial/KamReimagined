@@ -39,7 +39,8 @@ namespace kr::sim {
             std::is_same_v<T, SetDeliveryMode> || std::is_same_v<T, SetHouseAccept> ||
             std::is_same_v<T, SetBarracksRecruitAccept> || std::is_same_v<T, SetWareDistribution> ||
             std::is_same_v<T, SetClosedForWorker> || std::is_same_v<T, SetHouseTakeOut> ||
-            std::is_same_v<T, SetWoodcutterMode> || std::is_same_v<T, OrderGroupSplit>;
+            std::is_same_v<T, SetWoodcutterMode> || std::is_same_v<T, OrderGroupSplit> ||
+            std::is_same_v<T, OrderGroupLink>;
 
         // L5: Z, the pieces of an input a house wants in stock, queued and on their way together.
         constexpr std::int32_t kInputDemandCap = 5;

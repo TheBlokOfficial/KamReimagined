@@ -132,7 +132,7 @@ namespace kr::content {
         std::vector<std::int32_t> conditions;
     };
 
-    // The first seven and Split are group orders (`group`), the rest hand orders (`hand`).
+    // The first seven, Split and Link are group orders (`group`), the rest hand orders (`hand`).
     enum class ScenarioOrderKind : std::uint8_t {
         Walk,
         Halt,
@@ -161,7 +161,8 @@ namespace kr::content {
         SetClosedForWorker,
         SetHouseTakeOut,
         SetWoodcutterMode,
-        Split
+        Split,
+        Link
     };
 
     // Names in sim::PlanKind order after House.
@@ -186,9 +187,9 @@ namespace kr::content {
         std::optional<data::UnitDirection> facing;         // Walk: none keeps the group's direction
         std::int8_t turn = 0;                              // Formation: 45-degree steps clockwise
         std::int16_t rows = 0;                             // Formation: change of units per row
-        std::string target; // AttackUnit: id of a unit or group; AttackHouse, Repair, Demolish and the school
-                            // orders: id of a house
-        std::string unitType;        // SchoolEnqueue, EquipWarriors: key of units.json
+        std::string target;   // AttackUnit: id of a unit or group; Link: id of a group; AttackHouse, Repair,
+                              // Demolish and the school orders: id of a house
+        std::string unitType; // SchoolEnqueue, EquipWarriors: key of units.json
         std::uint8_t unitTypeId = 0; // SchoolEnqueue, EquipWarriors: the parser leaves 0, `game` fills it
         std::uint8_t count = 1;      // SchoolEnqueue: 1..6; EquipWarriors: 1..100
         std::optional<std::uint8_t>
