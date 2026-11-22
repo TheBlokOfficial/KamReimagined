@@ -338,8 +338,8 @@ namespace kr::game {
             // input issues are queued into them.
             void phaseInput(const FrameContext& frame) {
                 const platform::Input& input = *frame.input;
-                // Esc leaves an open build tab instead (GameInput::updateBuild).
-                if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen()) {
+                // Esc leaves an open build tab or the join mode instead (GameInput).
+                if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen() && !m_input.joining()) {
                     m_window.requestClose();
                 }
                 m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F,
@@ -441,6 +441,9 @@ namespace kr::game {
                                               : CursorKind::Default;
                 if (scroll != CursorKind::Default) {
                     return scroll;
+                }
+                if (const auto join = m_input.joinCursor()) {
+                    return *join ? CursorKind::JoinYes : CursorKind::JoinNo;
                 }
                 if (m_input.overEnemy()) {
                     return CursorKind::Attack;
