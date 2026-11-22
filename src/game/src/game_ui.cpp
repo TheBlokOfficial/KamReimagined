@@ -173,6 +173,10 @@ namespace kr::game {
         m_renderer.draw(m_list, framebuffer);
     }
 
+    void GameUi::resetPanel() {
+        m_panel = PanelUi(m_panel.tree().assets(), m_panel.texts());
+    }
+
     void GameUi::drawMenu(const menu::Menu& menu, render::Viewport framebuffer) {
         m_list.clear();
         menu.draw(m_list, framebuffer.height);

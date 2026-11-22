@@ -16,9 +16,11 @@ kr_add_module(game
         src/group_march.cpp
         src/group_panel.cpp
         src/hand_name.cpp
+        src/match_screen.cpp
         src/house_panel.cpp
         src/panel_layout.cpp
         src/panel_ui.cpp
+        src/shell.cpp
         src/startup_assets.cpp
         src/terrain_editor.cpp
         src/unit_pick.cpp

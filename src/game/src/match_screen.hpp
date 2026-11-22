@@ -1,0 +1,98 @@
+#pragma once
+
+#include "game_input.hpp"
+#include "game_session.hpp"
+#include "game_ui.hpp"
+#include "map_view.hpp"
+#include "transition.hpp"
+
+#include <kr/game/application.hpp>
+#include <kr/platform/clock.hpp>
+#include <kr/platform/window.hpp>
+
+#include <cstdint>
+#include <string>
+
+namespace kr::game {
+
+    // Frames per second and tick count in the title bar, refreshed about once per second, plus a status
+    // text (edit mode, hover) that is shown as soon as it changes.
+    class TitleStats {
+    public:
+        explicit TitleStats(std::string baseTitle) : m_baseTitle(std::move(baseTitle)) {}
+
+        void onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount,
+                     std::string status);
+
+        // Text that leads the title from now on, shown with the next refresh. It goes first because a
+        // long scenario description gets cut off at the end of the title bar.
+        void setLead(const std::string& text) { m_lead = text + " | "; }
+
+        // Starts over with another base title: no lead, no status, counters from zero.
+        void restart(std::string baseTitle) { *this = TitleStats(std::move(baseTitle)); }
+
+    private:
+        std::string m_lead;
+        std::string m_baseTitle;
+        std::string m_status;
+        std::int64_t m_fps = 0;
+        std::int64_t m_tickCount = 0;
+        std::int64_t m_framesSinceRefresh = 0;
+        std::int64_t m_refreshStartNs = 0;
+    };
+
+    // What a match screen borrows from the shell, which outlives it.
+    struct MatchHost {
+        platform::Window& window;
+        platform::Clock& clock;
+        TitleStats& title;
+        GameUi* ui; // null: a UI file is missing, the world has the whole window
+        const ApplicationOptions& options;
+    };
+
+    // One running match with its input: the frame of the match phases (moved from the former Application).
+    class MatchScreen {
+    public:
+        MatchScreen(const MatchHost& host, GameSession session, const GameInput::Options& inputOptions,
+                    const std::string& scenarioDescription);
+
+        // One frame, from polling the window to presenting. EndMatch once the player left with Esc.
+        [[nodiscard]] Transition frame();
+
+    private:
+        // What one frame reads from the clock and the window; valid for that frame only.
+        struct FrameContext {
+            std::int64_t nowNs;
+            std::int64_t elapsedNs;
+            const platform::Input* input;
+            ScreenPointer screen;
+        };
+
+        void phaseWindow();
+        FrameContext beginFrame();
+        void phaseInput(const FrameContext& frame);
+        void phaseSimulation(const FrameContext& frame);
+        void phaseStatus(const FrameContext& frame);
+        void phaseEvents();
+        void phaseCursor(const FrameContext& frame);
+        void phaseRender();
+        void updateLayout();
+        void render();
+        [[nodiscard]] std::optional<int> cursorConfinement() const noexcept;
+        [[nodiscard]] CursorKind cursorKind(const platform::Input& input, const ScreenPointer& screen) const;
+
+        platform::Window& m_window;
+        platform::Clock& m_clock;
+        TitleStats& m_title;
+        GameUi* m_ui;
+        const ApplicationOptions& m_options;
+        GameSession m_session;
+        MapRect m_map; // the map view, set every frame
+        GameInput m_input;
+        std::int64_t m_previousNs;
+        int m_speed; // game speed multiplier, x1 at every start; the speed indicator reads it
+        bool m_verdictTitled = false; // the scenario's expectation verdict is in the title
+        bool m_leave = false;         // Esc was pressed: the frame ends with Transition::EndMatch
+    };
+
+}

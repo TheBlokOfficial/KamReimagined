@@ -1,0 +1,53 @@
+#pragma once
+
+#include "game_ui.hpp"
+#include "match_screen.hpp"
+#include "startup_assets.hpp"
+#include "transition.hpp"
+
+#include <kr/game/application.hpp>
+#include <kr/menu/menu.hpp>
+#include <kr/platform/clock.hpp>
+#include <kr/platform/window.hpp>
+#include <kr/render/terrain_renderer.hpp>
+#include <kr/render/world_sprite_layer.hpp>
+
+#include <optional>
+
+namespace kr::game {
+
+    // What lives for the whole run (ADR-0024 "Screens"): the window, the game data, the UI services and the
+    // renderers, plus the menu and the match screen that is open, if any. A frame returns a Transition, which
+    // the shell applies between frames; screens never create screens.
+    class Shell {
+    public:
+        // Needs the GL context of `window` for the renderers it is given, which is why they are built by the
+        // caller; the members below are declared so that the window outlives them.
+        Shell(const ApplicationOptions& options, platform::Window window, StartupAssets assets,
+              std::optional<GameUi> ui, render::TerrainRenderer terrainRenderer,
+              std::optional<render::WorldSpriteLayer> sprites);
+
+        // The process exit code.
+        [[nodiscard]] int run();
+
+    private:
+        // The menu's frame: the page the player sees until they start a match.
+        Transition menuFrame();
+        // Builds the match from the options; false with the error on stderr when the world cannot be made.
+        [[nodiscard]] bool startMatch();
+        void endMatch();
+        void openMenu();
+
+        ApplicationOptions m_options;
+        platform::Window m_window; // first: it must outlive the renderers' GL objects
+        platform::Clock m_clock;
+        TitleStats m_title;
+        StartupAssets m_assets;     // only sim and importData are kept after the upload
+        std::optional<GameUi> m_ui; // empty: a UI file is missing, no menu and the world has the whole window
+        render::TerrainRenderer m_terrainRenderer;
+        std::optional<render::WorldSpriteLayer> m_sprites;
+        std::optional<menu::Menu> m_menu;
+        std::optional<MatchScreen> m_match;
+    };
+
+}

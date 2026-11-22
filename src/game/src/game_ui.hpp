@@ -67,6 +67,9 @@ namespace kr::game {
 
         [[nodiscard]] PanelUi& panel() noexcept { return m_panel; }
 
+        // A fresh in-game panel for the next match; the renderer, fonts, texts and cursors stay.
+        void resetPanel();
+
         // Shows `kind` as the window's cursor. The set is built on the first call.
         void showCursor(platform::Window& window, CursorKind kind);
 

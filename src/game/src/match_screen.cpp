@@ -1,0 +1,257 @@
+#include "match_screen.hpp"
+
+#include <kr/core/version.hpp>
+#include <kr/game/game_speed.hpp>
+#include <kr/game/panel_layout.hpp>
+#include <kr/game/terrain_editor.hpp>
+#include <kr/platform/gl.hpp>
+#include <kr/render/terrain_picking.hpp>
+
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace kr::game {
+
+    namespace {
+
+        constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
+        // While the map is dragged, KaM Remake keeps the pointer one pixel inside the window, "to fix jump
+        // viewport when drag-scrolling over the window border".
+        constexpr int kDragConfineInset = 1;
+
+        // The editor's mode only shows with --terrain-editor; the hovered tile always does.
+        std::string editStatus(const GameInput& input, const sim::TerrainView& terrain) {
+            const std::optional<render::TerrainPick>& hover = input.hover();
+            if (!input.terrainEditorEnabled()) {
+                return hover ? "tile " + std::to_string(hover->tileX) + "," + std::to_string(hover->tileY)
+                             : std::string("no tile");
+            }
+            const TerrainEditor& editor = input.editor();
+            std::string status = "mode " + std::string(toString(editor.mode())) + " [H/K] | kind " +
+                                 std::string(paintKindName(editor.paintKind())) + " [Q/E]";
+            if (!hover) {
+                return status;
+            }
+            const std::uint8_t height = terrain.heights[terrain.vertexIndex(hover->vertexX, hover->vertexY)];
+            return status + " | tile " + std::to_string(hover->tileX) + "," + std::to_string(hover->tileY) +
+                   " | vertex " + std::to_string(hover->vertexX) + "," + std::to_string(hover->vertexY) +
+                   " height " + std::to_string(height);
+        }
+
+        // Where the world goes in a framebuffer: the map view right of the 224 px panel. Without UI the world
+        // has the whole window.
+        MapRect makeMapRect(platform::FramebufferSize framebuffer, bool hasUi) {
+            return hasUi ? mapRect(framebuffer, kPanelWidth) : mapRect(framebuffer);
+        }
+
+        std::string baseTitle(const std::string& scenarioDescription) {
+            const auto version = core::engineVersion();
+            std::string title = std::string(core::engineName()) + " " + std::to_string(version.major) + "." +
+                                std::to_string(version.minor) + "." + std::to_string(version.patch);
+            return scenarioDescription.empty() ? title : title + " | " + scenarioDescription;
+        }
+
+    }
+
+    void TitleStats::onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount,
+                             std::string status) {
+        ++m_framesSinceRefresh;
+        const std::int64_t spanNs = nowNs - m_refreshStartNs;
+        const bool statsDue = spanNs >= kTitleRefreshNs;
+        if (!statsDue && status == m_status) {
+            return;
+        }
+        if (statsDue) {
+            m_fps = (m_framesSinceRefresh * 1'000'000'000 + spanNs / 2) / spanNs;
+            m_tickCount = tickCount;
+            m_framesSinceRefresh = 0;
+            m_refreshStartNs = nowNs;
+        }
+        m_status = std::move(status);
+        window.setTitle(m_lead + m_baseTitle + " | " + std::to_string(m_fps) + " FPS | tick " +
+                        std::to_string(m_tickCount) + " | " + m_status);
+    }
+
+    MatchScreen::MatchScreen(const MatchHost& host, GameSession session,
+                             const GameInput::Options& inputOptions, const std::string& scenarioDescription)
+        : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui),
+          m_options(host.options), m_session(std::move(session)),
+          m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr)),
+          m_input(m_session.world().terrainView(), m_map, inputOptions), m_previousNs(m_clock.nowNs()),
+          m_speed(kNormalSpeed) {
+        m_title.restart(baseTitle(scenarioDescription));
+    }
+
+    Transition MatchScreen::frame() {
+        phaseWindow();
+        const FrameContext context = beginFrame();
+        phaseInput(context);
+        phaseSimulation(context);
+        phaseStatus(context);
+        phaseEvents();
+        phaseCursor(context);
+        phaseRender();
+
+        m_title.onFrame(m_window, context.nowNs, m_session.world().tickCount(),
+                        editStatus(m_input, m_session.world().terrainView()));
+        return m_leave ? Transition::endMatch(MatchResult::Quit) : Transition::none();
+    }
+
+    // First: the layout and the input state below are those after the events of this frame.
+    void MatchScreen::phaseWindow() {
+        m_window.pollEvents();
+        updateLayout();
+    }
+
+    // Right after polling, so the elapsed time covers the whole previous frame.
+    MatchScreen::FrameContext MatchScreen::beginFrame() {
+        const std::int64_t nowNs = m_clock.nowNs();
+        const std::int64_t elapsedNs = nowNs - m_previousNs;
+        m_previousNs = nowNs;
+        // Edge panning follows the OS pointer on the screen, which input.pointer() does not
+        // report once it left the window.
+        return {nowNs, elapsedNs, &m_window.input(),
+                ScreenPointer{m_window.screenPointer(), m_window.screenBounds()}};
+    }
+
+    // Before the ticks: the speed keys set the multiplier the ticks use, and the commands the
+    // input issues are queued into them.
+    void MatchScreen::phaseInput(const FrameContext& frame) {
+        const platform::Input& input = *frame.input;
+        // Esc leaves an open build tab or the join mode instead (GameInput). It leaves the match for the
+        // menu; without UI there is no menu and it closes the game.
+        if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen() && !m_input.joining()) {
+            if (m_ui != nullptr) {
+                m_leave = true;
+            } else {
+                m_window.requestClose();
+            }
+        }
+        m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F, m_session.world().terrainView(),
+                       m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen);
+        // Only the game clock is scaled; the camera above keeps real time.
+        for (const platform::Key key :
+             {platform::Key::F5, platform::Key::F6, platform::Key::F7, platform::Key::F8}) {
+            if (input.wasPressed(key)) {
+                m_speed = nextSpeed(m_speed, key);
+            }
+        }
+    }
+
+    // After the input, which set the speed and the pending command; the events below come from here.
+    void MatchScreen::phaseSimulation(const FrameContext& frame) {
+        const auto queueEdit = [this](sim::World& world) {
+            if (const auto command = m_input.commandForTick()) {
+                world.enqueue(*command);
+            }
+        };
+        if (m_session.advance(frame.elapsedNs, m_speed, queueEdit)) {
+            m_input.onTerrainHeightChanged(m_session.world().terrainView());
+        }
+    }
+
+    // After the ticks: it shows the verdict and the tick count they produced.
+    void MatchScreen::phaseStatus(const FrameContext& frame) {
+        if (!m_verdictTitled && !m_session.expectVerdict().empty()) {
+            m_title.setLead(m_session.expectVerdict());
+            m_verdictTitled = true;
+        }
+        if (m_ui) {
+            m_ui->panel().showSpeed(m_speed, m_session.world().tickCount(), frame.nowNs);
+        }
+    }
+
+    // After the ticks, whose events it takes; the selection is validated only after the events
+    // that may have removed its units.
+    void MatchScreen::phaseEvents() {
+        m_input.onEvents(m_session.world(), m_session.frameEvents());
+        m_input.afterTicks(m_session, m_ui ? &m_ui->panel() : nullptr);
+        m_input.validateSelection(m_session.world());
+    }
+
+    // After the selection and march state are final for this frame.
+    void MatchScreen::phaseCursor(const FrameContext& frame) {
+        m_input.march().syncCursor(m_window, m_ui != nullptr);
+        m_window.setCursorConfined(cursorConfinement());
+        if (m_ui) {
+            m_ui->showCursor(m_window, cursorKind(*frame.input, frame.screen));
+        }
+    }
+
+    // Last: it draws the state of the phases above, then presents it.
+    void MatchScreen::phaseRender() {
+        render();
+        m_window.swapBuffers();
+    }
+
+    // The map view of this frame, from the framebuffer as it is after polling the events.
+    void MatchScreen::updateLayout() {
+        const platform::FramebufferSize framebuffer = m_window.framebufferSize();
+        if (framebuffer.width <= 0 || framebuffer.height <= 0) {
+            return; // minimised: keep the map view
+        }
+        m_map = makeMapRect(framebuffer, m_ui != nullptr);
+        if (m_ui) {
+            m_ui->panel().relayout(framebuffer.height);
+        }
+    }
+
+    // The pointer stays in the window for the whole map drag and for a troop direction choice, as in
+    // KaM Remake; the drag keeps it one pixel off the border.
+    std::optional<int> MatchScreen::cursorConfinement() const noexcept {
+        if (m_input.camera().dragging) {
+            return kDragConfineInset;
+        }
+        return m_input.march().active() ? std::optional<int>(0) : std::nullopt;
+    }
+
+    // Drag while the middle button moves the map, a scroll arrow at a screen edge (the same test as
+    // the panning), Attack over an enemy of the selected group, Info over a unit or house of the
+    // local hand, else the arrow.
+    CursorKind MatchScreen::cursorKind(const platform::Input& input, const ScreenPointer& screen) const {
+        if (m_input.camera().dragging) {
+            return CursorKind::Drag;
+        }
+        const CursorKind scroll = input.focused()
+                                      ? edgeScrollCursor(edgeScroll(screen.position, screen.bounds))
+                                      : CursorKind::Default;
+        if (scroll != CursorKind::Default) {
+            return scroll;
+        }
+        if (const auto join = m_input.joinCursor()) {
+            return *join ? CursorKind::JoinYes : CursorKind::JoinNo;
+        }
+        if (m_input.overEnemy()) {
+            return CursorKind::Attack;
+        }
+        return (m_input.overOwnUnit() || m_input.overOwnHouse()) ? CursorKind::Info : CursorKind::Default;
+    }
+
+    void MatchScreen::render() {
+        const platform::FramebufferSize size = m_window.framebufferSize();
+        glViewport(0, 0, size.width, size.height);
+        glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (size.width > 0 && size.height > 0) {
+            // The hover highlight is an editor aid; the original has none.
+            // The build cursor under the mouse, from the tile the build click uses.
+            std::vector<CursorMark> marks;
+            if (m_input.buildOpen() && m_input.hover()) {
+                const sim::TilePos tile{m_input.hover()->tileX, m_input.hover()->tileY};
+                marks = cursorOverlay(m_session.world(), m_input.localHand(), m_input.buildMode(),
+                                      m_input.buildHouse(), tile,
+                                      m_input.dragErase() || m_input.planQueued(tile));
+            }
+            m_session.draw(m_map, m_input.camera().terrainCamera(),
+                           m_options.terrainEditor ? m_input.hover() : std::nullopt,
+                           m_input.selection() ? m_input.selection()->group : sim::EntityId<sim::Group>{},
+                           m_input.houseSelection(), marks, m_input.localHand(), m_input.queuedPlans());
+            // After the world, with its own whole-window viewport.
+            if (m_ui) {
+                m_ui->draw({size.width, size.height}, m_input.march().image());
+            }
+        }
+    }
+
+}
