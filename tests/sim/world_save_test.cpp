@@ -1414,6 +1414,21 @@ namespace {
         return kr::sim::loadWorld(bytes, target);
     }
 
+    // Type 0 a store, type 1 a barracks; ware 0 timber, ware 1 a sword (arms).
+    World barracksWorld() {
+        kr::data::HouseTypeTable types = houseTypes();
+        types.types[0].accepts = kr::data::HouseAccepts::Any;
+        types.types.push_back(types.types[0]);
+        types.types[1].id = 1;
+        types.types[1].key = "barracks";
+        types.types[1].accepts = kr::data::HouseAccepts::Arms;
+        kr::data::WareTable wares;
+        wares.types = {{.id = 0, .key = "timber"},
+                       {.id = 1, .key = "sword", .group = kr::data::WareGroup::Arms}};
+        return World(Terrain(16, 16), kSeed, std::move(types), unitDefinitions(), passabilityRules(),
+                     treeRules(), std::vector<kr::data::HouseEconomy>(2), {}, wares);
+    }
+
 }
 
 TEST_CASE("loadWorld rejects a tick in the future on a dying unit or a group (load validation 1)",
@@ -1500,19 +1515,6 @@ TEST_CASE("loadWorld bounds a house or plan anchor and needs a footprint tile on
 TEST_CASE("loadWorld lets a barracks hold and be delivered arms only (load validation 4)", "[sim][save]") {
     using kr::sim::Delivery;
     using kr::sim::House;
-    const auto barracksWorld = [] {
-        kr::data::HouseTypeTable types = houseTypes();
-        types.types[0].accepts = kr::data::HouseAccepts::Any;
-        types.types.push_back(types.types[0]);
-        types.types[1].id = 1;
-        types.types[1].key = "barracks";
-        types.types[1].accepts = kr::data::HouseAccepts::Arms;
-        kr::data::WareTable wares;
-        wares.types = {{.id = 0, .key = "timber"},
-                       {.id = 1, .key = "sword", .group = kr::data::WareGroup::Arms}};
-        return World(Terrain(16, 16), kSeed, std::move(types), unitDefinitions(), passabilityRules(),
-                     treeRules(), std::vector<kr::data::HouseEconomy>(2), {}, wares);
-    };
     World world = barracksWorld();
     const EntityId<House> store = world.insertBuiltHouse(0, 0, 14, 14);
     const EntityId<House> barracks = world.insertBuiltHouse(1, 0, 6, 6);
@@ -1551,6 +1553,33 @@ TEST_CASE("loadWorld lets a barracks hold and be delivered arms only (load valid
     replaceOnce(bytes, recordOf(sword), recordOf(timber));
     World target = barracksWorld();
     CHECK(kr::sim::loadWorld(bytes, target) == ReadError::InvalidValue);
+}
+
+TEST_CASE("loadWorld keeps a barracks evacuation whose source went back to Delivery (ADR-0023 load check)",
+          "[sim][save]") {
+    using kr::sim::DeliveryMode;
+    using kr::sim::House;
+    World world = barracksWorld();
+    const EntityId<House> store = world.insertBuiltHouse(0, 0, 14, 14);
+    const EntityId<House> barracks = world.insertBuiltHouse(1, 0, 6, 6);
+    REQUIRE_FALSE(store.empty());
+    REQUIRE_FALSE(barracks.empty());
+    REQUIRE(world.addStoreWares(barracks, 1, 1));
+    world.enqueue(0, kr::sim::SetDeliveryMode{.house = barracks, .mode = DeliveryMode::TakeOut});
+    for (std::uint32_t tick = 0; tick <= kr::sim::kDeliveryModeDelay; ++tick) {
+        world.tick();
+    }
+    REQUIRE(world.houses().get(barracks)->deliveryMode == DeliveryMode::TakeOut);
+    REQUIRE_FALSE(world.openDelivery(barracks, 1, store).empty()); // the sword evacuated to the store
+    const std::vector<std::byte> saved = kr::sim::saveWorld(world);
+
+    // Saved before its serf saw the barracks leave TakeOut: no mode allows the pair now, the record stays.
+    const House evacuating = *world.houses().get(barracks);
+    House back = evacuating;
+    back.deliveryMode = DeliveryMode::Delivery;
+    back.pendingMode = DeliveryMode::Delivery;
+    back.modeAt = 0;
+    CHECK(loadPatched(saved, recordOf(evacuating), recordOf(back), barracksWorld()) == ReadError::None);
 }
 
 TEST_CASE("loadWorld rejects saved hand statistics that disagree with the recount (load validation 5)",

@@ -105,12 +105,15 @@ namespace kr::sim {
                 }
                 return true;
             };
+            const DeliveryKind kind = deliveryKind(types, house);
+            const bool barracks = kind == DeliveryKind::Barracks;
             valid = valid &&
-                    (isStockTarget(types, house) || (refusesOnlyInputs() && none(house.notTakeOut))) &&
-                    (isBarracks(types, house) || !house.notAcceptRecruit);
+                    (kind == DeliveryKind::Store || barracks ||
+                     (refusesOnlyInputs() && none(house.notTakeOut))) &&
+                    (barracks || !house.notAcceptRecruit);
             // Equipping may use a barracks' reserved pieces (House::reserved).
             for (std::size_t ware = 0; ware < kWareCount; ++ware) {
-                valid = valid && (isBarracks(types, house) || house.reserved[ware] <= house.stock[ware]);
+                valid = valid && (barracks || house.reserved[ware] <= house.stock[ware]);
             }
             valid = valid && (house.worker.empty() || (row != nullptr && row->worker.has_value()));
             const data::HouseTypeDefinition& type = types.types[house.type];
@@ -304,8 +307,7 @@ namespace kr::sim {
             const bool pairValid =
                 delivery.pickedUp || (source != nullptr && !delivery.targetUnit.empty()) ||
                 (source != nullptr && target != nullptr && delivery.source != delivery.target &&
-                 (!sim::isBarracks(m_houseTypes, *source) || isMarket(m_houseTypes, *target) ||
-                  isStockTarget(m_houseTypes, *target)));
+                 pairPossible(deliveryKind(m_houseTypes, *source), deliveryKind(m_houseTypes, *target)));
             if (!pairValid || (target == nullptr && !delivery.target.empty()) ||
                 (!delivery.targetUnit.empty() &&
                  ((!builderValid && !warriorValid) || !delivery.target.empty())) ||
@@ -314,37 +316,52 @@ namespace kr::sim {
                 valid = false;
                 return;
             }
-            if (delivery.pickedUp) {
-                // The piece is in the carrier's hands: the source holds nothing for it.
-            } else if (const std::size_t out = wareSlot(m_houseEconomy, source->type, false, delivery.ware);
-                       isStockTarget(m_houseTypes, *source)) {
-                ++expected[delivery.source.slot].stock[delivery.ware];
-            } else if (isMarket(m_houseTypes, *source)) {
-                ++expected[delivery.source.slot].marketOut[delivery.ware];
-            } else if (out < data::kHouseWareSlots) {
-                ++expected[delivery.source.slot].out[out];
-            } else if (const std::size_t in = wareSlot(m_houseEconomy, source->type, true, delivery.ware);
-                       in < data::kHouseWareSlots) {
-                ++expected[delivery.source.slot].in[in];
-            } else {
-                valid = false;
+            // A piece in the carrier's hands holds nothing at its source.
+            if (!delivery.pickedUp) {
+                switch (deliveryKind(m_houseTypes, *source)) {
+                case DeliveryKind::Store:
+                case DeliveryKind::Barracks:
+                    ++expected[delivery.source.slot].stock[delivery.ware];
+                    break;
+                case DeliveryKind::Market:
+                    ++expected[delivery.source.slot].marketOut[delivery.ware];
+                    break;
+                case DeliveryKind::Slots:
+                    if (const std::size_t out = wareSlot(m_houseEconomy, source->type, false, delivery.ware);
+                        out < data::kHouseWareSlots) {
+                        ++expected[delivery.source.slot].out[out];
+                    } else if (const std::size_t in =
+                                   wareSlot(m_houseEconomy, source->type, true, delivery.ware);
+                               in < data::kHouseWareSlots) {
+                        ++expected[delivery.source.slot].in[in];
+                    } else {
+                        valid = false;
+                    }
+                    break;
+                }
             }
             if (target == nullptr) {
                 return;
             }
-            // A barracks takes arms only (its stock is checked with the houses).
-            if (sim::isBarracks(m_houseTypes, *target) && !isArmsWare(m_wares, delivery.ware)) {
-                valid = false;
-                return;
-            }
-            const std::size_t in = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
-            if (isMarket(m_houseTypes, *target)) {
+            switch (deliveryKind(m_houseTypes, *target)) {
+            case DeliveryKind::Barracks:
+                // Arms only (its stock is checked with the houses).
+                valid = valid && isArmsWare(m_wares, delivery.ware);
+                break;
+            case DeliveryKind::Market:
                 ++expected[delivery.target.slot].marketInFlight;
-            } else if (usesDemandSlot(m_houseTypes, *target) && in < data::kHouseWareSlots) {
-                // R4: a closing piece no longer holds the target's demand.
-                expected[delivery.target.slot].inTransit[in] += delivery.closing ? 0 : 1;
-            } else if (usesDemandSlot(m_houseTypes, *target)) {
-                valid = false;
+                break;
+            case DeliveryKind::Slots:
+                if (const std::size_t in = inputSlot(m_houseEconomy, m_buildWares, *target, delivery.ware);
+                    in < data::kHouseWareSlots) {
+                    // R4: a closing piece no longer holds the target's demand.
+                    expected[delivery.target.slot].inTransit[in] += delivery.closing ? 0 : 1;
+                } else {
+                    valid = false;
+                }
+                break;
+            case DeliveryKind::Store:
+                break;
             }
         });
         m_houses.forEach([&](EntityId<House> id, const House& house) {
