@@ -1,0 +1,64 @@
+// Column list (main-menu slice M6a, docs/design/main-menu-recon/m6-map.md 2): selection by the row under
+// the pointer on the press, and a selection that is a stable key, not a position.
+
+#include <kr/platform/input.hpp>
+#include <kr/ui/widgets.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+using kr::platform::Input;
+using kr::platform::MouseButton;
+using kr::ui::ControlId;
+using kr::ui::UiTree;
+
+namespace {
+
+    // Releases the button of the previous press, then presses again at (x, y).
+    void press(UiTree& tree, Input& input, float x, float y) {
+        input.beginFrame();
+        input.onMouseButton(MouseButton::Left, false);
+        static_cast<void>(tree.update(input));
+        input.beginFrame();
+        input.onPointerMoved({x, y});
+        input.onMouseButton(MouseButton::Left, true);
+    }
+
+}
+
+TEST_CASE("a press selects the row under the pointer by its key and a refill in another order keeps it",
+          "[ui][column_list]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    const ControlId id = tree.addColumnList({100, 50, 300, 200});
+    auto& list = tree.columnList(id);
+    list.columns = {{0, "Title", kr::render::kNoUiSprite, kr::ui::TextAlign::Left}};
+    list.addRow(7, {"a"});
+    list.addRow(3, {"b"});
+    list.addRow(9, {"c"});
+
+    // Header 40 px, rows 40 px: y 50 + 40 + 40 + 5 is the second row, key 3.
+    Input input;
+    press(tree, input, 120, 135);
+    kr::ui::UiUpdate update = tree.update(input);
+    REQUIRE(update.selections.size() == 1);
+    CHECK(update.selections[0].key == 3);
+    CHECK(list.selectedKey() == 3);
+    CHECK(list.selectedRow() == 1);
+    CHECK(update.headerClicks.empty());
+
+    list.clear();
+    list.addRow(9, {"c"});
+    list.addRow(3, {"b"});
+    list.addRow(7, {"a"});
+    CHECK(list.selectedKey() == 3);
+    CHECK(list.selectedRow() == 1);
+
+    // A header press selects nothing and reports the column; a press below the last row keeps the selection.
+    press(tree, input, 120, 60);
+    update = tree.update(input);
+    CHECK(update.selections.empty());
+    REQUIRE(update.headerClicks.size() == 1);
+    CHECK(update.headerClicks[0].column == 0);
+    press(tree, input, 120, 240);
+    CHECK(tree.update(input).selections.empty());
+    CHECK(list.selectedKey() == 3);
+}

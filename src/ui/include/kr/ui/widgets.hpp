@@ -5,11 +5,13 @@
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_atlas.hpp>
 #include <kr/render/ui_draw_list.hpp>
+#include <kr/ui/column_list.hpp>
 #include <kr/ui/text_layout.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -81,7 +83,8 @@ namespace kr::ui {
         PercentBar,
         ImageStack,
         Frame,
-        TrackBar
+        TrackBar,
+        ColumnList // its state is in UiTree::columnList
     };
 
     struct Anchors {
@@ -165,12 +168,26 @@ namespace kr::ui {
         int value = 0;
     };
 
+    // A column list whose selection the mouse changed this frame, with the key of the row now selected.
+    struct UiListSelect {
+        ControlId control = kNoControl;
+        int key = kNoListKey;
+    };
+
+    // A press on a column list's header: the owner sorts and tells the list which column to mark.
+    struct UiHeaderClick {
+        ControlId control = kNoControl;
+        int column = 0;
+    };
+
     struct UiUpdate {
         // The mouse belongs to the UI this frame: the pointer is over a control, or a press that began on a
         // control is going on or has just ended. The world must not see the mouse then.
         bool captured = false;
         std::vector<UiClick> clicks;
         std::vector<UiChange> changes;
+        std::vector<UiListSelect> selections;
+        std::vector<UiHeaderClick> headerClicks;
     };
 
     class UiTree {
@@ -207,6 +224,12 @@ namespace kr::ui {
         ControlId addTrackBar(Box box, int maxValue, ControlId parent = kNoControl);
         ControlId addImageStack(Box box, render::UiSpriteId sprite, render::UiSpriteId highlighted,
                                 ControlId parent = kNoControl);
+
+        // A column list (no scrolling yet: rows past the bottom are clipped). A left press selects the row
+        // under the pointer and a drag with the button held follows; `selections` and `headerClicks` report.
+        ControlId addColumnList(Box box, ControlId parent = kNoControl);
+        [[nodiscard]] ColumnListState& columnList(ControlId id) { return m_lists.at(id); }
+        [[nodiscard]] const ColumnListState& columnList(ControlId id) const { return m_lists.at(id); }
 
         [[nodiscard]] Control& control(ControlId id) { return m_controls[id]; }
         [[nodiscard]] const Control& control(ControlId id) const { return m_controls[id]; }
@@ -246,6 +269,8 @@ namespace kr::ui {
         [[nodiscard]] int trackValueAt(const Control& c, Box abs, int x) const;
         [[nodiscard]] static Box trackStrip(const Control& c, Box abs);
         void setTrackValue(ControlId id, int value, UiUpdate& result);
+        void pointColumnList(ControlId id, int x, int y, bool press, UiUpdate& result);
+        void drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const;
 
         void drawControl(render::UiDrawList& list, ControlId id) const;
         void drawImage(render::UiDrawList& list, const Control& c, Box abs, bool hover) const;
@@ -260,6 +285,7 @@ namespace kr::ui {
         UiAssets m_assets;
         std::vector<Control> m_controls;
         std::vector<ControlId> m_order; // draw order; hit-testing walks it backwards
+        std::map<ControlId, ColumnListState> m_lists;
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;
         bool m_hintsEnabled = true;

@@ -255,7 +255,7 @@ namespace kr::ui {
             const Control& c = m_controls[id];
             const bool takes =
                 c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
-                              c.interactive || !c.hint.empty());
+                              c.kind == ControlKind::ColumnList || c.interactive || !c.hint.empty());
             if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
                 return id;
             }
@@ -336,6 +336,21 @@ namespace kr::ui {
                 // Wheel up raises; Remake's direction is not verified.
                 setTrackValue(m_hovered, m_controls[m_hovered].value + (input.scroll().y > 0.0F ? 1 : -1),
                               result);
+            }
+        }
+
+        // Column lists: the press selects (or reports a header click), a held button drags the selection.
+        if (!input.focusLost()) {
+            const bool listPress = m_pressed == kNoControl && input.wasPressed(MouseButton::Left) &&
+                                   m_hovered != kNoControl &&
+                                   m_controls[m_hovered].kind == ControlKind::ColumnList;
+            if (listPress) {
+                m_pressed = m_hovered;
+                m_pressedButton = MouseButton::Left;
+            }
+            if (m_pressed != kNoControl && m_controls[m_pressed].kind == ControlKind::ColumnList &&
+                (listPress || input.isDown(MouseButton::Left))) {
+                pointColumnList(m_pressed, pointerX, pointerY, listPress, result);
             }
         }
 
@@ -592,6 +607,91 @@ namespace kr::ui {
         drawText(list, FontId::Metal, std::to_string(value), thumbX, strip.y + 3, options);
     }
 
+    // TKMColumnBox: per column a header bevel with the caption (or glyph) and, on the sorted one, the sort
+    // arrow; below it a bevel, the grid lines, the selected row's grey fill with a 2 px white outline and
+    // the cell texts. All clipped to the list, so rows past the bottom are cut.
+    void UiTree::drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const {
+        const Control& c = m_controls[id];
+        const ColumnListState& state = m_lists.at(id);
+        const int headerH = state.showHeader ? state.headerHeight : 0;
+        const auto centredY = [this](FontId font, std::string_view text, int top, int height) {
+            const UiFont& source = m_assets.fonts[static_cast<std::size_t>(font)];
+            const int textHeight =
+                source.font != nullptr ? measureText(*source.font, source.atlasSet, text).height : 0;
+            return top + (height - textHeight) / 2;
+        };
+        list.pushScissor(abs.x, abs.y, abs.width, abs.height);
+
+        if (state.showHeader) {
+            for (std::size_t i = 0; i < state.columns.size(); ++i) {
+                const ListColumn& column = state.columns[i];
+                const int left = abs.x + column.offset;
+                const int width = state.columnWidth(i, abs.width);
+                drawBevel(list, {left, abs.y, width, headerH}, c.edgeAlpha, c.backAlpha);
+                if (const SpriteSize glyph = m_assets.spriteSize(column.glyph); glyph.width > 0) {
+                    render::UiSprite sprite;
+                    sprite.sprite = column.glyph;
+                    sprite.x = left + 4 + (width - 8 - glyph.width) / 2;
+                    sprite.y = abs.y + (headerH - glyph.height) / 2;
+                    sprite.drawWidth = glyph.width;
+                    sprite.drawHeight = glyph.height;
+                    list.sprite(sprite);
+                } else {
+                    TextOptions options;
+                    options.align = TextAlign::Center;
+                    options.boxWidth = width - 8;
+                    drawText(list, FontId::Outline, column.header, left + 4,
+                             centredY(FontId::Outline, column.header, abs.y, headerH) + 2, options,
+                             width - 8);
+                }
+                // Remake draws 60 for a descending (down) sort and 59 for an ascending one.
+                const render::UiSpriteId arrow = gui(state.sortDescending ? 60 : 59);
+                if (static_cast<int>(i) == state.sortColumn && m_assets.spriteSize(arrow).width > 0) {
+                    const SpriteSize size = m_assets.spriteSize(arrow);
+                    render::UiSprite sprite;
+                    sprite.sprite = arrow;
+                    sprite.x = left + width - 14;
+                    sprite.y = abs.y + 6;
+                    sprite.drawWidth = size.width;
+                    sprite.drawHeight = size.height;
+                    list.sprite(sprite);
+                }
+            }
+        }
+
+        const int bodyTop = abs.y + headerH;
+        drawBevel(list, {abs.x, bodyTop, abs.width, abs.height - headerH}, 1.0F, 0.5F);
+        const int shown =
+            std::min(static_cast<int>(state.rows().size()) - state.topRow, state.visibleRows(abs.height) + 1);
+        const UiColor gridColor = colorOf(0xFFBBBBBBU);
+        for (int i = 0; i <= shown; ++i) {
+            list.fillRect({abs.x + 1, bodyTop + i * state.rowHeight - 1, abs.width - 2, 1, gridColor});
+        }
+        const int selected = state.selectedRow();
+        for (int i = 0; i < shown; ++i) {
+            const int row = state.topRow + i;
+            const int rowY = bodyTop + i * state.rowHeight;
+            if (row == selected) {
+                const UiColor white = colorOf(kWhite);
+                list.fillRect({abs.x, rowY, abs.width, state.rowHeight, colorOf(0x88888888U)});
+                list.fillRect({abs.x, rowY, abs.width, 2, white});
+                list.fillRect({abs.x, rowY + state.rowHeight - 2, abs.width, 2, white});
+                list.fillRect({abs.x, rowY + 2, 2, state.rowHeight - 4, white});
+                list.fillRect({abs.x + abs.width - 2, rowY + 2, 2, state.rowHeight - 4, white});
+            }
+            const std::vector<std::string>& cells = state.rows()[static_cast<std::size_t>(row)].cells;
+            for (std::size_t j = 0; j < cells.size() && j < state.columns.size(); ++j) {
+                const int width = state.columnWidth(j, abs.width) - 4;
+                TextOptions options;
+                options.align = state.columns[j].align;
+                options.boxWidth = width;
+                drawText(list, FontId::Metal, cells[j], abs.x + 4 + state.columns[j].offset,
+                         centredY(FontId::Metal, cells[j], rowY, state.rowHeight) + 2, options, width);
+            }
+        }
+        list.popScissor();
+    }
+
     void UiTree::drawControl(render::UiDrawList& list, ControlId id) const {
         const Control& c = m_controls[id];
         const Box abs = absoluteBox(id);
@@ -637,6 +737,9 @@ namespace kr::ui {
             break;
         case ControlKind::TrackBar:
             drawTrackBar(list, c, abs);
+            break;
+        case ControlKind::ColumnList:
+            drawColumnList(list, id, abs);
             break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);

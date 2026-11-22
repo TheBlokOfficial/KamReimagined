@@ -3,6 +3,7 @@ kr_add_module(ui
         SOURCES
         src/army_panel.cpp
         src/build_panel.cpp
+        src/column_list.cpp
         src/house_panel.cpp
         src/ratios_panel.cpp
         src/stats_panel.cpp
