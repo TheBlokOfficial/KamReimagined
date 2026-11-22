@@ -207,7 +207,7 @@ slice routes its failures to it. The pending-queue save is a `sim` slice of its 
 | M2 | `Shell`, `Transition` and `MatchScreen` extracted from `Application`, game data kept; Esc in a match returns to the menu; a second match from the menu | `game/application*`, new `game/shell*`, new `game/match_screen*` | ~300 |
 | M3 | Single Player page (tutorials disabled); `content::assembleMatch` `content::assembleMatch` (glue moved from `application.cpp`); loading page; match end returns to the Single Player page | `menu/single_player*`, `content/match_assembly*`, `game/shell*` | ~250 |
 | M4 | Error page; parse and load failures routed to it | `menu/error*`, `game/shell*` | ~120 |
-| M5 | `content::MapCatalog` (scan of `Maps/`, `.dat`/`.map`/`.txt` and `.libx` header info) with a test; import of the listed maps into `Maps/`; single map page with a plain name list, Start and Back | `content/map_catalog*`, `menu/single_map*`, `tools/asset_import`, `assets_src/`, `tests/content/` | ~300 |
+| M5 | `content::MapCatalog` (scan of `Maps/`, `.dat`/`.map`/`.txt` and `.libx` header info) with a test; a CMake configure step copies the maps listed in `assets_src/maps.json` (at first 2–3 that run with `--map` today) from the frozen installation into `Maps/` next to the exe; single map page with a plain name list, Start and Back | `content/map_catalog*`, `menu/single_map*`, `tools/asset_import`, `assets_src/`, `tests/content/` | ~300 |
 | M6 | Column list widget replaces the plain list | `ui/column_list*`, `menu/single_map*` | ~300 |
 | M7 | Radio widget; map type radio, title, description | `ui/widgets*`, `menu/single_map*` | ~200 |
 | M8 | Dropdown widget; location and colour dropdowns; allies and enemies rows | `ui/dropdown*`, `menu/single_map*` | ~280 |

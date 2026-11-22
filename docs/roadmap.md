@@ -16,7 +16,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | · | M2 | `Shell`, `Transition`, `MatchScreen` z `Application`, dane gry zachowane; Esc w meczu wraca do menu | `game/application*`, `game/shell*`, `game/match_screen*` | ~300 |
    | · | M3 | Strona Jeden gracz (samouczki wyłączone), `content::assembleMatch`, ekran ładowania, powrót po meczu | `menu/single_player*`, `content/match_assembly*` | ~250 |
    | · | M4 | Strona błędu, trasowanie do niej błędów ładowania | `menu/error*`, `game/shell*` | ~120 |
-   | · | M5 | `content::MapCatalog` (skanuje tylko `Maps/` gry, z `.libx`), import wybranych map do `Maps/` z listy w `assets_src/` i strona map z prostą listą nazw, Start, Wstecz | `content/map_catalog*`, `menu/single_map*` | ~300 |
+   | · | M5 | `content::MapCatalog` (skanuje tylko `Maps/` gry, z `.libx`), kopiowanie przy konfiguracji CMake wybranych map (na start 2–3 działające dziś z `--map`) z listy w `assets_src/maps.json` do `Maps/` obok exe i strona map z prostą listą nazw, Start, Wstecz | `content/map_catalog*`, `menu/single_map*` | ~300 |
    | · | M6 | Widżet listy kolumnowej zamiast prostej listy | `ui/column_list*` | ~300 |
    | · | M7 | Radio, typ mapy, tytuł i opis | `ui/widgets*`, `menu/single_map*` | ~200 |
    | · | M8 | Lista rozwijana, lokacja i kolor, sojusznicy i wrogowie | `ui/dropdown*`, `menu/single_map*` | ~280 |
