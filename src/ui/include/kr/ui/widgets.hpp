@@ -37,7 +37,7 @@ namespace kr::ui {
 
     // The fonts a control can name; `game` and `mini` are tinted by the text colour, the rest multiplied
     // (ADR-0010 point 7).
-    enum class FontId : std::uint8_t { Outline, Grey, Metal, Game, Mini, Count };
+    enum class FontId : std::uint8_t { Outline, Grey, Metal, Game, Mini, Antiqua, Count };
     inline constexpr std::size_t kFontCount = static_cast<std::size_t>(FontId::Count);
 
     struct UiFont {
@@ -64,9 +64,10 @@ namespace kr::ui {
     };
 
     // Sizes of the atlas slots in UiAtlasMap's order: all of `gui`, then the kUiFlagCount flag frames of
-    // Houses_a.rxx (render::uiFlagSprites).
+    // Houses_a.rxx (render::uiFlagSprites), then all of `guiMain`.
     [[nodiscard]] std::vector<SpriteSize> spriteSizesOf(std::span<const data::RxxSprite> gui,
-                                                        std::span<const data::RxxSprite> flags);
+                                                        std::span<const data::RxxSprite> flags,
+                                                        std::span<const data::RxxSprite> guiMain = {});
 
     using ControlId = std::size_t;
     inline constexpr ControlId kNoControl = static_cast<ControlId>(-1);
@@ -107,6 +108,8 @@ namespace kr::ui {
         // Image, Button (icon), ImageStack (the icons; `sprite2` is the highlighted one).
         render::UiSpriteId sprite = render::kNoUiSprite;
         render::UiSpriteId sprite2 = render::kNoUiSprite;
+        // Button: the stone drawn behind the caption or icon; none means the game panel's GUI #402.
+        render::UiSpriteId background = render::kNoUiSprite;
         // Image only. A sprite smaller or larger than the box is placed by the anchors (both opposite
         // anchors stretch it, none centre it); a tiled axis fills the box from its top-left corner instead.
         // With tiling on, both anchors on the untiled axis tile that axis too: the renderer ignores the
@@ -182,12 +185,18 @@ namespace kr::ui {
         [[nodiscard]] render::UiSpriteId gui(std::int32_t number) const noexcept {
             return m_assets.atlas.gui(number);
         }
+        // GUIMain.rxx sprite `number` as a sprite id for a control.
+        [[nodiscard]] render::UiSpriteId guiMain(std::int32_t number) const noexcept {
+            return m_assets.atlas.guiMain(number);
+        }
 
         // Controls draw depth-first: a parent, then its children in the order they were added, so a parent
         // must exist before its children. The pointer goes to the topmost, i.e. the last drawn.
         ControlId addPanel(Box box, ControlId parent = kNoControl);
         ControlId addImage(Box box, render::UiSpriteId sprite, ControlId parent = kNoControl);
         ControlId addButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
+        // A main-menu button (bsMenu): the caption in Metal over GUIMain #9 instead of the game stone.
+        ControlId addMenuButton(Box box, std::string caption, ControlId parent = kNoControl);
         ControlId addFlatButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
         ControlId addBevel(Box box, ControlId parent = kNoControl);
         ControlId addFrame(Box box, ControlId parent = kNoControl);

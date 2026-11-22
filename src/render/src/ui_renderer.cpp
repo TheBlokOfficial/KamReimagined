@@ -378,10 +378,11 @@ void main() {
 
     UiRendererCreateResult UiRenderer::create(std::span<const data::RxxSprite> gui,
                                               std::span<const data::RxxSprite> houses,
+                                              std::span<const data::RxxSprite> guiMain,
                                               std::int32_t pageSize) {
         UiRendererCreateResult result;
         const std::vector<data::RxxSprite> flags = uiFlagSprites(houses);
-        const std::array<std::span<const data::RxxSprite>, 2> archives{gui, flags};
+        const std::array<std::span<const data::RxxSprite>, 3> archives{gui, flags, guiMain};
         std::vector<const data::RxxSprite*> sprites;
         for (const std::span<const data::RxxSprite> archive : archives) {
             for (const data::RxxSprite& sprite : archive) {
@@ -423,7 +424,7 @@ void main() {
 
         impl->atlas = uploadSpritePages(sprites, layout);
         impl->layout = std::move(layout);
-        impl->map.emplace(gui.size());
+        impl->map.emplace(gui.size(), guiMain.size());
         result.renderer.emplace(UiRenderer(std::move(impl)));
         return result;
     }

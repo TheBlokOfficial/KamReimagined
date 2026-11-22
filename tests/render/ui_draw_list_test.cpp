@@ -36,7 +36,12 @@ TEST_CASE("a draw list keeps its commands in order and balances scissors", "[ren
 }
 
 TEST_CASE("the atlas map puts the flags after the GUI sprites", "[render][ui]") {
-    const UiAtlasMap map(600);
+    const UiAtlasMap map(600, 20);
+    CHECK(map.guiMain(1) == 605);
+    CHECK(map.guiMain(20) == 624);
+    CHECK(map.guiMain(0) == kNoUiSprite);
+    CHECK(map.guiMain(21) == kNoUiSprite);
+    CHECK(UiAtlasMap(600).guiMain(1) == kNoUiSprite);
     CHECK(map.gui(1) == 0);
     CHECK(map.gui(407) == 406);
     CHECK(map.gui(600) == 599);
@@ -45,7 +50,7 @@ TEST_CASE("the atlas map puts the flags after the GUI sprites", "[render][ui]") 
     CHECK(map.flag(0) == 600);
     CHECK(map.flag(4) == 604);
     CHECK(map.flag(5) == kNoUiSprite);
-    CHECK(map.slotCount() == 605);
+    CHECK(map.slotCount() == 625);
 
     // Houses_a.rxx sprites 1159..1163 are frames 0..4.
     std::vector<kr::data::RxxSprite> houses(1161);

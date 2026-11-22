@@ -31,9 +31,10 @@ namespace kr::render {
         // The atlas packs `gui` (GUI.rxx) and the flag frames of `houses` (Houses_a.rxx, uiFlagSprites) into
         // RGBA8 pages with team masks, the slots being UiAtlasMap's. Fails when the pages exceed
         // GL_MAX_ARRAY_TEXTURE_LAYERS or the shader does not build. `pageSize` is capped at
-        // GL_MAX_TEXTURE_SIZE.
+        // GL_MAX_TEXTURE_SIZE. `guiMain` (GUIMain.rxx, may be empty) takes the slots after the flags.
         [[nodiscard]] static UiRendererCreateResult create(std::span<const data::RxxSprite> gui,
                                                            std::span<const data::RxxSprite> houses,
+                                                           std::span<const data::RxxSprite> guiMain = {},
                                                            std::int32_t pageSize = 2048);
 
         UiRenderer(UiRenderer&& other) noexcept;

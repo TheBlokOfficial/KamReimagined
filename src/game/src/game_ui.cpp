@@ -13,7 +13,7 @@ namespace kr::game {
     namespace {
 
         constexpr std::array<std::string_view, ui::kFontCount> kFontFileNames{"outline", "grey", "metal",
-                                                                              "game", "mini"};
+                                                                              "game",    "mini", "antiqua"};
 
         void warnNoUi(const std::filesystem::path& path, const std::string& reason) {
             std::fprintf(stderr, "warning: cannot load '%s': %s; the game starts without UI\n",
@@ -49,6 +49,15 @@ namespace kr::game {
             return std::nullopt;
         }
         assets.gui = std::move(gui.file.sprites);
+
+        // The main menu's sprites; like the others read from the install (ADR-0003's temporary shortcut).
+        const std::filesystem::path guiMainPath = dataDir / "Sprites" / "GUIMain.rxx";
+        auto guiMain = data::readRxx(guiMainPath, data::RxxLayout::Standard);
+        if (!guiMain.ok()) {
+            warnNoUi(guiMainPath, std::string(data::toString(guiMain.error)));
+            return std::nullopt;
+        }
+        assets.guiMain = std::move(guiMain.file.sprites);
 
         const std::filesystem::path localesPath = dataDir / "locales.txt";
         const auto locales = data::readLocales(localesPath);
@@ -101,7 +110,7 @@ namespace kr::game {
                                 std::span<const data::RxxSprite> houses, const UiFonts& fonts) {
             ui::UiAssets result;
             result.atlas = atlas;
-            result.spriteSizes = ui::spriteSizesOf(assets.gui, render::uiFlagSprites(houses));
+            result.spriteSizes = ui::spriteSizesOf(assets.gui, render::uiFlagSprites(houses), assets.guiMain);
             std::uint32_t firstPage = 0;
             for (std::size_t i = 0; i < ui::kFontCount; ++i) {
                 const bool tinted = i == static_cast<std::size_t>(ui::FontId::Game) ||
@@ -141,7 +150,7 @@ namespace kr::game {
     }
 
     std::optional<GameUi> GameUi::create(UiFiles assets, std::span<const data::RxxSprite> houses) {
-        auto renderer = render::UiRenderer::create(assets.gui, houses);
+        auto renderer = render::UiRenderer::create(assets.gui, houses, assets.guiMain);
         if (!renderer.ok()) {
             std::fprintf(stderr, "warning: %s; the game starts without UI\n", renderer.error.c_str());
             return std::nullopt;

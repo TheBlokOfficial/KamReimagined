@@ -34,7 +34,8 @@ namespace kr::game {
 
     // What the UI reads from the KaM Remake installation. Without any of the files the game runs without UI.
     struct UiFiles {
-        std::vector<data::RxxSprite> gui; // GUI.rxx
+        std::vector<data::RxxSprite> gui;     // GUI.rxx
+        std::vector<data::RxxSprite> guiMain; // GUIMain.rxx
         UiFonts fonts;
         data::LocalizedTexts texts;
         std::string language; // the code in use, which is "eng" after an unknown --lang

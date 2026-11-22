@@ -13,6 +13,7 @@ namespace kr::ui {
         constexpr float kButtonHover = 0.15F;   // white overlay of a 3D button
         constexpr float kButtonDisabled = 0.5F; // black overlay of a disabled 3D button
         constexpr int kStoneBackground = 402;   // GUI.rxx background of the bsGame button
+        constexpr int kMenuBackground = 9;      // GUIMain.rxx background of the bsMenu button
         constexpr std::uint32_t kGray = 0xFF808080U;          // icGray, the caption of a disabled button
         constexpr std::uint32_t kLabelDisabled = 0xFF888888U; // a disabled label
         constexpr std::uint32_t kBlack = 0xFF000000U;         // the shadow of a bar caption
@@ -98,14 +99,18 @@ namespace kr::ui {
     }
 
     std::vector<SpriteSize> spriteSizesOf(std::span<const data::RxxSprite> gui,
-                                          std::span<const data::RxxSprite> flags) {
+                                          std::span<const data::RxxSprite> flags,
+                                          std::span<const data::RxxSprite> guiMain) {
         std::vector<SpriteSize> sizes;
-        sizes.reserve(gui.size() + render::kUiFlagCount);
+        sizes.reserve(gui.size() + render::kUiFlagCount + guiMain.size());
         for (const data::RxxSprite& sprite : gui) {
             sizes.push_back({sprite.width, sprite.height});
         }
         for (std::size_t i = 0; i < static_cast<std::size_t>(render::kUiFlagCount); ++i) {
             sizes.push_back(i < flags.size() ? SpriteSize{flags[i].width, flags[i].height} : SpriteSize{});
+        }
+        for (const data::RxxSprite& sprite : guiMain) {
+            sizes.push_back({sprite.width, sprite.height});
         }
         return sizes;
     }
@@ -157,6 +162,13 @@ namespace kr::ui {
         const ControlId id = add(ControlKind::Button, box, parent);
         m_controls[id].sprite = icon;
         m_controls[id].font = FontId::Metal;
+        return id;
+    }
+
+    ControlId UiTree::addMenuButton(Box box, std::string caption, ControlId parent) {
+        const ControlId id = addButton(box, render::kNoUiSprite, parent);
+        m_controls[id].background = m_assets.atlas.guiMain(kMenuBackground);
+        m_controls[id].text = std::move(caption);
         return id;
     }
 
@@ -402,7 +414,8 @@ namespace kr::ui {
 
         // The stone background is shown at 2x and continues under neighbouring buttons: the texel window
         // follows the button's position on screen (Write3DButton).
-        const render::UiSpriteId stone = m_assets.atlas.gui(kStoneBackground);
+        const render::UiSpriteId stone =
+            c.background != render::kNoUiSprite ? c.background : m_assets.atlas.gui(kStoneBackground);
         const SpriteSize back = m_assets.spriteSize(stone);
         if (back.width > 0 && back.height > 0) {
             const float shiftX =
