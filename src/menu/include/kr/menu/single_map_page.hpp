@@ -7,14 +7,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 namespace kr::menu {
 
     enum class SingleMapAction : std::uint8_t { None, Start, Back };
 
-    // The single map page: the map names in a scrolling column list, Start enabled only with a selection and
-    // Back to the single player page.
+    // The single map page: a map-type radio filter and the map names in a scrolling column list on the right,
+    // the selected map's title and description on the left, Start enabled only with a selection and Back to
+    // the single player page.
     class SingleMapPage {
     public:
         SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
@@ -32,9 +34,15 @@ namespace kr::menu {
         // key.
         void sortBy(ui::UiTree& tree, int column);
         void refill(ui::UiTree& tree);
+        void showSelection(ui::UiTree& tree);
 
         std::vector<content::MapEntry> m_entries; // by catalogue index, the row key
-        int m_sortColumn = 2;                     // Remake opens sorted by title, A-Z
+        std::string m_authorLabel;                // T1148 and T1427, for the description
+        std::string m_versionLabel;
+        ui::ControlId m_radio = ui::kNoControl;
+        ui::ControlId m_title = ui::kNoControl;
+        ui::ControlId m_description = ui::kNoControl;
+        int m_sortColumn = 2; // Remake opens sorted by title, A-Z
         bool m_sortDescending = false;
         ui::ControlId m_list = ui::kNoControl;
         ui::ControlId m_start = ui::kNoControl;

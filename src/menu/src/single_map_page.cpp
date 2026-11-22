@@ -1,23 +1,54 @@
-#include <kr/menu/main_page.hpp>
 #include <kr/menu/single_map_page.hpp>
 
 #include <algorithm>
-#include <numeric>
+#include <array>
 #include <string>
 
 namespace kr::menu {
 
     namespace {
 
-        constexpr int kColumnX = 337;
-        constexpr int kColumnWidth = 350;
-        // Remake's list is half the page wide (472 of 1024), which its column offsets need.
-        constexpr int kListX = 276;
-        constexpr int kListWidth = 472;
-        constexpr int kListTop = 340;
+        // Remake's two-column layout on the 1024 x 768 menu panel.
+        constexpr int kPageWidth = 1024;
+        constexpr int kPageHeight = 768;
+        constexpr int kPadVert = 44;
+        constexpr int kPadSide = 40;
+        constexpr int kHalf = (kPageWidth - kPadSide) / 2 - kPadSide;
+        constexpr int kRightX = (kPageWidth + kPadSide) / 2;
+        constexpr int kListX = kRightX;
+        constexpr int kListWidth = kHalf;
+        constexpr int kListTop = 139;
         constexpr int kButtonHeight = 30;
-        constexpr int kStartY = 650;
-        constexpr int kBackY = 690;
+        constexpr int kButtonY = kPageHeight - 74;
+        constexpr int kButtonWidth = (kHalf - 6) / 2;
+        constexpr int kRadioHeight = 60;
+        constexpr int kDescriptionHeight = 300;
+        constexpr int kTypeText = 1122; // "Map type"
+        constexpr int kAuthorText = 1148;
+        constexpr int kVersionText = 1427;
+        // The radio's items: scenario, building, fighting and special map.
+        constexpr std::array<int, 4> kTypeItems = {1123, 569, 570, 572};
+        constexpr int kScenarioFilter = 0;
+        constexpr int kBuildingFilter = 1;
+        constexpr int kFightFilter = 2;
+        constexpr int kSpecialFilter = 3;
+
+        // Remake's per-type filter. The maps of the shipped Maps folder count as single-player maps, so
+        // the Building filter (non-single-player build maps) is always empty.
+        bool passesFilter(const content::MapEntry& entry, int filter) {
+            switch (filter) {
+            case kScenarioFilter:
+                return !entry.fightMode && !entry.texts.special;
+            case kBuildingFilter:
+                return false;
+            case kFightFilter:
+                return entry.fightMode && !entry.texts.special;
+            case kSpecialFilter:
+                return entry.texts.special;
+            default:
+                return false;
+            }
+        }
         constexpr int kTitleText = 287; // TX_MENU_MAP_TITLE, the header of the name column
         constexpr int kSizeText = 288;  // TX_MENU_MAP_SIZE
         constexpr int kBuildIcon = 42;  // rxGui: build-mode map, also the header glyph of that column
@@ -28,9 +59,28 @@ namespace kr::menu {
 
     SingleMapPage::SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                                  const content::MapCatalog& catalog) {
-        addPageDecor(tree, page);
-        // The list fills the space above Start; the key of a row is the map's index in the catalogue.
-        m_list = tree.addColumnList({kListX, kListTop, kListWidth, kStartY - 10 - kListTop}, page);
+        m_authorLabel = texts.text(kAuthorText);
+        m_versionLabel = texts.text(kVersionText);
+        // Right half: the map type filter over the list. The key of a row is the map's index in the
+        // catalogue.
+        tree.addLabel({kRightX + 5, kPadVert, kHalf, 20}, texts.text(kTypeText), ui::FontId::Outline, page);
+        tree.addBevel({kRightX, kPadVert + 20, kHalf, 70}, page);
+        m_radio = tree.addRadioGroup({kRightX + 5, kPadVert + 25, kHalf - 10, kRadioHeight}, page);
+        tree.control(m_radio).font = ui::FontId::Metal;
+        std::vector<std::string> items;
+        for (const int text : kTypeItems) {
+            items.push_back(texts.text(text));
+        }
+        tree.setRadioItems(m_radio, std::move(items));
+        m_list =
+            tree.addColumnList({kListX, kListTop, kListWidth, kPageHeight - 88 - kRadioHeight - 15}, page);
+        // Left half: the title and the description of the selected map.
+        m_title = tree.addLabel({kPadSide, kPadVert, kHalf, 20}, "", ui::FontId::Outline, page,
+                                ui::TextAlign::Center);
+        tree.addBevel({kPadSide, kPadVert + 20, kHalf, kDescriptionHeight}, page);
+        m_description = tree.addLabel({kPadSide + 5, kPadVert + 25, kHalf - 10, kDescriptionHeight - 10}, "",
+                                      ui::FontId::Metal, page);
+        tree.control(m_description).wrap = true;
         ui::ColumnListState& list = tree.columnList(m_list);
         // Remake's offsets 0 / 50 / 100 / 380: mode icon, location count,
         // title, size class.
@@ -43,16 +93,42 @@ namespace kr::menu {
         m_entries = catalog.maps();
         refill(tree); // the catalogue's A-Z order is Remake's default sort
         // Start (TX 231) and Back (TX 232), as the Remake page names them.
-        m_start = tree.addMenuButton({kColumnX, kStartY, kColumnWidth, kButtonHeight}, texts.text(231), page);
+        m_back = tree.addMenuButton({kPadSide, kButtonY, kButtonWidth, kButtonHeight}, texts.text(232), page);
+        m_start = tree.addMenuButton({kPadSide + 6 + kButtonWidth, kButtonY, kButtonWidth, kButtonHeight},
+                                     texts.text(231), page);
         tree.control(m_start).enabled = false;
-        m_back = tree.addMenuButton({kColumnX, kBackY, kColumnWidth, kButtonHeight}, texts.text(232), page);
+    }
+
+    void SingleMapPage::showSelection(ui::UiTree& tree) {
+        if (m_selected == ui::kNoListKey) {
+            tree.control(m_title).text.clear();
+            tree.control(m_description).text.clear();
+            return;
+        }
+        const content::MapEntry& entry = m_entries[static_cast<std::size_t>(m_selected)];
+        tree.control(m_title).text = entry.name;
+        std::string text = entry.texts.bigDesc;
+        if (!entry.texts.author.empty() || !entry.texts.version.empty()) {
+            text += "\n\n";
+        }
+        if (!entry.texts.author.empty()) {
+            text += m_authorLabel + ": " + entry.texts.author + "\n";
+        }
+        if (!entry.texts.version.empty()) {
+            text += m_versionLabel + ": " + entry.texts.version;
+        }
+        tree.control(m_description).text = std::move(text);
     }
 
     void SingleMapPage::refill(ui::UiTree& tree) {
         // Ascending is the visible order Remake gives a first click: build before fight, few to many
         // locations, A-Z (the catalogue order), small to large.
-        std::vector<int> order(m_entries.size());
-        std::iota(order.begin(), order.end(), 0);
+        std::vector<int> order;
+        for (std::size_t i = 0; i < m_entries.size(); ++i) {
+            if (passesFilter(m_entries[i], tree.radioSelected(m_radio))) {
+                order.push_back(static_cast<int>(i));
+            }
+        }
         const auto value = [this](int index) {
             const content::MapEntry& e = m_entries[static_cast<std::size_t>(index)];
             switch (m_sortColumn) {
@@ -96,7 +172,20 @@ namespace kr::menu {
         for (const ui::UiListSelect& select : update.selections) {
             if (select.control == m_list) {
                 m_selected = select.key;
-                tree.control(m_start).enabled = true;
+                tree.control(m_start).enabled = m_selected != ui::kNoListKey;
+                showSelection(tree);
+            }
+        }
+        for (const ui::UiRadioChange& change : update.radioChanges) {
+            if (change.control == m_radio) {
+                // Nothing is remembered across a filter change: no selection, no title, no description.
+                m_selected = ui::kNoListKey;
+                ui::ColumnListState& list = tree.columnList(m_list);
+                list.setSelectedKey(ui::kNoListKey);
+                list.topRow = 0;
+                tree.control(m_start).enabled = false;
+                showSelection(tree);
+                refill(tree);
             }
         }
         for (const ui::UiHeaderClick& click : update.headerClicks) {
