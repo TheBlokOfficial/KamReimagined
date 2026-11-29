@@ -1,0 +1,112 @@
+#pragma once
+
+#include <kr/content/match_assembly.hpp>
+#include <kr/content/world_assembly.hpp>
+#include <kr/data/color.hpp>
+#include <kr/data/saved_terrain_look.hpp>
+#include <kr/sim/world.hpp>
+#include <kr/sim/world_save.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+// The save container (ADR-0024 "Save container and compatibility"): one `<name>.krsave` file holding a
+// header, the session, the starting snapshot, the command log and the current world. Each part is a
+// length-prefixed block, so the Load list reads the header alone.
+namespace kr::content {
+
+    inline constexpr std::uint32_t kSaveContainerVersion = 1;
+
+    // Where the player looked; presentation state, stored as the shell's raw floats.
+    struct SaveCamera {
+        float centreX = 0.0F;
+        float centreY = 0.0F;
+        float zoom = 1.0F;
+    };
+
+    struct SaveHeader {
+        std::uint32_t containerVersion = kSaveContainerVersion;
+        std::uint32_t worldVersion = sim::kWorldSaveVersion;
+        std::uint64_t rulesFingerprint = 0;
+        std::string buildId;       // display only
+        std::int64_t saveTime = 0; // seconds since the Unix epoch, UTC
+        std::string mapName;
+        MissionMode mode = MissionMode::Single;
+        std::uint32_t gameTicks = 0;
+        std::uint8_t localHand = 0;
+    };
+
+    struct SaveSession {
+        std::array<data::Rgb8, kMaxPlayers> playerColors{};
+        data::SavedTerrainLook look;
+        std::uint64_t seed = 0;
+        std::uint8_t localHand = 0;
+        MissionMode mode = MissionMode::Single;
+        std::string lastSaveName;
+        SaveCamera camera;
+    };
+
+    // The commands queued before the tick `tick`, in insertion order, as sim::encodeCommands() bytes. Only
+    // ticks with commands have an entry.
+    struct CommandLogEntry {
+        std::uint64_t tick = 0;
+        std::vector<std::byte> commands;
+
+        friend bool operator==(const CommandLogEntry&, const CommandLogEntry&) = default;
+    };
+
+    struct SaveFile {
+        SaveHeader header;
+        SaveSession session;
+        std::vector<std::byte> startSnapshot; // sim::saveWorld() before the first tick
+        std::vector<CommandLogEntry> commandLog;
+        std::vector<std::byte> world; // sim::saveWorld() at the saved tick
+    };
+
+    enum class SaveStatus : std::uint8_t {
+        Ok,
+        Unreadable,   // the file cannot be opened or read
+        Corrupt,      // not a save, or truncated or malformed bytes
+        Incompatible, // another container version, world version or rules fingerprint
+    };
+
+    // A hash of every data file the rules a loaded world keeps are built from, plus kWorldSaveVersion; the
+    // sim's code constants are covered only by that version. Empty if a file cannot be read.
+    [[nodiscard]] std::optional<std::uint64_t> rulesFingerprint(const std::filesystem::path& dataDir,
+                                                                const std::filesystem::path& kamDir);
+
+    // Writes `<path>.tmp`, then renames it over `path`.
+    [[nodiscard]] bool writeSave(const std::filesystem::path& path, const SaveFile& save);
+
+    struct SaveHeaderResult {
+        SaveStatus status = SaveStatus::Unreadable;
+        std::optional<SaveHeader> header; // with Ok, and with Incompatible when the container version matches
+    };
+
+    // Reads only the header; `fingerprint` is rulesFingerprint() of the running game.
+    [[nodiscard]] SaveHeaderResult readSaveHeader(const std::filesystem::path& path,
+                                                  std::uint64_t fingerprint);
+
+    struct ReadSaveResult {
+        SaveStatus status = SaveStatus::Unreadable;
+        std::optional<SaveFile> save; // with Ok only
+    };
+
+    [[nodiscard]] ReadSaveResult readSave(const std::filesystem::path& path, std::uint64_t fingerprint);
+
+    struct LoadSaveResult {
+        SaveStatus status = SaveStatus::Unreadable;
+        std::optional<SaveFile> save;    // with Ok only
+        std::optional<sim::World> world; // makeRulesWorld(data) filled from save->world, with Ok only
+    };
+
+    // readSave(), then sim::loadWorld() into makeRulesWorld(data); a world that does not load is Corrupt.
+    [[nodiscard]] LoadSaveResult loadSave(const std::filesystem::path& path, const SimData& data,
+                                          std::uint64_t fingerprint);
+
+}

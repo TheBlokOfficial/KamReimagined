@@ -192,6 +192,7 @@ kr_add_tests(content
         content/hungry_idle_serf_save_test.cpp
         content/mission_determinism_test.cpp
         content/state_hash_dump_test.cpp
+        content/save_file_test.cpp
     DEPS render)
 target_compile_definitions(kr_content_tests PRIVATE
     KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src"

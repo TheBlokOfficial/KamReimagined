@@ -89,6 +89,10 @@ namespace kr::content {
     // The rules loadOriginalMap() applies a mission with. Points into both arguments, which must outlive it.
     [[nodiscard]] MissionTerrainRules makeMissionRules(const SimData& sim, const ImportData& importData);
 
+    // A world with the rules of `data` on a 1 x 1 terrain and nothing in it: the template sim::loadWorld()
+    // fills, since it keeps the template's rules and reads terrain, seed and entities from the save.
+    [[nodiscard]] sim::World makeRulesWorld(const SimData& data, std::uint64_t seed = 0);
+
     // Houses first, then units and groups in mission order (ADR-0008 point 4). The mission import already
     // checked every place, so anything populateWorld() cannot insert is a bug and is reported on stderr.
     // Takes the map's terrain. `ids`, if given, receives the entities as populateWorld() reports them.

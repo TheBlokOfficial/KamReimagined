@@ -7,6 +7,7 @@ kr_add_module(content
         src/mission_terrain.cpp
         src/mission_units.cpp
         src/original_map.cpp
+        src/save_file.cpp
         src/scenario_build.cpp
         src/scenario_expect.cpp
         src/scenario_expect_table.cpp
