@@ -17,7 +17,8 @@ namespace kr::sim {
     [[nodiscard]] std::vector<std::byte> encodeCommands(std::span<const IssuedCommand> commands);
 
     // Empty for malformed input: truncated, trailing bytes, an unknown alternative, a bool other than 0 or 1,
-    // a non-canonical empty id or direction. Allocates at most in proportion to `bytes`.
+    // a non-canonical empty id or direction, an enum value out of its range. Allocates at most in proportion
+    // to `bytes`.
     [[nodiscard]] std::optional<std::vector<IssuedCommand>> decodeCommands(std::span<const std::byte> bytes);
 
 }

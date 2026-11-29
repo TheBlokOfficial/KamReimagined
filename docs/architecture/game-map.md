@@ -44,8 +44,8 @@ that a match is paused (pause is the fixed-step loop not stepping). Needs: map l
 `content`/`data`, save and load (below), settings storage (platform file system).
 
 **Save and load UI, settings.** `world_save`, `snapshot` and `command_codec` exist in `sim`. Owner: `game` chooses file,
-slot name, autosave; file I/O through `platform`/`core`; `sim` serialises to a byte stream. Needs from `sim`: a safe
-point to save (the `m_pending` command queue must be flushed or saved, roadmap audit note) and header data for the
+slot name, autosave; file I/O through `platform`/`core`; `sim` serialises to a byte stream. A save is valid at any
+frame, since the world save holds the `m_pending` command queue (version 76). Needs from `sim`: header data for the
 list (map name, tick, players) that can be read without loading the world. Sim must not know paths or slots.
 
 **Mission goals, victory and defeat.** Goals from the mission `.dat` (destroy all, build X, survive, reach count),

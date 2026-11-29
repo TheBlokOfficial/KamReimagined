@@ -153,6 +153,35 @@ namespace {
                 }
             }
         }
+
+        // mid-tick save/load: saved right after the first orders are queued and before World::tick() applies
+        // them, so the queue is in the save (ADR-0024); the loaded run ends as the first run.
+        if (!scenario.orders.empty() && scenario.orders.front().tick < end) {
+            const std::uint32_t queueTick = scenario.orders.front().tick;
+            Scenario queued = loadScenarioFile(path);
+            ScenarioRun run(queued);
+            run.advance(queueTick);
+            run.issueDue(queued.world);
+            const std::vector<std::byte> bytes = saveToMemory(queued.world);
+            Scenario resumed = loadScenarioFile(path);
+            loadFromMemory(bytes, resumed);
+            if (stateHash(resumed.world) != stateHash(queued.world)) {
+                fail("mid-tick save/load at tick " + std::to_string(queueTick) +
+                     ": hash after loading differs from the saved world's");
+            } else {
+                // The loaded queue holds this tick's orders, so the new run starts after the tick applies
+                // them.
+                resumed.world.tick();
+                ScenarioRun rest(resumed);
+                rest.advance(end - queueTick - 1);
+                const std::uint64_t hash = stateHash(resumed.world);
+                if (hash != first.last) {
+                    fail("mid-tick save/load: saved at tick " + std::to_string(queueTick) +
+                         ", the hash at tick " + std::to_string(end) + " is " + std::to_string(hash) +
+                         ", the continuous run's is " + std::to_string(first.last));
+                }
+            }
+        }
         return report;
     }
 
