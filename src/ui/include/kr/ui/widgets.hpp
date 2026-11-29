@@ -87,7 +87,8 @@ namespace kr::ui {
         TrackBar,
         ColumnList, // its state is in UiTree::columnList
         Radio,      // its state is in UiTree::radioItems; the caption font is Control::font
-        Dropdown    // its state is in UiTree::m_drops; the caption font is Control::font
+        Dropdown,   // its state is in UiTree::m_drops; the caption font is Control::font
+        Checkbox    // checked = Control::value 1; the caption is Control::text in Control::font
     };
 
     struct Anchors {
@@ -189,6 +190,12 @@ namespace kr::ui {
         int key = kNoListKey;
     };
 
+    // A checkbox the mouse toggled this frame; checked is the new state.
+    struct UiCheckChange {
+        ControlId control = kNoControl;
+        bool checked = false;
+    };
+
     // A radio group whose selection the mouse moved to another item this frame.
     struct UiRadioChange {
         ControlId control = kNoControl;
@@ -211,6 +218,7 @@ namespace kr::ui {
         std::vector<UiHeaderClick> headerClicks;
         std::vector<UiListActivate> activations;
         std::vector<UiRadioChange> radioChanges;
+        std::vector<UiCheckChange> checkChanges;
         std::vector<UiDropChange> dropChanges;
     };
 
@@ -279,6 +287,10 @@ namespace kr::ui {
         ControlId addColumnList(Box box, ControlId parent = kNoControl);
         [[nodiscard]] ColumnListState& columnList(ControlId id) { return m_lists.at(id); }
         [[nodiscard]] const ColumnListState& columnList(ControlId id) const { return m_lists.at(id); }
+
+        // A checkbox: a bevel square with an "x" when checked and the caption to its right; the mouse release
+        // over it toggles and checkChanges reports. Set the state through Control::value (no report).
+        ControlId addCheckbox(Box box, std::string caption, ControlId parent = kNoControl);
 
         // A radio group: the items stacked in rows of height / count, the mouse release over an item selects
         // it and `radioChanges` reports a different one. The setters do not report.
@@ -355,6 +367,10 @@ namespace kr::ui {
         void keyColumnList(ControlId id, const platform::Input& input, UiUpdate& result);
         void drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const;
         void drawRadio(render::UiDrawList& list, const Control& c, const RadioState& state, Box abs) const;
+        void drawCheckbox(render::UiDrawList& list, const Control& c, Box abs) const;
+        // One bevel square with its caption, the look radio items and checkboxes share.
+        void drawCheckItem(render::UiDrawList& list, const Control& c, int x, int y, bool checked,
+                           const std::string& caption) const;
         void drawSwatch(render::UiDrawList& list, const data::Rgb8& color, Box box) const;
         void drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state, Box abs) const;
         void drawDropList(render::UiDrawList& list) const;

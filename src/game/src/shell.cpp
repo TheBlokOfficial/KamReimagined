@@ -113,6 +113,9 @@ namespace kr::game {
         }
         if (m_menu) {
             m_settings.menu = m_menu->memory();
+            m_settings.display.windowMode = m_menu->display().windowMode;
+            m_settings.display.vsync = m_menu->display().vsync;
+            m_settings.input = m_menu->input();
         }
         const platform::WindowSize size = m_window.size();
         // A minimised window reports no size; keep the last good one.
@@ -186,6 +189,9 @@ namespace kr::game {
             return Transition::startMission();
         case menu::MenuRequest::Kind::Quit:
             return Transition::quit();
+        case menu::MenuRequest::Kind::SettingsClosed:
+            saveSettings(); // leaving the options page writes the file; silent runs never do
+            break;
         case menu::MenuRequest::Kind::None:
             break;
         }
@@ -202,7 +208,7 @@ namespace kr::game {
     void Shell::openMenu() {
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
-                       m_assets.importData, m_settings.menu);
+                       m_assets.importData, m_settings.menu, m_settings.display, m_settings.input);
     }
 
     void Shell::endMatch() {

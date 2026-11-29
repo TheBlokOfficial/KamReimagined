@@ -20,13 +20,15 @@ namespace kr::menu {
     }
 
     Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
-               const content::ImportData& importData, const data::MenuMemory& memory)
+               const content::ImportData& importData, const data::MenuMemory& memory,
+               const data::DisplaySettings& display, const data::InputSettings& input)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
-          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
-                  addFramedPage(m_tree)},
+          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
+                  addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
           m_main(m_tree, m_pages[0], texts), m_single(m_tree, m_pages[1], texts),
           m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData,
                       memory),
+          m_options(m_tree, m_pages[static_cast<std::size_t>(Page::Options)], texts, display, input),
           m_error(m_tree, m_pages[static_cast<std::size_t>(Page::Error)], texts) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
@@ -70,6 +72,9 @@ namespace kr::menu {
             case MainAction::SinglePlayer:
                 show(Page::SinglePlayer);
                 break;
+            case MainAction::Options:
+                show(Page::Options);
+                break;
             case MainAction::Quit:
                 return {.kind = MenuRequest::Kind::Quit, .match = {}};
             case MainAction::None:
@@ -110,6 +115,12 @@ namespace kr::menu {
                 break;
             case SingleMapAction::None:
                 break;
+            }
+            break;
+        case Page::Options:
+            if (input.wasPressed(platform::Key::Escape) || m_options.update(update) == OptionsAction::Back) {
+                show(Page::Main);
+                return {.kind = MenuRequest::Kind::SettingsClosed, .match = {}};
             }
             break;
         case Page::Error:

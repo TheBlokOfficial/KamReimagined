@@ -10,9 +10,9 @@
 namespace kr::menu {
 
     // What a page asks of the application. StartMission carries the match to build; its seed is left for the
-    // shell to fill.
+    // shell to fill. SettingsClosed: the player left the options page, so the shell stores the settings.
     struct MenuRequest {
-        enum class Kind : std::uint8_t { None, StartMission, Quit };
+        enum class Kind : std::uint8_t { None, StartMission, Quit, SettingsClosed };
 
         Kind kind = Kind::None;
         content::MatchRequest match;
@@ -25,7 +25,7 @@ namespace kr::menu {
     // share.
     void addPageDecor(ui::UiTree& tree, ui::ControlId page);
 
-    enum class MainAction : std::uint8_t { None, SinglePlayer, Quit };
+    enum class MainAction : std::uint8_t { None, SinglePlayer, Options, Quit };
 
     // The main page (menu-shell.md): logo, decorations and the seven buttons, on a page panel of the tree.
     class MainPage {
@@ -44,6 +44,7 @@ namespace kr::menu {
 
         ui::ControlId m_version = ui::kNoControl;
         ui::ControlId m_single = ui::kNoControl;
+        ui::ControlId m_options = ui::kNoControl;
         ui::ControlId m_exit = ui::kNoControl;
     };
 
