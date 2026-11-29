@@ -31,15 +31,16 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    M1–M3 zrobione w sesji 126 ([notatka](sessions/2026-11-22-main-menu-m1-m3.md)), M4–M6 i część M7 w sesji 127
    ([notatka](sessions/2026-11-23-main-menu-m4-m7.md)), reszta M7, M8 i M9 w sesji 128
    ([notatka](sessions/2026-11-23-main-menu-m7-m9.md)), M10–M15 w sesji 129
-   ([notatka](sessions/2026-11-29-main-menu-m10-m15.md)). Podgląd minimapy i ikony celów odłożone do backlogu (decyzja
-   właściciela, sesja 128). Następny krok: dopracowanie strony opcji według
-   [m10-polish-map.md](design/main-menu-recon/m10-polish-map.md): pełny układ Remake'a z hełmem i przyciskiem na dole,
-   niezrobione opcje jako wyszarzone pola-zaślepki (decyzja właściciela), Autozapis, Azjatyckie czcionki, własny plik
-   tekstów dla etykiety „Pełny ekran (bez ramki)”. Decyzje właściciela (sesja 125) są w notatce: gra nie czyta plików Remake'a w runtime, mapy z `Maps/` obok exe,
+   ([notatka](sessions/2026-11-29-main-menu-m10-m15.md)), układ opcji Remake'a, poprawki listy rozwijanej, listy map i
+   strony wczytania oraz zmiana rozmiaru okna na żywo w sesji 130
+   ([notatka](sessions/2026-11-29-menu-polish-phase4-research.md)). Podgląd minimapy i ikony celów odłożone do backlogu
+   (decyzja właściciela, sesja 128). Został jeden plasterek: własny plik tekstów (etykieta „Pełny ekran (bez ramki)”,
+   błędy wczytania), Azjatyckie czcionki i drobne zaległości z notatki sesji 130. Decyzje właściciela (sesja 125) są w notatce: gra nie czyta plików Remake'a w runtime, mapy z `Maps/` obok exe,
    instalacja przenośna ([#51](design/deviations.md#d51), [#52](design/deviations.md#d52)), samouczki wyłączone do
    własnego formatu zdarzeń misji.
-2. **Reszta researchu fazy 4:** cele misji z `.dat`, drzewo odblokowań budynków, menu pauzy i ekran końca misji, dźwięk;
-   potem notatki projektowe.
+2. **Notatki projektowe fazy 4.** Research jest gotowy (sesja 130): cele misji, drzewo odblokowań, menu w grze i
+   pauza, koniec misji, dźwięk oraz porównanie bibliotek audio (rekomendacja: miniaudio; wybiera właściciel). Dalej:
+   notatki projektowe, przegląd, ADR-y z listą plasterków.
 
 ## Fazy
 
@@ -71,4 +72,5 @@ sprawdzone zrzutem hasha. Bez osłony hasha zostały tabele scenariuszy (pilnuj�
 scenariuszy), poprawki kontraktu ticka, sterownik scenariusza w `game`, panele domu oraz zmiany pól zapisu
 (wersje 73–75) i komendy podziału i łączenia oddziałów z sesji 123, a także menu i powłoka ekranów z sesji 126 (`content::assembleMatch`
 ma testy determinizmu), oraz z sesji 129 kolejka komend w zapisie (wersja 76), kontener zapisu z logiem komend
-(testy formatu i powtórki), wczytywanie zapisu w powłoce i autozapis. Kolejny audyt na koniec fazy.
+(testy formatu i powtórki), wczytywanie zapisu w powłoce i autozapis; z sesji 130 klatki w pętli zmiany rozmiaru okna
+(symulacja biegnie z tego samego akumulatora). Kolejny audyt na koniec fazy.
