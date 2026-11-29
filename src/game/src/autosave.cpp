@@ -1,0 +1,48 @@
+#include <kr/game/autosave.hpp>
+
+#include <string>
+#include <system_error>
+
+namespace kr::game {
+
+    namespace {
+        constexpr const char* kAutosaveStem = "autosave";
+        constexpr const char* kSaveExtension = ".krsave";
+    }
+
+    std::string autosaveName(int index) {
+        const std::string number = std::to_string(index);
+        return kAutosaveStem + (number.size() < 2 ? "0" + number : number);
+    }
+
+    std::vector<AutosaveStep> autosaveRotation(int count) {
+        std::vector<AutosaveStep> steps;
+        if (count < 1) {
+            return steps;
+        }
+        steps.push_back({.from = autosaveName(count), .to = {}});
+        for (int index = count; index > 1; --index) {
+            steps.push_back({.from = autosaveName(index - 1), .to = autosaveName(index)});
+        }
+        steps.push_back({.from = kAutosaveStem, .to = autosaveName(1)});
+        return steps;
+    }
+
+    bool writeAutosave(const std::filesystem::path& savesDir, const content::SaveFile& save, int count) {
+        std::error_code error;
+        std::filesystem::create_directories(savesDir, error);
+        if (!content::writeSave(savesDir / (std::string(kAutosaveStem) + kSaveExtension), save)) {
+            return false;
+        }
+        for (const AutosaveStep& step : autosaveRotation(count)) {
+            const std::filesystem::path from = savesDir / (step.from + kSaveExtension);
+            if (step.to.empty()) {
+                std::filesystem::remove(from, error);
+            } else if (std::filesystem::exists(from, error)) {
+                std::filesystem::rename(from, savesDir / (step.to + kSaveExtension), error);
+            }
+        }
+        return true;
+    }
+
+}

@@ -240,6 +240,13 @@ namespace kr::content {
         return hasher.value();
     }
 
+    void appendCommandLog(const sim::World& world, std::vector<CommandLogEntry>& log) {
+        const std::span<const sim::IssuedCommand> pending = world.pendingCommands();
+        if (!pending.empty()) {
+            log.push_back({.tick = world.tickCount(), .commands = sim::encodeCommands(pending)});
+        }
+    }
+
     bool writeSave(const fs::path& path, const SaveFile& save) {
         core::BinaryWriter writer;
         writer.writeU32(kSaveMagic);

@@ -1,6 +1,7 @@
 #include "match_screen.hpp"
 
 #include <kr/core/version.hpp>
+#include <kr/game/autosave.hpp>
 #include <kr/game/game_speed.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/terrain_editor.hpp>
@@ -74,13 +75,17 @@ namespace kr::game {
     }
 
     MatchScreen::MatchScreen(const MatchHost& host, GameSession session,
-                             const GameInput::Options& inputOptions, const std::string& scenarioDescription)
+                             const GameInput::Options& inputOptions, const std::string& scenarioDescription,
+                             Autosave autosave)
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui),
           m_options(host.options), m_session(std::move(session)),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr)),
-          m_input(m_session.world().terrainView(), m_map, inputOptions), m_previousNs(m_clock.nowNs()),
-          m_speed(kNormalSpeed) {
+          m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
+          m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
         m_title.restart(baseTitle(scenarioDescription));
+        if (m_autosave) {
+            m_autosave(m_session, m_input.camera()); // Remake autosaves at tick 0 too
+        }
     }
 
     Transition MatchScreen::frame() {
@@ -146,7 +151,15 @@ namespace kr::game {
                 world.enqueue(*command);
             }
         };
-        if (m_session.advance(frame.elapsedNs, m_speed, queueEdit)) {
+        GameSession::AfterTick autosaveDue;
+        if (m_autosave) {
+            autosaveDue = [this](std::uint32_t tick) {
+                if (tick % kAutosaveInterval == 0) {
+                    m_autosave(m_session, m_input.camera());
+                }
+            };
+        }
+        if (m_session.advance(frame.elapsedNs, m_speed, queueEdit, autosaveDue)) {
             m_input.onTerrainHeightChanged(m_session.world().terrainView());
         }
     }

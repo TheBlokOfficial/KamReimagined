@@ -121,6 +121,9 @@ namespace kr::sim {
         // hand.
         void enqueue(std::uint8_t hand, const Command& command);
 
+        // The commands the next tick() applies, in enqueue order: what a command log records before the tick.
+        [[nodiscard]] std::span<const IssuedCommand> pendingCommands() const noexcept { return m_pending; }
+
         // Every hand starts Human. State: saved and hashed. Ignored for a hand >= kMaxPlayers or an unknown
         // controller.
         void setHandController(std::uint8_t hand, HandController controller) noexcept;

@@ -64,6 +64,7 @@ namespace kr::data {
         readBool(display, "vsync", settings.display.vsync);
 
         readInt(root.find("input"), "scrollSpeed", 0, kMaxScrollSpeed, settings.input.scrollSpeed);
+        readBool(root.find("gameplay"), "autosave", settings.gameplay.autosave);
 
         if (const auto language = root.find("language").asString()) {
             settings.language = std::string(*language);
@@ -94,6 +95,9 @@ namespace kr::data {
         writer.endObject();
         writer.beginObject("input");
         writer.addInt("scrollSpeed", settings.input.scrollSpeed);
+        writer.endObject();
+        writer.beginObject("gameplay");
+        writer.addBool("autosave", settings.gameplay.autosave);
         writer.endObject();
         writer.beginObject("menu");
         writer.addInt("mapRadio", settings.menu.mapRadio);

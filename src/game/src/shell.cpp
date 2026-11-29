@@ -11,13 +11,16 @@
 #include <kr/data/player_colors.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/scenario_palette.hpp>
+#include <kr/game/autosave.hpp>
 #include <kr/game/data_file_policy.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/world.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -99,6 +102,9 @@ namespace kr::game {
         : m_options(options), m_settings(std::move(settings)), m_window(std::move(window)),
           m_title(engineTitle()), m_assets(std::move(assets)), m_ui(std::move(ui)),
           m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
+        if (shouldPersistSettings(m_options)) {
+            m_rulesFingerprint = content::rulesFingerprint(m_options.dataDir, resolveKamDir(m_options));
+        }
     }
 
     void Shell::applyDisplay(const data::DisplaySettings& display) {
@@ -255,8 +261,25 @@ namespace kr::game {
         m_menu->showOptions();
     }
 
+    void Shell::autosave(const GameSession& session, const Camera& camera) {
+        content::SaveFile save = *m_saveTemplate;
+        save.header.saveTime = std::chrono::duration_cast<std::chrono::seconds>(
+                                   std::chrono::system_clock::now().time_since_epoch())
+                                   .count();
+        save.header.gameTicks = session.world().tickCount();
+        save.session.camera = {.centreX = camera.centreX, .centreY = camera.centreY, .zoom = camera.zoom};
+        save.startSnapshot = session.startSnapshot();
+        save.commandLog = session.commandLog();
+        save.world = sim::saveWorld(session.world());
+        if (!writeAutosave(m_options.savesDir, save)) {
+            std::fprintf(stderr, "warning: cannot write an autosave to %s\n",
+                         m_options.savesDir.string().c_str());
+        }
+    }
+
     void Shell::endMatch() {
         m_match.reset();
+        m_saveTemplate.reset();
         m_window.setCursorConfined(std::nullopt);
         m_window.setTitle(engineTitle());
         m_ui->resetPanel();
@@ -273,6 +296,7 @@ namespace kr::game {
         std::optional<content::Scenario> scenario;
         std::optional<content::MatchSetup> setup;
         std::uint64_t matchSeed = 0;
+        bool fromMenu = false; // only menu matches are saved, never --map or --scenario (m13-map D6)
         if (!m_options.scenarioPath.empty()) {
             scenario = loadStartingScenario(m_options, m_assets, error);
             if (scenario) {
@@ -281,6 +305,7 @@ namespace kr::game {
                 matchSeed = scenario->seed;
             }
         } else {
+            fromMenu = m_menuRequest.has_value();
             content::MatchRequest request = m_menuRequest ? *m_menuRequest : commandLineRequest(m_options);
             m_menuRequest.reset();
             request.seed = m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed();
@@ -310,6 +335,19 @@ namespace kr::game {
         std::vector<std::string> notes;
         if (setup) {
             notes = std::move(setup->notes);
+        }
+        m_saveTemplate.reset();
+        if (setup && fromMenu && m_rulesFingerprint) {
+            content::SaveFile& save = m_saveTemplate.emplace();
+            save.header.rulesFingerprint = *m_rulesFingerprint;
+            save.header.mapName = setup->mapName;
+            save.header.mode = setup->mode;
+            save.header.localHand = setup->localHand;
+            save.session.playerColors = setup->playerColors;
+            save.session.look = setup->look; // before the session takes it
+            save.session.seed = matchSeed;
+            save.session.localHand = setup->localHand;
+            save.session.mode = setup->mode;
         }
         // A scenario has no mission colours of its own: player_colors.json's.
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors =
@@ -351,7 +389,12 @@ namespace kr::game {
                                               .wares = m_assets.sim.wares,
                                               .buildMenu = buildMenuHouses(m_assets.sim)};
         m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options},
-                        std::move(session), inputOptions, description);
+                        std::move(session), inputOptions, description,
+                        m_saveTemplate && m_settings.gameplay.autosave
+                            ? MatchScreen::Autosave([this](const GameSession& running, const Camera& camera) {
+                                  autosave(running, camera);
+                              })
+                            : MatchScreen::Autosave{});
         return true;
     }
 
