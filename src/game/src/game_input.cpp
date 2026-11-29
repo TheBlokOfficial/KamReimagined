@@ -61,6 +61,11 @@ namespace kr::game {
         : m_options(options), m_cameraMap(cameraMap(terrain)) {
         m_camera.centreX = static_cast<float>(terrain.width) * 0.5F;
         m_camera.centreY = static_cast<float>(terrain.height) * 0.5F;
+        if (options.startCamera) {
+            m_camera.centreX = options.startCamera->centreX;
+            m_camera.centreY = options.startCamera->centreY;
+            m_camera.zoom = options.startCamera->zoom;
+        }
         clampCamera(m_camera, m_cameraMap, map.size);
     }
 

@@ -15,8 +15,14 @@
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/render/world_sprite_layer.hpp>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <memory>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace kr::game {
 
@@ -45,6 +51,19 @@ namespace kr::game {
         // Builds the match from the menu's request or the options; false with the error on stderr when the
         // world cannot be made. pageText then holds the message for the menu's error page.
         [[nodiscard]] bool startMatch(std::string& pageText);
+        // Continues the save at `path`; false with the message for the menu's error page.
+        [[nodiscard]] bool loadMatch(const std::filesystem::path& path, std::string& pageText);
+        // What a loaded match brings from its file besides the world.
+        struct RestoredStart {
+            std::vector<std::byte> snapshot;
+            std::vector<content::CommandLogEntry> log;
+            content::SaveCamera camera;
+        };
+        // The part of starting a match both a new and a loaded one share: colours, session, input, screen.
+        void enterMatch(sim::World world, data::SavedTerrainLook look,
+                        const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
+                        std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
+                        const std::string& description, std::optional<RestoredStart> restored);
         void endMatch();
         // Writes the running match from m_saveTemplate as the newest autosave; a failure is a warning.
         void autosave(const GameSession& session, const Camera& camera);
@@ -70,6 +89,7 @@ namespace kr::game {
         data::WindowMode m_appliedMode = data::WindowMode::Windowed;
         std::string m_pendingLanguage; // the loading page is up; the next menu frame switches to this code
         bool m_pendingStart = false;   // the loading page is up; the next menu frame builds the match
+        std::optional<std::filesystem::path> m_pendingLoad; // likewise for the save to continue
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.

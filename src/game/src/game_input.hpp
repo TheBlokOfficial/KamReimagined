@@ -55,6 +55,8 @@ namespace kr::game {
             data::WareTable wares;
             // The houses of the build page, in grid order.
             std::vector<BuildHouse> buildMenu;
+            // Where the view starts (centre and zoom) in a loaded match; empty: the map's centre.
+            std::optional<Camera> startCamera;
         };
 
         GameInput(const sim::TerrainView& terrain, const MapRect& map, const Options& options);
