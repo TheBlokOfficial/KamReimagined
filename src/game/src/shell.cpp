@@ -136,6 +136,7 @@ namespace kr::game {
             m_settings.display.windowMode = m_menu->display().windowMode;
             m_settings.display.vsync = m_menu->display().vsync;
             m_settings.input = m_menu->input();
+            m_settings.gameplay = m_menu->gameplay();
             if (!m_options.languageGiven) {
                 m_settings.language = m_menu->language();
             }
@@ -275,8 +276,8 @@ namespace kr::game {
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
                        m_assets.importData, m_settings.menu, m_settings.display, m_settings.input,
-                       menu::LanguageList{m_ui->languages(), m_ui->language()}, m_options.savesDir,
-                       m_rulesFingerprint);
+                       m_settings.gameplay, menu::LanguageList{m_ui->languages(), m_ui->language()},
+                       m_options.savesDir, m_rulesFingerprint);
     }
 
     void Shell::switchLanguage(const std::string& code) {
@@ -289,6 +290,7 @@ namespace kr::game {
         m_settings.display.windowMode = m_menu->display().windowMode;
         m_settings.display.vsync = m_menu->display().vsync;
         m_settings.input = m_menu->input();
+        m_settings.gameplay = m_menu->gameplay();
         if (!m_options.languageGiven) {
             m_settings.language = m_ui->language(); // written when the Options page closes
         }
@@ -462,7 +464,7 @@ namespace kr::game {
         }
         m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options},
                         std::move(session), inputOptions, description,
-                        m_saveTemplate && m_settings.gameplay.autosave
+                        m_saveTemplate && (m_menu ? m_menu->gameplay() : m_settings.gameplay).autosave
                             ? MatchScreen::Autosave([this](const GameSession& running, const Camera& camera) {
                                   autosave(running, camera);
                               })

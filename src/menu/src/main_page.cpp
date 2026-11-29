@@ -35,14 +35,16 @@ namespace kr::menu {
 
     }
 
+    ui::ControlId addHelmetDecor(ui::UiTree& tree, ui::ControlId page) {
+        return tree.addImage(stretched(tree, 6, 705, 220), tree.guiMain(6), page);
+    }
+
     void addPageDecor(ui::UiTree& tree, ui::ControlId page) {
         const ui::SpriteSize logo = tree.assets().spriteSize(tree.guiMain(4));
         tree.addImage({300, 120, logo.width, logo.height}, tree.guiMain(4), page);
-        for (const auto& [sprite, x] : {std::pair{5, 50}, std::pair{6, 705}}) {
-            const ui::ControlId decoration =
-                tree.addImage(stretched(tree, sprite, x, 220), tree.guiMain(sprite), page);
-            tree.control(decoration).anchors = {true, true, true, true};
-        }
+        const ui::ControlId knight = tree.addImage(stretched(tree, 5, 50, 220), tree.guiMain(5), page);
+        tree.control(knight).anchors = {true, true, true, true};
+        tree.control(addHelmetDecor(tree, page)).anchors = {true, true, true, true};
         // Not localised: the "Remake" of Remake's page (deviation 51).
         tree.addLabel({512 - 200, 300, 400, 20}, "Reimagined", ui::FontId::Metal, page,
                       ui::TextAlign::Center);
