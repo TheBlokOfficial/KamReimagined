@@ -48,6 +48,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [53](#d53) | Tekstura tła przycisków | Techniczne | Menu i ekrany | Przyjęte |
 | [54](#d54) | Zmiana rozmiaru okna na żywo | Techniczne | Menu i ekrany | Przyjęte |
 | [55](#d55) | Sortowanie zapisów po dacie | Techniczne | Menu i ekrany | Przyjęte |
+| [56](#d56) | Siatka strony opcji | Techniczne | Menu i ekrany | Proponowane |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | | Wycofane |
 | [15](#d15) | Skala UI | Wycofane | | Wycofane |
 | [17](#d17) | Łucznicy bez trasy do celu | Wycofane | | Wycofane |
@@ -375,6 +376,14 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **U nas:** strzałka „w dół” daje najnowsze zapisy na górze, tak jak w pozostałych kolumnach malejąco. Domyślny porządek jak w Remake'u.
 **Dlaczego:** błąd Remake'a; kierunek strzałki ma znaczyć to samo w każdej kolumnie.
 **Status:** Przyjęte (poprawka błędu Remake'a, sesja 130).
+
+<a id="d56"></a>
+### #56 Siatka strony opcji
+
+**Remake:** sekcje w kolumnach zaczynają się na różnych wysokościach, odstępy między nimi są nierówne (18 lub 23 px), a wysokość sekcji jest stała, więc zawinięty podpis wychodzi poza ramkę i nachodzi na następny nagłówek.
+**U nas (propozycja):** wspólna siatka 20 px: górne krawędzie sekcji w sąsiednich kolumnach wyrównane tam, gdzie się da, jeden odstęp między sekcjami, wysokość sekcji liczona z treści (z zawiniętymi wierszami), suwaki i przyciski na tę samą szerokość w każdej kolumnie, Wstecz w jednej linii z dolną krawędzią najniższej sekcji. Sekcje i kolumny zostają te same co w Remake'u. Ta sama reguła później dla innych stron menu.
+**Dlaczego:** nierówna siatka Remake'a wynika z ręcznie liczonych pozycji, nie z zamierzonego wyglądu; liczenie z treści usuwa też błąd zawiniętych podpisów w dłuższych językach.
+**Status:** Proponowane (sesja 130, czeka na decyzję właściciela).
 
 # Wycofane
 

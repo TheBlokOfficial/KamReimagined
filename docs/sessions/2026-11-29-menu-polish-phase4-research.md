@@ -21,5 +21,6 @@ Videos section always shown; Load sort fixes Remake's inverted Date order (#55).
 
 **Next.**
 
+- Owner after the session: miniaudio 0.11.26 chosen; Options section heights must follow wrapped captions (the long Polish Gameplay rows overflow the bevel); Asian fonts still missing; grid rework proposed as [#56](../design/deviations.md#d56).
 - Menu leftovers, one slice: own-text overlay `assets_src/texts/ui_texts.json` ([m10-polish-map.md](../design/main-menu-recon/m10-polish-map.md) section 3) for "Full screen (borderless)", the load error and invalid-save texts and "Reimagined"; Asian fonts checkbox (section 4); `buildId` empty; deleting the remembered last save leaves its name in settings. Load mode icon always shows build (657): saves store only `MissionMode::Single`, a fight flag in the save header would fix it. Optional cursors per [cursor-map.md](../design/main-menu-recon/cursor-map.md).
 - Phase 4 design notes from the research, then review and ADRs with slice lists: goals and mission end (one note), unlock tree (`houses.json` `releasedBy` already holds Remake's table; script blocks from `.dat`), in-game menu and pause, sound. The owner picks the audio library first; open points there: Remake's music is MP2/MP3 (check the chosen decoder handles MP2, or transcode at import), effects are WAV banks in `sounds.dat`.
