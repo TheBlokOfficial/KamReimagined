@@ -14,12 +14,12 @@ namespace kr::menu {
             bool enabled;
         };
 
-        // Multiplayer, Map Editor, Replays, Options (until M10) and Credits are shown disabled.
+        // Multiplayer, Map Editor, Replays and Credits are shown disabled.
         constexpr std::array<ButtonSpec, 7> kButtons{{{284, 0, true},
                                                       {234, 40, false},
                                                       {285, 80, false},
                                                       {625, 120, false},
-                                                      {235, 160, false},
+                                                      {235, 160, true},
                                                       {236, 200, false},
                                                       {237, 290, true}}};
         constexpr int kButtonX = 337;
@@ -57,6 +57,8 @@ namespace kr::menu {
             tree.control(button).enabled = spec.enabled;
             if (i == 0) {
                 m_single = button;
+            } else if (i == 4) {
+                m_options = button;
             } else if (i == kButtonCount - 1) {
                 m_exit = button;
             }
@@ -76,6 +78,9 @@ namespace kr::menu {
             }
             if (click.control == m_single) {
                 return MainAction::SinglePlayer;
+            }
+            if (click.control == m_options) {
+                return MainAction::Options;
             }
             if (click.control == m_exit) {
                 return MainAction::Quit;

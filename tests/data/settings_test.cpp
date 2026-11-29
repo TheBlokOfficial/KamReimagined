@@ -36,7 +36,7 @@ TEST_CASE("settings round trip", "[data][settings]") {
     settings.display.windowHeight = 900;
     settings.display.windowMode = WindowMode::BorderlessFullscreen;
     settings.display.vsync = false;
-    settings.input.scrollSpeed = 4;
+    settings.input.scrollSpeed = 17;
     settings.menu.mapRadio = 2;
     settings.menu.mapPerRadio[1] = "Map \"with\" quotes";
     settings.menu.mapPerRadio[2] = "Żółw";
@@ -79,7 +79,7 @@ TEST_CASE("settings: missing and unknown keys, bad values", "[data][settings]") 
     writeFile(file, R"({
         "future": {"x": 1},
         "display": {"windowWidth": 99999, "windowHeight": 100, "vsync": "yes", "extra": true},
-        "input": {"scrollSpeed": 9},
+        "input": {"scrollSpeed": 99},
         "menu": {"mapRadio": 7, "mapPerRadio": ["A", 5, "C", "D", "ignored"]}
     })");
 

@@ -4,6 +4,7 @@
 #include <kr/data/localized_texts.hpp>
 #include <kr/menu/error_page.hpp>
 #include <kr/menu/main_page.hpp>
+#include <kr/menu/options_page.hpp>
 #include <kr/menu/single_map_page.hpp>
 #include <kr/menu/single_player_page.hpp>
 #include <kr/platform/input.hpp>
@@ -24,12 +25,17 @@ namespace kr::menu {
     public:
         // `assets` as ui::UiTree takes them (the fonts must outlive the menu); `texts` give the captions.
         // `maps` are listed on the single map page; `importData` gives the location flag colours; `memory` is
-        // what the single map page reopens on.
+        // what the single map page reopens on; display and input are what the options page shows.
         Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
-             const content::ImportData& importData, const data::MenuMemory& memory);
+             const content::ImportData& importData, const data::MenuMemory& memory,
+             const data::DisplaySettings& display, const data::InputSettings& input);
 
         // The page's memory as the player left it; the shell stores it, the menu never touches a file.
         [[nodiscard]] const data::MenuMemory& memory() const noexcept { return m_singleMap.memory(); }
+
+        // The options page's values as the player left them; the shell applies and stores them.
+        [[nodiscard]] const data::DisplaySettings& display() const noexcept { return m_options.display(); }
+        [[nodiscard]] const data::InputSettings& input() const noexcept { return m_options.input(); }
 
         // One frame: places the page for `framebuffer`, then reads the mouse from `input`.
         [[nodiscard]] MenuRequest update(const platform::Input& input, platform::FramebufferSize framebuffer);
@@ -49,7 +55,7 @@ namespace kr::menu {
         void onMatchEnded() { show(Page::SinglePlayer); }
 
     private:
-        enum class Page : std::uint8_t { Main, SinglePlayer, SingleMap, Loading, Error, Count };
+        enum class Page : std::uint8_t { Main, SinglePlayer, SingleMap, Options, Loading, Error, Count };
 
         void show(Page page);
 
@@ -60,6 +66,7 @@ namespace kr::menu {
         MainPage m_main;
         SinglePlayerPage m_single;
         SingleMapPage m_singleMap;
+        OptionsPage m_options;
         ErrorPage m_error;
     };
 

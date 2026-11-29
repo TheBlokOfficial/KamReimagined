@@ -218,6 +218,13 @@ namespace kr::ui {
         return id;
     }
 
+    ControlId UiTree::addCheckbox(Box box, std::string caption, ControlId parent) {
+        const ControlId id = add(ControlKind::Checkbox, box, parent);
+        m_controls[id].text = std::move(caption);
+        m_controls[id].font = FontId::Metal;
+        return id;
+    }
+
     ControlId UiTree::addRadioGroup(Box box, ControlId parent) {
         const ControlId id = add(ControlKind::Radio, box, parent);
         m_controls[id].font = FontId::Metal;
@@ -370,7 +377,7 @@ namespace kr::ui {
         const Control& c = m_controls[id];
         return c.enabled && shown(id) &&
                (c.kind == ControlKind::Button || c.kind == ControlKind::Radio ||
-                (c.kind == ControlKind::Image && c.interactive));
+                c.kind == ControlKind::Checkbox || (c.kind == ControlKind::Image && c.interactive));
     }
 
     // A control takes the pointer when it is enabled and is a button, an interactive image or has a hint;
@@ -384,7 +391,8 @@ namespace kr::ui {
             const bool takes =
                 c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
                               c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
-                              c.kind == ControlKind::Dropdown || c.interactive || !c.hint.empty());
+                              c.kind == ControlKind::Dropdown || c.kind == ControlKind::Checkbox ||
+                              c.interactive || !c.hint.empty());
             if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
                 return id;
             }
@@ -523,6 +531,11 @@ namespace kr::ui {
                             result.radioChanges.push_back({m_pressed, index});
                         }
                     }
+                } else if (m_hovered == m_pressed && clickable(m_pressed) &&
+                           m_controls[m_pressed].kind == ControlKind::Checkbox) {
+                    Control& box = m_controls[m_pressed];
+                    box.value = box.value == 0 ? 1 : 0;
+                    result.checkChanges.push_back({m_pressed, box.value != 0});
                 } else if (m_hovered == m_pressed && clickable(m_pressed)) {
                     result.clicks.push_back({m_pressed, button, input.modifiersAtRelease(button)});
                 }
@@ -771,25 +784,34 @@ namespace kr::ui {
     void UiTree::drawRadio(render::UiDrawList& list, const Control& c, const RadioState& state,
                            Box abs) const {
         const int count = static_cast<int>(state.items.size());
+        for (int i = 0; i < count; ++i) {
+            drawCheckItem(list, c, abs.x, abs.y + i * (abs.height / count), i == state.selected,
+                          state.items[static_cast<std::size_t>(i)]);
+        }
+    }
+
+    void UiTree::drawCheckbox(render::UiDrawList& list, const Control& c, Box abs) const {
+        drawCheckItem(list, c, abs.x, abs.y, c.value != 0, c.text);
+    }
+
+    void UiTree::drawCheckItem(render::UiDrawList& list, const Control& c, int x, int y, bool checked,
+                               const std::string& caption) const {
         const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
         const int markHeight =
             source.font != nullptr ? measureText(*source.font, source.atlasSet, "x").height : 0;
         const int checkSize = markHeight + 1;
         const int side = checkSize - 4;
-        for (int i = 0; i < count; ++i) {
-            const int y = abs.y + i * (abs.height / count);
-            drawBevel(list, {abs.x, y, side, side}, c.edgeAlpha, 0.3F);
-            TextOptions options;
-            if (i == state.selected) {
-                options.align = TextAlign::Center;
-                options.boxWidth = side;
-                options.defaultColor = c.enabled ? kWhite : kLabelDisabled;
-                drawText(list, c.font, "x", abs.x, y + (side - markHeight) / 2, options);
-            }
-            options = {};
-            options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
-            drawText(list, c.font, state.items[static_cast<std::size_t>(i)], abs.x + checkSize, y, options);
+        drawBevel(list, {x, y, side, side}, c.edgeAlpha, 0.3F);
+        TextOptions options;
+        if (checked) {
+            options.align = TextAlign::Center;
+            options.boxWidth = side;
+            options.defaultColor = c.enabled ? kWhite : kLabelDisabled;
+            drawText(list, c.font, "x", x, y + (side - markHeight) / 2, options);
         }
+        options = {};
+        options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+        drawText(list, c.font, caption, x + checkSize, y, options);
     }
 
     // A colour row's swatch: rxGuiMain 30 stretched over `box` and tinted like a team flag.
@@ -1047,6 +1069,9 @@ namespace kr::ui {
             break;
         case ControlKind::Radio:
             drawRadio(list, c, m_radios.at(id), abs);
+            break;
+        case ControlKind::Checkbox:
+            drawCheckbox(list, c, abs);
             break;
         case ControlKind::Dropdown:
             drawDropdown(list, c, m_drops.at(id), abs);
