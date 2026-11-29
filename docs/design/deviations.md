@@ -45,6 +45,9 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [44](#d44) | Ruch: najpierw błąd portu | Techniczne | Technika symulacji | Kierunek |
 | [51](#d51) | Napis pod logo i wersja | Techniczne | Menu i ekrany | Przyjęte |
 | [52](#d52) | Opcje ekranu | Techniczne | Menu i ekrany | Przyjęte |
+| [53](#d53) | Tekstura tła przycisków | Techniczne | Menu i ekrany | Przyjęte |
+| [54](#d54) | Zmiana rozmiaru okna na żywo | Techniczne | Menu i ekrany | Przyjęte |
+| [55](#d55) | Sortowanie zapisów po dacie | Techniczne | Menu i ekrany | Przyjęte |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | | Wycofane |
 | [15](#d15) | Skala UI | Wycofane | | Wycofane |
 | [17](#d17) | Łucznicy bez trasy do celu | Wycofane | | Wycofane |
@@ -348,6 +351,30 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **U nas:** nowoczesne ustawienia, niewzorowane na stronie opcji Remake'a: tryb okna (okno, pełny ekran bez ramki), VSync, zapamiętany rozmiar okna; bez list rozdzielczości i odświeżania. Lista opcji Remake'a nie wyznacza, jakie ustawienia istnieją; research Remake'a służy tylko jako wzór układu ([main-menu.md](main-menu.md)).
 **Dlaczego:** zmiana trybu monitora to dziś źródło kłopotów (czarny ekran, przestawione okna), a panel i tak nie skaluje się z rozdzielczością.
 **Status:** Przyjęte (decyzja właściciela, sesja 125).
+
+<a id="d53"></a>
+### #53 Tekstura tła przycisków
+
+**Remake:** wzór tekstury pod przyciskiem zależy od szerokości okna i przesuwa się przy jego zmianie.
+**U nas:** tekstura jest przypięta do przycisku i wygląda tak samo przy każdym rozmiarze i położeniu okna.
+**Dlaczego:** błąd implementacji Remake'a, nie zamierzony wygląd.
+**Status:** Przyjęte (decyzja właściciela, sesja 130).
+
+<a id="d54"></a>
+### #54 Zmiana rozmiaru okna na żywo
+
+**Remake:** podczas przeciągania krawędzi okna obraz dopasowuje się na bieżąco, ale symulacja stoi na jednym ticku.
+**U nas:** obraz dopasowuje się na bieżąco, a symulacja biegnie dalej, także przy przesuwaniu okna.
+**Dlaczego:** zatrzymanie gry przy zmianie rozmiaru okna nie jest regułą rozgrywki, tylko skutkiem pętli komunikatów Windows.
+**Status:** Przyjęte (decyzja właściciela, sesja 130).
+
+<a id="d55"></a>
+### #55 Sortowanie zapisów po dacie
+
+**Remake:** na stronie wczytywania sortowanie po dacie jest odwrócone: strzałka „w dół” daje najstarsze zapisy na górze. Domyślnie lista jest posortowana po nazwie A–Z, bez strzałki.
+**U nas:** strzałka „w dół” daje najnowsze zapisy na górze, tak jak w pozostałych kolumnach malejąco. Domyślny porządek jak w Remake'u.
+**Dlaczego:** błąd Remake'a; kierunek strzałki ma znaczyć to samo w każdej kolumnie.
+**Status:** Przyjęte (poprawka błędu Remake'a, sesja 130).
 
 # Wycofane
 
