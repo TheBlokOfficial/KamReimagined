@@ -3,6 +3,7 @@ kr_add_module(platform
         SOURCES
         src/input.cpp
         src/install_dir.cpp
+        src/recycle.cpp
         src/window.cpp)
 
 # glad is PUBLIC: kr/platform/gl.hpp exposes the GL API to the modules above (render).
@@ -12,3 +13,7 @@ target_link_libraries(kr_platform
         PRIVATE thirdparty::glfw)
 # glad provides the GL declarations; GLFW must not pull in the system <GL/gl.h>.
 target_compile_definitions(kr_platform PRIVATE GLFW_INCLUDE_NONE)
+# SHFileOperationW (recycle bin) lives in shell32.
+if(WIN32)
+    target_link_libraries(kr_platform PRIVATE shell32)
+endif()

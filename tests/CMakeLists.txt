@@ -123,7 +123,8 @@ target_compile_definitions(kr_sim_tests PRIVATE
 kr_add_tests(platform
     SOURCES
         platform/input_test.cpp
-        platform/clock_test.cpp)
+        platform/clock_test.cpp
+        platform/recycle_test.cpp)
 
 kr_add_tests(render
     SOURCES
@@ -162,6 +163,7 @@ kr_add_tests(ui
         ui/column_list_test.cpp
         ui/radio_test.cpp
         ui/dropdown_test.cpp
+        ui/modal_test.cpp
         ui/widgets_test.cpp
         ui/widgets_spec_test.cpp
         ui/army_panel_test.cpp
