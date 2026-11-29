@@ -7,8 +7,9 @@
 #include <filesystem>
 #include <fstream>
 
+// Hidden ([.]): it really sends a file to the user's recycle bin, so it runs only on request.
 TEST_CASE("moveToRecycleBin takes a file away from its path and refuses a missing one",
-          "[platform][recycle]") {
+          "[.][platform][recycle]") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "kr_recycle_test.krsave";
     {
         std::ofstream out(file);
