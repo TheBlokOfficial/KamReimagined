@@ -40,6 +40,7 @@ TEST_CASE("settings round trip", "[data][settings]") {
     settings.menu.mapRadio = 2;
     settings.menu.mapPerRadio[1] = "Map \"with\" quotes";
     settings.menu.mapPerRadio[2] = "Żółw";
+    settings.language = "svk";
 
     const auto file = dir.path / "settings.json";
     REQUIRE(writeSettings(file, settings));

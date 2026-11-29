@@ -208,6 +208,7 @@ namespace kr::game {
                     return result;
                 }
                 result.options.language = std::string(args[++i]);
+                result.options.languageGiven = true;
                 continue;
             }
             if (arg == "--hand") {

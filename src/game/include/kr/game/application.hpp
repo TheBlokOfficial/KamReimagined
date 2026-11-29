@@ -53,6 +53,9 @@ namespace kr::game {
         // --lang <code>: language of the UI texts, a code of KaM Remake's data/locales.txt. An unknown code
         // falls back to English with a warning.
         std::string language = "pol";
+        // True when --lang was given: it wins over the language stored in the settings and is not written
+        // back.
+        bool languageGiven = false;
         // --hand N: the hand the player commands. Taken only for a hand a human controls; otherwise the first
         // such hand (0 if none) with a warning.
         std::optional<std::uint8_t> hand;

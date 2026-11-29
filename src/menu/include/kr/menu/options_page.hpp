@@ -1,33 +1,51 @@
 #pragma once
 
+#include <kr/data/libx_file.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace kr::menu {
 
-    enum class OptionsAction : std::uint8_t { None, Back };
+    enum class OptionsAction : std::uint8_t { None, Back, Language };
+
+    // The languages the player can pick, in list order, and the code in use now.
+    struct LanguageList {
+        std::span<const data::LocaleInfo> locales;
+        std::string_view current;
+    };
 
     // The options page (menu-shell.md): Remake's grid of 280 wide sections, with the ones that exist now,
-    // Graphics (full screen, VSync) and Controls (scroll speed). It holds the values the player set; the
-    // shell reads them back and stores them.
+    // Graphics (full screen, VSync), Controls (scroll speed) and Language. It holds the values the player
+    // set; the shell reads them back and stores them.
     class OptionsPage {
     public:
         OptionsPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                    const data::DisplaySettings& display, const data::InputSettings& input);
+                    const data::DisplaySettings& display, const data::InputSettings& input,
+                    const LanguageList& languages);
 
-        [[nodiscard]] OptionsAction update(const ui::UiUpdate& update);
+        // Language when the player picked another one, by its row or its flag; language() is the new code.
+        [[nodiscard]] OptionsAction update(ui::UiTree& tree, const ui::UiUpdate& update);
 
         [[nodiscard]] const data::DisplaySettings& display() const noexcept { return m_display; }
         [[nodiscard]] const data::InputSettings& input() const noexcept { return m_input; }
+        [[nodiscard]] const std::string& language() const noexcept { return m_language; }
 
     private:
         ui::ControlId m_fullscreen = ui::kNoControl;
         ui::ControlId m_vsync = ui::kNoControl;
         ui::ControlId m_scrollSpeed = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
+        ui::ControlId m_languageRadio = ui::kNoControl;
+        std::vector<ui::ControlId> m_flags; // one per row of the radio, in the same order
+        std::vector<std::string> m_codes;   // the code of each row
+        std::string m_language;
         data::DisplaySettings m_display;
         data::InputSettings m_input;
     };

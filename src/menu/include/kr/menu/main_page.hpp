@@ -6,16 +6,18 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 
 namespace kr::menu {
 
     // What a page asks of the application. StartMission carries the match to build; its seed is left for the
     // shell to fill. SettingsClosed: the player left the options page, so the shell stores the settings.
     struct MenuRequest {
-        enum class Kind : std::uint8_t { None, StartMission, Quit, SettingsClosed };
+        enum class Kind : std::uint8_t { None, StartMission, Quit, SettingsClosed, LanguageChosen };
 
         Kind kind = Kind::None;
         content::MatchRequest match;
+        std::string language; // the code, for LanguageChosen
     };
 
     inline constexpr int kPageWidth = 1024;
