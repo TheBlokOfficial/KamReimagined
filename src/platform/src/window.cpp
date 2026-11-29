@@ -478,7 +478,10 @@ namespace kr::platform {
         glfwGetMonitorPos(target, &left, &top);
         glfwSetWindowAttrib(handle, GLFW_DECORATED, GLFW_FALSE);
         glfwSetWindowPos(handle, left, top);
-        glfwSetWindowSize(handle, mode->width, mode->height);
+        // One row taller than the monitor on purpose: a window that exactly covers a monitor is promoted by
+        // the driver/DWM to exclusive fullscreen (black flash on entering, blanking on Alt-Tab). The extra
+        // row lies off-screen.
+        glfwSetWindowSize(handle, mode->width, mode->height + 1);
     }
 
     CursorHandle Window::createCursor(const CursorImage& image) {
