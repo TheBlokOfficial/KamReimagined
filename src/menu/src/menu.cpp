@@ -22,16 +22,19 @@ namespace kr::menu {
     Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
                const content::ImportData& importData, const data::MenuMemory& memory,
                const data::DisplaySettings& display, const data::InputSettings& input,
-               const LanguageList& languages)
+               const LanguageList& languages, std::filesystem::path savesDir,
+               std::optional<std::uint64_t> fingerprint)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
-          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
+          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
           m_main(m_tree, m_pages[0], texts), m_single(m_tree, m_pages[1], texts),
           m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData,
                       memory),
           m_options(m_tree, m_pages[static_cast<std::size_t>(Page::Options)], texts, display, input,
                     languages),
-          m_error(m_tree, m_pages[static_cast<std::size_t>(Page::Error)], texts) {
+          m_error(m_tree, m_pages[static_cast<std::size_t>(Page::Error)], texts),
+          m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
+                 fingerprint, memory.lastSave) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;
@@ -44,7 +47,14 @@ namespace kr::menu {
 
     void Menu::show(Page page) {
         m_current = page;
-        m_tree.setKeyList(page == Page::SingleMap ? m_singleMap.list() : ui::kNoControl);
+        ui::ControlId keyList = ui::kNoControl;
+        if (page == Page::SingleMap) {
+            keyList = m_singleMap.list();
+        } else if (page == Page::Load) {
+            m_load.open(m_tree); // a fresh scan on every opening
+            keyList = m_load.list();
+        }
+        m_tree.setKeyList(keyList);
         for (std::size_t i = 0; i < m_pages.size(); ++i) {
             (void)ui::showPage(m_tree, m_pages[i], i == static_cast<std::size_t>(page));
         }
@@ -79,7 +89,7 @@ namespace kr::menu {
                 show(Page::Options);
                 break;
             case MainAction::Quit:
-                return {.kind = MenuRequest::Kind::Quit, .match = {}, .language = {}};
+                return {.kind = MenuRequest::Kind::Quit, .match = {}, .language = {}, .savePath = {}};
             case MainAction::None:
                 break;
             }
@@ -93,10 +103,31 @@ namespace kr::menu {
             case SinglePlayerAction::PlaySingleMap:
                 show(Page::SingleMap);
                 break;
+            case SinglePlayerAction::LoadSave:
+                show(Page::Load);
+                break;
             case SinglePlayerAction::Back:
                 show(Page::Main);
                 break;
             case SinglePlayerAction::None:
+                break;
+            }
+            break;
+        case Page::Load:
+            if (input.wasPressed(platform::Key::Escape)) {
+                show(Page::SinglePlayer);
+                break;
+            }
+            switch (m_load.update(m_tree, update)) {
+            case LoadAction::Load:
+                return {.kind = MenuRequest::Kind::LoadSave,
+                        .match = {},
+                        .language = {},
+                        .savePath = m_load.selectedPath()};
+            case LoadAction::Back:
+                show(Page::SinglePlayer);
+                break;
+            case LoadAction::None:
                 break;
             }
             break;
@@ -107,7 +138,8 @@ namespace kr::menu {
             }
             switch (m_singleMap.update(m_tree, update)) {
             case SingleMapAction::Start: {
-                MenuRequest request{.kind = MenuRequest::Kind::StartMission, .match = {}, .language = {}};
+                MenuRequest request{
+                    .kind = MenuRequest::Kind::StartMission, .match = {}, .language = {}, .savePath = {}};
                 request.match.mapPath = m_singleMap.selectedMapPath();
                 request.match.hand = m_singleMap.selectedHand();
                 request.match.color = m_singleMap.selectedColor();
@@ -123,15 +155,19 @@ namespace kr::menu {
         case Page::Options:
             if (input.wasPressed(platform::Key::Escape)) {
                 show(Page::Main);
-                return {.kind = MenuRequest::Kind::SettingsClosed, .match = {}, .language = {}};
+                return {
+                    .kind = MenuRequest::Kind::SettingsClosed, .match = {}, .language = {}, .savePath = {}};
             }
             switch (m_options.update(m_tree, update)) {
             case OptionsAction::Back:
                 show(Page::Main);
-                return {.kind = MenuRequest::Kind::SettingsClosed, .match = {}, .language = {}};
-            case OptionsAction::Language:
                 return {
-                    .kind = MenuRequest::Kind::LanguageChosen, .match = {}, .language = m_options.language()};
+                    .kind = MenuRequest::Kind::SettingsClosed, .match = {}, .language = {}, .savePath = {}};
+            case OptionsAction::Language:
+                return {.kind = MenuRequest::Kind::LanguageChosen,
+                        .match = {},
+                        .language = m_options.language(),
+                        .savePath = {}};
             case OptionsAction::None:
                 break;
             }

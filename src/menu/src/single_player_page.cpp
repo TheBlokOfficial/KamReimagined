@@ -13,12 +13,12 @@ namespace kr::menu {
             bool enabled;
         };
 
-        // Town Tutorial, Battle Tutorial, Campaigns, Play Single Map, Load Saved Game (until M13), Back.
+        // Town Tutorial, Battle Tutorial, Campaigns, Play Single Map, Load Saved Game, Back.
         constexpr std::array<ButtonSpec, 6> kButtons{{{282, 0, false},
                                                       {283, 40, false},
                                                       {227, 100, false},
                                                       {230, 160, true},
-                                                      {233, 200, false},
+                                                      {233, 200, true},
                                                       {232, 290, true}}};
         constexpr int kButtonX = 337;
         constexpr int kButtonTop = 340;
@@ -36,6 +36,8 @@ namespace kr::menu {
             tree.control(button).enabled = spec.enabled;
             if (spec.text == 230) {
                 m_play = button;
+            } else if (spec.text == 233) {
+                m_load = button;
             } else if (spec.text == 232) {
                 m_back = button;
             }
@@ -49,6 +51,9 @@ namespace kr::menu {
             }
             if (click.control == m_play) {
                 return SinglePlayerAction::PlaySingleMap;
+            }
+            if (click.control == m_load) {
+                return SinglePlayerAction::LoadSave;
             }
             if (click.control == m_back) {
                 return SinglePlayerAction::Back;

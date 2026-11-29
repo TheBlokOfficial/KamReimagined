@@ -224,6 +224,8 @@ namespace kr::game {
             m_menu->showLoading(m_ui->texts().text(316));
             m_pendingLanguage = request.language;
             break;
+        case menu::MenuRequest::Kind::LoadSave:
+            return Transition::loadSave(request.savePath);
         case menu::MenuRequest::Kind::None:
             break;
         }
@@ -241,7 +243,8 @@ namespace kr::game {
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
                        m_assets.importData, m_settings.menu, m_settings.display, m_settings.input,
-                       menu::LanguageList{m_ui->languages(), m_ui->language()});
+                       menu::LanguageList{m_ui->languages(), m_ui->language()}, m_options.savesDir,
+                       m_rulesFingerprint);
     }
 
     void Shell::switchLanguage(const std::string& code) {

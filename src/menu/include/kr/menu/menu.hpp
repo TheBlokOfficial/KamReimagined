@@ -3,6 +3,7 @@
 #include <kr/content/map_catalog.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/menu/error_page.hpp>
+#include <kr/menu/load_page.hpp>
 #include <kr/menu/main_page.hpp>
 #include <kr/menu/options_page.hpp>
 #include <kr/menu/single_map_page.hpp>
@@ -14,6 +15,8 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -30,10 +33,15 @@ namespace kr::menu {
         Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
              const content::ImportData& importData, const data::MenuMemory& memory,
              const data::DisplaySettings& display, const data::InputSettings& input,
-             const LanguageList& languages);
+             const LanguageList& languages, std::filesystem::path savesDir,
+             std::optional<std::uint64_t> fingerprint);
 
-        // The page's memory as the player left it; the shell stores it, the menu never touches a file.
-        [[nodiscard]] const data::MenuMemory& memory() const noexcept { return m_singleMap.memory(); }
+        // The pages' memory as the player left it; the shell stores it, the menu never touches a file.
+        [[nodiscard]] data::MenuMemory memory() const {
+            data::MenuMemory memory = m_singleMap.memory();
+            memory.lastSave = m_load.lastSave();
+            return memory;
+        }
 
         // The options page's values as the player left them; the shell applies and stores them.
         [[nodiscard]] const data::DisplaySettings& display() const noexcept { return m_options.display(); }
@@ -67,7 +75,16 @@ namespace kr::menu {
         void onMatchEnded() { show(Page::SinglePlayer); }
 
     private:
-        enum class Page : std::uint8_t { Main, SinglePlayer, SingleMap, Options, Loading, Error, Count };
+        enum class Page : std::uint8_t {
+            Main,
+            SinglePlayer,
+            SingleMap,
+            Options,
+            Loading,
+            Error,
+            Load,
+            Count
+        };
 
         void show(Page page);
 
@@ -81,6 +98,7 @@ namespace kr::menu {
         SingleMapPage m_singleMap;
         OptionsPage m_options;
         ErrorPage m_error;
+        LoadPage m_load;
     };
 
 }
