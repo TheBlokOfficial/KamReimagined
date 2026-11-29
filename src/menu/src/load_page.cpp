@@ -7,6 +7,7 @@
 #include <ctime>
 #include <limits>
 #include <system_error>
+#include <tuple>
 #include <utility>
 
 namespace kr::menu {
@@ -23,9 +24,11 @@ namespace kr::menu {
         constexpr int kLoadY = 555;
         constexpr int kDeleteY = 595;
         constexpr int kBackY = 700;
-        // Remake's header offsets 0, 22, 440, 580, 805, 885 without the mode icon column, which has no
-        // content here.
-        constexpr int kDateColumn = 1;
+        // Remake's column offsets 0 (mode icon), 22, 440, 580, 805, 885 and its list metrics.
+        constexpr int kRowHeight = 20;
+        constexpr int kHeaderHeight = 24;
+        constexpr int kNameColumn = 1;
+        constexpr int kBuildModeIcon = 657; // rxGui: build / economy mission
         constexpr int kTicksPerSecond = 10;
         // Remake's $FF7070FF as a text colour tag (BBGGRR).
         constexpr const char* kInvalidTag = "[$7070FF]";
@@ -64,13 +67,14 @@ namespace kr::menu {
                       ui::TextAlign::Center);
         m_list = tree.addColumnList({kListX, kListTop, kListWidth, kListHeight}, page);
         ui::ColumnListState& list = tree.columnList(m_list);
-        list.columns = {{22, texts.text(318), render::kNoUiSprite, ui::TextAlign::Left},
+        list.rowHeight = kRowHeight;
+        list.headerHeight = kHeaderHeight;
+        list.columns = {{0, "", render::kNoUiSprite, ui::TextAlign::Left},
+                        {22, texts.text(318), render::kNoUiSprite, ui::TextAlign::Left},
                         {440, texts.text(770), render::kNoUiSprite, ui::TextAlign::Left},
                         {580, texts.text(1382), render::kNoUiSprite, ui::TextAlign::Left},
                         {805, texts.text(1383), render::kNoUiSprite, ui::TextAlign::Left},
                         {885, texts.text(1384), render::kNoUiSprite, ui::TextAlign::Left}};
-        list.sortColumn = kDateColumn; // newest first, the only order
-        list.sortDescending = true;
         m_load = tree.addMenuButton({kButtonX, kLoadY, kButtonWidth, kButtonHeight}, texts.text(320), page);
         m_delete =
             tree.addMenuButton({kButtonX, kDeleteY, kButtonWidth, kButtonHeight}, texts.text(321), page);
@@ -80,7 +84,53 @@ namespace kr::menu {
         open(tree);
     }
 
+    // Remake opens by file name A-Z with no arrow; the first click on a column sorts it descending (arrow
+    // down), another on the same column flips it.
     void LoadPage::open(ui::UiTree& tree) {
+        m_sortColumn = kNameColumn;
+        m_sortDescending = false;
+        m_sortMarked = false;
+        scan(tree);
+    }
+
+    void LoadPage::sortBy(ui::UiTree& tree, int column) {
+        const std::string selected = m_selected == ui::kNoListKey
+                                         ? std::string{}
+                                         : m_entries[static_cast<std::size_t>(m_selected)].name;
+        m_sortDescending = column == m_sortColumn && m_sortMarked ? !m_sortDescending : true;
+        m_sortColumn = column;
+        m_sortMarked = true;
+        sortEntries();
+        m_selected = ui::kNoListKey;
+        for (std::size_t i = 0; i < m_entries.size() && !selected.empty(); ++i) {
+            if (m_entries[i].name == selected) {
+                m_selected = static_cast<int>(i);
+            }
+        }
+        refill(tree);
+        select(tree, m_selected);
+    }
+
+    // The column's value decides, the file name breaks ties. Descending date is newest first.
+    void LoadPage::sortEntries() {
+        const auto value = [this](const Entry& e) {
+            return std::tuple{m_sortColumn == 1 ? e.name : std::string{},
+                              m_sortColumn == 2 ? sortTime(e.header) : std::int64_t{0},
+                              m_sortColumn == 3 && e.header ? e.header->mapName : std::string{},
+                              m_sortColumn == 4 && e.header ? e.header->gameTicks : std::uint32_t{0},
+                              m_sortColumn == 5 && e.header ? e.header->buildId : std::string{}};
+        };
+        std::stable_sort(m_entries.begin(), m_entries.end(), [&](const Entry& a, const Entry& b) {
+            const auto valueA = value(a);
+            const auto valueB = value(b);
+            if (valueA != valueB) {
+                return m_sortDescending ? valueA > valueB : valueA < valueB;
+            }
+            return a.name < b.name;
+        });
+    }
+
+    void LoadPage::scan(ui::UiTree& tree) {
         m_entries.clear();
         std::error_code error;
         for (std::filesystem::directory_iterator it(m_savesDir, error), end; !error && it != end;
@@ -94,11 +144,7 @@ namespace kr::menu {
                                  m_fingerprint ? read.status : content::SaveStatus::Incompatible,
                                  read.header});
         }
-        std::stable_sort(m_entries.begin(), m_entries.end(), [](const Entry& a, const Entry& b) {
-            const std::int64_t timeA = sortTime(a.header);
-            const std::int64_t timeB = sortTime(b.header);
-            return timeA != timeB ? timeA > timeB : a.name < b.name;
-        });
+        sortEntries();
         ui::hidePopup(tree, m_popup);
         m_popupOpen = false;
         m_selected = ui::kNoListKey;
@@ -134,15 +180,19 @@ namespace kr::menu {
                 map = entry.status == content::SaveStatus::Incompatible ? "Incompatible save"
                                                                         : "Unreadable or damaged file";
             }
-            std::vector<std::string> cells{entry.name, std::move(date), std::move(map), std::move(time),
-                                           std::move(version)};
+            std::vector<std::string> cells{
+                "", entry.name, std::move(date), std::move(map), std::move(time), std::move(version)};
             if (!valid) {
                 for (std::string& cell : cells) {
                     cell = kInvalidTag + cell + kEndTag;
                 }
             }
-            list.addRow(static_cast<int>(i), std::move(cells));
+            // A save records no build or fight mode yet (MissionMode has only Single), so every row shows
+            // the build icon.
+            list.addRow(static_cast<int>(i), std::move(cells), {tree.gui(kBuildModeIcon)});
         }
+        list.sortColumn = m_sortMarked ? m_sortColumn : -1;
+        list.sortDescending = m_sortDescending;
     }
 
     void LoadPage::select(ui::UiTree& tree, int key) {
@@ -181,6 +231,11 @@ namespace kr::menu {
                 select(tree, selection.key);
             }
         }
+        for (const ui::UiHeaderClick& click : update.headerClicks) {
+            if (click.control == m_list) {
+                sortBy(tree, click.column);
+            }
+        }
         const auto load = [this, &tree] {
             m_lastSave = m_entries[static_cast<std::size_t>(m_selected)].name;
             return LoadAction::Load;
@@ -216,7 +271,7 @@ namespace kr::menu {
                          path.string().c_str());
         }
         m_lastSave.clear(); // open() would otherwise reselect by name
-        open(tree);         // also closes the popup
+        scan(tree);         // also closes the popup, keeps the order
         if (!m_entries.empty()) {
             select(tree, static_cast<int>(std::min(index, m_entries.size() - 1)));
         }

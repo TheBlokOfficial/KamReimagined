@@ -15,10 +15,10 @@ namespace kr::menu {
 
     enum class LoadAction : std::uint8_t { None, Load, Back };
 
-    // The Load page (Remake's layout): the saves of the saves folder in a column list, newest first, with
-    // Load, Delete (with a confirmation popup; the file goes to the recycle bin) and Back. Saves the running
-    // game cannot load are listed in red with Load disabled. open() scans the folder (headers only), so the
-    // list is as fresh as the page's last opening.
+    // The Load page (Remake's layout): the saves of the saves folder in a column list, by file name until a
+    // header is clicked, with Load, Delete (with a confirmation popup; the file goes to the recycle bin) and
+    // Back. Saves the running game cannot load are listed in red with Load disabled. open() scans the folder
+    // (headers only), so the list is as fresh as the page's last opening.
     class LoadPage {
     public:
         // `fingerprint` is the running game's content::rulesFingerprint(), empty in a silent run, where no
@@ -51,6 +51,9 @@ namespace kr::menu {
             std::optional<content::SaveHeader> header;
         };
 
+        void scan(ui::UiTree& tree);
+        void sortBy(ui::UiTree& tree, int column);
+        void sortEntries();
         void refill(ui::UiTree& tree);
         void select(ui::UiTree& tree, int key);
         void deleteSelected(ui::UiTree& tree);
@@ -59,6 +62,9 @@ namespace kr::menu {
         std::optional<std::uint64_t> m_fingerprint;
         std::string m_lastSave;
         std::vector<Entry> m_entries; // by the row key, in list order
+        int m_sortColumn = 1;
+        bool m_sortDescending = false;
+        bool m_sortMarked = false; // a header was clicked since opening, so the arrow shows
         int m_selected = ui::kNoListKey;
         ui::ControlId m_list = ui::kNoControl;
         ui::ControlId m_load = ui::kNoControl;

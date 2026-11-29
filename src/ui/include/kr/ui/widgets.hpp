@@ -245,7 +245,9 @@ namespace kr::ui {
         std::vector<DropItem> items;
         int selected = -1;
         int topRow = 0;
-        int pointerRow = -1; // the row the pointer was last over while open, so a bounce is decided once
+        int pointerRow = -1;      // the row the pointer was last over while open, so a bounce is decided once
+        bool onScrollBar = false; // the held press began on the list's scroll bar
+        int thumbGrab = -1;       // where on the thumb a drag holds it, -1 when not dragging it
     };
 
     // The state of a radio group (TKMRadioGroup): the captions, one row each over the box's height.
