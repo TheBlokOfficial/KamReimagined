@@ -268,6 +268,28 @@ namespace kr::ui {
         state.selected = count == 0 ? -1 : ensureRange(index, 0, count - 1);
     }
 
+    namespace {
+
+        // Remake shows the bar only for more than kDropRows rows.
+        bool dropHasBar(const DropState& state) {
+            return static_cast<int>(state.items.size()) > UiTree::kDropRows;
+        }
+
+        // The column list's scroll maths over the drop list's rows, so the bar is drawn and dragged alike.
+        ColumnListState dropScrollModel(const DropState& state) {
+            ColumnListState model;
+            model.rowHeight = UiTree::kDropRowHeight;
+            model.showHeader = false;
+            for (std::size_t i = 0; i < state.items.size(); ++i) {
+                model.addRow(static_cast<int>(i), {});
+            }
+            model.topRow = state.topRow;
+            model.thumbGrab = state.thumbGrab;
+            return model;
+        }
+
+    }
+
     // The open list sits right under the box, as wide as the box, up to kDropRows rows.
     Box UiTree::dropListBox(ControlId id) const {
         const Box abs = absoluteBox(id);
@@ -328,6 +350,37 @@ namespace kr::ui {
             m_pressedButton = MouseButton::Left;
             m_openDrop = inList ? id : kNoControl;
             state.pointerRow = -1;
+            state.onScrollBar = false;
+            state.thumbGrab = -1;
+            if (inList && dropHasBar(state) && x >= list.x + list.width - kScrollBarWidth) {
+                // Same as the column list: the arrows step a row, on the track the thumb's centre jumps to
+                // the pointer and the drag goes on from there, on the thumb it is held where grabbed.
+                state.onScrollBar = true;
+                ColumnListState model = dropScrollModel(state);
+                const int localY = y - list.y;
+                const int size = model.thumbSize(list.height);
+                const int top = list.y + kScrollBarWidth + model.thumbTop(list.height);
+                if (localY < kScrollBarWidth || localY >= list.height - kScrollBarWidth) {
+                    model.scrollTo(model.topRow + (localY < kScrollBarWidth ? -1 : 1), list.height);
+                    state.topRow = model.topRow;
+                } else {
+                    state.thumbGrab = y >= top && y < top + size ? y - top : size / 2;
+                }
+            }
+        }
+        if (state.onScrollBar && m_pressed == id) {
+            if (state.thumbGrab >= 0 && input.isDown(MouseButton::Left)) {
+                ColumnListState model = dropScrollModel(state);
+                model.scrollTo(
+                    model.rowAtThumbTop(y - list.y - kScrollBarWidth - state.thumbGrab, list.height),
+                    list.height);
+                state.topRow = model.topRow;
+            }
+            if (input.wasReleased(MouseButton::Left)) {
+                state.onScrollBar = false;
+                state.thumbGrab = -1;
+            }
+            return; // the bar never selects a row nor closes the list
         }
         if (inList && m_pressed == id && (press || input.isDown(MouseButton::Left))) {
             const int row = state.topRow + (y - list.y) / kDropRowHeight;
@@ -837,13 +890,22 @@ namespace kr::ui {
         drawText(list, c.font, caption, x + checkSize, y, options);
     }
 
-    // A colour row's swatch: rxGuiMain 30 stretched over `box` and tinted like a team flag.
+    // A colour row's swatch: rxGuiMain 30 at its native size, centred in `box` and tinted like a team flag
+    // (Remake's WritePicture without anchors).
     void UiTree::drawSwatch(render::UiDrawList& list, const data::Rgb8& color, Box box) const {
-        Control image;
-        image.sprite = guiMain(30);
-        image.anchors = {true, true, true, true};
-        image.teamColor = color;
-        drawImage(list, image, box, false);
+        const render::UiSpriteId id = guiMain(30);
+        const SpriteSize native = m_assets.spriteSize(id);
+        if (native.width <= 0 || native.height <= 0) {
+            return;
+        }
+        render::UiSprite sprite;
+        sprite.sprite = id;
+        sprite.x = box.x + (box.width - native.width) / 2;
+        sprite.y = box.y + (box.height - native.height) / 2;
+        sprite.drawWidth = native.width;
+        sprite.drawHeight = native.height;
+        sprite.teamColor = color;
+        list.sprite(sprite);
     }
 
     // TKMDropList's closed box: a bevel, the selected item at (4, 4) in the font and the 20 px arrow button
@@ -861,7 +923,7 @@ namespace kr::ui {
             const DropItem& item = state.items[static_cast<std::size_t>(state.selected)];
             if (item.swatch) {
                 drawSwatch(list, *item.swatch,
-                           {abs.x + 2, abs.y + 2, abs.width - abs.height - 4, abs.height - 4});
+                           {abs.x + 4, abs.y + 1, abs.width - abs.height - 8, kDropRowHeight});
             }
             TextOptions options;
             options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
@@ -883,23 +945,30 @@ namespace kr::ui {
         drawBevel(list, box, 1.0F, 0.85F);
         const UiColor white = colorOf(kWhite);
         const int rows = box.height / kDropRowHeight;
+        // Remake paints the rows over the width less the bar, which shows only for more than kDropRows rows.
+        const bool bar = dropHasBar(state);
+        const int itemWidth = box.width - (bar ? kScrollBarWidth : 0);
         for (int i = 0; i < rows; ++i) {
             const int row = state.topRow + i;
             const int y = box.y + i * kDropRowHeight;
             if (row == state.selected) {
-                list.fillRect({box.x, y, box.width, kDropRowHeight, colorOf(0x88888888U)});
-                list.fillRect({box.x, y, box.width, 2, white});
-                list.fillRect({box.x, y + kDropRowHeight - 2, box.width, 2, white});
+                list.fillRect({box.x, y, itemWidth, kDropRowHeight, colorOf(0x88888888U)});
+                list.fillRect({box.x, y, itemWidth, 2, white});
+                list.fillRect({box.x, y + kDropRowHeight - 2, itemWidth, 2, white});
                 list.fillRect({box.x, y + 2, 2, kDropRowHeight - 4, white});
-                list.fillRect({box.x + box.width - 2, y + 2, 2, kDropRowHeight - 4, white});
+                list.fillRect({box.x + itemWidth - 2, y + 2, 2, kDropRowHeight - 4, white});
             }
             const DropItem& item = state.items[static_cast<std::size_t>(row)];
             if (item.swatch) {
-                drawSwatch(list, *item.swatch, {box.x + 2, y + 2, box.width - 4, kDropRowHeight - 4});
+                drawSwatch(list, *item.swatch, {box.x + 4, y + 1, itemWidth - 8, kDropRowHeight});
             }
             TextOptions options;
             options.defaultColor = c.textColor;
-            drawText(list, c.font, item.text, box.x + 4, y + 4, options, box.width - 8);
+            drawText(list, c.font, item.text, box.x + 4, y + 4, options, itemWidth - 8);
+        }
+        if (bar) {
+            drawListScrollBar(list, dropScrollModel(state), box,
+                              m_pressed == m_openDrop && state.onScrollBar);
         }
     }
 
@@ -1008,8 +1077,8 @@ namespace kr::ui {
                 const int textY = sub ? rowY + 4 : centredY(FontId::Metal, cells[j], rowY, state.rowHeight);
                 drawText(list, FontId::Metal, cells[j], cellX + 4, textY + 2, options, width);
                 if (sub) {
-                    options.defaultColor = 0xFF888888U;
-                    drawText(list, FontId::Metal, listRow.subText, cellX + 4, rowY + state.rowHeight / 2 + 2,
+                    options.defaultColor = 0xFFB0B0B0U;
+                    drawText(list, FontId::Grey, listRow.subText, cellX + 4, rowY + state.rowHeight / 2 + 2,
                              options, width);
                 }
             }
