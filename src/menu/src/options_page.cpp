@@ -11,46 +11,130 @@ namespace kr::menu {
         constexpr int kPanelX = (kPageWidth - kPanelWidth) / 2;
         constexpr int kPanelY = (kPageHeight - 620) / 2 - 20;
         constexpr int kSectionWidth = 280;
-        constexpr int kBlockSpan = 18;
-        constexpr int kSectionHeight = 80;
+        constexpr int kColumn2X = 300;
         constexpr int kLanguageX = 600; // column 3
         constexpr int kLanguageRowHeight = 20;
-        constexpr int kControlsY = kSectionHeight + kBlockSpan;
-        constexpr int kBackY = kControlsY + kSectionHeight + kBlockSpan;
+        constexpr int kSliderRange = 20; // Remake's OPT_SLIDER_MAX, for the placeholder sliders
+        // Remake's section tops and heights: a column is a stack with 18 between sections, and a few have an
+        // extra gap (KM_GUICommonOptions.pas).
+        constexpr int kGraphicsY = 193;
+        constexpr int kVideosY = 376;
+        constexpr int kControlsY = 193;
+        constexpr int kGameplayY = 356;
+        constexpr int kReplaysY = 478;
+        constexpr int kModsY = 546;
 
-        // The label over a bevel; `y` is relative to the panel.
-        void addSection(ui::UiTree& tree, ui::ControlId page, int y, const std::string& title, int x = 0,
-                        int height = kSectionHeight) {
-            tree.addLabel({kPanelX + x + 6, kPanelY + y, 270, 20}, title, ui::FontId::Outline, page);
-            tree.addBevel({kPanelX + x, kPanelY + y + 20, kSectionWidth, height - 20}, page);
-        }
+        // One section: the label over a bevel, and the rows in it at Remake's offsets. Positions are relative
+        // to the options panel. The rows we do not implement are disabled placeholders showing Remake's
+        // default.
+        struct Section {
+            ui::UiTree& tree;
+            ui::ControlId page;
+            int x;
+            int y;
+
+            Section(ui::UiTree& uiTree, ui::ControlId parent, int left, int top, int height,
+                    const std::string& title, int labelWidth = 270)
+                : tree(uiTree), page(parent), x(left), y(top) {
+                tree.addLabel(box(6, 0, labelWidth, 20), title, ui::FontId::Outline, page);
+                tree.addBevel(box(0, 20, kSectionWidth, height - 20), page);
+            }
+
+            [[nodiscard]] ui::Box box(int dx, int dy, int width, int height) const {
+                return {kPanelX + x + dx, kPanelY + y + dy, width, height};
+            }
+
+            ui::ControlId checkbox(int dy, int width, const std::string& caption, bool enabled = true,
+                                   bool checked = false) const {
+                const ui::ControlId id = tree.addCheckbox(box(10, dy, width, 20), caption, page);
+                tree.control(id).enabled = enabled;
+                tree.control(id).value = checked;
+                return id;
+            }
+
+            ui::ControlId slider(int dy, const std::string& caption, int maxValue, int value,
+                                 bool enabled = true) const {
+                const ui::ControlId id = tree.addTrackBar(box(10, dy, 256, 40), maxValue, page);
+                ui::Control& control = tree.control(id);
+                control.text = caption;
+                control.value = value;
+                control.enabled = enabled;
+                return id;
+            }
+
+            void disabledButton(int dy, const std::string& caption) const {
+                tree.control(tree.addMenuButton(box(10, dy, 260, 30), caption, page)).enabled = false;
+            }
+
+            void disabledDropdown(int dy) const {
+                tree.control(tree.addDropdown(box(10, dy, 260, 20), page)).enabled = false;
+            }
+        };
 
     }
 
     OptionsPage::OptionsPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                              const data::DisplaySettings& display, const data::InputSettings& input,
-                             const LanguageList& languages)
-        : m_language(languages.current), m_display(display), m_input(input) {
-        addSection(tree, page, 0, texts.text(305));
-        m_fullscreen = tree.addCheckbox({kPanelX + 10, kPanelY + 30, 260, 20}, texts.text(308), page);
-        tree.control(m_fullscreen).value = display.windowMode == data::WindowMode::BorderlessFullscreen;
-        m_vsync = tree.addCheckbox({kPanelX + 10, kPanelY + 50, 260, 20}, texts.text(307), page);
-        tree.control(m_vsync).value = display.vsync;
+                             const data::GameplaySettings& gameplay, const LanguageList& languages)
+        : m_language(languages.current), m_display(display), m_input(input), m_gameplay(gameplay) {
+        addHelmetDecor(tree, page); // first, so the translucent bevels draw over it
+        const int rows = static_cast<int>(languages.locales.size());
+        const int bottomLine = 30 + rows * kLanguageRowHeight + 10;
 
-        addSection(tree, page, kControlsY, texts.text(301));
-        m_scrollSpeed =
-            tree.addTrackBar({kPanelX + 10, kPanelY + kControlsY + 27, 256, 40}, data::kMaxScrollSpeed, page);
-        ui::Control& slider = tree.control(m_scrollSpeed);
-        slider.text = texts.text(591);
-        slider.value = input.scrollSpeed;
+        // Column 1
+        const Section resolution(tree, page, 0, 0, 175, texts.text(240));
+        m_fullscreen = resolution.checkbox(30, 260, texts.text(308), true,
+                                           display.windowMode == data::WindowMode::BorderlessFullscreen);
+        resolution.disabledDropdown(50);
+        resolution.disabledDropdown(85);
+        resolution.disabledButton(125, texts.text(309));
 
-        m_back = tree.addMenuButton({kPanelX, kPanelY + kBackY, kSectionWidth, 30}, texts.text(232), page);
+        const Section graphics(tree, page, 0, kGraphicsY, 165, texts.text(305));
+        graphics.checkbox(30, 260, texts.text(1516), false);
+        graphics.checkbox(50, 260, texts.text(1526), false);
+        m_vsync = graphics.checkbox(70, 260, texts.text(307), true, display.vsync);
+        graphics.checkbox(90, 260, texts.text(311), false);
+        graphics.slider(110, texts.text(306), kSliderRange, 1, false);
+
+        const Section videos(tree, page, 0, kVideosY, 190, texts.text(1398));
+        videos.checkbox(30, 260, texts.text(1399), false);
+        videos.checkbox(50, 260, texts.text(1400), false);
+        videos.checkbox(70, 260, texts.text(1401), false);
+        videos.slider(90, texts.text(1402), kSliderRange, kSliderRange, false);
+        videos.disabledButton(150, texts.text(1403));
+
+        // Column 2
+        const Section sound(tree, page, kColumn2X, 0, 175, texts.text(303));
+        sound.slider(27, texts.text(118), kSliderRange, kSliderRange / 2, false);
+        sound.slider(77, texts.text(121), kSliderRange, kSliderRange / 2, false);
+        sound.checkbox(127, 256, texts.text(304), false);
+        sound.checkbox(147, 256, texts.text(593), false);
+
+        const Section controls(tree, page, kColumn2X, kControlsY, 120, texts.text(301));
+        m_scrollSpeed = controls.slider(27, texts.text(591), data::kMaxScrollSpeed, input.scrollSpeed);
+        controls.disabledButton(77, texts.text(838));
+
+        const Section gameplaySection(tree, page, kColumn2X, kGameplayY, 110, texts.text(302));
+        m_autosave = gameplaySection.checkbox(27, 256, texts.text(123), true, gameplay.autosave);
+        gameplaySection.checkbox(47, 256, texts.text(1221), false);
+        gameplaySection.checkbox(67, 256, texts.text(1429), false);
+        gameplaySection.checkbox(87, 256, texts.text(1600), false);
+
+        const Section replays(tree, page, kColumn2X, kReplaysY, 50, texts.text(1103) + ":");
+        replays.checkbox(27, 256, texts.text(1034), false);
+
+        const Section mods(tree, page, kColumn2X, kModsY, 50, texts.text(1404) + ":");
+        mods.checkbox(27, 256, texts.text(1405), false);
+
+        m_back =
+            tree.addMenuButton({kPanelX, kPanelY + bottomLine, kSectionWidth, 30}, texts.text(232), page);
 
         if (languages.locales.empty()) {
             return;
         }
-        const int rows = static_cast<int>(languages.locales.size());
-        addSection(tree, page, 0, texts.text(310), kLanguageX, 30 + rows * kLanguageRowHeight);
+        // Column 3
+        const Section language(tree, page, kLanguageX, 0, 30 + rows * kLanguageRowHeight, texts.text(310),
+                               242);
         // The flag sits left of the radio, which starts after it; a click on the flag picks its row.
         m_languageRadio = tree.addRadioGroup(
             {kPanelX + kLanguageX + 28, kPanelY + 27, 220, rows * kLanguageRowHeight}, page);
@@ -81,6 +165,8 @@ namespace kr::menu {
                     change.checked ? data::WindowMode::BorderlessFullscreen : data::WindowMode::Windowed;
             } else if (change.control == m_vsync) {
                 m_display.vsync = change.checked;
+            } else if (change.control == m_autosave) {
+                m_gameplay.autosave = change.checked;
             }
         }
         for (const ui::UiChange& change : update.changes) {

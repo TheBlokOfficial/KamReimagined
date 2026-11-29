@@ -30,6 +30,9 @@ namespace kr::menu {
     // share.
     void addPageDecor(ui::UiTree& tree, ui::ControlId page);
 
+    // Only the helmet on the right, as the options page has it; add it first so the sections draw over it.
+    ui::ControlId addHelmetDecor(ui::UiTree& tree, ui::ControlId page);
+
     enum class MainAction : std::uint8_t { None, SinglePlayer, Options, Quit };
 
     // The main page (menu-shell.md): logo, decorations and the seven buttons, on a page panel of the tree.
