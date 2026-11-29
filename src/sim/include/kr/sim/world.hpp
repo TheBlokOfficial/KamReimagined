@@ -120,8 +120,6 @@ namespace kr::sim {
         // the arguments orderGroupWalk() accepts); otherwise it changes nothing. Terrain edits ignore the
         // hand.
         void enqueue(std::uint8_t hand, const Command& command);
-        // Whether commands wait for the next tick(); saveWorld() needs none.
-        [[nodiscard]] bool hasPendingCommands() const noexcept { return !m_pending.empty(); }
 
         // Every hand starts Human. State: saved and hashed. Ignored for a hand >= kMaxPlayers or an unknown
         // controller.
@@ -1334,7 +1332,7 @@ namespace kr::sim {
         std::vector<TreeAge> m_trees;            // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order
         std::vector<FieldEntry> m_fields;        // by strictly ascending tile
-        std::vector<IssuedCommand> m_pending;
+        std::vector<IssuedCommand> m_pending;    // in enqueue order; saved and hashed
         // Terrain changes of the tick in progress, or of calls since the last tick(); not state.
         TerrainDirty m_tickDirty;
         TerrainDirty m_lastTerrainDirty;

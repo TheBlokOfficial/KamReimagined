@@ -1,3 +1,4 @@
+#include "command_visit.hpp"
 #include "ware_slot.hpp"
 #include "world_internal.hpp"
 
@@ -11,7 +12,6 @@
 #include <kr/sim/world_save.hpp>
 
 #include <algorithm>
-#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -20,7 +20,6 @@
 namespace kr::sim {
 
     std::vector<std::byte> saveWorld(const World& world) {
-        assert(!world.hasPendingCommands() && "saveWorld: queued commands would be lost; tick first");
         core::BinaryWriter writer;
         writer.writeHeader(kWorldSaveMagic, kWorldSaveVersion);
         core::SaveArchive archive(writer);
@@ -71,6 +70,19 @@ namespace kr::sim {
             (visitAlternative<I>(archive, member), ...);
         }
 
+        template <std::size_t... I>
+        void visitCommandAlternatives(core::SchemaArchive& archive, std::index_sequence<I...> /*all*/) {
+            const auto visitOne = [&archive]<std::size_t Index>() {
+                IssuedCommand issued;
+                issued.command.emplace<Index>();
+                visitIssuedCommand(archive, std::as_const(issued));
+            };
+            (visitOne.template operator()<I>(), ...);
+        }
+
+        // Far above what players queue between two ticks; bounds what a corrupt count can allocate.
+        constexpr std::uint32_t kMaxPendingCommands = 65536;
+
         // The bits of the house types a World::m_houseUnlocked row can hold.
         std::uint32_t houseTypeBits(const data::HouseTypeTable& types) noexcept {
             const std::size_t count = std::min(types.types.size(), kMaxLockableHouseTypes);
@@ -88,6 +100,8 @@ namespace kr::sim {
         visitAlternatives(archive, &Unit::action,
                           std::make_index_sequence<std::variant_size_v<UnitAction>>{});
         visitAlternatives(archive, &Unit::task, std::make_index_sequence<std::variant_size_v<UnitTask>>{});
+        // Likewise the queued commands: an empty queue shows only its count.
+        visitCommandAlternatives(archive, std::make_index_sequence<std::variant_size_v<Command>>{});
         Pool<Unit> units(2);
         const EntityId<Unit> freed = units.create(Unit{});
         static_cast<void>(units.create(Unit{}));
@@ -364,6 +378,26 @@ namespace kr::sim {
             self.m_projectiles.forEach([&ar, &self](EntityId<Projectile>, const Projectile& projectile) {
                 ar.check(projectile.fireTick <= self.m_tick);
             });
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        // Raw insertion order: tick() keeps it within a hand, so it is state, and a save is valid at any
+        // frame.
+        ar.marker("commands");
+        auto commandCount = static_cast<std::uint32_t>(self.m_pending.size());
+        ar.count(commandCount, kMaxPendingCommands);
+        if constexpr (Ar::kLoading) {
+            self.m_pending.reserve(commandCount);
+            for (std::uint32_t i = 0; i < commandCount && ar.ok(); ++i) {
+                IssuedCommand issued;
+                visitIssuedCommand(ar, issued);
+                self.m_pending.push_back(std::move(issued));
+            }
+        } else {
+            for (const IssuedCommand& issued : self.m_pending) {
+                visitIssuedCommand(ar, issued);
+            }
         }
     }
 

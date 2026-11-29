@@ -242,13 +242,6 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
     hugeCount[3] = std::byte{0xFF};
     CHECK_FALSE(kr::sim::decodeCommands(hugeCount).has_value());
 
-    // SchoolMove alone: u8 from, u8 to; a move must go to a lower slot.
-    const std::vector<IssuedCommand> move{
-        {.hand = 0, .command = kr::sim::SchoolMove{.house = {}, .from = 5, .to = 0}}};
-    auto upward = kr::sim::encodeCommands(move);
-    upward[upward.size() - 1] = std::byte{5};
-    CHECK_FALSE(kr::sim::decodeCommands(upward).has_value());
-
     // SetUnitChoice alone: u8 chooser, u8 unit type.
     const std::vector<IssuedCommand> choice{
         {.hand = 0, .command = kr::sim::SetUnitChoice{.building = kr::sim::UnitChooser::School}}};
@@ -262,15 +255,23 @@ TEST_CASE("Command decoding rejects malformed bytes", "[sim][command]") {
     mode[mode.size() - 1] = std::byte{3};
     CHECK_FALSE(kr::sim::decodeCommands(mode).has_value());
 
-    // SetHouseAccept alone: u8 ware, bool accept, bool all; the ware must be a ware id.
-    const std::vector<IssuedCommand> accept{{.hand = 0, .command = kr::sim::SetHouseAccept{}}};
-    auto ware = kr::sim::encodeCommands(accept);
-    ware[ware.size() - 3] = std::byte{28};
-    CHECK_FALSE(kr::sim::decodeCommands(ware).has_value());
-
     // SetWoodcutterMode alone: u8 mode last, PlantAndFell..PlantOnly.
     const std::vector<IssuedCommand> woodcutter{{.hand = 0, .command = kr::sim::SetWoodcutterMode{}}};
     auto woodcutterMode = kr::sim::encodeCommands(woodcutter);
     woodcutterMode[woodcutterMode.size() - 1] = std::byte{3};
     CHECK_FALSE(kr::sim::decodeCommands(woodcutterMode).has_value());
+}
+
+TEST_CASE("Command decoding keeps values World drops at apply", "[sim][command]") {
+    // enqueue() does not judge values, so a stale UI value must still round-trip (and keep a save loadable).
+    const std::vector<IssuedCommand> commands{
+        {.hand = 0, .command = kr::sim::SchoolMove{.house = {}, .from = 5, .to = 5}},
+        {.hand = 1,
+         .command = kr::sim::SetHouseAccept{.house = {}, .ware = 28, .accept = true, .all = false}}};
+    const auto decoded = kr::sim::decodeCommands(kr::sim::encodeCommands(commands));
+    REQUIRE(decoded.has_value());
+    REQUIRE(decoded->size() == 2);
+    const auto& move = std::get<kr::sim::SchoolMove>(decoded->at(0).command);
+    CHECK((move.from == 5 && move.to == 5));
+    CHECK(std::get<kr::sim::SetHouseAccept>(decoded->at(1).command).ware == 28);
 }

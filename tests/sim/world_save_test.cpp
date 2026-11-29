@@ -333,6 +333,7 @@ namespace {
         SaveVersion{73, 0x75AC'DEF7'9796'2D1BULL}, // No departTick or group lanes (ADR-0012 rules removed)
         SaveVersion{74, 0x7C9A'D884'5FA7'7F87ULL}, // No pruneGrace (#22 reverted to KaM Remake)
         SaveVersion{75, 0x4AAD'DC3B'CE8A'40E7ULL}, // No MemberOrderTask traded (#28 reverted to KaM Remake)
+        SaveVersion{76, 0xB0EE'4349'9E18'F1FAULL}, // World m_pending command queue (ADR-0024)
     };
 }
 
@@ -433,6 +434,37 @@ TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]"
     CHECK(kr::sim::saveWorld(loaded) == bytes);
     CHECK(loaded.alliance(1, 0) == kr::sim::Alliance::Ally);
     CHECK(loaded.alliance(0, 1) == kr::sim::Alliance::Enemy);
+}
+
+TEST_CASE("Queued commands are saved, hashed and applied in their order after a load (ADR-0024)",
+          "[sim][save]") {
+    World world = makeWorld();
+    const std::vector<World::MemberPlacement> members{
+        {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
+    const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
+    REQUIRE_FALSE(group.empty());
+    world.tick();
+    const std::uint64_t idle = stateHash(world);
+    // Two hands interleaved; within hand 0 the halt after the walk is what decides the outcome.
+    world.enqueue(0, kr::sim::OrderGroupWalk{.group = group, .tile = {16, 12}, .direction = Direction::E});
+    world.enqueue(1, kr::sim::PlaceHousePlan{.type = 0, .x = 6, .y = 6});
+    world.enqueue(kr::sim::SetVertexHeight{.x = 2, .y = 2, .height = 40});
+    world.enqueue(0, kr::sim::OrderGroupHalt{.group = group});
+    world.enqueue(1, kr::sim::SchoolMove{.house = {}, .from = 3, .to = 3}); // dropped at apply, still saved
+    CHECK(stateHash(world) != idle);
+
+    const auto bytes = kr::sim::saveWorld(world);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+
+    for (int i = 0; i < 5; ++i) {
+        world.tick();
+        loaded.tick();
+    }
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(loaded.groups().get(group)->order == world.groups().get(group)->order);
 }
 
 TEST_CASE("An attack order marches on the target's next tile and survives a round trip (ADR-0011 pkt 12)",

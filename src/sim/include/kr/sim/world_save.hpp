@@ -17,10 +17,9 @@ namespace kr::sim {
     inline constexpr std::uint32_t kWorldSaveMagic = 0x5357'524BU;
     // Bumped whenever the layout World::visit writes changes (worldSchemaFingerprint() differs); the version
     // test in tests/sim/world_save_test.cpp keeps the history.
-    inline constexpr std::uint32_t kWorldSaveVersion = 75;
+    inline constexpr std::uint32_t kWorldSaveVersion = 76;
 
-    // Precondition: no queued commands (World::hasPendingCommands() false). The queue is not saved, so a
-    // caller ticks first or waits; debug builds assert it.
+    // Valid at any frame: the commands queued for the next tick() are saved in insertion order.
     [[nodiscard]] std::vector<std::byte> saveWorld(const World& world);
 
     // Loads what saveWorld() wrote into `world`, keeping its definitions (house types, unit definitions,
@@ -30,8 +29,9 @@ namespace kr::sim {
     [[nodiscard]] core::ReadError loadWorld(std::span<const std::byte> bytes, World& world);
 
     // World::visit through a SchemaArchive: the save layout of `world`, without its values, plus every unit
-    // action and task alternative and a pool with a freed slot, so those do not depend on what `world`
-    // holds. Pass a world the simulation never ticked, with a house, a group and a unit in it.
+    // action and task alternative, every command alternative and a pool with a freed slot, so those do not
+    // depend on what `world` holds. Pass a world the simulation never ticked, with a house, a group and a
+    // unit in it.
     [[nodiscard]] std::uint64_t worldSchemaFingerprint(const World& world);
 
 }
