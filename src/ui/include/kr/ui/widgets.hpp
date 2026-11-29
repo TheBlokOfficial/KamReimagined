@@ -399,6 +399,9 @@ namespace kr::ui {
                                bool dragging) const;
 
         void drawControl(render::UiDrawList& list, ControlId id) const;
+        // Top left of the page (root control) being drawn: button textures are anchored to it.
+        mutable int m_drawOriginX = 0;
+        mutable int m_drawOriginY = 0;
         void drawImage(render::UiDrawList& list, const Control& c, Box abs, bool hover) const;
         void drawButton(render::UiDrawList& list, const Control& c, Box abs, bool hover, bool down) const;
         void drawFlatButton(render::UiDrawList& list, const Control& c, Box abs, bool hover, bool down) const;

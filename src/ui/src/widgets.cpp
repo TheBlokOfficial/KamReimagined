@@ -619,13 +619,19 @@ namespace kr::ui {
         const int w = abs.width;
         const int h = abs.height;
 
-        // The stone background is shown at 2x with its texel window anchored at the button's own top left,
-        // so a button looks the same wherever the page sits (Remake derives the window from the screen
-        // position, which moves it when the window width changes).
+        // The stone background is shown at 2x and continues under neighbouring buttons (Write3DButton). The
+        // texel window follows the position on the page, not on screen: Remake uses the screen position, so
+        // the pattern moved whenever the window width moved the centred page (deviation #53).
         const render::UiSpriteId stone =
             c.background != render::kNoUiSprite ? c.background : m_assets.atlas.gui(kStoneBackground);
         const SpriteSize back = m_assets.spriteSize(stone);
         if (back.width > 0 && back.height > 0) {
+            const int px = abs.x - m_drawOriginX;
+            const int py = abs.y - m_drawOriginY;
+            const float shiftX =
+                static_cast<float>(back.width) * static_cast<float>((px + w / 2) / back.width) / 2.0F;
+            const float shiftY =
+                static_cast<float>(back.height) * static_cast<float>((py + h / 2) / back.height) / 2.0F;
             const auto edge = [](float v, int size) { return std::clamp(v, 0.0F, static_cast<float>(size)); };
             render::UiSprite sprite;
             sprite.sprite = stone;
@@ -633,10 +639,11 @@ namespace kr::ui {
             sprite.y = abs.y;
             sprite.drawWidth = w;
             sprite.drawHeight = h;
-            sprite.source = render::UiTexelRect{edge(static_cast<float>(-d) / 2.0F, back.width),
-                                                edge(static_cast<float>(-d) / 2.0F, back.height),
-                                                edge(static_cast<float>(w - d) / 2.0F, back.width),
-                                                edge(static_cast<float>(h - d) / 2.0F, back.height)};
+            sprite.source =
+                render::UiTexelRect{edge(static_cast<float>(px - d) / 2.0F - shiftX, back.width),
+                                    edge(static_cast<float>(py - d) / 2.0F - shiftY, back.height),
+                                    edge(static_cast<float>(px + w - d) / 2.0F - shiftX, back.width),
+                                    edge(static_cast<float>(py + h - d) / 2.0F - shiftY, back.height)};
             list.sprite(sprite);
         }
 
@@ -1037,6 +1044,12 @@ namespace kr::ui {
     void UiTree::drawControl(render::UiDrawList& list, ControlId id) const {
         const Control& c = m_controls[id];
         const Box abs = absoluteBox(id);
+        ControlId root = id;
+        while (m_controls[root].parent != kNoControl) {
+            root = m_controls[root].parent;
+        }
+        m_drawOriginX = m_controls[root].box.x;
+        m_drawOriginY = m_controls[root].box.y;
         const bool over = m_hovered == id && c.enabled;
         switch (c.kind) {
         case ControlKind::Panel:
