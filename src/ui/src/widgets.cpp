@@ -939,6 +939,7 @@ namespace kr::ui {
         if (m_openDrop == kNoControl || !shown(m_openDrop)) {
             return;
         }
+        setDrawOrigin(m_openDrop);
         const Control& c = m_controls[m_openDrop];
         const DropState& state = m_drops.at(m_openDrop);
         const Box box = dropListBox(m_openDrop);
@@ -1110,15 +1111,18 @@ namespace kr::ui {
                    false, dragging && state.thumbGrab >= 0);
     }
 
+    void UiTree::setDrawOrigin(ControlId id) const {
+        while (m_controls[id].parent != kNoControl) {
+            id = m_controls[id].parent;
+        }
+        m_drawOriginX = m_controls[id].box.x;
+        m_drawOriginY = m_controls[id].box.y;
+    }
+
     void UiTree::drawControl(render::UiDrawList& list, ControlId id) const {
         const Control& c = m_controls[id];
         const Box abs = absoluteBox(id);
-        ControlId root = id;
-        while (m_controls[root].parent != kNoControl) {
-            root = m_controls[root].parent;
-        }
-        m_drawOriginX = m_controls[root].box.x;
-        m_drawOriginY = m_controls[root].box.y;
+        setDrawOrigin(id);
         const bool over = m_hovered == id && c.enabled;
         switch (c.kind) {
         case ControlKind::Panel:
