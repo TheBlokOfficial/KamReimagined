@@ -48,6 +48,9 @@ namespace kr::game {
             std::uint8_t localHand = 0;
             // --terrain-editor: the only way the TerrainEditor reacts to input.
             bool terrainEditor = false;
+            // Camera speed from the options (kScrollSpeedPerPosition x the slider position); read once per
+            // match.
+            float scrollSpeed = kScrollSpeed;
             // Names and icons of the wares the house page shows.
             data::WareTable wares;
             // The houses of the build page, in grid order.

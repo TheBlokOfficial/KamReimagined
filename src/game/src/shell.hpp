@@ -36,6 +36,8 @@ namespace kr::game {
         [[nodiscard]] int runLoop();
         // Remembers the window size and writes settings.json; does nothing in a silent run.
         void saveSettings();
+        // Brings the window to the VSync and window mode of `display`; only what differs from the last call.
+        void applyDisplay(const data::DisplaySettings& display);
         // The menu's frame: the page the player sees until they start a match.
         Transition menuFrame();
         // Builds the match from the menu's request or the options; false with the error on stderr when the
@@ -45,7 +47,8 @@ namespace kr::game {
         void openMenu();
 
         ApplicationOptions m_options;
-        data::Settings m_settings; // the one copy; window mode, VSync and the rest are applied from it later
+        data::Settings
+            m_settings; // the one copy; applyDisplay puts window mode and VSync from it on the window
         platform::Window m_window; // first: it must outlive the renderers' GL objects
         platform::Clock m_clock;
         TitleStats m_title;
@@ -55,6 +58,9 @@ namespace kr::game {
         std::optional<render::WorldSpriteLayer> m_sprites;
         std::optional<menu::Menu> m_menu;
         std::optional<MatchScreen> m_match;
+        // What the window is in now: it starts windowed with VSync on, and applyDisplay compares against it.
+        bool m_appliedVsync = true;
+        data::WindowMode m_appliedMode = data::WindowMode::Windowed;
         bool m_pendingStart = false; // the loading page is up; the next menu frame builds the match
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
     };

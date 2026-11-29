@@ -101,7 +101,19 @@ namespace kr::game {
           m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
     }
 
+    void Shell::applyDisplay(const data::DisplaySettings& display) {
+        if (display.vsync != m_appliedVsync) {
+            m_window.setVSync(display.vsync);
+            m_appliedVsync = display.vsync;
+        }
+        if (display.windowMode != m_appliedMode) {
+            m_window.setBorderless(display.windowMode == data::WindowMode::BorderlessFullscreen);
+            m_appliedMode = display.windowMode;
+        }
+    }
+
     int Shell::run() {
+        applyDisplay(m_settings.display);
         const int code = runLoop();
         saveSettings();
         return code;
@@ -118,8 +130,10 @@ namespace kr::game {
             m_settings.input = m_menu->input();
         }
         const platform::WindowSize size = m_window.size();
-        // A minimised window reports no size; keep the last good one.
-        if (size.width >= data::kMinWindowWidth && size.height >= data::kMinWindowHeight) {
+        // A minimised window reports no size; keep the last good one. Borderless covers the monitor, which is
+        // not the size to come back to, so the last windowed one stays.
+        if (m_appliedMode == data::WindowMode::Windowed && size.width >= data::kMinWindowWidth &&
+            size.height >= data::kMinWindowHeight) {
             m_settings.display.windowWidth = std::min(size.width, data::kMaxWindowSize);
             m_settings.display.windowHeight = std::min(size.height, data::kMaxWindowSize);
         }
@@ -183,6 +197,7 @@ namespace kr::game {
         m_window.pollEvents();
         const platform::FramebufferSize size = m_window.framebufferSize();
         const menu::MenuRequest request = m_menu->update(m_window.input(), size);
+        applyDisplay(m_menu->display()); // the Options page changes it live
         switch (request.kind) {
         case menu::MenuRequest::Kind::StartMission:
             m_menuRequest = request.match;
@@ -299,8 +314,11 @@ namespace kr::game {
             description = std::move(scenario->description);
             session.setScenarioDriver(std::move(driver));
         }
+        const int scrollPosition = m_menu ? m_menu->input().scrollSpeed : m_settings.input.scrollSpeed;
         const GameInput::Options inputOptions{.localHand = localHand,
                                               .terrainEditor = m_options.terrainEditor,
+                                              .scrollSpeed = static_cast<float>(scrollPosition) *
+                                                             kScrollSpeedPerPosition,
                                               .wares = m_assets.sim.wares,
                                               .buildMenu = buildMenuHouses(m_assets.sim)};
         m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options},
