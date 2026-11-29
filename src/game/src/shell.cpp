@@ -120,7 +120,9 @@ namespace kr::game {
 
     int Shell::run() {
         applyDisplay(m_settings.display);
+        m_window.setModalFrameHandler([this] { liveFrame(); });
         const int code = runLoop();
+        m_window.setModalFrameHandler({}); // the handler points at this shell
         saveSettings();
         return code;
     }
@@ -151,6 +153,22 @@ namespace kr::game {
         }
     }
 
+    Transition Shell::currentFrame() {
+        return m_match ? m_match->frame() : menuFrame();
+    }
+
+    // The window is being dragged or resized and the OS has the event loop. One normal frame keeps the
+    // picture and the fixed-step clock going; the viewport and layout follow the new size as in any frame.
+    void Shell::liveFrame() {
+        if (!m_match && !m_menu) {
+            return;
+        }
+        Transition transition = currentFrame();
+        if (transition.kind != Transition::Kind::None && !m_liveTransition) {
+            m_liveTransition = std::move(transition); // runLoop acts on it once the OS returns the loop
+        }
+    }
+
     int Shell::runLoop() {
         // The UI is shared by the menu and the match; without it there is no menu either.
         if (m_ui && !m_options.startMatch) {
@@ -160,7 +178,11 @@ namespace kr::game {
         }
         std::int64_t frames = 0;
         while (!m_window.shouldClose()) {
-            const Transition transition = m_match ? m_match->frame() : menuFrame();
+            Transition transition = currentFrame();
+            if (transition.kind == Transition::Kind::None && m_liveTransition) {
+                transition = std::move(*std::exchange(m_liveTransition, std::nullopt));
+            }
+            m_liveTransition.reset();
             switch (transition.kind) {
             case Transition::Kind::Quit:
                 return 0;

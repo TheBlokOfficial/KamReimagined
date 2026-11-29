@@ -42,6 +42,10 @@ namespace kr::game {
 
     private:
         [[nodiscard]] int runLoop();
+        // One frame of the match, or of the menu without one.
+        Transition currentFrame();
+        // The frame run from inside the OS's modal size/move loop (Window::setModalFrameHandler).
+        void liveFrame();
         // Remembers the window size and writes settings.json; does nothing in a silent run.
         void saveSettings();
         // Brings the window to the VSync and window mode of `display`; only what differs from the last call.
@@ -88,7 +92,8 @@ namespace kr::game {
         bool m_appliedVsync = true;
         data::WindowMode m_appliedMode = data::WindowMode::Windowed;
         std::string m_pendingLanguage; // the loading page is up; the next menu frame switches to this code
-        bool m_pendingStart = false;   // the loading page is up; the next menu frame builds the match
+        std::optional<Transition> m_liveTransition; // a transition a live frame produced, for runLoop
+        bool m_pendingStart = false; // the loading page is up; the next menu frame builds the match
         std::optional<std::filesystem::path> m_pendingLoad; // likewise for the save to continue
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
