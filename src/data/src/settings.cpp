@@ -78,6 +78,9 @@ namespace kr::data {
                 settings.menu.mapPerRadio[i] = std::string(*name);
             }
         }
+        if (const auto name = menu.find("lastSave").asString()) {
+            settings.menu.lastSave = std::string(*name);
+        }
         return settings;
     }
 
@@ -106,6 +109,7 @@ namespace kr::data {
             writer.addString({}, name);
         }
         writer.endArray();
+        writer.addString("lastSave", settings.menu.lastSave);
         writer.endObject();
         writer.endObject();
         return writeTextFileAtomic(path, writer.finish());

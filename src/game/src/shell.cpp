@@ -190,9 +190,18 @@ namespace kr::game {
                     if (std::string error; !startMatch(error)) {
                         m_menu->showError(std::move(error)); // the menu keeps running
                     }
+                } else if (m_pendingLoad) {
+                    const std::filesystem::path path = std::move(*m_pendingLoad);
+                    m_pendingLoad.reset();
+                    if (std::string error; !loadMatch(path, error)) {
+                        m_menu->showError(std::move(error));
+                    }
                 }
                 break;
-            case Transition::Kind::LoadSave: // no saves yet
+            case Transition::Kind::LoadSave:
+                // The loading page is drawn by the next menu frame, which then loads the save.
+                m_menu->showLoading();
+                m_pendingLoad = transition.path;
                 break;
             }
             if (m_options.maxFrames && ++frames >= *m_options.maxFrames) {
@@ -207,6 +216,7 @@ namespace kr::game {
         if (!m_pendingLanguage.empty()) {
             switchLanguage(std::exchange(m_pendingLanguage, {}));
         }
+        m_ui->showCursor(m_window, CursorKind::Default);
         const platform::FramebufferSize size = m_window.framebufferSize();
         const menu::MenuRequest request = m_menu->update(m_window.input(), size);
         applyDisplay(m_menu->display()); // the Options page changes it live
@@ -224,6 +234,8 @@ namespace kr::game {
             m_menu->showLoading(m_ui->texts().text(316));
             m_pendingLanguage = request.language;
             break;
+        case menu::MenuRequest::Kind::LoadSave:
+            return Transition::loadSave(request.savePath);
         case menu::MenuRequest::Kind::None:
             break;
         }
@@ -241,7 +253,8 @@ namespace kr::game {
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
                        m_assets.importData, m_settings.menu, m_settings.display, m_settings.input,
-                       menu::LanguageList{m_ui->languages(), m_ui->language()});
+                       menu::LanguageList{m_ui->languages(), m_ui->language()}, m_options.savesDir,
+                       m_rulesFingerprint);
     }
 
     void Shell::switchLanguage(const std::string& code) {
@@ -352,10 +365,6 @@ namespace kr::game {
         // A scenario has no mission colours of its own: player_colors.json's.
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors =
             setup ? setup->playerColors : content::defaultPlayerColors(m_assets.importData);
-        if (m_sprites) {
-            // The two selection flag colours behind the players' (ADR-0010 point 9).
-            m_sprites->setTeamColors(render::withSelectionColors(playerColors));
-        }
         std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
                     std::to_string(matchSeed).c_str());
         std::fflush(stdout);
@@ -373,21 +382,62 @@ namespace kr::game {
         for (const std::string& note : notes) {
             std::fprintf(stderr, "%s\n", note.c_str());
         }
+        enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
+                   scenario ? scenario->description : std::string{}, std::nullopt);
+        return true;
+    }
+
+    bool Shell::loadMatch(const std::filesystem::path& path, std::string& pageText) {
+        saveSettings();
+        content::LoadSaveResult loaded =
+            content::loadSave(path, m_assets.sim, m_rulesFingerprint.value_or(0));
+        if (loaded.status != content::SaveStatus::Ok) {
+            pageText = "cannot load " + path.string();
+            std::fprintf(stderr, "error: %s\n", pageText.c_str());
+            return false;
+        }
+        content::SaveFile& save = *loaded.save;
+        RestoredStart restored{.snapshot = std::move(save.startSnapshot),
+                               .log = std::move(save.commandLog),
+                               .camera = save.session.camera};
+        save.world.clear();
+        const std::array<data::Rgb8, content::kMaxPlayers> playerColors = save.session.playerColors;
+        const std::uint8_t localHand = save.session.localHand;
+        data::SavedTerrainLook look = save.session.look;
+        m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
+        enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
+                   std::move(restored));
+        return true;
+    }
+
+    void Shell::enterMatch(sim::World world, data::SavedTerrainLook look,
+                           const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
+                           std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
+                           const std::string& description, std::optional<RestoredStart> restored) {
+        if (m_sprites) {
+            // The two selection flag colours behind the players' (ADR-0010 point 9).
+            m_sprites->setTeamColors(render::withSelectionColors(playerColors));
+        }
         GameSession session(m_terrainRenderer, m_sprites ? &*m_sprites : nullptr, m_options, std::move(world),
                             std::move(look), m_assets.sim.unitDat);
         session.setPlayerColors(playerColors);
-        std::string description;
-        if (scenario) {
-            description = std::move(scenario->description);
+        if (driver) {
             session.setScenarioDriver(std::move(driver));
         }
         const int scrollPosition = m_menu ? m_menu->input().scrollSpeed : m_settings.input.scrollSpeed;
-        const GameInput::Options inputOptions{.localHand = localHand,
-                                              .terrainEditor = m_options.terrainEditor,
-                                              .scrollSpeed = static_cast<float>(scrollPosition) *
-                                                             kScrollSpeedPerPosition,
-                                              .wares = m_assets.sim.wares,
-                                              .buildMenu = buildMenuHouses(m_assets.sim)};
+        GameInput::Options inputOptions{.localHand = localHand,
+                                        .terrainEditor = m_options.terrainEditor,
+                                        .scrollSpeed =
+                                            static_cast<float>(scrollPosition) * kScrollSpeedPerPosition,
+                                        .wares = m_assets.sim.wares,
+                                        .buildMenu = buildMenuHouses(m_assets.sim),
+                                        .startCamera = std::nullopt};
+        if (restored) {
+            session.restoreHistory(std::move(restored->snapshot), std::move(restored->log));
+            inputOptions.startCamera = Camera{.centreX = restored->camera.centreX,
+                                              .centreY = restored->camera.centreY,
+                                              .zoom = restored->camera.zoom};
+        }
         m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options},
                         std::move(session), inputOptions, description,
                         m_saveTemplate && m_settings.gameplay.autosave
@@ -395,7 +445,6 @@ namespace kr::game {
                                   autosave(running, camera);
                               })
                             : MatchScreen::Autosave{});
-        return true;
     }
 
 }

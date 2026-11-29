@@ -83,7 +83,8 @@ namespace kr::game {
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
         m_title.restart(baseTitle(scenarioDescription));
-        if (m_autosave) {
+        // A loaded match starts past tick 0 and must not overwrite the newest autosave at once.
+        if (m_autosave && m_session.world().tickCount() == 0) {
             m_autosave(m_session, m_input.camera()); // Remake autosaves at tick 0 too
         }
     }

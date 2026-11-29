@@ -96,6 +96,12 @@ namespace kr::game {
 
         // sim::saveWorld() of the world as the session got it, before its first tick, and every command the
         // ticks since then applied: together they replay the match (content::SaveFile).
+        // A loaded match carries the history of the save it came from, so its later saves replay from tick 0.
+        void restoreHistory(std::vector<std::byte> startSnapshot,
+                            std::vector<content::CommandLogEntry> commandLog) {
+            m_startSnapshot = std::move(startSnapshot);
+            m_commandLog = std::move(commandLog);
+        }
         [[nodiscard]] const std::vector<std::byte>& startSnapshot() const noexcept { return m_startSnapshot; }
         [[nodiscard]] const std::vector<content::CommandLogEntry>& commandLog() const noexcept {
             return m_commandLog;

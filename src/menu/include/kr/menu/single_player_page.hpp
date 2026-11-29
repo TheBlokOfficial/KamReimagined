@@ -7,10 +7,10 @@
 
 namespace kr::menu {
 
-    enum class SinglePlayerAction : std::uint8_t { None, PlaySingleMap, Back };
+    enum class SinglePlayerAction : std::uint8_t { None, PlaySingleMap, LoadSave, Back };
 
     // The single player page (menu-shell.md): the main page's logo and decorations with six buttons. The
-    // tutorials, campaigns and saved games are shown disabled until their milestones.
+    // tutorials and campaigns are shown disabled until their milestones.
     class SinglePlayerPage {
     public:
         SinglePlayerPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
@@ -19,6 +19,7 @@ namespace kr::menu {
 
     private:
         ui::ControlId m_play = ui::kNoControl;
+        ui::ControlId m_load = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
     };
 
