@@ -20,6 +20,14 @@ namespace kr::content {
                    "': " + (result.message.empty() ? std::string(toString(result.error)) : result.message);
         }
 
+        // The one place that hands SimData's rules to a world, so a fresh match and a loaded save share them.
+        sim::World makeWorld(sim::Terrain terrain, const SimData& data, std::uint64_t seed) {
+            return sim::World(std::move(terrain), seed, data.houseTypes, data.unitDefinitions,
+                              sim::PassabilityRules(data.terrainKinds, data.mapElements, data.deposits),
+                              data.treeRules, data.houseEconomy, data.fieldStages, data.wares,
+                              data.marketRatios, data.wareDistribution);
+        }
+
     }
 
     SimDataResult loadSimData(const std::filesystem::path& dataDir, const std::filesystem::path& kamDir) {
@@ -290,11 +298,12 @@ namespace kr::content {
                                    &sim.deposits};
     }
 
+    sim::World makeRulesWorld(const SimData& data, std::uint64_t seed) {
+        return makeWorld(sim::Terrain(1, 1), data, seed);
+    }
+
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
-        sim::World world(std::move(map.terrain), matchSeed, data.houseTypes, data.unitDefinitions,
-                         sim::PassabilityRules(data.terrainKinds, data.mapElements, data.deposits),
-                         data.treeRules, data.houseEconomy, data.fieldStages, data.wares, data.marketRatios,
-                         data.wareDistribution);
+        sim::World world = makeWorld(std::move(map.terrain), data, matchSeed);
         const PopulateFailures failures = populateWorld(world, map, ids);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
