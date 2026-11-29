@@ -619,16 +619,13 @@ namespace kr::ui {
         const int w = abs.width;
         const int h = abs.height;
 
-        // The stone background is shown at 2x and continues under neighbouring buttons: the texel window
-        // follows the button's position on screen (Write3DButton).
+        // The stone background is shown at 2x with its texel window anchored at the button's own top left,
+        // so a button looks the same wherever the page sits (Remake derives the window from the screen
+        // position, which moves it when the window width changes).
         const render::UiSpriteId stone =
             c.background != render::kNoUiSprite ? c.background : m_assets.atlas.gui(kStoneBackground);
         const SpriteSize back = m_assets.spriteSize(stone);
         if (back.width > 0 && back.height > 0) {
-            const float shiftX =
-                static_cast<float>(back.width) * static_cast<float>((abs.x + w / 2) / back.width) / 2.0F;
-            const float shiftY =
-                static_cast<float>(back.height) * static_cast<float>((abs.y + h / 2) / back.height) / 2.0F;
             const auto edge = [](float v, int size) { return std::clamp(v, 0.0F, static_cast<float>(size)); };
             render::UiSprite sprite;
             sprite.sprite = stone;
@@ -636,11 +633,10 @@ namespace kr::ui {
             sprite.y = abs.y;
             sprite.drawWidth = w;
             sprite.drawHeight = h;
-            sprite.source =
-                render::UiTexelRect{edge(static_cast<float>(abs.x - d) / 2.0F - shiftX, back.width),
-                                    edge(static_cast<float>(abs.y - d) / 2.0F - shiftY, back.height),
-                                    edge(static_cast<float>(abs.x + w - d) / 2.0F - shiftX, back.width),
-                                    edge(static_cast<float>(abs.y + h - d) / 2.0F - shiftY, back.height)};
+            sprite.source = render::UiTexelRect{edge(static_cast<float>(-d) / 2.0F, back.width),
+                                                edge(static_cast<float>(-d) / 2.0F, back.height),
+                                                edge(static_cast<float>(w - d) / 2.0F, back.width),
+                                                edge(static_cast<float>(h - d) / 2.0F, back.height)};
             list.sprite(sprite);
         }
 
