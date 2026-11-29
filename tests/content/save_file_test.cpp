@@ -166,3 +166,66 @@ TEST_CASE("A truncated or foreign save fails cleanly", "[content][save]") {
 
     CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Unreadable);
 }
+
+TEST_CASE("A start snapshot and the command log replay to the same world", "[content][save]") {
+    using kr::content::testing::stateHash;
+    const kr::content::testing::ScenarioData* data = kr::content::testing::scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const auto fingerprint = kr::content::rulesFingerprint(KR_ASSETS_DIR, std::getenv("KR_KAM_REMAKE_DIR"));
+    REQUIRE(fingerprint.has_value());
+
+    constexpr std::uint32_t kTicks = 100;
+    constexpr std::uint32_t kMidTick = 50;
+
+    kr::content::Scenario scenario = kr::content::testing::loadTestScenario("build_road_work");
+    SaveFile save;
+    save.header.rulesFingerprint = *fingerprint;
+    save.session.look = scenario.look;
+    save.startSnapshot = kr::sim::saveWorld(scenario.world); // before any order is issued
+
+    kr::content::ScenarioRun run(scenario);
+    std::uint64_t midHash = 0;
+    for (std::uint32_t i = 0; i < kTicks; ++i) {
+        if (i == kMidTick) {
+            midHash = stateHash(scenario.world);
+        }
+        run.issueDue(scenario.world);
+        kr::content::appendCommandLog(scenario.world, save.commandLog);
+        scenario.world.tick();
+    }
+    save.world = kr::sim::saveWorld(scenario.world);
+    save.header.gameTicks = scenario.world.tickCount();
+    REQUIRE_FALSE(save.commandLog.empty()); // the scenario's tick-0 order is recorded
+    CHECK(save.commandLog.front().tick == 0);
+
+    const fs::path path = tempSave("replay");
+    REQUIRE(kr::content::writeSave(path, save));
+    auto read = kr::content::readSave(path, *fingerprint);
+    REQUIRE(read.status == SaveStatus::Ok);
+    REQUIRE(read.save.has_value());
+    REQUIRE(read.save->commandLog == save.commandLog);
+
+    kr::sim::World replay = kr::content::makeRulesWorld(data->sim);
+    REQUIRE(kr::sim::loadWorld(read.save->startSnapshot, replay) == kr::core::ReadError::None);
+    std::size_t next = 0;
+    for (std::uint32_t i = 0; i < kTicks; ++i) {
+        if (i == kMidTick) {
+            CHECK(stateHash(replay) == midHash);
+        }
+        if (next < read.save->commandLog.size() && read.save->commandLog[next].tick == replay.tickCount()) {
+            const auto commands = kr::sim::decodeCommands(read.save->commandLog[next].commands);
+            REQUIRE(commands.has_value());
+            for (const kr::sim::IssuedCommand& issued : *commands) {
+                replay.enqueue(issued.hand, issued.command);
+            }
+            ++next;
+        }
+        replay.tick();
+    }
+    CHECK(next == read.save->commandLog.size());
+    CHECK(replay.tickCount() == scenario.world.tickCount());
+    CHECK(stateHash(replay) == stateHash(scenario.world));
+    fs::remove(path);
+}
