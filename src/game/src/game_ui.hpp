@@ -34,9 +34,7 @@ namespace kr::game {
     using UiFonts = std::array<data::FntxFont, ui::kFontCount>;
 
     // What the UI reads from the KaM Remake installation. Without any of the files the game runs without UI.
-    struct UiFiles {
-        std::vector<data::RxxSprite> gui;     // GUI.rxx
-        std::vector<data::RxxSprite> guiMain; // GUIMain.rxx
+    struct UiLanguage {
         UiFonts fonts;
         data::LocalizedTexts texts;
         std::string language;                   // the code in use, which is "eng" after an unknown --lang
@@ -47,8 +45,19 @@ namespace kr::game {
         data::FntxAtlasSet atlasSet = data::FntxAtlasSet::FirstOnly;
     };
 
-    // GUI.rxx, locales.txt, text.<language>.libx and the five fonts (all atlases only for a locale that
-    // needsFullFonts). Warns on stderr and returns nullopt when a file is missing or broken.
+    // The sprites, which no language changes, and the language-dependent part; a switch reloads only the
+    // latter.
+    struct UiFiles : UiLanguage {
+        std::vector<data::RxxSprite> gui;     // GUI.rxx
+        std::vector<data::RxxSprite> guiMain; // GUIMain.rxx
+    };
+
+    // locales.txt, text.<language>.libx and the fonts (all atlases only for a locale that needsFullFonts).
+    // Warns on stderr and returns nullopt when a file is missing or broken.
+    [[nodiscard]] std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir,
+                                                           std::string_view language);
+
+    // GUI.rxx and GUIMain.rxx plus loadUiLanguage(). Same failure rule.
     [[nodiscard]] std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
                                                       std::string_view language);
 
@@ -81,6 +90,10 @@ namespace kr::game {
             return m_languageChain;
         }
         [[nodiscard]] const std::vector<data::LocaleInfo>& languages() const noexcept { return m_languages; }
+        // Switches to a language loaded by loadUiLanguage(): texts, chain and, when the font atlases differ,
+        // the fonts and their pages. The panel is rebuilt from the new texts. Menus built before must be
+        // rebuilt, since their trees point at the fonts.
+        void setLanguage(UiLanguage language);
         // The code in use (the first of the chain).
         [[nodiscard]] const std::string& language() const noexcept { return m_languageChain.front(); }
         [[nodiscard]] const render::UiAtlasMap& atlas() const noexcept { return m_renderer.atlas(); }
@@ -89,6 +102,7 @@ namespace kr::game {
         GameUi(render::UiRenderer renderer, UiFiles assets, std::span<const data::RxxSprite> houses);
 
         void buildCursors(platform::Window& window);
+        void setFontPages();
 
         render::UiRenderer m_renderer;
         render::UiDrawList m_list; // reused every frame
@@ -97,6 +111,7 @@ namespace kr::game {
         PanelUi m_panel; // holds the texts
         std::vector<std::string> m_languageChain;
         std::vector<data::LocaleInfo> m_languages;
+        data::FntxAtlasSet m_atlasSet; // of the fonts now loaded
         // The sprites of the cursors, kept until the window exists to build them on the first showCursor.
         std::array<data::RxxSprite, kCursorKindCount> m_cursorSprites;
         std::array<platform::CursorHandle, kCursorKindCount> m_cursors{};

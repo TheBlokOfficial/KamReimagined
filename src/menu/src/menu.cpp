@@ -36,8 +36,9 @@ namespace kr::menu {
         background.tileX = true;
         background.tileY = true;
         // Only the title (TX 314), at the window centre of a window the page fits in.
-        m_tree.addLabel({512 - 300, kPageHeight / 2 - 20 - 10, 600, 20}, texts.text(314), ui::FontId::Outline,
-                        m_pages[static_cast<std::size_t>(Page::Loading)], ui::TextAlign::Center);
+        m_loadingLabel = m_tree.addLabel(
+            {512 - 300, kPageHeight / 2 - 20 - 10, 600, 20}, texts.text(314), ui::FontId::Outline,
+            m_pages[static_cast<std::size_t>(Page::Loading)], ui::TextAlign::Center);
         show(Page::Main);
     }
 

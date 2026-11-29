@@ -59,6 +59,17 @@ namespace kr::game {
         }
         assets.guiMain = std::move(guiMain.file.sprites);
 
+        auto text = loadUiLanguage(kamDir, language);
+        if (!text) {
+            return std::nullopt;
+        }
+        static_cast<UiLanguage&>(assets) = std::move(*text);
+        return assets;
+    }
+
+    std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir, std::string_view language) {
+        const std::filesystem::path dataDir = kamDir / "data";
+        UiLanguage assets;
         const std::filesystem::path localesPath = dataDir / "locales.txt";
         const auto locales = data::readLocales(localesPath);
         if (!locales.ok()) {
@@ -133,14 +144,9 @@ namespace kr::game {
     GameUi::GameUi(render::UiRenderer renderer, UiFiles assets, std::span<const data::RxxSprite> houses)
         : m_renderer(std::move(renderer)), m_fonts(std::make_unique<UiFonts>(std::move(assets.fonts))),
           m_panel(treeAssets(m_renderer.atlas(), assets, houses, *m_fonts), std::move(assets.texts)),
-          m_languageChain(std::move(assets.languageChain)), m_languages(std::move(assets.languages)) {
-        std::vector<render::UiFontPageImage> pages;
-        for (const data::FntxFont& font : *m_fonts) {
-            for (const std::vector<std::uint8_t>& atlas : font.atlases) {
-                pages.push_back({font.atlasWidth, font.atlasHeight, atlas});
-            }
-        }
-        m_renderer.setFontPages(pages);
+          m_languageChain(std::move(assets.languageChain)), m_languages(std::move(assets.languages)),
+          m_atlasSet(assets.atlasSet) {
+        setFontPages();
         for (std::int32_t i = 0; i < kMarchSpriteCount; ++i) {
             const auto number = static_cast<std::size_t>(kMarchFirstSprite + i);
             if (number <= assets.gui.size()) {
@@ -178,6 +184,34 @@ namespace kr::game {
             m_list.sprite(image);
         }
         m_renderer.draw(m_list, framebuffer);
+    }
+
+    void GameUi::setFontPages() {
+        std::vector<render::UiFontPageImage> pages;
+        for (const data::FntxFont& font : *m_fonts) {
+            for (const std::vector<std::uint8_t>& atlas : font.atlases) {
+                pages.push_back({font.atlasWidth, font.atlasHeight, atlas});
+            }
+        }
+        m_renderer.setFontPages(pages);
+    }
+
+    void GameUi::setLanguage(UiLanguage language) {
+        ui::UiAssets assets = m_panel.tree().assets();
+        if (language.atlasSet != m_atlasSet) {
+            // Same heap array, so the pointers in `assets` stay valid; only the page offsets move.
+            *m_fonts = std::move(language.fonts);
+            m_atlasSet = language.atlasSet;
+            setFontPages();
+            std::uint32_t firstPage = 0;
+            for (std::size_t i = 0; i < ui::kFontCount; ++i) {
+                assets.fonts[i].atlasSet = m_atlasSet;
+                assets.fonts[i].firstPage = firstPage;
+                firstPage += static_cast<std::uint32_t>((*m_fonts)[i].atlases.size());
+            }
+        }
+        m_languageChain = std::move(language.languageChain);
+        m_panel = PanelUi(std::move(assets), std::move(language.texts));
     }
 
     void GameUi::resetPanel() {

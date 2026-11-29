@@ -45,6 +45,9 @@ namespace kr::game {
         [[nodiscard]] bool startMatch(std::string& pageText);
         void endMatch();
         void openMenu();
+        // Live language switch from the Options page: reloads texts (and fonts if needed), rebuilds the menu
+        // and returns to the Options page.
+        void switchLanguage(const std::string& code);
 
         ApplicationOptions m_options;
         data::Settings
@@ -61,7 +64,8 @@ namespace kr::game {
         // What the window is in now: it starts windowed with VSync on, and applyDisplay compares against it.
         bool m_appliedVsync = true;
         data::WindowMode m_appliedMode = data::WindowMode::Windowed;
-        bool m_pendingStart = false; // the loading page is up; the next menu frame builds the match
+        std::string m_pendingLanguage; // the loading page is up; the next menu frame switches to this code
+        bool m_pendingStart = false;   // the loading page is up; the next menu frame builds the match
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
     };
 

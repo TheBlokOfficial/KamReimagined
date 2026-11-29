@@ -198,6 +198,9 @@ namespace kr::game {
 
     Transition Shell::menuFrame() {
         m_window.pollEvents();
+        if (!m_pendingLanguage.empty()) {
+            switchLanguage(std::exchange(m_pendingLanguage, {}));
+        }
         const platform::FramebufferSize size = m_window.framebufferSize();
         const menu::MenuRequest request = m_menu->update(m_window.input(), size);
         applyDisplay(m_menu->display()); // the Options page changes it live
@@ -211,7 +214,10 @@ namespace kr::game {
             saveSettings(); // leaving the options page writes the file; silent runs never do
             break;
         case menu::MenuRequest::Kind::LanguageChosen:
-            break; // applies at the next start; live switching is the shell's reload (M15b)
+            // The loading page is drawn below; the next menu frame switches.
+            m_menu->showLoading(m_ui->texts().text(316));
+            m_pendingLanguage = request.language;
+            break;
         case menu::MenuRequest::Kind::None:
             break;
         }
@@ -230,6 +236,23 @@ namespace kr::game {
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
                        m_assets.importData, m_settings.menu, m_settings.display, m_settings.input,
                        menu::LanguageList{m_ui->languages(), m_ui->language()});
+    }
+
+    void Shell::switchLanguage(const std::string& code) {
+        // The old texts and fonts stay when the files cannot be read (a warning is printed).
+        if (auto language = loadUiLanguage(resolveKamDir(m_options), code)) {
+            m_ui->setLanguage(std::move(*language));
+        }
+        // What the player set on the old menu goes to the new one through the settings.
+        m_settings.menu = m_menu->memory();
+        m_settings.display.windowMode = m_menu->display().windowMode;
+        m_settings.display.vsync = m_menu->display().vsync;
+        m_settings.input = m_menu->input();
+        if (!m_options.languageGiven) {
+            m_settings.language = m_ui->language(); // written when the Options page closes
+        }
+        openMenu(); // rescans the maps with the new language chain
+        m_menu->showOptions();
     }
 
     void Shell::endMatch() {
