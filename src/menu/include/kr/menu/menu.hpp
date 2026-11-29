@@ -48,6 +48,14 @@ namespace kr::menu {
 
         // The page the shell shows for one frame before it builds a match.
         void showLoading() { show(Page::Loading); }
+        // The same with another title (TX 316 for a language switch).
+        void showLoading(std::string title) {
+            m_tree.control(m_loadingLabel).text = std::move(title);
+            show(Page::Loading);
+        }
+
+        // A menu rebuilt for a language switch lands back on the Options page.
+        void showOptions() { show(Page::Options); }
 
         // The error page with text: a match could not be built.
         void showError(std::string text) {
@@ -65,6 +73,7 @@ namespace kr::menu {
 
         ui::UiTree m_tree;
         ui::ControlId m_background = ui::kNoControl;
+        ui::ControlId m_loadingLabel = ui::kNoControl;
         std::array<ui::ControlId, static_cast<std::size_t>(Page::Count)> m_pages{};
         Page m_current = Page::Main;
         MainPage m_main;

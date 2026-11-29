@@ -62,7 +62,9 @@ namespace kr::menu {
             m_flags.push_back(
                 tree.addImage({kPanelX + kLanguageX + 6, kPanelY + 28 + i * kLanguageRowHeight, 16, 11},
                               tree.guiMain(locale.flagSpriteId), page));
-            tree.control(m_flags.back()).interactive = true; // takes the click
+            ui::Control& flag = tree.control(m_flags.back());
+            flag.interactive = true; // takes the click
+            flag.noHoverLift = true;
         }
         tree.setRadioItems(m_languageRadio, std::move(titles));
         for (int i = 0; i < rows; ++i) {

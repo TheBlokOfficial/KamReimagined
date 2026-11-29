@@ -1026,7 +1026,7 @@ namespace kr::ui {
         case ControlKind::Panel:
             break;
         case ControlKind::Image:
-            drawImage(list, c, abs, over && c.interactive);
+            drawImage(list, c, abs, over && c.interactive && !c.noHoverLift);
             break;
         case ControlKind::Button:
             if (c.flat) {
