@@ -21,17 +21,21 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | ✓ | M7 | Radio, typ mapy, tytuł i opis | `ui/widgets*`, `menu/single_map*` | ~200 |
    | ✓ | M8 | Lista rozwijana, lokacja i kolor, sojusznicy i wrogowie | `ui/widgets*`, `menu/single_map*`, `content/map_locations*` | ~650 |
    | ✓ | M9 | Plik ustawień i `Saves/` w katalogu instalacji (przenośna), rozmiar okna, pamięć menu; bez zapisu ustawień w `--frames` i `--scenario` | `data/settings*`, `platform/install_dir*` | ~250 |
-   | · | M10 | Checkbox; opcje: tryb okna, VSync i prędkość przewijania (kamera) | `ui/widgets*`, `menu/options*`, `platform/window*`, `game/camera*` | ~300 |
-   | · | M11 | Plasterek mapujący pod M12 | brak (wyciągi) | 0 |
-   | · | M12 | `sim`: kolejka komend w zapisie świata i w haszu, wersja 76, komentarz w `world_save.hpp` | `sim/world_save*` | ~80 |
-   | · | M13 | Kontener zapisu z odciskiem reguł, stan startowy i log komend od ticku 0 (zapisy odtwarzalne jako powtórki), `makeRulesWorld`, autozapis z rotacją, strona wczytania (lista, Wczytaj, Wstecz) | `content/save_file*`, `menu/load*` | ~300 |
-   | · | M14 | Okno modalne, Usuń z potwierdzeniem do kosza | `ui/popup*`, `menu/load*`, `platform/recycle*` | ~250 |
-   | · | M15 | Zmiana języka w locie: ponowne wczytanie `UiFiles`, przebudowa drzew UI | `game/shell*`, `menu/options*` | ~200 |
+   | ✓ | M10 | Checkbox; opcje: tryb okna, VSync i prędkość przewijania (kamera) | `ui/widgets*`, `menu/options*`, `platform/window*`, `game/camera*` | ~300 |
+   | ✓ | M11 | Plasterek mapujący pod M12 | brak (wyciągi) | 0 |
+   | ✓ | M12 | `sim`: kolejka komend w zapisie świata i w haszu, wersja 76, komentarz w `world_save.hpp` | `sim/world_save*` | ~80 |
+   | ✓ | M13 | Kontener zapisu z odciskiem reguł, stan startowy i log komend od ticku 0 (zapisy odtwarzalne jako powtórki), `makeRulesWorld`, autozapis z rotacją, strona wczytania (lista, Wczytaj, Wstecz) | `content/save_file*`, `menu/load*` | ~300 |
+   | ✓ | M14 | Okno modalne, Usuń z potwierdzeniem do kosza | `ui/popup*`, `menu/load*`, `platform/recycle*` | ~250 |
+   | ✓ | M15 | Zmiana języka w locie: ponowne wczytanie `UiFiles`, przebudowa drzew UI | `game/shell*`, `menu/options*` | ~200 |
 
    M1–M3 zrobione w sesji 126 ([notatka](sessions/2026-11-22-main-menu-m1-m3.md)), M4–M6 i część M7 w sesji 127
    ([notatka](sessions/2026-11-23-main-menu-m4-m7.md)), reszta M7, M8 i M9 w sesji 128
-   ([notatka](sessions/2026-11-23-main-menu-m7-m9.md)). Podgląd minimapy i ikony celów odłożone do backlogu (decyzja
-   właściciela, sesja 128). Następny krok: M10 (checkbox i strona opcji) z własnym mapowaniem. Decyzje właściciela (sesja 125) są w notatce: gra nie czyta plików Remake'a w runtime, mapy z `Maps/` obok exe,
+   ([notatka](sessions/2026-11-23-main-menu-m7-m9.md)), M10–M15 w sesji 129
+   ([notatka](sessions/2026-11-29-main-menu-m10-m15.md)). Podgląd minimapy i ikony celów odłożone do backlogu (decyzja
+   właściciela, sesja 128). Następny krok: dopracowanie strony opcji według
+   [m10-polish-map.md](design/main-menu-recon/m10-polish-map.md): pełny układ Remake'a z hełmem i przyciskiem na dole,
+   niezrobione opcje jako wyszarzone pola-zaślepki (decyzja właściciela), Autozapis, Azjatyckie czcionki, własny plik
+   tekstów dla etykiety „Pełny ekran (bez ramki)”. Decyzje właściciela (sesja 125) są w notatce: gra nie czyta plików Remake'a w runtime, mapy z `Maps/` obok exe,
    instalacja przenośna ([#51](design/deviations.md#d51), [#52](design/deviations.md#d52)), samouczki wyłączone do
    własnego formatu zdarzeń misji.
 2. **Reszta researchu fazy 4:** cele misji z `.dat`, drzewo odblokowań budynków, menu pauzy i ekran końca misji, dźwięk;
@@ -48,7 +52,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 **Faza 4, do pamiętania.** Składanie meczu z misji powstaje w `content` (`assembleMatch`); `WorldBuilder` w `sim` to
 osobny refaktor, nie warunek wstępny. Kolejkę komend `m_pending` zapisujemy razem ze światem
-([ADR-0024](decisions/0024-main-menu.md), [notatka sesji 115](sessions/2026-11-20-risk-audit-3.md)). Karczma zablokowana na TSK20
+([ADR-0024](decisions/0024-main-menu.md), [notatka sesji 115](archive/sessions/2026-11/2026-11-20-risk-audit-3.md)). Karczma zablokowana na TSK20
 odblokuje się z drzewem odblokowań.
 
 **Dźwięk.** Biblioteka audio jest budowana i dostarczana z grą, gracz nic nie instaluje; wybiera ją właściciel po
@@ -66,4 +70,5 @@ Ostatni przegląd kodu: `c667e43` (20.11). Nieprzejrzany zakres to głównie prz
 sprawdzone zrzutem hasha. Bez osłony hasha zostały tabele scenariuszy (pilnują ich testy parsera i zestaw
 scenariuszy), poprawki kontraktu ticka, sterownik scenariusza w `game`, panele domu oraz zmiany pól zapisu
 (wersje 73–75) i komendy podziału i łączenia oddziałów z sesji 123, a także menu i powłoka ekranów z sesji 126 (`content::assembleMatch`
-ma testy determinizmu). Kolejny audyt na koniec fazy.
+ma testy determinizmu), oraz z sesji 129 kolejka komend w zapisie (wersja 76), kontener zapisu z logiem komend
+(testy formatu i powtórki), wczytywanie zapisu w powłoce i autozapis. Kolejny audyt na koniec fazy.
