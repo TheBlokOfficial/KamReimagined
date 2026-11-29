@@ -65,6 +65,10 @@ namespace kr::data {
 
         readInt(root.find("input"), "scrollSpeed", 0, kMaxScrollSpeed, settings.input.scrollSpeed);
 
+        if (const auto language = root.find("language").asString()) {
+            settings.language = std::string(*language);
+        }
+
         const JsonValue menu = root.find("menu");
         readInt(menu, "mapRadio", 0, static_cast<int>(kMapRadioCount) - 1, settings.menu.mapRadio);
         const auto maps = menu.find("mapPerRadio").elements();
@@ -79,6 +83,7 @@ namespace kr::data {
     bool writeSettings(const std::filesystem::path& path, const Settings& settings) {
         JsonWriter writer;
         writer.beginObject();
+        writer.addString("language", settings.language);
         writer.beginObject("display");
         writer.addInt("windowWidth", settings.display.windowWidth);
         writer.addInt("windowHeight", settings.display.windowHeight);

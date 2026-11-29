@@ -41,6 +41,8 @@ namespace kr::game {
         data::LocalizedTexts texts;
         std::string language;                   // the code in use, which is "eng" after an unknown --lang
         std::vector<std::string> languageChain; // language, its fallback, English: for per-map texts
+        // The Options page's language list: locales.txt in file order, only the codes with a text file.
+        std::vector<data::LocaleInfo> languages;
         // Which atlases of the fonts were read; the tree lays text out with the same set.
         data::FntxAtlasSet atlasSet = data::FntxAtlasSet::FirstOnly;
     };
@@ -78,6 +80,9 @@ namespace kr::game {
         [[nodiscard]] const std::vector<std::string>& languageChain() const noexcept {
             return m_languageChain;
         }
+        [[nodiscard]] const std::vector<data::LocaleInfo>& languages() const noexcept { return m_languages; }
+        // The code in use (the first of the chain).
+        [[nodiscard]] const std::string& language() const noexcept { return m_languageChain.front(); }
         [[nodiscard]] const render::UiAtlasMap& atlas() const noexcept { return m_renderer.atlas(); }
 
     private:
@@ -91,6 +96,7 @@ namespace kr::game {
         std::unique_ptr<UiFonts> m_fonts;
         PanelUi m_panel; // holds the texts
         std::vector<std::string> m_languageChain;
+        std::vector<data::LocaleInfo> m_languages;
         // The sprites of the cursors, kept until the window exists to build them on the first showCursor.
         std::array<data::RxxSprite, kCursorKindCount> m_cursorSprites;
         std::array<platform::CursorHandle, kCursorKindCount> m_cursors{};

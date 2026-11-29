@@ -48,6 +48,9 @@ namespace kr::data {
         DisplaySettings display;
         InputSettings input;
         MenuMemory menu;
+        // UI language, a code of locales.txt; empty = never chosen. Kept verbatim: an unknown code is the
+        // consumer's to replace.
+        std::string language;
 
         bool operator==(const Settings&) const = default;
     };

@@ -55,7 +55,6 @@ namespace kr::game {
             std::fprintf(stderr, "error: %s\n", error.c_str());
             return 1;
         }
-        auto uiAssets = loadUiAssets(resolveKamDir(options), options.language);
         // Read once here: the window opens at the remembered size, and the shell keeps the value.
         data::Settings settings;
         if (shouldPersistSettings(options)) {
@@ -66,6 +65,10 @@ namespace kr::game {
                              settingsError.toString().c_str());
             }
         }
+        // An explicit --lang beats the stored language, which beats the default.
+        const std::string& language =
+            options.languageGiven || settings.language.empty() ? options.language : settings.language;
+        auto uiAssets = loadUiAssets(resolveKamDir(options), language);
         auto created = platform::Window::create(settings.display.windowWidth, settings.display.windowHeight,
                                                 std::string(core::engineName()));
         if (!created.ok()) {
