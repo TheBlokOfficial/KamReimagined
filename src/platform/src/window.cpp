@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -283,6 +284,62 @@ namespace kr::platform {
         GLFWwindow* handle = nullptr;
         bool glfwInitialized = false;
         Input input;
+
+        // Window::setModalFrameHandler. `inModalFrame` makes pollEvents skip glfwPollEvents, which must not
+        // be re-entered from inside the frame the handler runs.
+        std::function<void()> modalFrame;
+        bool inModalFrame = false;
+#ifdef _WIN32
+        static constexpr UINT_PTR kModalTimerId = 0x4B52; // "KR"
+        static constexpr UINT kModalTimerMs = 16;
+        static constexpr const wchar_t* kPropName = L"KrWindowImpl";
+        WNDPROC originalProc = nullptr;
+        bool inSizeMove = false;
+
+        // Windows runs a modal loop while the user drags the border or the title bar and GLFW's
+        // glfwPollEvents does not return meanwhile. Frames are produced from inside it: on the size and
+        // move messages and on a timer, which also fires while the mouse is held still.
+        static LRESULT CALLBACK modalProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+            auto* impl = static_cast<Impl*>(GetPropW(hwnd, kPropName));
+            const WNDPROC original = impl->originalProc;
+            switch (message) {
+            case WM_ENTERSIZEMOVE:
+                impl->inSizeMove = true;
+                SetTimer(hwnd, kModalTimerId, kModalTimerMs, nullptr);
+                break;
+            case WM_EXITSIZEMOVE:
+                impl->inSizeMove = false;
+                KillTimer(hwnd, kModalTimerId);
+                break;
+            case WM_NCDESTROY:
+                RemovePropW(hwnd, kPropName);
+                SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(original));
+                break;
+            default:
+                break;
+            }
+            const LRESULT result = CallWindowProcW(original, hwnd, message, wParam, lParam);
+            const bool frameMessage =
+                message == WM_SIZE || message == WM_MOVE || (message == WM_TIMER && wParam == kModalTimerId);
+            // After GLFW handled the message, so the size it reports is the new one.
+            if (frameMessage && impl->inSizeMove && !impl->inModalFrame && impl->modalFrame) {
+                impl->inModalFrame = true;
+                impl->modalFrame();
+                impl->inModalFrame = false;
+            }
+            return result;
+        }
+
+        void installModalHook() noexcept {
+            const HWND native = glfwGetWin32Window(handle);
+            if (native == nullptr || originalProc != nullptr) {
+                return;
+            }
+            SetPropW(native, kPropName, this);
+            originalProc = reinterpret_cast<WNDPROC>(
+                SetWindowLongPtrW(native, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&modalProc)));
+        }
+#endif
         // CursorHandle::id - 1 indexes this list; destroyed slots stay null so a stale handle never aliases a
         // newer cursor.
         std::vector<GLFWcursor*> cursors;
@@ -381,8 +438,17 @@ namespace kr::platform {
 
     void Window::pollEvents() {
         m_impl->input.beginFrame();
-        glfwPollEvents();
+        if (!m_impl->inModalFrame) {
+            glfwPollEvents();
+        }
         m_impl->applyConfinement(); // the window may have moved or been resized
+    }
+
+    void Window::setModalFrameHandler(std::function<void()> handler) {
+        m_impl->modalFrame = std::move(handler);
+#ifdef _WIN32
+        m_impl->installModalHook();
+#endif
     }
 
     const Input& Window::input() const noexcept {

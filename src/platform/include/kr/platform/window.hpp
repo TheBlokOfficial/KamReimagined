@@ -3,6 +3,7 @@
 #include <kr/platform/input.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -55,6 +56,11 @@ namespace kr::platform {
 
         // Starts a new input frame and processes pending OS events into input().
         void pollEvents();
+        // While the user drags the window border or moves the window, Windows blocks pollEvents in a modal
+        // loop. The handler is called from inside it, on each size or move message and every ~16 ms (so also
+        // while the pointer is held still), and should run one whole frame, including pollEvents (which does
+        // not poll again then) and swapBuffers. Never re-entered. Windows only; elsewhere never called.
+        void setModalFrameHandler(std::function<void()> handler);
         [[nodiscard]] const Input& input() const noexcept;
 
         [[nodiscard]] bool shouldClose() const noexcept;
