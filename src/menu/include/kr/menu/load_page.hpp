@@ -2,6 +2,7 @@
 
 #include <kr/content/save_file.hpp>
 #include <kr/data/localized_texts.hpp>
+#include <kr/ui/popup.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
@@ -15,8 +16,9 @@ namespace kr::menu {
     enum class LoadAction : std::uint8_t { None, Load, Back };
 
     // The Load page (Remake's layout): the saves of the saves folder in a column list, newest first, with
-    // Load and Back. Saves the running game cannot load are listed in red with Load disabled. open() scans
-    // the folder (headers only), so the list is as fresh as the page's last opening.
+    // Load, Delete (with a confirmation popup; the file goes to the recycle bin) and Back. Saves the running
+    // game cannot load are listed in red with Load disabled. open() scans the folder (headers only), so the
+    // list is as fresh as the page's last opening.
     class LoadPage {
     public:
         // `fingerprint` is the running game's content::rulesFingerprint(), empty in a silent run, where no
@@ -31,6 +33,9 @@ namespace kr::menu {
         void open(ui::UiTree& tree);
 
         [[nodiscard]] LoadAction update(ui::UiTree& tree, const ui::UiUpdate& update);
+
+        // True while the Delete confirmation is open; the page then owns Esc.
+        [[nodiscard]] bool popupOpen() const noexcept { return m_popupOpen; }
 
         // The file of the selected row; empty without a selection. Valid after open() and update().
         [[nodiscard]] std::filesystem::path selectedPath() const;
@@ -48,6 +53,7 @@ namespace kr::menu {
 
         void refill(ui::UiTree& tree);
         void select(ui::UiTree& tree, int key);
+        void deleteSelected(ui::UiTree& tree);
 
         std::filesystem::path m_savesDir;
         std::optional<std::uint64_t> m_fingerprint;
@@ -56,7 +62,10 @@ namespace kr::menu {
         int m_selected = ui::kNoListKey;
         ui::ControlId m_list = ui::kNoControl;
         ui::ControlId m_load = ui::kNoControl;
+        ui::ControlId m_delete = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
+        ui::Popup m_popup;
+        bool m_popupOpen = false;
     };
 
 }

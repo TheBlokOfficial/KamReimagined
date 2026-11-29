@@ -114,7 +114,7 @@ namespace kr::menu {
             }
             break;
         case Page::Load:
-            if (input.wasPressed(platform::Key::Escape)) {
+            if (input.wasPressed(platform::Key::Escape) && !m_load.popupOpen()) {
                 show(Page::SinglePlayer);
                 break;
             }

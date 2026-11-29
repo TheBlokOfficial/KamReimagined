@@ -1,5 +1,6 @@
 #include <kr/menu/load_page.hpp>
 #include <kr/menu/main_page.hpp>
+#include <kr/platform/recycle.hpp>
 
 #include <algorithm>
 #include <cstdio>
@@ -19,7 +20,8 @@ namespace kr::menu {
         constexpr int kButtonX = 200;
         constexpr int kButtonWidth = 350;
         constexpr int kButtonHeight = 30;
-        constexpr int kLoadY = 555; // the Delete button of Remake sits below it at 595
+        constexpr int kLoadY = 555;
+        constexpr int kDeleteY = 595;
         constexpr int kBackY = 700;
         // Remake's header offsets 0, 22, 440, 580, 805, 885 without the mode icon column, which has no
         // content here.
@@ -70,7 +72,11 @@ namespace kr::menu {
         list.sortColumn = kDateColumn; // newest first, the only order
         list.sortDescending = true;
         m_load = tree.addMenuButton({kButtonX, kLoadY, kButtonWidth, kButtonHeight}, texts.text(320), page);
+        m_delete =
+            tree.addMenuButton({kButtonX, kDeleteY, kButtonWidth, kButtonHeight}, texts.text(321), page);
         m_back = tree.addMenuButton({kButtonX, kBackY, kButtonWidth, kButtonHeight}, texts.text(232), page);
+        m_popup = ui::addPopup(tree, page, kPageWidth, kPageHeight,
+                               {texts.text(321), texts.text(322), texts.text(323), texts.text(324)});
         open(tree);
     }
 
@@ -93,6 +99,8 @@ namespace kr::menu {
             const std::int64_t timeB = sortTime(b.header);
             return timeA != timeB ? timeA > timeB : a.name < b.name;
         });
+        ui::hidePopup(tree, m_popup);
+        m_popupOpen = false;
         m_selected = ui::kNoListKey;
         for (std::size_t i = 0; i < m_entries.size() && !m_lastSave.empty(); ++i) {
             if (m_entries[i].name == m_lastSave) {
@@ -147,9 +155,27 @@ namespace kr::menu {
         tree.control(m_load).enabled =
             key != ui::kNoListKey &&
             m_entries[static_cast<std::size_t>(key)].status == content::SaveStatus::Ok;
+        tree.control(m_delete).enabled = key != ui::kNoListKey;
     }
 
     LoadAction LoadPage::update(ui::UiTree& tree, const ui::UiUpdate& update) {
+        if (m_popupOpen) {
+            bool yes = update.modalKey == ui::ModalKey::Confirm;
+            bool no = update.modalKey == ui::ModalKey::Cancel;
+            for (const ui::UiClick& click : update.clicks) {
+                if (click.button == platform::MouseButton::Left) {
+                    yes = yes || click.control == m_popup.yes;
+                    no = no || click.control == m_popup.no;
+                }
+            }
+            if (yes) {
+                deleteSelected(tree);
+            } else if (no) {
+                ui::hidePopup(tree, m_popup);
+                m_popupOpen = false;
+            }
+            return LoadAction::None;
+        }
         for (const ui::UiListSelect& selection : update.selections) {
             if (selection.control == m_list) {
                 select(tree, selection.key);
@@ -171,11 +197,29 @@ namespace kr::menu {
             if (click.control == m_load && tree.control(m_load).enabled) {
                 return load();
             }
+            if (click.control == m_delete && tree.control(m_delete).enabled) {
+                ui::showPopup(tree, m_popup);
+                m_popupOpen = true;
+            }
             if (click.control == m_back) {
                 return LoadAction::Back;
             }
         }
         return LoadAction::None;
+    }
+
+    void LoadPage::deleteSelected(ui::UiTree& tree) {
+        const std::filesystem::path path = selectedPath();
+        const std::size_t index = static_cast<std::size_t>(m_selected);
+        if (!path.empty() && !platform::moveToRecycleBin(path)) {
+            std::fprintf(stderr, "warning: could not move %s to the recycle bin; the save is kept\n",
+                         path.string().c_str());
+        }
+        m_lastSave.clear(); // open() would otherwise reselect by name
+        open(tree);         // also closes the popup
+        if (!m_entries.empty()) {
+            select(tree, static_cast<int>(std::min(index, m_entries.size() - 1)));
+        }
     }
 
     std::filesystem::path LoadPage::selectedPath() const {
