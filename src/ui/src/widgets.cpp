@@ -383,11 +383,24 @@ namespace kr::ui {
     // A control takes the pointer when it is enabled and is a button, an interactive image or has a hint;
     // backgrounds and plain labels do not, so a panel column is the game's to claim as a whole. Disabled
     // controls are skipped as in Remake's HitControl: no hover, no hint, and the control below can be hit.
-    // The topmost control wins, i.e. the last one drawn.
+    // The topmost control wins, i.e. the last one drawn. Under a modal only its subtree counts.
+    bool UiTree::inModal(ControlId id) const {
+        for (; id != kNoControl; id = m_controls[id].parent) {
+            if (id == m_modal) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     ControlId UiTree::hitTest(int x, int y) const {
+        const bool underModal = modalActive();
         for (auto it = m_order.rbegin(); it != m_order.rend(); ++it) {
             const ControlId id = *it;
             const Control& c = m_controls[id];
+            if (underModal && !inModal(id)) {
+                continue;
+            }
             const bool takes =
                 c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
                               c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
@@ -504,7 +517,14 @@ namespace kr::ui {
             }
         }
 
-        if (m_keyList != kNoControl && shown(m_keyList)) {
+        const bool underModal = modalActive();
+        if (underModal) {
+            if (input.wasPressed(platform::Key::Enter)) {
+                result.modalKey = ModalKey::Confirm;
+            } else if (input.wasPressed(platform::Key::Escape)) {
+                result.modalKey = ModalKey::Cancel;
+            }
+        } else if (m_keyList != kNoControl && shown(m_keyList)) {
             keyColumnList(m_keyList, input, result);
         }
 
@@ -544,7 +564,7 @@ namespace kr::ui {
                 m_pressed = kNoControl;
             }
         }
-        result.captured = m_hovered != kNoControl || pressBefore;
+        result.captured = m_hovered != kNoControl || pressBefore || (underModal && input.pointerInside());
         return result;
     }
 
@@ -1095,9 +1115,17 @@ namespace kr::ui {
     }
 
     void UiTree::draw(render::UiDrawList& list, int windowHeight) const {
+        const bool underModal = modalActive();
         for (const ControlId id : m_order) {
-            if (shown(id)) {
+            if (shown(id) && !(underModal && inModal(id))) {
                 drawControl(list, id);
+            }
+        }
+        if (underModal) {
+            for (const ControlId id : m_order) {
+                if (inModal(id) && shown(id)) {
+                    drawControl(list, id);
+                }
             }
         }
         drawDropList(list); // above the whole tree, whatever the creation order

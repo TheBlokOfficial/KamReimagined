@@ -210,10 +210,16 @@ namespace kr::ui {
         int index = 0;
     };
 
+    // The key a modal popup answers to this frame: Enter confirms, Esc cancels.
+    enum class ModalKey : std::uint8_t { None, Confirm, Cancel };
+
     struct UiUpdate {
         // The mouse belongs to the UI this frame: the pointer is over a control, or a press that began on a
-        // control is going on or has just ended. The world must not see the mouse then.
+        // control is going on or has just ended; with a modal shown, the pointer anywhere in the window. The
+        // world must not see the mouse then.
         bool captured = false;
+        // Filled only while a modal is shown, so pages ask it before their own Esc.
+        ModalKey modalKey = ModalKey::None;
         std::vector<UiClick> clicks;
         std::vector<UiChange> changes;
         std::vector<UiListSelect> selections;
@@ -342,6 +348,14 @@ namespace kr::ui {
         // it); kNoControl for none. The owner sets it while its page is shown.
         void setKeyList(ControlId id) noexcept { m_keyList = id; }
 
+        // A modal popup: `root` is a panel. While it is set and shown, only its subtree is hit-tested, the
+        // pointer is captured over the whole window, the key list is silent and `modalKey` reports Enter and
+        // Esc; the subtree is drawn above the tree (under the open dropdown list and the hint bar). The owner
+        // shows and hides `root` and clears the modal with it.
+        void setModal(ControlId root) noexcept { m_modal = root; }
+        void clearModal() noexcept { m_modal = kNoControl; }
+        [[nodiscard]] ControlId modal() const noexcept { return m_modal; }
+
         // Appends the tree to `list` in tree order and the hint bar last; `windowHeight` is the window's
         // height in pixels.
         void draw(render::UiDrawList& list, int windowHeight) const;
@@ -359,6 +373,8 @@ namespace kr::ui {
         ControlId add(ControlKind kind, Box box, ControlId parent);
         void rebuildOrder();
         [[nodiscard]] bool shown(ControlId id) const;
+        [[nodiscard]] bool modalActive() const { return m_modal != kNoControl && shown(m_modal); }
+        [[nodiscard]] bool inModal(ControlId id) const;
         [[nodiscard]] ControlId hitTest(int x, int y) const;
         [[nodiscard]] bool clickable(ControlId id) const;
         [[nodiscard]] int trackThumbWidth() const;
@@ -402,6 +418,7 @@ namespace kr::ui {
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;
         ControlId m_keyList = kNoControl;
+        ControlId m_modal = kNoControl;
         platform::Clock m_clock;
         std::int64_t m_nowMs = 0;
         ControlId m_lastClickList = kNoControl; // the last row press, for the double-click
