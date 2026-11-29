@@ -68,6 +68,12 @@ namespace kr::platform {
         void swapBuffers() noexcept;
         // The smallest size the user can drag the window to, in screen coordinates.
         void setMinimumSize(int width, int height) noexcept;
+        // Waits for the display's refresh (true, the state at creation) or presents at once.
+        void setVSync(bool enabled) noexcept;
+        // Borderless full screen: drops the frame and covers the monitor the window is mostly on, with no
+        // video mode change; false restores the frame and the windowed position and size. A framebuffer
+        // size change follows as for a user resize.
+        void setBorderless(bool enabled) noexcept;
 
         // OS cursors. The window owns them (released at the latest with the window); a handle stays unique,
         // so a destroyed one is simply ignored later. The image is shown at its own size, unscaled.

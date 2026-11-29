@@ -17,10 +17,11 @@ namespace kr::game {
     inline constexpr float kMaxZoom = 8.0F;
     // KaM Remake adds 0.75 tiles above the highest hill, so the top rows can be scrolled clear of the edge.
     inline constexpr float kTopPadExtra = 0.75F;
-    // KaM Remake's ScrollSpeed setting at its default; scales panning, wheel and key zoom. A player setting
-    // once there are options.
+    // KaM Remake's ScrollSpeed setting at its default; scales panning, wheel and key zoom. The player's
+    // slider position times kScrollSpeedPerPosition replaces it.
     inline constexpr float kScrollSpeed = 5.0F;
-    inline constexpr float kEdgeScrollBand = 4.0F; // pixels at the screen edge that pan the view
+    inline constexpr float kScrollSpeedPerPosition = 2.5F; // Remake: position 2 = speed 5
+    inline constexpr float kEdgeScrollBand = 4.0F;         // pixels at the screen edge that pan the view
 
     // Where the player looks. Presentation state only, so floats are fine here; nothing of it reaches the
     // simulation except through picked integer coordinates.
@@ -64,10 +65,10 @@ namespace kr::game {
 
     // Zoom factor of one wheel notch towards the user (negative notches zoom out): 1 + notches * step,
     // so zooming out is not the inverse of zooming in, as in KaM Remake.
-    [[nodiscard]] float wheelZoomFactor(float notches) noexcept;
+    [[nodiscard]] float wheelZoomFactor(float notches, float scrollSpeed = kScrollSpeed) noexcept;
 
     // Panning speed in tiles per second at `zoom`, before the edge band's falloff.
-    [[nodiscard]] float scrollTilesPerSecond(float zoom) noexcept;
+    [[nodiscard]] float scrollTilesPerSecond(float zoom, float scrollSpeed = kScrollSpeed) noexcept;
 
     // How far into each edge band the pointer is, -1..1 per axis (negative = left / up), 0 outside the band.
     // As in KaM Remake the band is kEdgeScrollBand pixels at the edges of the SCREEN, not of the window, and
@@ -102,10 +103,11 @@ namespace kr::game {
     // resets the zoom; arrows and the screen edge pan; the middle mouse button drags (and stops edge
     // panning). The wheel and a drag start only with the pointer over the map view and not captured.
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
-                      render::Viewport view, const CameraPlacement& placement) noexcept;
+                      render::Viewport view, const CameraPlacement& placement,
+                      float scrollSpeed = kScrollSpeed) noexcept;
 
     // The map view is the whole window, without edge panning.
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
-                      render::Viewport view) noexcept;
+                      render::Viewport view, float scrollSpeed = kScrollSpeed) noexcept;
 
 }

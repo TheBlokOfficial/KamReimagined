@@ -968,7 +968,7 @@ namespace kr::game {
                                      bool mouseCaptured, const std::optional<ScreenPointer>& screen) {
         const CameraPlacement placement{map.x, mouseCaptured, screen};
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size,
-                     placement);
+                     placement, m_options.scrollSpeed);
     }
 
     std::optional<render::ScreenPoint> GameInput::mapPoint(platform::PointerPosition pointer,

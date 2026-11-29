@@ -17,8 +17,6 @@ namespace kr::game {
 
         // KaM Remake: zoom per frame changes by (0.2 + S / 20) per second; panning is (0.5 + S / 5) * 10
         // tiles per second at zoom 1, divided by zoom^0.8 (Remake's empirical feel).
-        constexpr float kKeyZoomPerSecond = 0.2F + kScrollSpeed / 20.0F;
-        constexpr float kScrollTilesPerSecondAtZoom1 = (0.5F + kScrollSpeed / 5.0F) * 10.0F;
         constexpr float kScrollZoomExponent = 0.8F;
 
         // The pointer in map view pixels; the view sits viewX pixels from the window's left edge.
@@ -72,7 +70,8 @@ namespace kr::game {
         }
 
         void applyWheelZoom(Camera& camera, const platform::Input& input, const CameraMap& map,
-                            render::Viewport view, const CameraPlacement& placement) noexcept {
+                            render::Viewport view, const CameraPlacement& placement,
+                            float scrollSpeed) noexcept {
             camera.wheelCarry += input.scroll().y;
             const float notches = std::trunc(camera.wheelCarry);
             if (notches == 0.0F) {
@@ -82,12 +81,13 @@ namespace kr::game {
             if (placement.mouseCaptured || !pointerOverView(input, placement.viewX, view)) {
                 return; // KaM Remake zooms only with the pointer over the map
             }
-            const float zoom = clampZoom(camera.zoom * wheelZoomFactor(notches), map, view);
+            const float zoom = clampZoom(camera.zoom * wheelZoomFactor(notches, scrollSpeed), map, view);
             zoomAround(camera, zoom, viewPointer(input, placement.viewX), view);
         }
 
-        void applyKeyZoom(Camera& camera, const platform::Input& input, float seconds) noexcept {
-            const float step = kKeyZoomPerSecond * seconds;
+        void applyKeyZoom(Camera& camera, const platform::Input& input, float seconds,
+                          float scrollSpeed) noexcept {
+            const float step = (0.2F + scrollSpeed / 20.0F) * seconds;
             if (input.isDown(Key::PageDown)) {
                 camera.zoom *= 1.0F + step;
             }
@@ -139,7 +139,7 @@ namespace kr::game {
 
         // Keys and edge add up, and diagonals are not normalised, as in KaM Remake.
         void applyScroll(Camera& camera, const platform::Input& input, float seconds,
-                         const CameraPlacement& placement) noexcept {
+                         const CameraPlacement& placement, float scrollSpeed) noexcept {
             float x = keyAxis(input, Key::Left, Key::Right);
             float y = keyAxis(input, Key::Up, Key::Down);
             if (!camera.dragging && input.focused() && placement.screen) {
@@ -147,7 +147,7 @@ namespace kr::game {
                 x += edge.x;
                 y += edge.y;
             }
-            const float step = scrollTilesPerSecond(camera.zoom) * seconds;
+            const float step = scrollTilesPerSecond(camera.zoom, scrollSpeed) * seconds;
             camera.centreX += x * step;
             camera.centreY += y * step;
         }
@@ -190,14 +190,14 @@ namespace kr::game {
         clampCentre(camera, map, view);
     }
 
-    float wheelZoomFactor(float notches) noexcept {
+    float wheelZoomFactor(float notches, float scrollSpeed) noexcept {
         // KaM Remake: sqrt((S + 1) / 11) / 12 per notch, about 6 % at the default speed.
-        const float step = std::sqrt((kScrollSpeed + 1.0F) / 11.0F) / 12.0F;
+        const float step = std::sqrt((scrollSpeed + 1.0F) / 11.0F) / 12.0F;
         return 1.0F + notches * step;
     }
 
-    float scrollTilesPerSecond(float zoom) noexcept {
-        return kScrollTilesPerSecondAtZoom1 / std::pow(zoom, kScrollZoomExponent);
+    float scrollTilesPerSecond(float zoom, float scrollSpeed) noexcept {
+        return (0.5F + scrollSpeed / 5.0F) * 10.0F / std::pow(zoom, kScrollZoomExponent);
     }
 
     EdgeScroll edgeScroll(platform::PointerPosition pointer, const platform::ScreenBounds& bounds) noexcept {
@@ -213,20 +213,20 @@ namespace kr::game {
     }
 
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
-                      render::Viewport view, const CameraPlacement& placement) noexcept {
+                      render::Viewport view, const CameraPlacement& placement, float scrollSpeed) noexcept {
         if (input.wasPressed(Key::Backspace)) {
             camera.zoom = kDefaultZoom;
         }
-        applyWheelZoom(camera, input, map, view, placement);
-        applyKeyZoom(camera, input, seconds);
+        applyWheelZoom(camera, input, map, view, placement, scrollSpeed);
+        applyKeyZoom(camera, input, seconds, scrollSpeed);
         applyDrag(camera, input, view, placement);
-        applyScroll(camera, input, seconds, placement);
+        applyScroll(camera, input, seconds, placement, scrollSpeed);
         clampCamera(camera, map, view);
     }
 
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
-                      render::Viewport view) noexcept {
-        updateCamera(camera, input, seconds, map, view, CameraPlacement{0, false, {}});
+                      render::Viewport view, float scrollSpeed) noexcept {
+        updateCamera(camera, input, seconds, map, view, CameraPlacement{0, false, {}}, scrollSpeed);
     }
 
 }

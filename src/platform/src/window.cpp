@@ -294,6 +294,9 @@ namespace kr::platform {
         // Window::screenBounds() is cached: queried from the monitors again when stale or when the monitor
         // setup changed since.
         bool screenBoundsStale = true;
+        // Window::setBorderless: the windowed placement to return to.
+        bool borderless = false;
+        ScreenRect windowedRect;
         std::uint64_t screenBoundsSetup = 0;
         ScreenBounds screenBoundsCache;
 
@@ -359,7 +362,7 @@ namespace kr::platform {
         if (gladLoadGL(glfwGetProcAddress) == 0) {
             return {std::nullopt, std::string("cannot load OpenGL 4.6 functions")};
         }
-        glfwSwapInterval(1);
+        glfwSwapInterval(1); // Window::setVSync changes it later
         impl->installCallbacks();
         if constexpr (kDebugContext) {
             installGlDebugOutput();
@@ -413,6 +416,69 @@ namespace kr::platform {
 
     void Window::setMinimumSize(int width, int height) noexcept {
         glfwSetWindowSizeLimits(m_impl->handle, width, height, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    }
+
+    void Window::setVSync(bool enabled) noexcept {
+        glfwSwapInterval(enabled ? 1 : 0); // acts on the context current on this thread, the window's
+    }
+
+    void Window::setBorderless(bool enabled) noexcept {
+        Impl& impl = *m_impl;
+        GLFWwindow* handle = impl.handle;
+        if (enabled == impl.borderless) {
+            return;
+        }
+        impl.borderless = enabled;
+        impl.input.onPointerLeft(); // the pointer position is stale until the next move event
+        if (!enabled) {
+            glfwSetWindowAttrib(handle, GLFW_DECORATED, GLFW_TRUE);
+            const ScreenRect& rect = impl.windowedRect;
+            glfwSetWindowSize(handle, rect.right - rect.left, rect.bottom - rect.top);
+            glfwSetWindowPos(handle, rect.left, rect.top);
+            return;
+        }
+        if (glfwGetWindowAttrib(handle, GLFW_MAXIMIZED) != GLFW_FALSE) {
+            glfwRestoreWindow(handle); // so the remembered placement is the windowed one
+        }
+        ScreenRect client;
+        int width = 0;
+        int height = 0;
+        glfwGetWindowPos(handle, &client.left, &client.top);
+        glfwGetWindowSize(handle, &width, &height);
+        client.right = client.left + width;
+        client.bottom = client.top + height;
+        impl.windowedRect = client;
+
+        // The monitor holding most of the window; the primary one when the window is off every screen.
+        GLFWmonitor* target = glfwGetPrimaryMonitor();
+        std::int64_t bestOverlap = 0;
+        int monitorCount = 0;
+        GLFWmonitor** monitors = glfwGetMonitors(&monitorCount);
+        for (int i = 0; monitors != nullptr && i < monitorCount; ++i) {
+            const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
+            if (mode == nullptr) {
+                continue;
+            }
+            ScreenRect monitor;
+            glfwGetMonitorPos(monitors[i], &monitor.left, &monitor.top);
+            monitor.right = monitor.left + mode->width;
+            monitor.bottom = monitor.top + mode->height;
+            if (const std::int64_t overlap = overlapArea(client, monitor); overlap > bestOverlap) {
+                bestOverlap = overlap;
+                target = monitors[i];
+            }
+        }
+        const GLFWvidmode* mode = target != nullptr ? glfwGetVideoMode(target) : nullptr;
+        if (mode == nullptr) {
+            impl.borderless = false; // no monitor to cover: stay as we are
+            return;
+        }
+        int left = 0;
+        int top = 0;
+        glfwGetMonitorPos(target, &left, &top);
+        glfwSetWindowAttrib(handle, GLFW_DECORATED, GLFW_FALSE);
+        glfwSetWindowPos(handle, left, top);
+        glfwSetWindowSize(handle, mode->width, mode->height);
     }
 
     CursorHandle Window::createCursor(const CursorImage& image) {
