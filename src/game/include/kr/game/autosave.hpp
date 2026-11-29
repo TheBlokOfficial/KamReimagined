@@ -1,0 +1,38 @@
+#pragma once
+
+#include <kr/content/save_file.hpp>
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace kr::game {
+
+    // Remake's defaults (autosave every 600 ticks and at tick 0, the newest 5 kept); its options allow
+    // 300..6000 and 1..50, which have no settings rows yet.
+    inline constexpr std::uint32_t kAutosaveInterval = 600;
+    inline constexpr int kAutosaveCount = 5;
+
+    // "autosave01" for 1: the stem of the autosave file kept in place `index` (1 = newest).
+    [[nodiscard]] std::string autosaveName(int index);
+
+    // One file step of the rotation, by stem; an empty `to` deletes `from`.
+    struct AutosaveStep {
+        std::string from;
+        std::string to;
+
+        friend bool operator==(const AutosaveStep&, const AutosaveStep&) = default;
+    };
+
+    // What turns a fresh "autosave" into "autosave01" while keeping `count` autosaves: drop the oldest, move
+    // each one place older, newest last. A step whose `from` is missing is skipped.
+    [[nodiscard]] std::vector<AutosaveStep> autosaveRotation(int count);
+
+    // Writes `save` as `<savesDir>/autosave.krsave` (through a temp file), creating the directory, then
+    // applies autosaveRotation(count). False when the save could not be written; the older autosaves then
+    // stay as they were.
+    [[nodiscard]] bool writeAutosave(const std::filesystem::path& savesDir, const content::SaveFile& save,
+                                     int count = kAutosaveCount);
+
+}

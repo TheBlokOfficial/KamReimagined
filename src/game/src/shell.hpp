@@ -6,6 +6,7 @@
 #include "transition.hpp"
 
 #include <kr/content/match_request.hpp>
+#include <kr/content/save_file.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/game/application.hpp>
 #include <kr/menu/menu.hpp>
@@ -14,6 +15,7 @@
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/render/world_sprite_layer.hpp>
 
+#include <cstdint>
 #include <optional>
 
 namespace kr::game {
@@ -44,6 +46,8 @@ namespace kr::game {
         // world cannot be made. pageText then holds the message for the menu's error page.
         [[nodiscard]] bool startMatch(std::string& pageText);
         void endMatch();
+        // Writes the running match from m_saveTemplate as the newest autosave; a failure is a warning.
+        void autosave(const GameSession& session, const Camera& camera);
         void openMenu();
         // Live language switch from the Options page: reloads texts (and fonts if needed), rebuilds the menu
         // and returns to the Options page.
@@ -67,6 +71,13 @@ namespace kr::game {
         std::string m_pendingLanguage; // the loading page is up; the next menu frame switches to this code
         bool m_pendingStart = false;   // the loading page is up; the next menu frame builds the match
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
+        // The rules a save is checked against, computed once per run; empty in a silent run or when a data
+        // file cannot be read, and then nothing is saved.
+        std::optional<std::uint64_t> m_rulesFingerprint;
+        // What a save of the running match carries besides its world, snapshot, log, time and camera: the
+        // header and session as the match was built (look, colours, map name, mode, seed, hand), which
+        // nothing else keeps. Empty: the match is not saved (command-line or silent start, no fingerprint).
+        std::optional<content::SaveFile> m_saveTemplate;
     };
 
 }

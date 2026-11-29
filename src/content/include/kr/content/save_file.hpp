@@ -60,6 +60,11 @@ namespace kr::content {
         friend bool operator==(const CommandLogEntry&, const CommandLogEntry&) = default;
     };
 
+    // Appends world.pendingCommands() as the entry of tick tickCount(); call once just before World::tick().
+    // A tick with nothing queued adds no entry. Replaying enqueues each entry's commands, hand included, into
+    // the world at that tickCount() before its tick.
+    void appendCommandLog(const sim::World& world, std::vector<CommandLogEntry>& log);
+
     struct SaveFile {
         SaveHeader header;
         SaveSession session;

@@ -4,6 +4,7 @@
 #include "content_scenario_driver.hpp"
 #include "map_view.hpp"
 
+#include <kr/content/save_file.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/unit_dat.hpp>
@@ -35,6 +36,9 @@ namespace kr::game {
         // yields for that tick (a held terrain edit). One seam for the scenario script and the player, so the
         // player can give orders next to the script.
         using BeforeTick = std::function<void(sim::World&)>;
+        // Called after every tick with the world's new tickCount(): the autosave's per-tick check, since one
+        // advance() can run several ticks.
+        using AfterTick = std::function<void(std::uint32_t tick)>;
 
         // The renderers belong to the run and outlive the match; `sprites` null: object, house and unit files
         // missing.
@@ -50,9 +54,11 @@ namespace kr::game {
         // decided and for a match without a driver.
         [[nodiscard]] const std::string& expectVerdict() const noexcept;
 
-        // Runs the ticks that `elapsedNs` of real time adds up to, calling `beforeTick` before each. True
-        // when one of them changed the terrain's heights. `speed` is the game speed multiplier (x1, x3, ...).
-        [[nodiscard]] bool advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick);
+        // Runs the ticks that `elapsedNs` of real time adds up to, calling `beforeTick` before each and
+        // `afterTick` (if set) after each. True when one of them changed the terrain's heights. `speed` is
+        // the game speed multiplier (x1, x3, ...).
+        [[nodiscard]] bool advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick,
+                                   const AfterTick& afterTick = {});
 
         // Gives `command` to the world as issued by `hand`, for the player's actions right after they happen
         // (ADR-0010 pkt 2); it runs at the end of the next tick.
@@ -88,6 +94,13 @@ namespace kr::game {
 
         [[nodiscard]] const sim::World& world() const noexcept { return m_world; }
 
+        // sim::saveWorld() of the world as the session got it, before its first tick, and every command the
+        // ticks since then applied: together they replay the match (content::SaveFile).
+        [[nodiscard]] const std::vector<std::byte>& startSnapshot() const noexcept { return m_startSnapshot; }
+        [[nodiscard]] const std::vector<content::CommandLogEntry>& commandLog() const noexcept {
+            return m_commandLog;
+        }
+
         // The world events of every tick the last advance() ran, in order, catch-up ticks included; World
         // keeps only the last tick's. Presentation output, not state: neither saved nor hashed.
         [[nodiscard]] std::span<const sim::WorldEvent> frameEvents() const noexcept { return m_frameEvents; }
@@ -97,7 +110,7 @@ namespace kr::game {
         [[nodiscard]] core::Fixed frameAlpha() const;
 
         // True when the tick changed the terrain's heights.
-        [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick);
+        [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick);
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
@@ -120,6 +133,10 @@ namespace kr::game {
         // is static between ticks.
         float m_alpha = 0.0F;
         sim::World m_world;
+        // Not world state: what a save carries so the match replays (ADR-0024), kept in memory for the
+        // autosave and saves (m13-map D5).
+        std::vector<std::byte> m_startSnapshot;
+        std::vector<content::CommandLogEntry> m_commandLog;
         // The scenario's script, not world state; empty for a match without one.
         std::unique_ptr<ContentScenarioDriver> m_driver;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.

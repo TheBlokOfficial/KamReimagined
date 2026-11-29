@@ -36,6 +36,12 @@ namespace kr::data {
         bool operator==(const InputSettings&) const = default;
     };
 
+    struct GameplaySettings {
+        bool autosave = true; // Remake's default; interval and count are kr::game constants for now
+
+        bool operator==(const GameplaySettings&) const = default;
+    };
+
     // What the Single Map page reopens on. Maps are identified by their folder name.
     struct MenuMemory {
         int mapRadio = 0;                                    // 0..kMapRadioCount-1
@@ -47,6 +53,7 @@ namespace kr::data {
     struct Settings {
         DisplaySettings display;
         InputSettings input;
+        GameplaySettings gameplay;
         MenuMemory menu;
         // UI language, a code of locales.txt; empty = never chosen. Kept verbatim: an unknown code is the
         // consumer's to replace.

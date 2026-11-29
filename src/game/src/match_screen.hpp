@@ -11,6 +11,7 @@
 #include <kr/platform/window.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace kr::game {
@@ -53,8 +54,13 @@ namespace kr::game {
     // One running match with its input: the frame of the match phases (moved from the former Application).
     class MatchScreen {
     public:
+        // Writes an autosave of the session as it is now, with the player's camera; the shell's.
+        using Autosave = std::function<void(const GameSession& session, const Camera& camera)>;
+
+        // `autosave`, if set, runs at once (tick 0) and after every tick that is a multiple of
+        // kAutosaveInterval.
         MatchScreen(const MatchHost& host, GameSession session, const GameInput::Options& inputOptions,
-                    const std::string& scenarioDescription);
+                    const std::string& scenarioDescription, Autosave autosave = {});
 
         // One frame, from polling the window to presenting. EndMatch once the player left with Esc.
         [[nodiscard]] Transition frame();
@@ -89,6 +95,7 @@ namespace kr::game {
         GameSession m_session;
         MapRect m_map; // the map view, set every frame
         GameInput m_input;
+        Autosave m_autosave; // empty: this match is never autosaved
         std::int64_t m_previousNs;
         int m_speed; // game speed multiplier, x1 at every start; the speed indicator reads it
         bool m_verdictTitled = false; // the scenario's expectation verdict is in the title

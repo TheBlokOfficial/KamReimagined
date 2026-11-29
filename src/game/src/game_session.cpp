@@ -5,6 +5,7 @@
 #include <kr/core/fixed.hpp>
 #include <kr/data/house_footprint.hpp>
 #include <kr/platform/gl.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +22,7 @@ namespace kr::game {
         m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
         m_terrainRenderer.setWineSoilTile(render::wineSoilTile(m_world.fieldStages()));
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
+        m_startSnapshot = sim::saveWorld(m_world);
     }
 
     void GameSession::setScenarioDriver(std::unique_ptr<ContentScenarioDriver> driver) {
@@ -35,22 +37,25 @@ namespace kr::game {
         return m_driver ? m_driver->verdict() : kNone;
     }
 
-    bool GameSession::advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick) {
+    bool GameSession::advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick,
+                              const AfterTick& afterTick) {
         const FrameSteps steps = m_loop.advance(elapsedNs, speed);
         m_alpha = steps.alpha;
         bool heightChanged = false;
         m_frameEvents.clear();
         for (int i = 0; i < steps.ticks; ++i) {
-            heightChanged = simulateTick(beforeTick) || heightChanged;
+            heightChanged = simulateTick(beforeTick, afterTick) || heightChanged;
         }
         return heightChanged;
     }
 
-    bool GameSession::simulateTick(const BeforeTick& beforeTick) {
+    bool GameSession::simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick) {
         if (m_driver) {
             m_driver->beforeTick(m_world);
         }
         beforeTick(m_world);
+        // Every route a command takes (player, terrain editor, scenario script) ends in the world's queue.
+        content::appendCommandLog(m_world, m_commandLog);
         m_world.tick();
         if (m_driver) {
             m_driver->afterTick(m_world);
@@ -68,6 +73,9 @@ namespace kr::game {
             m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
         }
         m_terrainRenderer.update(m_world.terrainView(), dirty);
+        if (afterTick) {
+            afterTick(m_world.tickCount());
+        }
         return sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height);
     }
 
