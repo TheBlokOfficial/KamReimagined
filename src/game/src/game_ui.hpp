@@ -52,17 +52,17 @@ namespace kr::game {
         std::vector<data::RxxSprite> guiMain; // GUIMain.rxx
     };
 
-    // locales.txt, text.<language>.libx and the fonts (all atlases only for a locale that needsFullFonts),
-    // plus our own texts from `<ownDataDir>/texts/ui_texts.json` behind them (a broken file only warns).
-    // Warns on stderr and returns nullopt when a file is missing or broken.
+    // locales.txt, text.<language>.libx and the fonts (all atlases for a locale that needsFullFonts or when
+    // `fullFonts` is set), plus our own texts from `<ownDataDir>/texts/ui_texts.json` behind them (a broken
+    // file only warns). Warns on stderr and returns nullopt when a file is missing or broken.
     [[nodiscard]] std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir,
                                                            const std::filesystem::path& ownDataDir,
-                                                           std::string_view language);
+                                                           std::string_view language, bool fullFonts);
 
     // GUI.rxx and GUIMain.rxx plus loadUiLanguage(). Same failure rule.
     [[nodiscard]] std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
                                                       const std::filesystem::path& ownDataDir,
-                                                      std::string_view language);
+                                                      std::string_view language, bool fullFonts);
 
     class GameUi {
     public:
@@ -93,6 +93,8 @@ namespace kr::game {
             return m_languageChain;
         }
         [[nodiscard]] const std::vector<data::LocaleInfo>& languages() const noexcept { return m_languages; }
+        // Whether all font atlases are loaded; fonts are only ever upgraded, as in Remake.
+        [[nodiscard]] bool fontsFull() const noexcept { return m_atlasSet == data::FntxAtlasSet::All; }
         // Switches to a language loaded by loadUiLanguage(): texts, chain and, when the font atlases differ,
         // the fonts and their pages. The panel is rebuilt from the new texts. Menus built before must be
         // rebuilt, since their trees point at the fonts.

@@ -39,7 +39,8 @@ namespace kr::game {
     }
 
     std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
-                                        const std::filesystem::path& ownDataDir, std::string_view language) {
+                                        const std::filesystem::path& ownDataDir, std::string_view language,
+                                        bool fullFonts) {
         const std::filesystem::path dataDir = kamDir / "data";
         UiFiles assets;
         // GUI_a.rxx, as Remake loads it with soft shadows on; it differs from GUI.rxx only in the shadows of
@@ -61,7 +62,7 @@ namespace kr::game {
         }
         assets.guiMain = std::move(guiMain.file.sprites);
 
-        auto text = loadUiLanguage(kamDir, ownDataDir, language);
+        auto text = loadUiLanguage(kamDir, ownDataDir, language, fullFonts);
         if (!text) {
             return std::nullopt;
         }
@@ -71,7 +72,7 @@ namespace kr::game {
 
     std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir,
                                              const std::filesystem::path& ownDataDir,
-                                             std::string_view language) {
+                                             std::string_view language, bool fullFonts) {
         const std::filesystem::path dataDir = kamDir / "data";
         UiLanguage assets;
         const std::filesystem::path localesPath = dataDir / "locales.txt";
@@ -117,7 +118,7 @@ namespace kr::game {
         }
 
         const data::FntxAtlasSet atlasSet =
-            locale->needsFullFonts ? data::FntxAtlasSet::All : data::FntxAtlasSet::FirstOnly;
+            locale->needsFullFonts || fullFonts ? data::FntxAtlasSet::All : data::FntxAtlasSet::FirstOnly;
         for (std::size_t i = 0; i < ui::kFontCount; ++i) {
             const std::filesystem::path path =
                 dataDir / "gfx" / "fonts" / (std::string(kFontFileNames[i]) + ".fntx");

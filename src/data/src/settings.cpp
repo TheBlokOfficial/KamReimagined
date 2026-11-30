@@ -62,6 +62,7 @@ namespace kr::data {
                 *mode == kBorderlessName ? WindowMode::BorderlessFullscreen : WindowMode::Windowed;
         }
         readBool(display, "vsync", settings.display.vsync);
+        readBool(display, "loadFullFonts", settings.display.loadFullFonts);
 
         readInt(root.find("input"), "scrollSpeed", 0, kMaxScrollSpeed, settings.input.scrollSpeed);
         readBool(root.find("gameplay"), "autosave", settings.gameplay.autosave);
@@ -95,6 +96,7 @@ namespace kr::data {
                                            ? kBorderlessName
                                            : kWindowedName);
         writer.addBool("vsync", settings.display.vsync);
+        writer.addBool("loadFullFonts", settings.display.loadFullFonts);
         writer.endObject();
         writer.beginObject("input");
         writer.addInt("scrollSpeed", settings.input.scrollSpeed);

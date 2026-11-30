@@ -135,6 +135,7 @@ namespace kr::game {
             m_settings.menu = m_menu->memory();
             m_settings.display.windowMode = m_menu->display().windowMode;
             m_settings.display.vsync = m_menu->display().vsync;
+            m_settings.display.loadFullFonts = m_menu->display().loadFullFonts;
             m_settings.input = m_menu->input();
             m_settings.gameplay = m_menu->gameplay();
             if (!m_options.languageGiven) {
@@ -276,13 +277,19 @@ namespace kr::game {
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
                        m_assets.importData, m_settings.menu, m_settings.display, m_settings.input,
-                       m_settings.gameplay, menu::LanguageList{m_ui->languages(), m_ui->language()},
+                       m_settings.gameplay,
+                       menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
                        m_options.savesDir, m_rulesFingerprint);
     }
 
     void Shell::switchLanguage(const std::string& code) {
-        // The old texts and fonts stay when the files cannot be read (a warning is printed).
-        if (auto language = loadUiLanguage(resolveKamDir(m_options), m_options.dataDir, code)) {
+        // The page's checkbox goes to the settings first, so the reload sees it and the rebuilt page keeps
+        // it.
+        m_settings.display.loadFullFonts = m_menu->display().loadFullFonts;
+        // The old texts and fonts stay when the files cannot be read (a warning is printed). Fonts already
+        // full stay full until the next start.
+        if (auto language = loadUiLanguage(resolveKamDir(m_options), m_options.dataDir, code,
+                                           m_settings.display.loadFullFonts || m_ui->fontsFull())) {
             m_ui->setLanguage(std::move(*language));
         }
         // What the player set on the old menu goes to the new one through the settings.
