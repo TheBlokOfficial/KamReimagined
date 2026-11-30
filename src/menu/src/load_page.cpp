@@ -73,6 +73,7 @@ namespace kr::menu {
         ui::ColumnListState& list = tree.columnList(m_list);
         list.rowHeight = kRowHeight;
         list.headerHeight = kHeaderHeight;
+        list.showLines = false; // Remake's Load page leaves ShowLines off
         list.columns = {{0, "", render::kNoUiSprite, ui::TextAlign::Left},
                         {22, texts.text(318), render::kNoUiSprite, ui::TextAlign::Left},
                         {440, texts.text(770), render::kNoUiSprite, ui::TextAlign::Left},

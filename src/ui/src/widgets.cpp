@@ -1037,7 +1037,7 @@ namespace kr::ui {
         const int shown =
             std::min(static_cast<int>(state.rows().size()) - state.topRow, state.visibleRows(abs.height) + 1);
         const UiColor gridColor = colorOf(0xFFBBBBBBU);
-        for (int i = 0; i <= shown; ++i) {
+        for (int i = 0; state.showLines && i <= shown; ++i) {
             list.fillRect({abs.x + 1, bodyTop + i * state.rowHeight - 1, listW - 2, 1, gridColor});
         }
         const int selected = state.selectedRow();
@@ -1047,10 +1047,11 @@ namespace kr::ui {
             if (row == selected) {
                 const UiColor white = colorOf(kWhite);
                 list.fillRect({abs.x, rowY, listW, state.rowHeight, colorOf(0x88888888U)});
-                list.fillRect({abs.x, rowY, listW, 2, white});
-                list.fillRect({abs.x, rowY + state.rowHeight - 2, listW, 2, white});
-                list.fillRect({abs.x, rowY + 2, 2, state.rowHeight - 4, white});
-                list.fillRect({abs.x + listW - 2, rowY + 2, 2, state.rowHeight - 4, white});
+                const int t = state.showLines ? 2 : 1;
+                list.fillRect({abs.x, rowY, listW, t, white});
+                list.fillRect({abs.x, rowY + state.rowHeight - t, listW, t, white});
+                list.fillRect({abs.x, rowY + t, t, state.rowHeight - 2 * t, white});
+                list.fillRect({abs.x + listW - t, rowY + t, t, state.rowHeight - 2 * t, white});
             }
             const ListRow& listRow = state.rows()[static_cast<std::size_t>(row)];
             const std::vector<std::string>& cells = listRow.cells;
