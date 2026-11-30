@@ -863,6 +863,27 @@ namespace kr::sim {
         return ((m_houseUnlocked[hand] >> type) & 1U) != 0;
     }
 
+    HouseLock World::houseLock(std::uint8_t hand, std::uint8_t type) const noexcept {
+        if (hand >= kMaxPlayers || type >= m_houseTypes.types.size() || type >= kMaxLockableHouseTypes) {
+            return HouseLock::Default;
+        }
+        return m_houseLocks[hand][type];
+    }
+
+    void World::setUnlockRule(std::uint8_t hand, std::uint8_t when, std::uint8_t type,
+                              HouseLock mode) noexcept {
+        const std::size_t count = std::min(m_houseTypes.types.size(), kMaxLockableHouseTypes);
+        if (hand >= kMaxPlayers || when >= count || type >= count) {
+            return;
+        }
+        UnlockRuleMasks& rules = m_unlockRules[hand][when];
+        if (mode == HouseLock::Granted) {
+            rules.granted |= 1U << type;
+        } else if (mode == HouseLock::Default) {
+            rules.toDefault |= 1U << type;
+        }
+    }
+
     UnitType World::unitChoice(std::uint8_t hand, UnitChooser chooser) const noexcept {
         const auto index = static_cast<std::size_t>(chooser);
         if (index >= kUnitChooserCount) {
