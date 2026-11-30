@@ -94,6 +94,13 @@ namespace kr::game {
             return std::string(core::engineName());
         }
 
+        // The Load page's version column: short, as the column is narrow.
+        std::string buildId() {
+            const core::Version version = core::engineVersion();
+            return std::to_string(version.major) + "." + std::to_string(version.minor) + "." +
+                   std::to_string(version.patch);
+        }
+
     }
 
     Shell::Shell(const ApplicationOptions& options, data::Settings settings, platform::Window window,
@@ -300,6 +307,7 @@ namespace kr::game {
 
     void Shell::autosave(const GameSession& session, const Camera& camera) {
         content::SaveFile save = *m_saveTemplate;
+        save.header.buildId = buildId(); // also for a resumed save: the build that wrote this file
         save.header.saveTime = std::chrono::duration_cast<std::chrono::seconds>(
                                    std::chrono::system_clock::now().time_since_epoch())
                                    .count();

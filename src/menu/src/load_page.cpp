@@ -30,6 +30,7 @@ namespace kr::menu {
         constexpr int kHeaderHeight = 24;
         constexpr int kNameColumn = 1;
         constexpr int kBuildModeIcon = 657; // rxGui: build / economy mission
+        constexpr int kFightModeIcon = 658; // rxGui: fight mission (657 + 1, KM_GUIMenuLoad.pas)
         constexpr int kTicksPerSecond = 10;
         // Remake's $FF7070FF as a text colour tag (BBGGRR).
         constexpr const char* kInvalidTag = "[$7070FF]";
@@ -193,9 +194,9 @@ namespace kr::menu {
                     cell = kInvalidTag + cell + kEndTag;
                 }
             }
-            // A save records no build or fight mode yet (MissionMode has only Single), so every row shows
-            // the build icon.
-            list.addRow(static_cast<int>(i), std::move(cells), {tree.gui(kBuildModeIcon)});
+            const bool fight = entry.header && entry.header->mode == content::MissionMode::Fight;
+            list.addRow(static_cast<int>(i), std::move(cells),
+                        {tree.gui(fight ? kFightModeIcon : kBuildModeIcon)});
         }
         list.sortColumn = m_sortMarked ? m_sortColumn : -1;
         list.sortDescending = m_sortDescending;

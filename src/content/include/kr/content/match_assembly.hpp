@@ -15,7 +15,7 @@
 
 namespace kr::content {
 
-    enum class MissionMode : std::uint8_t { Single };
+    enum class MissionMode : std::uint8_t { Build, Fight };
 
     // A match ready to hand to the game session.
     struct MatchSetup {
@@ -24,7 +24,7 @@ namespace kr::content {
         std::array<data::Rgb8, kMaxPlayers> playerColors{};
         std::uint8_t localHand = 0;
         std::string mapName; // the map file's name without extension; empty for a generated world
-        MissionMode mode = MissionMode::Single;
+        MissionMode mode = MissionMode::Build;
         std::vector<std::string> notes; // what the caller prints to stderr, one line each
     };
 
