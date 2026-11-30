@@ -8,6 +8,7 @@
 #include <kr/game/hand_name.hpp>
 #include <kr/game/house_panel.hpp>
 #include <kr/game/panel_ui.hpp>
+#include <kr/game/pending_view.hpp>
 #include <kr/sim/group_combat.hpp>
 
 #include <algorithm>
@@ -331,7 +332,10 @@ namespace kr::game {
             cycleHouse(type, map, session);
         }
         for (const HouseClick& click : update.house) {
-            const sim::House* house = session.world().houses().get(m_house);
+            // A second click in the same tick computes from the first one's queued value, not the stale
+            // state.
+            const std::optional<sim::House> pending = pendingHouse(session.world(), m_house);
+            const sim::House* house = pending ? &*pending : nullptr;
             if (house == nullptr || house->owner != m_options.localHand) {
                 continue;
             }

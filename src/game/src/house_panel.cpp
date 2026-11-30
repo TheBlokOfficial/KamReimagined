@@ -1,6 +1,7 @@
 #include <kr/game/group_panel.hpp>
 #include <kr/game/hand_name.hpp>
 #include <kr/game/house_panel.hpp>
+#include <kr/game/pending_view.hpp>
 #include <kr/sim/house_animation.hpp>
 
 #include <algorithm>
@@ -220,10 +221,12 @@ namespace kr::game {
                     const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,
                     const data::WareTable& wares, std::optional<sim::UnitType> chosen,
                     std::optional<sim::UnitType> barracksChosen) {
-        const sim::House* placed = world.houses().get(house);
+        // The house with its owner's queued commands folded in, so a click shows at once (pending_view.hpp).
+        const std::optional<sim::House> pending = pendingHouse(world, house);
+        const sim::House* placed = pending ? &*pending : nullptr;
         const auto& types = world.houseTypes().types;
         const auto& maxHealth = world.unitDefinitions().houseMaxHealth;
-        if (placed == nullptr || !world.houses().isAlive(house) || placed->type >= types.size()) {
+        if (placed == nullptr || placed->type >= types.size()) {
             return std::nullopt;
         }
         ui::HousePanelModel model;
