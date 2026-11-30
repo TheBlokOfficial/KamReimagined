@@ -20,9 +20,11 @@ no single-player versus multiplayer logic. Orchestrator: G1 split into G1a (`dat
 evaluated against the state before the step, outcomes applied after, so hand order does not matter; H4 rules are
 single house types, no condition language.
 
-**Stopped unfinished** (budget), uncommitted work left in worktrees, restart from `main` rather than resume:
-G1a in `.claude/worktrees/agent-a40fd5ac8d606eed6`, CF2 in `.claude/worktrees/agent-a9c2a72fdfc28f8a0`, A3 in
-`.claude/worktrees/agent-a0e76f29b572606ed`.
+**Stopped unfinished** (budget); the partial work is committed as `wip` on local branches, unbuilt and unchecked, and
+each slice continues from its branch: G1a `feat/mission-goals-data` bc44cd3 (goal sets parser, `ADD_GOAL` parsing,
+fingerprint, ~107 lines), CF2 `refactor/pending-view-shared-apply` 12b00ae (shared apply in `world_commands.cpp`,
+game side not yet switched), A3 `feat/audio-sfx-ui` 6feddc2 (sound bank in `data`, audio API, UI click hook). Their
+worktrees are `.claude/worktrees/agent-a40fd5ac8d606eed6`, `agent-a9c2a72fdfc28f8a0` and `agent-a0e76f29b572606ed`.
 
 **Notes for later.** CF1's fold duplicates the sim's validity checks (guarded by a drift test); CF2 replaces them with
 one shared `sim` apply function and adds `SetWareDistribution`, `SetUnitChoice`, `SetRallyPoint`; `SetMarketAmount`

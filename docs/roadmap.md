@@ -9,7 +9,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 1. **Faza 4: implementacja.** Sesja 133 poprawiła nakładkę pauzy, zrobiła A2, H4 i CF1 (widok oczekujących
    rozkazów, [raport](design/command-feedback-recon/report.md)) oraz mapowania G1m i H2; G1a, CF2 i A3 przerwane
-   z braku budżetu, do powtórzenia od `main`. Dalej: G1a, CF2 i A3 równolegle, potem G1b, G1c, H3 i IG1c na widoku
+   z braku budżetu, częściowa praca na gałęziach `wip`. Dalej: G1a, CF2 i A3 równolegle, potem G1b, G1c, H3 i IG1c na widoku
    CF ([ADR-0025](decisions/0025-mission-goals.md), [ADR-0026](decisions/0026-house-unlock.md),
    [ADR-0027](decisions/0027-ingame-menu.md), [ADR-0028](decisions/0028-sound.md)). Zrobione plasterki mają ✓.
 
