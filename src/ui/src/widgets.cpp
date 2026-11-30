@@ -611,6 +611,11 @@ namespace kr::ui {
                     result.checkChanges.push_back({m_pressed, box.value != 0});
                 } else if (m_hovered == m_pressed && clickable(m_pressed)) {
                     result.clicks.push_back({m_pressed, button, input.modifiersAtRelease(button)});
+                    if (const Control& clicked = m_controls[m_pressed]; clicked.kind == ControlKind::Button) {
+                        result.clickSound = clicked.flat || result.clickSound == ClickSound::Flat
+                                                ? ClickSound::Flat
+                                                : ClickSound::Button;
+                    }
                 }
                 m_pressed = kNoControl;
             } else if (!input.isDown(button)) {

@@ -213,7 +213,14 @@ namespace kr::ui {
     // The key a modal popup answers to this frame: Enter confirms, Esc cancels.
     enum class ModalKey : std::uint8_t { None, Confirm, Cancel };
 
+    // The sound a click makes in Remake, decided where the click is detected so no page repeats it: a stone
+    // button (TKMButton) plays the Remake button sound, a flat one (TKMButtonFlat) the original click; the
+    // rest (radio, checkbox, images, dropdowns) are silent. Heard on the release of a press that began on it.
+    enum class ClickSound : std::uint8_t { None, Button, Flat };
+
     struct UiUpdate {
+        // The sound of the clicks this frame; Flat when any flat button was clicked, else Button, else None.
+        ClickSound clickSound = ClickSound::None;
         // The mouse belongs to the UI this frame: the pointer is over a control, or a press that began on a
         // control is going on or has just ended; with a modal shown, the pointer anywhere in the window. The
         // world must not see the mouse then.

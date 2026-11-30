@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace kr::audio {
 
@@ -35,8 +36,39 @@ namespace kr::audio {
 
     }
 
+    namespace {
+
+        struct StoredSound {
+            std::vector<std::int16_t> samples;
+            int sampleRate = 0;
+        };
+
+        // One playing effect: its own cursor over the stored samples.
+        struct Voice {
+            ma_audio_buffer buffer{};
+            ma_sound sound{};
+            bool bufferReady = false;
+            bool soundReady = false;
+
+            Voice() = default;
+            Voice(const Voice&) = delete;
+            Voice& operator=(const Voice&) = delete;
+            ~Voice() {
+                if (soundReady) {
+                    ma_sound_uninit(&sound);
+                }
+                if (bufferReady) {
+                    ma_audio_buffer_uninit(&buffer);
+                }
+            }
+        };
+
+    }
+
     struct Audio::Impl {
         ma_engine engine{};
+        std::vector<StoredSound> sounds;
+        std::vector<std::unique_ptr<Voice>> voices;
         // One group per bus, so each volume is one call and applies to what already plays.
         ma_sound_group musicGroup{};
         ma_sound_group sfxGroup{};
@@ -61,6 +93,7 @@ namespace kr::audio {
 
     Audio::~Audio() {
         if (m_impl) {
+            m_impl->voices.clear(); // before the groups and the engine they play on
             m_impl->unloadMusic();
             if (m_impl->groupsReady) {
                 ma_sound_group_uninit(&m_impl->musicGroup);
@@ -133,6 +166,41 @@ namespace kr::audio {
             ma_sound_start(&m_impl->music);
         } else {
             ma_sound_stop(&m_impl->music);
+        }
+    }
+
+    SoundId Audio::addSound(std::span<const std::int16_t> mono, int sampleRate) {
+        m_impl->sounds.push_back({{mono.begin(), mono.end()}, sampleRate});
+        return static_cast<SoundId>(m_impl->sounds.size() - 1);
+    }
+
+    void Audio::playSound(SoundId sound) {
+        if (sound >= m_impl->sounds.size() || m_impl->sounds[sound].samples.empty()) {
+            return;
+        }
+        std::erase_if(m_impl->voices, [](const std::unique_ptr<Voice>& voice) {
+            return ma_sound_at_end(&voice->sound) != MA_FALSE;
+        });
+        if (m_impl->voices.size() >= kMaxVoices) {
+            return;
+        }
+        const StoredSound& stored = m_impl->sounds[sound];
+        auto voice = std::make_unique<Voice>();
+        ma_audio_buffer_config config = ma_audio_buffer_config_init(
+            ma_format_s16, 1, stored.samples.size(), stored.samples.data(), nullptr);
+        config.sampleRate = static_cast<ma_uint32>(stored.sampleRate);
+        if (ma_audio_buffer_init(&config, &voice->buffer) != MA_SUCCESS) {
+            return;
+        }
+        voice->bufferReady = true;
+        // Not spatialised: a click has no position and no falloff.
+        if (ma_sound_init_from_data_source(&m_impl->engine, &voice->buffer, MA_SOUND_FLAG_NO_SPATIALIZATION,
+                                           &m_impl->sfxGroup, &voice->sound) != MA_SUCCESS) {
+            return;
+        }
+        voice->soundReady = true;
+        if (ma_sound_start(&voice->sound) == MA_SUCCESS) {
+            m_impl->voices.push_back(std::move(voice));
         }
     }
 
