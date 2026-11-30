@@ -104,7 +104,7 @@ $env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397"   # tests on real game 
 - Send `ctest` output to a file in `$env:TEMP` and read the summary.
 - A worktree or a second build directory (`cmake --preset debug -B build/<name>`, build via
   `cmake --build <dir>` since `--preset` rejects `-B`, tests via `ctest --test-dir <dir> -j 4`) takes dependency sources from the main checkout, because FetchContent can hang with no
-  timeout. Add, for each of ZLIB, GLFW, STB, YYJSON and CATCH2:
+  timeout. Add, for each of ZLIB, GLFW, STB, YYJSON, MINIAUDIO and CATCH2:
 
   ```
   -DFETCHCONTENT_SOURCE_DIR_<NAME>=D:/Projekty/KamReimagined/build/debug/_deps/<name>-src

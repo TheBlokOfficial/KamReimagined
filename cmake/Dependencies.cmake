@@ -50,6 +50,24 @@ add_library(kr_yyjson STATIC ${yyjson_SOURCE_DIR}/src/yyjson.c)
 add_library(thirdparty::yyjson ALIAS kr_yyjson)
 target_include_directories(kr_yyjson SYSTEM PUBLIC ${yyjson_SOURCE_DIR}/src)
 
+# miniaudio: audio device, mixing and music decoding (module audio only, ADR-0028). One header, so the
+# implementation is compiled once in our own static target, like stb_image. The tag archive is pinned by its hash.
+# Encoding and generation are left out; nothing in the game needs them.
+FetchContent_Declare(miniaudio
+    URL      https://github.com/mackron/miniaudio/archive/refs/tags/0.11.26.tar.gz
+    URL_HASH SHA256=838BA55A21C9142ADF7B76BDC4351E5CD8B7AE128F46B25EC25F94AE9969C600
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR kr-sources-only)
+FetchContent_MakeAvailable(miniaudio)
+
+set(kr_miniaudio_impl ${CMAKE_CURRENT_BINARY_DIR}/kr_miniaudio/miniaudio_impl.c)
+file(CONFIGURE OUTPUT ${kr_miniaudio_impl}
+    CONTENT "#define MINIAUDIO_IMPLEMENTATION\n#include <miniaudio.h>\n")
+add_library(kr_miniaudio STATIC ${kr_miniaudio_impl})
+add_library(thirdparty::miniaudio ALIAS kr_miniaudio)
+target_include_directories(kr_miniaudio SYSTEM PUBLIC ${miniaudio_SOURCE_DIR})
+target_compile_definitions(kr_miniaudio PUBLIC MA_NO_ENCODING MA_NO_GENERATION)
+
 # GLFW: window, OpenGL context and input (module platform). Static, without docs/tests/examples/install.
 # Pinned by the release archive's hash. BUILD_SHARED_LIBS is GLFW's own switch; it is only set in the
 # cache when nobody chose it, so it does not override a user decision for the whole tree.
