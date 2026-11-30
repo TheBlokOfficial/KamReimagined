@@ -46,7 +46,7 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `data` | Parsowanie formatów KaM (rx/rxx, palety, .map/.dat, definicje, teksty) do neutralnych struktur; definicje gry | core |
 | `sim` | Stan świata i tick: teren, gracze, jednostki, budynki, ekonomia, pathfinding, walka, AI, skrypty misji | core, data |
 | `render` | OpenGL: atlasy, batching sprite'ów, teren, kolejność rysowania, interpolacja | core, platform, data, sim (tylko odczyt) |
-| `audio` | Dźwięki i muzyka, przestrzenne efekty z widoku kamery | core, platform, data, sim (tylko odczyt) |
+| `audio` | Dźwięki i muzyka (miniaudio), neutralne bufory PCM i własne słownictwo `Cue`/`Music`; nie zna `sim` ani `data`, [ADR-0028](../decisions/0028-sound.md) | core |
 | `ui` | Widgety w stylu KaM, layouty ekranów, HUD | core, platform, data, render |
 | `net` | Lobby, transport, lockstep (wymiana komend, sumy kontrolne) | core, sim |
 | `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md) | core, data, sim |
@@ -60,7 +60,7 @@ Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza 
 ## Kluczowe zasady przepływu
 - **Komendy w dół:** gracz/AI/sieć/replay → `sim::Command` → kolejka na konkretny tick. Jedyna droga zmiany stanu symulacji.
 - **Stan w górę:** render/audio/ui czytają stan przez interfejsy tylko do odczytu (widoki), a symulacja publikuje
-  zdarzenia (np. „budynek ukończony"), z których korzystają audio i UI. Symulacja nie wie, kto słucha.
+  zdarzenia (np. „budynek ukończony"), z których korzystają audio i UI. Symulacja nie wie, kto słucha. Zdarzenia na dźwięk tłumaczy `game` (`SoundDirector`), bo zna kamerę i lokalną rękę; `audio` zależy tylko od `core`.
 - **Stały tick 10 Hz**, render w zmiennym tempie z interpolacją między tickami.
 - **Encje:** stabilne UID (komendy, zapisy, skrypty) + uchwyty generacyjne do pul per typ (bez wskaźników i ref-countingu).
 - Szczegóły rdzenia symulacji: [ADR-0002](../decisions/0002-simulation-core.md).

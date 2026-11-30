@@ -13,7 +13,9 @@ is not carried over.
 - Windows 10/11 and JetBrains CLion (includes MinGW-w64, CMake and Ninja)
 - Game assets exported from KaM Remake ([ADR-0003](docs/decisions/0003-asset-pipeline.md))
 
-Libraries are downloaded and built on the first configuration. The finished game is an exe with its data, with no separate installs.
+Libraries (zlib, yyjson, GLFW, miniaudio, and Catch2 and stb_image for tests) are downloaded and built on the first
+configuration. The finished game is an exe with its data, with no separate installs. Music is read at run time from
+the `Music` folder of the KaM Remake directory (`--kam-dir`); without it, or without a sound device, the game runs silent.
 
 ## Building
 In CLion: open the project directory and choose the `debug` preset. From a terminal, with the CLion tools in `PATH`

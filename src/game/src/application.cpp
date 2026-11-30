@@ -2,6 +2,7 @@
 #include "shell.hpp"
 #include "startup_assets.hpp"
 
+#include <kr/audio/audio.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/settings.hpp>
@@ -13,6 +14,8 @@
 
 #include <array>
 #include <cstdio>
+#include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -44,6 +47,37 @@ namespace kr::game {
                 {render::spriteGeometry(assets.trees), render::spriteGeometry(assets.houses),
                  render::spriteGeometry(assets.units), render::spriteGeometry(assets.gui)},
                 assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes, assets.sim.marketLook);
+        }
+
+        // The first track of Remake's Music folder plays from the menu on and carries into the match. Without
+        // the folder or a sound device the game runs silent. Silent runs (--frames, --scenario) stay silent.
+        std::unique_ptr<audio::Audio> startMusic(const ApplicationOptions& options) {
+            if (!shouldPersistSettings(options)) {
+                return nullptr;
+            }
+            std::error_code ignored;
+            std::filesystem::path track;
+            for (const auto& entry :
+                 std::filesystem::directory_iterator(resolveKamDir(options) / "Music", ignored)) {
+                if (entry.is_regular_file(ignored) &&
+                    (track.empty() || entry.path().filename() < track.filename())) {
+                    track = entry.path();
+                }
+            }
+            if (track.empty()) {
+                std::fprintf(stderr, "warning: no music found in the KaM Remake Music folder; no music\n");
+                return nullptr;
+            }
+            auto created = audio::Audio::create({});
+            if (!created.ok()) {
+                std::fprintf(stderr, "warning: %s; no sound\n", created.error.c_str());
+                return nullptr;
+            }
+            if (const std::string playError = created.audio->playMusic(track); !playError.empty()) {
+                std::fprintf(stderr, "warning: %s; no music\n", playError.c_str());
+                return nullptr;
+            }
+            return std::move(created.audio);
         }
 
     }
@@ -103,6 +137,8 @@ namespace kr::game {
         assets->houses = {};
         assets->units = {};
         assets->gui = {};
+        // Declared before the shell, so the music outlives it and keeps playing into a match.
+        const auto music = startMusic(options);
         // The shell owns the window, so the renderers built above are destroyed before it.
         Shell shell(options, settings, std::move(*created.window), std::move(*assets), std::move(ui),
                     std::move(*terrainRenderer.renderer), std::move(sprites));
