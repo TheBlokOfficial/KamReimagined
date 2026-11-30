@@ -14,6 +14,37 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    [#57](design/deviations.md#d57), [#58](design/deviations.md#d58)), reszta menu w grze, a dźwięk
    ([ADR-0028](decisions/0028-sound.md)) od plasterka A1, który dodaje miniaudio i sprawdza dekodowanie MP2. Plasterki
    `sim` poprzedza plasterek mapowania.
+
+   | Plasterek | Cel | Linie |
+   |---|---|---|
+   | IG1 | Pauza: klawisz P, powody i bramka, nakładka, zamrożony zegar | ~250 |
+   | G1m, G1 | Mapowanie; cele z `.dat`, język warunków, `GoalSystem`, wynik misji, zapis, koniec do strony Single Player | mapowanie, ~300 |
+   | G1t | Słownik scenariuszy i scenariusze celów | testy |
+   | G2 | Popup końca misji z pauzą, Kontynuuj, przycisk wyników | ~200 |
+   | IG2 | Strona menu w grze, strona Wyjdź, reguły Esc | ~250 |
+   | G3 | Cele domyślne: flagi mapy, tryb, koop | ~120 |
+   | G4 | Ekran wyników, Restart, „Misja przerwana” z Wyjdź | ~250 |
+   | G5 | Liczniki i wiersze wyników | ~200 |
+   | G6 | Wykresy: próbkowanie, zakładki, reguła spoilera | ~300 |
+   | G7 | Statystyki w trakcie gry, Powrót do gry, autozapis na końcu | ~100 |
+   | G8 | Cele i postęp w grze ([#57](design/deviations.md#d57)) | ~150 |
+   | IG3 | `SaveCatalog`, strona Wczytaj w grze, wczytanie z meczu | ~300 |
+   | IG4 | Pole tekstowe, podstawowa strona Zapisz | ~300 |
+   | IG5 | Reguły zapisu: nadpisanie, nazwy, brak szablonu | ~200 |
+   | IG6 | Jeden właściciel ustawień, ustawienia w grze | ~250 |
+   | A1 | Muzyka w menu, miniaudio, MP2 | ~250 |
+   | A2 | Głośność, wyłączenie muzyki, zapis ustawień | ~250 |
+   | A3 | Bank efektów, kliknięcia UI | ~300 |
+   | A4 | Dźwięki w świecie, 32 sloty, odcięcie 32 pól | ~300 |
+   | A5 | Reguły 3/4 i 1/2, mgła, debounce | ~200 |
+   | A6 | Głosy jednostek | ~300 |
+   | A7m, A7 | Mapowanie; zdarzenia i dźwięki walki | mapowanie, ~250 |
+   | A8m, A8 | Mapowanie; zdarzenia i dźwięki gospodarki | mapowanie, ~300 |
+   | A9 | Playlista, następny i poprzedni, przerwa, wyciszanie | ~250 |
+   | A10 | Alarmy ataku, powiadomienie o wiadomości | ~150 |
+
+   Plasterki dźwięku idą równolegle z resztą, gdy mają z kim (nie dotykają tych samych plików); A9 czeka na IG1, G1 i
+   G2. Drzewo odblokowań dołączy po ADR-0026.
 2. **ADR-0026: drzewo odblokowań.** [Notatka](design/house-unlock.md) wymaga zmian po
    [przeglądzie](design/reviews/house-unlock-review.md): reguły na mapę i gracza „ukończenie X → blokada Y na
    Granted albo Default” zamiast list drzew. [Mapa skryptów kampanii](research/kam-remake/campaign-house-locks.md)

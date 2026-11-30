@@ -70,7 +70,7 @@ gap of Remake, 2 s fades for victory, defeat and peace. Deviation proposals (mut
 | A6 | Unit voices | `data`, `audio`, `game` input | 300 | A4 |
 | A7m, A7 | Combat events and sounds | `sim` events, `SoundDirector` | mapping, 250 | A5 |
 | A8m, A8 | Economy events and sounds | `sim` events, `SoundDirector` | mapping, 300 | A5 |
-| A9 | Playlist, next and previous, track gap, fades | `audio`, `game` | 250 | A2, ADR-0027 G1, ADR-0025 G1 and G2 |
+| A9 | Playlist, next and previous, track gap, fades | `audio`, `game` | 250 | A2, ADR-0027 IG1, ADR-0025 G1 and G2 |
 | A10 | Attack alerts, message notice | `game`, `sim`, `audio` | 150 | A5, HUD message slice |
 
 A7m and A8m are research slices that list the events, tiles and data tables before code. A1 changes FetchContent and
