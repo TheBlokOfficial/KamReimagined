@@ -26,6 +26,8 @@ namespace kr::content {
         std::optional<std::uint8_t> hand;
         // The flag colour the player chose for that hand; none = the map's own colour.
         std::optional<data::Rgb8> color;
+        // The map is a fight-mode one (its .dat has SET_TACTIC); the menu knows it from the catalogue.
+        bool fightMode = false;
     };
 
 }

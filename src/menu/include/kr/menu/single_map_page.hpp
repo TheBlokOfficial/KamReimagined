@@ -36,6 +36,7 @@ namespace kr::menu {
 
         // The .map file of the selected row; empty without a selection.
         [[nodiscard]] std::filesystem::path selectedMapPath() const;
+        [[nodiscard]] bool selectedFightMode() const;
 
         // The location (hand) chosen in the Start location dropdown; empty without a valid choice.
         [[nodiscard]] std::optional<std::uint8_t> selectedHand() const;

@@ -36,7 +36,7 @@ namespace kr::content {
         std::string buildId;       // display only
         std::int64_t saveTime = 0; // seconds since the Unix epoch, UTC
         std::string mapName;
-        MissionMode mode = MissionMode::Single;
+        MissionMode mode = MissionMode::Build;
         std::uint32_t gameTicks = 0;
         std::uint8_t localHand = 0;
     };
@@ -46,7 +46,7 @@ namespace kr::content {
         data::SavedTerrainLook look;
         std::uint64_t seed = 0;
         std::uint8_t localHand = 0;
-        MissionMode mode = MissionMode::Single;
+        MissionMode mode = MissionMode::Build;
         std::string lastSaveName;
         SaveCamera camera;
     };

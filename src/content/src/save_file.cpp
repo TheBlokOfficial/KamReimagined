@@ -62,9 +62,9 @@ namespace kr::content {
 
         MissionMode readMode(core::BinaryReader& reader) {
             const std::uint8_t value = reader.readU8();
-            if (value > static_cast<std::uint8_t>(MissionMode::Single)) {
+            if (value > static_cast<std::uint8_t>(MissionMode::Fight)) {
                 reader.fail(core::ReadError::InvalidValue);
-                return MissionMode::Single;
+                return MissionMode::Build;
             }
             return static_cast<MissionMode>(value);
         }

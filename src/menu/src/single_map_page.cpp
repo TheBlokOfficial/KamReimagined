@@ -433,4 +433,8 @@ namespace kr::menu {
                                             : m_entries[static_cast<std::size_t>(m_selected)].mapPath;
     }
 
+    bool SingleMapPage::selectedFightMode() const {
+        return m_selected != ui::kNoListKey && m_entries[static_cast<std::size_t>(m_selected)].fightMode;
+    }
+
 }

@@ -122,6 +122,23 @@ TEST_CASE("A save round-trips its header, session, log and world", "[content][sa
     fs::remove(path);
 }
 
+TEST_CASE("The header keeps the build id and the mission mode", "[content][save]") {
+    for (const kr::content::MissionMode mode :
+         {kr::content::MissionMode::Build, kr::content::MissionMode::Fight}) {
+        const fs::path path = tempSave("header_mode");
+        SaveFile save = headlessSave();
+        save.header.buildId = "0.0.1";
+        save.header.mode = mode;
+        save.session.mode = mode;
+        REQUIRE(kr::content::writeSave(path, save));
+        const auto header = kr::content::readSaveHeader(path, kFingerprint);
+        REQUIRE(header.header.has_value());
+        CHECK(header.header->buildId == "0.0.1");
+        CHECK(header.header->mode == mode);
+        fs::remove(path);
+    }
+}
+
 TEST_CASE("A save of other rules or another world version is incompatible", "[content][save]") {
     const fs::path path = tempSave("incompatible");
     SaveFile save = headlessSave();

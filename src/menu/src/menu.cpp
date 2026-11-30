@@ -141,6 +141,7 @@ namespace kr::menu {
                 MenuRequest request{
                     .kind = MenuRequest::Kind::StartMission, .match = {}, .language = {}, .savePath = {}};
                 request.match.mapPath = m_singleMap.selectedMapPath();
+                request.match.fightMode = m_singleMap.selectedFightMode();
                 request.match.hand = m_singleMap.selectedHand();
                 request.match.color = m_singleMap.selectedColor();
                 return request;
