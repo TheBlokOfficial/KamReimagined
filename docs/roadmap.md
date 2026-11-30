@@ -7,18 +7,18 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 4: implementacja.** Menu główne jest skończone (sesja 131: własne teksty, Azjatyckie czcionki, siatka opcji
-   [#56](design/deviations.md#d56), wersja i tryb w nagłówku zapisu). Plasterki w ADR-ach, w tej kolejności:
-   najpierw pauza IG1 z [ADR-0027](decisions/0027-ingame-menu.md) (potrzebuje jej popup końca misji), potem cele
-   G1–G2 z [ADR-0025](decisions/0025-mission-goals.md) (cele jako warunki AND/OR, sprawdzane co tick:
-   [#57](design/deviations.md#d57), [#58](design/deviations.md#d58)), reszta menu w grze, a dźwięk
-   ([ADR-0028](decisions/0028-sound.md)) od plasterka A1, który dodaje miniaudio i sprawdza dekodowanie MP2. Plasterki
-   `sim` poprzedza plasterek mapowania.
+1. **Faza 4: implementacja.** Sesja 132 zrobiła pauzę IG1 z aktywną pauzą IG1b
+   ([#59](design/deviations.md#d59)), muzykę w menu A1 (miniaudio, MP2 dekoduje się bez dodatkowej zależności) i
+   import blokad TSK20 H1 ([ADR-0026](decisions/0026-house-unlock.md)). Dalej: mapowanie G1m i cele G1
+   ([ADR-0025](decisions/0025-mission-goals.md), [#57](design/deviations.md#d57), [#58](design/deviations.md#d58)),
+   równolegle IG1c, A2–A3 i H2–H4 tam, gdzie pliki się nie pokrywają
+   ([ADR-0027](decisions/0027-ingame-menu.md), [ADR-0028](decisions/0028-sound.md)). Plasterki `sim` poprzedza
+   plasterek mapowania. Zrobione plasterki mają ✓.
 
    | Plasterek | Cel | Linie |
    |---|---|---|
-   | IG1 | Pauza: klawisz P, powody i bramka, nakładka, zamrożony zegar | ~250 |
-   | IG1b | Aktywna pauza ([#59](design/deviations.md#d59)): wejście odblokowane, rozkazy w kolejce do wznowienia | ~100 |
+   | IG1 ✓ | Pauza: klawisz P, powody i bramka, nakładka, zamrożony zegar | ~250 |
+   | IG1b ✓ | Aktywna pauza ([#59](design/deviations.md#d59)): wejście odblokowane, rozkazy w kolejce do wznowienia | ~100 |
    | IG1c | Duchy oczekujących rozkazów, sprawdzanie nowych względem kolejki | ~200 |
    | G1m, G1 | Mapowanie; cele z `.dat`, język warunków, `GoalSystem`, wynik misji, zapis, koniec do strony Single Player | mapowanie, ~300 |
    | G1t | Słownik scenariuszy i scenariusze celów | testy |
@@ -34,7 +34,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | IG4 | Pole tekstowe, podstawowa strona Zapisz | ~300 |
    | IG5 | Reguły zapisu: nadpisanie, nazwy, brak szablonu | ~200 |
    | IG6 | Jeden właściciel ustawień, ustawienia w grze | ~250 |
-   | A1 | Muzyka w menu, miniaudio, MP2 | ~250 |
+   | A1 ✓ | Muzyka w menu, miniaudio, MP2 | ~250 |
    | A2 | Głośność, wyłączenie muzyki, zapis ustawień | ~250 |
    | A3 | Bank efektów, kliknięcia UI | ~300 |
    | A4 | Dźwięki w świecie, 32 sloty, odcięcie 32 pól | ~300 |
@@ -44,7 +44,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | A8m, A8 | Mapowanie; zdarzenia i dźwięki gospodarki | mapowanie, ~300 |
    | A9 | Playlista, następny i poprzedni, przerwa, wyciszanie | ~250 |
    | A10 | Alarmy ataku, powiadomienie o wiadomości | ~150 |
-   | H1 | Drzewo odblokowań ([ADR-0026](decisions/0026-house-unlock.md)): import pliku blokad z `.dat` i skryptu TSK20, blokady startowe widoczne w menu budowy | ~250 |
+   | H1 ✓ | Drzewo odblokowań ([ADR-0026](decisions/0026-house-unlock.md)): import pliku blokad z `.dat` i skryptu TSK20, blokady startowe widoczne w menu budowy | ~250 |
    | H2 | Mapowanie pól blokad, zapisu i tabel scenariuszy | mapowanie |
    | H3 | Słownik scenariuszy `houseLock`, `unlockRule`, `houseUnlocked` | ~130 |
    | H4 | Reguły „ukończenie X → Y Granted albo Default” w `sim`, zapis, scenariusze | ~140 |
@@ -88,4 +88,5 @@ scenariuszy), poprawki kontraktu ticka, sterownik scenariusza w `game`, panele d
 ma testy determinizmu), oraz z sesji 129 kolejka komend w zapisie (wersja 76), kontener zapisu z logiem komend
 (testy formatu i powtórki), wczytywanie zapisu w powłoce i autozapis; z sesji 130 klatki w pętli zmiany rozmiaru okna
 (symulacja biegnie z tego samego akumulatora); z sesji 131 nakładka własnych tekstów (testy parsera) i tryb misji w
-nagłówku zapisu. Kolejny audyt na koniec fazy.
+nagłówku zapisu; z sesji 132 pauza (bramka symulacji, kolejka rozkazów w pauzie z testem hasha), moduł `audio` i
+import blokad `tools/asset_import` (testy parsera i formatu). Kolejny audyt na koniec fazy.
