@@ -110,3 +110,92 @@ call; there is no order hazard. Performance is O(types) per house completion, in
 - **O4:** defer the TPR data, but include its scripts in the O3 grep so the format is proven against them. They share
   the 27-28-call template.
 - **O5:** agree. `BLOCK_UNIT` and `BLOCK_TRADE` stay with their own notes.
+
+## Second review
+
+Target: the revised [house-unlock.md](../house-unlock.md) (uncommitted), against C =
+[campaign-house-locks.md](../../research/kam-remake/campaign-house-locks.md), R, the roadmap ("Skrypty", lines 75-77),
+ADR-0003 point 8 and the code the note cites (`original_map.cpp:202-258`, `world_houses.cpp:50-142`,
+`world_save.cpp:133-142`, `scenario.hpp:20-22`).
+
+**Verdict: approve with changes.** The model (lock-mode rules, Granted and Default masks, applied in
+`unlockReleasedHouses`) is right and matches C for all 22 scripted missions. All ten first-review findings are resolved
+or soundly narrowed. What is left is where and in what form the rules live, plus slice order and save details.
+
+**First-review findings.** 1 resolved: the script's start state overrides every hand-0 `.dat` lock, which C §2 shows
+is exactly Remake's result. 2, 3, 8 and 10 resolved as proposed. 4: narrowing to TSK and TPR is sound, because the
+roadmap does not support other Remake campaigns (`roadmap.md:75-77`); cite that line instead of "outside this phase".
+7: settled by C §3. 9: dropped correctly. A `houseLock` mode setup is not an injected bit, since `.dat` produces it too.
+5 and 6 are only partly resolved (findings 3 and 1 below).
+
+**Checked and kept.**
+
+- **Start of mission.** Rules fire from `insertBuiltHouse` (`world_houses.cpp:64`), after `populateWorld` has set locks
+  and rules (`original_map.cpp:237-245`). This matches the script's start loop (C §1, `TSK20.script:210-212`). The
+  order claim holds: a Granted rule always gives Granted, and a Default rule only lifts Blocked, so firings commute.
+  The chain bit and the mode are combined only when read. Folding the rules into the start state at import would
+  duplicate the rule logic in `content`, while `sim` still needs it for later completions. Keep the single path. Saves
+  do not run `populateWorld`, so a load restores the result and does not replay it.
+- **Tick.** C §3 puts `OnHouseBuilt` after `Activate`/`HouseCreated` in the same call. `completeSite` calls
+  `unlockReleasedHouses` at `world_houses.cpp:96`. Same tick, no stand tick. Keep.
+- **Default semantics.** "Default only turns Blocked into Default" matches R §2 (`house-unlock.md:61`). Effective
+  permission = rule gate AND `releasedBy` bit, as C §4 row 3 states. Keep.
+- **Hash.** The lock modes already go through the state archive with range checks (`world_save.cpp:133-142`). The
+  masks extend the same block.
+
+**Findings (ranked).**
+
+1. **[major] The rule data's form and location are undecided and conflict with the stated direction** (Design, "Map
+   data and save"; slices 3-4). The note says the rules are "produced by the import from the Remake installation
+   (ADR-0003)" and "keyed by campaign id and mission id". Yet slice 3 puts a "script-frame reader" in runtime `content`
+   next to `mission_terrain.cpp`. The mission is found there by path (`original_map.cpp:210-221`: the `.dat` next to
+   the `.map`), so no campaign/mission key exists or is needed. The game would then parse PascalScript text at mission
+   load. The roadmap instead says campaign events become "a small declarative format at import" (`roadmap.md:75-77`).
+   ADR-0003 point 8 says the game does not read Remake files at runtime, and phase 5 will extend that format with
+   mission events. Fix: define the declarative unlock data in the note, before the ADR:
+   - Schema: per hand, start mode per type plus `rules: [{when, type, mode}]`.
+   - File: one file per mission, next to the mission the importer copies, or `assets_src/campaigns/<id>/<mission>.json`.
+   - Producer: the script-frame reader runs on the import or tool side and fails on a script that leaves the frame.
+     Runtime `content` reads only the declarative file into `OriginalMap::houseRules`.
+   - Keying: drop "campaign id + mission id" if the file sits next to the mission. Otherwise say which code holds that
+     key, since `assembleMatch` has no campaign id today.
+2. **[minor] The first slice is invisible, and its tests come one slice later** (Slices). Slice 1 (`sim`) shows nothing
+   until slice 3. Its scenario ideas need slice 2's vocabulary, so slice 1 ships without its critical save/hash test.
+   Fix: make the first slice the start state alone. The importer or reader writes TSK20's hand-0 "Blocked but Store"
+   plus the existing `setHouseLock` (no `sim` change). Barracks, Watch tower and Woodcutters then show as locked in the
+   game at once. Then merge the rule table with its scenario line (`sim` ~110 + `content` ~130 is over 300, so put the
+   vocabulary first). Then the TSK20 edges.
+3. **[minor] No mapping slice** (contract Workflow step 4). The `sim` slice and the scenario vocabulary touch code the
+   note does not excerpt: the scenario loader and runner tables, and the `World` lock fields and their save block. Add
+   "1m: mapping" (`world.hpp:144-152,1324`, `world_save.cpp:133-142`, the scenario setup/expect tables, and
+   `original_map.cpp:231-258`) ahead of the `sim` slice.
+4. **[minor] Save details for the masks** (Design, "Map data and save"). Name the checks and the load rule:
+   - On load, `ar.check((granted | dflt) & ~houseTypeMask) == 0` per entry, like `world_save.cpp:137`.
+   - Index the table only by types below `kMaxLockableHouseTypes`.
+   - State that saves of the old version are refused (or load with empty rules), so the version bump has a defined
+     effect.
+5. **[minor] Scenario vocabulary should go through the importer** (slice 2). A scenario becomes an in-memory `.dat`
+   that goes through the same importer (`scenario.hpp:20-22`). Map setup `houseLock` to `BLOCK_HOUSE` and
+   `RELEASE_HOUSE` lines, and `unlockRule` to the new `OriginalMap` rule field. Then `populateWorld` sets locks and
+   rules before it places houses, in a scenario too, and slice 2 adds no second set-up path.
+6. **[minor] The start Store mode is unstated.** TSK20 grants the Store (Granted), while the other 12 sets use
+   `HouseAllow(true)` (Default) (C §1). The two look the same today, because the Store's chain bit is set at start.
+   State the mode per set in the data. Also state that the script's start locks are appended after the hand-0 `.dat`
+   entries, or replace them, since `populateWorld` applies `houseLocks` in vector order (`original_map.cpp:237-243`).
+
+**Open, no action now.** Rules fire on every `insertBuiltHouse`. A later mid-game caller, such as a phase-5 event that
+gives a house, would trigger them too. C §3 does not cover what Remake does for script-given houses. Note it for
+phase 5.
+
+| Element | Class | Verdict |
+|---|---|---|
+| Start, unlock same tick, no re-lock, plan unlocks nothing | Observable | keep; scenarios of slice 2 |
+| `.dat` lock commands, last wins | Observable | keep |
+| Scripted trees (TSK20 Granted, 12 sets Default) | Observable | keep; TSK20 scenario of slice 3 |
+| Build menu, stats row rule, ratios sprite 41 | Observable | keep |
+| Granted and Default masks in `unlockReleasedHouses` | Internal | keep |
+| Rules fire from the creating call, also at start | Internal | keep |
+| Import writes the final hand-0 start state | Internal | keep (finding 6) |
+| Rules in the state archive, hashed | Internal | keep (finding 4) |
+| Script-frame reader in runtime `content`, campaign/mission key | Internal | replace (finding 1) |
+| `World::houseLock` read | Internal | keep |

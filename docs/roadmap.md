@@ -44,14 +44,15 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | A8m, A8 | Mapowanie; zdarzenia i dźwięki gospodarki | mapowanie, ~300 |
    | A9 | Playlista, następny i poprzedni, przerwa, wyciszanie | ~250 |
    | A10 | Alarmy ataku, powiadomienie o wiadomości | ~150 |
+   | H1 | Drzewo odblokowań ([ADR-0026](decisions/0026-house-unlock.md)): import pliku blokad z `.dat` i skryptu TSK20, blokady startowe widoczne w menu budowy | ~250 |
+   | H2 | Mapowanie pól blokad, zapisu i tabel scenariuszy | mapowanie |
+   | H3 | Słownik scenariuszy `houseLock`, `unlockRule`, `houseUnlocked` | ~130 |
+   | H4 | Reguły „ukończenie X → Y Granted albo Default” w `sim`, zapis, scenariusze | ~140 |
+   | H5 | Pozostałe 12 zestawów blokad, wszystkie misje TSK i TPR | ~90 |
+   | H6 | Wygląd blokady na stronie proporcji, wiersz statystyk | ~70 |
 
-   Plasterki dźwięku idą równolegle z resztą, gdy mają z kim (nie dotykają tych samych plików); A9 czeka na IG1, G1 i
-   G2. Drzewo odblokowań dołączy po ADR-0026.
-2. **ADR-0026: drzewo odblokowań.** [Notatka](design/house-unlock.md) wymaga zmian po
-   [przeglądzie](design/reviews/house-unlock-review.md): reguły na mapę i gracza „ukończenie X → blokada Y na
-   Granted albo Default” zamiast list drzew. [Mapa skryptów kampanii](research/kam-remake/campaign-house-locks.md)
-   (13 zestawów, model je pokrywa) nie ma jeszcze blokad z `.dat` tych misji ani momentu `OnHouseBuilt`; to pierwszy
-   krok, potem poprawa notatki i ADR.
+   Plasterki dźwięku i drzewa odblokowań idą równolegle z resztą, gdy nie dotykają tych samych plików; A9 czeka na IG1,
+   G1 i G2.
 
 ## Fazy
 
