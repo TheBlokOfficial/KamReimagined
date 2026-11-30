@@ -56,8 +56,10 @@ kr_add_tests(data
         data/libx_kam_remake_test.cpp
         data/fntx_metrics_kam_remake_test.cpp
         data/localized_texts_test.cpp
+        data/own_texts_test.cpp
         data/scenario_palette_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
+    KR_TEXTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/texts"
     KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"

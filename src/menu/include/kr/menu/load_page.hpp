@@ -61,6 +61,8 @@ namespace kr::menu {
         std::filesystem::path m_savesDir;
         std::optional<std::uint64_t> m_fingerprint;
         std::string m_lastSave;
+        std::string m_incompatibleText; // Map name cell of a save that cannot be loaded
+        std::string m_unreadableText;
         std::vector<Entry> m_entries; // by the row key, in list order
         int m_sortColumn = 1;
         bool m_sortDescending = false;

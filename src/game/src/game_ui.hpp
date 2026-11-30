@@ -52,13 +52,16 @@ namespace kr::game {
         std::vector<data::RxxSprite> guiMain; // GUIMain.rxx
     };
 
-    // locales.txt, text.<language>.libx and the fonts (all atlases only for a locale that needsFullFonts).
+    // locales.txt, text.<language>.libx and the fonts (all atlases only for a locale that needsFullFonts),
+    // plus our own texts from `<ownDataDir>/texts/ui_texts.json` behind them (a broken file only warns).
     // Warns on stderr and returns nullopt when a file is missing or broken.
     [[nodiscard]] std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir,
+                                                           const std::filesystem::path& ownDataDir,
                                                            std::string_view language);
 
     // GUI.rxx and GUIMain.rxx plus loadUiLanguage(). Same failure rule.
     [[nodiscard]] std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
+                                                      const std::filesystem::path& ownDataDir,
                                                       std::string_view language);
 
     class GameUi {

@@ -1,4 +1,5 @@
 #include <kr/core/version.hpp>
+#include <kr/data/own_texts.hpp>
 #include <kr/menu/main_page.hpp>
 
 #include <string>
@@ -39,19 +40,19 @@ namespace kr::menu {
         return tree.addImage(stretched(tree, 6, 705, 220), tree.guiMain(6), page);
     }
 
-    void addPageDecor(ui::UiTree& tree, ui::ControlId page) {
+    void addPageDecor(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts) {
         const ui::SpriteSize logo = tree.assets().spriteSize(tree.guiMain(4));
         tree.addImage({300, 120, logo.width, logo.height}, tree.guiMain(4), page);
         const ui::ControlId knight = tree.addImage(stretched(tree, 5, 50, 220), tree.guiMain(5), page);
         tree.control(knight).anchors = {true, true, true, true};
         tree.control(addHelmetDecor(tree, page)).anchors = {true, true, true, true};
-        // Not localised: the "Remake" of Remake's page (deviation 51).
-        tree.addLabel({512 - 200, 300, 400, 20}, "Reimagined", ui::FontId::Metal, page,
+        // Our own text: the "Remake" of Remake's page (deviation 51).
+        tree.addLabel({512 - 200, 300, 400, 20}, texts.text(data::kTextReimagined), ui::FontId::Metal, page,
                       ui::TextAlign::Center);
     }
 
     MainPage::MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts) {
-        addPageDecor(tree, page);
+        addPageDecor(tree, page, texts);
         for (std::size_t i = 0; i < kButtonCount; ++i) {
             const ButtonSpec& spec = kButtons[i];
             const ui::ControlId button = tree.addMenuButton(

@@ -29,7 +29,7 @@ namespace kr::menu {
 
     SinglePlayerPage::SinglePlayerPage(ui::UiTree& tree, ui::ControlId page,
                                        const data::LocalizedTexts& texts) {
-        addPageDecor(tree, page);
+        addPageDecor(tree, page, texts);
         for (const ButtonSpec& spec : kButtons) {
             const ui::ControlId button = tree.addMenuButton(
                 {kButtonX, kButtonTop + spec.y, kButtonWidth, kButtonHeight}, texts.text(spec.text), page);

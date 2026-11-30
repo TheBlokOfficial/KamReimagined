@@ -1,3 +1,4 @@
+#include <kr/data/own_texts.hpp>
 #include <kr/menu/main_page.hpp>
 #include <kr/menu/options_page.hpp>
 
@@ -83,7 +84,7 @@ namespace kr::menu {
 
         // Column 1
         const Section resolution(tree, page, 0, 0, 175, texts.text(240));
-        m_fullscreen = resolution.checkbox(30, 260, texts.text(308), true,
+        m_fullscreen = resolution.checkbox(30, 260, texts.text(data::kTextFullscreenBorderless), true,
                                            display.windowMode == data::WindowMode::BorderlessFullscreen);
         resolution.disabledDropdown(50);
         resolution.disabledDropdown(85);
