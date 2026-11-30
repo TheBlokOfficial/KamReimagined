@@ -1,0 +1,39 @@
+#pragma once
+
+#include <kr/data/json.hpp>
+#include <kr/data/libx_file.hpp>
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace kr::data {
+
+    // The game's own UI strings (assets_src/texts/ui_texts.json), which Remake's libx files do not have.
+    // Ids start at kOwnTextBase, above the highest id of every shipped libx (1604).
+    //
+    // File format: {"<id>": {"eng": "...", "pol": "..."}, ...}. The id is a decimal number at or above
+    // kOwnTextBase; the language codes are those of locales.txt. A language may omit a text.
+    inline constexpr std::uint32_t kOwnTextBase = 10000;
+
+    inline constexpr std::uint32_t kTextFullscreenBorderless = kOwnTextBase + 1;
+    inline constexpr std::uint32_t kTextReimagined = kOwnTextBase + 2;
+    inline constexpr std::uint32_t kTextSaveIncompatible = kOwnTextBase + 3;
+    inline constexpr std::uint32_t kTextSaveUnreadable = kOwnTextBase + 4;
+
+    struct OwnTextsResult {
+        // One library per code of the requested chain, in that order; meaningful only when ok().
+        std::vector<TextLibrary> libraries;
+        JsonError error;
+
+        [[nodiscard]] bool ok() const noexcept { return error.empty(); }
+    };
+
+    [[nodiscard]] OwnTextsResult parseOwnTexts(std::string_view json, const std::vector<std::string>& chain);
+
+    // Reads `path` from disk and parses it; the error's `file` is set to the path.
+    [[nodiscard]] OwnTextsResult readOwnTexts(const std::filesystem::path& path,
+                                              const std::vector<std::string>& chain);
+
+}

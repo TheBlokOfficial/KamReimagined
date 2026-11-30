@@ -68,3 +68,21 @@ TEST_CASE("KaM Remake outline font in FirstOnly mode keeps one atlas with the Po
         CHECK(glyph->atlasIndex == 0);
     }
 }
+
+TEST_CASE("KaM Remake UI fonts in FirstOnly mode have the Polish letters of our own texts",
+          "[data][fntx][kam-remake]") {
+    const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (dir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR not set");
+    }
+
+    for (const char* name : {"outline", "grey", "metal", "game", "mini", "antiqua"}) {
+        const auto result = readFntx(fs::path(dir) / "data" / "gfx" / "fonts" / (std::string(name) + ".fntx"),
+                                     FntxAtlasSet::FirstOnly);
+        REQUIRE(result.ok());
+        for (const char32_t c : std::u32string_view(U"ąćęłńóśźżĄĆĘŁŃÓŚŹŻ()")) {
+            INFO(name << " code point " << static_cast<std::uint32_t>(c));
+            CHECK(result.font.findGlyph(c) != nullptr);
+        }
+    }
+}

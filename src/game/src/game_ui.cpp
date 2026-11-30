@@ -1,5 +1,6 @@
 #include "game_ui.hpp"
 
+#include <kr/data/own_texts.hpp>
 #include <kr/game/panel_layout.hpp>
 
 #include <algorithm>
@@ -37,7 +38,8 @@ namespace kr::game {
 
     }
 
-    std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir, std::string_view language) {
+    std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
+                                        const std::filesystem::path& ownDataDir, std::string_view language) {
         const std::filesystem::path dataDir = kamDir / "data";
         UiFiles assets;
         // GUI_a.rxx, as Remake loads it with soft shadows on; it differs from GUI.rxx only in the shadows of
@@ -59,7 +61,7 @@ namespace kr::game {
         }
         assets.guiMain = std::move(guiMain.file.sprites);
 
-        auto text = loadUiLanguage(kamDir, language);
+        auto text = loadUiLanguage(kamDir, ownDataDir, language);
         if (!text) {
             return std::nullopt;
         }
@@ -67,7 +69,9 @@ namespace kr::game {
         return assets;
     }
 
-    std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir, std::string_view language) {
+    std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir,
+                                             const std::filesystem::path& ownDataDir,
+                                             std::string_view language) {
         const std::filesystem::path dataDir = kamDir / "data";
         UiLanguage assets;
         const std::filesystem::path localesPath = dataDir / "locales.txt";
@@ -97,6 +101,15 @@ namespace kr::game {
         }
         assets.texts = std::move(texts.texts);
         assets.languageChain = data::languageChain(locales.list, assets.language);
+        // Behind Remake's texts, in chain order, so a language without an entry shows English.
+        auto own = data::readOwnTexts(ownDataDir / "texts" / "ui_texts.json", assets.languageChain);
+        if (own.ok()) {
+            for (data::TextLibrary& library : own.libraries) {
+                assets.texts.append(std::move(library));
+            }
+        } else {
+            std::fprintf(stderr, "warning: own texts ignored: %s\n", own.error.toString().c_str());
+        }
         for (const data::LocaleInfo& info : locales.list.locales) {
             if (std::filesystem::exists(dataDir / "text" / ("text." + info.code + ".libx"))) {
                 assets.languages.push_back(info);

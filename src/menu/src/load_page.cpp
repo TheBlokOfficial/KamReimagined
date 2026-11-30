@@ -1,3 +1,4 @@
+#include <kr/data/own_texts.hpp>
 #include <kr/menu/load_page.hpp>
 #include <kr/menu/main_page.hpp>
 #include <kr/platform/recycle.hpp>
@@ -62,7 +63,9 @@ namespace kr::menu {
     LoadPage::LoadPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                        std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint,
                        std::string lastSave)
-        : m_savesDir(std::move(savesDir)), m_fingerprint(fingerprint), m_lastSave(std::move(lastSave)) {
+        : m_savesDir(std::move(savesDir)), m_fingerprint(fingerprint), m_lastSave(std::move(lastSave)),
+          m_incompatibleText(texts.text(data::kTextSaveIncompatible)),
+          m_unreadableText(texts.text(data::kTextSaveUnreadable)) {
         tree.addLabel({kPageWidth / 2 - 200, 50, 400, 20}, texts.text(317), ui::FontId::Outline, page,
                       ui::TextAlign::Center);
         m_list = tree.addColumnList({kListX, kListTop, kListWidth, kListHeight}, page);
@@ -154,6 +157,9 @@ namespace kr::menu {
                 break;
             }
         }
+        if (m_selected == ui::kNoListKey) {
+            m_lastSave.clear(); // deleted here or outside the game: the settings must not remember it
+        }
         tree.columnList(m_list).topRow = 0;
         refill(tree);
         select(tree, m_selected);
@@ -177,8 +183,8 @@ namespace kr::menu {
             }
             if (!valid) {
                 // Remake names the problem in the Map name cell.
-                map = entry.status == content::SaveStatus::Incompatible ? "Incompatible save"
-                                                                        : "Unreadable or damaged file";
+                map =
+                    entry.status == content::SaveStatus::Incompatible ? m_incompatibleText : m_unreadableText;
             }
             std::vector<std::string> cells{
                 "", entry.name, std::move(date), std::move(map), std::move(time), std::move(version)};
@@ -270,8 +276,7 @@ namespace kr::menu {
             std::fprintf(stderr, "warning: could not move %s to the recycle bin; the save is kept\n",
                          path.string().c_str());
         }
-        m_lastSave.clear(); // open() would otherwise reselect by name
-        scan(tree);         // also closes the popup, keeps the order
+        scan(tree); // also closes the popup, keeps the order; forgets the last save when it is gone
         if (!m_entries.empty()) {
             select(tree, static_cast<int>(std::min(index, m_entries.size() - 1)));
         }

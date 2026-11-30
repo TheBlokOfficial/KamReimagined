@@ -24,6 +24,9 @@ namespace kr::data {
         // `chain` in lookup order, first the chosen language.
         explicit LocalizedTexts(std::vector<TextLibrary> chain) : m_chain(std::move(chain)) {}
 
+        // Adds a source after those already there (the game's own texts go behind Remake's).
+        void append(TextLibrary library) { m_chain.push_back(std::move(library)); }
+
         // The first non-empty text along the chain; otherwise the visible error text
         // `~~~String <id> out of range!~~~` that Remake shows.
         [[nodiscard]] std::string text(std::uint32_t id) const;

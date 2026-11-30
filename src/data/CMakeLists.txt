@@ -20,6 +20,7 @@ kr_add_module(data
         src/market_ratios.cpp
         src/mission_script.cpp
         src/movement_rules.cpp
+        src/own_texts.cpp
         src/palette.cpp
         src/player_colors.cpp
         src/rxx_file.cpp

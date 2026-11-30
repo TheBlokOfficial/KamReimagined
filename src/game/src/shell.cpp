@@ -282,7 +282,7 @@ namespace kr::game {
 
     void Shell::switchLanguage(const std::string& code) {
         // The old texts and fonts stay when the files cannot be read (a warning is printed).
-        if (auto language = loadUiLanguage(resolveKamDir(m_options), code)) {
+        if (auto language = loadUiLanguage(resolveKamDir(m_options), m_options.dataDir, code)) {
             m_ui->setLanguage(std::move(*language));
         }
         // What the player set on the old menu goes to the new one through the settings.

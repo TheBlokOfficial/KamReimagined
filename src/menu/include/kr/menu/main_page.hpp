@@ -28,7 +28,7 @@ namespace kr::menu {
 
     // Adds the logo, the side decorations and the "Reimagined" label that the main and single player pages
     // share.
-    void addPageDecor(ui::UiTree& tree, ui::ControlId page);
+    void addPageDecor(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
 
     // Only the helmet on the right, as the options page has it; add it first so the sections draw over it.
     ui::ControlId addHelmetDecor(ui::UiTree& tree, ui::ControlId page);
