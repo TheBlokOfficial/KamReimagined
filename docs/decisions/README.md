@@ -45,3 +45,6 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0022](0022-content-module.md) | Moduł `content`: import misji, scenariusze i ich słowniki | Accepted (2026-11-20) |
 | [0023](0023-house-roles.md) | Role domów: rodzaj dostawy i struktury stanu ról | Accepted (2026-11-21) |
 | [0024](0024-main-menu.md) | Menu główne: ekrany, moduł `menu`, zapisy, ustawienia, składanie meczu | Accepted (2026-11-22) |
+| [0025](0025-mission-goals.md) | Cele misji jako warunki AND/OR, koniec misji, ekran wyników | Accepted (2026-11-30) |
+| [0027](0027-ingame-menu.md) | Menu w grze i pauza z powodami | Accepted (2026-11-30) |
+| [0028](0028-sound.md) | Dźwięk: miniaudio, moduł `audio`, efekty i muzyka | Accepted (2026-11-30) |

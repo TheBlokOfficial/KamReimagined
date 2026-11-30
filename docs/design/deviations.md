@@ -23,6 +23,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [48](#d48) | Skrypty misji | Rozgrywka | | Przyjęte |
 | [49](#d49) | Rozgrywka na mapach proceduralnych | Rozgrywka | | Kierunek |
 | [50](#d50) | Wojsko 1:1 z Remake'iem na razie | Rozgrywka | | Przyjęte |
+| [57](#d57) | Cele misji widoczne w grze | Rozgrywka | | Przyjęte |
 | [1](#d1) | Kafle przejść i maski | Techniczne | Teren i kamera | Przyjęte |
 | [4](#d4) | Model siatki | Techniczne | Teren i kamera | Przyjęte |
 | [5](#d5) | Przekątne układy rogów | Techniczne | Teren i kamera | Przyjęte |
@@ -48,7 +49,8 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [53](#d53) | Tekstura tła przycisków | Techniczne | Menu i ekrany | Przyjęte |
 | [54](#d54) | Zmiana rozmiaru okna na żywo | Techniczne | Menu i ekrany | Przyjęte |
 | [55](#d55) | Sortowanie zapisów po dacie | Techniczne | Menu i ekrany | Przyjęte |
-| [56](#d56) | Siatka strony opcji | Techniczne | Menu i ekrany | Proponowane |
+| [56](#d56) | Siatka strony opcji | Techniczne | Menu i ekrany | Przyjęte |
+| [58](#d58) | Wynik misji bez opóźnienia | Techniczne | Menu i ekrany | Przyjęte |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | | Wycofane |
 | [15](#d15) | Skala UI | Wycofane | | Wycofane |
 | [17](#d17) | Łucznicy bez trasy do celu | Wycofane | | Wycofane |
@@ -184,6 +186,14 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **U nas:** ruch i walka wojska wracają do zachowania Remake'a r16397. Cofane: [#17](#d17), [#18](#d18), [#19](#d19), [#21](#d21), [#22](#d22), [#23](#d23), [#24](#d24), [#28](#d28) oraz nieudokumentowana różnica B15 (popchnięty żołnierz nie dostaje ponownie rozkazu); po cofnięciu ich wpisy przechodzą do „Wycofane”. Zostają [#13](#d13) (tylko multiplayer), [#14](#d14) (zwierzęta), [#20](#d20) (przyjęte, ale niezaimplementowane, więc działa jak w Remake'u) i różnice B12–B14 z ADR-ów ruchu i walki (przydział slotów, trasa bez cache'u, kolejność ciosów). Lista: [sim-differences.md](../archive/recon/army-fidelity-recon/sim-differences.md).
 **Dlaczego:** spójna baza przed dalszymi zmianami; zob. [#44](#d44).
 **Status:** Przyjęte (decyzja właściciela, sesja 112); cofnięcia w sesji wojska (roadmapa).
+
+<a id="d57"></a>
+### #57 Cele misji widoczne w grze
+
+**Remake:** cele misji widać tylko przed startem; w trakcie gry gracz ich nie sprawdzi.
+**U nas:** lista celów z postępem (np. „Zniszcz koszary: 3 z 5”) dostępna w trakcie gry, w menu pauzy lub na panelu; sam tekst w istniejących elementach, bez nowej grafiki. Cele są ogólnymi warunkami (liczba rzeczy z zestawu u gracza porównana z N, wynik innego gracza, czas; łączone przez „wszystkie” i „dowolny”), a cele z `.dat` są ich gotowymi przypadkami ([notatka](mission-goals-end.md)).
+**Dlaczego:** gracz powinien wiedzieć, co ma osiągnąć i ile mu zostało.
+**Status:** Przyjęte (decyzja właściciela, sesja 131); plasterek po ekranie końca misji.
 
 # Część 2: Zmiany techniczne i drobne
 
@@ -383,7 +393,15 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **Remake:** sekcje w kolumnach zaczynają się na różnych wysokościach, odstępy między nimi są nierówne (18 lub 23 px), a wysokość sekcji jest stała, więc zawinięty podpis wychodzi poza ramkę i nachodzi na następny nagłówek.
 **U nas (propozycja):** wspólna siatka 20 px: górne krawędzie sekcji w sąsiednich kolumnach wyrównane tam, gdzie się da, jeden odstęp między sekcjami, wysokość sekcji liczona z treści (z zawiniętymi wierszami), suwaki i przyciski na tę samą szerokość w każdej kolumnie, Wstecz w jednej linii z dolną krawędzią najniższej sekcji. Sekcje i kolumny zostają te same co w Remake'u. Ta sama reguła później dla innych stron menu.
 **Dlaczego:** nierówna siatka Remake'a wynika z ręcznie liczonych pozycji, nie z zamierzonego wyglądu; liczenie z treści usuwa też błąd zawiniętych podpisów w dłuższych językach.
-**Status:** Proponowane (sesja 130, czeka na decyzję właściciela).
+**Status:** Przyjęte (decyzja właściciela, sesja 131).
+
+<a id="d58"></a>
+### #58 Wynik misji bez opóźnienia
+
+**Remake:** cele każdego gracza sprawdzane są co 27 ticków, więc zwycięstwo lub porażka pojawia się do ~2,7 s po spełnieniu warunku.
+**U nas:** cele sprawdzane co tick; wynik pojawia się w ticku, w którym warunek został spełniony.
+**Dlaczego:** opóźnienie to oszczędność procesora Remake'a, nie zamierzona reguła; liczniki, na których opierają się warunki, już istnieją, więc sprawdzanie jest tanie.
+**Status:** Przyjęte (decyzja właściciela, sesja 131).
 
 # Wycofane
 

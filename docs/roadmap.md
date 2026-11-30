@@ -7,16 +7,18 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Dokończenie menu głównego** ([ADR-0024](decisions/0024-main-menu.md), [notatka](design/main-menu.md)). Plasterki
-   M1–M15 zrobione w sesjach 126–129, dopracowanie w sesji 130
-   ([notatka](sessions/2026-11-29-menu-polish-phase4-research.md)). Został jeden plasterek: własny plik tekstów
-   (etykieta „Pełny ekran (bez ramki)”, błędy wczytania), Azjatyckie czcionki, wysokość sekcji opcji liczona z
-   zawiniętego tekstu (dziś długi polski podpis w Rozgrywce wychodzi poza ramkę) i drobne zaległości z notatki sesji 130.
-   Siatka strony opcji: propozycja [#56](design/deviations.md#d56) czeka na decyzję. Podgląd minimapy i ikony celów są
-   w backlogu (decyzja właściciela, sesja 128).
-2. **Notatki projektowe fazy 4.** Research jest gotowy (sesja 130): cele misji, drzewo odblokowań, menu w grze i
-   pauza, koniec misji, dźwięk, biblioteka audio ([audio.md](research/tech-stack/audio.md)). Dalej: notatki
-   projektowe, przegląd, ADR-y z listą plasterków.
+1. **Faza 4: implementacja.** Menu główne jest skończone (sesja 131: własne teksty, Azjatyckie czcionki, siatka opcji
+   [#56](design/deviations.md#d56), wersja i tryb w nagłówku zapisu). Plasterki w ADR-ach, w tej kolejności:
+   najpierw pauza IG1 z [ADR-0027](decisions/0027-ingame-menu.md) (potrzebuje jej popup końca misji), potem cele
+   G1–G2 z [ADR-0025](decisions/0025-mission-goals.md) (cele jako warunki AND/OR, sprawdzane co tick:
+   [#57](design/deviations.md#d57), [#58](design/deviations.md#d58)), reszta menu w grze, a dźwięk
+   ([ADR-0028](decisions/0028-sound.md)) od plasterka A1, który dodaje miniaudio i sprawdza dekodowanie MP2. Plasterki
+   `sim` poprzedza plasterek mapowania.
+2. **ADR-0026: drzewo odblokowań.** [Notatka](design/house-unlock.md) wymaga zmian po
+   [przeglądzie](design/reviews/house-unlock-review.md): reguły na mapę i gracza „ukończenie X → blokada Y na
+   Granted albo Default” zamiast list drzew. [Mapa skryptów kampanii](research/kam-remake/campaign-house-locks.md)
+   (13 zestawów, model je pokrywa) nie ma jeszcze blokad z `.dat` tych misji ani momentu `OnHouseBuilt`; to pierwszy
+   krok, potem poprawa notatki i ADR.
 
 ## Fazy
 
@@ -51,4 +53,5 @@ scenariuszy), poprawki kontraktu ticka, sterownik scenariusza w `game`, panele d
 (wersje 73–75) i komendy podziału i łączenia oddziałów z sesji 123, a także menu i powłoka ekranów z sesji 126 (`content::assembleMatch`
 ma testy determinizmu), oraz z sesji 129 kolejka komend w zapisie (wersja 76), kontener zapisu z logiem komend
 (testy formatu i powtórki), wczytywanie zapisu w powłoce i autozapis; z sesji 130 klatki w pętli zmiany rozmiaru okna
-(symulacja biegnie z tego samego akumulatora). Kolejny audyt na koniec fazy.
+(symulacja biegnie z tego samego akumulatora); z sesji 131 nakładka własnych tekstów (testy parsera) i tryb misji w
+nagłówku zapisu. Kolejny audyt na koniec fazy.
