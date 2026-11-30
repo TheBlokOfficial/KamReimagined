@@ -46,12 +46,13 @@ namespace kr::game {
         title.wrap = true;
         title.middle = true;
         title.visible = false;
-        m_pause = ui::addPauseOverlay(m_tree, m_texts.text(kPauseTitleText), m_texts.text(kPauseHintText));
+        m_pause =
+            ui::addPauseOverlay(m_tree, m_texts.text(kPauseTitleText), m_texts.text(kPauseHintText, "\"P\""));
         relayout(0);
     }
 
     void PanelUi::showPause(bool paused, bool blocking, std::int32_t width, std::int32_t height) {
-        ui::placePauseOverlay(m_tree, m_pause, width, height);
+        ui::placePauseOverlay(m_tree, m_pause, width, height, kPanelWidth);
         ui::showPauseOverlay(m_tree, m_pause, paused, blocking);
     }
 

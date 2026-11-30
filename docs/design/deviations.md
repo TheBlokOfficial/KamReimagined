@@ -408,7 +408,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 ### #59 Aktywna pauza
 
 **Remake:** pauza (P) szarzeje ekran i blokuje wszystko: kamerę, przyciski, rozkazy.
-**U nas:** przy pauzie z klawisza P symulacja stoi, ale kamera, panele i rozkazy działają; rozkazy czekają w kolejce i wykonują się w pierwszym ticku po wznowieniu. Oczekujące rozkazy są widoczne jako „duchy” tymi samymi sprite'ami (plan drogi, pola, budynku, cel marszu), a nowy rozkaz sprawdzany jest także względem kolejki. Bez szarej nakładki, tylko napis pauzy. Popup końca misji i ekran wyników nadal blokują wejście.
+**U nas:** przy pauzie z klawisza P symulacja stoi, ale kamera, panele i rozkazy działają; rozkazy czekają w kolejce i wykonują się w pierwszym ticku po wznowieniu. Oczekujące rozkazy są widoczne jako „duchy” tymi samymi sprite'ami (plan drogi, pola, budynku, cel marszu), a nowy rozkaz sprawdzany jest także względem kolejki. Podczas pauzy przyciemniony jest tylko widok gry, lżej niż w Remake'u, a lewe menu nie. Popup końca misji i ekran wyników nadal blokują wejście.
 **Dlaczego:** pauza do planowania; komendy i tak idą przez kolejkę z tickiem wykonania, więc determinizm i powtórki się nie zmieniają.
 **Status:** Przyjęte (decyzja właściciela, sesja 132).
 
