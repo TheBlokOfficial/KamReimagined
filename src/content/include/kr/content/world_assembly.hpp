@@ -73,6 +73,7 @@ namespace kr::content {
         std::vector<data::Rgb8> playerColors;              // player_colors.json
         std::vector<data::Rgb8> mpPlayerColors;            // mp_player_colors.json: the menu's Color choices
         std::optional<data::Palette> palette; // data/gfx/pal0.bbm; none = SET_MAP_COLOR is ignored
+        std::filesystem::path unlocksDir;     // <dataDir>/unlocks: the per-mission unlock files (optional)
     };
 
     struct ImportDataResult {

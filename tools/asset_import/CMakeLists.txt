@@ -1,0 +1,10 @@
+add_library(kr_asset_import STATIC src/unlock_script.cpp)
+add_library(kr::asset_import ALIAS kr_asset_import)
+target_include_directories(kr_asset_import PUBLIC include)
+target_link_libraries(kr_asset_import PUBLIC kr::data)
+kr_set_warnings(kr_asset_import)
+
+add_executable(asset_import src/main.cpp)
+target_link_libraries(asset_import PRIVATE kr::asset_import)
+kr_set_warnings(asset_import)
+kr_copy_mingw_runtime(asset_import)

@@ -22,6 +22,57 @@ namespace kr::content {
             return {.map = std::nullopt, .error = std::move(error), .mission = {}};
         }
 
+        sim::HouseLock toHouseLock(data::UnlockMode mode) noexcept {
+            switch (mode) {
+            case data::UnlockMode::Blocked:
+                return sim::HouseLock::Blocked;
+            case data::UnlockMode::Granted:
+                return sim::HouseLock::Granted;
+            case data::UnlockMode::Default:
+                break;
+            }
+            return sim::HouseLock::Default;
+        }
+
+        // The mission's unlock file, if there is one: <unlocksDir>/<campaign folder>/<map name>.unlock.json,
+        // the campaign folder being the map folder's parent. For every hand in it the file's start state
+        // replaces what the .dat locked (ADR-0026). A missing file is the common case; an unreadable one is
+        // an error. Empty on success, else the reason.
+        std::string applyUnlockFile(const std::filesystem::path& mapPath, const MissionTerrainRules& rules,
+                                    OriginalMap& map) {
+            if (rules.unlocksDir.empty()) {
+                return {};
+            }
+            const std::filesystem::path absolute = std::filesystem::absolute(mapPath);
+            const std::filesystem::path file = rules.unlocksDir /
+                                               absolute.parent_path().parent_path().filename() /
+                                               (mapPath.stem().string() + ".unlock.json");
+            std::error_code ignored;
+            if (!std::filesystem::is_regular_file(file, ignored)) {
+                return {};
+            }
+            data::MissionUnlocksResult unlocks = data::readMissionUnlocks(file);
+            if (!unlocks.ok()) {
+                return unlocks.error;
+            }
+            for (const data::HandUnlocks& hand : unlocks.unlocks->hands) {
+                std::erase_if(map.houseLocks,
+                              [&](const MissionHouseLock& lock) { return lock.hand == hand.hand; });
+                for (std::uint8_t id = 0; id < hand.start.size(); ++id) {
+                    if (id == data::kHouseScriptIdUnused) {
+                        continue;
+                    }
+                    if (const auto type = rules.houses.typeOfScriptId(id)) {
+                        map.houseLocks.push_back({.hand = hand.hand,
+                                                  .type = static_cast<std::uint8_t>(*type),
+                                                  .mode = toHouseLock(hand.start[id])});
+                    }
+                }
+            }
+            map.unlockRules = std::move(unlocks.unlocks);
+            return {};
+        }
+
         std::string sizeText(std::int32_t x, std::int32_t y) {
             return std::to_string(x) + " x " + std::to_string(y);
         }
@@ -225,7 +276,13 @@ namespace kr::content {
                 (mission.message.empty() ? std::string(data::toString(mission.error)) : mission.message);
             return loadOriginalMap(file.file, transitions);
         }
-        return loadOriginalMap(file.file, transitions, mission.script, *rules);
+        OriginalMapResult result = loadOriginalMap(file.file, transitions, mission.script, *rules);
+        if (result.ok()) {
+            if (std::string error = applyUnlockFile(mapPath, *rules, *result.map); !error.empty()) {
+                return fail(std::move(error));
+            }
+        }
+        return result;
     }
 
     PopulateFailures populateWorld(sim::World& world, const OriginalMap& map, PopulatedIds* ids) {

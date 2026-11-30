@@ -61,7 +61,8 @@ kr_add_tests(data
         data/fntx_metrics_kam_remake_test.cpp
         data/localized_texts_test.cpp
         data/own_texts_test.cpp
-        data/scenario_palette_test.cpp)
+        data/scenario_palette_test.cpp
+        data/mission_unlocks_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_TEXTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/texts"
     KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
@@ -73,6 +74,10 @@ target_compile_definitions(kr_data_tests PRIVATE
     KR_WARES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/wares")
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)
+
+kr_add_tests(asset_import
+    SOURCES
+        asset_import/unlock_script_test.cpp)
 
 kr_add_tests(sim
     SOURCES
