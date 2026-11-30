@@ -10,6 +10,8 @@
 #include <kr/platform/clock.hpp>
 #include <kr/platform/window.hpp>
 
+#include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -74,6 +76,14 @@ namespace kr::game {
             ScreenPointer screen;
         };
 
+        // Why the simulation stands still; it runs only with none set. A later reason (the mission-end
+        // popup, the results screen) is one more enumerator and a set/reset where it opens and closes.
+        enum class PauseSource : std::uint8_t { Key, Count };
+        [[nodiscard]] bool maySimulate() const noexcept { return m_pauseSources.none(); }
+        [[nodiscard]] bool paused(PauseSource source) const noexcept {
+            return m_pauseSources.test(static_cast<std::size_t>(source));
+        }
+
         void phaseWindow();
         FrameContext beginFrame();
         void phaseInput(const FrameContext& frame);
@@ -98,6 +108,7 @@ namespace kr::game {
         Autosave m_autosave; // empty: this match is never autosaved
         std::int64_t m_previousNs;
         int m_speed; // game speed multiplier, x1 at every start; the speed indicator reads it
+        std::bitset<static_cast<std::size_t>(PauseSource::Count)> m_pauseSources;
         bool m_verdictTitled = false; // the scenario's expectation verdict is in the title
         bool m_leave = false;         // Esc was pressed: the frame ends with Transition::EndMatch
     };

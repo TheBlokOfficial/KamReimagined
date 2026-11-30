@@ -71,7 +71,11 @@ namespace kr::game {
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
                            const MapRect& map, GameSession& session, PanelUi* panel,
-                           const std::optional<ScreenPointer>& screen) {
+                           const std::optional<ScreenPointer>& screen, bool worldInput) {
+        if (!worldInput) {
+            updateFrozen(input, seconds, map, panel);
+            return;
+        }
         const std::optional<GroupSelection> before = m_selection;
         const sim::EntityId<sim::House> houseBefore = m_house;
         const sim::EntityId<sim::Unit> unitBefore = m_unit;
@@ -93,6 +97,24 @@ namespace kr::game {
         if (m_march.active()) {
             m_hover = m_march.pick(); // the target stays where the button went down
         }
+    }
+
+    void GameInput::updateFrozen(const platform::Input& input, float seconds, const MapRect& map,
+                                 PanelUi* panel) {
+        if (panel != nullptr) {
+            static_cast<void>(panel->update(input, false)); // its buttons and shortcuts order nothing
+        }
+        m_march.cancel();
+        resetBuildDrag();
+        m_rightDownInMap = false;
+        m_camera.dragging = false;
+        m_hover.reset();
+        m_overOwnUnit = false;
+        m_overOwnHouse = false;
+        m_overEnemy = false;
+        m_joinCursor.reset();
+        // The pointer is over the pause overlay, and the overlay is not the map's edge: no edge panning.
+        updateCameraStep(input, seconds, map, true, std::nullopt);
     }
 
     void GameInput::onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept {

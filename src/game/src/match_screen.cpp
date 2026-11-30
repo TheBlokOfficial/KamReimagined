@@ -134,12 +134,22 @@ namespace kr::game {
                 m_window.requestClose();
             }
         }
+        // P owns the Key source only. Nothing else owns the input yet; a popup that does (mission end) makes
+        // this read skip while it is open, and so does a focused edit field.
+        if (input.wasPressed(platform::Key::P)) {
+            m_pauseSources.flip(static_cast<std::size_t>(PauseSource::Key));
+        }
+        if (m_ui != nullptr) {
+            const platform::FramebufferSize size = m_window.framebufferSize();
+            m_ui->panel().showPause(paused(PauseSource::Key), size.width, size.height);
+        }
         m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F, m_session.world().terrainView(),
-                       m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen);
-        // Only the game clock is scaled; the camera above keeps real time.
+                       m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, maySimulate());
+        // Only the game clock is scaled; the camera above keeps real time. The speed keys wait for the
+        // resume, which restores the speed the pause found.
         for (const platform::Key key :
              {platform::Key::F5, platform::Key::F6, platform::Key::F7, platform::Key::F8}) {
-            if (input.wasPressed(key)) {
+            if (maySimulate() && input.wasPressed(key)) {
                 m_speed = nextSpeed(m_speed, key);
             }
         }
@@ -147,6 +157,10 @@ namespace kr::game {
 
     // After the input, which set the speed and the pending command; the events below come from here.
     void MatchScreen::phaseSimulation(const FrameContext& frame) {
+        if (!maySimulate()) {
+            m_session.holdFrame(); // phaseEvents would deliver the last frame's events again
+            return;
+        }
         const auto queueEdit = [this](sim::World& world) {
             if (const auto command = m_input.commandForTick()) {
                 world.enqueue(*command);
@@ -171,7 +185,7 @@ namespace kr::game {
             m_title.setLead(m_session.expectVerdict());
             m_verdictTitled = true;
         }
-        if (m_ui) {
+        if (m_ui && maySimulate()) { // paused: the speed clock and the game time stay as they are
             m_ui->panel().showSpeed(m_speed, m_session.world().tickCount(), frame.nowNs);
         }
     }
