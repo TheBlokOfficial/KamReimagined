@@ -274,6 +274,8 @@ namespace kr::content {
         }
         data.mpPlayerColors = std::move(mpPlayerColors.colors);
 
+        data.unlocksDir = dataDir / "unlocks";
+
         const auto palettePath = kamDir / "data" / "gfx" / "pal0.bbm";
         const auto palette = data::readPalette(palettePath);
         if (palette.ok()) {
@@ -295,7 +297,8 @@ namespace kr::content {
                                    importData.playerColors,
                                    importData.palette ? &*importData.palette : nullptr,
                                    &sim.unitDefinitions,
-                                   &sim.deposits};
+                                   &sim.deposits,
+                                   importData.unlocksDir};
     }
 
     sim::World makeRulesWorld(const SimData& data, std::uint64_t seed) {

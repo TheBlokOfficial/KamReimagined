@@ -8,6 +8,7 @@
 #include <kr/data/map_file.hpp>
 #include <kr/data/map_object_rules.hpp>
 #include <kr/data/mission_script.hpp>
+#include <kr/data/mission_unlocks.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -122,6 +123,10 @@ namespace kr::content {
         std::vector<MissionAlliance> alliances;           // in mission order; a later one wins
         std::vector<MissionHouseLock> houseLocks;         // in mission order; a later one wins
         std::vector<MissionField> fields;                 // row-major by tile, one per tile
+        // The campaign missions' unlock file (loadMapFile): per hand the start locks and the rules
+        // "completing house `when` sets the lock of `type`" (ADR-0026). Its hands' houseLocks are replaced
+        // by the file's start state.
+        std::optional<data::MissionUnlocks> unlockRules = std::nullopt;
     };
 
     // What a mission script laid on the map, for diagnostics.
@@ -170,6 +175,9 @@ namespace kr::content {
         const sim::UnitDefinitions* units;
         // deposits.json: original tile id -> deposit byte; null = the map gets no deposits.
         const data::DepositTable* deposits = nullptr;
+        // <dataDir>/unlocks: loadMapFile() looks for <campaign folder>/<map name>.unlock.json here
+        // (ADR-0026); empty = no unlock files.
+        std::filesystem::path unlocksDir = {};
     };
 
     // The same, then what `mission` (the map's .dat) lays on the terrain at mission start, as KaM Remake does

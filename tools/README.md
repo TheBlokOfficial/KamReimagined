@@ -12,6 +12,8 @@ Narzędzia pomocnicze projektu.
 
 `market_ratios` (`tools/market_ratios/`): odtwarza offline wzór cen Remake w arytmetyce float32 i zapisuje tabelę przeliczników targu `assets_src/wares/market_ratios.json` wraz z raportem bliskich remisów; uruchomienie: `market_ratios <plik.json>` po zbudowaniu celu `market_ratios`.
 
+`asset_import` (`tools/asset_import/`): przy budowie czyta skrypty Pascala misji kampanii z instalacji Remake (`Campaigns/*/<misja>/<misja>.script`) i zapisuje `data/unlocks/<kampania>/<misja>.unlock.json` (blokady domów, ADR-0026); uruchomienie: `asset_import <kamDir> <dataDir> <misja>...`, wywoływane przez `src/app/CMakeLists.txt` dla TSK20.
+
 Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 
 ## Archiwum

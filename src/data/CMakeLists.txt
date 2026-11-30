@@ -19,6 +19,7 @@ kr_add_module(data
         src/market_look.cpp
         src/market_ratios.cpp
         src/mission_script.cpp
+        src/mission_unlocks.cpp
         src/movement_rules.cpp
         src/own_texts.cpp
         src/palette.cpp
