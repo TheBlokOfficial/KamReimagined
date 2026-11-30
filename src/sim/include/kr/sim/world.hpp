@@ -150,6 +150,15 @@ namespace kr::sim {
         // unlocks every type it releases for its owner, permanently (K3). False for a hand >= kMaxPlayers
         // or an unknown type.
         [[nodiscard]] bool houseUnlocked(std::uint8_t hand, std::uint8_t type) const noexcept;
+        // `hand`'s lock mode for house type `type`, as setHouseLock and the unlock rules left it; Default for
+        // a hand >= kMaxPlayers, an unknown type or a type >= kMaxLockableHouseTypes.
+        [[nodiscard]] HouseLock houseLock(std::uint8_t hand, std::uint8_t type) const noexcept;
+        // Adds a rule (ADR-0026): each time a house of type `when` of `hand` is completed, built or placed
+        // complete, the lock of `type` becomes Granted for mode Granted, or Default if it is Blocked for mode
+        // Default (a Granted lock stays). Rules only open: a Blocked mode is ignored, as is a hand >=
+        // kMaxPlayers or a `when` or `type` that is unknown or >= kMaxLockableHouseTypes. A rule does not
+        // look back at houses completed before it was set. State: saved and hashed.
+        void setUnlockRule(std::uint8_t hand, std::uint8_t when, std::uint8_t type, HouseLock mode) noexcept;
 
         // The unit type `hand`'s school or barracks page shows (economy-g4-people.md X1), set by
         // SetUnitChoice. Each starts as the first entry of the school type's `trains` or the barracks type's
@@ -1323,6 +1332,14 @@ namespace kr::sim {
         // Per hand, bit `type` set once the type is unlocked (K1, K3); no bit at or past the type count.
         std::array<std::uint32_t, kMaxPlayers> m_houseUnlocked{};
         std::array<std::array<HouseLock, kMaxLockableHouseTypes>, kMaxPlayers> m_houseLocks{};
+        // The unlock rules of one completed type (ADR-0026): bit `type` set for each type they grant or turn
+        // from Blocked to Default. No bit at or past the type count.
+        struct UnlockRuleMasks {
+            std::uint32_t granted = 0;
+            std::uint32_t toDefault = 0;
+        };
+        // Per hand, by completed type: setUnlockRule, applied in unlockReleasedHouses.
+        std::array<std::array<UnlockRuleMasks, kMaxLockableHouseTypes>, kMaxPlayers> m_unlockRules{};
         // Per hand, by UnitChooser (X1).
         std::array<std::array<UnitType, kUnitChooserCount>, kMaxPlayers> m_unitChoices{};
         // Per hand, [row][slot] of m_wareDistribution (R1); 0 past the table.

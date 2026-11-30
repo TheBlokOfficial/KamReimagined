@@ -139,6 +139,19 @@ namespace kr::sim {
                 m_houseUnlocked[owner] |= 1U << other;
             }
         }
+        if (type >= kMaxLockableHouseTypes) {
+            return;
+        }
+        // ADR-0026: after the releasedBy chain. The masks hold only known types (setUnlockRule, load check).
+        const UnlockRuleMasks& rules = m_unlockRules[owner][type];
+        for (std::size_t other = 0; other < kMaxLockableHouseTypes; ++other) {
+            HouseLock& lock = m_houseLocks[owner][other];
+            if (((rules.granted >> other) & 1U) != 0) {
+                lock = HouseLock::Granted;
+            } else if (((rules.toDefault >> other) & 1U) != 0 && lock == HouseLock::Blocked) {
+                lock = HouseLock::Default;
+            }
+        }
     }
 
     bool World::assignWorker(EntityId<Unit> unitId, EntityId<House> houseId) {

@@ -334,6 +334,7 @@ namespace {
         SaveVersion{74, 0x7C9A'D884'5FA7'7F87ULL}, // No pruneGrace (#22 reverted to KaM Remake)
         SaveVersion{75, 0x4AAD'DC3B'CE8A'40E7ULL}, // No MemberOrderTask traded (#28 reverted to KaM Remake)
         SaveVersion{76, 0xB0EE'4349'9E18'F1FAULL}, // World m_pending command queue (ADR-0024)
+        SaveVersion{77, 0xB309'0C99'C09A'F4FAULL}, // World m_unlockRules (ADR-0026)
     };
 }
 
@@ -567,6 +568,41 @@ TEST_CASE("The house locks are saved and hashed and an unknown mode or type bit 
     auto unknownType = bytes; // bit 1: the table has one type
     unknownType[mode - 4] |= std::byte{0b10};
     CHECK(kr::sim::loadWorld(unknownType, target) == ReadError::InvalidValue);
+}
+
+TEST_CASE("The unlock rules are saved and hashed and a rule for an unknown type is rejected (ADR-0026)",
+          "[sim][save]") {
+    const World original = makeWorld();
+    World ruled = makeWorld();
+    ruled.setUnlockRule(0, 0, 0, kr::sim::HouseLock::Granted);
+    CHECK(stateHash(ruled) != stateHash(original));
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(ruled), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(ruled));
+    // The loaded rule still fires: completing a house of type 0 grants the blocked type 0.
+    loaded.setHouseLock(0, 0, kr::sim::HouseLock::Blocked);
+    REQUIRE_FALSE(loaded.insertBuiltHouse(0, 0, 14, 14).empty());
+    CHECK(loaded.houseLock(0, 0) == kr::sim::HouseLock::Granted);
+
+    // Hand 0's granted mask of type 0 is the only difference (u32 little-endian, bit 0 in its first byte).
+    const auto bytes = kr::sim::saveWorld(original);
+    const auto ruledBytes = kr::sim::saveWorld(ruled);
+    REQUIRE(bytes.size() == ruledBytes.size());
+    std::size_t mask = 0;
+    while (mask < bytes.size() && bytes[mask] == ruledBytes[mask]) {
+        ++mask;
+    }
+    REQUIRE(mask < bytes.size());
+    REQUIRE(ruledBytes[mask] == std::byte{1});
+    auto unknownType = ruledBytes; // bit 1: the table has one type
+    unknownType[mask] |= std::byte{0b10};
+    World target = makeWorld();
+    const std::uint64_t before = stateHash(target);
+    CHECK(kr::sim::loadWorld(unknownType, target) == ReadError::InvalidValue);
+    CHECK(stateHash(target) == before);
+    auto pastTable = ruledBytes; // the default mask of type 1, past the one-type table
+    pastTable[mask + 8 + 4] |= std::byte{0b1};
+    CHECK(kr::sim::loadWorld(pastTable, target) == ReadError::InvalidValue);
 }
 
 TEST_CASE("A house's damage is saved, loaded and hashed", "[sim][save]") {

@@ -98,6 +98,17 @@ namespace kr::content {
         friend bool operator==(const MissionHouseLock&, const MissionHouseLock&) = default;
     };
 
+    // An unlock rule for sim::World::setUnlockRule (ADR-0026): completing a house of type `when` of `hand`
+    // sets the lock of house type `type` to `mode`. Types are house type ids, not script ids.
+    struct MissionUnlockRule {
+        std::uint8_t hand = 0;
+        std::uint8_t when = 0;
+        std::uint8_t type = 0;
+        sim::HouseLock mode = sim::HouseLock::Granted;
+
+        friend bool operator==(const MissionUnlockRule&, const MissionUnlockRule&) = default;
+    };
+
     // A field a mission laid that is still a field after its houses and roads, for
     // sim::World::insertMissionField; `stage` indexes its kind's table of data::FieldStages.
     struct MissionField {
@@ -123,10 +134,9 @@ namespace kr::content {
         std::vector<MissionAlliance> alliances;           // in mission order; a later one wins
         std::vector<MissionHouseLock> houseLocks;         // in mission order; a later one wins
         std::vector<MissionField> fields;                 // row-major by tile, one per tile
-        // The campaign missions' unlock file (loadMapFile): per hand the start locks and the rules
-        // "completing house `when` sets the lock of `type`" (ADR-0026). Its hands' houseLocks are replaced
-        // by the file's start state.
-        std::optional<data::MissionUnlocks> unlockRules = std::nullopt;
+        // The rules of the campaign missions' unlock file (loadMapFile), in file order; its start locks
+        // replace its hands' houseLocks (ADR-0026). Rules whose house script id names no type are dropped.
+        std::vector<MissionUnlockRule> unlockRules = {};
     };
 
     // What a mission script laid on the map, for diagnostics.
