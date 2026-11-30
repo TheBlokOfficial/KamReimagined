@@ -12,6 +12,10 @@ kr_add_tests(core
         core/archive_test.cpp
         core/isqrt_test.cpp)
 
+kr_add_tests(audio
+    SOURCES
+        audio/music_test.cpp)
+
 kr_add_tests(data
     SOURCES
         data/combat_rules_test.cpp
