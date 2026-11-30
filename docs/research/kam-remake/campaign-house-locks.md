@@ -1,6 +1,6 @@
 # Campaign house locks (TSK, TPR scripts)
 
-Source: `D:\Gry\KaM Remake Beta r16397\Campaigns\<campaign>\<mission>\<mission>.script` (untrusted text, read only). Status: partial, Q2 (`.dat` locks) not read.
+Source: `D:\Gry\KaM Remake Beta r16397\Campaigns\<campaign>\<mission>\<mission>.script` (untrusted text, read only). Status: complete (Q2, Q3 answered below; `.dat` files are plain text, no decoding needed). Scope: 14 TSK + 8 TPR missions; all 22 scripts call `LockBuildings(0)` (grep, 22/22).
 
 ## 1. Rule sets per mission
 
@@ -42,8 +42,60 @@ Per-set note: Set T-F equals T-E plus Quarry gives 17. The sets are 8 TSK (A-H) 
 
 ## 2. `.dat` BLOCK_HOUSE / RELEASE_HOUSE overrides
 
-Not read in this slice. Note from `docs/design/house-unlock.md:44-47`: TSK20 `.dat` has `BLOCK_HOUSE 27` for the Inn. Script `HouseAllow(false)` for all and later `HouseUnlock` run after `.dat` and win (Internal).
+**Format (Observable for tooling).** The `.dat` files are readable text, one `!COMMAND args` per line; the lock commands are `!BLOCK_HOUSE <id>` and `!RELEASE_HOUSE <id>`, scoped by the last `!SET_CURR_PLAYER` (e.g. `TSK20.dat:5,62-68,105,190`). No `SET_HOUSE_ALLOWED` exists (`KM_MissionScript.pas:105-106`).
+
+**Semantics (Internal, `KM_MissionScript_Standard.pas:581-591`).** `BLOCK_HOUSE` sets `hlBlocked`; `RELEASE_HOUSE` sets `hlGranted` (not Default); `RELEASE_ALL_HOUSES` (`:593-595`) sets all Granted. No `.dat` command sets Default.
+
+**What each mission's `.dat` sets, hand 0** (ids; B = BLOCK, R = RELEASE):
+
+| Missions | B | R |
+|---|---|---|
+| TSK01 (`:53-67`) | 10,20,24,3,6,5,4,1,29,15,12,16,25,17,2 | none |
+| TSK02 (`:36-46`) | 10,3,6,5,4,1,29,15,12,17,2 | none |
+| TSK04 (`:39-51`) | 10,6,4,1,29,23,12,18,17,2,9 | 27,14 |
+| TSK05 (`:51-55`) | 6,29,12,17 | 21 |
+| TSK07 (`:59-66`) | 6,27,29,23,18,17,9 | 14 |
+| TSK08 (`:42-49`) | 6,27,29,23,18,9 | 14,17 |
+| TSK09, 12, 14, 15 (`:43-50`) | 6,27,29,14,9 | none |
+| TSK11 (`:46-47`) | 6,29 | none |
+| TSK16 (`:44-46`) | 6,29,9 | none |
+| TSK18 (`:37-41`) | 6,27,29,14,9 | none |
+| TSK20 (`:62-68`) | 6,27,29,14 | 21,17,9 |
+| TPR03 (`:41-54`) | 10,3,5,4,1,29,15,14,23,18,17,2 | 8,9 |
+| TPR04 (`:52-59`) | 10,4,1,29,23,18,17,2 | none |
+| TPR06, 07, 10 | 29 | none |
+| TPR09 (`:45-50`) | 10,4,1,29,23,2 | none |
+| TPR12 (`:45-46`) | 29 | 17 |
+| TPR14 (`:48-51`) | 29,14 | 17,9 |
+
+TSK20 `.dat:190` `BLOCK_HOUSE 27` belongs to hand 1 (`SET_CURR_PLAYER 1` at `:105`, next hand at `:202`); the human hand blocks 27 at `:64`. `docs/design/house-unlock.md:44-47` is right in effect, wrong in hand.
+
+**Combination with scripts (Observable).** The `.dat` is fully overridden for hand 0 in all 22 missions. Order: mission loaded, then `ProcMissionStart` (`KM_Game.pas:797`). `LockBuildings(0)` calls `HouseAllow(false)` on ids 0-29 except 26 (unused) (`TSK20.script:35-42`); `HouseAllow(false)` turns Default and Granted into Blocked (`KM_ScriptingActions.pas:2548-2554`), so every `.dat` Release/Block on those ids is erased, then Store gets Granted (TSK20; other sets `HouseAllow(true)` = Default, verified in earlier section). The final state is a function of the script only. So `.dat` locks and script rules never conflict observably: the `.dat` part is dead data for hand 0 in these 22 missions; the design may ignore hand-0 `.dat` locks of scripted campaign missions and use only the script rules.
+Not overridden: lock `.dat` lines of other hands (AI; TSK20 hand 1 blocks 27, and TSK01-03 etc. may carry more, not mapped) and missions of other campaigns with no `LockBuildings` (TSK03, TSK06, TSK10, 13, 17, 19, TCK, TBK, etc., not in this note's 13 sets; their `.dat` locks are the only rules there and use Blocked/Granted only).
 
 ## 3. When does `OnHouseBuilt` fire
 
-Not verified against Remake source. From usage: scripts call `States.HouseOwner(aHouseID)` and `States.HouseType(aHouseID)` and treat the call as a built house (`TSK20.script:218-224`, comment on `TraditionalUnlock` "Use Traditional Unlock Order"). `docs/research/kam-remake/house-unlock.md:12` says the default unlock runs on `TKMHouse.Activate` (completion). Inference: `OnHouseBuilt` is on completion; unverified.
+**Sequence (Internal, `KM_Houses.pas:1234-1270`, verified).** In `IncBuildingProgress`, on the build step that completes the stone stage, synchronously and in one tick: `fBuildState := hbsDone`, stats `HouseEnded`, `Activate(True)` (`:669-717`: `Locks.HouseCreated` = default unlock, `Stats.HouseCreated`, fog reveal, house action, demands), then repair registration, then `gScriptEvents.ProcHouseBuilt(Self)` as the last statement ("since it could destroy this house", `:1269`). Event handler runs in the same call stack.
+
+| Moment | Tick |
+|---|---|
+| Last builder work step (house complete, operational) | T |
+| Default unlock of children (`HouseCreated`) | T, before the event |
+| `OnHouseBuilt` handler runs, script `HouseAllow(true)`/`HouseUnlock` | T, after default unlock |
+| Build menu shows the new permission | first UI refresh at or after T (Observable) |
+
+So "completion of X" = the tick the house becomes operational (site-complete and operational coincide; no gap). A rule `X -> Y Default` is applied after the default parent check, in the same tick. **Not fired** for houses placed complete: `!SET_HOUSE` uses `AddHouse(..., False)` (`KM_MissionScript_Standard.pas:360-364`), which does not pass `IncBuildingProgress`, hence the start-time `TraditionalUnlock` loop (`TSK20.script:210-212`). Gaps: houses given complete by script actions and houses changing owner not checked (only for hand 0 rules, not used by these missions).
+
+## 4. Not covered by "completion -> lock Granted/Default"
+
+| Item | Evidence |
+|---|---|
+| Start-state rules: houses present at start must trigger rules (no event for them) | `TSK20.script:210-212`; `KM_MissionScript_Standard.pas:360-364` |
+| Start grants independent of any completion (Store Granted; TSK08 Watch tower and Quarry) | `TSK20.script:41`, `TSK08.script:178-181` |
+| Rule mode Default is gated by the default parent in `houses.json`; the script gate (X built) is additional, so effective unlock = script gate AND default parent | `docs/research/kam-remake/house-unlock.md:60-61`, section 1 |
+| Block (`hlBlocked`) is a third state: type never opened (Fisherman, Town hall, Siege workshop, Market) | section 1 |
+| `.dat` Blocked/Granted at start for hands without a script (AI, unscripted missions) | section 2 |
+| Destroyed houses: no re-lock found (unlock is permanent, scripts have no `OnHouseDestroyed` lock calls) | grep in section 1 |
+| `.dat` hand-0 locks of scripted missions are dead data, no model support needed | section 2 |
+
+**Verdict.** The model "completion of X gives lock of Y Granted or Default, per hand, plus start-of-mission lock state" holds for all 22 scripted missions; the extra needed pieces are the start-application rule and a start-of-mission lock state (Blocked/Default/Granted per type), which `.dat` conversion can fill from the table above when no script exists.

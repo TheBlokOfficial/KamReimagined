@@ -18,6 +18,8 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | Plasterek | Cel | Linie |
    |---|---|---|
    | IG1 | Pauza: klawisz P, powody i bramka, nakładka, zamrożony zegar | ~250 |
+   | IG1b | Aktywna pauza ([#59](design/deviations.md#d59)): wejście odblokowane, rozkazy w kolejce do wznowienia | ~100 |
+   | IG1c | Duchy oczekujących rozkazów, sprawdzanie nowych względem kolejki | ~200 |
    | G1m, G1 | Mapowanie; cele z `.dat`, język warunków, `GoalSystem`, wynik misji, zapis, koniec do strony Single Player | mapowanie, ~300 |
    | G1t | Słownik scenariuszy i scenariusze celów | testy |
    | G2 | Popup końca misji z pauzą, Kontynuuj, przycisk wyników | ~200 |

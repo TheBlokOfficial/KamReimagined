@@ -51,6 +51,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [55](#d55) | Sortowanie zapisów po dacie | Techniczne | Menu i ekrany | Przyjęte |
 | [56](#d56) | Siatka strony opcji | Techniczne | Menu i ekrany | Przyjęte |
 | [58](#d58) | Wynik misji bez opóźnienia | Techniczne | Menu i ekrany | Przyjęte |
+| [59](#d59) | Aktywna pauza | Techniczne | Menu i ekrany | Przyjęte |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | | Wycofane |
 | [15](#d15) | Skala UI | Wycofane | | Wycofane |
 | [17](#d17) | Łucznicy bez trasy do celu | Wycofane | | Wycofane |
@@ -402,6 +403,14 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **U nas:** cele sprawdzane co tick; wynik pojawia się w ticku, w którym warunek został spełniony.
 **Dlaczego:** opóźnienie to oszczędność procesora Remake'a, nie zamierzona reguła; liczniki, na których opierają się warunki, już istnieją, więc sprawdzanie jest tanie.
 **Status:** Przyjęte (decyzja właściciela, sesja 131).
+
+<a id="d59"></a>
+### #59 Aktywna pauza
+
+**Remake:** pauza (P) szarzeje ekran i blokuje wszystko: kamerę, przyciski, rozkazy.
+**U nas:** przy pauzie z klawisza P symulacja stoi, ale kamera, panele i rozkazy działają; rozkazy czekają w kolejce i wykonują się w pierwszym ticku po wznowieniu. Oczekujące rozkazy są widoczne jako „duchy” tymi samymi sprite'ami (plan drogi, pola, budynku, cel marszu), a nowy rozkaz sprawdzany jest także względem kolejki. Bez szarej nakładki, tylko napis pauzy. Popup końca misji i ekran wyników nadal blokują wejście.
+**Dlaczego:** pauza do planowania; komendy i tak idą przez kolejkę z tickiem wykonania, więc determinizm i powtórki się nie zmieniają.
+**Status:** Przyjęte (decyzja właściciela, sesja 132).
 
 # Wycofane
 
