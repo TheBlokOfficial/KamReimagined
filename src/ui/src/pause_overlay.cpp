@@ -16,7 +16,7 @@ namespace kr::ui {
         PauseOverlay overlay;
         overlay.root = tree.addPanel({});
         tree.control(overlay.root).visible = false;
-        tree.addBevel({-kDimExtent, -kDimExtent, 2 * kDimExtent, 2 * kDimExtent}, overlay.root);
+        overlay.dim = tree.addBevel({-kDimExtent, -kDimExtent, 2 * kDimExtent, 2 * kDimExtent}, overlay.root);
         // No anchors: the sprite is centred in the box, which is the whole window.
         overlay.banner = tree.addImage({}, tree.gui(kBannerSprite), overlay.root);
         overlay.title = tree.addLabel({}, std::move(title), FontId::Antiqua, overlay.root, TextAlign::Center);
@@ -31,9 +31,10 @@ namespace kr::ui {
         tree.control(overlay.hint).box = {0, height / 2 + kLineHeight, width, kLineHeight};
     }
 
-    void showPauseOverlay(UiTree& tree, const PauseOverlay& overlay, bool shown) {
+    void showPauseOverlay(UiTree& tree, const PauseOverlay& overlay, bool shown, bool blocking) {
         tree.control(overlay.root).visible = shown;
-        if (shown) {
+        tree.control(overlay.dim).visible = blocking;
+        if (shown && blocking) {
             tree.setModal(overlay.root);
         } else if (tree.modal() == overlay.root) {
             tree.clearModal();

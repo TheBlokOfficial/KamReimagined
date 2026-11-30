@@ -141,15 +141,15 @@ namespace kr::game {
         }
         if (m_ui != nullptr) {
             const platform::FramebufferSize size = m_window.framebufferSize();
-            m_ui->panel().showPause(paused(PauseSource::Key), size.width, size.height);
+            m_ui->panel().showPause(paused(PauseSource::Key), blocksInput(), size.width, size.height);
         }
         m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F, m_session.world().terrainView(),
-                       m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, maySimulate());
-        // Only the game clock is scaled; the camera above keeps real time. The speed keys wait for the
-        // resume, which restores the speed the pause found.
+                       m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, !blocksInput());
+        // Only the game clock is scaled; the camera above keeps real time. The speed keys work in the P
+        // pause too: they set the speed the ticks run at after the resume.
         for (const platform::Key key :
              {platform::Key::F5, platform::Key::F6, platform::Key::F7, platform::Key::F8}) {
-            if (maySimulate() && input.wasPressed(key)) {
+            if (!blocksInput() && input.wasPressed(key)) {
                 m_speed = nextSpeed(m_speed, key);
             }
         }
@@ -185,7 +185,8 @@ namespace kr::game {
             m_title.setLead(m_session.expectVerdict());
             m_verdictTitled = true;
         }
-        if (m_ui && maySimulate()) { // paused: the speed clock and the game time stay as they are
+        // Paused: the game time stays, and the label follows the speed keys.
+        if (m_ui && !blocksInput()) {
             m_ui->panel().showSpeed(m_speed, m_session.world().tickCount(), frame.nowNs);
         }
     }

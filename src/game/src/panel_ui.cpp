@@ -50,9 +50,9 @@ namespace kr::game {
         relayout(0);
     }
 
-    void PanelUi::showPause(bool paused, std::int32_t width, std::int32_t height) {
+    void PanelUi::showPause(bool paused, bool blocking, std::int32_t width, std::int32_t height) {
         ui::placePauseOverlay(m_tree, m_pause, width, height);
-        ui::showPauseOverlay(m_tree, m_pause, paused);
+        ui::showPauseOverlay(m_tree, m_pause, paused, blocking);
     }
 
     void PanelUi::relayout(std::int32_t windowHeight) {

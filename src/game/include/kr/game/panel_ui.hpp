@@ -119,9 +119,10 @@ namespace kr::game {
         // the time label.
         void showSpeed(int speed, std::int64_t tickCount, std::int64_t realNs);
 
-        // Shows or hides the pause overlay, which takes the pointer from everything below it while shown.
-        // `width` and `height` are the window's; the overlay is fitted to them.
-        void showPause(bool paused, std::int32_t width, std::int32_t height);
+        // Shows or hides the pause overlay. `blocking` dims the window and takes the pointer from everything
+        // below it; without it the label only floats over the live game. `width` and `height` are the
+        // window's; the overlay is fitted to them.
+        void showPause(bool paused, bool blocking, std::int32_t width, std::int32_t height);
 
         // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing and
         // the hint bar stays empty (the hover highlight stays).
