@@ -42,6 +42,7 @@ namespace kr::ui {
         int rowHeight = 40;
         int headerHeight = 40;
         bool showHeader = true;
+        bool showLines = true; // Remake's ShowLines: grid lines between rows, a 2 px selection outline
         std::vector<ListColumn> columns;
         int topRow = 0;              // first visible row, moved by the scroll bar and the wheel
         float wheelCarry = 0.0F;     // wheel movement not yet worth a whole row
