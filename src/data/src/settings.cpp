@@ -67,6 +67,12 @@ namespace kr::data {
         readInt(root.find("input"), "scrollSpeed", 0, kMaxScrollSpeed, settings.input.scrollSpeed);
         readBool(root.find("gameplay"), "autosave", settings.gameplay.autosave);
 
+        const JsonValue audio = root.find("audio");
+        readInt(audio, "sfxVolume", 0, kMaxVolume, settings.audio.sfxVolume);
+        readInt(audio, "musicVolume", 0, kMaxVolume, settings.audio.musicVolume);
+        readBool(audio, "musicEnabled", settings.audio.musicEnabled);
+        readBool(audio, "shuffle", settings.audio.shuffle);
+
         if (const auto language = root.find("language").asString()) {
             settings.language = std::string(*language);
         }
@@ -103,6 +109,12 @@ namespace kr::data {
         writer.endObject();
         writer.beginObject("gameplay");
         writer.addBool("autosave", settings.gameplay.autosave);
+        writer.endObject();
+        writer.beginObject("audio");
+        writer.addInt("sfxVolume", settings.audio.sfxVolume);
+        writer.addInt("musicVolume", settings.audio.musicVolume);
+        writer.addBool("musicEnabled", settings.audio.musicEnabled);
+        writer.addBool("shuffle", settings.audio.shuffle);
         writer.endObject();
         writer.beginObject("menu");
         writer.addInt("mapRadio", settings.menu.mapRadio);

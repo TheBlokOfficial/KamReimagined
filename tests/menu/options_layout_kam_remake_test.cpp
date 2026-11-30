@@ -64,7 +64,7 @@ TEST_CASE("Options page rows lie inside their sections in English and Polish", "
         kr::ui::UiTree tree(std::move(assets));
         const kr::ui::ControlId page = kr::ui::addPage(tree, {0, 0, 1024, 768});
         const kr::menu::LanguageList languages{locales.list.locales, code, false};
-        const kr::menu::OptionsPage options(tree, page, texts.texts, {}, {}, {}, languages);
+        const kr::menu::OptionsPage options(tree, page, texts.texts, {}, {}, {}, {}, languages);
         // The probe takes the next id, so the controls of the page are the ids between.
         const kr::ui::ControlId end = tree.addPanel({0, 0, 0, 0}, page);
 

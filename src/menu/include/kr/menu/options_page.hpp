@@ -25,13 +25,14 @@ namespace kr::menu {
     };
 
     // The options page (menu-shell.md): all of Remake's sections at Remake's positions. Full screen, VSync,
-    // scroll speed, autosave and the language work; the other rows are disabled placeholders. It holds the
-    // values the player set; the shell reads them back and stores them.
+    // scroll speed, autosave, the sound rows and the language work; the other rows are disabled placeholders.
+    // It holds the values the player set; the shell reads them back and stores them.
     class OptionsPage {
     public:
         OptionsPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                     const data::DisplaySettings& display, const data::InputSettings& input,
-                    const data::GameplaySettings& gameplay, const LanguageList& languages);
+                    const data::GameplaySettings& gameplay, const data::AudioSettings& audio,
+                    const LanguageList& languages);
 
         // Language when the player picked another one, by its row or its flag; language() is the new code.
         [[nodiscard]] OptionsAction update(ui::UiTree& tree, const ui::UiUpdate& update);
@@ -39,9 +40,14 @@ namespace kr::menu {
         [[nodiscard]] const data::DisplaySettings& display() const noexcept { return m_display; }
         [[nodiscard]] const data::InputSettings& input() const noexcept { return m_input; }
         [[nodiscard]] const data::GameplaySettings& gameplay() const noexcept { return m_gameplay; }
+        [[nodiscard]] const data::AudioSettings& audio() const noexcept { return m_audio; }
         [[nodiscard]] const std::string& language() const noexcept { return m_language; }
 
     private:
+        ui::ControlId m_sfxVolume = ui::kNoControl;
+        ui::ControlId m_musicVolume = ui::kNoControl;
+        ui::ControlId m_musicDisabled = ui::kNoControl;
+        ui::ControlId m_shuffle = ui::kNoControl;
         ui::ControlId m_fullscreen = ui::kNoControl;
         ui::ControlId m_autosave = ui::kNoControl;
         ui::ControlId m_vsync = ui::kNoControl;
@@ -56,6 +62,7 @@ namespace kr::menu {
         data::DisplaySettings m_display;
         data::InputSettings m_input;
         data::GameplaySettings m_gameplay;
+        data::AudioSettings m_audio;
     };
 
 }

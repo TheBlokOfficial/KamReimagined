@@ -44,6 +44,18 @@ namespace kr::data {
         bool operator==(const GameplaySettings&) const = default;
     };
 
+    // Slider positions like Remake's OPT_SLIDER_MAX; the audio maps a position to a gain (position / max).
+    inline constexpr int kMaxVolume = 20;
+
+    struct AudioSettings {
+        int sfxVolume = kMaxVolume / 2; // 0 = mute; Remake's default is 0.5
+        int musicVolume = kMaxVolume / 2;
+        bool musicEnabled = true; // the "Disable music" checkbox, inverted
+        bool shuffle = false;     // stored and shown; the playlist that uses it comes with ADR-0028 A9
+
+        bool operator==(const AudioSettings&) const = default;
+    };
+
     // What the Single Map page reopens on. Maps are identified by their folder name.
     struct MenuMemory {
         int mapRadio = 0;                                    // 0..kMapRadioCount-1
@@ -57,6 +69,7 @@ namespace kr::data {
         DisplaySettings display;
         InputSettings input;
         GameplaySettings gameplay;
+        AudioSettings audio;
         MenuMemory menu;
         // UI language, a code of locales.txt; empty = never chosen. Kept verbatim: an unknown code is the
         // consumer's to replace.
