@@ -7,6 +7,7 @@
 #include <kr/ui/army_panel.hpp>
 #include <kr/ui/build_panel.hpp>
 #include <kr/ui/house_panel.hpp>
+#include <kr/ui/pause_overlay.hpp>
 #include <kr/ui/ratios_panel.hpp>
 #include <kr/ui/stats_panel.hpp>
 #include <kr/ui/widgets.hpp>
@@ -78,6 +79,9 @@ namespace kr::game {
     inline constexpr std::int32_t kBuildTitleHeight = 36;
     // The flag on the page changes its frame this often, in real time (ADR-0010 point 8).
     inline constexpr float kFlagFrameSeconds = 0.1F;
+    // The pause overlay's lines: "PAUSE" and `Press "P" to resume the game`.
+    inline constexpr std::uint32_t kPauseTitleText = 181;
+    inline constexpr std::uint32_t kPauseHintText = 338;
 
     // The side panel as a widget tree: the background layers, the four tabs and the group page (ADR-0010
     // points 4, 6 and 8). Window-free and GL-free; GameUi draws it.
@@ -115,6 +119,10 @@ namespace kr::game {
         // the time label.
         void showSpeed(int speed, std::int64_t tickCount, std::int64_t realNs);
 
+        // Shows or hides the pause overlay, which takes the pointer from everything below it while shown.
+        // `width` and `height` are the window's; the overlay is fitted to them.
+        void showPause(bool paused, std::int32_t width, std::int32_t height);
+
         // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing and
         // the hint bar stays empty (the hover highlight stays).
         [[nodiscard]] PanelUpdate update(const platform::Input& input, bool armyKeys = true);
@@ -144,6 +152,7 @@ namespace kr::game {
         const ui::RatiosPanelModel* m_ratiosShown = nullptr; // likewise, to name a moved bar
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_buildTitle = ui::kNoControl;
+        ui::PauseOverlay m_pause; // the last control made, so it draws over the rest
         std::optional<ui::GroupPanelModel> m_group;
         float m_flagClock = 0.0F; // seconds since the last flag frame
         std::int32_t m_flagFrame = 0;

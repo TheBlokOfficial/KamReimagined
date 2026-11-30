@@ -78,6 +78,13 @@ namespace kr::game {
         // there is no UI to draw the image.
         void syncCursor(platform::Window& window, bool hideCursor);
 
+        // Ends a choice in progress without an order (the pause does; Remake cancels it too).
+        void cancel() noexcept {
+            if (m_active) {
+                release();
+            }
+        }
+
         [[nodiscard]] bool active() const noexcept { return m_active; }
         [[nodiscard]] std::optional<MarchImage> image() const noexcept;
         // The tile highlighted while choosing: the one of the press.

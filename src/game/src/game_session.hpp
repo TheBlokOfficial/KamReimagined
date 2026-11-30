@@ -107,6 +107,11 @@ namespace kr::game {
             return m_commandLog;
         }
 
+        // A frame that runs no tick (the match is paused): drops the events of the last advance() so the
+        // frame's readers do not see them again. The loop's accumulator and the drawing alpha stay, so
+        // resuming picks up where it stopped.
+        void holdFrame() noexcept { m_frameEvents.clear(); }
+
         // The world events of every tick the last advance() ran, in order, catch-up ticks included; World
         // keeps only the last tick's. Presentation output, not state: neither saved nor hashed.
         [[nodiscard]] std::span<const sim::WorldEvent> frameEvents() const noexcept { return m_frameEvents; }
