@@ -861,17 +861,19 @@ namespace kr::ui {
                            Box abs) const {
         const int count = static_cast<int>(state.items.size());
         for (int i = 0; i < count; ++i) {
-            drawCheckItem(list, c, abs.x, abs.y + i * (abs.height / count), i == state.selected,
+            drawCheckItem(list, c, abs.x, abs.y + i * (abs.height / count), abs.width, i == state.selected,
                           state.items[static_cast<std::size_t>(i)]);
         }
     }
 
     void UiTree::drawCheckbox(render::UiDrawList& list, const Control& c, Box abs) const {
-        drawCheckItem(list, c, abs.x, abs.y, c.value != 0, c.text);
+        drawCheckItem(list, c, abs.x, abs.y, abs.width, c.value != 0, c.text);
     }
 
-    void UiTree::drawCheckItem(render::UiDrawList& list, const Control& c, int x, int y, bool checked,
-                               const std::string& caption) const {
+    // `width` is the item's box; the caption wraps to what is left of it when the control asks
+    // (Control::wrap).
+    void UiTree::drawCheckItem(render::UiDrawList& list, const Control& c, int x, int y, int width,
+                               bool checked, const std::string& caption) const {
         const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
         const int markHeight =
             source.font != nullptr ? measureText(*source.font, source.atlasSet, "x").height : 0;
@@ -886,6 +888,8 @@ namespace kr::ui {
             drawText(list, c.font, "x", x, y + (side - markHeight) / 2, options);
         }
         options = {};
+        options.boxWidth = width - checkSize;
+        options.wrap = c.wrap;
         options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
         drawText(list, c.font, caption, x + checkSize, y, options);
     }

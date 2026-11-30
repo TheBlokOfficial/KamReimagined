@@ -173,6 +173,10 @@ kr_add_tests(ui
         ui/house_panel_test.cpp
         ui/stats_panel_test.cpp)
 
+kr_add_tests(menu
+    SOURCES
+        menu/options_layout_kam_remake_test.cpp)
+
 add_test(NAME ui.boundary.no_sim_include
     COMMAND ${CMAKE_COMMAND} -DMODULE_DIR=${PROJECT_SOURCE_DIR}/src/ui -P ${CMAKE_CURRENT_SOURCE_DIR}/ui/no_sim_include.cmake)
 add_test(NAME menu.boundary.no_sim_include

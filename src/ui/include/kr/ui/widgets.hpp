@@ -137,7 +137,7 @@ namespace kr::ui {
         std::string text;
         FontId font = FontId::Outline;
         TextAlign align = TextAlign::Left;
-        bool wrap = false;
+        bool wrap = false;   // Label, and Checkbox: the caption wraps at the box width
         bool middle = false; // Label: the text block vertically centred in the box
         std::uint32_t textColor = kWhite;
 
@@ -389,7 +389,7 @@ namespace kr::ui {
         void drawRadio(render::UiDrawList& list, const Control& c, const RadioState& state, Box abs) const;
         void drawCheckbox(render::UiDrawList& list, const Control& c, Box abs) const;
         // One bevel square with its caption, the look radio items and checkboxes share.
-        void drawCheckItem(render::UiDrawList& list, const Control& c, int x, int y, bool checked,
+        void drawCheckItem(render::UiDrawList& list, const Control& c, int x, int y, int width, bool checked,
                            const std::string& caption) const;
         void drawSwatch(render::UiDrawList& list, const data::Rgb8& color, Box box) const;
         void drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state, Box abs) const;
