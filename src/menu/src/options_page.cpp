@@ -77,7 +77,8 @@ namespace kr::menu {
     OptionsPage::OptionsPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                              const data::DisplaySettings& display, const data::InputSettings& input,
                              const data::GameplaySettings& gameplay, const LanguageList& languages)
-        : m_language(languages.current), m_display(display), m_input(input), m_gameplay(gameplay) {
+        : m_fontsFull(languages.fontsFull), m_language(languages.current), m_display(display), m_input(input),
+          m_gameplay(gameplay) {
         addHelmetDecor(tree, page); // first, so the translucent bevels draw over it
         const int rows = static_cast<int>(languages.locales.size());
         const int bottomLine = 30 + rows * kLanguageRowHeight + 10;
@@ -157,6 +158,15 @@ namespace kr::menu {
                 tree.setRadioSelected(m_languageRadio, i);
             }
         }
+
+        // Asian fonts: a locale that needs them shows it checked and locked; otherwise the setting decides.
+        bool needed = false;
+        for (const data::LocaleInfo& locale : languages.locales) {
+            needed = needed || (locale.code == languages.current && locale.needsFullFonts);
+        }
+        tree.addBevel(language.box(0, bottomLine, kSectionWidth, 30), page);
+        m_fullFonts =
+            language.checkbox(bottomLine + 7, 260, texts.text(830), !needed, needed || display.loadFullFonts);
     }
 
     OptionsAction OptionsPage::update(ui::UiTree& tree, const ui::UiUpdate& update) {
@@ -168,6 +178,12 @@ namespace kr::menu {
                 m_display.vsync = change.checked;
             } else if (change.control == m_autosave) {
                 m_gameplay.autosave = change.checked;
+            } else if (change.control == m_fullFonts) {
+                m_display.loadFullFonts = change.checked;
+                // Only an upgrade applies at once; unchecking waits for the next start.
+                if (change.checked && !m_fontsFull) {
+                    return OptionsAction::FullFonts;
+                }
             }
         }
         for (const ui::UiChange& change : update.changes) {

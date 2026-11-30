@@ -36,6 +36,7 @@ TEST_CASE("settings round trip", "[data][settings]") {
     settings.display.windowHeight = 900;
     settings.display.windowMode = WindowMode::BorderlessFullscreen;
     settings.display.vsync = false;
+    settings.display.loadFullFonts = true;
     settings.input.scrollSpeed = 17;
     settings.menu.mapRadio = 2;
     settings.menu.mapPerRadio[1] = "Map \"with\" quotes";

@@ -164,6 +164,7 @@ namespace kr::menu {
                 return {
                     .kind = MenuRequest::Kind::SettingsClosed, .match = {}, .language = {}, .savePath = {}};
             case OptionsAction::Language:
+            case OptionsAction::FullFonts: // the same reload, on the language in use
                 return {.kind = MenuRequest::Kind::LanguageChosen,
                         .match = {},
                         .language = m_options.language(),

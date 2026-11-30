@@ -26,6 +26,8 @@ namespace kr::data {
         int windowHeight = kMinWindowHeight;
         WindowMode windowMode = WindowMode::Windowed;
         bool vsync = true;
+        // Remake's LoadFullFonts: all font atlases (Asian glyphs) even for a locale that does not need them.
+        bool loadFullFonts = false;
 
         bool operator==(const DisplaySettings&) const = default;
     };

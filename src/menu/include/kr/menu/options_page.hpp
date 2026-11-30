@@ -13,12 +13,15 @@
 
 namespace kr::menu {
 
-    enum class OptionsAction : std::uint8_t { None, Back, Language };
+    // FullFonts: the Asian fonts box was checked while the fonts are not full; the shell reloads them.
+    enum class OptionsAction : std::uint8_t { None, Back, Language, FullFonts };
 
-    // The languages the player can pick, in list order, and the code in use now.
+    // The languages the player can pick, in list order, and the code in use now; `fontsFull` tells whether
+    // all font atlases are loaded already.
     struct LanguageList {
         std::span<const data::LocaleInfo> locales;
         std::string_view current;
+        bool fontsFull = false;
     };
 
     // The options page (menu-shell.md): all of Remake's sections at Remake's positions. Full screen, VSync,
@@ -44,6 +47,8 @@ namespace kr::menu {
         ui::ControlId m_vsync = ui::kNoControl;
         ui::ControlId m_scrollSpeed = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
+        ui::ControlId m_fullFonts = ui::kNoControl;
+        bool m_fontsFull = false; // all atlases loaded now
         ui::ControlId m_languageRadio = ui::kNoControl;
         std::vector<ui::ControlId> m_flags; // one per row of the radio, in the same order
         std::vector<std::string> m_codes;   // the code of each row
