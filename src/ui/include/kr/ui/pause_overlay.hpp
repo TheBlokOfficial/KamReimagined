@@ -6,10 +6,12 @@
 
 namespace kr::ui {
 
-    // The pause overlay (Remake's Panel_Pause): a dim over the whole window, the pause banner (GUI 556) and
-    // two lines of text. It is the tree's modal while shown, so nothing below it gets the pointer.
+    // The pause overlay (Remake's Panel_Pause): the pause banner (GUI 556) and two lines of text. Shown alone
+    // it takes no input, so the game stays usable below it (the P pause). Shown blocking it adds the dim over
+    // the whole window and becomes the tree's modal, so nothing below it gets the pointer.
     struct PauseOverlay {
         ControlId root = kNoControl;
+        ControlId dim = kNoControl;
         ControlId banner = kNoControl;
         ControlId title = kNoControl;
         ControlId hint = kNoControl;
@@ -22,7 +24,8 @@ namespace kr::ui {
     // vertical centre and the hint 20 px below it. Cheap, call it every frame.
     void placePauseOverlay(UiTree& tree, const PauseOverlay& overlay, int width, int height);
 
-    // Shows or hides the overlay and takes or releases the modal with it.
-    void showPauseOverlay(UiTree& tree, const PauseOverlay& overlay, bool shown);
+    // Shows or hides the overlay. `blocking` (only with `shown`) adds the dim and takes the modal; hiding or
+    // a non-blocking show releases it.
+    void showPauseOverlay(UiTree& tree, const PauseOverlay& overlay, bool shown, bool blocking);
 
 }

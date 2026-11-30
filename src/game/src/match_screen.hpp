@@ -78,8 +78,22 @@ namespace kr::game {
 
         // Why the simulation stands still; it runs only with none set. A later reason (the mission-end
         // popup, the results screen) is one more enumerator and a set/reset where it opens and closes.
+        // Whether the player may still act is a separate question: the P pause stands still and lets the
+        // camera, selection and orders work (their commands wait in the world's queue for the resume), while
+        // a source that blocks input (the mission-end popup, the results screen) freezes the player too.
         enum class PauseSource : std::uint8_t { Key, Count };
+        [[nodiscard]] static constexpr bool blocksInput(PauseSource source) noexcept {
+            return source != PauseSource::Key;
+        }
         [[nodiscard]] bool maySimulate() const noexcept { return m_pauseSources.none(); }
+        [[nodiscard]] bool blocksInput() const noexcept {
+            for (std::size_t i = 0; i < m_pauseSources.size(); ++i) {
+                if (m_pauseSources.test(i) && blocksInput(static_cast<PauseSource>(i))) {
+                    return true;
+                }
+            }
+            return false;
+        }
         [[nodiscard]] bool paused(PauseSource source) const noexcept {
             return m_pauseSources.test(static_cast<std::size_t>(source));
         }

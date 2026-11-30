@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -14,6 +15,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -184,6 +186,54 @@ TEST_CASE("A truncated or foreign save fails cleanly", "[content][save]") {
     CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Unreadable);
 }
 
+// Active pause (deviation #59): orders given while no tick runs wait in the world's queue (which a save
+// keeps) and are logged and applied at the first tick after the resume, as if they were given at that tick.
+TEST_CASE("Orders issued during a pause run at the resume tick, in issue order", "[content][save]") {
+    using kr::content::testing::stateHash;
+    const kr::content::testing::ScenarioData* data = kr::content::testing::scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    constexpr std::uint32_t kPauseTick = 30;
+    constexpr std::uint32_t kTicks = 80;
+
+    const auto play = [&](bool pauseFirst) {
+        kr::content::Scenario scenario = kr::content::testing::loadTestScenario("build_road_work");
+        kr::content::ScenarioRun run(scenario);
+        std::vector<kr::content::CommandLogEntry> log;
+        for (std::uint32_t i = 0; i < kPauseTick; ++i) {
+            run.issueDue(scenario.world);
+            kr::content::appendCommandLog(scenario.world, log);
+            scenario.world.tick();
+        }
+        scenario.world.enqueue(0, kr::sim::SetDeliveryMode{});
+        scenario.world.enqueue(0, kr::sim::SetWoodcutterMode{});
+        kr::sim::World resumed = kr::content::makeRulesWorld(data->sim);
+        kr::sim::World& world = pauseFirst ? resumed : scenario.world;
+        if (pauseFirst) {
+            // The pause: no tick runs and the log is not touched; the queue is all that holds the orders.
+            REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(scenario.world), resumed) ==
+                    kr::core::ReadError::None);
+            REQUIRE(resumed.pendingCommands().size() == 2);
+        }
+        for (std::uint32_t i = kPauseTick; i < kTicks; ++i) {
+            kr::content::appendCommandLog(world, log);
+            world.tick();
+        }
+        return std::pair{stateHash(world), log};
+    };
+
+    const auto direct = play(false);
+    const auto paused = play(true);
+    CHECK(paused.first == direct.first);
+    CHECK(paused.second == direct.second);
+    const auto atResume = std::ranges::find(paused.second, kPauseTick, &kr::content::CommandLogEntry::tick);
+    REQUIRE(atResume != paused.second.end());
+    const auto logged = kr::sim::decodeCommands(atResume->commands);
+    REQUIRE(logged.has_value());
+    REQUIRE(logged->size() == 2);
+    CHECK(std::holds_alternative<kr::sim::SetDeliveryMode>(logged->front().command));
+}
 TEST_CASE("A start snapshot and the command log replay to the same world", "[content][save]") {
     using kr::content::testing::stateHash;
     const kr::content::testing::ScenarioData* data = kr::content::testing::scenarioData();

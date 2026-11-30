@@ -64,8 +64,8 @@ namespace kr::game {
         // Once per frame, after input polling. `seconds` is the real frame time; `session` is the match,
         // whose last drawn frame the world step hit-tests. `panel` is the side panel; null without UI.
         // `screen` is the OS pointer polled this frame, for edge panning; without it the edge does not pan.
-        // `worldInput` false (the match is paused) skips clicks, drags, orders and hotkeys, releases the
-        // drags in progress and the edge panning, and keeps the camera keys.
+        // `worldInput` false (a pause that blocks input) skips clicks, drags, orders and hotkeys, releases
+        // the drags in progress and the edge panning, and keeps the camera keys.
         void update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
                     const MapRect& map, GameSession& session, PanelUi* panel = nullptr,
                     const std::optional<ScreenPointer>& screen = std::nullopt, bool worldInput = true);
