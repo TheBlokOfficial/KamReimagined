@@ -40,6 +40,17 @@ namespace kr::audio {
         // True from a successful playMusic until the track ends or stopMusic.
         [[nodiscard]] bool musicPlaying() const;
 
+        // Disabled music is silent; enabling it plays the loaded track from its start. A track loaded while
+        // disabled stays silent until enabled.
+        void setMusicEnabled(bool enabled);
+
+        // Gain 0..1 (clamped) of the music and effects buses; applies to what already plays. The effects
+        // bus has no sound yet (ADR-0028 A3), so its value only waits there.
+        void setMusicVolume(float gain);
+        void setSfxVolume(float gain);
+        [[nodiscard]] float musicVolume() const;
+        [[nodiscard]] float sfxVolume() const;
+
         // Renders the next frames of the mix, interleaved stereo float, for an Audio made with noDevice. The
         // buffer size must be a multiple of two. Returns the frames written (0 with a device).
         std::uint64_t mixFrames(std::span<float> interleavedStereo);

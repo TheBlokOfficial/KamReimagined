@@ -103,12 +103,18 @@ namespace kr::game {
 
     }
 
-    Shell::Shell(const ApplicationOptions& options, data::Settings settings, platform::Window window,
-                 StartupAssets assets, std::optional<GameUi> ui, render::TerrainRenderer terrainRenderer,
-                 std::optional<render::WorldSpriteLayer> sprites)
-        : m_options(options), m_settings(std::move(settings)), m_window(std::move(window)),
-          m_title(engineTitle()), m_assets(std::move(assets)), m_ui(std::move(ui)),
-          m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
+    void applyAudioSettings(audio::Audio& audio, const data::AudioSettings& settings) {
+        audio.setMusicVolume(static_cast<float>(settings.musicVolume) / data::kMaxVolume);
+        audio.setSfxVolume(static_cast<float>(settings.sfxVolume) / data::kMaxVolume);
+        audio.setMusicEnabled(settings.musicEnabled);
+    }
+
+    Shell::Shell(const ApplicationOptions& options, data::Settings settings, audio::Audio* audio,
+                 platform::Window window, StartupAssets assets, std::optional<GameUi> ui,
+                 render::TerrainRenderer terrainRenderer, std::optional<render::WorldSpriteLayer> sprites)
+        : m_options(options), m_audio(audio), m_appliedAudio(settings.audio), m_settings(std::move(settings)),
+          m_window(std::move(window)), m_title(engineTitle()), m_assets(std::move(assets)),
+          m_ui(std::move(ui)), m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
         if (shouldPersistSettings(m_options)) {
             m_rulesFingerprint = content::rulesFingerprint(m_options.dataDir, resolveKamDir(m_options));
         }
@@ -122,6 +128,13 @@ namespace kr::game {
         if (display.windowMode != m_appliedMode) {
             m_window.setBorderless(display.windowMode == data::WindowMode::BorderlessFullscreen);
             m_appliedMode = display.windowMode;
+        }
+    }
+
+    void Shell::applyAudio(const data::AudioSettings& audio) {
+        if (m_audio != nullptr && audio != m_appliedAudio) {
+            applyAudioSettings(*m_audio, audio);
+            m_appliedAudio = audio;
         }
     }
 
@@ -145,6 +158,7 @@ namespace kr::game {
             m_settings.display.loadFullFonts = m_menu->display().loadFullFonts;
             m_settings.input = m_menu->input();
             m_settings.gameplay = m_menu->gameplay();
+            m_settings.audio = m_menu->audio();
             if (!m_options.languageGiven) {
                 m_settings.language = m_menu->language();
             }
@@ -251,6 +265,7 @@ namespace kr::game {
         const platform::FramebufferSize size = m_window.framebufferSize();
         const menu::MenuRequest request = m_menu->update(m_window.input(), size);
         applyDisplay(m_menu->display()); // the Options page changes it live
+        applyAudio(m_menu->audio());
         switch (request.kind) {
         case menu::MenuRequest::Kind::StartMission:
             m_menuRequest = request.match;
@@ -284,7 +299,7 @@ namespace kr::game {
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
                        m_assets.importData, m_settings.menu, m_settings.display, m_settings.input,
-                       m_settings.gameplay,
+                       m_settings.gameplay, m_settings.audio,
                        menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
                        m_options.savesDir, m_rulesFingerprint);
     }
@@ -305,6 +320,7 @@ namespace kr::game {
         m_settings.display.vsync = m_menu->display().vsync;
         m_settings.input = m_menu->input();
         m_settings.gameplay = m_menu->gameplay();
+        m_settings.audio = m_menu->audio();
         if (!m_options.languageGiven) {
             m_settings.language = m_ui->language(); // written when the Options page closes
         }

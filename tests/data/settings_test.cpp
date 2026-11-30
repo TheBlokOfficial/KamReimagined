@@ -38,6 +38,7 @@ TEST_CASE("settings round trip", "[data][settings]") {
     settings.display.vsync = false;
     settings.display.loadFullFonts = true;
     settings.input.scrollSpeed = 17;
+    settings.audio = {.sfxVolume = 3, .musicVolume = kMaxVolume, .musicEnabled = false, .shuffle = true};
     settings.menu.mapRadio = 2;
     settings.menu.mapPerRadio[1] = "Map \"with\" quotes";
     settings.menu.mapPerRadio[2] = "Żółw";
@@ -96,4 +97,18 @@ TEST_CASE("settings: missing and unknown keys, bad values", "[data][settings]") 
     CHECK(settings.menu.mapPerRadio[0] == "A");
     CHECK(settings.menu.mapPerRadio[1].empty());
     CHECK(settings.menu.mapPerRadio[3] == "D");
+}
+
+TEST_CASE("settings: audio defaults, missing keys and clamping", "[data][settings]") {
+    // Remake's volumes default to 0.5 of 20 slider steps, music on.
+    CHECK(Settings{}.audio == AudioSettings{10, 10, true, false});
+
+    TempDir dir("kr_settings_test_5");
+    const auto file = dir.path / "settings.json";
+    writeFile(file, R"({"audio": {"sfxVolume": -4, "musicVolume": 99, "shuffle": 1}})");
+    const Settings settings = readSettings(file);
+    CHECK(settings.audio.sfxVolume == 0);
+    CHECK(settings.audio.musicVolume == kMaxVolume);
+    CHECK(settings.audio.musicEnabled);  // missing = default
+    CHECK_FALSE(settings.audio.shuffle); // wrong type = missing
 }

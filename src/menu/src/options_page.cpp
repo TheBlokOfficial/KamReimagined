@@ -30,9 +30,10 @@ namespace kr::menu {
 
     OptionsPage::OptionsPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                              const data::DisplaySettings& display, const data::InputSettings& input,
-                             const data::GameplaySettings& gameplay, const LanguageList& languages)
+                             const data::GameplaySettings& gameplay, const data::AudioSettings& audio,
+                             const LanguageList& languages)
         : m_fontsFull(languages.fontsFull), m_language(languages.current), m_display(display), m_input(input),
-          m_gameplay(gameplay) {
+          m_gameplay(gameplay), m_audio(audio) {
         addHelmetDecor(tree, page); // first, so the translucent bevels draw over it
         const int rows = static_cast<int>(languages.locales.size());
 
@@ -47,10 +48,10 @@ namespace kr::menu {
         const ui::Box resolutionBox = resolution.end();
 
         Section sound(tree, page, kColumn2X, kPanelY, texts.text(303));
-        sound.slider(texts.text(118), kSliderRange, kSliderRange / 2, false);
-        sound.slider(texts.text(121), kSliderRange, kSliderRange / 2, false);
-        sound.checkbox(texts.text(304), false);
-        sound.checkbox(texts.text(593), false);
+        m_sfxVolume = sound.slider(texts.text(118), data::kMaxVolume, audio.sfxVolume);
+        m_musicVolume = sound.slider(texts.text(121), data::kMaxVolume, audio.musicVolume);
+        m_musicDisabled = sound.checkbox(texts.text(304), true, !audio.musicEnabled);
+        m_shuffle = sound.checkbox(texts.text(593), true, audio.shuffle);
         const ui::Box soundBox = sound.end();
 
         int rowTop = std::max(bottomOf(resolutionBox), bottomOf(soundBox)) + kSectionGap;
@@ -144,6 +145,10 @@ namespace kr::menu {
                 m_display.vsync = change.checked;
             } else if (change.control == m_autosave) {
                 m_gameplay.autosave = change.checked;
+            } else if (change.control == m_musicDisabled) {
+                m_audio.musicEnabled = !change.checked;
+            } else if (change.control == m_shuffle) {
+                m_audio.shuffle = change.checked;
             } else if (change.control == m_fullFonts) {
                 m_display.loadFullFonts = change.checked;
                 // Only an upgrade applies at once; unchecking waits for the next start.
@@ -155,6 +160,10 @@ namespace kr::menu {
         for (const ui::UiChange& change : update.changes) {
             if (change.control == m_scrollSpeed) {
                 m_input.scrollSpeed = change.value;
+            } else if (change.control == m_sfxVolume) {
+                m_audio.sfxVolume = change.value;
+            } else if (change.control == m_musicVolume) {
+                m_audio.musicVolume = change.value;
             }
         }
         for (const ui::UiRadioChange& change : update.radioChanges) {

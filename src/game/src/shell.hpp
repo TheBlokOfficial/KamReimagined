@@ -5,6 +5,7 @@
 #include "startup_assets.hpp"
 #include "transition.hpp"
 
+#include <kr/audio/audio.hpp>
 #include <kr/content/match_request.hpp>
 #include <kr/content/save_file.hpp>
 #include <kr/data/settings.hpp>
@@ -26,6 +27,9 @@
 
 namespace kr::game {
 
+    // Puts the volumes and the music switch of the options on the audio engine; live, like the sliders.
+    void applyAudioSettings(audio::Audio& audio, const data::AudioSettings& settings);
+
     // What lives for the whole run (ADR-0024 "Screens"): the window, the game data, the UI services and the
     // renderers, plus the menu and the match screen that is open, if any. A frame returns a Transition, which
     // the shell applies between frames; screens never create screens.
@@ -33,9 +37,10 @@ namespace kr::game {
     public:
         // Needs the GL context of `window` for the renderers it is given, which is why they are built by the
         // caller; the members below are declared so that the window outlives them.
-        Shell(const ApplicationOptions& options, data::Settings settings, platform::Window window,
-              StartupAssets assets, std::optional<GameUi> ui, render::TerrainRenderer terrainRenderer,
-              std::optional<render::WorldSpriteLayer> sprites);
+        // `audio` (may be null: silent run) outlives the shell; the Options page's sound rows drive it.
+        Shell(const ApplicationOptions& options, data::Settings settings, audio::Audio* audio,
+              platform::Window window, StartupAssets assets, std::optional<GameUi> ui,
+              render::TerrainRenderer terrainRenderer, std::optional<render::WorldSpriteLayer> sprites);
 
         // The process exit code.
         [[nodiscard]] int run();
@@ -72,11 +77,14 @@ namespace kr::game {
         // Writes the running match from m_saveTemplate as the newest autosave; a failure is a warning.
         void autosave(const GameSession& session, const Camera& camera);
         void openMenu();
+        void applyAudio(const data::AudioSettings& audio);
         // Live language switch from the Options page: reloads texts (and fonts if needed), rebuilds the menu
         // and returns to the Options page.
         void switchLanguage(const std::string& code);
 
         ApplicationOptions m_options;
+        audio::Audio* m_audio;              // not owned; null without sound
+        data::AudioSettings m_appliedAudio; // what m_audio has been given
         data::Settings
             m_settings; // the one copy; applyDisplay puts window mode and VSync from it on the window
         platform::Window m_window; // first: it must outlive the renderers' GL objects

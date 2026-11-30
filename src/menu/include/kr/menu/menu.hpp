@@ -33,8 +33,9 @@ namespace kr::menu {
         Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
              const content::ImportData& importData, const data::MenuMemory& memory,
              const data::DisplaySettings& display, const data::InputSettings& input,
-             const data::GameplaySettings& gameplay, const LanguageList& languages,
-             std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint);
+             const data::GameplaySettings& gameplay, const data::AudioSettings& audio,
+             const LanguageList& languages, std::filesystem::path savesDir,
+             std::optional<std::uint64_t> fingerprint);
 
         // The pages' memory as the player left it; the shell stores it, the menu never touches a file.
         [[nodiscard]] data::MenuMemory memory() const {
@@ -47,6 +48,7 @@ namespace kr::menu {
         [[nodiscard]] const data::DisplaySettings& display() const noexcept { return m_options.display(); }
         [[nodiscard]] const data::InputSettings& input() const noexcept { return m_options.input(); }
         [[nodiscard]] const data::GameplaySettings& gameplay() const noexcept { return m_options.gameplay(); }
+        [[nodiscard]] const data::AudioSettings& audio() const noexcept { return m_options.audio(); }
         // The language the player picked (or the one in use); the shell stores it.
         [[nodiscard]] const std::string& language() const noexcept { return m_options.language(); }
 

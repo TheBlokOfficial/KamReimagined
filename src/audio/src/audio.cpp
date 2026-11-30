@@ -2,6 +2,7 @@
 
 #include <miniaudio.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace kr::audio {
@@ -36,10 +37,15 @@ namespace kr::audio {
 
     struct Audio::Impl {
         ma_engine engine{};
+        // One group per bus, so each volume is one call and applies to what already plays.
+        ma_sound_group musicGroup{};
+        ma_sound_group sfxGroup{};
         ma_decoder decoder{};
         ma_sound music{};
         bool noDevice = false;
         bool musicLoaded = false;
+        bool musicEnabled = true;
+        bool groupsReady = false;
 
         void unloadMusic() {
             if (musicLoaded) {
@@ -56,6 +62,10 @@ namespace kr::audio {
     Audio::~Audio() {
         if (m_impl) {
             m_impl->unloadMusic();
+            if (m_impl->groupsReady) {
+                ma_sound_group_uninit(&m_impl->musicGroup);
+                ma_sound_group_uninit(&m_impl->sfxGroup);
+            }
             ma_engine_uninit(&m_impl->engine);
         }
     }
@@ -73,6 +83,18 @@ namespace kr::audio {
         if (result != MA_SUCCESS) {
             return {nullptr, std::string("audio engine failed to start: ") + ma_result_description(result)};
         }
+        for (ma_sound_group* group : {&impl->musicGroup, &impl->sfxGroup}) {
+            if (const ma_result groupResult = ma_sound_group_init(&impl->engine, 0, nullptr, group);
+                groupResult != MA_SUCCESS) {
+                if (group == &impl->sfxGroup) {
+                    ma_sound_group_uninit(&impl->musicGroup);
+                }
+                ma_engine_uninit(&impl->engine);
+                return {nullptr,
+                        std::string("audio groups failed to start: ") + ma_result_description(groupResult)};
+            }
+        }
+        impl->groupsReady = true;
         return {std::unique_ptr<Audio>(new Audio(std::move(impl))), {}};
     }
 
@@ -82,19 +104,52 @@ namespace kr::audio {
             return "cannot decode music file " + file.string();
         }
         // The decoder is the data source, so the file is streamed, not loaded whole.
-        const ma_result result =
-            ma_sound_init_from_data_source(&m_impl->engine, &m_impl->decoder, 0, nullptr, &m_impl->music);
+        const ma_result result = ma_sound_init_from_data_source(&m_impl->engine, &m_impl->decoder, 0,
+                                                                &m_impl->musicGroup, &m_impl->music);
         if (result != MA_SUCCESS) {
             ma_decoder_uninit(&m_impl->decoder);
             return std::string("cannot play music file ") + file.string() + ": " +
                    ma_result_description(result);
         }
         m_impl->musicLoaded = true;
-        if (ma_sound_start(&m_impl->music) != MA_SUCCESS) {
+        // Disabled music stays loaded and silent, so enabling it later starts it from the beginning.
+        if (m_impl->musicEnabled && ma_sound_start(&m_impl->music) != MA_SUCCESS) {
             m_impl->unloadMusic();
             return "cannot start music file " + file.string();
         }
         return {};
+    }
+
+    void Audio::setMusicEnabled(bool enabled) {
+        if (enabled == m_impl->musicEnabled) {
+            return;
+        }
+        m_impl->musicEnabled = enabled;
+        if (!m_impl->musicLoaded) {
+            return;
+        }
+        if (enabled) {
+            ma_sound_seek_to_pcm_frame(&m_impl->music, 0);
+            ma_sound_start(&m_impl->music);
+        } else {
+            ma_sound_stop(&m_impl->music);
+        }
+    }
+
+    void Audio::setMusicVolume(float gain) {
+        ma_sound_group_set_volume(&m_impl->musicGroup, std::clamp(gain, 0.0F, 1.0F));
+    }
+
+    void Audio::setSfxVolume(float gain) {
+        ma_sound_group_set_volume(&m_impl->sfxGroup, std::clamp(gain, 0.0F, 1.0F));
+    }
+
+    float Audio::musicVolume() const {
+        return ma_sound_group_get_volume(&m_impl->musicGroup);
+    }
+
+    float Audio::sfxVolume() const {
+        return ma_sound_group_get_volume(&m_impl->sfxGroup);
     }
 
     void Audio::stopMusic() {

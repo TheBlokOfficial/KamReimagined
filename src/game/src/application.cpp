@@ -51,7 +51,8 @@ namespace kr::game {
 
         // The first track of Remake's Music folder plays from the menu on and carries into the match. Without
         // the folder or a sound device the game runs silent. Silent runs (--frames, --scenario) stay silent.
-        std::unique_ptr<audio::Audio> startMusic(const ApplicationOptions& options) {
+        std::unique_ptr<audio::Audio> startMusic(const ApplicationOptions& options,
+                                                 const data::AudioSettings& settings) {
             if (!shouldPersistSettings(options)) {
                 return nullptr;
             }
@@ -73,6 +74,7 @@ namespace kr::game {
                 std::fprintf(stderr, "warning: %s; no sound\n", created.error.c_str());
                 return nullptr;
             }
+            applyAudioSettings(*created.audio, settings); // before the track, so it starts at its volume
             if (const std::string playError = created.audio->playMusic(track); !playError.empty()) {
                 std::fprintf(stderr, "warning: %s; no music\n", playError.c_str());
                 return nullptr;
@@ -138,10 +140,10 @@ namespace kr::game {
         assets->units = {};
         assets->gui = {};
         // Declared before the shell, so the music outlives it and keeps playing into a match.
-        const auto music = startMusic(options);
+        const auto music = startMusic(options, settings.audio);
         // The shell owns the window, so the renderers built above are destroyed before it.
-        Shell shell(options, settings, std::move(*created.window), std::move(*assets), std::move(ui),
-                    std::move(*terrainRenderer.renderer), std::move(sprites));
+        Shell shell(options, settings, music.get(), std::move(*created.window), std::move(*assets),
+                    std::move(ui), std::move(*terrainRenderer.renderer), std::move(sprites));
         return shell.run();
     }
 
