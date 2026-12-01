@@ -1,6 +1,7 @@
 #include <kr/game/game_speed.hpp>
 #include <kr/game/goal_text.hpp>
 #include <kr/game/panel_ui.hpp>
+#include <kr/menu/save_name.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -646,7 +647,8 @@ namespace kr::game {
                     m_loadPage.open(m_tree, m_savesDir, m_fingerprint);
                     openMenuPage(MenuPage::Load);
                 } else if (click.control == m_menuSave) {
-                    m_savePage.open(m_tree, m_savesDir, m_fingerprint, m_mapName);
+                    m_savePage.open(m_tree, m_savesDir, m_fingerprint,
+                                    menu::isValidSaveName(m_lastSaveName) ? m_lastSaveName : m_mapName);
                     openMenuPage(MenuPage::Save);
                 } else if (click.control == m_menuQuit) {
                     openMenuPage(MenuPage::Quit);

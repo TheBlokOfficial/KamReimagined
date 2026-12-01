@@ -44,6 +44,9 @@ namespace kr::menu {
         // The name (file stem) of the save last asked for with Load, for the settings.
         [[nodiscard]] const std::string& lastSave() const noexcept { return m_lastSave; }
 
+        // A save made or loaded elsewhere becomes the last one; the next open() selects it.
+        void setLastSave(std::string name) { m_lastSave = std::move(name); }
+
     private:
         using Entry = SaveEntry;
 

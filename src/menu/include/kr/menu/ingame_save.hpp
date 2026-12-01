@@ -15,9 +15,8 @@
 namespace kr::menu {
 
     // The Save page of the in-game sidebar (ingame-menu.md "Save page"): the saves by name, an edit field and
-    // Save. Picking a row copies its name. This is the basic page: Save is enabled for any non-empty name;
-    // the overwrite check and the stricter name rules come with the save rules slice. It lives in a panel of
-    // the caller's tree.
+    // Save. Picking a row copies its name. Save is off while the name breaks isValidSaveName, and while it
+    // exists and Overwrite is off. Enter saves like the button. It lives in a panel of the caller's tree.
     class SavePage {
     public:
         SavePage() = default;
@@ -37,9 +36,14 @@ namespace kr::menu {
         void showName(ui::UiTree& tree);
 
         ui::EditBox m_edit;
+        std::filesystem::path m_savesDir;
+        std::string m_shownName; // the name the Overwrite checkbox was last reset for
+        std::optional<std::string> m_enterRequest;
         std::vector<SaveEntry> m_entries; // by the row key
         ui::ControlId m_list = ui::kNoControl;
         ui::ControlId m_field = ui::kNoControl;
+        ui::ControlId m_exists = ui::kNoControl;
+        ui::ControlId m_overwrite = ui::kNoControl;
         ui::ControlId m_save = ui::kNoControl;
     };
 

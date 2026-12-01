@@ -44,6 +44,9 @@ namespace kr::menu {
             return memory;
         }
 
+        // An in-match save or load: the main Load page selects it next time and memory() reports it.
+        void setLastSave(std::string name) { m_load.setLastSave(std::move(name)); }
+
         // The options page's values as the player left them; the shell applies and stores them.
         [[nodiscard]] const data::DisplaySettings& display() const noexcept { return m_options.display(); }
         [[nodiscard]] const data::InputSettings& input() const noexcept { return m_options.input(); }

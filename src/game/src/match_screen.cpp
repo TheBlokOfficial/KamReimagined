@@ -211,6 +211,7 @@ namespace kr::game {
         if (m_ui != nullptr && m_saveAs) {
             if (const std::optional<std::string> name = m_ui->panel().takeSaveRequest();
                 name && m_saveAs(*name, m_session, m_input.camera())) {
+                m_ui->panel().setLastSaveName(*name);
                 m_ui->panel().closeMenuPage(); // no message (ingame-menu.md); a failure stays on the page
             }
         }

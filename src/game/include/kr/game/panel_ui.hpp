@@ -330,6 +330,10 @@ namespace kr::game {
             m_fingerprint = fingerprint;
         }
 
+        // The name the last save of this match went under (or the save it was loaded from); the Save page
+        // presets it, else the map name.
+        void setLastSaveName(std::string name) { m_lastSaveName = std::move(name); }
+
         // Whether the Menu page's Save button works: a match with no save template cannot be saved.
         void setSaveAvailable(bool available) { m_tree.control(m_menuSave).enabled = available; }
 
@@ -438,6 +442,7 @@ namespace kr::game {
         ui::ControlId m_trackNext = ui::kNoControl;
         int m_trackStep = 0;
         std::string m_mapName;
+        std::string m_lastSaveName;
         std::int64_t m_tickCount = 0;
         bool m_buildShown = false;
         ui::PauseOverlay m_pause;
