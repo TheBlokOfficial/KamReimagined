@@ -210,6 +210,9 @@ namespace kr::game {
             step > 0 ? m_audio->nextTrack() : m_audio->previousTrack();
         }
         m_audio->updateMusic(seconds);
+        if (m_soundDirector) {
+            m_soundDirector->update(seconds);
+        }
         if (m_ui && m_match) {
             m_ui->panel().setTrackTitle(m_audio->musicTitle());
         }
@@ -253,6 +256,15 @@ namespace kr::game {
         const auto wav = data::readWavFile(kam / "Sounds" / "UI" / "ButtonClick.wav");
         if (wav.clip) {
             m_buttonClick = m_audio->addSound(wav.clip->samples, wav.clip->sampleRate);
+        }
+        if (m_soundDirector) {
+            for (const bool victory : {true, false}) {
+                const auto outcome =
+                    data::readWavFile(kam / "Sounds" / "Misc" / (victory ? "Victory.wav" : "Defeat.wav"));
+                if (outcome.clip) {
+                    m_soundDirector->setOutcomeSound(victory, *outcome.clip);
+                }
+            }
         }
     }
 

@@ -73,6 +73,18 @@ namespace kr::game {
         // (`<citiz|town|units>NN.wav` in the speech dir), non-attenuated; mute without the files.
         void playAlert(sim::AlertKind kind, std::uint32_t tick);
 
+        // Registers the victory or defeat sound (Remake's Sounds\Misc wav) the local hand's outcome plays.
+        void setOutcomeSound(bool victory, const data::SoundClip& clip);
+
+        // The message notice (Remake's gain 2, which audio::kMaxGain clamps; non-attenuated) of the local
+        // hand's message, dropped when another one sounded within 100 ms. The present sim message events call
+        // it (not for a lost hand); the HUD message slice calls it for the rest (troop hungry, script
+        // messages).
+        void playMessageNotice();
+
+        // Once per frame with the frame's wall-clock seconds: unfades the music when the outcome sound ends.
+        void update(float seconds);
+
         // The effect picked by a stateless hash of (event tick, entity slot, event kind), so the same events
         // give the same sound on every run; `count` > 0.
         [[nodiscard]] static std::uint32_t pick(std::uint32_t tick, std::uint32_t entity, std::uint32_t kind,
@@ -102,7 +114,20 @@ namespace kr::game {
         void playVoice(const std::string& unitKey, Speech speech, std::optional<std::uint32_t> variant,
                        std::optional<Spot> at = std::nullopt);
 
+        // The local hand won or lost: its outcome sound plays once, the music fades for its length.
+        void playOutcome(bool victory);
+
+        struct OutcomeSound {
+            audio::SoundId id;
+            float seconds = 0.0F;
+        };
+
         audio::Audio& m_audio;
+        std::optional<OutcomeSound> m_victory;
+        std::optional<OutcomeSound> m_defeat;
+        // Seconds the music stays faded; 0 when it is not.
+        float m_fadeLeft = 0.0F;
+        std::optional<std::int64_t> m_lastNoticeMs;
         std::filesystem::path m_speechDir;
         data::UnitVoiceTable m_voices;
         data::HouseWorkSoundTable m_houseWork;
