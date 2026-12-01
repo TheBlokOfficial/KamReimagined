@@ -52,7 +52,7 @@ namespace kr::game {
         const auto addButton = [this](ui::ControlId parent, std::int32_t y, std::uint32_t text,
                                       bool enabled) {
             const ui::ControlId id =
-                m_tree.addMenuButton({0, y, kMenuPageWidth, kMenuButtonHeight}, m_texts.text(text), parent);
+                m_tree.addGameButton({0, y, kMenuPageWidth, kMenuButtonHeight}, m_texts.text(text), parent);
             m_tree.control(id).enabled = enabled;
             return id;
         };
@@ -86,8 +86,8 @@ namespace kr::game {
         m_holdTitle = m_tree.addLabel({0, kHoldTitleY, kHoldSize, kHoldTitleHeight}, {}, ui::FontId::Outline,
                                       m_holdRoot, ui::TextAlign::Center);
         m_holdContinue =
-            m_tree.addMenuButton({0, kHoldButtonY, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
-        m_holdResults = m_tree.addMenuButton(
+            m_tree.addGameButton({0, kHoldButtonY, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
+        m_holdResults = m_tree.addGameButton(
             {0, kHoldButtonY + kHoldButtonStep, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
         m_resultsRoot = m_tree.addPanel({});
         m_tree.control(m_resultsRoot).visible = false;

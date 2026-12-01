@@ -287,6 +287,8 @@ namespace kr::ui {
         ControlId addButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
         // A main-menu button (bsMenu): the caption in Metal over GUIMain #9 instead of the game stone.
         ControlId addMenuButton(Box box, std::string caption, ControlId parent = kNoControl);
+        // An in-game text button (bsGame): the caption in Metal over the game stone (GUI #402).
+        ControlId addGameButton(Box box, std::string caption, ControlId parent = kNoControl);
         ControlId addFlatButton(Box box, render::UiSpriteId icon, ControlId parent = kNoControl);
         ControlId addBevel(Box box, ControlId parent = kNoControl);
         ControlId addFrame(Box box, ControlId parent = kNoControl);

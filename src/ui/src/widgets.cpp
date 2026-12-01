@@ -172,6 +172,12 @@ namespace kr::ui {
         return id;
     }
 
+    ControlId UiTree::addGameButton(Box box, std::string caption, ControlId parent) {
+        const ControlId id = addButton(box, render::kNoUiSprite, parent);
+        m_controls[id].text = std::move(caption);
+        return id;
+    }
+
     ControlId UiTree::addFlatButton(Box box, render::UiSpriteId icon, ControlId parent) {
         const ControlId id = addButton(box, icon, parent);
         Control& c = m_controls[id];
