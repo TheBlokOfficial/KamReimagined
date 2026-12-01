@@ -254,7 +254,11 @@ namespace kr::sim {
                 bump(units[type].quantity);
             }
         });
-        return valid && counted == m_handStats;
+        // The result-row counters only grow at events, so nothing recounts them and they are not compared.
+        return valid &&
+               std::ranges::equal(counted, m_handStats, [](const HandStats& lhs, const HandStats& rhs) {
+                   return lhs.houses == rhs.houses && lhs.units == rhs.units;
+               });
     }
 
     bool World::deliveriesMatchHouses() const {

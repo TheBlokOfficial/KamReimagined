@@ -743,6 +743,10 @@ namespace kr::content {
                    c.entry.hand.outcome, kOutcomeNames);
         }
 
+        template <auto Want, auto Held> void handCounter(C& c, std::string_view key) {
+            number(c, key, c.world.handStats(c.entry.hand.hand).*Held, c.entry.hand.*Want);
+        }
+
         void handUnits(C& c) {
             for (const ScenarioStatCount& stat : c.entry.hand.units) {
                 const sim::UnitStats& held = c.world.handStats(c.entry.hand.hand).units[stat.typeId];
@@ -1009,6 +1013,37 @@ namespace kr::content {
             {"houseUnlocked", kHand, parseUnlocked, handUnlocked},
             {"statsUnits", kHand, parseStats<false>, handUnits},
             {"outcome", kHand, parseName<hd, &HandE::outcome, kOutcomeNames>, handOutcome},
+            {"citizensLost", kHand, parseInt<hd, &HandE::citizensLost>,
+             [](C& c) { handCounter<&HandE::citizensLost, &sim::HandStats::citizensLost>(c, "citizensLost"); }},
+            {"warriorsLost", kHand, parseInt<hd, &HandE::warriorsLost>,
+             [](C& c) { handCounter<&HandE::warriorsLost, &sim::HandStats::warriorsLost>(c, "warriorsLost"); }},
+            {"unitsKilled", kHand, parseInt<hd, &HandE::unitsKilled>,
+             [](C& c) { handCounter<&HandE::unitsKilled, &sim::HandStats::unitsKilled>(c, "unitsKilled"); }},
+            {"citizensTrained", kHand, parseInt<hd, &HandE::citizensTrained>,
+             [](C& c) {
+                 handCounter<&HandE::citizensTrained, &sim::HandStats::citizensTrained>(c, "citizensTrained");
+             }},
+            {"warriorsEquipped", kHand, parseInt<hd, &HandE::warriorsEquipped>,
+             [](C& c) {
+                 handCounter<&HandE::warriorsEquipped, &sim::HandStats::warriorsEquipped>(c, "warriorsEquipped");
+             }},
+            {"housesBuilt", kHand, parseInt<hd, &HandE::housesBuilt>,
+             [](C& c) { handCounter<&HandE::housesBuilt, &sim::HandStats::housesBuilt>(c, "housesBuilt"); }},
+            {"housesLost", kHand, parseInt<hd, &HandE::housesLost>,
+             [](C& c) { handCounter<&HandE::housesLost, &sim::HandStats::housesLost>(c, "housesLost"); }},
+            {"housesDestroyed", kHand, parseInt<hd, &HandE::housesDestroyed>,
+             [](C& c) {
+                 handCounter<&HandE::housesDestroyed, &sim::HandStats::housesDestroyed>(c, "housesDestroyed");
+             }},
+            {"housesSelfDemolished", kHand, parseInt<hd, &HandE::housesSelfDemolished>,
+             [](C& c) {
+                 handCounter<&HandE::housesSelfDemolished, &sim::HandStats::housesSelfDemolished>(
+                     c, "housesSelfDemolished");
+             }},
+            {"warfareProduced", kHand, parseInt<hd, &HandE::warfareProduced>,
+             [](C& c) {
+                 handCounter<&HandE::warfareProduced, &sim::HandStats::warfareProduced>(c, "warfareProduced");
+             }},
         };
         return kTable;
     }

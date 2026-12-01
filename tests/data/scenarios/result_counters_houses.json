@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "description": "Result-row house counters (ADR-0025 G5, g5-map.md H3, H4): nine axe fighters of hand 0 destroy hand 1's finished woodcutter hut, which is hand 1's housesLost and hand 0's housesDestroyed; hand 1 demolishing its own finished quarry on tick 10 counts only its housesSelfDemolished, neither lost nor destroyed.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [
+    { "id": "hut", "type": "woodcutter", "owner": 1, "at": [20, 12] },
+    { "id": "quarry", "type": "quarry", "owner": 1, "at": [24, 4] }
+  ],
+  "groups": [ { "id": "axes", "type": "axe_fighter", "owner": 0, "at": [12, 12], "count": 9, "columns": 3, "facing": "E" } ],
+  "orders": [
+    { "tick": 0, "group": "axes", "attackHouse": "hut" },
+    { "tick": 10, "hand": 1, "demolish": { "house": "quarry" } }
+  ],
+  "expect": [
+    { "at": 10, "hand": 1, "housesSelfDemolished": 0, "housesLost": 0 },
+    { "at": 11, "hand": 1, "housesSelfDemolished": 1, "housesLost": 0 },
+    { "at": 11, "hand": 0, "housesDestroyed": 0 },
+    { "by": 3000, "house": "hut", "destroyed": true },
+    { "at": 3000, "hand": 1, "housesSelfDemolished": 1, "housesLost": 1, "housesDestroyed": 0 },
+    { "at": 3000, "hand": 0, "housesSelfDemolished": 0, "housesLost": 0, "housesDestroyed": 1 }
+  ]
+}

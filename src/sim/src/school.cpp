@@ -173,6 +173,7 @@ namespace kr::sim {
             graduate.conditionPhase = static_cast<std::uint8_t>(house.trainingStart % period);
             // createUnit counted the graduate's quantity.
             --m_handStats[house.owner].units[house.schoolQueue[0]].training;
+            ++m_handStats[house.owner].citizensTrained;
             house.schoolQueue[0] = kNoTrainee;
             house.trainingStart = 0;
             --house.wareIn[0];

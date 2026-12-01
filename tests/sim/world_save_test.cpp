@@ -357,6 +357,7 @@ namespace {
         SaveVersion{76, 0xB0EE'4349'9E18'F1FAULL}, // World m_pending command queue (ADR-0024)
         SaveVersion{77, 0xB309'0C99'C09A'F4FAULL}, // World m_unlockRules (ADR-0026)
         SaveVersion{78, 0x3FA9'EAE1'194C'4BDAULL}, // World m_goals and m_outcomes (ADR-0025)
+        SaveVersion{79, 0x072B'0CFC'DD1B'13F2ULL}, // HandStats result-row counters (ADR-0025 G5)
     };
 }
 

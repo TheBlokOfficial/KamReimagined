@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "description": "Result-row production counters (ADR-0025 G5, g5-map.md H1, W1): a school site finishing on tick 2977 as in stats_plan_build counts housesBuilt on that tick, not before; mission-placed houses never count. A stables with five 3-old beasts and 1 corn releases a horse on tick 168 as in stables_release, which is hand 0's warfareProduced 1 (horses count with arms). The store, a non-arms producer, adds nothing.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "timber": 20, "stone": 20 } },
+    { "id": "stables", "type": "stables", "owner": 0, "at": [10, 3], "wares": { "corn": 1 }, "beastAges": [3, 3, 3, 3, 3] }
+  ],
+  "units": [
+    { "id": "builder", "type": "builder", "owner": 0, "at": [8, 13] },
+    { "id": "serf1", "type": "serf", "owner": 0, "at": [6, 12] },
+    { "id": "breeder", "type": "animal_breeder", "owner": 0, "at": [10, 5] }
+  ],
+  "orders": [ { "tick": 0, "hand": 0, "housePlan": { "type": "school", "at": [12, 10] } } ],
+  "expect": [
+    { "at": 167, "hand": 0, "warfareProduced": 0 },
+    { "at": 168, "hand": 0, "warfareProduced": 1 },
+    { "at": 2976, "hand": 0, "housesBuilt": 0, "warfareProduced": 1 },
+    { "at": 2977, "hand": 0, "housesBuilt": 1, "warfareProduced": 1 },
+    { "at": 3000, "hand": 0, "housesBuilt": 1, "warfareProduced": 1 }
+  ]
+}

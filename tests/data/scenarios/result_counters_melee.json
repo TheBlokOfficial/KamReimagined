@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "Result-row unit counters in a fight (ADR-0025 G5, g5-map.md U1): nine swordsmen of hand 0 beat nine axe fighters of hand 1, as in melee_9v9_sword_axe. Every death adds to the owner's warriorsLost and to the killer hand's unitsKilled, so hand 1 loses 9 and hand 0 kills 9. One swordsman falls too (8 of 9 survive at this seed), and hand 0's loss is hand 1's kill. No citizen dies.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "west", "type": "sword_fighter", "owner": 0, "at": [4, 7], "count": 9, "columns": 3, "facing": "E" },
+    { "id": "east", "type": "axe_fighter", "owner": 1, "at": [16, 7], "count": 9, "columns": 3, "facing": "W" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "west", "attackUnit": "east" },
+    { "tick": 0, "group": "east", "attackUnit": "west" }
+  ],
+  "expect": [
+    { "at": 0, "hand": 0, "warriorsLost": 0, "unitsKilled": 0 },
+    { "by": 600, "group": "east", "alive": 0 },
+    { "at": 700, "group": "west", "alive": 8 },
+    { "at": 700, "hand": 1, "warriorsLost": 9, "unitsKilled": 1, "citizensLost": 0 },
+    { "at": 700, "hand": 0, "warriorsLost": 1, "unitsKilled": 9, "citizensLost": 0 }
+  ]
+}

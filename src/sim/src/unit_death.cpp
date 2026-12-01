@@ -1,3 +1,4 @@
+#include <kr/sim/unit_kind.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -35,7 +36,13 @@ namespace kr::sim {
             .unit = id, .type = unit->type, .owner = unit->owner, .killerHand = hand, .tile = unit->next});
         // The count drops at the death tick, not when the corpse goes (ST3); vanish() skips the dead.
         if (unit->owner < kMaxPlayers) {
-            --m_handStats[unit->owner].units[static_cast<std::size_t>(unit->type)].quantity;
+            HandStats& owner = m_handStats[unit->owner];
+            --owner.units[static_cast<std::size_t>(unit->type)].quantity;
+            ++(isWarrior(*this, *unit) ? owner.warriorsLost : owner.citizensLost);
+            // G5 U1, U3: any hand's kill counts, its own and an ally's too; an animal is no hand's unit.
+            if (hand < kMaxPlayers) {
+                ++m_handStats[hand].unitsKilled;
+            }
         }
         if (!unit->group.empty()) {
             leaveGroup(id, *unit);

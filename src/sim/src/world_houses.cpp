@@ -98,6 +98,7 @@ namespace kr::sim {
         --stats.wip;
         ++stats.quantity;
         ++stats.open;
+        ++m_handStats[site.owner].housesBuilt;
         // Research 2.13: a diagonal step from the entrance to either side of the tile below it crosses the
         // object of the lower-right tile of the two (canStepDiagonal); a blocking one goes unless a tree,
         // corn or wine.
@@ -457,12 +458,22 @@ namespace kr::sim {
         });
         markLogisticsDirty();
         static_cast<void>(m_houses.kill(id));
-        HouseStats& stats = m_handStats[destroyed.owner].houses[destroyed.type];
+        HandStats& owner = m_handStats[destroyed.owner];
+        HouseStats& stats = owner.houses[destroyed.type];
         if (destroyed.buildState == BuildState::Done) {
             --stats.quantity;
             // A closed house left `open` when it was closed (ST2).
             if (!destroyed.closedForWorker) {
                 --stats.open;
+            }
+            // G5 H2-H5: a site is neither lost nor destroyed; another hand, an ally too, destroys.
+            if (hand == destroyed.owner) {
+                ++owner.housesSelfDemolished;
+            } else {
+                ++owner.housesLost;
+                if (hand < kMaxPlayers) {
+                    ++m_handStats[hand].housesDestroyed;
+                }
             }
         } else {
             --stats.wip;
